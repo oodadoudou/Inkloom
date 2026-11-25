@@ -352,7 +352,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun select(documentId: String) {
         val document = store.get(documentId) ?: return
         mutableState.value = mutableState.value.copy(selectedDocumentId = documentId,
-            selectedPageId = notebookResumeStore.restore(document) ?: document.pages.firstOrNull()?.id,
+            // A picture always opens on its picture; pages kept from a notebook wait for a switch back.
+            selectedPageId = (if (document.kind.isPicture) null else notebookResumeStore.restore(document)) ?: document.pages.firstOrNull()?.id,
             migratingLegacyFills = documentId in pendingDocumentUpgrades,
             legacyFillMigrationError = documentUpgradeErrors[documentId])
     }

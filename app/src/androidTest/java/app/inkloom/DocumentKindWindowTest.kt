@@ -40,6 +40,10 @@ class DocumentKindWindowTest {
         val canvas = documents().single { it.kind == DocumentKind.CANVAS }
         assertEquals("Untitled Canvas", canvas.title)
         assertEquals(2048f, canvas.pages.single().width)
+        // A picture opens without notebook controls but keeps its zoom.
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Quick zoom").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Toggle pages").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Previous page").assertDoesNotExist()
 
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Gallery").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Gallery").performClick()
@@ -54,6 +58,14 @@ class DocumentKindWindowTest {
         val pixel = documents().single { it.kind == DocumentKind.PIXEL }
         assertEquals("Untitled Pixel Art", pixel.title)
         assertEquals(48f to 24f, pixel.pages.single().let { it.width to it.height })
+    }
+
+    @Test fun aNotebookKeepsItsPageControls() {
+        compose.onNodeWithText("New Note").performClick()
+        compose.onNodeWithText("Create").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Quick zoom").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Toggle pages").assertExists()
+        compose.onNodeWithContentDescription("Previous page").assertExists()
     }
 
     @Test fun switchingANotebookToACanvasCanSplitItsPages() {

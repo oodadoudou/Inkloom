@@ -1214,6 +1214,10 @@ private fun EditorScreen(
     onSettings: () -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
 ) {
+    // Canvas and pixel files are single pictures: no pages panel, page navigation, page turning or
+    // continuous pages, and no notebook-only actions.
+    val pictureFile = document?.kind?.isPicture == true
+    val continuousPages = settings.continuousPages && !pictureFile
     if (document == null) {
         // The notebook is gone (deleted, or not restored after the process was stopped): back to the Library.
         LaunchedEffect(Unit) { onBack() }
@@ -1487,7 +1491,7 @@ private fun EditorScreen(
     var viewportPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
     var pageHistory by remember(document.id) { mutableStateOf(app.inkloom.document.PageNavigationHistory()) }
     fun selectPageWithViewport(pageId: String) {
-        if (settings.continuousPages) {
+        if (continuousPages) {
             // In the strip the chosen page comes to the window centre at the current zoom.
             viewportPageId = pageId
             applyViewport(ViewportState(zoom, panX, 0f, 0f))
@@ -1519,11 +1523,11 @@ private fun EditorScreen(
     }
     /** After the view moves, hands the live canvas to whichever page is now nearest the centre. */
     fun followStrip() {
-        if (!settings.continuousPages) return
+        if (!continuousPages) return
         ContinuousPageStrip.switchAfterScroll(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, panY)
             ?.let { activateStripPage(it.index, it.rebasedPanY) }
     }
-    fun stripNeighbours(): List<ContinuousPageStrip.Placement> = if (!settings.continuousPages) emptyList() else
+    fun stripNeighbours(): List<ContinuousPageStrip.Placement> = if (!continuousPages) emptyList() else
         ContinuousPageStrip.visibleNeighbours(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, panY, viewportHeightPx)
     /** A tap or pen press on a neighbouring page makes it live; it never paints. */
     fun stripActivateAt(position: Offset): Boolean {
@@ -1798,7 +1802,7 @@ private fun EditorScreen(
     }
     fun setManagedPanelVisible(panel: EditorPanel, open: Boolean) {
         when (panel) {
-            EditorPanel.PAGES -> {
+            EditorPanel.PAGES -> if (!pictureFile) {
                 panelState.show(panel, open)
                 if (open) panelState.focus(panel)
             }
@@ -1966,7 +1970,7 @@ private fun EditorScreen(
                     } else {
                         ProcreateTopButton(Icons.Outlined.OpenWith, tr("Move canvas", "移动画布"), selected = modes.handToolEnabled, onClick = { modes.handToolEnabled = !modes.handToolEnabled; modes.rotateToolEnabled = false })
                     }
-                    ProcreateTopButton(
+                    if (!pictureFile) ProcreateTopButton(
                         if (panelState.shown(EditorPanel.PAGES)) Icons.Outlined.ViewSidebar else Icons.Outlined.TableRows,
                         tr("Toggle pages", "显示或隐藏页面栏"),
                         selected = panelState.shown(EditorPanel.PAGES),
@@ -2078,15 +2082,15 @@ private fun EditorScreen(
             if (overlays.workspaceMenu) EditorActionsDialog(settings.language, commandSection, { commandSection = it }, { overlays.workspaceMenu = false }) {
                 when (commandSection) {
                     0 -> {
-                        StudioMenuItem(text = { Text(tr("Search this notebook", "搜索当前笔记")) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, onClick = { overlays.workspaceMenu = false; overlays.searchOpen = true })
-                        StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(Icons.Outlined.FileOpen, null) }, onClick = { overlays.workspaceMenu = false; onAppendPageFiles(document.id) })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Search this notebook", "搜索当前笔记")) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, onClick = { overlays.workspaceMenu = false; overlays.searchOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(Icons.Outlined.FileOpen, null) }, onClick = { overlays.workspaceMenu = false; onAppendPageFiles(document.id) })
                         StudioMenuItem(text = { Text(tr("Materials…", "素材…")) }, leadingIcon = { Icon(Icons.Outlined.Collections, null) }, onClick = { overlays.workspaceMenu = false; onOpenMaterials(activeLayerId) })
-                        StudioMenuItem(text = { Text(tr("3D book preview…", "3D 书本预览…")) }, leadingIcon = { Icon(Icons.Outlined.MenuBook, null) }, onClick = { overlays.workspaceMenu = false; onBookPreview() })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("3D book preview…", "3D 书本预览…")) }, leadingIcon = { Icon(Icons.Outlined.MenuBook, null) }, onClick = { overlays.workspaceMenu = false; onBookPreview() })
                     StudioMenuItem(text = { Text(tr("Place file object…", "置入文件对象…")) }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { overlays.workspaceMenu = false; onPlaceFileObject() })
                         StudioMenuItem(text = { Text(tr("Update file objects", "更新文件对象")) }, leadingIcon = { Icon(Icons.Outlined.Sync, null) }, onClick = { overlays.workspaceMenu = false; onUpdateFileObjects() })
-                        StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
-                        StudioMenuItem(text = { Text(tr("Bookmarks", "书签")) }, leadingIcon = { Icon(Icons.Outlined.Bookmarks, null) }, onClick = { overlays.workspaceMenu = false; overlays.bookmarksOpen = true })
-                        StudioMenuItem(text = { Text(tr("Page outline", "页面大纲")) }, leadingIcon = { Icon(Icons.Outlined.FormatListBulleted, null) }, onClick = { overlays.workspaceMenu = false; overlays.outlineOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Bookmarks", "书签")) }, leadingIcon = { Icon(Icons.Outlined.Bookmarks, null) }, onClick = { overlays.workspaceMenu = false; overlays.bookmarksOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Page outline", "页面大纲")) }, leadingIcon = { Icon(Icons.Outlined.FormatListBulleted, null) }, onClick = { overlays.workspaceMenu = false; overlays.outlineOpen = true })
 
                     }
                     1 -> {
@@ -2119,7 +2123,7 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Flip view horizontally", "水平翻转视图")) },
                             leadingIcon = { Icon(if (viewMirrored) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null) },
                             onClick = { overlays.workspaceMenu = false; viewMirrored = !viewMirrored })
-                        StudioMenuItem(text = { Text(tr("Continuous pages", "连续页面")) },
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Continuous pages", "连续页面")) },
                             leadingIcon = { Icon(if (settings.continuousPages) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null) },
                             onClick = {
                                 overlays.workspaceMenu = false
@@ -2685,7 +2689,7 @@ private fun EditorScreen(
                     },
                     assets = assets,
                     selectionRuntime = selectionRuntime,
-                    settings = settings,
+                    settings = if (pictureFile) settings.copy(swipeToTurnPages = false, continuousPages = false) else settings,
                     viewportState = ViewportState(zoom, panX, panY, viewRotation, viewMirrored),
                     onZoom = { factor, focusX, focusY ->
                         val view = canvasView ?: return@PaperCanvas
@@ -2998,10 +3002,10 @@ private fun EditorScreen(
                                     onSettingsChange(settings.copy(alignmentGuidesEnabled = true))
                                 } else onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled))
                             }
-                            ShortcutAction.PAGE_BACK -> stepPageHistory(forward = false)
-                            ShortcutAction.PAGE_FORWARD -> stepPageHistory(forward = true)
-                            ShortcutAction.PREVIOUS_PAGE -> document.pages.indexOfFirst { it.id == selectedPage.id }.takeIf { it > 0 }?.let { selectPageWithViewport(document.pages[it - 1].id) }
-                            ShortcutAction.NEXT_PAGE -> document.pages.indexOfFirst { it.id == selectedPage.id }.takeIf { it in 0 until document.pages.lastIndex }?.let { selectPageWithViewport(document.pages[it + 1].id) }
+                            ShortcutAction.PAGE_BACK -> if (!pictureFile) stepPageHistory(forward = false)
+                            ShortcutAction.PAGE_FORWARD -> if (!pictureFile) stepPageHistory(forward = true)
+                            ShortcutAction.PREVIOUS_PAGE -> if (!pictureFile) document.pages.indexOfFirst { it.id == selectedPage.id }.takeIf { it > 0 }?.let { selectPageWithViewport(document.pages[it - 1].id) }
+                            ShortcutAction.NEXT_PAGE -> if (!pictureFile) document.pages.indexOfFirst { it.id == selectedPage.id }.takeIf { it in 0 until document.pages.lastIndex }?.let { selectPageWithViewport(document.pages[it + 1].id) }
                             ShortcutAction.TOGGLE_BRUSH_PANEL -> toggleBrushPanel()
                             ShortcutAction.TOGGLE_LAYER_PANEL -> {
                                 setLayersPanelOpen(!panelState.shown(EditorPanel.LAYERS))
@@ -3081,7 +3085,7 @@ private fun EditorScreen(
                     factory = { InkViewportTouchProxy(it) },
                     update = { proxy ->
                         proxy.target = canvasView
-                        proxy.activatePageAt = { x, y -> settings.continuousPages && stripActivateAt(Offset(x, y)) }
+                        proxy.activatePageAt = { x, y -> continuousPages && stripActivateAt(Offset(x, y)) }
                         proxy.imageAtPoint = { x, y ->
                             if (imageCanvasTransform != null || modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || tool == EditorTool.ERASER) null
                             else ImageElementHitTest.find(PageCropTransform.project(selectedPage), x, y)?.id
@@ -3107,7 +3111,7 @@ private fun EditorScreen(
                 val pageTurnVeil = remember(document.id) { androidx.compose.animation.core.Animatable(0f) }
                 var lastShownPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
                 LaunchedEffect(selectedPage.id) {
-                    if (selectedPage.id == lastShownPageId || settings.continuousPages) { lastShownPageId = selectedPage.id; return@LaunchedEffect }
+                    if (selectedPage.id == lastShownPageId || continuousPages) { lastShownPageId = selectedPage.id; return@LaunchedEffect }
                     lastShownPageId = selectedPage.id
                     pageTurnVeil.snapTo(.55f)
                     pageTurnVeil.animateTo(0f, androidx.compose.animation.core.tween(180))
@@ -3261,6 +3265,8 @@ private fun EditorScreen(
                             }
                         }
 
+                        // A picture has one page: the pill keeps only its zoom.
+                        if (!pictureFile) {
                         IconButton(
                             onClick = { document.pages.getOrNull(currentPageIndex - 1)?.let { selectPageWithViewport(it.id) } },
                             enabled = currentPageIndex > 0,
@@ -3290,9 +3296,10 @@ private fun EditorScreen(
                                 Modifier.size(20.dp),
                             )
                         }
+                        }
                     }
                 }
-                if (pageJumpOpen) PageJumpPopup(document.pages, selectedPage.id, navigatorBounds, LocalUiLanguage.current,
+                if (pageJumpOpen && !pictureFile) PageJumpPopup(document.pages, selectedPage.id, navigatorBounds, LocalUiLanguage.current,
                     onSelect = { jumpToPage(it); pageJumpOpen = false }, onDismiss = { pageJumpOpen = false })
                 val dockAlignment = when (settings.toolbarDock) {
                     ToolbarDock.TOP -> Alignment.TopStart
@@ -3658,7 +3665,7 @@ private fun EditorScreen(
         }, content = { panel ->
             CompositionLocalProvider(LocalEditorPanelHosted provides true) {
                 when(panel) {
-                    EditorPanel.PAGES -> {            PageRail(
+                    EditorPanel.PAGES -> if (!pictureFile) {            PageRail(
                 document, documents, selectedPage.id, assets,
                 onClose = { panelState.show(EditorPanel.PAGES, false) },
                 pageTemplates = pageTemplates,
@@ -3911,7 +3918,7 @@ private fun EditorScreen(
                     StudioOutlinedTextField(insertLinkTitle, { insertLinkTitle = it }, label = { Text(tr("Title", "标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StudioFilterChip(selected = !overlays.insertInternalLink, onClick = { chooseLinkKind(false) }, label = { Text(tr("Web link", "网页链接")) })
-                        StudioFilterChip(selected = overlays.insertInternalLink, onClick = { chooseLinkKind(true) }, label = { Text(tr("Notebook page", "笔记页面")) })
+                        if (!pictureFile) StudioFilterChip(selected = overlays.insertInternalLink, onClick = { chooseLinkKind(true) }, label = { Text(tr("Notebook page", "笔记页面")) })
                     }
                     if (!overlays.insertInternalLink) {
                         StudioOutlinedTextField(insertLinkUrl, { insertLinkUrl = it }, label = { Text(tr("Web, email, or phone address", "网页、邮箱或电话号码")) }, placeholder = { Text("https://example.com") }, isError = insertLinkUrl.isNotBlank() && normalizedLink == null, supportingText = if (insertLinkUrl.isNotBlank() && normalizedLink == null) { { Text(tr("Use a valid http, https, mailto, or tel address.", "请输入有效的 http、https、mailto 或 tel 地址。")) } } else null, singleLine = true, modifier = Modifier.fillMaxWidth())
