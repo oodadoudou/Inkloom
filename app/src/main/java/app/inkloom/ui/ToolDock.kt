@@ -738,7 +738,7 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
                               eraserPreset: EraserPreset, onTool: (EditorTool) -> Unit, onSystemPreset: (EditorTool) -> Unit,
                               onEraserPreset: (EraserPreset) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {
     if (value == EditorTool.PEN) {
-        BrushPresetToolButton(value, Icons.Outlined.Brush, tr("Brush", "笔刷"), selected,
+        BrushPresetToolButton(value, InkloomIcons.Brush, tr("Brush", "笔刷"), selected,
             brushes.filterNot(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset,
             onTool, onSystemPreset, onEraserPreset, onBrushPreset)
         return
@@ -754,11 +754,11 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     if (value == EditorTool.SELECT) {
         val bridge = LocalEditorBridge.current
         val wand = bridge?.selectionShape == app.inkloom.settings.SelectionShape.MAGIC_WAND
-        RailToolButton(Icons.Outlined.Gesture, tr("Select", "选择"), selected == EditorTool.SELECT && !wand) {
+        RailToolButton(InkloomIcons.Lasso, tr("Select", "选择"), selected == EditorTool.SELECT && !wand) {
             onTool(EditorTool.SELECT)
             if (wand) bridge?.setSelectionShape(app.inkloom.settings.SelectionShape.FREEFORM)
         }
-        if (bridge != null) RailToolButton(Icons.Outlined.AutoFixNormal, tr("Magic wand", "魔棒"), selected == EditorTool.SELECT && wand) {
+        if (bridge != null) RailToolButton(InkloomIcons.MagicWand, tr("Magic wand", "魔棒"), selected == EditorTool.SELECT && wand) {
             onTool(EditorTool.SELECT)
             bridge.setSelectionShape(app.inkloom.settings.SelectionShape.MAGIC_WAND)
         }
@@ -766,34 +766,16 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     }
     if (value == EditorTool.SMUDGE) {
         val cloning = selected == EditorTool.SMUDGE && BrushRoleClassifier.isClone(brushes.firstOrNull { it.id == selectedBrushId })
-        RailToolButton(Icons.Outlined.BlurOn, tr("Blend", "混色"), selected == EditorTool.SMUDGE && !cloning) {
+        RailToolButton(InkloomIcons.Smudge, tr("Blend", "混色"), selected == EditorTool.SMUDGE && !cloning) {
             val blend = brushes.firstOrNull { BrushRoleClassifier.isBlend(it) && !BrushRoleClassifier.isClone(it) }
             if (cloning && blend != null) onBrushPreset(blend) else onTool(EditorTool.SMUDGE)
         }
         brushes.firstOrNull(BrushRoleClassifier::isClone)?.let { clone ->
-            RailToolButton(Icons.Outlined.Approval, tr("Clone stamp", "仿制图章"), cloning) { onBrushPreset(clone) }
+            RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning) { onBrushPreset(clone) }
         }
         return
     }
-    val icon = when(value) {
-        EditorTool.HIGHLIGHTER -> Icons.Outlined.BorderColor
-        EditorTool.EYEDROPPER -> Icons.Outlined.Colorize
-        EditorTool.SELECT -> Icons.Outlined.Gesture
-        EditorTool.SHAPE -> Icons.Outlined.Category
-        EditorTool.TEXT -> Icons.Outlined.Title
-        EditorTool.NOTE -> Icons.Outlined.StickyNote2
-        EditorTool.LINK -> Icons.Outlined.Link
-        EditorTool.IMAGE -> Icons.Outlined.Image
-        EditorTool.LASER -> Icons.Outlined.TrackChanges
-        EditorTool.FILL -> Icons.Outlined.FormatColorFill
-        EditorTool.GRADIENT -> Icons.Outlined.Gradient
-        EditorTool.SMUDGE -> Icons.Outlined.BlurOn
-        EditorTool.LIQUIFY -> Icons.Outlined.Waves
-        EditorTool.CORRECT_LINE -> Icons.Outlined.Timeline
-        EditorTool.RULER -> Icons.Outlined.Straighten
-        EditorTool.FRAME -> Icons.Outlined.ViewQuilt
-        EditorTool.PEN, EditorTool.ERASER -> error("handled above")
-    }
+    val icon = InkloomIcons.forTool(value)
     val label = when(value) {
         EditorTool.HIGHLIGHTER -> tr("Marker", "标记笔")
         EditorTool.EYEDROPPER -> tr("Eyedropper", "吸管")
@@ -820,7 +802,7 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
 private fun RailToolButton(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) =
     HoverTooltip(label, longPressShows = false) {
         Box(Modifier.size(32.dp).background(if (selected) SageContainer else Color.Transparent).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-            Icon(icon, label, Modifier.size(19.dp), tint = Ink)
+            Icon(icon, label, Modifier.size(20.dp), tint = Ink)
         }
     }
 
@@ -875,7 +857,7 @@ private fun CspToolbarColorSwatches(color: Int, onColor: (Int) -> Unit) {
 private fun ToolButton(value: EditorTool, icon: ImageVector, label: String, selected: EditorTool, onTool: (EditorTool) -> Unit) =
     HoverTooltip(label, longPressShows = false) {
         Box(Modifier.size(32.dp).background(if (value == selected) SageContainer else Color.Transparent).clickable { onTool(value) }, contentAlignment = Alignment.Center) {
-            Icon(icon, label, Modifier.size(19.dp), tint = Ink)
+            Icon(icon, label, Modifier.size(20.dp), tint = Ink)
         }
     }
 
@@ -909,7 +891,7 @@ private fun BrushPresetToolButton(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, label, Modifier.size(19.dp), tint = Ink)
+            Icon(icon, label, Modifier.size(20.dp), tint = Ink)
             Canvas(Modifier.align(Alignment.BottomEnd).size(8.dp).padding(1.dp)) {
                 val path = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width, 0f); close() }
                 drawPath(path, MutedInk)
