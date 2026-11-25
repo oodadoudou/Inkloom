@@ -345,7 +345,7 @@ class DialogLayoutAuditTest {
 
     @Test fun libraryAndSelectionSecondaryDialogsRemainReachable() {
         compose.onNode(androidx.compose.ui.test.hasText("新建笔记") or androidx.compose.ui.test.hasContentDescription("新建笔记")).performClick()
-        check("新建笔记本", "创建", "取消", focus = "标题")
+        check("新建", "创建", "取消", focus = "标题")
         open("创建")
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("选择"))[0].performClick()
         fun selectionMenu() = compose.onNode(androidx.compose.ui.test.hasContentDescription("选区操作")).performClick()

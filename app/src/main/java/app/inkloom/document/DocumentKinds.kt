@@ -1,0 +1,58 @@
+package app.inkloom.document
+
+/** Creating picture files and switching a file between notebook, canvas and pixel. */
+object DocumentKinds {
+    data class SizePreset(val key: String, val width: Int, val height: Int)
+
+    val canvasPresets = listOf(
+        SizePreset("a4", 2480, 3508),
+        SizePreset("square", 2048, 2048),
+        SizePreset("screen", 2560, 1600),
+    )
+    val pixelPresets = listOf(16, 32, 64, 128, 256).map { SizePreset("$it", it, it) }
+
+    val canvasSides = 32..8192
+    val pixelSides = 8..1024
+
+    fun sides(kind: DocumentKind): IntRange = if (kind == DocumentKind.PIXEL) pixelSides else canvasSides
+
+    /** A new canvas or pixel file: one plain page of [width] × [height] on paper of [paperColorArgb]. */
+    fun picture(title: String, kind: DocumentKind, width: Int, height: Int, paperColorArgb: Long): InkDocument {
+        require(kind.isPicture) { "A picture is a canvas or a pixel file" }
+        val range = sides(kind)
+        require(width in range && height in range) { "Size must be ${range.first}–${range.last} px a side" }
+        require(PaperColorCatalog.normalize(paperColorArgb) != null) { "Paper colour must be opaque" }
+        val page = InkPage(
+            title = "Page 1",
+            width = width.toFloat(),
+            height = height.toFloat(),
+            dpi = if (kind == DocumentKind.PIXEL) PIXEL_DPI else CANVAS_DPI,
+            background = PageBackground.Paper(colorArgb = paperColorArgb, pattern = PaperPattern.PLAIN),
+        )
+        return InkDocument(title = title.trim().ifBlank { "Untitled" }, kind = kind, pages = listOf(page))
+    }
+
+    /** True when switching [document] to [kind] should first ask whether to split its pages. */
+    fun asksToSplit(document: InkDocument, kind: DocumentKind): Boolean =
+        document.kind == DocumentKind.NOTEBOOK && kind.isPicture && document.pages.size > 1
+
+    /**
+     * [document] as [kind]. With [split], each page after the first becomes its own file of that kind
+     * (named by [pageTitle] from the page's 1-based number), in the same folder; the original keeps the
+     * first page. Without it every page stays in the file: a picture shows its first page, and switching
+     * back to a notebook brings the rest back. The first result is always the original file.
+     */
+    fun switch(document: InkDocument, kind: DocumentKind, split: Boolean, now: Long, pageTitle: (Int) -> String): List<InkDocument> {
+        if (document.kind == kind) return listOf(document)
+        if (!split || !asksToSplit(document, kind)) return listOf(document.copy(kind = kind, updatedAt = now))
+        val original = document.copy(kind = kind, pages = listOf(document.pages.first()), updatedAt = now)
+        val rest = document.pages.drop(1).mapIndexed { index, page ->
+            InkDocument(title = pageTitle(index + 2), folderId = document.folderId, tags = document.tags, kind = kind,
+                pages = listOf(page), createdAt = now, updatedAt = now)
+        }
+        return listOf(original) + rest
+    }
+
+    private const val PIXEL_DPI = 72f
+    private const val CANVAS_DPI = 300f
+}

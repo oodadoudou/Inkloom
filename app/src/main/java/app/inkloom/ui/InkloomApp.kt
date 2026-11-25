@@ -907,6 +907,15 @@ fun InkloomApp(initialIntent: Intent?) {
                     android.util.Log.e("Inkloom", "Could not create notebook", it)
                 }.isSuccess
             },
+            onNewPicture = { title, kind, width, height, paperColor ->
+                runCatching {
+                    viewModel.createPicture(title, kind, width, height, paperColor)
+                    destination = AppDestination.EDITOR
+                }.onFailure {
+                    android.util.Log.e("Inkloom", "Could not create picture", it)
+                }.isSuccess
+            },
+            onChangeKind = { id, kind, split -> viewModel.changeKind(id, kind, split) },
             onPrepareImagePaper = { uri, name -> viewModel.assets.prepareImagePaper(uri, name) },
             onSaveImagePaper = viewModel::saveImagePaperTemplate,
             onImportCover = viewModel::importNotebookCover,

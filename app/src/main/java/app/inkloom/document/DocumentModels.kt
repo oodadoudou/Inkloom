@@ -23,7 +23,20 @@ data class InkDocument(
     val trashedAt: Long? = null,
     val folderTrashBatchId: String? = null,
     val pages: List<InkPage> = listOf(InkPage()),
+    /** What the file opens as; older files, written before types existed, are notebooks. */
+    val kind: DocumentKind = DocumentKind.NOTEBOOK,
 )
+
+/**
+ * The three file types. A notebook has pages; a canvas is one picture with every drawing feature;
+ * a pixel file is one picture drawn in whole pixels. Canvas and pixel files have no notebook features.
+ */
+@Serializable
+enum class DocumentKind {
+    NOTEBOOK, CANVAS, PIXEL;
+
+    val isPicture: Boolean get() = this != NOTEBOOK
+}
 
 @Serializable
 enum class CoverStyle {

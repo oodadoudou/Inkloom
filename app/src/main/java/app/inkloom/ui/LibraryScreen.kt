@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?) -> Boolean, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit) {
+internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long) -> Boolean, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit) {
     val folderContext=LocalContext.current
     val activeFolders=remember(folders){folders.filter{it.trashedAt==null}}
     var compactFoldersOpen by remember{mutableStateOf(false)}
@@ -115,6 +115,10 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
     var customNoteTemplateOpen by remember { mutableStateOf(false) }
     var customNoteTemplatesSelected by remember { mutableStateOf(false) }
     var newNoteTemplateId by remember { mutableStateOf(PageTemplateCatalog.blank.id) }
+    var newKind by remember { mutableStateOf(app.inkloom.document.DocumentKind.NOTEBOOK) }
+    var newSizeKey by remember { mutableStateOf("a4") }
+    var newWidth by remember { mutableStateOf("") }
+    var newHeight by remember { mutableStateOf("") }
     var newNotePaperColor by remember { mutableLongStateOf(PaperColorCatalog.WHITE) }
     val imagePaperImporter = if (newNoteOpen) rememberImagePaperImporter(onPrepareImagePaper, onSaveImagePaper) { saved ->
         newNoteTemplateId = saved.id
@@ -282,7 +286,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             if (visible.isEmpty()) LibraryEmptyState(libraryEmptyReason(filter, folderId != null, search.isNotBlank()), search)
             else when (layout) {
                 LibraryLayout.LIST -> LazyColumn(state = noteListState, modifier = Modifier.semantics { contentDescription = "Notebook list" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(visible, key = { it.id }) { NotebookCard(it, Modifier.libraryDocumentDrag(it).fillMaxWidth().height(104.dp), { note -> if (managingNotes) selectedNoteIds = if (note.id in selectedNoteIds) selectedNoteIds - note.id else selectedNoteIds + note.id else onOpen(note) }, onFavorite, onArchive, onTags, onTrash, onRestore, onDelete, onRename, onDuplicate, onNotebookOutput, activeFolders, onMoveToFolder, selectionMode = managingNotes, selected = it.id in selectedNoteIds, row = true, onEditCover = { document ->
+                    items(visible, key = { it.id }) { NotebookCard(it, Modifier.libraryDocumentDrag(it).fillMaxWidth().height(104.dp), { note -> if (managingNotes) selectedNoteIds = if (note.id in selectedNoteIds) selectedNoteIds - note.id else selectedNoteIds + note.id else onOpen(note) }, onFavorite, onArchive, onTags, onTrash, onRestore, onDelete, onRename, onDuplicate, onNotebookOutput, activeFolders, onMoveToFolder, selectionMode = managingNotes, selected = it.id in selectedNoteIds, row = true, onChangeKind = onChangeKind, onEditCover = { document ->
                         editingCoverDocumentId = document.id
                         editingCoverStyle = document.coverStyle
                         editingCoverId = pageTemplates.customCovers.firstOrNull { it.assetPath == document.coverImagePath }?.id
@@ -297,7 +301,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.COMPACT_GRID) 10.dp else 16.dp),
                 ) {
                     items(visible, key = { it.id }) {
-                        NotebookCard(it, Modifier.libraryDocumentDrag(it).height(if (layout == LibraryLayout.COMPACT_GRID) 210.dp else 250.dp), { note -> if (managingNotes) selectedNoteIds = if (note.id in selectedNoteIds) selectedNoteIds - note.id else selectedNoteIds + note.id else onOpen(note) }, onFavorite, onArchive, onTags, onTrash, onRestore, onDelete, onRename, onDuplicate, onNotebookOutput, activeFolders, onMoveToFolder, selectionMode = managingNotes, selected = it.id in selectedNoteIds, compact = layout == LibraryLayout.COMPACT_GRID, onEditCover = { document ->
+                        NotebookCard(it, Modifier.libraryDocumentDrag(it).height(if (layout == LibraryLayout.COMPACT_GRID) 210.dp else 250.dp), { note -> if (managingNotes) selectedNoteIds = if (note.id in selectedNoteIds) selectedNoteIds - note.id else selectedNoteIds + note.id else onOpen(note) }, onFavorite, onArchive, onTags, onTrash, onRestore, onDelete, onRename, onDuplicate, onNotebookOutput, activeFolders, onMoveToFolder, selectionMode = managingNotes, selected = it.id in selectedNoteIds, compact = layout == LibraryLayout.COMPACT_GRID, onChangeKind = onChangeKind, onEditCover = { document ->
                             editingCoverDocumentId = document.id
                             editingCoverStyle = document.coverStyle
                             editingCoverId = pageTemplates.customCovers.firstOrNull { it.assetPath == document.coverImagePath }?.id
@@ -358,22 +362,39 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
         LaunchedEffect(Unit) { finishName() }
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
         StudioDialogFrame(Modifier.width(StudioDialogDefaults.width(wide = true)).heightIn(max = StudioDialogDefaults.maxHeight()),
-            title = { Text(tr("Create notebook", "新建笔记本")) },
+            title = { Text(tr("New", "新建")) },
             footer = {
                 TextButton(onClick = { finishName(); newNoteOpen = false }) { Text(tr("Cancel", "取消")) }
                 Spacer(Modifier.width(4.dp))
-                TextButton(enabled = !coverImporting, onClick = {
+                val pictureSize = pictureSize(newKind, newSizeKey, newWidth, newHeight)
+                TextButton(enabled = !coverImporting && (!newKind.isPicture || pictureSize != null), onClick = {
                     finishName()
-                    if (onNewNote(newNoteTitle, newNoteCover, newNoteTemplateId, newNotePaperColor, newNoteCoverId)) newNoteOpen = false
-                    else newNoteCreateFailed = true
+                    val created = if (newKind.isPicture) pictureSize?.let { (w, h) -> onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor) } == true
+                        else onNewNote(newNoteTitle, newNoteCover, newNoteTemplateId, newNotePaperColor, newNoteCoverId)
+                    if (created) newNoteOpen = false else newNoteCreateFailed = true
                 }) { Text(tr("Create", "创建")) }
             }) {
         Column(Modifier.focusRequester(creationFocus).focusable(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val kinds = app.inkloom.document.DocumentKind.entries
+                val untitled = kinds.associateWith { kind -> when (kind) {
+                    app.inkloom.document.DocumentKind.NOTEBOOK -> untitledNoteLabel
+                    app.inkloom.document.DocumentKind.CANVAS -> tr("Untitled Canvas", "未命名画布")
+                    app.inkloom.document.DocumentKind.PIXEL -> tr("Untitled Pixel Art", "未命名像素画")
+                } }
+                StudioSegmented(kinds.map { documentKindLabel(it) }, kinds.indexOf(newKind), { index ->
+                    finishName()
+                    if (newNoteTitle == untitled[newKind]) newNoteTitle = untitled.getValue(kinds[index])
+                    newKind = kinds[index]
+                    newSizeKey = if (newKind == app.inkloom.document.DocumentKind.PIXEL) "64" else "a4"
+                    newNoteCreateFailed = false
+                }, Modifier.fillMaxWidth())
                 StudioOutlinedTextField(newNoteTitle, { newNoteTitle = it.take(120); newNoteCreateFailed = false }, label = { Text(tr("Title", "标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finishName() }))
-                NotebookCoverPicker(newNoteTitle, pageTemplates.customCovers, newNoteCover, newNoteCoverId, coverImporting, LocalUiLanguage.current,
+                if (newKind.isPicture) PictureCreateFields(newKind, newSizeKey, { finishName(); newSizeKey = it }, newWidth, { newWidth = it },
+                    newHeight, { newHeight = it }, newNotePaperColor, { newNotePaperColor = it })
+                if (!newKind.isPicture) NotebookCoverPicker(newNoteTitle, pageTemplates.customCovers, newNoteCover, newNoteCoverId, coverImporting, LocalUiLanguage.current,
                     onSelect = { style, id -> finishName(); newNoteCover = style; newNoteCoverId = id },
                     onImport = { finishName(); coverImportTargetId = null; coverPicker.launch(arrayOf("image/*")) },
                     onBrowse = finishName,
@@ -382,6 +403,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         if (newNoteCoverId == id) { newNoteCoverId = null; newNoteCover = CoverStyle.MINIMAL }
                     })
                 if (coverImportError) Text(tr("Could not import this cover image", "无法导入此封面图片"), color = Ink, fontSize = 12.sp)
+                if (!newKind.isPicture) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Page template", "页面模板"), Modifier.weight(1f), color = MutedInk, fontSize = 12.sp)
                     TextButton(onClick = { finishName(); customNoteTemplateOpen = true }) { Text(tr("Custom paper", "自定义纸张")) }
@@ -439,9 +461,11 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         }
                     }
                 }
+                }
 
             }
-            if (newNoteCreateFailed) Text(tr("Could not create this notebook. Check the selected cover and try again.", "无法创建笔记，请检查所选封面后重试。"), style = MaterialTheme.typography.bodySmall)
+            if (newNoteCreateFailed) Text(if (newKind.isPicture) tr("Could not create this picture.", "无法创建此图片。")
+                else tr("Could not create this notebook. Check the selected cover and try again.", "无法创建笔记，请检查所选封面后重试。"), style = MaterialTheme.typography.bodySmall)
         }
         }
         }
@@ -642,8 +666,9 @@ private fun BrandMark() {
 }
 
 @Composable
-private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (InkDocument) -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onOutput: (InkDocument, NotebookOutput) -> Unit, folders: List<InkFolder>, onMoveToFolder: (String, String?) -> Unit, selectionMode: Boolean = false, selected: Boolean = false, row: Boolean = false, compact: Boolean = false, onEditCover: (InkDocument) -> Unit) {
+private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (InkDocument) -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onOutput: (InkDocument, NotebookOutput) -> Unit, folders: List<InkFolder>, onMoveToFolder: (String, String?) -> Unit, selectionMode: Boolean = false, selected: Boolean = false, row: Boolean = false, compact: Boolean = false, onEditCover: (InkDocument) -> Unit, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit = { _, _, _ -> }) {
     var menu by remember { mutableStateOf(false) }
+    var kindOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var tagsOpen by remember { mutableStateOf(false) }
     var title by remember(document.title) { mutableStateOf(document.title) }
@@ -666,13 +691,14 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (document.trashedAt == null) {
                     StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameOpen = true })
-                    StudioMenuItem(text = { Text(tr("Change cover", "更换封面")) }, onClick = { menu = false; onEditCover(document) })
+                    StudioMenuItem(text = { Text(tr("Type…", "类型…")) }, onClick = { menu = false; kindOpen = true })
+                    if (!document.kind.isPicture) StudioMenuItem(text = { Text(tr("Change cover", "更换封面")) }, onClick = { menu = false; onEditCover(document) })
                     StudioMenuItem(text = { Text(tr("Edit tags", "编辑标签")) }, onClick = { menu = false; tagsOpen = true })
                     StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(document.id) })
                     StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = { menu = false; onOutput(document, NotebookOutput.SHARE_PDF) })
                     StudioMenuItem(text = { Text(tr("Export PDF…", "导出 PDF…")) }, onClick = { menu = false; onOutput(document, NotebookOutput.EXPORT_PDF) })
                     StudioMenuItem(text = { Text(tr("Export Inkloom package…", "导出 Inkloom 文件…")) }, onClick = { menu = false; onOutput(document, NotebookOutput.EXPORT_PACKAGE) })
-                    StudioMenuItem(text = { Text(tr("3D book preview", "3D 书本预览")) }, onClick = { menu = false; onOutput(document, NotebookOutput.BOOK_PREVIEW) })
+                    if (!document.kind.isPicture) StudioMenuItem(text = { Text(tr("3D book preview", "3D 书本预览")) }, onClick = { menu = false; onOutput(document, NotebookOutput.BOOK_PREVIEW) })
                     folders.forEach { folder -> StudioMenuItem(text = { Text("${tr("Move to", "移动到")} ${folder.name}") }, onClick = { menu = false; onMoveToFolder(document.id, folder.id) }) }
                     if (document.folderId != null) StudioMenuItem(text = { Text(tr("Remove from folder", "移出文件夹")) }, onClick = { menu = false; onMoveToFolder(document.id, null) })
                     StudioMenuItem(text = { Text(if (document.favorite) tr("Remove favorite", "取消收藏") else tr("Favorite", "收藏")) }, onClick = { menu = false; onFavorite(document.id) })
@@ -696,7 +722,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
                     if (document.favorite) Icon(Icons.Default.Star, null, tint = Ink, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     if (pdf) Surface(Modifier.padding(start = 8.dp), shape = RoundedCornerShape(4.dp), color = Workspace) { Text("PDF", Modifier.padding(6.dp, 2.dp), fontSize = 10.sp) }
                 }
-                Spacer(Modifier.height(4.dp)); Text(pageCount(document.pages.size), color = MutedInk, fontSize = 12.sp)
+                Spacer(Modifier.height(4.dp)); Text(documentSizeLabel(document), color = MutedInk, fontSize = 12.sp)
                 if (document.tags.isNotEmpty()) Text(document.tags.take(3).joinToString("  ") { "#$it" }, color = MutedInk, fontSize = 11.sp, maxLines = 1)
             }
             Actions(Modifier, overlay = false)
@@ -710,10 +736,11 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
         // Every card reserves the same title height so neighbouring covers line up.
         Column(Modifier.padding(if (compact) 10.dp else 14.dp)) {
             Row { Text(document.title, fontSize = if (compact) 15.sp else 17.sp, maxLines = if (compact) 1 else 2, minLines = if (compact) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); if (document.favorite) Icon(Icons.Default.Star, null, tint = Ink, modifier = Modifier.size(18.dp)) }
-            Spacer(Modifier.height(if (compact) 4.dp else 6.dp)); Text(pageCount(document.pages.size), color = MutedInk, fontSize = 11.sp)
+            Spacer(Modifier.height(if (compact) 4.dp else 6.dp)); Text(documentSizeLabel(document), color = MutedInk, fontSize = 11.sp)
             if (document.tags.isNotEmpty()) Text(document.tags.take(3).joinToString("  ") { "#$it" }, color = MutedInk, fontSize = 10.sp, maxLines = 1)
         }
     }
+    if (kindOpen) DocumentKindDialog(document, { kindOpen = false }) { kind, split -> onChangeKind(document.id, kind, split) }
     if (renameOpen) StudioDialog(onDismissRequest = { renameOpen = false }, title = { Text(tr("Rename note", "重命名笔记")) }, text = { StudioOutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true) }, confirmButton = { TextButton(onClick = { onRename(document.id, title); renameOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { renameOpen = false }) { Text(tr("Cancel", "取消")) } })
     if (tagsOpen) StudioDialog(onDismissRequest = { tagsOpen = false }, title = { Text(tr("Note tags", "笔记标签")) }, text = { StudioOutlinedTextField(value = tags, onValueChange = { tags = it }, supportingText = { Text(tr("Separate tags with commas", "使用逗号分隔标签")) }) }, confirmButton = { TextButton(onClick = { onTags(document.id, tags.split(',', '，')); tagsOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { tagsOpen = false }) { Text(tr("Cancel", "取消")) } })
 }

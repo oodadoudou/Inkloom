@@ -100,7 +100,7 @@ class InkloomPinchThenWriteTest {
         val store = FileDocumentStore(context.filesDir)
         val documentIdsBeforeCreate = store.list().mapTo(mutableSetOf()) { it.id }
         composeRule.onNodeWithText("New Note").performClick()
-        composeRule.onNodeWithText("Create notebook").assertIsDisplayed()
+        composeRule.onNodeWithText("Notebook").assertIsDisplayed()
         composeRule.onNodeWithText("Create").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(10_000) { findInkCanvasView() != null }

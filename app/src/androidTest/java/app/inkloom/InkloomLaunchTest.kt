@@ -159,7 +159,7 @@ class InkloomLaunchTest {
 
     private fun createNotebookAndOpenEditor() {
         composeRule.onNodeWithText("New Note").performClick()
-        composeRule.onNodeWithText("Create notebook").assertIsDisplayed()
+        composeRule.onNodeWithText("Notebook").assertIsDisplayed()
         composeRule.onNodeWithText("Create").performClick()
     }
 

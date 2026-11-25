@@ -166,7 +166,7 @@ class NotebookCreationWindowTest {
             nativeNode { it.contentDescription?.toString() == "Show roots" }
             instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); compose.waitForIdle()
             assertTrue(templates.load().customCovers.isEmpty()); assertTrue(created().isEmpty())
-            assertTrue(hasText("Create notebook"))
+            assertTrue(hasText("Notebook"))
             tap("Import cover image")
             nativeNode { it.contentDescription?.toString() == "Show roots" && clickNative(it) }
             nativeNode { it.text?.toString() == "Downloads" && it.isVisibleToUser && clickNative(it) }
@@ -333,7 +333,7 @@ class NotebookCreationWindowTest {
             selectImage()
             assertTrue(templates.load().customTemplates.isEmpty())
             notebookTap("Cancel")
-            compose.waitUntil(5_000) { hasText("Create notebook") }
+            compose.waitUntil(5_000) { hasText("Notebook") }
             assertTrue(templates.load().customTemplates.isEmpty())
             selectImage(); fill("Width (px)", "128"); tap("Save template")
             compose.waitUntil(5_000) { templates.load().customTemplates.size == 1 }

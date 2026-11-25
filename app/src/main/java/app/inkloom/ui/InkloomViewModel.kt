@@ -407,6 +407,32 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         scheduleAssetGarbageCollection()
         return true
     }
+    /** A new canvas or pixel file, opened at once. */
+    fun createPicture(title: String, kind: app.inkloom.document.DocumentKind, width: Int, height: Int, paperColorArgb: Long): InkDocument {
+        val document = app.inkloom.document.DocumentKinds.picture(title, kind, width, height, paperColorArgb)
+        store.save(document)
+        refresh()
+        select(document.id)
+        return document
+    }
+
+    /**
+     * Switches a file to [kind]; it opens that way next time. With [split], a notebook's pages after the
+     * first become files of their own, named after it with the page number; they are saved before the original drops them.
+     */
+    fun changeKind(documentId: String, kind: app.inkloom.document.DocumentKind, split: Boolean): Boolean {
+        val changed = store.exclusive {
+            val document = store.get(documentId) ?: return@exclusive false
+            val results = app.inkloom.document.DocumentKinds.switch(document, kind, split, System.currentTimeMillis()) { number -> "${document.title} $number" }
+            if (results.single { it.id == documentId } == document) return@exclusive false
+            results.drop(1).forEach(store::save)
+            store.save(results.first())
+            true
+        }
+        if (changed) refresh()
+        return changed
+    }
+
     fun duplicateDocument(documentId: String) {
         val source = store.get(documentId) ?: return
         val pageIds = source.pages.associate { it.id to java.util.UUID.randomUUID().toString() }
