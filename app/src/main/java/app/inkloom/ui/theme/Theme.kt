@@ -21,6 +21,16 @@ val Workspace get() = tone(selectedGrayTheme.value.workspace)
 val Ink get() = tone(selectedGrayTheme.value.text)
 val MutedInk get() = tone(selectedGrayTheme.value.muted)
 val OutlineSoft get() = tone(selectedGrayTheme.value.divider)
+/** Bars and raised chrome. */
+val Chrome get() = tone(selectedGrayTheme.value.raised)
+/** Input fields and value-bar tracks. */
+val Field get() = tone(selectedGrayTheme.value.field)
+/** The filled part of a value bar. */
+val FillBar get() = tone(selectedGrayTheme.value.fill)
+/** The one accent: selection and drop targets only. */
+val Accent get() = tone(selectedGrayTheme.value.accent)
+/** True for the Paper scheme. */
+val LightInterface get() = selectedGrayTheme.value.light
 
 private fun colors(theme: app.inkloom.settings.UiGrayTheme): androidx.compose.material3.ColorScheme {
     fun gray(value: Int) = Color(theme.argb(value))
@@ -31,6 +41,7 @@ private fun colors(theme: app.inkloom.settings.UiGrayTheme): androidx.compose.ma
     val selected = gray(theme.selected)
     val muted = gray(theme.muted)
     val outline = gray(theme.divider)
+    // Every role is set below, so the dark builder serves the Paper scheme as well.
     return darkColorScheme(
         primary = text, onPrimary = workspace,
         primaryContainer = selected, onPrimaryContainer = text,
@@ -97,7 +108,7 @@ fun InkloomTheme(content: @Composable () -> Unit) {
             activity.window.statusBarColor = theme.argb(theme.workspace)
             activity.window.navigationBarColor = theme.argb(theme.workspace)
             androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
-                isAppearanceLightStatusBars = theme == app.inkloom.settings.UiGrayTheme.LIGHT
+                isAppearanceLightStatusBars = theme.light
                 isAppearanceLightNavigationBars = isAppearanceLightStatusBars
             }
         }

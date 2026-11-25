@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = gray.argb(gray.workspace)
         window.navigationBarColor = window.statusBarColor
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = gray == app.inkloom.settings.UiGrayTheme.LIGHT
+            isAppearanceLightStatusBars = gray.light
             isAppearanceLightNavigationBars = isAppearanceLightStatusBars
         }
         setContent {

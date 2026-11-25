@@ -24,14 +24,16 @@ class AppSettingsBackupCodecTest {
         assertEquals(app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC, restored.selectionInterpolation)
     }
 
-    @Test fun `gray theme round trips and old backups use the lighter default`() {
+    @Test fun `interface scheme round trips and old backups use the default`() {
         for (gray in UiGrayTheme.entries) {
             val restored = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(AppSettings(uiGrayTheme = gray))).getOrThrow()
             assertEquals(gray, restored.settings.uiGrayTheme)
         }
         val old = """{"format":"inkloom-app-settings","version":1,"settings":{}}""".encodeToByteArray()
-        assertEquals(UiGrayTheme.MEDIUM, AppSettingsBackupCodec.decode(old).getOrThrow().settings.uiGrayTheme)
+        assertEquals(UiGrayTheme.DEFAULT, AppSettingsBackupCodec.decode(old).getOrThrow().settings.uiGrayTheme)
         assertEquals(UiGrayTheme.DEFAULT, UiGrayTheme.decode("future-theme"))
+        assertEquals("earlier soft gray reads as medium", UiGrayTheme.MEDIUM, UiGrayTheme.decode("SOFT"))
+        assertEquals("earlier light gray reads as paper", UiGrayTheme.PAPER, UiGrayTheme.decode("LIGHT"))
     }
 
     @Test fun `procreate gesture controls round trip and old backups turn them on`() {

@@ -39,7 +39,7 @@ class GrayThemeWindowTest {
         val model = androidx.lifecycle.ViewModelProvider(compose.activity)[InkloomViewModel::class.java]
         val before = requireNotNull(model.currentPage())
         val activity = compose.activity
-        assertEquals(UiGrayTheme.MEDIUM, AppSettingsStore(context).load().uiGrayTheme)
+        assertEquals(UiGrayTheme.DEFAULT, AppSettingsStore(context).load().uiGrayTheme)
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("General").performClick()
         for (gray in UiGrayTheme.entries) {
@@ -58,8 +58,8 @@ class GrayThemeWindowTest {
         compose.onNodeWithText("Done").performClick()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        assertEquals(UiGrayTheme.LIGHT, AppSettingsStore(context).load().uiGrayTheme)
-        assertEquals(UiGrayTheme.LIGHT.argb(UiGrayTheme.LIGHT.workspace), (compose.activity.window.decorView.background as android.graphics.drawable.ColorDrawable).color)
+        assertEquals(UiGrayTheme.entries.last(), AppSettingsStore(context).load().uiGrayTheme)
+        assertEquals(UiGrayTheme.entries.last().let { it.argb(it.workspace) }, (compose.activity.window.decorView.background as android.graphics.drawable.ColorDrawable).color)
         assertEquals(before, androidx.lifecycle.ViewModelProvider(compose.activity)[InkloomViewModel::class.java].currentPage())
     }
 }

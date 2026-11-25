@@ -97,14 +97,13 @@ internal fun SettingsDialog(
                 key(settingsTab) {
                 LazyColumn(Modifier.heightIn(max = 560.dp).semantics { contentDescription = "Settings content" }, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 12.dp)) {
                 if (settingsTab == 0) {
-                item { Text(tr("Interface gray", "界面灰度"), color = MutedInk, fontSize = 12.sp) }
+                item { Text(tr("Interface", "界面配色"), color = MutedInk, fontSize = 12.sp) }
                 item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     app.inkloom.settings.UiGrayTheme.entries.forEach { gray ->
                         val label = when (gray) {
-                            app.inkloom.settings.UiGrayTheme.DARK -> tr("Dark", "深灰")
-                            app.inkloom.settings.UiGrayTheme.MEDIUM -> tr("Medium", "中灰")
-                            app.inkloom.settings.UiGrayTheme.SOFT -> tr("Soft", "柔灰")
-                            app.inkloom.settings.UiGrayTheme.LIGHT -> tr("Light", "浅灰")
+                            app.inkloom.settings.UiGrayTheme.PAPER -> tr("Paper", "纸张")
+                            app.inkloom.settings.UiGrayTheme.DARK -> tr("Dark gray", "深灰")
+                            app.inkloom.settings.UiGrayTheme.MEDIUM -> tr("Medium gray", "中灰")
                         }
                         StudioFilterChip(selected = settings.uiGrayTheme == gray,
                             onClick = { onChange(settings.copy(uiGrayTheme = gray)) },
