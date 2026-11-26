@@ -44,6 +44,8 @@ class PixelPencil(
     val seed: Long = 0L,
     /** Tile mode: pixels past one edge land at the opposite one. */
     val wrap: Boolean = false,
+    /** Linked tiles: where else each painted pixel goes (the same spot in identical tiles). */
+    val instances: ((Int, Int) -> List<Pair<Int, Int>>)? = null,
 )
 
 /**
@@ -169,6 +171,12 @@ class PixelPaintOp(
                     val cell = (y.toLong() shl 32) or x.toLong()
                     into += cell
                     patternColors?.let { stampColors[cell] = it[k] }
+                    pencil.instances?.invoke(x, y)?.forEach { (ix, iy) ->
+                        if (pencil.mask?.get(iy * width + ix) == false) return@forEach
+                        val linked = (iy.toLong() shl 32) or ix.toLong()
+                        into += linked
+                        patternColors?.let { stampColors[linked] = it[k] }
+                    }
                 }
             }
         }

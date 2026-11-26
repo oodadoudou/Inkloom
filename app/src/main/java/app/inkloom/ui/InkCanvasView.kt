@@ -962,6 +962,8 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field == value) return; field = value; rasterTileRenderer.nearestNeighbor = value; invalidate() }
     /** Pixel strokes wrap around the page edges. */
     internal var pixelWrap: Boolean = false
+    /** Strokes paint every tile identical to the one being drawn in, on the guide grid's tiles. */
+    internal var pixelLinkedTiles: Boolean = false
     internal var pixelGuideGrid: app.inkloom.pixel.PixelGuideGrid = app.inkloom.pixel.PixelGuideGrid.NONE
         set(value) { if (field == value) return; field = value; invalidate() }
     private val pixelGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -6712,6 +6714,9 @@ class InkCanvasView(context: Context) : View(context) {
             }
             val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
                 erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1, wrap = pixelWrap,
+                instances = pixelGuideGrid.takeIf { pixelLinkedTiles && it.size > 0 && !it.iso }?.let { grid ->
+                    app.inkloom.pixel.TileMaps.Links(app.inkloom.pixel.PixelSurfaces.straight(surface.snapshot()), surface.logicalWidth, surface.logicalHeight, grid.size)::instances
+                },
                 mirror = symmetryGuide.normalized().let { guide ->
                     app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight)
                 })

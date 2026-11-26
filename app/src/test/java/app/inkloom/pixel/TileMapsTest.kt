@@ -39,4 +39,24 @@ class TileMapsTest {
         val json = TileMaps.tmj(map, "t.png", 2, 2)
         assertTrue(json, json.contains((0x80000001L).toString()))
     }
+
+    @Test fun linkedTilesRepeatAStrokeInEveryIdenticalTile() {
+        // Three 2 × 2 tiles across: two identical, one different.
+        val pixels = intArrayOf(r, 0, r, 0, b, 0,
+                                0, 0, 0, 0, 0, 0)
+        val links = TileMaps.Links(pixels, 6, 2, 2)
+        assertEquals(listOf(3 to 1), links.instances(1, 1))
+        assertEquals("a tile with no twin paints alone", emptyList<Pair<Int, Int>>(), links.instances(5, 1))
+        val surface = app.inkloom.engine.v5.surface.PixelTileSurface(6, 2)
+        val pencil = PixelPencil(b, 1, PixelShape.SQUARE, instances = links::instances)
+        val paint = PixelPaintOp(surface, pencil).begin(app.inkloom.engine.v5.raster.PaintOpContext(1L, surface.revision, "t"))
+        val session = app.inkloom.engine.v5.stroke.DirectStrokeSession(1L, 1f)
+        fun sample(i: Long, phase: app.inkloom.engine.v5.input.InputPhase) = app.inkloom.engine.v5.input.InputSample(i, phase,
+            app.inkloom.engine.v5.input.InputTool.STYLUS, app.inkloom.engine.v5.coordinates.DocumentPoint(1.5f, 1.5f), i, i, 1f, 0f, 0f)
+        paint.apply(session.begin(sample(0, app.inkloom.engine.v5.input.InputPhase.DOWN)))
+        paint.finish(session.finish(sample(1, app.inkloom.engine.v5.input.InputPhase.UP)))
+        (paint as app.inkloom.engine.v5.raster.PublishablePaintOpSession).publish().record.close()
+        assertEquals(b, surface.pixelAt(1, 1)); assertEquals("its twin too", b, surface.pixelAt(3, 1))
+        assertEquals(0, surface.pixelAt(5, 1) ushr 24)
+    }
 }

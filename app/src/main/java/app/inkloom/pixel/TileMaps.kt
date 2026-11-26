@@ -71,6 +71,36 @@ object TileMaps {
             """"layers":[$layers],"tilesets":[$tileset]}"""
     }
 
+    /**
+     * Linked tiles: for a pixel at (x, y), the same spot in every other [size]-pixel tile that was
+     * identical to its tile in [pixels] (empty tiles never count as copies). Painting through it
+     * keeps repeated tiles the same.
+     */
+    class Links(pixels: IntArray, private val width: Int, private val height: Int, private val size: Int) {
+        private val columns = (width + size - 1) / size
+        private val groups: kotlin.collections.Map<Int, List<Int>>
+
+        init {
+            val rows = (height + size - 1) / size
+            val byContent = HashMap<String, MutableList<Int>>()
+            for (row in 0 until rows) for (column in 0 until columns) {
+                val tile = cut(pixels, width, height, column * size, row * size, size)
+                if (tile.all { it ushr 24 == 0 }) continue
+                byContent.getOrPut(tile.joinToString(",")) { mutableListOf() } += row * columns + column
+            }
+            groups = byContent.values.filter { it.size > 1 }.flatMap { group -> group.map { it to group } }.toMap()
+        }
+
+        fun instances(x: Int, y: Int): List<Pair<Int, Int>> {
+            val own = (y / size) * columns + x / size
+            val group = groups[own] ?: return emptyList()
+            return group.filter { it != own }.mapNotNull { other ->
+                val ox = (other % columns) * size + x % size; val oy = (other / columns) * size + y % size
+                (ox to oy).takeIf { ox < width && oy < height }
+            }
+        }
+    }
+
     private fun cut(pixels: IntArray, width: Int, height: Int, left: Int, top: Int, size: Int) = IntArray(size * size) { i ->
         val x = left + i % size; val y = top + i / size
         if (x < width && y < height) pixels[y * width + x] else 0

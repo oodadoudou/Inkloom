@@ -2241,6 +2241,13 @@ private fun EditorScreen(
                             trailingIcon = { Text(settings.pixelGuideGrid.label, fontSize = 12.sp, color = MutedInk) },
                             onClick = { onSettingsChange(settings.copy(pixelGuideGrid = settings.pixelGuideGrid.next)) },
                         )
+                        // On a tile grid: painting one tile paints its identical copies too.
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL && settings.pixelGuideGrid.size > 0 && !settings.pixelGuideGrid.iso) StudioMenuItem(
+                            text = { Text(tr("Linked tiles", "联动图块")) },
+                            leadingIcon = { Icon(InkloomIcons.Link, null) },
+                            trailingIcon = { if (settings.pixelLinkedTiles) Icon(InkloomIcons.Check, null) },
+                            onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelLinkedTiles = !settings.pixelLinkedTiles)) },
+                        )
                         // The pixel shape exports stretch to: square, wide (2:1), tall (1:2).
                         if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
                             text = { Text(tr("Pixel shape", "像素形状")) },
