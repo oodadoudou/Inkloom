@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -429,11 +431,13 @@ class DialogLayoutAuditTest {
             .copy(tipTexture = app.inkloom.brushpresetv5.TipTextureSettings(assetPaths = List(12) { file.path }))
         val workspace = BrushSourceWorkspace(InstrumentationRegistry.getInstrumentation().targetContext)
         try {
-            audit("来源编辑", "应用来源", "取消") {
+            audit("形状", "应用", "取消") {
                 BrushSourceEditor(preset, BrushSourceRole.SHAPE, workspace, UiLanguage.SIMPLIFIED_CHINESE, {}, {})
             }
-            open("12")
-            compose.onNodeWithText("● 12").assertIsDisplayed()
+            val last = compose.onNodeWithContentDescription("形状 12")
+            last.performScrollTo().assertIsDisplayed().performClick()
+            compose.waitForIdle()
+            last.assertIsSelected()
         } finally { workspace.close(); file.delete() }
     }
 

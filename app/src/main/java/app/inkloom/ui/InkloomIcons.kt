@@ -145,6 +145,10 @@ internal object InkloomIcons {
     val FlipVertical by lazy { icon("FlipVertical", "M3 12h18", "M6.5 9 17.5 4v5Z", "M6.5 15l11 5v-5Z") }
     val Rotate by lazy { icon("Rotate", "M19 12a7 7 0 1 1-2.1-5", "M19.5 4.5V8H16") }
     val Reset by lazy { icon("Reset", "M5 12a7 7 0 1 0 2.1-5", "M4.5 4.5V8H8") }
+    // Source image edits: invert tones, crop to the drawn content, blend edges so a texture repeats.
+    val Invert by lazy { icon("Invert", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 3.5v17", "M12 7.5l-4 4", "M12 12.5l-3.5 3.5") }
+    val Trim by lazy { icon("Trim", "M7 3.5V17h13.5", "M3.5 7H17v13.5") }
+    val Tile by lazy { icon("Tile", "M4 4h7v7H4Z", "M13 4h7v7h-7Z", "M4 13h7v7H4Z", "M13 13h7v7h-7Z", "M7.5 7.5h.01", "M16.5 16.5h.01") }
     val Merge by lazy { icon("Merge", "M7 4v4a5 5 0 0 0 5 5v7", "M17 4v4a5 5 0 0 1-5 5", "M9.5 17.5 12 20l2.5-2.5") }
     val Transform by lazy { icon("Transform", "M4 4h4v4H4Z", "M16 4h4v4h-4Z", "M4 16h4v4H4Z", "M16 16h4v4h-4Z", "M8 6h8", "M8 18h8", "M6 8v8", "M18 8v8") }
     val Expand by lazy { icon("Expand", "M14 4.5h5.5V10", "M10 19.5H4.5V14", "M19.5 4.5 14 10", "M4.5 19.5 10 14") }

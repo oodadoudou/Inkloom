@@ -24,8 +24,8 @@ internal class BrushSourceWorkspace(private val context:Context): AutoCloseable 
     @Synchronized private fun write(bitmap:Bitmap):String {
         check(!closed)
         val dir=File(context.filesDir,"brush-sources").apply { mkdirs() }
-        val bytes=java.io.ByteArrayOutputStream().use { out -> require(bitmap.compress(Bitmap.CompressFormat.PNG,100,out)); out.toByteArray() }
-        val file=File(dir,"source-${contentHash(bytes)}.png")
+        val bytes=pngBytes(bitmap)
+        val file=File(dir,fileName(bytes))
         if(!file.isFile) {
             val partial=File(dir,"${file.name}.${UUID.randomUUID()}.part")
             partial.writeBytes(bytes)
@@ -47,8 +47,7 @@ internal class BrushSourceWorkspace(private val context:Context): AutoCloseable 
     }
     /** A copy of a built-in original source, generated on the device. */
     fun builtIn(source:BuiltInBrushSource):String {
-        val image=BrushSourceImages.generate(source)
-        val bitmap=Bitmap.createBitmap(image.argb,image.width,image.height,Bitmap.Config.ARGB_8888)
+        val bitmap=builtInBitmap(source)
         return try { write(bitmap) } finally { bitmap.recycle() }
     }
     fun transform(path:String,operation:SourceImageOperation):String {
@@ -72,6 +71,23 @@ internal class BrushSourceWorkspace(private val context:Context): AutoCloseable 
         } finally { if(result!==bitmap) result?.recycle();bitmap.recycle() }
     }
     companion object {
+        private val builtInNames=java.util.concurrent.ConcurrentHashMap<BuiltInBrushSource,String>()
+        private fun builtInBitmap(source:BuiltInBrushSource):Bitmap {
+            val image=BrushSourceImages.generate(source)
+            return Bitmap.createBitmap(image.argb,image.width,image.height,Bitmap.Config.ARGB_8888)
+        }
+        private fun pngBytes(bitmap:Bitmap):ByteArray = java.io.ByteArrayOutputStream().use { out -> require(bitmap.compress(Bitmap.CompressFormat.PNG,100,out)); out.toByteArray() }
+        private fun fileName(bytes:ByteArray)="source-${contentHash(bytes)}.png"
+        /** The file name [builtIn] stores [source] under, without storing it; slow the first time, so call it off the main thread. */
+        fun builtInName(source:BuiltInBrushSource):String = builtInNames.getOrPut(source) {
+            val bitmap=builtInBitmap(source)
+            try { fileName(pngBytes(bitmap)) } finally { bitmap.recycle() }
+        }
+        /** The built-in original stored at [path], if it is one. */
+        fun builtInAt(path:String?,grain:Boolean):BuiltInBrushSource? {
+            val name=path?.let { File(it).name }?.takeIf { it.startsWith("source-") } ?: return null
+            return BuiltInBrushSource.entries.firstOrNull { it.grain==grain && builtInName(it)==name }
+        }
         fun contentHash(bytes:ByteArray):String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         fun paths(p:BrushPresetV5):List<String> = p.tipTexture?.let { it.assetPaths.ifEmpty { listOfNotNull(it.assetPath) } }.orEmpty()+listOfNotNull(p.textureGrain?.assetPath)+p.dual?.tipAssetPaths.orEmpty()+listOfNotNull(p.dual?.textureGrain?.assetPath)
         fun replace(p:BrushPresetV5,role:BrushSourceRole,path:String,index:Int=0):BrushPresetV5 {

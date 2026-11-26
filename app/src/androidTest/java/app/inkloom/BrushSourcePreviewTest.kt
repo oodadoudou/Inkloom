@@ -41,12 +41,12 @@ class BrushSourcePreviewTest {
             dual = DualBrushSettings(listOf(file.path + ".secondary"), textureGrain = TextureGrainSettings(file.path + ".grain")),
         )
         val shapes = brushSourceCards(preset, BrushOptionGroup.TIP, UiLanguage.SIMPLIFIED_CHINESE)
-        assertEquals(listOf("形状来源 1", "形状来源 2", "第二笔尖来源 1"), shapes.map { it.title })
+        assertEquals(listOf("形状 1", "形状 2", "第二笔尖"), shapes.map { it.title })
         assertEquals(listOf(file.path, file.path + ".second", file.path + ".secondary"), shapes.map {
             (it.source as BrushSourcePreview.Shape).request.path
         })
         val grains = brushSourceCards(preset, BrushOptionGroup.PAPER, UiLanguage.SIMPLIFIED_CHINESE)
-        assertTrue(grains.any { it.title == "颗粒来源" }); assertTrue(grains.any { it.title == "第二颗粒来源" })
+        assertTrue(grains.any { it.title == "颗粒" }); assertTrue(grains.any { it.title == "第二颗粒" })
     }
 
     @Test fun generatedGraphiteUsesItsRealSeedAndMissingResourcesStayExplicit() {
@@ -69,6 +69,25 @@ class BrushSourcePreviewTest {
             assertEquals(2f, bitmap.width.toFloat() / bitmap.height, 0f)
             assertTrue(bitmap.width <= 512 && bitmap.height <= 512)
         } finally { bitmap.recycle() }
+    }
+
+    @Test fun builtInThumbnailsReadAsTheStoredSourceAndAreFoundAgain() {
+        val workspace = app.inkloom.ui.BrushSourceWorkspace(InstrumentationRegistry.getInstrumentation().targetContext)
+        try {
+            for (source in listOf(BuiltInBrushSource.CANVAS, BuiltInBrushSource.SPLATTER)) {
+                val path = workspace.builtIn(source)
+                val stored = requireNotNull(if (source.grain) AndroidBrushTipMaskDecoder.decodeGrain(GrainMaskRequest(path))
+                    else AndroidBrushTipMaskDecoder.decode(BrushTipMaskRequest(path, 1f))).nativeLevel(0)
+                val preview = requireNotNull(BrushSourcePreview.BuiltIn(source).mask()).nativeLevel(0)
+                assertEquals(stored.width, preview.width)
+                val difference = stored.coverage.indices.maxOf { kotlin.math.abs((stored.coverage[it].toInt() and 255) - (preview.coverage[it].toInt() and 255)) }
+                assertTrue("$source preview differs by $difference", difference <= 2)
+                assertEquals(source, app.inkloom.ui.BrushSourceWorkspace.builtInAt(path, source.grain))
+                val thumbnail = requireNotNull(BrushSourcePreview.BuiltIn(source).render(64))
+                try { assertTrue("bounded thumbnail ${thumbnail.width}", thumbnail.width in 64..128) } finally { thumbnail.recycle() }
+            }
+            assertNull(app.inkloom.ui.BrushSourceWorkspace.builtInAt("/imported/tip.png", false))
+        } finally { workspace.close() }
     }
 
     private fun alpha(bitmap: Bitmap): IntArray = IntArray(bitmap.width * bitmap.height).also {

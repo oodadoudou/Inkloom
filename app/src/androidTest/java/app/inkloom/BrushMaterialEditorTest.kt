@@ -79,6 +79,25 @@ class BrushMaterialEditorTest {
             assertFalse("$id must alter production paint",normal.contentEquals(render(options.single {it.id==id}.apply(source,value))))
         }
     }
+    @Test fun picksFromTheSourcePickerReachProductionPaint() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val workspace = app.inkloom.ui.BrushSourceWorkspace(context)
+        try {
+            val source = preset(BrushFamily.PENCIL).copy(tipTexture = TipTextureSettings())
+            val normal = render(source)
+            val grained = app.inkloom.ui.BrushSourceWorkspace.replace(source, app.inkloom.ui.BrushSourceRole.GRAIN,
+                workspace.builtIn(BuiltInBrushSource.HALFTONE))
+            assertFalse("A built-in grain must alter pixels", normal.contentEquals(render(grained)))
+            val square = BrushSourceEdits.withGeneratedTip(source, ProceduralTipKind.SQUARE)
+            assertFalse("A generated tip must alter pixels", normal.contentEquals(render(square)))
+            val tips = app.inkloom.ui.BrushSourceWorkspace.replace(source, app.inkloom.ui.BrushSourceRole.SHAPE, workspace.builtIn(BuiltInBrushSource.SPLATTER))
+                .let { app.inkloom.ui.BrushSourceWorkspace.replace(it, app.inkloom.ui.BrushSourceRole.SHAPE, workspace.builtIn(BuiltInBrushSource.CHARCOAL), 1) }
+                .copy(stamp = StampSettings(tipOrder = TipOrder.REPEAT), spacing = SpacingSettings(value = .2f))
+            val reordered = BrushSourceEdits.moveTip(tips, secondary = false, from = 1, to = 0)
+            assertFalse("Reordered tips must alter pixels", render(tips).contentEquals(render(reordered)))
+        } finally { workspace.close() }
+    }
+
     private fun preset(family: BrushFamily) = BrushPresetV5(
         identity = PresetIdentity("material", "Material", family = family, renderBrushId = "material"),
         renderSeed = 73, tip = TipSettings(150f), deposition = DepositionSettings(),

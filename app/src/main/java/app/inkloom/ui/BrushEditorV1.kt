@@ -52,6 +52,7 @@ fun BrushEditorV1Dialog(
     val sources=remember(source.id) { BrushSourceWorkspace(context) }
     DisposableEffect(sources) { onDispose { sources.close() } }
     var sourceRole by remember { mutableStateOf<BrushSourceRole?>(null) }
+    var sourceIndex by remember { mutableIntStateOf(0) }
     fun saveInPlace(value:BrushPresetV5) { onSaveInPlace(value);sources.retain(value) }
     fun saveAs(value:BrushPresetV5) { onSaveAs(value);sources.retain(value) }
     var session by remember(source.id) { mutableStateOf(EditorWorkingCopy.start(source)) }
@@ -166,16 +167,12 @@ fun BrushEditorV1Dialog(
                                                 fontSize = 12.sp, color = MutedInk)
                                         }
                                     }
-                                    if (activePanel.first in setOf(BrushOptionGroup.TIP, BrushOptionGroup.PAPER, BrushOptionGroup.DUAL_SHAPE, BrushOptionGroup.DUAL_GRAIN)) {
-                                        item { BrushSourcePreviews(session.current, activePanel.first, language) }
-                                    }
-                                    if(activePanel.first == BrushOptionGroup.SOURCES) item {
-                                        if(session.current.identity.family == BrushFamily.AIRBRUSH) Text(tr("Airbrush image sources are not supported.","喷枪暂不支持图片来源。")) else Column {
-                                            TextButton(onClick={sourceRole=BrushSourceRole.SHAPE}) { Text(tr("Edit shape source","编辑笔尖来源")) }
-                                            TextButton(onClick={sourceRole=BrushSourceRole.GRAIN}) { Text(tr("Edit grain source","编辑颗粒来源")) }
-                                            TextButton(onClick={sourceRole=BrushSourceRole.SECONDARY_SHAPE}) { Text(tr("Edit secondary shape","编辑第二笔尖")) }
-                                            if(session.current.dual!=null) TextButton(onClick={sourceRole=BrushSourceRole.SECONDARY_GRAIN}) { Text(tr("Edit secondary grain","编辑第二颗粒")) }
-                                        }
+                                    if (activePanel.first in setOf(BrushOptionGroup.TIP, BrushOptionGroup.PAPER, BrushOptionGroup.DUAL_SHAPE, BrushOptionGroup.DUAL_GRAIN, BrushOptionGroup.SOURCES)) item {
+                                        if (session.current.identity.family == BrushFamily.AIRBRUSH && activePanel.first == BrushOptionGroup.SOURCES)
+                                            Text(tr("Airbrush image sources are not supported.", "喷枪暂不支持图片来源。"))
+                                        else BrushStudioSources(session.current, activePanel.first, language,
+                                            onOpen = { role, index -> sourceIndex = index; sourceRole = role },
+                                            onChange = { session = session.withValue(it) })
                                     }
                                     items(orderedOptions, key = { it.id }) { option ->
                                         BrushOptionRow(option, session.current, language) { session = session.withValue(it) }
@@ -197,7 +194,7 @@ fun BrushEditorV1Dialog(
         }
     }
     sourceRole?.let { role -> BrushSourceEditor(session.current,role,sources,language,
-        onDismiss={sourceRole=null},onApply={session=session.withValue(it);sourceRole=null}) }
+        onDismiss={sourceRole=null},onApply={session=session.withValue(it);sourceRole=null},initialIndex=sourceIndex) }
     if (saveAsOpen) StudioDialog(
         onDismissRequest = { saveAsOpen = false },
         title = { Text(tr("Save brush as", "笔刷另存为")) },

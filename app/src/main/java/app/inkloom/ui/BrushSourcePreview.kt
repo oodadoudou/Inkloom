@@ -1,29 +1,12 @@
 package app.inkloom.ui
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.inkloom.brushpresetv5.*
+import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.TextureSampling
 import app.inkloom.engine.v5.material.*
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Preview the actual shape/texture resource, independently from the full stroke drawing pad. */
 internal sealed interface BrushSourcePreview {
@@ -31,20 +14,33 @@ internal sealed interface BrushSourcePreview {
     data class Grain(val request: GrainMaskRequest) : BrushSourcePreview
     data class Procedural(val kind: ProceduralTipKind, val hardness: Float, val tooth: Float, val seed: Int) : BrushSourcePreview
     data class Paper(val settings: PaperGrainSettings, val seed: Int) : BrushSourcePreview
+    /** A built-in original before it is copied into the brush, read the way the brush will read it. */
+    data class BuiltIn(val source: BuiltInBrushSource) : BrushSourcePreview
 
-    fun render(): Bitmap? {
-        val mask = when (this) {
-            is Shape -> AndroidBrushTipMaskDecoder.decode(request)
-            is Grain -> AndroidBrushTipMaskDecoder.decodeGrain(request)
-            is Procedural -> BrushTipMask.procedural(kind, 96, seed, tooth, hardness)
-            is Paper -> {
-                val paper = DocumentPaperGrain(settings.scale, settings.density, settings.strength, seed)
-                BrushTipMask(128, 128, ByteArray(128 * 128) { index ->
-                    (paper.coverageAt(index % 128 + .5f, index / 128 + .5f, paper.strengthAt(0f)) * 255f + .5f).toInt().toByte()
-                })
-            }
-        } ?: return null
-        val level = mask.nativeLevel(mask.levelForOutput(256f, 256f))
+    /** The image file this preview reads, if any. */
+    val path: String? get() = when (this) {
+        is Shape -> request.path
+        is Grain -> request.path
+        else -> null
+    }
+
+    fun mask(): BrushTipMask? = when (this) {
+        is Shape -> AndroidBrushTipMaskDecoder.decode(request)
+        is Grain -> AndroidBrushTipMaskDecoder.decodeGrain(request)
+        is Procedural -> BrushTipMask.procedural(kind, 96, seed, tooth, hardness)
+        is Paper -> {
+            val paper = DocumentPaperGrain(settings.scale, settings.density, settings.strength, seed)
+            BrushTipMask(128, 128, ByteArray(128 * 128) { index ->
+                (paper.coverageAt(index % 128 + .5f, index / 128 + .5f, paper.strengthAt(0f)) * 255f + .5f).toInt().toByte()
+            })
+        }
+        is BuiltIn -> builtInMask(source)
+    }
+
+    /** White ink whose alpha is the coverage, at the smallest prefiltered level that still covers [side] pixels. */
+    fun render(side: Int = 256): Bitmap? {
+        val mask = mask() ?: return null
+        val level = mask.nativeLevel(mask.levelForOutput(side.toFloat(), side.toFloat()))
         val pixels = IntArray(level.coverage.size) { index ->
             ((level.coverage[index].toInt() and 255) shl 24) or 0x00ffffff
         }
@@ -52,65 +48,90 @@ internal sealed interface BrushSourcePreview {
     }
 }
 
+/** Coverage exactly as the brush decodes the stored copy: a tip's alpha with the default anti-aliasing, a grain's luminance. */
+private fun builtInMask(source: BuiltInBrushSource): BrushTipMask {
+    val image = BrushSourceImages.generate(source)
+    val coverage = ByteArray(image.argb.size) { index ->
+        val pixel = image.argb[index]
+        if (!source.grain) (CspAntiAlias.shapeCoverage((pixel ushr 24) / 255f, CspAntiAlias.MEDIUM) * 255).toInt().coerceIn(0, 255).toByte() else {
+            val luminance = ((pixel ushr 16 and 255) * .299f + (pixel ushr 8 and 255) * .587f + (pixel and 255) * .114f) / 255f
+            val effective = TextureSampling.effectiveLuminance(luminance, (pixel ushr 24) / 255f)
+            (TextureSampling.mask(effective, 0f, 0f, false, false) * 255f + .5f).toInt().coerceIn(0, 255).toByte()
+        }
+    }
+    return BrushTipMask(image.width, image.height, coverage)
+}
+
 internal data class BrushSourceCard(val title: String, val source: BrushSourcePreview)
 
-internal fun brushSourceCards(preset: BrushPresetV5, group: BrushOptionGroup, language: UiLanguage): List<BrushSourceCard> {
-    if (group == BrushOptionGroup.DUAL_SHAPE) return brushSourceCards(preset, BrushOptionGroup.TIP, language).filter { it.title.startsWith(language.text("Secondary", "第二")) }
-    if (group == BrushOptionGroup.DUAL_GRAIN) return brushSourceCards(preset, BrushOptionGroup.PAPER, language).filter { it.title.startsWith(language.text("Secondary", "第二")) }
-    fun tr(en: String, zh: String) = language.text(en, zh)
+internal val BrushSourceRole.group: BrushOptionGroup get() = when (this) {
+    BrushSourceRole.SHAPE -> BrushOptionGroup.TIP
+    BrushSourceRole.GRAIN -> BrushOptionGroup.PAPER
+    BrushSourceRole.SECONDARY_SHAPE -> BrushOptionGroup.DUAL_SHAPE
+    BrushSourceRole.SECONDARY_GRAIN -> BrushOptionGroup.DUAL_GRAIN
+}
+
+internal val BrushSourceRole.grain: Boolean get() = this == BrushSourceRole.GRAIN || this == BrushSourceRole.SECONDARY_GRAIN
+
+internal fun BrushSourceRole.localizedLabel(language: UiLanguage): String = group.localizedLabel(language)
+
+/** The images (or generated tip) one role uses, in order, named by the role and their place in a sequence. */
+internal fun brushSourceCards(preset: BrushPresetV5, role: BrushSourceRole, language: UiLanguage): List<BrushSourceCard> {
     val program = CompiledBrushProgramV5.compile(preset)
     fun grainSource(grain: TextureGrainSettings) = BrushSourcePreview.Grain(GrainMaskRequest(
         grain.assetPath, grain.brightness, grain.contrast, grain.reversed, grain.emphasized))
-    return buildList {
-        if (group == BrushOptionGroup.TIP) {
+    val sources: List<BrushSourcePreview> = when (role) {
+        BrushSourceRole.SHAPE -> {
             val texture = program.tip.tipTexture
             val paths = texture?.assetPaths.orEmpty()
-            if (paths.isEmpty()) {
-                add(BrushSourceCard(tr("Generated shape", "程序生成形状"), BrushSourcePreview.Procedural(
-                    texture?.proceduralKind ?: ProceduralTipKind.ROUND, program.tip.hardness.coerceIn(0f, 1f),
-                    texture?.toothStrength?.coerceIn(0f, 1f) ?: .8f, program.renderSeed)))
-            } else paths.forEachIndexed { index, path ->
-                add(BrushSourceCard(tr("Shape source ${index + 1}", "形状来源 ${index + 1}"), BrushSourcePreview.Shape(
-                    BrushTipMaskRequest(path, program.tip.hardness.coerceIn(0f, 1f),
-                        alphaThresholdEnabled = texture?.alphaThreshold != null, alphaThreshold = texture?.alphaThreshold ?: 0f))))
-            }
-            program.dual?.let { dual -> dual.tipAssetPaths.forEachIndexed { index, path ->
-                add(BrushSourceCard(tr("Secondary shape ${index + 1}", "第二笔尖来源 ${index + 1}"),
-                    BrushSourcePreview.Shape(BrushTipMaskRequest(path, dual.hardness.coerceIn(0f, 1f)))))
-            } }
-        } else if (group == BrushOptionGroup.PAPER) {
-            preset.textureGrain?.let { add(BrushSourceCard(tr("Grain source", "颗粒来源"), grainSource(it))) }
-            preset.paperGrain?.let { add(BrushSourceCard(tr("Generated paper grain", "程序纸张颗粒"), BrushSourcePreview.Paper(it, program.renderSeed))) }
-            preset.dual?.textureGrain?.let { add(BrushSourceCard(tr("Secondary grain source", "第二颗粒来源"), grainSource(it))) }
+            if (paths.isEmpty()) listOf(BrushSourcePreview.Procedural(
+                texture?.proceduralKind ?: ProceduralTipKind.ROUND, program.tip.hardness.coerceIn(0f, 1f),
+                texture?.toothStrength?.coerceIn(0f, 1f) ?: .8f, program.renderSeed))
+            else paths.map { path -> BrushSourcePreview.Shape(BrushTipMaskRequest(path, program.tip.hardness.coerceIn(0f, 1f),
+                alphaThresholdEnabled = texture?.alphaThreshold != null, alphaThreshold = texture?.alphaThreshold ?: 0f)) }
         }
+        BrushSourceRole.SECONDARY_SHAPE -> program.dual?.let { dual ->
+            dual.tipAssetPaths.map { BrushSourcePreview.Shape(BrushTipMaskRequest(it, dual.hardness.coerceIn(0f, 1f))) }
+        }.orEmpty()
+        BrushSourceRole.GRAIN -> listOfNotNull(preset.textureGrain?.let(::grainSource))
+        BrushSourceRole.SECONDARY_GRAIN -> listOfNotNull(preset.dual?.textureGrain?.let(::grainSource))
     }
+    val label = role.localizedLabel(language)
+    return sources.mapIndexed { index, source -> BrushSourceCard(if (sources.size == 1) label else "$label ${index + 1}", source) }
 }
 
-@Composable
-internal fun BrushSourcePreviews(preset: BrushPresetV5, group: BrushOptionGroup, language: UiLanguage) {
-    val cards = remember(preset, group, language) { brushSourceCards(preset, group, language) }
-    if (cards.isEmpty()) return
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        itemsIndexed(cards) { _, card ->
-            var failure by remember(card.source) { mutableStateOf(false) }
-            val preview by produceState<Bitmap?>(null, card.source) {
-                value = null
-                failure = false
-                val result = withContext(Dispatchers.Default) { runCatching { card.source.render() }.getOrNull() }
-                failure = result == null
-                value = result
-            }
-            Column(Modifier.width(168.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(card.title, fontSize = 13.sp)
-                Box(Modifier.size(168.dp).clip(RoundedCornerShape(8.dp)).background(app.inkloom.ui.theme.Workspace),
-                    contentAlignment = Alignment.Center) {
-                    if (failure) Text(language.text("Source unavailable", "无法读取来源图案"),
-                        Modifier.padding(12.dp), color = Color.White, fontSize = 12.sp)
-                    else preview?.let { Image(it.asImageBitmap(), card.title + language.text(" preview", "预览"),
-                        Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
-                        ?: CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
-                }
-            }
-        }
-    }
+/** The generated paper grain, which has no image to pick. */
+internal fun paperGrainCard(preset: BrushPresetV5, language: UiLanguage): BrushSourceCard? = preset.paperGrain?.let {
+    BrushSourceCard(language.text("Paper grain", "纸张颗粒"), BrushSourcePreview.Paper(it, CompiledBrushProgramV5.compile(preset).renderSeed))
+}
+
+/** Everything a category of the Brush Studio draws with. */
+internal fun brushSourceCards(preset: BrushPresetV5, group: BrushOptionGroup, language: UiLanguage): List<BrushSourceCard> = when (group) {
+    BrushOptionGroup.TIP -> brushSourceCards(preset, BrushSourceRole.SHAPE, language) + brushSourceCards(preset, BrushSourceRole.SECONDARY_SHAPE, language)
+    BrushOptionGroup.PAPER -> brushSourceCards(preset, BrushSourceRole.GRAIN, language) + listOfNotNull(paperGrainCard(preset, language)) +
+        brushSourceCards(preset, BrushSourceRole.SECONDARY_GRAIN, language)
+    BrushOptionGroup.DUAL_SHAPE -> brushSourceCards(preset, BrushSourceRole.SECONDARY_SHAPE, language)
+    BrushOptionGroup.DUAL_GRAIN -> brushSourceCards(preset, BrushSourceRole.SECONDARY_GRAIN, language)
+    else -> emptyList()
+}
+
+internal fun ProceduralTipKind.localizedLabel(language: UiLanguage): String = when (this) {
+    ProceduralTipKind.ROUND -> language.text("Round", "圆形")
+    ProceduralTipKind.GRAPHITE -> language.text("Graphite", "石墨")
+    ProceduralTipKind.BRISTLE -> language.text("Hair brush", "毛刷")
+    ProceduralTipKind.CHALK -> language.text("Pastel", "色粉")
+    ProceduralTipKind.WATERCOLOR_RING -> language.text("Wash", "水彩晕边")
+    ProceduralTipKind.TRIANGLE -> language.text("Triangle", "三角")
+    ProceduralTipKind.SQUARE -> language.text("Flat square", "方形")
+    ProceduralTipKind.LACE -> language.text("Lace", "蕾丝")
+    ProceduralTipKind.SCALLOP -> language.text("Scallop", "扇贝边")
+    ProceduralTipKind.HAIR -> language.text("Hair", "发丝")
+    ProceduralTipKind.BARK -> language.text("Bark", "树皮")
+    ProceduralTipKind.CHAIN -> language.text("Chain", "链条")
+    ProceduralTipKind.STITCH -> language.text("Stitch", "缝线")
+    ProceduralTipKind.PEARL -> language.text("Pearl", "珍珠")
+    ProceduralTipKind.CLOUD -> language.text("Cloud", "云朵")
+    ProceduralTipKind.LEAF -> language.text("Leaf", "树叶")
+    ProceduralTipKind.GRASS -> language.text("Grass", "草")
+    ProceduralTipKind.DENIM -> language.text("Denim", "牛仔布")
 }
