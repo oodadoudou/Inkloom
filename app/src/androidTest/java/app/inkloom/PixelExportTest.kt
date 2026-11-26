@@ -142,4 +142,27 @@ class PixelExportTest {
             assertEquals(Color.RED, rendered.pixels[3 * 16 + 6]); assertEquals(Color.RED, rendered.pixels[3 * 16 + 7])
         } finally { assets.releaseRasterTileReservation(red) }
     }
+
+    @Test fun aPixelPageExportsAsATiledMapWithADeduplicatedTileset() {
+        val surface = PixelTileSurface(8, 4)
+        surface.beginWrite("tiles").run {
+            // Two identical 4 × 4 tiles side by side.
+            for (y in 0 until 4) { setPixel(y, y, Color.RED); setPixel(4 + y, y, Color.RED) }
+            commit().close()
+        }
+        val ref = assets.saveRasterTileSurface(surface)
+        val page = InkPage(width = 8f, height = 4f, dpi = 72f, pixelArt = true, layers = defaultInkLayers() + InkLayer(id = "g", name = "Ground", rasterTileSurface = ref))
+        val out = File(context.cacheDir, "map.tiled.zip")
+        try {
+            app.inkloom.document.RasterFormatService(context, assets).export(page, Uri.fromFile(out),
+                PageRasterExportOptions(format = app.inkloom.document.RasterFileFormat.TILED, tileSize = 4))
+            val entries = mutableMapOf<String, ByteArray>()
+            java.util.zip.ZipInputStream(out.inputStream()).use { input -> generateSequence { input.nextEntry }.forEach { entries[it.name] = input.readBytes() } }
+            val tiles = requireNotNull(BitmapFactory.decodeByteArray(entries.getValue("tiles.png"), 0, entries.getValue("tiles.png").size))
+            assertEquals("one tile for both cells", 4, tiles.width)
+            tiles.recycle()
+            val json = String(entries.getValue("map.tmj"))
+            org.junit.Assert.assertTrue(json, json.contains("\"data\":[1,1]") && json.contains("\"name\":\"Ground\""))
+        } finally { out.delete(); assets.releaseRasterTileReservation(ref) }
+    }
 }

@@ -42,6 +42,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         if(options.format == RasterFileFormat.PNG) { assets.exportPagePng(page, uri, options); return }
         if(options.format == RasterFileFormat.ASEPRITE) { exportAseprite(page, uri); return }
+        if(options.format == RasterFileFormat.TILED) { exportTiled(page, uri, options.tileSize); return }
         val width = options.width ?: PagePngExportSize.from(page).width
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
@@ -201,6 +202,23 @@ internal class RasterFormatService(private val context: Context, private val ass
         val tags = folder?.animation?.tags.orEmpty().map { app.inkloom.pixel.AsepriteReader.Tag(it.name, it.from, it.to, it.playOrder.ordinal) }
         context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect) }
             ?: error("Could not open export destination")
+    }
+
+    /** A pixel-art page as a Tiled map: each visible layer a tile layer over one shared, deduplicated tileset. */
+    private fun exportTiled(page: InkPage, uri: Uri, tileSize: Int) {
+        require(page.pixelArt) { "Tiled export is for pixel art" }
+        val size = PagePngExportSize.from(page); val w = size.width; val h = size.height
+        val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
+        require(layers.isNotEmpty()) { "Nothing to export" }
+        val map = app.inkloom.pixel.TileMaps.build(layers.map { it.name to app.inkloom.pixel.PixelSurfaces.straight(raw(page, it, w, h)) }, w, h, tileSize.coerceIn(1, 256))
+        val (pixels, iw, ih) = app.inkloom.pixel.TileMaps.tilesetImage(map.tileset)
+        val image = Bitmap.createBitmap(pixels, iw, ih, Bitmap.Config.ARGB_8888)
+        try {
+            context.contentResolver.openOutputStream(uri)?.use { output -> ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry("tiles.png")); check(image.compress(Bitmap.CompressFormat.PNG, 100, zip)); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("map.tmj")); zip.write(app.inkloom.pixel.TileMaps.tmj(map, "tiles.png", iw, ih).toByteArray()); zip.closeEntry()
+            } } ?: error("Could not open export destination")
+        } finally { image.recycle() }
     }
 
     private fun isPixelProject(file: File): Boolean = runCatching { ZipFile(file).use(app.inkloom.pixel.PixelProjectZip::isProject) }.getOrDefault(false)

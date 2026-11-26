@@ -6,5 +6,7 @@ enum class RasterFileFormat(val extension: String, val mime: String, val label: 
     TIFF("tif", "image/tiff", "TIFF"), CMYK_TIFF("tif", "image/tiff", "CMYK TIFF"), OPEN_RASTER("ora", "image/openraster", "OpenRaster"),
     PSD("psd", "image/vnd.adobe.photoshop", "PSD"), LAYERED_PNG("layers.zip", "application/zip", "Layered PNG"),
     /** Pixel art only: layers, or an animation's frames with their times. */
-    ASEPRITE("aseprite", "application/x-aseprite", "Aseprite")
+    ASEPRITE("aseprite", "application/x-aseprite", "Aseprite"),
+    /** Pixel art only: a Tiled map (.tmj) and its tileset image, zipped. */
+    TILED("tiled.zip", "application/zip", "Tiled map")
 }

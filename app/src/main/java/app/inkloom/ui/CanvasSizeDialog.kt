@@ -119,6 +119,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
     var drafts by remember { mutableStateOf(false) }
     var format by remember { mutableStateOf(RasterFileFormat.PNG) }
     var formatMenu by remember { mutableStateOf(false) }
+    var tileSize by remember { mutableStateOf(16) }
     val w = width.toIntOrNull(); val h = height.toIntOrNull()
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,9 +140,13 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
             }
             Box {
                 TextButton({ formatMenu = true }) { Text(format.label) }
-                DropdownMenu(formatMenu, { formatMenu = false }) { RasterFileFormat.entries.filter { page.pixelArt || it != RasterFileFormat.ASEPRITE }.forEach { next ->
+                DropdownMenu(formatMenu, { formatMenu = false }) { RasterFileFormat.entries.filter { page.pixelArt || (it != RasterFileFormat.ASEPRITE && it != RasterFileFormat.TILED) }.forEach { next ->
                     StudioMenuItem(text = { Text(next.label) }, onClick = { format = next; formatMenu = false })
                 } }
+            }
+            if (format == RasterFileFormat.TILED) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Tile", "图块"), fontSize = 12.sp)
+                listOf(8, 16, 32).forEach { size -> StudioFilterChip(tileSize == size, { tileSize = size }, label = { Text("$size px") }) }
             }
             Row { StudioCheckbox(background, { background = it }, enabled = format != RasterFileFormat.JPEG); Text(tr("Include paper", "包含纸张背景")) }
             // Layered PNG keeps draft layers with their flags; other formats ask.
@@ -152,7 +157,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
             }
         }
     }, confirmButton = { TextButton(enabled = w != null && h != null && w in 1..8192 && h in 1..8192,
-        onClick = { if (w != null && h != null) onExport(PageRasterExportOptions(w, h, background, format, includeDraftLayers = drafts && format != RasterFileFormat.LAYERED_PNG)) }) { Text(if (sharing) tr("Share", "分享") else tr("Export", "导出")) } },
+        onClick = { if (w != null && h != null) onExport(PageRasterExportOptions(w, h, background, format, includeDraftLayers = drafts && format != RasterFileFormat.LAYERED_PNG, tileSize = tileSize)) }) { Text(if (sharing) tr("Share", "分享") else tr("Export", "导出")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
