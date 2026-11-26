@@ -962,6 +962,30 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field == value) return; field = value; rasterTileRenderer.nearestNeighbor = value; invalidate() }
     /** Pixel strokes wrap around the page edges. */
     internal var pixelWrap: Boolean = false
+    internal var pixelGuideGrid: app.inkloom.pixel.PixelGuideGrid = app.inkloom.pixel.PixelGuideGrid.NONE
+        set(value) { if (field == value) return; field = value; invalidate() }
+    private val pixelGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    private fun drawPixelGuideGrid(canvas: Canvas) {
+        val grid = pixelGuideGrid
+        val (columns, rows) = pixelPageSize
+        if (!pixelArt || grid == app.inkloom.pixel.PixelGuideGrid.NONE || columns <= 0 || rows <= 0) return
+        val cell = width.toFloat() / columns
+        pixelGuidePaint.color = app.inkloom.ui.theme.Accent.let { Color.argb(150, (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) }
+        pixelGuidePaint.strokeWidth = resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f)
+        val w = width.toFloat(); val h = height.toFloat()
+        if (!grid.iso) {
+            var x = grid.size; while (x < columns) { canvas.drawLine(x * cell, 0f, x * cell, h, pixelGuidePaint); x += grid.size }
+            var y = grid.size; while (y < rows) { canvas.drawLine(0f, y * cell, w, y * cell, pixelGuidePaint); y += grid.size }
+            return
+        }
+        // 2:1 lines both ways, a diamond [grid.size] pixels wide and half as tall.
+        canvas.save(); canvas.clipRect(0f, 0f, w, h)
+        val step = grid.size / 2f * cell
+        var c = -w
+        while (c < h + w) { canvas.drawLine(0f, c, w, c + w / 2f, pixelGuidePaint); canvas.drawLine(0f, c, w, c - w / 2f, pixelGuidePaint); c += step }
+        canvas.restore()
+    }
     internal var pixelGrid: Boolean = true
         set(value) { if (field == value) return; field = value; invalidate() }
     /** The page's width and height in pixels, for the pixel grid. */
@@ -1820,6 +1844,7 @@ class InkCanvasView(context: Context) : View(context) {
         super.onDraw(canvas)
         synchronized(renderLock) { drawPageContent(canvas) }
         drawPixelGrid(canvas)
+        drawPixelGuideGrid(canvas)
         // Keep the last consumed request observable across extra diagnostic/test draws. A draw
         // with no pending damage must not erase evidence of the bounded frame that HWUI may have
         // already submitted between input dispatch and inspection.

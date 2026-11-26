@@ -2234,6 +2234,13 @@ private fun EditorScreen(
                             trailingIcon = { if (settings.pixelWrap) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelWrap = !settings.pixelWrap)) },
                         )
+                        // Each tap moves to the next grid: tiles of 8, 16, 32, then isometric 16 and 32, then none.
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
+                            text = { Text(tr("Guide grid", "参考网格")) },
+                            leadingIcon = { Icon(InkloomIcons.GridLines, null) },
+                            trailingIcon = { Text(settings.pixelGuideGrid.label, fontSize = 12.sp, color = MutedInk) },
+                            onClick = { onSettingsChange(settings.copy(pixelGuideGrid = settings.pixelGuideGrid.next)) },
+                        )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
                             leadingIcon = { Icon(InkloomIcons.GridLines, null) },

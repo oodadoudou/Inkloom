@@ -90,6 +90,8 @@ data class AppSettings(
     val pixelGrid: Boolean = true,
     /** Pixel strokes that cross one edge carry on from the opposite edge, for seamless tiles. */
     val pixelWrap: Boolean = false,
+    /** A tile or isometric guide grid over pixel art. */
+    val pixelGuideGrid: app.inkloom.pixel.PixelGuideGrid = app.inkloom.pixel.PixelGuideGrid.NONE,
     val touchHoldEyedropperDelayMillis: Long = 400L,
     /** Four-finger tap hides the panels and toolbar; tap again to bring them back. */
     val fourFingerTapFullScreen: Boolean = true,
@@ -292,6 +294,7 @@ class AppSettingsStore(context: Context) {
             touchHoldPalette = preferences.getBoolean("touchHoldPalette", true),
             pixelGrid = preferences.getBoolean("pixelGrid", true),
             pixelWrap = preferences.getBoolean("pixelWrap", false),
+            pixelGuideGrid = app.inkloom.pixel.PixelGuideGrid.decode(preferences.getString("pixelGuideGrid", null)),
             touchHoldEyedropperDelayMillis = preferences.getLong("touchHoldEyedropperDelayMillis", 400L).coerceIn(100L, 1500L),
             fourFingerTapFullScreen = preferences.getBoolean("fourFingerTapFullScreen", true),
             quickPinchToFit = preferences.getBoolean("quickPinchToFit", true),
@@ -469,6 +472,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("touchHoldPalette", persisted.touchHoldPalette)
             .putBoolean("pixelGrid", persisted.pixelGrid)
             .putBoolean("pixelWrap", persisted.pixelWrap)
+            .putString("pixelGuideGrid", persisted.pixelGuideGrid.name)
             .putLong("touchHoldEyedropperDelayMillis", persisted.touchHoldEyedropperDelayMillis.coerceIn(100L, 1500L))
             .putBoolean("fourFingerTapFullScreen", persisted.fourFingerTapFullScreen)
             .putBoolean("quickPinchToFit", persisted.quickPinchToFit)
