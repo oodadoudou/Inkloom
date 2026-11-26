@@ -79,7 +79,7 @@ internal class NavigatorTarget(val page: InkPage, val viewport: ViewportState, v
 internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetService, language: UiLanguage,
                             onViewport: (ViewportState) -> Unit, onFit: () -> Unit, onActualSize: () -> Unit,
                             /** Wrap drawing is on: the preview repeats the picture 3 × 3 to show the seams. */
-                            wrapPreview: Boolean = false, onToggleMirror: () -> Unit) {
+                            wrapPreview: Boolean = false, onToggleFlip: () -> Unit = {}, onToggleMirror: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     if (target == null) return
     var thumbnail by remember(target.page.id) { mutableStateOf<Bitmap?>(null) }
@@ -159,6 +159,10 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
             IconButton(onToggleMirror, Modifier.size(36.dp)) {
                 Icon(InkloomIcons.Flip, tr("Flip view horizontally", "左右翻转视图"),
                     tint = if (target.viewport.mirrored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
+            IconButton(onToggleFlip, Modifier.size(36.dp)) {
+                Icon(InkloomIcons.FlipVertical, tr("Flip view vertically", "上下翻转视图"),
+                    tint = if (target.viewport.flippedVertically) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
         }
     }

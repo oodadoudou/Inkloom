@@ -34,6 +34,8 @@ internal class EditorCommandHandlers(
     val exportBundle: () -> Unit,
     val autoActions: () -> Unit,
     val playAutoAction: (String) -> Unit,
+    val flipViewVertical: () -> Unit = {},
+    val viewFlippedVertically: () -> Boolean = { false },
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
@@ -65,6 +67,7 @@ private fun menuCommands(h: EditorCommandHandlers): List<EditorCommand> = listOf
     EditorCommand(CommandCatalog.FLIP_CANVAS_HORIZONTAL, enabled = h.canFlipCanvas) { h.flipCanvas(CanvasFlip.HORIZONTAL) },
     EditorCommand(CommandCatalog.FLIP_CANVAS_VERTICAL, enabled = h.canFlipCanvas) { h.flipCanvas(CanvasFlip.VERTICAL) },
     EditorCommand(CommandCatalog.CANVAS_ORIENTATION, run = h.canvasOrientation),
+    EditorCommand(CommandCatalog.FLIP_VIEW_VERTICAL, selected = h.viewFlippedVertically, run = h.flipViewVertical),
     EditorCommand(CommandCatalog.CANVAS_SIZE, run = h.canvasSize),
     EditorCommand(CommandCatalog.NEW_FOLDER, run = h.newFolder),
     EditorCommand(CommandCatalog.CLEAR_LAYER, run = h.clearLayer),

@@ -112,6 +112,10 @@ data class AppSettings(
     val swipeToTurnPages: Boolean = true,
     /** Pages stacked in one vertical strip instead of one page at a time. */
     val continuousPages: Boolean = false,
+    /** Changed files are backed up inside the app every [autoBackupMinutes], keeping [autoBackupKeep] each. */
+    val autoBackup: Boolean = true,
+    val autoBackupMinutes: Int = 10,
+    val autoBackupKeep: Int = 3,
     val symmetryMode: SymmetryMode = SymmetryMode.NONE,
     val symmetryCenterX: Float = .5f,
     val symmetryCenterY: Float = .5f,
@@ -337,6 +341,9 @@ class AppSettingsStore(context: Context) {
             holdToRepeatUndo = preferences.getBoolean("holdToRepeatUndo", true),
             swipeToTurnPages = preferences.getBoolean("swipeToTurnPages", true),
             continuousPages = preferences.getBoolean("continuousPages", false),
+            autoBackup = preferences.getBoolean("autoBackup", true),
+            autoBackupMinutes = preferences.getInt("autoBackupMinutes", 10).takeIf { it in app.inkloom.document.AutoBackupService.INTERVALS } ?: 10,
+            autoBackupKeep = preferences.getInt("autoBackupKeep", 3).takeIf { it in app.inkloom.document.AutoBackupService.GENERATIONS } ?: 3,
             twoFingerRotation = if (migrateCanvasRotation) true else preferences.getBoolean("twoFingerRotation", true),
             symmetryMode = enumValue(preferences.getString("symmetryMode", null), SymmetryMode.NONE),
             symmetryCenterX = preferences.getFloat("symmetryCenterX", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
@@ -528,6 +535,9 @@ class AppSettingsStore(context: Context) {
             .putBoolean("holdToRepeatUndo", persisted.holdToRepeatUndo)
             .putBoolean("swipeToTurnPages", persisted.swipeToTurnPages)
             .putBoolean("continuousPages", persisted.continuousPages)
+            .putBoolean("autoBackup", persisted.autoBackup)
+            .putInt("autoBackupMinutes", persisted.autoBackupMinutes)
+            .putInt("autoBackupKeep", persisted.autoBackupKeep)
             .putBoolean("twoFingerRotation", persisted.twoFingerRotation)
             .putString("symmetryMode", persisted.symmetryMode.name)
             .putFloat("symmetryCenterX", persisted.symmetryCenterX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)

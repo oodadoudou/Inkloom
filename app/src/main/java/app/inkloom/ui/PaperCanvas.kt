@@ -488,7 +488,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         modifier
             .graphicsLayer(
                 scaleX = if (viewportState.mirrored) -viewportState.scale else viewportState.scale,
-                scaleY = viewportState.scale,
+                scaleY = if (viewportState.flippedVertically) -viewportState.scale else viewportState.scale,
                 translationX = viewportState.panX,
                 translationY = viewportState.panY,
                 rotationZ = viewportState.rotationDegrees,
@@ -515,6 +515,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.viewportPanY = viewportState.panY
                 view.viewportRotationDegrees = viewportState.rotationDegrees
                 view.viewportMirrored = viewportState.mirrored
+                view.viewportFlippedVertically = viewportState.flippedVertically
                 view.onShapeCommitted = { onElement(documentId, page.id, PageCropTransform.unproject(it, page.crop)) }
                 view.onQuickShapeCommitted = { projected ->
                     val committed = PageCropTransform.unproject(projected, page.crop)
@@ -601,6 +602,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.viewportPanY = viewportState.panY
                 view.viewportRotationDegrees = viewportState.rotationDegrees
                 view.viewportMirrored = viewportState.mirrored
+                view.viewportFlippedVertically = viewportState.flippedVertically
                 view.setDocumentLayers(page.layers)
                 view.setVectorLayers(page.layers.mapNotNull { layer -> layer.vector?.let { layer.id to it } }.toMap(), page.crop)
                 view.vectorEraseMode = settings.vectorEraseMode

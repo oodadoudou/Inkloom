@@ -1,10 +1,6 @@
 package app.inkloom.document
 
 import androidx.core.graphics.scale
-import android.media.MediaCodec
-import android.media.MediaCodecInfo
-import android.media.MediaFormat
-import android.media.MediaMuxer
 import java.io.FileDescriptor
 import kotlin.math.roundToInt
 
@@ -15,7 +11,6 @@ import kotlin.math.roundToInt
  * encoder as YUV with explicit timestamps, so timing is exact whatever the device's encoder.
  */
 object AnimationVideoExport {
-    private const val STALL_NANOS = 20_000_000_000L
     private const val YUV_CACHE = 24
 
     private fun frameYuv(assets: DocumentAssetService, page: InkPage, state: FrameState, w: Int, h: Int): ByteArray {
@@ -45,23 +40,6 @@ object AnimationVideoExport {
         val states = AnimationClock.states(page, clip)
         require(states.isNotEmpty()) { "The animation has no cels" }
         val (w, h) = videoSize(width, PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
-        val fps = AnimationClock.frameRate(page, clip)
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        // Plain planar or semi-planar YUV in a byte buffer works on every encoder; flexible images are the fallback.
-        val offered = codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).colorFormats.toSet()
-        @Suppress("DEPRECATION") val colorFormat = listOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar,
-            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar).firstOrNull { it in offered }
-            ?: MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, colorFormat)
-            setInteger(MediaFormat.KEY_BIT_RATE, (w * h * fps / 4).coerceIn(500_000, 20_000_000))
-            setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-        }
-        val muxer = MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var track = -1
-        var muxing = false
-        val info = MediaCodec.BufferInfo()
         // Each look is rendered once; repeated frames reuse its YUV planes. Moving keyframes make every
         // frame new, so the cache stays small.
         val rendered = HashMap<FrameState, ByteArray>()
@@ -69,65 +47,7 @@ object AnimationVideoExport {
             if (rendered.size >= YUV_CACHE) rendered.clear()
             rendered.getOrPut(state) { frameYuv(assets, page, state, w, h) }
         }
-        // An encoder that stops answering must fail the export, never hang it.
-        var lastProgress = System.nanoTime()
-        fun stalled() = check(System.nanoTime() - lastProgress < STALL_NANOS) { "The video encoder stopped responding" }
-        var finished = false
-        fun drain(endOfStream: Boolean) {
-            while (!finished) {
-                stalled()
-                val index = codec.dequeueOutputBuffer(info, 10_000)
-                if (index >= 0 || index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) lastProgress = System.nanoTime()
-                when {
-                    index == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) return
-                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { check(!muxing); track = muxer.addTrack(codec.outputFormat); muxer.start(); muxing = true }
-                    index >= 0 -> {
-                        val buffer = requireNotNull(codec.getOutputBuffer(index))
-                        if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
-                        if (info.size > 0 && muxing) {
-                            buffer.position(info.offset); buffer.limit(info.offset + info.size)
-                            muxer.writeSampleData(track, buffer, info)
-                        }
-                        codec.releaseOutputBuffer(index, false)
-                        // The end of the stream can come out during any drain, not only the last.
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { finished = true; return }
-                    }
-                }
-            }
-        }
-        try {
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            codec.start()
-            var frame = 0
-            while (frame <= states.size) {
-                stalled()
-                val index = codec.dequeueInputBuffer(10_000)
-                if (index >= 0) {
-                    lastProgress = System.nanoTime()
-                    val pts = frame * 1_000_000L / fps
-                    if (frame == states.size) codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                    else {
-                        val frameYuv = yuv(states[frame])
-                        @Suppress("DEPRECATION")
-                        when (colorFormat) {
-                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar -> requireNotNull(codec.getInputBuffer(index)).apply { clear(); put(frameYuv) }
-                            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar -> requireNotNull(codec.getInputBuffer(index)).apply { clear(); put(VideoFrames.nv12(frameYuv, w, h)) }
-                            else -> VideoFrames.fill(requireNotNull(codec.getInputImage(index)) { "The video encoder gave no input image" }, frameYuv, w, h)
-                        }
-                        codec.queueInputBuffer(index, 0, w * h * 3 / 2, pts, 0)
-                        onProgress(frame + 1, states.size)
-                    }
-                    frame++
-                }
-                drain(endOfStream = false)
-            }
-            drain(endOfStream = true)
-            check(muxing) { "The video encoder produced no output" }
-        } finally {
-            runCatching { codec.stop() }; codec.release()
-            if (muxing) runCatching { muxer.stop() }
-            muxer.release()
-        }
+        H264VideoWriter.write(w, h, AnimationClock.frameRate(page, clip), states.size, output, { yuv(states[it]) }, onProgress)
     }
 }
 

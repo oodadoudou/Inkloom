@@ -74,6 +74,7 @@ internal fun SettingsDialog(
     onExportShortcuts: () -> Unit,
     onImportShortcuts: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenAutoBackups: () -> Unit = {},
 ) {
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var shortcutEditorOpen by remember { mutableStateOf(false) }
@@ -199,6 +200,7 @@ internal fun SettingsDialog(
                 item { Text(tr("DATA & BACKUP", "数据与备份"), color = MutedInk, fontSize = 12.sp) }
                 item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Upload, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
                 item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.History, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }
+                autoBackupItems(settings, onChange, onOpenAutoBackups)
                 }
                 }
                 }

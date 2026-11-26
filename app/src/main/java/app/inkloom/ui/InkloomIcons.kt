@@ -140,6 +140,7 @@ internal object InkloomIcons {
     val MoreVertical by lazy { icon("MoreVertical", "M12 6h.01", "M12 12h.01", "M12 18h.01") }
     val Swap by lazy { icon("Swap", "M4 8h14", "M15 5l3 3-3 3", "M20 16H6", "M9 13l-3 3 3 3") }
     val Flip by lazy { icon("Flip", "M12 3v18", "M9 6.5 4 17.5h5Z", "M15 6.5l5 11h-5Z") }
+    val FlipVertical by lazy { icon("FlipVertical", "M3 12h18", "M6.5 9 17.5 4v5Z", "M6.5 15l11 5v-5Z") }
     val Rotate by lazy { icon("Rotate", "M19 12a7 7 0 1 1-2.1-5", "M19.5 4.5V8H16") }
     val Reset by lazy { icon("Reset", "M5 12a7 7 0 1 0 2.1-5", "M4.5 4.5V8H8") }
     val Merge by lazy { icon("Merge", "M7 4v4a5 5 0 0 0 5 5v7", "M17 4v4a5 5 0 0 1-5 5", "M9.5 17.5 12 20l2.5-2.5") }

@@ -682,6 +682,7 @@ internal fun paperColorName(option: PaperColorOption): String = when (option.id)
 @Composable
 internal fun pageTemplateName(template: PageTemplate): String {
     if (!PageTemplateCatalog.isBuiltIn(template.id)) return template.name
+    if (template.id == PageTemplateCatalog.WEBTOON_ID) return tr("Webtoon", "条漫")
     val paper = template.background as? PageBackground.Paper ?: return template.name
     val name = when (paper.pattern) {
         PaperPattern.PLAIN -> return tr("Blank", "空白")

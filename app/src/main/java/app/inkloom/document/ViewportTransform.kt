@@ -2,10 +2,11 @@ package app.inkloom.document
 
 /**
  * How the page sits in the window. [mirrored] is a view-only horizontal flip, like Clip Studio's
- * View > Rotate/Invert > Flip horizontal: the page is mirrored about its own centre before scaling,
- * rotating and panning, and the artwork itself never changes.
+ * View > Rotate/Invert > Flip horizontal, and [flippedVertically] its Flip vertical: the page is
+ * mirrored about its own centre before scaling, rotating and panning, and the artwork itself never changes.
  */
-data class ViewportState(val scale: Float, val panX: Float, val panY: Float, val rotationDegrees: Float = 0f, val mirrored: Boolean = false)
+data class ViewportState(val scale: Float, val panX: Float, val panY: Float, val rotationDegrees: Float = 0f, val mirrored: Boolean = false,
+                         val flippedVertically: Boolean = false)
 
 data class ViewportGeometry(
     val viewportWidth: Float,
@@ -52,8 +53,9 @@ object ViewportTransform {
         val centerX = viewWidth.coerceAtLeast(1f) / 2f
         val centerY = viewHeight.coerceAtLeast(1f) / 2f
         val mirror = if (safe.mirrored) -1f else 1f
+        val flip = if (safe.flippedVertically) -1f else 1f
         val scaledX = ((pageX.takeIf(Float::isFinite) ?: centerX) - centerX) * safe.scale * mirror
-        val scaledY = ((pageY.takeIf(Float::isFinite) ?: centerY) - centerY) * safe.scale
+        val scaledY = ((pageY.takeIf(Float::isFinite) ?: centerY) - centerY) * safe.scale * flip
         val (rotatedX, rotatedY) = rotate(scaledX, scaledY, safe.rotationDegrees)
         return centerX + safe.panX + rotatedX to centerY + safe.panY + rotatedY
     }
@@ -78,8 +80,9 @@ object ViewportTransform {
         val unrotatedX = dx * cosine - dy * sine
         val unrotatedY = dx * sine + dy * cosine
         val mirror = if (safe.mirrored) -1f else 1f
+        val flip = if (safe.flippedVertically) -1f else 1f
         return localWidth.coerceAtLeast(1f) / 2f + unrotatedX / safe.scale * mirror to
-            localHeight.coerceAtLeast(1f) / 2f + unrotatedY / safe.scale
+            localHeight.coerceAtLeast(1f) / 2f + unrotatedY / safe.scale * flip
     }
 
     /** Applies a screen-space translation. Gesture coordinates must use this path
@@ -147,11 +150,10 @@ object ViewportTransform {
         val focusY = focusOffsetY.takeIf(Float::isFinite) ?: 0f
         val (screenFocusX, screenFocusY) = rotate(focusX, focusY, safe.rotationDegrees)
         val maximumOffset = maximumPan.takeIf { it.isFinite() && it >= 0f } ?: MAXIMUM_PAN
-        val next = ViewportState(
+        val next = safe.copy(
             scale = nextScale,
             panX = (safe.panX + (safe.scale - nextScale) * screenFocusX).coerceIn(-maximumOffset, maximumOffset),
             panY = (safe.panY + (safe.scale - nextScale) * screenFocusY).coerceIn(-maximumOffset, maximumOffset),
-            rotationDegrees = safe.rotationDegrees,
         )
         return clamp(
             next,
@@ -312,7 +314,7 @@ object ViewportTransform {
         val panX = current.panX.takeIf(Float::isFinite) ?: 0f
         val panY = current.panY.takeIf(Float::isFinite) ?: 0f
         val rotation = current.rotationDegrees.takeIf(Float::isFinite)?.let(::normalizeDegrees) ?: 0f
-        return ViewportState(scale, panX, panY, rotation, current.mirrored)
+        return ViewportState(scale, panX, panY, rotation, current.mirrored, current.flippedVertically)
     }
 
     private fun rotate(x: Float, y: Float, degrees: Float): Pair<Float, Float> {

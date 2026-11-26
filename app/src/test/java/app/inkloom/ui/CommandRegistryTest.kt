@@ -46,6 +46,22 @@ class CommandRegistryTest {
         assertEquals(listOf("UNDO", "tool:PEN", "filter:0"), log)
     }
 
+    @Test fun `the vertical view flip is a bindable command that lights while on`() {
+        var flipped = false
+        val registry = editorCommandRegistry(EditorCommandHandlers(
+            shortcut = {}, chooseTool = {}, tool = { EditorTool.PEN }, panelActive = { false }, pixelArt = { false }, canFlipCanvas = { false },
+            swapColors = {}, colorPanel = {}, newFolder = {}, clearLayer = {}, layerComps = {}, invertSelection = {}, fillSelection = {},
+            transform = {}, flipCanvas = {}, canvasOrientation = {}, canvasSize = {}, filter = {}, exportPdf = {}, exportPage = {},
+            exportPages = null, exportBundle = {}, autoActions = {}, playAutoAction = {},
+            flipViewVertical = { flipped = !flipped }, viewFlippedVertically = { flipped },
+        ), emptyList()) {}
+        assertTrue(CommandCatalog.find(CommandCatalog.FLIP_VIEW_VERTICAL) != null)
+        assertFalse(registry[CommandCatalog.FLIP_VIEW_VERTICAL]!!.selected())
+        assertTrue(registry.run(CommandCatalog.FLIP_VIEW_VERTICAL))
+        assertTrue(flipped)
+        assertTrue(registry[CommandCatalog.FLIP_VIEW_VERTICAL]!!.selected())
+    }
+
     @Test fun `runs are reported before they run, except those not recordable`() {
         val log = mutableListOf<String>()
         val registry = CommandRegistry(listOf(

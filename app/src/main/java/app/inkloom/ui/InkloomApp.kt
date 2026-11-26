@@ -606,8 +606,10 @@ fun InkloomApp(initialIntent: Intent?) {
     var bookPreview by remember { mutableStateOf<Pair<InkDocument, Int?>?>(null) }
     // Animation export: the folder and width chosen in the timeline, until the file is picked.
     var pendingAnimationExport by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val documentTools = remember { DocumentTools() }
     val editorBridge = remember(viewModel) {
         EditorBridge(
+            documentTools = documentTools,
             settings = { settings },
             updateSettings = ::updateSettings,
             pageSize = { viewModel.currentPage()?.let { it.width to it.height } },
@@ -673,6 +675,7 @@ fun InkloomApp(initialIntent: Intent?) {
         NotebookOutput.EXPORT_PDF, NotebookOutput.EXPORT_PAGES -> printExportDialog = document to output
         NotebookOutput.EXPORT_PACKAGE -> { pendingExportDocumentId = document.id; bundleExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "inkloom.zip")) }
         NotebookOutput.BOOK_PREVIEW -> bookPreview = document to null
+        NotebookOutput.EXPORT_WEBTOON -> documentTools.webtoonDocumentId = document.id
     }
     val libraryBackupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
@@ -1111,6 +1114,7 @@ fun InkloomApp(initialIntent: Intent?) {
         confirmButton = { TextButton(onClick = { deletionFailed = false }) { Text(tr("OK", "确定")) } },
     )
     bookPreview?.let { (document, page) -> BookPreviewDialog(document, page, viewModel.assets, settings.language) { bookPreview = null } }
+    DocumentToolsHost(documentTools, viewModel, libraryState.documents, settings) { exportFinished(it) }
     printExportDialog?.let { (document, output) ->
         if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }) { options ->
             printExportDialog = null; pendingPdfExport = options; pendingExportDocumentId = document.id
@@ -1174,6 +1178,7 @@ fun InkloomApp(initialIntent: Intent?) {
         onExportShortcuts = { shortcutProfileExportPicker.launch("Inkloom-toolbox.${ShortcutProfileCodec.FILE_EXTENSION}") },
         onImportShortcuts = { shortcutProfileImportPicker.launch(arrayOf(ShortcutProfileCodec.MIME_TYPE, "text/plain", "application/octet-stream")) },
         onDismiss = { settingsOpen = false },
+        onOpenAutoBackups = { documentTools.backupsOpen = true },
     )
     }
 }
@@ -1280,7 +1285,8 @@ private fun EditorScreen(
     // Canvas and pixel files are single pictures: no pages panel, page navigation, page turning or
     // continuous pages, and no notebook-only actions.
     val pictureFile = document?.kind?.isPicture == true
-    val continuousPages = settings.continuousPages && !pictureFile
+    // A webtoon is always one running strip.
+    val continuousPages = (settings.continuousPages || document?.webtoon == true) && !pictureFile
     if (document == null) {
         // The notebook is gone (deleted, or not restored after the process was stopped): back to the Library.
         LaunchedEffect(Unit) { onBack() }
@@ -1574,6 +1580,7 @@ private fun EditorScreen(
     var viewRotation by remember(document.id) { mutableFloatStateOf(0f) }
     // View-only mirror for checking a drawing, as in CSP; never saved into the page.
     var viewMirrored by remember(document.id) { mutableStateOf(false) }
+    var viewFlippedVertically by remember(document.id) { mutableStateOf(false) }
     var viewportWidthPx by remember { mutableFloatStateOf(0f) }
     var viewportHeightPx by remember { mutableFloatStateOf(0f) }
     fun currentViewportGeometry(): ViewportGeometry? {
@@ -1600,13 +1607,15 @@ private fun EditorScreen(
         onSelectPage(pageId)
     }
     // Continuous pages: each page's fit-to-window box as the canvas sizes it, in pixels before zoom.
-    val stripGapPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val stripGapPx = if (document.webtoon) 0f else with(LocalDensity.current) { 24.dp.toPx() }
     fun stripFitSize(page: InkPage): androidx.compose.ui.geometry.Size {
         val ratio = (PageCropTransform.visibleWidth(page) / PageCropTransform.visibleHeight(page).coerceAtLeast(1f)).coerceAtLeast(.01f)
         val width = minOf(viewportWidthPx * .88f, viewportHeightPx * .88f * ratio).coerceAtLeast(1f)
         return androidx.compose.ui.geometry.Size(width, width / ratio)
     }
     fun stripActiveIndex() = document.pages.indexOfFirst { it.id == viewportPageId }
+    // A vertically flipped view shows the strip upside down: the next page sits above the live one.
+    fun stripSign() = if (viewFlippedVertically) -1f else 1f
     /** Makes another strip page live without moving anything on screen. */
     fun activateStripPage(index: Int, rebasedPanY: Float) {
         val target = document.pages.getOrNull(index) ?: return
@@ -1619,19 +1628,19 @@ private fun EditorScreen(
     /** After the view moves, hands the live canvas to whichever page is now nearest the centre. */
     fun followStrip() {
         if (!continuousPages) return
-        ContinuousPageStrip.switchAfterScroll(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, panY)
-            ?.let { activateStripPage(it.index, it.rebasedPanY) }
+        ContinuousPageStrip.switchAfterScroll(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, stripSign() * panY)
+            ?.let { activateStripPage(it.index, stripSign() * it.rebasedPanY) }
     }
     fun stripNeighbours(): List<ContinuousPageStrip.Placement> = if (!continuousPages) emptyList() else
-        ContinuousPageStrip.visibleNeighbours(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, panY, viewportHeightPx)
+        ContinuousPageStrip.visibleNeighbours(document.pages.map { stripFitSize(it).height }, stripGapPx, stripActiveIndex(), zoom, stripSign() * panY, viewportHeightPx)
     /** A tap or pen press on a neighbouring page makes it live; it never paints. */
     fun stripActivateAt(position: Offset): Boolean {
         stripNeighbours().forEach { placement ->
             val size = stripFitSize(document.pages[placement.index])
             val centerX = viewportWidthPx / 2f + panX
-            val centerY = viewportHeightPx / 2f + panY + placement.centerOffset * zoom
+            val centerY = viewportHeightPx / 2f + panY + stripSign() * placement.centerOffset * zoom
             if (kotlin.math.abs(position.x - centerX) <= size.width * zoom / 2f && kotlin.math.abs(position.y - centerY) <= size.height * zoom / 2f) {
-                activateStripPage(placement.index, panY + placement.centerOffset * zoom)
+                activateStripPage(placement.index, panY + stripSign() * placement.centerOffset * zoom)
                 return true
             }
         }
@@ -2197,6 +2206,7 @@ private fun EditorScreen(
 
         // The Actions menu and page dialogs compile into their own method (see editorDialogs).
         val actionDialogs: @Composable () -> Unit = {
+            val documentTools = LocalEditorBridge.current?.documentTools
             if (overlays.workspaceMenu) EditorActionsDialog(settings.language, commandSection, { commandSection = it }, { overlays.workspaceMenu = false }) {
                 when (commandSection) {
                     0 -> {
@@ -2204,6 +2214,10 @@ private fun EditorScreen(
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(InkloomIcons.OpenFile, null) }, onClick = { overlays.workspaceMenu = false; onAppendPageFiles(document.id) })
                         StudioMenuItem(text = { Text(tr("Materials…", "素材…")) }, leadingIcon = { Icon(InkloomIcons.Subview, null) }, onClick = { overlays.workspaceMenu = false; onOpenMaterials(activeLayerId) })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("3D book preview…", "3D 书本预览…")) }, leadingIcon = { Icon(InkloomIcons.Book, null) }, onClick = { overlays.workspaceMenu = false; onBookPreview() })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Story editor…", "故事编辑器…")) }, leadingIcon = { Icon(InkloomIcons.Text, null) },
+                            onClick = { overlays.workspaceMenu = false; documentTools?.storyDocumentId = document.id })
+                        StudioMenuItem(text = { Text(tr("Timelapse…", "延时录像…")) }, leadingIcon = { Icon(InkloomIcons.Film, null) },
+                            onClick = { overlays.workspaceMenu = false; documentTools?.timelapseDocumentId = document.id })
                     StudioMenuItem(text = { Text(tr("Place file object…", "置入文件对象…")) }, leadingIcon = { Icon(InkloomIcons.Image, null) }, onClick = { overlays.workspaceMenu = false; onPlaceFileObject() })
                         StudioMenuItem(text = { Text(tr("Update file objects", "更新文件对象")) }, leadingIcon = { Icon(InkloomIcons.Rotate, null) }, onClick = { overlays.workspaceMenu = false; onUpdateFileObjects() })
                         if (!pictureFile) StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) InkloomIcons.BookmarkSet else InkloomIcons.Bookmark, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
@@ -2241,7 +2255,10 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Flip view horizontally", "水平翻转视图")) },
                             leadingIcon = { Icon(if (viewMirrored) InkloomIcons.CheckBox else InkloomIcons.Square, null) },
                             onClick = { overlays.workspaceMenu = false; viewMirrored = !viewMirrored })
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Continuous pages", "连续页面")) },
+                        StudioMenuItem(text = { Text(tr("Flip view vertically", "垂直翻转视图")) },
+                            leadingIcon = { Icon(if (viewFlippedVertically) InkloomIcons.CheckBox else InkloomIcons.Square, null) },
+                            onClick = { overlays.workspaceMenu = false; viewFlippedVertically = !viewFlippedVertically })
+                        if (!pictureFile && !document.webtoon) StudioMenuItem(text = { Text(tr("Continuous pages", "连续页面")) },
                             leadingIcon = { Icon(if (settings.continuousPages) InkloomIcons.CheckBox else InkloomIcons.Square, null) },
                             onClick = {
                                 overlays.workspaceMenu = false
@@ -2534,6 +2551,7 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export all pages", "导出全部页面")) }, onClick = { overlays.workspaceMenu = false; onExportPages() })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Export webtoon…", "导出条漫…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.webtoonDocumentId = document.id })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
                 }
@@ -2852,8 +2870,8 @@ private fun EditorScreen(
                     key(neighbour.id) {
                         ContinuousPageNeighbor(neighbour, tr("Page ${placement.index + 1}", "第 ${placement.index + 1} 页"), assets,
                             renderWidthPx = fit.width.toInt(), scale = zoom, translationX = panX,
-                            translationY = panY + placement.centerOffset * zoom,
-                            mirrored = viewMirrored,
+                            translationY = panY + stripSign() * placement.centerOffset * zoom,
+                            mirrored = viewMirrored, flippedVertically = viewFlippedVertically,
                             modifier = with(density) { Modifier.size(fit.width.toDp(), fit.height.toDp()) })
                     }
                 }
@@ -2897,8 +2915,8 @@ private fun EditorScreen(
                     },
                     assets = assets,
                     selectionRuntime = selectionRuntime,
-                    settings = if (pictureFile) settings.copy(swipeToTurnPages = false, continuousPages = false) else settings,
-                    viewportState = ViewportState(zoom, panX, panY, viewRotation, viewMirrored),
+                    settings = if (pictureFile) settings.copy(swipeToTurnPages = false, continuousPages = false) else settings.copy(continuousPages = continuousPages),
+                    viewportState = ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
                     onZoom = { factor, focusX, focusY ->
                         val view = canvasView ?: return@PaperCanvas
                         val current = view.viewportState()
@@ -3337,7 +3355,7 @@ private fun EditorScreen(
                 if (pageTurnVeil.value > 0f) Box(Modifier
                     .sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f)
                     .aspectRatio(pageDisplayAspect(selectedPage))
-                    .graphicsLayer(scaleX = if (viewMirrored) -zoom else zoom, scaleY = zoom, translationX = panX, translationY = panY, rotationZ = viewRotation)
+                    .graphicsLayer(scaleX = if (viewMirrored) -zoom else zoom, scaleY = if (viewFlippedVertically) -zoom else zoom, translationX = panX, translationY = panY, rotationZ = viewRotation)
                     .background(Workspace.copy(alpha = pageTurnVeil.value)))
                 // Page objects need their own transformed interaction plane above the stable
                 // full-viewport input proxy. Rendering remains in the canvas/layer compositor;
@@ -3349,7 +3367,7 @@ private fun EditorScreen(
                         .aspectRatio((pageDisplayAspect(selectedPage)).coerceIn(.35f, 5.6f))
                         .graphicsLayer(
                             scaleX = if (viewMirrored) -zoom else zoom,
-                            scaleY = zoom,
+                            scaleY = if (viewFlippedVertically) -zoom else zoom,
                             translationX = panX,
                             translationY = panY,
                             rotationZ = viewRotation,
@@ -3457,11 +3475,13 @@ private fun EditorScreen(
                             }
                         }
                         // A flipped view must never be mistaken for the real artwork: say so, one tap restores it.
-                        if (viewMirrored) IconButton(onClick = { viewMirrored = false },
+                        if (viewMirrored || viewFlippedVertically) IconButton(onClick = { viewMirrored = false; viewFlippedVertically = false },
                             modifier = Modifier.size(38.dp).background(SageContainer, RoundedCornerShape(8.dp))) {
-                            Icon(InkloomIcons.Flip, tr("View flipped horizontally. Tap to restore", "视图已水平翻转，点按恢复"), Modifier.size(18.dp), tint = Ink)
+                            Icon(if (viewMirrored) InkloomIcons.Flip else InkloomIcons.FlipVertical,
+                                if (viewMirrored) tr("View flipped horizontally. Tap to restore", "视图已水平翻转，点按恢复")
+                                else tr("View flipped vertically. Tap to restore", "视图已垂直翻转，点按恢复"), Modifier.size(18.dp), tint = Ink)
                         }
-                        if (backTarget != null || forwardTarget != null || viewMirrored) VerticalDivider(Modifier.height(20.dp), color = OutlineSoft)
+                        if (backTarget != null || forwardTarget != null || viewMirrored || viewFlippedVertically) VerticalDivider(Modifier.height(20.dp), color = OutlineSoft)
                         Box {
                             val ratio = zoom * (canvasView?.width ?: 0) / PageCropTransform.visibleWidth(selectedPage).coerceAtLeast(1f)
                             val zoomDescription = tr("Quick zoom", "快捷缩放")
@@ -3957,6 +3977,8 @@ private fun EditorScreen(
                         exportBundle = onExportBundle,
                         autoActions = { commandHost.autoActionsOpen = true },
                         playAutoAction = { commandHost.play(it) },
+                        flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
+                        viewFlippedVertically = { viewFlippedVertically },
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
@@ -4207,9 +4229,9 @@ private fun EditorScreen(
                         onCloneCommand = { canvasView?.cloneCommand(it) },
                     )
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
-                        NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
+                        NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
-                        wrapPreview = selectedPage.pixelArt && settings.pixelWrap) { viewMirrored = !viewMirrored }
+                        wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                     ColorStudioPanel(

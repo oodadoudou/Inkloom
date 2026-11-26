@@ -15,6 +15,8 @@ internal class EditorBridge(
     /** Page width and height in page units, for sizing a text object. */
     val pageSize: () -> Pair<Float, Float>?,
     val insertText: (PageElement.Text) -> Unit,
+    /** The story editor, timelapse and webtoon export, opened for a file from the editor's menus. */
+    val documentTools: DocumentTools = DocumentTools(),
 ) {
     /** The editor's canvas, registered by the canvas host when it is created. */
     var canvas: InkCanvasView? = null

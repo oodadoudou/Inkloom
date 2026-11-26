@@ -27,6 +27,10 @@ data class InkDocument(
     val kind: DocumentKind = DocumentKind.NOTEBOOK,
     /** Comic page setup (trim, bleed, safe area, binding, page numbers); null for plain files. */
     val comic: ComicSetup? = null,
+    /** A webtoon: one running strip of pages shown without gaps, exported as slices. */
+    val webtoon: Boolean = false,
+    /** Timelapse recording is on: committed edits are captured as small frames. */
+    val timelapse: Boolean = false,
 )
 
 /**

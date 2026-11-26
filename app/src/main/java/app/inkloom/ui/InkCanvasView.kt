@@ -797,6 +797,8 @@ class InkCanvasView(context: Context) : View(context) {
     var forceNavigation: Boolean = false
     /** View-only horizontal flip; input maps through it, the page content never changes. */
     var viewportMirrored: Boolean = false
+    /** View-only vertical flip, the counterpart of [viewportMirrored]. */
+    var viewportFlippedVertically: Boolean = false
     var rotateNavigation: Boolean = false
     var externalViewportGestures: Boolean = false
     var viewportScale: Float = 1f
@@ -5078,6 +5080,7 @@ class InkCanvasView(context: Context) : View(context) {
         viewportPanY,
         viewportRotationDegrees,
         viewportMirrored,
+        viewportFlippedVertically,
     )
 
 

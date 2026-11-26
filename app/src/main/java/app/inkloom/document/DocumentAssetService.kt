@@ -1079,14 +1079,17 @@ class DocumentAssetService(private val context: Context) {
             ?: error("Could not open package destination")
     }
 
-    fun exportBundle(document: InkDocument, output: OutputStream) {
+    /** [includeBrushSources] off leaves out the shared brush files, for automatic backups of one file. */
+    fun exportBundle(document: InkDocument, output: OutputStream, includeBrushSources: Boolean = true) {
         ZipOutputStream(output.buffered()).use { zip ->
             fun portableRaster(reference: RasterTileSurfaceRef?): RasterTileSurfaceRef? = reference?.let {
                 val files = referencedRasterTileFiles(it)
                 val manifest = files.first()
                 it.copy(manifestAssetPath = "pixel-tiles/manifests/${manifest.name}")
             }
+            // The timelapse recording stays with this device; a package never carries or restarts it.
             val portable = document.copy(
+                timelapse = false,
                 coverImagePath = document.coverImagePath?.let { "assets/${File(it).name}" },
                 pages = document.pages.map { page -> page.copy(
                 colorManagement = page.colorManagement.mapAssets { "assets/${File(it).name}" },
@@ -1121,7 +1124,7 @@ class DocumentAssetService(private val context: Context) {
                 zip,
                 document.pages.flatMap(InkPage::layers).mapNotNull(InkLayer::rasterTileSurface),
             )
-            File(context.filesDir, "brush-sources").listFiles()?.filter(File::isFile)?.forEach { file -> zip.putNextEntry(ZipEntry("brush-sources/${file.name}")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
+            if (includeBrushSources) File(context.filesDir, "brush-sources").listFiles()?.filter(File::isFile)?.forEach { file -> zip.putNextEntry(ZipEntry("brush-sources/${file.name}")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
         }
     }
 

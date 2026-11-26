@@ -69,13 +69,14 @@ internal class ViewportFrame private constructor(
             val rotation = Math.toRadians(rotationDegrees.toDouble())
             val cosine = cos(rotation).toFloat()
             val sine = sin(rotation).toFloat()
-            // A view-only mirror flips page x about the page centre before scale and rotation,
-            // matching the editor's graphicsLayer with a negative horizontal scale.
+            // A view-only mirror flips page x (and a vertical flip page y) about the page centre
+            // before scale and rotation, matching the editor's graphicsLayer with a negative scale.
             val mirror = if (viewport.mirrored) -1f else 1f
+            val flip = if (viewport.flippedVertically) -1f else 1f
             val a = scale * cosine * mirror
-            val b = -scale * sine
+            val b = -scale * sine * flip
             val d = scale * sine * mirror
-            val e = scale * cosine
+            val e = scale * cosine * flip
             val pageCenterX = pageWidth / 2f
             val pageCenterY = pageHeight / 2f
             val viewportCenterX = viewportWidth / 2f

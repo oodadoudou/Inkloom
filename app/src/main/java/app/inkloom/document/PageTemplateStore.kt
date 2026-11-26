@@ -62,7 +62,15 @@ object PaperColorCatalog {
 }
 
 object PageTemplateCatalog {
-    val builtIns: List<PageTemplate> = PaperPattern.entries.flatMap { pattern ->
+    const val WEBTOON_ID = "builtin-webtoon"
+    const val WEBTOON_WIDTH = 800f
+    const val WEBTOON_PAGE_HEIGHT = 1280f
+
+    /** CSP's webtoon canvas as a notebook preset: narrow, tall pages that run on as one strip. */
+    val webtoon: PageTemplate = PageTemplate(id = WEBTOON_ID, name = "Webtoon", width = WEBTOON_WIDTH, height = WEBTOON_PAGE_HEIGHT,
+        background = PageBackground.Paper(pattern = PaperPattern.PLAIN), createdAt = 0L)
+
+    private val papers: List<PageTemplate> = PaperPattern.entries.flatMap { pattern ->
         val densities = if (pattern == PaperPattern.PLAIN) listOf(PaperDensity.DENSE)
             else listOf(PaperDensity.MEDIUM, PaperDensity.DENSE, PaperDensity.SPACIOUS)
         densities.map { density ->
@@ -75,6 +83,7 @@ object PageTemplateCatalog {
             )
         }
     }
+    val builtIns: List<PageTemplate> = papers + webtoon
     val blank: PageTemplate = builtIns.first { it.background == PageBackground.Paper(pattern = PaperPattern.PLAIN) }
     fun isBuiltIn(id: String): Boolean = builtIns.any { it.id == id }
 }

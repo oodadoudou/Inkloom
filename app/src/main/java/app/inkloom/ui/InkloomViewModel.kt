@@ -61,6 +61,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private val pageTemplateStore = PageTemplateStore(application.filesDir)
     private val notebookResumeStore = NotebookResumeStore(application)
     val assets = DocumentAssetService(application)
+    internal val automation = DocumentAutomation(application, store, assets, viewModelScope)
     val selectionRuntime = DocumentSelectionRuntime()
     private val textRecognition = OnDeviceTextRecognitionService(application)
     private val mutableState = MutableStateFlow(LibraryUiState())
@@ -145,6 +146,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             coverArgb = NotebookCoverCatalog.defaultArgb(coverStyle),
             coverImagePath = coverImagePath,
             pages = listOf(PageTemplateOperations.newPage(template, "Page 1")),
+            webtoon = baseTemplate.id == PageTemplateCatalog.WEBTOON_ID,
         )
         store.save(document)
         mutablePageTemplates.value = pageTemplateStore.setNotebookDefault(document.id, baseTemplate.id)
@@ -431,6 +433,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         notebookResumeStore.forget(documentId)
         selectionRuntime.releaseDocument(documentId)
         DrawingColorStore(getApplication()).remove(documentId)
+        automation.forget(documentId)
         refreshSelection()
         scheduleAssetGarbageCollection()
         return true
@@ -960,13 +963,14 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             if (!text.autoFit) text else app.inkloom.document.TextElementLayout.fitted(text, page.width,
                 app.inkloom.document.PaintTextMeasure(app.inkloom.document.TextElementRenderer.paint(text, fontsRoot)))
         }.forEach { store.append(RecoveryJournalEntry.ElementUpserted(documentId, pageId, it)) }
+        automation.committed(documentId, pageId)
         refreshSelection()
     }
     fun removeElement(documentId: String, pageId: String, elementId: String) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
         val element = page.elements.firstOrNull { it.id == elementId } ?: return
         if (page.layers.firstOrNull { it.id == element.layerId }?.locked == true) return
-        store.append(RecoveryJournalEntry.ElementRemoved(documentId, pageId, elementId)); refreshSelection()
+        store.append(RecoveryJournalEntry.ElementRemoved(documentId, pageId, elementId)); automation.committed(documentId, pageId); refreshSelection()
         scheduleAssetGarbageCollection()
     }
 
@@ -1025,6 +1029,31 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             else app.inkloom.document.ComicPageNumbers.stamped(document, current)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { assets.exportPageRaster(page, uri, options) } }
+            onComplete(result)
+        }
+    }
+
+    fun setTimelapse(documentId: String, recording: Boolean) = update(documentId) { it.copy(timelapse = recording) }
+
+    /** Every page of a notebook as webtoon slices [sliceHeight] pixels tall, in one zip, in the background. */
+    fun exportWebtoon(documentId: String, uri: Uri, width: Int, sliceHeight: Int, onComplete: (Result<Unit>) -> Unit) =
+        exportInBackground(documentId, onComplete) { document ->
+            requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")) { "Could not open the file" }.use {
+                WebtoonExport.write(assets, document, width, sliceHeight, it)
+            }
+        }
+
+    /** The story editor's changes: edited text objects rewritten, new lines added as text objects. */
+    fun applyStoryEdits(documentId: String, edits: StoryEdits) {
+        val document = store.get(documentId) ?: return
+        StoryText.upserts(document, edits).forEach { (pageId, text) -> addElement(documentId, pageId, text) }
+    }
+
+    /** Restores an automatic backup as a new file in the library and opens it. */
+    fun restoreAutoBackup(entry: AutoBackupEntry, onComplete: (Result<InkDocument>) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { automation.readBackup(entry).also { withContext(Dispatchers.IO) { store.save(it) } } }
+            result.onSuccess { refresh(); select(it.id) }
             onComplete(result)
         }
     }
@@ -1263,14 +1292,14 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             if (updated != document) store.save(updated)
             updated != document
         }
-        if (changed) refreshSelection()
+        if (changed) { automation.committed(id, null); refreshSelection() }
     }
     /** One page changes: only that page is written (to the journal), never the whole notebook. */
     private fun updatePage(documentId: String, pageId: String, transform: (InkPage) -> InkPage) {
         val changed = store.updatePage(documentId, pageId) { page ->
             app.inkloom.document.LayerSoloStructure.reconcile(page, transform(page))
         }
-        if (changed) refreshSelection()
+        if (changed) { automation.committed(documentId, pageId); refreshSelection() }
     }
     private fun refresh(recovered: Int = mutableState.value.recoveredOperations) {
         val documents=store.list()
