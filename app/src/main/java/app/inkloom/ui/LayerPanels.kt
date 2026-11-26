@@ -741,6 +741,9 @@ private fun PaintingLayerPanel(
                                 if (layer.animation != null) StudioMenuItem(text = { Text(tr("Animation timeline…", "动画时间轴…")) }, onClick = { menu = false; onAnimationTimeline(layer.id) })
                                 if (layer.frame != null) StudioMenuItem(text = { Text(tr("Frames", "分格")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) },
                                     onClick = { menu = false; frameMenu = true })
+                                if (layer.frameBorderOf == null && page.layers.any { it.id == layer.parentId && it.frame != null }) StudioMenuItem(
+                                    text = { Text(if (layer.outsideFrame) tr("Mask outside frame", "遮盖分格外") else tr("Show outside frame", "显示到分格外")) },
+                                    onClick = { menu = false; onFrameAction(layer.id, FrameAction.TOGGLE_OUTSIDE) })
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Ruler", "尺规")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) },
                                     onClick = { menu = false; rulerMenu = true })
                                 if (layer.vector != null) StudioMenuItem(text = { Text(tr("Vector lines…", "矢量线条…")) }, enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onSelect(layer.id); onEditVector(layer.id) })

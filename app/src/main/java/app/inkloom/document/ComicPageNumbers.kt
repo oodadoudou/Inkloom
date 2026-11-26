@@ -18,15 +18,17 @@ object ComicPageNumbers {
         val setup = document.comic ?: return page
         if (document.kind == DocumentKind.PIXEL || !setup.numbers.show) return page
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return page
-        val mark = ComicPageLayout.pageNumber(setup, ComicPageLayout.frames(setup, page, index), page.dpi, index, page.customNumber) ?: return page
+        // A spread counts as two pages and carries both numbers.
+        val marks = ComicPageLayout.pageNumbers(setup, page, PageSpreads.slotIndex(document.pages, index))
+        if (marks.isEmpty()) return page
         return page.copy(
             layers = page.layers.filter { it.id != LAYER_ID } + InkLayer(id = LAYER_ID, name = "Page number", role = LayerRole.INK, locked = true),
-            elements = page.elements.filter { it.layerId != LAYER_ID } + element(mark, page),
+            elements = page.elements.filter { it.layerId != LAYER_ID } + marks.mapIndexed { i, mark -> element(mark, page, i) },
         )
     }
 
     /** The text object for [mark]: a box anchored at the mark's x, its baseline set so the digits centre on the mark. */
-    fun element(mark: PageNumberMark, page: InkPage): PageElement.Text {
+    fun element(mark: PageNumberMark, page: InkPage, ordinal: Int = 0): PageElement.Text {
         val width = mark.size * BOX_WIDTH_EMS
         val height = mark.size * BOX_HEIGHT_EMS
         val left = when (mark.align) {
@@ -37,7 +39,7 @@ object ComicPageNumbers {
         // Text draws its first baseline one text size below the box top.
         val top = mark.centerY + mark.size * BASELINE_BELOW_MIDDLE_EMS - mark.size
         return PageElement.Text(
-            id = "$LAYER_ID-${page.id}",
+            id = if (ordinal == 0) "$LAYER_ID-${page.id}" else "$LAYER_ID-${page.id}-${ordinal + 1}",
             x = left / page.width.coerceAtLeast(1f),
             y = top / page.height.coerceAtLeast(1f),
             width = width,

@@ -61,4 +61,6 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     /** Tile size for a Tiled map export, in pixels. */
     val tileSize: Int = 16,
     /** Output colour of flat PNG, JPEG and TIFF; layered and CMYK formats stay in colour. */
-    val colorMode: ExportColorMode = ExportColorMode.COLOR)
+    val colorMode: ExportColorMode = ExportColorMode.COLOR,
+    /** Batch export: each two-page spread is written as its two pages. */
+    val splitSpreads: Boolean = false)

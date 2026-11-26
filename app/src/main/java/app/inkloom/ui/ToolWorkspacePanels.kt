@@ -165,7 +165,12 @@ private fun gradientKindLabel(kind: GradientKind, settings: AppSettings): String
 
 internal fun frameToolModeLabel(mode: app.inkloom.document.FrameToolMode, settings: AppSettings): String = when (mode) {
     app.inkloom.document.FrameToolMode.DIVIDE -> settings.language.text("Divide frame border", "分割分格")
+    app.inkloom.document.FrameToolMode.CUT -> settings.language.text("Cut frame border", "裁切分格")
     app.inkloom.document.FrameToolMode.RECTANGLE -> settings.language.text("Rectangle frame", "矩形分格")
+    app.inkloom.document.FrameToolMode.POLYLINE -> settings.language.text("Polyline frame", "折线分格")
+    app.inkloom.document.FrameToolMode.ELLIPSE -> settings.language.text("Ellipse frame", "椭圆分格")
+    app.inkloom.document.FrameToolMode.PEN -> settings.language.text("Frame border pen", "分格笔")
+    app.inkloom.document.FrameToolMode.EDIT -> settings.language.text("Edit frames", "编辑分格")
     app.inkloom.document.FrameToolMode.SELECT -> settings.language.text("Select frames", "选择分格")
 }
 

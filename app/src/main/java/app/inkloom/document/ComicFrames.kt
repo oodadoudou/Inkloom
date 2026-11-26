@@ -7,7 +7,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/** One comic frame (panel): a convex polygon, x, y pairs in fractions of the whole page. */
+/** One comic frame (panel): a simple polygon, convex or not, x, y pairs in fractions of the whole page. */
 @Serializable
 data class ComicFrame(val id: String = UUID.randomUUID().toString(), val points: List<Float>) {
     init { require(points.size >= 6 && points.size % 2 == 0) { "A frame needs at least three corners" } }
@@ -33,8 +33,11 @@ data class FrameBorder(
 /** How a division treats the folder, as in CSP's Divide frame border. */
 enum class FrameDivision { BORDER_ONLY, FOLDERS_EMPTY, FOLDERS_DUPLICATE }
 
-/** CSP's frame border sub tools, plus Select for choosing frames to combine, divide or delete. */
-enum class FrameToolMode { DIVIDE, RECTANGLE, SELECT }
+/**
+ * CSP's frame border sub tools: divide and cut, rectangle, polyline and ellipse frames, the frame
+ * border pen, editing corners and edges, and Select for choosing frames to combine, divide or delete.
+ */
+enum class FrameToolMode { DIVIDE, CUT, RECTANGLE, POLYLINE, ELLIPSE, PEN, EDIT, SELECT }
 
 object FrameGeometry {
     /** A rectangle frame inset [margin] page units from the page edges. */
@@ -51,6 +54,8 @@ object FrameGeometry {
      * page units between the two pieces. Null when the line does not cross the frame.
      */
     fun divide(frame: ComicFrame, x1: Float, y1: Float, x2: Float, y2: Float, gutter: Float, pageWidth: Float, pageHeight: Float): List<ComicFrame>? {
+        // Concave frames are cut by the general cut; convex ones keep the exact half-plane clip.
+        if (!FrameShapes.isConvex(frame, pageWidth, pageHeight)) return FrameCut.split(frame, listOf(x1 to y1, x2 to y2), gutter, pageWidth, pageHeight)
         // Work in page units so the gutter is the same in both directions.
         val ax = x1 * pageWidth; val ay = y1 * pageHeight; val bx = x2 * pageWidth; val by = y2 * pageHeight
         val length = hypot(bx - ax, by - ay)
@@ -106,7 +111,10 @@ object FrameGeometry {
         return inside
     }
 
-    /** A convex frame grown outwards by [distance] page units (mitred corners), so contents reach under the line. */
+    /**
+     * A frame grown outwards by [distance] page units (mitred corners, bevelled when very sharp), so
+     * contents reach under the line; a negative distance shrinks it.
+     */
     fun grown(frame: ComicFrame, distance: Float, pageWidth: Float, pageHeight: Float): List<Pair<Float, Float>> {
         val p = (0 until frame.count).map { frame.x(it) * pageWidth to frame.y(it) * pageHeight }
         val area = p.indices.sumOf { i -> val a = p[i]; val b = p[(i + 1) % p.size]; (a.first * b.second - b.first * a.second).toDouble() }
@@ -121,12 +129,18 @@ object FrameGeometry {
         return p.indices.map { i ->
             val l1 = lines[(i + p.size - 1) % p.size]; val l2 = lines[i]
             val denominator = l1[2] * l2[3] - l1[3] * l2[2]
-            if (abs(denominator) < 1e-6f) l2[0] to l2[1] else {
+            val mitre = if (abs(denominator) < 1e-6f) null else {
                 val t = ((l2[0] - l1[0]) * l2[3] - (l2[1] - l1[1]) * l2[2]) / denominator
-                l1[0] + l1[2] * t to l1[1] + l1[3] * t
+                (l1[0] + l1[2] * t to l1[1] + l1[3] * t)
+                    .takeIf { hypot(it.first - p[i].first, it.second - p[i].second) <= MITRE_LIMIT * abs(distance) }
             }
+            // Sharp corners of concave or freehand frames are bevelled instead of spiking out.
+            mitre ?: (((l1[0] + l1[2]) + l2[0]) / 2f to ((l1[1] + l1[3]) + l2[1]) / 2f)
         }
     }
+
+    /** A mitred corner reaches at most this many offset distances from its corner. */
+    private const val MITRE_LIMIT = 4f
 
     /** Frames as closed ruler shapes, for drawing along frame lines. */
     fun asRulers(border: FrameBorder): List<RulerShape> = border.frames.map { frame ->

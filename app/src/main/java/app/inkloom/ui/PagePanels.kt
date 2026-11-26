@@ -97,11 +97,13 @@ internal fun PageRail(
     onCrop: (String, String, PageCrop) -> Unit,
     onRotate: (String, String) -> Unit,
     modifier: Modifier = Modifier.width(112.dp).fillMaxHeight().padding(6.dp),
+    onSpread: (String, SpreadRequest) -> Unit = { _, _ -> },
 ) {
 
     val pageDensity = LocalDensity.current.density
     var navigationTab by rememberSaveable(document.id) { mutableIntStateOf(0) }
     var selectedTag by rememberSaveable(document.id) { mutableStateOf<String?>(null) }
+    var spreadView by rememberSaveable(document.id) { mutableStateOf(false) }
     var currentMetadataOpen by remember(document.id) { mutableStateOf(false) }
     val tagGroups = remember(document.pages) { app.inkloom.document.PageTagIndex.groups(document.pages) }
     val tagGroup = tagGroups.firstOrNull { it.name.equals(selectedTag, ignoreCase = true) }
@@ -164,14 +166,24 @@ internal fun PageRail(
         }
         // One "Add page" button with its choices in a menu (GoodNotes' sidebar "+"), instead of four
         // small icons side by side.
-        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), contentAlignment = Alignment.CenterEnd) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (navigationTab == 0) {
+                val spreadDescription = tr("Spread view", "跨页视图")
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (spreadView) SageContainer else Color.Transparent)
+                    .clickable { spreadView = !spreadView; managingPages = false; selectedPageIds = emptySet() }
+                    .semantics { contentDescription = spreadDescription; selected = spreadView }, contentAlignment = Alignment.Center) {
+                    Icon(InkloomIcons.Book, null, Modifier.size(18.dp), tint = if (spreadView) Ink else MutedInk)
+                }
+            }
+            Spacer(Modifier.weight(1f))
             var addMenu by remember { mutableStateOf(false) }
             val addPageDescription = tr("Add page", "添加页面")
             Row(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).clickable { addMenu = true }
                 .semantics { contentDescription = addPageDescription }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(InkloomIcons.Plus, null, Modifier.size(18.dp), tint = Ink)
                 Spacer(Modifier.width(4.dp))
-                Text(addPageDescription, fontSize = 12.sp, color = Ink)
+                Text(addPageDescription, fontSize = 12.sp, color = Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             DropdownMenu(addMenu, { addMenu = false }) {
                 StudioMenuItem(text = { Text(tr("Insert page after current", "在当前页后插入页面")) }, leadingIcon = { PageInsertionIcon(true, "") },
@@ -185,7 +197,9 @@ internal fun PageRail(
             }
         }
         val pageListDescription = tr("Page list", "页面列表")
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = pageListDescription }, state = pageListState, horizontalAlignment = Alignment.CenterHorizontally,
+        if (spreadView && navigationTab == 0) PageSpreadList(document, selectedPageId, assets, onSelect, { onSpread(document.id, it) },
+            Modifier.fillMaxWidth().weight(1f))
+        else LazyColumn(Modifier.fillMaxWidth().weight(1f).semantics { contentDescription = pageListDescription }, state = pageListState, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (managingPages) stickyHeader(key = "page-management") {
             Column(Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(4.dp)).padding(4.dp)) {
@@ -346,7 +360,7 @@ internal fun PageRail(
                         Modifier.size(36.dp).padding(6.dp).onGloballyPositioned { pagePointerCoordinates[page.id + ":handle"] = it }.pageHandleDrag(),
                         tint = MutedInk,
                     )
-                    Text(page.customNumber ?: (document.pages.indexOf(page) + 1).toString(), color = if (page.id == selectedPageId) Ink else MutedInk, fontWeight = if (page.id == selectedPageId) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (page.id == selectedPageId) SageContainer else Color.Transparent).clickable { onSelect(page.id) }.padding(vertical = 6.dp), maxLines = 1)
+                    Text(PageSpreads.label(document.pages, pageIndex), color = if (page.id == selectedPageId) Ink else MutedInk, fontWeight = if (page.id == selectedPageId) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (page.id == selectedPageId) SageContainer else Color.Transparent).clickable { onSelect(page.id) }.padding(vertical = 6.dp), maxLines = 1)
                     if (page.id == selectedPageId) {
                         Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Workspace).clickable { menu = true }, contentAlignment = Alignment.Center) { Icon(InkloomIcons.MoreVertical, tr("Page menu", "页面菜单"), modifier = Modifier.size(16.dp)) }
                     } else {
@@ -356,6 +370,10 @@ internal fun PageRail(
                         StudioMenuItem(text = { Text(tr("Insert page before", "在此页前插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, false) })
                         StudioMenuItem(text = { Text(tr("Insert page after", "在此页后插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, true) })
                         StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(document.id, page.id) })
+                        if (page.spread) StudioMenuItem(text = { Text(tr("Split spread", "拆分跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Split(page.id)) })
+                        else PageSpreads.partner(document, page.id)?.let { next ->
+                            StudioMenuItem(text = { Text(tr("Combine into spread", "合并为跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Combine(page.id, next)) })
+                        }
                         StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameOpen = true })
                         StudioMenuItem(text = { Text(tr("Number and tags", "页码与标签")) }, onClick = { menu = false; metadataOpen = true })
                         StudioMenuItem(text = { Text(tr("Move up", "上移")) }, enabled = document.pages.first().id != page.id, onClick = { menu = false; onMove(document.id, page.id, -1) })
@@ -503,7 +521,7 @@ private object PageThumbnailCache {
 }
 
 @Composable
-private fun PageInkPreview(page: InkPage, assets: DocumentAssetService, modifier: Modifier = Modifier) {
+internal fun PageInkPreview(page: InkPage, assets: DocumentAssetService, modifier: Modifier = Modifier) {
     val thumbnail by produceState(initialValue = PageThumbnailCache.get(page), page) {
         value = PageThumbnailCache.get(page) ?: withContext(Dispatchers.IO) {
             runCatching { assets.renderPageBitmap(page, 512) }.getOrNull()?.also { PageThumbnailCache.put(page, it) }

@@ -300,6 +300,33 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
+    /** CSP's frame border material: the frames of a frame folder, without its layers. */
+    fun registerFrameMaterial(documentId: String, pageId: String, folderId: String, name: String): String? {
+        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return "The page is no longer open"
+        val folder = page.layers.firstOrNull { it.id == folderId && it.frame != null } ?: return "Choose a frame border folder"
+        mutableMaterials.value = materialStore.add(app.inkloom.document.FrameTemplates.register(name, folder, page.width))
+        return null
+    }
+
+    /** A frame material becomes a new frame folder above [layerId]'s top-level layer on the current page, scaled to it. */
+    fun placeFrameMaterial(materialId: String, layerId: String, names: app.inkloom.document.FrameNames, onDone: (String?) -> Unit) {
+        val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.FRAMES } ?: return
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
+        // The new folder goes above the top-level layer holding [layerId], never inside another folder.
+        val target = generateSequence(page.layers.firstOrNull { it.id == layerId }) { layer -> page.layers.firstOrNull { it.id == layer.parentId } }
+            .lastOrNull()?.id ?: return onDone("Choose a layer first")
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.Default) {
+                app.inkloom.document.FrameBorderEdits.create(assets, page, target, app.inkloom.document.FrameTemplates.placed(material, page.width), names)
+            } }.onSuccess { prepared ->
+                prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
+                onDone(null)
+            }.onFailure { onDone(it.message ?: "Could not place the frames") }
+        }
+    }
+
     /** An animation material's folder goes on the current page, above its layers. */
     fun placeAnimationMaterial(materialId: String) {
         val template = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.ANIMATION }?.page ?: return
@@ -590,6 +617,35 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         refreshSelection()
         selectionRuntime.releasePage(documentId, pageId)
         scheduleAssetGarbageCollection()
+    }
+
+    /** CSP's Combine into spread: two neighbouring pages become one spread page. */
+    fun combineSpread(documentId: String, firstId: String, secondId: String, onDone: (Throwable?) -> Unit) =
+        editSpread(documentId, onDone) { app.inkloom.document.SpreadEdits.combine(assets, it, firstId, secondId) }
+
+    /** A spread page back into its two pages. */
+    fun splitSpread(documentId: String, pageId: String, onDone: (Throwable?) -> Unit) =
+        editSpread(documentId, onDone) { app.inkloom.document.SpreadEdits.split(assets, it, pageId) }
+
+    /** Prepares a spread edit off the main thread and saves it unless the notebook changed meanwhile. */
+    private fun editSpread(documentId: String, onDone: (Throwable?) -> Unit, prepare: (InkDocument) -> app.inkloom.document.SpreadEdits.Prepared) {
+        val document = store.get(documentId) ?: return onDone(IllegalStateException("This notebook is no longer available"))
+        viewModelScope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { prepare(document) } }.mapCatching { prepared ->
+                prepared.use {
+                    var saved = false
+                    update(documentId) { current ->
+                        if (current.pages != document.pages) current
+                        else prepared.document.copy(updatedAt = System.currentTimeMillis()).also { saved = true }
+                    }
+                    check(saved) { "The notebook changed; try again" }
+                    if (mutableState.value.selectedDocumentId == documentId && mutableState.value.selectedPageId !in prepared.document.pages.map { it.id })
+                        selectPage(prepared.pageIds.first())
+                }
+            }
+            scheduleAssetGarbageCollection()
+            onDone(result.exceptionOrNull())
+        }
     }
 
     fun movePage(documentId: String, pageId: String, delta: Int) = update(documentId) { document ->

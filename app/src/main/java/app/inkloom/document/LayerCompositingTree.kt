@@ -14,7 +14,18 @@ object LayerCompositingTree {
         val children = layers.groupBy(InkLayer::parentId)
         fun nodes(parent: String?): List<LayerCompositingNode> = children[parent].orEmpty()
             .filter { it.role != LayerRole.BACKGROUND }
-            .map { layer -> LayerCompositingNode(layer, if (layer.role == LayerRole.FOLDER) nodes(layer.id) else emptyList()) }
+            .flatMap { layer -> if (layer.role != LayerRole.FOLDER) listOf(LayerCompositingNode(layer)) else folder(layer, nodes(layer.id)) }
         return nodes(null)
+    }
+
+    /**
+     * A frame folder's children shown outside the frames leave the folder's mask: they composite
+     * just above the folder (over the frame lines), and stay hidden while the folder is hidden.
+     */
+    private fun folder(layer: InkLayer, children: List<LayerCompositingNode>): List<LayerCompositingNode> {
+        if (layer.frame == null) return listOf(LayerCompositingNode(layer, children))
+        val (outside, inside) = children.partition { it.layer.outsideFrame && it.layer.frameBorderOf == null }
+        val shown = if (layer.visible) outside else outside.map { it.copy(layer = it.layer.copy(visible = false)) }
+        return listOf(LayerCompositingNode(layer, inside)) + shown
     }
 }

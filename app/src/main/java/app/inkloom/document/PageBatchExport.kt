@@ -16,16 +16,19 @@ internal class PageBatchExport(private val directory: File, private val exportPa
         require(document.pages.isNotEmpty()) { "Nothing to export" }
         // Each page keeps its own size; pixel art stays at its native pixels.
         val pageOptions = options.copy(width = null, height = null)
+        // Page numbers go on first, so a split spread keeps the number of each half.
+        val pages = document.pages.map { ComicPageNumbers.stamped(document, it) }
+            .flatMap { if (options.splitSpreads) PageSpreads.exportPages(document, it) else listOf(it) }
         ZipOutputStream(output.buffered()).use { zip ->
             // PNG and JPEG are already compressed; TIFF is raw and shrinks well.
             zip.setLevel(if (options.format in COMPRESSED) Deflater.NO_COMPRESSION else Deflater.DEFAULT_COMPRESSION)
-            document.pages.map { ComicPageNumbers.stamped(document, it) }.forEachIndexed { index, page ->
+            pages.forEachIndexed { index, page ->
                 val file = File.createTempFile("batch-page-", ".${options.format.extension}", directory)
                 try {
                     try { exportPage(page, file, pageOptions) } catch (error: Exception) {
                         throw IllegalStateException("Page ${index + 1}: ${error.message ?: error.javaClass.simpleName}", error)
                     }
-                    zip.putNextEntry(ZipEntry(entryName(index, document.pages.size, options.format.extension)))
+                    zip.putNextEntry(ZipEntry(entryName(index, pages.size, options.format.extension)))
                     file.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 } finally { file.delete() }

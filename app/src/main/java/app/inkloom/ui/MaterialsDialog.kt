@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 internal fun MaterialsDialog(materials: List<Material>, language: UiLanguage, busy: Boolean, message: String?,
     onRegisterLayer: (String) -> Unit, onRegisterPage: (String) -> Unit, onPlace: (Material) -> Unit,
     onAddPage: (Material) -> Unit, onDelete: (Material) -> Unit, onDismiss: () -> Unit,
-    onRegisterAnimation: ((String) -> Unit)? = null) {
+    onRegisterAnimation: ((String) -> Unit)? = null, onRegisterFrames: ((String) -> Unit)? = null) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var name by remember { mutableStateOf("") }
     StudioDialog(onDismissRequest = onDismiss, wide = true, title = { Text(tr("Materials", "素材")) }, text = {
@@ -56,6 +56,7 @@ internal fun MaterialsDialog(materials: List<Material>, language: UiLanguage, bu
                 StudioButton(tr("Current layer", "当前图层"), { onRegisterLayer(name.trim().ifBlank { tr("Image", "图像") }); name = "" }, enabled = !busy)
                 StudioButton(tr("This page", "本页"), { onRegisterPage(name.trim().ifBlank { tr("Template", "模板") }); name = "" }, enabled = !busy)
                 onRegisterAnimation?.let { register -> StudioButton(tr("Animation", "动画"), { register(name.trim().ifBlank { tr("Animation", "动画") }); name = "" }, enabled = !busy) }
+                onRegisterFrames?.let { register -> StudioButton(tr("Frames", "分格"), { register(name.trim().ifBlank { tr("Frames", "分格") }); name = "" }, enabled = !busy) }
             }
             message?.let { StudioNote(it) }
             StudioSection(tr("Library", "素材库"))
@@ -70,6 +71,7 @@ internal fun MaterialsDialog(materials: List<Material>, language: UiLanguage, bu
                                 MaterialKind.IMAGE -> tr("Image · ${material.imageWidth} × ${material.imageHeight} px", "图像 · ${material.imageWidth} × ${material.imageHeight} px")
                                 MaterialKind.TEMPLATE -> tr("Page template with layers", "含图层的页面模板")
                                 MaterialKind.ANIMATION -> tr("Animation · ${material.page?.layers?.firstOrNull()?.animation?.cels?.size ?: 0} cels", "动画 · ${material.page?.layers?.firstOrNull()?.animation?.cels?.size ?: 0} 个赛璐")
+                                MaterialKind.FRAMES -> tr("Frames · ${material.frames?.frames?.size ?: 0}", "分格 · ${material.frames?.frames?.size ?: 0}")
                             })
                         }
                         if (material.kind == MaterialKind.TEMPLATE) StudioButton(tr("Add page", "添加页面"), { onAddPage(material) })
@@ -97,5 +99,22 @@ private fun MaterialThumbnail(material: Material) {
         if (image != null) Image(image.asImageBitmap(), null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
         else if (material.kind == MaterialKind.TEMPLATE) Icon(InkloomIcons.Document, null)
         else if (material.kind == MaterialKind.ANIMATION) Icon(InkloomIcons.Film, null)
+        else material.frames?.let { border -> FramesThumbnail(border) }
+    }
+}
+
+/** A frame template drawn as its frame outlines. */
+@Composable
+private fun FramesThumbnail(border: app.inkloom.document.FrameBorder) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    androidx.compose.foundation.Canvas(Modifier.size(width = 28.dp, height = 38.dp)) {
+        border.frames.forEach { frame ->
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(frame.x(0) * size.width, frame.y(0) * size.height)
+                for (i in 1 until frame.count) lineTo(frame.x(i) * size.width, frame.y(i) * size.height)
+                close()
+            }
+            drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        }
     }
 }

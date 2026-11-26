@@ -1,0 +1,51 @@
+package app.inkloom.ui
+
+import app.inkloom.document.FrameBorder
+import app.inkloom.document.FrameCornerEdit
+import app.inkloom.document.FrameCut
+import app.inkloom.document.FrameGeometry
+import app.inkloom.document.FrameShapes
+import app.inkloom.settings.AppSettings
+import app.inkloom.settings.text
+import kotlin.math.abs
+
+/** How far, in page units, frames across a gutter follow a dragged corner or edge. */
+internal fun frameFollowDistance(settings: AppSettings): Float = maxOf(settings.frameHorizontalGutter, settings.frameVerticalGutter) * 1.5f + 2f
+
+/**
+ * The folder's frames after a frame tool gesture on a [pageWidth] × [pageHeight] page. Throws
+ * IllegalArgumentException with a message for the user when the gesture changes nothing.
+ */
+internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, settings: AppSettings, pageWidth: Float, pageHeight: Float): FrameBorder {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    fun gutterAcross(dx: Float, dy: Float) =
+        // A cut that runs across the page leaves a top–bottom gutter; a cut down the page a left–right one.
+        if (abs(dx * pageWidth) >= abs(dy * pageHeight)) settings.frameVerticalGutter else settings.frameHorizontalGutter
+    fun added(frame: app.inkloom.document.ComicFrame?) =
+        border.copy(frames = border.frames + (frame ?: throw IllegalArgumentException(tr("The frame is too small", "分格太小"))))
+    fun replaced(x: Float, y: Float, x2: Float, y2: Float, cut: (Int) -> List<app.inkloom.document.ComicFrame>?): FrameBorder {
+        val index = FrameGeometry.frameAt(border.frames, x, y) ?: FrameGeometry.frameAt(border.frames, (x + x2) / 2f, (y + y2) / 2f)
+            ?: throw IllegalArgumentException(tr("Start dividing inside a frame", "请从分格内开始分割"))
+        val pieces = cut(index) ?: throw IllegalArgumentException(tr("The line must cross the frame", "分割线必须穿过分格"))
+        return border.copy(frames = border.frames.take(index) + pieces + border.frames.drop(index + 1))
+    }
+    return when (request) {
+        is FrameEditRequest.Divide -> replaced(request.x1, request.y1, request.x2, request.y2) { index ->
+            FrameGeometry.divide(border.frames[index], request.x1, request.y1, request.x2, request.y2,
+                gutterAcross(request.x2 - request.x1, request.y2 - request.y1), pageWidth, pageHeight)
+        }
+        is FrameEditRequest.Cut -> {
+            val first = request.points.firstOrNull() ?: throw IllegalArgumentException(tr("The line must cross the frame", "分割线必须穿过分格"))
+            val last = request.points.last()
+            val inside = request.points.firstOrNull { (x, y) -> FrameGeometry.frameAt(border.frames, x, y) != null } ?: first
+            replaced(inside.first, inside.second, last.first, last.second) { index ->
+                FrameCut.split(border.frames[index], request.points, gutterAcross(last.first - first.first, last.second - first.second), pageWidth, pageHeight)
+            }
+        }
+        is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom))
+        is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight))
+        is FrameEditRequest.AddPolygon -> added(FrameShapes.polygon(request.points, pageWidth, pageHeight))
+        is FrameEditRequest.Move -> border.copy(frames = FrameCornerEdit.moved(border.frames, request.handle, request.dx, request.dy,
+            frameFollowDistance(settings), pageWidth, pageHeight))
+    }
+}

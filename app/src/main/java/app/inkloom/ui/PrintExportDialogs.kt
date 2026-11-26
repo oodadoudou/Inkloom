@@ -39,11 +39,12 @@ internal fun PdfExportDialog(language: UiLanguage, onDismiss: () -> Unit, onExpo
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
-/** Every page as images in one zip: format, output colour and paper. */
+/** Every page as images in one zip: format, output colour, paper, and whether spreads split in two. */
 @Composable
-internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, onExport: (PageRasterExportOptions) -> Unit) {
+internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, hasSpreads: Boolean = false, onExport: (PageRasterExportOptions) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var format by remember { mutableStateOf(RasterFileFormat.PNG) }
+    var splitSpreads by remember { mutableStateOf(true) }
     var colorMode by remember { mutableStateOf(ExportColorMode.COLOR) }
     var background by remember { mutableStateOf(true) }
     val formats = PageBatchExport.FORMATS
@@ -53,10 +54,11 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
             if (format != RasterFileFormat.CMYK_TIFF) ExportColorModeRow(colorMode, language) { colorMode = it }
             StudioCheckRow(tr("Include paper", "包含纸张背景"), background || format == RasterFileFormat.JPEG, { background = it },
                 enabled = format != RasterFileFormat.JPEG)
+            if (hasSpreads) StudioCheckRow(tr("Split spreads", "拆分跨页"), splitSpreads, { splitSpreads = it })
         }
     }, confirmButton = { TextButton({
         onExport(PageRasterExportOptions(includeBackground = background, format = format,
-            colorMode = if (format == RasterFileFormat.CMYK_TIFF) ExportColorMode.COLOR else colorMode))
+            colorMode = if (format == RasterFileFormat.CMYK_TIFF) ExportColorMode.COLOR else colorMode, splitSpreads = hasSpreads && splitSpreads))
     }) { Text(tr("Export", "导出")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }

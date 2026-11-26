@@ -4,8 +4,8 @@ import java.util.Locale
 
 /** Resolves a typed page number the way the pages panel labels pages. */
 object PageNumberLookup {
-    /** The label the pages panel shows for the page at [index]: its custom number, else its position. */
-    fun label(pages: List<InkPage>, index: Int): String = pages[index].customNumber ?: (index + 1).toString()
+    /** The label the pages panel shows for the page at [index]: its custom number, else its position ("3–4" for a spread). */
+    fun label(pages: List<InkPage>, index: Int): String = PageSpreads.label(pages, index)
 
     /**
      * An exact custom page number (ignoring case and surrounding spaces) wins, so a notebook that
@@ -18,6 +18,7 @@ object PageNumberLookup {
         val key = query.lowercase(Locale.ROOT)
         pages.firstOrNull { it.customNumber?.trim()?.lowercase(Locale.ROOT) == key }?.let { return it.id }
         val position = query.toIntOrNull() ?: return null
-        return pages.getOrNull(position - 1)?.id
+        // A spread counts as two pages.
+        return PageSpreads.pageAtSlot(pages, position - 1)?.let { pages[it].id }
     }
 }

@@ -6,18 +6,29 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import app.inkloom.document.ComicFrame
+import app.inkloom.document.FrameCornerEdit
 import app.inkloom.document.FrameGeometry
+import app.inkloom.document.FrameHandle
+import app.inkloom.document.FrameShapes
 import app.inkloom.document.FrameToolMode
 import app.inkloom.document.InkLayer
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** A frame tool gesture for the host to turn into a page edit on the frame folder. */
+/** A frame tool gesture for the host to turn into a page edit on the frame folder; page fractions. */
 sealed interface FrameEditRequest {
-    /** Divide the frame under the line's start (or middle) along the line; page fractions. */
+    /** Divide the frame under the line's start (or middle) along the line. */
     data class Divide(val x1: Float, val y1: Float, val x2: Float, val y2: Float) : FrameEditRequest
     /** Add a rectangle frame. */
     data class AddRectangle(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
+    /** Add the ellipse frame inscribed in the box. */
+    data class AddEllipse(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
+    /** Add a frame with these corners: a closed polyline or a frame border pen outline. */
+    data class AddPolygon(val points: List<Pair<Float, Float>>) : FrameEditRequest
+    /** Cut the frame under the line along the drawn line. */
+    data class Cut(val points: List<Pair<Float, Float>>) : FrameEditRequest
+    /** Move a corner or an edge; neighbouring frames follow. */
+    data class Move(val handle: FrameHandle, val dx: Float, val dy: Float) : FrameEditRequest
 }
 
 /** The frame border folder that the active layer is, or lies in. */
@@ -33,9 +44,15 @@ internal fun activeFrameFolder(layers: List<InkLayer>, activeLayerId: String): I
 /** The frame tool on the canvas; coordinates are view pixels, frames visible-page fractions. */
 internal class FrameToolController(private val density: Float) {
     var mode = FrameToolMode.DIVIDE
+        set(value) { if (field != value) { field = value; polyline.clear() } }
     var folderId: String? = null
+        set(value) { if (field != value) { field = value; polyline.clear() } }
     var frames: List<ComicFrame> = emptyList()
         set(value) { field = value; selected.retainAll(value.mapTo(hashSetOf()) { it.id }) }
+    /** Page size in page units and how far neighbouring corners follow an edit, for the edit preview. */
+    var pageWidth = 1f
+    var pageHeight = 1f
+    var follow = 0f
     val selected = linkedSetOf<String>()
     var onRequest: (String, FrameEditRequest) -> Unit = { _, _ -> }
     var onChanged: () -> Unit = {}
@@ -46,61 +63,140 @@ internal class FrameToolController(private val density: Float) {
     private var currentX = 0f
     private var currentY = 0f
     private var dragging = false
+    private var viewScale = 1f
+    private var handle: FrameHandle? = null
+    private val stroke = ArrayList<Pair<Float, Float>>()
+    /** Corners of the polyline frame being placed, view pixels. */
+    private val polyline = ArrayList<Pair<Float, Float>>()
 
-    fun down(x: Float, y: Float) {
+    fun down(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         if (folderId == null) { onRejected(); return }
-        startX = x; startY = y; currentX = x; currentY = y; dragging = true; onChanged()
+        startX = x; startY = y; currentX = x; currentY = y; viewScale = scale
+        handle = if (mode != FrameToolMode.EDIT) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
+            CORNER_DP * density / scale * pageWidth / width, EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight)
+        dragging = mode != FrameToolMode.EDIT || handle != null
+        stroke.clear(); stroke += x to y
+        onChanged()
     }
 
-    fun move(x: Float, y: Float) { if (dragging) { currentX = x; currentY = y; onChanged() } }
+    fun move(x: Float, y: Float) {
+        if (!dragging) return
+        currentX = x; currentY = y
+        val last = stroke.last()
+        if (hypot(x - last.first, y - last.second) >= STEP_DP * density / viewScale) stroke += x to y
+        onChanged()
+    }
 
     fun up(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
         val folder = folderId ?: return
         val tap = hypot(x - startX, y - startY) < TAP_DP * density / scale
+        fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
+        fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) =
+            onRequest(folder, build(minOf(startX, x) / width, minOf(startY, y) / height, maxOf(startX, x) / width, maxOf(startY, y) / height))
         when (mode) {
             FrameToolMode.DIVIDE -> if (!tap) {
-                // As in CSP, Shift-free 45° steps: near-horizontal or near-vertical drags are straightened.
+                // As in CSP, near-horizontal or near-vertical drags are straightened.
                 var ex = x; var ey = y
                 if (abs(ey - startY) < abs(ex - startX) * .08f) ey = startY else if (abs(ex - startX) < abs(ey - startY) * .08f) ex = startX
                 onRequest(folder, FrameEditRequest.Divide(startX / width, startY / height, ex / width, ey / height))
             }
-            FrameToolMode.RECTANGLE -> if (!tap) onRequest(folder, FrameEditRequest.AddRectangle(
-                minOf(startX, x) / width, minOf(startY, y) / height, maxOf(startX, x) / width, maxOf(startY, y) / height))
+            FrameToolMode.RECTANGLE -> if (!tap) box(FrameEditRequest::AddRectangle)
+            FrameToolMode.ELLIPSE -> if (!tap) box(FrameEditRequest::AddEllipse)
+            FrameToolMode.POLYLINE -> placeCorner(folder, x, y, scale, ::fractions)
+            FrameToolMode.PEN, FrameToolMode.CUT -> if (!tap) {
+                stroke += x to y
+                val line = FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale)
+                if (mode == FrameToolMode.CUT) onRequest(folder, FrameEditRequest.Cut(fractions(line)))
+                else if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
+            }
+            FrameToolMode.EDIT -> handle?.takeIf { !tap }?.let { onRequest(folder, FrameEditRequest.Move(it, (x - startX) / width, (y - startY) / height)) }
             FrameToolMode.SELECT -> if (tap) FrameGeometry.frameAt(frames, x / width, y / height)?.let { index ->
                 val id = frames[index].id
                 if (!selected.remove(id)) selected += id
             }
         }
+        handle = null; stroke.clear()
         onChanged()
     }
 
-    fun cancel() { dragging = false; onChanged() }
+    /** A polyline frame closes on a tap at its first corner, or a second tap on its last one. */
+    private fun placeCorner(folder: String, x: Float, y: Float, scale: Float, fractions: (List<Pair<Float, Float>>) -> List<Pair<Float, Float>>) {
+        val reach = CORNER_DP * density / scale
+        fun near(p: Pair<Float, Float>) = hypot(x - p.first, y - p.second) <= reach
+        when {
+            polyline.size >= 3 && (near(polyline.first()) || near(polyline.last())) -> {
+                onRequest(folder, FrameEditRequest.AddPolygon(fractions(polyline.toList())))
+                polyline.clear()
+            }
+            polyline.isNotEmpty() && near(polyline.last()) -> Unit
+            else -> polyline += x to y
+        }
+    }
+
+    fun cancel() { dragging = false; handle = null; stroke.clear(); onChanged() }
 
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float) {
         if (folderId == null) return
         paint.strokeWidth = 1.5f * density / scale
-        frames.forEach { frame ->
+        val shown = handle?.takeIf { dragging }?.let { FrameCornerEdit.moved(frames, it, (currentX - startX) / width, (currentY - startY) / height,
+            follow, pageWidth, pageHeight) } ?: frames
+        shown.forEach { frame ->
             path.reset(); path.moveTo(frame.x(0) * width, frame.y(0) * height)
             for (i in 1 until frame.count) path.lineTo(frame.x(i) * width, frame.y(i) * height)
             path.close()
             if (frame.id in selected) canvas.drawPath(path, fill)
             canvas.drawPath(path, paint)
+            if (mode == FrameToolMode.EDIT) for (i in 0 until frame.count) dot(canvas, frame.x(i) * width, frame.y(i) * height, scale)
         }
+        drawPolyline(canvas, scale)
         if (!dragging) return
         paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
         when (mode) {
             FrameToolMode.DIVIDE -> canvas.drawLine(startX, startY, currentX, currentY, paint)
             FrameToolMode.RECTANGLE -> canvas.drawRect(minOf(startX, currentX), minOf(startY, currentY), maxOf(startX, currentX), maxOf(startY, currentY), paint)
-            FrameToolMode.SELECT -> Unit
+            FrameToolMode.ELLIPSE -> canvas.drawOval(minOf(startX, currentX), minOf(startY, currentY), maxOf(startX, currentX), maxOf(startY, currentY), paint)
+            FrameToolMode.PEN, FrameToolMode.CUT -> {
+                path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
+                stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
+                path.lineTo(currentX, currentY)
+                if (mode == FrameToolMode.PEN) path.close()
+                canvas.drawPath(path, paint)
+            }
+            FrameToolMode.POLYLINE -> polyline.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
+            FrameToolMode.EDIT, FrameToolMode.SELECT -> Unit
         }
         paint.pathEffect = null
     }
 
+    private fun drawPolyline(canvas: Canvas, scale: Float) {
+        if (mode != FrameToolMode.POLYLINE || polyline.isEmpty()) return
+        path.reset(); path.moveTo(polyline.first().first, polyline.first().second)
+        polyline.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
+        canvas.drawPath(path, paint)
+        polyline.forEach { (px, py) -> dot(canvas, px, py, scale) }
+    }
+
+    private fun dot(canvas: Canvas, x: Float, y: Float, scale: Float) {
+        val r = 3f * density / scale
+        canvas.drawRect(x - r, y - r, x + r, y + r, handleFill)
+        canvas.drawRect(x - r, y - r, x + r, y + r, paint)
+    }
+
+    /** The polyline frame being placed has corners; Android tests read this. */
+    val placingPolyline: Boolean get() = polyline.isNotEmpty()
+
     private val path = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xE02F80ED.toInt() }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(60, 47, 128, 237) }
+    private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE }
 
-    private companion object { const val TAP_DP = 6f }
+    private companion object {
+        const val TAP_DP = 6f
+        const val CORNER_DP = 16f
+        const val EDGE_DP = 10f
+        const val STEP_DP = 1.5f
+        const val SIMPLIFY_DP = 1.2f
+    }
 }

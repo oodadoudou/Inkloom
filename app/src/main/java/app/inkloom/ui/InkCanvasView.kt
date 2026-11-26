@@ -3147,7 +3147,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    frameTool.down(inputPoint.first, inputPoint.second)
+                    frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     return true
                 }
                 if (activeTool == EditorTool.RULER) {

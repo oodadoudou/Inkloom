@@ -8,8 +8,12 @@ data class ComicRect(val left: Float, val top: Float, val right: Float, val bott
     val height: Float get() = bottom - top
 }
 
-/** Where one page's bleed edge, trim line and safe area fall, in page pixels. */
-data class ComicPageFrames(val bleed: ComicRect, val trim: ComicRect, val safe: ComicRect, val leftPage: Boolean)
+/**
+ * Where one page's bleed edge, trim line and safe area fall, in page pixels. A spread has a safe
+ * area on each half ([safe] left, [secondSafe] right) and a [fold] down the middle.
+ */
+data class ComicPageFrames(val bleed: ComicRect, val trim: ComicRect, val safe: ComicRect, val leftPage: Boolean,
+                           val secondSafe: ComicRect? = null, val fold: Float? = null)
 
 /** How a page number's text is anchored at its x. */
 enum class PageNumberAlign { LEFT, CENTER, RIGHT }
@@ -34,14 +38,17 @@ object ComicPageLayout {
     fun isLeftPage(setup: ComicSetup, index: Int): Boolean = (index % 2 == 0) == setup.firstPageLeft
 
     /** Frames on a page of [width] × [height] pixels at [dpi]. The safe area's inner margin is on the spine side. */
-    fun frames(setup: ComicSetup, width: Float, height: Float, dpi: Float, index: Int): ComicPageFrames {
+    fun frames(setup: ComicSetup, width: Float, height: Float, dpi: Float, index: Int): ComicPageFrames =
+        frames(setup, width, height, dpi, isLeftPage(setup, index))
+
+    /** Frames of a single page of [width] × [height] pixels, mirrored for a left-hand page. */
+    fun frames(setup: ComicSetup, width: Float, height: Float, dpi: Float, leftPage: Boolean): ComicPageFrames {
         val trimWidth = mmToPx(setup.trimWidth, dpi)
         val trimHeight = mmToPx(setup.trimHeight, dpi)
         val left = (width - trimWidth) / 2f
         val top = (height - trimHeight) / 2f
         val trim = ComicRect(left, top, left + trimWidth, top + trimHeight)
         val bleed = mmToPx(setup.bleed, dpi)
-        val leftPage = isLeftPage(setup, index)
         val inner = mmToPx(setup.safe.inner, dpi)
         val outer = mmToPx(setup.safe.outer, dpi)
         val safe = ComicRect(
@@ -53,7 +60,34 @@ object ComicPageLayout {
         return ComicPageFrames(ComicRect(trim.left - bleed, trim.top - bleed, trim.right + bleed, trim.bottom + bleed), trim, safe, leftPage)
     }
 
-    fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames = frames(setup, page.width, page.height, page.dpi, index)
+    fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames =
+        if (!page.spread) frames(setup, page.width, page.height, page.dpi, index) else spreadFrames(setup, page).let { (left, right) ->
+            ComicPageFrames(union(left.bleed, right.bleed), union(left.trim, right.trim), left.safe, leftPage = true,
+                secondSafe = right.safe, fold = (left.trim.right + right.trim.left) / 2f)
+        }
+
+    /** A spread's left and right halves, each a page with the trim and safe area of one page. */
+    fun spreadFrames(setup: ComicSetup, page: InkPage): Pair<ComicPageFrames, ComicPageFrames> {
+        val half = (page.width + 2f * mmToPx(setup.bleed, page.dpi)) / 2f
+        val left = frames(setup, half, page.height, page.dpi, leftPage = true)
+        val right = frames(setup, half, page.height, page.dpi, leftPage = false)
+        val shift = page.width - half
+        fun ComicRect.shifted() = ComicRect(this.left + shift, this.top, this.right + shift, this.bottom)
+        return left to ComicPageFrames(right.bleed.shifted(), right.trim.shifted(), right.safe.shifted(), leftPage = false)
+    }
+
+    /**
+     * The page numbers of a page whose first number is at [slot] (from 0): one, or two on a spread,
+     * where the half read first takes the page's custom number.
+     */
+    fun pageNumbers(setup: ComicSetup, page: InkPage, slot: Int): List<PageNumberMark> {
+        if (!page.spread) return listOfNotNull(pageNumber(setup, frames(setup, page, slot), page.dpi, slot, page.customNumber))
+        val (left, right) = spreadFrames(setup, page)
+        val (first, second) = if (setup.binding == ComicBinding.LEFT) left to right else right to left
+        return listOfNotNull(pageNumber(setup, first, page.dpi, slot, page.customNumber), pageNumber(setup, second, page.dpi, slot + 1, null))
+    }
+
+    private fun union(a: ComicRect, b: ComicRect) = ComicRect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
 
     /** The page's number text: its own custom number, else its place counted from the start number. */
     fun numberText(setup: ComicSetup, index: Int, customNumber: String?): String =
@@ -84,14 +118,15 @@ object ComicPageLayout {
     fun guides(document: InkDocument, page: InkPage): ComicPageFrames? {
         val setup = document.comic?.takeIf { it.showGuides && document.kind != DocumentKind.PIXEL } ?: return null
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return null
-        val frames = frames(setup, page, index)
+        val frames = frames(setup, page, PageSpreads.slotIndex(document.pages, index))
         val crop = PageCropTransform.normalized(page.crop)
         val left = crop.left * page.width
         val top = crop.top * page.height
         val width = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
         val height = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
         fun visible(rect: ComicRect) = ComicRect((rect.left - left) / width, (rect.top - top) / height, (rect.right - left) / width, (rect.bottom - top) / height)
-        return ComicPageFrames(visible(frames.bleed), visible(frames.trim), visible(frames.safe), frames.leftPage)
+        return ComicPageFrames(visible(frames.bleed), visible(frames.trim), visible(frames.safe), frames.leftPage,
+            frames.secondSafe?.let(::visible), frames.fold?.let { (it - left) / width })
     }
 
     /** [page] resized to the comic page size of [setup] at [dpi]; meant for new, empty pages. */

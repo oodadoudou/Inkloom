@@ -20,6 +20,8 @@ import app.inkloom.document.FrameBorderEdits
 import app.inkloom.document.FrameDivision
 import app.inkloom.document.FrameGeometry
 import app.inkloom.document.FrameNames
+import app.inkloom.document.FrameShapes
+import app.inkloom.document.PageGeometryEdit
 import app.inkloom.document.InkPage
 import app.inkloom.document.PreparedPageGeometry
 import app.inkloom.settings.AppSettings
@@ -27,7 +29,7 @@ import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
 /** CSP's frame border commands. */
-internal enum class FrameAction { CREATE, DIVIDE_EQUALLY, COMBINE, DELETE_SELECTED, SETTINGS, REMOVE_BORDER }
+internal enum class FrameAction { CREATE, DIVIDE_EQUALLY, COMBINE, DELETE_SELECTED, SETTINGS, REMOVE_BORDER, TOGGLE_OUTSIDE }
 
 /**
  * Binds the frame tool to the active frame border folder and runs frame commands. [runEdit]
@@ -47,23 +49,12 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
         view.frameTool.mode = settings.frameToolMode
         view.frameTool.folderId = folder?.id
         view.frameTool.frames = folder?.frame?.frames.orEmpty()
+        view.frameTool.pageWidth = page.width
+        view.frameTool.pageHeight = page.height
+        view.frameTool.follow = frameFollowDistance(settings)
         view.onFrameEdit = { folderId, request ->
-            when (request) {
-                is FrameEditRequest.Divide -> edit(folderId, settings.frameDivision) { border ->
-                    val index = FrameGeometry.frameAt(border.frames, request.x1, request.y1)
-                        ?: FrameGeometry.frameAt(border.frames, (request.x1 + request.x2) / 2f, (request.y1 + request.y2) / 2f)
-                        ?: throw IllegalArgumentException(tr("Start dividing inside a frame", "请从分格内开始分割"))
-                    // A cut that runs across the page leaves a top–bottom gutter; a cut down the page a left–right one.
-                    val across = kotlin.math.abs((request.x2 - request.x1) * page.width) >= kotlin.math.abs((request.y2 - request.y1) * page.height)
-                    val pieces = FrameGeometry.divide(border.frames[index], request.x1, request.y1, request.x2, request.y2,
-                        if (across) settings.frameVerticalGutter else settings.frameHorizontalGutter, page.width, page.height)
-                        ?: throw IllegalArgumentException(tr("The line must cross the frame", "分割线必须穿过分格"))
-                    border.copy(frames = border.frames.take(index) + pieces + border.frames.drop(index + 1))
-                }
-                is FrameEditRequest.AddRectangle -> edit(folderId) { border ->
-                    border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom))
-                }
-            }
+            val division = if (request is FrameEditRequest.Divide || request is FrameEditRequest.Cut) settings.frameDivision else FrameDivision.BORDER_ONLY
+            edit(folderId, division) { border -> framesAfter(border, request, settings, page.width, page.height) }
         }
     }
     val target = folder
@@ -125,7 +116,8 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
                     action == FrameAction.DELETE_SELECTED && (chosen.isEmpty() || chosen.size >= frames.size) ->
                         Toast.makeText(context, tr("Select the frames to delete; one must remain", "请选择要删除的分格，至少保留一个"), Toast.LENGTH_SHORT).show()
                     action == FrameAction.COMBINE -> edit(target.id) { border ->
-                        val combined = FrameGeometry.combine(border.frames.filter { it.id in chosen })
+                        val combined = FrameShapes.combine(border.frames.filter { it.id in chosen }, page.width, page.height,
+                            maxOf(settings.frameHorizontalGutter, settings.frameVerticalGutter))
                         val first = border.frames.indexOfFirst { it.id in chosen }
                         border.copy(frames = border.frames.filterIndexed { i, f -> f.id !in chosen || i == first }.map { if (it.id == combined.id) combined else it })
                     }
@@ -151,6 +143,15 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
                     edit(target.id) { it.copy(lineWidth = lineWidth, drawBorder = drawBorder, useAsRuler = useAsRuler, colorArgb = if (recolour) drawingColor else it.colorArgb) }
                     onActionDone()
                 }) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onActionDone) { Text(tr("Cancel", "取消")) } })
+            }
+            FrameAction.TOGGLE_OUTSIDE -> SideEffect {
+                // Only the folder's own layers can show outside its frames; the border layer stays inside.
+                if (page.layers.any { it.id == activeLayerId && it.parentId == target.id && it.frameBorderOf == null }) runEdit({ current ->
+                    PreparedPageGeometry(PageGeometryEdit(current, current.copy(layers = current.layers.map {
+                        if (it.id == activeLayerId) it.copy(outsideFrame = !it.outsideFrame) else it
+                    }))) {}
+                }) {}
+                onActionDone()
             }
             FrameAction.REMOVE_BORDER -> SideEffect {
                 // The folder and its layers stay; only the frames, mask and border layer go.

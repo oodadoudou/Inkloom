@@ -27,7 +27,12 @@ internal class ComicGuidePainter {
         paint.color = withAlpha(Accent.toArgb(), 150)
         paint.pathEffect = dashes(hairline * 6f)
         drawRect(canvas, frames.safe, width, height)
+        frames.secondSafe?.let { drawRect(canvas, it, width, height) }
         paint.pathEffect = null
+        frames.fold?.let { x ->
+            paint.color = withAlpha(Accent.toArgb(), 220)
+            canvas.drawLine(x * width, frames.trim.top * height, x * width, frames.trim.bottom * height, paint)
+        }
     }
 
     private fun dashes(length: Float): DashPathEffect {

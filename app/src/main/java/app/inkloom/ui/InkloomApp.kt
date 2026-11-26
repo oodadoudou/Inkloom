@@ -1042,6 +1042,13 @@ fun InkloomApp(initialIntent: Intent?) {
             onApplyPageGeometry = viewModel::applyPageGeometry,
             onApplyCanvasOrientation = viewModel::applyCanvasOrientation,
             onRotatePage = viewModel::rotatePageClockwise,
+            onSpreadEdit = { documentId, request ->
+                val done: (Throwable?) -> Unit = { error -> error?.let { Toast.makeText(context, spreadErrorMessage(it, settings.language), Toast.LENGTH_LONG).show() } }
+                when (request) {
+                    is SpreadRequest.Combine -> viewModel.combineSpread(documentId, request.firstId, request.secondId, done)
+                    is SpreadRequest.Split -> viewModel.splitSpread(documentId, request.pageId, done)
+                }
+            },
             onApplySelectionLayerTransfer = viewModel::applySelectionLayerTransfer,
             onSetSavedSelections = viewModel::setSavedSelections,
             onApplyLayerInsertion = viewModel::applyLayerInsertion,
@@ -1108,7 +1115,7 @@ fun InkloomApp(initialIntent: Intent?) {
         if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }) { options ->
             printExportDialog = null; pendingPdfExport = options; pendingExportDocumentId = document.id
             exportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pdf"))
-        } else PageBatchExportDialog(settings.language, { printExportDialog = null }) { options ->
+        } else PageBatchExportDialog(settings.language, { printExportDialog = null }, hasSpreads = document.pages.any { it.spread }) { options ->
             printExportDialog = null; pendingPagesExport = options; pendingExportDocumentId = document.id
             pagesExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pages.zip"))
         }
@@ -1133,7 +1140,14 @@ fun InkloomApp(initialIntent: Intent?) {
                 }
             },
             onPlace = { material ->
-                if (material.kind == app.inkloom.document.MaterialKind.ANIMATION) viewModel.placeAnimationMaterial(material.id) else viewModel.placeMaterial(material.id)
+                when (material.kind) {
+                    app.inkloom.document.MaterialKind.ANIMATION -> viewModel.placeAnimationMaterial(material.id)
+                    app.inkloom.document.MaterialKind.FRAMES -> viewModel.placeFrameMaterial(material.id, layerId, app.inkloom.document.FrameNames(
+                        settings.language.text("Frame", "分格"), settings.language.text("Layer 1", "图层 1"), settings.language.text("Frame border", "分格框线"))) { error ->
+                        error?.let { materialsMessage = it }
+                    }
+                    else -> viewModel.placeMaterial(material.id)
+                }
                 materialsLayerId = null
             },
             onAddPage = { material -> libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }; materialsLayerId = null },
@@ -1142,6 +1156,11 @@ fun InkloomApp(initialIntent: Intent?) {
             onRegisterAnimation = viewModel.currentPage()?.let { page -> activeAnimationFolder(page.layers, layerId) }?.let { folder -> { name: String ->
                 val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
                 if (documentId != null && pageId != null) materialsMessage = viewModel.registerAnimationMaterial(documentId, pageId, folder.id, name)
+                    ?: settings.language.text("Registered \"$name\"", "已登记“$name”")
+            } },
+            onRegisterFrames = viewModel.currentPage()?.let { page -> activeFrameFolder(page.layers, layerId) }?.let { folder -> { name: String ->
+                val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
+                if (documentId != null && pageId != null) materialsMessage = viewModel.registerFrameMaterial(documentId, pageId, folder.id, name)
                     ?: settings.language.text("Registered \"$name\"", "已登记“$name”")
             } })
     }
@@ -1210,6 +1229,7 @@ private fun EditorScreen(
     onApplyPageGeometry: (String, String, PageGeometryEdit, Boolean) -> Boolean,
     onApplyCanvasOrientation: (String, String, PageGeometryEdit, Int, Boolean) -> Boolean,
     onRotatePage: (String, String) -> Unit,
+    onSpreadEdit: (String, SpreadRequest) -> Unit,
     onApplySelectionLayerTransfer: (String, String, String, RasterTileSurfaceRef?, String, InkLayer?) -> Unit,
     onSetSavedSelections: (String, String, List<app.inkloom.document.SavedSelection>) -> Unit,
     onApplyLayerInsertion: (String, String, app.inkloom.document.LayerInsertionEdit, Boolean) -> Boolean,
@@ -4013,7 +4033,7 @@ private fun EditorScreen(
                 onSetDefaultTemplate = onSetNotebookDefaultTemplate, onSaveAsTemplate = onSavePageAsTemplate, onDeleteTemplate = onDeletePageTemplate, onCreateCustomTemplate = onCreateCustomTemplate,
                 onToggleBookmark, onChangePageOutlineLevel, onTogglePageOutlineCollapsed, onRenamePage, onSetPageMetadata,
                 onClearPageInk, onSetPageCrop, onRotatePage,
-                modifier = Modifier.fillMaxSize().background(Paper).padding(6.dp),
+                modifier = Modifier.fillMaxSize().background(Paper).padding(6.dp), onSpread = onSpreadEdit,
             )
                     }
                     EditorPanel.LAYERS -> {

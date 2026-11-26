@@ -8,7 +8,7 @@ import java.util.UUID
 
 /** CSP's material palette: pictures registered for placing, and whole pages registered as templates. */
 @Serializable
-enum class MaterialKind { IMAGE, TEMPLATE, ANIMATION }
+enum class MaterialKind { IMAGE, TEMPLATE, ANIMATION, FRAMES }
 
 /**
  * One registered material. An image keeps its picture as a managed asset; a template keeps a
@@ -25,8 +25,15 @@ data class Material(
     val imageHeight: Int = 0,
     val page: InkPage? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** A frame template: the frames in page fractions and their border settings. */
+    val frames: FrameBorder? = null,
+    /** Width of the page the frames came from, so the line width scales with the page. */
+    val framesPageWidth: Float = 0f,
 ) {
-    init { require((kind == MaterialKind.IMAGE) == (imageAssetPath != null) && (kind != MaterialKind.IMAGE) == (page != null)) }
+    init {
+        require((kind == MaterialKind.IMAGE) == (imageAssetPath != null) && (kind == MaterialKind.FRAMES) == (frames != null) &&
+            (kind != MaterialKind.IMAGE && kind != MaterialKind.FRAMES) == (page != null))
+    }
 }
 
 class MaterialStore(root: File) {

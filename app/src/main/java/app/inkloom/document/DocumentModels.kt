@@ -97,6 +97,8 @@ data class InkPage(
     val timeline: PageTimeline? = null,
     /** The 2D camera that frames every exported frame; null for none. */
     val camera: CameraTrack? = null,
+    /** A two-page spread: both facing pages in one, counted as two page numbers. */
+    val spread: Boolean = false,
 )
 
 @Serializable
@@ -262,6 +264,8 @@ data class InkLayer(
     val frame: FrameBorder? = null,
     /** The locked layer holding the frame lines of the frame border folder with this ID. */
     val frameBorderOf: String? = null,
+    /** A frame folder's child shown outside the frames too (CSP's mask outside frame turned off). */
+    val outsideFrame: Boolean = false,
     /** 3D layers: the posed drawing figure the pixels are rendered from. */
     val figure: DrawingFigure? = null,
     /** Folders only: an animation folder's timeline of cels. */
