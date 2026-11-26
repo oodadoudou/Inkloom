@@ -52,6 +52,22 @@ class AppSettingsStoreTest {
         }
     }
 
+    @Test fun contextBarSizePresetsSurviveReloadPerPageKind() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
+        context.getSharedPreferences("inkloom_editor_panels",0).edit().clear().commit()
+        preferences.edit().clear().commit()
+        try {
+            assertEquals(app.inkloom.settings.BrushSizePresets.DEFAULT, AppSettingsStore(context).load().contextBarSizePresets)
+            AppSettingsStore(context).save(AppSettings(contextBarSizePresets = listOf(48f, 2.5f, 9f), contextBarPixelSizePresets = listOf(3f, 1f)))
+            val restored = AppSettingsStore(context).load()
+            assertEquals(listOf(2.5f, 9f, 48f), restored.contextBarSizePresets)
+            assertEquals(listOf(1f, 3f), restored.contextBarPixelSizePresets)
+        } finally {
+            preferences.edit().clear().commit()
+        }
+    }
+
     @Test fun namedGradientPresetsSurviveReloadWithTransparentStops() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val preferences = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)

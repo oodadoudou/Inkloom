@@ -1,6 +1,15 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -38,6 +47,7 @@ import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
+import app.inkloom.settings.BrushSizePresets
 
 /** Tools whose options are a size and an opacity: the ones the context bar serves. */
 internal val ContextBarTools = setOf(app.inkloom.model.EditorTool.PEN, app.inkloom.model.EditorTool.HIGHLIGHTER,
@@ -46,15 +56,11 @@ internal val ContextBarTools = setOf(app.inkloom.model.EditorTool.PEN, app.inklo
 /** Tools the bar serves with a size and an opacity; the others bring their own controls. */
 internal val ContextBarSizedTools = ContextBarTools - app.inkloom.model.EditorTool.GRADIENT
 
-/** Brush sizes the context bar offers as one-tap dots. */
-internal val ContextBarSizePresets = listOf(3f, 6f, 12f, 24f, 48f)
-
 /** The brush size range the bar spans, on a square-root curve. */
 internal val ContextBarSizes = .5f..400f
 
-/** On a pixel-art page: whole pixels, a linear bar and the sizes pixel artists reach for. */
+/** On a pixel-art page: whole pixels and a linear bar. */
 internal val ContextBarPixelSizes = 1f..32f
-internal val ContextBarPixelPresets = listOf(1f, 2f, 4f, 8f, 16f)
 
 /** Where the context bar may sit: offsets in dp from its home at the bottom centre of the canvas area. */
 internal object ContextBarPlacement {
@@ -98,6 +104,9 @@ internal fun ContextBar(
     sizeAndOpacity: Boolean = true,
     /** Whole-pixel sizes for a pixel-art page. */
     pixelSizes: Boolean = false,
+    /** The user's one-tap sizes, for this kind of page, and where an edited list goes. */
+    sizePresets: List<Float> = BrushSizePresets.defaults(pixelSizes),
+    onSizePresets: (List<Float>) -> Unit = {},
     /** The tool's own controls, after the size and opacity. */
     extra: @Composable () -> Unit = {},
 ) {
@@ -128,17 +137,62 @@ internal fun ContextBar(
                 format = { "${it.toInt()}%" }, onChangeFinished = onChangeFinished, height = 36.dp)
             extra()
             if (sizeAndOpacity) Box(Modifier.width(1.dp).height(24.dp).background(OutlineSoft))
-            if (sizeAndOpacity) (if (pixelSizes) ContextBarPixelPresets else ContextBarSizePresets).forEach { preset ->
-                val selected = kotlin.math.abs(size - preset) < .5f
-                val description = tr("Size ${preset.toInt()} px", "大小 ${preset.toInt()} px")
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSize(preset); onChangeFinished() }.semantics { contentDescription = description; this.selected = selected },
+            if (sizeAndOpacity) SizePresetDots(size, BrushSizePresets.normalize(sizePresets, pixelSizes), pixelSizes,
+                onPick = { onSize(it); onChangeFinished() }, onPresets = onSizePresets, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(2.dp))
+        }
+    }
+}
+
+/** "12 px", or "2.5 px" for a size between whole pixels. */
+internal fun sizePresetLabel(preset: Float): String =
+    (if (preset % 1f == 0f) preset.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, preset)) + " px"
+
+/**
+ * The one-tap sizes: a tap sets the size; a long press offers Set to current size and Remove; a
+ * trailing plus adds the current size while there is room and it is not already a preset.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SizePresetDots(
+    size: Float,
+    presets: List<Float>,
+    pixel: Boolean,
+    onPick: (Float) -> Unit,
+    onPresets: (List<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuFor by remember { mutableStateOf<Float?>(null) }
+    val actionsLabel = tr("Size preset actions", "大小预设操作")
+    val addDescription = tr("Add current size", "添加当前大小")
+    Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        presets.forEach { preset ->
+            val selected = BrushSizePresets.matches(size, preset, pixel)
+            val label = sizePresetLabel(preset)
+            val description = tr("Size $label", "大小 $label")
+            Box {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent)
+                    .combinedClickable(onLongClickLabel = actionsLabel, onLongClick = { menuFor = preset }) { onPick(preset) }
+                    .semantics { contentDescription = description; this.selected = selected },
                     contentAlignment = Alignment.Center) {
-                    val dot = (4f + kotlin.math.sqrt(if (pixelSizes) preset * 3f else preset) * 2f).coerceAtMost(18f)
+                    val dot = (4f + kotlin.math.sqrt(if (pixel) preset * 3f else preset) * 2f).coerceAtMost(18f)
                     Box(Modifier.size(dot.dp).clip(CircleShape).background(Ink))
                 }
+                DropdownMenu(expanded = menuFor == preset, onDismissRequest = { menuFor = null }, shape = RoundedCornerShape(10.dp)) {
+                    StudioMenuItem(text = { Text(tr("Set to current size", "设为当前大小")) }, enabled = !selected, onClick = {
+                        menuFor = null; onPresets(BrushSizePresets.replace(presets, preset, size, pixel))
+                    })
+                    StudioMenuItem(text = { Text(tr("Remove", "移除")) }, enabled = BrushSizePresets.canRemove(presets), onClick = {
+                        menuFor = null; onPresets(BrushSizePresets.remove(presets, preset, pixel))
+                    })
+                }
             }
-            Spacer(Modifier.width(2.dp))
+        }
+        if (BrushSizePresets.canAdd(presets, size, pixel)) Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+            .clickable { onPresets(BrushSizePresets.add(presets, size, pixel)) }.semantics { contentDescription = addDescription },
+            contentAlignment = Alignment.Center) {
+            Icon(InkloomIcons.Plus, null, Modifier.size(16.dp), tint = MutedInk)
         }
     }
 }

@@ -3919,6 +3919,7 @@ private fun EditorScreen(
                     var barY by remember(settings.contextBarYDp) { mutableFloatStateOf(settings.contextBarYDp) }
                     // A window resized, or a place saved on a larger screen, still shows the whole bar.
                     val (shownX, shownY) = if (barSize == androidx.compose.ui.unit.IntSize.Zero) barX to barY else area(barX, barY, ContextBarPlacement::bounded)
+                    val pixelBar = document?.kind == app.inkloom.document.DocumentKind.PIXEL && tool != EditorTool.SMUDGE
                     ContextBar(
                         toolIcon = InkloomIcons.forTool(tool),
                         toolName = if (tool == EditorTool.GRADIENT) tr("Gradient", "渐变") else activeBrush?.name ?: tr("Brush", "笔刷"),
@@ -3934,7 +3935,11 @@ private fun EditorScreen(
                         },
                         locked = panelState.layout.locked,
                         sizeAndOpacity = tool in ContextBarSizedTools,
-                        pixelSizes = document?.kind == app.inkloom.document.DocumentKind.PIXEL && tool != EditorTool.SMUDGE,
+                        pixelSizes = pixelBar,
+                        sizePresets = if (pixelBar) settings.contextBarPixelSizePresets else settings.contextBarSizePresets,
+                        onSizePresets = { presets ->
+                            onSettingsChange(if (pixelBar) settings.copy(contextBarPixelSizePresets = presets) else settings.copy(contextBarSizePresets = presets))
+                        },
                         extra = {
                             if (tool == EditorTool.PEN && selectedPage.layers.any { it.id == activeLayerId && it.vector != null })
                                 VectorMagnetToggle(settings, onSettingsChange)

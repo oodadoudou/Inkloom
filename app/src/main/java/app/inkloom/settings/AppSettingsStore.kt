@@ -85,6 +85,9 @@ data class AppSettings(
     /** How far the context bar was dragged from its place at the bottom centre of the canvas area, in dp. */
     val contextBarXDp: Float = 0f,
     val contextBarYDp: Float = 0f,
+    /** The context bar's one-tap sizes, the user's own; pixel-art pages keep a whole-pixel list. */
+    val contextBarSizePresets: List<Float> = BrushSizePresets.DEFAULT,
+    val contextBarPixelSizePresets: List<Float> = BrushSizePresets.PIXEL_DEFAULT,
     /** The current tool's options are shown, in the context bar or the side column. */
     val showToolOptions: Boolean = true,
     /** The rail of panel buttons, colours and settings beside the canvas, on the right unless moved left. */
@@ -403,6 +406,8 @@ class AppSettingsStore(context: Context) {
             pressureMinimumInput = pressureMinimum,
             pressureMaximumInput = pressureMaximum,
             pressureResponseCurve = PressureResponseCurve.decode(preferences.getString("pressureResponseCurve", null)),
+            contextBarSizePresets = BrushSizePresets.decode(preferences.getString("contextBarSizePresets", null), pixel = false),
+            contextBarPixelSizePresets = BrushSizePresets.decode(preferences.getString("contextBarPixelSizePresets", null), pixel = true),
             showInputDiagnostics = preferences.getBoolean("showInputDiagnostics", false),
             showStrokeTraceOverlay = preferences.getBoolean("showStrokeTraceOverlay", false),
             penSize = preferences.getFloat("penSize", 5f).coerceIn(.5f, 400f),
@@ -601,6 +606,8 @@ class AppSettingsStore(context: Context) {
             .putFloat("pressureMinimumInput", persisted.pressureMinimumInput)
             .putFloat("pressureMaximumInput", persisted.pressureMaximumInput)
             .putString("pressureResponseCurve", PressureResponseCurve.encode(persisted.pressureResponseCurve))
+            .putString("contextBarSizePresets", BrushSizePresets.encode(BrushSizePresets.normalize(persisted.contextBarSizePresets, pixel = false)))
+            .putString("contextBarPixelSizePresets", BrushSizePresets.encode(BrushSizePresets.normalize(persisted.contextBarPixelSizePresets, pixel = true)))
             .putBoolean("showInputDiagnostics", persisted.showInputDiagnostics)
             .putBoolean("showStrokeTraceOverlay", persisted.showStrokeTraceOverlay)
             .putFloat("penSize", persisted.penSize)

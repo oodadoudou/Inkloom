@@ -107,6 +107,8 @@ object AppSettingsBackupCodec {
         put("globalStrokeStabilization", globalStrokeStabilization)
         put("pressureSensitivity", pressureSensitivity); put("pressureMinimumInput", pressureMinimumInput); put("pressureMaximumInput", pressureMaximumInput)
         put("pressureResponseCurve", buildJsonArray { PressureResponseCurve.normalize(pressureResponseCurve).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        put("contextBarSizePresets", buildJsonArray { BrushSizePresets.normalize(contextBarSizePresets, pixel = false).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        put("contextBarPixelSizePresets", buildJsonArray { BrushSizePresets.normalize(contextBarPixelSizePresets, pixel = true).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("showInputDiagnostics", showInputDiagnostics); put("showStrokeTraceOverlay", showStrokeTraceOverlay)
         put("penSize", penSize); put("penOpacity", penOpacity); put("highlighterSize", highlighterSize); put("highlighterOpacity", highlighterOpacity)
         put("eraserSize", eraserSize); put("eraserPreset", eraserPreset.name)
@@ -199,6 +201,8 @@ object AppSettingsBackupCodec {
             globalStrokeStabilization = float("globalStrokeStabilization", defaults.globalStrokeStabilization).coerceIn(0f, 1f),
             pressureSensitivity = float("pressureSensitivity", defaults.pressureSensitivity).coerceIn(.25f, 2.5f), pressureMinimumInput = minimum, pressureMaximumInput = maximum,
             pressureResponseCurve = PressureResponseCurve.normalize(floatList("pressureResponseCurve", defaults.pressureResponseCurve)),
+            contextBarSizePresets = BrushSizePresets.normalize(floatList("contextBarSizePresets", defaults.contextBarSizePresets), pixel = false),
+            contextBarPixelSizePresets = BrushSizePresets.normalize(floatList("contextBarPixelSizePresets", defaults.contextBarPixelSizePresets), pixel = true),
             showInputDiagnostics = boolean("showInputDiagnostics", defaults.showInputDiagnostics), showStrokeTraceOverlay = boolean("showStrokeTraceOverlay", defaults.showStrokeTraceOverlay),
             penSize = float("penSize", defaults.penSize).coerceIn(.5f, 400f), penOpacity = float("penOpacity", defaults.penOpacity).coerceIn(.05f, 1f),
             highlighterSize = float("highlighterSize", defaults.highlighterSize).coerceIn(.5f, 400f), highlighterOpacity = float("highlighterOpacity", defaults.highlighterOpacity).coerceIn(.05f, 1f),
