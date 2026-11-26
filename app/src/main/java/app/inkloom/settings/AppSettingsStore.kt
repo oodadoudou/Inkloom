@@ -88,6 +88,8 @@ data class AppSettings(
     val touchHoldPalette: Boolean = true,
     /** Pixel-art pages show a grid between pixels when zoomed in far enough. */
     val pixelGrid: Boolean = true,
+    /** Pixel strokes that cross one edge carry on from the opposite edge, for seamless tiles. */
+    val pixelWrap: Boolean = false,
     val touchHoldEyedropperDelayMillis: Long = 400L,
     /** Four-finger tap hides the panels and toolbar; tap again to bring them back. */
     val fourFingerTapFullScreen: Boolean = true,
@@ -289,6 +291,7 @@ class AppSettingsStore(context: Context) {
             touchHoldEyedropper = preferences.getBoolean("touchHoldEyedropper", true),
             touchHoldPalette = preferences.getBoolean("touchHoldPalette", true),
             pixelGrid = preferences.getBoolean("pixelGrid", true),
+            pixelWrap = preferences.getBoolean("pixelWrap", false),
             touchHoldEyedropperDelayMillis = preferences.getLong("touchHoldEyedropperDelayMillis", 400L).coerceIn(100L, 1500L),
             fourFingerTapFullScreen = preferences.getBoolean("fourFingerTapFullScreen", true),
             quickPinchToFit = preferences.getBoolean("quickPinchToFit", true),
@@ -465,6 +468,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("touchHoldEyedropper", persisted.touchHoldEyedropper)
             .putBoolean("touchHoldPalette", persisted.touchHoldPalette)
             .putBoolean("pixelGrid", persisted.pixelGrid)
+            .putBoolean("pixelWrap", persisted.pixelWrap)
             .putLong("touchHoldEyedropperDelayMillis", persisted.touchHoldEyedropperDelayMillis.coerceIn(100L, 1500L))
             .putBoolean("fourFingerTapFullScreen", persisted.fourFingerTapFullScreen)
             .putBoolean("quickPinchToFit", persisted.quickPinchToFit)

@@ -631,6 +631,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 }.map(InkLayer::id)
                 view.pixelArt = renderedPage.pixelArt
                 view.pixelGrid = settings.pixelGrid
+                view.pixelWrap = settings.pixelWrap
                 view.pixelPageSize = kotlin.math.ceil(renderedPage.width).toInt() to kotlin.math.ceil(renderedPage.height).toInt()
                 view.pagePaperColor = if (renderedPage.background is PageBackground.Paper) (if (backgroundVisible) renderedPage.background.colorArgb.toInt() else AndroidColor.WHITE) else null
                 view.pagePaperDensity = (renderedPage.background as? PageBackground.Paper)?.density ?: PaperDensity.DENSE

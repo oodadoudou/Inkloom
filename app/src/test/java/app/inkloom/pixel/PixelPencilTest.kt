@@ -98,4 +98,11 @@ class PixelPencilTest {
         assertEquals(listOf(255, 255, 255, 255), listOf(quad.pixelAt(1, 2), quad.pixelAt(8, 2), quad.pixelAt(1, 7), quad.pixelAt(8, 7)).map { it ushr 24 })
         assertEquals(Mirror.NONE, PixelBrushes.mirror(app.inkloom.model.SymmetryMode.RADIAL_6, .5f, .5f, 10, 10))
     }
+
+    @Test fun wrappedStrokesCarryOnFromTheOppositeEdge() {
+        val surface = PixelTileSurface(8, 8)
+        stroke(surface, PixelPencil(red, 3, PixelShape.SQUARE, wrap = true), .5f to 4.5f, .5f to 4.5f)
+        assertEquals("the brush's left column lands on the right edge", 255, surface.pixelAt(7, 4) ushr 24)
+        assertEquals(255, surface.pixelAt(1, 4) ushr 24)
+    }
 }

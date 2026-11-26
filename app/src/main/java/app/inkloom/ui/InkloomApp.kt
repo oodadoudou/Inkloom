@@ -2228,6 +2228,12 @@ private fun EditorScreen(
                             trailingIcon = { if (settings.pixelGrid) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelGrid = !settings.pixelGrid)) },
                         )
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
+                            text = { Text(tr("Wrap around edges", "边缘环绕绘制")) },
+                            leadingIcon = { Icon(InkloomIcons.Swap, null) },
+                            trailingIcon = { if (settings.pixelWrap) Icon(InkloomIcons.Check, null) },
+                            onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelWrap = !settings.pixelWrap)) },
+                        )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
                             leadingIcon = { Icon(InkloomIcons.GridLines, null) },

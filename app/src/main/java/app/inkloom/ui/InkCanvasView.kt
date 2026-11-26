@@ -960,6 +960,8 @@ class InkCanvasView(context: Context) : View(context) {
     /** A pixel-art page: hard pixels, and a pixel grid once each pixel is large enough on screen. */
     internal var pixelArt: Boolean = false
         set(value) { if (field == value) return; field = value; rasterTileRenderer.nearestNeighbor = value; invalidate() }
+    /** Pixel strokes wrap around the page edges. */
+    internal var pixelWrap: Boolean = false
     internal var pixelGrid: Boolean = true
         set(value) { if (field == value) return; field = value; invalidate() }
     /** The page's width and height in pixels, for the pixel grid. */
@@ -6680,7 +6682,7 @@ class InkCanvasView(context: Context) : View(context) {
                 app.inkloom.pixel.PixelBrushes.selection(surface.logicalWidth, surface.logicalHeight, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
             }
             val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
-                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1,
+                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1, wrap = pixelWrap,
                 mirror = symmetryGuide.normalized().let { guide ->
                     app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight)
                 })
