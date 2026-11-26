@@ -397,6 +397,9 @@ class InkCanvasView(context: Context) : View(context) {
     @VisibleForTesting internal var lastV5FrameInvalidation: InvalidationRequest? = null
         private set
     private val v5BrushTipMasks = BrushTipMaskCache()
+    private val brushPaintOps = app.inkloom.engine.v5.tools.BrushProgramPaintOps(v5BrushTipMasks)
+    /** Paints vector lines that keep their brush; shares the tip cache with live strokes. */
+    private val vectorBrushes = app.inkloom.engine.v5.tools.VectorBrushPainter(v5BrushTipMasks)
     private var v5RejectedContact = false
     private var v5InputOverloadReported = false
     @VisibleForTesting internal var v5DryGestureCount: Int = 0
@@ -418,7 +421,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** The active vector layer's lines rendered afresh, to compare with its live pixels. */
     @VisibleForTesting
     internal fun vectorReplayForTest() = rasterTileSurfaceFor(activeLayerId)?.let { surface ->
-        vectorContent()?.let { app.inkloom.engine.v5.tools.VectorLayerRenderer.render(it, vectorFrame(surface)).snapshot() }
+        vectorContent()?.let { app.inkloom.engine.v5.tools.VectorLayerRenderer.render(it, vectorFrame(surface), vectorBrushes).snapshot() }
     }
     private data class RasterToolPoint(val x: Float, val y: Float, val pressure: Float = 1f)
     private val pendingSmudge = ArrayDeque<RasterToolPoint>()
@@ -2713,12 +2716,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** The one tip request for a program: warm-up, strokes and the hover cursor share a cache entry. */
-    private fun programTipRequest(program: CompiledBrushProgramV5, path: String) = BrushTipMaskRequest(
-        path,
-        program.tip.hardness.coerceIn(0f, 1f),
-        alphaThresholdEnabled = program.tip.tipTexture?.alphaThreshold != null,
-        alphaThreshold = program.tip.tipTexture?.alphaThreshold ?: 0f,
-    )
+    private fun programTipRequest(program: CompiledBrushProgramV5, path: String) =
+        app.inkloom.engine.v5.tools.BrushProgramPaintOps.tipRequest(program, path)
 
     private fun prepareCompiledBrushAssets(program: CompiledBrushProgramV5) {
         program.tip.tipTexture?.assetPaths.orEmpty().forEach { path ->
@@ -6195,9 +6194,9 @@ class InkCanvasView(context: Context) : View(context) {
             val after = TransformedVectors.apply(before, selected, frame, transform)
             var region = result.dirtyBounds
             (before.strokes + after.strokes).filter { it.id in selected }.forEach { stroke ->
-                app.inkloom.document.VectorGeometry.bounds(stroke, frame)?.let { region = region.union(PixelRect(it[0], it[1], it[2], it[3])) }
+                app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(stroke, frame, vectorBrushes)?.let { region = region.union(it) }
             }
-            val fixup = app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region)
+            val fixup = app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region, vectorBrushes)
             layerId to VectorTransformEdit(before, after, fixup, region)
         }.toMap()
         fun publish(layerId: String, useAfter: Boolean) {
@@ -6777,21 +6776,23 @@ class InkCanvasView(context: Context) : View(context) {
         surface.logicalWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop)
 
     /**
-     * Vector layers draw with one round pen, so their pixels can be rebuilt from their lines;
-     * selections and alpha lock do not clip vector lines.
+     * Vector layers draw with the current brush as the line will re-render (or the round pen when
+     * the brush cannot be kept), so their pixels can be rebuilt from their lines; selections and
+     * alpha lock do not clip vector lines.
      */
     private fun vectorPaintConfiguration(surface: PixelTileSurface, tool: EditorTool, diameterPixels: Float,
                                          transforms: List<PaintSampleTransform>): V5PaintConfiguration {
         val frame = vectorFrame(surface)
         val program = compiledBrushProgramV5
-        val pen = if (tool == EditorTool.ERASER) null else app.inkloom.document.VectorStroke(points = listOf(0f, 0f, 1f),
-            colorArgb = inkColor, diameter = diameterPixels / frame.pixelsPerUnit,
-            opacity = (inkOpacity * (program?.deposition?.flow ?: 1f)).coerceIn(0f, 1f),
-            minimumPressureScale = if (program?.pressure?.widthEnabled == true) program.pressure.widthMinimum.coerceIn(0f, 1f) else 1f)
+        val drawn = if (tool == EditorTool.ERASER) null else app.inkloom.engine.v5.tools.VectorBrushPainter.pen(program, inkColor, inkOpacity,
+            secondaryInkColor, diameterPixels / frame.pixelsPerUnit)
+        val brush = drawn?.let { vectorBrushes.paint(surface, it, frame, transforms) }
+        val pen = if (brush == null) drawn?.copy(brush = null) else drawn
         val definition = pen?.let { app.inkloom.engine.v5.tools.VectorLayerRenderer.definition(it, frame.pixelsPerUnit) }
             ?: DryInkDefinition(diameterPixels = diameterPixels, colorArgb = Color.TRANSPARENT, minimumPressureScale = 1f, blend = DryBlend.DESTINATION_OUT)
-        val recorder = app.inkloom.engine.v5.raster.RecordingPaintOp(DryInkPaintOp(surface, definition, null, transforms))
-        return V5PaintConfiguration(recorder, definition.diameterPixels * .5f + 2f, if (pen == null) "vector-eraser" else "vector-pen",
+        val recorder = app.inkloom.engine.v5.raster.RecordingPaintOp(brush?.paintOp ?: DryInkPaintOp(surface, definition, null, transforms))
+        return V5PaintConfiguration(recorder, brush?.maximumRadius ?: (definition.diameterPixels * .5f + 2f),
+            if (pen == null) "vector-eraser" else brush?.let { "vector-brush:${it.backend}" } ?: "vector-pen",
             program?.strokeShaping?.smoothing?.coerceIn(0f, 1f) ?: 0f,
             vector = VectorGesture(activeLayerId, recorder, pen, definition.diameterPixels * .5f, transforms, frame,
                 if (pen != null && vectorMagnet.enabled) screenSlop(app.inkloom.document.VectorMagnet.reachDp(vectorMagnet.strength), surface) else 0f,
@@ -6810,17 +6811,20 @@ class InkCanvasView(context: Context) : View(context) {
         val samples = gesture.recorder.samples()
         var region = PixelRect(dirty.left, dirty.top, dirty.right, dirty.bottom)
         var magnetized = false
+        // A kept brush takes the stroke's transaction as its seed, so the line re-renders as drawn.
+        val brush = gesture.pen?.brush?.copy(seed = gesture.recorder.transactionId.coerceAtLeast(1L))
         val after = if (gesture.pen != null) {
             val drawn = gesture.transforms.map { transform ->
                 gesture.pen.copy(id = java.util.UUID.randomUUID().toString(), points = samples.flatMap { sample ->
                     transform.apply(sample).let { listOf(frame.pageX(it.point.x), frame.pageY(it.point.y), it.pressure) }
-                })
+                }, brush = brush)
             }
+            if (brush != null) drawn.forEach { line -> app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(line, frame, vectorBrushes)?.let { region = region.union(it) } }
             // The vector magnet pulls the new lines' ends onto the lines already there.
             val snapped = drawn.map { app.inkloom.document.VectorMagnet.snap(it, before, frame, gesture.magnetReach, gesture.magnetWholeLine) }
             snapped.filterIndexed { index, stroke -> stroke !== drawn[index] }.forEach { moved ->
                 magnetized = true
-                app.inkloom.document.VectorGeometry.bounds(moved, frame)?.let { region = region.union(PixelRect(it[0], it[1], it[2], it[3])) }
+                app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(moved, frame, vectorBrushes)?.let { region = region.union(it) }
             }
             before.copy(strokes = before.strokes + snapped)
         } else gesture.transforms.fold(before) { content, transform ->
@@ -6829,11 +6833,11 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<app.inkloom.document.VectorStroke, Boolean>()).apply { addAll(after.strokes) }
         before.strokes.filterNot(kept::contains).forEach { changed ->
-            app.inkloom.document.VectorGeometry.bounds(changed, frame)?.let { region = region.union(PixelRect(it[0], it[1], it[2], it[3])) }
+            app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(changed, frame, vectorBrushes)?.let { region = region.union(it) }
         }
-        // Symmetric copies and erasing are re-rendered so the pixels are exactly the lines.
-        val fixup = if (gesture.pen == null || gesture.transforms.size > 1 || magnetized)
-            app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region) else null
+        // Symmetric copies, brushes and erasing are re-rendered so the pixels are exactly the lines.
+        val fixup = if (gesture.pen == null || gesture.transforms.size > 1 || magnetized || brush != null)
+            app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region, vectorBrushes) else null
         val bounds = Rect(region.left, region.top, region.right, region.bottom)
         fun publish(content: app.inkloom.document.VectorLayerContent) {
             vectorExpected[layerId] = content
@@ -6903,10 +6907,10 @@ class InkCanvasView(context: Context) : View(context) {
         val old = identities(before.strokes); val new = identities(after.strokes)
         var region: PixelRect? = null
         (before.strokes.filterNot(new::contains) + after.strokes.filterNot(old::contains)).forEach { changed ->
-            app.inkloom.document.VectorGeometry.bounds(changed, frame)?.let { val r = PixelRect(it[0], it[1], it[2], it[3]); region = region?.union(r) ?: r }
+            app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(changed, frame, vectorBrushes)?.let { r -> region = region?.union(r) ?: r }
         }
         val changedRegion = region
-        val record = changedRegion?.let { app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, it) }
+        val record = changedRegion?.let { app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, it, vectorBrushes) }
         val bounds = changedRegion?.let { Rect(it.left, it.top, it.right, it.bottom) } ?: Rect(0, 0, 1, 1)
         fun publish(content: app.inkloom.document.VectorLayerContent) {
             vectorExpected[layerId] = content
@@ -6940,12 +6944,9 @@ class InkCanvasView(context: Context) : View(context) {
     /** The lines the Object tool picked on the active layer. */
     internal fun pickedVectorLineIds(): Set<String> = vectorLinePicker.current(activeLayerId, vectorContent())
 
-    /** The current pen as a vector line style, as a new vector line would get it. */
-    internal fun currentVectorPenStyle(): app.inkloom.document.VectorPenStyle {
-        val program = compiledBrushProgramV5
-        return app.inkloom.document.VectorPenStyle((inkOpacity * (program?.deposition?.flow ?: 1f)).coerceIn(0f, 1f),
-            if (program?.pressure?.widthEnabled == true) program.pressure.widthMinimum.coerceIn(0f, 1f) else 1f, 1f)
-    }
+    /** The current pen as a vector line style, with the current brush when lines can keep it, as a new line would get it. */
+    internal fun currentVectorPenStyle(): app.inkloom.document.VectorPenStyle =
+        app.inkloom.engine.v5.tools.VectorBrushPainter.penStyle(compiledBrushProgramV5, inkOpacity, secondaryInkColor)
 
     /** A vector line's page-unit width for a brush size, and back. */
     internal fun vectorDiameterForBrushSize(size: Float) = size * pageModelWidth.coerceAtLeast(1f) / REFERENCE_WIDTH
@@ -7091,401 +7092,23 @@ class InkCanvasView(context: Context) : View(context) {
                 })
             return V5PaintConfiguration(app.inkloom.pixel.PixelPaintOp(surface, pencil), maximumRadius = pixels / 2f + 1f, runtimeId = "pixel-pencil")
         }
-        fun pressure(enabled: Boolean, minimum: Float, curve: List<BrushCurvePoint>) = PressureResponse(
-            enabled,
-            minimum,
-            curve.map { it.x to it.y },
-        )
-        fun tilt(dynamics: BrushSecondaryDynamics) = TiltResponse(
-            dynamics.tiltEnabled,
-            dynamics.tiltMinimum,
-            dynamics.tiltStart,
-            dynamics.tiltCurve.map { it.x to it.y },
-        )
         compiledBrushProgramV5
             ?.takeIf { active != EditorTool.ERASER || it.output == BrushOutputV5.ERASE }
             ?.let { program ->
-            val executionIdentity = requireNotNull(brushExecutionIdentity) {
-                "Compiled brush ${program.identity.id} has no execution identity"
-            }
-            val sizeResponse = PressureResponse(
-                program.pressure.widthEnabled,
-                program.pressure.widthMinimum,
-                program.pressure.widthCurve.map { it.x to it.y },
-            )
-            val sizeTiltResponse = TiltResponse(
-                program.tilt.widthEnabled,
-                program.tilt.widthMinimum,
-                program.tilt.widthStart,
-                program.tilt.widthCurve.map { it.x to it.y },
-            )
-            val opacityResponse = PressureResponse(
-                program.pressure.depositionEnabled,
-                program.pressure.depositionMinimum,
-                program.pressure.depositionCurve.map { it.x to it.y },
-            )
-            val flowResponse = PressureResponse(
-                program.pressure.flowEnabled,
-                program.pressure.flowMinimum,
-                program.pressure.flowCurve.map { it.x to it.y },
-            )
-            val erase = !maskCoverage && program.output == BrushOutputV5.ERASE
-            val paintBlend = when {
-                erase -> DryBlend.DESTINATION_OUT
-                !maskCoverage && activeLayerId in alphaLockedLayers -> DryBlend.SOURCE_ATOP
-                else -> DryBlend.SOURCE_OVER
-            }
-            val stampProgram = program.stamp
-            val sprayProgram = stampProgram?.spray
-            val tipAssets = program.tip.tipTexture?.assetPaths.orEmpty()
-            fun resolveTextureGrain(
-                settings: app.inkloom.brushpresetv5.TextureGrainSettings?,
-                seed: Int,
-            ): Pair<BrushTipMask?, GrainOffset> {
-                if (settings == null) return null to GrainOffset(0f, 0f)
-                val mask = v5BrushTipMasks.resolveGrain(
-                    GrainMaskRequest(
-                        settings.assetPath,
-                        settings.brightness,
-                        settings.contrast,
-                        settings.reversed,
-                        settings.emphasized,
-                    ),
-                ) ?: return null to GrainOffset(0f, 0f)
-                return mask to GrainBehavior.offset(seed, settings.offsetJitter)
-            }
-            if (program.backend in setOf(RenderBackendV5.ASSET_STAMP, RenderBackendV5.PROCEDURAL_STAMP) || program.dual != null) {
-                    val masks = if (tipAssets.isNotEmpty()) tipAssets.map { tipAsset ->
-                        v5BrushTipMasks.resolve(
-                            programTipRequest(program, tipAsset),
-                    ) ?: return null
-                } else listOf(
-                    BrushTipMask.procedural(program.tip.tipTexture?.proceduralKind ?: ProceduralTipKind.ROUND, 96, program.renderSeed,
-                        program.tip.tipTexture?.toothStrength?.coerceIn(0f, 1f) ?: .8f, program.tip.hardness.coerceIn(0f, 1f)),
-                )
-                val (grain, grainOffset) = resolveTextureGrain(program.textureGrain, program.renderSeed)
-                val particleDiameter = sprayProgram?.let { spray ->
-                    SprayGeometry.particleDiameter(
-                        diameterPixels,
-                        spray.particleSize,
-                        spray.particleSizeUnit,
-                        spray.particleSizeTracksBrush,
-                        surface.logicalWidth.toFloat(),
-                    )
-                } ?: diameterPixels
-                val scatterRadius = sprayProgram?.let { diameterPixels * .5f * it.spread.coerceIn(0f, 4f) } ?: 0f
-                val stamp = StampBrushDefinition(
-                    kind = if (erase) PaintOpKind.ERASER else when (program.backend) {
-                        RenderBackendV5.AIRBRUSH -> PaintOpKind.AIRBRUSH
-                        RenderBackendV5.ASSET_STAMP -> PaintOpKind.DECORATION
-                        RenderBackendV5.PROCEDURAL_STAMP -> if (
-                            program.tip.tipTexture?.proceduralKind == ProceduralTipKind.BRISTLE
-                        ) PaintOpKind.DRY_BRUSH else PaintOpKind.PENCIL
-                        // Asset tips always use the stamp executor even when the semantic family
-                        // is Ink or Wet; DRY_INK is a continuous depositor and is not a stamp kind.
-                        else -> PaintOpKind.PENCIL
-                    },
-                    diameterPixels = particleDiameter.coerceIn(.1f, 4096f),
-                    spacingReferencePixels = diameterPixels,
-                    colorArgb = if (erase) Color.TRANSPARENT else inkColor,
-                    // inkOpacity is the current preset master opacity shown in the UI. The preset
-                    // value initialized that control, so multiplying it again would square the
-                    // authored opacity and make pigment appear only after repeated dabs.
-                    opacity = inkOpacity.coerceIn(0f, 1f),
-                    flow = program.deposition.flow.coerceIn(0f, 1f),
-                    spacingRatio = program.spacingPolicy?.value?.coerceIn(.01f, 2f) ?: .12f,
-                    tips = masks,
-                    paperGrain = program.grainSampler?.let { paper ->
-                        app.inkloom.engine.v5.material.DocumentPaperGrain(
-                            paper.scale, paper.density, paper.strength, program.renderSeed,
-                            program.tilt.grainEnabled, program.tilt.grainStart, program.tilt.grainMaximum,
-                        )
-                    },
-                    grain = grain,
-                    grainDensity = program.textureGrain?.density ?: 0f,
-                    grainScalePercent = program.textureGrain?.scale ?: 100f,
-                    grainMovement = program.textureGrain?.movement ?: 0f,
-                    grainZoom = program.textureGrain?.zoom ?: 0f,
-                    grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
-                    grainPhaseX = grainOffset.x,
-                    grainPhaseY = grainOffset.y,
-                    grainOffsetJitter = program.textureGrain?.offsetJitter == true,
-                    sizePressure = sizeResponse,
-                    sizeTilt = sizeTiltResponse,
-                    opacityPressure = opacityResponse,
-                    flowPressure = flowResponse,
-                    roundness = program.tip.aspect.coerceIn(.01f, 1f),
-                    rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
-                    followStrokeDirection = stampProgram?.followStrokeDirection == true || sprayProgram?.followStrokeDirection == true,
-                    followStylusOrientation = stampProgram?.followStylusOrientation == true || sprayProgram?.followStylusOrientation == true,
-                    renderSeed = program.renderSeed,
-                    particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density) }
-                        ?: stampProgram?.particlesPerPlot ?: 1,
-                    scatterRadiusPixels = scatterRadius,
-                    scatterBias = (sprayProgram?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
-                    randomRotationRadians = Math.toRadians(
-                        ((stampProgram?.randomRotationDegrees ?: 0f) + (sprayProgram?.randomRotationDegrees ?: 0f)).toDouble(),
-                    ).toFloat(),
-                    repeatStationarySamples = stampProgram?.continuousPlot == true,
-                    transferMode = stampProgram?.transferMode ?: app.inkloom.brushpresetv5.DabTransferMode.UNIFORM_GLAZE,
-                    lateralPathJitterPixels = diameterPixels * (stampProgram?.lateralPathJitter ?: 0f),
-                    longitudinalPathJitterPixels = diameterPixels * (stampProgram?.longitudinalPathJitter ?: 0f),
-                    horizontalRoundnessJitter = stampProgram?.horizontalRoundnessJitter ?: 0f,
-                    verticalRoundnessJitter = stampProgram?.verticalRoundnessJitter ?: 0f,
-                    directionRotationFactor = stampProgram?.directionRotationFactor ?: 0f,
-                    strokeRotationJitterRadians = Math.toRadians((stampProgram?.strokeRotationJitterDegrees ?: 0f).toDouble()).toFloat(),
-                    particlesPerPlotJitter = stampProgram?.particlesPerPlotJitter ?: 0f,
-                    blend = paintBlend,
-                    tipOrder = stampProgram?.tipOrder ?: app.inkloom.brushpresetv5.TipOrder.RANDOM,
-                    ribbon = stampProgram?.ribbon == true,
-                    hueJitterDegrees = stampProgram?.colorJitter?.hueDegrees ?: 0f,
-                    saturationJitter = stampProgram?.colorJitter?.saturation ?: 0f,
-                    valueJitter = stampProgram?.colorJitter?.value ?: 0f,
-                    subColorArgb = if (maskCoverage) inkColor else secondaryInkColor,
-                    subColorJitter = stampProgram?.colorJitter?.subColorMix ?: 0f,
-                    strokeColorJitter = stampProgram?.colorJitter?.perStroke() ?: app.inkloom.engine.v5.raster.ColorJitterAmounts.NONE,
-                )
-                val secondaryDefinitions = program.dual?.let { dual ->
-                    val dualMasks = dual.tipAssetPaths.map { path ->
-                        v5BrushTipMasks.resolve(
-                            BrushTipMaskRequest(path, dual.hardness.coerceIn(0f, 1f)),
-                        ) ?: return null
-                    }
-                    val (dualGrain, dualGrainOffset) = resolveTextureGrain(
-                        dual.textureGrain,
-                        program.renderSeed xor 0x4D2A61C7,
-                    )
-                    val dualDiameter = (diameterPixels * dual.sizeScale).coerceIn(.1f, 4096f)
-                    val dualSpray = dual.spray
-                    val dualParticleDiameter = dualSpray?.let { spray ->
-                        SprayGeometry.particleDiameter(
-                            dualDiameter,
-                            spray.particleSize,
-                            spray.particleSizeUnit,
-                            spray.particleSizeTracksBrush,
-                            surface.logicalWidth.toFloat(),
-                        )
-                    } ?: dualDiameter
-                    val dualScatter = dualSpray?.let { dualDiameter * .5f * it.spread.coerceIn(0f, 4f) } ?: 0f
-                    listOf(
-                        StampBrushDefinition(
-                            kind = if (erase) PaintOpKind.ERASER else if (dualSpray != null) PaintOpKind.AIRBRUSH else PaintOpKind.DECORATION,
-                            diameterPixels = dualParticleDiameter,
-                            spacingReferencePixels = dualDiameter,
-                            colorArgb = if (erase) Color.TRANSPARENT else inkColor,
-                            opacity = inkOpacity.coerceIn(0f, 1f),
-                            flow = dual.flow,
-                            spacingRatio = dual.spacing.value.coerceIn(.01f, 2f),
-                            tips = dualMasks,
-                            grain = dualGrain,
-                            grainDensity = dual.textureGrain?.density ?: 0f,
-                            grainScalePercent = dual.textureGrain?.scale ?: 100f,
-                            grainMovement = dual.textureGrain?.movement ?: 0f,
-                            grainZoom = dual.textureGrain?.zoom ?: 0f,
-                            grainRotationRadians = Math.toRadians((dual.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
-                            grainPhaseX = dualGrainOffset.x,
-                            grainPhaseY = dualGrainOffset.y,
-                            grainOffsetJitter = dual.textureGrain?.offsetJitter == true,
-                            sizePressure = sizeResponse,
-                            sizeTilt = sizeTiltResponse,
-                            roundness = dual.aspect,
-                            rotationRadians = Math.toRadians(dual.rotationDegrees.toDouble()).toFloat(),
-                            followStrokeDirection = dual.followStrokeDirection || dualSpray?.followStrokeDirection == true,
-                            followStylusOrientation = dual.followStylusOrientation || dualSpray?.followStylusOrientation == true,
-                            renderSeed = program.renderSeed xor 0x35A71C9E,
-                            particlesPerPlot = dualSpray?.let { SprayGeometry.particlesPerPlot(it.density) } ?: 1,
-                            scatterRadiusPixels = dualScatter,
-                            scatterBias = (dualSpray?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
-                            randomRotationRadians = Math.toRadians(
-                                (dual.randomRotationDegrees + (dualSpray?.randomRotationDegrees ?: 0f)).toDouble(),
-                            ).toFloat(),
-                            repeatStationarySamples = stampProgram?.continuousPlot == true,
-                            blend = paintBlend,
-                        ),
-                    )
-                }.orEmpty()
-                val maximumDiameter = secondaryDefinitions.maxOfOrNull(StampBrushDefinition::diameterPixels)
-                    ?.coerceAtLeast(particleDiameter) ?: particleDiameter
-                val pathJitter = stamp.lateralPathJitterPixels + stamp.longitudinalPathJitterPixels
-                val maximumScatter = (secondaryDefinitions.maxOfOrNull(StampBrushDefinition::scatterRadiusPixels)
-                    ?.coerceAtLeast(scatterRadius) ?: scatterRadius) + pathJitter
-                return V5PaintConfiguration(
-                    StampPaintOp(
-                        surface,
-                        stamp,
-                        selection,
-                        secondaryDefinitions,
-                        sampleTransforms,
-                        program.dual?.let { dual ->
-                            DualBrushCompositeDefinition(
-                                when (dual.compositeMode) {
-                                    app.inkloom.brushpresetv5.DualCompositeMode.NORMAL -> DualBrushCompositeMode.NORMAL
-                                    app.inkloom.brushpresetv5.DualCompositeMode.MULTIPLY -> DualBrushCompositeMode.MULTIPLY
-                                    app.inkloom.brushpresetv5.DualCompositeMode.ADD_GLOW -> DualBrushCompositeMode.ADD_GLOW
-                                    app.inkloom.brushpresetv5.DualCompositeMode.SUBTRACT -> DualBrushCompositeMode.SUBTRACT
-                                    app.inkloom.brushpresetv5.DualCompositeMode.DARKEN -> DualBrushCompositeMode.DARKEN
-                                    app.inkloom.brushpresetv5.DualCompositeMode.LIGHTEN -> DualBrushCompositeMode.LIGHTEN
-                                    app.inkloom.brushpresetv5.DualCompositeMode.SCREEN -> DualBrushCompositeMode.SCREEN
-                                    app.inkloom.brushpresetv5.DualCompositeMode.OVERLAY -> DualBrushCompositeMode.OVERLAY
-                                    app.inkloom.brushpresetv5.DualCompositeMode.COLOR_DODGE -> DualBrushCompositeMode.COLOR_DODGE
-                                    app.inkloom.brushpresetv5.DualCompositeMode.COLOR_BURN -> DualBrushCompositeMode.COLOR_BURN
-                                    app.inkloom.brushpresetv5.DualCompositeMode.LINEAR_BURN -> DualBrushCompositeMode.LINEAR_BURN
-                                    app.inkloom.brushpresetv5.DualCompositeMode.HARD_MIX -> DualBrushCompositeMode.HARD_MIX
-                                    app.inkloom.brushpresetv5.DualCompositeMode.HEIGHT_LINEAR -> DualBrushCompositeMode.HEIGHT_LINEAR
-                                },
-                            )
-                        },
-                    ),
-                    maximumDiameter * .5f + maximumScatter + 2f,
-                    "preset-v5:stamp:${program.identity.id}",
-                    program.strokeShaping.smoothing.coerceIn(0f, 1f),
-                    executionIdentity,
-                )
-            }
-            when (program.backend) {
-                RenderBackendV5.AIRBRUSH -> {
-                    val particleDiameter = sprayProgram?.let { spray ->
-                        SprayGeometry.particleDiameter(
-                            diameterPixels,
-                            spray.particleSize,
-                            spray.particleSizeUnit,
-                            spray.particleSizeTracksBrush,
-                            surface.logicalWidth.toFloat(),
-                        )
-                    } ?: diameterPixels
-                    val scatterRadius = sprayProgram?.let { diameterPixels * .5f * it.spread.coerceIn(0f, 4f) } ?: 0f
-                    val stamp = StampBrushDefinition(
-                        kind = PaintOpKind.AIRBRUSH,
-                        diameterPixels = particleDiameter.coerceIn(.1f, 4096f),
-                        spacingReferencePixels = diameterPixels,
-                        colorArgb = if (erase) Color.TRANSPARENT else inkColor,
-                        opacity = inkOpacity.coerceIn(0f, 1f),
-                        flow = program.deposition.flow.coerceIn(0f, 1f),
-                        spacingRatio = program.spacingPolicy?.value?.coerceIn(.01f, 2f) ?: .12f,
-                        tips = listOf(BrushTipMask.solidCircle(96, program.tip.hardness.coerceIn(0f, 1f))),
-                        sizePressure = sizeResponse,
-                        sizeTilt = sizeTiltResponse,
-                        opacityPressure = opacityResponse,
-                        flowPressure = flowResponse,
-                        rotationRadians = Math.toRadians((sprayProgram?.particleRotationDegrees ?: 0f).toDouble()).toFloat(),
-                        followStrokeDirection = sprayProgram?.followStrokeDirection == true,
-                        followStylusOrientation = sprayProgram?.followStylusOrientation == true,
-                        renderSeed = program.renderSeed,
-                        particlesPerPlot = sprayProgram?.let { SprayGeometry.particlesPerPlot(it.density) }
-                            ?: stampProgram?.particlesPerPlot ?: 1,
-                        scatterRadiusPixels = scatterRadius,
-                        scatterBias = (sprayProgram?.bias?.div(100f) ?: 0f).coerceIn(-1f, 1f),
-                        randomRotationRadians = Math.toRadians(
-                            ((stampProgram?.randomRotationDegrees ?: 0f) + (sprayProgram?.randomRotationDegrees ?: 0f)).toDouble(),
-                        ).toFloat(),
-                        repeatStationarySamples = stampProgram?.continuousPlot == true,
-                        blend = paintBlend,
-                    )
-                    return V5PaintConfiguration(
-                        StampPaintOp(surface, stamp, selection, sampleTransforms = sampleTransforms),
-                        particleDiameter * .5f + scatterRadius + 2f,
-                        "preset-v5:airbrush:${program.identity.id}",
-                        program.strokeShaping.smoothing.coerceIn(0f, 1f),
-                        executionIdentity,
-                    )
+                val executionIdentity = requireNotNull(brushExecutionIdentity) {
+                    "Compiled brush ${program.identity.id} has no execution identity"
                 }
-                RenderBackendV5.WET_PAINT -> {
-                    if (erase) return null
-                    val authored = program.wetMix ?: return null
-                    val wetTips = tipAssets.map { tipAsset ->
-                        v5BrushTipMasks.resolve(
-                            programTipRequest(program, tipAsset),
-                        ) ?: return null
-                    }.ifEmpty {
-                        // A first-party wet brush may ask for a procedural tip; round stays the wet engine's own.
-                        program.tip.tipTexture?.takeIf { it.procedural && it.proceduralKind != ProceduralTipKind.ROUND }?.let { texture ->
-                            listOf(BrushTipMask.procedural(texture.proceduralKind, 96, program.renderSeed,
-                                texture.toothStrength.coerceIn(0f, 1f), program.tip.hardness.coerceIn(0f, 1f)))
-                        }.orEmpty()
-                    }
-                    val (wetGrain, wetGrainOffset) = resolveTextureGrain(program.textureGrain, program.renderSeed)
-                    val wet = WetPaintDefinition(
-                        diameterPixels = diameterPixels,
-                        colorArgb = inkColor,
-                        opacity = inkOpacity.coerceIn(0f, 1f),
-                        flow = program.deposition.flow.coerceIn(0f, 1f),
-                        hardness = program.tip.hardness.coerceIn(0f, 1f),
-                        dilution = authored.dilution.coerceIn(0f, 1f),
-                        charge = authored.charge.coerceIn(0f, 1f),
-                        attack = authored.attack.coerceIn(0f, 1f),
-                        pull = authored.pull.coerceIn(0f, 1f),
-                        tips = wetTips,
-                        grain = wetGrain,
-                        grainDensity = program.textureGrain?.density ?: 0f,
-                        grainScalePercent = program.textureGrain?.scale ?: 100f,
-                        grainMovement = program.textureGrain?.movement ?: 0f,
-                        grainZoom = program.textureGrain?.zoom ?: 0f,
-                        grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
-                        grainPhaseX = wetGrainOffset.x,
-                        grainPhaseY = wetGrainOffset.y,
-                        grainOffsetJitter = program.textureGrain?.offsetJitter == true,
-                        spacingRatio = program.spacingPolicy?.value?.coerceIn(.005f, 4f) ?: .16f,
-                        roundness = program.tip.aspect.coerceIn(.01f, 1f),
-                        rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
-                        followStrokeDirection = stampProgram?.followStrokeDirection == true,
-                        followStylusOrientation = stampProgram?.followStylusOrientation == true,
-                        randomRotationRadians = Math.toRadians(
-                            (stampProgram?.randomRotationDegrees ?: 0f).toDouble(),
-                        ).toFloat(),
-                        renderSeed = program.renderSeed,
-                        particlesPerPlot = stampProgram?.particlesPerPlot ?: 1,
-                        particlesPerPlotJitter = stampProgram?.particlesPerPlotJitter ?: 0f,
-                        horizontalRoundnessJitter = stampProgram?.horizontalRoundnessJitter ?: 0f,
-                        verticalRoundnessJitter = stampProgram?.verticalRoundnessJitter ?: 0f,
-                        directionRotationFactor = stampProgram?.directionRotationFactor ?: 0f,
-                        strokeRotationJitterRadians = Math.toRadians((stampProgram?.strokeRotationJitterDegrees ?: 0f).toDouble()).toFloat(),
-                        sizePressure = sizeResponse,
-                        sizeTilt = sizeTiltResponse,
-                        blend = paintBlend,
-                        transferMode = stampProgram?.transferMode
-                            ?: app.inkloom.brushpresetv5.DabTransferMode.UNIFORM_GLAZE,
-                        opacityPressure = opacityResponse,
-                        flowPressure = flowResponse,
-                    )
-                    return V5PaintConfiguration(
-                        WetPaintOp(surface, wet, selection, sampleTransforms),
-                        diameterPixels * .5f + 2f,
-                        "preset-v5:wet:${program.identity.id}",
-                        program.strokeShaping.smoothing.coerceIn(0f, 1f),
-                        executionIdentity,
-                    )
+                val erase = !maskCoverage && program.output == BrushOutputV5.ERASE
+                val blend = when {
+                    erase -> DryBlend.DESTINATION_OUT
+                    !maskCoverage && activeLayerId in alphaLockedLayers -> DryBlend.SOURCE_ATOP
+                    else -> DryBlend.SOURCE_OVER
                 }
-                RenderBackendV5.ASSET_STAMP, RenderBackendV5.PROCEDURAL_STAMP -> error("Stamp brushes are configured above")
-                RenderBackendV5.CONTINUOUS_RIBBON -> {
-                    val pencilGrain = if (program.identity.family == BrushFamilyV5.PENCIL) {
-                        (program.grainSampler?.strength ?: program.tip.hardness).coerceIn(0f, 1f) * .4f
-                    } else 0f
-                    val dry = DryInkDefinition(
-                        diameterPixels = diameterPixels,
-                        colorArgb = if (erase) Color.TRANSPARENT else inkColor,
-                        opacity = (inkOpacity * program.deposition.flow).coerceIn(0f, 1f),
-                        minimumPressureScale = if (program.pressure.widthEnabled) program.pressure.widthMinimum.coerceIn(0f, 1f) else 1f,
-                        opacityPressureMinimum = if (program.pressure.depositionEnabled) program.pressure.depositionMinimum.coerceIn(0f, 1f) else 1f,
-                        flowPressureMinimum = if (program.pressure.flowEnabled) program.pressure.flowMinimum.coerceIn(0f, 1f) else 1f,
-                        hardness = program.tip.hardness.coerceIn(0f, 1f),
-                        pencilGrain = pencilGrain,
-                        grainSeed = program.renderSeed,
-                        sizePressure = sizeResponse,
-                        sizeTilt = sizeTiltResponse,
-                        opacityPressure = opacityResponse,
-                        flowPressure = flowResponse,
-                        blend = paintBlend,
-                    )
-                    return V5PaintConfiguration(
-                        DryInkPaintOp(surface, dry, selection, sampleTransforms),
-                        diameterPixels * .5f + 2f,
-                        "preset-v5:dry:${program.identity.id}",
-                        program.strokeShaping.smoothing.coerceIn(0f, 1f),
-                        executionIdentity,
-                    )
-                }
+                val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
+                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms)) ?: return null
+                return V5PaintConfiguration(paint.paintOp, paint.maximumRadius, "preset-v5:${paint.backend}:${program.identity.id}",
+                    program.strokeShaping.smoothing.coerceIn(0f, 1f), executionIdentity)
             }
-        }
         // A physical stylus eraser temporarily overrides the selected paint preset. It is still a
         // native V5 raster op, but uses the user's independent default eraser configuration.
         if (active == EditorTool.ERASER) {

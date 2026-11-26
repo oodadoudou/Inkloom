@@ -92,6 +92,63 @@ class VectorLineToolsWindowTest {
         compose.waitUntil(5_000) { view.pickedVectorLineIds().isEmpty() }
     }
 
+    @Test fun linesKeepTheirBrushAndAPickedLineTakesTheCurrentBrush() {
+        val view = newNote()
+        val layer = addVectorLayer(view)
+        val at = pagePoints(view)
+        stroke(at(.1f, .4f), at(.4f, .4f))
+        awaitLines(layer.id, 1)
+        var style: app.inkloom.document.VectorPenStyle? = null
+        instrumentation.runOnMainSync { style = view.currentVectorPenStyle() }
+        val current = style?.brush
+        val drawn = lines(layer.id).single()
+        assertEquals("the line keeps the brush it was drawn with", current?.presetId, drawn.brush?.presetId)
+        assertEquals(current?.snapshot, drawn.brush?.snapshot)
+        assertReplayMatches(view)
+
+        // Back to the round pen, then the Object tool gives the picked line the current brush again.
+        if (drawn.brush != null) {
+            instrumentation.runOnMainSync { assertTrue(view.editVectorLayer { content, _ -> content.copy(strokes = content.strokes.map { it.copy(brush = null) }) }) }
+            compose.waitUntil(10_000) { lines(layer.id).single().brush == null }
+            assertReplayMatches(view)
+        }
+        compose.onNodeWithContentDescription("Selection").performClick()
+        compose.onNodeWithContentDescription("Object tool").performClick()
+        compose.waitUntil(5_000) { preferences.getString("selectionShape", null) == "OBJECT" }
+        compose.waitForIdle(); SystemClock.sleep(300)
+        tap(at(.25f, .4f))
+        compose.waitUntil(5_000) { view.pickedVectorLineIds() == setOf(drawn.id) }
+        compose.onNodeWithContentDescription("Use current brush").performClick()
+        compose.waitUntil(10_000) { lines(layer.id).single().brush?.presetId == current?.presetId }
+        current?.let { assertEquals("a line given a brush gets its own seed", app.inkloom.document.VectorStrokeBrush.seedFor(drawn.id), lines(layer.id).single().brush?.seed) }
+        assertReplayMatches(view)
+
+        // Editing the width re-renders the line with its brush.
+        instrumentation.runOnMainSync { assertTrue(view.editPickedVectorLines { content, ids -> VectorLinePick.resized(content, ids, drawn.diameter * 2f) }) }
+        compose.waitUntil(10_000) { lines(layer.id).single().diameter > drawn.diameter * 1.5f }
+        assertReplayMatches(view)
+        compose.onAllNodesWithContentDescription("Undo").onFirst().performClick()
+        compose.waitUntil(10_000) { lines(layer.id).single().diameter < drawn.diameter * 1.5f }
+        assertReplayMatches(view)
+    }
+
+    /** The live pixels are exactly the lines rendered afresh, up to rounding. */
+    private fun assertReplayMatches(view: InkCanvasView) {
+        compose.waitUntil(10_000) { !view.hasPendingPaintPublicationForMerge() }
+        var live: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? = null
+        var replay: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? = null
+        instrumentation.runOnMainSync { view.awaitV5StrokeWorkerIdleForTest(); live = view.activeRasterSnapshotForTest(); replay = view.vectorReplayForTest() }
+        val a = requireNotNull(live); val b = requireNotNull(replay)
+        var worst = 0; var inked = 0
+        for (y in 0 until a.logicalHeight step 2) for (x in 0 until a.logicalWidth step 2) {
+            val p = a.pixelAt(x, y); val q = b.pixelAt(x, y)
+            if (p != 0) inked++
+            for (shift in intArrayOf(0, 8, 16, 24)) worst = maxOf(worst, abs((p ushr shift and 255) - (q ushr shift and 255)))
+        }
+        assertTrue("the layer has ink", inked > 0)
+        assertTrue("live pixels match the replayed lines (worst channel difference $worst)", worst <= 2)
+    }
+
     @Test fun bucketFillReachesUnderTheInkWhenReferringToCentreLines() {
         val view = newNote()
         val rasterName = model().currentPage()!!.layers.first { it.id == view.activeLayerId }.name

@@ -16,8 +16,8 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileTransactionRecord
 
 /**
- * Renders vector lines with the same dry-ink paint operation that draws them live, so a layer
- * rebuilt from its lines matches the strokes that were drawn.
+ * Renders vector lines with the paint operation that draws them live (the line's own brush, or
+ * the round dry-ink pen), so a layer rebuilt from its lines matches the strokes that were drawn.
  */
 object VectorLayerRenderer {
     fun definition(stroke: VectorStroke, pixelsPerUnit: Float) = DryInkDefinition(
@@ -32,34 +32,53 @@ object VectorLayerRenderer {
         StrokeSample(i.toLong(), DocumentPoint(frame.pixelX(stroke.x(i)), frame.pixelY(stroke.y(i))), i * 1_000_000L, stroke.pressure(i), 0f, 0f)
     }
 
-    /** Paints one line onto [surface] as one transaction; null when it lands off the surface. */
-    fun paint(surface: PixelTileSurface, stroke: VectorStroke, frame: VectorFrame): PixelTileTransactionRecord? {
-        val session = DryInkPaintOp(surface, definition(stroke, frame.pixelsPerUnit))
-            .begin(PaintOpContext(1L, surface.revision, "vector-pen")) as PublishablePaintOpSession
-        session.apply(PaintBatch(1L, 0L, samples(stroke, frame), null, false))
-        session.finish(PaintBatch.empty(1L, 1L, true))
+    /**
+     * Paints one line onto [surface] as one transaction; null when it lands off the surface. A
+     * line with a brush paints through [brushes] with its seed as the transaction, so the same
+     * line always paints the same dabs.
+     */
+    fun paint(surface: PixelTileSurface, stroke: VectorStroke, frame: VectorFrame,
+              brushes: VectorBrushPainter = VectorBrushPainter.shared): PixelTileTransactionRecord? {
+        val brush = brushes.paint(surface, stroke, frame)
+        val transaction = stroke.brush?.seed?.takeIf { brush != null } ?: 1L
+        val operation = brush?.paintOp ?: DryInkPaintOp(surface, definition(stroke, frame.pixelsPerUnit))
+        val session = operation.begin(PaintOpContext(transaction, surface.revision, brush?.let { "vector-brush:${it.backend}" } ?: "vector-pen"))
+            as PublishablePaintOpSession
+        session.apply(PaintBatch(transaction, 0L, samples(stroke, frame), null, false))
+        session.finish(PaintBatch.empty(transaction, 1L, true))
         val published = session.publish()
         if (published.record.changedTileCount == 0) { published.record.close(); return null }
         return published.record
     }
 
+    /**
+     * Pixel bounds of everything [stroke] paints: its width, and for a brush its scatter,
+     * jitter and dual tips too. Null off the frame.
+     */
+    fun paintBounds(stroke: VectorStroke, frame: VectorFrame, brushes: VectorBrushPainter = VectorBrushPainter.shared): PixelRect? {
+        val reach = brushes.reach(stroke, frame)
+        val bounds = if (reach == null) VectorGeometry.bounds(stroke, frame) else VectorGeometry.bounds(stroke, frame, reach)
+        return bounds?.let { PixelRect(it[0], it[1], it[2], it[3]) }
+    }
+
     /** All lines on a new transparent surface of the frame's size. */
-    fun render(content: VectorLayerContent, frame: VectorFrame): PixelTileSurface =
+    fun render(content: VectorLayerContent, frame: VectorFrame, brushes: VectorBrushPainter = VectorBrushPainter.shared): PixelTileSurface =
         PixelTileSurface(frame.width, frame.height).also { surface ->
-            content.strokes.forEach { stroke -> paint(surface, stroke, frame)?.close() }
+            content.strokes.forEach { stroke -> paint(surface, stroke, frame, brushes)?.close() }
         }
 
     /**
      * Rebuilds [region] of [target] from [content] as one undoable transaction. Only lines
      * reaching the region are painted, on a scratch surface, and only the region is replaced.
      */
-    fun rerender(target: PixelTileSurface, content: VectorLayerContent, frame: VectorFrame, region: PixelRect): PixelTileTransactionRecord? {
+    fun rerender(target: PixelTileSurface, content: VectorLayerContent, frame: VectorFrame, region: PixelRect,
+                 brushes: VectorBrushPainter = VectorBrushPainter.shared): PixelTileTransactionRecord? {
         val clipped = region.intersect(PixelRect(0, 0, target.logicalWidth, target.logicalHeight))
         if (clipped.isEmpty) return null
         val scratch = PixelTileSurface(target.logicalWidth, target.logicalHeight, target.tileSize)
         content.strokes.forEach { stroke ->
-            val bounds = VectorGeometry.bounds(stroke, frame) ?: return@forEach
-            if (!PixelRect(bounds[0], bounds[1], bounds[2], bounds[3]).intersect(clipped).isEmpty) paint(scratch, stroke, frame)?.close()
+            val bounds = paintBounds(stroke, frame, brushes) ?: return@forEach
+            if (!bounds.intersect(clipped).isEmpty) paint(scratch, stroke, frame, brushes)?.close()
         }
         val pixels = scratch.snapshot().copyPremultipliedPixels(clipped)
         val write = target.beginWrite("vector re-render")
@@ -75,7 +94,7 @@ object VectorLayerRenderer {
      */
     fun drawOnto(target: PixelTileSurface, strokes: List<VectorStroke>, frame: VectorFrame, antiAlias: Boolean): Pair<PixelTileTransactionRecord, PixelRect>? {
         var region: PixelRect? = null
-        strokes.forEach { stroke -> VectorGeometry.bounds(stroke, frame)?.let { b -> val r = PixelRect(b[0], b[1], b[2], b[3]); region = region?.union(r) ?: r } }
+        strokes.forEach { stroke -> paintBounds(stroke, frame)?.let { r -> region = region?.union(r) ?: r } }
         val bounds = region?.intersect(PixelRect(0, 0, target.logicalWidth, target.logicalHeight))?.takeUnless { it.isEmpty } ?: return null
         val scratch = PixelTileSurface(target.logicalWidth, target.logicalHeight, target.tileSize)
         strokes.forEach { paint(scratch, it, frame)?.close() }

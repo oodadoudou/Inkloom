@@ -46,7 +46,7 @@ internal fun InkCanvasView.editPickedVectorLines(edit: (VectorLayerContent, Set<
 
 /**
  * The Object tool's bar for picked vector lines: the drawing colour, the width, the current
- * pen, delete and deselect. Shown while lines are picked.
+ * brush, delete and deselect. Shown while lines are picked.
  */
 @Composable
 internal fun VectorLinePickBar(view: InkCanvasView, drawingColor: Int, modifier: Modifier = Modifier) {

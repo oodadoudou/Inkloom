@@ -1,17 +1,24 @@
 package app.inkloom.document
 
-/** The round pen a vector line is drawn with: what "brush" means for a line. */
-data class VectorPenStyle(val opacity: Float, val minimumPressureScale: Float, val hardness: Float) {
+/**
+ * What "brush" means for a vector line: the round pen's settings, which also give the line's
+ * width profile, and the [brush] it keeps (null draws with the round pen).
+ */
+data class VectorPenStyle(val opacity: Float, val minimumPressureScale: Float, val hardness: Float, val brush: VectorStrokeBrush? = null) {
     init { require(opacity in 0f..1f && minimumPressureScale in 0f..1f && hardness in 0f..1f) { "Pen settings are out of range" } }
 
+    /** [stroke] drawn with this style; a line that already had a brush keeps its seed. */
+    fun applied(stroke: VectorStroke): VectorStroke = stroke.copy(opacity = opacity, minimumPressureScale = minimumPressureScale, hardness = hardness,
+        brush = brush?.forLine(stroke.id, stroke.brush?.seed))
+
     companion object {
-        fun of(stroke: VectorStroke) = VectorPenStyle(stroke.opacity, stroke.minimumPressureScale, stroke.hardness)
+        fun of(stroke: VectorStroke) = VectorPenStyle(stroke.opacity, stroke.minimumPressureScale, stroke.hardness, stroke.brush)
     }
 }
 
 /**
  * CSP's Object tool on a vector layer: tapping picks one line, which can then be recoloured,
- * re-widthed, given the current pen or deleted. Positions are frame pixels.
+ * re-widthed, given the current brush or deleted. Positions are frame pixels.
  */
 object VectorLinePick {
     /**
@@ -49,8 +56,7 @@ object VectorLinePick {
     fun resized(content: VectorLayerContent, ids: Set<String>, diameter: Float) =
         edited(content, ids) { it.copy(diameter = diameter.coerceIn(MINIMUM_DIAMETER, MAXIMUM_DIAMETER)) }
 
-    fun restyled(content: VectorLayerContent, ids: Set<String>, style: VectorPenStyle) =
-        edited(content, ids) { it.copy(opacity = style.opacity, minimumPressureScale = style.minimumPressureScale, hardness = style.hardness) }
+    fun restyled(content: VectorLayerContent, ids: Set<String>, style: VectorPenStyle) = edited(content, ids, style::applied)
 
     fun deleted(content: VectorLayerContent, ids: Set<String>) =
         if (content.strokes.none { it.id in ids }) content else content.copy(strokes = content.strokes.filterNot { it.id in ids })

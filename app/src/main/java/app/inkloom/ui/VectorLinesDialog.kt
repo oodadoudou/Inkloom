@@ -5,7 +5,7 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +28,7 @@ internal enum class VectorLineScope { ALL, CROSSING_SELECTION, INSIDE_SELECTION,
 
 /**
  * CSP-style vector line operations on the active vector layer: choose all lines, the lines
- * crossing the selection, those entirely inside it or those the Object tool picked, then delete, recolour, re-width or copy
+ * crossing the selection, those entirely inside it or those the Object tool picked, then delete, recolour, give the current brush, re-width or copy
  * them as SVG. Every change is one undoable step.
  */
 @Composable
@@ -60,9 +60,13 @@ internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawin
             StudioSegmented(listOf(tr("All", "全部"), tr("Crossing selection", "与选区相交"), tr("Inside selection", "完全在选区内"), tr("Picked", "已选取")),
                 scope.ordinal, { scope = VectorLineScope.entries[it] })
             StudioNote(tr("${chosen.size} of ${content?.strokes?.size ?: 0} lines", "已选 ${chosen.size} / ${content?.strokes?.size ?: 0} 条线"))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StudioButton(tr("Delete", "删除"), { change { null } }, enabled = chosen.isNotEmpty())
                 StudioButton(tr("Use drawing color", "使用描绘色"), { change { it.copy(colorArgb = drawingColor) } }, enabled = chosen.isNotEmpty())
+                StudioButton(tr("Use current brush", "使用当前笔刷"), {
+                    val style = view.currentVectorPenStyle()
+                    change(style::applied)
+                }, enabled = chosen.isNotEmpty())
                 StudioButton(tr("Copy as SVG", "复制为 SVG"), {
                     val svg = VectorGeometry.svg(content?.strokes.orEmpty().filter { it.id in chosen }, pageWidth, pageHeight)
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("SVG", svg))

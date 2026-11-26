@@ -11,8 +11,9 @@ import kotlin.math.roundToInt
 
 /**
  * One vector line: its centre line as x, y and pressure triples, x and y being fractions of the
- * whole page before any crop. Lines are drawn with Inkloom's round vector pen, so the pixels of a
- * vector layer can always be rebuilt from its lines.
+ * whole page before any crop. A line is drawn with the [brush] it keeps, or with Inkloom's round
+ * vector pen without one, so the pixels of a vector layer can always be rebuilt from its lines.
+ * Diameter, pressure and the pen settings give the line's width profile with either.
  */
 @Serializable
 data class VectorStroke(
@@ -25,6 +26,7 @@ data class VectorStroke(
     /** Width at zero pressure as a fraction of [diameter]; 1 ignores pressure. */
     val minimumPressureScale: Float = 1f,
     val hardness: Float = 1f,
+    val brush: VectorStrokeBrush? = null,
 ) {
     init {
         require(points.size >= 3 && points.size % 3 == 0) { "A vector line needs at least one point" }
@@ -41,7 +43,7 @@ data class VectorStroke(
 }
 
 /** A vector layer's lines, bottom to top. */
-@Serializable
+@Serializable(with = VectorLayerContentSerializer::class)
 data class VectorLayerContent(val strokes: List<VectorStroke> = emptyList())
 
 /**
@@ -69,9 +71,11 @@ data class VectorFrame(val width: Int, val height: Int, val pixelsPerUnit: Float
 
 object VectorGeometry {
     /** Pixel bounds (left, top, right, bottom) of a line including its width, or null off the frame. */
-    fun bounds(stroke: VectorStroke, frame: VectorFrame): IntArray? {
+    fun bounds(stroke: VectorStroke, frame: VectorFrame): IntArray? = bounds(stroke, frame, stroke.diameter * frame.pixelsPerUnit * .5f + 2f)
+
+    /** Pixel bounds of a line's centre line widened by [padding] pixels, or null off the frame. */
+    fun bounds(stroke: VectorStroke, frame: VectorFrame, padding: Float): IntArray? {
         var left = Float.MAX_VALUE; var top = Float.MAX_VALUE; var right = -Float.MAX_VALUE; var bottom = -Float.MAX_VALUE
-        val padding = stroke.diameter * frame.pixelsPerUnit * .5f + 2f
         for (i in 0 until stroke.pointCount) {
             val x = frame.pixelX(stroke.x(i)); val y = frame.pixelY(stroke.y(i))
             left = min(left, x); top = min(top, y); right = max(right, x); bottom = max(bottom, y)
