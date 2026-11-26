@@ -29,8 +29,10 @@ class FigureDirectDrawTest {
         val view = canvas(surface) {
             shapeFigure = FigureKind.RECTANGLE
             onShapeCommitted = { objects++ }
-            applyBrushConfiguration(EditorTool.SHAPE, AppSettings(), null, 40f, 1f, Color.BLACK, EraserPreset.NORMAL_FREE)
+            // The brush configuration also applies the settings' finger drawing; these contacts are fingers.
+            applyBrushConfiguration(EditorTool.SHAPE, AppSettings(fingerDrawing = true), null, 40f, 1f, Color.BLACK, EraserPreset.NORMAL_FREE)
         }
+        assertTrue("finger contacts draw", view.fingerDrawingEnabled)
         send(view, 0L, MotionEvent.ACTION_DOWN, 40f, 40f)
         send(view, 20L, MotionEvent.ACTION_MOVE, 100f, 100f)
         send(view, 40L, MotionEvent.ACTION_MOVE, 160f, 140f)
