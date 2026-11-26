@@ -2032,6 +2032,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (tool == EditorTool.SMUDGE) cloneStamp.drawOverlay(canvas, width.toFloat(), height.toFloat(), viewportScale, cloneOverlayPaint)
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
         drawFillPreview(canvas)
+        vectorCorrection?.draw(canvas, width, height, 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
         drawGapMarks(canvas)
         drawGradientPreview(canvas)
         drawGradientHandles(canvas)
@@ -3088,7 +3089,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER,
                         EditorTool.SHAPE, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE,
                         EditorTool.LIQUIFY, EditorTool.CORRECT_LINE) &&
-                    rejectLayerContentEdit(allowVector = activeTool in PAINT_TOOLS)) {
+                    rejectLayerContentEdit(allowVector = activeTool in PAINT_TOOLS || activeTool == EditorTool.CORRECT_LINE)) {
                     activeTool = null
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
@@ -3192,7 +3193,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.CORRECT_LINE) {
-                    onPaintCapabilityRejected("Correct Line requires a native Paint Engine V5 implementation")
+                    if (beginVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))) return true
+                    onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "线条修正用于矢量图层" else "Correct line works on vector layers.")
                     activeTool = null
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
@@ -3214,6 +3216,7 @@ class InkCanvasView(context: Context) : View(context) {
                     appendLayerMaskGesture(event, pointerIndex, normalizedX, normalizedY)
                     return true
                 }
+                if (vectorCorrection != null) { appendVectorCorrection(event, pointerIndex); return true }
                 if (appendV5PaintGesture(event, pointerIndex)) return true
                 if (activeTool == EditorTool.FILL) {
                     if (fillSubTool == FillSubTool.BUCKET) adjustFillSensitivity(event.x)
@@ -3326,6 +3329,7 @@ class InkCanvasView(context: Context) : View(context) {
                     if (activeTool == EditorTool.GRADIENT) { gradientStart = null; gradientEnd = null }
                     if (activeTool == EditorTool.SMUDGE) cancelSmudgeGesture()
                     if (activeTool == EditorTool.LIQUIFY) cancelLiquifyGesture()
+                    if (vectorCorrection != null) { vectorCorrection = null; invalidate() }
                     if ((activeTool == EditorTool.SMUDGE || activeTool == EditorTool.LIQUIFY)) {
                         v5PaintFinishedWithDamageInvalidation = true
                     }
@@ -3336,6 +3340,8 @@ class InkCanvasView(context: Context) : View(context) {
                         v5LassoSession?.cancelContact()
                         v5LassoSession?.let { syncLassoPreview(it.preview()) }
                     } else clearLassoInput()
+                } else if (vectorCorrection != null) {
+                    finishVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))
                 } else if (finishV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) {
                     // Publishing already invalidated the exact document-space damage. A second
                     // full-view invalidation here made every immutable backdrop tile participate
@@ -3833,6 +3839,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun cancelActiveGestureForNavigation() {
         cancelLayerMaskGesture()
+        vectorCorrection = null
         stopContinuousPlot()
         if (activeTool == EditorTool.ERASER && v5StrokeController.isActive) {
             EraserLifecycleTrace.record(
@@ -6662,6 +6669,43 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
+    private var vectorCorrection: VectorCorrectionContact? = null
+
+    /** Starts a Correct line contact on the active vector layer; false when it is not one. */
+    private fun beginVectorCorrection(x: Float, y: Float, pressure: Float): Boolean {
+        val content = vectorContent() ?: return false
+        val surface = rasterTileSurfaceFor(activeLayerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
+        val frame = vectorFrame(surface)
+        val diameter = (gestureBrushSize.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth).coerceAtLeast(.1f)
+        val reach = VECTOR_CORRECTION_SLOP_DP * resources.displayMetrics.density /
+            viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
+        val response = compiledBrushProgramV5?.pressure
+        vectorCorrection = VectorCorrectionContact(activeLayerId, correctLineMode, frame, content, diameter * .5f, reach,
+            correctLineAmount, diameter, if (response?.widthEnabled == true) response.widthMinimum.coerceIn(0f, 1f) else 1f)
+            .also { it.add(x, y, pressure) }
+        invalidate()
+        return true
+    }
+
+    private fun appendVectorCorrection(event: MotionEvent, pointer: Int) {
+        val contact = vectorCorrection ?: return
+        for (index in 0 until event.historySize) historicalCanvasPoint(event, pointer, index).let { point ->
+            contact.add(point.first / width.coerceAtLeast(1), point.second / height.coerceAtLeast(1), event.getHistoricalPressure(pointer, index))
+        }
+        canvasPoint(event, pointer).let { point -> contact.add(point.first / width.coerceAtLeast(1), point.second / height.coerceAtLeast(1), event.getPressure(pointer)) }
+        invalidate()
+    }
+
+    /** Commits the contact's correction as one undoable vector edit. */
+    private fun finishVectorCorrection(x: Float, y: Float, pressure: Float) {
+        val contact = vectorCorrection ?: return
+        contact.add(x, y, pressure)
+        vectorCorrection = null
+        editVectorLayer(contact.layerId) { content, frame -> contact.applyTo(content, frame) }
+        parent?.requestDisallowInterceptTouchEvent(false)
+        invalidate()
+    }
+
     /** Worker-only rendering for an isolated, unattached preview view. Shares the contact factory
      * and stroke coordinator; never guesses a mark from the preset's name or source thumbnail. */
     internal fun renderIsolatedBrushPreview(samples: List<RawDocumentSample>): Bitmap {
@@ -8867,6 +8911,8 @@ class InkCanvasView(context: Context) : View(context) {
             Thread(runnable, "Inkloom-Brush-Fingerprint").apply { isDaemon = true }
         }
         const val REFERENCE_WIDTH = 1600f
+        /** How close on screen a Correct line gesture must come to pick a line, point or end. */
+        private const val VECTOR_CORRECTION_SLOP_DP = 14f
         private const val SMALL_CURSOR_MARK_THRESHOLD_PX = 8f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
         /** How far enclose-and-fill spreads under neighbouring lines when area scaling is 0. */

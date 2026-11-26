@@ -85,6 +85,8 @@ import app.inkloom.engine.v5.selection.DocumentSelectionRuntime
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.AppSettingsBackupCodec
 import app.inkloom.settings.AppSettingsStore
+import app.inkloom.settings.vectorEraseMode
+import app.inkloom.settings.withVectorEraseMode
 import app.inkloom.settings.GradientPresetLibraryCodec
 import app.inkloom.settings.BuiltInWorkspace
 import app.inkloom.settings.BuiltInWorkspaces
@@ -2569,8 +2571,8 @@ private fun EditorScreen(
                     onCreateOnNewLayer = { rulers -> view.onRulerLayerCreationRequested?.invoke(layerId, rulers) }) { rulerDialog = null }
             }
             canvasView?.takeIf { vectorLinesOpen }?.let { view ->
-                VectorLinesDialog(view, settings.language, brushColor, selectedPage.width, selectedPage.height, settings.vectorEraseWholeLine,
-                    { onSettingsChange(settings.copy(vectorEraseWholeLine = it)) }) { vectorLinesOpen = false }
+                VectorLinesDialog(view, settings.language, brushColor, selectedPage.width, selectedPage.height, settings.vectorEraseMode,
+                    { onSettingsChange(settings.withVectorEraseMode(it)) }) { vectorLinesOpen = false }
             }
             if (overlays.externalScreenColorOpen) ObtainScreenColorFromApps(settings.language) { overlays.externalScreenColorOpen = false }
             canvasView?.takeIf { overlays.shadingAssistOpen || overlays.colorizeOpen || overlays.flatsRequested || overlays.lineColorRequested }?.let { view ->

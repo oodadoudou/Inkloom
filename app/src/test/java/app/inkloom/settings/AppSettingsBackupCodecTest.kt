@@ -159,6 +159,7 @@ class AppSettingsBackupCodecTest {
             layerRowDensity = LayerRowDensity.COMPACT,
             layerShowThumbnails = false,
             layerShowDetails = false,
+            vectorEraseUpToIntersection = true,
             layerShowProperties = false,
             layerShowCommands = false,
             layerCommandsAtBottom = true,

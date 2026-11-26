@@ -72,6 +72,7 @@ import app.inkloom.settings.ShortcutActivation
 import app.inkloom.settings.KeyInputDiagnostic
 import app.inkloom.settings.MotionInputDiagnostic
 import app.inkloom.settings.UiLanguage
+import app.inkloom.settings.vectorEraseMode
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -598,7 +599,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.viewportMirrored = viewportState.mirrored
                 view.setDocumentLayers(page.layers)
                 view.setVectorLayers(page.layers.mapNotNull { layer -> layer.vector?.let { layer.id to it } }.toMap(), page.crop)
-                view.vectorEraseMode = if (settings.vectorEraseWholeLine) app.inkloom.document.VectorEraseMode.WHOLE_LINE else app.inkloom.document.VectorEraseMode.TOUCHED_AREA
+                view.vectorEraseMode = settings.vectorEraseMode
                 bindCanvasRulers(view, page, activeLayerId, settings) { layerId, rulers -> onSetLayerRulers(documentId, page.id, layerId, rulers) }
                 view.setProtectedLayerIds(lockedLayerIds)
                 view.setColorManagement(page.colorManagement)

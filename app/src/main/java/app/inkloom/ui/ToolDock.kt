@@ -691,6 +691,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                                 CorrectLineMode.REDRAW_WIDTH -> tr("Redraw vector line width", "重绘矢量线宽")
                                 CorrectLineMode.CONNECT -> tr("Connect vector lines", "连接矢量线")
                                 CorrectLineMode.CONTROL_POINTS -> tr("Move vector control points", "移动矢量控制点")
+                                CorrectLineMode.REDRAW_LINE -> tr("Redraw vector line", "重绘矢量线")
                             }
                             StudioFilterChip(
                                 selected = correctLineMode == mode,
@@ -702,9 +703,10 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                                             CorrectLineMode.SMOOTH -> tr("Smooth", "平滑")
                                             CorrectLineMode.SIMPLIFY -> tr("Simplify", "简化")
                                             CorrectLineMode.ADJUST_WIDTH -> tr("Width", "线宽")
-                                            CorrectLineMode.REDRAW_WIDTH -> tr("Redraw", "重绘线宽")
+                                            CorrectLineMode.REDRAW_WIDTH -> tr("Redraw width", "重绘线宽")
                                             CorrectLineMode.CONNECT -> tr("Connect", "连接")
                                             CorrectLineMode.CONTROL_POINTS -> tr("Points", "控制点")
+                                            CorrectLineMode.REDRAW_LINE -> tr("Redraw line", "重绘线条")
                                         },
                                         fontSize = 10.sp,
                                     )

@@ -44,8 +44,11 @@ data class VectorStroke(
 @Serializable
 data class VectorLayerContent(val strokes: List<VectorStroke> = emptyList())
 
-/** CSP's vector eraser: cut away what the eraser touches, or remove every line it touches. */
-enum class VectorEraseMode { TOUCHED_AREA, WHOLE_LINE }
+/**
+ * CSP's vector eraser: cut away what the eraser touches, remove every line it touches, or cut a
+ * line back to its nearest crossings with other lines.
+ */
+enum class VectorEraseMode { TOUCHED_AREA, WHOLE_LINE, UP_TO_INTERSECTION }
 
 /**
  * A pixel surface showing the page area [crop] at [width] × [height] pixels, [pixelsPerUnit]
@@ -83,13 +86,14 @@ object VectorGeometry {
     /**
      * Applies an eraser that travelled along [path] (pixel x, y pairs) with [radius] pixels.
      * Touched-area erasing cuts the centre line where the eraser passed; whole-line erasing
-     * removes every line whose visible width the eraser touched.
+     * removes every line whose visible width the eraser touched; up-to-intersection erasing
+     * removes the touched stretches between crossings with the other lines.
      */
     fun erase(content: VectorLayerContent, path: List<Float>, radius: Float, mode: VectorEraseMode, frame: VectorFrame): VectorLayerContent {
         if (path.size < 2) return content
         val eraser = Polyline(path)
         return VectorLayerContent(content.strokes.flatMap { stroke ->
-            val reach = radius + if (mode == VectorEraseMode.WHOLE_LINE) stroke.diameter * frame.pixelsPerUnit * .5f else 0f
+            val reach = radius + if (mode != VectorEraseMode.TOUCHED_AREA) stroke.diameter * frame.pixelsPerUnit * .5f else 0f
             if (!eraser.near(stroke, frame, reach)) return@flatMap listOf(stroke)
             when (mode) {
                 VectorEraseMode.WHOLE_LINE -> {
@@ -101,6 +105,8 @@ object VectorGeometry {
                     }
                     if (touched) emptyList() else listOf(stroke)
                 }
+                VectorEraseMode.UP_TO_INTERSECTION -> VectorIntersectionErase.erase(stroke, content.strokes.filter { it !== stroke }, frame,
+                    max(.5f, radius * .5f)) { x, y, lineRadius -> eraser.distance(x, y) <= radius + lineRadius } ?: listOf(stroke)
                 VectorEraseMode.TOUCHED_AREA -> split(stroke, frame, max(.5f, radius * .25f)) { x, y -> eraser.distance(x, y) <= radius } ?: listOf(stroke)
             }
         })

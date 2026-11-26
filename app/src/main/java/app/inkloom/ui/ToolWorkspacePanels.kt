@@ -186,6 +186,7 @@ private fun correctLineModeLabel(mode: CorrectLineMode, settings: AppSettings): 
     CorrectLineMode.REDRAW_WIDTH -> settings.language.text("Redraw width", "重绘线宽")
     CorrectLineMode.CONNECT -> settings.language.text("Connect", "连接")
     CorrectLineMode.CONTROL_POINTS -> settings.language.text("Control points", "控制点")
+    CorrectLineMode.REDRAW_LINE -> settings.language.text("Redraw line", "重绘线条")
 }
 
 /** Current tool controls follow the selected tool while their panel can dock independently. */

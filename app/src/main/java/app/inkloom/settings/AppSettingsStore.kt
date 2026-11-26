@@ -56,6 +56,8 @@ data class AppSettings(
     val layerShowThumbnails: Boolean = true,
     /** CSP's vector eraser: remove whole lines instead of cutting away the touched part. */
     val vectorEraseWholeLine: Boolean = false,
+    /** CSP's vector eraser: cut lines back to their crossings; wins over [vectorEraseWholeLine]. */
+    val vectorEraseUpToIntersection: Boolean = false,
     val layerShowDetails: Boolean = true,
     val layerShowProperties: Boolean = true,
     val layerShowCommands: Boolean = true,
@@ -285,6 +287,7 @@ class AppSettingsStore(context: Context) {
             layerRowDensity = enumValue(preferences.getString("layerRowDensity", null), LayerRowDensity.COMFORTABLE),
             layerShowThumbnails = preferences.getBoolean("layerShowThumbnails", true),
             vectorEraseWholeLine = preferences.getBoolean("vectorEraseWholeLine", false),
+            vectorEraseUpToIntersection = preferences.getBoolean("vectorEraseUpToIntersection", false),
             layerShowDetails = preferences.getBoolean("layerShowDetails", true),
             layerShowProperties = preferences.getBoolean("layerShowProperties", true),
             layerShowCommands = preferences.getBoolean("layerShowCommands", true),
@@ -462,6 +465,7 @@ class AppSettingsStore(context: Context) {
             .putString("layerRowDensity", persisted.layerRowDensity.name)
             .putBoolean("layerShowThumbnails", persisted.layerShowThumbnails)
             .putBoolean("vectorEraseWholeLine", persisted.vectorEraseWholeLine)
+            .putBoolean("vectorEraseUpToIntersection", persisted.vectorEraseUpToIntersection)
             .putBoolean("layerShowDetails", persisted.layerShowDetails)
             .putBoolean("layerShowProperties", persisted.layerShowProperties)
             .putBoolean("layerShowCommands", persisted.layerShowCommands)

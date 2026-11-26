@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.inkloom.document.VectorEraseMode
 import app.inkloom.document.VectorGeometry
 import app.inkloom.document.VectorStroke
 import app.inkloom.settings.UiLanguage
@@ -32,7 +33,7 @@ internal enum class VectorLineScope { ALL, CROSSING_SELECTION, INSIDE_SELECTION 
  */
 @Composable
 internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawingColor: Int, pageWidth: Float, pageHeight: Float,
-    eraseWholeLine: Boolean, onEraseWholeLine: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    eraseMode: VectorEraseMode, onEraseMode: (VectorEraseMode) -> Unit, onDismiss: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val context = LocalContext.current
     var scope by remember { mutableStateOf(VectorLineScope.ALL) }
@@ -72,7 +73,8 @@ internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawin
             StudioButton(tr("Apply width", "应用线宽"), { change { it.copy(diameter = (it.diameter * widthScale).coerceIn(.01f, 2000f)) }; widthScale = 1f },
                 enabled = chosen.isNotEmpty() && widthScale != 1f)
             StudioSection(tr("Vector eraser", "矢量橡皮擦"))
-            StudioSegmented(listOf(tr("Touched area", "触碰部分"), tr("Whole line", "整条线")), if (eraseWholeLine) 1 else 0, { onEraseWholeLine(it == 1) })
+            StudioSegmented(listOf(tr("Touched area", "触碰部分"), tr("Whole line", "整条线"), tr("Up to intersection", "到交点")),
+                eraseMode.ordinal, { onEraseMode(VectorEraseMode.entries[it]) })
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
 }
