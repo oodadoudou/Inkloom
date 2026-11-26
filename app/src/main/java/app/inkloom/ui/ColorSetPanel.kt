@@ -315,6 +315,25 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                         }
                     }
                 }
+                // Pixel-art palettes, credited to their authors.
+                app.inkloom.pixel.PixelPalettes.BUILT_IN.forEach { palette ->
+                    Column(Modifier.fillMaxWidth().clickable {
+                        edit { ColorSetImport.addTo(it, ImportedColorSet(palette.name, palette.colors.map { color ->
+                            app.inkloom.settings.ColorSetSwatch(java.util.UUID.randomUUID().toString(), color) }, "Lospec")) }
+                        starterPicker = false
+                    }.padding(vertical = 8.dp).semantics { contentDescription = "${tr("Add", "添加")} ${palette.name}" }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(palette.name, color = Ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(palette.author, color = MutedInk, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().height(24.dp)) {
+                            palette.colors.take(32).forEach { value ->
+                                Box(Modifier.weight(1f).fillMaxHeight().background(Color(value)).border(.5.dp, OutlineSoft))
+                            }
+                        }
+                    }
+                }
             }
         }, confirmButton = {}, dismissButton = { TextButton(onClick = { starterPicker = false }) { Text(tr("Cancel", "取消")) } })
     if (naming != null) StudioDialog(onDismissRequest = { naming = null }, title = { Text(tr("Name", "名称")) }, text = {

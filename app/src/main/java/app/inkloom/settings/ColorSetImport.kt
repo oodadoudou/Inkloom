@@ -37,7 +37,10 @@ object ColorSetImport {
             "aco" -> ImportedColorSet(baseName, decodeAco(bytes), "ACO")
             "swatches" -> decodeStructured(baseName, bytes, "Procreate .swatches")
             "cls" -> decodeStructured(baseName, bytes, "CSP .cls")
-            else -> error("Unsupported color palette extension .$extension; choose .swatches, .aco, or .cls")
+            // Pixel-art palettes: GIMP .gpl, JASC .pal, Paint.NET .txt, or a list of hex colours.
+            "gpl", "pal", "hex", "txt" -> ImportedColorSet(baseName, app.inkloom.pixel.PixelPalettes.parse(bytes.decodeToString()).map {
+                ColorSetSwatch(UUID.randomUUID().toString(), it) }, ".$extension")
+            else -> error("Unsupported color palette extension .$extension; choose .swatches, .aco, .cls, .gpl, .pal, .hex or .txt")
         }
         require(decoded.swatches.isNotEmpty()) { "${decoded.sourceFormat} contains no supported RGB, HSV, CMYK, Lab, or grayscale colors" }
         require(decoded.swatches.size <= ColorSetLibrary.MAX_SWATCHES_PER_SET) { "Palette contains too many colors" }
