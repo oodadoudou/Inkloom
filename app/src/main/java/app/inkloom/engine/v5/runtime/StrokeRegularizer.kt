@@ -3,11 +3,12 @@ package app.inkloom.engine.v5.runtime
 import kotlin.math.*
 
 /**
- * Draw and hold: a held stroke becomes a straight line, a smooth curve, a circular arc, a circle or
- * an ellipse. Recognition is conservative: ambiguous handwriting remains the original stroke.
+ * Draw and hold: a held stroke becomes a straight line, a polyline, a smooth curve, a circular arc,
+ * a circle, an ellipse, a triangle, a rectangle or another polygon. Recognition is conservative:
+ * ambiguous handwriting remains the original stroke.
  */
 object StrokeRegularizer {
-    enum class Kind { LINE, CURVE, ARC, CIRCLE, ELLIPSE }
+    enum class Kind { LINE, CURVE, ARC, CIRCLE, ELLIPSE, POLYLINE, TRIANGLE, RECTANGLE }
     data class Result(val kind: Kind, val samples: List<RawDocumentSample>, val shape: HeldShape)
 
     /**
@@ -26,8 +27,9 @@ object StrokeRegularizer {
         if (length < minimumLength) return null
         val first = samples.first(); val last = samples.last()
         val chord = hypot(last.x - first.x, last.y - first.y)
-        val shape = if (chord < length * CLOSED_CHORD && length > minimumClosedLength) closedShape(samples, lengths)
-            else if (chord < length * .35f) null
+        val shape = if (chord < length * CLOSED_CHORD && length > minimumClosedLength)
+                PolygonRecognizer.closed(samples, lengths) ?: closedShape(samples, lengths)
+            else if (chord < length * .35f) PolygonRecognizer.open(samples, lengths)
             else openShape(samples, lengths, chord)
         shape ?: return null
         return Result(shape.kind, shape.samples(samples, lengths), shape)
@@ -67,6 +69,7 @@ object StrokeRegularizer {
         val length = lengths.last()
         val lineError = samples.maxOf { abs((it.x - first.x) * dy - (it.y - first.y) * dx) / chord }
         if (lineError <= max(2f, chord * .035f)) return HeldShape.Line(first.x, first.y, last.x, last.y)
+        PolygonRecognizer.open(samples, lengths)?.let { return it }
         val times = lengths.map { it / length }
         val fitted = quadratic(samples, times)
         val quadratic = fitted?.first
@@ -203,6 +206,10 @@ sealed interface HeldShape {
     /** Rotated and scaled by (c, s) around (ox, oy). */
     fun transformed(ox: Float, oy: Float, c: Float, s: Float): HeldShape
 
+    /** Increasing positions in 0..1 for [count] painting samples; closed shapes end where they began. */
+    fun sampleTimes(count: Int): List<Float> =
+        List(count + if (closed) 1 else 0) { i -> (i.toFloat() / (count - if (closed) 0 else 1)).coerceAtMost(1f) }
+
     /** Painting samples along the shape; pressure and timing follow the original stroke. */
     fun samples(template: List<RawDocumentSample>, templateLengths: FloatArray? = null): List<RawDocumentSample> {
         val lengths = templateLengths ?: FloatArray(template.size).also { l ->
@@ -214,8 +221,7 @@ sealed interface HeldShape {
         val count = ceil(approximate / 2f).toInt().coerceIn(32, 1024)
         var sourceIndex = 0
         val first = template.first(); val last = template.last()
-        return List(count + if (closed) 1 else 0) { i ->
-            val t = (i.toFloat() / (count - if (closed) 0 else 1)).coerceAtMost(1f)
+        return sampleTimes(count).map { t ->
             while (sourceIndex < lengths.lastIndex && lengths[sourceIndex + 1] / total <= t) sourceIndex++
             val (x, y) = point(t)
             template[sourceIndex].copy(x = x, y = y,

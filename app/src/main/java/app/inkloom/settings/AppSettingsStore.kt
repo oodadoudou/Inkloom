@@ -188,6 +188,11 @@ data class AppSettings(
     val correctLineAmount: Float = .55f,
     val rulerToolMode: RulerToolMode = RulerToolMode.STRAIGHT,
     val rulerPolygonSides: Int = 6,
+    /** The shape tool's output in notebooks and in canvas or pixel files: page objects or brush strokes. */
+    val notebookShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.OBJECT,
+    val pictureShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.BRUSH,
+    val figureKind: app.inkloom.document.FigureKind = app.inkloom.document.FigureKind.LINE,
+    val figurePolygonSides: Int = 5,
     /** CSP's Snap to ruler: strokes starting near a ruler follow it. */
     val snapToRulers: Boolean = true,
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
@@ -388,6 +393,10 @@ class AppSettingsStore(context: Context) {
             correctLineAmount = preferences.getFloat("correctLineAmount", .55f).coerceIn(0f, 1f),
             rulerToolMode = enumValue(preferences.getString("rulerToolMode", null), RulerToolMode.STRAIGHT),
             rulerPolygonSides = preferences.getInt("rulerPolygonSides", 6).coerceIn(3, 32),
+            notebookShapeOutput = enumValue(preferences.getString("notebookShapeOutput", null), app.inkloom.document.ShapeOutput.OBJECT),
+            pictureShapeOutput = enumValue(preferences.getString("pictureShapeOutput", null), app.inkloom.document.ShapeOutput.BRUSH),
+            figureKind = enumValue(preferences.getString("figureKind", null), app.inkloom.document.FigureKind.LINE),
+            figurePolygonSides = preferences.getInt("figurePolygonSides", 5).coerceIn(3, 32),
             snapToRulers = preferences.getBoolean("snapToRulers", true),
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
@@ -564,6 +573,10 @@ class AppSettingsStore(context: Context) {
             .putFloat("correctLineAmount", persisted.correctLineAmount.coerceIn(0f, 1f))
             .putString("rulerToolMode", persisted.rulerToolMode.name)
             .putInt("rulerPolygonSides", persisted.rulerPolygonSides.coerceIn(3, 32))
+            .putString("notebookShapeOutput", persisted.notebookShapeOutput.name)
+            .putString("pictureShapeOutput", persisted.pictureShapeOutput.name)
+            .putString("figureKind", persisted.figureKind.name)
+            .putInt("figurePolygonSides", persisted.figurePolygonSides.coerceIn(3, 32))
             .putBoolean("snapToRulers", persisted.snapToRulers)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)

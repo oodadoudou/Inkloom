@@ -777,6 +777,7 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) {
             if (field == value) return
             if (field == EditorTool.LIQUIFY) clearLiquifyReconstruction()
+            if (field == EditorTool.SHAPE) figureTool.reset()
             if (value != EditorTool.SELECT) { commitSelectionContour(); finishSelectionColorFill(true); finishSelectionTransform(apply = true) }
             field = value
             hoverToolCode = ToolCursorGlyph.code(value)
@@ -1136,6 +1137,15 @@ class InkCanvasView(context: Context) : View(context) {
     var primaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
     var secondaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
+    /** CSP's Direct draw: with a figure set, the shape tool paints it with the current brush instead of making shape objects. */
+    var shapeFigure: app.inkloom.document.FigureKind? = null
+        set(value) {
+            if (field == value) return
+            field = value; dropFigureStroke(); figureTool.reset(); value?.let { figureTool.kind = it }; invalidate()
+        }
+    internal val figureTool = FigureToolController()
+    private val figureDraftPainter = FigureDraftPainter()
+    private var figurePaint: V5PaintConfiguration? = null
     var selectionShape: SelectionShape = SelectionShape.FREEFORM
     var selectionBrushSize: Float = 42f
         set(value) { field = value.coerceIn(4f, 300f); invalidate() }
@@ -2027,6 +2037,10 @@ class InkCanvasView(context: Context) : View(context) {
         drawSelectionHandles(canvas)
         drawSymmetryGuides(canvas)
         drawShapePreview(canvas)
+        if (tool == EditorTool.SHAPE && shapeFigure != null) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
+            figureDraftPainter.draw(canvas, figureTool, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
+                inkColor, resources.displayMetrics.density / rulerScale())
+        }
         drawAlignmentGuides(canvas)
         drawSpecialRulerGuide(canvas)
         drawPerspectiveGuide(canvas)
@@ -3155,6 +3169,10 @@ class InkCanvasView(context: Context) : View(context) {
                     appendSelectionPoint(normalizedX, normalizedY)
                     invalidate(); return true
                 }
+                if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
+                    figureContact(MotionEvent.ACTION_DOWN, normalizedX, normalizedY, event.eventTime)
+                    return true
+                }
                 if (activeTool == EditorTool.SHAPE) {
                     val snapped = snapCanvasPoint(normalizedX, normalizedY)
                     shapeStart = ShapePoint(snapped.x, snapped.y)
@@ -3225,6 +3243,10 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) { frameTool.move(inputPoint.first, inputPoint.second); return true }
+                if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
+                    figureContact(MotionEvent.ACTION_MOVE, normalizedX, normalizedY, event.eventTime)
+                    return true
+                }
                 if (layerMaskGesture != null) {
                     appendLayerMaskGesture(event, pointerIndex, normalizedX, normalizedY)
                     return true
@@ -3307,6 +3329,11 @@ class InkCanvasView(context: Context) : View(context) {
                 if (shapeHandleContact) {
                     shapeHandleContact = false
                     handleShapeEditor(MotionEvent.ACTION_UP, inputPoint.first, inputPoint.second, canceled = contactCanceled)
+                    endContact()
+                    return true
+                }
+                if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
+                    figureContact(if (contactCanceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, normalizedX, normalizedY, event.eventTime)
                     endContact()
                     return true
                 }
@@ -6488,6 +6515,64 @@ class InkCanvasView(context: Context) : View(context) {
         val (record, bounds) = app.inkloom.engine.v5.tools.VectorLayerRenderer.drawOnto(surface, strokes, frame, antiAlias) ?: return false
         recordRasterToolTransaction(activeLayerId, surface, record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
         return true
+    }
+
+    /** One shape-tool contact event in Direct draw: previews and the finished figure are strokes of the current brush. */
+    private fun figureContact(action: Int, normalizedX: Float, normalizedY: Float, timeMillis: Long) {
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return
+        val point = snapCanvasPoint(normalizedX, normalizedY)
+        val x = point.x * surface.logicalWidth; val y = point.y * surface.logicalHeight
+        val tapRadius = RulerToolController.TAP_DP * resources.displayMetrics.density / rulerScale() * surface.logicalWidth / width.coerceAtLeast(1)
+        val step = when (action) {
+            MotionEvent.ACTION_DOWN -> { figureTool.down(x, y); invalidate(); return }
+            MotionEvent.ACTION_MOVE -> figureTool.move(x, y)
+            MotionEvent.ACTION_UP -> figureTool.up(x, y, timeMillis, tapRadius)
+            else -> { figureTool.cancelContact(); FigureToolController.Step.Idle }
+        }
+        when (step) {
+            is FigureToolController.Step.Preview -> paintFigure(surface, step.outline, commit = false)
+            is FigureToolController.Step.Commit -> paintFigure(surface, step.outline, commit = true)
+            FigureToolController.Step.Idle -> dropFigureStroke()
+        }
+        invalidate()
+    }
+
+    /** Replaces the figure's stroke with [outline]; committing publishes it as one undoable stroke. */
+    private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean) {
+        val samples = app.inkloom.engine.v5.runtime.FigureSamples.along(outline, SystemClock.uptimeMillis() * 1_000_000L)
+        if (samples.isEmpty()) return
+        val layerId = activeLayerId
+        val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first()) ?: return
+        v5StrokeController.replaceActive(layerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, samples)
+        if (!commit) return
+        figurePaint = null
+        val strokeId = java.util.UUID.randomUUID().toString()
+        val accepted = v5StrokeController.finish(null) { published ->
+            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, false, null, configuration.vector) }
+        }
+        if (accepted) pendingPaintPublicationsForMerge++
+    }
+
+    /** Starts a figure stroke with the current brush (the pixel pencil on pixel pages); null when it cannot paint here. */
+    private fun beginFigureStroke(surface: PixelTileSurface, first: RawDocumentSample): V5PaintConfiguration? {
+        val unsupported = compiledBrushProgramV5?.let(BrushExecutionCapabilityResolver::resolve) as? BrushExecutionCapabilityResolution.Unsupported
+        val configuration = if (unsupported == null) v5PaintConfiguration(EditorTool.PEN) else null
+        if (configuration == null) {
+            figureTool.reset()
+            onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: " + (unsupported?.reasons?.joinToString(",") { it.name }
+                ?: if (compiledBrushProgramV5 == null) "COMPILED_BRUSH_PROGRAM_REQUIRED (Paint Engine V5)" else "RUNTIME_RESOURCE_OR_LAYER_CONFIGURATION"))
+            return null
+        }
+        if (!v5StrokeController.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, first)) return null
+        figurePaint = configuration
+        return configuration
+    }
+
+    /** Takes a figure preview off the page. */
+    private fun dropFigureStroke() {
+        if (figurePaint == null) return
+        figurePaint = null
+        v5StrokeController.cancel()
     }
 
     internal val frameTool = FrameToolController(resources.displayMetrics.density).apply {

@@ -127,7 +127,7 @@ internal fun WorkspaceSubtoolsPanel(
 }
 
 @Composable
-private fun WorkspaceSubtoolRow(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun WorkspaceSubtoolRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(label, Modifier.fillMaxWidth().semantics { this.selected = selected }.background(if (selected) app.inkloom.ui.theme.SageContainer else Color.Transparent,
         RoundedCornerShape(5.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         color = if (selected) Ink else MutedInk, fontSize = 12.sp)
@@ -202,6 +202,7 @@ internal fun WorkspaceToolPropertiesPanel(
     shapeKind: ShapeKind,
     onShapeKind: (ShapeKind) -> Unit,
     modifier: Modifier = Modifier,
+    pictureFile: Boolean = false,
     onRulerCommand: (RulerCommand) -> Unit = {},
     onFrameAction: (FrameAction) -> Unit = {},
     cloneBrush: Boolean = false,
@@ -336,18 +337,7 @@ internal fun WorkspaceToolPropertiesPanel(
                         }
                     }
                 }
-                EditorTool.SHAPE -> {
-                    Text(language.text("Shape", "形状"), color = Ink, fontSize = 11.sp)
-                    ShapeKind.entries.forEach { kind -> WorkspaceSubtoolRow(when(kind) {
-                        ShapeKind.RECTANGLE -> language.text("Rectangle", "矩形")
-                        ShapeKind.ELLIPSE -> language.text("Ellipse", "椭圆")
-                        ShapeKind.TRIANGLE -> language.text("Triangle", "三角形")
-                        ShapeKind.DIAMOND -> language.text("Diamond", "菱形")
-                        ShapeKind.LINE -> language.text("Line", "直线")
-                        ShapeKind.ARROW -> language.text("Arrow", "箭头")
-                        ShapeKind.FREEFORM -> language.text("Freeform", "自由形")
-                    },kind==shapeKind) { onShapeKind(kind) } }
-                }
+                EditorTool.SHAPE -> ShapeToolProperties(settings, pictureFile, shapeKind, onShapeKind, onSettings)
                 EditorTool.LASER -> WorkspacePropertySlider(language.text("Pointer size", "指示大小"), "${brushSize.toInt()} px",
                     brushSize.coerceIn(1f,500f),1f..500f,onBrushSize)
                 EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE -> Unit
@@ -452,7 +442,7 @@ private fun WorkspacePropertySwitch(label: String, checked: Boolean, modifier: M
 }
 
 @Composable
-private fun WorkspacePropertySlider(label: String, valueLabel: String, value: Float,
+internal fun WorkspacePropertySlider(label: String, valueLabel: String, value: Float,
                                     range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = Ink, fontSize = 11.sp)

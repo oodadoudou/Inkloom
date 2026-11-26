@@ -83,6 +83,7 @@ import app.inkloom.importer.BrushRoleClassifier
 import app.inkloom.model.*
 import app.inkloom.engine.v5.selection.DocumentSelectionRuntime
 import app.inkloom.settings.AppSettings
+import app.inkloom.settings.brushFigure
 import app.inkloom.settings.AppSettingsBackupCodec
 import app.inkloom.settings.AppSettingsStore
 import app.inkloom.settings.vectorEraseMode
@@ -3236,6 +3237,7 @@ private fun EditorScreen(
                     },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
                     comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
+                    shapeFigure = settings.brushFigure(document.kind.isPicture),
                 )
                 // One stable, untransformed input plane owns every pen and navigation packet.
                 // A transformed AndroidView reports feedback-dependent coordinates while it is
@@ -3549,7 +3551,18 @@ private fun EditorScreen(
                             brushOpacity = savedBrushOpacity(remembered, 1f, EditorTool.LIQUIFY)
                             brushSize = savedBrushSize(remembered, remembered.defaultSize, EditorTool.LIQUIFY)
                         }
-                        EditorTool.SHAPE -> overlays.shapeInsertOpen = true
+                        EditorTool.SHAPE -> {
+                            // Direct draw figures paint with the last drawing brush, at the shape tool's own size and opacity.
+                            if (settings.brushFigure(document.kind.isPicture) != null) {
+                                val remembered = activeBrush?.takeIf { BrushRoleClassifier.editorTool(it) == EditorTool.PEN }
+                                    ?: brushes.filter { BrushRoleClassifier.editorTool(it) == EditorTool.PEN }.maxByOrNull(ImportedBrush::lastUsedAt)
+                                activeBrush = remembered
+                                selectedBrushId = remembered?.id
+                                brushOpacity = savedBrushOpacity(remembered, savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.penOpacity, EditorTool.PEN), EditorTool.SHAPE)
+                                brushSize = savedBrushSize(remembered, savedBrushSize(remembered, remembered?.defaultSize ?: settings.penSize, EditorTool.PEN), EditorTool.SHAPE)
+                            }
+                            overlays.shapeInsertOpen = true
+                        }
                         EditorTool.TEXT -> { insertText = ""; overlays.textInsertOpen = true }
                         EditorTool.NOTE -> { insertText = ""; overlays.stickyInsertOpen = true }
                         EditorTool.LINK -> { insertLinkTitle = ""; insertLinkUrl = ""; overlays.linkInsertOpen = true }
@@ -4102,7 +4115,7 @@ private fun EditorScreen(
                         tool = tool, brushSize = brushSize, brushOpacity = brushOpacity,
                         settings = settings, onBrushSize = ::changeCurrentBrushSize,
                         onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
-                        shapeKind = insertShape, onShapeKind = { insertShape = it },
+                        shapeKind = insertShape, onShapeKind = { insertShape = it }, pictureFile = document.kind.isPicture,
                         onRulerCommand = { canvasView?.rulerCommand(it) },
                         onFrameAction = { frameAction = it },
                         cloneBrush = app.inkloom.importer.BrushRoleClassifier.isClone(activeBrush),
@@ -4323,7 +4336,7 @@ private fun EditorScreen(
             onDismissRequest = { overlays.shapeInsertOpen = false },
             title = { Text(tr("Draw shape", "绘制形状")) },
             // Shape choices wrap instead of hiding in a sideways strip; the body scrolls at large fonts.
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ShapeKind.entries.forEach { kind -> StudioFilterChip(selected = insertShape == kind, onClick = { insertShape = kind }, label = { Text(localizedShapeKind(kind)) }) } } } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { ShapeToolDialogChoices(settings, document.kind.isPicture, insertShape, { insertShape = it }, onSettingsChange) } },
             confirmButton = { Button(onClick = { overlays.shapeInsertOpen = false; tool = EditorTool.SHAPE; canvasView?.tool = EditorTool.SHAPE }) { Text(tr("Draw", "绘制")) } },
             dismissButton = { TextButton(onClick = { overlays.shapeInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
         )
