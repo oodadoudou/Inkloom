@@ -7997,7 +7997,7 @@ class InkCanvasView(context: Context) : View(context) {
             return false
         }
         v5StrokeController.awaitIdle()
-        val edit = RasterSelectionContent.clear(surface, mask)
+        val edit = RasterSelectionContent.clear(surface, wholePixelMask(mask, surface))
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()
             return false
@@ -8005,6 +8005,22 @@ class InkCanvasView(context: Context) : View(context) {
         val bounds = edit.dirtyBounds
         recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
         return true
+    }
+
+    /**
+     * On a pixel-art page, [mask] read as whole pixels of [surface]: a pixel is in when the mask covers at
+     * least half of it at its centre, so fills and erases never leave soft edges. Elsewhere, [mask] as is.
+     */
+    private fun wholePixelMask(mask: MaskTileSurfaceSnapshot, surface: PixelTileSurface): MaskTileSurfaceSnapshot {
+        if (!pixelArt) return mask
+        val w = surface.logicalWidth; val h = surface.logicalHeight
+        val inside = app.inkloom.pixel.PixelBrushes.selection(w, h, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
+        val hard = app.inkloom.engine.v5.surface.MaskTileSurface(w, h)
+        hard.beginWrite("whole-pixel fill").run {
+            for (i in inside.indices) if (inside[i]) setAlpha(i % w, i / w, 255)
+            commit().close()
+        }
+        return hard.snapshot()
     }
 
     fun paintFillIntoActiveRaster(mask: MaskTileSurfaceSnapshot, colorArgb: Long, opacity: Float, edgeUnderpaintPixels: Int): Boolean {
@@ -8017,8 +8033,8 @@ class InkCanvasView(context: Context) : View(context) {
         }
         // The fill command follows any queued pen-up on the single stroke owner.
         v5StrokeController.awaitIdle()
-        val edit = RasterSelectionContent.fill(surface, mask, colorArgb.toInt(), opacity,
-            edgeUnderpaintPixels = if (hasActiveSelection()) 0 else edgeUnderpaintPixels,
+        val edit = RasterSelectionContent.fill(surface, wholePixelMask(mask, surface), colorArgb.toInt(), opacity,
+            edgeUnderpaintPixels = if (hasActiveSelection() || pixelArt) 0 else edgeUnderpaintPixels,
             preserveAlpha = layerId in alphaLockedLayers)
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()

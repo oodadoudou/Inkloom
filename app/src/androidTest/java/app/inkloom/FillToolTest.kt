@@ -175,6 +175,32 @@ class FillToolTest {
         try { InstrumentationRegistry.getInstrumentation().runOnMainSync { view.onTouchEvent(event) } } finally { event.recycle() }
     }
 
+    @Test fun lassoFillAndEraseOnAPixelArtPageAreWholePixels() {
+        val surface = PixelTileSurface(32, 32)
+        val view = canvas {
+            pixelArt = true
+            tool = EditorTool.FILL; fillSubTool = FillSubTool.LASSO_FILL; fingerDrawingEnabled = true; pagePaperColor = Color.WHITE
+            pageModelWidth = 32f; pageModelHeight = 32f; activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            onSparseFillCommitted = { mask, color, opacity, edge -> paintFillIntoActiveRaster(mask, color, opacity, edge) }
+            onSparseEraseCommitted = { eraseMaskFromActiveRaster(it) }
+        }
+        // A triangle: its long diagonal edge would come out soft if the mask were smoothed.
+        send(view, 0L, MotionEvent.ACTION_DOWN, 20f, 20f)
+        send(view, 20L, MotionEvent.ACTION_MOVE, 180f, 20f)
+        send(view, 40L, MotionEvent.ACTION_MOVE, 20f, 180f)
+        send(view, 60L, MotionEvent.ACTION_UP, 20f, 20f)
+        fun alphas() = (0 until 32).flatMap { y -> (0 until 32).map { x -> Color.alpha(surface.pixelAt(x, y)) } }
+        assertTrue("the lasso filled pixels", 255 in alphas())
+        assertTrue("only whole pixels: ${alphas().toSet()}", alphas().all { it == 0 || it == 255 })
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.fillSubTool = FillSubTool.LASSO_ERASE }
+        send(view, 100L, MotionEvent.ACTION_DOWN, 20f, 20f)
+        send(view, 120L, MotionEvent.ACTION_MOVE, 100f, 20f)
+        send(view, 140L, MotionEvent.ACTION_MOVE, 20f, 100f)
+        send(view, 160L, MotionEvent.ACTION_UP, 20f, 20f)
+        assertTrue("erasing leaves whole pixels too: ${alphas().toSet()}", alphas().all { it == 0 || it == 255 })
+    }
+
     @Test fun tappingWithTheFillToolCommitsAFillElement() {
         var committed = false
         val view = canvas {
