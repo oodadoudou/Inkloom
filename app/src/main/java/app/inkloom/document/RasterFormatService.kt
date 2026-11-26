@@ -198,9 +198,17 @@ internal class RasterFormatService(private val context: Context, private val ass
             require(layers.isNotEmpty()) { "Nothing to export" }
             layers.map { it.name } to listOf(app.inkloom.pixel.AsepriteWriter.Frame(100, layers.map { straight(raw(page, it, w, h)) }))
         }
+        // With a tileset, every still layer made wholly of its tiles is written as a tilemap layer.
+        val tilemap = page.tileset?.takeIf { folder == null && it.tiles.isNotEmpty() }?.let { set ->
+            val ids = frames.single().cels.withIndex().mapNotNull { (i, pixels) ->
+                pixels?.let { app.inkloom.pixel.Tilesets.ids(set, it, w, h) }?.takeIf { cells -> cells.any { c -> c != 0 } }?.let { i to it }
+            }.toMap()
+            if (ids.isEmpty()) null else app.inkloom.pixel.AsepriteWriter.Tilemap(set.size, app.inkloom.pixel.Tilesets.tiles(set),
+                (w + set.size - 1) / set.size, (h + set.size - 1) / set.size, ids)
+        }
         // One Aseprite frame per cel, so tags keep their cel positions.
         val tags = folder?.animation?.tags.orEmpty().map { app.inkloom.pixel.AsepriteReader.Tag(it.name, it.from, it.to, it.playOrder.ordinal) }
-        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect) }
+        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect, tilemap) }
             ?: error("Could not open export destination")
     }
 

@@ -77,7 +77,9 @@ internal class NavigatorTarget(val page: InkPage, val viewport: ViewportState, v
  */
 @Composable
 internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetService, language: UiLanguage,
-                            onViewport: (ViewportState) -> Unit, onFit: () -> Unit, onActualSize: () -> Unit, onToggleMirror: () -> Unit) {
+                            onViewport: (ViewportState) -> Unit, onFit: () -> Unit, onActualSize: () -> Unit,
+                            /** Wrap drawing is on: the preview repeats the picture 3 × 3 to show the seams. */
+                            wrapPreview: Boolean = false, onToggleMirror: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     if (target == null) return
     var thumbnail by remember(target.page.id) { mutableStateOf<Bitmap?>(null) }
@@ -126,13 +128,21 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
         // Pixel art at real pixel sizes, 1× and 2× screen pixels, as it will look in a game.
         if (target.page.pixelArt) thumbnail?.takeUnless { it.isRecycled }?.let { art ->
             val density = androidx.compose.ui.platform.LocalDensity.current.density
-            val tall = minOf(art.height * 2, 256)
+            // Wide or tall pixels show stretched here too.
+            val ax = if (target.page.pixelAspect >= 2f) 2 else 1; val ay = if (target.page.pixelAspect <= .5f) 2 else 1
+            val cellW = art.width * ax; val cellH = art.height * ay
+            val tall = if (wrapPreview) minOf(cellH * 3, 384) else minOf(cellH * 2, 256)
             Canvas(Modifier.fillMaxWidth().height((tall / density).dp).clipToBounds()
-                .semantics { contentDescription = tr("Actual size preview", "实际像素预览") }) {
-                drawImage(art.asImageBitmap(), dstOffset = IntOffset(0, 0), dstSize = IntSize(art.width, art.height),
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
-                drawImage(art.asImageBitmap(), dstOffset = IntOffset(art.width + 12, 0), dstSize = IntSize(art.width * 2, art.height * 2),
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                .semantics { contentDescription = if (wrapPreview) tr("Tile preview", "平铺预览") else tr("Actual size preview", "实际像素预览") }) {
+                fun draw(left: Int, top: Int, scale: Int) = drawImage(art.asImageBitmap(), dstOffset = IntOffset(left, top),
+                    dstSize = IntSize(cellW * scale, cellH * scale), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                if (wrapPreview) {
+                    // The picture repeated 3 × 3 at 1×: seams between tiles show at once.
+                    for (row in 0 until 3) for (column in 0 until 3) draw(column * cellW, row * cellH, 1)
+                } else {
+                    draw(0, 0, 1)
+                    draw(cellW + 12, 0, 2)
+                }
             }
         }
         NavigatorZoomRow(target, language) { scale ->

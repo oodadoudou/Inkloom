@@ -226,6 +226,28 @@ class FillToolTest {
         assertTrue("text is whole pixels too", alphas().all { it == 0 || it == 255 })
     }
 
+    @Test fun theTileStampReplacesEachTouchedCellWithTheTile() {
+        val surface = PixelTileSurface(8, 8)
+        surface.beginWrite("old").run { for (y in 0 until 8) for (x in 0 until 8) setPixel(x, y, Color.GREEN); commit().close() }
+        val tile = IntArray(16).also { it[0] = Color.RED }
+        val view = canvas {
+            pixelArt = true; tool = EditorTool.PEN; fingerDrawingEnabled = true
+            pageModelWidth = 8f; pageModelHeight = 8f; activeLayerId = "ink"; pagePaperColor = Color.WHITE
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            tileStamp = 4 to tile
+        }
+        // A drag from the top-left cell to the top-right one (the 200 px view shows 8 pixels).
+        send(view, 0L, MotionEvent.ACTION_DOWN, 30f, 30f)
+        send(view, 20L, MotionEvent.ACTION_MOVE, 170f, 30f)
+        send(view, 40L, MotionEvent.ACTION_UP, 170f, 30f)
+        assertEquals(Color.RED, surface.pixelAt(0, 0)); assertEquals(Color.RED, surface.pixelAt(4, 0))
+        assertEquals("the rest of the cell is replaced, clear included", 0, Color.alpha(surface.pixelAt(1, 1)))
+        assertEquals("cells not touched keep their pixels", Color.GREEN, surface.pixelAt(0, 4))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.undo() }
+        assertEquals("one undo restores both cells", Color.GREEN, surface.pixelAt(1, 1))
+        assertEquals(Color.GREEN, surface.pixelAt(5, 1))
+    }
+
     @Test fun tappingWithTheFillToolCommitsAFillElement() {
         var committed = false
         val view = canvas {

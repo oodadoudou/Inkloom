@@ -1276,6 +1276,13 @@ private fun EditorScreen(
     // The quick palette: its centre in window px while open, and the slice under the held finger.
     var quickPaletteCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     var quickPaletteSlice by remember { mutableStateOf<Int?>(null) }
+    // The tileset panel and its tile stamp (pixel files with a tile grid).
+    var tilesetOpen by remember { mutableStateOf(false) }
+    var tilesetRefresh by remember { mutableIntStateOf(0) }
+    var tileSelected by remember { mutableIntStateOf(0) }
+    var tileFlipX by remember { mutableStateOf(false) }
+    var tileFlipY by remember { mutableStateOf(false) }
+    var tileStamping by remember { mutableStateOf(false) }
     val appearanceScope = rememberCoroutineScope()
     val currentAppearancePage by rememberUpdatedState(storedPage)
     val currentAppearanceCanvas by rememberUpdatedState(canvasView)
@@ -2248,6 +2255,21 @@ private fun EditorScreen(
                             trailingIcon = { if (settings.pixelLinkedTiles) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelLinkedTiles = !settings.pixelLinkedTiles)) },
                         )
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL && settings.pixelGuideGrid.size > 0 && !settings.pixelGuideGrid.iso) StudioMenuItem(
+                            text = { Text(tr("Tileset…", "图块集…")) },
+                            leadingIcon = { Icon(InkloomIcons.Grid, null) },
+                            onClick = {
+                                overlays.workspaceMenu = false
+                                // Opening syncs the tileset with the layer's tiles at the grid's tile size.
+                                canvasView?.activeLayerPixels()?.let { (pixels, w, h) ->
+                                    val size = settings.pixelGuideGrid.size
+                                    val base = selectedPage.tileset?.takeIf { it.size == size } ?: app.inkloom.document.PageTileset(size)
+                                    val synced = app.inkloom.pixel.Tilesets.sync(base, pixels, w, h)
+                                    if (synced != selectedPage.tileset) applyPlainPageEdit { it.copy(tileset = synced) }
+                                }
+                                tilesetRefresh++; tilesetOpen = true
+                            },
+                        )
                         // The pixel shape exports stretch to: square, wide (2:1), tall (1:2).
                         if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
                             text = { Text(tr("Pixel shape", "像素形状")) },
@@ -2465,6 +2487,29 @@ private fun EditorScreen(
                         createdId?.let { id -> view.clearSelection(); selectLayerTarget(id) }
                     }
                 }
+            }
+            // The tile stamp follows the chosen tile and flips while stamping is on.
+            val stampSet = selectedPage.tileset
+            val stamp = remember(stampSet, tileSelected, tileFlipX, tileFlipY, tileStamping, selectedPage.pixelArt) {
+                if (!tileStamping || !selectedPage.pixelArt || stampSet == null) null
+                else app.inkloom.pixel.Tilesets.tiles(stampSet).getOrNull(tileSelected)?.let { stampSet.size to app.inkloom.pixel.Tilesets.variant(it, stampSet.size, tileFlipX, tileFlipY) }
+            }
+            SideEffect { canvasView?.tileStamp = stamp }
+            // Choosing another tool ends stamping.
+            LaunchedEffect(tool) { tileStamping = false }
+            if (tilesetOpen) selectedPage.tileset?.let { set ->
+                val layer = remember(set, tilesetRefresh, activeLayerId) { canvasView?.activeLayerPixels() }
+                val usage = remember(set, layer) { layer?.let { (p, w, h) -> app.inkloom.pixel.Tilesets.usage(set, p, w, h) } ?: IntArray(set.tiles.size) }
+                TilesetDialog(TilesetState(set, usage, tileSelected, tileFlipX, tileFlipY, tileStamping), settings.language,
+                    onSelect = { tileSelected = it; tileStamping = true }, onFlipX = { tileFlipX = !tileFlipX }, onFlipY = { tileFlipY = !tileFlipY },
+                    onStamp = { tileStamping = !tileStamping },
+                    onDelete = {
+                        layer?.let { (p, w, h) -> canvasView?.writeTileCells(app.inkloom.pixel.Tilesets.cellsOf(set, tileSelected, p, w, h), set.size, null) }
+                        applyPlainPageEdit { page -> page.tileset?.let { page.copy(tileset = app.inkloom.pixel.Tilesets.remove(it, tileSelected)) } }
+                        tileSelected = 0; tileStamping = false; tilesetRefresh++
+                    },
+                    onCleanUp = { layer?.let { (p, w, h) -> applyPlainPageEdit { page -> page.tileset?.let { page.copy(tileset = app.inkloom.pixel.Tilesets.cleanUp(it, p, w, h)) } } }; tileSelected = 0 },
+                    onDismiss = { tilesetOpen = false })
             }
             animationFolderId?.let { folderId ->
                 AnimationTimelineDialog(selectedPage, folderId, maskAssets, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
@@ -2721,7 +2766,7 @@ private fun EditorScreen(
                     onApplyLayerTreeEdit = onApplyLayerTreeEdit,
                     onApplySelectionLayerTransfer = onApplySelectionLayerTransfer,
                     onSelectionTransferLayerChosen = { activeLayerId = it; canvasView?.activeLayerId = it },
-                    modifier = Modifier.sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f).aspectRatio(PageCropTransform.visibleWidth(selectedPage) / PageCropTransform.visibleHeight(selectedPage).coerceAtLeast(1f)),
+                    modifier = Modifier.sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f).aspectRatio(pageDisplayAspect(selectedPage)),
                     tool = tool,
                     layerPickMode = layerPickMode,
                     onLayerPickCandidates = { candidates ->
@@ -3183,7 +3228,7 @@ private fun EditorScreen(
                 }
                 if (pageTurnVeil.value > 0f) Box(Modifier
                     .sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f)
-                    .aspectRatio(PageCropTransform.visibleWidth(selectedPage) / PageCropTransform.visibleHeight(selectedPage).coerceAtLeast(1f))
+                    .aspectRatio(pageDisplayAspect(selectedPage))
                     .graphicsLayer(scaleX = if (viewMirrored) -zoom else zoom, scaleY = zoom, translationX = panX, translationY = panY, rotationZ = viewRotation)
                     .background(Workspace.copy(alpha = pageTurnVeil.value)))
                 // Page objects need their own transformed interaction plane above the stable
@@ -3193,7 +3238,7 @@ private fun EditorScreen(
                 BoxWithConstraints(
                     Modifier
                         .fillMaxHeight(.88f)
-                        .aspectRatio((interactionPage.width / interactionPage.height.coerceAtLeast(1f)).coerceIn(.35f, 2.8f))
+                        .aspectRatio((pageDisplayAspect(selectedPage)).coerceIn(.35f, 5.6f))
                         .graphicsLayer(
                             scaleX = if (viewMirrored) -zoom else zoom,
                             scaleY = zoom,
@@ -4014,7 +4059,8 @@ private fun EditorScreen(
                     )
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                         NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
-                    }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize) { viewMirrored = !viewMirrored }
+                    }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
+                        wrapPreview = selectedPage.pixelArt && settings.pixelWrap) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                     ColorStudioPanel(
@@ -4432,3 +4478,8 @@ private fun isPixelProjectZip(context: android.content.Context, uri: Uri): Boole
         generateSequence { zip.nextEntry }.take(4096).any { it.name.substringAfterLast('/') == "project.json" }
     }
 }.getOrDefault(false)
+
+/** The page's shape on screen: its visible width over height, pixel art's wide or tall pixels included. */
+internal fun pageDisplayAspect(page: app.inkloom.document.InkPage): Float =
+    PageCropTransform.visibleWidth(page) / PageCropTransform.visibleHeight(page).coerceAtLeast(1f) *
+        (if (page.pixelArt) page.pixelAspect.coerceIn(.5f, 2f) else 1f)

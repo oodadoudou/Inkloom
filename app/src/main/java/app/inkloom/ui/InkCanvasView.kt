@@ -972,20 +972,24 @@ class InkCanvasView(context: Context) : View(context) {
         val grid = pixelGuideGrid
         val (columns, rows) = pixelPageSize
         if (!pixelArt || grid == app.inkloom.pixel.PixelGuideGrid.NONE || columns <= 0 || rows <= 0) return
+        // Cells may be wider or taller than square when the page has wide or tall pixels.
         val cell = width.toFloat() / columns
+        val cellY = height.toFloat() / rows
         pixelGuidePaint.color = app.inkloom.ui.theme.Accent.let { Color.argb(150, (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) }
         pixelGuidePaint.strokeWidth = resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f)
         val w = width.toFloat(); val h = height.toFloat()
         if (!grid.iso) {
             var x = grid.size; while (x < columns) { canvas.drawLine(x * cell, 0f, x * cell, h, pixelGuidePaint); x += grid.size }
-            var y = grid.size; while (y < rows) { canvas.drawLine(0f, y * cell, w, y * cell, pixelGuidePaint); y += grid.size }
+            var y = grid.size; while (y < rows) { canvas.drawLine(0f, y * cellY, w, y * cellY, pixelGuidePaint); y += grid.size }
             return
         }
         // 2:1 lines both ways, a diamond [grid.size] pixels wide and half as tall.
         canvas.save(); canvas.clipRect(0f, 0f, w, h)
-        val step = grid.size / 2f * cell
+        // In picture pixels the lines rise one pixel every two across; on screen that follows the cell shape.
+        val step = grid.size / 2f * cellY
+        val slope = cellY / cell / 2f
         var c = -w
-        while (c < h + w) { canvas.drawLine(0f, c, w, c + w / 2f, pixelGuidePaint); canvas.drawLine(0f, c, w, c - w / 2f, pixelGuidePaint); c += step }
+        while (c < h + w) { canvas.drawLine(0f, c, w, c + w * slope, pixelGuidePaint); canvas.drawLine(0f, c, w, c - w * slope, pixelGuidePaint); c += step }
         canvas.restore()
     }
     internal var pixelGrid: Boolean = true
@@ -2692,6 +2696,7 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_MOVE -> if (layerPickContact) return true
             }
         }
+        if (pixelArt && tileStamp != null && handleTileStamp(event)) return true
         if (layerPickMode && event.pointerCount > 1) {
             layerPickContact = false
             return false
@@ -8128,6 +8133,72 @@ class InkCanvasView(context: Context) : View(context) {
         paint.textSize = (h / 8f).coerceIn(6f, 48f)
         var y = h * .2f + paint.textSize
         text.lines().forEach { line -> canvas.drawText(line, w * .18f, y, paint); y += paint.textSize * 1.15f }
+    }
+
+    /** The active layer's pixels (straight ARGB) with its width and height, for the tileset. */
+    internal fun activeLayerPixels(): Triple<IntArray, Int, Int>? = rasterTileSurfaceFor(activeLayerId)?.snapshot()?.let {
+        Triple(app.inkloom.pixel.PixelSurfaces.straight(it), it.logicalWidth, it.logicalHeight)
+    }
+
+    /** The tile stamp: tile size and its pixels (straight ARGB); while set, a contact places it in each cell it touches. */
+    internal var tileStamp: Pair<Int, IntArray>? = null
+    private val tileStampCells = LinkedHashSet<Pair<Int, Int>>()
+    private var tileStampContact = false
+
+    /** One pen (or finger, when fingers draw) contact with the tile stamp: the touched cells get the tile on lift. */
+    private fun handleTileStamp(event: MotionEvent): Boolean {
+        val (size, tile) = tileStamp ?: return false
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
+        if (event.pointerCount > 1) { tileStampContact = false; tileStampCells.clear(); return false }
+        val type = event.getToolType(0)
+        if (type != MotionEvent.TOOL_TYPE_STYLUS && !(type == MotionEvent.TOOL_TYPE_FINGER && fingerDrawingEnabled)) return false
+        fun cellAt(): Pair<Int, Int> {
+            val (x, y) = canvasPoint(event, 0)
+            val px = (x / width.coerceAtLeast(1) * surface.logicalWidth).toInt().coerceIn(0, surface.logicalWidth - 1)
+            val py = (y / height.coerceAtLeast(1) * surface.logicalHeight).toInt().coerceIn(0, surface.logicalHeight - 1)
+            return px / size to py / size
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { tileStampContact = true; tileStampCells.clear(); tileStampCells += cellAt() }
+            MotionEvent.ACTION_MOVE -> if (tileStampContact) tileStampCells += cellAt()
+            MotionEvent.ACTION_UP -> if (tileStampContact) {
+                tileStampCells += cellAt(); tileStampContact = false
+                writeTileCells(tileStampCells.toList(), size, tile); tileStampCells.clear()
+            }
+            MotionEvent.ACTION_CANCEL -> { tileStampContact = false; tileStampCells.clear() }
+        }
+        return true
+    }
+
+    /**
+     * Replaces each cell (column, row) of [size]-pixel tiles on the active layer with [tile] (straight
+     * ARGB, transparent pixels included), or clears it when [tile] is null, as one undoable step.
+     */
+    fun writeTileCells(cells: Collection<Pair<Int, Int>>, size: Int, tile: IntArray?): Boolean {
+        if (cells.isEmpty() || rejectLayerContentEdit()) return false
+        val layerId = activeLayerId
+        val surface = rasterTileSurfaceFor(layerId) ?: return false
+        if (layerId in protectedLayerIds || editingLayerMaskId != null) { onPaintCapabilityRejected("Select an unlocked paint layer before placing tiles"); return false }
+        v5StrokeController.awaitIdle()
+        val w = surface.logicalWidth; val h = surface.logicalHeight
+        var left = w; var top = h; var right = 0; var bottom = 0
+        val record = surface.beginWrite("tile stamp").run {
+            cells.forEach { (column, row) ->
+                for (i in 0 until size * size) {
+                    val x = column * size + i % size; val y = row * size + i / size
+                    if (x !in 0 until w || y !in 0 until h) continue
+                    val p = tile?.get(i) ?: 0; val a = p ushr 24
+                    setPixel(x, y, if (a == 0) 0 else if (a == 255) p else (a shl 24) or ((p ushr 16 and 255) * a / 255 shl 16) or
+                        ((p ushr 8 and 255) * a / 255 shl 8) or ((p and 255) * a / 255))
+                    left = minOf(left, x); top = minOf(top, y); right = maxOf(right, x + 1); bottom = maxOf(bottom, y + 1)
+                }
+            }
+            commit()
+        }
+        if (right <= left) { record.close(); return false }
+        recordRasterToolTransaction(layerId, surface, record, Rect(left, top, right, bottom))
+        invalidate()
+        return true
     }
 
     fun paintFillIntoActiveRaster(mask: MaskTileSurfaceSnapshot, colorArgb: Long, opacity: Float, edgeUnderpaintPixels: Int): Boolean {

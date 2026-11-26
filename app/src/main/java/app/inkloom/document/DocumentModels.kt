@@ -67,6 +67,8 @@ data class InkPage(
     val pixelArt: Boolean = false,
     /** Pixel art's pixel shape, width over height: 1 square, 2 wide, 0.5 tall. Exports stretch to it. */
     val pixelAspect: Float = 1f,
+    /** Pixel art's tileset: the tiles a tile map is built from, kept even while unused. */
+    val tileset: PageTileset? = null,
     val colorManagement: app.inkloom.color.PageColorManagement = app.inkloom.color.PageColorManagement(),
     val backgroundFrame: PageBackgroundFrame? = null,
     val backgroundSourceCrop: PageCrop? = null,
@@ -560,3 +562,7 @@ data class PixelBounds(val x: Int, val y: Int, val width: Int, val height: Int)
 @Serializable
 data class InkFolder(val id: String = UUID.randomUUID().toString(), val name: String, val parentId: String? = null,
     val trashedAt: Long? = null, val trashBatchId: String? = null)
+
+/** A tileset of [size]-pixel square tiles, each stored compactly (see [app.inkloom.pixel.TileCodec]). */
+@Serializable
+data class PageTileset(val size: Int, val tiles: List<String> = emptyList())

@@ -141,4 +141,19 @@ class AsepriteReaderTest {
         val read = AsepriteReader.read(file(4, 2, listOf(100 to listOf(tileset, layerChunk, celChunk))))
         assertArrayEquals(intArrayOf(red, 0, 0, red, red, 0, 0, red), read.frames[0].cels.getValue(0))
     }
+
+    @Test fun tilemapLayersAreWrittenAndReadBackAsTheSamePixels() {
+        // 4 × 2 of 2 × 2 tiles: a tile and its mirror image.
+        val layer = intArrayOf(red, blue, blue, red,
+                               red, red, red, red)
+        val set = Tilesets.sync(app.inkloom.document.PageTileset(2), layer, 4, 2)
+        val ids = requireNotNull(Tilesets.ids(set, layer, 4, 2))
+        assertArrayEquals(intArrayOf(1, 1 or 0x20000000), ids)
+        val out = ByteArrayOutputStream()
+        AsepriteWriter.write(out, 4, 2, listOf("Map"), listOf(AsepriteWriter.Frame(100, listOf(layer))),
+            tilemap = AsepriteWriter.Tilemap(2, Tilesets.tiles(set), 2, 1, mapOf(0 to ids)))
+        val read = AsepriteReader.read(out.toByteArray())
+        assertEquals(0, read.layers.single().tileset)
+        assertArrayEquals(layer, read.frames[0].cels.getValue(0))
+    }
 }

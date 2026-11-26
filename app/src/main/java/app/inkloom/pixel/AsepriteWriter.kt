@@ -14,17 +14,27 @@ import java.util.zip.Deflater
 object AsepriteWriter {
     class Frame(val durationMs: Int, val cels: List<IntArray?>)
 
+    /** Tilemap layers: one tileset of [size]-pixel [tiles], and per layer index its tile numbers ([columns] × [rows]). */
+    class Tilemap(val size: Int, val tiles: List<IntArray>, val columns: Int, val rows: Int, val layers: Map<Int, IntArray>)
+
     fun write(out: OutputStream, width: Int, height: Int, layers: List<String>, frames: List<Frame>, tags: List<AsepriteReader.Tag> = emptyList(),
               /** Pixel width over height, written as Aseprite's pixel ratio (2:1 or 1:2). */
-              pixelAspect: Float = 1f) {
+              pixelAspect: Float = 1f,
+              /** Layers written as tilemap layers over one tileset (first frame only). */
+              tilemap: Tilemap? = null) {
         require(width in 1..65535 && height in 1..65535 && frames.isNotEmpty() && layers.isNotEmpty())
         require(frames.all { it.cels.size == layers.size && it.cels.all { cel -> cel == null || cel.size == width * height } })
         val body = ByteArrayOutputStream()
         frames.forEachIndexed { index, frame ->
             val chunks = ArrayList<ByteArray>()
-            if (index == 0) layers.forEach { name -> chunks += layerChunk(name) }
+            if (index == 0 && tilemap != null) chunks += tilesetChunk(tilemap)
+            if (index == 0) layers.forEachIndexed { i, name -> chunks += layerChunk(name, tilemap?.layers?.containsKey(i) == true) }
             if (index == 0 && tags.isNotEmpty()) chunks += tagsChunk(tags, frames.size)
-            frame.cels.forEachIndexed { layer, pixels -> pixels?.let { celChunk(layer, it, width, height) }?.let(chunks::add) }
+            frame.cels.forEachIndexed { layer, pixels ->
+                val ids = tilemap?.layers?.get(layer)
+                if (ids != null) chunks += tilemapCelChunk(layer, ids, tilemap.columns, tilemap.rows)
+                else pixels?.let { celChunk(layer, it, width, height) }?.let(chunks::add)
+            }
             val content = chunks.fold(ByteArray(0)) { a, b -> a + b }
             body.write(le(16) {
                 putInt(16 + content.size); putShort(0xF1FA.toShort()); putShort(minOf(chunks.size, 0xFFFF).toShort())
@@ -58,13 +68,39 @@ object AsepriteWriter {
         return chunk(0x2018, body.toByteArray())
     }
 
-    private fun layerChunk(name: String): ByteArray {
+    private fun layerChunk(name: String, tilemap: Boolean = false): ByteArray {
         val text = name.take(64).toByteArray(Charsets.UTF_8)
         return chunk(0x2004, le(16) {
             putShort(3) // visible and editable
-            putShort(0); putShort(0); putShort(0); putShort(0); putShort(0) // pixel layer, level 0, blend normal
+            putShort(if (tilemap) 2 else 0); putShort(0); putShort(0); putShort(0); putShort(0) // kind, level 0, blend normal
             put(255.toByte())
-        } + le(2) { putShort(text.size.toShort()) } + text)
+        } + le(2) { putShort(text.size.toShort()) } + text + (if (tilemap) le(4) { putInt(0) } else ByteArray(0)))
+    }
+
+    /** Tileset 0 with its tiles stored in the file, tile 0 the empty tile, as Aseprite expects. */
+    private fun tilesetChunk(map: Tilemap): ByteArray {
+        val size = map.size; val count = map.tiles.size + 1
+        val raw = ByteArray(size * size * count * 4)
+        map.tiles.forEachIndexed { t, tile ->
+            tile.forEachIndexed { i, p ->
+                val k = ((t + 1) * size * size + i) * 4
+                raw[k] = (p ushr 16).toByte(); raw[k + 1] = (p ushr 8).toByte(); raw[k + 2] = p.toByte(); raw[k + 3] = (p ushr 24).toByte()
+            }
+        }
+        val data = deflate(raw)
+        val name = "Tiles".toByteArray()
+        return chunk(0x2023, le(4 + 4 + 4 + 2 + 2 + 2 + 14) {
+            putInt(0); putInt(2); putInt(count); putShort(size.toShort()); putShort(size.toShort()); putShort(1)
+        } + le(2) { putShort(name.size.toShort()) } + name + le(4) { putInt(data.size) } + data)
+    }
+
+    private fun tilemapCelChunk(layer: Int, ids: IntArray, columns: Int, rows: Int): ByteArray {
+        val raw = le(ids.size * 4) { ids.forEach(::putInt) }
+        return chunk(0x2005, le(16 + 2 + 2 + 2 + 4 * 4 + 10) {
+            putShort(layer.toShort()); putShort(0); putShort(0); put(255.toByte()); putShort(3); putShort(0); position(16)
+            putShort(columns.toShort()); putShort(rows.toShort()); putShort(32)
+            putInt(0x1fffffff); putInt(0x20000000); putInt(0x40000000); putInt(0x80000000.toInt())
+        } + deflate(raw))
     }
 
     /** The cel cropped to its painted pixels, or null when the layer has none in this frame. */
