@@ -1,17 +1,15 @@
 package app.inkloom.ui
 
-import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.interaction.Interaction
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.inkloom.brushpresetv5.BrushOptionDescriptor
+import app.inkloom.brushpresetv5.BrushPresetV5Codec
+import app.inkloom.brushpresetv5.PressureCurveShape
 import app.inkloom.brushpresetv5.QuickBrushEditSession
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
@@ -19,6 +17,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import java.util.Locale
 
+/** The brush's pinned settings, each a property row. A changed gesture commits once; a cancel rolls back. */
 @Composable
 internal fun BrushQuickProperties(
     brush: ImportedBrush,
@@ -26,8 +25,9 @@ internal fun BrushQuickProperties(
     onCommit: (ImportedBrush) -> Unit,
     onEdit: () -> Unit,
 ) {
-    key(brush.id, brush.v5PresetJson) {
-        val initial = remember { runCatching { QuickBrushEditSession.start(brush) } }
+    val pins = pinnedBrushOptions(brush)
+    key(brush.id, brush.v5PresetJson, pins) {
+        val initial = remember { runCatching { QuickBrushEditSession.start(brush, pins) } }
         var session by remember { mutableStateOf(initial.getOrNull()) }
         var error by remember { mutableStateOf(initial.exceptionOrNull()?.message) }
         val latestCommit by rememberUpdatedState(onCommit)
@@ -40,7 +40,8 @@ internal fun BrushQuickProperties(
                 .onSuccess { latestCommit(it) }
                 .onFailure { error = it.message; cancel() }
         }
-        Column(Modifier.width(320.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.width(320.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
             Text(brush.name, style = MaterialTheme.typography.titleMedium)
             if (brush.format == BrushFormat.SYSTEM) {
                 Text(language.text("Changes create your own copy.", "修改后将创建你的笔刷副本。"), style = MaterialTheme.typography.bodySmall)
@@ -48,34 +49,9 @@ internal fun BrushQuickProperties(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             session?.let { draft ->
                 draft.options.forEach { option ->
-                    val label = when (option.id) {
-                        "flow" -> language.text("Flow", "流量")
-                        "pressureSizeEnabled" -> language.text("Pressure controls size", "笔压控制尺寸")
-                        "smoothing" -> language.text("Stabilization", "防抖")
-                        "rotation" -> language.text("Direction", "方向")
-                        "hardness" -> language.text("Hardness", "硬度")
-                        "paperGrainDensity" -> language.text("Paper density", "纸纹浓度")
-                        else -> option.label
-                    }
-                    val value = option.get(draft.current)
-                    if (option.id == "pressureSizeEnabled") {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f))
-                            Switch(value >= .5f, onCheckedChange = {
-                                session = requireNotNull(session).change(option.id, if (it) 1f else 0f)
-                                commit()
-                            }, modifier = Modifier.semantics { contentDescription = label })
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f))
-                            Text(if (option.id == "rotation") String.format(Locale.ROOT, "%.0f°", value)
-                                else String.format(Locale.ROOT, "%.0f%%", value * 100f))
-                        }
-                        CommittedBrushSlider(value, option.valueRange, label, onChange = {
-                            session = requireNotNull(session).change(option.id, it)
-                        }, onCommit = ::commit, onCancel = ::cancel)
-                    }
+                    QuickPropertyRow(option, option.get(draft.current), quickLabel(option, language), language,
+                        onValue = { session = requireNotNull(session).change(option.id, it) },
+                        onFinished = ::commit, onCancel = ::cancel)
                 }
             }
             TextButton(onClick = { cancel(); onEdit() }, modifier = Modifier.fillMaxWidth()) {
@@ -85,49 +61,61 @@ internal fun BrushQuickProperties(
     }
 }
 
-/** Keep Material's tap, drag, keyboard and accessibility behavior, but distinguish CANCEL from UP. */
+/** The brush's pinned option ids, refreshed whenever a pin changes anywhere. */
 @Composable
-private fun CommittedBrushSlider(
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    label: String,
-    onChange: (Float) -> Unit,
-    onCommit: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val commit by rememberUpdatedState(onCommit)
-    val cancel by rememberUpdatedState(onCancel)
-    val gesture = remember { BrushSliderGesture() }
-    val interactionSource = remember {
-        val delegate = MutableInteractionSource()
-        object : MutableInteractionSource by delegate {
-            fun observe(interaction: Interaction) {
-                when (interaction) {
-                    is DragInteraction.Start -> gesture.start()
-                    is DragInteraction.Stop -> gesture.stop(commit)
-                    is DragInteraction.Cancel -> gesture.cancel(cancel)
-                }
-            }
-            override suspend fun emit(interaction: Interaction) { observe(interaction); delegate.emit(interaction) }
-            override fun tryEmit(interaction: Interaction): Boolean { observe(interaction); return delegate.tryEmit(interaction) }
-        }
+internal fun pinnedBrushOptions(brush: ImportedBrush): List<String> {
+    val store = rememberBrushPropertyPinStore()
+    var revision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(store) { store.changes.collect { revision++ } }
+    return remember(brush.id, brush.v5PresetJson, brush.derivedFromFactoryId, revision) {
+        brush.v5PresetJson?.let(BrushPresetV5Codec::decodeOrNull)?.let { store.pinned(brush, it) }.orEmpty()
     }
-    BrushParameterSlider(value.coerceIn(range.start, range.endInclusive), onValueChange = {
-        gesture.changed()
-        onChange(it)
-    }, onValueChangeFinished = { gesture.finished(commit) }, valueRange = range,
-        interactionSource = interactionSource, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label })
 }
 
-internal class BrushSliderGesture {
-    private var dragging = false
-    private var endedByInteraction = false
-    fun start() { dragging = true; endedByInteraction = false }
-    fun changed() { endedByInteraction = false }
-    fun stop(commit: () -> Unit) { dragging = false; endedByInteraction = true; commit() }
-    fun cancel(rollback: () -> Unit) { dragging = false; endedByInteraction = true; rollback() }
-    fun finished(commit: () -> Unit) {
-        if (!dragging && !endedByInteraction) commit()
-        endedByInteraction = false
+@Composable
+internal fun rememberBrushPropertyPinStore(): app.inkloom.settings.PreferenceBrushPropertyPinStore {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(context) { app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context) }
+}
+
+@Composable
+private fun QuickPropertyRow(
+    option: BrushOptionDescriptor,
+    value: Float,
+    label: String,
+    language: UiLanguage,
+    onValue: (Float) -> Unit,
+    onFinished: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    when {
+        option.id.endsWith("Enabled") -> PropertySwitch(label, value >= .5f, { onValue(if (it) 1f else 0f); onFinished() })
+        option.id.endsWith("CurveShape") -> {
+            val current = PressureCurveShape.entries.getOrElse(value.toInt()) { PressureCurveShape.LINEAR }
+            val shapes = PressureCurveShape.entries.filter { it != PressureCurveShape.CUSTOM || it == current }
+            PropertyChoice(label, shapes.map { it.localizedLabel(language) }, shapes.indexOf(current),
+                { onValue(shapes[it].ordinal.toFloat()); onFinished() })
+        }
+        else -> PropertyBar(label, value, option.valueRange, onValue, onFinished, quickFormat(option), onCancel = onCancel)
     }
+}
+
+private fun quickFormat(option: BrushOptionDescriptor): (Float) -> String {
+    val range = option.valueRange
+    return when {
+        option.id.endsWith("rotation", ignoreCase = true) -> { value -> String.format(Locale.ROOT, "%.0f°", value) }
+        range.start >= 0f && range.endInclusive <= 1f -> { value -> String.format(Locale.ROOT, "%.0f%%", value * 100f) }
+        range.endInclusive - range.start > 10f -> { value -> String.format(Locale.ROOT, "%.0f", value) }
+        else -> { value -> String.format(Locale.ROOT, "%.2f", value) }
+    }
+}
+
+private fun quickLabel(option: BrushOptionDescriptor, language: UiLanguage): String = when (option.id) {
+    "flow" -> language.text("Flow", "流量")
+    "pressureSizeEnabled" -> language.text("Pressure controls size", "笔压控制尺寸")
+    "smoothing" -> language.text("Stabilization", "防抖")
+    "rotation" -> language.text("Direction", "方向")
+    "hardness" -> language.text("Hardness", "硬度")
+    "paperGrainDensity" -> language.text("Paper density", "纸纹浓度")
+    else -> runCatching { option.localizedLabel(language) }.getOrDefault(option.label)
 }

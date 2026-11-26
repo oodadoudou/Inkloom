@@ -7,11 +7,27 @@ import org.junit.Test
 
 class QuickBrushEditSessionTest {
     private val factory get() = SystemBrushCatalog.brushes.first { it.id == "system-hb-pencil" }
+    private val ids = listOf("flow", "pressureSizeEnabled", "smoothing")
+
+    @Test fun pinnedIdsAreExposedExactlyAndInOrder() {
+        val pins = listOf("hardness", "smoothing", "flow", "paperGrainDensity")
+        assertEquals(pins, QuickBrushEditSession.start(factory, pins).options.map { it.id })
+        assertEquals(listOf("flow", "smoothing"), QuickBrushEditSession.start(factory, listOf("flow", "smoothing", "flow")).options.map { it.id })
+        assertTrue(QuickBrushEditSession.start(factory, emptyList()).options.isEmpty())
+    }
+
+    @Test fun idsTheBrushDoesNotOfferNeverShow() {
+        val pen = SystemBrushCatalog.brushes.first { it.id == "system-g-pen" }
+        val offered = BrushOptionDescriptors.productionPanels(BrushPresetV5Import.requirePreset(pen)).flatMap { it.second }.map { it.id }.toSet()
+        val asked = listOf("missing-option", "smoothing", "paperGrainDensity", "flow")
+        assertEquals(asked.filter { it in offered }, QuickBrushEditSession.start(pen, asked).options.map { it.id })
+        assertFalse(QuickBrushEditSession.start(pen, asked).options.any { it.id == "missing-option" })
+    }
 
     @Test fun factoryGestureChangesCanonicalFieldsAndAllocatesOnlyAtCommit() {
         val source = factory
         val original = BrushPresetV5Import.requirePreset(source)
-        var draft = QuickBrushEditSession.start(source)
+        var draft = QuickBrushEditSession.start(source, ids)
         repeat(30) {
             draft = draft.change("flow", (it + 1) / 100f)
             assertEquals(source.id, draft.current.identity.id)
@@ -31,9 +47,9 @@ class QuickBrushEditSessionTest {
     }
 
     @Test fun userEditKeepsIdentityAndUpdatesPressureAndRevision() {
-        val user = QuickBrushEditSession.start(factory).change("flow", .25f).commit()
+        val user = QuickBrushEditSession.start(factory, ids).change("flow", .25f).commit()
         val before = BrushPresetV5Import.requirePreset(user)
-        val saved = QuickBrushEditSession.start(user).change("pressureSizeEnabled", 0f).commit()
+        val saved = QuickBrushEditSession.start(user, ids).change("pressureSizeEnabled", 0f).commit()
         val after = BrushPresetV5Import.requirePreset(saved)
         assertEquals(user.id, saved.id)
         assertEquals(user.name, saved.name)
@@ -46,7 +62,7 @@ class QuickBrushEditSessionTest {
 
     @Test fun unchangedAndDiscardedDraftsLeaveTheFactoryAlone() {
         val source = factory
-        val session = QuickBrushEditSession.start(source)
+        val session = QuickBrushEditSession.start(source, ids)
         assertSame(source, session.commit())
         assertSame(source, session.change("flow", .1f).change("flow", source.flow).commit())
         session.change("flow", .2f)
@@ -55,20 +71,20 @@ class QuickBrushEditSessionTest {
     }
 
     @Test fun unsupportedOptionsAndNonFiniteInputAreExplicitlyRejected() {
-        val session = QuickBrushEditSession.start(factory)
+        val session = QuickBrushEditSession.start(factory, ids)
         assertThrows(IllegalArgumentException::class.java) { session.change("missing-option", .5f) }
         assertThrows(IllegalArgumentException::class.java) { session.change("flow", Float.NaN) }
         val smudge = SystemBrushCatalog.brushes.first { it.id == "system-blend-smear" }
-        assertTrue(assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(smudge) }.message!!.contains("tool controls"))
+        assertTrue(assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(smudge, ids) }.message!!.contains("tool controls"))
     }
 
     @Test fun programIdentityMismatchCannotSilentlyProduceACopy() {
-        assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(factory.copy(id = "mismatched-import")) }
+        assertThrows(IllegalArgumentException::class.java) { QuickBrushEditSession.start(factory.copy(id = "mismatched-import"), ids) }
     }
 
     @Test fun eraserAuthorEditsKeepTheEraserOutputAndRole() {
         val source = SystemBrushCatalog.brushes.first { it.id == "system-hard-eraser" }
-        val saved = QuickBrushEditSession.start(source).change("flow", .3f).commit()
+        val saved = QuickBrushEditSession.start(source, ids).change("flow", .3f).commit()
         assertEquals(source.toolBinding, saved.toolBinding)
         assertEquals(BrushOutput.ERASE, BrushPresetV5Import.requirePreset(saved).output)
     }

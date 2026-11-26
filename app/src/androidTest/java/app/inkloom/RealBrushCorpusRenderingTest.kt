@@ -177,7 +177,7 @@ class RealBrushCorpusRenderingTest {
                     assertTrue("No $format records parsed from ${source.name}", candidates.isNotEmpty())
                     for (decoded in candidates) {
                         val imported = BrushPresetV5Import.convertOrReject(decoded)
-                        val attempt = runCatching { app.inkloom.brushpresetv5.QuickBrushEditSession.start(imported) }
+                        val attempt = runCatching { app.inkloom.brushpresetv5.QuickBrushEditSession.start(imported, listOf("flow")) }
                         if (attempt.isFailure) {
                             assertTrue("An unsupported real brush must give a terminal reason", !attempt.exceptionOrNull()?.message.isNullOrBlank())
                             rejected++

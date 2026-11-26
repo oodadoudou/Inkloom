@@ -34,7 +34,7 @@ class QuickBrushRasterTest {
         try {
             edits.forEachIndexed { row, (id, option, value) ->
                 val source = requireNotNull(SystemBrushCatalog.byId(id))
-                val edited = QuickBrushEditSession.start(source).change(option, value).commit()
+                val edited = QuickBrushEditSession.start(source, listOf(option)).change(option, value).commit()
                 val before = render(source)
                 val after = render(edited)
                 val changed = before.indices.count { kotlin.math.abs((before[it] ushr 24) - (after[it] ushr 24)) >= 16 }

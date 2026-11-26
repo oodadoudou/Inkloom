@@ -36,9 +36,11 @@ class QuickBrushEditSession private constructor(
     }
 
     companion object {
-        private val quickIds = listOf("flow", "pressureSizeEnabled", "smoothing", "rotation", "hardness", "paperGrainDensity")
-
-        fun start(source: ImportedBrush): QuickBrushEditSession {
+        /**
+         * A session exposing exactly [optionIds] in that order, typically the brush's pinned settings.
+         * Ids this brush's production program doesn't offer are left out, so they never show.
+         */
+        fun start(source: ImportedBrush, optionIds: List<String>): QuickBrushEditSession {
             require(source.toolBinding.role in setOf(BrushToolRole.PAINT, BrushToolRole.ERASE)) {
                 "Quick brush properties apply to painting and erasing. Use the tool controls for this tool."
             }
@@ -49,7 +51,7 @@ class QuickBrushEditSession private constructor(
                 PresetOwnership.Factory(source.id)
             } else PresetOwnership.User(source.id, source.derivedFromFactoryId))
             val available = BrushOptionDescriptors.productionPanels(preset).flatMap { it.second }.associateBy { it.id }
-            return QuickBrushEditSession(source, EditorWorkingCopy.start(owned), quickIds.mapNotNull(available::get))
+            return QuickBrushEditSession(source, EditorWorkingCopy.start(owned), optionIds.distinct().mapNotNull(available::get))
         }
 
         private fun requireExecutable(preset: BrushPresetV5) {

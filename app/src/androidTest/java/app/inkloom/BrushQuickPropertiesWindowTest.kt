@@ -14,6 +14,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.ui.InkCanvasView
 import app.inkloom.importer.BrushMetadataStore
 import app.inkloom.brushpresetv5.BrushPresetV5Import
+import app.inkloom.model.SystemBrushCatalog
+import app.inkloom.settings.PreferenceBrushPropertyPinStore
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,8 +42,12 @@ class BrushQuickPropertiesWindowTest {
             context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE).edit().remove("studioTab").putBoolean("wheelHlsTriangle", true).commit()
             resetNotebookTestLibrary(context)
+            PreferenceBrushPropertyPinStore.of(context).clear()
             try { base.evaluate() }
-            finally { context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit() }
+            finally {
+                context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit()
+                PreferenceBrushPropertyPinStore.of(context).clear()
+            }
         }
     } }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(clean).around(compose)
@@ -117,6 +123,8 @@ class BrushQuickPropertiesWindowTest {
     }
 
     @Test fun userPressureEditKeepsItsIdAndChangesActualPressureWidth() {
+        // Pinned on the factory brush, as the Studio's eye does; its user copy inherits the pins.
+        PreferenceBrushPropertyPinStore.of(context).toggle(requireNotNull(SystemBrushCatalog.byId("system-hb-pencil")), "pressureSizeEnabled", true)
         openPencil()
         compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
             tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
@@ -125,10 +133,7 @@ class BrushQuickPropertiesWindowTest {
         dragFlow(cancel = false) {}
         val user = savedBrushes().single()
         // Restore a substantial flow so the measured footprint is not near alpha quantization.
-        val flow = bounds("Flow")
-        val point = Offset(flow.left + flow.width() * .82f, flow.exactCenterY())
-        tapAt(point)
-        compose.waitForIdle()
+        setProgress("Flow", .82f)
         val beforeRevision = BrushPresetV5Import.requirePreset(savedBrushes().single()).identity.version
         closePopup()
         tap("Close brushes panel")
