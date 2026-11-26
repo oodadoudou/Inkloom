@@ -417,6 +417,16 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return document
     }
 
+    /** Makes a just-created file a comic: [setup] stored and its pages sized for it at [dpi]. */
+    fun startComic(documentId: String, setup: app.inkloom.document.ComicSetup, dpi: Float) = update(documentId) { document ->
+        app.inkloom.document.ComicPageLayout.started(document, setup, dpi).copy(updatedAt = System.currentTimeMillis())
+    }
+
+    /** Sets or removes a file's comic page setup; pages keep their size. */
+    fun setComicSetup(documentId: String, setup: app.inkloom.document.ComicSetup?) = update(documentId) { document ->
+        if (document.comic == setup) document else document.copy(comic = setup, updatedAt = System.currentTimeMillis())
+    }
+
     /**
      * Switches a file to [kind]; it opens that way next time. With [split], a notebook's pages after the
      * first become files of their own, named after it with the page number; they are saved before the original drops them.
@@ -516,7 +526,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             library.template(templateId) ?: library.defaultFor(documentId),
             paperColorArgb,
         )
-        val page = PageTemplateOperations.newPage(template, "Page ${document.pages.size + 1}")
+        val page = app.inkloom.document.ComicPageLayout.newPage(document, PageTemplateOperations.newPage(template, "Page ${document.pages.size + 1}"))
         showNewPage(documentId, page.id)
         document.copy(pages = document.pages + page, updatedAt = System.currentTimeMillis())
     }
@@ -941,10 +951,14 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     fun exportCurrentPage(uri: Uri, options: app.inkloom.document.PageRasterExportOptions = app.inkloom.document.PageRasterExportOptions(), onComplete: (Result<Unit>) -> Unit) {
-        val page = currentPage() ?: run {
+        val document = currentDocument()
+        val current = currentPage() ?: run {
             onComplete(Result.failure(IllegalStateException("No page is open for export")))
             return
         }
+        // Inkloom's own layered package reopens as a file, so it never gets a printed page number.
+        val page = if (document == null || options.format == app.inkloom.document.RasterFileFormat.LAYERED_PNG) current
+            else app.inkloom.document.ComicPageNumbers.stamped(document, current)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { assets.exportPageRaster(page, uri, options) } }
             onComplete(result)

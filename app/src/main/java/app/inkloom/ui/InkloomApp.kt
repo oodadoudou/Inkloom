@@ -906,18 +906,20 @@ fun InkloomApp(initialIntent: Intent?) {
             onLayout = { updateSettings(settings.copy(libraryLayout = it)) },
             onOpen = { viewModel.select(it.id); destination = AppDestination.EDITOR },
             onCreateCustomTemplate = viewModel::createCustomPageTemplate,
-            onNewNote = { title, style, templateId, paperColor, coverId ->
+            onNewNote = { title, style, templateId, paperColor, coverId, comic ->
                 runCatching {
-                    if (coverId == null) viewModel.createNote(title, style, templateId, paperColor)
+                    val created = if (coverId == null) viewModel.createNote(title, style, templateId, paperColor)
                     else viewModel.createNoteUsingCover(title, coverId, templateId, paperColor)
+                    comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
                     destination = AppDestination.EDITOR
                 }.onFailure {
                     android.util.Log.e("Inkloom", "Could not create notebook", it)
                 }.isSuccess
             },
-            onNewPicture = { title, kind, width, height, paperColor ->
+            onNewPicture = { title, kind, width, height, paperColor, comic ->
                 runCatching {
-                    viewModel.createPicture(title, kind, width, height, paperColor)
+                    val created = viewModel.createPicture(title, kind, width, height, paperColor)
+                    comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
                     destination = AppDestination.EDITOR
                 }.onFailure {
                     android.util.Log.e("Inkloom", "Could not create picture", it)
@@ -1070,6 +1072,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onOpenNotebook = viewModel::select,
             onSettings = { settingsOpen = true },
             onSettingsChange = ::updateSettings,
+            onSetComicSetup = viewModel::setComicSetup,
         ) }
     }
     }
@@ -1227,6 +1230,7 @@ private fun EditorScreen(
     onOpenNotebook: (String) -> Unit,
     onSettings: () -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
+    onSetComicSetup: (String, app.inkloom.document.ComicSetup?) -> Unit,
 ) {
     // Canvas and pixel files are single pictures: no pages panel, page navigation, page turning or
     // continuous pages, and no notebook-only actions.
@@ -2241,6 +2245,9 @@ private fun EditorScreen(
                             trailingIcon = { if (settings.rulerEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) },
                         )
+                        if (document != null && document.kind != app.inkloom.document.DocumentKind.PIXEL) ComicGuideMenuItems(document.comic,
+                            onToggleGuides = { setup -> overlays.workspaceMenu = false; onSetComicSetup(document.id, setup.copy(showGuides = !setup.showGuides)) },
+                            onPageSetup = { overlays.workspaceMenu = false; overlays.pageSetupOpen = true })
                         if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
                             text = { Text(tr("Pixel grid", "像素网格")) },
                             leadingIcon = { Icon(InkloomIcons.GridDense, null) },
@@ -2608,6 +2615,8 @@ private fun EditorScreen(
                     apply = { edit, undo -> onApplyCanvasOrientation(document.id, edit.before.id, edit, change.clockwiseQuarterTurns, undo) },
                     setBusy = { modes.canvasSizeBusy = it }) { overlays.canvasOrientationOpen = false; if (change.flip == null) fitPage() } }
             }
+            if (overlays.pageSetupOpen) ComicPageSetupDialog(document.comic, storedPage, settings.language,
+                onDismiss = { overlays.pageSetupOpen = false }) { setup -> onSetComicSetup(document.id, setup); overlays.pageSetupOpen = false }
             if (overlays.canvasSizeOpen) CanvasSizeDialog(storedPage, settings.language, modes.canvasSizeBusy,
                 onDismiss = { overlays.canvasSizeOpen = false }, onApply = { request ->
                     val view = canvasView
@@ -3201,6 +3210,7 @@ private fun EditorScreen(
                         ) }) onSettingsChange(settings.copy(specialRulerMode = ruler.mode, specialRulerAssisted = ruler.assisted, specialRulerEditing = ruler.editing, specialRulerCenterX = ruler.centerX, specialRulerCenterY = ruler.centerY, specialRulerAngleDegrees = ruler.angleDegrees, specialRulerSpacing = ruler.spacing))
                     },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
+                    comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
                 )
                 // One stable, untransformed input plane owns every pen and navigation packet.
                 // A transformed AndroidView reports feedback-dependent coordinates while it is

@@ -1,0 +1,42 @@
+package app.inkloom.ui
+
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
+import app.inkloom.document.ComicPageFrames
+import app.inkloom.document.ComicRect
+import app.inkloom.ui.theme.Accent
+import app.inkloom.ui.theme.MutedInk
+
+/** Draws comic guides as hairlines: the trim line solid in the accent, bleed edge muted, safe area dashed. */
+internal class ComicGuidePainter {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var dash = 0f
+    private var dashEffect: DashPathEffect? = null
+
+    /** [frames] are fractions of a page drawn [width] × [height]; [hairline] is one screen pixel-ish in canvas units. */
+    fun draw(canvas: Canvas, frames: ComicPageFrames?, width: Float, height: Float, hairline: Float) {
+        if (frames == null || width <= 0f || height <= 0f) return
+        paint.strokeWidth = hairline
+        paint.pathEffect = null
+        paint.color = withAlpha(MutedInk.toArgb(), 170)
+        drawRect(canvas, frames.bleed, width, height)
+        paint.color = withAlpha(Accent.toArgb(), 220)
+        drawRect(canvas, frames.trim, width, height)
+        paint.color = withAlpha(Accent.toArgb(), 150)
+        paint.pathEffect = dashes(hairline * 6f)
+        drawRect(canvas, frames.safe, width, height)
+        paint.pathEffect = null
+    }
+
+    private fun dashes(length: Float): DashPathEffect {
+        if (length != dash || dashEffect == null) { dash = length; dashEffect = DashPathEffect(floatArrayOf(length, length * .7f), 0f) }
+        return requireNotNull(dashEffect)
+    }
+
+    private fun drawRect(canvas: Canvas, rect: ComicRect, width: Float, height: Float) =
+        canvas.drawRect(rect.left * width, rect.top * height, rect.right * width, rect.bottom * height, paint)
+
+    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
+}

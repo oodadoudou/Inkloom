@@ -25,6 +25,8 @@ data class InkDocument(
     val pages: List<InkPage> = listOf(InkPage()),
     /** What the file opens as; older files, written before types existed, are notebooks. */
     val kind: DocumentKind = DocumentKind.NOTEBOOK,
+    /** Comic page setup (trim, bleed, safe area, binding, page numbers); null for plain files. */
+    val comic: ComicSetup? = null,
 )
 
 /**

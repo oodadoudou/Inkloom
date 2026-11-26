@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 internal class EditorOverlays {
     var colorManagementOpen by mutableStateOf(false)
     var canvasSizeOpen by mutableStateOf(false)
+    var pageSetupOpen by mutableStateOf(false)
     var canvasOrientationOpen by mutableStateOf(false)
     var clearHistoryOpen by mutableStateOf(false)
     var screenColorPickOpen by mutableStateOf(false)

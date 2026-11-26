@@ -1,0 +1,118 @@
+package app.inkloom.document
+
+import kotlin.math.roundToInt
+
+/** A rectangle in page pixels, or in fractions of the visible page for guides. */
+data class ComicRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+}
+
+/** Where one page's bleed edge, trim line and safe area fall, in page pixels. */
+data class ComicPageFrames(val bleed: ComicRect, val trim: ComicRect, val safe: ComicRect, val leftPage: Boolean)
+
+/** How a page number's text is anchored at its x. */
+enum class PageNumberAlign { LEFT, CENTER, RIGHT }
+
+/** A page number to print: [x] is the anchor for [align], [centerY] the text's middle, [size] its em size in page pixels. */
+data class PageNumberMark(val text: String, val x: Float, val centerY: Float, val align: PageNumberAlign, val size: Float)
+
+/** Comic page geometry: millimetres at a page's dpi, the trim centred on the page, sides by binding. */
+object ComicPageLayout {
+    private const val MM_PER_INCH = 25.4f
+    private const val POINTS_PER_INCH = 72f
+
+    fun mmToPx(mm: Float, dpi: Float): Float = mm * dpi / MM_PER_INCH
+
+    fun ptToPx(points: Float, dpi: Float): Float = points * dpi / POINTS_PER_INCH
+
+    /** Page size for [setup] at [dpi]: the finish size plus bleed on every side, in whole pixels. */
+    fun pageSize(setup: ComicSetup, dpi: Float): Pair<Int, Int> =
+        mmToPx(setup.trimWidth + 2 * setup.bleed, dpi).roundToInt() to mmToPx(setup.trimHeight + 2 * setup.bleed, dpi).roundToInt()
+
+    /** True when the page at [index] (0-based) is a left-hand page of its spread. */
+    fun isLeftPage(setup: ComicSetup, index: Int): Boolean = (index % 2 == 0) == setup.firstPageLeft
+
+    /** Frames on a page of [width] × [height] pixels at [dpi]. The safe area's inner margin is on the spine side. */
+    fun frames(setup: ComicSetup, width: Float, height: Float, dpi: Float, index: Int): ComicPageFrames {
+        val trimWidth = mmToPx(setup.trimWidth, dpi)
+        val trimHeight = mmToPx(setup.trimHeight, dpi)
+        val left = (width - trimWidth) / 2f
+        val top = (height - trimHeight) / 2f
+        val trim = ComicRect(left, top, left + trimWidth, top + trimHeight)
+        val bleed = mmToPx(setup.bleed, dpi)
+        val leftPage = isLeftPage(setup, index)
+        val inner = mmToPx(setup.safe.inner, dpi)
+        val outer = mmToPx(setup.safe.outer, dpi)
+        val safe = ComicRect(
+            trim.left + if (leftPage) outer else inner,
+            trim.top + mmToPx(setup.safe.top, dpi),
+            trim.right - if (leftPage) inner else outer,
+            trim.bottom - mmToPx(setup.safe.bottom, dpi),
+        )
+        return ComicPageFrames(ComicRect(trim.left - bleed, trim.top - bleed, trim.right + bleed, trim.bottom + bleed), trim, safe, leftPage)
+    }
+
+    fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames = frames(setup, page.width, page.height, page.dpi, index)
+
+    /** The page's number text: its own custom number, else its place counted from the start number. */
+    fun numberText(setup: ComicSetup, index: Int, customNumber: String?): String =
+        customNumber?.trim()?.takeIf { it.isNotEmpty() } ?: (setup.numbers.startAt + index).toString()
+
+    /**
+     * Where the page number goes: in the margin between trim and safe area (inside) or in the bleed
+     * (outside), lined up with the safe area's outer or inner edge, mirrored on left and right pages.
+     */
+    fun pageNumber(setup: ComicSetup, frames: ComicPageFrames, dpi: Float, index: Int, customNumber: String?): PageNumberMark? {
+        val numbers = setup.numbers
+        if (!numbers.show) return null
+        val (trim, safe, bleed) = Triple(frames.trim, frames.safe, frames.bleed)
+        val centerY = when (numbers.place) {
+            PageNumberPlace.INSIDE -> if (numbers.edge == PageNumberEdge.TOP) (trim.top + safe.top) / 2f else (safe.bottom + trim.bottom) / 2f
+            PageNumberPlace.OUTSIDE -> if (numbers.edge == PageNumberEdge.TOP) (bleed.top + trim.top) / 2f else (trim.bottom + bleed.bottom) / 2f
+        }
+        val outerOnLeft = frames.leftPage
+        val (x, align) = when (numbers.side) {
+            PageNumberSide.CENTER -> (trim.left + trim.right) / 2f to PageNumberAlign.CENTER
+            PageNumberSide.OUTER -> if (outerOnLeft) safe.left to PageNumberAlign.LEFT else safe.right to PageNumberAlign.RIGHT
+            PageNumberSide.INNER -> if (outerOnLeft) safe.right to PageNumberAlign.RIGHT else safe.left to PageNumberAlign.LEFT
+        }
+        return PageNumberMark(numberText(setup, index, customNumber), x, centerY, align, ptToPx(numbers.fontSize, dpi))
+    }
+
+    /** Guides for the canvas, in fractions of the page's visible (cropped) area; null when hidden. */
+    fun guides(document: InkDocument, page: InkPage): ComicPageFrames? {
+        val setup = document.comic?.takeIf { it.showGuides && document.kind != DocumentKind.PIXEL } ?: return null
+        val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return null
+        val frames = frames(setup, page, index)
+        val crop = PageCropTransform.normalized(page.crop)
+        val left = crop.left * page.width
+        val top = crop.top * page.height
+        val width = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
+        val height = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
+        fun visible(rect: ComicRect) = ComicRect((rect.left - left) / width, (rect.top - top) / height, (rect.right - left) / width, (rect.bottom - top) / height)
+        return ComicPageFrames(visible(frames.bleed), visible(frames.trim), visible(frames.safe), frames.leftPage)
+    }
+
+    /** [page] resized to the comic page size of [setup] at [dpi]; meant for new, empty pages. */
+    fun sized(page: InkPage, setup: ComicSetup, dpi: Float): InkPage {
+        val (width, height) = pageSize(setup, dpi)
+        return page.copy(width = width.toFloat(), height = height.toFloat(), dpi = dpi, crop = PageCrop(), backgroundFrame = null)
+    }
+
+    /** [document] as a comic: [setup] stored and every page sized for it at [dpi]. Used on new, empty files. */
+    fun started(document: InkDocument, setup: ComicSetup, dpi: Float): InkDocument {
+        require(setup.problem() == null) { "Invalid page setup" }
+        require(document.kind != DocumentKind.PIXEL) { "Pixel files have no page setup" }
+        val (width, height) = pageSize(setup, dpi)
+        require(width in DocumentKinds.canvasSides && height in DocumentKinds.canvasSides) { "Page is too large at this resolution" }
+        return document.copy(comic = setup, pages = document.pages.map { sized(it, setup, dpi) })
+    }
+
+    /** A page added to a comic notebook takes the comic page size at the last page's dpi. */
+    fun newPage(document: InkDocument, page: InkPage): InkPage {
+        val setup = document.comic ?: return page
+        if (document.kind != DocumentKind.NOTEBOOK) return page
+        return sized(page, setup, document.pages.lastOrNull()?.dpi ?: page.dpi)
+    }
+}

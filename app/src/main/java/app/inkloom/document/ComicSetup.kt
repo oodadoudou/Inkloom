@@ -1,0 +1,97 @@
+package app.inkloom.document
+
+import kotlinx.serialization.Serializable
+
+/** The edge a comic is bound on: LEFT for left-to-right books, RIGHT for right-to-left (manga). */
+@Serializable
+enum class ComicBinding { LEFT, RIGHT }
+
+/** Page number (nombre) at the top or the bottom of the page. */
+@Serializable
+enum class PageNumberEdge { TOP, BOTTOM }
+
+/** Page number on the outer (fore-edge) side, centred, or on the inner (spine) side. */
+@Serializable
+enum class PageNumberSide { OUTER, CENTER, INNER }
+
+/** Page number printed inside the trim (in the margin) or outside it (in the bleed). */
+@Serializable
+enum class PageNumberPlace { INSIDE, OUTSIDE }
+
+/** Safe-area margins from the trim line, in millimetres; inner is the spine side. */
+@Serializable
+data class ComicMargins(val top: Float, val bottom: Float, val inner: Float, val outer: Float)
+
+/** Page number (nombre) settings; [fontSize] is in points. */
+@Serializable
+data class PageNumbering(
+    val show: Boolean = true,
+    val edge: PageNumberEdge = PageNumberEdge.BOTTOM,
+    val side: PageNumberSide = PageNumberSide.OUTER,
+    val place: PageNumberPlace = PageNumberPlace.INSIDE,
+    val startAt: Int = 1,
+    val fontSize: Float = 9f,
+)
+
+/**
+ * A comic or book page setup (CSP's New > Comic): finish (trim) size, bleed and safe area in
+ * millimetres, binding, and page numbers. Page pixels follow from each page's dpi.
+ */
+@Serializable
+data class ComicSetup(
+    val trimWidth: Float,
+    val trimHeight: Float,
+    val bleed: Float = 3f,
+    val safe: ComicMargins,
+    val binding: ComicBinding = ComicBinding.LEFT,
+    /** The first page is a left-hand page; by default true for right binding. */
+    val firstPageLeft: Boolean = binding == ComicBinding.RIGHT,
+    val numbers: PageNumbering = PageNumbering(),
+    /** Trim, bleed and safe-area guides show on the canvas. */
+    val showGuides: Boolean = true,
+) {
+    /** Why this setup cannot be used, or null when it is valid. */
+    fun problem(): ComicSetupProblem? = when {
+        trimWidth !in TRIM_RANGE || trimHeight !in TRIM_RANGE -> ComicSetupProblem.TRIM
+        bleed !in BLEED_RANGE -> ComicSetupProblem.BLEED
+        listOf(safe.top, safe.bottom, safe.inner, safe.outer).any { it < 0f || !it.isFinite() } ||
+            safe.inner + safe.outer >= trimWidth || safe.top + safe.bottom >= trimHeight -> ComicSetupProblem.MARGINS
+        numbers.startAt !in START_RANGE -> ComicSetupProblem.START
+        numbers.fontSize !in FONT_RANGE -> ComicSetupProblem.FONT
+        else -> null
+    }
+
+    companion object {
+        val TRIM_RANGE = 20f..1000f
+        val BLEED_RANGE = 0f..20f
+        val START_RANGE = 0..9999
+        val FONT_RANGE = 4f..72f
+    }
+}
+
+/** A new file started as a comic: its setup and the resolution its pages are made at. */
+data class ComicStart(val setup: ComicSetup, val dpi: Float)
+
+/** What is wrong with a [ComicSetup]; the dialog names the field. */
+enum class ComicSetupProblem { TRIM, BLEED, MARGINS, START, FONT }
+
+/** Common finish sizes with print-shop bleed and margins. */
+object ComicPresets {
+    data class Preset(val key: String, val label: String, val setup: ComicSetup)
+
+    val all = listOf(
+        Preset("b5", "B5", ComicSetup(182f, 257f, 3f, ComicMargins(top = 18f, bottom = 18f, inner = 18f, outer = 14f))),
+        Preset("a4", "A4", ComicSetup(210f, 297f, 3f, ComicMargins(top = 20f, bottom = 20f, inner = 20f, outer = 15f))),
+        Preset("a5", "A5", ComicSetup(148f, 210f, 3f, ComicMargins(top = 15f, bottom = 15f, inner = 15f, outer = 12f))),
+    )
+
+    /** Resolutions offered for new comic files: colour print and monochrome print. */
+    val dpis = listOf(350, 600)
+
+    fun byKey(key: String): Preset? = all.firstOrNull { it.key == key }
+
+    /** The preset with the same finish size and bleed as [setup], if any. */
+    fun matching(setup: ComicSetup): Preset? = all.firstOrNull {
+        it.setup.trimWidth == setup.trimWidth && it.setup.trimHeight == setup.trimHeight && it.setup.bleed == setup.bleed
+    }
+}

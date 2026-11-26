@@ -70,10 +70,12 @@ internal fun PictureCreateFields(
     width: String, onWidth: (String) -> Unit,
     height: String, onHeight: (String) -> Unit,
     paperColor: Long, onPaperColor: (Long) -> Unit,
+    /** False when the size comes from elsewhere (a comic page setup). */
+    showSize: Boolean = true,
 ) {
     val presets = if (kind == DocumentKind.PIXEL) DocumentKinds.pixelPresets else DocumentKinds.canvasPresets
-    Text(tr("Size", "尺寸"), color = MutedInk, fontSize = 12.sp)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (showSize) Text(tr("Size", "尺寸"), color = MutedInk, fontSize = 12.sp)
+    if (showSize) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         presets.forEach { preset ->
             val label = when (preset.key) {
                 "a4" -> "A4"
@@ -85,7 +87,7 @@ internal fun PictureCreateFields(
         }
         StudioFilterChip(sizeKey == CUSTOM_SIZE_KEY, { onSizeKey(CUSTOM_SIZE_KEY) }, label = { Text(tr("Custom", "自定义")) })
     }
-    if (sizeKey == CUSTOM_SIZE_KEY) {
+    if (showSize && sizeKey == CUSTOM_SIZE_KEY) {
         val range = DocumentKinds.sides(kind)
         val valid = pictureSize(kind, sizeKey, width, height) != null
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

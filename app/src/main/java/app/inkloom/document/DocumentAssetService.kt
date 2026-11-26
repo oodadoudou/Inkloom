@@ -371,7 +371,7 @@ class DocumentAssetService(private val context: Context) {
     fun exportPdf(document: InkDocument, output: OutputStream) {
         val pdf = PdfDocument()
         try {
-            document.pages.forEachIndexed { index, page ->
+            document.pages.map { ComicPageNumbers.stamped(document, it) }.forEachIndexed { index, page ->
                 val outputWidth = 1200
                 val outputHeight = (outputWidth * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
                 val pdfPage = pdf.startPage(PdfDocument.PageInfo.Builder(outputWidth, outputHeight, index + 1).create())

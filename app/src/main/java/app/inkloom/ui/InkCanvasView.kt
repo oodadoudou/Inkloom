@@ -1018,6 +1018,11 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawLines(lines, 0, index, pixelGridPaint)
     }
 
+    /** Comic trim, bleed and safe-area guides, in fractions of the visible page; null for none. */
+    internal var comicGuides: app.inkloom.document.ComicPageFrames? = null
+        set(value) { if (field == value) return; field = value; invalidate() }
+    private val comicGuidePainter = ComicGuidePainter()
+
     var pagePaperColor: Int? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     var pagePaperDensity = app.inkloom.document.PaperDensity.DENSE
@@ -1851,6 +1856,8 @@ class InkCanvasView(context: Context) : View(context) {
         synchronized(renderLock) { drawPageContent(canvas) }
         drawPixelGrid(canvas)
         drawPixelGuideGrid(canvas)
+        comicGuidePainter.draw(canvas, comicGuides, width.toFloat(), height.toFloat(),
+            resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
         // Keep the last consumed request observable across extra diagnostic/test draws. A draw
         // with no pending damage must not erase evidence of the bounded frame that HWUI may have
         // already submitted between input dispatch and inspection.
