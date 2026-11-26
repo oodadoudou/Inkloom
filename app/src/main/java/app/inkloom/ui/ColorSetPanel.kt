@@ -11,6 +11,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -307,7 +309,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     if (starterPicker) StudioDialog(onDismissRequest = { starterPicker = false },
         title = { Text(tr("Inkloom color sets", "Inkloom 基础色板")) },
         text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 StarterColorSet.entries.forEach { preset ->
                     Column(Modifier.fillMaxWidth().clickable {
                         edit { preset.addTo(it, language) }; starterPicker = false
