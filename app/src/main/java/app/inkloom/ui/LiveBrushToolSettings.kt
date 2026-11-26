@@ -22,6 +22,7 @@ internal fun LiveBrushToolSettings(
     onOpenDetail: () -> Unit,
     pixelSizes: Boolean,
     onDynamics: ((String) -> Unit)? = null,
+    dynamicsAnchor: (String) -> androidx.compose.ui.Modifier = { androidx.compose.ui.Modifier },
 ) {
     val context = LocalContext.current
     val pins = pinnedBrushOptions(brush)
@@ -37,6 +38,6 @@ internal fun LiveBrushToolSettings(
         onOpenDetail = onOpenDetail, pins = pins, pixelSizes = pixelSizes,
         onPinned = { id, on -> pinStore.toggle(brush, id, on) },
         onSaveAsInitial = if (brush.format != BrushFormat.SYSTEM) ({ editor.saveAsInitial(brush) }) else null,
-        onDynamics = onDynamics,
+        onDynamics = onDynamics, dynamicsAnchor = dynamicsAnchor,
     )
 }

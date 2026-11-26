@@ -1872,6 +1872,23 @@ private fun EditorScreen(
         syncCanvasInput(prepareAssets = true)
     }
 
+    // Dynamics popup edits: the canvas draws with the edited brush at once; each finished gesture saves it.
+    fun previewBrushDynamics(live: ImportedBrush) {
+        activeBrush = live
+        syncCanvasInput()
+    }
+    fun saveBrushDynamics(saved: ImportedBrush) {
+        if (brushes.any { it.id == saved.id }) onUpdateBrush(saved) else {
+            onReplaceBrushes(brushes + saved)
+            brushMasterSettingsStore.save(BrushRoleClassifier.editorTool(saved), saved.id, brushSize, brushOpacity)
+            selectedBrushId = saved.id
+            onSettingsChange(settings.copy(persistentBrushPresetId = saved.id))
+        }
+        activeBrush = saved
+        rememberDrawingSelection()
+        syncCanvasInput(prepareAssets = true)
+    }
+
     fun borrowCurrentTipForSmudge() {
         val paint = activeBrush?.takeIf { BrushRoleClassifier.editorTool(it) == EditorTool.PEN }
             ?: availableBrushes.firstOrNull { it.id == brushUsage.lastPaintBrushId && !it.hidden }
@@ -4246,6 +4263,13 @@ private fun EditorScreen(
                         onFrameToolMode = { onSettingsChange(settings.copy(frameToolMode = it)) },
                     )
                     EditorPanel.PROPERTIES -> WorkspaceToolPropertiesPanel(
+                        brushDynamics = rememberActiveBrushDynamics(activeBrush,
+                            modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
+                            onLive = ::previewBrushDynamics, onCommit = ::saveBrushDynamics,
+                            onCommitInPlace = { source, preset ->
+                                runCatching { brushInPlaceEditor.edit(brushes, source, preset) }.onSuccess { showBrushInPlace(source, it) }
+                                    .onFailure { previewBrushDynamics(source); Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
+                            }),
                         tool = tool, brushSize = brushSize, brushOpacity = brushOpacity,
                         settings = settings, onBrushSize = ::changeCurrentBrushSize,
                         onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
@@ -4256,10 +4280,11 @@ private fun EditorScreen(
                         onCloneCommand = { canvasView?.cloneCommand(it) },
                         vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
                         brushSettings = activeBrush?.takeIf { tool in setOf(EditorTool.PEN, EditorTool.ERASER) &&
-                            it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> {
+                            it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> { popup ->
                             LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
                                 ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
-                                onOpenDetail = { studioBrush = brush }, pixelSizes = pixelSizes)
+                                onOpenDetail = { studioBrush = brush }, pixelSizes = pixelSizes,
+                                onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
                         } },
                         pixelSizes = pixelSizes,
                     )
@@ -4325,7 +4350,7 @@ private fun EditorScreen(
                 if (brush.id == activeBrush?.id) changeCurrentBrushSize(value)
                 else brushMasterSettingsStore.saveSize(studioTool, brushMasterKey(brush, studioTool), value)
             }
-            BrushStudioHost(brush, settings, studioSize, BrushStudioActions(
+            BrushStudioHost(brush, settings, studioSize, BrushStudioSaveActions(
                 onEditInPlace = { target, preset -> runCatching { brushInPlaceEditor.edit(brushes, target, preset) }
                     .onSuccess { showBrushInPlace(target, it) }
                     .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() } },

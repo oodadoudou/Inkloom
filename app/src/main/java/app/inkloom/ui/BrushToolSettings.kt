@@ -61,6 +61,7 @@ internal fun BrushToolSettings(
     onPinned: (String, Boolean) -> Unit = { _, _ -> },
     onSaveAsInitial: (() -> Unit)? = null,
     onDynamics: ((String) -> Unit)? = null,
+    dynamicsAnchor: (String) -> Modifier = { Modifier },
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     val language = LocalUiLanguage.current
@@ -79,7 +80,7 @@ internal fun BrushToolSettings(
             val preset = session?.current
             BrushSizeAndOpacity(size, opacity, onSize, onOpacity, onValueFinished, pixelSizes,
                 sizeDynamics = preset?.dynamics?.pressure?.widthEnabled, opacityDynamics = preset?.dynamics?.pressure?.depositionEnabled,
-                onDynamics = onDynamics)
+                onDynamics = onDynamics, anchor = dynamicsAnchor)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
                 val byId = draft.options.associateBy(BrushOptionDescriptor::id)
@@ -140,11 +141,12 @@ private fun BrushSizeAndOpacity(
     sizeDynamics: Boolean?,
     opacityDynamics: Boolean?,
     onDynamics: ((String) -> Unit)?,
+    anchor: (String) -> Modifier,
 ) {
     fun state(on: Boolean?) = if (on == true) DynamicsState.ON else DynamicsState.OFF
-    ToolSizeBar(size, onSize, onFinished, pixelSizes, state(sizeDynamics), onDynamics?.let { { it("size") } })
+    ToolSizeBar(size, onSize, onFinished, pixelSizes, state(sizeDynamics), onDynamics?.let { { it("size") } }, anchor("size"))
     PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onFinished,
-        { "${it.toInt()}%" }, state(opacityDynamics), onDynamics?.let { { it("opacity") } })
+        { "${it.toInt()}%" }, state(opacityDynamics), onDynamics?.let { { it("opacity") } }, modifier = anchor("opacity"))
 }
 
 /** A tool's size on the context bar's scale: square-root from 0.5 to 400 px, or whole pixels on a pixel page. */
@@ -156,12 +158,13 @@ internal fun ToolSizeBar(
     pixelSizes: Boolean,
     dynamics: DynamicsState? = null,
     onDynamics: (() -> Unit)? = null,
+    anchor: Modifier = Modifier,
 ) {
     val label = tr("Size", "大小")
     if (pixelSizes) PropertyBar(label, size.coerceIn(ContextBarPixelSizes), ContextBarPixelSizes, { onSize(kotlin.math.round(it)) },
-        onFinished, { "${kotlin.math.round(it).toInt()} px" }, dynamics, onDynamics)
+        onFinished, { "${kotlin.math.round(it).toInt()} px" }, dynamics, onDynamics, modifier = anchor)
     else PropertyBar(label, size.coerceIn(ContextBarSizes), ContextBarSizes, onSize, onFinished, ::brushSizeLabel, dynamics, onDynamics,
-        toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+        modifier = anchor, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
 }
 
 @Composable
@@ -192,3 +195,8 @@ private fun SaveAsInitialRow(onSave: () -> Unit) {
         Text(tr("Save as initial", "设为初始设置"), Modifier.padding(start = 8.dp), color = Ink, fontSize = 12.sp)
     }
 }
+
+/** The size bar with a row's dynamics hook: its button state, what it opens, and the popup's anchor. */
+@Composable
+internal fun ToolSizeBar(size: Float, onSize: (Float) -> Unit, onFinished: () -> Unit, pixelSizes: Boolean, modifier: DynamicsRowHook?) =
+    ToolSizeBar(size, onSize, onFinished, pixelSizes, modifier?.state, modifier?.open, modifier?.anchor ?: Modifier)

@@ -214,12 +214,14 @@ internal fun WorkspaceToolPropertiesPanel(
     onCloneCommand: (CloneCommand) -> Unit = {},
     vectorLayer: Boolean = false,
     /** The brush's own Tool Settings, which take the place of the plain size and opacity for a brush. */
-    brushSettings: (@Composable () -> Unit)? = null,
+    brushSettings: (@Composable (dynamics: BrushDynamicsPopupState) -> Unit)? = null,
     /** Whole-pixel sizes for a pixel-art page, as the context bar uses. */
     pixelSizes: Boolean = false,
     onSizeFinished: () -> Unit = {},
+    brushDynamics: BrushDynamicsBinding? = null,
 ) {
     val language = settings.language
+    val dynamicsPopup = rememberBrushDynamicsPopupState()
     Column(modifier.fillMaxSize().background(Paper)) {
         HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         // The brush's own header names it, so the tool's name shows only for other tools.
@@ -255,15 +257,18 @@ internal fun WorkspaceToolPropertiesPanel(
             }
             when (tool) {
                 EditorTool.PEN, EditorTool.ERASER -> {
-                    if (brushSettings != null) brushSettings() else {
-                        ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes)
+                    if (brushSettings != null) brushSettings(dynamicsPopup) else {
+                        ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes, modifier = brushDynamics.hook("size", dynamicsPopup))
                         WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",
-                            brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity)
+                            brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity, dynamics = brushDynamics.hook("opacity", dynamicsPopup))
+                        brushDynamics?.let { BrushFlowProperty(it, dynamicsPopup) }
                     }
+                    BrushDynamicsPopupHost(dynamicsPopup, brushDynamics)
                     if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings)
                 }
                 EditorTool.HIGHLIGHTER, EditorTool.SMUDGE, EditorTool.LIQUIFY -> {
-                    ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes)
+                    val dynamics = brushDynamics.takeIf { tool != EditorTool.LIQUIFY }
+                    ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes, modifier = dynamics.hook("size", dynamicsPopup))
                     if (tool == EditorTool.LIQUIFY) {
                         WorkspacePropertySlider(language.text("Force", "力度"), "${(settings.liquifyStrengthScale * 100).toInt()}%",
                             settings.liquifyStrengthScale, 0f..2f, { onSettings(settings.copy(liquifyStrengthScale = it)) })
@@ -272,7 +277,9 @@ internal fun WorkspaceToolPropertiesPanel(
                         WorkspacePropertySlider(language.text("Momentum", "惯性"), "${(settings.liquifyMomentum * 100).toInt()}%",
                             settings.liquifyMomentum, 0f..1f, { onSettings(settings.copy(liquifyMomentum = it)) })
                     } else WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",
-                        brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity)
+                        brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity, dynamics = dynamics.hook("opacity", dynamicsPopup))
+                    dynamics?.let { BrushFlowProperty(it, dynamicsPopup) }
+                    BrushDynamicsPopupHost(dynamicsPopup, dynamics)
                     if (tool == EditorTool.SMUDGE && cloneBrush) CloneStampProperties(settings, onSettings, onCloneCommand)
                 }
                 EditorTool.SELECT -> {
@@ -466,9 +473,22 @@ internal fun WorkspacePropertySwitch(label: String, checked: Boolean, modifier: 
 /** A tool setting as a [PropertyBar]; [valueLabel] is the current value as shown, and typing reads it back. */
 @Composable
 internal fun WorkspacePropertySlider(label: String, valueLabel: String, value: Float,
-                                    range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
-    PropertyBar(label, value, range, onValue, onFinished = {}, format = { valueLabel },
-        modifier = Modifier.padding(vertical = PropertyRowGap / 2))
+                                    range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit,
+                                    onFinished: () -> Unit = {}, dynamics: DynamicsRowHook? = null) {
+    PropertyBar(label, value, range, onValue, onFinished = onFinished, format = { valueLabel },
+        dynamics = dynamics?.state, onDynamics = dynamics?.open,
+        modifier = Modifier.padding(vertical = PropertyRowGap / 2).then(dynamics?.anchor ?: Modifier))
+}
+
+/** The brush's own flow, edited live like its dynamics. */
+@Composable
+private fun BrushFlowProperty(binding: BrushDynamicsBinding, popup: BrushDynamicsPopupState) {
+    if ("flow" !in binding.offered) return
+    val option = app.inkloom.brushpresetv5.BrushOptionDescriptors.option("flow")
+    val flow = option.get(binding.preset)
+    WorkspacePropertySlider(tr("Flow", "流量"), "${(flow * 100).roundToInt()}%", flow, option.valueRange,
+        { binding.onPreset(option.apply(binding.preset, it)) }, onFinished = binding.onFinished,
+        dynamics = binding.hook("flow", popup))
 }
 
 /** The ruler tool: snapping, polygon sides, finishing curves and deleting the selected ruler. */

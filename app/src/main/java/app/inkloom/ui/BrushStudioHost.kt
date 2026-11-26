@@ -12,7 +12,7 @@ import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.AppSettings
 
 /** What the Studio does with a brush; every save lands on the brush the user sees. */
-internal data class BrushStudioActions(
+internal data class BrushStudioSaveActions(
     val onEditInPlace: (ImportedBrush, BrushPresetV5) -> Unit,
     /** Null when the brush is already in its initial state. */
     val onReset: ((ImportedBrush) -> Unit)?,
@@ -25,7 +25,7 @@ internal data class BrushStudioActions(
  * so Done saves to it under its own name instead of asking for a new one.
  */
 @Composable
-internal fun BrushStudioHost(brush: ImportedBrush, settings: AppSettings, canvasSize: BrushStudioSize?, actions: BrushStudioActions, onDismiss: () -> Unit) {
+internal fun BrushStudioHost(brush: ImportedBrush, settings: AppSettings, canvasSize: BrushStudioSize?, actions: BrushStudioSaveActions, onDismiss: () -> Unit) {
     val factoryIds = remember { systemBrushCatalog().mapTo(hashSetOf(), ImportedBrush::id) }
     val owned = remember(brush.id, brush.v5PresetJson) { studioSource(brush, factoryIds) }
     BrushEditorV1Dialog(

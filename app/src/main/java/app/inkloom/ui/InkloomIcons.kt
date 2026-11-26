@@ -98,6 +98,10 @@ internal object InkloomIcons {
     val Dynamics by lazy { icon("Dynamics", "M4.5 19.5h15", "M4.5 19.5c7 0 10.5-5 15-15") }
     /** The same curve struck through: no dynamics. */
     val DynamicsOff by lazy { icon("DynamicsOff", "M4.5 19.5h15", "M4.5 19.5c7 0 10.5-5 15-15", "M4 4l16 16") }
+    /** Pressure curve presets, each the curve it applies. */
+    val CurveLinear by lazy { icon("CurveLinear", "M4.5 19.5h15", "M4.5 19.5l15-15") }
+    val CurveSoft by lazy { icon("CurveSoft", "M4.5 19.5h15", "M4.5 19.5C4.5 10 10 4.5 19.5 4.5") }
+    val CurveHard by lazy { icon("CurveHard", "M4.5 19.5h15", "M4.5 19.5c9.5 0 15-5.5 15-15") }
     val EyeOff by lazy { icon("EyeOff", "M2.5 12S6 6 12 6c1.6 0 3 .4 4.2 1", "M21.5 12S18 18 12 18c-1.6 0-3-.4-4.2-1", "M4 4l16 16") }
     val LockOpen by lazy { icon("LockOpen", "M7.5 11V8a4.5 4.5 0 0 1 8.7-1.6", "M5.5 11h13v9.5h-13Z") }
     val Save by lazy { icon("Save", "M5 4h11l3 3v13H5Z", "M8 4v5h7V4", "M8 20v-6h8v6") }
