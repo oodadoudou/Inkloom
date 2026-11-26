@@ -24,11 +24,11 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /** Which of the active vector layer's lines an operation changes. */
-internal enum class VectorLineScope { ALL, CROSSING_SELECTION, INSIDE_SELECTION }
+internal enum class VectorLineScope { ALL, CROSSING_SELECTION, INSIDE_SELECTION, PICKED }
 
 /**
  * CSP-style vector line operations on the active vector layer: choose all lines, the lines
- * crossing the selection or those entirely inside it, then delete, recolour, re-width or copy
+ * crossing the selection, those entirely inside it or those the Object tool picked, then delete, recolour, re-width or copy
  * them as SVG. Every change is one undoable step.
  */
 @Composable
@@ -36,7 +36,7 @@ internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawin
     eraseMode: VectorEraseMode, onEraseMode: (VectorEraseMode) -> Unit, onDismiss: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val context = LocalContext.current
-    var scope by remember { mutableStateOf(VectorLineScope.ALL) }
+    var scope by remember { mutableStateOf(if (view.pickedVectorLineIds().isEmpty()) VectorLineScope.ALL else VectorLineScope.PICKED) }
     var revision by remember { mutableIntStateOf(0) }
     var widthScale by remember { mutableFloatStateOf(1f) }
     val content = remember(revision) { view.vectorContent() }
@@ -45,6 +45,7 @@ internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawin
             VectorLineScope.ALL -> content?.strokes?.mapTo(linkedSetOf()) { it.id }.orEmpty()
             VectorLineScope.CROSSING_SELECTION -> view.selectedVectorIds(containedOnly = false).orEmpty()
             VectorLineScope.INSIDE_SELECTION -> view.selectedVectorIds(containedOnly = true).orEmpty()
+            VectorLineScope.PICKED -> view.pickedVectorLineIds()
         }
     }
     fun change(transform: (VectorStroke) -> VectorStroke?) {
@@ -56,7 +57,7 @@ internal fun VectorLinesDialog(view: InkCanvasView, language: UiLanguage, drawin
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (content == null) StudioNote(tr("Select a vector layer first.", "请先选择矢量图层。"))
             StudioSection(tr("Lines", "线条"))
-            StudioSegmented(listOf(tr("All", "全部"), tr("Crossing selection", "与选区相交"), tr("Inside selection", "完全在选区内")),
+            StudioSegmented(listOf(tr("All", "全部"), tr("Crossing selection", "与选区相交"), tr("Inside selection", "完全在选区内"), tr("Picked", "已选取")),
                 scope.ordinal, { scope = VectorLineScope.entries[it] })
             StudioNote(tr("${chosen.size} of ${content?.strokes?.size ?: 0} lines", "已选 ${chosen.size} / ${content?.strokes?.size ?: 0} 条线"))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

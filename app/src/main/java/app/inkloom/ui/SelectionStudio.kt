@@ -312,7 +312,7 @@ private fun SelectionReferenceToggles(referenceTarget: ReferenceTarget, onRefere
 
 /** The selection tools, in the order Clip Studio Paint and Photoshop show them. */
 private val SelectionTools = listOf(SelectionShape.MAGIC_WAND, SelectionShape.FREEFORM, SelectionShape.POLYLINE, SelectionShape.RECTANGLE,
-    SelectionShape.ELLIPSE, SelectionShape.BRUSH, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)
+    SelectionShape.ELLIPSE, SelectionShape.BRUSH, SelectionShape.SMART_BORDER, SelectionShape.SHRINK, SelectionShape.OBJECT)
 
 private fun SelectionShape.icon(): ImageVector = when (this) {
     SelectionShape.MAGIC_WAND -> InkloomIcons.MagicWand
@@ -323,6 +323,7 @@ private fun SelectionShape.icon(): ImageVector = when (this) {
     SelectionShape.SMART_BORDER -> InkloomIcons.SelectArea
     SelectionShape.POLYLINE -> InkloomIcons.PolylineSelect
     SelectionShape.SHRINK -> InkloomIcons.ShrinkSelect
+    SelectionShape.OBJECT -> InkloomIcons.ObjectPick
 }
 
 /** Named as a selection tool, so the bar's magic wand differs from the rail's. */
@@ -336,6 +337,7 @@ private fun selectionToolDescription(shape: SelectionShape): String = when (shap
     SelectionShape.SMART_BORDER -> tr("Smart border selection", "智能边界选区")
     SelectionShape.POLYLINE -> tr("Polyline selection", "折线选区")
     SelectionShape.SHRINK -> tr("Shrink selection", "收缩选区")
+    SelectionShape.OBJECT -> tr("Object tool", "对象工具")
 }
 
 @Composable

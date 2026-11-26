@@ -48,6 +48,8 @@ internal object InkloomIcons {
     // Selection, transform, objects.
     val Lasso by lazy { icon("Lasso", "M12 5c4.4 0 8 2 8 4.5S16.4 14 12 14s-8-2-8-4.5S7.6 5 12 5Z", "M7.2 13.2c-1.2 1.8-.4 3.8 1.8 3.8s2.2 2 1 3.5") }
     val PolylineSelect by lazy { icon("PolylineSelect", "M4.5 18.5 7 5.5l9 3.5 3.5 10Z", "M4.5 18.5h.01", "M7 5.5h.01", "M16 9h.01", "M19.5 19h.01") }
+    val ObjectPick by lazy { icon("ObjectPick", "M5 3.5 18.5 10l-5.8 1.8L10 17.5Z", "M12.7 11.8 18 17") }
+    val Magnet by lazy { icon("Magnet", "M5 4.5v7a7 7 0 0 0 14 0v-7", "M10 4.5v7a2 2 0 0 0 4 0v-7", "M5 8.5h5", "M14 8.5h5") }
     val ShrinkSelect by lazy { icon("ShrinkSelect", "M4 8V4h4", "M16 4h4v4", "M20 16v4h-4", "M8 20H4v-4", "M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z") }
     val MagicWand by lazy { icon("MagicWand", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M11 7l1.2 1.2") }
     val Move by lazy { icon("Move", "M12 3v18", "M3 12h18", "M9.5 5.5 12 3l2.5 2.5", "M9.5 18.5 12 21l2.5-2.5", "M5.5 9.5 3 12l2.5 2.5", "M18.5 9.5 21 12l-2.5 2.5") }

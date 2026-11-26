@@ -73,6 +73,7 @@ import app.inkloom.settings.KeyInputDiagnostic
 import app.inkloom.settings.MotionInputDiagnostic
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.vectorEraseMode
+import app.inkloom.settings.vectorMagnetOptions
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -606,6 +607,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.setDocumentLayers(page.layers)
                 view.setVectorLayers(page.layers.mapNotNull { layer -> layer.vector?.let { layer.id to it } }.toMap(), page.crop)
                 view.vectorEraseMode = settings.vectorEraseMode
+                view.vectorMagnet = settings.vectorMagnetOptions
+                view.fillVectorCenterLines = settings.fillVectorCenterLines
                 bindCanvasRulers(view, page, activeLayerId, settings) { layerId, rulers -> onSetLayerRulers(documentId, page.id, layerId, rulers) }
                 view.setProtectedLayerIds(lockedLayerIds)
                 view.setColorManagement(page.colorManagement)

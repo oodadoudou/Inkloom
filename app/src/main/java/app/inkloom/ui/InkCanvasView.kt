@@ -2072,6 +2072,10 @@ class InkCanvasView(context: Context) : View(context) {
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
         drawFillPreview(canvas)
         vectorCorrection?.draw(canvas, width, height, 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
+        if (tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
+            vectorLinePicker.draw(canvas, activeLayerId, vectorContent(), vectorFrame(surface), width, height,
+                resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
+        }
         drawGapMarks(canvas)
         drawGradientPreview(canvas)
         drawGradientHandles(canvas)
@@ -3171,6 +3175,12 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.SELECT) {
+                    if (selectionShape == SelectionShape.OBJECT) {
+                        pickVectorLine(normalizedX, normalizedY, adding = event.metaState and KeyEvent.META_SHIFT_ON != 0)
+                        activeTool = null
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        return true
+                    }
                     if (selectionShape == SelectionShape.MAGIC_WAND || selectionShape == SelectionShape.SMART_BORDER) {
                         beginAutomaticSelection(normalizedX, normalizedY, event.getX(pointerIndex))
                         return true
@@ -4817,7 +4827,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun selectionPolygon(): List<StrokePoint> = when (selectionShape) {
-        SelectionShape.SMART_BORDER, SelectionShape.MAGIC_WAND -> emptyList()
+        SelectionShape.SMART_BORDER, SelectionShape.MAGIC_WAND, SelectionShape.OBJECT -> emptyList()
         SelectionShape.FREEFORM -> lassoPoints
         SelectionShape.RECTANGLE -> if (lassoPoints.size >= 2) LassoGeometry.rectangle(lassoPoints.first(), lassoPoints.last()) else emptyList()
         SelectionShape.ELLIPSE -> if (lassoPoints.size >= 2) LassoGeometry.ellipse(lassoPoints.first(), lassoPoints.last()) else emptyList()
@@ -4946,7 +4956,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishAutomaticSelection(false)
         val sampleWidth = width.coerceIn(1, 1024)
         val sampleHeight = (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
-        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight)
+        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = false)
         return try {
             val exactMask = SparseAlphaMask.fromColorRange(
                 source, targetColor, tolerance, includeAlpha, pageModelWidth, pageModelHeight,
@@ -5195,7 +5205,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
-        excludeLayerIds: Set<String> = emptySet()): Bitmap {
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
         val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
@@ -5219,6 +5229,11 @@ class InkCanvasView(context: Context) : View(context) {
         // back to the other visible layers when nothing else is left.
         val referenced = if (excludeLayerIds.isEmpty()) chosen else
             (chosen - excludeLayerIds).ifEmpty { visibleNonDraft - excludeLayerIds }
+        // Referring to vector centre lines: vector layers take part as their centre lines only.
+        val centreLineLayers = if (centerLines) referenced.mapNotNull { id ->
+            vectorContent(id)?.takeIf { boundDocumentLayers?.firstOrNull { it.id == id }?.let { layer ->
+                app.inkloom.document.LayerHierarchy.effectiveVisible(boundDocumentLayers.orEmpty(), layer) } == true }?.let { id to it }
+        }.toMap() else emptyMap()
         val temporary = linkedMapOf<String, LayerElementBitmaps>()
         val previousOverrides = referenceElementOverrides
         try {
@@ -5237,8 +5252,11 @@ class InkCanvasView(context: Context) : View(context) {
             }
             val includeBackground = includePaper && if (pageHasImportedBackground)
                 !excludeImportedBackgroundFromReference else !excludePaperFromReference
-            drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced,
+            drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLineLayers.keys,
                 includePageBackground = includeBackground)
+            if (centreLineLayers.isNotEmpty()) VectorCenterLineReference.draw(bitmap, app.inkloom.document.VectorCenterLines.mask(
+                centreLineLayers.values.toList(), app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop),
+                fillCloseGapPixels * pageWidth / pageModelWidth.coerceAtLeast(1f)))
             return bitmap
         } catch (failure: Throwable) {
             bitmap.recycle()
@@ -6519,6 +6537,9 @@ class InkCanvasView(context: Context) : View(context) {
         val eraserRadius: Float,
         val transforms: List<PaintSampleTransform>,
         val frame: app.inkloom.document.VectorFrame,
+        /** Vector magnet reach in frame pixels; 0 when the magnet is off. */
+        val magnetReach: Float = 0f,
+        val magnetWholeLine: Boolean = false,
     )
 
     /** Rulers covering the active layer (visible-page fractions), for drawing and snapping. */
@@ -6737,6 +6758,10 @@ class InkCanvasView(context: Context) : View(context) {
     private var vectorPageCrop = app.inkloom.document.PageCrop()
     private var activeVectorGesture: VectorGesture? = null
     var vectorEraseMode = app.inkloom.document.VectorEraseMode.TOUCHED_AREA
+    var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
+    /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
+    var fillVectorCenterLines = false
+    internal val vectorLinePicker = VectorLinePicker()
 
     /** Vector layers' lines as the document holds them, with the page crop this view shows. */
     fun setVectorLayers(layers: Map<String, app.inkloom.document.VectorLayerContent>, crop: app.inkloom.document.PageCrop) {
@@ -6768,8 +6793,14 @@ class InkCanvasView(context: Context) : View(context) {
         val recorder = app.inkloom.engine.v5.raster.RecordingPaintOp(DryInkPaintOp(surface, definition, null, transforms))
         return V5PaintConfiguration(recorder, definition.diameterPixels * .5f + 2f, if (pen == null) "vector-eraser" else "vector-pen",
             program?.strokeShaping?.smoothing?.coerceIn(0f, 1f) ?: 0f,
-            vector = VectorGesture(activeLayerId, recorder, pen, definition.diameterPixels * .5f, transforms, frame))
+            vector = VectorGesture(activeLayerId, recorder, pen, definition.diameterPixels * .5f, transforms, frame,
+                if (pen != null && vectorMagnet.enabled) screenSlop(app.inkloom.document.VectorMagnet.reachDp(vectorMagnet.strength), surface) else 0f,
+                vectorMagnet.wholeLine))
     }
+
+    /** [dp] on screen in a surface's pixels at the current zoom. */
+    private fun screenSlop(dp: Float, surface: PixelTileSurface) = dp * resources.displayMetrics.density /
+        viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
 
     /** Adds the drawn line, or applies the vector eraser, as one undoable step with its pixels. */
     private fun recordVectorStroke(layerId: String, surface: PixelTileSurface, record: app.inkloom.engine.v5.surface.PixelTileTransactionRecord,
@@ -6778,12 +6809,20 @@ class InkCanvasView(context: Context) : View(context) {
         val frame = gesture.frame
         val samples = gesture.recorder.samples()
         var region = PixelRect(dirty.left, dirty.top, dirty.right, dirty.bottom)
+        var magnetized = false
         val after = if (gesture.pen != null) {
-            before.copy(strokes = before.strokes + gesture.transforms.map { transform ->
+            val drawn = gesture.transforms.map { transform ->
                 gesture.pen.copy(id = java.util.UUID.randomUUID().toString(), points = samples.flatMap { sample ->
                     transform.apply(sample).let { listOf(frame.pageX(it.point.x), frame.pageY(it.point.y), it.pressure) }
                 })
-            })
+            }
+            // The vector magnet pulls the new lines' ends onto the lines already there.
+            val snapped = drawn.map { app.inkloom.document.VectorMagnet.snap(it, before, frame, gesture.magnetReach, gesture.magnetWholeLine) }
+            snapped.filterIndexed { index, stroke -> stroke !== drawn[index] }.forEach { moved ->
+                magnetized = true
+                app.inkloom.document.VectorGeometry.bounds(moved, frame)?.let { region = region.union(PixelRect(it[0], it[1], it[2], it[3])) }
+            }
+            before.copy(strokes = before.strokes + snapped)
         } else gesture.transforms.fold(before) { content, transform ->
             app.inkloom.document.VectorGeometry.erase(content, samples.flatMap { sample -> transform.apply(sample).point.let { listOf(it.x, it.y) } },
                 gesture.eraserRadius, vectorEraseMode, frame)
@@ -6793,7 +6832,7 @@ class InkCanvasView(context: Context) : View(context) {
             app.inkloom.document.VectorGeometry.bounds(changed, frame)?.let { region = region.union(PixelRect(it[0], it[1], it[2], it[3])) }
         }
         // Symmetric copies and erasing are re-rendered so the pixels are exactly the lines.
-        val fixup = if (gesture.pen == null || gesture.transforms.size > 1)
+        val fixup = if (gesture.pen == null || gesture.transforms.size > 1 || magnetized)
             app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region) else null
         val bounds = Rect(region.left, region.top, region.right, region.bottom)
         fun publish(content: app.inkloom.document.VectorLayerContent) {
@@ -6884,6 +6923,42 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private var vectorCorrection: VectorCorrectionContact? = null
+
+    /** CSP's Object tool: picks the vector line under a tap on the active vector layer (fractions of the page view). */
+    private fun pickVectorLine(x: Float, y: Float, adding: Boolean) {
+        val content = vectorContent()
+        val surface = rasterTileSurfaceFor(activeLayerId)
+        if (content == null || surface == null) {
+            onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "对象工具用于矢量图层" else "Object picks lines on vector layers.")
+            return
+        }
+        val frame = vectorFrame(surface)
+        vectorLinePicker.pick(activeLayerId, content, frame, x * frame.width, y * frame.height, screenSlop(VECTOR_CORRECTION_SLOP_DP * .6f, surface), adding)
+        invalidate()
+    }
+
+    /** The lines the Object tool picked on the active layer. */
+    internal fun pickedVectorLineIds(): Set<String> = vectorLinePicker.current(activeLayerId, vectorContent())
+
+    /** The current pen as a vector line style, as a new vector line would get it. */
+    internal fun currentVectorPenStyle(): app.inkloom.document.VectorPenStyle {
+        val program = compiledBrushProgramV5
+        return app.inkloom.document.VectorPenStyle((inkOpacity * (program?.deposition?.flow ?: 1f)).coerceIn(0f, 1f),
+            if (program?.pressure?.widthEnabled == true) program.pressure.widthMinimum.coerceIn(0f, 1f) else 1f, 1f)
+    }
+
+    /** A vector line's page-unit width for a brush size, and back. */
+    internal fun vectorDiameterForBrushSize(size: Float) = size * pageModelWidth.coerceAtLeast(1f) / REFERENCE_WIDTH
+    internal fun brushSizeForVectorDiameter(diameter: Float) = diameter * REFERENCE_WIDTH / pageModelWidth.coerceAtLeast(1f)
+
+    /** A raster layer's published pixels, to trace at most [maximumDimension] wide or high, with the vector frame they map to. */
+    internal fun vectorTraceSource(layerId: String, maximumDimension: Int): VectorTraceSource? {
+        val surface = rasterTileSurfaceFor(layerId)?.takeIf { vectorContent(layerId) == null } ?: return null
+        v5StrokeController.awaitIdle()
+        val scale = minOf(1f, maximumDimension / maxOf(surface.logicalWidth, surface.logicalHeight).toFloat())
+        val w = (surface.logicalWidth * scale).toInt().coerceAtLeast(1); val h = (surface.logicalHeight * scale).toInt().coerceAtLeast(1)
+        return VectorTraceSource(surface.snapshot(), app.inkloom.document.VectorFrame(w, h, w / pageModelWidth.coerceAtLeast(1f), vectorPageCrop))
+    }
 
     /** Starts a Correct line contact on the active vector layer; false when it is not one. */
     private fun beginVectorCorrection(x: Float, y: Float, pressure: Float): Boolean {

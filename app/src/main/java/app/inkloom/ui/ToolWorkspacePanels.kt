@@ -142,6 +142,7 @@ private fun selectionShapeLabel(shape: SelectionShape, settings: AppSettings): S
     SelectionShape.MAGIC_WAND -> settings.language.text("Magic wand", "魔棒")
     SelectionShape.POLYLINE -> settings.language.text("Polyline", "折线")
     SelectionShape.SHRINK -> settings.language.text("Shrink selection", "收缩选区")
+    SelectionShape.OBJECT -> settings.language.text("Object", "对象")
 }
 
 private fun fillSubtoolLabel(subtool: FillSubTool, settings: AppSettings): String = when (subtool) {
@@ -214,6 +215,7 @@ internal fun WorkspaceToolPropertiesPanel(
     onFrameAction: (FrameAction) -> Unit = {},
     cloneBrush: Boolean = false,
     onCloneCommand: (CloneCommand) -> Unit = {},
+    vectorLayer: Boolean = false,
 ) {
     val language = settings.language
     var organizerOpen by remember { mutableStateOf(false) }
@@ -246,6 +248,9 @@ internal fun WorkspaceToolPropertiesPanel(
             if (tool in setOf(EditorTool.FILL, EditorTool.SELECT)) WorkspacePropertySwitch(language.text("Exclude text", "排除文字"), settings.excludeTextFromReference) {
                 onSettings(settings.copy(excludeTextFromReference = it))
             }
+            if (tool in setOf(EditorTool.FILL, EditorTool.SELECT)) WorkspacePropertySwitch(language.text("Vector center line", "矢量中心线"), settings.fillVectorCenterLines) {
+                onSettings(settings.copy(fillVectorCenterLines = it))
+            }
             when (tool) {
                 EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER, EditorTool.SMUDGE, EditorTool.LIQUIFY -> {
                     WorkspacePropertySlider(language.text("Size", "大小"), "${brushSize.toInt()} px",
@@ -260,6 +265,7 @@ internal fun WorkspaceToolPropertiesPanel(
                     } else WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",
                         brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity)
                     if (tool == EditorTool.SMUDGE && cloneBrush) CloneStampProperties(settings, onSettings, onCloneCommand)
+                    if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings)
                 }
                 EditorTool.SELECT -> {
                     if (settings.selectionShape == SelectionShape.BRUSH) WorkspacePropertySlider(
@@ -440,7 +446,7 @@ private fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSe
 }
 
 @Composable
-private fun WorkspacePropertySwitch(label: String, checked: Boolean, modifier: Modifier = Modifier,
+internal fun WorkspacePropertySwitch(label: String, checked: Boolean, modifier: Modifier = Modifier,
                                     onCheckedChange: (Boolean) -> Unit) {
     // The whole row, including its label, is one switch target for touch and accessibility.
     Row(modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),

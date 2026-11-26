@@ -1523,6 +1523,7 @@ private fun EditorScreen(
     // Fill, gradient and tone layers: the settings being created (no layer ID) or edited.
     var generatedLayerEditor by remember(document.id, selectedPage.id) { mutableStateOf<Pair<app.inkloom.document.LayerGenerator, String?>?>(null) }
     var vectorLinesOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
+    val vectorConversion = rememberVectorLayerConversion(settings.language)
     var rulerDialog by remember(document.id, selectedPage.id) { mutableStateOf<Pair<LayerRulerAction, String>?>(null) }
     var frameAction by remember(document.id, selectedPage.id) { mutableStateOf<FrameAction?>(null) }
     var figureEditor by remember(document.id, selectedPage.id) { mutableStateOf<Pair<app.inkloom.document.DrawingFigure, String?>?>(null) }
@@ -3901,6 +3902,10 @@ private fun EditorScreen(
                         }
                     }
                 }
+                // The Object tool's bar for the vector lines it picked.
+                canvasView?.takeIf { tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT }?.let { view ->
+                    VectorLinePickBar(view, brushColor, Modifier.align(Alignment.BottomCenter).padding(bottom = ContextBarPlacement.MARGIN_DP.dp).zIndex(4f))
+                }
                 // The current tool's options, where a size and an opacity apply; the fill tool keeps its own launcher.
                 if (settings.contextBar && settings.showToolOptions && settings.showToolbar && tool in ContextBarTools) {
                     BoxWithConstraints(Modifier.matchParentSize()) {
@@ -3931,6 +3936,8 @@ private fun EditorScreen(
                         sizeAndOpacity = tool in ContextBarSizedTools,
                         pixelSizes = document?.kind == app.inkloom.document.DocumentKind.PIXEL && tool != EditorTool.SMUDGE,
                         extra = {
+                            if (tool == EditorTool.PEN && selectedPage.layers.any { it.id == activeLayerId && it.vector != null })
+                                VectorMagnetToggle(settings, onSettingsChange)
                             if (tool == EditorTool.GRADIENT) Box {
                                 var gradientOpen by remember { mutableStateOf(false) }
                                 ProcreateTopButton(InkloomIcons.Properties, tr("Gradient controls", "渐变参数"), selected = gradientOpen, onClick = { gradientOpen = true })
@@ -4105,6 +4112,10 @@ private fun EditorScreen(
                     selectLayerTarget(layerId)
                     rasterFilterInitialKind = app.inkloom.settings.RasterFilterPreset.CONVERT_LAYER_KIND; rasterFilterDialogOpen = true
                 },
+                onConvertToVector = { layerId -> canvasView?.let { view ->
+                    val shown = selectedPage.layers.firstOrNull { it.id == layerId }?.visible == true
+                    vectorConversion.convert(view, layerId) { if (shown) onToggleLayerVisibility(document.id, selectedPage.id, layerId) }
+                } },
                 onRasterize = { layerId ->
                     val view = canvasView
                     val page = currentAppearancePage
@@ -4227,6 +4238,7 @@ private fun EditorScreen(
                         onFrameAction = { frameAction = it },
                         cloneBrush = app.inkloom.importer.BrushRoleClassifier.isClone(activeBrush),
                         onCloneCommand = { canvasView?.cloneCommand(it) },
+                        vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
                     )
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                         NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)

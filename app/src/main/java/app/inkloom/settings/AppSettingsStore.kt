@@ -60,6 +60,14 @@ data class AppSettings(
     val vectorEraseWholeLine: Boolean = false,
     /** CSP's vector eraser: cut lines back to their crossings; wins over [vectorEraseWholeLine]. */
     val vectorEraseUpToIntersection: Boolean = false,
+    /** CSP's vector magnet: new vector lines snap their ends onto nearby lines. */
+    val vectorMagnet: Boolean = false,
+    /** Vector magnet reach, 0 to 1. */
+    val vectorMagnetStrength: Float = .5f,
+    /** Vector magnet pulls the whole line onto lines it runs along, not only its ends. */
+    val vectorMagnetWholeLine: Boolean = false,
+    /** Fill and automatic selection see vector layers as their centre lines. */
+    val fillVectorCenterLines: Boolean = false,
     val layerShowDetails: Boolean = true,
     val layerShowProperties: Boolean = true,
     val layerShowCommands: Boolean = true,
@@ -246,7 +254,9 @@ enum class SelectionShape {
     /** Corners placed by taps, joined by straight edges. */
     POLYLINE,
     /** A loose lasso that closes onto the drawn content inside it. */
-    SHRINK;
+    SHRINK,
+    /** CSP's Object tool: a tap picks one vector line of the vector layer being edited. */
+    OBJECT;
 
     /** Dragging traces a path, rather than spanning two corners or picking a point. */
     val tracesPath: Boolean get() = this == FREEFORM || this == BRUSH || this == SHRINK
@@ -319,6 +329,10 @@ class AppSettingsStore(context: Context) {
             layerShowThumbnails = preferences.getBoolean("layerShowThumbnails", true),
             vectorEraseWholeLine = preferences.getBoolean("vectorEraseWholeLine", false),
             vectorEraseUpToIntersection = preferences.getBoolean("vectorEraseUpToIntersection", false),
+            vectorMagnet = preferences.getBoolean("vectorMagnet", false),
+            vectorMagnetStrength = preferences.getFloat("vectorMagnetStrength", .5f).coerceIn(0f, 1f),
+            vectorMagnetWholeLine = preferences.getBoolean("vectorMagnetWholeLine", false),
+            fillVectorCenterLines = preferences.getBoolean("fillVectorCenterLines", false),
             layerShowDetails = preferences.getBoolean("layerShowDetails", true),
             layerShowProperties = preferences.getBoolean("layerShowProperties", true),
             layerShowCommands = preferences.getBoolean("layerShowCommands", true),
@@ -511,6 +525,10 @@ class AppSettingsStore(context: Context) {
             .putBoolean("layerShowThumbnails", persisted.layerShowThumbnails)
             .putBoolean("vectorEraseWholeLine", persisted.vectorEraseWholeLine)
             .putBoolean("vectorEraseUpToIntersection", persisted.vectorEraseUpToIntersection)
+            .putBoolean("vectorMagnet", persisted.vectorMagnet)
+            .putFloat("vectorMagnetStrength", persisted.vectorMagnetStrength.coerceIn(0f, 1f))
+            .putBoolean("vectorMagnetWholeLine", persisted.vectorMagnetWholeLine)
+            .putBoolean("fillVectorCenterLines", persisted.fillVectorCenterLines)
             .putBoolean("layerShowDetails", persisted.layerShowDetails)
             .putBoolean("layerShowProperties", persisted.layerShowProperties)
             .putBoolean("layerShowCommands", persisted.layerShowCommands)
