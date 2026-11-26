@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -121,7 +122,16 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
     val w = width.toIntOrNull(); val h = height.toIntOrNull()
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Pixel art exports at whole multiples of its size, so every pixel stays a square.
+            if (page.pixelArt) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val baseWidth = PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1)
+                val baseHeight = PageCropTransform.visibleHeight(page).toInt().coerceAtLeast(1)
+                PixelExportScales.filter { maxOf(baseWidth, baseHeight) * it <= 8192 }.forEach { scale ->
+                    StudioFilterChip(w == baseWidth * scale, { width = (baseWidth * scale).toString(); height = (baseHeight * scale).toString() },
+                        label = { Text("${scale}×") })
+                }
+                Text("${w ?: 0} × ${h ?: 0} px", color = app.inkloom.ui.theme.MutedInk, fontSize = 12.sp)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StudioOutlinedTextField(width, { width = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text(tr("Width (px)", "宽度（px）")) })
                 StudioOutlinedTextField(height, { height = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), label = { Text(tr("Height (px)", "高度（px）")) })
             }
@@ -143,3 +153,6 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
         onClick = { if (w != null && h != null) onExport(PageRasterExportOptions(w, h, background, format, includeDraftLayers = drafts && format != RasterFileFormat.LAYERED_PNG)) }) { Text(if (sharing) tr("Share", "分享") else tr("Export", "导出")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
+
+/** The scales a pixel-art page exports at. */
+internal val PixelExportScales = listOf(1, 2, 4, 8, 16)

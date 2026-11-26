@@ -466,10 +466,12 @@ class DocumentAssetService(private val context: Context) {
 
     internal fun <T> withPageLinearRows(page: InkPage,width:Int,height:Int,background:Boolean,block: ((Int)->FloatArray)->T):T {
         require(width in 1..8192 && height in 1..8192)
-        val projection=renderPageCompositeSurface(page,width,height)
+        // Pixel art composites at its own size and is enlarged as hard square pixels.
+        val native=if(page.pixelArt) PagePngExportSize.from(page) else null
+        val projection=if(native!=null) renderPageCompositeSurface(page,native.width,native.height) else renderPageCompositeSurface(page,width,height)
         val bg=if(background) PageBackgroundStripRenderer(page,width,height) else null
         var strip:Bitmap?=null; var top=-1; var buffer:java.nio.ByteBuffer?=null
-        PixelTileCanvasRenderer().use { renderer ->
+        PixelTileCanvasRenderer().apply { nearestNeighbor=page.pixelArt }.use { renderer ->
             try { return block { y ->
                 require(y in 0 until height)
                 if(strip==null || y<top || y>=top+requireNotNull(strip).height) {
