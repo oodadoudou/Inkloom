@@ -115,4 +115,30 @@ class AsepriteReaderTest {
         AsepriteWriter.write(tall, 2, 2, listOf("Ink"), listOf(AsepriteWriter.Frame(100, listOf(IntArray(4).also { it[0] = red }))), pixelAspect = .5f)
         assertEquals(.5f, AsepriteReader.read(tall.toByteArray()).pixelAspect)
     }
+
+    private fun deflate(bytes: ByteArray): ByteArray {
+        val d = java.util.zip.Deflater(); d.setInput(bytes); d.finish()
+        val out = ByteArray(bytes.size + 64); val n = d.deflate(out); d.end(); return out.copyOf(n)
+    }
+
+    private fun rgba(vararg argb: Int) = ByteArray(argb.size * 4).also { bytes ->
+        argb.forEachIndexed { i, p -> bytes[i * 4] = (p ushr 16).toByte(); bytes[i * 4 + 1] = (p ushr 8).toByte(); bytes[i * 4 + 2] = p.toByte(); bytes[i * 4 + 3] = (p ushr 24).toByte() }
+    }
+
+    @Test fun tilemapLayersOpenAsTheirTiles() {
+        // A tileset of 2 × 2 tiles: tile 0 empty, tile 1 red on its left column.
+        val tiles = deflate(rgba(0, 0, 0, 0, red, 0, red, 0))
+        val tileset = chunk(0x2023, le(4 + 4 + 4 + 2 + 2 + 2 + 14) { putInt(0); putInt(2); putInt(2); putShort(2); putShort(2); putShort(1) } +
+            name("Tiles") + le(4) { putInt(tiles.size) } + tiles)
+        val layerChunk = chunk(0x2004, le(16) { putShort(1); putShort(2); putShort(0); putShort(0); putShort(0); putShort(0); put(255.toByte()) } +
+            name("Map") + le(4) { putInt(0) })
+        // Two tiles across: tile 1, then tile 1 flipped left-right.
+        val ids = deflate(le(8) { putInt(1); putInt(1 or 0x20000000) })
+        val celChunk = chunk(0x2005, le(16 + 2 + 2 + 2 + 4 * 4 + 10) {
+            putShort(0); putShort(0); putShort(0); put(255.toByte()); putShort(3); putShort(0); position(16)
+            putShort(2); putShort(1); putShort(32); putInt(0x1fffffff); putInt(0x20000000); putInt(0x40000000); putInt(0x80000000.toInt())
+        } + ids)
+        val read = AsepriteReader.read(file(4, 2, listOf(100 to listOf(tileset, layerChunk, celChunk))))
+        assertArrayEquals(intArrayOf(red, 0, 0, red, red, 0, 0, red), read.frames[0].cels.getValue(0))
+    }
 }

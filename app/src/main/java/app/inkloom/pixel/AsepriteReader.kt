@@ -7,13 +7,18 @@ import java.util.zip.Inflater
 /**
  * Reads Aseprite files (.aseprite / .ase), ported from 像素 and written from the published file
  * format: RGBA, greyscale and indexed colour; layers and groups; frames with their times; linked
- * cels; tags. Tilemap cels are skipped.
+ * cels; tags; tilemap layers, drawn from their tilesets.
  */
 object AsepriteReader {
     class FormatError(message: String) : IllegalArgumentException(message)
 
     /** A layer in file order (bottom first); [level] nests it under the nearest group one level up. */
-    data class Layer(val name: String, val visible: Boolean, val opacity: Int, val blend: Int, val group: Boolean, val level: Int, val background: Boolean)
+    data class Layer(val name: String, val visible: Boolean, val opacity: Int, val blend: Int, val group: Boolean, val level: Int, val background: Boolean,
+                     /** For a tilemap layer, the tileset its cels draw from. */
+                     val tileset: Int = -1)
+
+    /** A tileset: [count] tiles of [width] × [height], straight ARGB each. */
+    private class Tiles(val width: Int, val height: Int, val tiles: List<IntArray>)
 
     /** One frame: its time and, per layer index, a whole-canvas ARGB cel (non-premultiplied). */
     class Frame(val durationMs: Int, val cels: Map<Int, IntArray>)
@@ -72,6 +77,7 @@ object AsepriteReader {
         b.position(128)
         val layers = ArrayList<Layer>()
         val palette = IntArray(256)
+        val tilesets = HashMap<Int, Tiles>()
         val durations = ArrayList<Int>()
         val tags = ArrayList<Tag>()
         val cels = HashMap<Long, Cel>()
@@ -93,7 +99,9 @@ object AsepriteReader {
                     0x2004 -> {
                         val flags = u16(b); val kind = u16(b); val level = u16(b); u16(b); u16(b)
                         val blend = u16(b); val opacity = u8(b); b.position(b.position() + 3)
-                        layers += Layer(string(b), flags and 1 != 0, if (headerFlags and 1 != 0) opacity else 255, blend, kind == 1, level, flags and 8 != 0)
+                        val name = string(b)
+                        val tileset = if (kind == 2) b.int else -1
+                        layers += Layer(name, flags and 1 != 0, if (headerFlags and 1 != 0) opacity else 255, blend, kind == 1, level, flags and 8 != 0, tileset)
                     }
                     0x2005 -> {
                         val layer = u16(b); val x = b.short.toInt(); val y = b.short.toInt(); val opacity = u8(b)
@@ -109,9 +117,53 @@ object AsepriteReader {
                                 Cel(x, y, w, h, pixels(data, w * h, depth, palette, if (background) -1 else transparent, opacity), -1)
                             }
                             1 -> Cel(0, 0, 0, 0, null, u16(b))
+                            // A tilemap cel: tile numbers (with flip bits) drawn from the layer's tileset.
+                            3 -> {
+                                val columns = u16(b); val rows = u16(b); val bits = u16(b)
+                                val idMask = b.int; val xMask = b.int; val yMask = b.int; val dMask = b.int; b.position(b.position() + 10)
+                                val set = tilesets[layers.getOrNull(layer)?.tileset ?: -1]
+                                if (set == null || bits != 32) null else {
+                                    val w = columns * set.width; val h = rows * set.height
+                                    budget += w.toLong() * h
+                                    if (budget > MAX_PIXELS) throw FormatError("Too many pixels")
+                                    val data = inflate(bytes, b.position(), start + size - b.position(), columns * rows * 4)
+                                    val out = IntArray(w * h)
+                                    for (t in 0 until columns * rows) {
+                                        val value = (data[t * 4].toInt() and 255) or ((data[t * 4 + 1].toInt() and 255) shl 8) or
+                                            ((data[t * 4 + 2].toInt() and 255) shl 16) or ((data[t * 4 + 3].toInt() and 255) shl 24)
+                                        val tile = set.tiles.getOrNull(value and idMask) ?: continue
+                                        val fx = value and xMask != 0; val fy = value and yMask != 0; val fd = value and dMask != 0
+                                        val left = (t % columns) * set.width; val top = (t / columns) * set.height
+                                        for (ty in 0 until set.height) for (tx in 0 until set.width) {
+                                            var sx = tx; var sy = ty
+                                            if (fd) { val swap = sx; sx = sy; sy = swap }
+                                            if (fx) sx = set.width - 1 - sx
+                                            if (fy) sy = set.height - 1 - sy
+                                            if (sx in 0 until set.width && sy in 0 until set.height) out[(top + ty) * w + left + tx] = tile[sy * set.width + sx]
+                                        }
+                                    }
+                                    Cel(x, y, w, h, out, -1)
+                                }
+                            }
                             else -> null
                         }
                         if (cel != null) cels[key(layer, f)] = cel
+                    }
+                    // A tileset with its tiles stored in the file (tile 0 is the empty tile).
+                    0x2023 -> {
+                        val id = b.int; val flags = b.int; val count = b.int
+                        val tw = u16(b); val th = u16(b); b.short; b.position(b.position() + 14)
+                        string(b)
+                        if (flags and 1 != 0) { b.int; b.int }
+                        if (flags and 2 != 0 && tw in 1..1024 && th in 1..1024 && count in 0..65535) {
+                            val length = b.int
+                            val bpp = depth / 8
+                            budget += tw.toLong() * th * count
+                            if (budget > MAX_PIXELS) throw FormatError("Too many pixels")
+                            val raw = inflate(bytes, b.position(), length, tw * th * count * bpp)
+                            val all = pixels(raw, tw * th * count, depth, palette, transparent, 255)
+                            tilesets[id] = Tiles(tw, th, List(count) { i -> all.copyOfRange(i * tw * th, (i + 1) * tw * th) })
+                        }
                     }
                     0x2019 -> {
                         b.int; val first = b.int; val last = b.int; b.position(b.position() + 8)
