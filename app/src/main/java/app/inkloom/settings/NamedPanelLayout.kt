@@ -79,6 +79,10 @@ data class PanelWorkspaceBackup(
         namedLayouts = NamedPanelLayouts(namedLayouts.entries.map { it.copy(layout = EditorPanelLayouts.withAllPanels(it.layout)) }),
         orientationLayouts = orientationLayouts.mapValues { (_, saved) -> saved.copy(layout = EditorPanelLayouts.withAllPanels(saved.layout)) })
 
+    /** The current and per-orientation layouts with untouched old defaults upgraded; named layouts are the user's and stay. */
+    fun withUpgradedDefaults(): PanelWorkspaceBackup = copy(layout = BrushPanelPairing.upgraded(layout),
+        orientationLayouts = orientationLayouts.mapValues { (_, saved) -> saved.copy(layout = BrushPanelPairing.upgraded(saved.layout)) })
+
     fun validate() {
         require(orientationLayouts.size <= 2 && orientationLayouts.keys.all { it == "LANDSCAPE" || it == "PORTRAIT" }) { "Invalid orientation layouts" }
         require(activeOrientation == null || activeOrientation == "LANDSCAPE" || activeOrientation == "PORTRAIT")

@@ -88,9 +88,8 @@ internal class EditorPanelState(context: Context) {
     var viewport: PanelRect? = null
     fun show(panel: EditorPanel, open: Boolean) {
         if (!open && popup == panel) popup = null
-        val next = if(open) layout.open+panel else layout.open-panel
-        if(next == layout.open) return
-        val shown = layout.copy(open=next)
+        val shown = BrushPanelPairing.withOpen(layout, panel, open)
+        if(shown.open == layout.open) return
         commit(viewport?.takeIf { open }?.let { PanelPlacement.openWhereFree(shown, layout.open, panel, it.width, it.height) } ?: shown)
     }
     private fun collapsed(panel: EditorPanel) = EditorPanelLayouts.inCollapsedDock(layout, panel, expandedDock)

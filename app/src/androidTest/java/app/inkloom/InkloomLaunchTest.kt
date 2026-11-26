@@ -370,7 +370,7 @@ class InkloomLaunchTest {
         createNotebookAndOpenEditor()
         val expected = mapOf(
             "SAI layout" to setOf(app.inkloom.settings.EditorPanel.NAVIGATOR, app.inkloom.settings.EditorPanel.LAYERS,
-                app.inkloom.settings.EditorPanel.WHEEL, app.inkloom.settings.EditorPanel.BRUSHES),
+                app.inkloom.settings.EditorPanel.WHEEL, app.inkloom.settings.EditorPanel.BRUSHES, app.inkloom.settings.EditorPanel.PROPERTIES),
             "Photoshop layout" to setOf(app.inkloom.settings.EditorPanel.WHEEL, app.inkloom.settings.EditorPanel.PROPERTIES,
                 app.inkloom.settings.EditorPanel.LAYERS),
             "Procreate layout" to emptySet(),

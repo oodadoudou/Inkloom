@@ -13,7 +13,7 @@ class PanelPlacementTest {
     private val height = 720f
 
     private fun open(layout: EditorPanelLayout, panel: EditorPanel) =
-        PanelPlacement.openWhereFree(layout.copy(open = layout.open + panel), layout.open, panel, width, height)
+        PanelPlacement.openWhereFree(BrushPanelPairing.withOpen(layout, panel, true), layout.open, panel, width, height)
     private fun rect(layout: EditorPanelLayout, panel: EditorPanel) = layout.floating.first { panel in EditorPanelLayouts.members(it.node) }.rect
     private fun overlap(a: PanelRect, b: PanelRect): Float =
         max(0f, min(a.right, b.right) - max(a.x, b.x)) * max(0f, min(a.bottom, b.bottom) - max(a.y, b.y))
@@ -46,11 +46,11 @@ class PanelPlacementTest {
         val brushes = open(EditorPanelLayout(), EditorPanel.BRUSHES)
         val placedLayers = brushes.copy(placed = setOf(EditorPanel.LAYERS))
         assertEquals(rect(placedLayers, EditorPanel.LAYERS), rect(open(placedLayers, EditorPanel.LAYERS), EditorPanel.LAYERS))
-        // Showing another tab of a window already on screen does not move that window.
+        // Showing another pane of a window already on screen does not move that window.
         val layers = open(EditorPanelLayout(), EditorPanel.LAYERS)
         val withBrushes = layers.copy(open = layers.open + EditorPanel.BRUSHES)
         val properties = PanelPlacement.openWhereFree(withBrushes.copy(open = withBrushes.open + EditorPanel.PROPERTIES), withBrushes.open, EditorPanel.PROPERTIES, width, height)
-        assertEquals(rect(withBrushes, EditorPanel.LAYERS), rect(properties, EditorPanel.PROPERTIES))
+        assertEquals(rect(withBrushes, EditorPanel.BRUSHES), rect(properties, EditorPanel.PROPERTIES))
         // A window with free space where it is, or a docked palette, is left alone.
         val alone = EditorPanelLayout().copy(open = setOf(EditorPanel.PAGES))
         assertSame(alone, PanelPlacement.openWhereFree(alone, emptySet(), EditorPanel.PAGES, width, height))
@@ -88,7 +88,11 @@ class PanelPlacementTest {
     }
 
     @Test fun aFloatingWindowAvoidsDockedPalettesToo() {
-        val painting = BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING).layout
+        // Colours over layers docked on the right; the brushes still float.
+        val painting = EditorPanelLayouts.move(
+            EditorPanelLayouts.move(EditorPanelLayout(), "colors", null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 320f, 300f)),
+            "layers", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 320f, 400f),
+        ).copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS))
         val brushes = open(painting, EditorPanel.BRUSHES)
         val docked = EditorPanelLayouts.slots(brushes, width, height).filter { it.node is PanelNode.Tabs && !it.floating }.map { it.rect }
         val window = EditorPanelLayouts.slots(brushes, width, height).first { it.node.id == "brushes" }.rect

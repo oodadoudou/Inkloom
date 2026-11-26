@@ -15,12 +15,14 @@ object BuiltInWorkspaces {
                 EditorPanelLayouts.move(defaults, "pages", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 220f, 700f))
                     .copy(open = setOf(EditorPanel.PAGES))
             // Clip Studio style: colors above layers in a docked right-hand column, so neither covers
-            // the page; brushes stay the window that opens on demand.
+            // the page; the brush list over the brush's settings docked on the left, as CSP's Tool
+            // Group over Tool Settings.
             BuiltInWorkspace.PAINTING -> {
                 val colors = EditorPanelLayouts.move(defaults, "colors", null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 320f, 300f))
-                EditorPanelLayouts.move(colors, "layers", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 320f, 400f))
+                val layers = EditorPanelLayouts.move(colors, "layers", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 320f, 400f))
+                EditorPanelLayouts.move(layers, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 260f, 700f))
                     // The colour wheel, as the colour chips open it, plus layers; other colour palettes join as tabs.
-                    .copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS))
+                    .copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS, EditorPanel.BRUSHES, EditorPanel.PROPERTIES))
             }
             // PaintTool SAI: two columns left of the canvas, navigator over layers outside, colour over
             // the tool panel beside the canvas; tools along the top like SAI's quick bar.
@@ -28,15 +30,15 @@ object BuiltInWorkspaces {
                 val navigator = EditorPanelLayouts.move(defaults, "navigator", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 220f, 260f))
                 val layers = EditorPanelLayouts.move(navigator, "layers", null, PanelDropTarget("navigator", PanelEdge.BOTTOM), PanelRect(0f, 0f, 220f, 440f))
                 val colors = EditorPanelLayouts.move(layers, "colors", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 260f, 300f))
-                EditorPanelLayouts.move(colors, "brushes", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 260f, 400f))
-                    .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.BRUSHES))
+                EditorPanelLayouts.move(colors, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 260f, 400f))
+                    .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.BRUSHES, EditorPanel.PROPERTIES))
             }
             // Photoshop's Essentials: tools down the left; one column on the right with Color, then
             // Properties, then Layers.
             BuiltInWorkspace.PHOTOSHOP -> {
                 val colors = EditorPanelLayouts.move(defaults, "colors", null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 300f, 260f))
                 val layers = EditorPanelLayouts.move(colors, "layers", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 300f, 420f))
-                EditorPanelLayouts.move(layers, "layers", EditorPanel.PROPERTIES, PanelDropTarget("layers", PanelEdge.TOP), PanelRect(0f, 0f, 300f, 200f))
+                EditorPanelLayouts.move(layers, BrushPanelPairing.SETTINGS_ID, null, PanelDropTarget("layers", PanelEdge.TOP), PanelRect(0f, 0f, 300f, 200f))
                     .copy(open = setOf(EditorPanel.WHEEL, EditorPanel.PROPERTIES, EditorPanel.LAYERS))
             }
             // Procreate: nothing docked; the tools run across the top and layers and colour open on demand.

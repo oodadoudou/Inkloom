@@ -12,8 +12,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
-import app.inkloom.settings.BuiltInWorkspace
-import app.inkloom.settings.BuiltInWorkspaces
 import app.inkloom.settings.DockDisplay
 import app.inkloom.settings.EditorPanel
 import app.inkloom.settings.EditorPanelLayout
@@ -46,7 +44,7 @@ class PaletteDockWindowTest {
     private fun click(description: String) { compose.onNodeWithContentDescription(description).performClick(); compose.waitForIdle() }
 
     @Test fun iconDockOpensItsPalettesAsPopUpsThatCloseOnAnOutsideTapOrBack() {
-        val state = host(BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING).layout)
+        val state = host(colorsOverLayersDock())
         compose.onNodeWithText("Body WHEEL").assertExists()
         click("Show palette dock as icons")
         compose.onNodeWithText("Body WHEEL").assertDoesNotExist()
@@ -88,7 +86,7 @@ class PaletteDockWindowTest {
     }
 
     @Test fun hiddenDockLeavesAStripThatShowsItAgainAndStillPopsUpAPalette() {
-        val painting = BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING).layout
+        val painting = colorsOverLayersDock()
         val state = host(painting)
         click("Hide palette dock")
         compose.onNodeWithText("Body WHEEL").assertDoesNotExist()
@@ -117,7 +115,7 @@ class PaletteDockWindowTest {
     }
 
     @Test fun aPaletteSetToDisplayAsATabExpandsTheIconDockUntilItGoesBackToIcons() {
-        val state = host(BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING).layout)
+        val state = host(colorsOverLayersDock())
         click("Show palette dock as icons")
         compose.onNodeWithContentDescription("Wheel palette").performTouchInput { longClick() }
         compose.onNodeWithText("Display as tab").performClick()

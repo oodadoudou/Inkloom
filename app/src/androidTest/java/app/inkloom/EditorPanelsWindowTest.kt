@@ -28,7 +28,7 @@ class EditorPanelsWindowTest {
         lateinit var state: EditorPanelState
         compose.runOnUiThread {
             state=EditorPanelState(compose.activity)
-            state.layout=EditorPanelLayout(open=setOf(EditorPanel.LAYERS,EditorPanel.PROPERTIES))
+            state.layout=legacyPanelLayout(open=setOf(EditorPanel.LAYERS,EditorPanel.PROPERTIES))
             compose.activity.setContent { MaterialTheme {
                 EditorPanels(state,{},canvas={ Text("Canvas") },content={ Text("Body ${it.name}") })
             } }
@@ -44,14 +44,14 @@ class EditorPanelsWindowTest {
         lateinit var state:EditorPanelState
         compose.runOnUiThread {
             state=EditorPanelState(compose.activity)
-            state.layout=EditorPanelLayout(open=EditorPanel.entries.toSet(),floating=EditorPanelLayout().floating.map { root ->
+            state.layout=legacyPanelLayout(open=EditorPanel.entries.toSet()).let { l -> l.copy(floating=l.floating.map { root ->
                 root.copy(rect=when(root.node.id) {
                     "pages"->PanelRect(20f,20f,180f,300f)
                     "layers"->PanelRect(250f,20f,280f,300f)
                     "brushes"->PanelRect(560f,20f,330f,400f)
                     else->PanelRect(250f,400f,310f,250f)
                 })
-            })
+            }) }
             compose.activity.setContent { MaterialTheme {
                 EditorPanels(state,{},canvas={ Text("Canvas") },content={ Text("Body ${it.name}") })
             } }
@@ -97,7 +97,7 @@ class EditorPanelsWindowTest {
 
     @Test fun stackedWindowTitleMovesTheWholeGroupAndATabReordersOrDetaches() {
         lateinit var state: EditorPanelState
-        var start = EditorPanelLayout(open = EditorPanel.entries.toSet())
+        var start = legacyPanelLayout(open = EditorPanel.entries.toSet())
         start = start.copy(floating = start.floating.map { root -> root.copy(rect = when (root.node.id) {
             "brushes" -> PanelRect(240f, 100f, 310f, 420f)
             "layers" -> PanelRect(600f, 100f, 280f, 340f)
@@ -149,7 +149,7 @@ class EditorPanelsWindowTest {
 
     @Test fun dockedStackTitleUndocksTheWholeGroupAndCancelPreservesItsTree() {
         lateinit var state: EditorPanelState
-        var start = EditorPanelLayout(open = EditorPanel.entries.toSet())
+        var start = legacyPanelLayout(open = EditorPanel.entries.toSet())
         start = EditorPanelLayouts.move(start, "layers", null,
             PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 280f, 450f))
         start = EditorPanelLayouts.move(start, "pages", null,
@@ -188,7 +188,7 @@ class EditorPanelsWindowTest {
         val density = compose.activity.resources.displayMetrics.density
         for ((panel, id) in listOf(EditorPanel.PAGES to "pages", EditorPanel.BRUSHES to "brushes", EditorPanel.LAYERS to "layers")) {
             for (grip in PanelGrip.entries) {
-                val original = EditorPanelLayout(open = setOf(panel)).let { l -> l.copy(floating = l.floating.map {
+                val original = legacyPanelLayout(open = setOf(panel)).let { l -> l.copy(floating = l.floating.map {
                     it.copy(rect = PanelRect(100f, 100f, 380f, 360f))
                 }) }
                 compose.runOnUiThread { state.layout = original }; compose.waitForIdle()

@@ -49,11 +49,12 @@ data class EditorPanelLayout(
     val dock: PanelNode = PanelNode.Canvas(),
     // Pages opens beside the left tool rail instead of covering it. Brushes, colors and layers
     // stay on the right so the left of the page remains drawable while those windows are open;
-    // colors is wide enough to show all four of its tabs.
+    // colors is wide enough to show all four of its tabs. The brush list sits over the current
+    // brush's settings (BrushPanelPairing).
     val floating: List<FloatingPanels> = listOf(
         FloatingPanels(PanelNode.Tabs("pages", listOf(EditorPanel.PAGES)), PanelRect(128f, 12f, 180f, 560f)),
-        FloatingPanels(PanelNode.Tabs("brushes", listOf(EditorPanel.BRUSHES, EditorPanel.SUBTOOLS)), PanelRect(720f, 12f, 340f, 600f)),
-        FloatingPanels(PanelNode.Tabs("layers", listOf(EditorPanel.LAYERS, EditorPanel.PROPERTIES)), PanelRect(800f, 80f, 270f, 500f)),
+        BrushPanelPairing.defaultWindow(),
+        FloatingPanels(PanelNode.Tabs(BrushPanelPairing.LAYERS_ID, listOf(EditorPanel.LAYERS)), PanelRect(800f, 80f, 270f, 500f)),
         // Colours stay the front-most window by default.
         FloatingPanels(PanelNode.Tabs("navigator", listOf(EditorPanel.NAVIGATOR)), PanelRect(880f, 364f, 280f, 340f)),
         FloatingPanels(PanelNode.Tabs("subview", listOf(EditorPanel.SUBVIEW)), PanelRect(128f, 180f, 296f, 380f)),

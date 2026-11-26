@@ -22,7 +22,7 @@ class BuiltInWorkspaceTest {
         val preset=BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING)
         assertTrue(EditorPanelLayouts.isValid(preset.layout))
         // The colour wheel alone, as the colour chips open it; other colour palettes join as tabs when opened.
-        assertEquals(setOf(EditorPanel.WHEEL,EditorPanel.LAYERS), preset.layout.open)
+        assertEquals(setOf(EditorPanel.WHEEL,EditorPanel.LAYERS,EditorPanel.BRUSHES,EditorPanel.PROPERTIES), preset.layout.open)
         val docked=EditorPanelLayouts.members(preset.layout.dock)
         assertTrue(EditorPanel.WHEEL in docked);assertTrue(EditorPanel.LAYERS in docked)
         assertTrue(preset.toolRail!!.visible);assertTrue(preset.toolRail!!.vertical)
@@ -32,7 +32,7 @@ class BuiltInWorkspaceTest {
         val layers=slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(EditorPanel.LAYERS)==true }.rect
         assertTrue("Panels sit right of the canvas",colors.x>=canvas.x+canvas.width-1f&&layers.x>=canvas.x+canvas.width-1f)
         assertTrue("Colors above layers",colors.y+colors.height<=layers.y+1f)
-        assertTrue("The canvas keeps most of the window",canvas.width>=800f)
+        assertTrue("The canvas keeps the larger part of the window",canvas.width>=640f)
     }
 
     private fun rect(preset: NamedPanelLayout, panel: EditorPanel) =

@@ -87,7 +87,7 @@ class PanelResizingTest {
         // A shared split stored below its minimum, and a dock whose own width is below it, both start at the minimum.
         for (narrow in listOf(dock.copy(dock = split.copy(fraction = .01f, dockSize = null)), dock.copy(dock = split.copy(dockSize = 10f)))) {
             val moved = PanelResizing.divider(narrow, split.id, 40f, 0f, width, height)
-            val first = EditorPanelLayouts.slots(moved, width, height).first { it.node.id == "brushes" }.rect
+            val first = EditorPanelLayouts.slots(moved, width, height).first { (it.node as? PanelNode.Tabs)?.panels?.contains(EditorPanel.BRUSHES) == true }.rect
             assertEquals(112f, first.width, .01f)
         }
     }

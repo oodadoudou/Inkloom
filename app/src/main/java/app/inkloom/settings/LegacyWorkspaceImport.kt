@@ -50,7 +50,7 @@ object LegacyWorkspaceImport {
         val names = mapOf(EditorPanel.PAGES to "page", EditorPanel.BRUSHES to "brush", EditorPanel.LAYERS to "layer")
         val openKeys = mapOf(EditorPanel.PAGES to "showPageRail", EditorPanel.BRUSHES to "showBrushPanel", EditorPanel.LAYERS to "showLayerPanel")
         var result = defaults.copy(floating = defaults.floating.map { floating ->
-            val panel = (floating.node as PanelNode.Tabs).panels.first()
+            val panel = EditorPanelLayouts.members(floating.node).firstOrNull()
             val prefix = names[panel] ?: return@map floating
             floating.copy(rect = PanelRect(root.number("${prefix}PanelXDp", floating.rect.x), root.number("${prefix}PanelYDp", floating.rect.y),
                 root.number("${prefix}PanelWidthDp", floating.rect.width).coerceIn(72f, 1200f), root.number("${prefix}PanelHeightDp", floating.rect.height).coerceIn(72f, 1600f)))

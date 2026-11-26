@@ -31,13 +31,13 @@ class LegacyWorkspaceImportTest {
         val result=LegacyWorkspaceImport.fromPreferences(mapOf("pagePanelDock" to "LEFT","brushPanelDock" to "LEFT",
             "leftDockStacked" to true,"leftDockActivePanel" to "PAGES","panelTabOrder" to "BRUSHES,PAGES,LAYERS","showPageRail" to true,"showBrushPanel" to true))
         fun tabs(node:PanelNode):List<PanelNode.Tabs> = when(node){is PanelNode.Tabs->listOf(node);is PanelNode.Split->tabs(node.first)+tabs(node.second);else->emptyList()}
-        val group=tabs(result.layout.dock).single()
+        val group=tabs(result.layout.dock).single { EditorPanel.BRUSHES in it.panels }
         assertTrue(group.panels.indexOf(EditorPanel.BRUSHES)<group.panels.indexOf(EditorPanel.PAGES));assertEquals(EditorPanel.PAGES,group.active)
         assertTrue(EditorPanelLayouts.isValid(result.layout))
     }
     @Test fun nonStackedDockFormsActualSplitsAndPreservesLock() {
         val result=LegacyWorkspaceImport.fromPreferences(mapOf("pagePanelDock" to "RIGHT","layerPanelDock" to "RIGHT","layerPanelLocked" to true))
-        assertEquals(setOf(EditorPanel.PAGES,EditorPanel.LAYERS,EditorPanel.PROPERTIES),EditorPanelLayouts.members(result.layout.dock).toSet())
+        assertEquals(setOf(EditorPanel.PAGES,EditorPanel.LAYERS),EditorPanelLayouts.members(result.layout.dock).toSet())
         assertTrue(result.layout.locked);assertTrue(EditorPanelLayouts.isValid(result.layout))
     }
     @Test fun orientationProfilesRemainSeparateAndPortable() {

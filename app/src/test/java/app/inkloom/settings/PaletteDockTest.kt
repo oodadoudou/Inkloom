@@ -12,7 +12,11 @@ import org.junit.Test
 class PaletteDockTest {
     private val width = 1280f
     private val height = 760f
-    private val painting = BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING).layout
+    /** One right-hand column of colours over layers, as the Painting workspace docks them. */
+    private val painting = EditorPanelLayouts.move(
+        EditorPanelLayouts.move(EditorPanelLayout(), "colors", null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 320f, 300f)),
+        "layers", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 320f, 400f),
+    ).copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS))
     private fun slots(layout: EditorPanelLayout) = EditorPanelLayouts.slots(layout, width, height)
     private fun rect(layout: EditorPanelLayout, id: String) = slots(layout).first { it.node.id == id }.rect
 

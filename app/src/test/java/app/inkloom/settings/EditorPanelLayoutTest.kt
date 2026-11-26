@@ -16,10 +16,10 @@ class EditorPanelLayoutTest {
     @Test fun detachCombineCloseRestoreAndSerializePreserveEveryPanel() {
         val docked=EditorPanelLayouts.move(initial,"layers",null,PanelDropTarget("canvas",PanelEdge.RIGHT),rect)
         valid(docked)
-        val combined=EditorPanelLayouts.move(docked,"brushes",EditorPanel.BRUSHES,PanelDropTarget("layers",PanelEdge.TAB),rect)
+        val combined=EditorPanelLayouts.move(docked,BrushPanelPairing.LIST_ID,EditorPanel.BRUSHES,PanelDropTarget("layers",PanelEdge.TAB),rect)
         valid(combined)
-        assertEquals(listOf(EditorPanel.BRUSHES,EditorPanel.LAYERS,EditorPanel.PROPERTIES),(EditorPanelLayouts.node(combined,"layers") as PanelNode.Tabs).panels)
-        val hidden=combined.copy(open=combined.open-setOf(EditorPanel.LAYERS,EditorPanel.BRUSHES,EditorPanel.PROPERTIES))
+        assertEquals(listOf(EditorPanel.BRUSHES,EditorPanel.LAYERS),(EditorPanelLayouts.node(combined,"layers") as PanelNode.Tabs).panels)
+        val hidden=combined.copy(open=combined.open-setOf(EditorPanel.LAYERS,EditorPanel.BRUSHES))
         assertEquals(1000f,EditorPanelLayouts.slots(hidden,1000f,800f).first { it.node is PanelNode.Canvas }.rect.width)
         val restored=Json.decodeFromString(EditorPanelLayout.serializer(),Json.encodeToString(EditorPanelLayout.serializer(),combined))
         assertEquals(combined,restored)
@@ -78,7 +78,7 @@ class EditorPanelLayoutTest {
         assertEquals(floatingRoot.node.id, EditorPanelLayouts.groupSourceId(floatingStack, "brushes"))
         val hiddenChild = floatingStack.copy(open = floatingStack.open - EditorPanel.LAYERS - EditorPanel.PROPERTIES)
         assertEquals(floatingRoot.node.id, EditorPanelLayouts.groupSourceId(hiddenChild, "brushes"))
-        assertEquals("brushes", EditorPanelLayouts.slots(hiddenChild, 1000f, 800f)
+        assertEquals(BrushPanelPairing.LIST_ID, EditorPanelLayouts.slots(hiddenChild, 1000f, 800f)
             .first { it.floating && it.rootId == floatingRoot.node.id }.node.id)
         val movedStack = EditorPanelLayouts.move(floatingStack, floatingRoot.node.id, null, null, rect.moved(40f, 50f))
         assertEquals(rect.moved(40f, 50f), movedStack.floating.last().rect)
@@ -92,7 +92,7 @@ class EditorPanelLayoutTest {
         val dockedGroupId = EditorPanelLayouts.groupSourceId(dockedStack, "layers")
         assertNotNull(dockedGroupId)
         assertEquals(dockedGroupId, EditorPanelLayouts.groupSourceId(dockedStack, "pages"))
-        assertEquals(setOf(EditorPanel.LAYERS, EditorPanel.PROPERTIES, EditorPanel.PAGES),
+        assertEquals(setOf(EditorPanel.LAYERS, EditorPanel.PAGES),
             EditorPanelLayouts.members(EditorPanelLayouts.node(dockedStack, dockedGroupId!!)!!).toSet())
         assertFalse(EditorPanelLayouts.containsCanvas(EditorPanelLayouts.node(dockedStack, dockedGroupId)!!))
         assertEquals("colors", EditorPanelLayouts.groupSourceId(dockedStack, "colors"))
