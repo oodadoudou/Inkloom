@@ -9,7 +9,11 @@ import kotlin.math.roundToInt
  * other layers exactly as an image export would (onion skin is display only and never included).
  */
 /** Animation export file types, as CSP's Export animation offers them. */
-enum class AnimationExportFormat(val mimeType: String, val extension: String) { GIF("image/gif", "gif"), MP4("video/mp4", "mp4") }
+enum class AnimationExportFormat(val mimeType: String, val extension: String) {
+    GIF("image/gif", "gif"), MP4("video/mp4", "mp4"), APNG("image/apng", "png"),
+    /** Every frame side by side in one PNG, with an Aseprite-style JSON of their rectangles and times, zipped. */
+    SHEET("application/zip", "zip"),
+}
 
 object AnimationExport {
     data class Frame(val page: InkPage, val celId: String, val delayCentiseconds: Int)
@@ -26,20 +30,78 @@ object AnimationExport {
         }
     }
 
+    /** One frame's ARGB pixels at [width]: pixel art renders at its own size and is enlarged as hard squares. */
+    class Rendered(val pixels: IntArray, val width: Int, val height: Int)
+
+    fun render(assets: DocumentAssetService, page: InkPage, width: Int): Rendered {
+        val native = if (page.pixelArt) PagePngExportSize.from(page) else null
+        val bitmap = assets.renderPageBitmap(page, native?.width ?: width.coerceIn(16, 2048))
+        try {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val factor = if (native == null) 1 else pixelScale(native.width, native.height, width)
+            return if (factor == 1) Rendered(pixels, bitmap.width, bitmap.height)
+            else Rendered(app.inkloom.pixel.PixelOps.scale(pixels, bitmap.width, bitmap.height, factor), bitmap.width * factor, bitmap.height * factor)
+        } finally { bitmap.recycle() }
+    }
+
+    /** The whole-number scale nearest [width] for a [nativeWidth] × [nativeHeight] picture, kept within 2048 px a side. */
+    fun pixelScale(nativeWidth: Int, nativeHeight: Int, width: Int): Int =
+        (width / nativeWidth.coerceAtLeast(1)).coerceIn(1, maxOf(1, 2048 / maxOf(nativeWidth, nativeHeight, 1)))
+
     /** Writes the animated GIF at [width] pixels wide; [onProgress] gets the frames done so far. */
     fun writeGif(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val frames = frames(page, folderId)
         require(frames.isNotEmpty()) { "The animation has no cels" }
         var encoder: GifEncoder? = null
         frames.forEachIndexed { index, frame ->
-            val bitmap = assets.renderPageBitmap(frame.page, width.coerceIn(16, 2048))
-            try {
-                val pixels = IntArray(bitmap.width * bitmap.height)
-                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                (encoder ?: GifEncoder(out, bitmap.width, bitmap.height).also { encoder = it }).addFrame(pixels, frame.delayCentiseconds)
-            } finally { bitmap.recycle() }
+            val rendered = render(assets, frame.page, width)
+            (encoder ?: GifEncoder(out, rendered.width, rendered.height).also { encoder = it }).addFrame(rendered.pixels, frame.delayCentiseconds)
             onProgress(index + 1, frames.size)
         }
         requireNotNull(encoder).finish()
+    }
+
+    /** The animation as an animated PNG: full colour and alpha, each frame for its own time. */
+    fun writeApng(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, out: OutputStream) {
+        val frames = frames(page, folderId)
+        require(frames.isNotEmpty()) { "The animation has no cels" }
+        val rendered = frames.map { render(assets, it.page, width) }
+        ApngEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.delayCentiseconds * 10 })
+    }
+
+    /** Frames per row of a sprite sheet. */
+    const val SHEET_COLUMNS = 8
+
+    /** The sprite sheet's frame rectangles and times as JSON, in the layout sprite tools and game engines read. */
+    fun sheetJson(frameWidth: Int, frameHeight: Int, delaysMs: List<Int>, image: String, scale: Int): String {
+        val columns = minOf(delaysMs.size, SHEET_COLUMNS).coerceAtLeast(1)
+        val rows = (delaysMs.size + columns - 1) / columns
+        val frames = delaysMs.indices.joinToString(",\n") { f ->
+            val x = (f % columns) * frameWidth; val y = (f / columns) * frameHeight
+            """    {"filename": "frame $f", "frame": {"x": $x, "y": $y, "w": $frameWidth, "h": $frameHeight}, "duration": ${delaysMs[f]}}"""
+        }
+        val quoted = "\"" + image.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        return "{\n  \"frames\": [\n$frames\n  ],\n  \"meta\": {\"image\": $quoted, \"size\": {\"w\": ${frameWidth * columns}, \"h\": ${frameHeight * rows}}, \"scale\": \"$scale\"}\n}\n"
+    }
+
+    /** Every frame on one sheet ([SHEET_COLUMNS] a row) plus its JSON, zipped as [name].png and [name].json. */
+    fun writeSheet(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, name: String, out: OutputStream) {
+        val frames = frames(page, folderId)
+        require(frames.isNotEmpty()) { "The animation has no cels" }
+        val rendered = frames.map { render(assets, it.page, width) }
+        val w = rendered.first().width; val h = rendered.first().height
+        val columns = minOf(rendered.size, SHEET_COLUMNS)
+        val rows = (rendered.size + columns - 1) / columns
+        val sheet = android.graphics.Bitmap.createBitmap(w * columns, h * rows, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            rendered.forEachIndexed { index, frame -> sheet.setPixels(frame.pixels, 0, w, (index % columns) * w, (index / columns) * h, w, h) }
+            val scale = if (page.pixelArt) w / PagePngExportSize.from(page).width.coerceAtLeast(1) else 1
+            java.util.zip.ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("$name.png")); sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, zip); zip.closeEntry()
+                zip.putNextEntry(java.util.zip.ZipEntry("$name.json"))
+                zip.write(sheetJson(w, h, frames.map { it.delayCentiseconds * 10 }, "$name.png", scale).toByteArray()); zip.closeEntry()
+            }
+        } finally { sheet.recycle() }
     }
 }

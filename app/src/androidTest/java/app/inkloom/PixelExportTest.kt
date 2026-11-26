@@ -48,4 +48,49 @@ class PixelExportTest {
             assets.releaseRasterTileReservation(reference)
         }
     }
+
+    private fun cel(color: Int): app.inkloom.document.RasterTileSurfaceRef {
+        val surface = PixelTileSurface(8, 8)
+        surface.beginWrite("cel").run {
+            for (y in 0 until 8) for (x in 0 until 8) if (x == y) setPixel(x, y, color)
+            commit().close()
+        }
+        return assets.saveRasterTileSurface(surface)
+    }
+
+    @Test fun pixelAnimationsExportAsApngAndSpriteSheetAtWholeScales() {
+        val red = cel(Color.RED); val blue = cel(Color.BLUE)
+        val folder = InkLayer(id = "walk", name = "Walk", role = app.inkloom.document.LayerRole.FOLDER)
+        val page = InkPage(width = 8f, height = 8f, dpi = 72f, pixelArt = true, layers = listOf(
+            folder.copy(animation = app.inkloom.document.AnimationFolder(frameRate = 4,
+                cels = listOf(app.inkloom.document.AnimationCel("a", 1), app.inkloom.document.AnimationCel("b", 2)))),
+            InkLayer(id = "a", name = "A", parentId = "walk", rasterTileSurface = red),
+            InkLayer(id = "b", name = "B", parentId = "walk", rasterTileSurface = blue, visible = false)))
+        try {
+            assertEquals("4× of 8 px", 4, app.inkloom.document.AnimationExport.pixelScale(8, 8, 32))
+            val apng = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeApng(assets, page, "walk", 32, it) }.toByteArray()
+            val text = String(apng, Charsets.ISO_8859_1)
+            org.junit.Assert.assertTrue("animated PNG", text.contains("acTL") && text.contains("fdAT"))
+            val first = requireNotNull(BitmapFactory.decodeByteArray(apng, 0, apng.size))
+            assertEquals(32, first.width)
+            // The first frame's diagonal, as hard 4 × 4 blocks.
+            assertEquals(Color.RED, first.getPixel(5, 6)); assertEquals(Color.RED, first.getPixel(31, 28))
+            org.junit.Assert.assertNotEquals(Color.RED, first.getPixel(8, 3))
+            first.recycle()
+
+            val zip = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeSheet(assets, page, "walk", 32, "walk", it) }.toByteArray()
+            val entries = mutableMapOf<String, ByteArray>()
+            java.util.zip.ZipInputStream(zip.inputStream()).use { input ->
+                generateSequence { input.nextEntry }.forEach { entries[it.name] = input.readBytes() }
+            }
+            val sheet = requireNotNull(BitmapFactory.decodeByteArray(entries.getValue("walk.png"), 0, entries.getValue("walk.png").size))
+            assertEquals(64, sheet.width); assertEquals(32, sheet.height)
+            assertEquals(Color.RED, sheet.getPixel(1, 1)); assertEquals(Color.BLUE, sheet.getPixel(33, 1))
+            sheet.recycle()
+            val json = String(entries.getValue("walk.json"))
+            org.junit.Assert.assertTrue(json, json.contains("\"x\": 32") && json.contains("\"duration\": 500") && json.contains("\"scale\": \"4\""))
+        } finally {
+            assets.releaseRasterTileReservation(red); assets.releaseRasterTileReservation(blue)
+        }
+    }
 }

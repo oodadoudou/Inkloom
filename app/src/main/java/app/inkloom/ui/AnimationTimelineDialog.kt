@@ -114,15 +114,22 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.
             StudioSection(tr("Export", "导出"))
-            var gifWidth by remember { mutableIntStateOf(720) }
+            // Pixel art exports at whole multiples of its size; drawings at a width in pixels.
+            val nativeWidth = app.inkloom.document.PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1)
+            val choices = if (page.pixelArt) PixelExportScales.map { nativeWidth * it }.filter { it <= 2048 } else listOf(480, 720, 1080)
+            var gifWidth by remember { mutableIntStateOf(choices.getOrElse(if (page.pixelArt) 2 else 1) { choices.last() }) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(480, 720, 1080).forEach { w ->
-                    StudioFilterChip(selected = gifWidth == w, onClick = { gifWidth = w }, label = { Text("$w px") })
+                choices.forEach { w ->
+                    StudioFilterChip(selected = gifWidth == w, onClick = { gifWidth = w },
+                        label = { Text(if (page.pixelArt) "${w / nativeWidth}×" else "$w px") })
                 }
             }
+            val any = animation.cels.isNotEmpty()
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudioButton(tr("Export animated GIF…", "导出 GIF 动画…"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = animation.cels.isNotEmpty())
-                StudioButton(tr("Export video (MP4)…", "导出视频（MP4）…"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = animation.cels.isNotEmpty())
+                StudioButton("GIF", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = any)
+                StudioButton("APNG", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.APNG) }, enabled = any)
+                StudioButton(tr("Sprite sheet", "精灵图"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.SHEET) }, enabled = any)
+                StudioButton("MP4", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = any)
             }
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })

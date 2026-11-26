@@ -624,6 +624,8 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     val gifExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/gif")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.GIF) }
     val videoExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.MP4) }
+    val apngExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.APNG) }
+    val sheetExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.SHEET) }
     fun takeExportDocumentId(): String? = (pendingExportDocumentId ?: viewModel.currentDocument()?.id).also { pendingExportDocumentId = null }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val documentId = takeExportDocumentId()
@@ -944,7 +946,12 @@ fun InkloomApp(initialIntent: Intent?) {
         // The timeline's exports open this shell's file pickers; a local keeps EditorScreen's parameter list unchanged.
         AppDestination.EDITOR -> CompositionLocalProvider(LocalAnimationExport provides { folderId, width, name, format ->
             pendingAnimationExport = folderId to width
-            (if (format == app.inkloom.document.AnimationExportFormat.GIF) gifExportPicker else videoExportPicker).launch("$name.${format.extension}")
+            when (format) {
+                app.inkloom.document.AnimationExportFormat.GIF -> gifExportPicker
+                app.inkloom.document.AnimationExportFormat.MP4 -> videoExportPicker
+                app.inkloom.document.AnimationExportFormat.APNG -> apngExportPicker
+                app.inkloom.document.AnimationExportFormat.SHEET -> sheetExportPicker
+            }.launch("$name.${format.extension}")
         }, LocalEditorBridge provides editorBridge) { EditorScreen(
             panelState = panelState,
             document = libraryState.documents.firstOrNull { it.id == libraryState.selectedDocumentId } ?: viewModel.currentDocument(),
