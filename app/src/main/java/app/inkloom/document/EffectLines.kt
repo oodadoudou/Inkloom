@@ -1,0 +1,127 @@
+package app.inkloom.document
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+/** A straight piece of an effect line whose width runs from [startWidth] to [endWidth], in pixels. */
+data class TaperedSegment(val x0: Float, val y0: Float, val startWidth: Float, val x1: Float, val y1: Float, val endWidth: Float)
+
+/** Builds and rasterizes focus, speed and flash lines for a [width] × [height] page. */
+object EffectLines {
+    const val MAX_COUNT = 1000
+
+    fun segments(lines: LayerGenerator.EffectLines, width: Int, height: Int): List<TaperedSegment> {
+        val random = Random(lines.seed)
+        val count = lines.count.coerceIn(1, MAX_COUNT)
+        val jitter = lines.lengthJitter.coerceIn(0f, 1f)
+        val thickness = lines.thickness.coerceIn(.5f, 400f)
+        return when (lines.kind) {
+            EffectLineKind.FOCUS -> radial(lines, width, height, count, random) { angle, inner, outer ->
+                val end = inner + (outer - inner) * jitter * random.nextFloat() * .6f
+                val w = thickness * (.6f + .4f * random.nextFloat())
+                along(lines, width, height, angle, outer, w, end, 0f)
+            }
+            EffectLineKind.FLASH -> radial(lines, width, height, count, random) { angle, inner, _ ->
+                val reach = hypot(width.toFloat(), height.toFloat()) * .25f * (1f - jitter * random.nextFloat())
+                val w = thickness * (.6f + .4f * random.nextFloat())
+                along(lines, width, height, angle, inner, w, inner + reach, 0f)
+            }
+            EffectLineKind.SPEED -> speed(lines, width, height, count, jitter, thickness, random)
+        }
+    }
+
+    /** Lines spread evenly round the centre with jittered angles; [line] makes each from its ellipse and outer radii. */
+    private fun radial(lines: LayerGenerator.EffectLines, width: Int, height: Int, count: Int, random: Random,
+                       line: (angle: Float, inner: Float, outer: Float) -> TaperedSegment): List<TaperedSegment> {
+        val cx = lines.centerX * width; val cy = lines.centerY * height
+        val outer = listOf(0f to 0f, width.toFloat() to 0f, 0f to height.toFloat(), width.toFloat() to height.toFloat())
+            .maxOf { (x, y) -> hypot(x - cx, y - cy) } + lines.thickness.coerceIn(.5f, 400f)
+        val a = (lines.innerWidth.coerceIn(0f, 4f) * width / 2f)
+        val b = (lines.innerHeight.coerceIn(0f, 4f) * height / 2f)
+        val step = (2.0 * PI / count).toFloat()
+        return List(count) { index ->
+            val angle = index * step + random.nextFloat() * step * .8f
+            line(angle, ellipseRadius(a, b, angle), outer)
+        }
+    }
+
+    /** Distance from the centre to an axis-aligned ellipse with semi-axes [a], [b] at [angle]. */
+    fun ellipseRadius(a: Float, b: Float, angle: Float): Float {
+        if (a <= 0f || b <= 0f) return 0f
+        val c = b * cos(angle); val s = a * sin(angle)
+        return a * b / sqrt(c * c + s * s)
+    }
+
+    private fun along(lines: LayerGenerator.EffectLines, width: Int, height: Int, angle: Float,
+                      from: Float, fromWidth: Float, to: Float, toWidth: Float): TaperedSegment {
+        val cx = lines.centerX * width; val cy = lines.centerY * height
+        val dx = cos(angle); val dy = sin(angle)
+        return TaperedSegment(cx + dx * from, cy + dy * from, fromWidth, cx + dx * to, cy + dy * to, toWidth)
+    }
+
+    /** Parallel lines across the page, thick in the middle and pointed at both ends. */
+    private fun speed(lines: LayerGenerator.EffectLines, width: Int, height: Int, count: Int, jitter: Float, thickness: Float,
+                      random: Random): List<TaperedSegment> {
+        val radians = lines.angleDegrees * PI.toFloat() / 180f
+        val ux = cos(radians); val uy = sin(radians)
+        val nx = -uy; val ny = ux
+        val cx = width / 2f; val cy = height / 2f
+        val corners = listOf(-cx to -cy, cx to -cy, -cx to cy, cx to cy)
+        val acrossMin = corners.minOf { (x, y) -> x * nx + y * ny }; val acrossMax = corners.maxOf { (x, y) -> x * nx + y * ny }
+        val alongMin = corners.minOf { (x, y) -> x * ux + y * uy }; val alongMax = corners.maxOf { (x, y) -> x * ux + y * uy }
+        val span = alongMax - alongMin
+        return (0 until count).flatMap {
+            val across = acrossMin + (acrossMax - acrossMin) * random.nextFloat()
+            val length = span * (1f - jitter * random.nextFloat() * .8f)
+            val start = alongMin + (span - length) * random.nextFloat()
+            val w = thickness * (.6f + .4f * random.nextFloat())
+            fun point(along: Float) = (cx + ux * along + nx * across) to (cy + uy * along + ny * across)
+            val (x0, y0) = point(start); val (xm, ym) = point(start + length / 2f); val (x1, y1) = point(start + length)
+            listOf(TaperedSegment(x0, y0, 0f, xm, ym, w), TaperedSegment(xm, ym, w, x1, y1, 0f))
+        }
+    }
+
+    /** Coverage 0–255 of every page pixel, row by row; overlapping lines keep the stronger coverage. */
+    fun coverage(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray {
+        val out = ByteArray(width * height)
+        segments(lines, width, height).forEach { draw(out, width, height, it) }
+        return out
+    }
+
+    private fun draw(out: ByteArray, width: Int, height: Int, segment: TaperedSegment) {
+        val dx = segment.x1 - segment.x0; val dy = segment.y1 - segment.y0
+        val lengthSquared = dx * dx + dy * dy
+        val reach = max(segment.startWidth, segment.endWidth) / 2f + 1f
+        val top = max(0, floor(min(segment.y0, segment.y1) - reach).toInt())
+        val bottom = min(height - 1, ceil(max(segment.y0, segment.y1) + reach).toInt())
+        for (row in top..bottom) {
+            val py = row + .5f
+            // The span of t whose points lie within reach of this row, then the columns it covers.
+            val (t0, t1) = if (abs(dy) < 1e-4f) 0f to 1f else {
+                val a = (py - reach - segment.y0) / dy; val b = (py + reach - segment.y0) / dy
+                min(a, b).coerceIn(0f, 1f) to max(a, b).coerceIn(0f, 1f)
+            }
+            val left = max(0, floor(min(segment.x0 + dx * t0, segment.x0 + dx * t1) - reach).toInt())
+            val right = min(width - 1, ceil(max(segment.x0 + dx * t0, segment.x0 + dx * t1) + reach).toInt())
+            for (column in left..right) {
+                val px = column + .5f
+                val t = if (lengthSquared <= 1e-8f) 0f else (((px - segment.x0) * dx + (py - segment.y0) * dy) / lengthSquared).coerceIn(0f, 1f)
+                val distance = hypot(px - (segment.x0 + dx * t), py - (segment.y0 + dy * t))
+                val half = (segment.startWidth + (segment.endWidth - segment.startWidth) * t) / 2f
+                val value = ((half - distance + .5f).coerceIn(0f, 1f) * 255f).roundToInt()
+                val index = row * width + column
+                if (value > (out[index].toInt() and 255)) out[index] = value.toByte()
+            }
+        }
+    }
+}

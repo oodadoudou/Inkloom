@@ -690,6 +690,7 @@ private fun pageTemplateKind(template: PageTemplate): String = when (template.ba
 internal fun AppSettings.toLayerDrawingGuide() = LayerDrawingGuide(
     symmetryMode = symmetryMode.name,
     symmetryCenterX = symmetryCenterX, symmetryCenterY = symmetryCenterY, symmetryAngleDegrees = symmetryAngleDegrees,
+    symmetryLines = symmetryLines, symmetryRotationOnly = symmetryRotationOnly,
     rulerEnabled = rulerEnabled, rulerCenterX = rulerCenterX, rulerCenterY = rulerCenterY,
     rulerAngleDegrees = rulerAngleDegrees, rulerSnapDegrees = rulerSnapDegrees,
     gridSnapEnabled = gridSnapEnabled, gridSpacing = gridSpacing, alignmentGuidesEnabled = alignmentGuidesEnabled,
@@ -701,5 +702,5 @@ internal fun AppSettings.toLayerDrawingGuide() = LayerDrawingGuide(
     specialRulerMode = specialRulerMode.name, specialRulerAssisted = specialRulerAssisted,
     specialRulerEditing = specialRulerEditing, specialRulerCenterX = specialRulerCenterX,
     specialRulerCenterY = specialRulerCenterY, specialRulerAngleDegrees = specialRulerAngleDegrees,
-    specialRulerSpacing = specialRulerSpacing,
+    specialRulerSpacing = specialRulerSpacing, specialRulerCurve = specialRulerCurve,
 )

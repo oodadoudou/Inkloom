@@ -34,6 +34,23 @@ class InkCanvasSpecialRulerTest {
         }
     }
 
+    @Test fun parallelCurveRulerKeepsTheStrokeOnTheShiftedCurve() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val surface = PixelTileSurface(1_000, 1_000)
+            val view = canvas(surface).apply {
+                specialRulerState = SpecialRulerState(SpecialRulerMode.PARALLEL_CURVE, editing = false)
+            }
+
+            // The default curve peaks at (500, 440); a stroke starting at (500, 300) follows it 140 px higher.
+            view.sendStylus(MotionEvent.ACTION_DOWN, 500f, 300f, 10L)
+            (1..25).forEach { step -> view.sendStylus(MotionEvent.ACTION_MOVE, 500f + step * 10f, 300f, 10L + step * 5L) }
+            view.sendStylus(MotionEvent.ACTION_UP, 750f, 300f, 200L)
+
+            assertTrue(Color.alpha(surface.pixelAt(625, 330)) > 0)
+            assertEquals(0, Color.alpha(surface.pixelAt(625, 300)))
+        }
+    }
+
     @Test fun stylusMovesRulerHandleWithoutCommittingInk() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val surface = PixelTileSurface(1_000, 1_000)

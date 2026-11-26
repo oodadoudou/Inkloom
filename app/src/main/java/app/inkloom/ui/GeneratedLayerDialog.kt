@@ -30,20 +30,22 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** CSP Layer > New layer > Fill, Gradient and Tone. */
-internal enum class GeneratedLayerKind { FILL, GRADIENT, TONE }
+/** CSP Layer > New layer > Fill, Gradient and Tone, and Filter > Render > Saturated or Speed lines. */
+internal enum class GeneratedLayerKind { FILL, GRADIENT, TONE, EFFECT_LINES }
 
 internal fun defaultGenerator(kind: GeneratedLayerKind, drawing: Int, background: Int): LayerGenerator = when (kind) {
     GeneratedLayerKind.FILL -> LayerGenerator.Fill(drawing.toLong() and 0xFFFFFFFFL)
     GeneratedLayerKind.GRADIENT -> LayerGenerator.Gradient(GradientDefinition(stops = listOf(
         GradientColorStop(0f, drawing.toLong() and 0xFFFFFFFFL), GradientColorStop(1f, background.toLong() and 0xFFFFFFFFL))))
     GeneratedLayerKind.TONE -> LayerGenerator.Tone(colorArgb = drawing.toLong() and 0xFFFFFFFFL)
+    GeneratedLayerKind.EFFECT_LINES -> LayerGenerator.EffectLines(colorArgb = drawing.toLong() and 0xFFFFFFFFL)
 }
 
 internal fun generatedLayerName(generator: LayerGenerator, language: UiLanguage): String = when (generator) {
     is LayerGenerator.Fill -> language.text("Fill", "填充")
     is LayerGenerator.Gradient -> language.text("Gradient", "渐变")
     is LayerGenerator.Tone -> language.text("Tone", "网点")
+    is LayerGenerator.EffectLines -> language.text("Effect lines", "效果线")
 }
 
 @Composable
@@ -65,6 +67,7 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
         is LayerGenerator.Fill -> if (editing) tr("Fill layer", "填充图层") else tr("New fill layer", "新建填充图层")
         is LayerGenerator.Gradient -> if (editing) tr("Gradient layer", "渐变图层") else tr("New gradient layer", "新建渐变图层")
         is LayerGenerator.Tone -> if (editing) tr("Tone layer", "网点图层") else tr("New tone layer", "新建网点图层")
+        is LayerGenerator.EffectLines -> if (editing) tr("Effect lines", "效果线") else tr("New effect lines", "新建效果线")
     }
     StudioDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(title) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -105,6 +108,10 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
                     StudioSegmented(listOf(tr("Circle", "圆"), tr("Square", "方"), tr("Diamond", "菱形"), tr("Line", "线"), tr("Cross", "十字")),
                         ToneDotShape.entries.indexOf(current.dot), { value = current.copy(dot = ToneDotShape.entries[it]) }, label = tr("Dot", "网点形状"))
                     StudioSliderRow(tr("Angle", "角度"), current.angleDegrees, -90f..90f, { value = current.copy(angleDegrees = it) }, unit = "°")
+                    colorRow(tr("Color", "颜色"), current.colorArgb) { value = current.copy(colorArgb = it) }
+                }
+                is LayerGenerator.EffectLines -> {
+                    EffectLinesControls(current, language) { value = it }
                     colorRow(tr("Color", "颜色"), current.colorArgb) { value = current.copy(colorArgb = it) }
                 }
             }

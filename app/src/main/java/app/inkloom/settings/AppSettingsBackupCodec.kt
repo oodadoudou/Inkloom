@@ -89,12 +89,14 @@ object AppSettingsBackupCodec {
         put("toolPaletteLayout", ToolPaletteLayout.encode(ToolPaletteLayout.decode(toolPaletteLayout)))
         put("singleFingerDoubleTapUndo", singleFingerDoubleTapUndo); put("twoFingerDoubleTapUndo", twoFingerDoubleTapUndo); put("threeFingerTapRedo", threeFingerTapRedo); put("touchHoldEyedropper", touchHoldEyedropper); put("touchHoldPalette", touchHoldPalette); put("pixelGrid", pixelGrid); put("pixelWrap", pixelWrap); put("pixelGuideGrid", pixelGuideGrid.name); put("pixelLinkedTiles", pixelLinkedTiles); put("touchHoldEyedropperDelayMillis", touchHoldEyedropperDelayMillis.toFloat()); put("fourFingerTapFullScreen", fourFingerTapFullScreen); put("quickPinchToFit", quickPinchToFit); put("threeFingerScrubClear", threeFingerScrubClear); put("holdToRepeatUndo", holdToRepeatUndo); put("twoFingerRotation", twoFingerRotation); put("swipeToTurnPages", swipeToTurnPages); put("continuousPages", continuousPages)
         put("symmetryMode", symmetryMode.name); put("symmetryCenterX", symmetryCenterX); put("symmetryCenterY", symmetryCenterY); put("symmetryAngleDegrees", symmetryAngleDegrees)
+        put("symmetryLines", symmetryLines); put("symmetryRotationOnly", symmetryRotationOnly)
         put("rulerEnabled", rulerEnabled); put("rulerCenterX", rulerCenterX); put("rulerCenterY", rulerCenterY); put("rulerAngleDegrees", rulerAngleDegrees); put("rulerSnapDegrees", rulerSnapDegrees)
         put("gridSnapEnabled", gridSnapEnabled); put("gridSpacing", gridSpacing); put("alignmentGuidesEnabled", alignmentGuidesEnabled); put("verticalGuideX", verticalGuideX); put("horizontalGuideY", horizontalGuideY)
         put("perspectiveGuideMode", perspectiveGuideMode.name); put("perspectiveGuideAssisted", perspectiveGuideAssisted); put("perspectiveGuideEditing", perspectiveGuideEditing)
         put("perspectivePoint1X", perspectivePoint1X); put("perspectivePoint1Y", perspectivePoint1Y); put("perspectivePoint2X", perspectivePoint2X); put("perspectivePoint2Y", perspectivePoint2Y); put("perspectivePoint3X", perspectivePoint3X); put("perspectivePoint3Y", perspectivePoint3Y)
         put("specialRulerMode", specialRulerMode.name); put("specialRulerAssisted", specialRulerAssisted); put("specialRulerEditing", specialRulerEditing)
         put("specialRulerCenterX", specialRulerCenterX); put("specialRulerCenterY", specialRulerCenterY); put("specialRulerAngleDegrees", specialRulerAngleDegrees); put("specialRulerSpacing", specialRulerSpacing)
+        put("specialRulerCurve", buildJsonArray { specialRulerCurve.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("stylusPrimaryButton", stylusPrimaryButton.name); put("stylusSecondaryButton", stylusSecondaryButton.name)
         put("stylusPrimaryTrigger", stylusPrimaryTrigger.name); put("stylusSecondaryTrigger", stylusSecondaryTrigger.name)
         put("globalMotionFiltering", globalMotionFiltering)
@@ -164,6 +166,7 @@ object AppSettingsBackupCodec {
             twoFingerRotation = boolean("twoFingerRotation", defaults.twoFingerRotation), swipeToTurnPages = boolean("swipeToTurnPages", defaults.swipeToTurnPages), continuousPages = boolean("continuousPages", defaults.continuousPages),
             symmetryMode = enum("symmetryMode", defaults.symmetryMode), symmetryCenterX = float("symmetryCenterX", defaults.symmetryCenterX).coerceIn(0f, 1f), symmetryCenterY = float("symmetryCenterY", defaults.symmetryCenterY).coerceIn(0f, 1f),
             symmetryAngleDegrees = app.inkloom.document.SymmetryGuideState.normalizeAngle(float("symmetryAngleDegrees", defaults.symmetryAngleDegrees)),
+            symmetryLines = app.inkloom.document.SymmetryLines.clamp(int("symmetryLines", defaults.symmetryLines)), symmetryRotationOnly = boolean("symmetryRotationOnly", defaults.symmetryRotationOnly),
             rulerEnabled = boolean("rulerEnabled", defaults.rulerEnabled),
             rulerCenterX = float("rulerCenterX", defaults.rulerCenterX).coerceIn(0f, 1f), rulerCenterY = float("rulerCenterY", defaults.rulerCenterY).coerceIn(0f, 1f),
             rulerAngleDegrees = app.inkloom.document.RulerGuideState.normalizeAngle(float("rulerAngleDegrees", defaults.rulerAngleDegrees)), rulerSnapDegrees = float("rulerSnapDegrees", defaults.rulerSnapDegrees).coerceIn(1f, 90f),
@@ -176,6 +179,7 @@ object AppSettingsBackupCodec {
             specialRulerMode = enum("specialRulerMode", defaults.specialRulerMode), specialRulerAssisted = boolean("specialRulerAssisted", defaults.specialRulerAssisted), specialRulerEditing = boolean("specialRulerEditing", defaults.specialRulerEditing),
             specialRulerCenterX = float("specialRulerCenterX", defaults.specialRulerCenterX).coerceIn(-2f, 3f), specialRulerCenterY = float("specialRulerCenterY", defaults.specialRulerCenterY).coerceIn(-2f, 3f),
             specialRulerAngleDegrees = app.inkloom.document.RulerGuideState.normalizeAngle(float("specialRulerAngleDegrees", defaults.specialRulerAngleDegrees)), specialRulerSpacing = float("specialRulerSpacing", defaults.specialRulerSpacing).coerceIn(16f, 400f),
+            specialRulerCurve = floatList("specialRulerCurve", defaults.specialRulerCurve).takeIf { it.size == 6 && it.all(Float::isFinite) } ?: defaults.specialRulerCurve,
             stylusPrimaryButton = enum("stylusPrimaryButton", defaults.stylusPrimaryButton), stylusSecondaryButton = enum("stylusSecondaryButton", defaults.stylusSecondaryButton),
             stylusPrimaryTrigger = enum("stylusPrimaryTrigger", defaults.stylusPrimaryTrigger), stylusSecondaryTrigger = enum("stylusSecondaryTrigger", defaults.stylusSecondaryTrigger),
             globalMotionFiltering = float("globalMotionFiltering", defaults.globalMotionFiltering).coerceIn(0f, 1f),

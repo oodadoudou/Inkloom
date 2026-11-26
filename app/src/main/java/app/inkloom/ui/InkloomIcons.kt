@@ -181,6 +181,7 @@ internal object InkloomIcons {
     val FilterOff by lazy { icon("FilterOff", "M4 5h16l-6 7.5V19l-4-2v-4.5Z", "M4 4l16 16") }
     val Gesture by lazy { icon("Gesture", "M4 15c2-6 4-8 5-6s-2 7 1 7 5-9 7-7-1 5 3 5") }
     val Timeline by lazy { icon("Timeline", "M3.5 17l5-6 4 3.5 7.5-8.5") }
+    val CurveRuler by lazy { icon("CurveRuler", "M4 18c2-7 5-10 8-8s6 1 8-5", "M4 13c2-4 4-5 6-4") }
     val Touch by lazy { icon("Touch", "M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11", "M12.5 10.5a1.5 1.5 0 0 1 3 0V12", "M15.5 11.5a1.5 1.5 0 0 1 3 0V15a5.5 5.5 0 0 1-5.5 5.5h-1A5 5 0 0 1 7.5 18l-2.3-3.6a1.4 1.4 0 0 1 2.3-1.6L9.5 15") }
     val Navigate by lazy { icon("Navigate", "M20 4 4 11l7 2 2 7Z") }
     val Keyboard by lazy { icon("Keyboard", "M3.5 6.5h17v11h-17Z", "M7 10h.01", "M10.3 10h.01", "M13.7 10h.01", "M17 10h.01", "M8 14h8") }

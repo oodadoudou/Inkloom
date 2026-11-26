@@ -97,6 +97,23 @@ class SymmetryTest {
         assertTrue(Color.alpha(surface.pixelAt(50, 75)) > 0)
     }
 
+    @Test fun symmetryRulerTurnsFiveCopiesWithoutMirroring() {
+        val surface = PixelTileSurface(400, 400)
+        val view = canvas(surface) {
+            symmetryMode = SymmetryMode.LINES
+            symmetryGuide = SymmetryGuideState(lines = 5, rotationOnly = true)
+        }
+
+        send(view, 0L, MotionEvent.ACTION_DOWN, 190f, 80f)
+        send(view, 20L, MotionEvent.ACTION_MOVE, 210f, 80f)
+        send(view, 40L, MotionEvent.ACTION_UP, 210f, 80f)
+
+        assertTrue(Color.alpha(surface.pixelAt(200, 80)) > 0)
+        assertTrue(Color.alpha(surface.pixelAt(314, 163)) > 0)
+        assertTrue(Color.alpha(surface.pixelAt(270, 297)) > 0)
+        assertEquals(0, Color.alpha(surface.pixelAt(200, 320)))
+    }
+
     private fun canvas(surface: PixelTileSurface, block: InkCanvasView.() -> Unit): InkCanvasView {
         lateinit var result: InkCanvasView
         InstrumentationRegistry.getInstrumentation().runOnMainSync {

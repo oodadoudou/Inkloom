@@ -4123,8 +4123,12 @@ class InkCanvasView(context: Context) : View(context) {
         val centerX = state.centerX * width
         val centerY = state.centerY * height
         val spacingPx = (state.spacing / pageModelWidth.coerceAtLeast(1f) * width).coerceAtLeast(8f)
+        if (state.mode in app.inkloom.document.SpecialCurveRulers.CURVE_MODES) {
+            drawSpecialCurveRuler(canvas, state, width.toFloat(), height.toFloat(), spacingPx, perspectiveGuidePaint, perspectiveHandlePaint, 8f * resources.displayMetrics.density)
+            return
+        }
         when (state.mode) {
-            SpecialRulerMode.NONE -> Unit
+            SpecialRulerMode.NONE, SpecialRulerMode.PARALLEL_CURVE, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.RADIAL_CURVE -> Unit
             SpecialRulerMode.PARALLEL -> drawParallelGuideFamily(canvas, centerX, centerY, state.angleDegrees, spacingPx)
             SpecialRulerMode.RADIAL -> {
                 val reach = hypot(width.toDouble(), height.toDouble()).toFloat() * 1.6f
@@ -6287,6 +6291,9 @@ class InkCanvasView(context: Context) : View(context) {
             else -> Unit
         }
         when (symmetryMode) {
+            SymmetryMode.LINES -> app.inkloom.document.SymmetryLines.rays(state.lines, base).forEach { angle ->
+                canvas.drawLine(cx, cy, cx + kotlin.math.cos(angle) * reach, cy + kotlin.math.sin(angle) * reach, paint)
+            }
             SymmetryMode.RADIAL_4, SymmetryMode.RADIAL_6, SymmetryMode.RADIAL_8 -> {
                 val n = when (symmetryMode) { SymmetryMode.RADIAL_4 -> 4; SymmetryMode.RADIAL_6 -> 6; SymmetryMode.RADIAL_8 -> 8; else -> 4 }
                 for (k in 0 until n) {
@@ -6973,7 +6980,7 @@ class InkCanvasView(context: Context) : View(context) {
                     app.inkloom.pixel.TileMaps.Links(app.inkloom.pixel.PixelSurfaces.straight(surface.snapshot()), surface.logicalWidth, surface.logicalHeight, grid.size)::instances
                 },
                 mirror = symmetryGuide.normalized().let { guide ->
-                    app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight)
+                    app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight, guide.lines, guide.rotationOnly)
                 })
             return V5PaintConfiguration(app.inkloom.pixel.PixelPaintOp(surface, pencil), maximumRadius = pixels / 2f + 1f, runtimeId = "pixel-pencil")
         }
@@ -7544,6 +7551,12 @@ class InkCanvasView(context: Context) : View(context) {
                     centerX,
                     centerY,
                 )
+            }
+        }
+        SymmetryMode.LINES -> app.inkloom.document.SymmetryLines.copies(guide.lines, guide.rotationOnly, angle).map { copy ->
+            when (copy) {
+                is app.inkloom.document.SymmetryCopy.Turn -> PaintSampleTransform.rotation(copy.radians, centerX, centerY)
+                is app.inkloom.document.SymmetryCopy.Mirror -> PaintSampleTransform.reflection(copy.axisRadians, centerX, centerY)
             }
         }
         }

@@ -116,6 +116,10 @@ data class AppSettings(
     val symmetryCenterX: Float = .5f,
     val symmetryCenterY: Float = .5f,
     val symmetryAngleDegrees: Float = 0f,
+    /** Symmetry ruler: copies around the centre, 2–32. */
+    val symmetryLines: Int = 6,
+    /** Symmetry ruler: turn copies without mirroring them. */
+    val symmetryRotationOnly: Boolean = false,
     val rulerEnabled: Boolean = false,
     val rulerCenterX: Float = .5f,
     val rulerCenterY: Float = .5f,
@@ -142,6 +146,8 @@ data class AppSettings(
     val specialRulerCenterY: Float = .5f,
     val specialRulerAngleDegrees: Float = 0f,
     val specialRulerSpacing: Float = 64f,
+    /** Curve rulers: x, y of the reference curve's start, middle and end; empty uses the default curve. */
+    val specialRulerCurve: List<Float> = emptyList(),
     val stylusPrimaryButton: StylusButtonAction = StylusButtonAction.ERASER,
     val stylusSecondaryButton: StylusButtonAction = StylusButtonAction.LASSO,
     val stylusPrimaryTrigger: ShortcutTrigger = ShortcutTrigger.HOLD,
@@ -333,6 +339,8 @@ class AppSettingsStore(context: Context) {
             symmetryCenterX = preferences.getFloat("symmetryCenterX", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
             symmetryCenterY = preferences.getFloat("symmetryCenterY", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
             symmetryAngleDegrees = app.inkloom.document.SymmetryGuideState.normalizeAngle(preferences.getFloat("symmetryAngleDegrees", 0f)),
+            symmetryLines = app.inkloom.document.SymmetryLines.clamp(preferences.getInt("symmetryLines", 6)),
+            symmetryRotationOnly = preferences.getBoolean("symmetryRotationOnly", false),
             rulerEnabled = preferences.getBoolean("rulerEnabled", false),
             rulerCenterX = preferences.getFloat("rulerCenterX", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
             rulerCenterY = preferences.getFloat("rulerCenterY", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
@@ -359,6 +367,7 @@ class AppSettingsStore(context: Context) {
             specialRulerCenterY = preferences.getFloat("specialRulerCenterY", .5f).takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f,
             specialRulerAngleDegrees = app.inkloom.document.RulerGuideState.normalizeAngle(preferences.getFloat("specialRulerAngleDegrees", 0f)),
             specialRulerSpacing = preferences.getFloat("specialRulerSpacing", 64f).takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
+            specialRulerCurve = app.inkloom.document.SpecialCurveRulers.decode(preferences.getString("specialRulerCurve", null)),
             stylusPrimaryButton = enumValue(preferences.getString("stylusPrimaryButton", null), StylusButtonAction.ERASER),
             stylusSecondaryButton = enumValue(preferences.getString("stylusSecondaryButton", null), StylusButtonAction.LASSO),
             stylusPrimaryTrigger = enumValue(preferences.getString("stylusPrimaryTrigger", null), ShortcutTrigger.HOLD),
@@ -519,6 +528,8 @@ class AppSettingsStore(context: Context) {
             .putFloat("symmetryCenterX", persisted.symmetryCenterX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
             .putFloat("symmetryCenterY", persisted.symmetryCenterY.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
             .putFloat("symmetryAngleDegrees", app.inkloom.document.SymmetryGuideState.normalizeAngle(persisted.symmetryAngleDegrees))
+            .putInt("symmetryLines", app.inkloom.document.SymmetryLines.clamp(persisted.symmetryLines))
+            .putBoolean("symmetryRotationOnly", persisted.symmetryRotationOnly)
             .putBoolean("rulerEnabled", persisted.rulerEnabled)
             .putFloat("rulerCenterX", persisted.rulerCenterX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
             .putFloat("rulerCenterY", persisted.rulerCenterY.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
@@ -545,6 +556,7 @@ class AppSettingsStore(context: Context) {
             .putFloat("specialRulerCenterY", persisted.specialRulerCenterY.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f)
             .putFloat("specialRulerAngleDegrees", app.inkloom.document.RulerGuideState.normalizeAngle(persisted.specialRulerAngleDegrees))
             .putFloat("specialRulerSpacing", persisted.specialRulerSpacing.takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f)
+            .putString("specialRulerCurve", app.inkloom.document.SpecialCurveRulers.encode(persisted.specialRulerCurve))
             .putString("stylusPrimaryButton", persisted.stylusPrimaryButton.name)
             .putString("stylusSecondaryButton", persisted.stylusSecondaryButton.name)
             .putString("stylusPrimaryTrigger", persisted.stylusPrimaryTrigger.name)

@@ -20,7 +20,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Renders a fill, gradient or tone layer's pixels for a page of [width] × [height] pixels at
+ * Renders a fill, gradient, tone or effect-lines layer's pixels for a page of [width] × [height] pixels at
  * [dpi]. Colours are straight sRGB; F16 pages receive the same colours in linear light.
  */
 internal object GeneratedLayerRenderer {
@@ -30,6 +30,7 @@ internal object GeneratedLayerRenderer {
             is LayerGenerator.Fill -> { _, _ -> generator.colorArgb.toInt() }
             is LayerGenerator.Gradient -> gradient(generator, width, height)
             is LayerGenerator.Tone -> tone(generator, dpi)
+            is LayerGenerator.EffectLines -> effectLines(generator, width, height)
         }
         val surface = PixelTileSurface(width, height, pixelFormat = format)
         val tile = surface.tileSize
@@ -83,6 +84,18 @@ internal object GeneratedLayerRenderer {
                 GradientKind.DIAMOND -> abs(along) + abs(across)
             }
             GradientColors.sample(stops, position, definition.edgeMode)
+        }
+    }
+
+    /** Effect lines in their colour, with the line coverage as alpha. */
+    private fun effectLines(generator: LayerGenerator.EffectLines, width: Int, height: Int): (Float, Float) -> Int {
+        val coverage = EffectLines.coverage(generator, width, height)
+        val color = generator.colorArgb.toInt() and 0xFFFFFF
+        val baseAlpha = (generator.colorArgb ushr 24 and 255).toInt()
+        return { x, y ->
+            val index = y.toInt().coerceIn(0, height - 1) * width + x.toInt().coerceIn(0, width - 1)
+            val alpha = ((coverage[index].toInt() and 255) * baseAlpha + 127) / 255
+            if (alpha == 0) 0 else (alpha shl 24) or color
         }
     }
 

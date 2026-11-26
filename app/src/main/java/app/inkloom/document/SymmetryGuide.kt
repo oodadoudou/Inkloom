@@ -10,11 +10,16 @@ data class SymmetryGuideState(
     val centerY: Float = .5f,
     /** Zero degrees is a horizontal axis; vertical symmetry uses its perpendicular axis. */
     val angleDegrees: Float = 0f,
+    /** Symmetry ruler line count, 2–32. */
+    val lines: Int = 6,
+    /** Symmetry ruler: turn the copies without mirroring them. */
+    val rotationOnly: Boolean = false,
 ) {
     fun normalized() = copy(
         centerX = centerX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
         centerY = centerY.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
         angleDegrees = normalizeAngle(angleDegrees),
+        lines = SymmetryLines.clamp(lines),
     )
 
     companion object {

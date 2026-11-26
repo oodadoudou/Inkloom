@@ -441,8 +441,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val rasterLayerSurfaces = rasterSurfaceRuntime.reconcile(page, onionSkin.keys)
     val activeLayerGuide = page.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist }?.drawingGuide
     val symmetryMode = activeLayerGuide?.let { enumOrDefault(it.symmetryMode, settings.symmetryMode) } ?: settings.symmetryMode
-    val symmetryGuide = (activeLayerGuide?.let { SymmetryGuideState(it.symmetryCenterX, it.symmetryCenterY, it.symmetryAngleDegrees) }
-        ?: SymmetryGuideState(settings.symmetryCenterX, settings.symmetryCenterY, settings.symmetryAngleDegrees)).normalized()
+    val symmetryGuide = (activeLayerGuide?.let { SymmetryGuideState(it.symmetryCenterX, it.symmetryCenterY, it.symmetryAngleDegrees, it.symmetryLines, it.symmetryRotationOnly) }
+        ?: SymmetryGuideState(settings.symmetryCenterX, settings.symmetryCenterY, settings.symmetryAngleDegrees, settings.symmetryLines, settings.symmetryRotationOnly)).normalized()
     val rulerEnabled = activeLayerGuide?.rulerEnabled ?: settings.rulerEnabled
     val rulerGuide = (activeLayerGuide?.let { RulerGuideState(it.rulerCenterX, it.rulerCenterY, it.rulerAngleDegrees, it.rulerSnapDegrees) }
         ?: RulerGuideState(settings.rulerCenterX, settings.rulerCenterY, settings.rulerAngleDegrees, settings.rulerSnapDegrees)).normalized()
@@ -466,6 +466,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         centerY = activeLayerGuide?.specialRulerCenterY ?: settings.specialRulerCenterY,
         angleDegrees = activeLayerGuide?.specialRulerAngleDegrees ?: settings.specialRulerAngleDegrees,
         spacing = activeLayerGuide?.specialRulerSpacing ?: settings.specialRulerSpacing,
+        curve = app.inkloom.document.SpecialCurveRulers.unflatten(activeLayerGuide?.specialRulerCurve ?: settings.specialRulerCurve),
     ).normalized()
     // Existing documents keep their historical page-wide assist behavior until at least one
     // paint layer explicitly opts in. From that point, assistance follows the layer badges.

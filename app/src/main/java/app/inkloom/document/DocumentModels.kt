@@ -287,7 +287,19 @@ sealed interface LayerGenerator {
     @Serializable @SerialName("tone")
     data class Tone(val linesPerInch: Float = 60f, val density: Float = .3f, val dot: ToneDotShape = ToneDotShape.CIRCLE,
         val angleDegrees: Float = 45f, val colorArgb: Long = 0xFF000000) : LayerGenerator
+    /**
+     * CSP saturated, speed and flash lines. The centre and the empty inner ellipse are page
+     * fractions; thickness is in page pixels; the seed fixes the random spacing and lengths.
+     */
+    @Serializable @SerialName("effectLines")
+    data class EffectLines(val kind: EffectLineKind = EffectLineKind.FOCUS, val centerX: Float = .5f, val centerY: Float = .5f,
+        val innerWidth: Float = .5f, val innerHeight: Float = .35f, val angleDegrees: Float = 0f, val count: Int = 120,
+        val lengthJitter: Float = .3f, val thickness: Float = 8f, val colorArgb: Long = 0xFF000000, val seed: Int = 1) : LayerGenerator
 }
+
+/** Focus lines close in on the centre, speed lines run parallel, flash lines burst out of the ellipse. */
+@Serializable
+enum class EffectLineKind { FOCUS, SPEED, FLASH }
 
 @Serializable
 enum class ToneDotShape { CIRCLE, SQUARE, DIAMOND, LINE, CROSS }
@@ -300,6 +312,8 @@ data class LayerDrawingGuide(
     val symmetryCenterX: Float = .5f,
     val symmetryCenterY: Float = .5f,
     val symmetryAngleDegrees: Float = 0f,
+    val symmetryLines: Int = 6,
+    val symmetryRotationOnly: Boolean = false,
     val rulerEnabled: Boolean = false,
     val rulerCenterX: Float = .5f,
     val rulerCenterY: Float = .5f,
@@ -326,6 +340,8 @@ data class LayerDrawingGuide(
     val specialRulerCenterY: Float = .5f,
     val specialRulerAngleDegrees: Float = 0f,
     val specialRulerSpacing: Float = 64f,
+    /** x, y of the curve rulers' start, middle and end; empty uses the default curve. */
+    val specialRulerCurve: List<Float> = emptyList(),
 )
 
 /** V5 has one paint-layer truth. Backgrounds and folders are structural, all other layers own pixels. */

@@ -400,4 +400,5 @@ data class ImportedBrush(
 
 enum class EditorTool { PEN, HIGHLIGHTER, ERASER, EYEDROPPER, SELECT, SHAPE, TEXT, NOTE, LINK, IMAGE, LASER, FILL, GRADIENT, SMUDGE, LIQUIFY, CORRECT_LINE, RULER, FRAME }
 
-enum class SymmetryMode { NONE, HORIZONTAL, VERTICAL, QUADRANT, RADIAL_4, RADIAL_6, RADIAL_8 }
+/** LINES is the symmetry ruler: any line count, mirrored or turned only (counts live with the guide). */
+enum class SymmetryMode { NONE, HORIZONTAL, VERTICAL, QUADRANT, RADIAL_4, RADIAL_6, RADIAL_8, LINES }

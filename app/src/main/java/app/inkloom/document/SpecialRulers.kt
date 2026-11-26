@@ -12,9 +12,15 @@ enum class SpecialRulerMode {
     RADIAL,
     CONCENTRIC,
     ISOMETRIC,
+    /** Strokes follow translated copies of the reference curve. */
+    PARALLEL_CURVE,
+    /** Strokes follow curves offset at a constant distance from the reference curve. */
+    MULTIPLE_CURVE,
+    /** Strokes follow copies of the reference curve turned (and scaled) about the centre. */
+    RADIAL_CURVE,
 }
 
-enum class SpecialRulerHandle { CENTER, ROTATION }
+enum class SpecialRulerHandle { CENTER, ROTATION, CURVE_START, CURVE_MIDDLE, CURVE_END }
 
 data class SpecialRulerPoint(val x: Float, val y: Float)
 
@@ -26,19 +32,27 @@ data class SpecialRulerState(
     val centerY: Float = .5f,
     val angleDegrees: Float = 0f,
     val spacing: Float = 64f,
+    /** Curve rulers: start, middle and end of the reference curve, in page fractions. */
+    val curve: List<SpecialRulerPoint> = emptyList(),
 ) {
-    fun normalized() = copy(
-        centerX = centerX.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f,
-        centerY = centerY.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f,
-        angleDegrees = RulerGuideState.normalizeAngle(angleDegrees),
-        spacing = spacing.takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
-    )
+    fun normalized(): SpecialRulerState {
+        val x = centerX.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f
+        val y = centerY.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f
+        return copy(
+            centerX = x,
+            centerY = y,
+            angleDegrees = RulerGuideState.normalizeAngle(angleDegrees),
+            spacing = spacing.takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
+            curve = SpecialCurveRulers.normalizedCurve(curve, x, y),
+        )
+    }
 
     companion object {
         fun defaultFor(mode: SpecialRulerMode) = SpecialRulerState(mode = mode, editing = mode != SpecialRulerMode.NONE)
     }
 }
 
+/** Pulls each stroke sample onto the ruler line chosen at pen-down. */
 sealed interface SpecialRulerConstraint {
     fun apply(x: Float, y: Float): RulerGuidePoint
 }
@@ -116,6 +130,8 @@ object SpecialRulers {
                 pageHeight,
             )
             SpecialRulerMode.CONCENTRIC -> ConcentricConstraint(startX, startY, normalized.centerX, normalized.centerY, pageWidth, pageHeight)
+            SpecialRulerMode.PARALLEL_CURVE, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.RADIAL_CURVE ->
+                SpecialCurveRulers.constraint(normalized, startX, startY, pageWidth, pageHeight)
             SpecialRulerMode.ISOMETRIC -> {
                 val angle = listOf(normalized.angleDegrees + 30f, normalized.angleDegrees + 90f, normalized.angleDegrees + 150f).maxBy { candidate ->
                     val radians = Math.toRadians(candidate.toDouble())
@@ -140,6 +156,7 @@ object SpecialRulers {
 
     fun hitHandle(state: SpecialRulerState, x: Float, y: Float, width: Float, height: Float, radiusPx: Float, rotationDistancePx: Float): SpecialRulerHandle? {
         if (!state.editing || state.mode == SpecialRulerMode.NONE || width <= 0f || height <= 0f) return null
+        if (state.mode in SpecialCurveRulers.CURVE_MODES) return SpecialCurveRulers.hitHandle(state.normalized(), x, y, width, height, radiusPx)
         val centerX = state.centerX * width
         val centerY = state.centerY * height
         if (hypot((x - centerX).toDouble(), (y - centerY).toDouble()) <= radiusPx) return SpecialRulerHandle.CENTER
@@ -156,6 +173,8 @@ object SpecialRulers {
                 val raw = Math.toDegrees(atan2((y - state.centerY * height).toDouble(), (x - state.centerX * width).toDouble())).toFloat()
                 state.copy(angleDegrees = if (state.mode == SpecialRulerMode.ISOMETRIC) raw - 30f else raw).normalized()
             }
+            SpecialRulerHandle.CURVE_START, SpecialRulerHandle.CURVE_MIDDLE, SpecialRulerHandle.CURVE_END ->
+                SpecialCurveRulers.moveCurveHandle(state.normalized(), handle, x / width, y / height)
         }
     }
 

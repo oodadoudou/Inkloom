@@ -23,10 +23,20 @@ object PixelBrushes {
     /**
      * Inkloom's symmetry on a [width] × [height] pixel picture, centred at ([centerX], [centerY]) as
      * fractions of it. The axes stay square to the picture so every image is a whole pixel; six-way
-     * radial symmetry has no whole-pixel form and paints without mirroring.
+     * radial symmetry has no whole-pixel form and paints without mirroring. The symmetry ruler
+     * ([lines], [rotationOnly]) keeps only the counts that land on whole pixels: 2, 4 or 8 mirrored
+     * lines, or 4 turned ones.
      */
-    fun mirror(mode: app.inkloom.model.SymmetryMode, centerX: Float, centerY: Float, width: Int, height: Int): Mirror {
+    fun mirror(mode: app.inkloom.model.SymmetryMode, centerX: Float, centerY: Float, width: Int, height: Int,
+               lines: Int = 6, rotationOnly: Boolean = false): Mirror {
         val symmetry = when (mode) {
+            app.inkloom.model.SymmetryMode.LINES -> when {
+                rotationOnly && lines == 4 -> Symmetry.RADIAL_4
+                !rotationOnly && lines == 2 -> Symmetry.Y
+                !rotationOnly && lines == 4 -> Symmetry.BOTH
+                !rotationOnly && lines == 8 -> Symmetry.RADIAL_8
+                else -> return Mirror.NONE
+            }
             app.inkloom.model.SymmetryMode.VERTICAL -> Symmetry.X
             app.inkloom.model.SymmetryMode.HORIZONTAL -> Symmetry.Y
             app.inkloom.model.SymmetryMode.QUADRANT -> Symmetry.BOTH

@@ -2387,10 +2387,13 @@ private fun EditorScreen(
                                 SpecialRulerMode.RADIAL -> tr("Radial ruler", "放射线尺")
                                 SpecialRulerMode.CONCENTRIC -> tr("Concentric ruler", "同心圆尺")
                                 SpecialRulerMode.ISOMETRIC -> tr("Isometric guide", "等距辅助线")
+                                SpecialRulerMode.PARALLEL_CURVE -> tr("Parallel curve", "平行曲线尺")
+                                SpecialRulerMode.MULTIPLE_CURVE -> tr("Multiple curve", "多重曲线尺")
+                                SpecialRulerMode.RADIAL_CURVE -> tr("Radial curve", "放射曲线尺")
                             }
                             StudioMenuItem(
                                 text = { Text(label) },
-                                leadingIcon = { Icon(if (mode == SpecialRulerMode.CONCENTRIC) InkloomIcons.Circle else InkloomIcons.Timeline, null) },
+                                leadingIcon = { Icon(when (mode) { SpecialRulerMode.CONCENTRIC -> InkloomIcons.Circle; in app.inkloom.document.SpecialCurveRulers.CURVE_MODES -> InkloomIcons.CurveRuler; else -> InkloomIcons.Timeline }, null) },
                                 trailingIcon = { if (settings.specialRulerMode == mode) Icon(InkloomIcons.Check, null) },
                                 onClick = {
                                     overlays.workspaceMenu = false
@@ -2400,6 +2403,7 @@ private fun EditorScreen(
                                         specialRulerCenterX = .5f,
                                         specialRulerCenterY = .5f,
                                         specialRulerAngleDegrees = 0f,
+                                        specialRulerCurve = emptyList(),
                                         perspectiveGuideMode = if (mode == SpecialRulerMode.NONE) settings.perspectiveGuideMode else PerspectiveGuideMode.NONE,
                                         perspectiveGuideEditing = if (mode == SpecialRulerMode.NONE) settings.perspectiveGuideEditing else false,
                                     ))
@@ -3192,7 +3196,9 @@ private fun EditorScreen(
                             symmetryCenterX = guide.centerX,
                             symmetryCenterY = guide.centerY,
                             symmetryAngleDegrees = guide.angleDegrees,
-                        ) }) onSettingsChange(settings.copy(symmetryCenterX = guide.centerX, symmetryCenterY = guide.centerY, symmetryAngleDegrees = guide.angleDegrees))
+                            symmetryLines = guide.lines,
+                            symmetryRotationOnly = guide.rotationOnly,
+                        ) }) onSettingsChange(settings.copy(symmetryCenterX = guide.centerX, symmetryCenterY = guide.centerY, symmetryAngleDegrees = guide.angleDegrees, symmetryLines = guide.lines, symmetryRotationOnly = guide.rotationOnly))
                     },
                     onRulerGuideChange = { guide ->
                         if (!updateActiveLayerDrawingGuide { it.copy(
@@ -3234,7 +3240,8 @@ private fun EditorScreen(
                             specialRulerCenterY = ruler.centerY,
                             specialRulerAngleDegrees = ruler.angleDegrees,
                             specialRulerSpacing = ruler.spacing,
-                        ) }) onSettingsChange(settings.copy(specialRulerMode = ruler.mode, specialRulerAssisted = ruler.assisted, specialRulerEditing = ruler.editing, specialRulerCenterX = ruler.centerX, specialRulerCenterY = ruler.centerY, specialRulerAngleDegrees = ruler.angleDegrees, specialRulerSpacing = ruler.spacing))
+                            specialRulerCurve = app.inkloom.document.SpecialCurveRulers.flatten(ruler.curve),
+                        ) }) onSettingsChange(settings.copy(specialRulerCurve = app.inkloom.document.SpecialCurveRulers.flatten(ruler.curve), specialRulerMode = ruler.mode, specialRulerAssisted = ruler.assisted, specialRulerEditing = ruler.editing, specialRulerCenterX = ruler.centerX, specialRulerCenterY = ruler.centerY, specialRulerAngleDegrees = ruler.angleDegrees, specialRulerSpacing = ruler.spacing))
                     },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
                     comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
@@ -3614,7 +3621,12 @@ private fun EditorScreen(
                     changeCurrentBrushSize(raw)
                 }, onOpacity = { raw ->
                     changeCurrentBrushOpacity(raw)
-                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar && settings.showToolOptions, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
+                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, symmetryLines = (selectedPage.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist }?.drawingGuide).let { guide ->
+                    SymmetryLinesSetting(guide?.symmetryLines ?: settings.symmetryLines, guide?.symmetryRotationOnly ?: settings.symmetryRotationOnly) { lines, rotationOnly ->
+                        if (!updateActiveLayerDrawingGuide { it.copy(symmetryLines = lines, symmetryRotationOnly = rotationOnly) })
+                            onSettingsChange(settings.copy(symmetryLines = lines, symmetryRotationOnly = rotationOnly))
+                    }
+                }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar && settings.showToolOptions, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
                     val width = it.size.width / editorDensity.density
                     val height = it.size.height / editorDensity.density
                     if (kotlin.math.abs(measuredToolbarWidth - width) > .5f) measuredToolbarWidth = width
