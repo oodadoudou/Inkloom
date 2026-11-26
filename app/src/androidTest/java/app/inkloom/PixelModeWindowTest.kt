@@ -30,6 +30,7 @@ class PixelModeWindowTest {
         override fun evaluate() {
             val context = ApplicationProvider.getApplicationContext<Context>()
             context.getSharedPreferences("inkloom_editor_panels", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE).edit().clear()
                 .putString("language", "ENGLISH").putInt("studioWorkspaceVersion", 2)
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false).commit()
@@ -88,6 +89,24 @@ class PixelModeWindowTest {
         val alphas = pixels.map { it ushr 24 }.toSet()
         assertTrue("Only empty or opaque pixels, never soft ones: $alphas", alphas.all { it == 0 || it == 255 })
         assertTrue("The stroke painted pixels", 255 in alphas)
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /data/local/tmp/inkloom-pixel-mode.png").close()
+    }
+
+    private fun sizeText(): String = compose.onNodeWithContentDescription("Size").fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current.toString()
+
+    @Test fun pixelFilesKeepTheirOwnBrushSizes() {
+        compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("A pixel file starts at one pixel", "1.0", sizeText())
+        compose.onNodeWithContentDescription("Size 8 px").performClick()
+        assertEquals("8.0", sizeText())
+        compose.onNodeWithContentDescription("Gallery").performClick()
+        compose.onNodeWithContentDescription("Notebook Distributed Systems. Long press to move.").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue("The same brush in a drawing keeps its own size", sizeText() != "8.0")
+        compose.onNodeWithContentDescription("Gallery").performClick()
+        compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("And the pixel file remembers its own", "8.0", sizeText())
     }
 }

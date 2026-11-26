@@ -1294,12 +1294,15 @@ private fun EditorScreen(
     var tool by remember(document.id) { mutableStateOf(persistedTool) }
     var selectedBrushId by remember(document.id) { mutableStateOf(persistedBrush?.id) }
     var activeBrush by remember(document.id) { mutableStateOf(persistedBrush) }
+    // Pixel files keep their own sizes (and opacities) for every tool and brush, from 1 px.
+    val pixelSizes = document.kind == app.inkloom.document.DocumentKind.PIXEL
+    val pixelKeySuffix = if (pixelSizes) "@pixel" else ""
     var brushSize by remember(document.id) {
         mutableFloatStateOf(
             brushMasterSettingsStore.loadSize(
                 persistedTool,
-                persistedBrush?.id ?: "system:${persistedTool.name.lowercase()}",
-                persistedBrush?.defaultSize ?: when (persistedTool) {
+                (persistedBrush?.id ?: "system:${persistedTool.name.lowercase()}") + pixelKeySuffix,
+                if (pixelSizes) 1f else persistedBrush?.defaultSize ?: when (persistedTool) {
                     EditorTool.ERASER -> settings.eraserSize
                     EditorTool.HIGHLIGHTER -> settings.highlighterSize
                     else -> settings.penSize
@@ -1309,7 +1312,7 @@ private fun EditorScreen(
     }
     var brushOpacity by remember(document.id) {
         mutableFloatStateOf(brushMasterSettingsStore.loadOpacity(
-            persistedTool, persistedBrush?.id ?: "system:${persistedTool.name.lowercase()}",
+            persistedTool, (persistedBrush?.id ?: "system:${persistedTool.name.lowercase()}") + pixelKeySuffix,
             persistedBrush?.defaultOpacity ?: when (persistedTool) {
                 EditorTool.ERASER -> settings.eraserPreset.opacity
                 EditorTool.HIGHLIGHTER -> settings.highlighterOpacity
@@ -1360,9 +1363,10 @@ private fun EditorScreen(
     fun performLayerMaskTransfer(sourceLayerId: String, targetLayerId: String, copy: Boolean) {
         maskEditor.transfer(sourceLayerId, targetLayerId, copy)
     }
-    fun brushMasterKey(brush: ImportedBrush?, selectedTool: EditorTool = tool): String = brush?.id ?: "system:${selectedTool.name.lowercase()}"
+    fun brushMasterKey(brush: ImportedBrush?, selectedTool: EditorTool = tool): String =
+        (brush?.id ?: "system:${selectedTool.name.lowercase()}") + pixelKeySuffix
     fun savedBrushSize(brush: ImportedBrush?, fallback: Float, selectedTool: EditorTool = tool): Float =
-        brushMasterSettingsStore.loadSize(selectedTool, brushMasterKey(brush, selectedTool), fallback)
+        brushMasterSettingsStore.loadSize(selectedTool, brushMasterKey(brush, selectedTool), if (pixelSizes) 1f else fallback)
     fun savedBrushOpacity(brush: ImportedBrush?, fallback: Float, selectedTool: EditorTool = tool): Float =
         brushMasterSettingsStore.loadOpacity(selectedTool, brushMasterKey(brush, selectedTool), fallback)
     fun changeCurrentBrushSize(raw: Float) {
