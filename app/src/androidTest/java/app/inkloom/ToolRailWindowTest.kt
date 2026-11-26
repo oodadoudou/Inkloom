@@ -123,7 +123,9 @@ class ToolRailWindowTest {
         assertEquals(ToolbarDock.RIGHT, AppSettingsStore(compose.activity).load().toolbarDock)
         compose.waitForIdle()
         val docked = dockedBounds()
-        assertEquals(screenWidth, docked.right, 1.5f)
+        // The right edge of the canvas area: the panel rail keeps the window's own edge.
+        val panelRailLeft = compose.onNodeWithContentDescription("Brushes").fetchSemanticsNode().boundsInWindow.left
+        assertTrue("docked against the panel rail: ${docked.right} vs $panelRailLeft", docked.right <= panelRailLeft + 1.5f && docked.right >= panelRailLeft - 12f)
         assertTrue("docked along the whole edge: ${docked.height} of ${compose.onRoot().fetchSemanticsNode().boundsInWindow.height}", docked.height > 500f)
         assertTrue("the page area ends beside the docked rail", canvasBounds().right <= docked.left + 1.5f)
         drag(Offset(screenWidth / 2f, handle().y), cancel = true)

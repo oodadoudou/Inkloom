@@ -45,8 +45,8 @@ class DocumentKindWindowTest {
         compose.onNodeWithContentDescription("Toggle pages").assertDoesNotExist()
         compose.onNodeWithContentDescription("Previous page").assertDoesNotExist()
 
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Gallery").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Gallery").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Gallery").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Gallery").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("New Note").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Pixel").performClick()

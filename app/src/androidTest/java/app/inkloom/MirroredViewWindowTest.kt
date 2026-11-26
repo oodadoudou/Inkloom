@@ -45,7 +45,7 @@ class MirroredViewWindowTest {
         val bounds = pageScreenBounds(view)
         compose.onNodeWithContentDescription("Actions").performClick()
         compose.onNodeWithContentDescription("Actions Canvas").performClick()
-        compose.onNodeWithText("Flip view horizontally").performClick()
+        compose.onNodeWithText("Flip view horizontally").performScrollTo().performClick()
         compose.onNodeWithContentDescription("View flipped horizontally. Tap to restore").assertIsDisplayed()
 
         // A short horizontal stroke across 70–85 % of the visible page from the left of the screen.

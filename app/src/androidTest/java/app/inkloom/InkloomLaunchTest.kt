@@ -222,7 +222,7 @@ class InkloomLaunchTest {
         composeRule.onAllNodes(hasSetTextAction()).onLast().performTextClearance()
         composeRule.onAllNodes(hasSetTextAction()).onLast().performTextInput(title)
         composeRule.onNodeWithText("Create").performClick()
-        composeRule.onNodeWithText("Gallery").performClick()
+        composeRule.onNodeWithContentDescription("Gallery").performClick()
 
         composeRule.onNodeWithContentDescription("New folder").performClick()
         composeRule.onAllNodes(hasSetTextAction()).onLast().performTextInput("Dragged target")
@@ -274,7 +274,7 @@ class InkloomLaunchTest {
         }
         composeRule.onNodeWithText("Dark").performClick()
         composeRule.onNodeWithText("Create").performClick()
-        composeRule.onNodeWithText("Gallery").performClick()
+        composeRule.onNodeWithContentDescription("Gallery").performClick()
         composeRule.onAllNodesWithContentDescription("Document actions").onFirst().assertIsDisplayed()
     }
 
@@ -814,27 +814,26 @@ class InkloomLaunchTest {
         assertEquals("FREE",after.dock)
     }
 
-    @Test fun procreateSidebarKeepsBrushSizeAndOpacityImmediatelyAvailable() {
+    @Test fun contextBarKeepsBrushSizeAndOpacityImmediatelyAvailable() {
         createNotebookAndOpenEditor()
         composeRule.waitUntil(5_000) {
             runCatching {
-                composeRule.onNodeWithContentDescription("Brush size").assertIsDisplayed()
-                composeRule.onNodeWithContentDescription("Brush opacity").assertIsDisplayed()
+                composeRule.onNodeWithContentDescription("Size").assertIsDisplayed()
+                composeRule.onNodeWithContentDescription("Opacity").assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }
-        composeRule.onNodeWithContentDescription("Brush size").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Brush opacity").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Brush size").assertDoesNotExist()
         composeRule.onAllNodesWithContentDescription("Drag toolbar").onFirst().assertIsDisplayed()
     }
 
-    @Test fun procreateSidebarPublishesOpacityToTheCanvasImmediately() {
+    @Test fun contextBarPublishesOpacityToTheCanvasImmediately() {
         createNotebookAndOpenEditor()
         composeRule.waitUntil(5_000) { findInkCanvasView() != null }
         val canvas = requireNotNull(findInkCanvasView())
 
-        composeRule.onNodeWithContentDescription("Brush opacity").performTouchInput {
-            click(Offset(width / 2f, height * .95f))
+        composeRule.onNodeWithContentDescription("Opacity").performTouchInput {
+            down(Offset(width * .9f, height / 2f)); moveBy(Offset(-width * .5f, 0f)); moveBy(Offset(-width * .5f, 0f)); up()
         }
 
         assertTrue("The canvas must not wait for another panel or tool event: opacity=${canvas.inkOpacity}", canvas.inkOpacity < .12f)
@@ -856,7 +855,8 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Brushes").performClick()
 
         composeRule.onNodeWithText("Pen").performClick()
-        composeRule.onNodeWithText("G Pen").performScrollTo().assertIsDisplayed()
+        // The context bar also names the active brush, so look in the library's list.
+        composeRule.onNode(hasText("G Pen") and hasAnyAncestor(hasScrollAction())).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Pencil").performClick()
         composeRule.onNodeWithText("6B Pencil").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Brush").performClick()

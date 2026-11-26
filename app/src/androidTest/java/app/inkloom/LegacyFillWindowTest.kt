@@ -54,7 +54,7 @@ class LegacyFillWindowTest {
             return pixels.pixelAt(pixels.logicalWidth / 2, pixels.logicalHeight / 2)
         }
         assertEquals(0xFF111111.toInt(), centerPixel(view))
-        compose.onNodeWithContentDescription("Eraser").performClick()
+        compose.onNodeWithContentDescription("Eraser tool").performClick()
         val location = IntArray(2)
         instrumentation.runOnMainSync { view.getLocationOnScreen(location) }
         val time = SystemClock.uptimeMillis()

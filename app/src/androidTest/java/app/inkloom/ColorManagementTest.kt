@@ -151,8 +151,7 @@ class ColorManagementTest {
                     if(name=="iCCP"){val start=data.indexOf(0.toByte())+2;profile=InflaterInputStream(ByteArrayInputStream(data,start,data.size-start)).readBytes()};if(name=="IEND")break}
                 assertArrayEquals(File(path).readBytes(),profile)
             }
-            val bytes=ByteArrayOutputStream();assets.exportBundle(InkDocument(title="ICC",pages=listOf(page)),bytes)
-            val restored=assets.importBundle(ByteArrayInputStream(bytes.toByteArray()))
+            val restored=assets.roundTripBundle(InkDocument(title="ICC",pages=listOf(page)))
             val restoredProfile=restored.pages.single().colorManagement.outputProfile!!
             assertTrue(File(restoredProfile).exists());assertArrayEquals(File(path).readBytes(),File(restoredProfile).readBytes())
         }finally{file.delete();png.delete()}

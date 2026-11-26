@@ -111,6 +111,8 @@ class ProcreateBrushsetUiImportTest {
             val brush=brushes.single { it.groupName=="Inkloom-Folder-Test/$group" }
             if (composeRule.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isEmpty())
                 composeRule.onNodeWithContentDescription("Brushes").performClick()
+            // The category list is lazy and now longer than the panel: bring the group into view first.
+            composeRule.onNodeWithContentDescription("Brush categories").performScrollToNode(hasContentDescription("Brush group ${group.substringAfterLast('/')}"))
             composeRule.onNodeWithContentDescription("Brush group ${group.substringAfterLast('/')}").performClick()
             selectAndDraw(waitForCanvas(),brush.name,brush.id,row,brush.renderBrushId ?: brush.id)
         }

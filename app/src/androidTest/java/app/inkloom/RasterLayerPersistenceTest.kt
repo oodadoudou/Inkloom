@@ -14,8 +14,6 @@ import app.inkloom.document.defaultInkLayers
 import app.inkloom.engine.v5.surface.LinearRgba
 import app.inkloom.engine.v5.surface.PixelTileFormat
 import app.inkloom.engine.v5.surface.PixelTileSurface
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -154,8 +152,7 @@ class RasterLayerPersistenceTest {
             ))),
         )
 
-        val bundle = ByteArrayOutputStream().also { assets.exportBundle(document, it) }.toByteArray()
-        val restoredDocument = assets.importBundle(ByteArrayInputStream(bundle))
+        val restoredDocument = assets.roundTripBundle(document)
         val restoredReference = requireNotNull(
             restoredDocument.pages.single().layers.last().rasterTileSurface,
         )
@@ -192,8 +189,7 @@ class RasterLayerPersistenceTest {
         assertEquals(Color.MAGENTA, reopened.pixelAt(17, 19))
         assertTrue(File(retained.manifestAssetPath).isFile)
         assertTrue(File(orphan.manifestAssetPath).isFile)
-        val bundle = ByteArrayOutputStream().also { assets.exportBundle(document, it) }.toByteArray()
-        val restored = assets.importBundle(ByteArrayInputStream(bundle))
+        val restored = assets.roundTripBundle(document)
         val restoredReference = requireNotNull(
             restored.pages.single().layers.first { it.name == "Sparse pixels" }.rasterTileSurface,
         )

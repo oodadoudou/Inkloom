@@ -206,7 +206,7 @@ class BrushWindowReturnTest {
             val snapshot = view.activeRasterSnapshotForTest() ?: return@waitUntil false
             rows.all { y -> snapshot.pixelAt((snapshot.logicalWidth * .4f).toInt(), (snapshot.logicalHeight * y).toInt()) != 0 }
         }
-        tap("Eraser")
+        tap("Eraser tool")
         rows.forEach { y -> stroke(pagePoint(view, .35f, y), pagePoint(view, .45f, y)) }
         // Eraser selection opens the brush library; a canvas contact may dismiss it.
         if (!hasLabel("Close brushes panel")) tap("Brushes")
@@ -233,7 +233,7 @@ class BrushWindowReturnTest {
         val view = canvas()
         tap("Brushes"); tap("Brush category Pencil"); tap("Brush preset HB Pencil")
         stroke(pagePoint(view, .15f, .35f), pagePoint(view, .35f, .35f))
-        tap("Eraser")
+        tap("Eraser tool")
         stroke(pagePoint(view, .2f, .3f), pagePoint(view, .2f, .4f))
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         tap("Brushes")

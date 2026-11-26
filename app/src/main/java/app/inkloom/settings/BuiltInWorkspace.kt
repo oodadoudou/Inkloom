@@ -44,8 +44,11 @@ object BuiltInWorkspaces {
             BuiltInWorkspace.STUDIO -> defaults
         }
         val rail = when (workspace) {
-            BuiltInWorkspace.SAI, BuiltInWorkspace.PROCREATE ->
+            BuiltInWorkspace.SAI ->
                 ToolRailLayout(visible = true, vertical = false, dock = ToolbarDock.TOP.name, xDp = 16f, yDp = 16f)
+            // Procreate keeps size and opacity in a column at the side rather than a context bar.
+            BuiltInWorkspace.PROCREATE ->
+                ToolRailLayout(visible = true, vertical = true, dock = ToolbarDock.LEFT.name, xDp = 16f, yDp = 16f, contextBar = false)
             else -> ToolRailLayout(visible = workspace != BuiltInWorkspace.READING, vertical = true, dock = ToolbarDock.LEFT.name, xDp = 16f, yDp = 16f)
         }
         return NamedPanelLayout(workspace.name, layout, rail)

@@ -68,6 +68,11 @@ data class AppSettings(
     val verticalToolbar: Boolean = true,
     val toolbarDock: ToolbarDock = ToolbarDock.LEFT,
     val toolPaletteLayout: String = ToolPaletteLayout.encode(ToolPaletteLayout.defaultEntries),
+    /** The current tool's options float in a context bar; off, they sit in the column beside the tool rail. */
+    val contextBar: Boolean = true,
+    /** How far the context bar was dragged from its place at the bottom centre of the canvas area, in dp. */
+    val contextBarXDp: Float = 0f,
+    val contextBarYDp: Float = 0f,
     val singleFingerDoubleTapUndo: Boolean = true,
     val twoFingerDoubleTapUndo: Boolean = true,
     val threeFingerTapRedo: Boolean = true,

@@ -25,8 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class GradientRenderingTest {
@@ -115,8 +113,7 @@ class GradientRenderingTest {
         mask.recycle()
         val document = InkDocument(title = "Masked gradient", pages = listOf(InkPage(width = 400f, height = 400f, elements = listOf(element().copy(maskAssetPath = originalMaskPath)))))
         try {
-            val bundle = ByteArrayOutputStream().also { assets.exportBundle(document, it) }.toByteArray()
-            val restored = assets.importBundle(ByteArrayInputStream(bundle))
+            val restored = assets.roundTripBundle(document)
             val restoredGradient = restored.pages.single().elements.single() as PageElement.Shape
             val restoredMaskPath = requireNotNull(restoredGradient.maskAssetPath)
             assertTrue(File(restoredMaskPath).isFile)

@@ -12,8 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class LayerMaskRenderingTest {
@@ -35,8 +33,7 @@ class LayerMaskRenderingTest {
                 ),
             ),
         )
-        val archive = ByteArrayOutputStream().also { assets.exportBundle(document, it) }.toByteArray()
-        val restored = assets.importBundle(ByteArrayInputStream(archive))
+        val restored = assets.roundTripBundle(document)
         val restoredReference = requireNotNull(
             restored.pages.single().layers.first { it.id == inkLayer.id }.mask?.surface,
         )

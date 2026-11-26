@@ -64,6 +64,17 @@ internal object ValueBarMath {
         return (value + dx / width * (range.endInclusive - range.start) * sensitivity).coerceIn(range.start, range.endInclusive)
     }
 
+    /** The bar position (0..1) after a drag, by the same rule as [dragged] over a 0..1 range. */
+    fun draggedFraction(fraction: Float, dx: Float, width: Float, away: Float, fineUnit: Float): Float =
+        dragged(fraction, 0f..1f, dx, width, away, fineUnit)
+
+    /** Bar position of [value] on a square-root curve, finer at the small end (brush sizes). */
+    fun sqrtFraction(value: Float, range: ClosedFloatingPointRange<Float>): Float = kotlin.math.sqrt(fraction(value, range))
+
+    /** The value at bar position [fraction] on a square-root curve. */
+    fun sqrtValue(fraction: Float, range: ClosedFloatingPointRange<Float>): Float =
+        range.start + fraction.coerceIn(0f, 1f).let { it * it } * (range.endInclusive - range.start)
+
     /** The filled fraction of the bar for [value]. */
     fun fraction(value: Float, range: ClosedFloatingPointRange<Float>): Float =
         if (range.endInclusive <= range.start) 0f else ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
@@ -88,7 +99,12 @@ internal fun ValueBar(
     format: (Float) -> String = { "${it.toInt()}" },
     onChangeFinished: () -> Unit = {},
     height: Dp = 32.dp,
+    /** Where [value] sits along the bar (0..1), and back; linear by default. */
+    toFraction: (Float) -> Float = { ValueBarMath.fraction(it, range) },
+    fromFraction: (Float) -> Float = { range.start + it * (range.endInclusive - range.start) },
 ) {
+    val position by rememberUpdatedState(toFraction)
+    val valueAt by rememberUpdatedState(fromFraction)
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onValueChange)
     val finished by rememberUpdatedState(onChangeFinished)
@@ -110,7 +126,7 @@ internal fun ValueBar(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var moved = false
-                    var latest = current
+                    var latest = position(current)
                     val slop = viewConfiguration.touchSlop
                     var travelled = 0f
                     while (true) {
@@ -126,15 +142,15 @@ internal fun ValueBar(
                             pointer.position.y > size.height -> pointer.position.y - size.height
                             else -> 0f
                         }
-                        latest = ValueBarMath.dragged(latest, range, delta.x, size.width.toFloat(), away, fineUnit)
-                        change(latest)
+                        latest = ValueBarMath.draggedFraction(latest, delta.x, size.width.toFloat(), away, fineUnit)
+                        change(valueAt(latest).coerceIn(range.start, range.endInclusive))
                         pointer.consume()
                     }
                     if (moved) finished() else editing = true
                 }
             },
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(ValueBarMath.fraction(value, range)).background(FillBar))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(toFraction(value).coerceIn(0f, 1f)).background(FillBar))
         if (editing) {
             var text by remember { mutableStateOf(format(value).filter { it.isDigit() || it == '.' || it == '-' }) }
             val focus = remember { FocusRequester() }

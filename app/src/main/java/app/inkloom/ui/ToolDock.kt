@@ -301,7 +301,9 @@ private fun ProcreateTopButtonBody(icon: ImageVector, description: String, selec
 internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, onDragStart: () -> Unit, onDrag: (Float, Float) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit, layoutLocked: Boolean, vertical: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onSystemPreset: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     /** Snapped to a window edge: drawn as a docked palette, flush and square, along the whole edge. */
-    docked: Boolean = false) {
+    docked: Boolean = false,
+    /** The size and opacity column beside a vertical rail; off when the context bar holds them. */
+    sideColumn: Boolean = true) {
     var moreToolsOpen by remember { mutableStateOf(false) }
     var controlsOpen by remember { mutableStateOf(false) }
     val currentDragStart by rememberUpdatedState(onDragStart)
@@ -382,8 +384,8 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
                         .scrollEdgeFades(railScroll, Paper).verticalScroll(railScroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { content() }
-                VerticalDivider(if (docked) Modifier.fillMaxHeight() else Modifier.height(600.dp), color = OutlineSoft)
-                ProcreateSidebar(
+                if (sideColumn) VerticalDivider(if (docked) Modifier.fillMaxHeight() else Modifier.height(600.dp), color = OutlineSoft)
+                if (sideColumn) ProcreateSidebar(
                     brushSize = brushSize,
                     brushOpacity = brushOpacity,
                     gestureOwnerKey = "${tool.name}:${selectedBrushId ?: "default"}",

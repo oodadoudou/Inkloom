@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.settings.BrushUsageState
@@ -42,6 +43,8 @@ class BrushRecentWindowTest {
         compose.waitUntil(5_000) { "system-hb-pencil" in store.load().categoryPins["Pencil"].orEmpty() }
         assertTrue(store.load().pinnedIds.isEmpty())
         tap("Close brushes panel"); tap("Brushes")
+        // Pencil now holds more presets than fit, and reopening restores the browsed scroll: back to the top.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Brush presets")).performScrollToIndex(0); compose.waitForIdle()
         bounds("Pinned brush")
         swipeAndTap("Brush preset HB Pencil", "Unpin")
         compose.waitUntil(5_000) { store.load().categoryPins["Pencil"].isNullOrEmpty() }

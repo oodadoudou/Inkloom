@@ -29,6 +29,16 @@ class ValueBarMathTest {
         assertEquals("an empty bar does nothing", 30f, ValueBarMath.dragged(30f, range, 50f, 0f, 0f, 48f), 0f)
     }
 
+    @Test fun theSquareRootCurveIsFinerAtTheSmallEnd() {
+        val sizes = .5f..400f
+        assertEquals(.5f, ValueBarMath.sqrtValue(0f, sizes), .001f)
+        assertEquals(400f, ValueBarMath.sqrtValue(1f, sizes), .001f)
+        assertTrue("the first half of the bar covers a quarter of the sizes", ValueBarMath.sqrtValue(.5f, sizes) < 101f)
+        listOf(1f, 12f, 120f, 399f).forEach { size ->
+            assertEquals(size, ValueBarMath.sqrtValue(ValueBarMath.sqrtFraction(size, sizes), sizes), .01f)
+        }
+    }
+
     @Test fun typedEntriesAreReadAsNumbers() {
         assertEquals(42f, ValueBarMath.parsed(" 42 ", range))
         assertEquals(42.5f, ValueBarMath.parsed("42,5%", range))

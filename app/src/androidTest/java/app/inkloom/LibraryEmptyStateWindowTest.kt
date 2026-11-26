@@ -34,7 +34,7 @@ class LibraryEmptyStateWindowTest {
         assertEquals("Opening an empty Library must not add sample notebooks", 0, store.list().size)
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
-        compose.onNodeWithText("Gallery").performClick()
+        compose.onNodeWithContentDescription("Gallery").performClick()
         compose.onNodeWithContentDescription("No notebooks yet").assertDoesNotExist()
         assertEquals(1, store.list().size)
     }

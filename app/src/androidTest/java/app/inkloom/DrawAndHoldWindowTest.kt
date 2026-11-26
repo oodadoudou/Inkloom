@@ -96,7 +96,7 @@ class DrawAndHoldWindowTest {
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         val restored = canvas()
         compose.waitUntil(5_000) { restored.activeRasterSnapshotForTest()?.pixelAt(x, y) == committed.pixelAt(x, y) }
-        tap("Eraser")
+        tap("Eraser tool")
         stroke(pagePoint(restored, .26f, .45f), pagePoint(restored, .34f, .45f))
         restored.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
         assertEquals(0, restored.activeRasterSnapshotForTest()?.pixelAt(x, y))

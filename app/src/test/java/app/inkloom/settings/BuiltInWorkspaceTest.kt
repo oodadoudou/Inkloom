@@ -65,11 +65,25 @@ class BuiltInWorkspaceTest {
         assertTrue(preset.toolRail!!.vertical)
     }
 
-    @Test fun procreateDocksNothingAndRunsToolsAcrossTheTop() {
+    @Test fun procreateDocksNothingAndKeepsSizeAndOpacityAtTheSide() {
         val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.PROCREATE)
         assertTrue(preset.layout.open.isEmpty())
         assertTrue(EditorPanelLayouts.members(preset.layout.dock).isEmpty())
-        assertEquals(ToolbarDock.TOP, preset.toolRail!!.applyTo(AppSettings()).toolbarDock)
-        assertFalse(preset.toolRail!!.vertical)
+        val restored = preset.toolRail!!.applyTo(AppSettings())
+        assertFalse("Procreate's side column, not a context bar", restored.contextBar)
+        assertTrue(restored.verticalToolbar)
+    }
+
+    @Test fun otherLayoutsUseTheContextBarAndLayoutsKeepItsPlace() {
+        listOf(BuiltInWorkspace.STUDIO, BuiltInWorkspace.PAINTING, BuiltInWorkspace.SAI, BuiltInWorkspace.PHOTOSHOP).forEach { workspace ->
+            assertTrue("$workspace", BuiltInWorkspaces.snapshot(workspace).toolRail!!.applyTo(AppSettings(contextBar = false)).contextBar)
+        }
+        val moved = AppSettings(contextBarXDp = 120f, contextBarYDp = -40f)
+        val restored = ToolRailLayout.capture(moved).applyTo(AppSettings())
+        assertEquals(120f, restored.contextBarXDp); assertEquals(-40f, restored.contextBarYDp)
+        // A layout saved before the context bar existed decodes with it on, in its default place.
+        val old = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(ToolRailLayout.serializer(),
+            """{"visible":true,"vertical":true,"dock":"LEFT","xDp":16.0,"yDp":16.0}""")
+        assertTrue(old.contextBar); assertEquals(0f, old.contextBarXDp)
     }
 }

@@ -180,7 +180,7 @@ class AdjustmentControlsWindowTest {
         add("Threshold"); progress("Threshold", .7f); compose.onNodeWithText("Apply").performClick()
         assertEquals(.7f, adjustment(LayerAdjustmentKind.THRESHOLD).adjustment!!.threshold, .001f)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
-        compose.onNodeWithText("Gallery").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Gallery").assertIsDisplayed()
         assertEquals(6, adjustment(LayerAdjustmentKind.POSTERIZE).adjustment!!.posterizeLevels)
         assertEquals(.7f, adjustment(LayerAdjustmentKind.THRESHOLD).adjustment!!.threshold, .001f)
         assertNotNull(adjustment(LayerAdjustmentKind.INVERT))

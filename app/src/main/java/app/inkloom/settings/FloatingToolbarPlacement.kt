@@ -8,6 +8,8 @@ object FloatingToolbarPlacement {
     const val LONG_EDGE_DP = 360f
     /** The vertical rail's width: tools 40 dp, divider 1 dp, size and opacity bar 64 dp. */
     const val VERTICAL_RAIL_WIDTH_DP = 105f
+    /** The vertical rail alone, when the context bar holds the size and opacity column. */
+    const val VERTICAL_RAIL_ONLY_WIDTH_DP = 41f
 
     fun clamp(
         xDp: Float,

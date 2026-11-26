@@ -10,6 +10,10 @@ data class ToolRailLayout(
     val xDp: Float,
     val yDp: Float,
     val paletteLayout: String = ToolPaletteLayout.encode(ToolPaletteLayout.defaultEntries),
+    /** The context bar instead of the column beside the rail; layouts saved before it existed get it. */
+    val contextBar: Boolean = true,
+    val contextBarXDp: Float = 0f,
+    val contextBarYDp: Float = 0f,
 ) {
     fun applyTo(settings: AppSettings): AppSettings = settings.copy(
         showToolbar = visible,
@@ -18,12 +22,16 @@ data class ToolRailLayout(
         toolbarOffsetXDp = xDp.takeIf { it.isFinite() } ?: FloatingToolbarPlacement.MARGIN_DP,
         toolbarOffsetYDp = yDp.takeIf { it.isFinite() } ?: FloatingToolbarPlacement.MARGIN_DP,
         toolPaletteLayout = ToolPaletteLayout.encode(ToolPaletteLayout.decode(paletteLayout)),
+        contextBar = contextBar,
+        contextBarXDp = contextBarXDp.takeIf { it.isFinite() } ?: 0f,
+        contextBarYDp = contextBarYDp.takeIf { it.isFinite() } ?: 0f,
     )
 
     companion object {
         fun capture(settings: AppSettings) = ToolRailLayout(settings.showToolbar, settings.verticalToolbar,
             settings.toolbarDock.name, settings.toolbarOffsetXDp, settings.toolbarOffsetYDp,
-            ToolPaletteLayout.encode(ToolPaletteLayout.decode(settings.toolPaletteLayout)))
+            ToolPaletteLayout.encode(ToolPaletteLayout.decode(settings.toolPaletteLayout)),
+            settings.contextBar, settings.contextBarXDp, settings.contextBarYDp)
     }
 }
 

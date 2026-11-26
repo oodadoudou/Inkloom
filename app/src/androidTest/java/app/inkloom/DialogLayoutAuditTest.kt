@@ -188,7 +188,7 @@ class DialogLayoutAuditTest {
     @Test fun layerPanelDialogsRemainReachableAtLargeFont() {
         compose.onNode(androidx.compose.ui.test.hasText("新建笔记") or androidx.compose.ui.test.hasContentDescription("新建笔记")).performClick()
         open("创建")
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("图层")).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("图层")).assertIsDisplayed().performClick()
         fun menu() {
             val nodes = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("图层操作"))
             if (nodes.fetchSemanticsNodes().isEmpty()) {
@@ -215,7 +215,7 @@ class DialogLayoutAuditTest {
     @Test fun pagePanelDialogsRemainReachableAtLargeFont() {
         compose.onNode(androidx.compose.ui.test.hasText("新建笔记") or androidx.compose.ui.test.hasContentDescription("新建笔记")).performClick()
         open("创建")
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("显示或隐藏页面栏")).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("显示或隐藏页面栏")).assertIsDisplayed().performClick()
         fun menu() {
             try { compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("页面菜单")).fetchSemanticsNodes().isNotEmpty() } }
             catch (failure: Throwable) { throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), failure) }
@@ -351,7 +351,7 @@ class DialogLayoutAuditTest {
         fun selectionMenu() = compose.onNode(androidx.compose.ui.test.hasContentDescription("选区操作")).performClick()
         selectionMenu(); open("选区设置"); check("选区设置", "完成", "完成"); open("完成")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("退出选区工具")).performClick()
-        open("图库")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("图库")).performClick(); compose.waitForIdle()
         fun noteMenu() = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("笔记操作"))[0].performClick()
         noteMenu(); open("重命名")
         compose.onNode(hasAnyAncestor(isDialog()) and androidx.compose.ui.test.hasSetTextAction()).performClick()

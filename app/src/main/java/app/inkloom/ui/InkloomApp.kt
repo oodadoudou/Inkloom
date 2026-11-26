@@ -1901,15 +1901,79 @@ private fun EditorScreen(
     val noInkClipboardMessage = tr("The clipboard does not contain Inkloom ink.", "剪贴板中没有 Inkloom 墨迹。")
     val colorsDescription = tr("Colors", "颜色")
     val switchNoteDescription = tr("Switch notebook", "切换笔记")
+    // The right panel rail: panel buttons top, colours and settings at the foot. Each control has one place.
+    val panelRail: @Composable () -> Unit = {
+        Row(Modifier.fillMaxHeight()) {
+        VerticalDivider(color = OutlineSoft)
+        Column(Modifier.fillMaxHeight().width(52.dp).background(Paper).padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ProcreateTopButton(InkloomIcons.Brushes, tr("Brushes", "笔刷"), selected = tool == EditorTool.PEN, onClick = {
+                        exitCanvasNavigation()
+                        val alreadySelected = tool == EditorTool.PEN
+                        if ((alreadySelected || tool == EditorTool.LIQUIFY) && activeBrush != null) {
+                            // Opening the library is not a brush selection. Keep the live masters.
+                            toggleBrushPanel()
+                            return@ProcreateTopButton
+                        }
+                        tool = EditorTool.PEN
+                        val paintBrushes = availableBrushes.filter { !it.hidden && it.toolBinding.isSupported &&
+                            BrushRoleClassifier.editorTool(it) in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER) }
+                        val remembered = activeBrush?.takeIf { active -> paintBrushes.any { it.id == active.id } }
+                            ?: paintBrushes.firstOrNull { it.id == brushUsage.lastPaintBrushId }
+                            ?: paintBrushes.maxByOrNull(ImportedBrush::lastUsedAt)
+                        activeBrush = remembered
+                        selectedBrushId = remembered?.id
+                        brushSize = savedBrushSize(remembered, remembered?.defaultSize ?: settings.penSize, EditorTool.PEN)
+                        brushOpacity = savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.penOpacity, EditorTool.PEN)
+                        remembered?.let { selected ->
+                            changeBrushUsage(brushUsage.used(selected.id, eraser = false))
+                            onSettingsChange(settings.copy(persistentDrawingTool = EditorTool.PEN, persistentBrushPresetId = selected.id))
+                        }
+                        syncCanvasInput(prepareAssets = remembered != null)
+                        if (alreadySelected || EditorPanel.BRUSHES !in panelState.layout.open) toggleBrushPanel()
+                    })
+                    ProcreateTopButton(InkloomIcons.Layers, tr("Layers", "图层"), selected = layersOpen, onClick = {
+                        setLayersPanelOpen(!panelState.isActive(EditorPanel.LAYERS))
+                    })
+                    if (!pictureFile) ProcreateTopButton(
+                        InkloomIcons.Pages,
+                        tr("Toggle pages", "显示或隐藏页面栏"),
+                        selected = panelState.shown(EditorPanel.PAGES),
+                        onClick = {
+                            if (panelState.shown(EditorPanel.PAGES)) panelState.hide(EditorPanel.PAGES)
+                            else { panelState.show(EditorPanel.PAGES, true); panelState.focus(EditorPanel.PAGES) }
+                        },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    ProcreateTopButton(Icons.Outlined.SwapHoriz, tr("Quick swap foreground and background colors", "快捷交换前景色和背景色"),
+                        onClick = ::swapDrawingColors)
+                    Box {
+                        Box(Modifier.size(44.dp).semantics { contentDescription = colorsDescription }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(32.dp)) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).size(21.dp).clip(CircleShape).background(Color(backgroundColor)).border(1.5.dp, if (colorPanelOpen && modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).clickable { colorChipTapped(secondary = true) },
+                                )
+                                Box(
+                                    Modifier.align(Alignment.BottomStart).size(23.dp).clip(CircleShape).background(Color(brushColor)).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
+                                        onClick = { colorChipTapped(secondary = false) },
+                                        onLongClick = { editorHostView.startDragAndDrop(ClipData.newPlainText("Inkloom color", brushColor.toUInt().toString()), ColorDropDragShadow(brushColor), CanvasColorDrop(brushColor), 0) },
+                                    ),
+                                )
+                            }
+                        }
+
+                    }
+            ProcreateTopButton(InkloomIcons.Actions, tr("Settings", "设置"), onClick = onSettings)
+        }
+        }
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         BoxWithConstraints(Modifier.height(52.dp).fillMaxWidth().background(Paper).padding(horizontal = 10.dp)) {
             // Narrow windows and large fonts: the title yields first, the command row scrolls, and
             // Actions stays reachable at the end instead of being pushed off-screen.
             val titleMaxWidth = minOf(180.dp, maxWidth * .18f)
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text(tr("Gallery", "图库"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                ProcreateTopButton(InkloomIcons.Back, tr("Gallery", "图库"), onClick = onBack)
                 Box {
                     Text(
                         document.title,
@@ -1936,10 +2000,9 @@ private fun EditorScreen(
                 // Filling the remaining width (rather than wrapping) lets the spacer below push the brush,
                 // layer and color group to the right edge; narrower windows scroll the row instead.
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    ProcreateTopButton(Icons.Outlined.Undo, tr("Undo", "撤销"), onClick = { canvasView?.undo() })
-                    ProcreateTopButton(Icons.Outlined.Redo, tr("Redo", "重做"), onClick = { canvasView?.redo() })
-                    ProcreateTopButton(Icons.Outlined.Settings, tr("Settings", "设置"), onClick = onSettings)
-                    ProcreateTopButton(Icons.Outlined.Gesture, tr("Selection", "选择"),
+                    ProcreateTopButton(InkloomIcons.Undo, tr("Undo", "撤销"), onClick = { canvasView?.undo() })
+                    ProcreateTopButton(InkloomIcons.Redo, tr("Redo", "重做"), onClick = { canvasView?.redo() })
+                    ProcreateTopButton(InkloomIcons.Lasso, tr("Selection", "选择"),
                         selected = tool == EditorTool.SELECT || selectionActive,
                         onClick = {
                             if (tool == EditorTool.SELECT || selectionActive) finishSelectionTool(deselect = true)
@@ -1968,17 +2031,8 @@ private fun EditorScreen(
                                 }
                             })
                     } else {
-                        ProcreateTopButton(Icons.Outlined.OpenWith, tr("Move canvas", "移动画布"), selected = modes.handToolEnabled, onClick = { modes.handToolEnabled = !modes.handToolEnabled; modes.rotateToolEnabled = false })
+                        ProcreateTopButton(InkloomIcons.Move, tr("Move canvas", "移动画布"), selected = modes.handToolEnabled, onClick = { modes.handToolEnabled = !modes.handToolEnabled; modes.rotateToolEnabled = false })
                     }
-                    if (!pictureFile) ProcreateTopButton(
-                        if (panelState.shown(EditorPanel.PAGES)) Icons.Outlined.ViewSidebar else Icons.Outlined.TableRows,
-                        tr("Toggle pages", "显示或隐藏页面栏"),
-                        selected = panelState.shown(EditorPanel.PAGES),
-                        onClick = {
-                            if (panelState.shown(EditorPanel.PAGES)) panelState.hide(EditorPanel.PAGES)
-                            else { panelState.show(EditorPanel.PAGES, true); panelState.focus(EditorPanel.PAGES) }
-                        },
-                    )
                     Spacer(Modifier.weight(1f))
                     offeredContinueFillColor?.let { fillColor ->
                         AssistChip(
@@ -1994,85 +2048,8 @@ private fun EditorScreen(
                             modifier = Modifier.height(32.dp),
                         )
                     }
-                    ProcreateTopButton(Icons.Outlined.Brush, tr("Brushes", "笔刷"), selected = tool == EditorTool.PEN, onClick = {
-                        exitCanvasNavigation()
-                        val alreadySelected = tool == EditorTool.PEN
-                        if ((alreadySelected || tool == EditorTool.LIQUIFY) && activeBrush != null) {
-                            // Opening the library is not a brush selection. Keep the live masters.
-                            toggleBrushPanel()
-                            return@ProcreateTopButton
-                        }
-                        tool = EditorTool.PEN
-                        val paintBrushes = availableBrushes.filter { !it.hidden && it.toolBinding.isSupported &&
-                            BrushRoleClassifier.editorTool(it) in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER) }
-                        val remembered = activeBrush?.takeIf { active -> paintBrushes.any { it.id == active.id } }
-                            ?: paintBrushes.firstOrNull { it.id == brushUsage.lastPaintBrushId }
-                            ?: paintBrushes.maxByOrNull(ImportedBrush::lastUsedAt)
-                        activeBrush = remembered
-                        selectedBrushId = remembered?.id
-                        brushSize = savedBrushSize(remembered, remembered?.defaultSize ?: settings.penSize, EditorTool.PEN)
-                        brushOpacity = savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.penOpacity, EditorTool.PEN)
-                        remembered?.let { selected ->
-                            changeBrushUsage(brushUsage.used(selected.id, eraser = false))
-                            onSettingsChange(settings.copy(persistentDrawingTool = EditorTool.PEN, persistentBrushPresetId = selected.id))
-                        }
-                        syncCanvasInput(prepareAssets = remembered != null)
-                        if (alreadySelected || EditorPanel.BRUSHES !in panelState.layout.open) toggleBrushPanel()
-                    })
-                    ProcreateTopButton(InkloomIcons.Eraser, tr("Eraser", "橡皮"), selected = tool == EditorTool.ERASER, onClick = {
-                        exitCanvasNavigation()
-                        val eraser = activeBrush?.takeIf(BrushRoleClassifier::isEraser)
-                            ?: availableBrushes.firstOrNull { it.id == brushUsage.lastEraserBrushId && !it.hidden &&
-                                (BrushRoleClassifier.isEraser(it) ||
-                                    (brushUsage.eraserUsesPaintTip && BrushToolTipReuse.forEraser(it.v5PresetJson).isSuccess)) }
-                            ?: brushes.filter(BrushRoleClassifier::isEraser).maxByOrNull(ImportedBrush::lastUsedAt)
-                            ?: systemBrushCatalog().first { BrushRoleClassifier.isEraser(it) }
-                        if (brushUsage.eraserUsesPaintTip && !BrushRoleClassifier.isEraser(eraser) &&
-                            BrushToolTipReuse.forEraser(eraser.v5PresetJson).isSuccess) {
-                            activeBrush = eraser; selectedBrushId = eraser.id; tool = EditorTool.ERASER
-                            brushSize = savedBrushSize(eraser, eraser.defaultSize, EditorTool.ERASER)
-                            brushOpacity = savedBrushOpacity(eraser, eraser.defaultOpacity, EditorTool.ERASER)
-                            syncCanvasInput(prepareAssets = true)
-                        } else selectWorkspaceBrush(eraser)
-                        if (EditorPanel.BRUSHES !in panelState.layout.open) setBrushPanelOpen(true)
-                    }, onLongClick = {
-                        val paint = activeBrush?.takeIf { BrushRoleClassifier.editorTool(it) == EditorTool.PEN }
-                            ?: availableBrushes.firstOrNull { it.id == brushUsage.lastPaintBrushId && !it.hidden }
-                        val result = BrushToolTipReuse.forEraser(paint?.v5PresetJson)
-                        result.onSuccess {
-                            val chosen = requireNotNull(paint)
-                            activeBrush = chosen; selectedBrushId = chosen.id; tool = EditorTool.ERASER
-                            brushSize = savedBrushSize(chosen, chosen.defaultSize, EditorTool.ERASER)
-                            brushOpacity = savedBrushOpacity(chosen, chosen.defaultOpacity, EditorTool.ERASER)
-                            changeBrushUsage(brushUsage.borrowPaintTipForEraser(chosen.id))
-                            onSettingsChange(settings.copy(persistentDrawingTool = EditorTool.ERASER,
-                                persistentBrushPresetId = chosen.id))
-                            syncCanvasInput(prepareAssets = true)
-                        }.onFailure { Toast.makeText(context, it.message ?: "Tip cannot be used for erasing", Toast.LENGTH_LONG).show() }
-                    })
-                    ProcreateTopButton(Icons.Outlined.Layers, tr("Layers", "图层"), selected = layersOpen, onClick = {
-                        setLayersPanelOpen(!panelState.isActive(EditorPanel.LAYERS))
-                    })
-                    ProcreateTopButton(Icons.Outlined.SwapHoriz, tr("Quick swap foreground and background colors", "快捷交换前景色和背景色"),
-                        onClick = ::swapDrawingColors)
-                    Box {
-                        Box(Modifier.size(44.dp).semantics { contentDescription = colorsDescription }, contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(32.dp)) {
-                                Box(
-                                    Modifier.align(Alignment.TopEnd).size(21.dp).clip(CircleShape).background(Color(backgroundColor)).border(1.5.dp, if (colorPanelOpen && modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).clickable { colorChipTapped(secondary = true) },
-                                )
-                                Box(
-                                    Modifier.align(Alignment.BottomStart).size(23.dp).clip(CircleShape).background(Color(brushColor)).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
-                                        onClick = { colorChipTapped(secondary = false) },
-                                        onLongClick = { editorHostView.startDragAndDrop(ClipData.newPlainText("Inkloom color", brushColor.toUInt().toString()), ColorDropDragShadow(brushColor), CanvasColorDrop(brushColor), 0) },
-                                    ),
-                                )
-                            }
-                        }
-
-                    }
                 }
-                ProcreateTopButton(Icons.Outlined.MoreHoriz, tr("Actions", "操作"),
+                ProcreateTopButton(InkloomIcons.More, tr("Actions", "操作"),
                     selected = overlays.workspaceMenu, onClick = { overlays.workspaceMenu = true })
             }
         }
@@ -2587,6 +2564,7 @@ private fun EditorScreen(
         }
         actionDialogs()
         HorizontalDivider(color = OutlineSoft)
+    Row(Modifier.weight(1f)) {
     Box(Modifier.weight(1f).clipToBounds()) {
         fun closeEditorPanel(panel: EditorPanel) {
             when (panel) {
@@ -2610,7 +2588,11 @@ private fun EditorScreen(
         }, onReleaseInput = { canvasView?.requestFocus() }, onClose = ::closeEditorPanel, canvas = {
             val dockVertical = settings.toolbarDock in setOf(ToolbarDock.LEFT, ToolbarDock.RIGHT) || (settings.toolbarDock == ToolbarDock.FREE && settings.verticalToolbar)
             // Start from the rail's real width so a docked rail does not shift the page once it is measured.
-            var measuredToolbarWidth by remember(dockVertical) { mutableFloatStateOf(if (dockVertical) FloatingToolbarPlacement.VERTICAL_RAIL_WIDTH_DP else FloatingToolbarPlacement.LONG_EDGE_DP) }
+            var measuredToolbarWidth by remember(dockVertical, settings.contextBar) { mutableFloatStateOf(when {
+                !dockVertical -> FloatingToolbarPlacement.LONG_EDGE_DP
+                settings.contextBar -> FloatingToolbarPlacement.VERTICAL_RAIL_ONLY_WIDTH_DP
+                else -> FloatingToolbarPlacement.VERTICAL_RAIL_WIDTH_DP
+            }) }
             var measuredToolbarHeight by remember(dockVertical) { mutableFloatStateOf(if (dockVertical) 600f else FloatingToolbarPlacement.SHORT_EDGE_DP) }
             // A toolbar snapped to an edge is docked like the palettes: it takes its own column (or
             // row) and the page fits beside it. The clip stays on the whole area so it sits flush there.
@@ -3354,6 +3336,7 @@ private fun EditorScreen(
                             selectedBrushId = remembered?.id
                             brushOpacity = savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.penOpacity, EditorTool.PEN)
                             brushSize = savedBrushSize(remembered, remembered?.defaultSize ?: settings.penSize, EditorTool.PEN)
+                            remembered?.let { onSettingsChange(settings.copy(persistentDrawingTool = EditorTool.PEN, persistentBrushPresetId = it.id)) }
                         }
                         EditorTool.HIGHLIGHTER -> { activeBrush = null; selectedBrushId = null; brushOpacity = savedBrushOpacity(null, settings.highlighterOpacity, EditorTool.HIGHLIGHTER); brushSize = savedBrushSize(null, settings.highlighterSize, EditorTool.HIGHLIGHTER) }
                         EditorTool.ERASER -> {
@@ -3362,10 +3345,13 @@ private fun EditorScreen(
                                     (BrushRoleClassifier.isEraser(it) ||
                                         (brushUsage.eraserUsesPaintTip && BrushToolTipReuse.forEraser(it.v5PresetJson).isSuccess)) }
                                 ?: brushes.filter(BrushRoleClassifier::isEraser).maxByOrNull(ImportedBrush::lastUsedAt)
+                                ?: systemBrushCatalog().first { BrushRoleClassifier.isEraser(it) }
                             activeBrush = remembered
                             selectedBrushId = remembered?.id
                             brushOpacity = savedBrushOpacity(remembered, remembered?.defaultOpacity ?: settings.eraserPreset.opacity, EditorTool.ERASER)
                             brushSize = savedBrushSize(remembered, remembered?.defaultSize ?: settings.eraserSize, EditorTool.ERASER)
+                            // The rail is the only eraser button: remember it across restarts.
+                            onSettingsChange(settings.copy(persistentDrawingTool = EditorTool.ERASER, persistentBrushPresetId = remembered.id))
                         }
                         EditorTool.SMUDGE -> {
                             val remembered = availableBrushes.firstOrNull { brushUsage.smudgeUsesPaintTip &&
@@ -3434,7 +3420,7 @@ private fun EditorScreen(
                     changeCurrentBrushSize(raw)
                 }, onOpacity = { raw ->
                     changeCurrentBrushOpacity(raw)
-                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
+                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
                     val width = it.size.width / editorDensity.density
                     val height = it.size.height / editorDensity.density
                     if (kotlin.math.abs(measuredToolbarWidth - width) > .5f) measuredToolbarWidth = width
@@ -3640,6 +3626,39 @@ private fun EditorScreen(
                             TextButton(onClick = { finishImageTransform(true) }) { Text(tr("Apply transform", "应用变换")) }
                         }
                     }
+                }
+                // The current tool's options, where a size and an opacity apply; the fill tool keeps its own launcher.
+                if (settings.contextBar && settings.showToolbar && tool in ContextBarTools) {
+                    var barX by remember(settings.contextBarXDp) { mutableFloatStateOf(settings.contextBarXDp) }
+                    var barY by remember(settings.contextBarYDp) { mutableFloatStateOf(settings.contextBarYDp) }
+                    val density = LocalDensity.current.density
+                    ContextBar(
+                        toolIcon = InkloomIcons.forTool(tool),
+                        toolName = if (tool == EditorTool.GRADIENT) tr("Gradient", "渐变") else activeBrush?.name ?: tr("Brush", "笔刷"),
+                        onToolName = { if (tool == EditorTool.PEN || tool == EditorTool.ERASER) toggleBrushPanel() },
+                        size = brushSize, onSize = ::changeCurrentBrushSize,
+                        opacity = brushOpacity, onOpacity = ::changeCurrentBrushOpacity,
+                        onChangeFinished = {},
+                        onDrag = { dx, dy -> barX += dx / density; barY += dy / density },
+                        onDragEnd = { onSettingsChange(settings.copy(contextBarXDp = barX, contextBarYDp = barY)) },
+                        locked = panelState.layout.locked,
+                        sizeAndOpacity = tool in ContextBarSizedTools,
+                        extra = {
+                            if (tool == EditorTool.GRADIENT) Box {
+                                var gradientOpen by remember { mutableStateOf(false) }
+                                ProcreateTopButton(Icons.Outlined.Tune, tr("Gradient controls", "渐变参数"), selected = gradientOpen, onClick = { gradientOpen = true })
+                                DropdownMenu(expanded = gradientOpen, onDismissRequest = { gradientOpen = false }, modifier = Modifier.widthIn(min = 300.dp, max = 360.dp)) {
+                                    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange,
+                                            { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
+                                            { gradientExportPicker.launch("Inkloom-gradients.json") })
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                            .offset { androidx.compose.ui.unit.IntOffset((barX * density).roundToInt(), (barY * density).roundToInt()) },
+                    )
                 }
                 if (tool == EditorTool.FILL) FillOptionsLauncher(
                     subTool = settings.fillSubTool,
@@ -3878,6 +3897,8 @@ private fun EditorScreen(
                 }
             }
         })
+    }
+    panelRail()
     }
     }
     // The editor's dialogs compile into their own method: one Kotlin function this large would

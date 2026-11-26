@@ -144,7 +144,12 @@ class NamedPanelLayoutWindowTest {
         compose.onNodeWithContentDescription("Show Nearby view").performScrollTo().performClick()
         val restored = EditorPanelState(compose.activity).layout
         assertTrue(EditorPanel.NEARBY in restored.open)
-        org.junit.Assert.assertEquals(before.floating.associate { it.node.id to it.rect }, restored.floating.associate { it.node.id to it.rect })
+        // Every window keeps its size; only the group Nearby returns to may shift to stay inside the canvas area.
+        val nearbyGroup = restored.floating.first { EditorPanel.NEARBY in app.inkloom.settings.EditorPanelLayouts.members(it.node) }.node.id
+        org.junit.Assert.assertEquals(before.floating.associate { it.node.id to (it.rect.width to it.rect.height) },
+            restored.floating.associate { it.node.id to (it.rect.width to it.rect.height) })
+        org.junit.Assert.assertEquals(before.floating.filter { it.node.id != nearbyGroup }.associate { it.node.id to it.rect },
+            restored.floating.filter { it.node.id != nearbyGroup }.associate { it.node.id to it.rect })
         org.junit.Assert.assertEquals(before.floating.flatMap { app.inkloom.settings.EditorPanelLayouts.members(it.node) },
             restored.floating.flatMap { app.inkloom.settings.EditorPanelLayouts.members(it.node) })
     }

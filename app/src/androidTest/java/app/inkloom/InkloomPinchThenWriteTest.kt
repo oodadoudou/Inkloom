@@ -44,6 +44,8 @@ class InkloomPinchThenWriteTest {
             override fun evaluate() {
                 val context = ApplicationProvider.getApplicationContext<android.content.Context>()
                 context.getSharedPreferences("inkloom_editor_panels",0).edit().clear().commit()
+                // The overflow contact lands at the bottom centre, where the context bar floats.
+                useSideColumn(context)
                 // Live masters now survive editor sessions; this fixture requires default brushes.
                 context.getSharedPreferences("brush_preset_sizes", android.content.Context.MODE_PRIVATE).edit().clear().commit()
                 context.getSharedPreferences("inkloom_settings", android.content.Context.MODE_PRIVATE)
@@ -94,7 +96,7 @@ class InkloomPinchThenWriteTest {
 
     private fun openEditor() {
         // Return to the library if a previous test left the editor open.
-        runCatching { composeRule.onNodeWithText("Gallery").performClick() }
+        runCatching { composeRule.onNodeWithContentDescription("Gallery").performClick() }
         composeRule.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val store = FileDocumentStore(context.filesDir)

@@ -46,7 +46,7 @@ class NavigationContextWindowTest {
             compose.onNodeWithContentDescription(list).performScrollToIndex(15)
             val card = compose.onAllNodes(hasContentDescription("Notebook Context note", substring = true) and hasClickAction()).onFirst()
             card.performClick()
-            compose.onNodeWithText("Gallery").performClick()
+            compose.onNodeWithContentDescription("Gallery").performClick()
             compose.onNode(hasSetTextAction() and hasText("Context")).assertExists()
             val range = compose.onNodeWithContentDescription(list).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
             assertTrue("Library must keep the user's browsing position", range.value() > 0f)
@@ -132,7 +132,7 @@ class NavigationContextWindowTest {
         compose.onNodeWithContentDescription("More").assertDoesNotExist()
         val actions = compose.onNodeWithContentDescription("Actions").fetchSemanticsNode().boundsInRoot
         val colors = compose.onNodeWithContentDescription("Colors").fetchSemanticsNode().boundsInRoot
-        assertTrue("Actions remains to the right of Colors", actions.left >= colors.right)
+        assertTrue("Actions closes the top bar, above the panel rail that holds Colors", actions.bottom <= colors.top && actions.right >= colors.left)
         compose.onNodeWithContentDescription("Actions").performClick()
         compose.onNodeWithContentDescription("Actions Share").performClick()
         compose.onNodeWithText("Done").performClick()

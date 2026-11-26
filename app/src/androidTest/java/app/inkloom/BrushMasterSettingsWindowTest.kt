@@ -44,6 +44,7 @@ class BrushMasterSettingsWindowTest {
         override fun evaluate() {
             val context = ApplicationProvider.getApplicationContext<Context>()
             context.getSharedPreferences("inkloom_editor_panels", Context.MODE_PRIVATE).edit().clear().commit()
+            useSideColumn(context)
             context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE).edit().clear()
                 .putString("language", "ENGLISH").putInt("studioWorkspaceVersion", 2)
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false)
@@ -192,7 +193,7 @@ class BrushMasterSettingsWindowTest {
         compose.waitForIdle()
         assertEquals(3, store.load(owner, "size").size)
         assertEquals(1, store.load(owner, "opacity").size)
-        tap("Eraser")
+        tap("Eraser tool")
         assertTrue(store.load("ERASER:system-hb-pencil", "size").isEmpty())
     }
 
@@ -236,9 +237,10 @@ class BrushMasterSettingsWindowTest {
         setMasters(33f, .62f)
         drawAt(.38f)
         val beforeErase = pixels().sumOf { (it ushr 24).toLong() }
-        tap("Eraser")
+        tap("Eraser tool")
         val eraserId = canvas().brushId
-        tap("Close brushes panel")
+        // The rail's eraser selects the eraser; only the old top-bar button also opened the library.
+        if (compose.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isNotEmpty()) tap("Close brushes panel")
         setMasters(51f, .43f)
         drawAt(.38f)
         assertTrue("The selected eraser must remove actual paint", pixels().sumOf { (it ushr 24).toLong() } < beforeErase)
@@ -249,11 +251,11 @@ class BrushMasterSettingsWindowTest {
         tap("Close brushes panel")
         assertEquals(33f, canvas().baseWidth, .001f)
         assertEquals(.62f, canvas().inkOpacity, .001f)
-        tap("Eraser")
+        tap("Eraser tool")
         assertEquals(eraserId, canvas().brushId)
         assertEquals(51f, canvas().baseWidth, .001f)
         assertEquals(.43f, canvas().inkOpacity, .001f)
-        tap("Close brushes panel")
+        if (compose.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isNotEmpty()) tap("Close brushes panel")
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         assertEquals(eraserId, canvas().brushId)
@@ -395,7 +397,7 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate();compose.waitForIdle()
-        tap("Brush category Imported")
+        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
         val before=records.map { bounds("Brush preset ${it.name}") }
         tap("Brush preset Stable C")
         val after=records.map { bounds("Brush preset ${it.name}") }
@@ -414,7 +416,7 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
-        tap("Brush category Imported")
+        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
         compose.onNodeWithContentDescription("Brush presets").performScrollToIndex(5)
         tap("Close brushes panel")
         compose.onNodeWithContentDescription("Actions").performClick()
@@ -440,7 +442,7 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
-        tap("Brush category Imported")
+        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
         // Browse far from the active factory pencil without selecting another preset.
         compose.onNodeWithContentDescription("Brush presets").performScrollToIndex(25)
         compose.waitForIdle()

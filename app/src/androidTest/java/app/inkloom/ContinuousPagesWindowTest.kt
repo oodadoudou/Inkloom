@@ -45,7 +45,7 @@ class ContinuousPagesWindowTest {
 
     private fun open() {
         compose.onNodeWithContentDescription("Notebook Strip fixture. Long press to move.").performClick()
-        compose.onNodeWithText("1/3").assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("1/3").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun scrollingHandsTheCanvasToWhicheverPageIsNearestTheCentre() {
