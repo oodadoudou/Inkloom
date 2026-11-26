@@ -113,8 +113,8 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
 internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismiss: () -> Unit,
     onExport: (PageRasterExportOptions) -> Unit, sharing: Boolean = false) {
     fun tr(en: String, zh: String) = language.text(en, zh)
-    var width by remember { mutableStateOf(PageCropTransform.visibleWidth(page).toInt().toString()) }
-    var height by remember { mutableStateOf(PageCropTransform.visibleHeight(page).toInt().toString()) }
+    var width by remember { mutableStateOf((PageCropTransform.visibleWidth(page).toInt() * if (page.pixelArt && page.pixelAspect >= 2f) 2 else 1).toString()) }
+    var height by remember { mutableStateOf((PageCropTransform.visibleHeight(page).toInt() * if (page.pixelArt && page.pixelAspect <= .5f) 2 else 1).toString()) }
     var background by remember { mutableStateOf(true) }
     var drafts by remember { mutableStateOf(false) }
     var format by remember { mutableStateOf(RasterFileFormat.PNG) }
@@ -126,8 +126,10 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
             if (page.pixelArt) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val baseWidth = PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1)
                 val baseHeight = PageCropTransform.visibleHeight(page).toInt().coerceAtLeast(1)
-                PixelExportScales.filter { maxOf(baseWidth, baseHeight) * it <= 8192 }.forEach { scale ->
-                    StudioFilterChip(w == baseWidth * scale, { width = (baseWidth * scale).toString(); height = (baseHeight * scale).toString() },
+                // Wide or tall pixels stretch one side by two.
+                val ax = if (page.pixelAspect >= 2f) 2 else 1; val ay = if (page.pixelAspect <= .5f) 2 else 1
+                PixelExportScales.filter { maxOf(baseWidth * ax, baseHeight * ay) * it <= 8192 }.forEach { scale ->
+                    StudioFilterChip(w == baseWidth * scale * ax, { width = (baseWidth * scale * ax).toString(); height = (baseHeight * scale * ay).toString() },
                         label = { Text("${scale}×") })
                 }
                 Text("${w ?: 0} × ${h ?: 0} px", color = app.inkloom.ui.theme.MutedInk, fontSize = 12.sp)

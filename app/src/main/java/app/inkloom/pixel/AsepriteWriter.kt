@@ -14,7 +14,9 @@ import java.util.zip.Deflater
 object AsepriteWriter {
     class Frame(val durationMs: Int, val cels: List<IntArray?>)
 
-    fun write(out: OutputStream, width: Int, height: Int, layers: List<String>, frames: List<Frame>, tags: List<AsepriteReader.Tag> = emptyList()) {
+    fun write(out: OutputStream, width: Int, height: Int, layers: List<String>, frames: List<Frame>, tags: List<AsepriteReader.Tag> = emptyList(),
+              /** Pixel width over height, written as Aseprite's pixel ratio (2:1 or 1:2). */
+              pixelAspect: Float = 1f) {
         require(width in 1..65535 && height in 1..65535 && frames.isNotEmpty() && layers.isNotEmpty())
         require(frames.all { it.cels.size == layers.size && it.cels.all { cel -> cel == null || cel.size == width * height } })
         val body = ByteArrayOutputStream()
@@ -38,7 +40,7 @@ object AsepriteWriter {
             putShort(100); putInt(0); putInt(0)
             put(0); put(0); put(0); put(0) // transparent index, unused
             putShort(0) // colour count
-            put(1); put(1) // square pixels
+            if (pixelAspect >= 2f) { put(2); put(1) } else if (pixelAspect <= .5f) { put(1); put(2) } else { put(1); put(1) }
         })
         out.write(bytes)
         out.flush()

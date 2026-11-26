@@ -21,7 +21,9 @@ object AsepriteReader {
     /** A tag over frames [from]..[to]; [direction] 0 forward, 1 reverse, 2 ping-pong. */
     data class Tag(val name: String, val from: Int, val to: Int, val direction: Int = 0)
 
-    class File(val width: Int, val height: Int, val layers: List<Layer>, val frames: List<Frame>, val tags: List<Tag>) {
+    class File(val width: Int, val height: Int, val layers: List<Layer>, val frames: List<Frame>, val tags: List<Tag>,
+               /** Pixel width over height from the header's pixel ratio. */
+               val pixelAspect: Float = 1f) {
         /** The visible pixel layers of [frame] stacked bottom to top, hidden groups hiding their contents. */
         fun flatten(frame: Int): IntArray {
             val out = IntArray(width * height)
@@ -65,6 +67,8 @@ object AsepriteReader {
         if (frameCount < 1) throw FormatError("No frames")
         b.position(28)
         val transparent = u8(b)
+        b.position(34)
+        val pixelW = u8(b); val pixelH = u8(b)
         b.position(128)
         val layers = ArrayList<Layer>()
         val palette = IntArray(256)
@@ -154,7 +158,7 @@ object AsepriteReader {
             }
             Frame(durations[f], placed)
         }
-        return File(width, height, layers, frames, tags)
+        return File(width, height, layers, frames, tags, if (pixelW > 0 && pixelH > 0) pixelW.toFloat() / pixelH else 1f)
     }
 
     private fun place(width: Int, height: Int, pixels: IntArray, x: Int, y: Int, w: Int, h: Int): IntArray {

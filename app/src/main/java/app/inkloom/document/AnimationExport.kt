@@ -43,8 +43,11 @@ object AnimationExport {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
             val factor = if (native == null) 1 else pixelScale(native.width, native.height, width)
-            return if (factor == 1) Rendered(pixels, bitmap.width, bitmap.height)
-            else Rendered(app.inkloom.pixel.PixelOps.scale(pixels, bitmap.width, bitmap.height, factor), bitmap.width * factor, bitmap.height * factor)
+            // Wide (2:1) or tall (1:2) pixels stretch one side by two more.
+            val fx = factor * if (native != null && page.pixelAspect >= 2f) 2 else 1
+            val fy = factor * if (native != null && page.pixelAspect <= .5f) 2 else 1
+            return if (fx == 1 && fy == 1) Rendered(pixels, bitmap.width, bitmap.height)
+            else Rendered(app.inkloom.pixel.PixelOps.scale(pixels, bitmap.width, bitmap.height, fx, fy), bitmap.width * fx, bitmap.height * fy)
         } finally { bitmap.recycle() }
     }
 

@@ -106,4 +106,13 @@ class AsepriteReaderTest {
             listOf(AsepriteReader.Tag("Walk", 0, 1, 2), AsepriteReader.Tag("Idle", 2, 2, 1)))
         assertEquals(listOf(AsepriteReader.Tag("Walk", 0, 1, 2), AsepriteReader.Tag("Idle", 2, 2, 1)), AsepriteReader.read(out.toByteArray()).tags)
     }
+
+    @Test fun pixelShapeRoundTripsThroughTheHeader() {
+        val out = ByteArrayOutputStream()
+        AsepriteWriter.write(out, 2, 2, listOf("Ink"), listOf(AsepriteWriter.Frame(100, listOf(IntArray(4).also { it[0] = red }))), pixelAspect = 2f)
+        assertEquals(2f, AsepriteReader.read(out.toByteArray()).pixelAspect)
+        val tall = ByteArrayOutputStream()
+        AsepriteWriter.write(tall, 2, 2, listOf("Ink"), listOf(AsepriteWriter.Frame(100, listOf(IntArray(4).also { it[0] = red }))), pixelAspect = .5f)
+        assertEquals(.5f, AsepriteReader.read(tall.toByteArray()).pixelAspect)
+    }
 }

@@ -130,4 +130,16 @@ class PixelExportTest {
             assertEquals(Color.BLUE, first.pixelAt(0, 0))
         } finally { cut.close(); assets.releaseRasterTileReservation(ink) }
     }
+
+    @Test fun widePixelsExportTwiceAsWide() {
+        val red = cel(Color.RED)
+        val page = InkPage(width = 8f, height = 8f, dpi = 72f, pixelArt = true, pixelAspect = 2f,
+            layers = defaultInkLayers() + InkLayer(id = "d", name = "D", rasterTileSurface = red))
+        try {
+            val rendered = app.inkloom.document.AnimationExport.render(assets, page, 8)
+            assertEquals(16, rendered.width); assertEquals(8, rendered.height)
+            // The diagonal pixel (3, 3) becomes a 2 × 1 block.
+            assertEquals(Color.RED, rendered.pixels[3 * 16 + 6]); assertEquals(Color.RED, rendered.pixels[3 * 16 + 7])
+        } finally { assets.releaseRasterTileReservation(red) }
+    }
 }

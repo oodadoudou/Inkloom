@@ -168,7 +168,7 @@ internal class RasterFormatService(private val context: Context, private val ass
             layers += InkLayer(id = folderId, name = "Animation", role = LayerRole.FOLDER,
                 animation = AnimationFolder(frameRate = frameRate, cels = cels, current = cels.first().layerId, tags = tags))
         }
-        return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true,
+        return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true, pixelAspect = file.pixelAspect,
             background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
             layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
     }
@@ -199,7 +199,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         // One Aseprite frame per cel, so tags keep their cel positions.
         val tags = folder?.animation?.tags.orEmpty().map { app.inkloom.pixel.AsepriteReader.Tag(it.name, it.from, it.to, it.playOrder.ordinal) }
-        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags) }
+        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect) }
             ?: error("Could not open export destination")
     }
 

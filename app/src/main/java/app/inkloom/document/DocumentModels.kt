@@ -65,6 +65,8 @@ data class InkPage(
     val dpi: Float = 300f,
     /** A pixel-art page: its rasters are exactly its size and show as hard pixels. */
     val pixelArt: Boolean = false,
+    /** Pixel art's pixel shape, width over height: 1 square, 2 wide, 0.5 tall. Exports stretch to it. */
+    val pixelAspect: Float = 1f,
     val colorManagement: app.inkloom.color.PageColorManagement = app.inkloom.color.PageColorManagement(),
     val backgroundFrame: PageBackgroundFrame? = null,
     val backgroundSourceCrop: PageCrop? = null,

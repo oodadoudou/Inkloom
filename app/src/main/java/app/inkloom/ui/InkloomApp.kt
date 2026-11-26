@@ -2241,6 +2241,13 @@ private fun EditorScreen(
                             trailingIcon = { Text(settings.pixelGuideGrid.label, fontSize = 12.sp, color = MutedInk) },
                             onClick = { onSettingsChange(settings.copy(pixelGuideGrid = settings.pixelGuideGrid.next)) },
                         )
+                        // The pixel shape exports stretch to: square, wide (2:1), tall (1:2).
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
+                            text = { Text(tr("Pixel shape", "像素形状")) },
+                            leadingIcon = { Icon(InkloomIcons.Square, null) },
+                            trailingIcon = { Text(when { selectedPage.pixelAspect >= 2f -> "2:1"; selectedPage.pixelAspect <= .5f -> "1:2"; else -> "1:1" }, fontSize = 12.sp, color = MutedInk) },
+                            onClick = { applyPlainPageEdit { page -> page.copy(pixelAspect = when { page.pixelAspect >= 2f -> .5f; page.pixelAspect <= .5f -> 1f; else -> 2f }) } },
+                        )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
                             leadingIcon = { Icon(InkloomIcons.GridLines, null) },
