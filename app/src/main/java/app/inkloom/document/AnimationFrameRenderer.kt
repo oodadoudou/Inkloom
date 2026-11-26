@@ -26,7 +26,9 @@ object AnimationFrameRenderer {
         val canvas = Canvas(output)
         canvas.drawColor(paper)
         val matrix = CameraFraming.outputFromPage(camera, source.width.toFloat(), source.height.toFloat()).toMatrix()
-        canvas.drawBitmap(source, matrix, Paint(if (nearest) 0 else Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        // Paint(flags) adds bitmap filtering by default since Android 9, so turn it off explicitly.
+        val paint = Paint().apply { isFilterBitmap = !nearest; isAntiAlias = !nearest }
+        canvas.drawBitmap(source, matrix, paint)
         return output
     }
 
