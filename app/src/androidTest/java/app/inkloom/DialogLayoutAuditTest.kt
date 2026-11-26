@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -434,6 +435,7 @@ class DialogLayoutAuditTest {
             audit("形状", "应用", "取消") {
                 BrushSourceEditor(preset, BrushSourceRole.SHAPE, workspace, UiLanguage.SIMPLIFIED_CHINESE, {}, {})
             }
+            compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("形状 12").fetchSemanticsNodes().isNotEmpty() }
             val last = compose.onNodeWithContentDescription("形状 12")
             last.performScrollTo().assertIsDisplayed().performClick()
             compose.waitForIdle()

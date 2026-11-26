@@ -83,7 +83,8 @@ internal fun brushSourceCards(preset: BrushPresetV5, role: BrushSourceRole, lang
     val sources: List<BrushSourcePreview> = when (role) {
         BrushSourceRole.SHAPE -> {
             val texture = program.tip.tipTexture
-            val paths = texture?.assetPaths.orEmpty()
+            // The preset's own list: the compiled program may keep fewer tips than the brush stores.
+            val paths = app.inkloom.brushpresetv5.BrushSourceEdits.tipPaths(preset)
             if (paths.isEmpty()) listOf(BrushSourcePreview.Procedural(
                 texture?.proceduralKind ?: ProceduralTipKind.ROUND, program.tip.hardness.coerceIn(0f, 1f),
                 texture?.toothStrength?.coerceIn(0f, 1f) ?: .8f, program.renderSeed))

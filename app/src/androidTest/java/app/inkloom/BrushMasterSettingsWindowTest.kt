@@ -7,6 +7,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -478,7 +480,9 @@ class BrushMasterSettingsWindowTest {
         compose.onNodeWithContentDescription("Motion filtering slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
         compose.onNodeWithContentDescription("Expression slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }
         compose.onNodeWithText("Sources").performClick()
-        compose.onNodeWithContentDescription("Shape").performClick()
+        // The source tile, not the "Shape" category in the side list: tiles carry a selected state.
+        compose.onAllNodesWithContentDescription("Shape").filter(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
+            androidx.compose.ui.semantics.SemanticsProperties.Selected)).onFirst().performClick()
         compose.onNodeWithContentDescription("Import image").fetchSemanticsNode()
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
