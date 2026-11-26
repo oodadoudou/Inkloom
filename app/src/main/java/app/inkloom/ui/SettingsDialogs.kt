@@ -44,11 +44,13 @@ import app.inkloom.settings.ButtonShortcutBinding
 import app.inkloom.settings.ShortcutAction
 import app.inkloom.settings.ShortcutCategory
 import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.CommandCatalog
+import app.inkloom.settings.CommandShortcuts
+import app.inkloom.settings.CommandSpec
 import app.inkloom.settings.ShortcutChord
 import app.inkloom.settings.ShortcutMatchMode
 import app.inkloom.settings.ShortcutTrigger
 import app.inkloom.settings.ShortcutBrushGroup
-import app.inkloom.settings.category
 import app.inkloom.settings.StylusButtonAction
 import app.inkloom.settings.ToolbarDock
 import app.inkloom.settings.ToolboxAxis
@@ -75,6 +77,7 @@ internal fun SettingsDialog(
 ) {
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var shortcutEditorOpen by remember { mutableStateOf(false) }
+    var quickPaletteOpen by remember { mutableStateOf(false) }
     StudioDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done", "完成")) } },
@@ -188,6 +191,7 @@ internal fun SettingsDialog(
                 item { StylusActionRow(tr("Secondary button", "副按键"), settings.stylusSecondaryButton, settings.stylusSecondaryTrigger, { onChange(settings.copy(stylusSecondaryButton = it)) }, { onChange(settings.copy(stylusSecondaryTrigger = it)) }) }
                 item { Text(tr("TOOLBOX & KEYBOARD", "TOOLBOX 与键盘"), color = MutedInk, fontSize = 12.sp) }
                 item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
+                item { OutlinedButton(onClick = { quickPaletteOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Wheel, null); Spacer(Modifier.width(8.dp)); Text(tr("Quick palette", "快捷轮盘")) } }
 
                 }
                 if (settingsTab == 5) aboutItems(settings.language)
@@ -202,11 +206,12 @@ internal fun SettingsDialog(
         },
     )
     if (shortcutEditorOpen) ShortcutEditorDialog(settings, brushes, brushGroups, onChange, onExportShortcuts, onImportShortcuts, onDismiss = { shortcutEditorOpen = false })
+    if (quickPaletteOpen) QuickPaletteEditorDialog(settings, onChange, onDismiss = { quickPaletteOpen = false })
 }
 
 @Composable
 private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBrush>, brushGroups: List<String>, onChange: (AppSettings) -> Unit, onExportShortcuts: () -> Unit, onImportShortcuts: () -> Unit, onDismiss: () -> Unit) {
-    var listeningFor by remember { mutableStateOf<ShortcutAction?>(null) }
+    var listeningFor by remember { mutableStateOf<String?>(null) }
     var captureMode by remember { mutableStateOf(ShortcutMatchMode.KEY_CODE) }
     var captureTrigger by remember { mutableStateOf(ShortcutTrigger.PRESS) }
     var deviceSpecific by remember { mutableStateOf(false) }
@@ -214,17 +219,18 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
     var selectedCategory by remember { mutableStateOf<ShortcutCategory?>(null) }
     var quickSlotsOpen by remember { mutableStateOf(false) }
     val language = LocalUiLanguage.current
+    val commands = CommandCatalog.all(settings.autoActions)
     val groupedActions = ShortcutCategory.entries.mapNotNull { category ->
         if (selectedCategory != null && selectedCategory != category) return@mapNotNull null
-        val matches = ShortcutAction.entries.filter { action ->
-            action.category() == category && (search.isBlank() || listOf(
-                shortcutActionDisplayLabel(action, settings, language),
+        val matches = commands.filter { spec ->
+            spec.category == category && (search.isBlank() || listOf(
+                commandLabel(spec, settings, language),
                 shortcutCategoryLabel(category, language),
-                action.name,
-                settings.shortcutBindings.filter { it.action == action }.joinToString(" ") { CspShortcutResolver.display(it.chord) },
+                spec.id,
+                CommandShortcuts.bindingsFor(settings.shortcutBindings, spec.id).joinToString(" ") { CspShortcutResolver.display(it.chord) },
             ).any { it.contains(search.trim(), ignoreCase = true) })
         }
-        matches.takeIf(List<ShortcutAction>::isNotEmpty)?.let { category to it }
+        matches.takeIf(List<CommandSpec>::isNotEmpty)?.let { category to it }
     }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(listeningFor) { if (listeningFor != null) focusRequester.requestFocus() }
@@ -244,7 +250,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                         .focusRequester(focusRequester)
                         .focusable()
                         .onPreviewKeyEvent { event ->
-                            val action = listeningFor ?: return@onPreviewKeyEvent false
+                            val commandId = listeningFor ?: return@onPreviewKeyEvent false
                             val native = event.nativeKeyEvent
                             if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
                             if (native.keyCode in setOf(android.view.KeyEvent.KEYCODE_CTRL_LEFT, android.view.KeyEvent.KEYCODE_CTRL_RIGHT, android.view.KeyEvent.KEYCODE_ALT_LEFT, android.view.KeyEvent.KEYCODE_ALT_RIGHT, android.view.KeyEvent.KEYCODE_SHIFT_LEFT, android.view.KeyEvent.KEYCODE_SHIFT_RIGHT)) return@onPreviewKeyEvent true
@@ -255,7 +261,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             val effectiveMode = if (captureMode == ShortcutMatchMode.SCAN_CODE && native.scanCode > 0) ShortcutMatchMode.SCAN_CODE else ShortcutMatchMode.KEY_CODE
                             val chord = ShortcutChord(native.keyCode, native.isCtrlPressed, native.isAltPressed, native.isShiftPressed, native.scanCode, effectiveMode)
                             val device = native.device.takeIf { deviceSpecific }
-                            onChange(settings.copy(shortcutBindings = CspShortcutResolver.replace(settings.shortcutBindings, action, chord, captureTrigger, device?.descriptor, device?.name)))
+                            onChange(settings.copy(shortcutBindings = CommandShortcuts.bind(settings.shortcutBindings, commandId, chord, captureTrigger, device?.descriptor, device?.name)))
                             listeningFor = null
                             true
                         },
@@ -323,9 +329,10 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                     }
                     groupedActions.forEach { (category, actions) ->
                         item("category-${category.name}") { Text(shortcutCategoryLabel(category, language).uppercase(), color = MutedInk, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
-                        items(actions, key = { it.name }) { action ->
-                            val actionBindings = settings.shortcutBindings.filter { it.action == action }
-                            val defaultBindings = CspShortcutResolver.defaultBindings.filter { it.action == action }
+                        items(actions, key = { it.id }) { spec ->
+                            val action = spec.id
+                            val actionBindings = CommandShortcuts.bindingsFor(settings.shortcutBindings, action)
+                            val defaultBindings = CommandShortcuts.defaultsFor(action)
                             val chords = actionBindings.map { binding ->
                                 buildString {
                                     append(CspShortcutResolver.display(binding.chord))
@@ -334,12 +341,12 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                                 }
                             }
                             ListItem(
-                                headlineContent = { Text(shortcutActionDisplayLabel(action, settings, language), fontSize = 13.sp) },
+                                headlineContent = { Text(commandLabel(spec, settings, language), fontSize = 13.sp) },
                                 supportingContent = { Text(if (listeningFor == action) tr("Press a key combination…", "请按组合键…") else chords.joinToString(" / ").ifBlank { tr("Not assigned", "未分配") }, color = if (listeningFor == action) Ink else MutedInk) },
                                 trailingContent = {
                                     Row {
-                                        if (chords.isNotEmpty()) IconButton(onClick = { onChange(settings.copy(shortcutBindings = settings.shortcutBindings.filterNot { it.action == action })) }) { Icon(InkloomIcons.LinkOff, tr("Remove shortcut", "移除快捷键")) }
-                                        if (actionBindings != defaultBindings) IconButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.restoreActionDefaults(settings.shortcutBindings, action))) }) { Icon(InkloomIcons.Reset, tr("Reset this action", "重置此操作")) }
+                                        if (chords.isNotEmpty()) IconButton(onClick = { onChange(settings.copy(shortcutBindings = CommandShortcuts.unbind(settings.shortcutBindings, action))) }) { Icon(InkloomIcons.LinkOff, tr("Remove shortcut", "移除快捷键")) }
+                                        if (actionBindings != defaultBindings) IconButton(onClick = { onChange(settings.copy(shortcutBindings = CommandShortcuts.restoreDefaults(settings.shortcutBindings, action))) }) { Icon(InkloomIcons.Reset, tr("Reset this action", "重置此操作")) }
                                         TextButton(onClick = {
                                             captureMode = ShortcutMatchMode.SCAN_CODE
                                             captureTrigger = ShortcutTrigger.PRESS
@@ -424,7 +431,7 @@ private fun ToolboxButtonBindingRow(index: Int, button: Int, settings: AppSettin
         ToolboxQuickSlotDropdown(
             label = label,
             selected = selected,
-            choices = listOf("" to tr("Not assigned", "未分配")) + ShortcutAction.entries.map { action -> action.name to shortcutActionDisplayLabel(action, settings, language) },
+            choices = listOf("" to tr("Not assigned", "未分配")) + ShortcutAction.entries.filter { it != ShortcutAction.COMMAND }.map { action -> action.name to shortcutActionDisplayLabel(action, settings, language) },
         ) { selectedAction ->
             val retained = settings.shortcutButtonBindings.filterNot { it.button == button && it.deviceDescriptor == null }
             val updated = selectedAction.takeIf(String::isNotBlank)?.let { action ->
@@ -619,7 +626,7 @@ private fun toolboxQuickSlotKindLabel(kind: ToolboxQuickSlotKind): String = when
     ToolboxQuickSlotKind.TOOL_PRESET -> tr("Tool preset", "工具预设")
 }
 
-private fun shortcutCategoryLabel(category: ShortcutCategory, language: UiLanguage): String = when (category) {
+internal fun shortcutCategoryLabel(category: ShortcutCategory, language: UiLanguage): String = when (category) {
     ShortcutCategory.QUICK_ACCESS -> language.text("Quick access", "快速访问")
     ShortcutCategory.TOOLS -> language.text("Tools", "工具")
     ShortcutCategory.BRUSH_GROUPS -> language.text("Brush groups", "笔刷组")
@@ -631,9 +638,11 @@ private fun shortcutCategoryLabel(category: ShortcutCategory, language: UiLangua
     ShortcutCategory.ANIMATION -> language.text("Animation", "动画")
     ShortcutCategory.PANELS -> language.text("Panels", "面板")
     ShortcutCategory.FILE -> language.text("File", "文件")
+    ShortcutCategory.FILTERS -> language.text("Filters", "滤镜")
+    ShortcutCategory.AUTO_ACTIONS -> language.text("Auto actions", "自动动作")
 }
 
-private fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): String = when (action) {
+internal fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): String = when (action) {
     ShortcutAction.PEN_OR_PENCIL_GROUP -> language.text("Switch pen / pencil group", "切换钢笔／铅笔组")
     ShortcutAction.PEN_GROUP -> language.text("Switch directly to pen group", "直接切换到钢笔组")
     ShortcutAction.PENCIL_GROUP -> language.text("Switch directly to pencil group", "直接切换到铅笔组")
@@ -693,6 +702,7 @@ private fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): S
     ShortcutAction.PREVIOUS_CEL -> language.text("Show previous cel", "显示上一个赛璐")
     ShortcutAction.NEXT_CEL -> language.text("Show next cel", "显示下一个赛璐")
     ShortcutAction.NEW_CEL -> language.text("New cel", "新建赛璐")
+    ShortcutAction.COMMAND -> language.text("Command", "命令")
     ShortcutAction.QUICK_SLOT_1, ShortcutAction.QUICK_SLOT_2, ShortcutAction.QUICK_SLOT_3, ShortcutAction.QUICK_SLOT_4,
     ShortcutAction.QUICK_SLOT_5, ShortcutAction.QUICK_SLOT_6, ShortcutAction.QUICK_SLOT_7, ShortcutAction.QUICK_SLOT_8 -> {
         val number = app.inkloom.settings.ToolboxQuickSlots.indexOf(action)?.plus(1) ?: 1
@@ -700,7 +710,7 @@ private fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): S
     }
 }
 
-private fun shortcutActionDisplayLabel(action: ShortcutAction, settings: AppSettings, language: UiLanguage): String {
+internal fun shortcutActionDisplayLabel(action: ShortcutAction, settings: AppSettings, language: UiLanguage): String {
     val base = shortcutActionLabel(action, language)
     val index = ToolboxQuickSlots.indexOf(action) ?: return base
     val custom = ToolboxQuickSlots.normalize(settings.toolboxQuickSlots)[index].label

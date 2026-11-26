@@ -217,6 +217,9 @@ data class AppSettings(
     val shortcutBrushGroupTargets: ShortcutBrushGroupTargets = ShortcutBrushGroupTargets(),
     val toolboxQuickSlots: List<ToolboxQuickSlot> = ToolboxQuickSlots.normalize(emptyList()),
     val rasterFilterPresets: List<RasterFilterPreset> = emptyList(),
+    /** The radial quick palette's slots as command ids, clockwise from the top. */
+    val quickPaletteCommands: List<String> = QuickPaletteCommands.DEFAULT,
+    val autoActions: List<AutoAction> = emptyList(),
 )
 
 enum class LibraryLayout { GRID, LIST, COMPACT_GRID }
@@ -436,6 +439,8 @@ class AppSettingsStore(context: Context) {
             ).normalized(),
             toolboxQuickSlots = ToolboxQuickSlotCodec.decode(preferences.getString("toolboxQuickSlots", null)),
             rasterFilterPresets = RasterFilterPresetsCodec.decode(preferences.getString("rasterFilterPresets",null)),
+            quickPaletteCommands = QuickPaletteCommands.decode(preferences.getString("quickPaletteCommands", null)),
+            autoActions = AutoActionCodec.decode(preferences.getString("autoActions", null)),
         )
         val selected = workspace.load().toolRail?.applyTo(loaded) ?: loaded
         lastToolRail = ToolRailLayout.capture(selected)
@@ -619,6 +624,8 @@ class AppSettingsStore(context: Context) {
             .putString("shortcutBrushGroup", persisted.shortcutBrushGroupTargets.brush)
             .putString("toolboxQuickSlots", ToolboxQuickSlotCodec.encode(persisted.toolboxQuickSlots))
             .putString("rasterFilterPresets",RasterFilterPresetsCodec.encode(persisted.rasterFilterPresets))
+            .putString("quickPaletteCommands", QuickPaletteCommands.encode(persisted.quickPaletteCommands))
+            .putString("autoActions", AutoActionCodec.encode(persisted.autoActions))
             .apply()
         return persisted
     }
@@ -639,7 +646,7 @@ object ShortcutBindingCodec {
             binding.trigger.name,
             encodeText(binding.deviceDescriptor),
             encodeText(binding.deviceName),
-        ).joinToString(",")
+        ).let { fields -> binding.command?.let { fields + encodeText(it) } ?: fields }.joinToString(",")
     }
 
     fun decode(raw: String?): List<ShortcutBinding> {
@@ -653,7 +660,7 @@ object ShortcutBindingCodec {
                         chord = ShortcutChord(fields[1].toInt(), fields[2].toBooleanStrict(), fields[3].toBooleanStrict(), fields[4].toBooleanStrict()),
                     )
                 } else {
-                    require(fields.size == 10)
+                    require(fields.size == 10 || fields.size == 11)
                     ShortcutBinding(
                         action = enumValueOf(fields[0]),
                         chord = ShortcutChord(
@@ -667,9 +674,10 @@ object ShortcutBindingCodec {
                         trigger = enumValueOf(fields[7]),
                         deviceDescriptor = decodeText(fields[8]),
                         deviceName = decodeText(fields[9]),
+                        command = fields.getOrNull(10)?.let(::decodeText),
                     )
                 }
-            }.getOrNull()
+            }.getOrNull()?.takeIf { (it.action == ShortcutAction.COMMAND) == (it.command != null) }
         }
         return decoded.takeIf(List<ShortcutBinding>::isNotEmpty) ?: CspShortcutResolver.defaultBindings
     }

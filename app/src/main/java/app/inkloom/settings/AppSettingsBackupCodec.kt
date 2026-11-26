@@ -116,6 +116,8 @@ object AppSettingsBackupCodec {
         put("frameToolMode", frameToolMode.name); put("frameDivision", frameDivision.name)
         put("frameHorizontalGutter", frameHorizontalGutter); put("frameVerticalGutter", frameVerticalGutter)
         put("rasterFilterPresets",json.parseToJsonElement(RasterFilterPresetsCodec.encode(rasterFilterPresets)))
+        put("quickPaletteCommands", buildJsonArray { QuickPaletteCommands.normalize(quickPaletteCommands).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        put("autoActions", AutoActionCodec.toJson(autoActions))
         put("libraryLayout", libraryLayout.name); put("drawAndHoldEnabled", drawAndHoldEnabled); put("drawAndHoldDelayMillis", drawAndHoldDelayMillis.toFloat())
         put("selectionMaskVisibility", selectionMaskVisibility); put("selectionInterpolation", selectionInterpolation.name)
     }
@@ -202,6 +204,9 @@ object AppSettingsBackupCodec {
             frameVerticalGutter = float("frameVerticalGutter", defaults.frameVerticalGutter).coerceIn(0f, 500f),
             correctLineMode = enum("correctLineMode", defaults.correctLineMode), correctLineAmount = float("correctLineAmount", defaults.correctLineAmount).coerceIn(0f, 1f),
             rasterFilterPresets = RasterFilterPresetsCodec.decode(get("rasterFilterPresets")?.toString()),
+            quickPaletteCommands = runCatching { get("quickPaletteCommands")?.jsonArray?.map { it.jsonPrimitive.content } }.getOrNull()
+                ?.let(QuickPaletteCommands::normalize) ?: defaults.quickPaletteCommands,
+            autoActions = AutoActionCodec.decode(get("autoActions")?.toString()),
             libraryLayout = enum("libraryLayout", defaults.libraryLayout),
             drawAndHoldEnabled = boolean("drawAndHoldEnabled", defaults.drawAndHoldEnabled),
             drawAndHoldDelayMillis = float("drawAndHoldDelayMillis", defaults.drawAndHoldDelayMillis.toFloat()).toLong().coerceIn(300L, 1500L),

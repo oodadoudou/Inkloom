@@ -30,6 +30,7 @@ object ShortcutProfileCodec {
     private const val MAX_BINDINGS = 512
     private const val MAX_MOTION_BINDINGS = 64
     private const val MAX_DEVICE_TEXT_LENGTH = 512
+    private const val MAX_COMMAND_ID_LENGTH = 128
     private val json = Json { prettyPrint = true }
 
     fun encode(bindings: List<ShortcutBinding>): ByteArray = encode(ShortcutProfile(bindings))
@@ -55,6 +56,7 @@ object ShortcutProfileCodec {
                         put("trigger", binding.trigger.name)
                         binding.deviceDescriptor?.let { put("deviceDescriptor", it) }
                         binding.deviceName?.let { put("deviceName", it) }
+                        binding.command?.let { put("command", it) }
                     })
                 }
             })
@@ -127,7 +129,8 @@ object ShortcutProfileCodec {
                 trigger = enumValueOf(item.requiredText("trigger")),
                 deviceDescriptor = descriptor,
                 deviceName = name,
-            )
+                command = item.optionalText("command")?.take(MAX_COMMAND_ID_LENGTH),
+            ).takeIf { (it.action == ShortcutAction.COMMAND) == (it.command != null) }
         }.distinct()
         val targets = if (version >= 2) root["brushGroupTargets"]?.jsonObject?.let { item ->
             ShortcutBrushGroupTargets(

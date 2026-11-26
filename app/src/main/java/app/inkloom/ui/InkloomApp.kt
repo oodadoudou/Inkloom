@@ -1387,6 +1387,7 @@ private fun EditorScreen(
     var adjustmentDialogId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var rasterFilterDialogOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var layerCompsOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
+    val commandHost = remember { EditorCommandHost() }
     var rasterFilterInitialKind by remember(document.id, selectedPage.id) { mutableIntStateOf(0) }
     var compositeFilterPreview by remember(document.id,selectedPage.id){mutableStateOf<android.graphics.Bitmap?>(null)}
     var compositeFilterBusy by remember{mutableStateOf(false)}
@@ -2150,6 +2151,13 @@ private fun EditorScreen(
             }
         }
 
+        // Rotates or flips the whole canvas, from its dialog or a command.
+        fun changeCanvasOrientation(change: app.inkloom.document.CanvasOrientationChange, onDone: () -> Unit = {}) {
+            canvasView?.let { view -> applyCanvasOrientation(appearanceScope, view, { currentAppearancePage }, maskAssets, change,
+                apply = { edit, undo -> onApplyCanvasOrientation(document.id, edit.before.id, edit, change.clockwiseQuarterTurns, undo) },
+                setBusy = { modes.canvasSizeBusy = it }) { onDone(); if (change.flip == null) fitPage() } }
+        }
+
         // The Actions menu and page dialogs compile into their own method (see editorDialogs).
         val actionDialogs: @Composable () -> Unit = {
             if (overlays.workspaceMenu) EditorActionsDialog(settings.language, commandSection, { commandSection = it }, { overlays.workspaceMenu = false }) {
@@ -2261,6 +2269,8 @@ private fun EditorScreen(
                                 overlays.workspaceMenu = false
                                 borrowCurrentTipForSmudge()
                             })
+                        StudioMenuItem(text = { Text(tr("Auto actions…", "自动动作…")) }, leadingIcon = { Icon(InkloomIcons.Actions, null) },
+                            onClick = { overlays.workspaceMenu = false; commandHost.autoActionsOpen = true })
                         HorizontalDivider()
 
                     }
@@ -2642,9 +2652,7 @@ private fun EditorScreen(
             }
             if (overlays.canvasOrientationOpen) CanvasOrientationDialog(settings.language, app.inkloom.document.CanvasOrientation.canFlip(storedPage),
                 modes.canvasSizeBusy, onDismiss = { overlays.canvasOrientationOpen = false }) { change ->
-                canvasView?.let { view -> applyCanvasOrientation(appearanceScope, view, { currentAppearancePage }, maskAssets, change,
-                    apply = { edit, undo -> onApplyCanvasOrientation(document.id, edit.before.id, edit, change.clockwiseQuarterTurns, undo) },
-                    setBusy = { modes.canvasSizeBusy = it }) { overlays.canvasOrientationOpen = false; if (change.flip == null) fitPage() } }
+                changeCanvasOrientation(change) { overlays.canvasOrientationOpen = false }
             }
             if (overlays.pageSetupOpen) ComicPageSetupDialog(document.comic, storedPage, settings.language,
                 onDismiss = { overlays.pageSetupOpen = false }) { setup -> onSetComicSetup(document.id, setup); overlays.pageSetupOpen = false }
@@ -2979,7 +2987,7 @@ private fun EditorScreen(
                         val axis = diagnostic.axisCode?.let { "axis $it ${"%.3f".format(diagnostic.axisValue)}" } ?: "button ${diagnostic.actionButton}"
                         inputDiagnostic = "$device · motion ${diagnostic.action} · $axis · state ${diagnostic.buttonState} · source 0x${diagnostic.source.toString(16)} · id ${diagnostic.deviceId} · $descriptor · $action"
                     },
-                    onShortcutAction = { activation ->
+                    onShortcutAction = commandHost.shortcuts { activation ->
                         val action = activation.action
                         fun selectImportedBrush(brush: ImportedBrush, persistent: Boolean = true) {
                             activateWorkspaceBrush(brush, persistSelection = persistent)
@@ -3189,6 +3197,7 @@ private fun EditorScreen(
                             ShortcutAction.PREVIOUS_CEL -> runCelCommand(app.inkloom.document.CelCommand.PREVIOUS)
                             ShortcutAction.NEXT_CEL -> runCelCommand(app.inkloom.document.CelCommand.NEXT)
                             ShortcutAction.NEW_CEL -> runCelCommand(app.inkloom.document.CelCommand.NEW)
+                            ShortcutAction.COMMAND -> Unit
                         }
                     },
                     onSymmetryGuideChange = { guide ->
@@ -3881,18 +3890,39 @@ private fun EditorScreen(
                     )
                     }
                 }
+                // Every bindable command, run by shortcuts, the quick palette and auto actions.
+                commandHost.update(settings.autoActions) { onRun ->
+                    editorCommandRegistry(EditorCommandHandlers(
+                        shortcut = commandHost::dispatch,
+                        chooseTool = ::chooseTool,
+                        tool = { tool },
+                        panelActive = panelState::isActive,
+                        pixelArt = { selectedPage.pixelArt },
+                        canFlipCanvas = { app.inkloom.document.CanvasOrientation.canFlip(storedPage) },
+                        swapColors = { swapDrawingColors() },
+                        colorPanel = { colorChipTapped(secondary = false) },
+                        newFolder = { createLayer(folder = true) },
+                        clearLayer = { canvasView?.clearLayerContents() },
+                        layerComps = { layerCompsOpen = true },
+                        invertSelection = { selectedElementId = null; canvasView?.invertSelection() },
+                        fillSelection = { canvasView?.fillSelection() },
+                        transform = { canvasView?.enterFreeTransform() },
+                        flipCanvas = { flip -> changeCanvasOrientation(if (flip == app.inkloom.document.CanvasFlip.HORIZONTAL)
+                            app.inkloom.document.CanvasOrientationChange.FLIP_HORIZONTAL else app.inkloom.document.CanvasOrientationChange.FLIP_VERTICAL) },
+                        canvasOrientation = { overlays.canvasOrientationOpen = true },
+                        canvasSize = { overlays.canvasSizeOpen = true },
+                        filter = { kind -> rasterFilterInitialKind = kind; rasterFilterDialogOpen = true },
+                        exportPdf = onExport,
+                        exportPage = { overlays.pageExportOpen = true },
+                        exportPages = onExportPages.takeUnless { pictureFile },
+                        exportBundle = onExportBundle,
+                        autoActions = { commandHost.autoActionsOpen = true },
+                        playAutoAction = { commandHost.play(it) },
+                    ), settings.autoActions, onRun)
+                }
+                AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 // The quick palette, opened by a finger held on the canvas.
-                val paletteItems = listOf(
-                    QuickPaletteItem(InkloomIcons.Eyedropper, tr("Eyedropper", "取色"), tool == EditorTool.EYEDROPPER) { chooseTool(EditorTool.EYEDROPPER) },
-                    QuickPaletteItem(InkloomIcons.Brushes, tr("Brushes", "笔刷"), panelState.isActive(EditorPanel.BRUSHES)) { toggleBrushPanel() },
-                    QuickPaletteItem(InkloomIcons.Redo, tr("Redo", "重做")) { canvasView?.redo() },
-                    QuickPaletteItem(InkloomIcons.Layers, tr("Layers", "图层"), panelState.isActive(EditorPanel.LAYERS)) { setLayersPanelOpen(!panelState.isActive(EditorPanel.LAYERS)) },
-                    QuickPaletteItem(InkloomIcons.Swap, tr("Swap colors", "交换颜色")) { swapDrawingColors() },
-                    QuickPaletteItem(InkloomIcons.Wheel, tr("Colors", "颜色"), panelState.isActive(EditorPanel.WHEEL)) { colorChipTapped(secondary = false) },
-                    QuickPaletteItem(InkloomIcons.Undo, tr("Undo", "撤销")) { canvasView?.undo() },
-                    if (tool == EditorTool.ERASER) QuickPaletteItem(InkloomIcons.Brush, tr("Brush", "画笔")) { chooseTool(EditorTool.PEN) }
-                    else QuickPaletteItem(InkloomIcons.Eraser, tr("Eraser", "橡皮擦")) { chooseTool(EditorTool.ERASER) },
-                )
+                val paletteItems = quickPaletteItems(settings.quickPaletteCommands, commandHost.registry, settings)
                 BoxWithConstraints(Modifier.matchParentSize()) {
                     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
                     val density = LocalDensity.current.density

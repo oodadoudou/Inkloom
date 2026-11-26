@@ -1428,7 +1428,7 @@ class InkCanvasView(context: Context) : View(context) {
         )
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, binding?.action))
         binding ?: return super.onKeyDown(keyCode, event)
-        if (event.repeatCount == 0 || CspShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger))
+        if (event.repeatCount == 0 || CspShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
         return true
     }
 

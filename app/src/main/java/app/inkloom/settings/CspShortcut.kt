@@ -71,9 +71,11 @@ enum class ShortcutAction {
     PREVIOUS_CEL,
     NEXT_CEL,
     NEW_CEL,
+    /** A binding for a registered command that has no action of its own; [ShortcutBinding.command] names it. */
+    COMMAND,
 }
 
-enum class ShortcutCategory { QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMENTS, EDITING, CANVAS, PAGES, LAYERS, ANIMATION, PANELS, FILE }
+enum class ShortcutCategory { QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMENTS, EDITING, CANVAS, PAGES, LAYERS, ANIMATION, PANELS, FILE, FILTERS, AUTO_ACTIONS }
 
 fun ShortcutAction.category(): ShortcutCategory = when (this) {
     ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP,
@@ -97,7 +99,7 @@ fun ShortcutAction.category(): ShortcutCategory = when (this) {
     ShortcutAction.SELECT_LAYER_BELOW -> ShortcutCategory.LAYERS
     ShortcutAction.PREVIOUS_CEL, ShortcutAction.NEXT_CEL, ShortcutAction.NEW_CEL -> ShortcutCategory.ANIMATION
     ShortcutAction.TOGGLE_BRUSH_PANEL, ShortcutAction.TOGGLE_LAYER_PANEL, ShortcutAction.TOGGLE_PANELS -> ShortcutCategory.PANELS
-    ShortcutAction.SAVE_CHECKPOINT -> ShortcutCategory.FILE
+    ShortcutAction.SAVE_CHECKPOINT, ShortcutAction.COMMAND -> ShortcutCategory.FILE
     ShortcutAction.QUICK_SLOT_1, ShortcutAction.QUICK_SLOT_2, ShortcutAction.QUICK_SLOT_3, ShortcutAction.QUICK_SLOT_4,
     ShortcutAction.QUICK_SLOT_5, ShortcutAction.QUICK_SLOT_6, ShortcutAction.QUICK_SLOT_7, ShortcutAction.QUICK_SLOT_8 -> ShortcutCategory.QUICK_ACCESS
 }
@@ -121,12 +123,15 @@ data class ShortcutBinding(
     val trigger: ShortcutTrigger = ShortcutTrigger.PRESS,
     val deviceDescriptor: String? = null,
     val deviceName: String? = null,
+    /** The registered command for a [ShortcutAction.COMMAND] binding. */
+    val command: String? = null,
 )
 
 data class ShortcutActivation(
     val action: ShortcutAction,
     val phase: ShortcutPhase,
     val trigger: ShortcutTrigger,
+    val command: String? = null,
 )
 
 data class KeyInputDiagnostic(
@@ -240,7 +245,7 @@ object CspShortcutResolver {
         } + defaults
     }
 
-    private fun sameInput(left: ShortcutChord, right: ShortcutChord): Boolean =
+    internal fun sameInput(left: ShortcutChord, right: ShortcutChord): Boolean =
         left.ctrl == right.ctrl && left.alt == right.alt && left.shift == right.shift && when {
             left.matchMode == ShortcutMatchMode.SCAN_CODE || right.matchMode == ShortcutMatchMode.SCAN_CODE -> left.scanCode > 0 && left.scanCode == right.scanCode
             else -> left.keyCode == right.keyCode
