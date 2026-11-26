@@ -47,6 +47,7 @@ fun PageElement.withDeformation(value: ElementDeformation?): PageElement = when 
     is PageElement.Image -> copy(deformation = value)
     is PageElement.Fill -> copy(deformation = value)
     is PageElement.Link -> copy(deformation = value)
+    is PageElement.Balloon -> copy(deformation = value)
 }
 
 /** Bounds used by the object interaction plane, without changing editable source geometry. */

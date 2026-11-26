@@ -1038,7 +1038,7 @@ internal fun ObjectElementView(
                 onDoubleClick = {
                     onSelect()
                     when (element) {
-                        is PageElement.Sticky, is PageElement.Text -> editing = true
+                        is PageElement.Sticky, is PageElement.Text, is PageElement.Balloon -> editing = true
                         is PageElement.Link -> if (InternalLinkTarget.isInternal(element)) {
                             val documentId = element.targetDocumentId
                             val pageId = element.targetPageId
@@ -1165,6 +1165,9 @@ internal fun ObjectElementView(
                     }
                 }
             }
+            is PageElement.Balloon -> Canvas(Modifier.fillMaxSize()) {
+                drawIntoCanvas { BalloonRenderer.draw(it.nativeCanvas, element, 0f, 0f, size.width, size.height, size.width / element.width.coerceAtLeast(1f)) }
+            }
             is PageElement.Link -> Card(Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = Color(0xFFE7E7E7), contentColor = Color(0xFF111111))) {
                 Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = CircleShape, color = Color.White) { Icon(InkloomIcons.Link, null, Modifier.padding(10.dp), tint = Color(0xFF111111)) }
@@ -1200,6 +1203,9 @@ internal fun ObjectElementView(
             }
         }
     }
+    // Tail tips sit outside the balloon's box, so their handles live on a page-sized layer.
+    if (selected && editable && element is PageElement.Balloon && element.deformation == null)
+        BalloonTailHandles(element, page.width, page.height, modifier.size(canvasWidth, canvasHeight), onChange)
     if (editing) ElementEditorDialog(element, onDismiss = { editing = false }, onSave = { onChange(it); editing = false })
 }
 @Composable
@@ -1241,7 +1247,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
             }
             when (val current = draft) {
                 is PageElement.Text -> {
-                    item { StudioOutlinedTextField(current.text, { draft = current.copy(text = it) }, label = { Text(tr("Text", "文本")) }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
+                    item { StudioOutlinedTextField(current.text, { draft = current.copy(text = it, ruby = RubySpans.reconcile(current.text, it, current.ruby)) }, label = { Text(tr("Text", "文本")) }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
                     item { BrushSettingSlider("Text size", current.textSize, 16f..160f) { draft = current.copy(textSize = it) } }
                     item { TextFontField(current.fontFamily, LocalUiLanguage.current) { draft = current.copy(fontFamily = it) } }
                     item { BrushSettingSlider("Letter spacing", current.letterSpacing * 100f, -10f..50f) { draft = current.copy(letterSpacing = it / 100f) } }
@@ -1253,6 +1259,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
                     item { Text(tr("Alignment", "对齐方式"), color = MutedInk, fontSize = 11.sp); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { InkTextAlignment.entries.forEach { alignment -> StudioFilterChip(selected = current.alignment == alignment, onClick = { draft = current.copy(alignment = alignment) }, label = { Text(localizedTextAlignment(alignment)) }) } } }
                     item { Text(tr("List style", "列表样式"), color = MutedInk, fontSize = 11.sp); LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { TextListStyle.entries.forEach { style -> item { StudioFilterChip(selected = current.listStyle == style, onClick = { draft = current.copy(listStyle = style) }, label = { Text(localizedListStyle(style)) }) } } } }
                     item { BrushSettingSlider("Line spacing", current.lineSpacing, .8f..2f) { draft = current.copy(lineSpacing = it) } }
+                    item { MangaTextControls(current) { draft = it } }
                     item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(tr("Color", "颜色"), Modifier.weight(1f)); BrushColorPicker(current.colorArgb.toInt(), onColor = { draft = current.copy(colorArgb = it.toUInt().toLong()) }) } }
                 }
                 is PageElement.Sticky -> {
@@ -1286,6 +1293,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
                         Text(tr("Links to a notebook page", "链接到笔记页面"), color = MutedInk, fontSize = 12.sp)
                     } else item { StudioOutlinedTextField(current.url, { draft = current.copy(url = it) }, label = { Text(tr("Web, email, or phone address", "网页、邮箱或电话号码")) }, isError = LinkTarget.normalize(current.url) == null, supportingText = { Text(if (LinkTarget.normalize(current.url) == null) tr("Use a valid http, https, mailto, or tel address.", "请输入有效的 http、https、mailto 或 tel 地址。") else LinkTarget.displayDestination(current.url)) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                 }
+                is PageElement.Balloon -> item { BalloonProperties(current) { draft = it } }
                 is PageElement.Fill -> {
                     item { Text(tr("Fill color", "填充颜色") + ": #" + "%08X".format(current.colorArgb), color = MutedInk, fontSize = 11.sp) }
                 }
@@ -1318,11 +1326,12 @@ private fun moveElement(element: PageElement, dx: Float, dy: Float): PageElement
     is PageElement.Image -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
     is PageElement.Fill -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
     is PageElement.Link -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
+    is PageElement.Balloon -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
 }
 
-private fun setElementSize(element: PageElement, width: Float, height: Float): PageElement = when (element) { is PageElement.Text -> element.copy(width = width, height = height); is PageElement.Sticky -> element.copy(width = width, height = height); is PageElement.Shape -> element.copy(width = width, height = height); is PageElement.Image -> element.copy(width = width, height = height); is PageElement.Fill -> element.copy(width = width, height = height); is PageElement.Link -> element.copy(width = width, height = height) }
-private fun setElementRotation(element: PageElement, value: Float): PageElement = when (element) { is PageElement.Text -> element.copy(rotationDegrees = value); is PageElement.Sticky -> element.copy(rotationDegrees = value); is PageElement.Shape -> element.copy(rotationDegrees = value); is PageElement.Image -> element.copy(rotationDegrees = value); is PageElement.Fill -> element.copy(rotationDegrees = value); is PageElement.Link -> element.copy(rotationDegrees = value) }
-private fun setElementOpacity(element: PageElement, value: Float): PageElement = when (element) { is PageElement.Text -> element.copy(opacity = value); is PageElement.Sticky -> element.copy(opacity = value); is PageElement.Shape -> element.copy(opacity = value); is PageElement.Image -> element.copy(opacity = value); is PageElement.Fill -> element.copy(opacity = value); is PageElement.Link -> element.copy(opacity = value) }
+private fun setElementSize(element: PageElement, width: Float, height: Float): PageElement = when (element) { is PageElement.Text -> element.copy(width = width, height = height); is PageElement.Sticky -> element.copy(width = width, height = height); is PageElement.Shape -> element.copy(width = width, height = height); is PageElement.Image -> element.copy(width = width, height = height); is PageElement.Fill -> element.copy(width = width, height = height); is PageElement.Link -> element.copy(width = width, height = height); is PageElement.Balloon -> element.copy(width = width, height = height) }
+private fun setElementRotation(element: PageElement, value: Float): PageElement = when (element) { is PageElement.Text -> element.copy(rotationDegrees = value); is PageElement.Sticky -> element.copy(rotationDegrees = value); is PageElement.Shape -> element.copy(rotationDegrees = value); is PageElement.Image -> element.copy(rotationDegrees = value); is PageElement.Fill -> element.copy(rotationDegrees = value); is PageElement.Link -> element.copy(rotationDegrees = value); is PageElement.Balloon -> element.copy(rotationDegrees = value) }
+private fun setElementOpacity(element: PageElement, value: Float): PageElement = when (element) { is PageElement.Text -> element.copy(opacity = value); is PageElement.Sticky -> element.copy(opacity = value); is PageElement.Shape -> element.copy(opacity = value); is PageElement.Image -> element.copy(opacity = value); is PageElement.Fill -> element.copy(opacity = value); is PageElement.Link -> element.copy(opacity = value); is PageElement.Balloon -> element.copy(opacity = value) }
 
 private fun openLink(context: android.content.Context, rawUrl: String, language: UiLanguage) {
     val url = LinkTarget.normalize(rawUrl)

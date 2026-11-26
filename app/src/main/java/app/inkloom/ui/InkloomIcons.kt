@@ -53,6 +53,11 @@ internal object InkloomIcons {
     val Move by lazy { icon("Move", "M12 3v18", "M3 12h18", "M9.5 5.5 12 3l2.5 2.5", "M9.5 18.5 12 21l2.5-2.5", "M5.5 9.5 3 12l2.5 2.5", "M18.5 9.5 21 12l-2.5 2.5") }
     val Shape by lazy { icon("Shape", "M4 4h8v8H4Z", "M13 17a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z", "M17 3.5l4 6.5h-8l4-6.5Z") }
     val Text by lazy { icon("Text", "M5 6.5V4.5h14v2", "M12 4.5v15", "M9 19.5h6") }
+    val BalloonEllipse by lazy { icon("BalloonEllipse", "M12 4.5c4.7 0 8.5 2.9 8.5 6.5s-3.8 6.5-8.5 6.5c-1 0-2-.1-2.9-.4L5 19.5l1-3.6C4.4 14.7 3.5 12.9 3.5 11c0-3.6 3.8-6.5 8.5-6.5Z") }
+    val BalloonRounded by lazy { icon("BalloonRounded", "M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z") }
+    val BalloonRectangle by lazy { icon("BalloonRectangle", "M3.5 4.5h17v12H11l-4.5 3.5v-3.5h-3Z") }
+    val BalloonCloud by lazy { icon("BalloonCloud", "M7.5 15.5a3.2 3.2 0 0 1-.6-6.4 4.4 4.4 0 0 1 8.4-1.9 3.8 3.8 0 0 1 3.3 6.2 2.9 2.9 0 0 1-2.6 2.1Z", "M6 20h.01", "M8.5 18h.01") }
+    val BalloonFlash by lazy { icon("BalloonFlash", "M12 3l1.8 3.6 3.9-1.6-.9 4.1 4.2 1.2-3.4 2.6 2.4 3.5-4.2-.2-.3 4.2L12 17.5l-3.5 2.4-.3-4.2-4.2.2 2.4-3.5L3 9.9l4.2-1.2-.9-4.1 3.9 1.6Z") }
     val Note by lazy { icon("Note", "M5 4.5h14V14l-5.5 5.5H5Z", "M13.5 19.5V14H19") }
     val Link by lazy { icon("Link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1") }
     val Image by lazy { icon("Image", "M4 5h16v14H4Z", "M4 16l5-5 4 4 3-3 4 4", "M15 9h.01") }

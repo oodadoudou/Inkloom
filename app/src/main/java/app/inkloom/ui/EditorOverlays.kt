@@ -35,6 +35,8 @@ internal class EditorOverlays {
     var outlineOpen by mutableStateOf(false)
     var bookmarksOpen by mutableStateOf(false)
     var textInsertOpen by mutableStateOf(false)
+    /** The Text tool's balloon: the text goes into a new balloon of this shape; null for plain text. */
+    var textInsertBalloon by mutableStateOf<app.inkloom.document.BalloonShape?>(null)
     var stickyInsertOpen by mutableStateOf(false)
     var linkInsertOpen by mutableStateOf(false)
     var shapeInsertOpen by mutableStateOf(false)

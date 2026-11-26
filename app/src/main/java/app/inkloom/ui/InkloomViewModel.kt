@@ -899,7 +899,12 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun addElement(documentId: String, pageId: String, element: PageElement) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
         if (page.layers.none { it.id == element.layerId && it.visible && !it.locked }) return
-        store.append(RecoveryJournalEntry.ElementUpserted(documentId, pageId, element)); refreshSelection()
+        val fontsRoot = getApplication<Application>().filesDir
+        app.inkloom.document.BalloonLinks.upserts(page, element) { text ->
+            if (!text.autoFit) text else app.inkloom.document.TextElementLayout.fitted(text, page.width,
+                app.inkloom.document.PaintTextMeasure(app.inkloom.document.TextElementRenderer.paint(text, fontsRoot)))
+        }.forEach { store.append(RecoveryJournalEntry.ElementUpserted(documentId, pageId, it)) }
+        refreshSelection()
     }
     fun removeElement(documentId: String, pageId: String, elementId: String) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
@@ -1279,6 +1284,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         is PageElement.Image -> element.copy(id = java.util.UUID.randomUUID().toString())
         is PageElement.Fill -> element.copy(id = java.util.UUID.randomUUID().toString())
         is PageElement.Link -> element.copy(id = java.util.UUID.randomUUID().toString())
+        is PageElement.Balloon -> element.copy(id = java.util.UUID.randomUUID().toString(), textId = null)
     }
 
     private fun PageElement.withLayer(layerId: String): PageElement = when (this) {
@@ -1288,6 +1294,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         is PageElement.Image -> copy(layerId = layerId)
         is PageElement.Fill -> copy(layerId = layerId)
         is PageElement.Link -> copy(layerId = layerId)
+        is PageElement.Balloon -> copy(layerId = layerId)
     }
 
     private fun PageElement.offsetBy(dx: Float, dy: Float): PageElement = when (this) {
@@ -1297,6 +1304,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         is PageElement.Image -> copy(x = (x + dx).coerceIn(0f, .95f), y = (y + dy).coerceIn(0f, .95f))
         is PageElement.Fill -> copy(x = (x + dx).coerceIn(0f, .95f), y = (y + dy).coerceIn(0f, .95f))
         is PageElement.Link -> copy(x = (x + dx).coerceIn(0f, .95f), y = (y + dy).coerceIn(0f, .95f))
+        is PageElement.Balloon -> copy(x = (x + dx).coerceIn(0f, .95f), y = (y + dy).coerceIn(0f, .95f))
     }
 
     /** Every refresh (each pen-up) asks for the folders; parse library.json only when it changed. */

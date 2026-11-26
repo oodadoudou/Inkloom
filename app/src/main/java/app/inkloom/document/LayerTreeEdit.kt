@@ -97,10 +97,11 @@ data class LayerTreeEdit(
                             parentId = source.parentId?.let { mapping[it] ?: it })
                     }
                     afterLayers = original.toMutableList().apply { addAll(original.indexOf(target) + 1, copies) }
-                    afterElements = page.elements + page.elements.filter { it.layerId in subtree }.map { source ->
+                    val copiedSources = page.elements.filter { it.layerId in subtree }
+                    afterElements = page.elements + BalloonLinks.relinked(copiedSources, copiedSources.map { source ->
                         val newLayerId = mapping.getValue(source.layerId)
                         copyElement(source, newLayerId, nextId())
-                    }
+                    })
                     nextSelection = mapping.getValue(targetId)
                 }
                 LayerTreeAction.DELETE -> {
@@ -136,6 +137,7 @@ data class LayerTreeEdit(
             is PageElement.Image -> source.copy(id = id, layerId = layerId)
             is PageElement.Fill -> source.copy(id = id, layerId = layerId)
             is PageElement.Link -> source.copy(id = id, layerId = layerId)
+            is PageElement.Balloon -> source.copy(id = id, layerId = layerId)
         }
     }
 }

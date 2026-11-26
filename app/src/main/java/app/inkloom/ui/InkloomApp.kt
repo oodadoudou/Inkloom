@@ -4173,10 +4173,17 @@ private fun EditorScreen(
         if (overlays.textInsertOpen) StudioDialog(
             onDismissRequest = { overlays.textInsertOpen = false },
             title = { Text(tr("Insert text", "插入文本")) },
-            text = { StudioOutlinedTextField(insertText, { insertText = it }, minLines = 3, label = { Text(tr("Text", "文本")) }) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!selectedPage.pixelArt) BalloonShapePicker(overlays.textInsertBalloon, allowNone = true) { overlays.textInsertBalloon = it }
+                StudioOutlinedTextField(insertText, { insertText = it }, minLines = 3, label = { Text(tr("Text", "文本")) })
+            } },
             confirmButton = { Button(onClick = {
-                // Pixel art gets its text as hard pixels on the layer; other pages a text object.
-                if (insertText.isNotBlank()) {
+                // Pixel art gets its text as hard pixels on the layer; other pages a text object,
+                // or a balloon holding it when the Text tool has a balloon shape.
+                val balloonShape = overlays.textInsertBalloon.takeUnless { selectedPage.pixelArt }
+                if (balloonShape != null) app.inkloom.document.BalloonLinks.create(balloonShape, insertText, .18f, .2f, selectedPage.width, selectedPage.height)
+                    .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
+                else if (insertText.isNotBlank()) {
                     if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
                     else onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Text(x = .18f, y = .2f, text = insertText.trim()), selectedPage.crop))
                 }

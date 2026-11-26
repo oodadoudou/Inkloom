@@ -79,6 +79,7 @@ object CanvasOrientation {
             is PageElement.Image -> element.copy(x = x, y = y, rotationDegrees = rotation)
             is PageElement.Fill -> element.copy(x = x, y = y, rotationDegrees = rotation)
             is PageElement.Link -> element.copy(x = x, y = y, rotationDegrees = rotation)
+            is PageElement.Balloon -> element.copy(x = x, y = y, rotationDegrees = rotation)
         }
         return placed.withDeformation(mirrored)
     }

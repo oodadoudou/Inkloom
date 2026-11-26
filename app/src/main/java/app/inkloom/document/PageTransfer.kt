@@ -30,7 +30,7 @@ object PageTransfer {
             if (copy) page.copy(
                 id = idMap.getValue(page.id),
                 title = "${page.title} copy",
-                elements = page.elements.map { it.copyWithId(nextId(), nextId) },
+                elements = BalloonLinks.relinked(page.elements, page.elements.map { it.copyWithId(nextId(), nextId) }),
                 savedSelections = page.savedSelections.map { it.copy(id = nextId()) },
                 recognizedTextBlocks = page.recognizedTextBlocks.map { it.copy(id = nextId()) },
             ) else page
@@ -50,5 +50,6 @@ object PageTransfer {
         is PageElement.Image -> copy(id = id)
         is PageElement.Fill -> copy(id = id)
         is PageElement.Link -> copy(id = id)
+        is PageElement.Balloon -> copy(id = id)
     }
 }

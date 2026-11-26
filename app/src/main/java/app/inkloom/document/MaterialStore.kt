@@ -60,19 +60,19 @@ class MaterialStore(root: File) {
         /** A page made from a template material: new IDs for the page and its objects, shared immutable pixels. */
         fun pageFromTemplate(template: InkPage, title: String, nextId: () -> String = { UUID.randomUUID().toString() }): InkPage =
             template.copy(id = nextId(), title = title, bookmarked = false, customNumber = null,
-                elements = template.elements.map { element -> element.withId(nextId()) },
+                elements = BalloonLinks.relinked(template.elements, template.elements.map { element -> element.withId(nextId()) }),
                 savedSelections = template.savedSelections.map { it.copy(id = nextId()) },
                 pdfGotoLinks = emptyList(), recognizedTextBlocks = emptyList(), handwritingIndexFingerprint = "", imageOcrFingerprint = "")
 
         /** A copy of [element] with a new ID, on the layer [layerId]. */
         fun withLayer(element: PageElement, layerId: String): PageElement = when (val copy = element.withId(UUID.randomUUID().toString())) {
             is PageElement.Text -> copy.copy(layerId = layerId); is PageElement.Sticky -> copy.copy(layerId = layerId); is PageElement.Shape -> copy.copy(layerId = layerId)
-            is PageElement.Image -> copy.copy(layerId = layerId); is PageElement.Fill -> copy.copy(layerId = layerId); is PageElement.Link -> copy.copy(layerId = layerId)
+            is PageElement.Image -> copy.copy(layerId = layerId); is PageElement.Fill -> copy.copy(layerId = layerId); is PageElement.Link -> copy.copy(layerId = layerId); is PageElement.Balloon -> copy.copy(layerId = layerId)
         }
 
         private fun PageElement.withId(id: String): PageElement = when (this) {
             is PageElement.Text -> copy(id = id); is PageElement.Sticky -> copy(id = id); is PageElement.Shape -> copy(id = id)
-            is PageElement.Image -> copy(id = id); is PageElement.Fill -> copy(id = id); is PageElement.Link -> copy(id = id)
+            is PageElement.Image -> copy(id = id); is PageElement.Fill -> copy(id = id); is PageElement.Link -> copy(id = id); is PageElement.Balloon -> copy(id = id)
         }
     }
 }

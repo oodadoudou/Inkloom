@@ -13,7 +13,6 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
-import android.graphics.Typeface
 import app.inkloom.engine.v5.storage.DocumentCheckpointCodec
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.android.PixelTileCanvasRenderer
@@ -645,12 +644,14 @@ class DocumentAssetService(private val context: Context) {
                 val normalized = PageCropTransform.unproject(mapped, PageCrop())
                 val x = normalized.x * visible.width / width; val y = normalized.y * visible.height / height
                 when (normalized) {
-                    is PageElement.Text -> normalized.copy(x = x, y = y, textSize = if (normalized.deformation == null) (original as PageElement.Text).textSize * sx else (original as PageElement.Text).textSize)
+                    is PageElement.Text -> (original as PageElement.Text).let { source -> val k = if (normalized.deformation == null) sx else 1f
+                        normalized.copy(x = x, y = y, textSize = source.textSize * k, edgeWidth = source.edgeWidth * k) }
                     is PageElement.Sticky -> normalized.copy(x = x, y = y)
                     is PageElement.Shape -> normalized.copy(x = x, y = y, strokeWidth = (original as PageElement.Shape).strokeWidth * if (request.mode == CanvasResizeMode.RESAMPLE) sx else 1f)
                     is PageElement.Image -> normalized.copy(x = x, y = y)
                     is PageElement.Fill -> normalized.copy(x = x, y = y)
                     is PageElement.Link -> normalized.copy(x = x, y = y)
+                    is PageElement.Balloon -> normalized.copy(x = x, y = y, lineWidth = (original as PageElement.Balloon).lineWidth * if (request.mode == CanvasResizeMode.RESAMPLE) sx else 1f)
                 }
             }
             val previousFrame = visible.backgroundFrame ?: PageBackgroundFrame(0f, 0f, visible.width, visible.height)
@@ -1391,18 +1392,8 @@ class DocumentAssetService(private val context: Context) {
             canvas.rotate(element.rotationDegrees, (left + right) / 2f, (top + bottom) / 2f)
             paint.alpha = (element.opacity.coerceIn(0f, 1f) * 255).toInt()
             when (element) {
-                is PageElement.Text -> {
-                    paint.style = Paint.Style.FILL; paint.color = element.colorArgb.toInt(); paint.textSize = element.textSize * width / page.width
-                    paint.typeface = TextTypefaces.styled(context.filesDir, element.fontFamily, element.bold, element.italic)
-                    paint.letterSpacing = element.letterSpacing.coerceIn(-.1f, .5f)
-                    paint.isUnderlineText = element.underline
-                    paint.textAlign = when (element.alignment) { InkTextAlignment.START -> Paint.Align.LEFT; InkTextAlignment.CENTER -> Paint.Align.CENTER; InkTextAlignment.END -> Paint.Align.RIGHT }
-                    val textX = when (element.alignment) { InkTextAlignment.START -> left; InkTextAlignment.CENTER -> (left + right) / 2f; InkTextAlignment.END -> right }
-                    val lineHeight = paint.textSize * element.lineSpacing.coerceIn(.8f, 2f)
-                    val maxLines = ((bottom - top) / lineHeight).toInt().coerceAtLeast(1)
-                    RichTextFormatter.lines(element.text, element.listStyle).take(maxLines).forEachIndexed { index, line -> canvas.drawText(line, textX, top + paint.textSize + index * lineHeight, paint) }
-                    paint.typeface = Typeface.DEFAULT; paint.isUnderlineText = false; paint.textAlign = Paint.Align.LEFT; paint.letterSpacing = 0f
-                }
+                is PageElement.Text -> TextElementRenderer.draw(canvas, element, left, top, right - left, bottom - top, width / page.width, context.filesDir)
+                is PageElement.Balloon -> BalloonRenderer.draw(canvas, element, left, top, right - left, bottom - top, width / page.width)
                 is PageElement.Sticky -> {
                     paint.style = Paint.Style.FILL
                     paint.color = element.colorArgb.toInt()
@@ -1620,6 +1611,7 @@ class DocumentAssetService(private val context: Context) {
             is PageElement.Image -> element.copy(x = 0f, y = 0f, rotationDegrees = 0f, deformation = null)
             is PageElement.Fill -> element.copy(x = 0f, y = 0f, rotationDegrees = 0f, deformation = null)
             is PageElement.Link -> element.copy(x = 0f, y = 0f, rotationDegrees = 0f, deformation = null)
+            is PageElement.Balloon -> element.copy(x = 0f, y = 0f, rotationDegrees = 0f, deformation = null)
         }
         val source = InkPage(width = element.width, height = element.height,
             layers = listOf(InkLayer(id = element.layerId, name = "Source")), elements = listOf(original()))

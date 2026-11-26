@@ -74,6 +74,7 @@ object PageCropTransform {
         is PageElement.Image -> copy(x = x, y = y)
         is PageElement.Fill -> copy(x = x, y = y)
         is PageElement.Link -> copy(x = x, y = y)
+        is PageElement.Balloon -> copy(x = x, y = y)
     }
 
     private fun width(crop: PageCrop) = (crop.right - crop.left).coerceAtLeast(MIN_SIZE)

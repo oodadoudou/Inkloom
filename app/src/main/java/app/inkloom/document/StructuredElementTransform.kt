@@ -53,5 +53,6 @@ object StructuredElementTransform {
         is PageElement.Image -> copy(x = x, y = y, width = width, height = height, rotationDegrees = rotation)
         is PageElement.Fill -> copy(x = x, y = y, width = width, height = height, rotationDegrees = rotation)
         is PageElement.Link -> copy(x = x, y = y, width = width, height = height, rotationDegrees = rotation)
+        is PageElement.Balloon -> copy(x = x, y = y, width = width, height = height, rotationDegrees = rotation)
     }
 }

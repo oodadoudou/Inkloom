@@ -487,7 +487,14 @@ sealed interface PageElement {
     @Serializable @SerialName("text")
     data class Text(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float = 600f, override val height: Float = 120f, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null, val text: String, val colorArgb: Long = 0xFF111111, val textSize: Float = 42f, val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val alignment: InkTextAlignment = InkTextAlignment.START, val listStyle: TextListStyle = TextListStyle.NONE, val lineSpacing: Float = 1.2f,
         /** `system:<family>`, `font:<id>` (see [TextFonts]) or null for the default font. */ val fontFamily: String? = null,
-        /** Extra space between letters, in em. */ val letterSpacing: Float = 0f) : PageElement
+        /** Extra space between letters, in em. */ val letterSpacing: Float = 0f,
+        /** Breaks lines at the box edge. */ val wrap: Boolean = false,
+        /** Fits the box to its lines: the height, or the width of vertical text. */ val autoFit: Boolean = false,
+        /** CSP text edge: an outline around the glyphs, in page units; 0 is none. */ val edgeWidth: Float = 0f,
+        val edgeArgb: Long = 0xFFFFFFFF,
+        /** Vertical writing: top-to-bottom columns, placed right to left. */ val vertical: Boolean = false,
+        /** Furigana over (or, in vertical text, beside) spans of [text]. */ val ruby: List<RubySpan> = emptyList(),
+        /** Centres the lines in the box across the line direction, as text inside a balloon. */ val centered: Boolean = false) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(
@@ -515,6 +522,16 @@ sealed interface PageElement {
     @Serializable @SerialName("fill")
     data class Fill(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float, override val height: Float, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null, val colorArgb: Long = 0xFF111111, val maskAssetPath: String) : PageElement
 
+    /** A comic balloon; tails are in box fractions, so they follow every move, resize and rotation. */
+    @Serializable @SerialName("balloon")
+    data class Balloon(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float = 420f, override val height: Float = 300f, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null,
+        val shape: BalloonShape = BalloonShape.ELLIPSE,
+        val fillArgb: Long = 0xFFFFFFFF,
+        val lineArgb: Long = 0xFF111111,
+        /** Outline width in page units; 0 draws no line. */ val lineWidth: Float = 4f,
+        val tails: List<BalloonTail> = emptyList(),
+        /** The [Text] kept inside this balloon. */ val textId: String? = null) : PageElement
+
     @Serializable @SerialName("link")
     data class Link(
         override val id: String = UUID.randomUUID().toString(),
@@ -531,6 +548,17 @@ sealed interface PageElement {
         val targetPageId: String? = null,
     ) : PageElement
 }
+
+@Serializable
+enum class BalloonShape { ELLIPSE, ROUNDED, RECTANGLE, CLOUD, FLASH }
+
+/** A pointed tail from the balloon's centre to ([tipX], [tipY]) in box fractions; [bend] curves it sideways. */
+@Serializable
+data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = false, val bend: Float = .3f, val baseWidth: Float = .22f)
+
+/** Ruby text over the characters [start] until [end] of a text object. */
+@Serializable
+data class RubySpan(val start: Int, val end: Int, val text: String)
 
 @Serializable
 enum class ShapeKind { RECTANGLE, ELLIPSE, TRIANGLE, DIAMOND, LINE, ARROW, FREEFORM }
