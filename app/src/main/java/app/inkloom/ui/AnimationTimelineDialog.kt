@@ -115,6 +115,11 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                         StudioButton(label, { runPrepared { current -> app.inkloom.document.AnimationGenerate.motion(assets, current, folderId, kind, label) } },
                             enabled = page.layers.firstOrNull { it.id == animation.current }?.rasterTileSurface != null)
                     }
+                    // Cycles the colours of the active colour set through the shown cel.
+                    StudioButton(tr("Color cycle", "颜色循环"), {
+                        val ramp = app.inkloom.settings.ColorSetLibraryStore(context).load().activeSet?.swatches.orEmpty().map { it.color }
+                        runPrepared { current -> app.inkloom.document.AnimationGenerate.colorCycle(assets, current, folderId, ramp, tr("Cycle", "循环")) }
+                    }, enabled = page.layers.firstOrNull { it.id == animation.current }?.rasterTileSurface != null)
                     StudioButton(tr("Import sprite sheet…", "导入精灵图…"), { sheetPicker.launch(arrayOf("image/*")) })
                 }
             }

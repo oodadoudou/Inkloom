@@ -17,6 +17,18 @@ internal object AnimationGenerate {
         return prepared(assets, page, folderId, frames.map { PixelSurfaces.surface(w, h, it) }, name)
     }
 
+    /** The shown cel with the colours of [ramp] cycling, one frame per colour, inserted after it. */
+    fun colorCycle(assets: DocumentAssetService, page: InkPage, folderId: String, ramp: List<Int>, name: String): PreparedPageGeometry {
+        val folder = requireNotNull(page.layers.firstOrNull { it.id == folderId }?.animation) { "No animation folder" }
+        val reference = requireNotNull(page.layers.firstOrNull { it.id == folder.current }?.rasterTileSurface) { "Draw on the cel first" }
+        require(ramp.distinct().size >= 2) { "Choose a color set with at least two colors" }
+        val snapshot = assets.loadRasterTileSurface(reference).snapshot()
+        val w = snapshot.logicalWidth; val h = snapshot.logicalHeight
+        // The first frame is the cel as drawn, so the loop adds the other steps.
+        val frames = MotionHelpers.colorCycle(PixelSurfaces.straight(snapshot), ramp).drop(1)
+        return prepared(assets, page, folderId, frames.map { PixelSurfaces.surface(w, h, it) }, name)
+    }
+
     /** A sprite sheet cut into cells the size of the picture, inserted after the shown cel. */
     fun sheet(assets: DocumentAssetService, page: InkPage, folderId: String, sheet: IntArray, sheetWidth: Int, sheetHeight: Int, name: String): PreparedPageGeometry {
         val size = PagePngExportSize.from(page)

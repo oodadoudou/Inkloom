@@ -66,4 +66,13 @@ class MotionAndSheetTest {
         assertEquals(made[0].id, after.layers.first { it.id == "f" }.animation!!.current)
         assertTrue(made[0].visible && !made[1].visible)
     }
+
+    @Test fun colourCyclingStepsRampColoursAndLeavesOthers() {
+        val a = 0xFF000011.toInt(); val b = 0xFF000022.toInt(); val c = 0xFF000033.toInt(); val other = 0xFF00FF00.toInt()
+        val frames = MotionHelpers.colorCycle(intArrayOf(a, b, c, other, 0), listOf(a, b, c))
+        assertEquals(3, frames.size)
+        assertArrayEquals(intArrayOf(a, b, c, other, 0), frames[0])
+        assertArrayEquals(intArrayOf(b, c, a, other, 0), frames[1])
+        assertArrayEquals(intArrayOf(c, a, b, other, 0), frames[2])
+    }
 }

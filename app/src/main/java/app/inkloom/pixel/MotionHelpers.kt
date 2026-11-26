@@ -22,6 +22,23 @@ object MotionHelpers {
         Kind.BOIL -> List(3) { boil(pixels, width, height, seed + it) }
     }
 
+    /**
+     * Colour cycling: one frame per colour of [ramp]; in frame i every pixel of a ramp colour takes the
+     * colour i steps further along it (wrapping), the classic palette-cycling effect for water, fire and lights.
+     */
+    fun colorCycle(pixels: IntArray, ramp: List<Int>): List<IntArray> {
+        val colors = ramp.map { it or (0xFF shl 24) }.distinct()
+        if (colors.size < 2) return listOf(pixels.copyOf())
+        val index = colors.withIndex().associate { (i, c) -> (c and 0xFFFFFF) to i }
+        return List(colors.size) { step ->
+            IntArray(pixels.size) { i ->
+                val p = pixels[i]
+                val at = if (p ushr 24 == 0) null else index[p and 0xFFFFFF]
+                if (at == null) p else (p and (0xFF shl 24)) or (colors[(at + step) % colors.size] and 0xFFFFFF)
+            }
+        }
+    }
+
     fun shift(pixels: IntArray, width: Int, height: Int, dx: Int, dy: Int): IntArray {
         val out = IntArray(pixels.size)
         for (y in 0 until height) for (x in 0 until width) {
