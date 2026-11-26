@@ -16,6 +16,17 @@ import kotlin.math.roundToInt
  */
 object AnimationVideoExport {
     private const val STALL_NANOS = 20_000_000_000L
+    private const val YUV_CACHE = 24
+
+    private fun frameYuv(assets: DocumentAssetService, page: InkPage, state: FrameState, w: Int, h: Int): ByteArray {
+        val pagePixels = AnimationFrameRenderer.bitmap(assets, page, state, w)
+        val scaled = pagePixels.scale(w, h)
+        try {
+            val argb = IntArray(w * h).also { scaled.getPixels(it, 0, w, 0, 0, w, h) }
+            return VideoFrames.i420(argb, w, h)
+        } finally { if (scaled !== pagePixels) scaled.recycle(); pagePixels.recycle() }
+    }
+
     /** H.264 encoders want even sizes, many a multiple of 16. */
     fun videoSize(width: Int, pageWidth: Float, pageHeight: Float): Pair<Int, Int> {
         val w = ((width.coerceIn(160, 1920) + 8) / 16) * 16
@@ -29,12 +40,12 @@ object AnimationVideoExport {
         return folder.played.filter { cel -> page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
-    fun write(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
-        val folder = requireNotNull(page.layers.firstOrNull { it.id == folderId }?.animation) { "The animation folder is gone" }
-        val cels = frameCels(page, folderId)
-        require(cels.isNotEmpty()) { "The animation has no cels" }
+    /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4 on the page clock. */
+    fun write(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val states = AnimationClock.states(page, clip)
+        require(states.isNotEmpty()) { "The animation has no cels" }
         val (w, h) = videoSize(width, PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
-        val fps = folder.frameRate
+        val fps = AnimationClock.frameRate(page, clip)
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         // Plain planar or semi-planar YUV in a byte buffer works on every encoder; flexible images are the fallback.
         val offered = codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).colorFormats.toSet()
@@ -51,15 +62,12 @@ object AnimationVideoExport {
         var track = -1
         var muxing = false
         val info = MediaCodec.BufferInfo()
-        // Each cel is rendered once; repeated frames reuse its YUV planes.
-        val rendered = HashMap<String, ByteArray>()
-        fun yuv(celId: String): ByteArray = rendered.getOrPut(celId) {
-            val pagePixels = assets.renderPageBitmap(AnimationEdits.show(page, folderId, celId), w)
-            val scaled = pagePixels.scale(w, h)
-            try {
-                val argb = IntArray(w * h).also { scaled.getPixels(it, 0, w, 0, 0, w, h) }
-                VideoFrames.i420(argb, w, h)
-            } finally { if (scaled !== pagePixels) scaled.recycle(); pagePixels.recycle() }
+        // Each look is rendered once; repeated frames reuse its YUV planes. Moving keyframes make every
+        // frame new, so the cache stays small.
+        val rendered = HashMap<FrameState, ByteArray>()
+        fun yuv(state: FrameState): ByteArray = rendered[state] ?: run {
+            if (rendered.size >= YUV_CACHE) rendered.clear()
+            rendered.getOrPut(state) { frameYuv(assets, page, state, w, h) }
         }
         // An encoder that stops answering must fail the export, never hang it.
         var lastProgress = System.nanoTime()
@@ -91,15 +99,15 @@ object AnimationVideoExport {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
             var frame = 0
-            while (frame <= cels.size) {
+            while (frame <= states.size) {
                 stalled()
                 val index = codec.dequeueInputBuffer(10_000)
                 if (index >= 0) {
                     lastProgress = System.nanoTime()
                     val pts = frame * 1_000_000L / fps
-                    if (frame == cels.size) codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    if (frame == states.size) codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     else {
-                        val frameYuv = yuv(cels[frame])
+                        val frameYuv = yuv(states[frame])
                         @Suppress("DEPRECATION")
                         when (colorFormat) {
                             MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar -> requireNotNull(codec.getInputBuffer(index)).apply { clear(); put(frameYuv) }
@@ -107,7 +115,7 @@ object AnimationVideoExport {
                             else -> VideoFrames.fill(requireNotNull(codec.getInputImage(index)) { "The video encoder gave no input image" }, frameYuv, w, h)
                         }
                         codec.queueInputBuffer(index, 0, w * h * 3 / 2, pts, 0)
-                        onProgress(frame + 1, cels.size)
+                        onProgress(frame + 1, states.size)
                     }
                     frame++
                 }

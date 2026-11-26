@@ -1487,6 +1487,8 @@ private fun EditorScreen(
     var frameAction by remember(document.id, selectedPage.id) { mutableStateOf<FrameAction?>(null) }
     var figureEditor by remember(document.id, selectedPage.id) { mutableStateOf<Pair<app.inkloom.document.DrawingFigure, String?>?>(null) }
     var animationFolderId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
+    // The animation camera's frame, drawn on the canvas while the timeline is open.
+    var animationCameraFrame by remember(document.id, selectedPage.id) { mutableStateOf<FloatArray?>(null) }
     /** A whole-page change from the current page as one undo step; false when nothing changed or it could not apply. */
     fun applyPlainPageEdit(change: (app.inkloom.document.InkPage) -> app.inkloom.document.InkPage?): Boolean {
         val view = canvasView ?: return false
@@ -2573,7 +2575,8 @@ private fun EditorScreen(
             }
             animationFolderId?.let { folderId ->
                 AnimationTimelineDialog(selectedPage, folderId, maskAssets, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
-                    onSelectCel = ::selectLayerTarget, onDismiss = { animationFolderId = null }, runPrepared = { prepare ->
+                    onSelectCel = ::selectLayerTarget, onDismiss = { animationFolderId = null }, selectedLayerId = activeLayerId,
+                    onCameraFrame = { animationCameraFrame = it }, runPrepared = { prepare ->
                         canvasView?.let { view ->
                             applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
                                 { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
@@ -3254,6 +3257,7 @@ private fun EditorScreen(
                     },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
                     comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
+                    cameraFrame = animationCameraFrame,
                     shapeFigure = settings.brushFigure(document.kind.isPicture),
                 )
                 // One stable, untransformed input plane owns every pen and navigation packet.

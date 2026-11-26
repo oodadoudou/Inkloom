@@ -811,6 +811,13 @@ class DocumentAssetService(private val context: Context) {
         return renderPageBitmap(page, width, height)
     }
 
+    /** [renderPageBitmap] with layers moved by keyframe maps in render pixels, by layer ID (playback and export only). */
+    fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>): Bitmap {
+        require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
+        val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { drawPage(Canvas(it), page, width, height, transforms = transforms) }
+    }
+
     private fun renderPageBitmap(page: InkPage, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         drawPage(Canvas(bitmap), page, width, height)
@@ -1329,6 +1336,7 @@ class DocumentAssetService(private val context: Context) {
         includeRaster: Boolean = true,
         applyLayerEffects: Boolean = true,
         includeDraftLayers: Boolean = false,
+        transforms: Map<String, Affine2D> = emptyMap(),
     ) {
         val page = PageCropTransform.project(sourcePage)
         val backgroundVisible = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }?.visible != false
@@ -1361,6 +1369,7 @@ class DocumentAssetService(private val context: Context) {
                 includedContentIds = includedContentIds,
                 includeRaster = includeRaster,
                 applyLayerEffects = applyLayerEffects,
+                transforms = transforms,
             )) return
         lateinit var drawNode: (LayerCompositingNode, LayerCompositingNode?) -> Unit
         fun drawLeaf(layer: InkLayer, lowerNode: LayerCompositingNode?) {
@@ -1376,6 +1385,7 @@ class DocumentAssetService(private val context: Context) {
                 layer.mask?.enabled == true || layer.clippedToBelow || layer.colorReplacement != null
             val requiresLayerIsolation = applyLayerEffects && hasLayerEffect
             val layerCheckpoint = if (requiresLayerIsolation) canvas.saveLayer(null, layerPaint) else canvas.save()
+            transforms[layer.id]?.let { canvas.concat(it.toMatrix()) }
             fun contentAllowed(id: String, contentIds: Set<String>?): Boolean =
                 (includedContentIds == null || id in includedContentIds) && (contentIds == null || id in contentIds)
             fun drawLayerItems(targetLayerId: String, contentIds: Set<String>? = null) {
@@ -1642,6 +1652,7 @@ class DocumentAssetService(private val context: Context) {
         includedContentIds: Set<String>?,
         includeRaster: Boolean,
         applyLayerEffects: Boolean,
+        transforms: Map<String, Affine2D> = emptyMap(),
     ): Boolean {
         if (!includeRaster || !applyLayerEffects) return false
         if (includedLayerIds != null || includedContentIds != null) return false
@@ -1688,8 +1699,10 @@ class DocumentAssetService(private val context: Context) {
                 renderElementLayerBitmap(sourcePage, layer.id, width, ids - captured) else null
             val composed = try { contentCache?.resolve(layer.id, raw, base, additions, captured != null) }
                 finally { base?.recycle(); additions?.recycle() }
-            val content = if (composed != null) PixelLayerProjectionInput(layer.id, composed)
+            val unmoved = if (composed != null) PixelLayerProjectionInput(layer.id, composed)
                 else raw ?: PixelLayerProjectionInput(layer.id, projection.emptySnapshot)
+            val content = transforms[layer.id]?.let { matrix ->
+                unmoved.copy(pixels = LayerMotionRaster.transform(unmoved.pixels, matrix, projectedPage.pixelArt).snapshot()) } ?: unmoved
             layer.id to content.copy(opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
                 colorReplacement = layer.colorReplacement, effects = exportEffects(layer),
                 mask = layer.mask?.takeIf(LayerMask::enabled)?.let { mask ->

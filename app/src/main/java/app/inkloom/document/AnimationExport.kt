@@ -38,9 +38,10 @@ object AnimationExport {
     /** One frame's ARGB pixels at [width]: pixel art renders at its own size and is enlarged as hard squares. */
     class Rendered(val pixels: IntArray, val width: Int, val height: Int)
 
-    fun render(assets: DocumentAssetService, page: InkPage, width: Int): Rendered {
+    fun render(assets: DocumentAssetService, page: InkPage, width: Int, state: FrameState? = null): Rendered {
         val native = if (page.pixelArt) PagePngExportSize.from(page) else null
-        val bitmap = assets.renderPageBitmap(page, native?.width ?: width.coerceIn(16, 2048))
+        val renderWidth = native?.width ?: width.coerceIn(16, 2048)
+        val bitmap = if (state == null) assets.renderPageBitmap(page, renderWidth) else AnimationFrameRenderer.bitmap(assets, page, state, renderWidth)
         try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -57,25 +58,34 @@ object AnimationExport {
     fun pixelScale(nativeWidth: Int, nativeHeight: Int, width: Int): Int =
         (width / nativeWidth.coerceAtLeast(1)).coerceIn(1, maxOf(1, 2048 / maxOf(nativeWidth, nativeHeight, 1)))
 
-    /** Writes the animated GIF at [width] pixels wide; [onProgress] gets the frames done so far. */
-    fun writeGif(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
-        val frames = frames(page, folderId)
+    /**
+     * The clip's frames as runs of identical frames with their hundredths of a second: one animation
+     * folder, or [AnimationClock.WHOLE_PAGE] for every folder on the page clock.
+     */
+    fun runs(page: InkPage, clip: String): List<Pair<FrameRun, Int>> {
+        val runs = AnimationClock.runs(AnimationClock.states(page, clip))
+        return runs.zip(AnimationClock.delaysCentiseconds(runs, AnimationClock.frameRate(page, clip)))
+    }
+
+    /** Writes the animated GIF of [clip] at [width] pixels wide; [onProgress] gets the frames done so far. */
+    fun writeGif(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val frames = runs(page, clip)
         require(frames.isNotEmpty()) { "The animation has no cels" }
         var encoder: GifEncoder? = null
-        frames.forEachIndexed { index, frame ->
-            val rendered = render(assets, frame.page, width)
-            (encoder ?: GifEncoder(out, rendered.width, rendered.height).also { encoder = it }).addFrame(rendered.pixels, frame.delayCentiseconds)
+        frames.forEachIndexed { index, (run, delay) ->
+            val rendered = render(assets, page, width, run.state)
+            (encoder ?: GifEncoder(out, rendered.width, rendered.height).also { encoder = it }).addFrame(rendered.pixels, delay)
             onProgress(index + 1, frames.size)
         }
         requireNotNull(encoder).finish()
     }
 
     /** The animation as an animated PNG: full colour and alpha, each frame for its own time. */
-    fun writeApng(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, out: OutputStream) {
-        val frames = frames(page, folderId)
+    fun writeApng(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, out: OutputStream) {
+        val frames = runs(page, clip)
         require(frames.isNotEmpty()) { "The animation has no cels" }
-        val rendered = frames.map { render(assets, it.page, width) }
-        ApngEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.delayCentiseconds * 10 })
+        val rendered = frames.map { (run, _) -> render(assets, page, width, run.state) }
+        ApngEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.second * 10 })
     }
 
     /** Frames per row of a sprite sheet. */
@@ -94,10 +104,10 @@ object AnimationExport {
     }
 
     /** Every frame on one sheet ([SHEET_COLUMNS] a row) plus its JSON, zipped as [name].png and [name].json. */
-    fun writeSheet(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, name: String, out: OutputStream) {
-        val frames = frames(page, folderId)
+    fun writeSheet(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, name: String, out: OutputStream) {
+        val frames = runs(page, clip)
         require(frames.isNotEmpty()) { "The animation has no cels" }
-        val rendered = frames.map { render(assets, it.page, width) }
+        val rendered = frames.map { (run, _) -> render(assets, page, width, run.state) }
         val w = rendered.first().width; val h = rendered.first().height
         val columns = minOf(rendered.size, SHEET_COLUMNS)
         val rows = (rendered.size + columns - 1) / columns
@@ -108,7 +118,7 @@ object AnimationExport {
             java.util.zip.ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(java.util.zip.ZipEntry("$name.png")); sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, zip); zip.closeEntry()
                 zip.putNextEntry(java.util.zip.ZipEntry("$name.json"))
-                zip.write(sheetJson(w, h, frames.map { it.delayCentiseconds * 10 }, "$name.png", scale).toByteArray()); zip.closeEntry()
+                zip.write(sheetJson(w, h, frames.map { it.second * 10 }, "$name.png", scale).toByteArray()); zip.closeEntry()
             }
         } finally { sheet.recycle() }
     }

@@ -9,6 +9,8 @@ import java.util.zip.ZipOutputStream
  * is three files), numbered from 1 and zipped. The play order and tag apply, as in the other exports.
  */
 object AnimationSequenceExport {
+    private const val PNG_CACHE = 48
+
     /** The cel shown at each frame of playback, by layer id; cels whose layer is gone are skipped. */
     fun frameCels(page: InkPage, folderId: String): List<String> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
@@ -26,17 +28,19 @@ object AnimationSequenceExport {
      * Writes the zip of numbered PNGs at [width] (pixel art at whole multiples, as [AnimationExport.render]).
      * Each drawing is rendered and encoded once, however many frames show it.
      */
-    fun write(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
-        val cels = frameCels(page, folderId)
-        require(cels.isNotEmpty()) { "The animation has no cels" }
-        val encoded = HashMap<String, ByteArray>()
+    fun write(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val states = AnimationClock.states(page, clip)
+        require(states.isNotEmpty()) { "The animation has no cels" }
+        val encoded = HashMap<FrameState, ByteArray>()
         ZipOutputStream(out).use { zip ->
-            cels.forEachIndexed { index, celId ->
-                val png = encoded.getOrPut(celId) { encode(AnimationExport.render(assets, AnimationEdits.show(page, folderId, celId), width)) }
-                zip.putNextEntry(ZipEntry(fileName(index, cels.size)))
+            states.forEachIndexed { index, state ->
+                // Moving keyframes make every frame new, so only a few encoded frames are kept.
+                if (state !in encoded && encoded.size >= PNG_CACHE) encoded.clear()
+                val png = encoded.getOrPut(state) { encode(AnimationExport.render(assets, page, width, state)) }
+                zip.putNextEntry(ZipEntry(fileName(index, states.size)))
                 zip.write(png)
                 zip.closeEntry()
-                onProgress(index + 1, cels.size)
+                onProgress(index + 1, states.size)
             }
         }
     }

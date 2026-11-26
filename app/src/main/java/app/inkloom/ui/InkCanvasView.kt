@@ -1029,6 +1029,10 @@ class InkCanvasView(context: Context) : View(context) {
     internal var comicGuides: app.inkloom.document.ComicPageFrames? = null
         set(value) { if (field == value) return; field = value; invalidate() }
     private val comicGuidePainter = ComicGuidePainter()
+    /** The animation camera's frame corners in fractions of the visible page (x, y × 4); null for none. */
+    internal var cameraFrame: FloatArray? = null
+        set(value) { if (field.contentEquals(value)) return; field = value; invalidate() }
+    private val cameraFramePainter = CameraFramePainter()
 
     var pagePaperColor: Int? = null
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -1881,6 +1885,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawPixelGuideGrid(canvas)
         comicGuidePainter.draw(canvas, comicGuides, width.toFloat(), height.toFloat(),
             resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
+        cameraFramePainter.draw(canvas, cameraFrame, width.toFloat(), height.toFloat(), resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
         // Keep the last consumed request observable across extra diagnostic/test draws. A draw
         // with no pending damage must not erase evidence of the bounded frame that HWUI may have
         // already submitted between input dispatch and inspection.

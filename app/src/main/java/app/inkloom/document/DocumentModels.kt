@@ -93,6 +93,10 @@ data class InkPage(
     val imageOcrFingerprint: String = "",
     /** Saved looks of the layers, switched between like CSP's layer comps. */
     val layerComps: List<LayerComp> = emptyList(),
+    /** The page clock for playing every animation folder together; null follows the animation. */
+    val timeline: PageTimeline? = null,
+    /** The 2D camera that frames every exported frame; null for none. */
+    val camera: CameraTrack? = null,
 )
 
 @Serializable
@@ -268,6 +272,8 @@ data class InkLayer(
     val toneEffect: LayerToneEffect? = null,
     /** Layer property: shown in gray or black and white. */
     val expressionColor: LayerExpressionColor? = null,
+    /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */
+    val motion: LayerMotion? = null,
 )
 
 /** Where a file object's image comes from, and the state of that file when it was last read. */

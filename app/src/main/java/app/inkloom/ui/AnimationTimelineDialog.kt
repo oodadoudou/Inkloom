@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,7 +37,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.inkloom.document.AnimationClock
 import app.inkloom.document.AnimationEdits
+import app.inkloom.document.CameraFraming
+import app.inkloom.document.PageCropTransform
+import app.inkloom.document.PageTimeline
 import app.inkloom.document.AnimationNames
 import app.inkloom.document.DocumentAssetService
 import app.inkloom.document.InkPage
@@ -55,7 +60,11 @@ import kotlinx.coroutines.withContext
 internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: DocumentAssetService, language: UiLanguage,
                                      onEdit: ((InkPage) -> InkPage?) -> Unit, onSelectCel: (String) -> Unit, onDismiss: () -> Unit,
                                      /** A page edit prepared off the UI thread (new cels with pixels), applied as one undo step. */
-                                     runPrepared: ((InkPage) -> app.inkloom.document.PreparedPageGeometry) -> Unit = {}) {
+                                     runPrepared: ((InkPage) -> app.inkloom.document.PreparedPageGeometry) -> Unit = {},
+                                     /** The layer selected in the layer list; its keyframes can be edited here. */
+                                     selectedLayerId: String? = null,
+                                     /** The camera frame's corners in fractions of the page at the playhead, or null; shown on the canvas. */
+                                     onCameraFrame: (FloatArray?) -> Unit = {}) {
     val export = LocalAnimationExport.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val sheetPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -73,8 +82,21 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     val names = AnimationNames(tr("Animation", "动画"), tr("Cel", "赛璐"))
     var playing by remember { mutableStateOf(false) }
     var frame by remember { mutableIntStateOf(0) }
-    val frames by produceState<Map<String, Bitmap>>(emptyMap(), page, playing) {
-        if (!playing) return@produceState
+    // One folder, or every animation folder on the page clock.
+    var wholePage by remember { mutableStateOf(false) }
+    val clip = if (wholePage) AnimationClock.WHOLE_PAGE else folderId
+    val length = AnimationClock.length(page, clip)
+    val rate = AnimationClock.frameRate(page, clip)
+    // The whole page, keyframes and the camera preview as exports render them.
+    val staged = wholePage || AnimationClock.hasMotion(page)
+    LaunchedEffect(page.camera, frame, page.width, page.height, page.crop) {
+        onCameraFrame(page.camera?.takeIf { it.keys.isNotEmpty() }?.let {
+            CameraFraming.frameCorners(it.at(frame), PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
+        })
+    }
+    DisposableEffect(Unit) { onDispose { onCameraFrame(null) } }
+    val frames by produceState<Map<String, Bitmap>>(emptyMap(), page, playing, staged) {
+        if (!playing || staged) return@produceState
         value = withContext(Dispatchers.IO) {
             animation.cels.associate { cel ->
                 // Pixel art previews at its own size and is enlarged without smoothing below.
@@ -84,12 +106,17 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
         }
     }
-    LaunchedEffect(playing, animation.frameRate) {
-        while (playing) { delay(1000L / animation.frameRate); frame = (frame + 1) % animation.playedFrames.coerceAtLeast(1) }
+    LaunchedEffect(playing, if (staged) rate else animation.frameRate, staged, length) {
+        while (playing) {
+            delay(1000L / (if (staged) rate else animation.frameRate))
+            frame = (frame + 1) % (if (staged) length else animation.playedFrames).coerceAtLeast(1)
+        }
     }
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Animation timeline — ${folder.name}", "动画时间轴 — ${folder.name}")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (playing) Box(Modifier.fillMaxWidth().height(220.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline)
+            StudioSegmented(listOf(folder.name, tr("Whole page", "整页")), if (wholePage) 1 else 0, { wholePage = it == 1; frame = 0 })
+            if (staged) AnimationFramePreview(page, clip, frame.coerceIn(0, (length - 1).coerceAtLeast(0)), assets, tr("Animation preview", "动画预览"))
+            else if (playing) Box(Modifier.fillMaxWidth().height(220.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline)
                 .semantics { contentDescription = tr("Animation preview", "动画预览") }, contentAlignment = Alignment.Center) {
                 AnimationEdits.celAt(animation, frame)?.let { cel -> frames[cel.layerId]?.let {
                     Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit,
@@ -97,11 +124,14 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing; frame = 0 }, enabled = animation.cels.isNotEmpty())
+                StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing }, enabled = length > 0)
                 AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
-                val seconds = String.format(java.util.Locale.ROOT, "%.1f", animation.totalFrames / animation.frameRate.toFloat())
-                StudioNote(tr("${animation.totalFrames} frames · $seconds s", "${animation.totalFrames} 帧 · $seconds 秒"))
+                val total = if (staged) length else animation.totalFrames
+                val seconds = String.format(java.util.Locale.ROOT, "%.1f", total / (if (staged) rate else animation.frameRate).toFloat())
+                StudioNote(tr("$total frames · $seconds s", "$total 帧 · $seconds 秒"))
             }
+            // The playhead, numbered from 1; keyframes are set here.
+            if (length > 1) StudioSliderRow(tr("Frame", "帧"), frame + 1f, 1f..length.toFloat(), { frame = it.toInt() - 1 }, decimals = 0)
             // Pixel art: loops made from the shown cel, and frames cut from a sprite sheet.
             if (page.pixelArt) {
                 StudioSection(tr("Motion", "动作"))
@@ -158,8 +188,17 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             StudioSegmented(listOf(tr("Forward", "正放"), tr("Reverse", "倒放"), tr("Ping-pong", "往返")), animation.playOrder.ordinal,
                 { order -> onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(playOrder = app.inkloom.document.AnimationPlayOrder.entries[order]) } } })
-            StudioSliderRow(tr("Frame rate", "帧率"), animation.frameRate.toFloat(), 1f..60f, { rate ->
+            if (wholePage) {
+                fun timeline(change: (PageTimeline) -> PageTimeline) = onEdit { current ->
+                    current.copy(timeline = change(current.timeline ?: PageTimeline(AnimationClock.frameRate(current, clip), AnimationClock.length(current, clip).coerceAtLeast(1))))
+                }
+                StudioSliderRow(tr("Frame rate", "帧率"), rate.toFloat(), 1f..60f, { v -> timeline { it.copy(frameRate = v.toInt().coerceIn(1, 60)) } }, unit = "fps", decimals = 0)
+            } else StudioSliderRow(tr("Frame rate", "帧率"), animation.frameRate.toFloat(), 1f..60f, { rate ->
                 onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(frameRate = rate.toInt().coerceIn(1, 60)) } } }, unit = "fps", decimals = 0)
+            // The page clock's length: how long the whole page and keyframed motion run.
+            if (staged) StudioSliderRow(tr("Length", "长度"), (page.timeline?.frames ?: length).toFloat(), 1f..PageTimelineMaxFrames, { v -> onEdit { current ->
+                current.copy(timeline = (current.timeline ?: PageTimeline(AnimationClock.frameRate(current, AnimationClock.WHOLE_PAGE))).copy(frames = v.toInt().coerceAtLeast(1)))
+            } }, decimals = 0)
             // CSP Timeline › Enable onion skin: neighbouring cels show faintly while you draw.
             val skin = animation.onionSkin
             fun onion(change: (app.inkloom.document.OnionSkin?) -> app.inkloom.document.OnionSkin?) =
@@ -199,6 +238,10 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                     StudioButton("×", { onEdit { AnimationEdits.removeAt(it, folderId, index) } })
                 }
             }
+            // CSP's keyframes for the folder or the selected layer, and the 2D camera.
+            val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
+            LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit) { frame = it }
+            CameraKeyframeSection(page, frame, ::tr, onEdit) { frame = it }
             // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.
             StudioSection(tr("Export", "导出"))
             // Pixel art exports at whole multiples of its size; drawings at a width in pixels.
@@ -211,19 +254,22 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                         label = { Text(if (page.pixelArt) "${w / nativeWidth}×" else "$w px") })
                 }
             }
-            val any = animation.cels.isNotEmpty()
+            val any = length > 0
+            val name = if (wholePage) page.title.ifBlank { folder.name } else folder.name
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudioButton("GIF", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = any)
-                StudioButton("APNG", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.APNG) }, enabled = any)
-                StudioButton(tr("Sprite sheet", "精灵图"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.SHEET) }, enabled = any)
-                StudioButton("MP4", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = any)
-                StudioButton(tr("PNG sequence", "PNG 序列"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }, enabled = any)
+                StudioButton("GIF", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = any)
+                StudioButton("APNG", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.APNG) }, enabled = any)
+                StudioButton(tr("Sprite sheet", "精灵图"), { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.SHEET) }, enabled = any)
+                StudioButton("MP4", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = any)
+                StudioButton(tr("PNG sequence", "PNG 序列"), { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }, enabled = any)
             }
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
 }
 
-/** Starts exporting an animation folder at a width; provided by the app shell, which owns the file pickers. */
+private const val PageTimelineMaxFrames = 600f
+
+/** Starts exporting an animation folder (or [AnimationClock.WHOLE_PAGE]) at a width; provided by the app shell, which owns the file pickers. */
 internal val LocalAnimationExport = androidx.compose.runtime.staticCompositionLocalOf<(folderId: String, width: Int, name: String, format: app.inkloom.document.AnimationExportFormat) -> Unit> { { _, _, _, _ -> } }
 
 /** The animation folder that [layerId] is, or lies in. */
