@@ -843,6 +843,11 @@ fun InkloomApp(initialIntent: Intent?) {
                                 .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
                         }
                         type.startsWith("image/") -> { viewModel.importImage(uri, name); destination = AppDestination.EDITOR }
+                        // A pixel canvas from 豆豆速写 or 像素, or layered artwork: opened as a file, not as brushes.
+                        isPixelProjectZip(context, uri) || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "aseprite", "ase") ->
+                            viewModel.importArtworkAsync(uri, if (name.contains('.')) name else "$name.zip") { result ->
+                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
+                            }
                         else -> repository.importAll(uri).getOrThrow().let { brushes ->
                             importedBrushes = BrushGroupOperations.mergeImports(importedBrushes, brushes)
                             brushStore.save(importedBrushes)
@@ -4380,3 +4385,10 @@ private fun EditorScreen(
     }
     editorDialogs()
 }
+
+/** True when [uri] is a zip holding a pixel canvas's project.json (豆豆速写's and 像素's hand-over format). */
+private fun isPixelProjectZip(context: android.content.Context, uri: Uri): Boolean = runCatching {
+    java.util.zip.ZipInputStream(requireNotNull(context.contentResolver.openInputStream(uri))).use { zip ->
+        generateSequence { zip.nextEntry }.take(4096).any { it.name.substringAfterLast('/') == "project.json" }
+    }
+}.getOrDefault(false)

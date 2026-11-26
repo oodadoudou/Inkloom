@@ -100,11 +100,12 @@ internal class RasterFormatService(private val context: Context, private val ass
                         layers=listOf(InkLayer(name="Image", rasterTileSurface=ref)))
                 }
                 "psd" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
-                "ora", "zip" -> listOf(importStack(temporary, ::save, masks))
+                "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)
+                    else importStack(temporary, ::save, masks))
                 "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
                 else -> error("Unsupported layered artwork extension")
             }
-            val pixel = extension == "aseprite" || extension == "ase"
+            val pixel = pages.all { it.pixelArt }
             return InkDocument(title=name.substringBeforeLast('.'), pages=pages, kind=if (pixel) DocumentKind.PIXEL else DocumentKind.NOTEBOOK)
         } finally {
             temporary.delete(); reservations.forEach(assets::releaseRasterTileReservation); masks.forEach(assets::releaseAssetReservation)
@@ -160,6 +161,52 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true,
             background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
+            layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
+    }
+
+    private fun isPixelProject(file: File): Boolean = runCatching { ZipFile(file).use(app.inkloom.pixel.PixelProjectZip::isProject) }.getOrDefault(false)
+
+    /** 豆豆速写's or 像素's pixel canvas: its layers and groups, or for several frames an animation folder. */
+    private fun importPixelProject(file: File, save: (PixelTileSurface) -> RasterTileSurfaceRef): InkPage = ZipFile(file).use { zip ->
+        val project = requireNotNull(app.inkloom.pixel.PixelProjectZip.read(zip)) { "No pixel canvas in the zip" }
+        val meta = project.meta; val w = meta.width; val h = meta.height
+        fun pixels(layerId: Long, frame: Int): IntArray? = project.layerPng(layerId, frame)?.let { bytes ->
+            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "Unreadable layer image" }
+            try {
+                IntArray(w * h).also { out ->
+                    val pw = minOf(w, bitmap.width); val ph = minOf(h, bitmap.height)
+                    bitmap.getPixels(out, 0, w, 0, 0, pw, ph)
+                }
+            } finally { bitmap.recycle() }
+        }
+        val layers = mutableListOf<InkLayer>()
+        if (meta.frames == 1) {
+            val ids = meta.layers.associate { it.id to java.util.UUID.randomUUID().toString() }
+            meta.layers.forEach { source ->
+                val parent = source.parent?.let(ids::get)
+                layers += if (source.group) InkLayer(id = ids.getValue(source.id), name = source.name, role = LayerRole.FOLDER, parentId = parent,
+                    visible = source.visible, opacity = source.opacity.coerceIn(0f, 1f))
+                else InkLayer(id = ids.getValue(source.id), name = source.name, parentId = parent, visible = source.visible,
+                    opacity = source.opacity.coerceIn(0f, 1f), rasterTileSurface = pixels(source.id, 0)?.let { save(surface(w, h, it)) })
+            }
+        } else {
+            // Each frame flattened from its visible layers, bottom first.
+            val shown = meta.layers.filter { !it.group && it.visible && generateSequence(it.parent) { id -> meta.layers.firstOrNull { l -> l.id == id }?.parent }
+                .all { id -> meta.layers.firstOrNull { l -> l.id == id }?.visible != false } }
+            val durations = (0 until meta.frames).map(project::durationMs)
+            val frameRate = Math.round(1000f / durations.min().coerceAtLeast(10)).coerceIn(1, 60)
+            val folderId = java.util.UUID.randomUUID().toString()
+            val cels = (0 until meta.frames).map { frame ->
+                val flat = IntArray(w * h)
+                shown.forEach { layer -> pixels(layer.id, frame)?.forEachIndexed { i, p -> if (p ushr 24 != 0) flat[i] = app.inkloom.pixel.PixelOps.over(p, flat[i], layer.opacity) } }
+                val id = java.util.UUID.randomUUID().toString()
+                layers += InkLayer(id = id, name = "Frame ${frame + 1}", parentId = folderId, visible = frame == 0, rasterTileSurface = save(surface(w, h, flat)))
+                AnimationCel(id, Math.round(durations[frame] * frameRate / 1000f).coerceAtLeast(1))
+            }
+            layers += InkLayer(id = folderId, name = "Animation", role = LayerRole.FOLDER,
+                animation = AnimationFolder(frameRate = frameRate, cels = cels, current = cels.first().layerId))
+        }
+        InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true, background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
             layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
     }
 

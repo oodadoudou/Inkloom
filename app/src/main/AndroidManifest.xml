@@ -39,6 +39,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -46,6 +47,8 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/octet-stream" />
+                <!-- Pixel canvases handed over by 豆豆速写, and layered artwork. -->
+                <data android:mimeType="application/zip" />
             </intent-filter>
         </activity>
         <service
