@@ -155,6 +155,8 @@ import app.inkloom.document.SelectionMaskCompositor
 import app.inkloom.document.WandColorMatch
 import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerColorReplacement
+import app.inkloom.document.hasPropertyEffects
+import app.inkloom.document.propertyEffects
 import app.inkloom.document.toColorFilter
 import app.inkloom.document.LayerMask
 import app.inkloom.document.expressed
@@ -1169,6 +1171,9 @@ class InkCanvasView(context: Context) : View(context) {
     var correctLineAmount: Float = .55f
         set(value) { field = value.coerceIn(0f, 1f) }
     var pageModelWidth: Float = 1600f
+    /** Page DPI, for the halftone frequency of the Tone layer property. */
+    var pageDpi: Float = 300f
+        set(value) { if (field != value) { field = value; invalidate() } }
     var pageModelHeight: Float = 2263f
     var onShapeCommitted: (PageElement.Shape) -> Unit = {}
     /** A held freeform gesture that QuickShape recognized remains editable after pen-up. */
@@ -2353,7 +2358,9 @@ class InkCanvasView(context: Context) : View(context) {
             it.role == app.inkloom.document.LayerRole.ADJUSTMENT && it.visible && it.adjustment != null
         } == true
         val hasElements = layerElementBitmaps.isNotEmpty() || mixedElementOverrides.values.any { it != null }
-        val customBlend = layerBlendModes.values.any { it.requiresPixelCompositor }
+        // Layer property effects are pixel work, like the compositor-only blend modes.
+        val hasEffects = boundDocumentLayers?.any(app.inkloom.document.InkLayer::hasPropertyEffects) == true
+        val customBlend = layerBlendModes.values.any { it.requiresPixelCompositor } || hasEffects
         if (hasElements && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
         if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && preview==null && !reference))) return false
         if (layerMasks.any { (layerId, mask) ->
@@ -2364,7 +2371,7 @@ class InkCanvasView(context: Context) : View(context) {
             (layerElementBitmaps.keys + mixedElementOverrides.keys) else emptySet()
         val orderedIds = (order.filter(contentIds::contains) + contentIds.filterNot(order::contains)).distinct()
         if (orderedIds.isEmpty()) return false
-        val directSourceOverStack = !reference && preview==null && !hasElements && !hasAdjustments && onion.isEmpty() && boundDocumentLayers?.none { it.role == app.inkloom.document.LayerRole.FOLDER } != false && orderedIds.all { layerId ->
+        val directSourceOverStack = !reference && preview==null && !hasElements && !hasAdjustments && !hasEffects && onion.isEmpty() && boundDocumentLayers?.none { it.role == app.inkloom.document.LayerRole.FOLDER } != false && orderedIds.all { layerId ->
             (layerOpacities[layerId] ?: 1f) >= .999f &&
                 (layerBlendModes[layerId] ?: LayerBlendMode.NORMAL) == LayerBlendMode.NORMAL &&
                 layerColorReplacements[layerId] == null &&
@@ -2455,13 +2462,15 @@ class InkCanvasView(context: Context) : View(context) {
                         layerMaskSurfaces[layer.id]?.let(mask::expressed) }, layer.visible && (layerFilter == null || layer.id in layerFilter), layer.id in clippedLayers)
             else PixelProjectionNode.Paint((inputs[layer.id] ?: PixelLayerProjectionInput(layer.id,
                 cache.emptySnapshot, opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
-                clipToBaseBelow = layer.clippedToBelow)).copy(visible = (layer.visible || layer.id in onion) && (layerFilter == null || layer.id in layerFilter))) },
+                clipToBaseBelow = layer.clippedToBelow)).copy(visible = (layer.visible || layer.id in onion) && (layerFilter == null || layer.id in layerFilter),
+                effects = layerEffects(layer, geometry.width))) },
             group = { layer, children -> PixelProjectionNode.Group(layer.id, children,
                 layerOpacities[layer.id] ?: layer.opacity,
                 (layerBlendModes[layer.id] ?: layer.blendMode).toPixelBlendMode(),
                 layerMasks[layer.id]?.takeIf { it.enabled }?.let { mask ->
                     layerMaskSurfaces[layer.id]?.let(mask::expressed) },
-                layer.id in clippedLayers, visible = layer.visible, passThrough = layer.passThrough) }) }
+                layer.id in clippedLayers, visible = layer.visible, passThrough = layer.passThrough,
+                effects = layerEffects(layer, geometry.width)) }) }
             ?: inputs.values.map(PixelProjectionNode::Paint)
         val update = cache.update(nodes)
         lastRasterProjectionRecomposedTileCount = update.recomposedTileCount
@@ -2478,6 +2487,10 @@ class InkCanvasView(context: Context) : View(context) {
         }
         return true
     }
+
+    private fun layerEffects(layer: app.inkloom.document.InkLayer, projectionWidth: Int) =
+        app.inkloom.engine.v5.composite.PixelLayerEffects.of(layer.propertyEffects, pageDpi,
+            projectionWidth / pageModelWidth.coerceAtLeast(1f))
 
     private fun releaseRasterLayerProjection() {
         rasterLayerProjectionCache?.snapshot?.surfaceId?.let(rasterTileRenderer::releaseSurface)

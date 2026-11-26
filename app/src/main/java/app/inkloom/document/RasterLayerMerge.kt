@@ -172,6 +172,10 @@ object RasterLayerMerge {
             collapsed = false,
             passThrough = false,
             colorReplacement = null,
+            // Border, tone and expression colour are baked into the merged pixels.
+            borderEffect = null,
+            toneEffect = null,
+            expressionColor = null,
         )
         return PlanningResult(Plan(
             request = request,

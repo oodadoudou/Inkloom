@@ -642,6 +642,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pagePaperPattern = (renderedPage.background as? PageBackground.Paper)?.pattern?.takeIf { backgroundVisible }
                 view.shapeKind = shapeKind
                 view.pageModelWidth = renderedPage.width
+                view.pageDpi = page.dpi
                 view.pageModelHeight = renderedPage.height
                 view.onShapeCommitted = { onElement(documentId, page.id, PageCropTransform.unproject(it, page.crop)) }
                 view.onQuickShapeCommitted = { projected ->

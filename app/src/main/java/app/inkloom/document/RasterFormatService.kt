@@ -295,8 +295,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         return assets.renderPageCompositeSurface(page.copy(layers=listOf(isolated)), width, height)
     }
     private fun exportStack(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
-        require(page.layers.none { it.role == LayerRole.ADJUSTMENT || it.colorReplacement != null }) {
-            "Interchange export requires raster layers without adjustment layers or layer color replacement; flatten a copy first" }
+        require(page.layers.none { it.role == LayerRole.ADJUSTMENT || it.colorReplacement != null || it.hasPropertyEffects() }) {
+            "Interchange export requires raster layers without adjustment layers, layer color replacement or layer property effects; flatten a copy first" }
         require(width.toLong()*height <= STACK_MAX_PIXELS) { "Layered export supports up to 64 megapixels; use PNG or TIFF for larger pages" }
         var selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         require(selected.isNotEmpty())

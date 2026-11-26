@@ -27,6 +27,8 @@ data class PixelLayerProjectionInput(
     /** Defines the clipping scope for following inputs without drawing again, after an adjustment
      * has already folded this base into a synthetic backdrop. */
     val clippingBaseOnly: Boolean = false,
+    /** Layer property effects; [PixelGroupProjectionCache] resolves them before compositing. */
+    val effects: PixelLayerEffects? = null,
 )
 
 enum class PixelActiveDeltaBlend { SOURCE_OVER, DESTINATION_OUT, SOURCE_ATOP }

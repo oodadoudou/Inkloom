@@ -4004,6 +4004,7 @@ private fun EditorScreen(
                 onThrough = appearanceEditor::setThrough,
                 onPaletteColor = appearanceEditor::setPaletteColor,
                 onLayerColor = appearanceEditor::setColorReplacement,
+                onLayerEffects = appearanceEditor::setPropertyEffects,
                 onToggleAlphaLock = { onToggleLayerAlphaLock(document.id, selectedPage.id, it) },
                 onToggleClippedToBelow = appearanceEditor::toggleClipping,
                 onToggleReference = { appearanceEditor.toggleReferenceFlag(it, app.inkloom.document.LayerReferenceFlag.REFERENCE) },

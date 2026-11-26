@@ -219,6 +219,7 @@ internal fun LayerPanel(
     onThrough: (String) -> Unit,
     onPaletteColor: (String, LayerPaletteColor) -> Unit,
     onLayerColor: (String, app.inkloom.document.LayerColorReplacement?) -> Unit,
+    onLayerEffects: (String, app.inkloom.document.LayerPropertyEffects) -> Unit = { _, _ -> },
     onToggleAlphaLock: (String) -> Unit,
     onToggleClippedToBelow: (String) -> Unit,
     onToggleReference: (String) -> Unit,
@@ -280,6 +281,7 @@ internal fun LayerPanel(
             onThrough = onThrough,
             onPaletteColor = onPaletteColor,
             onLayerColor = onLayerColor,
+            onLayerEffects = onLayerEffects,
             onToggleAlphaLock = onToggleAlphaLock,
             onToggleClippedToBelow = onToggleClippedToBelow,
             onToggleReference = onToggleReference,
@@ -357,6 +359,7 @@ private fun PaintingLayerPanel(
     onThrough: (String) -> Unit,
     onPaletteColor: (String, LayerPaletteColor) -> Unit,
     onLayerColor: (String, app.inkloom.document.LayerColorReplacement?) -> Unit,
+    onLayerEffects: (String, app.inkloom.document.LayerPropertyEffects) -> Unit = { _, _ -> },
     onToggleAlphaLock: (String) -> Unit,
     onToggleClippedToBelow: (String) -> Unit,
     onToggleReference: (String) -> Unit,
@@ -382,6 +385,7 @@ private fun PaintingLayerPanel(
 ) {
     var renameLayer by remember { mutableStateOf<InkLayer?>(null) }
     var colorLayer by remember { mutableStateOf<InkLayer?>(null) }
+    var effectsLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionGradients by remember { mutableStateOf(true) }
     var expressionThreshold by remember { mutableFloatStateOf(128f) }
@@ -758,6 +762,8 @@ private fun PaintingLayerPanel(
                                         colorLayer = layer
                                     },
                                 )
+                                if (layer.canHavePropertyEffects()) StudioMenuItem(text = { Text(tr("Layer property…", "图层属性…")) },
+                                    enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; effectsLayer = layer })
                                 StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameLayer = layer; renameValue = layer.name })
                                 if (layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(if (layer.collapsed) tr("Expand folder", "展开文件夹") else tr("Collapse folder", "折叠文件夹")) }, onClick = { menu = false; onToggleFolderCollapsed(layer.id) })
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Group layer", "编组图层")) }, onClick = { menu = false; onGroupSelected(layer.id, setOf(layer.id)) })
@@ -839,6 +845,9 @@ private fun PaintingLayerPanel(
             TextButton(onClick = { colorLayer = null }) { Text(tr("Cancel", "取消")) }
         } },
     ) }
+    effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, onDismiss = { effectsLayer = null }) {
+        onLayerEffects(layer.id, it); effectsLayer = null
+    } }
     expressionLayer?.let { layer -> StudioDialog(
         onDismissRequest = { expressionLayer = null },
         title = { Text(tr("Mask expression", "蒙版表达")) },

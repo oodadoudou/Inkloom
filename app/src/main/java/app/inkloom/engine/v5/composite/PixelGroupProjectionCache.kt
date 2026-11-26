@@ -27,6 +27,8 @@ sealed interface PixelProjectionNode {
         val clipToBaseBelow: Boolean = false,
         val visible: Boolean = true,
         val passThrough: Boolean = false,
+        /** Layer property effects on the isolated group result; ignored for Through groups. */
+        val effects: PixelLayerEffects? = null,
     ) : PixelProjectionNode
 }
 
@@ -41,6 +43,7 @@ class PixelGroupProjectionCache(
     private val caches = mutableMapOf("root" to PixelLayerProjectionCache(width, height, tileSize, format, surfaceId))
     private val contributions = mutableMapOf<String, PixelBackdropInterpolationCache>()
     private val adjustments = mutableMapOf<String, PixelAdjustmentProjectionCache>()
+    private val effectCaches = mutableMapOf<String, PixelLayerEffectCache>()
     val emptySnapshot = PixelTileSurface(width, height, tileSize, "$surfaceId/empty", pixelFormat = format).snapshot()
     val snapshot get() = caches.getValue("root").snapshot
 
@@ -49,6 +52,7 @@ class PixelGroupProjectionCache(
         val usedCaches = hashSetOf<String>()
         val usedContributions = hashSetOf<String>()
         val usedAdjustments = hashSetOf<String>()
+        val usedEffects = hashSetOf<String>()
         var recomposed = 0
         var reused = 0
         fun count(update: PixelLayerProjectionUpdate): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
@@ -61,6 +65,16 @@ class PixelGroupProjectionCache(
             val cache = caches.getOrPut(key) { PixelLayerProjectionCache(width, height, tileSize, format, "$surfaceId/$key") }
             return count(cache.update(inputs))
         }
+        fun withEffects(input: PixelLayerProjectionInput): PixelLayerProjectionInput {
+            val effects = input.effects?.takeUnless { it.isEmpty } ?: return input.copy(effects = null)
+            if (!input.visible || input.clippingBaseOnly) return input.copy(effects = null)
+            usedEffects += input.layerId
+            val cache = effectCaches.getOrPut(input.layerId) {
+                PixelLayerEffectCache(width, height, tileSize, format, "$surfaceId/effects/${input.layerId}")
+            }
+            return input.copy(pixels = cache.update(input, effects), activeDelta = null,
+                activeDeltaBlend = PixelActiveDeltaBlend.SOURCE_OVER, colorReplacement = null, effects = null)
+        }
         fun project(children: List<PixelProjectionNode>, scope: String,
             initialBackdrop: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? = null): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
             val inputs = mutableListOf<PixelLayerProjectionInput>()
@@ -72,7 +86,7 @@ class PixelGroupProjectionCache(
             }
             initialBackdrop?.let { inputs += PixelLayerProjectionInput("$scope/backdrop", it, isClippingBase = false) }
             for (node in children) when (node) {
-                is PixelProjectionNode.Paint -> add(node.input)
+                is PixelProjectionNode.Paint -> add(withEffects(node.input))
                 is PixelProjectionNode.Adjustment -> {
                     val base = clippingBase.takeIf { node.clipToBaseBelow }
                     // A clipped correction without a visible base has nothing to correct.
@@ -95,7 +109,8 @@ class PixelGroupProjectionCache(
                 is PixelProjectionNode.Group -> {
                     require(groupIds.add(node.id)) { "Duplicate or cyclic projection group ${node.id}" }
                     when {
-                        !node.visible -> add(PixelLayerProjectionInput(node.id, emptySnapshot, visible = false))
+                        !node.visible -> add(PixelLayerProjectionInput(node.id, emptySnapshot, visible = false,
+                            clipToBaseBelow = node.clipToBaseBelow))
                         node.passThrough -> {
                             require(!node.clipToBaseBelow) { "Through groups cannot be clipped" }
                             val before = compose("before/${node.id}", inputs)
@@ -110,8 +125,9 @@ class PixelGroupProjectionCache(
                             inputs += PixelLayerProjectionInput(node.id, result, isClippingBase = false)
                             clippingBase = null
                         }
-                        else -> add(PixelLayerProjectionInput(node.id, project(node.children, "group/${node.id}"),
-                            opacity = node.opacity, blendMode = node.blendMode, mask = node.mask, clipToBaseBelow = node.clipToBaseBelow))
+                        else -> add(withEffects(PixelLayerProjectionInput(node.id, project(node.children, "group/${node.id}"),
+                            opacity = node.opacity, blendMode = node.blendMode, mask = node.mask, clipToBaseBelow = node.clipToBaseBelow,
+                            effects = node.effects)))
                     }
                 }
             }
@@ -121,6 +137,7 @@ class PixelGroupProjectionCache(
         caches.keys.retainAll(usedCaches)
         contributions.keys.retainAll(usedContributions)
         adjustments.keys.retainAll(usedAdjustments)
+        effectCaches.keys.retainAll(usedEffects)
         return PixelLayerProjectionUpdate(result, recomposed, reused)
     }
 }

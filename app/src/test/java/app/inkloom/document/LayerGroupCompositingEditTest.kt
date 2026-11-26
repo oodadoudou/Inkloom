@@ -59,8 +59,8 @@ class LayerGroupCompositingEditTest {
         assertFalse(undone.layers.single { it.id == adjustment.id }.clippedToBelow)
         assertNull("stale redo", edit.apply(clipped))
         assertNull("stale undo", edit.apply(stack, true))
-        assertNull("folders and backgrounds are not clip targets",
-            LayerClippingEdit(folder.id, false, true).apply(page))
+        assertNull("Through folders are not clip targets",
+            LayerClippingEdit(folder.id, false, true).apply(page.copy(layers = listOf(folder.copy(passThrough = true), child))))
         val throughBase = InkPage(layers = listOf(folder.copy(passThrough = true), child,
             adjustment.copy(parentId = null)))
         assertNull("a Through folder cannot become a clipping base", edit.apply(throughBase))

@@ -260,6 +260,12 @@ data class InkLayer(
     val figure: DrawingFigure? = null,
     /** Folders only: an animation folder's timeline of cels. */
     val animation: AnimationFolder? = null,
+    /** Layer property: a live outline or watercolour rim. */
+    val borderEffect: LayerBorderEffect? = null,
+    /** Layer property: shown as halftone dots. */
+    val toneEffect: LayerToneEffect? = null,
+    /** Layer property: shown in gray or black and white. */
+    val expressionColor: LayerExpressionColor? = null,
 )
 
 /** Where a file object's image comes from, and the state of that file when it was last read. */
@@ -323,8 +329,9 @@ data class LayerDrawingGuide(
 /** V5 has one paint-layer truth. Backgrounds and folders are structural, all other layers own pixels. */
 fun InkLayer.isPaintSurfaceLayer(): Boolean = role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER, LayerRole.ADJUSTMENT)
 
-/** Pixel layers and adjustment layers can be limited to the clipping base below them. */
-fun InkLayer.canClipToBelow(): Boolean = isPaintSurfaceLayer() || role == LayerRole.ADJUSTMENT
+/** Pixel, adjustment and (non-Through) folder layers can be limited to the clipping base below them. */
+fun InkLayer.canClipToBelow(): Boolean = isPaintSurfaceLayer() || role == LayerRole.ADJUSTMENT ||
+    (role == LayerRole.FOLDER && (!passThrough || clippedToBelow))
 
 @Serializable
 enum class LayerAdjustmentKind {

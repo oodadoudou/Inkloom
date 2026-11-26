@@ -1,6 +1,7 @@
 package app.inkloom.document
 
 import app.inkloom.engine.v5.composite.ExtendedSrgb
+import app.inkloom.engine.v5.composite.PixelTone
 import app.inkloom.engine.v5.surface.PackedRgbaF16
 import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileFormat
@@ -97,36 +98,8 @@ internal object GeneratedLayerRenderer {
         val c = cos(radians); val s = sin(radians)
         val color = generator.colorArgb.toInt() and 0xFFFFFF
         val baseAlpha = (generator.colorArgb ushr 24 and 255).toInt()
-        // Size of the dot (in cell units) that covers [density] of its cell.
-        val size = when (generator.dot) {
-            ToneDotShape.CIRCLE -> sqrt(density / PI.toFloat()) * 2f
-            ToneDotShape.SQUARE -> sqrt(density)
-            // An L1 dot of radius a covers 2a² of its cell, or 1 − 2(1 − a)² once neighbours merge.
-            ToneDotShape.DIAMOND -> sqrt(2f) * if (density <= .5f) sqrt(density / 2f) else 1f - sqrt((1f - density) / 2f)
-            ToneDotShape.LINE -> density
-            ToneDotShape.CROSS -> 1f - sqrt(1f - density)
-        }
-        val soft = 1f / pitch
         return { x, y ->
-            val u = (x * c + y * s) / pitch; val v = (-x * s + y * c) / pitch
-            val fu = u - floor(u) - .5f; val fv = v - floor(v) - .5f
-            // Signed distance to the nearest dot edge, in cell units (negative inside). Large
-            // round and diamond dots reach into neighbouring cells and merge, as on a real screen.
-            fun edge(du: Float, dv: Float) = when (generator.dot) {
-                ToneDotShape.CIRCLE -> hypot(du, dv) - size / 2f
-                ToneDotShape.SQUARE -> max(abs(du), abs(dv)) - size / 2f
-                ToneDotShape.DIAMOND -> (abs(du) + abs(dv)) / sqrt(2f) - size / 2f
-                ToneDotShape.LINE -> abs(dv) - size / 2f
-                ToneDotShape.CROSS -> min(abs(du), abs(dv)) - size / 2f
-            }
-            var distance = edge(fu, fv)
-            if (generator.dot == ToneDotShape.CIRCLE || generator.dot == ToneDotShape.DIAMOND)
-                for (nu in -1..1) for (nv in -1..1) if (nu != 0 || nv != 0) distance = min(distance, edge(fu - nu, fv - nv))
-            val coverage = when {
-                density >= 1f -> 1f
-                density <= 0f -> 0f
-                else -> (.5f - distance / soft).coerceIn(0f, 1f)
-            }
+            val coverage = PixelTone.coverage(x, y, density, pitch, c, s, generator.dot)
             val alpha = (coverage * baseAlpha).roundToInt()
             if (alpha == 0) 0 else (alpha shl 24) or color
         }

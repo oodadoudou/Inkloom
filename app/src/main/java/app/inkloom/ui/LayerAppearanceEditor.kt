@@ -18,6 +18,7 @@ import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.LayerColorReplacementEdit
 import app.inkloom.document.LayerSoloVisibilityEdit
 import app.inkloom.document.canClipToBelow
+import app.inkloom.document.propertyEffects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -110,6 +111,12 @@ internal class LayerAppearanceEditor(
     fun setColorReplacement(layerId: String, replacement: LayerColorReplacement?) {
         if (closed || finishing || preview != null) { rejected(); return }
         if (begin(layerId) { LayerColorReplacementEdit(layerId, it.colorReplacement, replacement) }) commit()
+        rejectedGesture = false
+    }
+
+    fun setPropertyEffects(layerId: String, effects: app.inkloom.document.LayerPropertyEffects) {
+        if (closed || finishing || preview != null) { rejected(); return }
+        if (begin(layerId) { app.inkloom.document.LayerPropertyEffectsEdit(layerId, it.propertyEffects, effects) }) commit()
         rejectedGesture = false
     }
 

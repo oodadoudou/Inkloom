@@ -21,6 +21,7 @@ import app.inkloom.engine.v5.android.LayerContentProjectionCache
 import app.inkloom.engine.v5.composite.PixelGroupProjectionCache
 import app.inkloom.engine.v5.composite.PixelProjectionNode
 import app.inkloom.engine.v5.composite.PixelLayerProjectionInput
+import app.inkloom.engine.v5.composite.PixelLayerEffects
 import app.inkloom.engine.v5.storage.PixelTileArchiveStore
 import app.inkloom.engine.v5.storage.MaskTileArchiveCodec
 import app.inkloom.engine.v5.surface.MaskTileSurface
@@ -750,7 +751,8 @@ class DocumentAssetService(private val context: Context) {
             val content = if (ids.isEmpty()) raw ?: cache.emptySnapshot else PixelGroupProjectionCache(width, height, format = page.pixelFormat()).update(nodes).snapshot
             layer.id to PixelLayerProjectionInput(layer.id, content, opacity = layer.opacity,
                 blendMode = layer.blendMode.toPixelBlendMode(), mask = mask(layer),
-                clipToBaseBelow = layer.clippedToBelow, colorReplacement = layer.colorReplacement)
+                clipToBaseBelow = layer.clippedToBelow, colorReplacement = layer.colorReplacement,
+                effects = PixelLayerEffects.of(layer.propertyEffects, page.dpi, width / page.width.coerceAtLeast(1f)))
         }
         val nodes = LayerCompositingTree.project<PixelProjectionNode>(page.layers,
             paint = { layer -> when {
@@ -764,7 +766,8 @@ class DocumentAssetService(private val context: Context) {
                     visible = false, clipToBaseBelow = layer.clippedToBelow))
             } },
             group = { layer, children -> PixelProjectionNode.Group(layer.id, children, layer.opacity, layer.blendMode.toPixelBlendMode(),
-                mask(layer), layer.clippedToBelow, layer.visible && !LayerHierarchy.effectiveDraft(page.layers, layer), layer.passThrough) })
+                mask(layer), layer.clippedToBelow, layer.visible && !LayerHierarchy.effectiveDraft(page.layers, layer), layer.passThrough,
+                PixelLayerEffects.of(layer.propertyEffects, page.dpi, width / page.width.coerceAtLeast(1f))) })
         return cache.update(nodes).snapshot
     }
 
@@ -841,6 +844,14 @@ class DocumentAssetService(private val context: Context) {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val isolated = page.copy(layers = listOf(layer.copy(visible = true, parentId = null,
             opacity = 1f, blendMode = LayerBlendMode.NORMAL, clippedToBelow = false)))
+        if (layer.isPaintSurfaceLayer() && layer.hasPropertyEffects()) {
+            // Layer property effects exist only in the pixel compositor.
+            PixelTileCanvasRenderer().use { renderer ->
+                renderer.draw(Canvas(bitmap), renderPageCompositeSurface(isolated.copy(layers = isolated.layers.map { it.copy(draft = false) }), width, height),
+                    RectF(0f, 0f, width.toFloat(), height.toFloat()))
+            }
+            return bitmap
+        }
         drawPage(Canvas(bitmap), isolated, width, height, includeBackground = false,
             includedLayerIds = setOf(layerId), includeDraftLayers = true)
         return bitmap
@@ -1641,7 +1652,8 @@ class DocumentAssetService(private val context: Context) {
             it.role == LayerRole.ADJUSTMENT && it.visible && it.adjustment != null
         }
         val hasElements = projectedPage.elements.any { element -> visibleLayers.any { it.id == element.layerId } }
-        val customBlend = projectedPage.layers.any { it.blendMode.requiresPixelCompositor }
+        // Layer property effects are pixel work, like the compositor-only blend modes.
+        val customBlend = projectedPage.layers.any { it.blendMode.requiresPixelCompositor || it.hasPropertyEffects() }
         if (hasElements && !through && !hasAdjustments && !customBlend) return false
         val rasterLayers = visibleLayers.filter { layer ->
             layer.isPaintSurfaceLayer() && layer.rasterTileSurface != null
@@ -1665,6 +1677,8 @@ class DocumentAssetService(private val context: Context) {
             surfaceId = "export-raster-projection-${sourcePage.id}-$width",
         )
         val rasterInputs = surfaces.associate { (layer, surface) -> layer.id to PixelLayerProjectionInput(layer.id, surface.snapshot()) }
+        fun exportEffects(layer: InkLayer) = PixelLayerEffects.of(layer.propertyEffects, projectedPage.dpi,
+            first.logicalWidth / projectedPage.width.coerceAtLeast(1f))
         val contentCache = if (hasElements) LayerContentProjectionCache(first.logicalWidth, first.logicalHeight, first.tileSize, first.pixelFormat) else null
         contentCache?.beginFrame()
         val inputs = try { visibleLayers.associate { layer ->
@@ -1679,7 +1693,7 @@ class DocumentAssetService(private val context: Context) {
             val content = if (composed != null) PixelLayerProjectionInput(layer.id, composed)
                 else raw ?: PixelLayerProjectionInput(layer.id, projection.emptySnapshot)
             layer.id to content.copy(opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
-                colorReplacement = layer.colorReplacement,
+                colorReplacement = layer.colorReplacement, effects = exportEffects(layer),
                 mask = layer.mask?.takeIf(LayerMask::enabled)?.let { mask ->
                     mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } },
                 clipToBaseBelow = layer.clippedToBelow)
@@ -1698,7 +1712,7 @@ class DocumentAssetService(private val context: Context) {
                 layer.blendMode.toPixelBlendMode(),
                 layer.mask?.takeIf { it.enabled }?.let { mask ->
                     mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } },
-                layer.clippedToBelow, visible = layer.visible, passThrough = layer.passThrough) })
+                layer.clippedToBelow, visible = layer.visible, passThrough = layer.passThrough, effects = exportEffects(layer)) })
         val update = projection.update(nodes)
         PixelTileCanvasRenderer().use { renderer ->
             renderer.draw(canvas, update.snapshot, RectF(0f, 0f, width.toFloat(), height.toFloat()))
