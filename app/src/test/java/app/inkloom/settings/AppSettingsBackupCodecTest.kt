@@ -48,6 +48,15 @@ class AppSettingsBackupCodecTest {
         assertEquals(400L, old.touchHoldEyedropperDelayMillis)
     }
 
+    @Test fun `editor bars round trip and old backups show them on the right`() {
+        val restored = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(AppSettings(showToolOptions = false,
+            showPanelRail = false, panelRailLeft = true, contextBarXDp = -80f, contextBarYDp = -200f))).getOrThrow().settings
+        assertFalse(restored.showToolOptions); assertFalse(restored.showPanelRail); assertTrue(restored.panelRailLeft)
+        assertEquals(-80f, restored.contextBarXDp); assertEquals(-200f, restored.contextBarYDp)
+        val defaults = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(AppSettings())).getOrThrow().settings
+        assertTrue(defaults.showToolOptions); assertTrue(defaults.showPanelRail); assertFalse(defaults.panelRailLeft)
+    }
+
     @Test fun `magic wand contiguous option round trips and old backups stay contiguous`() {
         assertFalse(AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(AppSettings(selectionContiguous = false))).getOrThrow().settings.selectionContiguous)
         assertTrue(AppSettingsBackupCodec.decode("""{"format":"inkloom-app-settings","version":1,"settings":{}}""".encodeToByteArray()).getOrThrow().settings.selectionContiguous)

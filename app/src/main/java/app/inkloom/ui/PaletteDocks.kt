@@ -22,17 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowLeft
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowRight
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -94,28 +84,28 @@ internal object PalettePopups {
 }
 
 private fun hideIcon(side: PanelEdge): ImageVector = when (side) {
-    PanelEdge.LEFT -> Icons.Outlined.KeyboardDoubleArrowLeft
-    PanelEdge.BOTTOM -> Icons.Outlined.KeyboardDoubleArrowDown
-    PanelEdge.TOP -> Icons.Outlined.KeyboardDoubleArrowUp
-    else -> Icons.Outlined.KeyboardDoubleArrowRight
+    PanelEdge.LEFT -> InkloomIcons.DoubleLeft
+    PanelEdge.BOTTOM -> InkloomIcons.DoubleDown
+    PanelEdge.TOP -> InkloomIcons.DoubleUp
+    else -> InkloomIcons.DoubleRight
 }
 private fun showIcon(side: PanelEdge): ImageVector = when (side) {
-    PanelEdge.LEFT -> Icons.Outlined.KeyboardDoubleArrowRight
-    PanelEdge.BOTTOM -> Icons.Outlined.KeyboardDoubleArrowUp
-    PanelEdge.TOP -> Icons.Outlined.KeyboardDoubleArrowDown
-    else -> Icons.Outlined.KeyboardDoubleArrowLeft
+    PanelEdge.LEFT -> InkloomIcons.DoubleRight
+    PanelEdge.BOTTOM -> InkloomIcons.DoubleUp
+    PanelEdge.TOP -> InkloomIcons.DoubleDown
+    else -> InkloomIcons.DoubleLeft
 }
 private fun iconsIcon(side: PanelEdge): ImageVector = when (side) {
-    PanelEdge.LEFT -> Icons.Outlined.ChevronLeft
-    PanelEdge.BOTTOM -> Icons.Outlined.ExpandMore
-    PanelEdge.TOP -> Icons.Outlined.ExpandLess
-    else -> Icons.Outlined.ChevronRight
+    PanelEdge.LEFT -> InkloomIcons.ChevronLeft
+    PanelEdge.BOTTOM -> InkloomIcons.ChevronDown
+    PanelEdge.TOP -> InkloomIcons.ChevronUp
+    else -> InkloomIcons.ChevronRight
 }
 private fun expandIcon(side: PanelEdge): ImageVector = when (side) {
-    PanelEdge.LEFT -> Icons.Outlined.ChevronRight
-    PanelEdge.BOTTOM -> Icons.Outlined.ExpandLess
-    PanelEdge.TOP -> Icons.Outlined.ExpandMore
-    else -> Icons.Outlined.ChevronLeft
+    PanelEdge.LEFT -> InkloomIcons.ChevronRight
+    PanelEdge.BOTTOM -> InkloomIcons.ChevronUp
+    PanelEdge.TOP -> InkloomIcons.ChevronDown
+    else -> InkloomIcons.ChevronLeft
 }
 
 @Composable
@@ -178,9 +168,9 @@ internal fun PaletteDockStrip(
             DropdownMenu(menu, { menu = false }) {
                 val tab = panel in tabPanels
                 StudioMenuItem(text = { Text(language.text("Display as pop-up", "以弹出方式显示")) }, onClick = { onTabMode(panel, false); menu = false },
-                    trailingIcon = { if (!tab) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
+                    trailingIcon = { if (!tab) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) })
                 StudioMenuItem(text = { Text(language.text("Display as tab", "以标签方式显示")) }, onClick = { onTabMode(panel, true); menu = false },
-                    trailingIcon = { if (tab) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) })
+                    trailingIcon = { if (tab) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) })
             }
         }
     }
@@ -202,13 +192,14 @@ internal fun PalettePopup(
 ) {
     Box(Modifier.fillMaxSize().zIndex(290f).semantics { contentDescription = language.text("Close pop-up palette", "关闭弹出面板") }
         .pointerInput(panel) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume(); onClose() } })
-    Column(modifier.zIndex(296f).shadow(6.dp).background(Paper).border(1.dp, OutlineSoft)) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Column(modifier.zIndex(296f).shadow(8.dp, shape).background(Paper, shape).border(1.dp, OutlineSoft, shape).then(Modifier.clip(shape))) {
         Row(Modifier.fillMaxWidth().height(32.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(15.dp), tint = MutedInk)
             Spacer(Modifier.width(6.dp))
             Text(title, Modifier.weight(1f), fontSize = 11.sp, lineHeight = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton(onClick = onClose, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.Close, language.text("Close $title pop-up", "关闭${title}弹出面板"), Modifier.size(16.dp), tint = Ink)
+                Icon(InkloomIcons.Close, language.text("Close $title pop-up", "关闭${title}弹出面板"), Modifier.size(16.dp), tint = Ink)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) { body() }

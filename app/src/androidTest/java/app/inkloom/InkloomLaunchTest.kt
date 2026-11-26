@@ -398,7 +398,7 @@ class InkloomLaunchTest {
 
         composeRule.onNodeWithContentDescription("Actions").performClick()
         composeRule.onNodeWithContentDescription("Actions Views").performClick()
-        composeRule.onNodeWithText("Drawing workspace").performClick()
+        composeRule.onNodeWithText("Rails layout").performClick()
         var restored = AppSettingsStore(composeRule.activity).load()
         assertEquals(false, (app.inkloom.settings.EditorPanel.PAGES in app.inkloom.settings.EditorWorkspaceStore(composeRule.activity).load().layout.open))
         assertEquals(false, (app.inkloom.settings.EditorPanel.BRUSHES in app.inkloom.settings.EditorWorkspaceStore(composeRule.activity).load().layout.open))
@@ -420,7 +420,7 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Actions").performClick()
         composeRule.onNodeWithContentDescription("Actions Views").performClick()
         composeRule.onNodeWithText("Minimal workspace").assertDoesNotExist()
-        composeRule.onNodeWithText("Drawing workspace").performClick()
+        composeRule.onNodeWithText("Rails layout").performClick()
         restored = AppSettingsStore(composeRule.activity).load()
         assertEquals(false, (app.inkloom.settings.EditorPanel.PAGES in app.inkloom.settings.EditorWorkspaceStore(composeRule.activity).load().layout.open))
         assertEquals(false, (app.inkloom.settings.EditorPanel.BRUSHES in app.inkloom.settings.EditorWorkspaceStore(composeRule.activity).load().layout.open))

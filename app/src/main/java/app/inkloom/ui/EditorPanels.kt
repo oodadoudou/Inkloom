@@ -15,11 +15,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -30,7 +25,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import android.view.PointerIcon as AndroidPointerIcon
@@ -364,8 +361,11 @@ internal fun EditorPanels(
                 val compact = rect.width < EditorPanelLayouts.compactThreshold(active) || rect.height < 80f
                 val minimizable = EditorPanelLayouts.minimizable(slot)
                 val minimized = minimizable && tabs.id in layout.minimized
+                // Windows float as rounded cards with a shadow; docked palettes sit flush.
+                val frame = if (slot.floating || moving) Modifier.shadow(if (moving) 14.dp else 8.dp, WindowShape).clip(WindowShape)
+                    .background(Paper).border(1.dp, OutlineSoft, WindowShape) else Modifier.background(Paper).border(1.dp, OutlineSoft)
                 Column(geometry(rect).testTag("editor-panel-${tabs.id}").zIndex(if(moving) 100f else if(slot.floating) 5f+layout.floating.indexOfFirst { it.node.id==slot.rootId } else 1f)
-                    .background(Paper).border(1.dp,OutlineSoft).pointerInput(slot.rootId) {
+                    .then(frame).pointerInput(slot.rootId) {
                         awaitEachGesture { awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial);state.raise(slot.rootId,tabs.id) }
                     }) {
                     Row(Modifier.fillMaxWidth().height(EditorPanelLayouts.titleHeight.dp).background(Paper),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -374,7 +374,7 @@ internal fun EditorPanels(
                             .pointerInput(tabs.id,slot.rootId) {
                                 detectDragGestures(onDragStart={ begin(currentSlot,null) },onDragEnd={ finish() },onDragCancel={ cancel() }) { change,_ -> change.consume() }
                             },contentAlignment=androidx.compose.ui.Alignment.Center) {
-                            Icon(Icons.Outlined.DragIndicator,null,Modifier.size(17.dp),tint=MutedInk)
+                            Icon(InkloomIcons.Grip,null,Modifier.size(17.dp),tint=MutedInk)
                         }
                         Row(Modifier.weight(1f)) {
                             tabs.panels.forEachIndexed { index,panel ->
@@ -401,12 +401,12 @@ internal fun EditorPanels(
                         // CSP: a palette shown by itself folds to its title bar.
                         if (minimizable) IconButton(onClick={ state.commit(EditorPanelLayouts.toggleMinimized(state.layout,tabs.id)) },
                             modifier=Modifier.size(EditorPanelLayouts.minimizeWidth.dp,30.dp)) {
-                            Icon(if (minimized) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                            Icon(if (minimized) InkloomIcons.ChevronDown else InkloomIcons.ChevronUp,
                                 if (minimized) language.text("Restore ${title(active).lowercase()} panel","展开${title(active)}面板")
                                 else language.text("Minimize ${title(active).lowercase()} panel","最小化${title(active)}面板"),Modifier.size(18.dp),tint=Ink)
                         }
                         IconButton(onClick={ closeCurrent(tabs) },modifier=Modifier.size(30.dp)) {
-                            Icon(Icons.Outlined.Close,language.text("Close ${title(active).lowercase()} panel","关闭${title(active)}面板"),Modifier.size(16.dp),tint=Ink)
+                            Icon(InkloomIcons.Close,language.text("Close ${title(active).lowercase()} panel","关闭${title(active)}面板"),Modifier.size(16.dp),tint=Ink)
                         }
                     }
                     if (minimized) Unit
@@ -458,7 +458,7 @@ internal fun EditorPanels(
             // A hidden sibling cannot replace the dragged tab in the render tree.
             // Move the one visible instance instead of mounting a second saveable body.
             if(d.panel != null && source != null && source.panels.size > 1 && visibleSource != null && visibleSource.panels.size > 1) {
-                Column(geometry(d.start.moved(d.dx,d.dy)).zIndex(100f).background(Paper).border(1.dp,OutlineSoft)) {
+                Column(geometry(d.start.moved(d.dx,d.dy)).zIndex(100f).shadow(14.dp, WindowShape).clip(WindowShape).background(Paper).border(1.dp,OutlineSoft,WindowShape)) {
                     Box(Modifier.fillMaxWidth().height(32.dp).padding(horizontal=8.dp), contentAlignment=androidx.compose.ui.Alignment.CenterStart) {
                         Text(title(d.panel), fontSize=11.sp,lineHeight=14.sp,color=Ink,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
@@ -534,7 +534,7 @@ internal fun EditorPanels(
         }
         drag?.target?.let { target ->
             slots.firstOrNull { it.node.id==target.nodeId }?.let { slot ->
-                // CSP's red indicators: the whole palette for stacking, a red band where the panel docks.
+                // Where the panel lands: a tint over the area it will take, a solid band at the docking edge.
                 val r=slot.rect
                 val canvasSide = slot.node is PanelNode.Canvas
                 val reach = if (canvasSide) minOf(drag?.start?.width ?: 280f, r.width * .4f) else r.width / 2f
@@ -554,16 +554,17 @@ internal fun EditorPanels(
                     PanelEdge.TAB->PanelRect(EditorPanelLayouts.tabInsertionX(slot.node as PanelNode.Tabs,
                         target.tabIndex,r.x,r.width,EditorPanelLayouts.minimizable(slot)).coerceIn(r.x, (r.right-3).coerceAtLeast(r.x)),r.y,3f,EditorPanelLayouts.titleHeight)
                 }
-                Box(geometry(area).zIndex(199f).background(DropIndicator.copy(alpha=.22f)).border(2.dp, DropIndicator))
-                Box(geometry(line).zIndex(200f).background(DropIndicator).semantics { contentDescription=language.text("Release to place panel","松开以放置面板") })
+                val accent = Accent
+                Box(geometry(area).zIndex(199f).clip(DropShape).background(accent.copy(alpha=.18f)).border(1.5.dp, accent.copy(alpha=.7f), DropShape))
+                Box(geometry(line).zIndex(200f).clip(DropShape).background(accent).semantics { contentDescription=language.text("Release to place panel","松开以放置面板") })
             }
         }
     }
     }
 }
 
-/** CSP marks where a dragged palette will land in red. */
-private val DropIndicator = Color(0xFFE5483B)
+private val WindowShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+private val DropShape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
 
 /** Panel bodies omit their former window chrome when rendered in the shared workspace host. */
 internal val LocalEditorPanelHosted=staticCompositionLocalOf { false }

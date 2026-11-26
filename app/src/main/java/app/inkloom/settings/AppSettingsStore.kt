@@ -73,6 +73,11 @@ data class AppSettings(
     /** How far the context bar was dragged from its place at the bottom centre of the canvas area, in dp. */
     val contextBarXDp: Float = 0f,
     val contextBarYDp: Float = 0f,
+    /** The current tool's options are shown, in the context bar or the side column. */
+    val showToolOptions: Boolean = true,
+    /** The rail of panel buttons, colours and settings beside the canvas, on the right unless moved left. */
+    val showPanelRail: Boolean = true,
+    val panelRailLeft: Boolean = false,
     val singleFingerDoubleTapUndo: Boolean = true,
     val twoFingerDoubleTapUndo: Boolean = true,
     val threeFingerTapRedo: Boolean = true,

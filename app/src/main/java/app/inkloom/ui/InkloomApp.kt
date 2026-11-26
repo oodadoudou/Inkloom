@@ -57,6 +57,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
@@ -1857,6 +1859,8 @@ private fun EditorScreen(
         }
         if (open) EditorPanel.entries.forEach { panelState.show(it, true) }
         else EditorPanel.entries.filter { it in panelState.layout.open }.forEach { setManagedPanelVisible(it, false) }
+        // The bars go with them: hiding all leaves the bare canvas and the top bar, where Views brings them back.
+        onSettingsChange(settings.copy(showToolbar = open, showToolOptions = open, showPanelRail = open))
     }
     LaunchedEffect(selectedPage.layers) {
         activeLayerId = app.inkloom.document.LayerEditingTarget.retainSelection(selectedPage.layers, activeLayerId)
@@ -1901,12 +1905,37 @@ private fun EditorScreen(
     val noInkClipboardMessage = tr("The clipboard does not contain Inkloom ink.", "剪贴板中没有 Inkloom 墨迹。")
     val colorsDescription = tr("Colors", "颜色")
     val switchNoteDescription = tr("Switch notebook", "切换笔记")
+    // While the panel rail's grip is dragged: how far, in px, and the width of the body it moves across.
+    var panelRailDrag by remember { mutableStateOf<Float?>(null) }
+    var editorBodyWidth by remember { mutableIntStateOf(0) }
+    fun panelRailLandsLeft(): Boolean {
+        val moved = panelRailDrag ?: 0f
+        val half = editorBodyWidth / 2f
+        return if (settings.panelRailLeft) moved < half else moved < -half
+    }
     // The right panel rail: panel buttons top, colours and settings at the foot. Each control has one place.
+    val moveRailDescription = tr("Move panel rail", "移动面板栏")
     val panelRail: @Composable () -> Unit = {
-        Row(Modifier.fillMaxHeight()) {
-        VerticalDivider(color = OutlineSoft)
-        Column(Modifier.fillMaxHeight().width(52.dp).background(Paper).padding(vertical = 8.dp),
+        Row(Modifier.fillMaxHeight().zIndex(if (panelRailDrag != null) 50f else 0f)
+            .graphicsLayer { translationX = panelRailDrag ?: 0f }) {
+        if (!settings.panelRailLeft) VerticalDivider(color = OutlineSoft)
+        Column(Modifier.fillMaxHeight().width(52.dp).background(Paper).padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // The grip drags the rail to the other side of the canvas.
+                    Box(Modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = moveRailDescription }
+                        .pointerInput(panelState.layout.locked, settings.panelRailLeft) {
+                            if (!panelState.layout.locked) detectDragGestures(
+                                onDragStart = { panelRailDrag = 0f },
+                                onDragEnd = {
+                                    val left = panelRailLandsLeft()
+                                    panelRailDrag = null
+                                    if (left != settings.panelRailLeft) onSettingsChange(settings.copy(panelRailLeft = left))
+                                },
+                                onDragCancel = { panelRailDrag = null },
+                            ) { change, amount -> change.consume(); panelRailDrag = (panelRailDrag ?: 0f) + amount.x }
+                        }, contentAlignment = Alignment.Center) {
+                        Icon(InkloomIcons.More, null, Modifier.size(16.dp), tint = MutedInk)
+                    }
                     ProcreateTopButton(InkloomIcons.Brushes, tr("Brushes", "笔刷"), selected = tool == EditorTool.PEN, onClick = {
                         exitCanvasNavigation()
                         val alreadySelected = tool == EditorTool.PEN
@@ -1965,6 +1994,7 @@ private fun EditorScreen(
                     }
             ProcreateTopButton(InkloomIcons.Actions, tr("Settings", "设置"), onClick = onSettings)
         }
+        if (settings.panelRailLeft) VerticalDivider(color = OutlineSoft)
         }
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -2284,40 +2314,31 @@ private fun EditorScreen(
 
                     }
                     4 -> {
-                        StudioMenuItem(
-                            text = { Text(tr("Drawing workspace", "绘画工作区")) },
-                            leadingIcon = { Icon(Icons.Outlined.Palette, null) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.STUDIO) },
-                        )
-                        StudioMenuItem(
-                            text = { Text(tr("Painting workspace", "绘画面板工作区")) },
-                            leadingIcon = { Icon(Icons.Outlined.ViewSidebar, null) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.PAINTING) },
-                        )
-                        StudioMenuItem(
-                            text = { Text(tr("Reading workspace", "阅读工作区")) },
-                            leadingIcon = { Icon(Icons.Outlined.Visibility, null) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.READING) },
-                        )
-                        StudioMenuItem(text = { Text(tr("SAI layout", "SAI 布局")) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.SAI) })
-                        StudioMenuItem(text = { Text(tr("Photoshop layout", "Photoshop 布局")) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.PHOTOSHOP) })
-                        StudioMenuItem(text = { Text(tr("Procreate layout", "Procreate 布局")) },
-                            onClick = { applyBuiltInWorkspace(BuiltInWorkspace.PROCREATE) })
+                        // The default Rails layout, then the layouts painters know from other apps.
+                        listOf(
+                            BuiltInWorkspace.STUDIO to tr("Rails layout", "Rails 布局"),
+                            BuiltInWorkspace.SAI to tr("SAI layout", "SAI 布局"),
+                            BuiltInWorkspace.PHOTOSHOP to tr("Photoshop layout", "Photoshop 布局"),
+                            BuiltInWorkspace.PROCREATE to tr("Procreate layout", "Procreate 布局"),
+                            BuiltInWorkspace.PAINTING to tr("Painting workspace", "绘画面板工作区"),
+                            BuiltInWorkspace.READING to tr("Reading workspace", "阅读工作区"),
+                        ).forEach { (workspace, name) ->
+                            StudioMenuItem(text = { Text(name) }, onClick = { applyBuiltInWorkspace(workspace) })
+                        }
+                        HorizontalDivider(color = OutlineSoft)
                         StudioMenuItem(
                             text = { Text(tr("Views…", "视图…")) },
-                            leadingIcon = { Icon(Icons.Outlined.DashboardCustomize, null) },
+                            leadingIcon = { Icon(InkloomIcons.Workspace, null) },
                             onClick = { overlays.workspaceMenu = false; overlays.viewManagerOpen = true },
                         )
                         HorizontalDivider()
                         StudioMenuItem(
                             text = { Text(if (panelState.layout.locked) tr("Unlock layout", "解锁布局") else tr("Lock layout", "锁定布局")) },
-                            leadingIcon = { Icon(if (panelState.layout.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null) },
+                            leadingIcon = { Icon(if (panelState.layout.locked) InkloomIcons.Lock else InkloomIcons.LockOpen, null) },
                             onClick = { overlays.workspaceMenu = false; panelState.commit(panelState.layout.copy(locked = !panelState.layout.locked)) },
                         )
                         StudioMenuItem(text = { Text(tr("Save panel layout…", "保存面板布局…")) },
-                            leadingIcon = { Icon(Icons.Outlined.Save, null) }, onClick = {
+                            leadingIcon = { Icon(InkloomIcons.Save, null) }, onClick = {
                                 overlays.workspaceMenu = false; renamingPanelLayout = null; panelLayoutName = ""; overlays.savePanelLayoutOpen = true
                             })
                         StudioMenuItem(text = { Text(tr("Export workspace layout…", "导出工作区布局…")) },
@@ -2509,6 +2530,11 @@ private fun EditorScreen(
                 })
             if (overlays.viewManagerOpen) EditorViewManagerDialog(
                 openPanels = panelState.layout.open,
+                bars = listOf(
+                    ViewBar(tr("Tools", "工具"), InkloomIcons.Pen, settings.showToolbar) { onSettingsChange(settings.copy(showToolbar = it)) },
+                    ViewBar(tr("Tool options", "工具选项"), InkloomIcons.Properties, settings.showToolOptions) { onSettingsChange(settings.copy(showToolOptions = it)) },
+                    ViewBar(tr("Panel rail", "面板栏"), InkloomIcons.Workspace, settings.showPanelRail) { onSettingsChange(settings.copy(showPanelRail = it)) },
+                ),
                 onToggle = ::setManagedPanelVisible,
                 onSetAll = ::setAllManagedPanelsVisible,
                 onDismiss = { overlays.viewManagerOpen = false },
@@ -2564,7 +2590,8 @@ private fun EditorScreen(
         }
         actionDialogs()
         HorizontalDivider(color = OutlineSoft)
-    Row(Modifier.weight(1f)) {
+    Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
+    if (settings.showPanelRail && settings.panelRailLeft) panelRail()
     Box(Modifier.weight(1f).clipToBounds()) {
         fun closeEditorPanel(panel: EditorPanel) {
             when (panel) {
@@ -2588,9 +2615,10 @@ private fun EditorScreen(
         }, onReleaseInput = { canvasView?.requestFocus() }, onClose = ::closeEditorPanel, canvas = {
             val dockVertical = settings.toolbarDock in setOf(ToolbarDock.LEFT, ToolbarDock.RIGHT) || (settings.toolbarDock == ToolbarDock.FREE && settings.verticalToolbar)
             // Start from the rail's real width so a docked rail does not shift the page once it is measured.
-            var measuredToolbarWidth by remember(dockVertical, settings.contextBar) { mutableFloatStateOf(when {
+            val railOnly = settings.contextBar || !settings.showToolOptions
+            var measuredToolbarWidth by remember(dockVertical, railOnly) { mutableFloatStateOf(when {
                 !dockVertical -> FloatingToolbarPlacement.LONG_EDGE_DP
-                settings.contextBar -> FloatingToolbarPlacement.VERTICAL_RAIL_ONLY_WIDTH_DP
+                railOnly -> FloatingToolbarPlacement.VERTICAL_RAIL_ONLY_WIDTH_DP
                 else -> FloatingToolbarPlacement.VERTICAL_RAIL_WIDTH_DP
             }) }
             var measuredToolbarHeight by remember(dockVertical) { mutableFloatStateOf(if (dockVertical) 600f else FloatingToolbarPlacement.SHORT_EDGE_DP) }
@@ -3420,7 +3448,7 @@ private fun EditorScreen(
                     changeCurrentBrushSize(raw)
                 }, onOpacity = { raw ->
                     changeCurrentBrushOpacity(raw)
-                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
+                }, onColor = ::changeBrushColor, symmetryMode = settings.symmetryMode, onSymmetryMode = { onSettingsChange(settings.copy(symmetryMode = it)) }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar && settings.showToolOptions, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
                     val width = it.size.width / editorDensity.density
                     val height = it.size.height / editorDensity.density
                     if (kotlin.math.abs(measuredToolbarWidth - width) > .5f) measuredToolbarWidth = width
@@ -3628,10 +3656,18 @@ private fun EditorScreen(
                     }
                 }
                 // The current tool's options, where a size and an opacity apply; the fill tool keeps its own launcher.
-                if (settings.contextBar && settings.showToolbar && tool in ContextBarTools) {
+                if (settings.contextBar && settings.showToolOptions && settings.showToolbar && tool in ContextBarTools) {
+                    BoxWithConstraints(Modifier.matchParentSize()) {
+                    val areaWidth = maxWidth.value
+                    val areaHeight = maxHeight.value
+                    var barSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+                    val density = LocalDensity.current.density
+                    fun area(x: Float, y: Float, rule: (Float, Float, Float, Float, Float, Float) -> Pair<Float, Float>) =
+                        rule(x, y, areaWidth, areaHeight, barSize.width / density, barSize.height / density)
                     var barX by remember(settings.contextBarXDp) { mutableFloatStateOf(settings.contextBarXDp) }
                     var barY by remember(settings.contextBarYDp) { mutableFloatStateOf(settings.contextBarYDp) }
-                    val density = LocalDensity.current.density
+                    // A window resized, or a place saved on a larger screen, still shows the whole bar.
+                    val (shownX, shownY) = if (barSize == androidx.compose.ui.unit.IntSize.Zero) barX to barY else area(barX, barY, ContextBarPlacement::bounded)
                     ContextBar(
                         toolIcon = InkloomIcons.forTool(tool),
                         toolName = if (tool == EditorTool.GRADIENT) tr("Gradient", "渐变") else activeBrush?.name ?: tr("Brush", "笔刷"),
@@ -3639,8 +3675,12 @@ private fun EditorScreen(
                         size = brushSize, onSize = ::changeCurrentBrushSize,
                         opacity = brushOpacity, onOpacity = ::changeCurrentBrushOpacity,
                         onChangeFinished = {},
-                        onDrag = { dx, dy -> barX += dx / density; barY += dy / density },
-                        onDragEnd = { onSettingsChange(settings.copy(contextBarXDp = barX, contextBarYDp = barY)) },
+                        onDrag = { dx, dy -> area(barX + dx / density, barY + dy / density, ContextBarPlacement::bounded).let { (x, y) -> barX = x; barY = y } },
+                        onDragEnd = {
+                            val (x, y) = area(barX, barY, ContextBarPlacement::released)
+                            barX = x; barY = y
+                            onSettingsChange(settings.copy(contextBarXDp = x, contextBarYDp = y))
+                        },
                         locked = panelState.layout.locked,
                         sizeAndOpacity = tool in ContextBarSizedTools,
                         extra = {
@@ -3656,9 +3696,11 @@ private fun EditorScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-                            .offset { androidx.compose.ui.unit.IntOffset((barX * density).roundToInt(), (barY * density).roundToInt()) },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = ContextBarPlacement.MARGIN_DP.dp)
+                            .onSizeChanged { barSize = it }
+                            .offset { androidx.compose.ui.unit.IntOffset((shownX * density).roundToInt(), (shownY * density).roundToInt()) },
                     )
+                    }
                 }
                 if (tool == EditorTool.FILL) FillOptionsLauncher(
                     subTool = settings.fillSubTool,
@@ -3897,8 +3939,11 @@ private fun EditorScreen(
                 }
             }
         })
+        // Where the dragged panel rail will land.
+        if (panelRailDrag != null) Box(Modifier.align(if (panelRailLandsLeft()) Alignment.CenterStart else Alignment.CenterEnd)
+            .fillMaxHeight().width(52.dp).zIndex(40f).background(Accent.copy(alpha = .18f)).border(1.5.dp, Accent.copy(alpha = .7f)))
     }
-    panelRail()
+    if (settings.showPanelRail && !settings.panelRailLeft) panelRail()
     }
     }
     // The editor's dialogs compile into their own method: one Kotlin function this large would

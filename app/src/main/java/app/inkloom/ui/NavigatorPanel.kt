@@ -92,9 +92,9 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
     }
     val current by rememberUpdatedState(target)
     val moveViewport by rememberUpdatedState(onViewport)
-    val frame = Color(0xFFE5483B)
+    val frame = app.inkloom.ui.theme.Accent
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(Modifier.fillMaxWidth().height(150.dp).clipToBounds().background(Color(0xFF2A2A2A))
+        Box(Modifier.fillMaxWidth().height(150.dp).clipToBounds().background(app.inkloom.ui.theme.Workspace)
             .semantics { contentDescription = tr("Navigator preview", "导航预览"); stateDescription = "${target.pixelPercent.roundToInt()}%" }) {
             Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
                 fun moveTo(point: Offset) {

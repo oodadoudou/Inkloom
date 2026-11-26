@@ -67,6 +67,27 @@ internal object InkloomIcons {
     val Search by lazy { icon("Search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4") }
     val Eye by lazy { icon("Eye", "M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z", "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z") }
     val Lock by lazy { icon("Lock", "M7.5 11V8a4.5 4.5 0 0 1 9 0v3", "M5.5 11h13v9.5h-13Z") }
+    val ChevronUp by lazy { icon("ChevronUp", "M6 15l6-6 6 6") }
+    val ChevronLeft by lazy { icon("ChevronLeft", "M15 6l-6 6 6 6") }
+    val ChevronRight by lazy { icon("ChevronRight", "M9 6l6 6-6 6") }
+    val DoubleLeft by lazy { icon("DoubleLeft", "M12 6l-6 6 6 6", "M18 6l-6 6 6 6") }
+    val DoubleRight by lazy { icon("DoubleRight", "M6 6l6 6-6 6", "M12 6l6 6-6 6") }
+    val DoubleUp by lazy { icon("DoubleUp", "M6 12l6-6 6 6", "M6 18l6-6 6 6") }
+    val DoubleDown by lazy { icon("DoubleDown", "M6 6l6 6 6-6", "M6 12l6 6 6-6") }
+    val Check by lazy { icon("Check", "M5 12.5l4.5 4.5L19 7.5") }
+    val EyeOff by lazy { icon("EyeOff", "M2.5 12S6 6 12 6c1.6 0 3 .4 4.2 1", "M21.5 12S18 18 12 18c-1.6 0-3-.4-4.2-1", "M4 4l16 16") }
+    val LockOpen by lazy { icon("LockOpen", "M7.5 11V8a4.5 4.5 0 0 1 8.7-1.6", "M5.5 11h13v9.5h-13Z") }
+    val Save by lazy { icon("Save", "M5 4h11l3 3v13H5Z", "M8 4v5h7V4", "M8 20v-6h8v6") }
+    val Workspace by lazy { icon("Workspace", "M4 5h16v14H4Z", "M9 5v14", "M15 5v14") }
+
+    // Panels.
+    val Subtools by lazy { icon("Subtools", "M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01") }
+    val Properties by lazy { icon("Properties", "M4 7h9", "M17 7h3", "M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z", "M4 17h3", "M11 17h9", "M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z") }
+    val Subview by lazy { icon("Subview", "M8 8h12v11H8Z", "M4 16V4h12", "M8 17l4-4 3 3 2-2 3 3") }
+    val Wheel by lazy { icon("Wheel", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z", "M12 3v5.5", "M12 15.5V21", "M3 12h5.5", "M15.5 12H21") }
+    val Mix by lazy { icon("Mix", "M9 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z", "M15 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z") }
+    val Nearby by lazy { icon("Nearby", "M9 9h6v6H9Z", "M4 4h3v3H4Z", "M17 4h3v3h-3Z", "M4 17h3v3H4Z", "M17 17h3v3h-3Z") }
+
     val Actions by lazy { icon("Actions", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z", "M12 3v2.5", "M12 18.5V21", "M3 12h2.5", "M18.5 12H21", "M5.6 5.6l1.8 1.8", "M16.6 16.6l1.8 1.8", "M5.6 18.4l1.8-1.8", "M16.6 7.4l1.8-1.8") }
 
     /** The rail icon for [tool]. */

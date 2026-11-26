@@ -52,6 +52,27 @@ internal val ContextBarSizePresets = listOf(3f, 6f, 12f, 24f, 48f)
 /** The brush size range the bar spans, on a square-root curve. */
 internal val ContextBarSizes = .5f..400f
 
+/** Where the context bar may sit: offsets in dp from its home at the bottom centre of the canvas area. */
+internal object ContextBarPlacement {
+    /** The gap kept from the area's edges, the bar's home being this far above the bottom. */
+    const val MARGIN_DP = 16f
+    /** Released this close to the centre line, the bar centres itself. */
+    const val SNAP_DP = 24f
+
+    /** [x], [y] kept so the whole bar stays inside an area [areaWidth] by [areaHeight]. */
+    fun bounded(x: Float, y: Float, areaWidth: Float, areaHeight: Float, barWidth: Float, barHeight: Float): Pair<Float, Float> {
+        val reachX = ((areaWidth - barWidth) / 2f - MARGIN_DP).coerceAtLeast(0f)
+        val reachY = (areaHeight - barHeight - 2f * MARGIN_DP).coerceAtLeast(0f)
+        return x.coerceIn(-reachX, reachX) to y.coerceIn(-reachY, 0f)
+    }
+
+    /** The place kept after a drag: bounded, and centred when released near the centre line. */
+    fun released(x: Float, y: Float, areaWidth: Float, areaHeight: Float, barWidth: Float, barHeight: Float): Pair<Float, Float> {
+        val (bx, by) = bounded(x, y, areaWidth, areaHeight, barWidth, barHeight)
+        return (if (kotlin.math.abs(bx) < SNAP_DP) 0f else bx) to by
+    }
+}
+
 /**
  * The context bar: the current tool's options, floating over the canvas. A grip at its start drags it
  * anywhere ([onDrag] in px, [onDragEnd] to keep the place); the tool's name opens its library.

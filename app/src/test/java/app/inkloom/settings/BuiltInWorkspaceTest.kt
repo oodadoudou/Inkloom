@@ -86,4 +86,23 @@ class BuiltInWorkspaceTest {
             """{"visible":true,"vertical":true,"dock":"LEFT","xDp":16.0,"yDp":16.0}""")
         assertTrue(old.contextBar); assertEquals(0f, old.contextBarXDp)
     }
+
+    @Test fun everyLayoutBringsBackTheBarsThatHideAllCleared() {
+        val cleared = AppSettings(showToolbar = false, showToolOptions = false, showPanelRail = false)
+        BuiltInWorkspace.entries.filterNot { it == BuiltInWorkspace.READING }.forEach { workspace ->
+            val restored = BuiltInWorkspaces.snapshot(workspace).toolRail!!.applyTo(cleared)
+            assertTrue("$workspace tools", restored.showToolbar)
+            assertTrue("$workspace tool options", restored.showToolOptions)
+            assertTrue("$workspace panel rail", restored.showPanelRail)
+        }
+    }
+
+    @Test fun savedLayoutsKeepThePanelRailSideAndHiddenBars() {
+        val moved = AppSettings(panelRailLeft = true, showToolOptions = false, showPanelRail = false)
+        val restored = ToolRailLayout.capture(moved).applyTo(AppSettings())
+        assertTrue(restored.panelRailLeft); assertFalse(restored.showToolOptions); assertFalse(restored.showPanelRail)
+        val old = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(ToolRailLayout.serializer(),
+            """{"visible":true,"vertical":true,"dock":"LEFT","xDp":16.0,"yDp":16.0}""")
+        assertTrue(old.toolOptions); assertTrue(old.panelRail); assertFalse(old.panelRailLeft)
+    }
 }

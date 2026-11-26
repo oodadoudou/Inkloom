@@ -14,6 +14,9 @@ data class ToolRailLayout(
     val contextBar: Boolean = true,
     val contextBarXDp: Float = 0f,
     val contextBarYDp: Float = 0f,
+    val toolOptions: Boolean = true,
+    val panelRail: Boolean = true,
+    val panelRailLeft: Boolean = false,
 ) {
     fun applyTo(settings: AppSettings): AppSettings = settings.copy(
         showToolbar = visible,
@@ -25,13 +28,17 @@ data class ToolRailLayout(
         contextBar = contextBar,
         contextBarXDp = contextBarXDp.takeIf { it.isFinite() } ?: 0f,
         contextBarYDp = contextBarYDp.takeIf { it.isFinite() } ?: 0f,
+        showToolOptions = toolOptions,
+        showPanelRail = panelRail,
+        panelRailLeft = panelRailLeft,
     )
 
     companion object {
         fun capture(settings: AppSettings) = ToolRailLayout(settings.showToolbar, settings.verticalToolbar,
             settings.toolbarDock.name, settings.toolbarOffsetXDp, settings.toolbarOffsetYDp,
             ToolPaletteLayout.encode(ToolPaletteLayout.decode(settings.toolPaletteLayout)),
-            settings.contextBar, settings.contextBarXDp, settings.contextBarYDp)
+            settings.contextBar, settings.contextBarXDp, settings.contextBarYDp,
+            settings.showToolOptions, settings.showPanelRail, settings.panelRailLeft)
     }
 }
 
