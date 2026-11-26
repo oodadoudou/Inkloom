@@ -894,7 +894,7 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Brushes").performClick()
         val before = brushRect()
         composeRule.onNode(androidx.compose.ui.test.hasContentDescription("Move panel group") and
-            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("editor-panel-brushes")))
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("editor-panel-${app.inkloom.settings.BrushPanelPairing.LIST_ID}")))
             .assertIsDisplayed().performTouchInput {
                 swipe(center, center + Offset(-120f, 90f), durationMillis = 500)
             }
@@ -918,7 +918,7 @@ class InkloomLaunchTest {
         assertEquals(adjusted, brushRect())
     }
 
-    @Test fun brushPanelKeepsItsCategoryAndPresetListsAtTwoHundredDp() {
+    @Test fun aNarrowBrushPanelShowsItsGroupsAsTabsOverThePresetList() {
         createNotebookAndOpenEditor()
         val preferences = composeRule.activity.getSharedPreferences("inkloom_editor_panels", android.content.Context.MODE_PRIVATE)
         fun width(): Float {
@@ -932,7 +932,9 @@ class InkloomLaunchTest {
         }
         composeRule.waitForIdle()
         assertTrue("The window should accept a usable narrow width", width() in 195f..215f)
-        composeRule.onNodeWithContentDescription("Resize brush categories").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Brush group tabs").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Brush presets").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Resize brush categories").assertDoesNotExist()
     }
 
     @Test fun openingLayersKeepsTheIndependentBrushPalette() {

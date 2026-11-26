@@ -42,7 +42,7 @@ class CloneStampWindowTest {
     @Test fun copyStampClonesFromTheChosenSourceAndUndoes() {
         tap("New Note"); tap("Create")
         val view = canvas()
-        tap("Brushes"); tap("Grid view"); tap("Brush category Pen"); tap("Brush preset Monoline")
+        tap("Brushes"); tap("Brush library menu"); tap("Grid view"); tap("Brush category Pen"); tap("Brush preset Monoline")
         stroke(pagePoint(view, .30f, .25f), pagePoint(view, .30f, .70f))
         view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
         val original = pixels(view)

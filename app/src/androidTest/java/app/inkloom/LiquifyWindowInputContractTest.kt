@@ -42,7 +42,7 @@ class LiquifyWindowInputContractTest {
     @Test fun modeSwitchAfterPenUpReconstructsAndPersistsWithExactUndoRedo() {
         tap("New Note"); tap("Create")
         val view = canvas()
-        tap("Brushes"); tap("Grid view"); tap("Brush category Pen"); tap("Brush preset Monoline")
+        tap("Brushes"); tap("Brush library menu"); tap("Grid view"); tap("Brush category Pen"); tap("Brush preset Monoline")
         stroke(pagePoint(view, .32f, .28f), pagePoint(view, .32f, .68f))
         view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
         val original = pixels(view)

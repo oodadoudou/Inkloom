@@ -4219,6 +4219,10 @@ private fun EditorScreen(
                 onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
                 onReorderBrush = onReorderBrush,
                 modifier = Modifier.fillMaxSize(),
+                savedSize = { brush ->
+                    if (brush.id == activeBrush?.id) brushSize
+                    else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
+                },
             )
                     }
                     EditorPanel.SUBTOOLS -> WorkspaceSubtoolsPanel(

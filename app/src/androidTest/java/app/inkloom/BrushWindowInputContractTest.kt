@@ -47,7 +47,7 @@ class BrushWindowInputContractTest {
         tap("Create")
         val canvas = canvas()
         tap("Brushes")
-        if (grid) tap("Grid view")
+        if (grid) { tap("Brush library menu"); tap("Grid view") }
         tap("Brush category Pencil")
         val brush = center("Brush preset HB Pencil")
         // Keep the brush panel open. The stroke stays in the exposed left half of the page.

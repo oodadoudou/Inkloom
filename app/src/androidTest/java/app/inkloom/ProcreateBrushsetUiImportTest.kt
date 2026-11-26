@@ -87,7 +87,7 @@ class ProcreateBrushsetUiImportTest {
         composeRule.onNodeWithText("New Note").performClick();composeRule.onNodeWithText("Create").performClick()
         fun importFolder() {
             composeRule.onNodeWithContentDescription("Brushes").performClick()
-            composeRule.onNodeWithContentDescription("Add brush or group").performClick()
+            composeRule.onNodeWithContentDescription("Brush library menu").performClick()
             composeRule.onNodeWithText("Import folder").performClick()
             waitForAccessibilityNode(5_000) { it.contentDescription?.toString()=="Show roots" }?.let(::clickNodeOrAncestor)
             waitForAccessibilityNode(3_000) { it.text?.toString() in setOf("Downloads","Download") && it.isVisibleToUser && clickNodeOrAncestor(it) }
@@ -138,7 +138,7 @@ class ProcreateBrushsetUiImportTest {
         if (targetGroup != null) {
             composeRule.onNodeWithContentDescription("Brush category $targetGroup").performClick()
         }
-        composeRule.onNodeWithContentDescription("Add brush or group").performClick()
+        composeRule.onNodeWithContentDescription("Brush library menu").performClick()
         composeRule.onNodeWithText("Import from files").performClick()
 
         // DocumentsUI remembers the last directory per caller. Navigate through its real UI

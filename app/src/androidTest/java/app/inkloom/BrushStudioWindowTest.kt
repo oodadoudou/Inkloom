@@ -40,9 +40,9 @@ class BrushStudioWindowTest {
     @Test fun appLanguageOwnsStudioAndCustomCurveSurvivesSave() {
         tap("新建笔记"); tap("创建"); tap("笔刷")
         tap("笔刷类别 铅笔")
-        // A long press now lifts a brush for grouping; the selected brush opens Studio on tap.
+        // A long press lifts a brush or offers its actions; the editor opens from the brush's settings.
         tap("笔刷预设 HB Pencil")
-        if (find("笔刷工作室").isEmpty()) tap("笔刷预设 HB Pencil")
+        tap("笔刷快捷参数"); tap("打开完整笔刷编辑器")
         bounds("笔刷工作室"); val pad = bounds("试笔板")
         tap("试笔板设置")
         bounds("预览大小滑块")

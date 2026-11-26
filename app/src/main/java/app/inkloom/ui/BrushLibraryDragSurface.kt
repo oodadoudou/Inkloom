@@ -8,7 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** The library, not a recycled row, owns a lifted brush while categories/rows change. */
+/**
+ * The library, not a recycled row, owns a lifted brush while categories/rows change. A hold lifts
+ * the brush; released where it was lifted, without moving, it is a long press instead ([press]).
+ */
 @Composable
 internal fun Modifier.brushLibraryDragSurface(
     hit: (Offset) -> String?,
@@ -16,12 +19,14 @@ internal fun Modifier.brushLibraryDragSurface(
     move: (Offset) -> Unit,
     finish: () -> Unit,
     cancel: () -> Unit,
+    press: (String) -> Unit = {},
 ): Modifier {
     val currentHit = rememberUpdatedState(hit)
     val currentStart = rememberUpdatedState(start)
     val currentMove = rememberUpdatedState(move)
     val currentFinish = rememberUpdatedState(finish)
     val currentCancel = rememberUpdatedState(cancel)
+    val currentPress = rememberUpdatedState(press)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -40,6 +45,7 @@ internal fun Modifier.brushLibraryDragSurface(
             if (aborted == true) return@awaitEachGesture
             currentStart.value(id, down.position)
             var completed = false
+            var moved = false
             try {
                 while (true) {
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -48,9 +54,10 @@ internal fun Modifier.brushLibraryDragSurface(
                     // be interpreted as a successful pointer-up over a drop target.
                     if (change.isConsumed) break
                     change.consume()
+                    moved = moved || (change.position - down.position).getDistance() > viewConfiguration.touchSlop
                     currentMove.value(change.position)
                     if (!change.pressed) {
-                        currentFinish.value()
+                        if (moved) currentFinish.value() else { currentCancel.value(); currentPress.value(id) }
                         completed = true
                         break
                     }

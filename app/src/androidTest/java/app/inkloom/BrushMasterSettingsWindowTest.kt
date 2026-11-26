@@ -248,7 +248,7 @@ class BrushMasterSettingsWindowTest {
         assertTrue("The selected eraser must remove actual paint", pixels().sumOf { (it ushr 24).toLong() } < beforeErase)
         tap("Brushes")
         tap("Brush category Pencil")
-        // Returning to Paint restores its previous brush; tapping it again now opens Studio.
+        // Returning to Paint restores its previous brush.
         assertEquals("system-hb-pencil", canvas().brushId)
         tap("Close brushes panel")
         assertEquals(33f, canvas().baseWidth, .001f)
@@ -346,15 +346,15 @@ class BrushMasterSettingsWindowTest {
         compose.waitForIdle()
         val saved=brushPanelWidthDp()
         assertTrue("Resize must persist actual width: $before -> $saved",saved>before+20f)
-        tap("Grid view")
+        tap("Brush library menu"); tap("Grid view")
         assertTrue(context.getSharedPreferences("inkloom_settings",Context.MODE_PRIVATE).getBoolean("brushGridLayout",false))
         tap("Close brushes panel");tap("Brushes")
-        center("List view")
+        tap("Brush library menu"); center("List view"); closePopup()
         assertEquals(saved,brushPanelWidthDp(),.01f)
         compose.activityRule.scenario.recreate();compose.waitForIdle()
-        center("List view")
+        tap("Brush library menu"); center("List view"); closePopup()
         // Edge hit bands move inward at screen boundaries; measure the actual frame.
-        val frame = compose.onNodeWithTag("editor-panel-brushes").fetchSemanticsNode().boundsInRoot
+        val frame = compose.onNodeWithTag("editor-panel-${app.inkloom.settings.BrushPanelPairing.LIST_ID}").fetchSemanticsNode().boundsInRoot
         val density=context.resources.displayMetrics.density
         assertEquals(saved,frame.width/density,2f)
         assertEquals(saved,brushPanelWidthDp(),.01f)
@@ -456,7 +456,7 @@ class BrushMasterSettingsWindowTest {
         assertTrue(usage.scrollPositions.getValue("list:Imported").index > 0)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals(before, bounds("Brush preset Browse 25"))
-        tap("Grid view")
+        tap("Brush library menu"); tap("Grid view")
         assertTrue("Grid setting should persist immediately", app.inkloom.settings.AppSettingsStore(context).load().brushGridLayout)
         compose.onNodeWithContentDescription("Brush presets").performScrollToIndex(16)
         compose.waitForIdle()
@@ -469,13 +469,15 @@ class BrushMasterSettingsWindowTest {
         assertTrue(app.inkloom.settings.AppSettingsStore(context).load().brushGridLayout)
         assertEquals("Imported", app.inkloom.settings.BrushUsageStore(context).load().category)
         assertEquals(gridBefore, bounds("Brush preset Browse 16"))
-        tap("List view")
+        tap("Brush library menu"); tap("List view")
         assertEquals(before, bounds("Brush preset Browse 25"))
     }
 
     @Test fun advancedMotionControlsSaveThroughTheActualStudioWindow() {
         openPencil()
+        // The selected brush stays selected on a second tap; its editor opens from its settings.
         compose.onNodeWithContentDescription("Brush preset HB Pencil").performClick()
+        tap("Quick brush properties"); tap("Open full brush editor")
         compose.onNodeWithText("Stabilization").performClick()
         compose.onNodeWithContentDescription("Motion filtering slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
         compose.onNodeWithContentDescription("Expression slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }

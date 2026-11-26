@@ -115,11 +115,19 @@ class BrushBatchManagementTest {
         composeRule.onNodeWithContentDescription("Brush group $group").performClick()
     }
 
+    /** Opens the library's "…" menu and picks [item]. */
+    private fun menu(item: String) {
+        composeRule.onNodeWithContentDescription("Brush library menu").performClick()
+        composeRule.onNodeWithText(item).performClick()
+        composeRule.waitForIdle()
+    }
+
     @Test fun popoverKeepsSystemAndImportedGroupsAndSwitchesListGridLayout() {
         openBrushes()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Grid view").performClick()
-        composeRule.onNodeWithContentDescription("List view").assertIsDisplayed()
+        menu("Grid view")
+        composeRule.onNodeWithContentDescription("Brush library menu").performClick()
+        composeRule.onNodeWithText("List view").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Pencil").performClick()
         composeRule.onNodeWithContentDescription("Brush preset Technical Pencil").assertIsDisplayed()
     }
@@ -133,7 +141,7 @@ class BrushBatchManagementTest {
 
         composeRule.onNodeWithContentDescription("Close brush search").performClick()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
-        composeRule.onNodeWithContentDescription("Current brush version history").performClick()
+        menu("Version history")
         composeRule.onNodeWithText("Version history").assertIsDisplayed()
         composeRule.onNodeWithText("No previous versions").assertIsDisplayed()
     }
@@ -153,8 +161,7 @@ class BrushBatchManagementTest {
 
     @Test fun persistentImportIssueIsReachableFromTheBrushMenu() {
         openBrushes()
-        composeRule.onNodeWithContentDescription("Add brush or group").performClick()
-        composeRule.onNodeWithText("Import issues (1)").performClick()
+        menu("Import issues (1)")
         composeRule.onNodeWithText("Brush import issues").assertIsDisplayed()
         composeRule.onNodeWithText("failed.sut").assertIsDisplayed()
         composeRule.onNodeWithText("Fixture decode failure").assertIsDisplayed()
@@ -172,7 +179,7 @@ class BrushBatchManagementTest {
 
     @Test fun explicitManagementSelectsAndMovesABrushToAnotherGroup() {
         openBrushes()
-        composeRule.onNodeWithContentDescription("Select multiple brushes").performClick()
+        menu("Select multiple")
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
         composeRule.onNodeWithText("Move").performClick()
         composeRule.onAllNodesWithText("Target").onLast().performClick()
@@ -185,7 +192,7 @@ class BrushBatchManagementTest {
 
     @Test fun explicitManagementMovesMultipleSelectedBrushes() {
         openBrushes()
-        composeRule.onNodeWithContentDescription("Select multiple brushes").performClick()
+        menu("Select multiple")
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
         composeRule.onNodeWithContentDescription("Brush management: 1 selected").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Brush preset Batch B").performClick()
@@ -206,7 +213,7 @@ class BrushBatchManagementTest {
 
     @Test fun selectedBrushStackLongPressDragsAsOneMove() {
         openBrushes()
-        composeRule.onNodeWithContentDescription("Select multiple brushes").performClick()
+        menu("Select multiple")
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
         composeRule.onNodeWithContentDescription("Brush preset Batch B").performClick()
         composeRule.onNodeWithContentDescription("Brush categories").performScrollToKey("Target")
@@ -245,7 +252,7 @@ class BrushBatchManagementTest {
         val store = BrushMetadataStore(composeRule.activity)
         val before = store.load()
         repeat(2) { layout ->
-            if (layout == 1) composeRule.onNodeWithContentDescription("Grid view").performClick()
+            if (layout == 1) menu("Grid view")
             composeRule.onNodeWithContentDescription("Brush preset Batch A").assertIsDisplayed()
             val card = windowBounds("Brush preset Scroll 02")
             val list = windowBounds("Brush presets")
@@ -262,41 +269,60 @@ class BrushBatchManagementTest {
         }
     }
 
-    @Test fun partlyClippedHandleUsesTheActualPointerDropPosition() = checkClippedHandle(grid = false)
+    @Test fun partlyClippedRowUsesTheActualPointerDropPosition() = checkClippedRow(grid = false)
 
-    @Test fun partlyClippedGridHandleUsesTheActualPointerDropPosition() = checkClippedHandle(grid = true)
+    @Test fun partlyClippedGridCardUsesTheActualPointerDropPosition() = checkClippedRow(grid = true)
 
-    private fun checkClippedHandle(grid: Boolean) {
+    private fun checkClippedRow(grid: Boolean) {
         openBrushes()
-        if (grid) composeRule.onNodeWithContentDescription("Grid view").performClick()
-        val handle = composeRule.onNodeWithContentDescription("Move brush Batch A")
-        val original = handle.fetchSemanticsNode().boundsInRoot
+        if (grid) menu("Grid view")
+        val row = composeRule.onNodeWithContentDescription("Brush preset Batch A")
+        val original = row.fetchSemanticsNode().boundsInRoot
         val list = composeRule.onNodeWithContentDescription("Brush presets")
         val scroll = original.top - list.fetchSemanticsNode().boundsInRoot.top + original.height / 2f
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scroll) }
         composeRule.waitForIdle()
-        val visible = composeRule.onNodeWithContentDescription("Move brush Batch A").fetchSemanticsNode().boundsInRoot
-        assertTrue("The fixture must expose only part of the handle", visible.height > 0f && visible.height < original.height)
+        val visible = composeRule.onNodeWithContentDescription("Brush preset Batch A").fetchSemanticsNode().boundsInRoot
+        assertTrue("The fixture must expose only part of the row", visible.height > 0f && visible.height < original.height)
         handleDrag("Brush group Target")
         val store = BrushMetadataStore(composeRule.activity)
-        composeRule.waitUntil(5_000) { store.load().any { it.name == "Batch A copy" && it.groupName == "Target" && it.id != "batch-a" } }
-        assertEquals("Source", store.load().single { it.id == "batch-a" }.groupName)
+        composeRule.waitUntil(5_000) { store.load().single { it.id == "batch-a" }.groupName == "Target" }
         assertEquals("Source", store.load().single { it.id == "batch-b" }.groupName)
+        assertTrue(store.load().none { it.name == "Batch A copy" })
     }
 
-    @Test fun handleLongPressDragCopiesTheBrushToItsGroupTarget() = checkHandleGroupDrop(grid = false)
+    @Test fun rowLongPressDragMovesTheBrushToItsGroupTarget() = checkHandleGroupDrop(grid = false)
 
-    @Test fun gridHandleLongPressDragCopiesTheBrushToItsGroupTarget() = checkHandleGroupDrop(grid = true)
+    @Test fun gridLongPressDragMovesTheBrushToItsGroupTarget() = checkHandleGroupDrop(grid = true)
 
     private fun checkHandleGroupDrop(grid: Boolean) {
         openBrushes()
-        if (grid) composeRule.onNodeWithContentDescription("Grid view").performClick()
+        if (grid) menu("Grid view")
+        val before = BrushMetadataStore(composeRule.activity).load().size
         handleDrag("Brush group Target")
         val store = BrushMetadataStore(composeRule.activity)
-        composeRule.waitUntil(5_000) { store.load().any { it.name == "Batch A copy" && it.groupName == "Target" && it.id != "batch-a" } }
-        assertEquals("Source", store.load().single { it.id == "batch-a" }.groupName)
+        composeRule.waitUntil(5_000) { store.load().single { it.id == "batch-a" }.groupName == "Target" }
+        assertEquals("A move adds no record", before, store.load().size)
         assertEquals("Source", store.load().single { it.id == "batch-b" }.groupName)
         assertEquals(0, composeRule.onAllNodesWithContentDescription("Exit brush management").fetchSemanticsNodes().size)
+    }
+
+    @Test fun aFactoryBrushDroppedOnAUserGroupIsCopiedThere() {
+        openBrushes()
+        composeRule.onNodeWithText("Pencil").performClick()
+        composeRule.onNodeWithContentDescription("Brush categories").performScrollToKey("Target")
+        val row = composeRule.onNodeWithContentDescription("Brush preset Technical Pencil")
+        val bounds = row.fetchSemanticsNode().boundsInRoot
+        val target = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot.center
+        row.performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            moveBy(target - bounds.center, 300)
+            up()
+        }
+        val store = BrushMetadataStore(composeRule.activity)
+        composeRule.waitUntil(5_000) { store.load().any { it.name == "Technical Pencil" && it.groupName == "Target" } }
+        assertTrue("The factory brush stays in its category", app.inkloom.ui.systemBrushCatalog().any { it.name == "Technical Pencil" && it.groupName == "Pencil" })
     }
 
     @Test fun handleCancellationLeavesRecordsUntouchedAndPeerDropReorders() = checkHandlePeerDrop(grid = false)
@@ -305,7 +331,7 @@ class BrushBatchManagementTest {
 
     private fun checkHandlePeerDrop(grid: Boolean) {
         openBrushes()
-        if (grid) composeRule.onNodeWithContentDescription("Grid view").performClick()
+        if (grid) menu("Grid view")
         val store = BrushMetadataStore(composeRule.activity)
         val before = store.load()
         fun drag(cancel: Boolean) {
@@ -329,7 +355,7 @@ class BrushBatchManagementTest {
     }
 
     private fun handleDrag(targetLabel: String?, cancel: Boolean = false) {
-        val handle = composeRule.onNodeWithContentDescription("Move brush Batch A")
+        val handle = composeRule.onNodeWithContentDescription("Brush preset Batch A")
         val origin = handle.fetchSemanticsNode().boundsInRoot
         val target = targetLabel?.let {
             composeRule.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot.center
@@ -402,7 +428,7 @@ class BrushBatchManagementTest {
         composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
     }
 
-    @Test fun wholeRowLongPressDragCopiesToAnotherGroup() {
+    @Test fun wholeRowLongPressDragMovesToAnotherGroup() {
         openBrushes()
         val row = composeRule.onNodeWithContentDescription("Brush preset Batch A")
         val bounds = row.fetchSemanticsNode().boundsInRoot
@@ -414,18 +440,26 @@ class BrushBatchManagementTest {
             up()
         }
         val store = BrushMetadataStore(composeRule.activity)
-        composeRule.waitUntil(5_000) { store.load().any { it.name == "Batch A copy" && it.groupName == "Target" } }
+        composeRule.waitUntil(5_000) { store.load().single { it.id == "batch-a" }.groupName == "Target" }
+        assertTrue(store.load().none { it.name == "Batch A copy" })
         composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
     }
 
-    @Test fun stationaryLongPressDoesNotEditAndSelectedTapOpensStudio() {
+    @Test fun stationaryLongPressOffersTheBrushActionsAndSelectedTapStaysInTheList() {
         openBrushes()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performTouchInput { longClick() }
         composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        listOf("Pin", "Move to group", "Export", "Delete").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        composeRule.onNodeWithText("Pin").performClick()
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeRule.waitUntil(5_000) { "batch-a" in app.inkloom.settings.BrushUsageStore(context).load().categoryPins["Source"].orEmpty() }
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
-        composeRule.onNodeWithText("Brush Studio").assertIsDisplayed()
-        composeRule.onNodeWithText("Drawing pad").assertIsDisplayed()
+        composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        composeRule.onNodeWithText("Drawing pad").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brush preset Batch A").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Move to group").performClick()
+        composeRule.onNodeWithText("Move brush").assertIsDisplayed()
     }
 
     @Test fun longPressGroupRenamesItsWholeSubtree() {
@@ -462,7 +496,7 @@ class BrushBatchManagementTest {
 
     @Test fun groupManagerCreatesAndPersistsAnEmptyNestedGroup() {
         openBrushes()
-        composeRule.onNodeWithContentDescription("Manage brush groups").performClick()
+        menu("Manage groups")
         composeRule.onNodeWithContentDescription("New brush group path").performTextInput("Empty/Erasers")
         composeRule.onNodeWithText("Create").performClick()
         composeRule.onNodeWithText("Done").performClick()
@@ -473,7 +507,7 @@ class BrushBatchManagementTest {
     @Test fun creatingAGroupWhilePencilIsSelectedCreatesItInsidePencil() {
         openBrushes()
         composeRule.onNodeWithText("Pencil").performClick()
-        composeRule.onNodeWithContentDescription("Manage brush groups").performClick()
+        menu("Manage groups")
         composeRule.onNodeWithContentDescription("New brush group path").performTextInput("Sketching")
         composeRule.onNodeWithText("Create").performClick()
         composeRule.onNodeWithText("Done").performClick()
