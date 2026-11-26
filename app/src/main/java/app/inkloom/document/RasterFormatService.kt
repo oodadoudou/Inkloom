@@ -101,12 +101,66 @@ internal class RasterFormatService(private val context: Context, private val ass
                 }
                 "psd" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
                 "ora", "zip" -> listOf(importStack(temporary, ::save, masks))
+                "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
                 else -> error("Unsupported layered artwork extension")
             }
-            return InkDocument(title=name.substringBeforeLast('.'), pages=pages)
+            val pixel = extension == "aseprite" || extension == "ase"
+            return InkDocument(title=name.substringBeforeLast('.'), pages=pages, kind=if (pixel) DocumentKind.PIXEL else DocumentKind.NOTEBOOK)
         } finally {
             temporary.delete(); reservations.forEach(assets::releaseRasterTileReservation); masks.forEach(assets::releaseAssetReservation)
         }
+    }
+
+    /**
+     * An Aseprite file as one pixel-art page. A single frame keeps its layers and groups; an
+     * animation becomes an animation folder with one flattened cel per frame, timed as in the file.
+     */
+    private fun importAseprite(file: app.inkloom.pixel.AsepriteReader.File, save: (PixelTileSurface) -> RasterTileSurfaceRef): InkPage {
+        val w = file.width; val h = file.height
+        val layers = mutableListOf<InkLayer>()
+        if (file.frames.size == 1) {
+            val frame = file.frames.single()
+            // Rebuild the tree from levels, then list it bottom first with each group just above its children.
+            class Node(val index: Int, val children: MutableList<Node> = mutableListOf())
+            val roots = mutableListOf<Node>(); val open = mutableListOf<Node>()
+            file.layers.forEachIndexed { index, layer ->
+                val node = Node(index)
+                while (open.size > layer.level) open.removeAt(open.lastIndex)
+                (open.lastOrNull()?.children ?: roots) += node
+                if (layer.group) open += node
+            }
+            fun emit(nodes: List<Node>, parent: String?) {
+                nodes.forEach { node ->
+                    val source = file.layers[node.index]
+                    val id = java.util.UUID.randomUUID().toString()
+                    if (source.group) {
+                        emit(node.children, id)
+                        layers += InkLayer(id = id, name = source.name.ifBlank { "Group" }, role = LayerRole.FOLDER, parentId = parent,
+                            visible = source.visible, opacity = source.opacity / 255f)
+                    } else {
+                        val ref = frame.cels[node.index]?.let { save(surface(w, h, it)) }
+                        layers += InkLayer(id = id, name = source.name.ifBlank { "Layer" }, parentId = parent, rasterTileSurface = ref,
+                            visible = source.visible, opacity = source.opacity / 255f)
+                    }
+                }
+            }
+            emit(roots, null)
+        } else {
+            val shortest = file.frames.minOf { it.durationMs }.coerceAtLeast(10)
+            val frameRate = Math.round(1000f / shortest).coerceIn(1, 60)
+            val folderId = java.util.UUID.randomUUID().toString()
+            val cels = file.frames.mapIndexed { index, frame ->
+                val id = java.util.UUID.randomUUID().toString()
+                layers += InkLayer(id = id, name = "Frame ${index + 1}", parentId = folderId, visible = index == 0,
+                    rasterTileSurface = save(surface(w, h, file.flatten(index))))
+                AnimationCel(id, Math.round(frame.durationMs * frameRate / 1000f).coerceAtLeast(1))
+            }
+            layers += InkLayer(id = folderId, name = "Animation", role = LayerRole.FOLDER,
+                animation = AnimationFolder(frameRate = frameRate, cels = cels, current = cels.first().layerId))
+        }
+        return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true,
+            background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
+            layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
     }
 
     private fun raw(page: InkPage, layer: InkLayer, width: Int, height: Int): PixelTileSurfaceSnapshot {

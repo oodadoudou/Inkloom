@@ -1,0 +1,84 @@
+package app.inkloom.pixel
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AsepriteReaderTest {
+    private val red = 0xFFFF0000.toInt()
+    private val blue = 0xFF0000FF.toInt()
+
+    private fun le(size: Int, fill: ByteBuffer.() -> Unit): ByteArray =
+        ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply(fill).array()
+
+    private fun chunk(type: Int, body: ByteArray) = le(6) { putInt(6 + body.size); putShort(type.toShort()) } + body
+
+    private fun name(text: String) = le(2) { putShort(text.length.toShort()) } + text.toByteArray()
+
+    /** A layer chunk: [flags] 1 visible, [kind] 0 pixels or 1 group, at [level]. */
+    private fun layer(text: String, kind: Int, level: Int, flags: Int = 1) =
+        chunk(0x2004, le(16) { putShort(flags.toShort()); putShort(kind.toShort()); putShort(level.toShort()); putShort(0); putShort(0); putShort(0); put(255.toByte()) } + name(text))
+
+    /** A raw RGBA cel of [w] × [h] at ([x], [y]) on layer [index]. */
+    private fun cel(index: Int, x: Int, y: Int, w: Int, h: Int, argb: IntArray) = chunk(0x2005,
+        le(16 + 4) {
+            putShort(index.toShort()); putShort(x.toShort()); putShort(y.toShort()); put(255.toByte()); putShort(0); putShort(0); position(16)
+            putShort(w.toShort()); putShort(h.toShort())
+        } + ByteArray(w * h * 4).also { bytes ->
+            argb.forEachIndexed { i, p -> bytes[i * 4] = (p ushr 16).toByte(); bytes[i * 4 + 1] = (p ushr 8).toByte(); bytes[i * 4 + 2] = p.toByte(); bytes[i * 4 + 3] = (p ushr 24).toByte() }
+        })
+
+    private fun linked(index: Int, to: Int) = chunk(0x2005, le(16 + 2) {
+        putShort(index.toShort()); putShort(0); putShort(0); put(255.toByte()); putShort(1); putShort(0); position(16); putShort(to.toShort())
+    })
+
+    private fun file(width: Int, height: Int, frames: List<Pair<Int, List<ByteArray>>>): ByteArray {
+        val out = ByteArrayOutputStream()
+        val body = frames.map { (duration, chunks) ->
+            val content = chunks.fold(ByteArray(0)) { a, b -> a + b }
+            le(16) { putInt(16 + content.size); putShort(0xF1FA.toShort()); putShort(chunks.size.toShort()); putShort(duration.toShort()); position(12); putInt(chunks.size) } + content
+        }.fold(ByteArray(0)) { a, b -> a + b }
+        out.write(le(128) {
+            putInt(128 + body.size); putShort(0xA5E0.toShort()); putShort(frames.size.toShort()); putShort(width.toShort()); putShort(height.toShort())
+            putShort(32); putInt(1)
+        })
+        out.write(body)
+        return out.toByteArray()
+    }
+
+    @Test fun framesLayersGroupsTimesAndLinkedCelsAreRead() {
+        // A group holding one layer, two frames; frame 2 links back to frame 1's cel.
+        val bytes = file(4, 2, listOf(
+            100 to listOf(layer("Body", 1, 0), layer("Ink", 0, 1), cel(1, 1, 0, 2, 1, intArrayOf(red, blue))),
+            200 to listOf(linked(1, 0)),
+        ))
+        val read = AsepriteReader.read(bytes)
+        assertEquals(4, read.width); assertEquals(2, read.height)
+        assertEquals(listOf("Body", "Ink"), read.layers.map { it.name })
+        assertTrue(read.layers[0].group); assertEquals(1, read.layers[1].level)
+        assertEquals(listOf(100, 200), read.frames.map { it.durationMs })
+        val expected = intArrayOf(0, red, blue, 0, 0, 0, 0, 0)
+        assertArrayEquals("the cel is placed at its offset", expected, read.frames[0].cels.getValue(1))
+        assertArrayEquals("the linked cel shows the same pixels", expected, read.frames[1].cels.getValue(1))
+        assertArrayEquals(expected, read.flatten(1))
+    }
+
+    @Test fun hiddenGroupsHideTheirLayersWhenFlattened() {
+        val bytes = file(2, 1, listOf(100 to listOf(layer("Hidden", 1, 0, flags = 0), layer("Ink", 0, 1), cel(1, 0, 0, 2, 1, intArrayOf(red, red)))))
+        val read = AsepriteReader.read(bytes)
+        assertFalse(1 in read.visibleLayers())
+        assertArrayEquals(intArrayOf(0, 0), read.flatten(0))
+    }
+
+    @Test fun otherFilesAndTruncatedFilesFailCleanly() {
+        assertThrows(AsepriteReader.FormatError::class.java) { AsepriteReader.read(ByteArray(200)) }
+        val bytes = file(2, 1, listOf(100 to listOf(layer("Ink", 0, 0), cel(0, 0, 0, 2, 1, intArrayOf(red, red)))))
+        assertThrows(Exception::class.java) { AsepriteReader.read(bytes.copyOf(bytes.size - 5)) }
+    }
+}

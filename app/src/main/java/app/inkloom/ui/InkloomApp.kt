@@ -577,7 +577,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     }
                     return@runCatching
                 }
-                name.substringAfterLast('.').lowercase() in setOf("psd", "ora", "tif", "tiff", "zip") -> {
+                name.substringAfterLast('.').lowercase() in setOf("psd", "ora", "tif", "tiff", "zip", "aseprite", "ase") -> {
                     viewModel.importArtworkAsync(uri, name) { result ->
                         result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
                     }
@@ -923,7 +923,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onImportCover = viewModel::importNotebookCover,
             onDeleteCover = viewModel::deleteNotebookCover,
             onChangeCover = viewModel::changeNotebookCover,
-            onImport = { documentPicker.launch(arrayOf("application/pdf", "image/*", "application/zip")) },
+            onImport = { documentPicker.launch(arrayOf("application/pdf", "image/*", "application/zip", "application/x-aseprite", "application/octet-stream")) },
             onFavorite = viewModel::toggleFavorite,
             onArchive = viewModel::toggleArchive,
             onTags = viewModel::setDocumentTags,
