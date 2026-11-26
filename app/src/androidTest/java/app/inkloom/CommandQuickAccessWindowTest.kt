@@ -3,6 +3,7 @@ package app.inkloom
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -55,9 +56,11 @@ class CommandQuickAccessWindowTest {
         openNotebook()
         holdOnPage()
         compose.onNodeWithContentDescription("Close quick palette").assertExists()
-        compose.onNodeWithContentDescription("Undo").assertExists()
-        compose.onNodeWithContentDescription("Clear layer").assertExists()
-        compose.onNodeWithContentDescription("Eraser").assertDoesNotExist()
+        // Palette slices carry a selected state; the top bar's Undo button does not.
+        fun slices(name: String) = compose.onAllNodesWithContentDescription(name).filter(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        slices("Undo").assertCountEquals(1)
+        slices("Clear layer").assertCountEquals(1)
+        slices("Eraser").assertCountEquals(0)
     }
 
     @Test fun autoActionsOpenFromTheActionsMenu() {
