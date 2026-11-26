@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Serializable
 data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val name:String="",val favorite:Boolean=false,
@@ -49,6 +50,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
     val inflateShadow:Float=50f,val inflateShine:Float=50f,val inflateHeight:Float=30f,val inflateSmoothness:Float=2f,
     val shadowBlur:Float=8f,val shadowDistance:Float=12f,val shadowOpacity:Float=60f,
     val glitchShift:Float=40f,val glitchBand:Float=24f,val glitchDensity:Float=40f,val glitchSplit:Float=6f,
+    /** Remove dust: the largest speck in px; [mode] 0 specks, 1 holes, 2 both. */
+    val dustSize:Float=4f,
     /** The version of [kind]'s algorithm the preset was saved with ([RasterFilterAlgorithms]); presets saved before versions were recorded are version 1. */
     val algorithmVersion:Int=1) {
     fun normalized():RasterFilterPreset {
@@ -75,7 +78,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         inflateShadow=inflateShadow.bounded(0f..100f,50f),inflateShine=inflateShine.bounded(0f..100f,50f),inflateHeight=inflateHeight.bounded(0f..100f,30f),
         inflateSmoothness=inflateSmoothness.bounded(0f..10f,2f),shadowBlur=shadowBlur.bounded(0f..100f,8f),shadowDistance=shadowDistance.bounded(0f..500f,12f),
         shadowOpacity=shadowOpacity.bounded(0f..100f,60f),glitchShift=glitchShift.bounded(0f..400f,40f),glitchBand=glitchBand.bounded(2f..400f,24f),
-        glitchDensity=glitchDensity.bounded(0f..100f,40f),glitchSplit=glitchSplit.bounded(0f..100f,6f))
+        glitchDensity=glitchDensity.bounded(0f..100f,40f),glitchSplit=glitchSplit.bounded(0f..100f,6f),
+        dustSize=dustSize.bounded(1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),4f))
     }
     internal fun distortParameters()=DistortParameters(distortion,centerX,centerY,radius,shape,angle,tension,count,
         wavelengthMin,wavelengthMax,amplitudeMin,amplitudeMax,horizontalRatio,verticalRatio,mode,wrap,scale,seed)
@@ -108,6 +112,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         GLITCH_KIND->RasterImageFilter.Effect.Glitch(GlitchParameters(p.glitchShift,p.glitchBand,p.glitchDensity,p.glitchSplit,p.seed))
         in FIRST_PIXEL_KIND..LAST_PIXEL_KIND->RasterImageFilter.Effect.PixelArt(app.inkloom.pixel.PixelFilters.Kind.entries[p.kind-FIRST_PIXEL_KIND],
             p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20),p.angle)
+        REMOVE_DUST_KIND->RasterImageFilter.Effect.RemoveDust(p.dustSize.roundToInt(),specks=p.mode!=1,holes=p.mode!=0)
         else->RasterImageFilter.Effect.Distort(DISTORT_KINDS[p.kind-FIRST_DISTORT_KIND],p.distortParameters())
     }}
     companion object {
@@ -135,7 +140,9 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         /** Whole-pixel filters for pixel art, in [app.inkloom.pixel.PixelFilters.Kind] order. */
         val FIRST_PIXEL_KIND=GLITCH_KIND+1
         val LAST_PIXEL_KIND=FIRST_PIXEL_KIND+app.inkloom.pixel.PixelFilters.Kind.entries.lastIndex
-        val LAST_KIND=LAST_PIXEL_KIND
+        /** CSP Correct line > Remove dust, listed under Line art. */
+        val REMOVE_DUST_KIND=LAST_PIXEL_KIND+1
+        val LAST_KIND=REMOVE_DUST_KIND
     }
 }
 /**

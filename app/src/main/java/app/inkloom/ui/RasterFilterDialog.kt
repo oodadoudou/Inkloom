@@ -50,7 +50,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
         Column(Modifier.verticalScroll(rememberScrollState())) {
             StudioDropdownField(names[state.kind],kinds,{kinds=it},label=tr("Filter","滤镜")){
                 RasterFilterKindMenuItems(::tr,pixelArt){i->
-                    state=state.copy(kind=i,strength=when(i){2,3,4->1f;5->8f;else->2f},distortion=if(i==28)kotlin.math.abs(state.distortion) else state.distortion,
+                    state=state.copy(kind=i,mode=if(i==RasterFilterPreset.REMOVE_DUST_KIND)0 else state.mode,strength=when(i){2,3,4->1f;5->8f;else->2f},distortion=if(i==28)kotlin.math.abs(state.distortion) else state.distortion,
                         angle=when(i){RasterFilterPreset.INFLATE_KIND->135f;RasterFilterPreset.DROP_SHADOW_KIND->-45f;else->state.angle});kinds=false}
             }
             StudioDropdownField(presets.firstOrNull{it.id==state.id}?.let{(if(it.favorite) "★ " else "")+it.name} ?: tr("None","无"),presetMenu,{presetMenu=it},
@@ -61,7 +61,8 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
             }
             HorizontalDivider(Modifier.padding(vertical=6.dp),color=MaterialTheme.colorScheme.outline)
             RasterFilterBasicControls(state,{state=it},::tr) { colorPickerOpen=true }
-            if (state.kind == RasterFilterPreset.MATCH_COLOR_KIND) {
+            if (state.kind == RasterFilterPreset.REMOVE_DUST_KIND) RasterDustControls(state,{state=it},::tr)
+            else if (state.kind == RasterFilterPreset.MATCH_COLOR_KIND) {
                 StudioDropdownField(referenceLayers.firstOrNull{it.first==referenceId}?.second ?: tr("No other layer","没有其他图层"),referenceMenu,{referenceMenu=it},label=tr("Reference","参考图层")){
                     referenceLayers.forEach{(id,name)->StudioMenuItem(text={Text(name)},onClick={referenceId=id;referenceMenu=false})}
                 }

@@ -95,6 +95,8 @@ import app.inkloom.engine.v5.storage.RasterLayerCommit
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.selection.CanonicalLassoContour
 import app.inkloom.engine.v5.selection.LassoSession
+import app.inkloom.engine.v5.selection.PolylineSelection
+import app.inkloom.engine.v5.selection.ShrinkSelection
 import app.inkloom.engine.v5.selection.SelectionMaskRasterizer
 import app.inkloom.engine.v5.diagnostics.EraserLifecycleTrace
 import app.inkloom.engine.v5.selection.DocumentSelectionState
@@ -327,6 +329,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val lassoPoints = mutableListOf<StrokePoint>()
     private var v5LassoSession: LassoSession? = null
     private var lassoLastContactWasStylus: Boolean? = null
+    private var polylineSelection = PolylineSelection()
     private var shapeStart: ShapePoint? = null
     private var shapeEnd: ShapePoint? = null
     private val shapeFreeformPoints = mutableListOf<ShapePoint>()
@@ -1147,6 +1150,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val figureDraftPainter = FigureDraftPainter()
     private var figurePaint: V5PaintConfiguration? = null
     var selectionShape: SelectionShape = SelectionShape.FREEFORM
+        set(value) { if (field != value) polylineSelection = PolylineSelection(); field = value }
     var selectionBrushSize: Float = 42f
         set(value) { field = value.coerceIn(4f, 300f); invalidate() }
     var selectionThreshold: Float = .25f
@@ -3165,7 +3169,7 @@ class InkCanvasView(context: Context) : View(context) {
                         if (v5LassoSession == null) v5LassoSession = LassoSession(pageModelWidth.coerceAtLeast(1f), pageModelHeight.coerceAtLeast(1f))
                         v5LassoSession?.beginContact()
                         lassoLastContactWasStylus = isStylus
-                    } else clearLassoInput()
+                    } else if (selectionShape != SelectionShape.POLYLINE) clearLassoInput()
                     appendSelectionPoint(normalizedX, normalizedY)
                     invalidate(); return true
                 }
@@ -3296,7 +3300,7 @@ class InkCanvasView(context: Context) : View(context) {
                         updateAutomaticSelection(event.getX(pointerIndex))
                         return true
                     }
-                    if (selectionShape == SelectionShape.FREEFORM || selectionShape == SelectionShape.BRUSH) {
+                    if (selectionShape.tracesPath) {
                         for (i in 0 until event.historySize) historicalCanvasPoint(event, pointerIndex, i).let { point ->
                             appendSelectionPoint(point.first / width.coerceAtLeast(1), point.second / height.coerceAtLeast(1))
                         }
@@ -3379,7 +3383,8 @@ class InkCanvasView(context: Context) : View(context) {
                     if (selectionShape == SelectionShape.FREEFORM && v5LassoSession != null) {
                         v5LassoSession?.cancelContact()
                         v5LassoSession?.let { syncLassoPreview(it.preview()) }
-                    } else clearLassoInput()
+                    } else if (selectionShape == SelectionShape.POLYLINE) polylineSelection = polylineSelection.withoutHover()
+                    else clearLassoInput()
                 } else if (vectorCorrection != null) {
                     finishVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))
                 } else if (finishV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) {
@@ -3424,11 +3429,14 @@ class InkCanvasView(context: Context) : View(context) {
                         appendSelectionPoint(normalizedX, normalizedY)
                         v5LassoSession?.endContact()
                         if (isSelectionOriginHit(normalizedX, normalizedY)) commitSelectionContour()
+                    } else if (selectionShape == SelectionShape.POLYLINE) {
+                        tapPolyline(normalizedX, normalizedY, event.eventTime)
                     } else {
                         appendSelectionPoint(normalizedX, normalizedY)
-                        selectWithLasso(selectionPolygon())
+                        if (selectionShape == SelectionShape.SHRINK) selectShrunkToContent(lassoPoints.toList())
+                        else selectWithLasso(selectionPolygon())
                     }
-                    if (selectionShape != SelectionShape.FREEFORM) clearLassoInput()
+                    if (selectionShape != SelectionShape.FREEFORM && selectionShape != SelectionShape.POLYLINE) clearLassoInput()
                 } else if (activeTool == EditorTool.SHAPE && pixelArt) {
                     if (shapeKind == ShapeKind.FREEFORM) appendShapePoint(normalizedX, normalizedY)
                     stampPixelShape()
@@ -3913,7 +3921,8 @@ class InkCanvasView(context: Context) : View(context) {
         if (selectionShape == SelectionShape.FREEFORM && v5LassoSession != null) {
             v5LassoSession?.cancelContact()
             v5LassoSession?.let { syncLassoPreview(it.preview()) }
-        } else clearLassoInput()
+        } else if (selectionShape == SelectionShape.POLYLINE) polylineSelection = polylineSelection.withoutHover()
+        else clearLassoInput()
 
         activeTool = null
         activeInputWasStylus = false
@@ -4734,6 +4743,12 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun commitSelectionContour(): Boolean {
+        if (polylineSelection.corners.isNotEmpty()) {
+            val corners = polylineSelection.corners
+            clearLassoInput()
+            if (corners.size >= 3) selectWithLasso(corners) else invalidate()
+            return corners.size >= 3
+        }
         val session = v5LassoSession ?: return false
         val contour = session.finish()
         clearLassoInput()
@@ -4743,6 +4758,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun clearLassoInput() {
+        polylineSelection = PolylineSelection()
         v5LassoSession?.cancel()
         v5LassoSession = null
         lassoLastContactWasStylus = null
@@ -4750,8 +4766,13 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun appendSelectionPoint(x: Float, y: Float) {
-        if (selectionShape == SelectionShape.FREEFORM || selectionShape == SelectionShape.BRUSH) {
+        if (selectionShape.tracesPath) {
             appendLassoPoint(x, y)
+            return
+        }
+        if (selectionShape == SelectionShape.POLYLINE) {
+            val snapped = snapCanvasPoint(x, y)
+            polylineSelection = polylineSelection.hovering(StrokePoint(snapped.x.coerceIn(0f, 1f), snapped.y.coerceIn(0f, 1f)))
             return
         }
         val point = StrokePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
@@ -4768,6 +4789,51 @@ class InkCanvasView(context: Context) : View(context) {
         SelectionShape.RECTANGLE -> if (lassoPoints.size >= 2) LassoGeometry.rectangle(lassoPoints.first(), lassoPoints.last()) else emptyList()
         SelectionShape.ELLIPSE -> if (lassoPoints.size >= 2) LassoGeometry.ellipse(lassoPoints.first(), lassoPoints.last()) else emptyList()
         SelectionShape.BRUSH -> LassoGeometry.brushCorridor(lassoPoints, selectionBrushSize, pageModelWidth, pageModelHeight)
+        SelectionShape.SHRINK -> lassoPoints
+        SelectionShape.POLYLINE -> polylineSelection.preview
+    }
+
+    /** A polyline tap places a corner where the pen lifted, or closes the shape into a selection. */
+    private fun tapPolyline(x: Float, y: Float, atMs: Long) {
+        appendSelectionPoint(x, y)
+        val point = polylineSelection.hover ?: return
+        val slop = 12f * resources.displayMetrics.density
+        val tap = polylineSelection.tap(point, atMs) { a, b ->
+            hypot((a.x - b.x) * width * viewportScale, (a.y - b.y) * height * viewportScale) <= slop
+        }
+        polylineSelection = tap.next
+        tap.closed?.let(::selectWithLasso)
+        invalidate()
+    }
+
+    /** Shrink selection: the lasso closes onto the drawn content of the reference inside it. */
+    private fun selectShrunkToContent(polygon: List<StrokePoint>) {
+        if (polygon.size < 3) return
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
+        val xs = FloatArray(polygon.size) { polygon[it].x * size.width }
+        val ys = FloatArray(polygon.size) { polygon[it].y * size.height }
+        // Empty pixels around the lasso let open space reach past it.
+        val left = (kotlin.math.floor(xs.min()).toInt() - 2).coerceIn(0, size.width - 1)
+        val top = (kotlin.math.floor(ys.min()).toInt() - 2).coerceIn(0, size.height - 1)
+        val right = (kotlin.math.ceil(xs.max()).toInt() + 2).coerceIn(left + 1, size.width)
+        val bottom = (kotlin.math.ceil(ys.max()).toInt() + 2).coerceIn(top + 1, size.height)
+        val cropWidth = right - left; val cropHeight = bottom - top
+        val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
+        val reference = renderDocumentPageBitmap(size.width, size.height, includePaper = scanned)
+        val pixels = IntArray(cropWidth * cropHeight)
+        try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
+        for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
+        val gap = (WandColorMatch.closeGapPixels(selectionCloseGapLevel) * size.width / pageModelWidth.coerceAtLeast(1f)).toInt()
+            .coerceIn(0, EncloseFill.MAX_PIXELS)
+        val coverage = ShrinkSelection.compute(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
+            if (scanned) EncloseFill.LineRule.INK else EncloseFill.LineRule.ALPHA, gap)
+        if (coverage.none { it.toInt() != 0 }) { invalidate(); return }
+        val mask = Bitmap.createBitmap(IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT },
+            cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val exact = try {
+            SparseAlphaMask.fromFloodFill(mask, left, top, size.width, size.height, pageModelWidth, pageModelHeight)
+        } finally { mask.recycle() }
+        if (exact != null) selectWithLasso(polygon, exact)
     }
 
     private data class AutomaticSelectionDraft(

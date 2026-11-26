@@ -1386,6 +1386,7 @@ private fun EditorScreen(
     var activeLayerId by rememberSaveable(document.id, selectedPage.id) { mutableStateOf(LayerIds.INK) }
     var adjustmentDialogId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var rasterFilterDialogOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
+    var layerCompsOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var rasterFilterInitialKind by remember(document.id, selectedPage.id) { mutableIntStateOf(0) }
     var compositeFilterPreview by remember(document.id,selectedPage.id){mutableStateOf<android.graphics.Bitmap?>(null)}
     var compositeFilterBusy by remember{mutableStateOf(false)}
@@ -3990,6 +3991,7 @@ private fun EditorScreen(
                         performLayerRulerAction(view, layer, action, selectedPage.width, selectedPage.height)?.let { rulerDialog = it to layerId }
                     }
                 },
+                onLayerComps = { layerCompsOpen = true },
                 onConvertToFileObject = { layerId ->
                     fileObjectLayerId = layerId
                     fileObjectSaver.launch("${selectedPage.layers.firstOrNull { it.id == layerId }?.name ?: "Layer"}.png")
@@ -4269,6 +4271,9 @@ private fun EditorScreen(
                 },
             )
         }
+        if (layerCompsOpen) LayerCompsDialog(selectedPage,
+            onComps = { comps -> applyPlainPageEdit { it.copy(layerComps = comps) } },
+            onApply = appearanceEditor::applyLayerComp, onDismiss = { layerCompsOpen = false })
         if (rasterFilterDialogOpen) RasterFilterDialog(
             drawingColor=brushColor, presets=settings.rasterFilterPresets,onPresets={onSettingsChange(settings.copy(rasterFilterPresets=it))},
             pixelArt=selectedPage.pixelArt,

@@ -140,6 +140,8 @@ private fun selectionShapeLabel(shape: SelectionShape, settings: AppSettings): S
     SelectionShape.BRUSH -> settings.language.text("Selection brush", "选区画笔")
     SelectionShape.SMART_BORDER -> settings.language.text("Smart border", "智能边框")
     SelectionShape.MAGIC_WAND -> settings.language.text("Magic wand", "魔棒")
+    SelectionShape.POLYLINE -> settings.language.text("Polyline", "折线")
+    SelectionShape.SHRINK -> settings.language.text("Shrink selection", "收缩选区")
 }
 
 private fun fillSubtoolLabel(subtool: FillSubTool, settings: AppSettings): String = when (subtool) {

@@ -91,6 +91,8 @@ data class InkPage(
     val soloLayerId: String? = null,
     val handwritingIndexFingerprint: String = "",
     val imageOcrFingerprint: String = "",
+    /** Saved looks of the layers, switched between like CSP's layer comps. */
+    val layerComps: List<LayerComp> = emptyList(),
 )
 
 @Serializable

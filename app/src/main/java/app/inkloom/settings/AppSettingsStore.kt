@@ -226,7 +226,16 @@ enum class StylusButtonAction {
 }
 
 enum class ToolbarDock { FREE, TOP, BOTTOM, LEFT, RIGHT }
-enum class SelectionShape { FREEFORM, RECTANGLE, ELLIPSE, BRUSH, SMART_BORDER, MAGIC_WAND }
+enum class SelectionShape {
+    FREEFORM, RECTANGLE, ELLIPSE, BRUSH, SMART_BORDER, MAGIC_WAND,
+    /** Corners placed by taps, joined by straight edges. */
+    POLYLINE,
+    /** A loose lasso that closes onto the drawn content inside it. */
+    SHRINK;
+
+    /** Dragging traces a path, rather than spanning two corners or picking a point. */
+    val tracesPath: Boolean get() = this == FREEFORM || this == BRUSH || this == SHRINK
+}
 enum class SelectionMode { REPLACE, ADD, SUBTRACT, INTERSECT }
 enum class SelectionFilter { ALL, ACTIVE_LAYER, CURRENT_BRUSH, CURRENT_COLOR }
 enum class ReferenceTarget { ALL_VISIBLE, ACTIVE_LAYER, REFERENCE_LAYERS }

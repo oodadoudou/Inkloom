@@ -80,6 +80,11 @@ internal object RasterImageFilter {
         data class Glitch(val parameters: GlitchParameters) : Effect { override val sigma = 1f }
         /** A whole-pixel filter for pixel art: [colorArgb] for the outline, [size] for the mosaic. */
         data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2, val angle: Float = 0f) : Effect { override val sigma = 1f }
+        /** CSP Correct line > Remove dust: [specks] of ink and [holes] of paper no bigger than [size] px across. */
+        data class RemoveDust(val size: Int, val specks: Boolean = true, val holes: Boolean = false) : Effect {
+            override val sigma = 1f
+            init { require(size in 1..RasterDustFilter.MAX_SIZE) { "Dust size must be between 1 and ${RasterDustFilter.MAX_SIZE} pixels" } }
+        }
     }
 
     fun apply(
@@ -89,6 +94,7 @@ internal object RasterImageFilter {
         cancelled: () -> Boolean = { false },
     ): PixelTileSurface {
         if (effect is Effect.PixelArt) return RasterPixelArtFilter.apply(source, effect, selection)
+        if (effect is Effect.RemoveDust) return RasterDustFilter.apply(source, effect, selection, cancelled)
         if (effect is Effect.ConvertToDrawingColor || effect == Effect.BrightnessToOpacity)
             return RasterColorConversion.apply(source, effect, selection, cancelled)
         if (effect is Effect.Tonal) return RasterTonalCorrection.apply(source, effect.adjustment, selection)

@@ -215,7 +215,8 @@ internal fun SelectionStudioPanel(
             }
             // The current tool's options, where they are used (Photoshop's options bar, CSP's tool property).
             // Lasso, rectangle and ellipse have none, so the row is left out.
-            val hasOptions = shape == SelectionShape.MAGIC_WAND || shape == SelectionShape.SMART_BORDER || shape == SelectionShape.BRUSH
+            val hasOptions = shape == SelectionShape.MAGIC_WAND || shape == SelectionShape.SMART_BORDER || shape == SelectionShape.BRUSH ||
+                shape == SelectionShape.SHRINK
             if (hasOptions) Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 when (shape) {
                     SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER -> {
@@ -224,18 +225,13 @@ internal fun SelectionStudioPanel(
                         Text("${(threshold * 100).roundToInt()}%", Modifier.widthIn(min = 34.dp), fontSize = 11.sp)
                         if (shape == SelectionShape.MAGIC_WAND && bridge != null) {
                             SelectionToggle(tr("Contiguous", "连续"), bridge.selectionContiguous) { bridge.setSelectionContiguous(it) }
-                            val gap = bridge.selectionCloseGapLevel
-                            SelectionToggle(tr("Gap", "闭合") + " · " + when (gap) { 0 -> tr("Off", "关"); 1 -> tr("S", "小"); 2 -> tr("M", "中"); else -> tr("L", "大") },
-                                gap > 0) { bridge.cycleSelectionCloseGap() }
+                            SelectionGapToggle(bridge)
                         }
-                        Text(tr("Sample", "参照"), Modifier.padding(start = 6.dp, end = 2.dp), fontSize = 11.sp, color = MutedInk)
-                        ReferenceTarget.entries.forEach { target ->
-                            SelectionToggle(when (target) {
-                                ReferenceTarget.ACTIVE_LAYER -> tr("Layer", "当前图层")
-                                ReferenceTarget.ALL_VISIBLE -> tr("All", "全部")
-                                ReferenceTarget.REFERENCE_LAYERS -> tr("Reference", "参考图层")
-                            }, referenceTarget == target) { onReferenceTarget(target) }
-                        }
+                        SelectionReferenceToggles(referenceTarget, onReferenceTarget)
+                    }
+                    SelectionShape.SHRINK -> {
+                        if (bridge != null) SelectionGapToggle(bridge)
+                        SelectionReferenceToggles(referenceTarget, onReferenceTarget)
                     }
                     SelectionShape.BRUSH -> {
                         Text(tr("Size", "大小"), fontSize = 11.sp, color = MutedInk)
@@ -293,9 +289,30 @@ internal fun SelectionStudioPanel(
     }
 }
 
+/** CSP's Close gap: off, small, medium or large. */
+@Composable
+private fun SelectionGapToggle(bridge: EditorBridge) {
+    val gap = bridge.selectionCloseGapLevel
+    SelectionToggle(tr("Gap", "闭合") + " · " + when (gap) { 0 -> tr("Off", "关"); 1 -> tr("S", "小"); 2 -> tr("M", "中"); else -> tr("L", "大") },
+        gap > 0) { bridge.cycleSelectionCloseGap() }
+}
+
+/** Which layers an automatic selection reads. */
+@Composable
+private fun SelectionReferenceToggles(referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit) {
+    Text(tr("Sample", "参照"), Modifier.padding(start = 6.dp, end = 2.dp), fontSize = 11.sp, color = MutedInk)
+    ReferenceTarget.entries.forEach { target ->
+        SelectionToggle(when (target) {
+            ReferenceTarget.ACTIVE_LAYER -> tr("Layer", "当前图层")
+            ReferenceTarget.ALL_VISIBLE -> tr("All", "全部")
+            ReferenceTarget.REFERENCE_LAYERS -> tr("Reference", "参考图层")
+        }, referenceTarget == target) { onReferenceTarget(target) }
+    }
+}
+
 /** The selection tools, in the order Clip Studio Paint and Photoshop show them. */
-private val SelectionTools = listOf(SelectionShape.MAGIC_WAND, SelectionShape.FREEFORM, SelectionShape.RECTANGLE,
-    SelectionShape.ELLIPSE, SelectionShape.BRUSH, SelectionShape.SMART_BORDER)
+private val SelectionTools = listOf(SelectionShape.MAGIC_WAND, SelectionShape.FREEFORM, SelectionShape.POLYLINE, SelectionShape.RECTANGLE,
+    SelectionShape.ELLIPSE, SelectionShape.BRUSH, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)
 
 private fun SelectionShape.icon(): ImageVector = when (this) {
     SelectionShape.MAGIC_WAND -> InkloomIcons.MagicWand
@@ -304,6 +321,8 @@ private fun SelectionShape.icon(): ImageVector = when (this) {
     SelectionShape.ELLIPSE -> InkloomIcons.Circle
     SelectionShape.BRUSH -> InkloomIcons.Brush
     SelectionShape.SMART_BORDER -> InkloomIcons.SelectArea
+    SelectionShape.POLYLINE -> InkloomIcons.PolylineSelect
+    SelectionShape.SHRINK -> InkloomIcons.ShrinkSelect
 }
 
 /** Named as a selection tool, so the bar's magic wand differs from the rail's. */
@@ -315,6 +334,8 @@ private fun selectionToolDescription(shape: SelectionShape): String = when (shap
     SelectionShape.ELLIPSE -> tr("Ellipse selection", "椭圆选区")
     SelectionShape.BRUSH -> tr("Selection pen", "选区笔")
     SelectionShape.SMART_BORDER -> tr("Smart border selection", "智能边界选区")
+    SelectionShape.POLYLINE -> tr("Polyline selection", "折线选区")
+    SelectionShape.SHRINK -> tr("Shrink selection", "收缩选区")
 }
 
 @Composable

@@ -127,6 +127,15 @@ internal class LayerAppearanceEditor(
         rejectedGesture = false
     }
 
+    /** Switches the page to [comp]'s look as one undoable step. */
+    fun applyLayerComp(comp: app.inkloom.document.LayerComp) {
+        if (closed || finishing || preview != null) { rejected(); return }
+        val edit = app.inkloom.document.LayerCompApplyEdit.create(page(), comp) ?: run { rejected(); return }
+        if (edit.isNoOp) return
+        if (begin(edit.layerId, allowBackground = true, allowLocked = true) { edit }) commit()
+        rejectedGesture = false
+    }
+
     fun previewAdjustment(layerId: String, value: LayerAdjustment) {
         if (closed || finishing) return
         if (preview == null) {

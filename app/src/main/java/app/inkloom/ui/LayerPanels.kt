@@ -209,6 +209,7 @@ internal fun LayerPanel(
     onRasterize: (String) -> Unit = {},
     onConvertLayer: (String) -> Unit = {},
     onConvertToFileObject: (String) -> Unit = {},
+    onLayerComps: () -> Unit = {},
     onRename: (String, String) -> Unit,
     onVisibility: (String) -> Unit,
     onSolo: (String) -> Unit,
@@ -271,6 +272,7 @@ internal fun LayerPanel(
             onRasterize = onRasterize,
             onConvertLayer = onConvertLayer,
             onConvertToFileObject = onConvertToFileObject,
+            onLayerComps = onLayerComps,
             onRename = onRename,
             onVisibility = onVisibility,
             onSolo = onSolo,
@@ -349,6 +351,7 @@ private fun PaintingLayerPanel(
     onRasterize: (String) -> Unit = {},
     onConvertLayer: (String) -> Unit = {},
     onConvertToFileObject: (String) -> Unit = {},
+    onLayerComps: () -> Unit = {},
     onRename: (String, String) -> Unit,
     onVisibility: (String) -> Unit,
     onSolo: (String) -> Unit,
@@ -488,6 +491,8 @@ private fun PaintingLayerPanel(
                         StudioMenuItem(text = { Text(tr("Merge visible layers", "合并可见图层")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE) })
                         StudioMenuItem(text = { Text(tr("Merge visible to new layer", "合并可见图层副本")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE_COPY) })
                         StudioMenuItem(text = { Text(tr("Flatten image", "平面化图像")) }, onClick = { request(RasterLayerMergeOperation.FLATTEN) })
+                        HorizontalDivider()
+                        StudioMenuItem(text = { Text(tr("Layer comps…", "图层复合…")) }, onClick = { mergeMenuOpen = false; onLayerComps() })
                     }
                 }
             }

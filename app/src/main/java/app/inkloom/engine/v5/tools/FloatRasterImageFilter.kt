@@ -77,7 +77,7 @@ internal object FloatRasterImageFilter {
                         is RasterImageFilter.Effect.Artistic, is RasterImageFilter.Effect.PencilDrawing, is RasterImageFilter.Effect.Film,
                         is RasterImageFilter.Effect.ConvertLayer, is RasterImageFilter.Effect.MatchColor, is RasterImageFilter.Effect.Glow,
                         is RasterImageFilter.Effect.Inflate, is RasterImageFilter.Effect.DropShadow, is RasterImageFilter.Effect.Glitch,
-                        is RasterImageFilter.Effect.PixelArt ->
+                        is RasterImageFilter.Effect.PixelArt, is RasterImageFilter.Effect.RemoveDust ->
                             error("Fixed blurs, noise and distortions use their own pipeline")
                         is RasterImageFilter.Effect.GaussianBlur,is RasterImageFilter.Effect.UnsharpMask -> {
                             val i=((y-key.row*tile)*w+x-key.column*tile)*4;val p=requireNotNull(blurred)

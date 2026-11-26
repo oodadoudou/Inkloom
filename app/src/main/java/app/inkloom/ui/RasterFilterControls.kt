@@ -30,7 +30,7 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Glow", "辉光"), tr("Inflate", "膨胀"), tr("Drop shadow", "投影"), tr("Glitch", "故障"),
     tr("Outline", "描边"), tr("Sel-out outline", "同色系描边"), tr("Remove lone pixels", "清除孤立像素"), tr("Thicken", "加粗"),
     tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"),
-    tr("Rotate (RotSprite)", "旋转（RotSprite）"))
+    tr("Rotate (RotSprite)", "旋转（RotSprite）"), tr("Remove dust", "消除尘埃"))
 
 /** CSP's Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
 internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(
@@ -39,7 +39,7 @@ internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolea
     tr("SHARPEN", "锐化类") to listOf(14, 15, 1),
     tr("NOISE & RENDER", "噪点与绘制") to listOf(10, 19, 2, 9, 11),
     tr("DISTORT", "变形类") to listOf(20, 21, 22, 5, 23, 24, 25, 26, 27, 28),
-    tr("LINE ART", "线稿") to listOf(3, 4),
+    tr("LINE ART", "线稿") to listOf(RasterFilterPreset.REMOVE_DUST_KIND, 3, 4),
     tr("EFFECT", "效果") to (RasterFilterPreset.FIRST_EFFECT_KIND until RasterFilterPreset.CONVERT_LAYER_KIND).toList() +
         (RasterFilterPreset.GLOW_KIND..RasterFilterPreset.GLITCH_KIND),
     tr("TONAL CORRECTION", "色调补偿") to (RasterFilterPreset.FIRST_TONAL_KIND..RasterFilterPreset.LAST_TONAL_KIND).toList(),
@@ -223,5 +223,16 @@ internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (Ras
                 StudioButton(tr("New pattern", "重新生成"), { onState(state.copy(seed = state.seed + 1)) })
             }
         }
+    }
+}
+
+/** Remove dust: the speck size and what counts as dust. */
+@Composable
+internal fun RasterDustControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
+    Column {
+        StudioSliderRow(tr("Size", "大小"), state.dustSize, 1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),
+            { onState(state.copy(dustSize = it.roundToInt().toFloat())) }, unit = "px", decimals = 0)
+        StudioSegmented(listOf(tr("Specks", "杂点"), tr("Holes", "空洞"), tr("Both", "两者")), state.mode.coerceIn(0, 2),
+            { onState(state.copy(mode = it)) }, label = tr("Remove", "去除"))
     }
 }
