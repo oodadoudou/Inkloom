@@ -430,7 +430,7 @@ class BrushBatchManagementTest {
         val store = BrushMetadataStore(composeRule.activity)
         composeRule.waitUntil(5_000) { store.load().single { it.id == "batch-a" }.groupName == "Target" }
         assertEquals(1, store.load().count { it.name == "Batch A" })
-        composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brush parameters").assertDoesNotExist()
     }
 
     @Test fun wholeRowLongPressDragMovesToAnotherGroup() {
@@ -448,20 +448,20 @@ class BrushBatchManagementTest {
         val store = BrushMetadataStore(composeRule.activity)
         composeRule.waitUntil(5_000) { store.load().single { it.id == "batch-a" }.groupName == "Target" }
         assertTrue(store.load().none { it.name == "Batch A copy" })
-        composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brush parameters").assertDoesNotExist()
     }
 
     @Test fun stationaryLongPressOffersTheBrushActionsAndSelectedTapStaysInTheList() {
         openBrushes()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performTouchInput { longClick() }
-        composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brush parameters").assertDoesNotExist()
         listOf("Pin", "Move to group", "Export", "Delete").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
         composeRule.onNodeWithText("Pin").performClick()
         val context = ApplicationProvider.getApplicationContext<Context>()
         composeRule.waitUntil(5_000) { "batch-a" in app.inkloom.settings.BrushUsageStore(context).load().categoryPins["Source"].orEmpty() }
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performClick()
-        composeRule.onNodeWithText("Brush Studio").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Brush parameters").assertDoesNotExist()
         composeRule.onNodeWithText("Drawing pad").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Brush preset Batch A").performTouchInput { longClick() }
         composeRule.onNodeWithText("Move to group").performClick()

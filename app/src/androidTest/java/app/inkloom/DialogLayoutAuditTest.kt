@@ -253,13 +253,19 @@ class DialogLayoutAuditTest {
             BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {})
         } } }
         compose.waitForIdle()
+        compose.onNodeWithText("笔刷工作室").assertDoesNotExist()
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNodeWithText("笔刷工作室").assertIsDisplayed().performSemanticsAction(
+        compose.onNodeWithText(preset.identity.name).assertIsDisplayed().performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
-        assertTrue("Brush Studio title fits one line: " + results.map { "${it.size} lines=${it.lineCount} widthOverflow=${it.didOverflowWidth}" },
-            results.isNotEmpty() && results.single().lineCount == 1 && results.single().getLineRight(0) <= results.single().size.width + 1f)
-        listOf("操作", "取消", "完成").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        open("操作"); open("另存为")
+        assertTrue("The brush name keeps to one line: " + results.map { "${it.size} lines=${it.lineCount}" },
+            results.isNotEmpty() && results.single().lineCount == 1)
+        val screenWidth = compose.activity.resources.displayMetrics.widthPixels
+        listOf("重置", "复制", "更多", "取消", "完成").forEach { action ->
+            val bounds = compose.onNodeWithContentDescription(action).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+            assertTrue("$action fits the phone-width header: $bounds", bounds.right <= screenWidth + 1f)
+        }
+        compose.onNodeWithContentDescription("更多").performClick(); compose.waitForIdle()
+        open("另存为")
         check("笔刷另存为", "保存", "取消", focus = "笔刷名称")
     }
 
@@ -268,13 +274,14 @@ class DialogLayoutAuditTest {
         val owned = app.inkloom.brushpresetv5.OwnedBrushPreset(preset,
             app.inkloom.brushpresetv5.PresetOwnership.Factory(preset.identity.id))
         compose.runOnUiThread { compose.activity.setContent { MaterialTheme {
-            BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {})
+            BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {},
+                canvasSize = BrushStudioSize(12f, pixels = false) {})
         } } }
         compose.waitForIdle()
         compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷参数"))
             .performScrollToNode(androidx.compose.ui.test.hasText("大小"))
         compose.onNodeWithText("大小").assertIsDisplayed()
-        compose.onNodeWithText("完成").assertIsDisplayed()
+        compose.onNodeWithContentDescription("完成").assertIsDisplayed()
         open("试画板")
         compose.onNodeWithText("试笔板").assertIsDisplayed()
         open("参数")
@@ -294,8 +301,11 @@ class DialogLayoutAuditTest {
             .performScrollToNode(androidx.compose.ui.test.hasText("压力"))
         open("压力")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷参数"))
-            .performScrollToNode(androidx.compose.ui.test.hasText("自定义"))
-        compose.onAllNodes(androidx.compose.ui.test.hasText("自定义"))[0].performScrollTo().assertIsDisplayed()
+            .performScrollToNode(androidx.compose.ui.test.hasContentDescription("硬朗"))
+        listOf("线性", "柔和", "硬朗").forEach { shape ->
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(shape))[0].performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText("自定义").assertDoesNotExist()
     }
 
     @Test fun transformNumericDialogsRemainReachableWithKeyboard() {

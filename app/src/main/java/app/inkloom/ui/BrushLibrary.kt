@@ -73,6 +73,8 @@ internal fun BrushPanel(
     savedSize: (ImportedBrush) -> Float = ImportedBrush::defaultSize,
     /** Groups as tabs over the list whatever the width, as a pop-up beside a tool shows them. */
     groupTabs: Boolean = false,
+    /** The canvas size the Brush Studio edits for a brush; null hides the Studio's size. */
+    studioSize: (ImportedBrush) -> BrushStudioSize? = { null },
 ) {
     ProcreateBrushLibrary(
         brushes = brushes, usage = usage, onUsage = onUsage, registeredGroups = registeredGroups,
@@ -82,7 +84,7 @@ internal fun BrushPanel(
         onBrushGridLayout = onBrushGridLayout, onBrushCategoryWidth = onBrushCategoryWidth, onExportBrush = onExportBrush,
         onQuickBrushCommit = onQuickBrushCommit, onUpdateBrush = onUpdateBrush, onReplaceBrushes = onReplaceBrushes,
         onReplaceGroups = onReplaceGroups, onDeleteBrush = onDeleteBrush, onReorderBrush = onReorderBrush,
-        savedSize = savedSize, groupTabs = groupTabs, modifier = modifier,
+        savedSize = savedSize, groupTabs = groupTabs, studioSize = studioSize, modifier = modifier,
     )
 }
 
@@ -114,6 +116,7 @@ private fun ProcreateBrushLibrary(
     onReorderBrush: (String, Int) -> Unit,
     savedSize: (ImportedBrush) -> Float,
     groupTabs: Boolean,
+    studioSize: (ImportedBrush) -> BrushStudioSize?,
     modifier: Modifier,
 ) {
     val systemBrushes = remember { systemBrushCatalog() }
@@ -668,6 +671,8 @@ private fun ProcreateBrushLibrary(
         BrushEditorV1Dialog(
             source = owned,
             settings = settings,
+            brush = brush,
+            canvasSize = remember(brush.id) { studioSize(brush) },
             onDismiss = { editBrush = null },
             onSaveAs = { v5 ->
                 val updated = BrushPresetV5Import.writePreset(brush, v5, BrushFormat.INKLOOM)

@@ -31,6 +31,8 @@ class BrushStudioWindowTest {
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false).putBoolean("showPageRail", false).commit()
             context.getSharedPreferences("inkloom_brush_usage", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences(app.inkloom.settings.BrushStudioCategoryStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
+            app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context).clear()
             resetNotebookTestLibrary(context)
             base.evaluate()
         }
@@ -43,9 +45,12 @@ class BrushStudioWindowTest {
         // A long press lifts a brush or offers its actions; the editor opens from the brush's settings.
         tap("笔刷预设 HB Pencil")
         tap("笔刷快捷参数"); tap("打开完整笔刷编辑器")
-        bounds("笔刷工作室"); val pad = bounds("试笔板")
+        // The header is the brush's name; the Studio opens on Properties with the canvas size.
+        bounds("HB Pencil"); val pad = bounds("试笔板")
+        assertTrue("No Studio title remains", find("笔刷工作室").isEmpty())
+        bounds("大小")
         tap("试笔板设置")
-        bounds("预览大小滑块")
+        bounds("预览大小")
         tap("预览颜色 红色")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
@@ -69,7 +74,7 @@ class BrushStudioWindowTest {
         compose.waitUntil(5_000) { drawingPad() !== livePad && drawingPad().retainedStrokeCount == 0 }
         capture("studio-properties")
         val selectedLabel = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNode(androidx.compose.ui.test.hasText("描边路径") and androidx.compose.ui.test.isSelected())
+        compose.onNode(androidx.compose.ui.test.hasText("属性") and androidx.compose.ui.test.isSelected())
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(selectedLabel) }
         assertTrue("Selected category text must contrast with its highlight", selectedLabel.isNotEmpty() &&
             androidx.core.graphics.ColorUtils.calculateContrast(selectedLabel.single().layoutInput.style.color.toArgb(),
@@ -85,7 +90,14 @@ class BrushStudioWindowTest {
         bounds("程序纸张颗粒预览")
         capture("studio-grain-source")
         tap("防抖修正")
-        val stabilization = bounds("此笔刷防抖 滑块")
+        // An eye pins a setting into Tool Settings at once, without saving the brush.
+        val pins = app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context)
+        val pencil = requireNotNull(app.inkloom.model.SystemBrushCatalog.byId("system-hb-pencil"))
+        val pencilPreset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(pencil)
+        assertFalse("motionFiltering" in pins.pinned(pencil, pencilPreset))
+        tap("运动过滤 显示在工具属性")
+        compose.waitUntil(5_000) { "motionFiltering" in pins.pinned(pencil, pencilPreset) }
+        val stabilization = bounds("此笔刷防抖")
         val adjustment = SystemClock.uptimeMillis()
         event(MotionEvent.ACTION_DOWN, stabilization.left + stabilization.width() * .15f, stabilization.exactCenterY(), adjustment)
         repeat(20) { index ->

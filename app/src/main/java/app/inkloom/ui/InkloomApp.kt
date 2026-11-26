@@ -4223,6 +4223,14 @@ private fun EditorScreen(
                     if (brush.id == activeBrush?.id) brushSize
                     else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
                 },
+                studioSize = { brush ->
+                    val brushTool = BrushRoleClassifier.editorTool(brush)
+                    val active = brush.id == activeBrush?.id
+                    BrushStudioSize(if (active) brushSize else savedBrushSize(brush, brush.defaultSize, brushTool), pixelSizes) { value ->
+                        if (brush.id == activeBrush?.id) changeCurrentBrushSize(value)
+                        else brushMasterSettingsStore.saveSize(brushTool, brushMasterKey(brush, brushTool), value)
+                    }
+                },
             )
                     }
                     EditorPanel.SUBTOOLS -> WorkspaceSubtoolsPanel(

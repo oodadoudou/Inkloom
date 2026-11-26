@@ -482,8 +482,8 @@ class BrushMasterSettingsWindowTest {
         compose.onNodeWithContentDescription("Brush preset HB Pencil").performClick()
         tap("Quick brush properties"); tap("Open full brush editor")
         compose.onNodeWithText("Stabilization").performClick()
-        compose.onNodeWithContentDescription("Motion filtering slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
-        compose.onNodeWithContentDescription("Expression slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }
+        compose.onNodeWithContentDescription("Motion filtering").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
+        compose.onNodeWithContentDescription("Expression").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }
         compose.onNodeWithText("Sources").performClick()
         // The source tile, not the "Shape" category in the side list: tiles carry a selected state.
         compose.onAllNodesWithContentDescription("Shape").filter(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
@@ -491,7 +491,7 @@ class BrushMasterSettingsWindowTest {
         compose.onNodeWithContentDescription("Import image").fetchSemanticsNode()
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Done").performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         val saved=savedBrushes().single { it.name.contains("HB Pencil") }
