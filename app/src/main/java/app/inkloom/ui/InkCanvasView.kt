@@ -3369,6 +3369,10 @@ class InkCanvasView(context: Context) : View(context) {
                         selectWithLasso(selectionPolygon())
                     }
                     if (selectionShape != SelectionShape.FREEFORM) clearLassoInput()
+                } else if (activeTool == EditorTool.SHAPE && pixelArt) {
+                    if (shapeKind == ShapeKind.FREEFORM) appendShapePoint(normalizedX, normalizedY)
+                    stampPixelShape()
+                    shapeStart = null; shapeEnd = null; shapeFreeformPoints.clear(); shapeFreeformLastMoveAt = 0L
                 } else if (activeTool == EditorTool.SHAPE) {
                     var quickShape = false
                     val shape = if (shapeKind == ShapeKind.FREEFORM) {
@@ -8048,6 +8052,75 @@ class InkCanvasView(context: Context) : View(context) {
             commit().close()
         }
         return hard.snapshot()
+    }
+
+    /**
+     * Paints what [draw] draws (on a transparent canvas the size of the active layer, with a paint that
+     * never anti-aliases) into the layer in the ink colour, as one undoable fill. Pixel-art shapes and text.
+     */
+    private fun stampHardPixels(draw: (Canvas, Paint, Int, Int) -> Unit): Boolean {
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
+        val w = surface.logicalWidth; val h = surface.logicalHeight
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        try {
+            val paint = Paint().apply { isAntiAlias = false; isFilterBitmap = false; isDither = false; color = Color.WHITE }
+            draw(Canvas(bitmap), paint, w, h)
+            val pixels = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            if (pixels.none { it ushr 24 >= 128 }) return false
+            val mask = app.inkloom.engine.v5.surface.MaskTileSurface(w, h)
+            mask.beginWrite("pixel stamp").run {
+                pixels.forEachIndexed { i, p -> if (p ushr 24 >= 128) setAlpha(i % w, i / w, 255) }
+                commit().close()
+            }
+            return paintFillIntoActiveRaster(mask.snapshot(), inkColor.toUInt().toLong(), 1f, 0)
+        } finally { bitmap.recycle() }
+    }
+
+    /** The shape just dragged out, as whole pixels in the brush's pixel width. */
+    private fun stampPixelShape() {
+        val stroke = app.inkloom.pixel.PixelBrushes.size(gestureBrushSize).toFloat()
+        val points = shapeFreeformPoints.toList()
+        val start = shapeStart; val end = shapeEnd
+        stampHardPixels { canvas, paint, w, h ->
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = stroke
+            if (shapeKind == ShapeKind.FREEFORM) {
+                if (points.size < 2) return@stampHardPixels
+                canvas.drawPath(Path().apply {
+                    moveTo(points.first().x * w, points.first().y * h)
+                    points.drop(1).forEach { lineTo(it.x * w, it.y * h) }
+                }, paint)
+                return@stampHardPixels
+            }
+            if (start == null || end == null) return@stampHardPixels
+            // Corners on pixel centres so outlines stay one even width.
+            val left = (minOf(start.x, end.x) * w).toInt() + .5f; val right = (maxOf(start.x, end.x) * w).toInt() + .5f
+            val top = (minOf(start.y, end.y) * h).toInt() + .5f; val bottom = (maxOf(start.y, end.y) * h).toInt() + .5f
+            val midX = (left + right) / 2f; val midY = (top + bottom) / 2f
+            when (shapeKind) {
+                ShapeKind.RECTANGLE -> canvas.drawRect(left, top, right, bottom, paint)
+                ShapeKind.ELLIPSE -> canvas.drawOval(left, top, right, bottom, paint)
+                ShapeKind.TRIANGLE -> canvas.drawPath(Path().apply { moveTo(midX, top); lineTo(right, bottom); lineTo(left, bottom); close() }, paint)
+                ShapeKind.DIAMOND -> canvas.drawPath(Path().apply { moveTo(midX, top); lineTo(right, midY); lineTo(midX, bottom); lineTo(left, midY); close() }, paint)
+                ShapeKind.LINE -> canvas.drawLine(start.x * w, start.y * h, end.x * w, end.y * h, paint)
+                ShapeKind.ARROW -> {
+                    val x0 = start.x * w; val y0 = start.y * h; val x1 = end.x * w; val y1 = end.y * h
+                    canvas.drawLine(x0, y0, x1, y1, paint)
+                    val angle = kotlin.math.atan2(y1 - y0, x1 - x0); val head = maxOf(3f, stroke * 3f)
+                    for (turn in listOf(2.6f, -2.6f)) canvas.drawLine(x1, y1, x1 + kotlin.math.cos(angle + turn) * head, y1 + kotlin.math.sin(angle + turn) * head, paint)
+                }
+                ShapeKind.FREEFORM -> Unit
+            }
+        }
+    }
+
+    /** [text] as hard pixels in the ink colour, top left near (18 %, 20 %) of the picture, a line per line. */
+    fun stampPixelText(text: String): Boolean = stampHardPixels { canvas, paint, w, h ->
+        paint.style = Paint.Style.FILL
+        paint.isSubpixelText = false; paint.isLinearText = false
+        paint.typeface = android.graphics.Typeface.MONOSPACE
+        paint.textSize = (h / 8f).coerceIn(6f, 48f)
+        var y = h * .2f + paint.textSize
+        text.lines().forEach { line -> canvas.drawText(line, w * .18f, y, paint); y += paint.textSize * 1.15f }
     }
 
     fun paintFillIntoActiveRaster(mask: MaskTileSurfaceSnapshot, colorArgb: Long, opacity: Float, edgeUnderpaintPixels: Int): Boolean {

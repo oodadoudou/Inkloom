@@ -4041,7 +4041,14 @@ private fun EditorScreen(
             onDismissRequest = { overlays.textInsertOpen = false },
             title = { Text(tr("Insert text", "插入文本")) },
             text = { StudioOutlinedTextField(insertText, { insertText = it }, minLines = 3, label = { Text(tr("Text", "文本")) }) },
-            confirmButton = { Button(onClick = { if (insertText.isNotBlank()) onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Text(x = .18f, y = .2f, text = insertText.trim()), selectedPage.crop)); overlays.textInsertOpen = false; tool = EditorTool.SELECT }) { Text(tr("Insert", "插入")) } },
+            confirmButton = { Button(onClick = {
+                // Pixel art gets its text as hard pixels on the layer; other pages a text object.
+                if (insertText.isNotBlank()) {
+                    if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
+                    else onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Text(x = .18f, y = .2f, text = insertText.trim()), selectedPage.crop))
+                }
+                overlays.textInsertOpen = false; tool = EditorTool.SELECT
+            }) { Text(tr("Insert", "插入")) } },
             dismissButton = { TextButton(onClick = { overlays.textInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
         )
         if (overlays.stickyInsertOpen) StudioDialog(

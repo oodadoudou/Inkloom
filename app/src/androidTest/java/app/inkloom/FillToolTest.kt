@@ -201,6 +201,31 @@ class FillToolTest {
         assertTrue("erasing leaves whole pixels too: ${alphas().toSet()}", alphas().all { it == 0 || it == 255 })
     }
 
+    @Test fun shapesAndTextOnAPixelArtPageAreHardPixelsOnTheLayer() {
+        val surface = PixelTileSurface(32, 32)
+        var vectorShapes = 0
+        val view = canvas {
+            pixelArt = true
+            tool = EditorTool.SHAPE; shapeKind = app.inkloom.document.ShapeKind.RECTANGLE; fingerDrawingEnabled = true
+            pageModelWidth = 32f; pageModelHeight = 32f; activeLayerId = "ink"; pagePaperColor = Color.WHITE
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            onShapeCommitted = { vectorShapes++ }
+        }
+        send(view, 0L, MotionEvent.ACTION_DOWN, 25f, 25f)
+        send(view, 20L, MotionEvent.ACTION_MOVE, 100f, 100f)
+        send(view, 40L, MotionEvent.ACTION_MOVE, 175f, 150f)
+        send(view, 60L, MotionEvent.ACTION_UP, 175f, 150f)
+        fun alphas() = (0 until 32).flatMap { y -> (0 until 32).map { x -> Color.alpha(surface.pixelAt(x, y)) } }
+        assertEquals("no vector object on a pixel page", 0, vectorShapes)
+        assertTrue("the rectangle is on the layer", alphas().count { it == 255 } > 20)
+        assertTrue("its inside stays empty", Color.alpha(surface.pixelAt(16, 15)) == 0)
+        assertTrue("only whole pixels: ${alphas().toSet()}", alphas().all { it == 0 || it == 255 })
+        val before = alphas().count { it == 255 }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { assertTrue(view.stampPixelText("Hi")) }
+        assertTrue("text added pixels", alphas().count { it == 255 } > before)
+        assertTrue("text is whole pixels too", alphas().all { it == 0 || it == 255 })
+    }
+
     @Test fun tappingWithTheFillToolCommitsAFillElement() {
         var committed = false
         val view = canvas {
