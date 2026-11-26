@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -121,6 +122,37 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                         runPrepared { current -> app.inkloom.document.AnimationGenerate.colorCycle(assets, current, folderId, ramp, tr("Cycle", "循环")) }
                     }, enabled = page.layers.firstOrNull { it.id == animation.current }?.rasterTileSurface != null)
                     StudioButton(tr("Import sprite sheet…", "导入精灵图…"), { sheetPicker.launch(arrayOf("image/*")) })
+                }
+            }
+            // Tags: named runs of cels. The chosen one is what the preview and exports play.
+            StudioSection(tr("Tags", "标签"))
+            fun tags(change: (List<app.inkloom.document.AnimationTag>) -> List<app.inkloom.document.AnimationTag>) =
+                onEdit { current -> AnimationEdits.update(current, folderId) { folder -> change(folder.tags).let { next ->
+                    folder.copy(tags = next, playTag = folder.playTag?.takeIf { name -> next.any { it.name == name } }) } } }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                StudioFilterChip(animation.playTag == null, { onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(playTag = null) } } },
+                    label = { Text(tr("All", "全部")) })
+                animation.tags.forEach { tag ->
+                    StudioFilterChip(animation.activeTag == tag, { onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(playTag = tag.name) } } },
+                        label = { Text(tag.name) })
+                }
+                StudioButton(tr("New tag", "新建标签"), {
+                    val at = animation.cels.indexOfFirst { it.layerId == animation.current }.coerceAtLeast(0)
+                    tags { list -> list + app.inkloom.document.AnimationTag(generateSequence(1) { it + 1 }.map { tr("Tag $it", "标签 $it") }.first { n -> list.none { it.name == n } }, at, at) }
+                }, enabled = animation.cels.isNotEmpty())
+            }
+            animation.tags.forEachIndexed { index, tag ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tag.name, Modifier.weight(1f), fontSize = 13.sp)
+                    val last = animation.cels.size
+                    fun set(from: Int = tag.from, to: Int = tag.to, order: app.inkloom.document.AnimationPlayOrder = tag.playOrder) =
+                        tags { list -> list.mapIndexed { i, t -> if (i == index) t.copy(from = from.coerceIn(0, last - 1), to = to.coerceIn(from.coerceIn(0, last - 1), last - 1), playOrder = order) else t } }
+                    // Cel numbers from 1, as the timeline shows them.
+                    StudioButton("−", { set(from = tag.from - 1) }); Text("${tag.from + 1}", fontSize = 13.sp); StudioButton("+", { set(from = tag.from + 1, to = maxOf(tag.to, tag.from + 1)) })
+                    Text("–", fontSize = 13.sp)
+                    StudioButton("−", { set(to = tag.to - 1) }); Text("${tag.to + 1}", fontSize = 13.sp); StudioButton("+", { set(to = tag.to + 1) })
+                    StudioButton(listOf("→", "←", "↔")[tag.playOrder.ordinal], { set(order = app.inkloom.document.AnimationPlayOrder.entries[(tag.playOrder.ordinal + 1) % 3]) })
+                    StudioButton("×", { tags { list -> list.filterIndexed { i, _ -> i != index } } })
                 }
             }
             StudioSegmented(listOf(tr("Forward", "正放"), tr("Reverse", "倒放"), tr("Ping-pong", "往返")), animation.playOrder.ordinal,

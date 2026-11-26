@@ -18,20 +18,37 @@ data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel>
     /** CSP's onion skin: neighbouring cels shown faintly while drawing; null when off. */
     val onionSkin: OnionSkin? = null,
     /** How the cels play: forward, backward, or forward then back (as Aseprite's tags do). */
-    val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD) {
+    val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD,
+    /** Named runs of cels (walk, idle…), as Aseprite's tags. */
+    val tags: List<AnimationTag> = emptyList(),
+    /** The tag the preview and exports play; null plays every cel. */
+    val playTag: String? = null) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
-    /** The cels in the order they play; ping-pong does not repeat the first and last cels at the turns. */
-    val played: List<AnimationCel> get() = when (playOrder) {
-        AnimationPlayOrder.FORWARD -> cels
-        AnimationPlayOrder.REVERSE -> cels.asReversed()
-        AnimationPlayOrder.PING_PONG -> cels + cels.asReversed().drop(1).dropLast(1)
+    /** The tag being played, if it still names one. */
+    val activeTag: AnimationTag? get() = playTag?.let { name -> tags.firstOrNull { it.name == name } }
+    /**
+     * The cels in the order they play: the active tag's run in its own order, or every cel in the folder's
+     * order. Ping-pong does not repeat the first and last cels at the turns.
+     */
+    val played: List<AnimationCel> get() {
+        val tag = activeTag
+        val run = if (tag == null || cels.isEmpty()) cels else cels.subList(tag.from.coerceIn(0, cels.lastIndex), tag.to.coerceIn(tag.from.coerceIn(0, cels.lastIndex), cels.lastIndex) + 1)
+        return when (tag?.playOrder ?: playOrder) {
+            AnimationPlayOrder.FORWARD -> run
+            AnimationPlayOrder.REVERSE -> run.asReversed()
+            AnimationPlayOrder.PING_PONG -> run + run.asReversed().drop(1).dropLast(1)
+        }
     }
     val playedFrames: Int get() = played.sumOf { it.frames }
 }
 
 @Serializable
 enum class AnimationPlayOrder { FORWARD, REVERSE, PING_PONG }
+
+/** A named run of cels [from]..[to] (positions in the timeline, from 0) and how it plays. */
+@Serializable
+data class AnimationTag(val name: String, val from: Int, val to: Int, val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD)
 
 /**
  * Onion skin settings, as CSP's Timeline offers them: how many cels before and after the current one

@@ -18,7 +18,8 @@ object AsepriteReader {
     /** One frame: its time and, per layer index, a whole-canvas ARGB cel (non-premultiplied). */
     class Frame(val durationMs: Int, val cels: Map<Int, IntArray>)
 
-    data class Tag(val name: String, val from: Int, val to: Int)
+    /** A tag over frames [from]..[to]; [direction] 0 forward, 1 reverse, 2 ping-pong. */
+    data class Tag(val name: String, val from: Int, val to: Int, val direction: Int = 0)
 
     class File(val width: Int, val height: Int, val layers: List<Layer>, val frames: List<Frame>, val tags: List<Tag>) {
         /** The visible pixel layers of [frame] stacked bottom to top, hidden groups hiding their contents. */
@@ -133,9 +134,9 @@ object AsepriteReader {
                     0x2018 -> {
                         val n = u16(b); b.position(b.position() + 8)
                         repeat(n) {
-                            val from = u16(b); val to = u16(b); u8(b)
+                            val from = u16(b); val to = u16(b); val direction = u8(b)
                             b.position(b.position() + 2 + 6 + 3 + 1)
-                            tags += Tag(string(b), from, to)
+                            tags += Tag(string(b), from, to, if (direction == 3) 2 else direction.coerceIn(0, 2))
                         }
                     }
                 }

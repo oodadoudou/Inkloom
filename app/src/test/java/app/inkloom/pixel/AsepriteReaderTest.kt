@@ -98,4 +98,12 @@ class AsepriteReaderTest {
         assertArrayEquals(b, read.frames[1].cels.getValue(0))
         assertFalse("an empty cel is left out", 1 in read.frames[1].cels)
     }
+
+    @Test fun tagsAndTheirDirectionsRoundTrip() {
+        val f = IntArray(4).also { it[0] = red }
+        val out = ByteArrayOutputStream()
+        AsepriteWriter.write(out, 2, 2, listOf("Ink"), List(3) { AsepriteWriter.Frame(100, listOf(f)) },
+            listOf(AsepriteReader.Tag("Walk", 0, 1, 2), AsepriteReader.Tag("Idle", 2, 2, 1)))
+        assertEquals(listOf(AsepriteReader.Tag("Walk", 0, 1, 2), AsepriteReader.Tag("Idle", 2, 2, 1)), AsepriteReader.read(out.toByteArray()).tags)
+    }
 }

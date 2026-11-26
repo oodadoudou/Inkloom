@@ -22,4 +22,13 @@ class AnimationPlayOrderTest {
         val json = DocumentCheckpointCodec.encode(document).replace(Regex(",?\"playOrder\":\"[A-Z_]+\""), "")
         assertEquals(AnimationPlayOrder.FORWARD, DocumentCheckpointCodec.decode(json).pages.single().layers.single().animation?.playOrder)
     }
+
+    @Test fun aChosenTagPlaysOnlyItsRunInItsOwnOrder() {
+        val walk = AnimationTag("Walk", 1, 2, AnimationPlayOrder.PING_PONG)
+        val folder = AnimationFolder(cels = cels + AnimationCel("d"), tags = listOf(walk), playTag = "Walk")
+        assertEquals(listOf("b", "c"), folder.played.map { it.layerId })
+        assertEquals("a stale tag name plays everything", listOf("a", "b", "c", "d"), folder.copy(playTag = "Gone").played.map { it.layerId })
+        val out = AnimationTag("Out", 5, 9)
+        assertEquals("a tag past the end plays the last cel", listOf("d"), folder.copy(tags = listOf(out), playTag = "Out").played.map { it.layerId })
+    }
 }

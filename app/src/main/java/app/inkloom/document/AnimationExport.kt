@@ -18,11 +18,14 @@ enum class AnimationExportFormat(val mimeType: String, val extension: String) {
 object AnimationExport {
     data class Frame(val page: InkPage, val celId: String, val delayCentiseconds: Int)
 
-    /** The pages to render, in timeline order; rounding is carried over so the total length stays right. */
-    fun frames(page: InkPage, folderId: String): List<Frame> {
+    /**
+     * The pages to render in playing order ([all]: every cel in timeline order, ignoring the play order
+     * and tag); rounding is carried over so the total length stays right.
+     */
+    fun frames(page: InkPage, folderId: String, all: Boolean = false): List<Frame> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
         var carry = 0.0
-        return folder.played.filter { cel -> page.layers.any { it.id == cel.layerId } }.map { cel ->
+        return (if (all) folder.cels else folder.played).filter { cel -> page.layers.any { it.id == cel.layerId } }.map { cel ->
             val exact = cel.frames * 100.0 / folder.frameRate + carry
             val delay = exact.roundToInt().coerceAtLeast(2)
             carry = exact - delay

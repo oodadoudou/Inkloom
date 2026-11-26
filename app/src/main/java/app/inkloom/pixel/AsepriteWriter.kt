@@ -14,13 +14,14 @@ import java.util.zip.Deflater
 object AsepriteWriter {
     class Frame(val durationMs: Int, val cels: List<IntArray?>)
 
-    fun write(out: OutputStream, width: Int, height: Int, layers: List<String>, frames: List<Frame>) {
+    fun write(out: OutputStream, width: Int, height: Int, layers: List<String>, frames: List<Frame>, tags: List<AsepriteReader.Tag> = emptyList()) {
         require(width in 1..65535 && height in 1..65535 && frames.isNotEmpty() && layers.isNotEmpty())
         require(frames.all { it.cels.size == layers.size && it.cels.all { cel -> cel == null || cel.size == width * height } })
         val body = ByteArrayOutputStream()
         frames.forEachIndexed { index, frame ->
             val chunks = ArrayList<ByteArray>()
             if (index == 0) layers.forEach { name -> chunks += layerChunk(name) }
+            if (index == 0 && tags.isNotEmpty()) chunks += tagsChunk(tags, frames.size)
             frame.cels.forEachIndexed { layer, pixels -> pixels?.let { celChunk(layer, it, width, height) }?.let(chunks::add) }
             val content = chunks.fold(ByteArray(0)) { a, b -> a + b }
             body.write(le(16) {
@@ -41,6 +42,18 @@ object AsepriteWriter {
         })
         out.write(bytes)
         out.flush()
+    }
+
+    private fun tagsChunk(tags: List<AsepriteReader.Tag>, frameCount: Int): ByteArray {
+        val body = ByteArrayOutputStream()
+        body.write(le(10) { putShort(tags.size.toShort()) })
+        tags.forEach { tag ->
+            val text = tag.name.take(64).toByteArray(Charsets.UTF_8)
+            val from = tag.from.coerceIn(0, frameCount - 1); val to = tag.to.coerceIn(from, frameCount - 1)
+            body.write(le(17) { putShort(from.toShort()); putShort(to.toShort()); put(tag.direction.coerceIn(0, 2).toByte()) })
+            body.write(le(2) { putShort(text.size.toShort()) }); body.write(text)
+        }
+        return chunk(0x2018, body.toByteArray())
     }
 
     private fun layerChunk(name: String): ByteArray {

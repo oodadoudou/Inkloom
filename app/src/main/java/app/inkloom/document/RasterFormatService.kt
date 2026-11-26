@@ -157,8 +157,11 @@ internal class RasterFormatService(private val context: Context, private val ass
                     rasterTileSurface = save(surface(w, h, file.flatten(index))))
                 AnimationCel(id, Math.round(frame.durationMs * frameRate / 1000f).coerceAtLeast(1))
             }
+            val tags = file.tags.filter { it.from in cels.indices }.map { tag ->
+                AnimationTag(tag.name.take(40), tag.from, tag.to.coerceIn(tag.from, cels.lastIndex), AnimationPlayOrder.entries[tag.direction.coerceIn(0, 2)])
+            }
             layers += InkLayer(id = folderId, name = "Animation", role = LayerRole.FOLDER,
-                animation = AnimationFolder(frameRate = frameRate, cels = cels, current = cels.first().layerId))
+                animation = AnimationFolder(frameRate = frameRate, cels = cels, current = cels.first().layerId, tags = tags))
         }
         return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true,
             background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
@@ -179,7 +182,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         val folder = page.layers.firstOrNull { it.animation != null && it.animation.cels.isNotEmpty() }
         val (names, frames) = if (folder != null) {
-            listOf(folder.name.ifBlank { "Frames" }) to AnimationExport.frames(page, folder.id).map { frame ->
+            listOf(folder.name.ifBlank { "Frames" }) to AnimationExport.frames(page, folder.id, all = true).map { frame ->
                 // Each frame is its cel alone, on a transparent canvas.
                 val cel = frame.page.layers.first { it.id == frame.celId }
                 app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(straight(raw(frame.page, cel, w, h))))
@@ -189,7 +192,9 @@ internal class RasterFormatService(private val context: Context, private val ass
             require(layers.isNotEmpty()) { "Nothing to export" }
             layers.map { it.name } to listOf(app.inkloom.pixel.AsepriteWriter.Frame(100, layers.map { straight(raw(page, it, w, h)) }))
         }
-        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames) }
+        // One Aseprite frame per cel, so tags keep their cel positions.
+        val tags = folder?.animation?.tags.orEmpty().map { app.inkloom.pixel.AsepriteReader.Tag(it.name, it.from, it.to, it.playOrder.ordinal) }
+        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags) }
             ?: error("Could not open export destination")
     }
 
