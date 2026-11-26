@@ -78,7 +78,7 @@ object PixelBlendMath {
     }
 
     /** Allocation-free hot-path entry point. [output] must contain at least four floats. */
-    internal fun compositeInto(
+    fun compositeInto(
         sourceRedPremultiplied: Float,
         sourceGreenPremultiplied: Float,
         sourceBluePremultiplied: Float,
@@ -163,14 +163,7 @@ object PixelBlendMath {
             return
         }
         if (mode in NON_SEPARABLE_MODES) {
-            val result = nonSeparable(
-                Rgb(backdropRed, backdropGreen, backdropBlue),
-                Rgb(sourceRed, sourceGreen, sourceBlue),
-                mode,
-            )
-            output[0] = result.red
-            output[1] = result.green
-            output[2] = result.blue
+            nonSeparableInto(backdropRed, backdropGreen, backdropBlue, sourceRed, sourceGreen, sourceBlue, mode, output)
             return
         }
         output[0] = separable(backdropRed, sourceRed, mode)
@@ -239,66 +232,72 @@ object PixelBlendMath {
         return if (source <= 0f) 0f else 1f - min(1f, (1f - backdrop) / source)
     }
 
-    private fun nonSeparable(backdropValue: Rgb, sourceValue: Rgb, mode: PixelBlendMode): Rgb {
-        val backdrop = backdropValue.clamped()
-        val source = sourceValue.clamped()
-        return when (mode) {
-            PixelBlendMode.HUE -> setLum(setSat(source, saturation(backdrop)), luminosity(backdrop))
-            PixelBlendMode.SATURATION -> setLum(setSat(backdrop, saturation(source)), luminosity(backdrop))
-            PixelBlendMode.COLOR -> setLum(source, luminosity(backdrop))
-            PixelBlendMode.LUMINOSITY -> setLum(backdrop, luminosity(source))
+    /** W3C non-separable modes, written straight into [output] without allocating. */
+    private fun nonSeparableInto(
+        backdropRed: Float, backdropGreen: Float, backdropBlue: Float,
+        sourceRed: Float, sourceGreen: Float, sourceBlue: Float,
+        mode: PixelBlendMode, output: FloatArray,
+    ) {
+        val br = backdropRed.coerceIn(0f, 1f); val bg = backdropGreen.coerceIn(0f, 1f); val bb = backdropBlue.coerceIn(0f, 1f)
+        val sr = sourceRed.coerceIn(0f, 1f); val sg = sourceGreen.coerceIn(0f, 1f); val sb = sourceBlue.coerceIn(0f, 1f)
+        when (mode) {
+            PixelBlendMode.HUE -> { setSatInto(sr, sg, sb, saturation(br, bg, bb), output); setLumInto(output[0], output[1], output[2], luminosity(br, bg, bb), output) }
+            PixelBlendMode.SATURATION -> { setSatInto(br, bg, bb, saturation(sr, sg, sb), output); setLumInto(output[0], output[1], output[2], luminosity(br, bg, bb), output) }
+            PixelBlendMode.COLOR -> setLumInto(sr, sg, sb, luminosity(br, bg, bb), output)
+            PixelBlendMode.LUMINOSITY -> setLumInto(br, bg, bb, luminosity(sr, sg, sb), output)
             else -> error("Separable mode routed to non-separable function")
         }
     }
 
-    private fun luminosity(color: Rgb): Float = .3f * color.red + .59f * color.green + .11f * color.blue
+    private fun channel(index: Int, red: Float, green: Float, blue: Float): Float =
+        when (index) { 0 -> red; 1 -> green; else -> blue }
 
-    private fun saturation(color: Rgb): Float =
-        max(color.red, max(color.green, color.blue)) - min(color.red, min(color.green, color.blue))
+    private fun luminosity(red: Float, green: Float, blue: Float): Float = .3f * red + .59f * green + .11f * blue
 
-    private fun setLum(color: Rgb, targetLuminosity: Float): Rgb {
-        val delta = targetLuminosity - luminosity(color)
-        return clipColor(Rgb(color.red + delta, color.green + delta, color.blue + delta))
+    private fun saturation(red: Float, green: Float, blue: Float): Float =
+        max(red, max(green, blue)) - min(red, min(green, blue))
+
+    private fun setLumInto(red: Float, green: Float, blue: Float, targetLuminosity: Float, output: FloatArray) {
+        val delta = targetLuminosity - luminosity(red, green, blue)
+        var r = red + delta
+        var g = green + delta
+        var b = blue + delta
+        val l = luminosity(r, g, b)
+        val minimum = min(r, min(g, b))
+        val maximum = max(r, max(g, b))
+        if (minimum < 0f && l > minimum) {
+            val scale = l / (l - minimum)
+            r = l + (r - l) * scale; g = l + (g - l) * scale; b = l + (b - l) * scale
+        }
+        if (maximum > 1f && maximum > l) {
+            val scale = (1f - l) / (maximum - l)
+            r = l + (r - l) * scale; g = l + (g - l) * scale; b = l + (b - l) * scale
+        }
+        output[0] = r.coerceIn(0f, 1f)
+        output[1] = g.coerceIn(0f, 1f)
+        output[2] = b.coerceIn(0f, 1f)
     }
 
-    private fun clipColor(color: Rgb): Rgb {
-        val luminosity = luminosity(color)
-        val minimum = min(color.red, min(color.green, color.blue))
-        val maximum = max(color.red, max(color.green, color.blue))
-        var result = color
-        if (minimum < 0f && luminosity > minimum) {
-            result = Rgb(
-                luminosity + (result.red - luminosity) * luminosity / (luminosity - minimum),
-                luminosity + (result.green - luminosity) * luminosity / (luminosity - minimum),
-                luminosity + (result.blue - luminosity) * luminosity / (luminosity - minimum),
-            )
+    private fun setSatInto(red: Float, green: Float, blue: Float, targetSaturation: Float, output: FloatArray) {
+        val maximum = max(red, max(green, blue))
+        val minimum = min(red, min(green, blue))
+        // Stable insertion sort of the three channel indices, matching sortedBy on ties.
+        var low = 0
+        var mid = 1
+        var high = 2
+        if (channel(mid, red, green, blue) < channel(low, red, green, blue)) { val t = low; low = mid; mid = t }
+        if (channel(high, red, green, blue) < channel(mid, red, green, blue)) {
+            val t = mid; mid = high; high = t
+            if (channel(mid, red, green, blue) < channel(low, red, green, blue)) { val u = low; low = mid; mid = u }
         }
-        if (maximum > 1f && maximum > luminosity) {
-            result = Rgb(
-                luminosity + (result.red - luminosity) * (1f - luminosity) / (maximum - luminosity),
-                luminosity + (result.green - luminosity) * (1f - luminosity) / (maximum - luminosity),
-                luminosity + (result.blue - luminosity) * (1f - luminosity) / (maximum - luminosity),
-            )
+        val midIndex = mid
+        val maxIndex = high
+        val middle = channel(midIndex, red, green, blue)
+        output[0] = 0f; output[1] = 0f; output[2] = 0f
+        if (maximum > minimum) {
+            output[midIndex] = (middle - minimum) * targetSaturation / (maximum - minimum)
+            output[maxIndex] = targetSaturation
         }
-        return result.clamped()
-    }
-
-    private fun setSat(color: Rgb, targetSaturation: Float): Rgb {
-        val channels = floatArrayOf(color.red, color.green, color.blue)
-        val order = intArrayOf(0, 1, 2).sortedBy { channels[it] }
-        val minimum = order[0]
-        val middle = order[1]
-        val maximum = order[2]
-        if (channels[maximum] > channels[minimum]) {
-            channels[middle] = (channels[middle] - channels[minimum]) * targetSaturation /
-                (channels[maximum] - channels[minimum])
-            channels[maximum] = targetSaturation
-        } else {
-            channels[middle] = 0f
-            channels[maximum] = 0f
-        }
-        channels[minimum] = 0f
-        return Rgb(channels[0], channels[1], channels[2])
     }
 
     private fun straight(premultiplied: Float, alpha: Float): Float =
@@ -306,11 +305,7 @@ object PixelBlendMath {
 
     private fun finite(value: Float): Float = if (value.isFinite()) value else 0f
 
-    private data class Rgb(val red: Float, val green: Float, val blue: Float) {
-        fun clamped(): Rgb = Rgb(red.coerceIn(0f, 1f), green.coerceIn(0f, 1f), blue.coerceIn(0f, 1f))
-    }
-
-    private val NON_SEPARABLE_MODES = setOf(
+    private val NON_SEPARABLE_MODES = java.util.EnumSet.of(
         PixelBlendMode.HUE,
         PixelBlendMode.SATURATION,
         PixelBlendMode.COLOR,

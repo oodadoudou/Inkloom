@@ -1,5 +1,9 @@
 package app.inkloom.engine.v5.surface
 
+import app.inkloom.brushpresetv5.BrushBlendMode
+import app.inkloom.engine.v5.composite.StrokeBlend
+import app.inkloom.engine.v5.composite.WatercolorEdgeFilter
+
 /** How the immutable active contribution is applied to its pinned committed layer. */
 enum class ActiveStrokeDeltaBlend { SOURCE_OVER, DESTINATION_OUT, SOURCE_ATOP }
 
@@ -13,7 +17,12 @@ class ActiveStrokeDeltaTileSurface(
     private val document: PixelTileSurface,
     private val label: String,
     val blend: ActiveStrokeDeltaBlend,
+    /** Blending mode and watercolor edge applied when the delta lands; erasers ignore it. */
+    composite: StrokeComposite = StrokeComposite.NORMAL,
 ) : AutoCloseable {
+    val composite: StrokeComposite = if (blend == ActiveStrokeDeltaBlend.DESTINATION_OUT) StrokeComposite.NORMAL else composite
+    private val pixelScratch = FloatArray(4)
+
     init {
         require(document.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888) {
             "Realtime active deltas currently require premultiplied RGBA8"
@@ -104,6 +113,10 @@ class ActiveStrokeDeltaTileSurface(
     fun compositedPixelAt(x: Int, y: Int): Int {
         requireActive()
         val contribution = transaction.pixelAt(x, y)
+        if (composite.mode != BrushBlendMode.NORMAL) {
+            return StrokeBlend.composite(backdropSnapshot.pixelAt(x, y), contribution, composite.mode,
+                blend == ActiveStrokeDeltaBlend.SOURCE_ATOP, pixelScratch)
+        }
         return when (blend) {
             ActiveStrokeDeltaBlend.SOURCE_OVER -> sourceOver(backdropSnapshot.pixelAt(x, y), contribution)
             ActiveStrokeDeltaBlend.DESTINATION_OUT -> destinationOut(backdropSnapshot.pixelAt(x, y), contribution ushr 24)
@@ -122,19 +135,39 @@ class ActiveStrokeDeltaTileSurface(
         check(document.revision == backdropSnapshot.revision) {
             "Committed layer changed during active stroke"
         }
+        val edgeSource = composite.edge?.let { transaction.previewSnapshot() }
         val frozen = transaction.freezeRgba8WorkingTiles()
         return try {
+            if (edgeSource != null) applyWatercolorEdge(frozen, edgeSource, requireNotNull(composite.edge))
+            val compositor = composite.mode.takeIf { it != BrushBlendMode.NORMAL }
+                ?.let { StrokeBlend.compositor(it, blend == ActiveStrokeDeltaBlend.SOURCE_ATOP) }
             document.publishFrozenRgba8Tiles(
                 label = label,
                 tiles = frozen,
                 adoptOnEmpty = blend == ActiveStrokeDeltaBlend.SOURCE_OVER,
                 blendMode = blend.ordinal,
+                compositor = compositor,
             ).also {
                 state = State.PUBLISHED
             }
         } catch (failure: Throwable) {
             state = State.ROLLED_BACK
             throw failure
+        }
+    }
+
+    /** Rewrites each frozen tile with its watercolor edge, reading neighbours from [source]. */
+    private fun applyWatercolorEdge(tiles: List<FrozenRgba8Tile>, source: PixelTileSurfaceSnapshot, edge: WatercolorEdge) {
+        val filter = WatercolorEdgeFilter(edge)
+        val size = document.tileSize
+        val output = IntArray(size * size)
+        tiles.forEach { tile ->
+            val region = tileRect(tile.key)
+            if (region.isEmpty) return@forEach
+            filter.render(source, region, output)
+            for (row in 0 until region.height) {
+                output.copyInto(tile.pixels, row * size, row * region.width, (row + 1) * region.width)
+            }
         }
     }
 

@@ -33,7 +33,7 @@ data class BrushOptionDescriptor(
         if (isAvailableFor(preset.identity.family)) set(preset, value) else preset
 }
 
-enum class BrushOptionGroup { BASIC, TIP, SPACING, PRESSURE, TILT, PAPER, STROKE, WET_MIX, DUAL_SHAPE, DUAL_STROKE, DUAL_GRAIN, SOURCES }
+enum class BrushOptionGroup { BASIC, TIP, SPACING, PRESSURE, TILT, PAPER, STROKE, WET_MIX, DUAL_SHAPE, DUAL_STROKE, DUAL_GRAIN, SOURCES, WATER_EDGE }
 
 /**
  * The static option catalog. Editor panels are derived from
@@ -289,7 +289,7 @@ object BrushOptionDescriptors {
             })
         } else emptyList()
         return (footprintOptions + forFamily(preset.identity.family) + BrushMaterialOptions.forPreset(preset) + DualBrushEditorOptions.forPreset(preset) + BrushAdvancedOptions.forPreset(preset) +
-            BrushStrokeShapeOptions.forPreset(preset)).distinctBy { it.id }
+            BrushStrokeShapeOptions.forPreset(preset) + BrushInkOptions.forPreset(preset)).distinctBy { it.id }
             .groupBy { it.group }.mapNotNull { (group, options) ->
             val executable = options.filter { option -> option.hasExecutableEdit(preset) }
             if (executable.isEmpty()) null else group to executable
@@ -310,7 +310,7 @@ object BrushOptionDescriptors {
             BrushExecutionCapabilityResolution.Supported
     }
 
-    fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all + BrushStrokeShapeOptions.all).firstOrNull { it.id == id }
+    fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all + BrushStrokeShapeOptions.all + BrushInkOptions.all).firstOrNull { it.id == id }
 
     fun option(id: String): BrushOptionDescriptor = requireNotNull(byId(id)) { "Unknown option: $id" }
 }

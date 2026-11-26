@@ -131,6 +131,7 @@ data class ImportedBrush(
     val grainApplyPerPlot: Boolean = true,
     val grainFilteringMode: Int = ProcreateFiltering.NONE,
     val procreateRenderingMode: ProcreateRenderingMode = ProcreateRenderingMode.UNIFORM_GLAZE,
+    /** Brush blending mode as stored by the source: Procreate `CGBlendMode`, or CSP Variant.CompositeMode for SUT. */
     val procreateBrushBlendMode: Int = ProcreateBrushBlend.NORMAL,
     val procreateBurntEdgeBlendMode: Int = ProcreateBrushBlend.MULTIPLY,
     val procreateLuminanceBlending: Boolean = false,

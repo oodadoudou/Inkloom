@@ -66,6 +66,7 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
     "wetPull" -> "拖色"
     else -> app.inkloom.brushpresetv5.BrushAdvancedOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushStrokeShapeOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushInkOptions.chinese[id]
         ?: error("Missing brush editor translation: $id")
 })
 }
@@ -83,6 +84,7 @@ internal fun BrushOptionGroup.localizedLabel(language: UiLanguage): String = whe
     BrushOptionGroup.DUAL_STROKE -> language.text("2 · Stroke", "第二描边")
     BrushOptionGroup.DUAL_GRAIN -> language.text("2 · Grain", "第二颗粒")
     BrushOptionGroup.WET_MIX -> language.text("Wet mix", "湿混")
+    BrushOptionGroup.WATER_EDGE -> language.text("Watercolor edge", "水彩边界")
 }
 
 internal fun BrushFamily.localizedLabel(language: UiLanguage): String = language.text(label, when (this) {

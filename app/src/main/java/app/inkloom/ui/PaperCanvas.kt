@@ -546,6 +546,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillTargetColor = settings.fillTargetColor
                 view.fillExpansionShape = settings.fillExpansionShape
                 view.fillAntiAlias = settings.fillAntiAlias
+                view.fillBlendMode = settings.fillBlendMode
+                view.gradientBlendMode = settings.gradientBlendMode
                 view.symmetryMode = symmetryMode
                 view.symmetryGuide = symmetryGuide
                 view.onSymmetryGuideChanged = onSymmetryGuideChange
@@ -681,6 +683,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillTargetColor = settings.fillTargetColor
                 view.fillExpansionShape = settings.fillExpansionShape
                 view.fillAntiAlias = settings.fillAntiAlias
+                view.fillBlendMode = settings.fillBlendMode
+                view.gradientBlendMode = settings.gradientBlendMode
                 view.symmetryMode = symmetryMode
                 view.symmetryGuide = symmetryGuide
                 view.onSymmetryGuideChanged = onSymmetryGuideChange
@@ -893,6 +897,8 @@ internal fun InkCanvasView.applyBrushConfiguration(
     fillTargetColor = settings.fillTargetColor
     fillExpansionShape = settings.fillExpansionShape
     fillAntiAlias = settings.fillAntiAlias
+    fillBlendMode = settings.fillBlendMode
+    gradientBlendMode = settings.gradientBlendMode
     correctLineMode = settings.correctLineMode
     correctLineAmount = settings.correctLineAmount
     baseWidth = brushSize

@@ -18,6 +18,7 @@ import app.inkloom.engine.v5.stroke.StrokeSession
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelRect
+import app.inkloom.engine.v5.surface.StrokeComposite
 
 enum class ActiveStrokePresentationBlend { SOURCE_OVER, DESTINATION_OUT, SOURCE_ATOP }
 
@@ -26,6 +27,8 @@ data class ActiveStrokePresentation(
     val delta: PixelTileSurfaceSnapshot,
     val blend: ActiveStrokePresentationBlend,
     val dirtyBounds: PixelRect,
+    /** Blending mode and watercolor edge the delta will land with. */
+    val composite: StrokeComposite = StrokeComposite.NORMAL,
 )
 
 /**
@@ -59,6 +62,7 @@ class RealtimeStrokeController {
     globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
     brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         smoothingBySpeed: Boolean = false,
+        composite: StrokeComposite = StrokeComposite.NORMAL,
     ): PaintResult {
         check(active == null) { "A V5 paint gesture is already active" }
         landed = null
@@ -70,7 +74,7 @@ class RealtimeStrokeController {
             DirectStrokeSession(transactionId, maximumRadius)
         }
         val paint = paintOp.begin(
-            PaintOpContext(transactionId, surface.revision, brushRuntimeId),
+            PaintOpContext(transactionId, surface.revision, brushRuntimeId, composite),
         ) as? PublishablePaintOpSession ?: error("Production PaintOp must publish its active delta")
         active = Active(
             layerId,
@@ -85,6 +89,7 @@ class RealtimeStrokeController {
             },
             InputBackpressureController(),
             ArrayDeque<RawDocumentSample>(TRACE_SAMPLE_LIMIT).apply { addLast(sample) },
+            if (paint.presentationKind == PaintPresentationKind.ERASE_COVERAGE) StrokeComposite.NORMAL else composite,
         )
         return paint.apply(stroke.begin(input(sample, InputPhase.DOWN))).also { result ->
             active?.apply {
@@ -184,6 +189,7 @@ class RealtimeStrokeController {
             delta = gesture.previewSnapshot(),
             blend = gesture.presentationBlend,
             dirtyBounds = dirty,
+            composite = gesture.composite,
         )
     }
 
@@ -235,6 +241,7 @@ class RealtimeStrokeController {
         val presentationBlend: ActiveStrokePresentationBlend,
         val mailbox: InputBackpressureController,
         val samples: ArrayDeque<RawDocumentSample>,
+        val composite: StrokeComposite,
     ) {
         @Volatile private var dirtyBounds: PixelRect? = null
         @Volatile private var latestPreview: PixelTileSurfaceSnapshot = paint.previewSnapshot()

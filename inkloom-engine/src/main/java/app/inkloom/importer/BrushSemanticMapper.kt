@@ -189,9 +189,13 @@ object BrushSemanticMapper {
                 "V5 reconstructs the archived maximum/modulated/recursive transfer flags as deterministic per-dab alpha transfer.",
             )
         }
+        if (brush.format == BrushFormat.PROCREATE && brush.procreateBrushBlendMode != ProcreateBrushBlend.NORMAL)
+            executed("PROCREATE.brushBlendMode", "DepositionSettings.blendMode")
+        if (brush.format == BrushFormat.SUT && brush.procreateBrushBlendMode != 0)
+            executed("SUT.compositeMode", "DepositionSettings.blendMode")
         if (brush.format == BrushFormat.PROCREATE &&
-            (brush.procreateBrushBlendMode != ProcreateBrushBlend.NORMAL || brush.procreateBurntEdgeBlendMode != ProcreateBrushBlend.MULTIPLY || brush.procreateLuminanceBlending)
-        ) preserved("PROCREATE.blendModes", "Brush/burnt-edge blend and luminance behavior are retained but not executed by V5.")
+            (brush.procreateBurntEdgeBlendMode != ProcreateBrushBlend.MULTIPLY || brush.procreateLuminanceBlending)
+        ) preserved("PROCREATE.blendModes", "Burnt-edge blend and luminance behavior are retained but not executed by V5.")
         if (!brush.procreateTaper.isDisabled() && (brush.procreateTaper.pressureTip != 0f || brush.procreateTaper.touchTip != 0f ||
             brush.procreateTaper.pressureResponse != 0f
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
@@ -201,7 +205,8 @@ object BrushSemanticMapper {
         // Ribbon and the tip order now execute; per-tip flips and darken compositing do not yet.
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken
         ) preserved("$prefix.tipSequence", "Per-tip flip and darken-composite semantics remain source-only.")
-        if (brush.waterEdgeEnabled) preserved("$prefix.waterEdge", "Water-edge radius, opacity, darkness and blur remain source-only.")
+        if (brush.waterEdgeEnabled) executed("$prefix.waterEdge", "BrushPresetV5.watercolorEdge", SemanticFidelity.APPROXIMATE,
+            "The edge mask is the stroke alpha minus its box-blurred alpha; CSP's private kernel is not published.")
 
         if (brush.dualBrush && !wetPrimary) {
             if (brush.dualTipPreviewPaths.isEmpty()) rejected("$prefix.dualBrush.asset", "Dual brush is enabled but its secondary tip asset is missing.")

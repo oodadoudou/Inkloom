@@ -126,6 +126,7 @@ class WetPaintOp(
                 "V5 wet paint",
                 if (definition.blend == DryBlend.SOURCE_ATOP) ActiveStrokeDeltaBlend.SOURCE_ATOP
                 else ActiveStrokeDeltaBlend.SOURCE_OVER,
+                context.composite,
             ),
         )
     }

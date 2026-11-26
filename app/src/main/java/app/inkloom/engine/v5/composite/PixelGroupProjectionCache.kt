@@ -73,7 +73,8 @@ class PixelGroupProjectionCache(
                 PixelLayerEffectCache(width, height, tileSize, format, "$surfaceId/effects/${input.layerId}")
             }
             return input.copy(pixels = cache.update(input, effects), activeDelta = null,
-                activeDeltaBlend = PixelActiveDeltaBlend.SOURCE_OVER, colorReplacement = null, effects = null)
+                activeDeltaBlend = PixelActiveDeltaBlend.SOURCE_OVER,
+                activeDeltaComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL, colorReplacement = null, effects = null)
         }
         fun project(children: List<PixelProjectionNode>, scope: String,
             initialBackdrop: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? = null): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {

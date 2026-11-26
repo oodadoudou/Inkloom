@@ -81,12 +81,12 @@ object BrushPresetV5Import {
         }
         audited.v5PresetJson?.let { encoded ->
             require(BrushPresetV5Codec.decodeOrNull(encoded) != null) { "Invalid Brush Preset Format V5 payload" }
-            return ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited)))
+            return ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited))))
         }
         val auditedSource = audited.copy(
             report = (audited.report + BrushSemanticMapper.compatibilityReport(audited)).distinct(),
         )
-        return writePreset(auditedSource, fromDecodedSource(audited), audited.format)
+        return writePreset(auditedSource, ImportedInkComposite.apply(audited, fromDecodedSource(audited)), audited.format)
     }
 
     /** Creates a first-party V5 preset at catalog construction, not through legacy migration. */

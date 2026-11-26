@@ -22,6 +22,7 @@ class PixelLayerEffectCache(
 ) {
     private val surface = PixelTileSurface(width, height, tileSize, surfaceId, format)
     private var signatures: Map<PixelTileKey, TileSignature> = emptyMap()
+    private val activeComposite = ActiveDeltaComposite()
 
     /** Returns [input]'s pixels, active stroke and layer colour, with [effects] applied. */
     fun update(input: PixelLayerProjectionInput, effects: PixelLayerEffects): PixelTileSurfaceSnapshot {
@@ -63,7 +64,7 @@ class PixelLayerEffectCache(
             generations += input.activeDelta?.generationAt(neighbour)
         }
         return TileSignature(effects, input.colorReplacement, input.pixels.surfaceId, input.activeDelta?.surfaceId,
-            input.activeDeltaBlend, generations)
+            input.activeDeltaBlend, input.activeDeltaComposite, generations)
     }
 
     private fun effectTile(input: PixelLayerProjectionInput, effects: PixelLayerEffects, bounds: PixelRect, halo: Int): IntArray {
@@ -86,9 +87,10 @@ class PixelLayerEffectCache(
                 input.pixels.copyPremultipliedF16(region).let { f16 -> IntArray(f16.size) { PackedRgbaF16.toPremultipliedArgb8888(f16[it]) } }
         }
         input.activeDelta?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }?.let { delta ->
-            val stroke = delta.copyPremultipliedPixels(region)
+            val composite = input.activeDeltaComposite
+            val stroke = composite.edge?.let { activeComposite.edgedRegion(delta, it, region) } ?: delta.copyPremultipliedPixels(region)
             val base = pixels
-            pixels = IntArray(base.size) { ActiveDeltaPixels.resolve(base[it], stroke[it], input.activeDeltaBlend) }
+            pixels = IntArray(base.size) { activeComposite.resolve(base[it], stroke[it], input.activeDeltaBlend, composite) }
         }
         input.colorReplacement?.let { color: LayerColorReplacement ->
             val base = pixels
@@ -126,6 +128,7 @@ class PixelLayerEffectCache(
         val surfaceId: String,
         val activeDeltaSurfaceId: String?,
         val activeDeltaBlend: PixelActiveDeltaBlend,
+        val activeDeltaComposite: app.inkloom.engine.v5.surface.StrokeComposite,
         val generations: List<Long?>,
     )
 }

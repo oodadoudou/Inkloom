@@ -291,6 +291,7 @@ internal fun WorkspaceToolPropertiesPanel(
                     WorkspacePropertySwitch(language.text("Anti-aliasing", "抗锯齿"), settings.fillAntiAlias) {
                         onSettings(settings.copy(fillAntiAlias = it))
                     }
+                    BlendModeField(settings.fillBlendMode, language, { onSettings(settings.copy(fillBlendMode = it)) })
                     if (settings.fillAreaScalingPixels != 0f) {
                         Text(language.text("Scaling corners", "扩张边角"), color = Ink, fontSize = 11.sp)
                         app.inkloom.settings.FillExpansionShape.entries.forEach { shape -> WorkspaceSubtoolRow(
@@ -309,6 +310,7 @@ internal fun WorkspaceToolPropertiesPanel(
                             GradientEdgeMode.TRANSPARENT -> language.text("Do not draw", "不绘制")
                         }, edge == settings.gradientEdgeMode) { onSettings(settings.copy(gradientEdgeMode = edge)) }
                     }
+                    BlendModeField(settings.gradientBlendMode, language, { onSettings(settings.copy(gradientBlendMode = it)) })
                     WorkspacePropertySwitch(language.text("Reverse", "反转"), settings.gradientReverse) {
                         onSettings(settings.copy(gradientReverse = it))
                     }

@@ -446,6 +446,7 @@ class PixelTileSurface(
         tiles: List<FrozenRgba8Tile>,
         adoptOnEmpty: Boolean,
         blendMode: Int,
+        compositor: StrokePixelCompositor? = null,
     ): PixelTileTransactionRecord = synchronized(monitor) {
         require(pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888)
         require(blendMode in 0..2)
@@ -455,7 +456,13 @@ class PixelTileSurface(
             val before = generations[tile.key]
             val afterPixels: IntArray
             val nonTransparent: Int
-            if (adoptOnEmpty && before == null) {
+            if (compositor != null) {
+                afterPixels = tile.pixels
+                val backdrop = (before?.pixels as? Argb8888TileBuffer)?.values
+                val result = materializeWith(compositor, afterPixels, backdrop, tileSize, tile.dirtyRect)
+                if (result and NativeRasterOps.MATERIALIZE_CHANGED_FLAG == 0) return@mapNotNull null
+                nonTransparent = result and NativeRasterOps.MATERIALIZE_CHANGED_FLAG.inv()
+            } else if (adoptOnEmpty && before == null) {
                 if (tile.nonTransparentPixelCount == 0) return@mapNotNull null
                 afterPixels = tile.pixels
                 nonTransparent = tile.nonTransparentPixelCount
@@ -502,6 +509,29 @@ class PixelTileSurface(
         }
         if (deltas.isNotEmpty()) revisionValue++
         PixelTileTransactionRecord(surfaceId, transactionId, label, deltas)
+    }
+
+    /** Composites [contribution] onto [backdrop] (null = transparent) in place with a stroke blend. */
+    private fun materializeWith(
+        compositor: StrokePixelCompositor,
+        contribution: IntArray,
+        backdrop: IntArray?,
+        stride: Int,
+        dirtyRect: PixelRect,
+    ): Int {
+        var changed = false
+        var nonTransparent = 0
+        for (y in 0 until contribution.size / stride) for (x in 0 until stride) {
+            val index = y * stride + x
+            val before = backdrop?.get(index) ?: 0
+            val after = if (x >= dirtyRect.left && x < dirtyRect.right && y >= dirtyRect.top && y < dirtyRect.bottom) {
+                compositor.composite(before, contribution[index])
+            } else before
+            contribution[index] = after
+            if (after != before) changed = true
+            if (after ushr 24 != 0) nonTransparent++
+        }
+        return (if (changed) NativeRasterOps.MATERIALIZE_CHANGED_FLAG else 0) or nonTransparent
     }
 
     private fun materializeReference(

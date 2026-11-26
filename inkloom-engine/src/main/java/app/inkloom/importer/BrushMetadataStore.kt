@@ -473,7 +473,8 @@ class BrushMetadataStore(
             }
         }
     }.getOrDefault(emptyList()).map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairImportedMotionSettings)
-        .map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairCspTipSequence).map(BrushSemanticMapper::apply)
+        .map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairCspTipSequence)
+        .map(app.inkloom.brushpresetv5.ImportedInkComposite::repair).map(BrushSemanticMapper::apply)
 
     /** Read old explicit semantics once; never infer executable roles from editable labels. */
     private fun readToolBinding(item: JSONObject): BrushToolBinding {

@@ -205,6 +205,7 @@ import app.inkloom.engine.v5.fill.PolygonMask
 import kotlin.math.roundToInt
 import app.inkloom.document.LiquifyMode
 import app.inkloom.document.WaterEdge
+import app.inkloom.brushpresetv5.strokeComposite
 import app.inkloom.model.EditorTool
 import app.inkloom.model.ImportedBrush
 import app.inkloom.model.SymmetryMode
@@ -1292,6 +1293,9 @@ class InkCanvasView(context: Context) : View(context) {
     var fillTargetColor: Int = Color.WHITE
     var fillExpansionShape: app.inkloom.settings.FillExpansionShape = app.inkloom.settings.FillExpansionShape.ROUND
     var fillAntiAlias: Boolean = true
+    var fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
+    var gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
+    private val activeFillBlendMode get() = if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     /** A pixel-art page fills exactly the matching pixels: no smoothing, no growing under lines. */
     private val fillSmooth: Boolean get() = fillAntiAlias && !pixelArt
     private val fillGrowPixels: Float get() = if (pixelArt) 0f else fillAreaScalingPixels
@@ -2458,7 +2462,7 @@ class InkCanvasView(context: Context) : View(context) {
                     ActiveStrokePresentationBlend.DESTINATION_OUT -> PixelActiveDeltaBlend.DESTINATION_OUT
                     ActiveStrokePresentationBlend.SOURCE_ATOP -> PixelActiveDeltaBlend.SOURCE_ATOP
                     else -> PixelActiveDeltaBlend.SOURCE_OVER
-                }) }
+                }, activeDeltaComposite = active?.composite ?: app.inkloom.engine.v5.surface.StrokeComposite.NORMAL) }
             val elements = retainedLayerContent(layerId)
             val composed = contentCache?.resolve(layerId, raw, elements?.base, elements?.additions,
                 layerId in alphaLockedLayers && alphaLockBaseContentIds[layerId].orEmpty().isNotEmpty(), elements?.baseSurface, elements?.additionsSurface)
@@ -2578,7 +2582,10 @@ class InkCanvasView(context: Context) : View(context) {
         when (active.blend) {
             ActiveStrokePresentationBlend.SOURCE_OVER -> {
                 rasterTileRenderer.draw(canvas, active.backdrop, destination)
+                val mode = active.composite.mode.androidBlendMode()
+                val blended = if (mode != null) canvas.saveLayer(destination, Paint().apply { blendMode = mode }) else -1
                 rasterTileRenderer.draw(canvas, active.delta, destination)
+                if (blended >= 0) canvas.restoreToCount(blended)
             }
             ActiveStrokePresentationBlend.DESTINATION_OUT -> {
                 val dirty = RectF(
@@ -3401,7 +3408,8 @@ class InkCanvasView(context: Context) : View(context) {
                 } else if (activeTool == EditorTool.GRADIENT) {
                     val start = gradientStart
                     val end = gradientEnd
-                    if (start != null && end != null && hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()) > .002) {
+                    if (start != null && end != null && hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()) > .002 &&
+                        !paintGradientIntoActiveRaster(start.x, start.y, end.x, end.y)) {
                         onGradientCommitted(start.x, start.y, end.x, end.y, gradientDefinition.normalized(), selectionMaskForRasterTools())
                     }
                     gradientStart = null; gradientEnd = null
@@ -4683,7 +4691,9 @@ class InkCanvasView(context: Context) : View(context) {
         paint.alpha = (inkOpacity * 210f).toInt().coerceIn(0, 255)
         paint.isDither = gradientDefinition.dither
         paint.shader = GradientShaderFactory.create(gradientDefinition, x0, y0, x1, y1)
+        if (selectionMask == null) paint.blendMode = gradientBlendMode.androidBlendMode()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        if (selectionMask == null) paint.blendMode = null
         paint.shader = null
         if (selectionMask != null) {
             paint.blendMode = null
@@ -5440,8 +5450,8 @@ class InkCanvasView(context: Context) : View(context) {
         }
         v5StrokeController.awaitIdle()
         val alphaLocked = layerId in alphaLockedLayers
-        val first = RasterSelectionContent.fill(surface, fill, fillColor, opacity, preserveAlpha = alphaLocked)
-        val second = RasterSelectionContent.fill(surface, edge, edgeColor, opacity, preserveAlpha = alphaLocked)
+        val first = RasterSelectionContent.fill(surface, fill, fillColor, opacity, preserveAlpha = alphaLocked, blendMode = activeFillBlendMode)
+        val second = RasterSelectionContent.fill(surface, edge, edgeColor, opacity, preserveAlpha = alphaLocked, blendMode = activeFillBlendMode)
         val edits = listOfNotNull(first, second).filter { it.record.changedTileCount > 0 }
         listOfNotNull(first, second).filterNot { it in edits }.forEach { it.record.close() }
         if (edits.isEmpty()) {
@@ -6379,7 +6389,7 @@ class InkCanvasView(context: Context) : View(context) {
         val configuration = heldPaintConfiguration ?: return false
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
         return v5StrokeController.replaceActive(activeLayerId, surface, configuration.paintOp,
-            configuration.maximumRadius, configuration.runtimeId, samples)
+            configuration.maximumRadius, configuration.runtimeId, samples, configuration.composite)
     }
 
     private data class V5PaintConfiguration(
@@ -6390,6 +6400,7 @@ class InkCanvasView(context: Context) : View(context) {
         val executionIdentity: BrushExecutionIdentity? = null,
         val vector: VectorGesture? = null,
         val smoothingBySpeed: Boolean = false,
+        val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
     )
 
     /** What a held shape needs to be edited after its stroke lands. */
@@ -6609,7 +6620,8 @@ class InkCanvasView(context: Context) : View(context) {
         if (samples.isEmpty()) return
         val layerId = activeLayerId
         val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first()) ?: return
-        v5StrokeController.replaceActive(layerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, samples)
+        v5StrokeController.replaceActive(layerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, samples,
+            configuration.composite)
         if (!commit) return
         figurePaint = null
         val strokeId = java.util.UUID.randomUUID().toString()
@@ -6629,7 +6641,8 @@ class InkCanvasView(context: Context) : View(context) {
                 ?: if (compiledBrushProgramV5 == null) "COMPILED_BRUSH_PROGRAM_REQUIRED (Paint Engine V5)" else "RUNTIME_RESOURCE_OR_LAYER_CONFIGURATION"))
             return null
         }
-        if (!v5StrokeController.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, first)) return null
+        if (!v5StrokeController.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, first,
+                composite = configuration.composite)) return null
         figurePaint = configuration
         return configuration
     }
@@ -6892,7 +6905,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 controller.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius,
                     configuration.runtimeId, samples.first(), configuration.smoothing, globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering(),
-                    configuration.smoothingBySpeed)
+                    configuration.smoothingBySpeed, configuration.composite)
                 if (samples.size > 2) controller.append(samples.subList(1, samples.lastIndex))
                 requireNotNull(controller.finish(samples.last())).record.close()
             }
@@ -6920,6 +6933,8 @@ class InkCanvasView(context: Context) : View(context) {
             paintOp = app.inkloom.engine.v5.raster.StrokeShapingPaintOp.shapeIfNeeded(
                 configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH),
             smoothingBySpeed = program.strokeShaping.smoothingBySpeed,
+            composite = program.strokeComposite(surface.logicalWidth / REFERENCE_WIDTH,
+                plain = maskCoverageSurface != null || requestedTool == EditorTool.ERASER),
         )
     }
 
@@ -7455,6 +7470,7 @@ class InkCanvasView(context: Context) : View(context) {
             globalMotion = globalMotionFiltering,
             brushMotion = brushMotionFiltering(),
             smoothingBySpeed = configuration.smoothingBySpeed,
+            composite = configuration.composite,
         )
         if (!started) {
             v5RejectedContact = true
@@ -8432,6 +8448,30 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
+    /** A gradient with a blending mode is painted into the raster layer; false leaves it to the element path. */
+    private fun paintGradientIntoActiveRaster(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
+        if (gradientBlendMode == app.inkloom.brushpresetv5.BrushBlendMode.NORMAL) return false
+        val layerId = activeLayerId
+        val surface = rasterTileSurfaceFor(layerId) ?: return false
+        if (rejectLayerContentEdit()) return true
+        if (layerId in protectedLayerIds || editingLayerMaskId != null) {
+            onPaintCapabilityRejected("Select an unlocked paint layer before filling")
+            return true
+        }
+        v5StrokeController.awaitIdle()
+        val width = surface.logicalWidth.toFloat()
+        val height = surface.logicalHeight.toFloat()
+        val edit = RasterGradientPaint.paint(surface, gradientDefinition.normalized(), startX * width, startY * height,
+            endX * width, endY * height, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers)
+        if (edit == null || edit.record.changedTileCount == 0) {
+            edit?.record?.close()
+            return true
+        }
+        val bounds = edit.dirtyBounds
+        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+        return true
+    }
+
     fun paintFillIntoActiveRaster(mask: MaskTileSurfaceSnapshot, colorArgb: Long, opacity: Float, edgeUnderpaintPixels: Int): Boolean {
         if (rejectLayerContentEdit()) return false
         val layerId = activeLayerId
@@ -8444,7 +8484,7 @@ class InkCanvasView(context: Context) : View(context) {
         v5StrokeController.awaitIdle()
         val edit = RasterSelectionContent.fill(surface, wholePixelMask(mask, surface), colorArgb.toInt(), opacity,
             edgeUnderpaintPixels = if (hasActiveSelection() || pixelArt) 0 else edgeUnderpaintPixels,
-            preserveAlpha = layerId in alphaLockedLayers)
+            preserveAlpha = layerId in alphaLockedLayers, blendMode = activeFillBlendMode)
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()
             onPaintCapabilityRejected("The fill made no change to the editable pixels")

@@ -31,7 +31,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 "DualTextureScale", "DualTextureRotate", "DualTextureBrightness", "DualTextureContrast",
                 "DualTextureForPlot", "DualTextureDensity",
             ).filter(columns::contains)
-            val numericDesired = (desired + dualTextureDesired + listOf("BrushSizeSyncViewScale", "AntiAlias", "DualAntiAlias").filter(columns::contains)).filterNot { it == "BrushBlurEffector" }
+            val numericDesired = (desired + dualTextureDesired + listOf("BrushSizeSyncViewScale", "AntiAlias", "DualAntiAlias", "CompositeMode").filter(columns::contains)).filterNot { it == "BrushBlurEffector" }
             val values = db.rawQuery("SELECT n.NodeName, ${numericDesired.joinToString { "v.$it" }} FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor ->
                 check(cursor.moveToFirst()) { "SUT has no active brush variant" }
                 numericDesired.associateWith { name -> cursor.number(name) } + ("NodeName" to cursor.getString(cursor.getColumnIndexOrThrow("NodeName")))
@@ -256,6 +256,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 taperEndLength = taper.endLength,
                 taperEndLengthUnit = taper.endLengthUnit,
                 taperEndMinimum = taper.endMinimum,
+                procreateBrushBlendMode = values.float("CompositeMode").toInt(),
                 waterEdgeEnabled = values.float("BrushUseWaterEdge") > 0f,
                 waterEdgeRadius = values.float("BrushWaterEdgeRadius", 3f).coerceIn(0f, 400f),
                 waterEdgeRadiusUnit = values.float("BrushWaterEdgeRadiusUnit").toInt(),

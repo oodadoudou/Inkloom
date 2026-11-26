@@ -38,6 +38,8 @@ data class PaintOpContext(
     val transactionId: Long,
     val backdropGeneration: Long,
     val brushRuntimeId: String,
+    /** Blending mode and watercolor edge the stroke's delta lands with. */
+    val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
 ) {
     init {
         require(transactionId > 0L)

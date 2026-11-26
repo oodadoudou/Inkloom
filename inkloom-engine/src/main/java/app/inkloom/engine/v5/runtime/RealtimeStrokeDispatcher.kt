@@ -46,6 +46,7 @@ class RealtimeStrokeDispatcher(
             val globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
             val brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
             val smoothingBySpeed: Boolean = false,
+            val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
         ) : Command
 
         data class Replace(val start: Start, val samples: List<RawDocumentSample>) : Command
@@ -84,11 +85,12 @@ class RealtimeStrokeDispatcher(
         globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         smoothingBySpeed: Boolean = false,
+        composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
     ): Boolean {
         check(!closed) { "Stroke dispatcher is closed" }
         if (!contactOpen.compareAndSet(false, true)) return false
         contactLayerId = layerId
-        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion, smoothingBySpeed))
+        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion, smoothingBySpeed, composite))
         return true
     }
 
@@ -113,9 +115,10 @@ class RealtimeStrokeDispatcher(
 
     /** Rebuild an uncommitted shape with the same brush, without exposing an empty frame. */
     fun replaceActive(layerId: String, surface: PixelTileSurface, paintOp: PaintOp,
-                      maximumRadius: Float, brushRuntimeId: String, samples: List<RawDocumentSample>): Boolean {
+                      maximumRadius: Float, brushRuntimeId: String, samples: List<RawDocumentSample>,
+                      composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL): Boolean {
         if (closed || !contactOpen.get() || contactLayerId != layerId || samples.isEmpty()) return false
-        val command = Command.Replace(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, samples.first(), 0f), samples.toList())
+        val command = Command.Replace(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, samples.first(), 0f, composite = composite), samples.toList())
         synchronized(queueLock) {
             // Endpoint dragging can outrun raster work. Only the newest not-yet-started draft
             // is useful, while DOWN/UP and ordinary MOVE command ordering stay intact.
@@ -222,6 +225,7 @@ class RealtimeStrokeDispatcher(
                                 command.globalMotion,
                                 command.brushMotion,
                                 command.smoothingBySpeed,
+                                command.composite,
                             )
                             onDamageReady(command.surface, result)
                         }
@@ -255,7 +259,7 @@ class RealtimeStrokeDispatcher(
         val result = try {
             controller.cancel()
             val began = controller.begin(start.layerId, start.surface, start.paintOp, start.maximumRadius,
-                start.brushRuntimeId, start.sample, start.smoothing)
+                start.brushRuntimeId, start.sample, start.smoothing, composite = start.composite)
             controller.append(command.samples.drop(1)) ?: began
         } finally {
             replacementPresentation = null

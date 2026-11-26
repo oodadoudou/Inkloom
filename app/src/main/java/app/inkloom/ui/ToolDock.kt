@@ -208,6 +208,7 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
             )
         }
     }
+    BlendModeField(settings.gradientBlendMode, settings.language, { onSettingsChange(settings.copy(gradientBlendMode = it)) })
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Reverse", "反转"), Modifier.weight(1f), color = MutedInk, fontSize = 11.sp)
         Switch(settings.gradientReverse, { onSettingsChange(settings.copy(gradientReverse = it)) })
@@ -965,6 +966,8 @@ internal fun FillOptionsLauncher(
     onAntiAlias: (Boolean) -> Unit,
     onSubTool: (FillSubTool) -> Unit,
     modifier: Modifier = Modifier,
+    blendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
+    onBlendMode: (app.inkloom.brushpresetv5.BrushBlendMode) -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
     Surface(modifier, color = Paper, shape = RoundedCornerShape(10.dp), border = CardDefaults.outlinedCardBorder(), shadowElevation = 5.dp) {
@@ -1016,6 +1019,7 @@ internal fun FillOptionsLauncher(
                             Text(tr("Anti-aliasing", "抗锯齿"), Modifier.weight(1f), fontSize = 11.sp)
                             Switch(antiAlias, onAntiAlias)
                         }
+                        BlendModeField(blendMode, LocalUiLanguage.current, onBlendMode)
                         Text(tr("Scaling corners", "扩张边角"), fontSize = 11.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             app.inkloom.settings.FillExpansionShape.entries.forEach { shape ->

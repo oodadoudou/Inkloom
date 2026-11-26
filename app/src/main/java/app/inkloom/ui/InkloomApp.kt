@@ -3935,6 +3935,8 @@ private fun EditorScreen(
                     onAntiAlias = { onSettingsChange(settings.copy(fillAntiAlias = it)) },
                     onSubTool = { onSettingsChange(settings.copy(fillSubTool = it)) },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    blendMode = settings.fillBlendMode,
+                    onBlendMode = { onSettingsChange(settings.copy(fillBlendMode = it)) },
                 )
                 if (settings.showInputDiagnostics) Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = RoundedCornerShape(8.dp), color = Paper, border = CardDefaults.outlinedCardBorder(), shadowElevation = 3.dp) { Text(inputDiagnostic, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Ink, fontSize = 11.sp) }
             }

@@ -6,6 +6,7 @@ import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
+import app.inkloom.engine.v5.surface.StrokeComposite
 import app.inkloom.document.LayerColorReplacement
 import java.util.UUID
 
@@ -21,6 +22,8 @@ data class PixelLayerProjectionInput(
      * composition without materializing a full-layer preview surface. */
     val activeDelta: PixelTileSurfaceSnapshot? = null,
     val activeDeltaBlend: PixelActiveDeltaBlend = PixelActiveDeltaBlend.SOURCE_OVER,
+    /** The live stroke's blending mode and watercolor edge. */
+    val activeDeltaComposite: StrokeComposite = StrokeComposite.NORMAL,
     /** Synthetic Through backdrops are visible, but are outside the child clipping scope. */
     val isClippingBase: Boolean = true,
     val colorReplacement: LayerColorReplacement? = null,
@@ -68,6 +71,7 @@ class PixelLayerProjectionCache(
     private var batchModes = IntArray(0)
     private var batchOpacities = FloatArray(0)
     private var activeRgba8Scratch = IntArray(0)
+    private val activeComposite = ActiveDeltaComposite()
     private val rgba8Checkpoints = object : LinkedHashMap<ProjectionCheckpointKey, Rgba8Underlay>(32, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ProjectionCheckpointKey, Rgba8Underlay>?): Boolean =
             size > MAX_CACHED_UNDERLAY_CHECKPOINTS
@@ -449,13 +453,25 @@ class PixelLayerProjectionCache(
         if (activeRgba8Scratch.size < required) activeRgba8Scratch = IntArray(required)
         activeRgba8Scratch.fill(0)
         input.pixels.readRgba8Tile(key) { it.copyInto(activeRgba8Scratch) }
-        delta.readRgba8Tile(key) { source ->
+        val composite = input.activeDeltaComposite
+        if (composite.isPlain) delta.readRgba8Tile(key) { source ->
             source.indices.forEach { index ->
                 activeRgba8Scratch[index] = activeDeltaPixel(
                     activeRgba8Scratch[index],
                     source[index],
                     input.activeDeltaBlend,
                 )
+            }
+        } else if (composite.edge == null) delta.readRgba8Tile(key) { source ->
+            source.indices.forEach { index ->
+                activeRgba8Scratch[index] = activeComposite.resolve(activeRgba8Scratch[index], source[index],
+                    input.activeDeltaBlend, composite)
+            }
+        } else {
+            val source = activeComposite.edgedTile(delta, requireNotNull(composite.edge), key)
+            for (index in 0 until required) {
+                activeRgba8Scratch[index] = activeComposite.resolve(activeRgba8Scratch[index], source[index],
+                    input.activeDeltaBlend, composite)
             }
         }
         return block(activeRgba8Scratch)
@@ -464,7 +480,8 @@ class PixelLayerProjectionCache(
     private fun alphaAt(input: PixelLayerProjectionInput, x: Int, y: Int): Float {
         val destination = input.pixels.pixelAt(x, y)
         val source = input.activeDelta?.pixelAt(x, y) ?: 0
-        val resolved = if (source == 0) destination else activeDeltaPixel(destination, source, input.activeDeltaBlend)
+        val resolved = if (source == 0) destination
+            else activeComposite.resolve(destination, source, input.activeDeltaBlend, input.activeDeltaComposite)
         return (resolved ushr 24 and 0xff) / 255f
     }
 
@@ -646,6 +663,8 @@ class PixelLayerProjectionCache(
                 activeDeltaSurfaceId = input.activeDelta?.surfaceId,
                 activeDeltaGeneration = deltaGeneration,
                 activeDeltaBlend = input.activeDeltaBlend,
+                activeDeltaComposite = input.activeDeltaComposite,
+                activeDeltaNeighbourhood = ActiveDeltaComposite.neighbourhood(input.activeDelta, input.activeDeltaComposite.edge, key),
                 isClippingBase = input.isClippingBase,
                 visible = input.visible,
                 opacityBits = opacity.toRawBits(),
@@ -661,6 +680,7 @@ class PixelLayerProjectionCache(
                 baseActiveDeltaSurfaceId = clippingBase?.activeDelta?.surfaceId,
                 baseActiveDeltaGeneration = clippingBase?.activeDelta?.generationAt(key),
                 baseActiveDeltaBlend = clippingBase?.activeDeltaBlend,
+                baseActiveDeltaComposite = clippingBase?.activeDeltaComposite,
                 baseVisible = clippingBase?.visible,
                 baseOpacityBits = clippingBase?.opacity?.toRawBits(),
                 baseMaskSurfaceId = clippingBase?.mask?.surfaceId,
@@ -686,6 +706,8 @@ class PixelLayerProjectionCache(
         val activeDeltaSurfaceId: String?,
         val activeDeltaGeneration: Long?,
         val activeDeltaBlend: PixelActiveDeltaBlend,
+        val activeDeltaComposite: StrokeComposite,
+        val activeDeltaNeighbourhood: Long?,
         val isClippingBase: Boolean,
         val visible: Boolean,
         val opacityBits: Int,
@@ -701,6 +723,7 @@ class PixelLayerProjectionCache(
         val baseActiveDeltaSurfaceId: String?,
         val baseActiveDeltaGeneration: Long?,
         val baseActiveDeltaBlend: PixelActiveDeltaBlend?,
+        val baseActiveDeltaComposite: StrokeComposite?,
         val baseVisible: Boolean?,
         val baseOpacityBits: Int?,
         val baseMaskSurfaceId: String?,
@@ -728,6 +751,7 @@ class PixelLayerProjectionCache(
         val activeDeltaSurfaceId: String?,
         val activeDeltaRevision: Long?,
         val activeDeltaBlend: PixelActiveDeltaBlend,
+        val activeDeltaComposite: StrokeComposite,
         val clippingBaseOnly: Boolean,
     ) {
         companion object {
@@ -746,6 +770,7 @@ class PixelLayerProjectionCache(
                 activeDeltaSurfaceId = input.activeDelta?.surfaceId,
                 activeDeltaRevision = input.activeDelta?.revision,
                 activeDeltaBlend = input.activeDeltaBlend,
+                activeDeltaComposite = input.activeDeltaComposite,
                 clippingBaseOnly = input.clippingBaseOnly,
             )
         }

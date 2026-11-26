@@ -92,6 +92,7 @@ class DryInkPaintOp(
                     DryBlend.DESTINATION_OUT -> ActiveStrokeDeltaBlend.DESTINATION_OUT
                     DryBlend.SOURCE_ATOP -> ActiveStrokeDeltaBlend.SOURCE_ATOP
                 },
+                context.composite,
             ),
         )
     }

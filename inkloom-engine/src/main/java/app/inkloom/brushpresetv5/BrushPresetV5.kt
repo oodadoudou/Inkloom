@@ -48,6 +48,8 @@ data class BrushPresetV5(
     val wetMix: WetMixSettings? = null,
     /** Optional second independently-authored stamp stream. */
     val dual: DualBrushSettings? = null,
+    /** CSP watercolor edge; null draws no edge. */
+    val watercolorEdge: WatercolorEdgeSettings? = null,
     /** Reserved for family-specific knobs that are not part of the common contract. */
     val engineOptions: EngineOptions = EngineOptions(),
 )
@@ -88,6 +90,8 @@ data class DepositionSettings(
     val flow: Float = 1f,
     /** How much pigment builds up on repeated passes (buildup). */
     val buildup: Float = 0f,
+    /** How the finished stroke is composited onto its layer. */
+    val blendMode: BrushBlendMode = BrushBlendMode.NORMAL,
 )
 
 @Serializable

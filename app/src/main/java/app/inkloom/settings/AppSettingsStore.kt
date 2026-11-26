@@ -34,10 +34,12 @@ data class AppSettings(
     val fillExpansionShape: FillExpansionShape = FillExpansionShape.ROUND,
     val fillAntiAlias: Boolean = true,
     val fillSubTool: FillSubTool = FillSubTool.BUCKET,
+    val fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     val gradientKind: GradientKind = GradientKind.LINEAR,
     val gradientEdgeMode: GradientEdgeMode = GradientEdgeMode.CLAMP,
     val gradientReverse: Boolean = false,
     val gradientDither: Boolean = true,
+    val gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     val gradientEllipseRatio: Float = .6f,
     val gradientAngleSnapEnabled: Boolean = false,
     val gradientAngleSnapDegrees: Float = 45f,
@@ -279,10 +281,12 @@ class AppSettingsStore(context: Context) {
             fillExpansionShape = enumValue(preferences.getString("fillExpansionShape", null), FillExpansionShape.ROUND),
             fillAntiAlias = preferences.getBoolean("fillAntiAlias", true),
             fillSubTool = enumValue(preferences.getString("fillSubTool", null), FillSubTool.BUCKET),
+            fillBlendMode = enumValue(preferences.getString("fillBlendMode", null), app.inkloom.brushpresetv5.BrushBlendMode.NORMAL),
             gradientKind = enumValue(preferences.getString("gradientKind", null), GradientKind.LINEAR),
             gradientEdgeMode = enumValue(preferences.getString("gradientEdgeMode", null), GradientEdgeMode.CLAMP),
             gradientReverse = preferences.getBoolean("gradientReverse", false),
             gradientDither = preferences.getBoolean("gradientDither", true),
+            gradientBlendMode = enumValue(preferences.getString("gradientBlendMode", null), app.inkloom.brushpresetv5.BrushBlendMode.NORMAL),
             gradientEllipseRatio = preferences.getFloat("gradientEllipseRatio", .6f).takeIf(Float::isFinite)?.coerceIn(.1f, 1f) ?: .6f,
             gradientAngleSnapEnabled = preferences.getBoolean("gradientAngleSnapEnabled", false),
             gradientAngleSnapDegrees = preferences.getFloat("gradientAngleSnapDegrees", 45f).takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f,
@@ -463,10 +467,12 @@ class AppSettingsStore(context: Context) {
             .putString("fillExpansionShape", persisted.fillExpansionShape.name)
             .putBoolean("fillAntiAlias", persisted.fillAntiAlias)
             .putString("fillSubTool", persisted.fillSubTool.name)
+            .putString("fillBlendMode", persisted.fillBlendMode.name)
             .putString("gradientKind", persisted.gradientKind.name)
             .putString("gradientEdgeMode", persisted.gradientEdgeMode.name)
             .putBoolean("gradientReverse", persisted.gradientReverse)
             .putBoolean("gradientDither", persisted.gradientDither)
+            .putString("gradientBlendMode", persisted.gradientBlendMode.name)
             .putFloat("gradientEllipseRatio", persisted.gradientEllipseRatio.takeIf(Float::isFinite)?.coerceIn(.1f, 1f) ?: .6f)
             .putBoolean("gradientAngleSnapEnabled", persisted.gradientAngleSnapEnabled)
             .putFloat("gradientAngleSnapDegrees", persisted.gradientAngleSnapDegrees.takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f)

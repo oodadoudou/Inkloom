@@ -122,9 +122,13 @@ object RasterSelectionContent {
         opacity: Float,
         edgeUnderpaintPixels: Int = 0,
         preserveAlpha: Boolean = false,
+        /** CSP fill blending mode; RGBA8 layers only. */
+        blendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     ): RasterSelectionEdit? {
         val coreBounds = selectionBoundsInPixels(mask, surface.logicalWidth, surface.logicalHeight) ?: return null
-        val radius = if (preserveAlpha) 0 else edgeUnderpaintPixels.coerceIn(0, 3)
+        val blended = blendMode != app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
+        val blendScratch = FloatArray(4)
+        val radius = if (preserveAlpha || blended) 0 else edgeUnderpaintPixels.coerceIn(0, 3)
         val bounds = PixelRect((coreBounds.left - radius).coerceAtLeast(0), (coreBounds.top - radius).coerceAtLeast(0),
             (coreBounds.right + radius).coerceAtMost(surface.logicalWidth), (coreBounds.bottom + radius).coerceAtMost(surface.logicalHeight))
         val straightAlpha = colorArgb ushr 24
@@ -156,7 +160,11 @@ object RasterSelectionContent {
                             }
                             if (core > 0) {
                                 val pigment = scaleArgb(source, core)
-                                values[index] = if (preserveAlpha) sourceAtopArgb(pigment, destination) else sourceOverArgb(pigment, destination)
+                                values[index] = when {
+                                    blended -> app.inkloom.engine.v5.composite.StrokeBlend.composite(destination, pigment, blendMode, preserveAlpha, blendScratch)
+                                    preserveAlpha -> sourceAtopArgb(pigment, destination)
+                                    else -> sourceOverArgb(pigment, destination)
+                                }
                             }
                         }
                     }
