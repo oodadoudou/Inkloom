@@ -82,7 +82,10 @@ data class AppSettings(
     val twoFingerDoubleTapUndo: Boolean = true,
     val threeFingerTapRedo: Boolean = true,
     /** Procreate gesture controls: a still finger samples a colour after this delay. */
+    /** A finger held still on the canvas does something; what, [touchHoldPalette] says. */
     val touchHoldEyedropper: Boolean = true,
+    /** The hold opens the radial quick palette (Rails); off, it samples colour (Procreate). */
+    val touchHoldPalette: Boolean = true,
     val touchHoldEyedropperDelayMillis: Long = 400L,
     /** Four-finger tap hides the panels and toolbar; tap again to bring them back. */
     val fourFingerTapFullScreen: Boolean = true,
@@ -282,6 +285,7 @@ class AppSettingsStore(context: Context) {
             twoFingerDoubleTapUndo = preferences.getBoolean("twoFingerDoubleTapUndo", true),
             threeFingerTapRedo = preferences.getBoolean("threeFingerTapRedo", true),
             touchHoldEyedropper = preferences.getBoolean("touchHoldEyedropper", true),
+            touchHoldPalette = preferences.getBoolean("touchHoldPalette", true),
             touchHoldEyedropperDelayMillis = preferences.getLong("touchHoldEyedropperDelayMillis", 400L).coerceIn(100L, 1500L),
             fourFingerTapFullScreen = preferences.getBoolean("fourFingerTapFullScreen", true),
             quickPinchToFit = preferences.getBoolean("quickPinchToFit", true),
@@ -456,6 +460,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("twoFingerDoubleTapUndo", persisted.twoFingerDoubleTapUndo)
             .putBoolean("threeFingerTapRedo", persisted.threeFingerTapRedo)
             .putBoolean("touchHoldEyedropper", persisted.touchHoldEyedropper)
+            .putBoolean("touchHoldPalette", persisted.touchHoldPalette)
             .putLong("touchHoldEyedropperDelayMillis", persisted.touchHoldEyedropperDelayMillis.coerceIn(100L, 1500L))
             .putBoolean("fourFingerTapFullScreen", persisted.fourFingerTapFullScreen)
             .putBoolean("quickPinchToFit", persisted.quickPinchToFit)

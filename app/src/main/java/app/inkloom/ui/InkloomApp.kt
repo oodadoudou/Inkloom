@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -1263,6 +1264,9 @@ private fun EditorScreen(
     }
     val storedPage = document.pages.firstOrNull { it.id == selectedPageId } ?: document.pages.first()
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
+    // The quick palette: its centre in window px while open, and the slice under the held finger.
+    var quickPaletteCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var quickPaletteSlice by remember { mutableStateOf<Int?>(null) }
     val appearanceScope = rememberCoroutineScope()
     val currentAppearancePage by rememberUpdatedState(storedPage)
     val currentAppearanceCanvas by rememberUpdatedState(canvasView)
@@ -3345,10 +3349,11 @@ private fun EditorScreen(
                     }
                     Box(preview.zIndex(4f).background(Ink))
                 }
-                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushLibrary provides ::toggleBrushPanel) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = choose@ { chosen ->
+                // Choosing a tool, from the rail or the quick palette.
+                fun chooseTool(chosen: EditorTool) {
                     if (chosen == EditorTool.SELECT && tool == EditorTool.SELECT) {
                         finishSelectionTool(deselect = true)
-                        return@choose
+                        return
                     }
                     exitCanvasNavigation()
                     if (chosen == EditorTool.SELECT) rememberSelectionReturnTarget()
@@ -3406,7 +3411,8 @@ private fun EditorScreen(
                         else -> Unit
                     }
                     syncCanvasInput(prepareAssets = activeBrush != null)
-                }, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                }
+                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushLibrary provides ::toggleBrushPanel) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {
@@ -3700,6 +3706,54 @@ private fun EditorScreen(
                             .onSizeChanged { barSize = it }
                             .offset { androidx.compose.ui.unit.IntOffset((shownX * density).roundToInt(), (shownY * density).roundToInt()) },
                     )
+                    }
+                }
+                // The quick palette, opened by a finger held on the canvas.
+                val paletteItems = listOf(
+                    QuickPaletteItem(InkloomIcons.Eyedropper, tr("Eyedropper", "取色"), tool == EditorTool.EYEDROPPER) { chooseTool(EditorTool.EYEDROPPER) },
+                    QuickPaletteItem(InkloomIcons.Brushes, tr("Brushes", "笔刷"), panelState.isActive(EditorPanel.BRUSHES)) { toggleBrushPanel() },
+                    QuickPaletteItem(InkloomIcons.Redo, tr("Redo", "重做")) { canvasView?.redo() },
+                    QuickPaletteItem(InkloomIcons.Layers, tr("Layers", "图层"), panelState.isActive(EditorPanel.LAYERS)) { setLayersPanelOpen(!panelState.isActive(EditorPanel.LAYERS)) },
+                    QuickPaletteItem(Icons.Outlined.SwapHoriz, tr("Swap colors", "交换颜色")) { swapDrawingColors() },
+                    QuickPaletteItem(InkloomIcons.Wheel, tr("Colors", "颜色"), panelState.isActive(EditorPanel.WHEEL)) { colorChipTapped(secondary = false) },
+                    QuickPaletteItem(InkloomIcons.Undo, tr("Undo", "撤销")) { canvasView?.undo() },
+                    if (tool == EditorTool.ERASER) QuickPaletteItem(InkloomIcons.Brush, tr("Brush", "画笔")) { chooseTool(EditorTool.PEN) }
+                    else QuickPaletteItem(InkloomIcons.Eraser, tr("Eraser", "橡皮擦")) { chooseTool(EditorTool.ERASER) },
+                )
+                BoxWithConstraints(Modifier.matchParentSize()) {
+                    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                    val density = LocalDensity.current.density
+                    val areaWidth = maxWidth.value
+                    val areaHeight = maxHeight.value
+                    Box(Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInWindow() })
+                    fun local(x: Float, y: Float) = QuickPaletteMath.centred((x - origin.x) / density, (y - origin.y) / density, areaWidth, areaHeight)
+                    val currentItems by rememberUpdatedState(paletteItems)
+                    SideEffect {
+                        canvasView?.touchHoldPalette = settings.touchHoldPalette
+                        canvasView?.onQuickPalette = { contact ->
+                            when (contact.phase) {
+                                QuickPaletteContact.Phase.OPEN -> {
+                                    quickPaletteCenter = androidx.compose.ui.geometry.Offset(contact.x, contact.y); quickPaletteSlice = null
+                                }
+                                QuickPaletteContact.Phase.MOVE, QuickPaletteContact.Phase.RELEASE -> quickPaletteCenter?.let { centre ->
+                                    val (cx, cy) = local(centre.x, centre.y)
+                                    val (fx, fy) = (contact.x - origin.x) / density to (contact.y - origin.y) / density
+                                    val slice = QuickPaletteMath.slice(fx - cx, fy - cy, currentItems.size, QuickPaletteMath.DEAD_DP)
+                                    quickPaletteSlice = slice
+                                    // Slid onto a slice and lifted: pick it. Lifted in the middle: stay open for a tap.
+                                    if (contact.phase == QuickPaletteContact.Phase.RELEASE && slice != null) {
+                                        quickPaletteCenter = null; quickPaletteSlice = null
+                                        currentItems[slice].onPick()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    quickPaletteCenter?.let { centre ->
+                        val (cx, cy) = local(centre.x, centre.y)
+                        QuickPalette(cx, cy, paletteItems.map { item -> item.copy(onPick = { quickPaletteCenter = null; quickPaletteSlice = null; item.onPick() }) },
+                            quickPaletteSlice, brushColor, onDismiss = { quickPaletteCenter = null; quickPaletteSlice = null },
+                            closeDescription = tr("Close quick palette", "关闭快捷轮盘"))
                     }
                 }
                 if (tool == EditorTool.FILL) FillOptionsLauncher(

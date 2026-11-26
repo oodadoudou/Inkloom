@@ -571,7 +571,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val fingerGestures = FingerGestureControls(navigationTouchSlop, 24f * resources.displayMetrics.density, object : FingerGestureControls.Host {
         override fun postDelayed(action: Runnable, delayMillis: Long) = gestureHandler.postDelayed(action, delayMillis)
         override fun removeCallbacks(action: Runnable): Boolean { gestureHandler.removeCallbacks(action); return true }
-        override fun beginHoldEyedropper() = beginFingerEyedropper()
+        override fun beginHoldEyedropper() = if (touchHoldPalette) beginQuickPalette() else beginFingerEyedropper()
         override fun undoGesture() = onUndoGesture()
         override fun redoGesture() = onRedoGesture()
         override fun toggleFullScreen() = onShortcutAction(ShortcutActivation(ShortcutAction.TOGGLE_PANELS, ShortcutPhase.PRESS, ShortcutTrigger.PRESS))
@@ -585,6 +585,33 @@ class InkCanvasView(context: Context) : View(context) {
     /** Set by the viewport proxy when a contact starts on an image, whose long press edits it instead. */
     internal var touchHoldBlocked = false
     private var fingerEyedropperActive = false
+    /** The held finger opens the quick palette rather than sampling colour. */
+    internal var touchHoldPalette = false
+    /** The quick palette's contact, in window pixels: opened under the finger, followed, released. */
+    internal var onQuickPalette: (QuickPaletteContact) -> Unit = {}
+    private var quickPaletteActive = false
+    private var fingerHoldRawX = 0f
+    private var fingerHoldRawY = 0f
+
+    private fun windowPoint(rawX: Float, rawY: Float): Pair<Float, Float> {
+        val origin = IntArray(2)
+        rootView.getLocationOnScreen(origin)
+        return rawX - origin[0] to rawY - origin[1]
+    }
+
+    private fun beginQuickPalette(): Boolean {
+        if (activeTool != null) return false
+        quickPaletteActive = true
+        navigationTapEligible = false
+        navigationSwipeEligible = false
+        singleFingerDoubleTapUndoGesture.cancel()
+        onViewportPan(-navigationSwipePanX, -navigationSwipePanY)
+        navigationSwipePanX = 0f; navigationSwipePanY = 0f
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        val (x, y) = windowPoint(fingerHoldRawX, fingerHoldRawY)
+        onQuickPalette(QuickPaletteContact(QuickPaletteContact.Phase.OPEN, x, y))
+        return true
+    }
     private var fingerHoldX = 0f
     private var fingerHoldY = 0f
     private var eyedropperPreviousColor = 0
@@ -2784,10 +2811,14 @@ class InkCanvasView(context: Context) : View(context) {
                     } else singleFingerDoubleTapUndoGesture.cancel()
                     endEyedropperContact()
                     fingerHoldX = inputPoint.first; fingerHoldY = inputPoint.second
+                    fingerHoldRawX = event.rawX; fingerHoldRawY = event.rawY
+                    quickPaletteActive = false
                     fingerGestures.fingerDown(navigationTapEligible && !forceNavigation && !buttonForcesNavigation &&
                         !rotateNavigation && !viewportGestureActive && !touchHoldBlocked)
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
+                    // A second finger hands the contact back to navigation; an open palette waits for a tap.
+                    quickPaletteActive = false
                     navigationMoved = true
                     navigationTapEligible = false
                     navigationSwipeEligible = false
@@ -2864,9 +2895,13 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationMoved = true
                 } else if (fingerEyedropperActive) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
+                } else if (quickPaletteActive) {
+                    val (x, y) = windowPoint(event.rawX, event.rawY)
+                    onQuickPalette(QuickPaletteContact(QuickPaletteContact.Phase.MOVE, x, y))
                 } else {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
                     fingerHoldX = inputPoint.first; fingerHoldY = inputPoint.second
+                    fingerHoldRawX = event.rawX; fingerHoldRawY = event.rawY
                     if (hypot(event.x - navigationDownX, event.y - navigationDownY) > navigationTouchSlop) { navigationMoved = true; fingerGestures.fingerMoved() }
                     onViewportPan(event.x - navigationX, event.y - navigationY)
                     navigationSwipePanX += event.x - navigationX; navigationSwipePanY += event.y - navigationY
@@ -2877,6 +2912,15 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationSpan = 0f
                     threeFingerTapRedoGesture.cancel()
                     fingerGestures.cancel()
+                    if (quickPaletteActive) {
+                        quickPaletteActive = false
+                        val (x, y) = windowPoint(event.rawX, event.rawY)
+                        onQuickPalette(QuickPaletteContact(QuickPaletteContact.Phase.RELEASE, x, y))
+                        navigationTapEligible = false
+                        navigationSwipeEligible = false
+                        viewportGestureActive = false
+                        return true
+                    }
                     if (fingerEyedropperActive) {
                         sampleEyedropperAt(inputPoint.first, inputPoint.second)
                         endEyedropperContact()

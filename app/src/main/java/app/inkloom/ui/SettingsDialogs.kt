@@ -138,7 +138,11 @@ internal fun SettingsDialog(
                 item { SettingSwitch(tr("Three-finger tap to redo", "三指轻点重做"), settings.threeFingerTapRedo) { onChange(settings.copy(threeFingerTapRedo = it)) } }
                 item { SettingSwitch(tr("Two-finger canvas rotation", "双指旋转画布"), settings.twoFingerRotation) { onChange(settings.copy(twoFingerRotation = it)) } }
                 item { Text(tr("GESTURES FROM PROCREATE", "Procreate 手势"), color = MutedInk, fontSize = 12.sp) }
-                item { SettingSwitch(tr("Touch and hold for eyedropper", "按住取色"), settings.touchHoldEyedropper) { onChange(settings.copy(touchHoldEyedropper = it)) } }
+                item { SettingSwitch(tr("Touch and hold", "按住画布"), settings.touchHoldEyedropper) { onChange(settings.copy(touchHoldEyedropper = it)) } }
+                if (settings.touchHoldEyedropper) item {
+                    StudioSegmented(listOf(tr("Quick palette", "快捷轮盘"), tr("Eyedropper", "取色")), if (settings.touchHoldPalette) 0 else 1,
+                        { onChange(settings.copy(touchHoldPalette = it == 0)) })
+                }
                 if (settings.touchHoldEyedropper) item {
                     Text(tr("Hold delay · ${settings.touchHoldEyedropperDelayMillis} ms", "按住时间 · ${settings.touchHoldEyedropperDelayMillis} 毫秒"), fontSize = 12.sp)
                     BrushParameterSlider(settings.touchHoldEyedropperDelayMillis.toFloat(), { onChange(settings.copy(touchHoldEyedropperDelayMillis = it.toLong())) },

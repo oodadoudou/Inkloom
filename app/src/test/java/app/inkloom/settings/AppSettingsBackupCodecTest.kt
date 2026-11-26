@@ -46,6 +46,9 @@ class AppSettingsBackupCodecTest {
         val old = AppSettingsBackupCodec.decode("""{"format":"inkloom-app-settings","version":1,"settings":{}}""".encodeToByteArray()).getOrThrow().settings
         assertTrue(old.touchHoldEyedropper && old.fourFingerTapFullScreen && old.quickPinchToFit && old.threeFingerScrubClear && old.holdToRepeatUndo)
         assertEquals(400L, old.touchHoldEyedropperDelayMillis)
+        // The hold opens the quick palette unless the eyedropper was chosen.
+        assertTrue(old.touchHoldPalette)
+        assertFalse(AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(AppSettings(touchHoldPalette = false))).getOrThrow().settings.touchHoldPalette)
     }
 
     @Test fun `editor bars round trip and old backups show them on the right`() {
