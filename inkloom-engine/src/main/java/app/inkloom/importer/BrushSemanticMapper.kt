@@ -115,10 +115,12 @@ object BrushSemanticMapper {
         if (brush.graphiteTiltGrain > 0f) executed("$prefix.tilt.grain", "CompiledBrushProgramV5.tilt.grain")
         if (brush.proceduralPaperGrainEnabled) executed("$prefix.paperGrain", "CompiledBrushProgramV5.grainSampler")
         if (brush.taperStartEnabled || brush.taperEndEnabled) {
-            preserved(
-                "$prefix.taper.basic",
-                "Start/end taper is retained but not executed because the current append-only renderer never rewrites the completed stroke.",
-            )
+            executed("$prefix.taper.basic", "StrokeShapingPaintOp.taper", SemanticFidelity.APPROXIMATE,
+                "Size and opacity taper; the start draws live and the end is repainted at pen-up.")
+        }
+        if (brush.sizeSecondaryDynamics.velocityEnabled || brush.opacitySecondaryDynamics.velocityEnabled) {
+            executed("$prefix.velocity", "CompiledBrushProgramV5.motion.speed", SemanticFidelity.APPROXIMATE,
+                "Speed is normalized against the reference page, not the source app's screen.")
         }
 
         if (!brush.procreateWetMix.isDisabled()) {
@@ -168,9 +170,12 @@ object BrushSemanticMapper {
         if (hasAdvancedMainDynamics(brush)) preserved("$prefix.advancedDynamics", "Spacing, thickness, velocity, random and non-graphite tilt dynamics are retained but not executed by V5.")
         if (brush.motionFiltering > 0f) executed("$prefix.motionFiltering", "StrokeSettings.motionFiltering", SemanticFidelity.APPROXIMATE, "Independent causal motion filtering with expression; not the proprietary FFT algorithm.")
         if (brush.streamLinePressure != 0f || brush.tiltGradation != 0f ||
-            brush.tiltBleed != 0f || brush.tiltSizeCompression || brush.stabilizationBySpeed
-        ) preserved("$prefix.inputDynamics", "Pressure smoothing, tilt gradation/bleed and speed-dependent stabilization are retained but not executed by V5.")
-        if (brush.postCorrectionEnabled && brush.postCorrection > 0f) preserved("$prefix.postCorrection", "V5 never rewrites a completed stroke; post-correction remains source-only.")
+            brush.tiltBleed != 0f || brush.tiltSizeCompression
+        ) preserved("$prefix.inputDynamics", "Pressure smoothing and tilt gradation/bleed are retained but not executed by V5.")
+        if (brush.stabilizationBySpeed) executed("$prefix.stabilizationBySpeed", "StrokeSettings.smoothingBySpeed", SemanticFidelity.APPROXIMATE,
+            "Brush stabilization eases off with pen speed.")
+        if (brush.postCorrectionEnabled && brush.postCorrection > 0f) executed("$prefix.postCorrection", "StrokeShapingPaintOp.postCorrection",
+            SemanticFidelity.APPROXIMATE, "Pen-up arc-length smoothing that keeps the ends; not the source spline refit.")
         if (brush.blur > 0f || brush.blurPressureEnabled || secondary(brush.blurSecondaryDynamics)) {
             preserved("$prefix.blur", "Brush-tip blur and its dynamics are retained but not executed by V5.")
         }
@@ -187,9 +192,9 @@ object BrushSemanticMapper {
         if (brush.format == BrushFormat.PROCREATE &&
             (brush.procreateBrushBlendMode != ProcreateBrushBlend.NORMAL || brush.procreateBurntEdgeBlendMode != ProcreateBrushBlend.MULTIPLY || brush.procreateLuminanceBlending)
         ) preserved("PROCREATE.blendModes", "Brush/burnt-edge blend and luminance behavior are retained but not executed by V5.")
-        if (!brush.procreateTaper.isDisabled() && (brush.taperStartMinimum != .3f || brush.taperEndMinimum != .3f ||
-            brush.taperStartLengthUnit != 0 || brush.taperEndLengthUnit != 0
-        )) preserved("$prefix.taper.advanced", "Pressure/touch programs, minimums and units are retained beyond V5's basic taper.")
+        if (!brush.procreateTaper.isDisabled() && (brush.procreateTaper.pressureTip != 0f || brush.procreateTaper.touchTip != 0f ||
+            brush.procreateTaper.pressureResponse != 0f
+        )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
         if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mix mode, dynamics, stretch, pigment, brightness and blur controls remain source-only.")
         if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum/dynamic depth, stroke rotation, composite, filtering and per-plot grain behavior remain source-only.")
         if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "Pressure/tilt/velocity/random spray size and density programs remain source-only.")
@@ -227,7 +232,7 @@ object BrushSemanticMapper {
 
     private fun hasAdvancedMainDynamics(brush: ImportedBrush): Boolean =
         brush.spacingPressureEnabled || brush.thicknessPressureEnabled ||
-            secondary(brush.sizeSecondaryDynamics) || secondary(brush.opacitySecondaryDynamics) ||
+            withoutSpeed(brush.sizeSecondaryDynamics) || withoutSpeed(brush.opacitySecondaryDynamics) ||
             secondary(brush.flowSecondaryDynamics) || secondary(brush.spacingSecondaryDynamics) ||
             secondary(brush.thicknessSecondaryDynamics)
 
@@ -259,6 +264,8 @@ object BrushSemanticMapper {
 
     private fun dynamic(value: BrushParameterDynamics): Boolean = value.pressureEnabled || secondary(value.secondary)
     private fun secondary(value: BrushSecondaryDynamics): Boolean = value.tiltEnabled || value.velocityEnabled || value.randomEnabled
+    /** Size and opacity speed response executes; their tilt and random inputs do not. */
+    private fun withoutSpeed(value: BrushSecondaryDynamics): Boolean = value.tiltEnabled || value.randomEnabled
     private fun colorDynamic(value: BrushColorDynamics): Boolean =
         value.pressureEnabled || value.tiltEnabled || value.velocityEnabled || value.randomEnabled
 }

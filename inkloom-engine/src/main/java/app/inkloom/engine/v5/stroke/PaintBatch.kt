@@ -12,6 +12,10 @@ data class StrokeSample(
     val pressure: Float,
     val tiltRadians: Float,
     val orientationRadians: Float,
+    /** Size factor from taper and speed or direction dynamics; 1 leaves the dab as the brush made it. */
+    val sizeScale: Float = 1f,
+    /** Opacity factor from taper and speed or direction dynamics. */
+    val opacityScale: Float = 1f,
 )
 
 /** Append-only product. [samples] contains only samples not emitted by an earlier batch. */
@@ -54,6 +58,7 @@ class CausalStrokeSession(
     globalSmoothing: Float = 0f,
     globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
     brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
+    smoothingBySpeed: Boolean = false,
 ) : StrokeSession {
     init {
         require(transactionId > 0L)
@@ -62,7 +67,7 @@ class CausalStrokeSession(
         require(globalSmoothing.isFinite() && globalSmoothing in 0f..1f)
     }
 
-    private val stabilizer = StrokeCoordinateStabilizer(globalSmoothing, smoothing, globalMotion, brushMotion)
+    private val stabilizer = StrokeCoordinateStabilizer(globalSmoothing, smoothing, globalMotion, brushMotion, smoothingBySpeed)
     /** Professional realtime correction may soften jitter but must never trail the physical tip
      * by an unbounded distance. This document-space cap keeps even maximum smoothing within a
      * small, predictable tail instead of accumulating the error of an unconstrained EMA. */
@@ -99,7 +104,7 @@ class CausalStrokeSession(
         require(inputs.all { it.sequence > lastSequence })
         inputs.lastOrNull()?.let { lastSequence = it.sequence }
         val output = inputs.map { input ->
-            val point = stabilizer.apply(input.point)
+            val point = stabilizer.apply(input.point, input.modelTimeNanos)
             StrokeSample(
                 input.sequence,
                 point,

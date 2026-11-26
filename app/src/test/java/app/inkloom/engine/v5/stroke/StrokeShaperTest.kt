@@ -1,0 +1,136 @@
+package app.inkloom.engine.v5.stroke
+
+import app.inkloom.brushpresetv5.TaperLengthMode
+import app.inkloom.engine.v5.coordinates.DocumentPoint
+import app.inkloom.engine.v5.material.PressureResponse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class StrokeShaperTest {
+    @Test fun startTaperGrowsFromTheMinimumToFullSizeOverItsLength() {
+        val shaper = StrokeShaper(StrokeShapingProgram(taperStartLength = 40f, taperStartMinimum = .1f))
+        val sizes = line(count = 30, step = 2f).map { shaper.next(it).sizeScale }
+        assertEquals(.1f, sizes.first(), 1e-4f)
+        assertTrue("monotonic start", sizes.zipWithNext().all { (a, b) -> b >= a })
+        assertEquals(.1f + .9f * .75f, sizes[10], 1e-3f) // 20 px of 40: eased halfway
+        assertEquals(1f, sizes[20], 1e-4f)
+        assertEquals(1f, sizes.last(), 1e-4f)
+    }
+
+    @Test fun endTaperNeedsTheStrokeLengthSoLiveDrawingKeepsTheTipFull() {
+        val program = StrokeShapingProgram(taperEndLength = 30f, taperEndMinimum = 0f)
+        val samples = line(count = 51, step = 2f) // 100 px long
+        val live = StrokeShaper(program).let { shaper -> samples.map { shaper.next(it).sizeScale } }
+        assertTrue(live.all { it == 1f })
+        val final = StrokeShaper(program, StrokeShaper.pathLength(samples)).let { shaper -> samples.map { shaper.next(it).sizeScale } }
+        assertEquals(0f, final.last(), 1e-4f)
+        assertEquals(1f, final[35], 1e-4f) // 70 px: where the end taper begins
+        assertTrue(final[45] < final[40])
+    }
+
+    @Test fun shareOfStrokeTapersOnlyApplyOnceTheLengthIsKnown() {
+        val program = StrokeShapingProgram(taperMode = TaperLengthMode.FRACTION, taperStartLength = .25f, taperEndLength = .25f)
+        val samples = line(count = 101, step = 1f)
+        assertTrue(StrokeShaper(program).let { shaper -> samples.all { shaper.next(it).sizeScale == 1f } })
+        val shaped = StrokeShaper(program, 100f).let { shaper -> samples.map { shaper.next(it).sizeScale } }
+        assertEquals(0f, shaped.first(), 1e-4f)
+        assertEquals(1f, shaped[50], 1e-4f)
+        assertEquals(0f, shaped.last(), 1e-4f)
+        assertEquals(shaped[10], shaped[90], 1e-3f)
+    }
+
+    @Test fun taperCanFadeOpacityAsWellAsSize() {
+        val shaper = StrokeShaper(StrokeShapingProgram(taperStartLength = 20f, taperStartMinimum = 1f, taperOpacity = 1f))
+        val shaped = line(count = 20, step = 2f).map(shaper::next)
+        assertTrue(shaped.all { it.sizeScale == 1f })
+        assertEquals(0f, shaped.first().opacityScale, 1e-4f)
+        assertEquals(1f, shaped.last().opacityScale, 1e-4f)
+    }
+
+    @Test fun fasterStrokesShrinkWithADescendingSpeedCurve() {
+        val program = StrokeShapingProgram(speedSize = PressureResponse(true, .2f, listOf(0f to 1f, 1f to 0f)))
+        fun steadySize(step: Float) = StrokeShaper(program).let { shaper -> line(count = 40, step = step).map { shaper.next(it) }.last().sizeScale }
+        val slow = steadySize(.5f)
+        val fast = steadySize(30f)
+        assertTrue("slow $slow fast $fast", fast < slow)
+        assertEquals(.2f, fast, .05f)
+        assertTrue(slow > .9f)
+    }
+
+    @Test fun firstSampleIsNeutralForSpeedAndDirection() {
+        val program = StrokeShapingProgram(
+            speedOpacity = PressureResponse(true, 0f),
+            directionSize = PressureResponse(true, 0f),
+        )
+        val first = line(count = 1, step = 1f).single()
+        assertSame(first, StrokeShaper(program).next(first))
+    }
+
+    @Test fun directionChangesSizeBetweenHorizontalAndVerticalStrokes() {
+        val program = StrokeShapingProgram(directionSize = PressureResponse(true, .3f, listOf(0f to 0f, .5f to 1f, 1f to 0f)))
+        val horizontal = StrokeShaper(program).let { s -> line(count = 5, step = 3f).map(s::next).last().sizeScale }
+        val vertical = StrokeShaper(program).let { s -> line(count = 5, step = 3f, vertical = true).map(s::next).last().sizeScale }
+        assertEquals(.3f, horizontal, 1e-3f)
+        assertEquals(1f, vertical, 1e-3f)
+    }
+
+    @Test fun replayGivesTheSameFactorsAsLiveDrawingBeforeTheTail() {
+        val program = StrokeShapingProgram(taperStartLength = 30f, taperEndLength = 30f,
+            speedSize = PressureResponse(true, .5f))
+        val samples = line(count = 80, step = 2f)
+        val live = StrokeShaper(program).let { s -> samples.map(s::next) }
+        val final = StrokeShaper(program, StrokeShaper.pathLength(samples)).let { s -> samples.map(s::next) }
+        for (index in 0 until 60) assertEquals(live[index], final[index])
+    }
+
+    @Test fun postCorrectionSmoothsJitterAndKeepsEnds() {
+        val jittered = (0..80).map { i -> sample(i, 10f + i * 3f, 64f + if (i % 2 == 0) 3f else -3f) }
+        val corrected = StrokePostCorrection.apply(jittered, 1f, keepSharpAngles = false)
+        assertEquals(jittered.first().point, corrected.first().point)
+        assertEquals(jittered.last().point, corrected.last().point)
+        val before = jittered.subList(10, 70).maxOf { abs(it.point.y - 64f) }
+        val after = corrected.subList(10, 70).maxOf { abs(it.point.y - 64f) }
+        assertTrue("before $before after $after", after < before * .2f)
+        assertEquals(jittered.map { it.pressure }, corrected.map { it.pressure })
+    }
+
+    @Test fun postCorrectionKeepsSharpCornersWhenAsked() {
+        val corner = (0..40).map { i -> sample(i, 10f + i * 2f, 20f) } + (1..40).map { i -> sample(40 + i, 90f, 20f + i * 2f) }
+        val kept = StrokePostCorrection.apply(corner, 1f, keepSharpAngles = true)
+        val rounded = StrokePostCorrection.apply(corner, 1f, keepSharpAngles = false)
+        assertEquals(DocumentPoint(90f, 20f), kept[40].point)
+        assertTrue(rounded[40].point != DocumentPoint(90f, 20f))
+    }
+
+    @Test fun postCorrectionAtZeroLeavesTheStrokeAlone() {
+        val samples = line(count = 10, step = 1f)
+        assertSame(samples, StrokePostCorrection.apply(samples, 0f, keepSharpAngles = false))
+    }
+
+    @Test fun adjustBySpeedLetsFastStrokesKeepUpWithThePen() {
+        fun lag(bySpeed: Boolean): Float {
+            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = bySpeed)
+            var output = DocumentPoint(0f, 0f)
+            for (i in 0..30) output = stabilizer.apply(DocumentPoint(i * 40f, 0f), i * 8_000_000L)
+            return 30 * 40f - output.x
+        }
+        fun slowLag(bySpeed: Boolean): Float {
+            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = bySpeed)
+            var output = DocumentPoint(0f, 0f)
+            for (i in 0..30) output = stabilizer.apply(DocumentPoint(i * .5f, 0f), i * 8_000_000L)
+            return 30 * .5f - output.x
+        }
+        assertTrue(lag(true) < lag(false) * .1f)
+        assertTrue("a slow pen keeps most of its stabilization", slowLag(true) > slowLag(false) * .8f)
+    }
+
+    private fun line(count: Int, step: Float, vertical: Boolean = false) = (0 until count).map { i ->
+        if (vertical) sample(i, 20f, 20f + i * step) else sample(i, 20f + i * step, 20f)
+    }
+
+    private fun sample(index: Int, x: Float, y: Float) =
+        StrokeSample(index.toLong(), DocumentPoint(x, y), index * 8_000_000L, 1f, 0f, 0f)
+}

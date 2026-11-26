@@ -81,7 +81,7 @@ object BrushPresetV5Import {
         }
         audited.v5PresetJson?.let { encoded ->
             require(BrushPresetV5Codec.decodeOrNull(encoded) != null) { "Invalid Brush Preset Format V5 payload" }
-            return repairCspTipSequence(repairImportedMotionSettings(audited))
+            return ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited)))
         }
         val auditedSource = audited.copy(
             report = (audited.report + BrushSemanticMapper.compatibilityReport(audited)).distinct(),
@@ -214,6 +214,7 @@ object BrushPresetV5Import {
                     source.flowPressureMinimum,
                     source.flowPressureCurve,
                 ),
+                velocity = ImportedStrokeShaping.velocity(source),
                 tilt = TiltMappings(
                     source.sizeSecondaryDynamics.tiltEnabled || source.graphiteTiltWidth > .0001f,
                     if (source.sizeSecondaryDynamics.tiltEnabled && source.format == BrushFormat.PROCREATE) {
@@ -265,25 +266,14 @@ object BrushPresetV5Import {
                 )
                 else -> null
             },
-            stroke = StrokeSettings(
+            stroke = ImportedStrokeShaping.apply(source, StrokeSettings(
                 motionFiltering = MotionFilteringSettings(source.motionFiltering.coerceIn(0f,1f), source.motionFilteringExpression.coerceIn(0f,1f)),
                 smoothing = maxOf(
                     source.stabilization,
                     source.streamLine,
                     source.procreateStabilization,
                 ).coerceIn(0f, 1f),
-                // Imported geometric taper is retained in ImportedBrush and reported source-only.
-                // It must not enter the executable program until an append-only realtime taper
-                // implementation exists; otherwise one optional semantic rejects the whole brush.
-                taperStartEnabled = false,
-                taperStartLength = source.taperStartLength,
-                taperEndEnabled = false,
-                taperEndLength = source.taperEndLength,
-                // V5 never replays an entire stroke after pen-up. Post-correction is intentionally
-                // not disguised as realtime smoothing because the two controls have different
-                // latency and geometry semantics.
-                postCorrection = 0f,
-            ),
+            )),
             stamp = source.takeIf {
                 family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
                     it.tipPreviewPath != null || it.tipPreviewPaths.isNotEmpty() || it.continuousPlot || it.spray

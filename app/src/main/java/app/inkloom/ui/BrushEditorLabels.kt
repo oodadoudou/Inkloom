@@ -50,8 +50,6 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
     "motionFiltering" -> "运动过滤"
     "motionExpression" -> "转折保留"
     "smoothing" -> "此笔刷防抖"
-    "taperStartEnabled" -> "起笔渐细"
-    "taperEndEnabled" -> "收笔渐细"
     "textureDepth" -> "深度"
     "textureScale" -> "缩放"
     "textureMovement" -> "移动"
@@ -66,7 +64,9 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
     "wetCharge" -> "蓄色"
     "wetAttack" -> "着色"
     "wetPull" -> "拖色"
-    else -> app.inkloom.brushpresetv5.BrushAdvancedOptions.chinese[id] ?: error("Missing brush editor translation: $id")
+    else -> app.inkloom.brushpresetv5.BrushAdvancedOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushStrokeShapeOptions.chinese[id]
+        ?: error("Missing brush editor translation: $id")
 })
 }
 

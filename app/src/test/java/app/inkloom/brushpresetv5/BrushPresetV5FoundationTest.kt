@@ -202,7 +202,7 @@ class BrushPresetV5FoundationTest {
         assertEquals("/grains/secondary.png", preset.dual?.textureGrain?.assetPath)
     }
 
-    @Test fun importBoundaryKeepsPostCorrectionOutOfTheRealtimeCausalProgram() {
+    @Test fun importBoundaryKeepsPostCorrectionSeparateFromRealtimeSmoothing() {
         val decoded = ImportedBrush(
             id = "sut-smoothed",
             name = "Smoothed SUT",
@@ -221,18 +221,18 @@ class BrushPresetV5FoundationTest {
         val preset = BrushPresetV5Import.requirePreset(BrushPresetV5Import.convertDecodedSource(decoded))
 
         assertEquals(.55f, preset.stroke?.smoothing ?: 0f, .0001f)
+        assertEquals("Post correction runs once at pen-up", .72f, preset.stroke?.postCorrection ?: -1f, .0001f)
         assertEquals(
-            "V5 may not request a second full-stroke pass after pen-up",
-            0f,
-            preset.stroke?.postCorrection ?: -1f,
-            .0001f,
+            BrushExecutionCapabilityResolution.Supported,
+            BrushExecutionCapabilityResolver.resolve(CompiledBrushProgramV5.compile(preset)),
         )
-        assertTrue(decoded.let(BrushPresetV5Import::convertDecodedSource).report.any {
-            it.contains("SEMANTIC_CAPABILITY:PRESERVED_SOURCE_ONLY:SUT.postCorrection:")
+        assertTrue(decoded.let(BrushPresetV5Import::convertDecodedSource).semanticMappings.any {
+            it.sourceSemantic == "SUT.postCorrection" &&
+                it.executionDisposition == app.inkloom.model.SemanticExecutionDisposition.SUPPORTED_AND_EXECUTED
         })
     }
 
-    @Test fun importBoundaryExecutesWetPrimaryWithoutClaimingTaperGrainOrDualSupport() {
+    @Test fun importBoundaryExecutesWetPrimaryAndTaperWithoutClaimingDualSupport() {
         val converted = BrushPresetV5Import.convertDecodedSource(
             ImportedBrush(
                 id = "procreate-wet-primary",
@@ -260,17 +260,20 @@ class BrushPresetV5FoundationTest {
         assertEquals(null, preset.dual)
         assertEquals(.15f, preset.wetMix?.charge ?: 0f, .0001f)
         assertEquals(.7f, preset.wetMix?.attack ?: 0f, .0001f)
-        assertFalse(preset.stroke?.taperStartEnabled == true)
-        assertFalse(preset.stroke?.taperEndEnabled == true)
+        assertTrue(preset.stroke?.taperStartEnabled == true)
+        assertTrue(preset.stroke?.taperEndEnabled == true)
+        assertEquals(TaperLengthMode.FRACTION, preset.stroke?.taperMode)
         assertEquals(
             BrushExecutionCapabilityResolution.Supported,
             BrushExecutionCapabilityResolver.resolve(CompiledBrushProgramV5.compile(preset)),
         )
-        listOf("PROCREATE.taper.basic", "PROCREATE.dualBrush.basic").forEach { semantic ->
-            assertTrue(converted.report.any {
-                it.startsWith("SEMANTIC_CAPABILITY:PRESERVED_SOURCE_ONLY:$semantic:")
-            })
-        }
+        assertTrue(converted.report.any {
+            it.startsWith("SEMANTIC_CAPABILITY:PRESERVED_SOURCE_ONLY:PROCREATE.dualBrush.basic:")
+        })
+        assertTrue(converted.semanticMappings.any {
+            it.sourceSemantic == "PROCREATE.taper.basic" &&
+                it.executionDisposition == app.inkloom.model.SemanticExecutionDisposition.SUPPORTED_AND_EXECUTED
+        })
         assertTrue(converted.semanticMappings.any {
             it.sourceSemantic == "PROCREATE.grain.basic" &&
                 it.executionDisposition == app.inkloom.model.SemanticExecutionDisposition.SUPPORTED_AND_EXECUTED
@@ -372,12 +375,10 @@ class BrushPresetV5FoundationTest {
     }
 
     @Test fun importBoundaryRejectsAnEncodedPresetThatProductionCannotExecute() {
-        val unsupported = referencePencil().copy(
-            stroke = StrokeSettings(taperStartEnabled = true),
-        )
+        val unsupported = referencePencil().let { it.copy(identity = it.identity.copy(family = BrushFamily.WET_PAINT)) }
         val rejected = BrushPresetV5Import.convertOrReject(
             ImportedBrush(
-                name = "Encoded unsupported taper",
+                name = "Encoded unsupported wet paint",
                 format = BrushFormat.INKLOOM,
                 compatibility = Compatibility.COMPLETE,
                 sizeBytes = 12,
@@ -388,7 +389,7 @@ class BrushPresetV5FoundationTest {
 
         assertEquals(Compatibility.FAILED, rejected.compatibility)
         assertEquals(null, rejected.v5PresetJson)
-        assertTrue(rejected.report.any { it.contains("REALTIME_TAPER_REQUIRED") })
+        assertTrue(rejected.report.any { it.contains("WET_PAINT_SETTINGS_REQUIRED") })
     }
 
     @Test fun importBoundaryRejectsRecognizedContainerWithoutExecutableSemantics() {

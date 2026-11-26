@@ -140,19 +140,27 @@ data class TiltMappings(
     val grainMaximum: Float = 0f,
 )
 
+/** Pen speed -> size ([enabled], [minimum], [curve]) and -> opacity. [scale] multiplies the normalized speed. */
 @Serializable
 data class VelocityMappings(
     val enabled: Boolean = false,
     val minimum: Float = 0f,
     val scale: Float = 1f,
     val curve: List<BrushCurvePoint> = emptyList(),
+    val opacityEnabled: Boolean = false,
+    val opacityMinimum: Float = 0f,
+    val opacityCurve: List<BrushCurvePoint> = emptyList(),
 )
 
+/** Stroke direction (0 = left to right, 1 = half a turn) -> size and -> opacity. */
 @Serializable
 data class DirectionMappings(
     val enabled: Boolean = false,
     val minimum: Float = 0f,
     val curve: List<BrushCurvePoint> = emptyList(),
+    val opacityEnabled: Boolean = false,
+    val opacityMinimum: Float = 0f,
+    val opacityCurve: List<BrushCurvePoint> = emptyList(),
 )
 
 @Serializable
@@ -217,11 +225,32 @@ data class StrokeSettings(
     val motionFiltering: MotionFilteringSettings = MotionFilteringSettings(),
     val smoothing: Float = 0f,
     val taperStartEnabled: Boolean = false,
+    /** Reference-page pixels (as tip size) in [TaperLengthMode.LENGTH], a share of the stroke in [TaperLengthMode.FRACTION]. */
     val taperStartLength: Float = .2f,
     val taperEndEnabled: Boolean = false,
     val taperEndLength: Float = .2f,
+    /** Pen-up refit strength (0 = off). */
     val postCorrection: Float = 0f,
+    val taperMode: TaperLengthMode = TaperLengthMode.LENGTH,
+    /** Size at the very tip of a taper (0..1). */
+    val taperStartMinimum: Float = 0f,
+    val taperEndMinimum: Float = 0f,
+    /** How far a taper also fades opacity (0 = size only, 1 = fully transparent tip). */
+    val taperOpacity: Float = 0f,
+    /** Post correction keeps corners instead of rounding them. */
+    val postCorrectionSharpAngles: Boolean = false,
+    /** Stabilization eases off as the pen speeds up. */
+    val smoothingBySpeed: Boolean = false,
 )
+
+/** How a taper length is measured. */
+@Serializable
+enum class TaperLengthMode {
+    /** Reference-page pixels, like tip size; the start taper draws live. */
+    LENGTH,
+    /** A share of the finished stroke; both ends are drawn at pen-up. */
+    FRACTION,
+}
 
 @Serializable
 data class StampSettings(

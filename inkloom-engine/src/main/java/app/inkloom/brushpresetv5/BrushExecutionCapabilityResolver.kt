@@ -8,8 +8,6 @@ package app.inkloom.brushpresetv5
  * dropping authored behavior.
  */
 enum class BrushExecutionCapabilityReason {
-    REALTIME_TAPER_REQUIRED,
-    POST_CORRECTION_NOT_REALTIME_SAFE,
     WET_PAINT_SETTINGS_REQUIRED,
     WET_PAINT_ERASER_UNSUPPORTED,
     WET_PAINT_DUAL_BRUSH_REQUIRED,
@@ -35,13 +33,7 @@ object BrushExecutionCapabilityResolver {
     fun resolve(program: CompiledBrushProgramV5): BrushExecutionCapabilityResolution {
         val reasons = linkedSetOf<BrushExecutionCapabilityReason>()
         val hasAssetTip = program.tip.tipTexture?.assetPaths?.isNotEmpty() == true
-        val hasTaper = program.strokeShaping.taperStartEnabled || program.strokeShaping.taperEndEnabled
-
-        if (hasTaper) reasons += BrushExecutionCapabilityReason.REALTIME_TAPER_REQUIRED
-        if (program.strokeShaping.postCorrection > .0001f) {
-            reasons += BrushExecutionCapabilityReason.POST_CORRECTION_NOT_REALTIME_SAFE
-        }
-
+        // Taper, post correction and speed or direction dynamics run in StrokeShapingPaintOp for every backend.
         if (program.grainSampler != null && program.dual == null &&
             program.backend !in setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP)
         ) {

@@ -8,19 +8,21 @@ import app.inkloom.brushpresetv5.MotionFilteringSettings
 /** Per-contact state shared by paint, erasing and raster tools. Inputs are document pixels. */
 class StrokeCoordinateStabilizer(global: Float, brush: Float,
     globalMotion: MotionFilteringSettings = MotionFilteringSettings(),
-    brushMotion: MotionFilteringSettings = MotionFilteringSettings()) {
+    brushMotion: MotionFilteringSettings = MotionFilteringSettings(),
+    /** The brush's own stabilization eases off as the pen speeds up (CSP "Adjust by speed"). */
+    brushBySpeed: Boolean = false) {
     init {
         require(global.isFinite() && global in 0f..1f)
         require(brush.isFinite() && brush in 0f..1f)
     }
     private val globalFilter = global.takeIf { it > 0f }?.let(::CoordinateFilter)
-    private val brushFilter = brush.takeIf { it > 0f }?.let(::CoordinateFilter)
+    private val brushFilter = brush.takeIf { it > 0f }?.let { CoordinateFilter(it, brushBySpeed) }
     private val globalMotionFilter = globalMotion.takeIf { it.amount > 0f }?.let(::MotionFilter)
     private val brushMotionFilter = brushMotion.takeIf { it.amount > 0f }?.let(::MotionFilter)
-    fun apply(point: DocumentPoint): DocumentPoint {
-        val globalStable = globalFilter?.apply(point) ?: point
+    fun apply(point: DocumentPoint, timeNanos: Long = 0L): DocumentPoint {
+        val globalStable = globalFilter?.apply(point, timeNanos) ?: point
         val globalFiltered = globalMotionFilter?.apply(globalStable) ?: globalStable
-        val brushStable = brushFilter?.apply(globalFiltered) ?: globalFiltered
+        val brushStable = brushFilter?.apply(globalFiltered, timeNanos) ?: globalFiltered
         return brushMotionFilter?.apply(brushStable) ?: brushStable
     }
 
@@ -54,26 +56,48 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
         }
     }
 
-    private class CoordinateFilter(amount: Float) {
+    private class CoordinateFilter(amount: Float, private val bySpeed: Boolean = false) {
         private val response = (1f - amount * .85f).coerceIn(.15f, 1f)
         private val maximumLagPixels = .5f + amount * 3.5f
         private var previous: DocumentPoint? = null
+        private var rawX = 0f
+        private var rawY = 0f
+        private var rawTime = 0L
+        private var speed = 0f
 
-        fun apply(point: DocumentPoint): DocumentPoint {
+        fun apply(point: DocumentPoint, timeNanos: Long = 0L): DocumentPoint {
             val prior = previous
+            val ease = if (bySpeed && prior != null) speedEase(point, timeNanos) else 0f
+            rawX = point.x; rawY = point.y; rawTime = timeNanos
             val filtered = if (prior == null) point else {
-                val x = prior.x + (point.x - prior.x) * response
-                val y = prior.y + (point.y - prior.y) * response
+                val alpha = response + (1f - response) * ease
+                val maximumLag = maximumLagPixels * (1f - ease)
+                val x = prior.x + (point.x - prior.x) * alpha
+                val y = prior.y + (point.y - prior.y) * alpha
                 val dx = x - point.x; val dy = y - point.y
                 val lag = hypot(dx, dy)
-                if (lag <= maximumLagPixels || lag <= 1e-6f) DocumentPoint(x, y)
+                if (lag <= maximumLag || lag <= 1e-6f) DocumentPoint(x, y)
                 else {
-                    val scale = maximumLagPixels / lag
+                    val scale = maximumLag / lag
                     DocumentPoint(point.x + dx * scale, point.y + dy * scale)
                 }
             }
             previous = filtered
             return filtered
         }
+
+        /** 0 for a slow pen (full stabilization) up to 1 at [FAST_PIXELS_PER_MS] (none). */
+        private fun speedEase(point: DocumentPoint, timeNanos: Long): Float {
+            val elapsedMs = (timeNanos - rawTime) / 1_000_000f
+            if (elapsedMs > 0f) {
+                val instant = hypot(point.x - rawX, point.y - rawY) / elapsedMs
+                speed += (instant - speed) * .4f
+            }
+            return (speed / FAST_PIXELS_PER_MS).coerceIn(0f, 1f)
+        }
+    }
+
+    private companion object {
+        const val FAST_PIXELS_PER_MS = 3f
     }
 }

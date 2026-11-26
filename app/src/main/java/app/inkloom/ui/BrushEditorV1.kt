@@ -260,7 +260,7 @@ private fun BrushOptionRow(
     }
     var numericOpen by remember { mutableStateOf(false) }
     var numeric by remember { mutableStateOf("") }
-    val displayScale = if (option.id in setOf("smoothing", "motionFiltering", "motionExpression")) 100f else 1f
+    val displayScale = if (option.id in setOf("smoothing", "motionFiltering", "motionExpression", "postCorrection")) 100f else 1f
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), fontSize = 13.sp)

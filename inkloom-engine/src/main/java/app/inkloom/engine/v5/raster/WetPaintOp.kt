@@ -216,7 +216,7 @@ class WetPaintOp(
 
         private fun deposit(sample: StrokeSample, track: WetTrack, directionRadians: Float): PixelRect? {
             val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
-                definition.sizeTilt.evaluate(sample.tiltRadians)
+                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale
             if (diameter <= 0f) return null
             val picked = sampleColour(sample.point.x, sample.point.y, diameter * .5f)
             if (!track.reservoirInitialized) {
@@ -288,7 +288,8 @@ class WetPaintOp(
             val innerRadiusSquared = innerRadius * innerRadius
             val inverseEdge = 1f / edge
             val baseDeposition = definition.opacity * definition.flow * definition.opacityPressure.evaluate(sample.pressure) *
-                definition.flowPressure.evaluate(sample.pressure) * definition.attack * (.3f + .7f * definition.charge)
+                definition.flowPressure.evaluate(sample.pressure) * definition.attack * (.3f + .7f * definition.charge) *
+                sample.opacityScale
             val selectionScaleX = selection?.let { it.logicalWidth.toFloat() / document.logicalWidth } ?: 1f
             val selectionScaleY = selection?.let { it.logicalHeight.toFloat() / document.logicalHeight } ?: 1f
             val tipLevel = tip?.levelForOutput(radiusX * 2f, radiusY * 2f) ?: 0
@@ -459,7 +460,7 @@ class WetPaintOp(
         }
 
         private fun spacing(sample: StrokeSample): Float {
-            val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure)
+            val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) * sample.sizeScale
             // A fixed quarter-pixel floor can exceed the entire low-pressure tip diameter.
             val minimum = minOf(.25f, (diameter * .25f).coerceAtLeast(.05f))
             return (diameter * definition.spacingRatio).coerceAtLeast(minimum)
@@ -568,7 +569,8 @@ private data class PremultipliedColor(val a: Float, val r: Float, val g: Float, 
 
 private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
     left.point == right.point && left.pressure == right.pressure &&
-        left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians
+        left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
+        left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale
 
 private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): StrokeSample {
     val t = amount.coerceIn(0f, 1f)
@@ -582,5 +584,7 @@ private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): 
         pressure = start.pressure + (end.pressure - start.pressure) * t,
         tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
         orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
+        sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
+        opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
     )
 }

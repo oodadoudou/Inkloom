@@ -52,7 +52,7 @@ data class PublishedPaintDelta(
     val dirtyBounds: PixelRect?,
 )
 
-private data class SegmentFootprint(val coverage: Float, val pressure: Float)
+private data class SegmentFootprint(val coverage: Float, val pressure: Float, val opacityScale: Float)
 
 /**
  * Incremental dry ink/pencil/eraser PaintOp. Each batch rasterizes only new segments into one
@@ -99,7 +99,7 @@ class DryInkPaintOp(
     inner class Session constructor(
         private val context: PaintOpContext,
         private val delta: ActiveStrokeDeltaTileSurface,
-    ) : PublishablePaintOpSession, AutoCloseable {
+    ) : CheckpointablePaintOpSession, AutoCloseable {
         override val presentationKind: PaintPresentationKind =
             when (definition.blend) {
                 DryBlend.SOURCE_OVER -> PaintPresentationKind.SOURCE_DELTA
@@ -137,6 +137,22 @@ class DryInkPaintOp(
             delta.rollback()
         }
 
+        override val supportsCheckpoints: Boolean get() = true
+
+        override fun checkpoint(): PaintCheckpoint {
+            requireActive()
+            return PaintCheckpoint(delta.openCheckpoint(), lastSamples.toList())
+        }
+
+        override fun restore(checkpoint: PaintCheckpoint) {
+            requireActive()
+            delta.rollbackToCheckpoint(checkpoint.id)
+            @Suppress("UNCHECKED_CAST")
+            (checkpoint.state as List<StrokeSample?>).forEachIndexed { index, sample -> lastSamples[index] = sample }
+        }
+
+        override fun releaseOldestCheckpoint() = delta.releaseOldestCheckpoint()
+
         override fun close() {
             if (state == State.ACTIVE || state == State.FINISHED) cancel()
         }
@@ -155,7 +171,8 @@ class DryInkPaintOp(
                     val previous = lastSamples[transformIndex]
                     val repeatedEndpoint = previous != null && previous.point == sample.point &&
                         previous.pressure == sample.pressure && previous.tiltRadians == sample.tiltRadians &&
-                        previous.orientationRadians == sample.orientationRadians
+                        previous.orientationRadians == sample.orientationRadians &&
+                        previous.sizeScale == sample.sizeScale && previous.opacityScale == sample.opacityScale
                     if (!repeatedEndpoint) rasterizeSegment(previous ?: sample, sample)?.let { bounds ->
                         dirtyBounds = dirtyBounds?.union(bounds) ?: bounds
                         batchDirtyBounds = batchDirtyBounds?.union(bounds) ?: bounds
@@ -174,8 +191,8 @@ class DryInkPaintOp(
         }
 
         private fun rasterizeSegment(start: StrokeSample, end: StrokeSample): PixelRect? {
-            val startRadius = radius(start.pressure, start.tiltRadians)
-            val endRadius = radius(end.pressure, end.tiltRadians)
+            val startRadius = radius(start.pressure, start.tiltRadians) * start.sizeScale
+            val endRadius = radius(end.pressure, end.tiltRadians) * end.sizeScale
             val padding = maxOf(startRadius, endRadius) + 1.5f
             val bounds = PixelRect(
                 floor(minOf(start.point.x, end.point.x) - padding).toInt().coerceIn(0, document.logicalWidth),
@@ -222,9 +239,9 @@ class DryInkPaintOp(
                         if (definition.pencilGrain > 0f) coverage *= grain(x, y)
                         val index = (y - tileTop) * stride + x - tileLeft
                         pixels[index] = when (definition.blend) {
-                            DryBlend.SOURCE_OVER -> sourceOver(pixels[index], coverage, footprint.pressure)
-                            DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage)
-                            DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], coverage, footprint.pressure)
+                            DryBlend.SOURCE_OVER -> sourceOver(pixels[index], coverage * footprint.opacityScale, footprint.pressure)
+                            DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage * footprint.opacityScale)
+                            DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], coverage * footprint.opacityScale, footprint.pressure)
                         }
                     }
                 }
@@ -259,6 +276,7 @@ class DryInkPaintOp(
             return SegmentFootprint(
                 coverage = ((radius + .5f - distance) / edge).coerceIn(0f, 1f),
                 pressure = start.pressure + (end.pressure - start.pressure) * t,
+                opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
             )
         }
 

@@ -6296,6 +6296,7 @@ class InkCanvasView(context: Context) : View(context) {
         val smoothing: Float = 0f,
         val executionIdentity: BrushExecutionIdentity? = null,
         val vector: VectorGesture? = null,
+        val smoothingBySpeed: Boolean = false,
     )
 
     /** What a held shape needs to be edited after its stroke lands. */
@@ -6739,7 +6740,8 @@ class InkCanvasView(context: Context) : View(context) {
                     "This tool does not expose a paint-stroke preview"
                 }
                 controller.begin(activeLayerId, surface, configuration.paintOp, configuration.maximumRadius,
-                    configuration.runtimeId, samples.first(), configuration.smoothing, globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering())
+                    configuration.runtimeId, samples.first(), configuration.smoothing, globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering(),
+                    configuration.smoothingBySpeed)
                 if (samples.size > 2) controller.append(samples.subList(1, samples.lastIndex))
                 requireNotNull(controller.finish(samples.last())).record.close()
             }
@@ -6758,6 +6760,22 @@ class InkCanvasView(context: Context) : View(context) {
         requestedTool: EditorTool? = activeTool,
         requestedDiameter: Float? = null,
         maskCoverageSurface: PixelTileSurface? = null,
+    ): V5PaintConfiguration? {
+        val configuration = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface) ?: return null
+        val program = compiledBrushProgramV5?.takeIf { configuration.runtimeId.startsWith("preset-v5:") } ?: return configuration
+        val surface = maskCoverageSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return configuration
+        // Taper, speed and direction dynamics and post correction wrap the brush's own PaintOp.
+        return configuration.copy(
+            paintOp = app.inkloom.engine.v5.raster.StrokeShapingPaintOp.shapeIfNeeded(
+                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH),
+            smoothingBySpeed = program.strokeShaping.smoothingBySpeed,
+        )
+    }
+
+    private fun v5UnshapedPaintConfiguration(
+        requestedTool: EditorTool?,
+        requestedDiameter: Float?,
+        maskCoverageSurface: PixelTileSurface?,
     ): V5PaintConfiguration? {
         val active = requestedTool ?: return null
         if (active !in PAINT_TOOLS) return null
@@ -6810,9 +6828,6 @@ class InkCanvasView(context: Context) : View(context) {
             val executionIdentity = requireNotNull(brushExecutionIdentity) {
                 "Compiled brush ${program.identity.id} has no execution identity"
             }
-            if (program.strokeShaping.postCorrection > .0001f || program.strokeShaping.taperStartEnabled ||
-                program.strokeShaping.taperEndEnabled
-            ) return null
             val sizeResponse = PressureResponse(
                 program.pressure.widthEnabled,
                 program.pressure.widthMinimum,
@@ -7288,6 +7303,7 @@ class InkCanvasView(context: Context) : View(context) {
             globalSmoothing = globalStrokeStabilization,
             globalMotion = globalMotionFiltering,
             brushMotion = brushMotionFiltering(),
+            smoothingBySpeed = configuration.smoothingBySpeed,
         )
         if (!started) {
             v5RejectedContact = true

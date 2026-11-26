@@ -30,6 +30,9 @@ class ActiveStrokeDeltaTileSurface(
     )
     private val transaction = deltaSurface.beginWrite(label)
     private var state = State.ACTIVE
+    private val checkpoints = ArrayDeque<CheckpointLog>()
+    private val tilePool = ArrayDeque<IntArray>()
+    private var nextCheckpointId = 1L
 
     val transactionId: Long get() = transaction.id
     val logicalWidth: Int get() = document.logicalWidth
@@ -41,7 +44,60 @@ class ActiveStrokeDeltaTileSurface(
 
     fun editTile(key: PixelTileKey, dirtyLocalRect: PixelRect, block: (IntArray, Int) -> Unit) {
         requireActive()
+        checkpoints.lastOrNull()?.let { saveOnce(it, key) }
         transaction.editTile(key, dirtyLocalRect, block)
+    }
+
+    /**
+     * Opens a checkpoint: from now on, the first edit of each tile saves the tile as it was, so
+     * [rollbackToCheckpoint] can return the delta to this moment. Checkpoints chain.
+     */
+    fun openCheckpoint(): Long {
+        requireActive()
+        return CheckpointLog(nextCheckpointId++).also(checkpoints::addLast).id
+    }
+
+    /** Returns the delta to checkpoint [id]; that checkpoint stays open, later ones close. */
+    fun rollbackToCheckpoint(id: Long) {
+        requireActive()
+        require(checkpoints.any { it.id == id }) { "Unknown checkpoint $id" }
+        while (true) {
+            val log = checkpoints.last()
+            log.saved.forEach { (key, pixels) ->
+                transaction.replacePremultipliedPixels(tileRect(key), pixels)
+                tilePool.addLast(pixels)
+            }
+            log.saved.clear()
+            if (log.id == id) break
+            checkpoints.removeLast()
+        }
+    }
+
+    /** Forgets the oldest checkpoint; the delta keeps its pixels. */
+    fun releaseOldestCheckpoint() {
+        val log = checkpoints.removeFirstOrNull() ?: return
+        log.saved.values.forEach(tilePool::addLast)
+        log.saved.clear()
+    }
+
+    val openCheckpointCount: Int get() = checkpoints.size
+
+    private fun saveOnce(log: CheckpointLog, key: PixelTileKey) {
+        if (log.saved.containsKey(key)) return
+        val pixels = tilePool.removeLastOrNull() ?: IntArray(document.tileSize * document.tileSize)
+        transaction.copyPremultipliedPixels(tileRect(key), pixels)
+        log.saved[key] = pixels
+    }
+
+    private fun tileRect(key: PixelTileKey) = PixelRect(
+        key.column * document.tileSize,
+        key.row * document.tileSize,
+        minOf((key.column + 1) * document.tileSize, document.logicalWidth),
+        minOf((key.row + 1) * document.tileSize, document.logicalHeight),
+    )
+
+    private class CheckpointLog(val id: Long) {
+        val saved = HashMap<PixelTileKey, IntArray>()
     }
 
     /** Samples the exact visible layer result without materializing a preview snapshot. */

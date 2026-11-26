@@ -28,8 +28,25 @@ class BrushExecutionCapabilityResolverTest {
         val reasons = (BrushExecutionCapabilityResolver.resolve(program) as
             BrushExecutionCapabilityResolution.Unsupported).reasons
 
-        assertTrue(BrushExecutionCapabilityReason.REALTIME_TAPER_REQUIRED in reasons)
-        assertTrue(BrushExecutionCapabilityReason.WET_PAINT_DUAL_BRUSH_REQUIRED in reasons)
+        assertEquals(setOf(BrushExecutionCapabilityReason.WET_PAINT_DUAL_BRUSH_REQUIRED), reasons)
+    }
+
+    @Test fun taperPostCorrectionAndSpeedDynamicsAreExecutedOnEveryBackend() {
+        val stroke = StrokeSettings(taperStartEnabled = true, taperEndEnabled = true, taperStartLength = 30f,
+            taperEndLength = 30f, postCorrection = .5f, smoothingBySpeed = true)
+        val motion = DynamicsSettings(PressureMappings(), TiltMappings(),
+            velocity = VelocityMappings(enabled = true, minimum = .3f), direction = DirectionMappings(opacityEnabled = true))
+        listOf(
+            preset(stroke = stroke),
+            preset(family = BrushFamily.PENCIL, stroke = stroke),
+            preset(family = BrushFamily.AIRBRUSH, stroke = stroke),
+            preset(family = BrushFamily.WET_PAINT, wetMix = WetMixSettings(), stroke = stroke),
+        ).forEach { candidate ->
+            assertEquals(
+                BrushExecutionCapabilityResolution.Supported,
+                BrushExecutionCapabilityResolver.resolve(CompiledBrushProgramV5.compile(candidate.copy(dynamics = motion))),
+            )
+        }
     }
 
     @Test fun wetPaintWithoutWetSettingsIsRejectedExplicitly() {

@@ -188,7 +188,7 @@ class StampPaintOp(
     inner class Session constructor(
         private val context: PaintOpContext,
         private val delta: ActiveStrokeDeltaTileSurface,
-    ) : PublishablePaintOpSession, AutoCloseable {
+    ) : CheckpointablePaintOpSession, AutoCloseable {
         override val presentationKind: PaintPresentationKind =
             when (definition.blend) {
                 DryBlend.SOURCE_OVER -> PaintPresentationKind.SOURCE_DELTA
@@ -229,6 +229,25 @@ class StampPaintOp(
         override fun close() {
             if (state == State.ACTIVE || state == State.FINISHED) cancel()
         }
+
+        /** Dual brushes keep coverage tiles outside the delta, which a checkpoint does not save. */
+        override val supportsCheckpoints: Boolean get() = dualComposite == null
+
+        override fun checkpoint(): PaintCheckpoint {
+            check(state == State.ACTIVE && supportsCheckpoints)
+            return PaintCheckpoint(delta.openCheckpoint(), streamStates.map { states -> states.map(StreamState::copy) })
+        }
+
+        override fun restore(checkpoint: PaintCheckpoint) {
+            check(state == State.ACTIVE && supportsCheckpoints)
+            delta.rollbackToCheckpoint(checkpoint.id)
+            @Suppress("UNCHECKED_CAST")
+            (checkpoint.state as List<List<StreamState>>).forEachIndexed { transformIndex, states ->
+                states.forEachIndexed { streamIndex, saved -> streamStates[transformIndex][streamIndex].assign(saved) }
+            }
+        }
+
+        override fun releaseOldestCheckpoint() = delta.releaseOldestCheckpoint()
 
         private fun applyInternal(batch: PaintBatch, finishing: Boolean): PaintResult {
             check(state == State.ACTIVE)
@@ -330,7 +349,7 @@ class StampPaintOp(
             val definition = stream.definition
             val dabSequence = streamState.dabSequence
             val size = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
-                definition.sizeTilt.evaluate(sample.tiltRadians)
+                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale
             val tipIndex = if (definition.ribbon) {
                 if (streamState.ribbonBand == 0) streamState.ribbonTip = tipIndex(definition.tipOrder, streamState.ribbonTipOrdinal,
                     stream.transactionId, definition.renderSeed, definition.tips.size)
@@ -389,7 +408,7 @@ class StampPaintOp(
                 angleRadians = angle,
                 depositedAlpha = definition.opacity * definition.flow *
                     definition.opacityPressure.evaluate(sample.pressure) *
-                    definition.flowPressure.evaluate(sample.pressure),
+                    definition.flowPressure.evaluate(sample.pressure) * sample.opacityScale,
                 tip = tip,
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
                 sequence = dabSequence,
@@ -403,8 +422,8 @@ class StampPaintOp(
             if (definition.ribbon) streamState.ribbonLength * RIBBON_OVERLAP else spacingFor(sample, definition)
 
         private fun spacingFor(sample: StrokeSample, definition: StampBrushDefinition): Float =
-            (definition.spacingReferencePixels * definition.sizePressure.evaluate(sample.pressure) * definition.spacingRatio)
-                .coerceAtLeast(.25f)
+            (definition.spacingReferencePixels * definition.sizePressure.evaluate(sample.pressure) * sample.sizeScale *
+                definition.spacingRatio).coerceAtLeast(.25f)
 
         private fun rasterize(dabs: List<ResolvedDab>, stream: StreamRuntime): PixelRect? {
             if (dabs.isEmpty()) return null
@@ -668,6 +687,19 @@ class StampPaintOp(
         var ribbonTip: Int = 0
         var ribbonBand: Int = 0
         var ribbonTipOrdinal: Long = 0L
+
+        fun copy(): StreamState = StreamState().also { it.assign(this) }
+
+        fun assign(other: StreamState) {
+            lastSample = other.lastSample
+            distanceToNextDab = other.distanceToNextDab
+            dabSequence = other.dabSequence
+            strokeRotationRadians = other.strokeRotationRadians
+            ribbonLength = other.ribbonLength
+            ribbonTip = other.ribbonTip
+            ribbonBand = other.ribbonBand
+            ribbonTipOrdinal = other.ribbonTipOrdinal
+        }
     }
 
     private data class StreamRuntime(val definition: StampBrushDefinition, val transactionId: Long) {
@@ -854,11 +886,14 @@ class StampPaintOp(
             pressure = start.pressure + (end.pressure - start.pressure) * t,
             tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
             orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
+            sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
+            opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
         )
 
         private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
             left.point == right.point && left.pressure == right.pressure &&
-                left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians
+                left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
+                left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale
 
         private fun sourceOver(destination: Int, sourceColor: Int, alpha: Float): Int {
             val sourceAlpha = (((sourceColor ushr 24) and 0xff) * alpha).toInt().coerceIn(0, 255)

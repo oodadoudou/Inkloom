@@ -12,8 +12,10 @@ class BrushEditorCapabilityTest {
             .mapTo(linkedSetOf(), BrushOptionDescriptor::id)
 
         assertTrue("Supported smoothing remains editable", "smoothing" in optionIds)
-        assertFalse("Unsupported realtime taper must not be shown", "taperStartEnabled" in optionIds)
-        assertFalse("Unsupported realtime taper must not be shown", "taperEndEnabled" in optionIds)
+        assertTrue("Taper is executed and editable", "taperStartEnabled" in optionIds)
+        assertTrue("Taper is executed and editable", "taperEndEnabled" in optionIds)
+        assertTrue("Post correction is executed and editable", "postCorrection" in optionIds)
+        assertFalse("Lengths appear once a taper is on", "taperStartLength" in optionIds)
     }
 
     @Test fun everyVisibleOptionKeepsTheConcretePresetExecutable() {

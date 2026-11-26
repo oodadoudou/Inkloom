@@ -80,7 +80,7 @@ class BrushSemanticMapperTest {
         )
     }
 
-    @Test fun wetGrainDualAndTaperAreReportedSourceOnlyInsteadOfBlockingThePrimaryWetProgram() {
+    @Test fun wetDualIsReportedSourceOnlyWhileTaperExecutes() {
         val brush = ImportedBrush(
             name = "Wet imported",
             format = BrushFormat.PROCREATE,
@@ -99,9 +99,8 @@ class BrushSemanticMapperTest {
 
         val mappings = BrushSemanticMapper.describe(brush).associateBy { it.sourceSemantic }
 
-        listOf("PROCREATE.dualBrush.basic", "PROCREATE.taper.basic").forEach { semantic ->
-            assertEquals(SemanticExecutionDisposition.PRESERVED_SOURCE_ONLY, mappings.getValue(semantic).executionDisposition)
-        }
+        assertEquals(SemanticExecutionDisposition.PRESERVED_SOURCE_ONLY, mappings.getValue("PROCREATE.dualBrush.basic").executionDisposition)
+        assertEquals(SemanticExecutionDisposition.SUPPORTED_AND_EXECUTED, mappings.getValue("PROCREATE.taper.basic").executionDisposition)
         assertEquals(
             SemanticExecutionDisposition.SUPPORTED_AND_EXECUTED,
             mappings.getValue("PROCREATE.grain.basic").executionDisposition,

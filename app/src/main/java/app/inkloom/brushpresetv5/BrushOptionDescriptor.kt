@@ -245,18 +245,6 @@ object BrushOptionDescriptors {
             get = { it.stroke?.smoothing ?: 0f },
             set = { p, v -> p.copy(stroke = (p.stroke ?: StrokeSettings()).copy(smoothing = v)) },
         ),
-        BrushOptionDescriptor(
-            id = "taperStartEnabled", label = "Taper Start", group = BrushOptionGroup.STROKE,
-            valueRange = 0f..1f, defaultValue = 0f, capability = BrushCapability.TAPER,
-            get = { if (it.stroke?.taperStartEnabled == true) 1f else 0f },
-            set = { p, v -> p.copy(stroke = (p.stroke ?: StrokeSettings()).copy(taperStartEnabled = v >= .5f)) },
-        ),
-        BrushOptionDescriptor(
-            id = "taperEndEnabled", label = "Taper End", group = BrushOptionGroup.STROKE,
-            valueRange = 0f..1f, defaultValue = 0f, capability = BrushCapability.TAPER,
-            get = { if (it.stroke?.taperEndEnabled == true) 1f else 0f },
-            set = { p, v -> p.copy(stroke = (p.stroke ?: StrokeSettings()).copy(taperEndEnabled = v >= .5f)) },
-        ),
     )
 
     private val ALL: Map<String, BrushOptionDescriptor> =
@@ -288,8 +276,7 @@ object BrushOptionDescriptors {
      * Family capabilities describe semantic relevance, while
      * [BrushExecutionCapabilityResolver] is the final renderer contract. An option is visible only
      * when a representative edit still compiles to a program the production dispatcher can
-     * execute. This prevents the editor from offering controls such as realtime taper before the
-     * corresponding PaintOp exists.
+     * execute. This prevents the editor from offering controls before the corresponding PaintOp exists.
      */
     fun productionPanels(preset: BrushPresetV5): List<Pair<BrushOptionGroup, List<BrushOptionDescriptor>>> {
         val backend = CompiledBrushProgramV5.compile(preset).backend
@@ -301,7 +288,8 @@ object BrushOptionDescriptors {
                 else -> option.valueRange
             })
         } else emptyList()
-        return (footprintOptions + forFamily(preset.identity.family) + BrushMaterialOptions.forPreset(preset) + DualBrushEditorOptions.forPreset(preset) + BrushAdvancedOptions.forPreset(preset)).distinctBy { it.id }
+        return (footprintOptions + forFamily(preset.identity.family) + BrushMaterialOptions.forPreset(preset) + DualBrushEditorOptions.forPreset(preset) + BrushAdvancedOptions.forPreset(preset) +
+            BrushStrokeShapeOptions.forPreset(preset)).distinctBy { it.id }
             .groupBy { it.group }.mapNotNull { (group, options) ->
             val executable = options.filter { option -> option.hasExecutableEdit(preset) }
             if (executable.isEmpty()) null else group to executable
@@ -322,7 +310,7 @@ object BrushOptionDescriptors {
             BrushExecutionCapabilityResolution.Supported
     }
 
-    fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all).firstOrNull { it.id == id }
+    fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all + BrushStrokeShapeOptions.all).firstOrNull { it.id == id }
 
     fun option(id: String): BrushOptionDescriptor = requireNotNull(byId(id)) { "Unknown option: $id" }
 }

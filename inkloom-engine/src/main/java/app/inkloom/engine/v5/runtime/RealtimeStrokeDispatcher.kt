@@ -45,6 +45,7 @@ class RealtimeStrokeDispatcher(
             val globalSmoothing: Float = 0f,
             val globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
             val brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
+            val smoothingBySpeed: Boolean = false,
         ) : Command
 
         data class Replace(val start: Start, val samples: List<RawDocumentSample>) : Command
@@ -82,11 +83,12 @@ class RealtimeStrokeDispatcher(
         globalSmoothing: Float = 0f,
         globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
+        smoothingBySpeed: Boolean = false,
     ): Boolean {
         check(!closed) { "Stroke dispatcher is closed" }
         if (!contactOpen.compareAndSet(false, true)) return false
         contactLayerId = layerId
-        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion))
+        enqueue(Command.Start(layerId, surface, paintOp, maximumRadius, brushRuntimeId, sample, smoothing, globalSmoothing, globalMotion, brushMotion, smoothingBySpeed))
         return true
     }
 
@@ -219,6 +221,7 @@ class RealtimeStrokeDispatcher(
                                 command.globalSmoothing,
                                 command.globalMotion,
                                 command.brushMotion,
+                                command.smoothingBySpeed,
                             )
                             onDamageReady(command.surface, result)
                         }

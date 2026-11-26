@@ -24,6 +24,7 @@ class CompiledBrushProgramV5 private constructor(
     val grainSampler: CompiledGrainSampler?,
     val textureGrain: TextureGrainSettings?,
     val strokeShaping: CompiledStrokeShaping,
+    val motion: CompiledMotion,
     val stamp: StampSettings?,
     val wetMix: WetMixSettings?,
     val dual: DualBrushSettings?,
@@ -98,7 +99,33 @@ class CompiledBrushProgramV5 private constructor(
         val taperEndEnabled: Boolean,
         val taperEndLength: Float,
         val postCorrection: Float,
+        val taperMode: TaperLengthMode = TaperLengthMode.LENGTH,
+        val taperStartMinimum: Float = 0f,
+        val taperEndMinimum: Float = 0f,
+        val taperOpacity: Float = 0f,
+        val postCorrectionSharpAngles: Boolean = false,
+        val smoothingBySpeed: Boolean = false,
     )
+
+    /** One speed or direction response; disabled channels evaluate to 1. */
+    data class CompiledResponse(val enabled: Boolean, val minimum: Float, val curve: List<BrushCurvePoint>) {
+        companion object { val OFF = CompiledResponse(false, 1f, emptyList()) }
+    }
+
+    /** Size and opacity response to pen speed and stroke direction. */
+    data class CompiledMotion(
+        val speedScale: Float,
+        val speedSize: CompiledResponse,
+        val speedOpacity: CompiledResponse,
+        val directionSize: CompiledResponse,
+        val directionOpacity: CompiledResponse,
+    ) {
+        val isActive: Boolean get() = speedSize.enabled || speedOpacity.enabled || directionSize.enabled || directionOpacity.enabled
+
+        companion object {
+            val OFF = CompiledMotion(1f, CompiledResponse.OFF, CompiledResponse.OFF, CompiledResponse.OFF, CompiledResponse.OFF)
+        }
+    }
 
     companion object {
         /** Compiles only V5 semantics. There is intentionally no InkStroke/legacy renderer exit. */
@@ -136,6 +163,14 @@ class CompiledBrushProgramV5 private constructor(
                 }
             }
             preset.textureGrain?.let(::requireValidTextureGrain)
+            preset.stroke?.let(::requireValidStroke)
+            preset.dynamics.velocity?.let { velocity ->
+                require(velocity.scale.isFinite() && velocity.scale in 0f..10f) { "Speed scale must be within 0..10" }
+                require(velocity.minimum.isFinite() && velocity.opacityMinimum.isFinite())
+            }
+            preset.dynamics.direction?.let { direction ->
+                require(direction.minimum.isFinite() && direction.opacityMinimum.isFinite())
+            }
             preset.dual?.let { dual ->
                 require(dual.tipAssetPaths.isNotEmpty() && dual.tipAssetPaths.none(String::isBlank))
                 require(dual.sizeScale.isFinite() && dual.sizeScale in .01f..8f)
@@ -209,11 +244,42 @@ class CompiledBrushProgramV5 private constructor(
                     taperEndEnabled = preset.stroke?.taperEndEnabled ?: false,
                     taperEndLength = preset.stroke?.taperEndLength ?: .2f,
                     postCorrection = preset.stroke?.postCorrection ?: 0f,
+                    taperMode = preset.stroke?.taperMode ?: TaperLengthMode.LENGTH,
+                    taperStartMinimum = preset.stroke?.taperStartMinimum ?: 0f,
+                    taperEndMinimum = preset.stroke?.taperEndMinimum ?: 0f,
+                    taperOpacity = preset.stroke?.taperOpacity ?: 0f,
+                    postCorrectionSharpAngles = preset.stroke?.postCorrectionSharpAngles ?: false,
+                    smoothingBySpeed = preset.stroke?.smoothingBySpeed ?: false,
                 ),
+                motion = compileMotion(preset.dynamics),
                 stamp = preset.stamp,
                 wetMix = preset.wetMix,
                 dual = preset.dual,
             )
+        }
+
+        private fun compileMotion(dynamics: DynamicsSettings): CompiledMotion {
+            val velocity = dynamics.velocity
+            val direction = dynamics.direction
+            fun response(enabled: Boolean?, minimum: Float?, curve: List<BrushCurvePoint>?) =
+                if (enabled == true) CompiledResponse(true, (minimum ?: 0f).coerceIn(0f, 1f), curve.orEmpty().toList())
+                else CompiledResponse.OFF
+            return CompiledMotion(
+                speedScale = velocity?.scale ?: 1f,
+                speedSize = response(velocity?.enabled, velocity?.minimum, velocity?.curve),
+                speedOpacity = response(velocity?.opacityEnabled, velocity?.opacityMinimum, velocity?.opacityCurve),
+                directionSize = response(direction?.enabled, direction?.minimum, direction?.curve),
+                directionOpacity = response(direction?.opacityEnabled, direction?.opacityMinimum, direction?.opacityCurve),
+            )
+        }
+
+        private fun requireValidStroke(stroke: StrokeSettings) {
+            require(stroke.taperStartLength.isFinite() && stroke.taperStartLength >= 0f) { "Taper length must be finite" }
+            require(stroke.taperEndLength.isFinite() && stroke.taperEndLength >= 0f) { "Taper length must be finite" }
+            require(stroke.taperStartMinimum.isFinite() && stroke.taperStartMinimum in 0f..1f) { "Taper minimum must be within 0..1" }
+            require(stroke.taperEndMinimum.isFinite() && stroke.taperEndMinimum in 0f..1f) { "Taper minimum must be within 0..1" }
+            require(stroke.taperOpacity.isFinite() && stroke.taperOpacity in 0f..1f) { "Taper opacity must be within 0..1" }
+            require(stroke.postCorrection.isFinite() && stroke.postCorrection in 0f..1f) { "Post correction must be within 0..1" }
         }
 
         private fun requireValidTextureGrain(grain: TextureGrainSettings) {
