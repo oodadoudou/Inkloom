@@ -125,11 +125,14 @@ object PsdRasterCodec {
                         val end = input.filePointer+channel.length; require(end <= infoEnd)
                         val width = if(channel.id == -2) layer.maskWidth else layer.width
                         val height = if(channel.id == -2) layer.maskHeight else layer.height
-                        val compression = input.readUnsignedShort(); require(compression in 0..1) { "PSD ZIP compression is unsupported; use raw or RLE" }
+                        val compression = input.readUnsignedShort(); require(compression in 0..3) { "Unknown PSD channel compression $compression" }
                         val lengths = if(compression == 1) IntArray(height) { input.readUnsignedShort() } else null
+                        // ZIP (2) and ZIP with prediction (3): the whole channel deflated; prediction stores each byte as the change from the one before in its row.
+                        val zipped = if(compression >= 2) inflateChannel(ByteArray((end-input.filePointer).toInt()).also(input::readFully), width, height, predicted = compression == 3) else null
                         val bytes = ByteArray(width); if(channel.id == -2) mask = ByteArray(width*height)
                         for(y in 0 until height) {
-                            if(lengths == null) input.readFully(bytes) else {
+                            if(zipped != null) zipped.copyInto(bytes, 0, y*width, y*width+width)
+                            else if(lengths == null) input.readFully(bytes) else {
                                 val compressed = ByteArray(lengths[y]).also(input::readFully); decodePackBits(compressed, bytes)
                             }
                             if(channel.id == -2) bytes.copyInto(requireNotNull(mask), y*width) else {
@@ -153,6 +156,28 @@ object PsdRasterCodec {
             } }; return Image(w, h, listOf(Layer("Composite", width=w, height=h, pixels=pixels)))
         }
         Image(w, h, records.map(Record::layer))
+    }
+
+    /** A deflated 8-bit channel of [width] × [height]; [predicted] undoes the per-row byte deltas. */
+    internal fun inflateChannel(source: ByteArray, width: Int, height: Int, predicted: Boolean): ByteArray {
+        val expected = width.toLong() * height
+        require(expected <= Int.MAX_VALUE) { "PSD channel too large" }
+        val out = ByteArray(expected.toInt())
+        val inflater = java.util.zip.Inflater()
+        try {
+            inflater.setInput(source)
+            var n = 0
+            while(n < out.size && !inflater.finished()) {
+                val got = inflater.inflate(out, n, out.size - n)
+                if(got == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
+                n += got
+            }
+            require(n == out.size) { "PSD ZIP channel is truncated" }
+        } finally { inflater.end() }
+        if(predicted) for(y in 0 until height) for(x in 1 until width) {
+            val i = y*width+x; out[i] = (out[i] + out[i-1]).toByte()
+        }
+        return out
     }
 
     private fun decodePackBits(source: ByteArray, output: ByteArray) {
