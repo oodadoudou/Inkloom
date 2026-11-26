@@ -31,7 +31,7 @@ class BrushSprayJitterEditorTest {
         val source = option("colorJitterEnabled").apply(stampPreset(), 1f)
         val plainColours = opaqueColours(render(source))
         val mixed = opaqueColours(render(option("colorJitterSubColor").apply(source, 1f)))
-        assertTrue("one colour without jitter: ${plainColours.size}", plainColours.size <= 2)
+        assertTrue("one colour without jitter: ${plainColours.map { Integer.toHexString(it) }}", plainColours.size <= 2)
         assertTrue("sub colour mixing gives several colours: ${mixed.size}", mixed.size > 3)
         assertTrue("some dabs lean toward the blue sub colour", mixed.any { (it and 0xff) > 0x80 })
         val perStroke = opaqueColours(render(option("colorJitterStrokeHue").apply(source, 90f)))
@@ -45,7 +45,12 @@ class BrushSprayJitterEditorTest {
 
     private fun option(id: String) = BrushOptionDescriptors.option(id)
 
-    private fun opaqueColours(pixels: IntArray) = pixels.filter { it ushr 24 == 0xff }.map { it and 0xffffff }.distinct()
+    /** Opaque colours, with colours within a few levels of each other (overlap rounding) counted once. */
+    private fun opaqueColours(pixels: IntArray): List<Int> {
+        fun close(a: Int, b: Int) = listOf(16, 8, 0).all { kotlin.math.abs((a ushr it and 255) - (b ushr it and 255)) <= 4 }
+        return pixels.filter { it ushr 24 == 0xff }.map { it and 0xffffff }.distinct()
+            .fold(emptyList()) { kept, colour -> if (kept.any { close(it, colour) }) kept else kept + colour }
+    }
 
     private fun stampPreset() = BrushPresetV5(
         identity = PresetIdentity("spray-jitter", "Spray jitter", family = BrushFamily.PENCIL, renderBrushId = "spray-jitter"),
