@@ -3,8 +3,6 @@ package app.inkloom.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import kotlin.math.roundToInt
@@ -15,7 +13,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -449,21 +446,15 @@ private fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSe
 internal fun WorkspacePropertySwitch(label: String, checked: Boolean, modifier: Modifier = Modifier,
                                     onCheckedChange: (Boolean) -> Unit) {
     // The whole row, including its label, is one switch target for touch and accessibility.
-    Row(modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), color = Ink, fontSize = 11.sp)
-        Switch(checked = checked, onCheckedChange = null)
-    }
+    PropertySwitch(label, checked, onCheckedChange, modifier)
 }
 
+/** A tool setting as a [PropertyBar]; [valueLabel] is the current value as shown, and typing reads it back. */
 @Composable
 internal fun WorkspacePropertySlider(label: String, valueLabel: String, value: Float,
                                     range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Ink, fontSize = 11.sp)
-        Text(valueLabel, color = MutedInk, fontSize = 11.sp)
-    }
-    BrushParameterSlider(value, onValue, valueRange = range)
+    PropertyBar(label, value, range, onValue, onFinished = {}, format = { valueLabel },
+        modifier = Modifier.padding(vertical = PropertyRowGap / 2))
 }
 
 /** The ruler tool: snapping, polygon sides, finishing curves and deleting the selected ruler. */

@@ -46,5 +46,43 @@ class ValueBarMathTest {
         assertEquals("clamped", 100f, ValueBarMath.parsed("250", range))
         assertNull(ValueBarMath.parsed("abc", range))
         assertTrue(ValueBarMath.parsed("", range) == null)
+        assertEquals(-90f, ValueBarMath.parsed("-90°", -180f..180f))
+        assertNull("not a usable number", ValueBarMath.parsed("NaN", range))
+        assertNull(ValueBarMath.parsed("Infinity", range))
+        assertEquals("clamped below", 0f, ValueBarMath.parsed("-5", range))
+    }
+
+    @Test fun typingAPercentOfAUnitValueReadsItAsAPercent() {
+        val unit = 0f..1f
+        assertTrue(ValueBarMath.percentOfUnit("35%", unit))
+        assertTrue("a force up to 200%", ValueBarMath.percentOfUnit("150%", 0f..2f))
+        assertTrue("a 5..100 opacity bar is already in percent", !ValueBarMath.percentOfUnit("40%", 5f..100f))
+        assertTrue(!ValueBarMath.percentOfUnit("12 px", 0f..64f))
+        assertEquals(.5f, ValueBarMath.typed("50", unit, percentOfUnit = true)!!, .0001f)
+        assertEquals(.425f, ValueBarMath.typed("42,5 %", unit, percentOfUnit = true)!!, .0001f)
+        assertEquals("clamped", 1f, ValueBarMath.typed("150", unit, percentOfUnit = true))
+        assertEquals("clamped", 0f, ValueBarMath.typed("-3", unit, percentOfUnit = true))
+        assertEquals(1.5f, ValueBarMath.typed("150", 0f..2f, percentOfUnit = true)!!, .0001f)
+        assertEquals(37f, ValueBarMath.typed("37", 0f..64f, percentOfUnit = false))
+        assertNull(ValueBarMath.typed("", unit, percentOfUnit = true))
+        assertEquals("35", ValueBarMath.editable("35%"))
+        assertEquals("12.5", ValueBarMath.editable("12.5 px"))
+        assertEquals("-90", ValueBarMath.editable("-90°"))
+    }
+
+    @Test fun aStepMovesToTheNextGridPointAndStaysInRange() {
+        assertEquals(13f, ValueBarMath.stepped(12f, 1f..200f, 1f, 1), .0001f)
+        assertEquals(11f, ValueBarMath.stepped(12f, 1f..200f, 1f, -1), .0001f)
+        assertEquals("between grid points it lands on one", 13f, ValueBarMath.stepped(12.4f, 1f..200f, 1f, 1), .0001f)
+        assertEquals(12f, ValueBarMath.stepped(12.4f, 1f..200f, 1f, -1), .0001f)
+        assertEquals(.36f, ValueBarMath.stepped(.35f, 0f..1f, .01f, 1), .0001f)
+        assertEquals(.34f, ValueBarMath.stepped(.35f, 0f..1f, .01f, -1), .0001f)
+        assertEquals(.45f, ValueBarMath.stepped(.35f, 0f..1f, .01f, 10), .0001f)
+        assertEquals("clamped at the top", 1f, ValueBarMath.stepped(.995f, 0f..1f, .01f, 1), 0f)
+        assertEquals("clamped at the bottom", 1f, ValueBarMath.stepped(1f, 1f..200f, 1f, -1), 0f)
+        assertEquals("the grid counts from the range start", 5.5f, ValueBarMath.stepped(4.5f, .5f..400f, 1f, 1), .0001f)
+        assertEquals("no step leaves the value", 12f, ValueBarMath.stepped(12f, 1f..200f, 0f, 1), 0f)
+        assertEquals(.01f, ValueBarMath.defaultStep(0f..1f), 0f)
+        assertEquals(1f, ValueBarMath.defaultStep(1f..500f), 0f)
     }
 }

@@ -94,6 +94,10 @@ internal object InkloomIcons {
     val DoubleUp by lazy { icon("DoubleUp", "M6 12l6-6 6 6", "M6 18l6-6 6 6") }
     val DoubleDown by lazy { icon("DoubleDown", "M6 6l6 6 6-6", "M6 12l6 6 6-6") }
     val Check by lazy { icon("Check", "M5 12.5l4.5 4.5L19 7.5") }
+    /** A value's pressure curve: dynamics on. */
+    val Dynamics by lazy { icon("Dynamics", "M4.5 19.5h15", "M4.5 19.5c7 0 10.5-5 15-15") }
+    /** The same curve struck through: no dynamics. */
+    val DynamicsOff by lazy { icon("DynamicsOff", "M4.5 19.5h15", "M4.5 19.5c7 0 10.5-5 15-15", "M4 4l16 16") }
     val EyeOff by lazy { icon("EyeOff", "M2.5 12S6 6 12 6c1.6 0 3 .4 4.2 1", "M21.5 12S18 18 12 18c-1.6 0-3-.4-4.2-1", "M4 4l16 16") }
     val LockOpen by lazy { icon("LockOpen", "M7.5 11V8a4.5 4.5 0 0 1 8.7-1.6", "M5.5 11h13v9.5h-13Z") }
     val Save by lazy { icon("Save", "M5 4h11l3 3v13H5Z", "M8 4v5h7V4", "M8 20v-6h8v6") }
