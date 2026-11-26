@@ -27,10 +27,13 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Remove JPEG noise", "去除 JPEG 噪声"), tr("Crystallize", "水晶"), tr("Normal map", "法线贴图"),
     tr("Artistic", "插画风"), tr("Pencil drawing", "铅笔风"), tr("Film", "照片风（胶片）"),
     tr("Convert layer", "转换图层"), tr("Match color", "色彩参考匹配"),
-    tr("Glow", "辉光"), tr("Inflate", "膨胀"), tr("Drop shadow", "投影"), tr("Glitch", "故障"))
+    tr("Glow", "辉光"), tr("Inflate", "膨胀"), tr("Drop shadow", "投影"), tr("Glitch", "故障"),
+    tr("Outline", "描边"), tr("Sel-out outline", "同色系描边"), tr("Remove lone pixels", "清除孤立像素"), tr("Thicken", "加粗"),
+    tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"))
 
 /** CSP's Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
-internal fun rasterFilterGroups(tr: (String, String) -> String) = listOf(
+internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(
+    if (pixelArt) tr("PIXEL ART", "像素画") to (RasterFilterPreset.FIRST_PIXEL_KIND..RasterFilterPreset.LAST_PIXEL_KIND).toList() else null,
     tr("BLUR", "模糊类") to listOf(16, 17, 18, 0, 6, 7, 8),
     tr("SHARPEN", "锐化类") to listOf(14, 15, 1),
     tr("NOISE & RENDER", "噪点与绘制") to listOf(10, 19, 2, 9, 11),
@@ -42,9 +45,9 @@ internal fun rasterFilterGroups(tr: (String, String) -> String) = listOf(
     tr("COLOR", "颜色") to listOf(12, 13, RasterFilterPreset.MATCH_COLOR_KIND, RasterFilterPreset.CONVERT_LAYER_KIND))
 
 @Composable
-internal fun RasterFilterKindMenuItems(tr: (String, String) -> String, onKind: (Int) -> Unit) {
+internal fun RasterFilterKindMenuItems(tr: (String, String) -> String, pixelArt: Boolean = false, onKind: (Int) -> Unit) {
     val names = rasterFilterNames(tr)
-    rasterFilterGroups(tr).forEach { (group, kinds) ->
+    rasterFilterGroups(tr, pixelArt).forEach { (group, kinds) ->
         Text(group, Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 2.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         kinds.forEach { kind -> StudioMenuItem(text = { Text(names[kind]) }, onClick = { onKind(kind) }) }

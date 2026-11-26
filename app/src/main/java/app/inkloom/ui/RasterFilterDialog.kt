@@ -24,7 +24,9 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
     onApply:(RasterImageFilter.Effect,Boolean)->Unit,onCancel:()->Unit,initialKind:Int=0,pageDpi:Float=300f,
     /** Layers that can serve as a colour reference (ID to name), and how to read one's statistics. */
     referenceLayers:List<Pair<String,String>> = emptyList(),
-    referenceStatistics:suspend (String)->app.inkloom.engine.v5.tools.ColorStatistics? = { null }) {
+    referenceStatistics:suspend (String)->app.inkloom.engine.v5.tools.ColorStatistics? = { null },
+    /** A pixel-art page: the whole-pixel filters are offered first. */
+    pixelArt:Boolean=false) {
     val language=LocalUiLanguage.current
     fun tr(en:String,zh:String)=language.text(en,zh)
     var state by remember{mutableStateOf(RasterFilterPreset(colorArgb=drawingColor,kind=initialKind))}
@@ -47,7 +49,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
         onDismissRequest={if(!copyBusy)onCancel()},title={Text(tr("Image filter","图像滤镜"))},text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
             StudioDropdownField(names[state.kind],kinds,{kinds=it},label=tr("Filter","滤镜")){
-                RasterFilterKindMenuItems(::tr){i->
+                RasterFilterKindMenuItems(::tr,pixelArt){i->
                     state=state.copy(kind=i,strength=when(i){2,3,4->1f;5->8f;else->2f},distortion=if(i==28)kotlin.math.abs(state.distortion) else state.distortion,
                         angle=when(i){RasterFilterPreset.INFLATE_KIND->135f;RasterFilterPreset.DROP_SHADOW_KIND->-45f;else->state.angle});kinds=false}
             }
@@ -65,6 +67,13 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
                 }
                 StudioSliderRow(tr("Strength","强度"),state.matchStrength*100f,0f..100f,{state=state.copy(matchStrength=it/100f)},unit="%")
                 StudioCheckRow(tr("Keep luminance","保持明度"),state.keepLuminance,{state=state.copy(keepLuminance=it)})
+            } else if (state.kind in RasterFilterPreset.FIRST_PIXEL_KIND..RasterFilterPreset.LAST_PIXEL_KIND) {
+                val kind=app.inkloom.pixel.PixelFilters.Kind.entries[state.kind-RasterFilterPreset.FIRST_PIXEL_KIND]
+                if (kind==app.inkloom.pixel.PixelFilters.Kind.OUTLINE) StudioButton(tr("Color","颜色"),{colorPickerOpen=true}) {
+                    Box(Modifier.size(14.dp).background(androidx.compose.ui.graphics.Color(state.colorArgb or 0xFF000000.toInt())))
+                }
+                if (kind==app.inkloom.pixel.PixelFilters.Kind.MOSAIC) StudioSliderRow(tr("Block","块大小"),state.strength.coerceIn(1f,20f),1f..20f,
+                    {state=state.copy(strength=kotlin.math.round(it))},unit="px",decimals=0)
             } else if (state.kind >= RasterFilterPreset.FIRST_EFFECT_KIND) RasterFilterEffectControls(state,{state=it},::tr,pageDpi) { colorPickerOpen=true }
             else if (state.kind >= RasterFilterPreset.FIRST_TONAL_KIND) {
                 val kind=RasterFilterPreset.TONAL_KINDS[state.kind-RasterFilterPreset.FIRST_TONAL_KIND]

@@ -4122,6 +4122,7 @@ private fun EditorScreen(
         }
         if (rasterFilterDialogOpen) RasterFilterDialog(
             drawingColor=brushColor, presets=settings.rasterFilterPresets,onPresets={onSettingsChange(settings.copy(rasterFilterPresets=it))},
+            pixelArt=selectedPage.pixelArt,
             compositePreview=compositeFilterPreview,copyBusy=compositeFilterBusy,
             onPreview={effect,copy ->
                 compositeFilterWorker?.cancel();val generation=++compositeFilterGeneration

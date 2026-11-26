@@ -106,6 +106,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         INFLATE_KIND->RasterImageFilter.Effect.Inflate(InflateParameters(p.inflateShadow,p.inflateShine,p.inflateHeight,p.inflateSmoothness,p.angle))
         DROP_SHADOW_KIND->RasterImageFilter.Effect.DropShadow(DropShadowParameters(p.shadowBlur,p.angle,p.shadowDistance,p.shadowOpacity,p.colorArgb))
         GLITCH_KIND->RasterImageFilter.Effect.Glitch(GlitchParameters(p.glitchShift,p.glitchBand,p.glitchDensity,p.glitchSplit,p.seed))
+        in FIRST_PIXEL_KIND..LAST_PIXEL_KIND->RasterImageFilter.Effect.PixelArt(app.inkloom.pixel.PixelFilters.Kind.entries[p.kind-FIRST_PIXEL_KIND],
+            p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20))
         else->RasterImageFilter.Effect.Distort(DISTORT_KINDS[p.kind-FIRST_DISTORT_KIND],p.distortParameters())
     }}
     companion object {
@@ -130,7 +132,10 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         val INFLATE_KIND=GLOW_KIND+1
         val DROP_SHADOW_KIND=INFLATE_KIND+1
         val GLITCH_KIND=DROP_SHADOW_KIND+1
-        val LAST_KIND=GLITCH_KIND
+        /** Whole-pixel filters for pixel art, in [app.inkloom.pixel.PixelFilters.Kind] order. */
+        val FIRST_PIXEL_KIND=GLITCH_KIND+1
+        val LAST_PIXEL_KIND=FIRST_PIXEL_KIND+app.inkloom.pixel.PixelFilters.Kind.entries.lastIndex
+        val LAST_KIND=LAST_PIXEL_KIND
     }
 }
 /**

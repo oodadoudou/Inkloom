@@ -93,4 +93,14 @@ class PixelExportTest {
             assets.releaseRasterTileReservation(red); assets.releaseRasterTileReservation(blue)
         }
     }
+
+    @Test fun pixelFiltersRunOnLayerSurfacesAsHardPixels() {
+        val source = PixelTileSurface(5, 5)
+        source.beginWrite("dot").run { setPixel(2, 2, Color.RED); commit().close() }
+        val effect = app.inkloom.settings.RasterFilterPreset(kind = app.inkloom.settings.RasterFilterPreset.FIRST_PIXEL_KIND, colorArgb = Color.BLACK).effect()
+        val result = app.inkloom.engine.v5.tools.RasterImageFilter.apply(source.snapshot(), effect)
+        assertEquals(Color.RED, result.pixelAt(2, 2))
+        listOf(2 to 1, 1 to 2, 3 to 2, 2 to 3).forEach { (x, y) -> assertEquals("outline at ($x, $y)", Color.BLACK, result.pixelAt(x, y)) }
+        assertEquals(0, result.pixelAt(1, 1) ushr 24)
+    }
 }

@@ -78,6 +78,8 @@ internal object RasterImageFilter {
         data class Inflate(val parameters: InflateParameters) : Effect { override val sigma = 1f }
         data class DropShadow(val parameters: DropShadowParameters) : Effect { override val sigma = 1f }
         data class Glitch(val parameters: GlitchParameters) : Effect { override val sigma = 1f }
+        /** A whole-pixel filter for pixel art: [colorArgb] for the outline, [size] for the mosaic. */
+        data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2) : Effect { override val sigma = 1f }
     }
 
     fun apply(
@@ -86,6 +88,7 @@ internal object RasterImageFilter {
         selection: MaskTileSurfaceSnapshot? = null,
         cancelled: () -> Boolean = { false },
     ): PixelTileSurface {
+        if (effect is Effect.PixelArt) return RasterPixelArtFilter.apply(source, effect, selection)
         if (effect is Effect.ConvertToDrawingColor || effect == Effect.BrightnessToOpacity)
             return RasterColorConversion.apply(source, effect, selection, cancelled)
         if (effect is Effect.Tonal) return RasterTonalCorrection.apply(source, effect.adjustment, selection)
