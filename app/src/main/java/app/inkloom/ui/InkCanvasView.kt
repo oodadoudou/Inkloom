@@ -109,6 +109,7 @@ import app.inkloom.engine.v5.tools.RasterLayerPatch
 import app.inkloom.engine.v5.tools.RasterSelectionMask
 import app.inkloom.engine.v5.tools.RasterSelectionTransformSession
 import app.inkloom.engine.v5.tools.RasterTileBlendSession
+import app.inkloom.engine.v5.raster.perStroke
 import app.inkloom.engine.v5.tools.RasterBlendTip
 import app.inkloom.engine.v5.tools.RasterTileEditSession
 import app.inkloom.engine.v5.tools.RasterTileLiquifySession
@@ -774,6 +775,8 @@ class InkCanvasView(context: Context) : View(context) {
         private set
     private var activeV5Execution: Pair<BrushExecutionIdentity, String>? = null
     internal val compiledBrushProgramV5Cache = CompiledBrushProgramV5Cache()
+    /** The last paint preset drawn with the transparent colour, and its eraser twin. */
+    internal var transparentInkPrograms: Pair<app.inkloom.brushpresetv5.BrushPresetV5, CompiledBrushProgramV5?>? = null
     private var compiledBrushProgramV5Required: Boolean = false
     private val protectedLayerIds = mutableSetOf<String>()
 
@@ -1044,6 +1047,8 @@ class InkCanvasView(context: Context) : View(context) {
     var brushAntiAliasMode: Int = CspAntiAlias.MEDIUM
     var brushColorMix: Float = 0f
     var smudgeHardness: Float = .5f
+    /** Blur softens in place; smear drags pixels along the stroke. */
+    var smudgeBlendMode: app.inkloom.model.BlendToolMode = app.inkloom.model.BlendToolMode.SMEAR
     var smudgeWidthPressure: PressureResponse = PressureResponse.CONSTANT
     var smudgeStrength: Float = 1f
     private var borrowedSmudgePreset: app.inkloom.brushpresetv5.BrushPresetV5? = null
@@ -3541,10 +3546,14 @@ class InkCanvasView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** A fill in the transparent colour previews in grey, as an erasing fill does. */
+    private fun fillPreviewColor(): Int =
+        if (app.inkloom.color.TransparentInk.isTransparent(inkColor)) Color.argb(90, 128, 128, 128) else inkColor
+
     private fun drawFillPreview(canvas: Canvas) {
         if (fillGestureUsesSelection) {
             val mask = currentSelectionAlphaMask() ?: return
-            fillPreviewPaint.colorFilter = PorterDuffColorFilter(inkColor, PorterDuff.Mode.SRC_IN)
+            fillPreviewPaint.colorFilter = PorterDuffColorFilter(fillPreviewColor(), PorterDuff.Mode.SRC_IN)
             fillPreviewPaint.alpha = (inkOpacity * 255f).toInt().coerceIn(0, 255)
             mask.draw(canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()), fillPreviewPaint)
             return
@@ -3555,8 +3564,9 @@ class InkCanvasView(context: Context) : View(context) {
             lassoPath.reset()
             lassoPath.moveTo(fillGesturePoints.first().x * width, fillGesturePoints.first().y * height)
             fillGesturePoints.drop(1).forEach { lassoPath.lineTo(it.x * width, it.y * height) }
-            paint.color = if (fillSubTool.erases) Color.GRAY else inkColor
-            paint.alpha = if (fillSubTool.erases) 90 else (inkOpacity * 150f).toInt().coerceIn(0, 255)
+            val erasing = fillSubTool.erases || app.inkloom.color.TransparentInk.isTransparent(inkColor)
+            paint.color = if (erasing) Color.GRAY else inkColor
+            paint.alpha = if (erasing) 90 else (inkOpacity * 150f).toInt().coerceIn(0, 255)
             paint.style = if (fillSubTool == FillSubTool.LEFTOVER_PEN) Paint.Style.STROKE else Paint.Style.FILL
             paint.strokeWidth = gestureBrushSize.coerceAtLeast(.1f) * width / pageModelWidth.coerceAtLeast(1f)
             paint.strokeCap = Paint.Cap.ROUND
@@ -3573,7 +3583,7 @@ class InkCanvasView(context: Context) : View(context) {
             return
         }
         if (fillPreviewWidth <= 0f || fillPreviewHeight <= 0f) return
-        fillPreviewPaint.colorFilter = PorterDuffColorFilter(inkColor, PorterDuff.Mode.SRC_IN)
+        fillPreviewPaint.colorFilter = PorterDuffColorFilter(fillPreviewColor(), PorterDuff.Mode.SRC_IN)
         fillPreviewPaint.alpha = (inkOpacity * 255f).toInt().coerceIn(0, 255)
         fillPreviewPaint.isFilterBitmap = fillSmooth
         backgroundDestination.set(
@@ -3706,7 +3716,9 @@ class InkCanvasView(context: Context) : View(context) {
                 cursorProgram.tilt.widthStart,
                 cursorProgram.tilt.widthCurve.map { it.x to it.y },
             ).evaluate(hoverCursorTilt)
-            val authoredDiameter = if (cursorProgram.output == BrushOutputV5.ERASE) documentEraserSize() else documentBrushSize()
+            // A paint brush erasing with the transparent colour keeps the brush size.
+            val authoredDiameter = if (cursorProgram.output == BrushOutputV5.ERASE &&
+                (tool == EditorTool.ERASER || hoverCursorUsesEraser)) documentEraserSize() else documentBrushSize()
             val diameter = authoredDiameter.coerceIn(.01f, 800f) * scale * pressure * tilt
             val mask = cursorProgram.tip.tipTexture?.assetPaths?.firstOrNull()?.let { path ->
                 v5BrushTipMasks.resolve(programTipRequest(cursorProgram, path))
@@ -5459,8 +5471,15 @@ class InkCanvasView(context: Context) : View(context) {
         }
         v5StrokeController.awaitIdle()
         val alphaLocked = layerId in alphaLockedLayers
-        val first = RasterSelectionContent.fill(surface, fill, fillColor, opacity, preserveAlpha = alphaLocked, blendMode = activeFillBlendMode)
-        val second = RasterSelectionContent.fill(surface, edge, edgeColor, opacity, preserveAlpha = alphaLocked, blendMode = activeFillBlendMode)
+        // A part in the transparent drawing colour clears instead of painting.
+        fun part(mask: MaskTileSurfaceSnapshot, color: Int) = when {
+            !app.inkloom.color.TransparentInk.isTransparent(color) ->
+                RasterSelectionContent.fill(surface, mask, color, opacity, preserveAlpha = alphaLocked, blendMode = activeFillBlendMode)
+            alphaLocked -> null
+            else -> RasterSelectionContent.clear(surface, mask)
+        }
+        val first = part(fill, fillColor)
+        val second = part(edge, edgeColor)
         val edits = listOfNotNull(first, second).filter { it.record.changedTileCount > 0 }
         listOfNotNull(first, second).filterNot { it in edits }.forEach { it.record.close() }
         if (edits.isEmpty()) {
@@ -5602,6 +5621,8 @@ class InkCanvasView(context: Context) : View(context) {
             surface,
             selectionMaskForRasterTools(),
             preserveDestinationAlpha = activeLayerId in alphaLockedLayers,
+            mode = if (smudgeBlendMode == app.inkloom.model.BlendToolMode.BLUR) app.inkloom.engine.v5.tools.RasterBlendMode.BLUR
+                else app.inkloom.engine.v5.tools.RasterBlendMode.SMEAR,
             tip = borrowedSmudgeTip,
         )
         smudgeLastX = normalizedX.coerceIn(0f, 1f)
@@ -6964,15 +6985,18 @@ class InkCanvasView(context: Context) : View(context) {
         // Opacity, blend, clipping and layer masks are projection properties. They must never
         // disable edits to the layer's own pixel surface. Paint on an alpha-locked layer publishes
         // with SOURCE_ATOP below; erasing is rejected because it cannot preserve destination alpha.
+        // The transparent drawing colour erases with the paint tool's own shape.
+        val transparentInk = !maskCoverage && active != EditorTool.ERASER && app.inkloom.color.TransparentInk.isTransparent(inkColor)
         if ((if (maskCoverage) maskTargetRejection(activeLayerId) else layerContentRejection(allowVector = true)) != null ||
-            (!maskCoverage && activeLayerId in alphaLockedLayers && active == EditorTool.ERASER)
+            (!maskCoverage && activeLayerId in alphaLockedLayers && (active == EditorTool.ERASER || transparentInk))
         ) return null
         val diameter = requestedDiameter ?: if (active == EditorTool.ERASER) gestureEraserSize else gestureBrushSize
         val diameterPixels = (diameter.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth)
             .coerceAtLeast(.1f)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
         val sampleTransforms = v5SampleTransforms(surface)
-        if (!maskCoverage && vectorContent() != null) return vectorPaintConfiguration(surface, active, diameterPixels, sampleTransforms)
+        if (!maskCoverage && vectorContent() != null) return vectorPaintConfiguration(surface,
+            if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms)
         // A pixel-art page: whole pixels, no anti-aliasing, the size counted in pixels.
         if (pixelArt && !maskCoverage && active in PIXEL_PENCIL_TOOLS) {
             val pixels = app.inkloom.pixel.PixelBrushes.size(diameter)
@@ -6980,7 +7004,7 @@ class InkCanvasView(context: Context) : View(context) {
                 app.inkloom.pixel.PixelBrushes.selection(surface.logicalWidth, surface.logicalHeight, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
             }
             val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
-                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1, wrap = pixelWrap,
+                erase = active == EditorTool.ERASER || transparentInk, mask = mask, pixelPerfect = pixels == 1, wrap = pixelWrap,
                 instances = pixelGuideGrid.takeIf { pixelLinkedTiles && it.size > 0 && !it.iso }?.let { grid ->
                     app.inkloom.pixel.TileMaps.Links(app.inkloom.pixel.PixelSurfaces.straight(surface.snapshot()), surface.logicalWidth, surface.logicalHeight, grid.size)::instances
                 },
@@ -7139,6 +7163,9 @@ class InkCanvasView(context: Context) : View(context) {
                     hueJitterDegrees = stampProgram?.colorJitter?.hueDegrees ?: 0f,
                     saturationJitter = stampProgram?.colorJitter?.saturation ?: 0f,
                     valueJitter = stampProgram?.colorJitter?.value ?: 0f,
+                    subColorArgb = if (maskCoverage) inkColor else secondaryInkColor,
+                    subColorJitter = stampProgram?.colorJitter?.subColorMix ?: 0f,
+                    strokeColorJitter = stampProgram?.colorJitter?.perStroke() ?: app.inkloom.engine.v5.raster.ColorJitterAmounts.NONE,
                 )
                 val secondaryDefinitions = program.dual?.let { dual ->
                     val dualMasks = dual.tipAssetPaths.map { path ->
@@ -8468,7 +8495,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** A gradient with a blending mode is painted into the raster layer; false leaves it to the element path. */
     private fun paintGradientIntoActiveRaster(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
-        if (gradientBlendMode == app.inkloom.brushpresetv5.BrushBlendMode.NORMAL) return false
+        val transparentInk = app.inkloom.color.TransparentInk.isTransparent(inkColor)
+        if (gradientBlendMode == app.inkloom.brushpresetv5.BrushBlendMode.NORMAL && !transparentInk) return false
         val layerId = activeLayerId
         val surface = rasterTileSurfaceFor(layerId) ?: return false
         if (rejectLayerContentEdit()) return true
@@ -8476,11 +8504,16 @@ class InkCanvasView(context: Context) : View(context) {
             onPaintCapabilityRejected("Select an unlocked paint layer before filling")
             return true
         }
+        if (transparentInk && layerId in alphaLockedLayers) {
+            onPaintCapabilityRejected("Transparency is locked on this layer")
+            return true
+        }
         v5StrokeController.awaitIdle()
         val width = surface.logicalWidth.toFloat()
         val height = surface.logicalHeight.toFloat()
         val edit = RasterGradientPaint.paint(surface, gradientDefinition.normalized(), startX * width, startY * height,
-            endX * width, endY * height, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers)
+            endX * width, endY * height, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers,
+            replace = transparentInk)
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()
             return true
@@ -8491,6 +8524,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun paintFillIntoActiveRaster(mask: MaskTileSurfaceSnapshot, colorArgb: Long, opacity: Float, edgeUnderpaintPixels: Int): Boolean {
+        // A fill in the transparent drawing colour clears the region.
+        if (app.inkloom.color.TransparentInk.isTransparent(colorArgb.toInt())) return eraseMaskFromActiveRaster(mask)
         if (rejectLayerContentEdit()) return false
         val layerId = activeLayerId
         val surface = rasterTileSurfaceFor(layerId)
@@ -8544,7 +8579,13 @@ class InkCanvasView(context: Context) : View(context) {
         val draft = selectionColorFillDraft ?: SelectionColorFillDraft(activeLayerId, surface).also { selectionColorFillDraft = it }
         val previousBounds = draft.edit?.dirtyBounds
         draft.edit?.let { surface.apply(it.record, PixelTileSurface.HistoryDirection.UNDO); it.record.close() }
-        draft.edit = RasterSelectionContent.fill(surface, mask, inkColor, inkOpacity, preserveAlpha = activeLayerId in alphaLockedLayers)
+        val alphaLocked = activeLayerId in alphaLockedLayers
+        draft.edit = when {
+            !app.inkloom.color.TransparentInk.isTransparent(inkColor) ->
+                RasterSelectionContent.fill(surface, mask, inkColor, inkOpacity, preserveAlpha = alphaLocked)
+            alphaLocked -> null
+            else -> RasterSelectionContent.clear(surface, wholePixelMask(mask, surface))
+        }
         val dirty = draft.edit?.dirtyBounds?.let { previousBounds?.union(it) ?: it } ?: previousBounds
         if (dirty != null) invalidateV5Damage(surface, dirty)
         invalidate()

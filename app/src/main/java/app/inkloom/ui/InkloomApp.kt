@@ -1455,23 +1455,37 @@ private fun EditorScreen(
     val drawingColorStore = remember { DrawingColorStore(context) }
     var drawingColors by remember(document.id) { mutableStateOf(drawingColorStore.load(document.id)) }
     var drawingColorHistory by remember(document.id) { mutableStateOf(drawingColorStore.loadHistory(document.id)) }
+    var appColorHistory by remember { mutableStateOf(drawingColorStore.loadAppHistory()) }
+    var appWideColorHistory by remember { mutableStateOf(drawingColorStore.appWideHistory) }
+    // CSP's transparent drawing colour; choosing a drawing colour leaves it.
+    var transparentDrawing by remember(document.id) { mutableStateOf(false) }
     val colorPreview = remember(document.id) { DrawingColorPreview() }
     val brushColor = drawingColors.foreground
+    val drawingInk = app.inkloom.color.TransparentInk.ink(brushColor, transparentDrawing)
     val backgroundColor = drawingColors.background
     var offeredContinueFillColor by remember { mutableStateOf<Int?>(null) }
     val modes = remember { EditorModes() }
     var continueFillStartedWithTool by remember { mutableStateOf<EditorTool?>(null) }
-    fun commitDrawingColors(colors: DrawingColors, selectedColor: Int? = null) {
+    fun commitDrawingColors(colors: DrawingColors, selectedColor: Int? = null, keepTransparent: Boolean = false) {
         colorPreview.clear()
         drawingColors = colors
+        if (!keepTransparent) transparentDrawing = false
         // The next pen sample can arrive before AndroidView recomposes.
-        canvasView?.inkColor = colors.foreground
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(colors.foreground, transparentDrawing)
         canvasView?.secondaryInkColor = colors.background
         drawingColorStore.save(document.id, colors)
-        if (selectedColor != null) drawingColorHistory = drawingColorStore.recordColor(document.id, selectedColor)
+        if (selectedColor != null) {
+            drawingColorHistory = drawingColorStore.recordColor(document.id, selectedColor)
+            appColorHistory = drawingColorStore.loadAppHistory()
+        }
     }
     fun changeBrushColor(value: Int) = commitDrawingColors(drawingColors.copy(foreground = value), value)
-    fun changeBackgroundColor(value: Int) = commitDrawingColors(drawingColors.copy(background = value), value)
+    fun changeBackgroundColor(value: Int) = commitDrawingColors(drawingColors.copy(background = value), value, keepTransparent = true)
+    fun toggleTransparentDrawing() {
+        colorPreview.clear()
+        transparentDrawing = !transparentDrawing
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(brushColor, transparentDrawing)
+    }
     var fileObjectLayerId by remember(document.id) { mutableStateOf<String?>(null) }
     val fileObjectSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         val layerId = fileObjectLayerId; fileObjectLayerId = null
@@ -1729,7 +1743,7 @@ private fun EditorScreen(
     fun syncCanvasInput(prepareAssets: Boolean = false) {
         canvasView?.let { view ->
             view.activeLayerId = activeLayerId
-            view.applyBrushConfiguration(tool, settings, activeBrush, brushSize, brushOpacity, colorPreview.foreground ?: brushColor, settings.eraserPreset, colorPreview.secondary ?: backgroundColor,
+            view.applyBrushConfiguration(tool, settings, activeBrush, brushSize, brushOpacity, colorPreview.foreground ?: drawingInk, settings.eraserPreset, colorPreview.secondary ?: backgroundColor,
                 borrowPaintTipForEraser = tool == EditorTool.ERASER && brushUsage.eraserUsesPaintTip && activeBrush?.id == brushUsage.lastEraserBrushId,
                 borrowPaintTipForSmudge = tool == EditorTool.SMUDGE && brushUsage.smudgeUsesPaintTip && activeBrush?.id == brushUsage.lastSmudgeBrushId)
             if (prepareAssets) view.prepareBrushAssetsNow()
@@ -1875,7 +1889,7 @@ private fun EditorScreen(
                 if (panel.ordinal >= EditorPanel.WHEEL.ordinal) {
                     if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                         colorPreview.clear()
-                        canvasView?.inkColor = brushColor
+                        canvasView?.inkColor = drawingInk
                         canvasView?.secondaryInkColor = backgroundColor
                     }
                 }
@@ -2052,7 +2066,8 @@ private fun EditorScreen(
                                     Modifier.align(Alignment.TopEnd).size(21.dp).clip(CircleShape).background(Color(backgroundColor)).border(1.5.dp, if (colorPanelOpen && modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).clickable { colorChipTapped(secondary = true) },
                                 )
                                 Box(
-                                    Modifier.align(Alignment.BottomStart).size(23.dp).clip(CircleShape).background(Color(brushColor)).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
+                                    Modifier.align(Alignment.BottomStart).size(23.dp).clip(CircleShape)
+                                        .then(if (transparentDrawing) Modifier.layerCheckerboard() else Modifier.background(Color(brushColor))).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
                                         onClick = { colorChipTapped(secondary = false) },
                                         onLongClick = { editorHostView.startDragAndDrop(ClipData.newPlainText("Inkloom color", brushColor.toUInt().toString()), ColorDropDragShadow(brushColor), CanvasColorDrop(brushColor), 0) },
                                     ),
@@ -2764,7 +2779,7 @@ private fun EditorScreen(
                 EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
-                    canvasView?.inkColor = brushColor; canvasView?.secondaryInkColor = backgroundColor
+                    canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
                 }
             }
         }
@@ -2944,7 +2959,7 @@ private fun EditorScreen(
                     borrowPaintTipForSmudge = tool == EditorTool.SMUDGE && brushUsage.smudgeUsesPaintTip && activeBrush?.id == brushUsage.lastSmudgeBrushId,
                     brushSize = brushSize,
                     brushOpacity = brushOpacity,
-                    brushColor = brushColor,
+                    brushColor = drawingInk,
                     secondaryBrushColor = backgroundColor, colorPreview = colorPreview,
                     shapeKind = insertShape,
                     activeLayerId = activeLayerId,
@@ -4194,12 +4209,24 @@ private fun EditorScreen(
                         onResizeWidth = null,
                         fixedTab = panel.ordinal - EditorPanel.WHEEL.ordinal,
                         onSwapColors = ::swapDrawingColors,
-                        colorHistory = drawingColorHistory,
+                        colorHistory = if (appWideColorHistory) appColorHistory else drawingColorHistory,
                         onClearColorHistory = {
-                            drawingColorStore.clearHistory(document.id)
-                            drawingColorHistory = emptyList()
+                            if (appWideColorHistory) {
+                                drawingColorStore.clearAppHistory()
+                                appColorHistory = emptyList()
+                            } else {
+                                drawingColorStore.clearHistory(document.id)
+                                drawingColorHistory = emptyList()
+                            }
                         },
                         availableHeight = maxHeight,
+                        transparentSelected = transparentDrawing && !modes.editSecondaryColor,
+                        onTransparent = if (modes.editSecondaryColor) null else ::toggleTransparentDrawing,
+                        appWideHistory = appWideColorHistory,
+                        onAppWideHistory = { appWide ->
+                            drawingColorStore.appWideHistory = appWide
+                            appWideColorHistory = appWide
+                        },
                     )
                     }
                 }

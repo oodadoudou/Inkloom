@@ -67,6 +67,8 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
     else -> app.inkloom.brushpresetv5.BrushAdvancedOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushStrokeShapeOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushInkOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushSprayOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushColorJitterOptions.chinese[id]
         ?: error("Missing brush editor translation: $id")
 })
 }
@@ -85,6 +87,15 @@ internal fun BrushOptionGroup.localizedLabel(language: UiLanguage): String = whe
     BrushOptionGroup.DUAL_GRAIN -> language.text("2 · Grain", "第二颗粒")
     BrushOptionGroup.WET_MIX -> language.text("Wet mix", "湿混")
     BrushOptionGroup.WATER_EDGE -> language.text("Watercolor edge", "水彩边界")
+    BrushOptionGroup.SPRAY -> language.text("Spray", "喷洒")
+    BrushOptionGroup.COLOR_JITTER -> language.text("Color jitter", "颜色抖动")
+}
+
+internal fun app.inkloom.brushpresetv5.TipOrder.localizedLabel(language: UiLanguage): String = when (this) {
+    app.inkloom.brushpresetv5.TipOrder.RANDOM -> language.text("Random", "随机")
+    app.inkloom.brushpresetv5.TipOrder.REPEAT -> language.text("Repeat", "重复")
+    app.inkloom.brushpresetv5.TipOrder.PING_PONG -> language.text("Back and forth", "往返")
+    app.inkloom.brushpresetv5.TipOrder.PER_STROKE -> language.text("Each stroke", "每笔")
 }
 
 internal fun BrushFamily.localizedLabel(language: UiLanguage): String = language.text(label, when (this) {

@@ -280,17 +280,31 @@ data class StampSettings(
     val colorJitter: ColorJitterSettings? = null,
 )
 
-/** How far each dab's colour may stray from the brush colour. */
+/**
+ * How far each dab's colour may stray from the brush colour, and how far each stroke's colour may
+ * stray before its dabs do (CSP Randomize per stroke). Sub colour mixes are the most a colour may
+ * move toward the sub colour.
+ */
 @Serializable
 data class ColorJitterSettings(
     val hueDegrees: Float = 0f,
     val saturation: Float = 0f,
     val value: Float = 0f,
+    val subColorMix: Float = 0f,
+    val strokeHueDegrees: Float = 0f,
+    val strokeSaturation: Float = 0f,
+    val strokeValue: Float = 0f,
+    val strokeSubColorMix: Float = 0f,
 ) {
     init {
-        require(hueDegrees.isFinite() && hueDegrees in 0f..180f) { "hueDegrees must be 0..180" }
-        require(saturation.isFinite() && saturation in 0f..1f && value.isFinite() && value in 0f..1f) { "saturation and value must be 0..1" }
+        require(hue(hueDegrees) && hue(strokeHueDegrees)) { "hue jitter must be 0..180" }
+        require(listOf(saturation, value, subColorMix, strokeSaturation, strokeValue, strokeSubColorMix).all(::unit)) {
+            "saturation, value and sub colour jitter must be 0..1"
+        }
     }
+
+    private fun hue(degrees: Float) = degrees.isFinite() && degrees in 0f..180f
+    private fun unit(amount: Float) = amount.isFinite() && amount in 0f..1f
 }
 
 /** How a multi-tip brush walks through its tips. */

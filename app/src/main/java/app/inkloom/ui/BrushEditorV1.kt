@@ -221,10 +221,11 @@ private fun BrushOptionRow(
 ) {
     val current = option.get(value)
     val label = option.localizedLabel(language)
-    if (option.id in setOf("dualComposite", "stampTransfer", "blendMode")) {
+    if (option.id in setOf("dualComposite", "stampTransfer", "blendMode", "tipOrder")) {
         var expanded by remember { mutableStateOf(false) }
         val labels=when(option.id) {
             "stampTransfer" -> DabTransferMode.entries.map { it.localizedLabel(language) }
+            "tipOrder" -> app.inkloom.brushpresetv5.TipOrder.entries.map { it.localizedLabel(language) }
             "blendMode" -> app.inkloom.brushpresetv5.BrushBlendMode.entries.map { it.localizedLabel(language) }
             else -> DualCompositeMode.entries.map { it.localizedLabel(language) }
         }

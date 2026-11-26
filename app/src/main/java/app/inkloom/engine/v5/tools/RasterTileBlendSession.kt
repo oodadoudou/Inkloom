@@ -39,7 +39,12 @@ data class RasterBlendTip(
     }
 }
 
-enum class RasterBlendMode { SMEAR, MIX }
+enum class RasterBlendMode {
+    SMEAR,
+    MIX,
+    /** Softens the pixels under the brush in place; nothing is carried along the stroke. */
+    BLUR,
+}
 
 /** Pigment transport directly over one sparse tile transaction. */
 class RasterTileBlendSession private constructor(
@@ -157,12 +162,8 @@ class RasterTileBlendSession private constructor(
         strength: Float,
         hardness: Float,
     ): Rect? {
-        val destination = PixelRect(
-            floor(minOf(previousX, currentX) - radius - 2f).toInt().coerceIn(0, width),
-            floor(minOf(previousY, currentY) - radius - 2f).toInt().coerceIn(0, height),
-            ceil(maxOf(previousX, currentX) + radius + 2f).toInt().coerceIn(0, width),
-            ceil(maxOf(previousY, currentY) + radius + 2f).toInt().coerceIn(0, height),
-        )
+        if (mode == RasterBlendMode.BLUR) return blurSegment(previousX, previousY, currentX, currentY, radius, strength, hardness)
+        val destination = segmentBounds(previousX, previousY, currentX, currentY, radius)
         if (destination.isEmpty) return null
         val deltaX = currentX - previousX
         val deltaY = currentY - previousY
@@ -227,34 +228,7 @@ class RasterTileBlendSession private constructor(
                 transport.drawBitmap(reservoirBitmap, null, reservoirDestination, reservoirPaint)
                 reservoirPaint.alpha = 255
             }
-            val localPreviousX = previousX - destination.left
-            val localPreviousY = previousY - destination.top
-            val localCenterX = currentX - destination.left
-            val localCenterY = currentY - destination.top
-            val hardRadius = radius * hardness.coerceIn(0f, 1f)
-            val featherRadius = (radius - hardRadius).coerceAtLeast(0f)
-            if (tip != null) {
-                renderTipCoverage(destination.width, destination.height, localPreviousX, localPreviousY,
-                    localCenterX, localCenterY, radius, tip)
-            } else if (mode == RasterBlendMode.MIX) {
-                // Compact smooth coverage has no clipped Gaussian tail at ROI edges.
-                // It also avoids transporting quantized transparent edges repeatedly.
-                mixingMatrix.setScale(radius, radius)
-                mixingMatrix.postTranslate(localCenterX, localCenterY)
-                mixingMask.setLocalMatrix(mixingMatrix)
-                coveragePaint.style = Paint.Style.FILL
-                coveragePaint.shader = mixingMask
-                coverage.drawCircle(localCenterX, localCenterY, radius, coveragePaint)
-                coveragePaint.shader = null
-            } else {
-                coveragePaint.style = Paint.Style.STROKE
-                coveragePaint.strokeCap = Paint.Cap.ROUND
-                coveragePaint.strokeJoin = Paint.Join.ROUND
-                coveragePaint.strokeWidth = hardRadius.coerceAtLeast(.5f) * 2f
-                coveragePaint.maskFilter = if (featherRadius <= .01f) null else cachedBlur(featherRadius)
-                coverage.drawLine(localPreviousX, localPreviousY, localCenterX, localCenterY, coveragePaint)
-                coveragePaint.maskFilter = null
-            }
+            drawCoverage(coverage, destination, previousX, previousY, currentX, currentY, radius, hardness)
             localRect.set(0, 0, destination.width, destination.height)
             transport.drawBitmap(requireNotNull(coverageBitmap), localRect, localRect, maskPaint)
             selection.apply(
@@ -271,6 +245,86 @@ class RasterTileBlendSession private constructor(
             }
         } ?: return null
         return Rect(changed.left, changed.top, changed.right, changed.bottom)
+    }
+
+    /** One bounded capsule of in-place blur: the brush's coverage weighs how far each pixel moves to its blurred self. */
+    private fun blurSegment(
+        previousX: Float, previousY: Float, currentX: Float, currentY: Float,
+        radius: Float, strength: Float, hardness: Float,
+    ): Rect? {
+        val destination = segmentBounds(previousX, previousY, currentX, currentY, radius)
+        if (destination.isEmpty || strength <= 0f) return null
+        val blurRadius = RasterBlur.radiusFor(radius)
+        val roi = RasterRoiPlan.create(destination, width, height, tileSize = tileSize, readCore = destination,
+            halo = RasterHalo.uniform(blurRadius), abyssPolicy = RasterAbyssPolicy.TRANSPARENT)
+        val changed = edits.editWithReusableRoi(roi) roiEdit@{ sample, sampleGlobal, output ->
+            val coverage = ensureSurfaces(destination.width, destination.height)?.second ?: return@roiEdit
+            coverage.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            drawCoverage(coverage, destination, previousX, previousY, currentX, currentY, radius, hardness)
+            val coverageBitmap = requireNotNull(coverageBitmap)
+            selection.apply(coverageBitmap, Rect(destination.left, destination.top, destination.right, destination.bottom))
+            val sampleWidth = sampleGlobal.width
+            val samplePixels = IntArray(sampleWidth * sampleGlobal.height)
+            sample.getPixels(samplePixels, 0, sampleWidth, 0, 0, sampleWidth, sampleGlobal.height)
+            val blurred = RasterBlur.blur(samplePixels, sampleWidth, sampleGlobal.height, blurRadius)
+            val w = destination.width
+            val h = destination.height
+            val weights = IntArray(w * h).also { coverageBitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            val pixels = IntArray(w * h).also { output.getPixels(it, 0, w, 0, 0, w, h) }
+            val offsetX = destination.left - sampleGlobal.left
+            val offsetY = destination.top - sampleGlobal.top
+            for (y in 0 until h) for (x in 0 until w) {
+                val index = y * w + x
+                val weight = (weights[index] ushr 24) / 255f * strength.coerceIn(0f, 1f)
+                if (weight <= 0f) continue
+                pixels[index] = RasterBlur.mix(pixels[index], blurred[(y + offsetY) * sampleWidth + x + offsetX],
+                    weight, preserveDestinationAlpha)
+            }
+            output.setPixels(pixels, 0, w, 0, 0, w, h)
+        } ?: return null
+        return Rect(changed.left, changed.top, changed.right, changed.bottom)
+    }
+
+    private fun segmentBounds(previousX: Float, previousY: Float, currentX: Float, currentY: Float, radius: Float) = PixelRect(
+        floor(minOf(previousX, currentX) - radius - 2f).toInt().coerceIn(0, width),
+        floor(minOf(previousY, currentY) - radius - 2f).toInt().coerceIn(0, height),
+        ceil(maxOf(previousX, currentX) + radius + 2f).toInt().coerceIn(0, width),
+        ceil(maxOf(previousY, currentY) + radius + 2f).toInt().coerceIn(0, height),
+    )
+
+    /** The brush footprint from the previous to the current point, as alpha in [coverage] (destination-local). */
+    private fun drawCoverage(
+        coverage: Canvas, destination: PixelRect,
+        previousX: Float, previousY: Float, currentX: Float, currentY: Float, radius: Float, hardness: Float,
+    ) {
+        val localPreviousX = previousX - destination.left
+        val localPreviousY = previousY - destination.top
+        val localCenterX = currentX - destination.left
+        val localCenterY = currentY - destination.top
+        val hardRadius = radius * hardness.coerceIn(0f, 1f)
+        val featherRadius = (radius - hardRadius).coerceAtLeast(0f)
+        if (tip != null) {
+            renderTipCoverage(destination.width, destination.height, localPreviousX, localPreviousY,
+                localCenterX, localCenterY, radius, tip)
+        } else if (mode == RasterBlendMode.MIX) {
+            // Compact smooth coverage has no clipped Gaussian tail at ROI edges.
+            // It also avoids transporting quantized transparent edges repeatedly.
+            mixingMatrix.setScale(radius, radius)
+            mixingMatrix.postTranslate(localCenterX, localCenterY)
+            mixingMask.setLocalMatrix(mixingMatrix)
+            coveragePaint.style = Paint.Style.FILL
+            coveragePaint.shader = mixingMask
+            coverage.drawCircle(localCenterX, localCenterY, radius, coveragePaint)
+            coveragePaint.shader = null
+        } else {
+            coveragePaint.style = Paint.Style.STROKE
+            coveragePaint.strokeCap = Paint.Cap.ROUND
+            coveragePaint.strokeJoin = Paint.Join.ROUND
+            coveragePaint.strokeWidth = hardRadius.coerceAtLeast(.5f) * 2f
+            coveragePaint.maskFilter = if (featherRadius <= .01f) null else cachedBlur(featherRadius)
+            coverage.drawLine(localPreviousX, localPreviousY, localCenterX, localCenterY, coveragePaint)
+            coveragePaint.maskFilter = null
+        }
     }
 
     /** Maximum-alpha union keeps the tip's authored pores visible where consecutive dabs overlap. */

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +52,10 @@ internal fun ColorStudioPanel(
     colorHistory: List<Int> = emptyList(),
     onClearColorHistory: (() -> Unit)? = null,
     availableHeight: androidx.compose.ui.unit.Dp? = null,
+    transparentSelected: Boolean = false,
+    onTransparent: (() -> Unit)? = null,
+    appWideHistory: Boolean = false,
+    onAppWideHistory: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     if (fixedTab == null) RelayoutPaletteOnWindowResize()
@@ -102,15 +107,26 @@ internal fun ColorStudioPanel(
             }
         }
         Row(Modifier.fillMaxWidth().height(historyHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onTransparent != null) {
+                TransparentSwatch(transparentSelected, tr("Transparent color", "透明色"), onTransparent)
+                Spacer(Modifier.width(6.dp))
+            }
             Text(tr("History", "历史"), color = MutedInk, fontSize = 10.sp)
             Spacer(Modifier.width(5.dp))
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 colorHistory.forEachIndexed { index, recent ->
+                    val current = recent == color && !transparentSelected
                     Box(Modifier.size(24.dp).background(Color(recent), RoundedCornerShape(2.dp))
-                        .border(if (recent == color) 2.dp else .5.dp, if (recent == color) Ink else OutlineSoft, RoundedCornerShape(2.dp))
-                        .semantics { contentDescription = tr("Recent color ${index + 1}", "历史颜色 ${index + 1}"); selected = recent == color }
+                        .border(if (current) 2.dp else .5.dp, if (current) Ink else OutlineSoft, RoundedCornerShape(2.dp))
+                        .semantics { contentDescription = tr("Recent color ${index + 1}", "历史颜色 ${index + 1}"); selected = current }
                         .combinedClickable(onClick = { pick(recent) }, onLongClick = { pickerStart = recent }))
                 }
+            }
+            if (onAppWideHistory != null) IconButton(onClick = { onAppWideHistory(!appWideHistory) },
+                modifier = Modifier.size(26.dp).semantics { selected = appWideHistory }) {
+                Icon(if (appWideHistory) InkloomIcons.Home else InkloomIcons.Document,
+                    if (appWideHistory) tr("All documents", "全部文档") else tr("This document", "当前文档"),
+                    Modifier.size(17.dp), tint = MutedInk)
             }
             if (onClearColorHistory != null) IconButton(onClick = onClearColorHistory, modifier = Modifier.size(26.dp)) {
                 Icon(InkloomIcons.ClearAll, tr("Clear color history", "清空颜色历史"), Modifier.size(17.dp), tint = MutedInk)
@@ -125,6 +141,16 @@ internal fun ColorStudioPanel(
         }
     }
     pickerStart?.let { start -> StandardColorPickerDialog(start, language, onConfirm = { pick(it); pickerStart = null }, onDismiss = { pickerStart = null }) }
+}
+
+/** CSP's transparent drawing colour: brushes, figures, fills and gradients erase with it. */
+@Composable
+private fun TransparentSwatch(selected: Boolean, label: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(2.dp)
+    Box(Modifier.size(24.dp).clip(shape).layerCheckerboard()
+        .border(if (selected) 2.dp else .5.dp, if (selected) Ink else OutlineSoft, shape)
+        .semantics { contentDescription = label; this.selected = selected }
+        .clickable(onClick = onClick))
 }
 
 /** Compose 1.8 fixes a Popup's window dimensions after measuring, but does not remeasure it

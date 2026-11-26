@@ -94,8 +94,14 @@ data class StampBrushDefinition(
     val hueJitterDegrees: Float = 0f,
     val saturationJitter: Float = 0f,
     val valueJitter: Float = 0f,
+    /** The colour dabs may mix toward, up to [subColorJitter] of the way. */
+    val subColorArgb: Int = colorArgb,
+    val subColorJitter: Float = 0f,
+    /** Drawn once per stroke, before each dab's own jitter (CSP Randomize per stroke). */
+    val strokeColorJitter: ColorJitterAmounts = ColorJitterAmounts.NONE,
 ) {
-    val jittersColor: Boolean get() = hueJitterDegrees > 0f || saturationJitter > 0f || valueJitter > 0f
+    val dabColorJitter: ColorJitterAmounts get() = ColorJitterAmounts(hueJitterDegrees, saturationJitter, valueJitter, subColorJitter)
+    val jittersColor: Boolean get() = dabColorJitter.isActive || strokeColorJitter.isActive
 
     /**
      * Ribbon tips cut into thin bands along their height, so a long tip bends with the stroke: each
@@ -133,6 +139,7 @@ data class StampBrushDefinition(
         require(directionRotationFactor.isFinite() && directionRotationFactor in -1f..1f)
         require(strokeRotationJitterRadians.isFinite() && strokeRotationJitterRadians >= 0f)
         require(particlesPerPlotJitter.isFinite() && particlesPerPlotJitter in 0f..1f)
+        require(subColorJitter.isFinite() && subColorJitter in 0f..1f)
         require(kind in setOf(PaintOpKind.PENCIL, PaintOpKind.DRY_BRUSH, PaintOpKind.ERASER, PaintOpKind.AIRBRUSH, PaintOpKind.DECORATION))
     }
 }
@@ -413,7 +420,7 @@ class StampPaintOp(
                 tip = tip,
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
                 sequence = dabSequence,
-                colorArgb = if (definition.jittersColor) jitteredColor(definition, dabSequence * 31 + particle) else definition.colorArgb,
+                colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle) else definition.colorArgb,
             )
                 .also { streamState.dabSequence++ }
         }
@@ -704,6 +711,7 @@ class StampPaintOp(
     }
 
     private data class StreamRuntime(val definition: StampBrushDefinition, val transactionId: Long) {
+        val strokeColor: Int = strokeColor(definition, transactionId)
         val grainPhaseX = definition.grainPhaseX + if (definition.grainOffsetJitter) strokeGrainPhase(transactionId, definition.renderSeed, 101) else 0f
         val grainPhaseY = definition.grainPhaseY + if (definition.grainOffsetJitter) strokeGrainPhase(transactionId, definition.renderSeed, 102) else 0f
         val nativeGrain = definition.grain?.nativeLevel(0)
@@ -817,33 +825,17 @@ class StampPaintOp(
         fun ribbonLength(size: Float, aspect: Float): Float =
             (if (aspect <= 1f) size else size / aspect).coerceAtLeast(.25f)
 
-        /** The brush colour moved by up to the definition's hue, saturation and value jitter, the same for the same [key]. */
-        fun jitteredColor(definition: StampBrushDefinition, key: Long): Int {
-            val color = definition.colorArgb
-            val r = (color ushr 16 and 255) / 255f; val g = (color ushr 8 and 255) / 255f; val b = (color and 255) / 255f
-            val max = maxOf(r, g, b); val min = minOf(r, g, b); val delta = max - min
-            var hue = when {
-                delta == 0f -> 0f
-                max == r -> 60f * (((g - b) / delta) % 6f)
-                max == g -> 60f * ((b - r) / delta + 2f)
-                else -> 60f * ((r - g) / delta + 4f)
-            }
-            var saturation = if (max == 0f) 0f else delta / max
-            var value = max
-            fun spread(channel: Int) = randomUnit(key, channel, definition.renderSeed) * 2f - 1f
-            hue = ((hue + spread(201) * definition.hueJitterDegrees) % 360f + 360f) % 360f
-            saturation = (saturation + spread(202) * definition.saturationJitter).coerceIn(0f, 1f)
-            value = (value + spread(203) * definition.valueJitter).coerceIn(0f, 1f)
-            val chroma = value * saturation
-            val x = chroma * (1f - kotlin.math.abs((hue / 60f) % 2f - 1f))
-            val m = value - chroma
-            val (red, green, blue) = when ((hue / 60f).toInt()) {
-                0 -> Triple(chroma, x, 0f); 1 -> Triple(x, chroma, 0f); 2 -> Triple(0f, chroma, x)
-                3 -> Triple(0f, x, chroma); 4 -> Triple(x, 0f, chroma); else -> Triple(chroma, 0f, x)
-            }
-            fun channel(v: Float) = ((v + m) * 255f + .5f).toInt().coerceIn(0, 255)
-            return (color and 0xff000000.toInt()) or (channel(red) shl 16) or (channel(green) shl 8) or channel(blue)
-        }
+        /** The brush colour moved by up to the definition's per-dab jitter, the same for the same [key]. */
+        fun jitteredColor(definition: StampBrushDefinition, key: Long): Int = dabColor(definition, definition.colorArgb, key)
+
+        /** The colour a whole stroke [transactionId] starts from: the brush colour moved once by the per-stroke jitter. */
+        fun strokeColor(definition: StampBrushDefinition, transactionId: Long): Int =
+            DabColorJitter.shift(definition.colorArgb, definition.subColorArgb, definition.strokeColorJitter,
+                transactionId, definition.renderSeed, DabColorJitter.STROKE_SALT)
+
+        /** One dab's colour: [strokeColor] moved by the per-dab jitter. */
+        fun dabColor(definition: StampBrushDefinition, strokeColor: Int, key: Long): Int =
+            DabColorJitter.shift(strokeColor, definition.subColorArgb, definition.dabColorJitter, key, definition.renderSeed)
 
         /** The tip the [sequence]th dab of stroke [transactionId] uses among [count] tips. */
         fun tipIndex(order: app.inkloom.brushpresetv5.TipOrder, sequence: Long, transactionId: Long, seed: Int, count: Int): Int {

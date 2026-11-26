@@ -774,6 +774,15 @@ internal fun InkCanvasView.applyBrushPresetV5Configuration(
     notifyHoverCursorStyleChanged()
 }
 
+/** [program]'s eraser twin, compiled once per preset; a brush whose engine cannot erase stays as it is. */
+private fun InkCanvasView.transparentInkProgram(program: CompiledBrushProgramV5): CompiledBrushProgramV5 {
+    val cached = transparentInkPrograms
+    if (cached != null && cached.first == program.preset) return cached.second ?: program
+    val eraser = app.inkloom.color.TransparentInk.eraserOf(program.preset)?.let(CompiledBrushProgramV5::compile)
+    transparentInkPrograms = program.preset to eraser
+    return eraser ?: program
+}
+
 internal fun InkCanvasView.applyBrushConfiguration(
     selectedTool: EditorTool,
     settings: AppSettings,
@@ -844,8 +853,10 @@ internal fun InkCanvasView.applyBrushConfiguration(
         activeBrush != null -> compiledBrushProgramV5Cache.resolveEncoded(activeBrush.v5PresetJson)
         else -> compiledBrushProgramV5Cache.resolvePreset(requireNotNull(defaultPreset))
     }
+    // The transparent drawing colour turns a paint brush or figure into an eraser with its own tip.
+    val erasesWithTransparentInk = paintTool && selectedTool != EditorTool.ERASER && app.inkloom.color.TransparentInk.isTransparent(brushColor)
     setCompiledBrushProgramV5(
-        compiledProgram,
+        if (erasesWithTransparentInk) compiledProgram?.let(::transparentInkProgram) else compiledProgram,
         required = paintTool,
         sourceBrush = activeBrush,
     )
@@ -926,6 +937,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
         BrushToolTipReuse.forSmudge(activeBrush?.v5PresetJson).getOrNull() else null
     setBorrowedSmudgeTip(borrowedSmudge)
     smudgeHardness = borrowedSmudge?.tip?.hardness ?: activeBrush?.hardness ?: .5f
+    smudgeBlendMode = activeBrush?.toolBinding?.blendMode ?: app.inkloom.model.BlendToolMode.SMEAR
     smudgeWidthPressure = borrowedSmudge?.dynamics?.pressure?.let { pressure ->
         app.inkloom.engine.v5.material.PressureResponse(pressure.widthEnabled, pressure.widthMinimum,
             pressure.widthCurve.map { it.x to it.y })

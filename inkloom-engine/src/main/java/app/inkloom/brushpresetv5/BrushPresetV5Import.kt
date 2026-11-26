@@ -81,7 +81,7 @@ object BrushPresetV5Import {
         }
         audited.v5PresetJson?.let { encoded ->
             require(BrushPresetV5Codec.decodeOrNull(encoded) != null) { "Invalid Brush Preset Format V5 payload" }
-            return ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited))))
+            return ImportedColorJitter.repair(ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited)))))
         }
         val auditedSource = audited.copy(
             report = (audited.report + BrushSemanticMapper.compatibilityReport(audited)).distinct(),
@@ -296,6 +296,7 @@ object BrushPresetV5Import {
                     particlesPerPlotJitter = it.stampCountJitter.coerceIn(0f, 1f),
                     tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromCsp(it.tipSequenceMode) else TipOrder.RANDOM,
                     ribbon = source.format == BrushFormat.SUT && it.ribbon,
+                    colorJitter = ImportedColorJitter.of(it),
                     spray = it.takeIf(ImportedBrush::spray)?.let { spray ->
                         SpraySettings(
                             particleSize = spray.sprayParticleSize.coerceAtLeast(.01f),

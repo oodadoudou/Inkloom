@@ -485,6 +485,7 @@ class BrushMetadataStore(
                 value.optString("role"),
                 value.optString("liquifyMode", "PUSH"),
                 value.optString("unsupportedReason").takeIf(String::isNotBlank),
+                value.optString("blendMode", "SMEAR"),
             )
         }
         val factoryId = item.optString("derivedFromFactoryId").takeIf(String::isNotBlank)
@@ -738,7 +739,8 @@ class BrushMetadataStore(
                     .put("toolBinding", JSONObject()
                         .put("role", brush.toolBinding.role.name)
                         .put("liquifyMode", brush.toolBinding.liquifyMode.name)
-                        .put("unsupportedReason", brush.toolBinding.unsupportedReason))
+                        .put("unsupportedReason", brush.toolBinding.unsupportedReason)
+                        .put("blendMode", brush.toolBinding.blendMode.name))
                     .put("groupName", BrushGroupOperations.normalize(brush.groupName))
                     .put("tags", JSONArray(brush.tags))
                     .put("lastUsedAt", brush.lastUsedAt)

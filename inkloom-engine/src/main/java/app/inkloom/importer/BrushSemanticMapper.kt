@@ -166,7 +166,12 @@ object BrushSemanticMapper {
                 else "StampSettings.strokeRotationJitter/particlesPerPlotJitter", SemanticFidelity.APPROXIMATE,
                 "Count remains bounded by authored maximum; rotation is stable within each transaction. Source random sequence is not reproduced.")
         }
-        if (hasColorDynamics(brush)) preserved("$prefix.colorDynamics", "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
+        val colorJitterExecuted = app.inkloom.brushpresetv5.ImportedColorJitter.of(brush) != null
+        if (colorJitterExecuted) executed("$prefix.colorJitter", "StampSettings.colorJitter", SemanticFidelity.APPROXIMATE,
+            "Hue, saturation, value and sub colour vary at random per tip and once per stroke; source random sequence is not reproduced.")
+        if (hasColorDynamics(brush, colorJitterExecuted)) preserved("$prefix.colorDynamics",
+            if (colorJitterExecuted) "Pressure, tilt and velocity color effectors are retained but not executed by V5."
+            else "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
         if (hasAdvancedMainDynamics(brush)) preserved("$prefix.advancedDynamics", "Spacing, thickness, velocity, random and non-graphite tilt dynamics are retained but not executed by V5.")
         if (brush.motionFiltering > 0f) executed("$prefix.motionFiltering", "StrokeSettings.motionFiltering", SemanticFidelity.APPROXIMATE, "Independent causal motion filtering with expression; not the proprietary FFT algorithm.")
         if (brush.streamLinePressure != 0f || brush.tiltGradation != 0f ||
@@ -226,7 +231,15 @@ object BrushSemanticMapper {
             "SEMANTIC_CAPABILITY:${mapping.executionDisposition.name}:${mapping.sourceSemantic}:${mapping.note}"
         }
 
-    private fun hasColorDynamics(brush: ImportedBrush): Boolean =
+    /** With the jitter itself executed, only its non-random effectors stay source-only. */
+    private fun hasColorDynamics(brush: ImportedBrush, jitterExecuted: Boolean): Boolean =
+        if (jitterExecuted) !brush.procreateColorDynamics.isDisabled() ||
+            listOf(brush.colorJitterHueDynamics, brush.colorJitterSaturationDynamics, brush.colorJitterValueDynamics)
+                .any { it.pressureEnabled || it.tiltEnabled || it.velocityEnabled } ||
+            brush.colorJitterSubColorMixDynamics.let { it.pressureEnabled || it.secondary.tiltEnabled || it.secondary.velocityEnabled }
+        else hasColorValues(brush)
+
+    private fun hasColorValues(brush: ImportedBrush): Boolean =
         brush.colorJitterHueDegrees != 0f || brush.colorJitterSaturation != 0f || brush.colorJitterValue != 0f ||
             brush.colorJitterSubColorMix != 0f || brush.colorJitterPerStrokeEnabled ||
             brush.colorJitterStrokeHueDegrees != 0f || brush.colorJitterStrokeSaturation != 0f ||

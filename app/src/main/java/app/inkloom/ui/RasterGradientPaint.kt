@@ -17,7 +17,8 @@ import app.inkloom.engine.v5.surface.RasterSelectionEdit
 
 /**
  * Paints a gradient straight into a raster layer with a blending mode, one tile at a time. Used
- * when the gradient tool's mode is not Normal; Normal gradients stay editable elements.
+ * when the gradient tool's mode is not Normal; Normal gradients stay editable elements. With
+ * [paint]'s replace, as for the transparent drawing colour, the gradient replaces the pixels.
  */
 internal object RasterGradientPaint {
     /** Coordinates are layer pixels. Returns null when nothing could be painted. */
@@ -28,6 +29,7 @@ internal object RasterGradientPaint {
         mode: BrushBlendMode,
         selection: MaskTileSurfaceSnapshot?,
         preserveAlpha: Boolean,
+        replace: Boolean = false,
     ): RasterSelectionEdit? {
         if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
         val width = surface.logicalWidth
@@ -60,9 +62,14 @@ internal object RasterGradientPaint {
                 transaction.editTile(PixelTileKey(column, row), local) { values, stride ->
                     for (y in area.top until area.bottom) for (x in area.left until area.right) {
                         val coverage = selection?.let { RasterSelectionContent.selectionAlphaAtPixel(it, x, y, width, height) } ?: 255
-                        val pigment = premultiplied(colors[(y - top) * size + x - left], coverage)
-                        if (pigment == 0) continue
                         val index = (y - top) * stride + x - left
+                        val color = colors[(y - top) * size + x - left]
+                        if (replace) {
+                            values[index] = app.inkloom.color.TransparentInk.replace(values[index], premultiplied(color, 255), coverage)
+                            continue
+                        }
+                        val pigment = premultiplied(color, coverage)
+                        if (pigment == 0) continue
                         values[index] = StrokeBlend.composite(values[index], pigment, mode, preserveAlpha, scratch)
                     }
                 }

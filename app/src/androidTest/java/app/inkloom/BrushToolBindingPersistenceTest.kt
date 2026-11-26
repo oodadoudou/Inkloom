@@ -32,6 +32,7 @@ class BrushToolBindingPersistenceTest {
         assertEquals(tools.size, loaded.size)
         tools.zip(loaded).forEach { (before, after) -> assertEquals(before.toolBinding, after.toolBinding) }
         assertEquals(LiquifyMode.TWIRL_COUNTERCLOCKWISE, loaded.first { it.id == "system-liquify-twirl-left" }.toolBinding.liquifyMode)
+        assertEquals(app.inkloom.model.BlendToolMode.BLUR, loaded.first { it.id == "system-blend-blur" }.toolBinding.blendMode)
     }
 
     @Test fun oldExplicitEraserAndFactoryHistoryMigrateWithoutUsingDisplayNames() = withStore { store, prefs ->

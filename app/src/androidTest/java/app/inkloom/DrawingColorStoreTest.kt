@@ -8,6 +8,7 @@ import app.inkloom.settings.DrawingColorStore
 import app.inkloom.settings.DrawingColorHistory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DrawingColorStoreTest {
@@ -36,6 +37,32 @@ class DrawingColorStoreTest {
         } finally {
             store.remove(firstId)
             store.remove(secondId)
+        }
+    }
+
+    @Test fun appWideHistoryGathersEveryDocumentAndKeepsTheChosenScope() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = DrawingColorStore(context)
+        val wasAppWide = store.appWideHistory
+        store.clearAppHistory()
+        try {
+            store.recordColor("color-app-first", 0xff112233.toInt())
+            store.recordColor("color-app-second", 0xff445566.toInt())
+            assertEquals(listOf(0xff445566.toInt(), 0xff112233.toInt()), DrawingColorStore(context).loadAppHistory())
+            assertEquals(listOf(0xff112233.toInt()), store.loadHistory("color-app-first"))
+            store.clearHistory("color-app-first")
+            assertEquals("clearing one document keeps the app-wide list", 2, store.loadAppHistory().size)
+            store.appWideHistory = true
+            assertTrue(DrawingColorStore(context).appWideHistory)
+            (0 until DrawingColorHistory.LIMIT + 5).forEach { store.recordColor("color-app-first", 0xff000000.toInt() or it) }
+            assertEquals(DrawingColorHistory.LIMIT, store.loadAppHistory().size)
+            store.clearAppHistory()
+            assertEquals(emptyList<Int>(), store.loadAppHistory())
+        } finally {
+            store.appWideHistory = wasAppWide
+            store.clearAppHistory()
+            store.remove("color-app-first")
+            store.remove("color-app-second")
         }
     }
 
