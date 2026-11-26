@@ -68,6 +68,11 @@ data class PerspectiveGuideState(
     }
 }
 
+/** A stroke held to one perspective guide line; points are page fractions. */
+interface PerspectiveConstraint {
+    fun apply(x: Float, y: Float): RulerGuidePoint
+}
+
 class PerspectiveSnapConstraint internal constructor(
     private val startX: Float,
     private val startY: Float,
@@ -75,8 +80,8 @@ class PerspectiveSnapConstraint internal constructor(
     private val directionY: Float,
     private val pageWidth: Float,
     private val pageHeight: Float,
-) {
-    fun apply(x: Float, y: Float): RulerGuidePoint {
+) : PerspectiveConstraint {
+    override fun apply(x: Float, y: Float): RulerGuidePoint {
         val px = (x - startX) * pageWidth
         val py = (y - startY) * pageHeight
         val denominator = directionX * directionX + directionY * directionY

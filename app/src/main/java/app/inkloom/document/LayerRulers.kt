@@ -43,7 +43,8 @@ sealed interface RulerShape {
 
 /**
  * A layer's perspective ruler: one to three vanishing points (x, y pairs, page fractions, possibly
- * off the page), each with its own snap switch and fixed flag, and an optional ground grid.
+ * off the page), each with its own snap switch and fixed flag, and an optional ground grid. A
+ * [fisheye] above zero bends its guide lines round the lens centre ([centerX], [centerY]).
  */
 @Serializable
 data class PerspectiveRuler(
@@ -51,11 +52,21 @@ data class PerspectiveRuler(
     val snap: List<Boolean> = List(vanishingPoints.size / 2) { true },
     val fixed: List<Boolean> = List(vanishingPoints.size / 2) { false },
     val grid: Boolean = false,
+    /** Lens distortion, 0 (straight lines) to 1. */
+    val fisheye: Float = 0f,
+    val centerX: Float = .5f,
+    val centerY: Float = .5f,
 ) {
     init {
         require(vanishingPoints.size in 2..6 && vanishingPoints.size % 2 == 0) { "A perspective ruler has one to three vanishing points" }
         require(snap.size == count && fixed.size == count)
     }
+    val isFisheye: Boolean get() = fisheye > 0f
+
+    fun withFisheye(strength: Float): PerspectiveRuler = copy(fisheye = strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f)
+
+    fun movedCenter(x: Float, y: Float): PerspectiveRuler =
+        if (!x.isFinite() || !y.isFinite()) this else copy(centerX = x.coerceIn(-1f, 2f), centerY = y.coerceIn(-1f, 2f))
     val count: Int get() = vanishingPoints.size / 2
     fun x(index: Int) = vanishingPoints[index * 2]
     fun y(index: Int) = vanishingPoints[index * 2 + 1]
@@ -74,6 +85,8 @@ data class PerspectiveRuler(
     }
 
     companion object {
+        const val DEFAULT_FISHEYE = .5f
+
         /** CSP's Create perspective ruler: vanishing points placed for 1, 2 or 3-point perspective. */
         fun create(points: Int): PerspectiveRuler = when (points) {
             1 -> PerspectiveRuler(listOf(.5f, .42f))
@@ -81,6 +94,14 @@ data class PerspectiveRuler(
             3 -> PerspectiveRuler(listOf(-.15f, .45f, 1.15f, .45f, .5f, -.6f))
             else -> throw IllegalArgumentException("Perspective rulers have 1 to 3 vanishing points")
         }
+
+        /** A fisheye ruler: the vanishing points sit inside the lens edge, round the page centre. */
+        fun createFisheye(points: Int, strength: Float = DEFAULT_FISHEYE): PerspectiveRuler = when (points) {
+            1 -> PerspectiveRuler(listOf(.5f, .5f))
+            2 -> PerspectiveRuler(listOf(.08f, .5f, .92f, .5f))
+            3 -> PerspectiveRuler(listOf(.08f, .5f, .92f, .5f, .5f, .04f))
+            else -> throw IllegalArgumentException("Perspective rulers have 1 to 3 vanishing points")
+        }.withFisheye(strength)
     }
 }
 
@@ -170,7 +191,10 @@ object RulerGeometry {
                     }
                 }
             },
-            perspective = rulers.perspective?.let { it.copy(vanishingPoints = pairs(it.vanishingPoints)) },
+            perspective = rulers.perspective?.let {
+                val (cx, cy) = transform(it.centerX, it.centerY)
+                it.copy(vanishingPoints = pairs(it.vanishingPoints), centerX = cx, centerY = cy)
+            },
         )
     }
 

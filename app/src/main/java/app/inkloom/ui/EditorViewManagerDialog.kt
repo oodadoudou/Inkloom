@@ -37,13 +37,13 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.PAGES -> "Pages"; EditorPanel.BRUSHES -> "Brushes"; EditorPanel.LAYERS -> "Layers"
         EditorPanel.SUBTOOLS -> "Sub tools"; EditorPanel.PROPERTIES -> "Tool property"; EditorPanel.NAVIGATOR -> "Navigator"; EditorPanel.SUBVIEW -> "Sub view"
         EditorPanel.WHEEL -> "Wheel"; EditorPanel.PALETTES -> "Palettes"
-        EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"
+        EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"; EditorPanel.SLIDERS -> "Sliders"
     },
     when (panel) {
         EditorPanel.PAGES -> "页面"; EditorPanel.BRUSHES -> "笔刷"; EditorPanel.LAYERS -> "图层"
         EditorPanel.SUBTOOLS -> "子工具"; EditorPanel.PROPERTIES -> "工具属性"; EditorPanel.NAVIGATOR -> "导航器"; EditorPanel.SUBVIEW -> "子视图"
         EditorPanel.WHEEL -> "色环"; EditorPanel.PALETTES -> "色板"
-        EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"
+        EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"; EditorPanel.SLIDERS -> "滑块"
     },
 )
 
@@ -59,6 +59,7 @@ internal fun editorPanelIcon(panel: EditorPanel): ImageVector = when (panel) {
     EditorPanel.PALETTES -> InkloomIcons.Colors
     EditorPanel.MIX -> InkloomIcons.Mix
     EditorPanel.NEARBY -> InkloomIcons.Nearby
+    EditorPanel.SLIDERS -> InkloomIcons.Sliders
 }
 
 /** A bar of the editor (tool rail, tool options, panel rail) as one row of the Views list. */
@@ -111,7 +112,7 @@ internal fun EditorViewManagerDialog(
                 listOf(
                     tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW),
                     tr("Painting", "绘画") to listOf(EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES),
-                    tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY),
+                    tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS),
                 ).forEachIndexed { index, (group, panels) ->
                     if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp), color = OutlineSoft)
                     Text(group, Modifier.padding(start = 12.dp, top = 3.dp, bottom = 3.dp), color = MutedInk, fontSize = 11.sp)

@@ -23,10 +23,7 @@ import app.inkloom.document.LayerExpressionColor
 import app.inkloom.document.LayerExpressionMode
 import app.inkloom.document.LayerPropertyEffects
 import app.inkloom.document.LayerToneEffect
-import app.inkloom.document.ToneDotShape
 import kotlin.math.roundToInt
-
-private val toneDots = listOf(ToneDotShape.CIRCLE, ToneDotShape.SQUARE, ToneDotShape.LINE)
 
 /** CSP Layer property: border effect, tone and expression colour, applied as one undo step. */
 @Composable
@@ -82,8 +79,9 @@ private fun ToneControls(tone: LayerToneEffect?, onChange: (LayerToneEffect?) ->
     StudioSliderRow(tr("Frequency", "网线数"), tone.linesPerInch, LayerPropertyEffects.MIN_LPI..LayerPropertyEffects.MAX_LPI,
         { onChange(tone.copy(linesPerInch = it.roundToInt().toFloat())) }, unit = "lpi")
     StudioSliderRow(tr("Angle", "角度"), tone.angleDegrees, -90f..90f, { onChange(tone.copy(angleDegrees = it.roundToInt().toFloat())) }, unit = "°")
-    StudioSegmented(listOf(tr("Circle", "圆"), tr("Square", "方"), tr("Line", "线")), toneDots.indexOf(tone.dot).coerceAtLeast(0),
-        { onChange(tone.copy(dot = toneDots[it])) }, label = tr("Dot", "网点形状"))
+    ToneDotOptions(ToneDotSettings(tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)) {
+        onChange(tone.copy(dot = it.dot, offsetX = it.offsetX, offsetY = it.offsetY, noiseSize = it.noiseSize))
+    }
 }
 
 @Composable

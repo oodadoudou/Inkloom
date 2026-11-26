@@ -55,6 +55,7 @@ internal class RulerToolController(private val density: Float) {
     private var editOriginal: RulerShape? = null
     private var editVanishingPoint = -1
     private var editPerspective: app.inkloom.document.PerspectiveRuler? = null
+    private var editLensCenter = false
     private var lastTapTime = 0L
 
     fun down(x: Float, y: Float, width: Float, height: Float, scale: Float) {
@@ -68,6 +69,9 @@ internal class RulerToolController(private val density: Float) {
         rulers?.perspective?.let { perspective ->
             val index = (0 until perspective.count).firstOrNull { hypot(perspective.x(it) * width - x, perspective.y(it) * height - y) <= radius }
             if (index != null && !perspective.fixed[index]) { editVanishingPoint = index; editPerspective = perspective; selectedId = null; onChanged(); return }
+            if (perspective.isFisheye && hypot(perspective.centerX * width - x, perspective.centerY * height - y) <= radius) {
+                editLensCenter = true; editPerspective = perspective; selectedId = null; onChanged(); return
+            }
         }
         // Control points first, then the line itself.
         for (shape in shapes.asReversed()) {
@@ -84,8 +88,9 @@ internal class RulerToolController(private val density: Float) {
         if (mode == RulerToolMode.PEN) { draft += x; draft += y }
         if (mode == RulerToolMode.EDIT) editOriginal?.let { original -> replace(edited(original, width, height)) }
         if (mode == RulerToolMode.EDIT) editPerspective?.let { original ->
-            rulers = rulers?.copy(perspective = original.moved(editVanishingPoint,
-                original.x(editVanishingPoint) + (x - dragStartX) / width, original.y(editVanishingPoint) + (y - dragStartY) / height))
+            val dx = (x - dragStartX) / width; val dy = (y - dragStartY) / height
+            rulers = rulers?.copy(perspective = if (editLensCenter) original.movedCenter(original.centerX + dx, original.centerY + dy)
+                else original.moved(editVanishingPoint, original.x(editVanishingPoint) + dx, original.y(editVanishingPoint) + dy))
         }
         onChanged()
     }
@@ -104,7 +109,7 @@ internal class RulerToolController(private val density: Float) {
                 }
                 editPerspective?.let { original ->
                     if (rulers?.perspective != original) rulers?.let(onCommit)
-                    editPerspective = null; editVanishingPoint = -1
+                    editPerspective = null; editVanishingPoint = -1; editLensCenter = false
                 }
             }
             RulerToolMode.STRAIGHT -> if (!tap) add(RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = x / width, y2 = y / height))
@@ -140,7 +145,7 @@ internal class RulerToolController(private val density: Float) {
     fun cancel() {
         if (mode == RulerToolMode.EDIT) editOriginal?.let { replace(it) }
         if (mode == RulerToolMode.EDIT) editPerspective?.let { rulers = rulers?.copy(perspective = it) }
-        editOriginal = null; editPerspective = null; dragging = false
+        editOriginal = null; editPerspective = null; editLensCenter = false; dragging = false
         if (mode == RulerToolMode.PEN) draft.clear()
         onChanged()
     }
@@ -194,6 +199,12 @@ internal class RulerToolController(private val density: Float) {
     private fun drawPerspective(canvas: Canvas, ruler: app.inkloom.document.PerspectiveRuler, width: Float, height: Float, scale: Float, editable: Boolean) {
         paint.color = PERSPECTIVE_COLOR
         paint.strokeWidth = 1f * density / scale
+        if (ruler.isFisheye) {
+            drawFisheyeGuides(canvas, ruler, width, height, paint, path)
+            if (editable) drawFisheyeCenter(canvas, ruler, width, height, 5f * density / scale, paint, handleFill)
+            drawVanishingPoints(canvas, ruler, width, height, scale, editable)
+            return
+        }
         val reach = hypot(width, height) * 3f
         fun ray(x: Float, y: Float, tx: Float, ty: Float) {
             val dx = tx - x; val dy = ty - y; val length = hypot(dx, dy).coerceAtLeast(1e-3f)
@@ -218,6 +229,11 @@ internal class RulerToolController(private val density: Float) {
             points.take(2).forEach { (x, y) -> for (k in -10..20) ray(x, y, k / 10f * width, height * 1.5f) }
         }
         paint.alpha = 255
+        drawVanishingPoints(canvas, ruler, width, height, scale, editable)
+    }
+
+    private fun drawVanishingPoints(canvas: Canvas, ruler: app.inkloom.document.PerspectiveRuler, width: Float, height: Float, scale: Float, editable: Boolean) {
+        val points = (0 until ruler.count).map { ruler.x(it) * width to ruler.y(it) * height }
         points.forEachIndexed { index, (x, y) ->
             val r = (if (editable) 6f else 4f) * density / scale
             if (ruler.snap[index]) canvas.drawCircle(x, y, r, handleFill)

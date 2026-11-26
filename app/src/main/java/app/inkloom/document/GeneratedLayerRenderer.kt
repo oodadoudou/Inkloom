@@ -112,7 +112,7 @@ internal object GeneratedLayerRenderer {
         val color = generator.colorArgb.toInt() and 0xFFFFFF
         val baseAlpha = (generator.colorArgb ushr 24 and 255).toInt()
         return { x, y ->
-            val coverage = PixelTone.coverage(x, y, density, pitch, c, s, generator.dot)
+            val coverage = PixelTone.coverage(x, y, density, pitch, c, s, generator.dot, generator.offsetX, generator.offsetY, generator.noiseSize)
             val alpha = (coverage * baseAlpha).roundToInt()
             if (alpha == 0) 0 else (alpha shl 24) or color
         }

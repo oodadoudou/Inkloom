@@ -23,6 +23,7 @@ import app.inkloom.document.RulerRange
 import app.inkloom.document.RulerShape
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
+import kotlin.math.roundToInt
 
 /** CSP's Layer > Ruler/Frame commands, for one layer. */
 internal enum class LayerRulerAction {
@@ -101,14 +102,16 @@ internal fun LayerRulerDialog(action: LayerRulerAction, layer: InkLayer, view: I
         LayerRulerAction.CREATE_PERSPECTIVE -> {
             var points by remember { mutableIntStateOf(2) }
             var newLayer by remember { mutableStateOf(false) }
+            var fisheye by remember { mutableStateOf(false) }
             StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Create perspective ruler", "创建透视尺规")) }, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     StudioSegmented(listOf(tr("1-point", "一点"), tr("2-point", "两点"), tr("3-point", "三点")), points - 1, { points = it + 1 },
                         label = tr("Type", "类型"))
+                    StudioCheckRow(tr("Fisheye", "鱼眼"), fisheye, { fisheye = it })
                     StudioCheckRow(tr("Create on a new layer", "在新图层上创建"), newLayer, { newLayer = it })
                 }
             }, confirmButton = { TextButton({
-                val rulers = LayerRulers(perspective = PerspectiveRuler.create(points))
+                val rulers = LayerRulers(perspective = if (fisheye) PerspectiveRuler.createFisheye(points) else PerspectiveRuler.create(points))
                 if (newLayer) onCreateOnNewLayer(rulers)
                 else view.editLayerRulers(layer.id) { (it ?: LayerRulers()).copy(perspective = rulers.perspective, visible = true) }
                 onDismiss()
@@ -125,6 +128,11 @@ internal fun LayerRulerDialog(action: LayerRulerAction, layer: InkLayer, view: I
                         StudioCheckRow(tr("Snap", "吸附"), perspective.snap[index], { on -> update { it.copy(snap = it.snap.toMutableList().apply { this[index] = on }) } })
                         StudioCheckRow(tr("Fix point", "固定消失点"), perspective.fixed[index], { on -> update { it.copy(fixed = it.fixed.toMutableList().apply { this[index] = on }) } })
                     }
+                    StudioSection(tr("Fisheye", "鱼眼"))
+                    var distortion by remember(perspective.fisheye) { mutableFloatStateOf(perspective.fisheye) }
+                    PropertyBar(tr("Distortion", "扭曲"), distortion, 0f..1f, { distortion = it },
+                        { update { it.withFisheye(distortion) } }, { "${(it * 100).roundToInt()}%" })
+                    if (perspective.isFisheye) StudioButton(tr("Center lens", "镜头居中"), { update { it.movedCenter(.5f, .5f) } })
                     StudioSection(tr("Display", "显示"))
                     StudioCheckRow(tr("Grid", "网格"), perspective.grid, { on -> update { it.copy(grid = on) } })
                     StudioButton(tr("Delete perspective ruler", "删除透视尺规"), { update { null }; onDismiss() })

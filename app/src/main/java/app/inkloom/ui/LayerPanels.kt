@@ -157,7 +157,7 @@ private fun LayerMaskThumbnailView(mask: LayerMask, modifier: Modifier = Modifie
     }
 }
 
-private fun layerPaletteColor(color: LayerPaletteColor): Color = when (color) {
+internal fun layerPaletteColor(color: LayerPaletteColor): Color = when (color) {
     LayerPaletteColor.NONE -> Color.Transparent
     LayerPaletteColor.GRAY -> Color(0xFF858585)
     LayerPaletteColor.RED -> Color(0xFFB95B5B)
@@ -169,7 +169,7 @@ private fun layerPaletteColor(color: LayerPaletteColor): Color = when (color) {
 }
 
 @Composable
-private fun layerPaletteColorName(color: LayerPaletteColor): String = when (color) {
+internal fun layerPaletteColorName(color: LayerPaletteColor): String = when (color) {
     LayerPaletteColor.NONE -> tr("None", "无")
     LayerPaletteColor.GRAY -> tr("Gray", "灰色")
     LayerPaletteColor.RED -> tr("Red", "红色")
@@ -244,6 +244,7 @@ internal fun LayerPanel(
     onUngroup: (String) -> Unit,
     onClear: (String) -> Unit = {},
     modifier: Modifier = Modifier.width(240.dp).fillMaxHeight().background(Paper).border(1.dp, OutlineSoft).padding(2.dp),
+    onBulkLayers: (LayerBulkAction) -> Unit = {},
 ) {
 
     PaintingLayerPanel(
@@ -304,6 +305,7 @@ internal fun LayerPanel(
             onGroupSelected = onGroupSelected,
             onUngroup = onUngroup,
             modifier = modifier,
+            onBulkLayers = onBulkLayers,
         )
 }
 
@@ -388,6 +390,7 @@ private fun PaintingLayerPanel(
     onUngroup: (String) -> Unit,
     onClear: (String) -> Unit,
     modifier: Modifier,
+    onBulkLayers: (LayerBulkAction) -> Unit = {},
 ) {
     var renameLayer by remember { mutableStateOf<InkLayer?>(null) }
     var colorLayer by remember { mutableStateOf<InkLayer?>(null) }
@@ -400,7 +403,7 @@ private fun PaintingLayerPanel(
     var renameValue by remember { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var mergeMenuOpen by remember { mutableStateOf(false) }
-    var layerSearch by rememberSaveable { mutableStateOf("") }
+    var layerSearch by remember { mutableStateOf(app.inkloom.document.LayerSearch()) }
     val selectedLayerIds = secondarySelection
     val primaryListState = rememberLazyListState()
     val secondaryListState = rememberLazyListState()
@@ -479,7 +482,7 @@ private fun PaintingLayerPanel(
                 IconButton(onClick = { onLayerPickMode(!layerPickMode) }, modifier = Modifier.size(28.dp)) {
                     Icon(InkloomIcons.Touch, tr("Pick layer from canvas", "从画布点取图层"), tint = if (layerPickMode) Ink else MutedInk)
                 }
-                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = "" }, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Search, tr("Search layers", "搜索图层"), tint = Ink) }
+                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = app.inkloom.document.LayerSearch() }, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Search, tr("Search layers", "搜索图层"), tint = Ink) }
                 Box {
                     IconButton(onClick = { mergeMenuOpen = true }, modifier = Modifier.size(28.dp)) {
                         Icon(InkloomIcons.More, tr("Layer merge commands", "图层合并命令"), tint = Ink)
@@ -494,6 +497,10 @@ private fun PaintingLayerPanel(
                         StudioMenuItem(text = { Text(tr("Merge visible layers", "合并可见图层")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE) })
                         StudioMenuItem(text = { Text(tr("Merge visible to new layer", "合并可见图层副本")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE_COPY) })
                         StudioMenuItem(text = { Text(tr("Flatten image", "平面化图像")) }, onClick = { request(RasterLayerMergeOperation.FLATTEN) })
+                        HorizontalDivider()
+                        LayerBulkAction.entries.forEach { action ->
+                            StudioMenuItem(text = { Text(layerBulkActionName(action)) }, onClick = { mergeMenuOpen = false; onBulkLayers(action) })
+                        }
                         HorizontalDivider()
                         StudioMenuItem(text = { Text(tr("Layer comps…", "图层复合…")) }, onClick = { mergeMenuOpen = false; onLayerComps() })
                     }
@@ -514,16 +521,7 @@ private fun PaintingLayerPanel(
                 onDelete = { onDelete(activeLayerId) }, onGenerated = onAddGenerated, onVector = onAddVector, onFrameFolder = { onFrameAction(null, FrameAction.CREATE) }, onFigure = onAddFigure, onAnimation = onAddAnimation) }
             if (settings.layerShowCommands && !settings.layerCommandsAtBottom) commands()
             HorizontalDivider(color = OutlineSoft)
-            if (searchOpen) StudioOutlinedTextField(
-                value = layerSearch,
-                onValueChange = { layerSearch = it },
-                modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp, vertical = 3.dp),
-                singleLine = true,
-                textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
-                placeholder = { Text(tr("Search layers", "搜索图层"), fontSize = 11.sp) },
-                leadingIcon = { Icon(InkloomIcons.Search, null, Modifier.size(17.dp)) },
-                trailingIcon = { if (layerSearch.isNotEmpty()) IconButton({ layerSearch = "" }) { Icon(InkloomIcons.Close, null, Modifier.size(16.dp)) } },
-            )
+            if (searchOpen) LayerSearchBar(layerSearch, { layerSearch = it })
             if (selectedLayerIds.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().height(38.dp).background(Paper).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${selectedLayerIds.size} ${tr("selected", "项已选")}", Modifier.weight(1f), fontSize = 10.sp)
@@ -551,8 +549,10 @@ private fun PaintingLayerPanel(
                 LayerRowDensity.LARGE -> 54.dp
             }
             val renderLayerList: @Composable (Modifier, androidx.compose.foundation.lazy.LazyListState, LayerPanelDrag, String) -> Unit = { listModifier, listState, drag, description ->
-            val filteredLayers = LayerHierarchy.panelOrder(page.layers.map { if (it.id in drag.expanded) it.copy(collapsed = false) else it })
-                .filter { layerSearch.isBlank() || it.name.contains(layerSearch.trim(), ignoreCase = true) }
+            // A search looks inside collapsed folders too.
+            val filteredLayers = layerSearch.rows(page.layers, LayerHierarchy.panelOrder(page.layers.map {
+                if (it.id in drag.expanded || layerSearch.isActive) it.copy(collapsed = false) else it
+            }))
             RevealSelectedItem(listState, page.id to filteredLayers.map(InkLayer::id), activeLayerId,
                 filteredLayers.indexOfFirst { it.id == activeLayerId }, enabled = drag.origin == null)
             LazyColumn(listModifier.onGloballyPositioned { drag.viewport = it.boundsInRoot() }.layerPanelDrag(drag).semantics { contentDescription = description }, state = listState, contentPadding = PaddingValues(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {

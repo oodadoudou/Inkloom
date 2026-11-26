@@ -107,7 +107,7 @@ object LayerEffectPixels {
     fun tone(argb: Int, x: Float, y: Float, pitch: Float, cos: Float, sin: Float, tone: LayerToneEffect): Int {
         val alpha = argb ushr 24 and 255
         if (alpha == 0) return 0
-        val coverage = PixelTone.coverage(x, y, 1f - luminance(argb), pitch, cos, sin, tone.dot)
+        val coverage = PixelTone.coverage(x, y, 1f - luminance(argb), pitch, cos, sin, tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)
         val dotAlpha = (coverage * alpha + .5f).toInt().coerceIn(0, 255)
         return dotAlpha shl 24
     }

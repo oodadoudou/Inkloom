@@ -19,6 +19,9 @@ object CommandCatalog {
     const val CLEAR_LAYER = "layer.clear"
     const val NEW_FOLDER = "layer.newFolder"
     const val LAYER_COMPS = "layer.comps"
+    const val DELETE_EMPTY_LAYERS = "layer.deleteEmpty"
+    const val DELETE_HIDDEN_LAYERS = "layer.deleteHidden"
+    const val HIDE_DRAFT_LAYERS = "layer.hideDrafts"
     const val INVERT_SELECTION = "selection.invert"
     const val FILL_SELECTION = "selection.fill"
     const val TRANSFORM = "selection.transform"
@@ -65,6 +68,9 @@ object CommandCatalog {
         CommandSpec(NEW_FOLDER, ShortcutCategory.LAYERS, "New folder", "新建文件夹"),
         CommandSpec(CLEAR_LAYER, ShortcutCategory.LAYERS, "Clear layer", "清除图层"),
         CommandSpec(LAYER_COMPS, ShortcutCategory.LAYERS, "Layer comps", "图层组合"),
+        CommandSpec(DELETE_EMPTY_LAYERS, ShortcutCategory.LAYERS, "Delete empty layers", "删除空图层"),
+        CommandSpec(DELETE_HIDDEN_LAYERS, ShortcutCategory.LAYERS, "Delete hidden layers", "删除隐藏图层"),
+        CommandSpec(HIDE_DRAFT_LAYERS, ShortcutCategory.LAYERS, "Hide all draft layers", "隐藏所有草稿图层"),
         CommandSpec(COLOR_PANEL, ShortcutCategory.PANELS, "Colors", "颜色"),
         CommandSpec(EXPORT_PDF, ShortcutCategory.FILE, "Export PDF", "导出 PDF"),
         CommandSpec(EXPORT_PAGE, ShortcutCategory.FILE, "Export current page", "导出当前页"),

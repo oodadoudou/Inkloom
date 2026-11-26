@@ -27,7 +27,8 @@ class EditorPanelLayoutTest {
         valid(detached); assertEquals(rect,detached.floating.last().rect)
     }
     @Test fun titleReorderAndFloatingStackCannotLoseOrDuplicatePanels() {
-        val reordered=EditorPanelLayouts.move(initial,"colors",EditorPanel.WHEEL,PanelDropTarget("colors",PanelEdge.TAB,3),rect)
+        val colorTabs=(EditorPanelLayouts.node(initial,"colors") as PanelNode.Tabs).panels.size
+        val reordered=EditorPanelLayouts.move(initial,"colors",EditorPanel.WHEEL,PanelDropTarget("colors",PanelEdge.TAB,colorTabs-1),rect)
         assertEquals(EditorPanel.WHEEL,(EditorPanelLayouts.node(reordered,"colors") as PanelNode.Tabs).panels.last())
         val stacked=EditorPanelLayouts.move(reordered,"layers",null,PanelDropTarget("colors",PanelEdge.BOTTOM),rect)
         valid(stacked)

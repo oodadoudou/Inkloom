@@ -21,6 +21,11 @@ data class LayerToneEffect(
     val linesPerInch: Float = 60f,
     val angleDegrees: Float = 45f,
     val dot: ToneDotShape = ToneDotShape.CIRCLE,
+    /** Dot position within the cell, in cells. */
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    /** Noise grain in page pixels. */
+    val noiseSize: Float = 1f,
 )
 
 @Serializable

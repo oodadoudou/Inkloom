@@ -12,7 +12,7 @@ internal class ColorStudioState(application: Application) : AndroidViewModel(app
     private val preferences = application.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE)
     private val mixingSession = lazy { ColorMixingSession(application) }
     val mixing by mixingSession
-    var tab by mutableIntStateOf(preferences.getInt("studioTab", 0).coerceIn(0, 3))
+    var tab by mutableIntStateOf(preferences.getInt("studioTab", 0).coerceIn(0, 4))
         private set
     var mixingTool by mutableStateOf(MixingBoard.Tool.entries.getOrElse(preferences.getInt("mixTool", 0)) { MixingBoard.Tool.PAINT })
         private set
@@ -23,7 +23,7 @@ internal class ColorStudioState(application: Application) : AndroidViewModel(app
     fun draftState(secondary: Boolean, color: Int): MutableState<ColorPickerDraft> =
         channelDrafts.getOrPut(secondary) { mutableStateOf(ColorPickerDraft.fromColor(color)) }
 
-    fun selectTab(value: Int) { tab = value.coerceIn(0, 3); preferences.edit { putInt("studioTab", tab) } }
+    fun selectTab(value: Int) { tab = value.coerceIn(0, 4); preferences.edit { putInt("studioTab", tab) } }
     fun selectTool(value: MixingBoard.Tool) { mixingTool = value; preferences.edit { putInt("mixTool", value.ordinal) } }
     fun setRadius(value: Float) { mixingRadius = value.coerceIn(2f, 48f); preferences.edit { putFloat("mixRadius", mixingRadius) } }
     override fun onCleared() {

@@ -172,6 +172,7 @@ internal object InkloomIcons {
     val ClearAll by lazy { icon("ClearAll", "M5 7h14", "M7 12h12", "M9 17h10") }
     val Checklist by lazy { icon("Checklist", "M4 6.5l1.5 1.5L8.5 5", "M4 13.5l1.5 1.5 3-3", "M11 7h9", "M11 14h9") }
     val Lines by lazy { icon("Lines", "M4 6h16", "M4 10h16", "M4 14h16", "M4 18h16") }
+    val Sliders by lazy { icon("Sliders", "M4 7h16", "M4 12h16", "M4 17h16", "M9 5v4", "M15 10v4", "M7 15v4") }
     val UnfoldMore by lazy { icon("UnfoldMore", "M8 9l4-4 4 4", "M8 15l4 4 4-4") }
     val UnfoldLess by lazy { icon("UnfoldLess", "M8 5l4 4 4-4", "M8 19l4-4 4 4") }
     val ArrowUp by lazy { icon("ArrowUp", "M12 19V5", "M6.5 10.5 12 5l5.5 5.5") }

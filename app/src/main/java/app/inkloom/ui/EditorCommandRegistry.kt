@@ -36,6 +36,9 @@ internal class EditorCommandHandlers(
     val playAutoAction: (String) -> Unit,
     val flipViewVertical: () -> Unit = {},
     val viewFlippedVertically: () -> Boolean = { false },
+    val deleteEmptyLayers: () -> Unit = {},
+    val deleteHiddenLayers: () -> Unit = {},
+    val hideDraftLayers: () -> Unit = {},
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
@@ -72,6 +75,9 @@ private fun menuCommands(h: EditorCommandHandlers): List<EditorCommand> = listOf
     EditorCommand(CommandCatalog.NEW_FOLDER, run = h.newFolder),
     EditorCommand(CommandCatalog.CLEAR_LAYER, run = h.clearLayer),
     EditorCommand(CommandCatalog.LAYER_COMPS, run = h.layerComps),
+    EditorCommand(CommandCatalog.DELETE_EMPTY_LAYERS, run = h.deleteEmptyLayers),
+    EditorCommand(CommandCatalog.DELETE_HIDDEN_LAYERS, run = h.deleteHiddenLayers),
+    EditorCommand(CommandCatalog.HIDE_DRAFT_LAYERS, run = h.hideDraftLayers),
     EditorCommand(CommandCatalog.COLOR_PANEL, selected = { h.panelActive(EditorPanel.WHEEL) }, run = h.colorPanel),
     EditorCommand(CommandCatalog.EXPORT_PDF, run = h.exportPdf),
     EditorCommand(CommandCatalog.EXPORT_PAGE, run = h.exportPage),

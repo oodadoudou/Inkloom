@@ -1419,6 +1419,11 @@ private fun EditorScreen(
     var adjustmentDialogId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var rasterFilterDialogOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var layerCompsOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
+    var bulkLayerDeletion by remember(document.id, selectedPage.id) { mutableStateOf<LayerBulkDeletion?>(null) }
+    fun runLayerBulkAction(action: LayerBulkAction) {
+        if (action == LayerBulkAction.HIDE_DRAFTS) appearanceEditor.hideDraftLayers()
+        else bulkLayerDeletion = layerBulkDeletion(action, storedPage) { canvasView?.rasterTileCount(it) }
+    }
     val commandHost = remember { EditorCommandHost() }
     var rasterFilterInitialKind by remember(document.id, selectedPage.id) { mutableIntStateOf(0) }
     var compositeFilterPreview by remember(document.id,selectedPage.id){mutableStateOf<android.graphics.Bitmap?>(null)}
@@ -4014,6 +4019,9 @@ private fun EditorScreen(
                         newFolder = { createLayer(folder = true) },
                         clearLayer = { canvasView?.clearLayerContents() },
                         layerComps = { layerCompsOpen = true },
+                        deleteEmptyLayers = { runLayerBulkAction(LayerBulkAction.DELETE_EMPTY) },
+                        deleteHiddenLayers = { runLayerBulkAction(LayerBulkAction.DELETE_HIDDEN) },
+                        hideDraftLayers = { runLayerBulkAction(LayerBulkAction.HIDE_DRAFTS) },
                         invertSelection = { selectedElementId = null; canvasView?.invertSelection() },
                         fillSelection = { canvasView?.fillSelection() },
                         transform = { canvasView?.enterFreeTransform() },
@@ -4201,6 +4209,7 @@ private fun EditorScreen(
                 onGroupSelected = { primary, selected -> canvasView?.requestLayerTree(LayerTreeAction.GROUP_SELECTED, primary, selected) },
                 onUngroup = { canvasView?.requestLayerTree(LayerTreeAction.UNGROUP, it) },
                 onClear = { canvasView?.clearLayerContents(it) },
+                onBulkLayers = ::runLayerBulkAction,
                 modifier = Modifier.fillMaxSize(),
             )
                     }
@@ -4470,6 +4479,12 @@ private fun EditorScreen(
                     adjustmentDialogId = null
                 },
             )
+        }
+        bulkLayerDeletion?.let { deletion ->
+            LayerBulkDeleteDialog(deletion, onConfirm = {
+                bulkLayerDeletion = null
+                deletion.layerIds.firstOrNull()?.let { first -> canvasView?.requestLayerTree(LayerTreeAction.DELETE, first, deletion.layerIds) }
+            }, onDismiss = { bulkLayerDeletion = null })
         }
         if (layerCompsOpen) LayerCompsDialog(selectedPage,
             onComps = { comps -> applyPlainPageEdit { it.copy(layerComps = comps) } },

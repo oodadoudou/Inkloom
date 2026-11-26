@@ -172,7 +172,7 @@ import app.inkloom.document.PressureCalibration
 import app.inkloom.document.PerspectiveGuideMode
 import app.inkloom.document.PerspectiveGuideState
 import app.inkloom.document.PerspectiveGuides
-import app.inkloom.document.PerspectiveSnapConstraint
+import app.inkloom.document.PerspectiveConstraint
 import app.inkloom.document.SpecialRulerConstraint
 import app.inkloom.document.SpecialRulerHandle
 import app.inkloom.document.SpecialRulerMode
@@ -716,7 +716,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val perspectiveHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 250; style = Paint.Style.FILL }
     private var perspectiveGuideGesturePoint: Int? = null
     private var perspectiveGuideGestureStart: PerspectiveGuideState? = null
-    private var activePerspectiveSnapConstraint: PerspectiveSnapConstraint? = null
+    private var activePerspectiveSnapConstraint: PerspectiveConstraint? = null
     private var specialRulerGestureHandle: SpecialRulerHandle? = null
     private var specialRulerGestureStart: SpecialRulerState? = null
     private var activeSpecialRulerConstraint: SpecialRulerConstraint? = null
@@ -1665,6 +1665,9 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun rasterTileSurfaceFor(layerId: String): PixelTileSurface? = rasterLayerTileSurfaces[layerId]
+
+    /** How many pixel tiles [layerId] holds, or null when its pixels are not loaded. */
+    fun rasterTileCount(layerId: String): Int? = rasterLayerTileSurfaces[layerId]?.tileCount
 
     /** One gesture-scoped sparse preview; it is presentation only and never document truth. */
     private fun liveRasterPreviewSnapshot(layerId: String): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? {
@@ -7533,7 +7536,12 @@ class InkCanvasView(context: Context) : View(context) {
         if (!(rulerEnabled && rulerAssisted) && activeTool in INK_TOOLS &&
             activePerspectiveSnapConstraint == null && start != null
         ) {
-            activePerspectiveSnapConstraint = PerspectiveGuides.constraintAt(
+            val fisheye = layerPerspective?.takeIf { it.fisheye > 0f }
+            val capture = GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density
+            activePerspectiveSnapConstraint = if (fisheye != null) {
+                if (snapToRulers) app.inkloom.document.FisheyePerspective.constraintAt(fisheye, start.first, start.second, x, y,
+                    width.toFloat(), height.toFloat(), capture) else null
+            } else PerspectiveGuides.constraintAt(
                 effectivePerspectiveGuide(),
                 start.first,
                 start.second,
@@ -7541,7 +7549,7 @@ class InkCanvasView(context: Context) : View(context) {
                 y,
                 width.toFloat(),
                 height.toFloat(),
-                GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density,
+                capture,
             )
         }
         if (!(rulerEnabled && rulerAssisted) && effectivePerspectiveGuide().mode == PerspectiveGuideMode.NONE &&

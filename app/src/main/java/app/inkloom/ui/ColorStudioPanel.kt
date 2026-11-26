@@ -79,7 +79,7 @@ internal fun ColorStudioPanel(
             Text(if (colorPair?.secondarySelected == true) tr("Secondary color", "副色") else tr("Primary color", "主色"), color = MutedInk, fontSize = 11.sp, modifier = Modifier.weight(1f))
         }
         if (fixedTab == null) Row(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-            listOf(tr("Wheel", "色环"), tr("Palettes", "色板"), tr("Mix", "混色"), tr("Nearby", "近似色")).forEachIndexed { index, label ->
+            listOf(tr("Wheel", "色环"), tr("Palettes", "色板"), tr("Mix", "混色"), tr("Nearby", "近似色"), tr("Sliders", "滑块")).forEachIndexed { index, label ->
                 Box(Modifier.weight(1f).height(40.dp)
                     .background(if (tab == index) SageContainer else Color.Transparent)
                     .semantics { selected = tab == index }
@@ -102,6 +102,7 @@ internal fun ColorStudioPanel(
                                 state.mixingRadius, state::setRadius, contentHeight, onOpenQuickPicker = { pickerStart = it })
                         }
                         3 -> NearbyColorPalette(draft, language, ::pick, onOpenQuickPicker = { pickerStart = it })
+                        4 -> ColorSliderPanel(color, onColorPreview, ::pick)
                     }
                 }
             }

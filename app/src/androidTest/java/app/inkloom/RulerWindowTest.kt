@@ -192,6 +192,39 @@ class RulerWindowTest {
         }
     }
 
+    @Test fun fisheyePerspectiveRulersBendStrokesAlongTheirArcs() {
+        compose.onNodeWithText("New Note").performClick()
+        compose.onNodeWithText("Create").performClick()
+        val view = canvas()
+        val bounds = pageScreenBounds(view)
+        fun at(x: Float, y: Float) = Offset(bounds.left + bounds.width() * x, bounds.top + bounds.height() * y)
+        val layer = model().currentPage()!!.layers.first { it.id == view.activeLayerId }
+        compose.onNodeWithContentDescription("Layers").performClick()
+        compose.onAllNodesWithContentDescription("Layer actions")[layerRow(layer.name)].performClick()
+        compose.onNodeWithText("Ruler").performClick()
+        compose.onNodeWithText("Create perspective ruler…").performClick()
+        compose.onNodeWithText("2-point").performClick()
+        compose.onNodeWithText("Fisheye").performClick()
+        compose.onNodeWithText("OK").performClick()
+        compose.waitUntil(5_000) { model().currentPage()!!.layers.first { it.id == layer.id }.rulers?.perspective?.isFisheye == true }
+        val ruler = model().currentPage()!!.layers.first { it.id == layer.id }.rulers!!.perspective!!
+        compose.waitForIdle(); SystemClock.sleep(300)
+        // From low on the left, roughly towards the right vanishing point.
+        stroke(at(.3f, .75f), at(.36f, .72f))
+        compose.waitUntil(10_000) { !view.hasPendingPaintPublicationForMerge() && view.v5LastCommittedNormalizedPoints().isNotEmpty() }
+        val w = view.width.toFloat(); val h = view.height.toFloat()
+        val lens = app.inkloom.document.FisheyeLens.of(ruler, w, h)
+        val points = view.v5LastCommittedNormalizedPoints()
+        val (sx, sy) = lens.undistort(points.first().first * w, points.first().second * h)
+        val (vx, vy) = lens.undistort(ruler.x(1) * w, ruler.y(1) * h)
+        points.drop(1).forEach { (x, y) ->
+            // Behind the lens, every point is on the straight line from the start to the vanishing point.
+            val (ux, uy) = lens.undistort(x * w, y * h)
+            val cross = (ux - sx) * (vy - sy) - (uy - sy) * (vx - sx)
+            assertTrue("($x, $y) is on the fisheye guide", abs(cross / kotlin.math.hypot(vx - sx, vy - sy)) < 3f)
+        }
+    }
+
     private fun rulerMenu(layerName: String): SemanticsNodeInteractionsProvider {
         compose.onNodeWithContentDescription("Ruler $layerName").performClick()
         return compose

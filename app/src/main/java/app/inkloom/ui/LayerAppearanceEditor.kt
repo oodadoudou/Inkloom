@@ -127,6 +127,14 @@ internal class LayerAppearanceEditor(
         rejectedGesture = false
     }
 
+    /** Hides every visible draft layer as one undoable step. */
+    fun hideDraftLayers() {
+        if (closed || finishing || preview != null) { rejected(); return }
+        val edit = app.inkloom.document.LayerBulkEdits.hideDrafts(page()) ?: return
+        if (begin(edit.layerId, allowBackground = true, allowLocked = true) { edit }) commit()
+        rejectedGesture = false
+    }
+
     /** Switches the page to [comp]'s look as one undoable step. */
     fun applyLayerComp(comp: app.inkloom.document.LayerComp) {
         if (closed || finishing || preview != null) { rejected(); return }

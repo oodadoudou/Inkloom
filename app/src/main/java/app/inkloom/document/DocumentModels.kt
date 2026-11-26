@@ -297,10 +297,14 @@ sealed interface LayerGenerator {
     @Serializable @SerialName("gradient")
     data class Gradient(val definition: GradientDefinition, val startX: Float = .5f, val startY: Float = 0f,
         val endX: Float = .5f, val endY: Float = 1f) : LayerGenerator
-    /** Halftone screen: lines per inch at the page DPI, dot coverage 0..1, screen angle. */
+    /**
+     * Halftone screen: lines per inch at the page DPI, dot coverage 0..1, screen angle. The dots sit
+     * [offsetX], [offsetY] cells from the screen origin; noise grains are [noiseSize] pixels.
+     */
     @Serializable @SerialName("tone")
     data class Tone(val linesPerInch: Float = 60f, val density: Float = .3f, val dot: ToneDotShape = ToneDotShape.CIRCLE,
-        val angleDegrees: Float = 45f, val colorArgb: Long = 0xFF000000) : LayerGenerator
+        val angleDegrees: Float = 45f, val colorArgb: Long = 0xFF000000, val offsetX: Float = 0f, val offsetY: Float = 0f,
+        val noiseSize: Float = 1f) : LayerGenerator
     /**
      * CSP saturated, speed and flash lines. The centre and the empty inner ellipse are page
      * fractions; thickness is in page pixels; the seed fixes the random spacing and lengths.
@@ -316,7 +320,7 @@ sealed interface LayerGenerator {
 enum class EffectLineKind { FOCUS, SPEED, FLASH }
 
 @Serializable
-enum class ToneDotShape { CIRCLE, SQUARE, DIAMOND, LINE, CROSS }
+enum class ToneDotShape { CIRCLE, SQUARE, DIAMOND, LINE, CROSS, ELLIPSE, STAR, HEART, FLOWER, NOISE }
 
 /** Serializable snapshot of the guides attached to one paint layer.
  * Enum names are stored as strings so documents remain readable when guide modes expand. */

@@ -21,7 +21,6 @@ import app.inkloom.document.GradientDefinition
 import app.inkloom.document.GradientEdgeMode
 import app.inkloom.document.GradientKind
 import app.inkloom.document.LayerGenerator
-import app.inkloom.document.ToneDotShape
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.atan2
@@ -105,9 +104,10 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
                 is LayerGenerator.Tone -> {
                     StudioSliderRow(tr("Lines per inch", "网线数"), current.linesPerInch, 5f..120f, { value = current.copy(linesPerInch = it.roundToInt().toFloat()) }, unit = "lpi")
                     StudioSliderRow(tr("Density", "浓度"), current.density * 100f, 0f..100f, { value = current.copy(density = it / 100f) }, unit = "%")
-                    StudioSegmented(listOf(tr("Circle", "圆"), tr("Square", "方"), tr("Diamond", "菱形"), tr("Line", "线"), tr("Cross", "十字")),
-                        ToneDotShape.entries.indexOf(current.dot), { value = current.copy(dot = ToneDotShape.entries[it]) }, label = tr("Dot", "网点形状"))
                     StudioSliderRow(tr("Angle", "角度"), current.angleDegrees, -90f..90f, { value = current.copy(angleDegrees = it) }, unit = "°")
+                    ToneDotOptions(ToneDotSettings(current.dot, current.offsetX, current.offsetY, current.noiseSize)) {
+                        value = current.copy(dot = it.dot, offsetX = it.offsetX, offsetY = it.offsetY, noiseSize = it.noiseSize)
+                    }
                     colorRow(tr("Color", "颜色"), current.colorArgb) { value = current.copy(colorArgb = it) }
                 }
                 is LayerGenerator.EffectLines -> {
