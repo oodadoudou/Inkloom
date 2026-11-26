@@ -25,4 +25,15 @@ class PixelPalettesTest {
         assertTrue(PixelPalettes.BUILT_IN.any { it.name == "PICO-8" && it.colors.size == 16 })
         assertTrue(PixelPalettes.BUILT_IN.all { palette -> palette.author.isNotBlank() && palette.colors.all { it ushr 24 == 255 } })
     }
+
+    @Test fun aRampDarkensTowardsCoolAndLightensTowardsWarm() {
+        val base = 0xFF40A040.toInt()
+        val ramp = PixelShading.ramp(base)
+        assertEquals(5, ramp.size); assertEquals(base, ramp[2])
+        fun value(c: Int) = PixelShading.toHsv(c)[2]
+        assertTrue("dark to light", ramp.zipWithNext().all { (a, b) -> value(a) < value(b) })
+        val hue = PixelShading.toHsv(base)[0]
+        assertTrue("darker shades shift towards blue", PixelShading.toHsv(ramp[0])[0] > hue)
+        assertTrue("lighter shades shift towards yellow", PixelShading.toHsv(ramp[4])[0] < hue)
+    }
 }

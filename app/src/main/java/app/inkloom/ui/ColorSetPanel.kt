@@ -186,6 +186,12 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                         StudioMenuItem(text = { Text(tr("Rename color set", "重命名色板")) }, onClick = { startName("rename", set.name) })
                         StudioMenuItem(text = { Text(tr("Duplicate color set", "复制色板")) }, onClick = { edit { it.duplicateSet(set.id, "${set.name} ${tr("copy", "副本")}".take(120)) }; menu = false })
                         StudioMenuItem(text = { Text(tr("Delete color set", "删除色板")) }, onClick = { deletion = true; menu = false })
+                        // A hand-shaded ramp of the current colour: darker and cooler, lighter and warmer.
+                        StudioMenuItem(text = { Text(tr("Add ramp of current color", "添加当前颜色的色阶")) }, onClick = {
+                            edit { library -> app.inkloom.pixel.PixelShading.ramp(color).fold(library) { next, shade ->
+                                next.insertSwatch(set.id, shade, "", beforeIndex = next.sets.first { it.id == set.id }.swatches.size) } }
+                            menu = false
+                        })
                     }
                 }
             }
