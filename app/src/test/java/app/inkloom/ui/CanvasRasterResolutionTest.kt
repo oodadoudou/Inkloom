@@ -33,4 +33,17 @@ class CanvasRasterResolutionTest {
         val cropped = InkPage(width = 3200f, height = 2400f, crop = PageCrop(.25f, 0f, .75f, 1f))
         assertEquals(1600, CanvasRasterResolution.forPage(cropped))
     }
+
+    @Test fun pixelArtPagesKeepOneRasterPixelPerPagePixel() {
+        assertEquals(64, CanvasRasterResolution.forPage(InkPage(width = 64f, height = 48f, pixelArt = true)))
+        assertEquals(1024, CanvasRasterResolution.forDimensions(1024f, 1024f, pixelArt = true))
+        // The same small page as a drawing is raised to the drawing baseline.
+        assertEquals(CanvasRasterResolution.BASELINE_DRAWING_WIDTH, CanvasRasterResolution.forPage(InkPage(width = 64f, height = 48f)))
+    }
+
+    @Test fun thePixelGridWaitsUntilPixelsAreLargeOnScreen() {
+        org.junit.Assert.assertFalse(PixelGridRule.visible(3f))
+        org.junit.Assert.assertTrue(PixelGridRule.visible(PixelGridRule.MINIMUM_CELL_PX))
+        org.junit.Assert.assertFalse(PixelGridRule.visible(Float.NaN))
+    }
 }

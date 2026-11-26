@@ -86,6 +86,8 @@ data class AppSettings(
     val touchHoldEyedropper: Boolean = true,
     /** The hold opens the radial quick palette (Rails); off, it samples colour (Procreate). */
     val touchHoldPalette: Boolean = true,
+    /** Pixel-art pages show a grid between pixels when zoomed in far enough. */
+    val pixelGrid: Boolean = true,
     val touchHoldEyedropperDelayMillis: Long = 400L,
     /** Four-finger tap hides the panels and toolbar; tap again to bring them back. */
     val fourFingerTapFullScreen: Boolean = true,
@@ -286,6 +288,7 @@ class AppSettingsStore(context: Context) {
             threeFingerTapRedo = preferences.getBoolean("threeFingerTapRedo", true),
             touchHoldEyedropper = preferences.getBoolean("touchHoldEyedropper", true),
             touchHoldPalette = preferences.getBoolean("touchHoldPalette", true),
+            pixelGrid = preferences.getBoolean("pixelGrid", true),
             touchHoldEyedropperDelayMillis = preferences.getLong("touchHoldEyedropperDelayMillis", 400L).coerceIn(100L, 1500L),
             fourFingerTapFullScreen = preferences.getBoolean("fourFingerTapFullScreen", true),
             quickPinchToFit = preferences.getBoolean("quickPinchToFit", true),
@@ -461,6 +464,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("threeFingerTapRedo", persisted.threeFingerTapRedo)
             .putBoolean("touchHoldEyedropper", persisted.touchHoldEyedropper)
             .putBoolean("touchHoldPalette", persisted.touchHoldPalette)
+            .putBoolean("pixelGrid", persisted.pixelGrid)
             .putLong("touchHoldEyedropperDelayMillis", persisted.touchHoldEyedropperDelayMillis.coerceIn(100L, 1500L))
             .putBoolean("fourFingerTapFullScreen", persisted.fourFingerTapFullScreen)
             .putBoolean("quickPinchToFit", persisted.quickPinchToFit)

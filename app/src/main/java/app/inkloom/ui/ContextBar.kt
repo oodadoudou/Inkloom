@@ -52,6 +52,10 @@ internal val ContextBarSizePresets = listOf(3f, 6f, 12f, 24f, 48f)
 /** The brush size range the bar spans, on a square-root curve. */
 internal val ContextBarSizes = .5f..400f
 
+/** On a pixel-art page: whole pixels, a linear bar and the sizes pixel artists reach for. */
+internal val ContextBarPixelSizes = 1f..32f
+internal val ContextBarPixelPresets = listOf(1f, 2f, 4f, 8f, 16f)
+
 /** Where the context bar may sit: offsets in dp from its home at the bottom centre of the canvas area. */
 internal object ContextBarPlacement {
     /** The gap kept from the area's edges, the bar's home being this far above the bottom. */
@@ -92,6 +96,8 @@ internal fun ContextBar(
     locked: Boolean,
     modifier: Modifier = Modifier,
     sizeAndOpacity: Boolean = true,
+    /** Whole-pixel sizes for a pixel-art page. */
+    pixelSizes: Boolean = false,
     /** The tool's own controls, after the size and opacity. */
     extra: @Composable () -> Unit = {},
 ) {
@@ -111,7 +117,10 @@ internal fun ContextBar(
                 Icon(toolIcon, null, Modifier.size(20.dp), tint = Ink)
                 Text(toolName, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (sizeAndOpacity) ValueBar(tr("Size", "大小"), size, ContextBarSizes, onSize, Modifier.width(168.dp),
+            if (sizeAndOpacity && pixelSizes) ValueBar(tr("Size", "大小"), size.coerceIn(ContextBarPixelSizes), ContextBarPixelSizes,
+                { onSize(kotlin.math.round(it)) }, Modifier.width(168.dp), format = { "${kotlin.math.round(it).toInt()} px" },
+                onChangeFinished = onChangeFinished, height = 36.dp)
+            else if (sizeAndOpacity) ValueBar(tr("Size", "大小"), size, ContextBarSizes, onSize, Modifier.width(168.dp),
                 format = { (if (it < 10f) "%.1f".format(it) else it.toInt().toString()) + " px" }, onChangeFinished = onChangeFinished,
                 height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) },
                 fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
@@ -119,13 +128,13 @@ internal fun ContextBar(
                 format = { "${it.toInt()}%" }, onChangeFinished = onChangeFinished, height = 36.dp)
             extra()
             if (sizeAndOpacity) Box(Modifier.width(1.dp).height(24.dp).background(OutlineSoft))
-            if (sizeAndOpacity) ContextBarSizePresets.forEach { preset ->
+            if (sizeAndOpacity) (if (pixelSizes) ContextBarPixelPresets else ContextBarSizePresets).forEach { preset ->
                 val selected = kotlin.math.abs(size - preset) < .5f
                 val description = tr("Size ${preset.toInt()} px", "大小 ${preset.toInt()} px")
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else androidx.compose.ui.graphics.Color.Transparent)
                     .clickable { onSize(preset); onChangeFinished() }.semantics { contentDescription = description; this.selected = selected },
                     contentAlignment = Alignment.Center) {
-                    val dot = (4f + kotlin.math.sqrt(preset) * 2f).coerceAtMost(18f)
+                    val dot = (4f + kotlin.math.sqrt(if (pixelSizes) preset * 3f else preset) * 2f).coerceAtMost(18f)
                     Box(Modifier.size(dot.dp).clip(CircleShape).background(Ink))
                 }
             }

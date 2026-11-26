@@ -955,6 +955,35 @@ class InkCanvasView(context: Context) : View(context) {
     var displayLayerOrder: List<String> = emptyList()
         set(value) { if (field != value) { field = value; if (onionSkin.isNotEmpty()) invalidate() } }
     private var layerElementBitmaps: Map<String, LayerElementBitmaps> = emptyMap()
+    /** A pixel-art page: hard pixels, and a pixel grid once each pixel is large enough on screen. */
+    internal var pixelArt: Boolean = false
+        set(value) { if (field == value) return; field = value; rasterTileRenderer.nearestNeighbor = value; invalidate() }
+    internal var pixelGrid: Boolean = true
+        set(value) { if (field == value) return; field = value; invalidate() }
+    /** The page's width and height in pixels, for the pixel grid. */
+    internal var pixelPageSize: Pair<Int, Int> = 0 to 0
+        set(value) { if (field == value) return; field = value; invalidate() }
+    private val pixelGridPaint = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 0f; color = Color.argb(46, 128, 128, 128) }
+
+    private fun drawPixelGrid(canvas: Canvas) {
+        val (columns, rows) = pixelPageSize
+        if (!pixelArt || !pixelGrid || columns <= 0 || rows <= 0 || width <= 0 || height <= 0) return
+        val cellX = width.toFloat() / columns
+        val cellY = height.toFloat() / rows
+        if (PixelGridRule.visible(minOf(cellX, cellY) * viewportScale).not()) return
+        val lines = FloatArray((columns + rows + 2) * 4)
+        var index = 0
+        for (column in 0..columns) {
+            val x = column * cellX
+            lines[index++] = x; lines[index++] = 0f; lines[index++] = x; lines[index++] = height.toFloat()
+        }
+        for (row in 0..rows) {
+            val y = row * cellY
+            lines[index++] = 0f; lines[index++] = y; lines[index++] = width.toFloat(); lines[index++] = y
+        }
+        canvas.drawLines(lines, 0, index, pixelGridPaint)
+    }
+
     var pagePaperColor: Int? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     var pagePaperDensity = app.inkloom.document.PaperDensity.DENSE
@@ -1783,6 +1812,7 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         synchronized(renderLock) { drawPageContent(canvas) }
+        drawPixelGrid(canvas)
         // Keep the last consumed request observable across extra diagnostic/test draws. A draw
         // with no pending damage must not erase evidence of the bounded frame that HWUI may have
         // already submitted between input dispatch and inspection.
@@ -6638,6 +6668,16 @@ class InkCanvasView(context: Context) : View(context) {
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
         val sampleTransforms = v5SampleTransforms(surface)
         if (!maskCoverage && vectorContent() != null) return vectorPaintConfiguration(surface, active, diameterPixels, sampleTransforms)
+        // A pixel-art page: whole pixels, no anti-aliasing, the size counted in pixels.
+        if (pixelArt && !maskCoverage && active in PIXEL_PENCIL_TOOLS) {
+            val pixels = app.inkloom.pixel.PixelBrushes.size(diameter)
+            val mask = selection?.let { mask ->
+                app.inkloom.pixel.PixelBrushes.selection(surface.logicalWidth, surface.logicalHeight, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
+            }
+            val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
+                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1)
+            return V5PaintConfiguration(app.inkloom.pixel.PixelPaintOp(surface, pencil), maximumRadius = pixels / 2f + 1f, runtimeId = "pixel-pencil")
+        }
         fun pressure(enabled: Boolean, minimum: Float, curve: List<BrushCurvePoint>) = PressureResponse(
             enabled,
             minimum,
@@ -8653,3 +8693,6 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
 }
+
+/** Tools that paint with the pixel pencil on a pixel-art page. */
+private val PIXEL_PENCIL_TOOLS = setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER)

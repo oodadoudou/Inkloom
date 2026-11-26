@@ -27,6 +27,7 @@ object DocumentKinds {
             width = width.toFloat(),
             height = height.toFloat(),
             dpi = if (kind == DocumentKind.PIXEL) PIXEL_DPI else CANVAS_DPI,
+            pixelArt = kind == DocumentKind.PIXEL,
             background = PageBackground.Paper(colorArgb = paperColorArgb, pattern = PaperPattern.PLAIN),
         )
         return InkDocument(title = title.trim().ifBlank { "Untitled" }, kind = kind, pages = listOf(page))
@@ -44,9 +45,11 @@ object DocumentKinds {
      */
     fun switch(document: InkDocument, kind: DocumentKind, split: Boolean, now: Long, pageTitle: (Int) -> String): List<InkDocument> {
         if (document.kind == kind) return listOf(document)
-        if (!split || !asksToSplit(document, kind)) return listOf(document.copy(kind = kind, updatedAt = now))
-        val original = document.copy(kind = kind, pages = listOf(document.pages.first()), updatedAt = now)
-        val rest = document.pages.drop(1).mapIndexed { index, page ->
+        val pixel = kind == DocumentKind.PIXEL
+        val pages = document.pages.map { it.copy(pixelArt = pixel) }
+        if (!split || !asksToSplit(document, kind)) return listOf(document.copy(kind = kind, pages = pages, updatedAt = now))
+        val original = document.copy(kind = kind, pages = listOf(pages.first()), updatedAt = now)
+        val rest = pages.drop(1).mapIndexed { index, page ->
             InkDocument(title = pageTitle(index + 2), folderId = document.folderId, tags = document.tags, kind = kind,
                 pages = listOf(page), createdAt = now, updatedAt = now)
         }

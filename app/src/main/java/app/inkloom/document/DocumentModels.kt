@@ -63,6 +63,8 @@ data class InkPage(
     val width: Float = 1600f,
     val height: Float = 2263f,
     val dpi: Float = 300f,
+    /** A pixel-art page: its rasters are exactly its size and show as hard pixels. */
+    val pixelArt: Boolean = false,
     val colorManagement: app.inkloom.color.PageColorManagement = app.inkloom.color.PageColorManagement(),
     val backgroundFrame: PageBackgroundFrame? = null,
     val backgroundSourceCrop: PageCrop? = null,

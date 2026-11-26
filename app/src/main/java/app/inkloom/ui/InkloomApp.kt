@@ -2206,6 +2206,12 @@ private fun EditorScreen(
                             trailingIcon = { if (settings.rulerEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) },
                         )
+                        if (document?.kind == app.inkloom.document.DocumentKind.PIXEL) StudioMenuItem(
+                            text = { Text(tr("Pixel grid", "像素网格")) },
+                            leadingIcon = { Icon(InkloomIcons.GridDense, null) },
+                            trailingIcon = { if (settings.pixelGrid) Icon(InkloomIcons.Check, null) },
+                            onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(pixelGrid = !settings.pixelGrid)) },
+                        )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
                             leadingIcon = { Icon(InkloomIcons.GridLines, null) },
@@ -3686,6 +3692,7 @@ private fun EditorScreen(
                         },
                         locked = panelState.layout.locked,
                         sizeAndOpacity = tool in ContextBarSizedTools,
+                        pixelSizes = document?.kind == app.inkloom.document.DocumentKind.PIXEL && tool != EditorTool.SMUDGE,
                         extra = {
                             if (tool == EditorTool.GRADIENT) Box {
                                 var gradientOpen by remember { mutableStateOf(false) }

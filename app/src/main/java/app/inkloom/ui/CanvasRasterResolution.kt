@@ -22,10 +22,13 @@ internal object CanvasRasterResolution {
     fun forPage(page: InkPage): Int = forDimensions(
         PageCropTransform.visibleWidth(page),
         PageCropTransform.visibleHeight(page),
+        page.pixelArt,
     )
 
-    fun forDimensions(visibleWidth: Float, visibleHeight: Float): Int {
+    /** [pixelArt]: one raster pixel per page pixel, however small the page. */
+    fun forDimensions(visibleWidth: Float, visibleHeight: Float, pixelArt: Boolean = false): Int {
         require(visibleWidth.isFinite() && visibleHeight.isFinite() && visibleWidth > 0f && visibleHeight > 0f)
+        if (pixelArt) return kotlin.math.ceil(visibleWidth.toDouble()).toInt().coerceIn(1, MAXIMUM_DIMENSION)
         val requestedWidth = maxOf(visibleWidth.toDouble(), BASELINE_DRAWING_WIDTH.toDouble())
         val requestedHeight = requestedWidth * visibleHeight / visibleWidth
         val boundedScale = minOf(

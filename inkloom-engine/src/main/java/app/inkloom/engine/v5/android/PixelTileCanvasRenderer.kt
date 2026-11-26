@@ -49,6 +49,10 @@ class PixelTileCanvasRenderer(
 
     private val cache = LinkedHashMap<CacheKey, CachedTile>(16, .75f, true)
     private val shaderPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { isAntiAlias = false }
+
+    /** Pixel art: each source pixel shows as a hard square at any zoom instead of being smoothed. */
+    var nearestNeighbor: Boolean = false
+        @Synchronized set(value) { field = value; shaderPaint.isFilterBitmap = !value }
     private val shaderMatrix = Matrix()
     private var retainedBytes = 0L
     // Only conversion work is reused. Bitmap.createBitmap copies these pixels synchronously;

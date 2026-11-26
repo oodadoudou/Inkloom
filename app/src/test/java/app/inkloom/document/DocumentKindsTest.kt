@@ -53,7 +53,7 @@ class DocumentKindsTest {
         val source = notebook(3)
         val picture = DocumentKinds.switch(source, DocumentKind.PIXEL, split = false, now = 7L) { "x" }.single()
         assertEquals(DocumentKind.PIXEL, picture.kind)
-        assertEquals(source.pages, picture.pages)
+        assertEquals("every page kept, marked as pixel art", source.pages.map { it.copy(pixelArt = true) }, picture.pages)
         val back = DocumentKinds.switch(picture, DocumentKind.NOTEBOOK, split = true, now = 8L) { "x" }.single()
         assertEquals(source.pages, back.pages)
         assertEquals(DocumentKind.NOTEBOOK, back.kind)
@@ -67,5 +67,19 @@ class DocumentKindsTest {
         val notebook = DocumentCheckpointCodec.encode(notebook(1))
         assertFalse("a notebook writes no type, exactly as before", notebook.contains("\"kind\""))
         assertEquals(DocumentKind.NOTEBOOK, DocumentCheckpointCodec.decode(notebook).kind)
+    }
+
+    @Test fun pixelFilesHavePixelArtPagesAndSwitchingSetsOrClearsIt() {
+        val pixel = DocumentKinds.picture("Sprite", DocumentKind.PIXEL, 32, 32, 0xFFFFFFFF)
+        assertTrue(pixel.pages.single().pixelArt)
+        assertFalse(DocumentKinds.picture("Sketch", DocumentKind.CANVAS, 2048, 2048, 0xFFFFFFFF).pages.single().pixelArt)
+        val notebook = InkDocument(title = "Notes", pages = List(3) { InkPage(title = "Page ${it + 1}") })
+        val switched = DocumentKinds.switch(notebook, DocumentKind.PIXEL, split = true, now = 5L) { "Page $it" }
+        assertTrue(switched.all { file -> file.pages.all(InkPage::pixelArt) })
+        val back = DocumentKinds.switch(switched.first(), DocumentKind.CANVAS, split = false, now = 6L) { "Page $it" }
+        assertFalse(back.single().pages.single().pixelArt)
+        // Older files without the field are ordinary pages.
+        val decoded = DocumentCheckpointCodec.decode(DocumentCheckpointCodec.encode(notebook))
+        assertFalse(decoded.pages.first().pixelArt)
     }
 }
