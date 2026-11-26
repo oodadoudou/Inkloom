@@ -1234,6 +1234,9 @@ class InkCanvasView(context: Context) : View(context) {
     var fillTargetColor: Int = Color.WHITE
     var fillExpansionShape: app.inkloom.settings.FillExpansionShape = app.inkloom.settings.FillExpansionShape.ROUND
     var fillAntiAlias: Boolean = true
+    /** A pixel-art page fills exactly the matching pixels: no smoothing, no growing under lines. */
+    private val fillSmooth: Boolean get() = fillAntiAlias && !pixelArt
+    private val fillGrowPixels: Float get() = if (pixelArt) 0f else fillAreaScalingPixels
     var symmetryMode: SymmetryMode = SymmetryMode.NONE
         set(value) { if (field == value) return; field = value; if (value == SymmetryMode.NONE) symmetryGuideGesture = null; invalidate() }
     var symmetryGuide: SymmetryGuideState = SymmetryGuideState()
@@ -3458,7 +3461,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (fillPreviewWidth <= 0f || fillPreviewHeight <= 0f) return
         fillPreviewPaint.colorFilter = PorterDuffColorFilter(inkColor, PorterDuff.Mode.SRC_IN)
         fillPreviewPaint.alpha = (inkOpacity * 255f).toInt().coerceIn(0, 255)
-        fillPreviewPaint.isFilterBitmap = fillAntiAlias
+        fillPreviewPaint.isFilterBitmap = fillSmooth
         backgroundDestination.set(
             (fillPreviewLeft * width).toInt(),
             (fillPreviewTop * height).toInt(),
@@ -4968,14 +4971,14 @@ class InkCanvasView(context: Context) : View(context) {
             fillSeedY,
             tolerance,
             closeGapPixels = (fillCloseGapPixels * modelToSample).toInt(),
-            areaScalingPixels = (fillAreaScalingPixels * modelToSample).toInt(),
+            areaScalingPixels = (fillGrowPixels * modelToSample).toInt(),
             targetColor = when (fillTargetMode) {
                 app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
                 app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
                 app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
             },
             expansionShape = fillExpansionShape,
-            antiAlias = fillAntiAlias,
+            antiAlias = fillSmooth,
         )
         fillPreviewMask?.recycle()
         fillPreviewMask = if (result.isEmpty) null else SelectionMaskCompositor.clipRegion(
@@ -5074,8 +5077,8 @@ class InkCanvasView(context: Context) : View(context) {
                     fillPreviewTop,
                     fillPreviewWidth,
                     fillPreviewHeight,
-                    edgeUnderpaintPixels = if (fillAreaScalingPixels == 0f) 2 else 0,
-                    filterBitmap = fillAntiAlias,
+                    edgeUnderpaintPixels = if (fillGrowPixels == 0f && !pixelArt) 2 else 0,
+                    filterBitmap = fillSmooth,
                 )
             }
         } finally {
@@ -5174,7 +5177,7 @@ class InkCanvasView(context: Context) : View(context) {
         val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
         val closeGap = (fillCloseGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
-        val underLine = ((if (fillAreaScalingPixels != 0f) fillAreaScalingPixels else ENCLOSE_UNDER_LINE_MODEL_PIXELS) *
+        val underLine = ((if (fillGrowPixels != 0f || pixelArt) fillGrowPixels else ENCLOSE_UNDER_LINE_MODEL_PIXELS) *
             modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
         val xs = FloatArray(fillGesturePoints.size) { fillGesturePoints[it].x * sampleWidth }
         val ys = FloatArray(fillGesturePoints.size) { fillGesturePoints[it].y * sampleHeight }
@@ -6675,7 +6678,10 @@ class InkCanvasView(context: Context) : View(context) {
                 app.inkloom.pixel.PixelBrushes.selection(surface.logicalWidth, surface.logicalHeight, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
             }
             val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
-                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1)
+                erase = active == EditorTool.ERASER, mask = mask, pixelPerfect = pixels == 1,
+                mirror = symmetryGuide.normalized().let { guide ->
+                    app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight)
+                })
             return V5PaintConfiguration(app.inkloom.pixel.PixelPaintOp(surface, pencil), maximumRadius = pixels / 2f + 1f, runtimeId = "pixel-pencil")
         }
         fun pressure(enabled: Boolean, minimum: Float, curve: List<BrushCurvePoint>) = PressureResponse(

@@ -86,4 +86,16 @@ class PixelPencilTest {
         val selected = PixelBrushes.selection(4, 4, 8, 8) { x, _ -> if (x < 4) 255 else 0 }
         assertEquals(listOf(true, true, false, false), (0 until 4).map { selected[it] })
     }
+
+    @Test fun symmetryMirrorsWholePixelsAboutTheGuide() {
+        val surface = PixelTileSurface(10, 10)
+        val mirror = PixelBrushes.mirror(app.inkloom.model.SymmetryMode.VERTICAL, .5f, .5f, 10, 10)
+        stroke(surface, PixelPencil(red, 1, PixelShape.ROUND, mirror = mirror), 1.5f to 4.5f, 1.5f to 4.5f)
+        assertEquals(255, surface.pixelAt(1, 4) ushr 24)
+        assertEquals("mirrored across the vertical axis", 255, surface.pixelAt(8, 4) ushr 24)
+        val quad = PixelTileSurface(10, 10)
+        stroke(quad, PixelPencil(red, 1, PixelShape.ROUND, mirror = PixelBrushes.mirror(app.inkloom.model.SymmetryMode.QUADRANT, .5f, .5f, 10, 10)), 1.5f to 2.5f, 1.5f to 2.5f)
+        assertEquals(listOf(255, 255, 255, 255), listOf(quad.pixelAt(1, 2), quad.pixelAt(8, 2), quad.pixelAt(1, 7), quad.pixelAt(8, 7)).map { it ushr 24 })
+        assertEquals(Mirror.NONE, PixelBrushes.mirror(app.inkloom.model.SymmetryMode.RADIAL_6, .5f, .5f, 10, 10))
+    }
 }

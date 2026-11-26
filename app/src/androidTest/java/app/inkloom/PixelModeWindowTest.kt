@@ -109,4 +109,33 @@ class PixelModeWindowTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("And the pixel file remembers its own", "8.0", sizeText())
     }
+
+    @Test fun theBucketFillsExactlyTheMatchingPixels() {
+        compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        SystemClock.sleep(600)
+        val view = canvas()
+        val location = IntArray(2)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.getLocationOnScreen(location) }
+        // A one-pixel wall across the whole picture, through row 16.
+        val y = location[1] + view.height * (16.5f / 32f)
+        val cell = view.width / 32f
+        stylus(location[0] + cell * .5f, y, location[0] + view.width - cell * .5f, y)
+        compose.waitUntil(10_000) { (view.activeRasterSnapshotForTest()?.tileCount ?: 0) > 0 }
+        view.awaitV5StrokeWorkerIdleForTest()
+        compose.onNodeWithContentDescription("Paint bucket").performClick()
+        SystemClock.sleep(300)
+        val topX = location[0] + view.width * .5f
+        val topY = location[1] + view.height * .2f
+        stylus(topX, topY, topX, topY)
+        compose.waitUntil(10_000) {
+            view.activeRasterSnapshotForTest()?.copyPremultipliedPixels(PixelRect(0, 0, 32, 32))?.get(4 * 32 + 16)?.ushr(24) != 0
+        }
+        SystemClock.sleep(300)
+        val pixels = requireNotNull(view.activeRasterSnapshotForTest()).copyPremultipliedPixels(PixelRect(0, 0, 32, 32))
+        val alphas = pixels.map { it ushr 24 }
+        assertTrue("Only empty or opaque pixels: ${alphas.toSet()}", alphas.all { it == 0 || it == 255 })
+        assertTrue("Every pixel above the wall is filled", (0 until 16 * 32).all { alphas[it] == 255 })
+        assertTrue("Nothing below the wall", (17 * 32 until 32 * 32).all { alphas[it] == 0 })
+    }
 }

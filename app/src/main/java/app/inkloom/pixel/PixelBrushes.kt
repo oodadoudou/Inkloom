@@ -19,4 +19,22 @@ object PixelBrushes {
             val my = ((y + .5f) * maskHeight / height).toInt().coerceIn(0, maskHeight - 1)
             alphaAt(mx, my) >= 128
         }
+
+    /**
+     * Inkloom's symmetry on a [width] × [height] pixel picture, centred at ([centerX], [centerY]) as
+     * fractions of it. The axes stay square to the picture so every image is a whole pixel; six-way
+     * radial symmetry has no whole-pixel form and paints without mirroring.
+     */
+    fun mirror(mode: app.inkloom.model.SymmetryMode, centerX: Float, centerY: Float, width: Int, height: Int): Mirror {
+        val symmetry = when (mode) {
+            app.inkloom.model.SymmetryMode.VERTICAL -> Symmetry.X
+            app.inkloom.model.SymmetryMode.HORIZONTAL -> Symmetry.Y
+            app.inkloom.model.SymmetryMode.QUADRANT -> Symmetry.BOTH
+            app.inkloom.model.SymmetryMode.RADIAL_4 -> Symmetry.RADIAL_4
+            app.inkloom.model.SymmetryMode.RADIAL_8 -> Symmetry.RADIAL_8
+            app.inkloom.model.SymmetryMode.NONE, app.inkloom.model.SymmetryMode.RADIAL_6 -> return Mirror.NONE
+        }
+        fun half(fraction: Float, size: Int) = if (fraction.isFinite()) Math.round(fraction.coerceIn(0f, 1f) * 2f * size) else size
+        return Mirror.of(symmetry, width, height, half(centerX, width) to half(centerY, height))
+    }
 }
