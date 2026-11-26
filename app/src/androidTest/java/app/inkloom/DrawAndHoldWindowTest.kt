@@ -36,6 +36,9 @@ class DrawAndHoldWindowTest {
                 .putBoolean("showPageRail", false).commit()
             context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE).edit().clear().commit()
             resetNotebookTestLibrary(context)
+            // A pixel file for the quick-shape test, in the library before the app opens.
+            app.inkloom.document.FileDocumentStore(context.filesDir).save(
+                app.inkloom.document.DocumentKinds.picture("Sprite", app.inkloom.document.DocumentKind.PIXEL, 32, 32, 0xFFFFFFFF).copy(updatedAt = 1L))
             base.evaluate()
         }
     } }
@@ -71,6 +74,22 @@ class DrawAndHoldWindowTest {
         SystemClock.sleep(500)
         pinch(view); compose.waitForIdle()
         assertTrue(view.viewportScale > beforeZoom + .05f)
+    }
+
+    @Test fun aHeldQuickShapeOnAPixelFileStaysWholePixels() {
+        tap("Notebook Sprite. Long press to move.")
+        val view = canvas()
+        val time = roughStroke(view, curved = false)
+        compose.waitUntil(4_000) { view.heldStrokeKind != null }
+        val endpoint = pagePoint(view, .65f, .45f)
+        event(MotionEvent.ACTION_UP, endpoint, time, MotionEvent.TOOL_TYPE_STYLUS)
+        view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
+        compose.waitUntil(5_000) { (view.activeRasterSnapshotForTest()?.tileCount ?: 0) > 0 }
+        val snapshot = requireNotNull(view.activeRasterSnapshotForTest())
+        assertEquals(32, snapshot.logicalWidth)
+        val alphas = snapshot.copyPremultipliedPixels(app.inkloom.engine.v5.surface.PixelRect(0, 0, 32, 32)).map { it ushr 24 }
+        assertTrue("the snapped line was drawn", alphas.count { it == 255 } >= 8)
+        assertTrue("only whole pixels: ${alphas.toSet()}", alphas.all { it == 0 || it == 255 })
     }
 
     @Test fun heldCurveKeepsItsCurvatureAndCanBeErasedAfterReopen() {

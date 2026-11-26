@@ -6203,7 +6203,9 @@ class InkCanvasView(context: Context) : View(context) {
     private val regularizeHeldStroke = Runnable {
         if (drawAndHoldEnabled && v5StrokeController.isActive &&
             activeTool in INK_TOOLS) {
-            app.inkloom.engine.v5.runtime.StrokeRegularizer.fit(holdSamples)?.let { fitted ->
+            val fit = if (pixelArt) app.inkloom.engine.v5.runtime.StrokeRegularizer.fit(holdSamples, minimumLength = 4f, minimumClosedLength = 12f)
+                else app.inkloom.engine.v5.runtime.StrokeRegularizer.fit(holdSamples)
+            fit?.let { fitted ->
                 if (replaceHeldStroke(fitted.samples)) {
                     regularizedStroke = fitted.samples
                     regularizedTemplate = holdSamples.toList()

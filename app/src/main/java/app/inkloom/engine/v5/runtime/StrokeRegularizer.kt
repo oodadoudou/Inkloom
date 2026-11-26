@@ -10,7 +10,12 @@ object StrokeRegularizer {
     enum class Kind { LINE, CURVE, ARC, CIRCLE, ELLIPSE }
     data class Result(val kind: Kind, val samples: List<RawDocumentSample>, val shape: HeldShape)
 
-    fun fit(input: List<RawDocumentSample>): Result? {
+    /**
+     * [minimumLength] and [minimumClosedLength] are in surface pixels: a stroke shorter than the first is
+     * left as drawn, and only a loop longer than the second becomes a closed shape. Pixel art passes
+     * smaller values, its pictures being only tens of pixels across.
+     */
+    fun fit(input: List<RawDocumentSample>, minimumLength: Float = 24f, minimumClosedLength: Float = 60f): Result? {
         if (input.size < 4) return null
         val samples = input.filterIndexed { index, sample -> index == 0 ||
             hypot(sample.x - input[index - 1].x, sample.y - input[index - 1].y) > .05f }
@@ -18,10 +23,10 @@ object StrokeRegularizer {
         val lengths = FloatArray(samples.size)
         for (i in 1 until samples.size) lengths[i] = lengths[i - 1] + hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y)
         val length = lengths.last()
-        if (length < 24f) return null
+        if (length < minimumLength) return null
         val first = samples.first(); val last = samples.last()
         val chord = hypot(last.x - first.x, last.y - first.y)
-        val shape = if (chord < length * CLOSED_CHORD && length > 60f) closedShape(samples, lengths)
+        val shape = if (chord < length * CLOSED_CHORD && length > minimumClosedLength) closedShape(samples, lengths)
             else if (chord < length * .35f) null
             else openShape(samples, lengths, chord)
         shape ?: return null
