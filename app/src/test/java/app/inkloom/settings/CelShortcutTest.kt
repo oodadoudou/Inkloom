@@ -1,0 +1,29 @@
+package app.inkloom.settings
+
+import android.view.KeyEvent
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CelShortcutTest {
+    private val celActions = setOf(ShortcutAction.PREVIOUS_CEL, ShortcutAction.NEXT_CEL, ShortcutAction.NEW_CEL)
+
+    @Test fun celCommandsHaveDefaultKeysInTheAnimationGroup() {
+        assertEquals(ShortcutAction.PREVIOUS_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)))
+        assertEquals(ShortcutAction.NEXT_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)))
+        assertEquals(ShortcutAction.NEW_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)))
+        // The plain keys still step brushes.
+        assertEquals(ShortcutAction.NEXT_BRUSH, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_PERIOD)))
+        celActions.forEach { assertEquals(ShortcutCategory.ANIMATION, it.category()) }
+    }
+
+    @Test fun defaultsSavedBeforeTheCelCommandsGainThemButCustomSetsDoNot() {
+        val former = CspShortcutResolver.defaultBindings.filterNot { it.action in celActions }
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
+        val snapActions = setOf(ShortcutAction.TOGGLE_RULER, ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutAction.TOGGLE_GRID_SNAP)
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former.filterNot { it.action in snapActions }))
+
+        val customized = former.map { if (it.action == ShortcutAction.BRUSH_GROUP) it.copy(chord = ShortcutChord(KeyEvent.KEYCODE_F12)) else it }
+        assertEquals(customized, LegacyShortcutImport.migrateLegacyDefaults(customized))
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(CspShortcutResolver.defaultBindings))
+    }
+}

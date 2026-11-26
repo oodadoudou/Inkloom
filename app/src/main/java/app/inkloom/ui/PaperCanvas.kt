@@ -419,8 +419,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val layerBlendModes = page.layers.associate { it.id to it.blendMode }
     val layerOrder = page.layers.mapIndexed { index, layer -> layer.id to index }.toMap()
     val retainedLayerKeys = RetainedLayerRenderKey.forPage(page)
-    // Animation folders with onion skin show their neighbouring cels faintly on screen.
-    val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
+    // Animation folders with onion skin show their neighbouring cels faintly on screen, and their light table its pinned drawings.
+    val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.withLightTable(page.layers) }
     val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
         page.layers.mapNotNull { layer ->
             val elementIds = page.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)

@@ -98,7 +98,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing; frame = 0 }, enabled = animation.cels.isNotEmpty())
-                StudioButton(tr("New cel", "新建赛璐"), { onEdit { current -> AnimationEdits.addCel(current, folderId, names)?.first } })
+                AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", animation.totalFrames / animation.frameRate.toFloat())
                 StudioNote(tr("${animation.totalFrames} frames · $seconds s", "${animation.totalFrames} 帧 · $seconds 秒"))
             }
@@ -170,7 +170,10 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 StudioSliderRow(tr("Cels before", "之前的赛璐"), skin.before.toFloat(), 0f..most, { v -> onion { it?.copy(before = v.toInt()) } }, decimals = 0)
                 StudioSliderRow(tr("Cels after", "之后的赛璐"), skin.after.toFloat(), 0f..most, { v -> onion { it?.copy(after = v.toInt()) } }, decimals = 0)
                 StudioSliderRow(tr("Onion skin opacity", "洋葱皮不透明度"), skin.opacity * 100f, 5f..100f, { v -> onion { it?.copy(opacity = v / 100f) } }, unit = "%", decimals = 0)
+                OnionSkinColors(skin, ::tr) { next -> onion { next } }
             }
+            // CSP's light table: chosen drawings stay faintly under every cel.
+            AnimationLightTableSection(page, folderId, animation, ::tr, onEdit)
             StudioSection(tr("Cels", "赛璐"))
             animation.cels.forEachIndexed { index, cel ->
                 val layer = page.layers.firstOrNull { it.id == cel.layerId } ?: return@forEachIndexed
@@ -190,6 +193,9 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                     androidx.compose.material3.IconButton({ onEdit { AnimationEdits.linkAt(it, folderId, index) } }, Modifier.size(32.dp)) {
                         androidx.compose.material3.Icon(InkloomIcons.Copy, tr("Linked copy", "链接副本"), Modifier.size(16.dp))
                     }
+                    LightTablePinButton(cel.layerId in animation.lightTable.layerIds, ::tr) {
+                        onEdit { app.inkloom.document.AnimationLightTable.toggle(it, folderId, cel.layerId) }
+                    }
                     StudioButton("×", { onEdit { AnimationEdits.removeAt(it, folderId, index) } })
                 }
             }
@@ -206,11 +212,12 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 }
             }
             val any = animation.cels.isNotEmpty()
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StudioButton("GIF", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = any)
                 StudioButton("APNG", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.APNG) }, enabled = any)
                 StudioButton(tr("Sprite sheet", "精灵图"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.SHEET) }, enabled = any)
                 StudioButton("MP4", { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = any)
+                StudioButton(tr("PNG sequence", "PNG 序列"), { export(folderId, gifWidth, folder.name, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }, enabled = any)
             }
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })

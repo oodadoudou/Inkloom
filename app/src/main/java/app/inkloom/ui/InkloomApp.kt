@@ -626,6 +626,7 @@ fun InkloomApp(initialIntent: Intent?) {
     val videoExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.MP4) }
     val apngExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.APNG) }
     val sheetExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.SHEET) }
+    val sequenceExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }
     fun takeExportDocumentId(): String? = (pendingExportDocumentId ?: viewModel.currentDocument()?.id).also { pendingExportDocumentId = null }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val documentId = takeExportDocumentId()
@@ -956,6 +957,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 app.inkloom.document.AnimationExportFormat.MP4 -> videoExportPicker
                 app.inkloom.document.AnimationExportFormat.APNG -> apngExportPicker
                 app.inkloom.document.AnimationExportFormat.SHEET -> sheetExportPicker
+                app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE -> sequenceExportPicker
             }.launch("$name.${format.extension}")
         }, LocalEditorBridge provides editorBridge) { EditorScreen(
             panelState = panelState,
@@ -1893,6 +1895,16 @@ private fun EditorScreen(
         secondaryLayers = emptySet()
         activeLayerId = layerId
         canvasView?.selectLayerContent(layerId)
+    }
+    /** CSP's show previous / next cel and new cel, on the animation folder being drawn in. */
+    fun runCelCommand(command: app.inkloom.document.CelCommand) {
+        val names = app.inkloom.document.AnimationNames(settings.language.text("Animation", "动画"), settings.language.text("Cel", "赛璐"))
+        var shown: String? = null
+        val applied = applyPlainPageEdit { page ->
+            app.inkloom.document.AnimationCelNavigation.run(page, activeLayerId, command, names, animationFolderId)?.also { shown = it.second }?.first
+        }
+        if (applied) shown?.let(::selectLayerTarget)
+        else if (selectedPage.layers.none { it.animation != null }) Toast.makeText(context, settings.language.text("No animation folder", "没有动画文件夹"), Toast.LENGTH_SHORT).show()
     }
     fun syncRestoredPanelSettings(saved: app.inkloom.settings.NamedPanelLayout) {
         saved.toolRail?.let { onSettingsChange(it.applyTo(settings)) }
@@ -3134,6 +3146,9 @@ private fun EditorScreen(
                             ShortcutAction.SAVE_CHECKPOINT -> Toast.makeText(context, allChangesSavedMessage, Toast.LENGTH_SHORT).show()
                             ShortcutAction.QUICK_SLOT_1, ShortcutAction.QUICK_SLOT_2, ShortcutAction.QUICK_SLOT_3, ShortcutAction.QUICK_SLOT_4,
                             ShortcutAction.QUICK_SLOT_5, ShortcutAction.QUICK_SLOT_6, ShortcutAction.QUICK_SLOT_7, ShortcutAction.QUICK_SLOT_8 -> ToolboxQuickSlots.indexOf(action)?.let { applyQuickSlot(it, activation.trigger == ShortcutTrigger.HOLD) }
+                            ShortcutAction.PREVIOUS_CEL -> runCelCommand(app.inkloom.document.CelCommand.PREVIOUS)
+                            ShortcutAction.NEXT_CEL -> runCelCommand(app.inkloom.document.CelCommand.NEXT)
+                            ShortcutAction.NEW_CEL -> runCelCommand(app.inkloom.document.CelCommand.NEW)
                         }
                     },
                     onSymmetryGuideChange = { guide ->

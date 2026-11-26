@@ -228,6 +228,8 @@ class AppSettingsStore(context: Context) {
     private companion object {
         const val INPUT_GESTURES_VERSION_KEY = "inputGesturesVersion"
         const val INPUT_GESTURES_VERSION = 3
+        // 2: the cel shortcuts joined the defaults.
+        const val SHORTCUT_DEFAULTS_VERSION = 2
     }
 
     private val preferences = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
@@ -236,10 +238,10 @@ class AppSettingsStore(context: Context) {
     private var lastToolRail: ToolRailLayout? = null
 
     fun load(): AppSettings {
-        if (preferences.getInt("shortcutDefaultsMigrationVersion",0) < 1) {
+        if (preferences.getInt("shortcutDefaultsMigrationVersion",0) < SHORTCUT_DEFAULTS_VERSION) {
             val bindings=ShortcutBindingCodec.decode(preferences.getString("shortcutBindings",null))
             check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.migrateLegacyDefaults(bindings)))
-                .putInt("shortcutDefaultsMigrationVersion",1).commit()) { "Could not migrate shortcuts" }
+                .putInt("shortcutDefaultsMigrationVersion",SHORTCUT_DEFAULTS_VERSION).commit()) { "Could not migrate shortcuts" }
         }
         val savedInputVersion = preferences.getInt(INPUT_GESTURES_VERSION_KEY, 0)
         val migrateCanvasRotation = savedInputVersion < 2
@@ -428,7 +430,7 @@ class AppSettingsStore(context: Context) {
             .putFloat(InterfaceScale.PREFERENCE_KEY, InterfaceScale.stored(persisted.interfaceScale))
             .putString("libraryLayout", persisted.libraryLayout.name)
             .putInt(INPUT_GESTURES_VERSION_KEY, INPUT_GESTURES_VERSION)
-            .putInt("shortcutDefaultsMigrationVersion", 1)
+            .putInt("shortcutDefaultsMigrationVersion", SHORTCUT_DEFAULTS_VERSION)
             .putBoolean("fingerDrawing", persisted.fingerDrawing)
             .putBoolean("drawAndHoldEnabled", persisted.drawAndHoldEnabled)
             .putLong("drawAndHoldDelayMillis", persisted.drawAndHoldDelayMillis.coerceIn(300L, 1500L))

@@ -972,6 +972,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
                                 val name = page.layers.firstOrNull { it.id == folderId }?.name?.replace(Regex("[^A-Za-z0-9._ -]"), "_")?.ifBlank { null } ?: "sheet"
                                 app.inkloom.document.AnimationExport.writeSheet(assets, page, folderId, width, name, out.buffered())
                             }
+                        app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE ->
+                            requireNotNull(resolver.openOutputStream(uri, "wt")) { "Could not open the file" }.use { out ->
+                                app.inkloom.document.AnimationSequenceExport.write(assets, page, folderId, width, out.buffered())
+                            }
                         app.inkloom.document.AnimationExportFormat.MP4 ->
                             requireNotNull(resolver.openFileDescriptor(uri, "rwt")) { "Could not open the file" }.use { file ->
                                 app.inkloom.document.AnimationVideoExport.write(assets, page, folderId, width, file.fileDescriptor)

@@ -48,7 +48,7 @@ class AnimationWindowTest {
         compose.waitUntil(5_000) { view.activeLayerId == first }
         compose.onNodeWithText("Animation timeline — ${folder.name}").assertIsDisplayed()
 
-        inDialog("New cel").performClick()
+        iconInDialog("New cel").performClick()
         compose.waitUntil(5_000) { folders().single().animation!!.cels.size == 2 }
         val second = folders().single().animation!!.cels[1].layerId
         assertEquals(second, folders().single().animation!!.current)
@@ -98,7 +98,42 @@ class AnimationWindowTest {
         assertEquals(placedCels.toSet(), placed.animation!!.cels.map { it.layerId }.toSet())
     }
 
+    @Test fun celButtonsStepThroughCelsAndTheLightTablePinsACel() {
+        compose.onNodeWithText("New Note").performClick()
+        compose.onNodeWithText("Create").performClick()
+        val view = canvas()
+        compose.onNodeWithContentDescription("Layers").performClick()
+        compose.onNodeWithContentDescription("Add vector, fill, gradient or tone layer").performClick()
+        compose.onNodeWithText("Animation folder").performClick()
+        compose.waitUntil(10_000) { folders().size == 1 }
+        val first = folders().single().animation!!.cels.single().layerId
+
+        // New cel shows and selects the new cel; previous and next step and wrap.
+        iconInDialog("New cel").performClick()
+        compose.waitUntil(5_000) { folders().single().animation!!.cels.size == 2 }
+        val second = folders().single().animation!!.cels[1].layerId
+        compose.waitUntil(5_000) { view.activeLayerId == second }
+        iconInDialog("Previous cel").performClick()
+        compose.waitUntil(5_000) { folders().single().animation!!.current == first && view.activeLayerId == first }
+        iconInDialog("Previous cel").performClick()
+        compose.waitUntil(5_000) { folders().single().animation!!.current == second }
+        iconInDialog("Next cel").performClick()
+        compose.waitUntil(5_000) { folders().single().animation!!.current == first }
+
+        // Pinning the second cel shows it on the light table, untinted, while the first is drawn.
+        compose.onAllNodes(hasContentDescription("Pin to light table") and hasAnyAncestor(isDialog()))[1].performScrollTo().performClick()
+        compose.waitUntil(5_000) { folders().single().animation!!.lightTable.layerIds == listOf(second) }
+        compose.waitUntil(5_000) { view.onionSkin.keys == setOf(second) }
+        assertEquals(null, view.onionSkin.getValue(second).tint)
+        inDialog("Light table").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !folders().single().animation!!.lightTable.shown && view.onionSkin.isEmpty() }
+
+        inDialog("PNG sequence").performScrollTo().assertIsDisplayed()
+        inDialog("Done").performClick()
+    }
+
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+    private fun iconInDialog(description: String) = compose.onNode(hasContentDescription(description) and hasAnyAncestor(isDialog()))
     private fun folders(): List<InkLayer> = model().currentPage()?.layers?.filter { it.animation != null }.orEmpty()
     private fun layer(id: String) = model().currentPage()!!.layers.first { it.id == id }
     private fun model() = androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java]

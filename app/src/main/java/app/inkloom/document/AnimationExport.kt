@@ -13,6 +13,8 @@ enum class AnimationExportFormat(val mimeType: String, val extension: String) {
     GIF("image/gif", "gif"), MP4("video/mp4", "mp4"), APNG("image/apng", "png"),
     /** Every frame side by side in one PNG, with an Aseprite-style JSON of their rectangles and times, zipped. */
     SHEET("application/zip", "zip"),
+    /** Every frame of playback as a numbered PNG (frame_0001.png …), zipped; see [AnimationSequenceExport]. */
+    PNG_SEQUENCE("application/zip", "zip"),
 }
 
 object AnimationExport {

@@ -628,6 +628,7 @@ private fun shortcutCategoryLabel(category: ShortcutCategory, language: UiLangua
     ShortcutCategory.CANVAS -> language.text("Canvas", "画布")
     ShortcutCategory.PAGES -> language.text("Pages", "页面")
     ShortcutCategory.LAYERS -> language.text("Layers", "图层")
+    ShortcutCategory.ANIMATION -> language.text("Animation", "动画")
     ShortcutCategory.PANELS -> language.text("Panels", "面板")
     ShortcutCategory.FILE -> language.text("File", "文件")
 }
@@ -689,6 +690,9 @@ private fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): S
     ShortcutAction.TOGGLE_LAYER_PANEL -> language.text("Show / hide layer panel", "显示／隐藏图层栏")
     ShortcutAction.TOGGLE_PANELS -> language.text("Hide / show panels", "隐藏／显示面板")
     ShortcutAction.SAVE_CHECKPOINT -> language.text("Save checkpoint", "保存检查点")
+    ShortcutAction.PREVIOUS_CEL -> language.text("Show previous cel", "显示上一个赛璐")
+    ShortcutAction.NEXT_CEL -> language.text("Show next cel", "显示下一个赛璐")
+    ShortcutAction.NEW_CEL -> language.text("New cel", "新建赛璐")
     ShortcutAction.QUICK_SLOT_1, ShortcutAction.QUICK_SLOT_2, ShortcutAction.QUICK_SLOT_3, ShortcutAction.QUICK_SLOT_4,
     ShortcutAction.QUICK_SLOT_5, ShortcutAction.QUICK_SLOT_6, ShortcutAction.QUICK_SLOT_7, ShortcutAction.QUICK_SLOT_8 -> {
         val number = app.inkloom.settings.ToolboxQuickSlots.indexOf(action)?.plus(1) ?: 1

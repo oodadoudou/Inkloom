@@ -22,7 +22,9 @@ data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel>
     /** Named runs of cels (walk, idle…), as Aseprite's tags. */
     val tags: List<AnimationTag> = emptyList(),
     /** The tag the preview and exports play; null plays every cel. */
-    val playTag: String? = null) {
+    val playTag: String? = null,
+    /** CSP's light table: drawings pinned faintly under every cel while drawing. */
+    val lightTable: LightTable = LightTable()) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
     /** The tag being played, if it still names one. */
@@ -52,19 +54,36 @@ data class AnimationTag(val name: String, val from: Int, val to: Int, val playOr
 
 /**
  * Onion skin settings, as CSP's Timeline offers them: how many cels before and after the current one
- * show, and how strongly. Previous cels are tinted blue and next cels green; nearer cels show stronger.
+ * show, and how strongly. Previous cels are tinted [previousArgb] (blue by default) and next cels
+ * [nextArgb] (green); nearer cels show stronger.
  */
 @Serializable
-data class OnionSkin(val before: Int = 1, val after: Int = 1, val opacity: Float = .35f) {
+data class OnionSkin(val before: Int = 1, val after: Int = 1, val opacity: Float = .35f,
+    val previousArgb: Long = AnimationOnionSkin.PREVIOUS_ARGB, val nextArgb: Long = AnimationOnionSkin.NEXT_ARGB) {
     companion object { const val MAX_CELS = 5 }
 }
 
-/** How an onion-skin cel shows on the canvas: display only, never in exports, fills or the eyedropper. */
-data class OnionSkinCel(val opacity: Float, val tint: LayerColorReplacement)
+/**
+ * How an onion-skin or light-table cel shows on the canvas: display only, never in exports, fills or
+ * the eyedropper. A null [tint] keeps the drawing's own colours.
+ */
+data class OnionSkinCel(val opacity: Float, val tint: LayerColorReplacement?)
 
 object AnimationOnionSkin {
-    val PREVIOUS = LayerColorReplacement(darkArgb = 0xff2f62e0L, lightArgb = 0xffffffffL)
-    val NEXT = LayerColorReplacement(darkArgb = 0xff23a046L, lightArgb = 0xffffffffL)
+    const val PREVIOUS_ARGB = 0xff2f62e0L
+    const val NEXT_ARGB = 0xff23a046L
+    val PREVIOUS = tint(PREVIOUS_ARGB)
+    val NEXT = tint(NEXT_ARGB)
+
+    /** Lines drawn in [argb] (made opaque), white kept white. */
+    fun tint(argb: Long) = LayerColorReplacement(darkArgb = argb or 0xff000000L, lightArgb = 0xffffffffL)
+
+    /**
+     * Everything shown faintly on screen, by layer id: onion skin, then the light table. A drawing that
+     * is both a neighbour and pinned shows as onion skin.
+     */
+    fun withLightTable(layers: List<InkLayer>): Map<String, OnionSkinCel> =
+        cels(layers).let { onion -> onion + AnimationLightTable.cels(layers, onion.keys) }
 
     /** The onion-skin cels of every visible animation folder with onion skin on, by layer id. */
     fun cels(layers: List<InkLayer>): Map<String, OnionSkinCel> = buildMap {
@@ -84,8 +103,8 @@ object AnimationOnionSkin {
                     put(cel.layerId, OnionSkinCel(opacity * layer.opacity * (n - k + 1) / n, tint))
                 }
             }
-            add(skin.before, -1, PREVIOUS)
-            add(skin.after, 1, NEXT)
+            add(skin.before, -1, tint(skin.previousArgb))
+            add(skin.after, 1, tint(skin.nextArgb))
         }
     }
 }
@@ -213,7 +232,8 @@ object AnimationEdits {
         val layers = template.layers.map { layer ->
             layer.copy(id = ids.getValue(layer.id), parentId = layer.parentId?.let(ids::get),
                 animation = layer.animation?.let { folder -> folder.copy(cels = folder.cels.mapNotNull { cel -> ids[cel.layerId]?.let { cel.copy(layerId = it) } },
-                    current = folder.current?.let(ids::get)) })
+                    current = folder.current?.let(ids::get),
+                    lightTable = folder.lightTable.copy(layerIds = folder.lightTable.layerIds.mapNotNull(ids::get))) })
         }
         val elements = template.elements.mapNotNull { element -> ids[element.layerId]?.let { MaterialStore.withLayer(element, it) } }
         return page.copy(layers = page.layers + layers, elements = page.elements + elements)

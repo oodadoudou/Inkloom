@@ -99,7 +99,21 @@ object LegacyShortcutImport {
         }
     }
 
+    private val celCommandsAddedAfterPreviousDefaults = setOf(
+        ShortcutAction.PREVIOUS_CEL,
+        ShortcutAction.NEXT_CEL,
+        ShortcutAction.NEW_CEL,
+    )
+
+    /** Every former default list; each older one is also recognised as saved before the cel commands existed. */
+    private val formerDefaults: List<List<ShortcutBinding>> by lazy {
+        val older = listOf(defaultsBeforeCanvasSnapCommands, defaultsBeforeCspCommonCommands, defaultsBeforeAdditionalCspAliases, defaultsBeforeEyedropper,
+            defaultsBeforeActualSize, clipboardDefaultsBeforeToolCommands, workspaceDefaultsBeforeClipboard, legacyReversedBrushSizeDefaults, previousDefaultBindings)
+        listOf(CspShortcutResolver.defaultBindings.filterNot { it.action in celCommandsAddedAfterPreviousDefaults }) + older +
+            older.map { list -> list.filterNot { it.action in celCommandsAddedAfterPreviousDefaults } }
+    }
+
     fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> =
-        if (bindings == defaultsBeforeCanvasSnapCommands || bindings == defaultsBeforeCspCommonCommands || bindings == defaultsBeforeAdditionalCspAliases || bindings == defaultsBeforeEyedropper || bindings == defaultsBeforeActualSize || bindings == clipboardDefaultsBeforeToolCommands || bindings == workspaceDefaultsBeforeClipboard || bindings == legacyReversedBrushSizeDefaults || bindings == previousDefaultBindings) CspShortcutResolver.defaultBindings else bindings
+        if (bindings in formerDefaults) CspShortcutResolver.defaultBindings else bindings
 
 }
