@@ -31,4 +31,20 @@ class AnimationPlayOrderTest {
         val out = AnimationTag("Out", 5, 9)
         assertEquals("a tag past the end plays the last cel", listOf("d"), folder.copy(tags = listOf(out), playTag = "Out").played.map { it.layerId })
     }
+
+    @Test fun linkedCelsShareADrawingAndEditByPlace() {
+        val folder = InkLayer(id = "f", name = "Walk", role = LayerRole.FOLDER, animation = AnimationFolder(cels = cels, current = "a"))
+        val page = InkPage(layers = listOf(folder, InkLayer(id = "a", name = "A", parentId = "f"), InkLayer(id = "b", name = "B", parentId = "f", visible = false),
+            InkLayer(id = "c", name = "C", parentId = "f", visible = false)))
+        fun order(p: InkPage) = p.layers.first { it.id == "f" }.animation!!.cels.map { it.layerId to it.frames }
+        val linked = AnimationEdits.linkAt(page, "f", 0)
+        assertEquals(listOf("a" to 1, "a" to 1, "b" to 2, "c" to 1), order(linked))
+        assertEquals("only the second entry gets longer", listOf("a" to 1, "a" to 3, "b" to 2, "c" to 1), order(AnimationEdits.setFramesAt(linked, "f", 1, 3)))
+        assertEquals(listOf("a" to 1, "b" to 2, "a" to 1, "c" to 1), order(AnimationEdits.moveAt(linked, "f", 1, 1)))
+        val one = AnimationEdits.removeAt(linked, "f", 1)
+        assertEquals(listOf("a" to 1, "b" to 2, "c" to 1), order(one))
+        assertEquals("the drawing is still on the timeline, so it stays as it was", "a", one.layers.first { it.id == "f" }.animation!!.current)
+        val gone = AnimationEdits.removeAt(page, "f", 1)
+        assertEquals("a drawing taken off the timeline shows", true, gone.layers.first { it.id == "b" }.visible)
+    }
 }

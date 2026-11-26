@@ -173,6 +173,31 @@ object AnimationEdits {
         folder.copy(cels = cels, current = folder.current.takeIf { it != celId } ?: cels.firstOrNull()?.layerId)
     }.let { updated -> updated.copy(layers = updated.layers.map { if (it.id == celId) it.copy(visible = true) else it }) }
 
+    // By position in the timeline: a linked cel (the same drawing more than once) has one entry per place.
+    fun setFramesAt(page: InkPage, folderId: String, index: Int, frames: Int) = update(page, folderId) { folder ->
+        folder.copy(cels = folder.cels.mapIndexed { i, cel -> if (i == index) cel.copy(frames = frames.coerceIn(1, 240)) else cel })
+    }
+
+    fun moveAt(page: InkPage, folderId: String, index: Int, by: Int) = update(page, folderId) { folder ->
+        val target = (index + by).coerceIn(0, folder.cels.size - 1)
+        if (index !in folder.cels.indices || target == index) folder else folder.copy(cels = folder.cels.toMutableList().apply { add(target, removeAt(index)) })
+    }
+
+    /** The cel at [index] linked again right after it: the same drawing shows twice, and editing one edits both. */
+    fun linkAt(page: InkPage, folderId: String, index: Int) = update(page, folderId) { folder ->
+        if (index !in folder.cels.indices) folder else folder.copy(cels = folder.cels.toMutableList().apply { add(index + 1, folder.cels[index]) })
+    }
+
+    /** Takes the entry at [index] off the timeline; a drawing no longer on it stays in the folder, shown. */
+    fun removeAt(page: InkPage, folderId: String, index: Int): InkPage {
+        val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
+        val removed = folder.cels.getOrNull(index) ?: return page
+        val cels = folder.cels.filterIndexed { i, _ -> i != index }
+        val gone = cels.none { it.layerId == removed.layerId }
+        val updated = update(page, folderId) { it.copy(cels = cels, current = it.current.takeIf { c -> c != removed.layerId || !gone } ?: cels.firstOrNull()?.layerId) }
+        return if (gone) updated.copy(layers = updated.layers.map { if (it.id == removed.layerId) it.copy(visible = true) else it }) else updated
+    }
+
     /** ED-22: the animation folder and everything in it, as a page for an animation material. */
     fun subtree(page: InkPage, folderId: String): InkPage {
         val folder = requireNotNull(page.layers.firstOrNull { it.id == folderId && it.animation != null }) { "Choose an animation folder" }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -171,19 +172,25 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 StudioSliderRow(tr("Onion skin opacity", "洋葱皮不透明度"), skin.opacity * 100f, 5f..100f, { v -> onion { it?.copy(opacity = v / 100f) } }, unit = "%", decimals = 0)
             }
             StudioSection(tr("Cels", "赛璐"))
-            animation.cels.forEach { cel ->
-                val layer = page.layers.firstOrNull { it.id == cel.layerId } ?: return@forEach
+            animation.cels.forEachIndexed { index, cel ->
+                val layer = page.layers.firstOrNull { it.id == cel.layerId } ?: return@forEachIndexed
                 val current = cel.layerId == animation.current
+                val linked = animation.cels.count { it.layerId == cel.layerId } > 1
                 Row(Modifier.fillMaxWidth().background(if (current) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
                     .clickable { onEdit { AnimationEdits.show(it, folderId, cel.layerId) }; onSelectCel(cel.layerId) }.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // A linked cel: the same drawing in more than one place.
+                    if (linked) androidx.compose.material3.Icon(InkloomIcons.Link, tr("Linked cel", "链接赛璐"), Modifier.size(16.dp))
                     Text(layer.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    StudioButton("−", { onEdit { AnimationEdits.setFrames(it, folderId, cel.layerId, cel.frames - 1) } }, enabled = cel.frames > 1)
+                    StudioButton("−", { onEdit { AnimationEdits.setFramesAt(it, folderId, index, cel.frames - 1) } }, enabled = cel.frames > 1)
                     Text("${cel.frames}", Modifier.width(28.dp), style = MaterialTheme.typography.bodySmall)
-                    StudioButton("+", { onEdit { AnimationEdits.setFrames(it, folderId, cel.layerId, cel.frames + 1) } })
-                    StudioButton("↑", { onEdit { AnimationEdits.move(it, folderId, cel.layerId, -1) } })
-                    StudioButton("↓", { onEdit { AnimationEdits.move(it, folderId, cel.layerId, 1) } })
-                    StudioButton("×", { onEdit { AnimationEdits.removeFromTimeline(it, folderId, cel.layerId) } })
+                    StudioButton("+", { onEdit { AnimationEdits.setFramesAt(it, folderId, index, cel.frames + 1) } })
+                    StudioButton("↑", { onEdit { AnimationEdits.moveAt(it, folderId, index, -1) } })
+                    StudioButton("↓", { onEdit { AnimationEdits.moveAt(it, folderId, index, 1) } })
+                    androidx.compose.material3.IconButton({ onEdit { AnimationEdits.linkAt(it, folderId, index) } }, Modifier.size(32.dp)) {
+                        androidx.compose.material3.Icon(InkloomIcons.Copy, tr("Linked copy", "链接副本"), Modifier.size(16.dp))
+                    }
+                    StudioButton("×", { onEdit { AnimationEdits.removeAt(it, folderId, index) } })
                 }
             }
             // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.

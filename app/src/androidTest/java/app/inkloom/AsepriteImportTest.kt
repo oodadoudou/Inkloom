@@ -114,4 +114,17 @@ class AsepriteImportTest {
             assertEquals("transparent around the art", 0, read.frames[1].cels.values.single()[0] ushr 24)
         } finally { out.delete() }
     }
+
+    @Test fun aLinkedFrameReusesItsDrawing() {
+        val bytes = file(4, 4, listOf(
+            100 to listOf(layer("Ink", 0, 0), cel(0, 0, 0, 1, 1, intArrayOf(red))),
+            100 to listOf(cel(0, 1, 1, 1, 1, intArrayOf(blue))),
+            100 to listOf(linked(0, 0)),
+        ))
+        val page = import(bytes, "linked.aseprite").pages.single()
+        val cels = requireNotNull(page.layers.single { it.animation != null }.animation).cels
+        assertEquals(3, cels.size)
+        assertEquals("the third frame shows the first frame's drawing", cels[0].layerId, cels[2].layerId)
+        assertEquals(2, page.layers.count { it.parentId != null })
+    }
 }

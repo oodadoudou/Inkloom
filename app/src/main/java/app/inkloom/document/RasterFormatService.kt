@@ -151,10 +151,15 @@ internal class RasterFormatService(private val context: Context, private val ass
             val shortest = file.frames.minOf { it.durationMs }.coerceAtLeast(10)
             val frameRate = Math.round(1000f / shortest).coerceIn(1, 60)
             val folderId = java.util.UUID.randomUUID().toString()
+            // A frame identical to an earlier one (an Aseprite linked cel, or a held pose) links to that cel's drawing.
+            val drawn = mutableListOf<Pair<IntArray, String>>()
             val cels = file.frames.mapIndexed { index, frame ->
-                val id = java.util.UUID.randomUUID().toString()
-                layers += InkLayer(id = id, name = "Frame ${index + 1}", parentId = folderId, visible = index == 0,
-                    rasterTileSurface = save(surface(w, h, file.flatten(index))))
+                val pixels = file.flatten(index)
+                val id = drawn.firstOrNull { it.first.contentEquals(pixels) }?.second ?: java.util.UUID.randomUUID().toString().also { id ->
+                    layers += InkLayer(id = id, name = "Frame ${index + 1}", parentId = folderId, visible = index == 0,
+                        rasterTileSurface = save(surface(w, h, pixels)))
+                    drawn += pixels to id
+                }
                 AnimationCel(id, Math.round(frame.durationMs * frameRate / 1000f).coerceAtLeast(1))
             }
             val tags = file.tags.filter { it.from in cels.indices }.map { tag ->
