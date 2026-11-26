@@ -65,6 +65,7 @@ class ToolRailWindowTest {
         compose.onNodeWithContentDescription("Brush").performClick()
 
         compose.waitUntil(5_000) { libraryOpen() }
+        revealBrushCategory(compose, "Brush category Pen"); compose.waitForIdle()
         compose.onNodeWithContentDescription("Brush category Pen").assertExists()
         compose.onAllNodesWithText("Brush library").assertCountEquals(0)
     }

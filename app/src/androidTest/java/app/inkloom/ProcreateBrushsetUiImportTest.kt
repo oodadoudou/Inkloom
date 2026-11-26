@@ -113,6 +113,7 @@ class ProcreateBrushsetUiImportTest {
                 composeRule.onNodeWithContentDescription("Brushes").performClick()
             // The category list is lazy and now longer than the panel: bring the group into view first.
             composeRule.onNodeWithContentDescription("Brush categories").performScrollToNode(hasContentDescription("Brush group ${group.substringAfterLast('/')}"))
+            revealBrushCategory(composeRule, "Brush group ${group.substringAfterLast('/')}"); composeRule.waitForIdle()
             composeRule.onNodeWithContentDescription("Brush group ${group.substringAfterLast('/')}").performClick()
             selectAndDraw(waitForCanvas(),brush.name,brush.id,row,brush.renderBrushId ?: brush.id)
         }
@@ -136,6 +137,7 @@ class ProcreateBrushsetUiImportTest {
         val view = waitForCanvas()
         composeRule.onNodeWithContentDescription("Brushes").performClick()
         if (targetGroup != null) {
+            revealBrushCategory(composeRule, "Brush category $targetGroup"); composeRule.waitForIdle()
             composeRule.onNodeWithContentDescription("Brush category $targetGroup").performClick()
         }
         composeRule.onNodeWithContentDescription("Brush library menu").performClick()
@@ -164,7 +166,7 @@ class ProcreateBrushsetUiImportTest {
 
         composeRule.waitUntil(120_000) {
             composeRule.onAllNodesWithText("OK").fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithContentDescription("Brush group $fixtureGroupName")
+                run { revealBrushCategory(composeRule, "Brush group $fixtureGroupName"); composeRule.onAllNodesWithContentDescription("Brush group $fixtureGroupName") }
                     .fetchSemanticsNodes().isNotEmpty()
         }
         if (composeRule.onAllNodesWithText("OK").fetchSemanticsNodes().isNotEmpty()) {
@@ -179,12 +181,13 @@ class ProcreateBrushsetUiImportTest {
             composeRule.onNodeWithText("OK").performClick()
         }
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithContentDescription("Brush group $fixtureGroupName")
+            run { revealBrushCategory(composeRule, "Brush group $fixtureGroupName"); composeRule.onAllNodesWithContentDescription("Brush group $fixtureGroupName") }
                 .fetchSemanticsNodes().isNotEmpty()
         }
         if (composeRule.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isEmpty()) {
             composeRule.onNodeWithContentDescription("Brushes").performClick()
         }
+        revealBrushCategory(composeRule, "Brush group $fixtureGroupName"); composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Brush group $fixtureGroupName").performClick()
 
         val sketch = selectAndDraw(view, "吹石-速写笔", "56640da5-113d-3a6c-98bb-8a8ba2032c7a", .32f)

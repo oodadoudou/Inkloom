@@ -399,7 +399,8 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate();compose.waitForIdle()
-        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
+        revealBrushCategory(compose, "Brush category Imported"); compose.waitForIdle()
+        tap("Brush category Imported")
         val before=records.map { bounds("Brush preset ${it.name}") }
         tap("Brush preset Stable C")
         val after=records.map { bounds("Brush preset ${it.name}") }
@@ -418,7 +419,8 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
-        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
+        revealBrushCategory(compose, "Brush category Imported"); compose.waitForIdle()
+        tap("Brush category Imported")
         compose.onNodeWithContentDescription("Brush presets").performScrollToIndex(5)
         tap("Close brushes panel")
         compose.onNodeWithContentDescription("Actions").performClick()
@@ -444,7 +446,8 @@ class BrushMasterSettingsWindowTest {
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
-        compose.onNodeWithContentDescription("Brush category Imported").performScrollTo(); tap("Brush category Imported")
+        revealBrushCategory(compose, "Brush category Imported"); compose.waitForIdle()
+        tap("Brush category Imported")
         // Browse far from the active factory pencil without selecting another preset.
         compose.onNodeWithContentDescription("Brush presets").performScrollToIndex(25)
         compose.waitForIdle()
@@ -544,6 +547,7 @@ class BrushMasterSettingsWindowTest {
     }
 
     private fun tap(node: String) {
+        revealBrushCategory(compose, node); compose.waitForIdle()
         tapAt(center(node))
         compose.waitForIdle()
     }

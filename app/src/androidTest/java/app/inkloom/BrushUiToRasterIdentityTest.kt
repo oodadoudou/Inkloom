@@ -126,6 +126,7 @@ class BrushUiToRasterIdentityTest {
         if (composeRule.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isEmpty()) {
             composeRule.onNodeWithContentDescription("Brushes").performClick()
         }
+        revealBrushCategory(composeRule, "Brush category $group"); composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Brush category $group").performClick()
         composeRule.onNodeWithContentDescription("Brush preset $brush").performClick()
         composeRule.waitUntil(5_000) { view.brushId == expectedId }

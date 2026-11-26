@@ -100,6 +100,7 @@ class BrushRecentWindowTest {
     }
 
     private fun tap(label: String, row: Rect? = null) {
+        revealBrushCategory(compose, label); compose.waitForIdle()
         val target = bounds(label, row); val down = SystemClock.uptimeMillis()
         event(MotionEvent.ACTION_DOWN, target.exactCenterX(), target.exactCenterY(), down)
         event(MotionEvent.ACTION_UP, target.exactCenterX(), target.exactCenterY(), down)

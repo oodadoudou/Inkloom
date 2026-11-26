@@ -82,12 +82,16 @@ class BrushLibraryWindowTest {
 
     @Test fun aNarrowLibraryShowsGroupsAsTabsWithRecentFirst() {
         show(280.dp, 560.dp)
+        revealBrushCategory(compose, "Brush group tabs"); compose.waitForIdle()
         compose.onNodeWithContentDescription("Brush group tabs").assertIsDisplayed()
         compose.onNodeWithContentDescription("Brush categories").assertDoesNotExist()
         compose.onNodeWithContentDescription("Resize brush categories").assertDoesNotExist()
+        revealBrushCategory(compose, "Brush category Recent"); compose.waitForIdle()
         val recent = compose.onNodeWithContentDescription("Brush category Recent").fetchSemanticsNode().boundsInRoot
+        revealBrushCategory(compose, "Brush category All"); compose.waitForIdle()
         val all = compose.onNodeWithContentDescription("Brush category All").fetchSemanticsNode().boundsInRoot
         assertTrue(recent.right <= all.left)
+        revealBrushCategory(compose, "Brush group Sketch"); compose.waitForIdle()
         compose.onNodeWithContentDescription("Brush group Sketch").performClick()
         compose.onNodeWithContentDescription("Brush preset Ink 21").assertIsDisplayed()
     }
@@ -97,6 +101,7 @@ class BrushLibraryWindowTest {
         for (phone in listOf(320.dp, 375.dp, 430.dp)) {
             width = phone
             compose.waitForIdle()
+            revealBrushCategory(compose, "Brush group tabs"); compose.waitForIdle()
             compose.onNodeWithContentDescription("Brush group tabs").assertIsDisplayed()
             val panelRight = phone.value * compose.density.density
             val size = compose.onAllNodesWithText("123 px")[0].assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -116,6 +121,7 @@ class BrushLibraryWindowTest {
 
     @Test fun aBrushDroppedOnAGroupTabMovesThereAndTheTabShowsTheDrop() {
         show(280.dp, 560.dp)
+        revealBrushCategory(compose, "Brush group Sketch"); compose.waitForIdle()
         val tab = compose.onNodeWithContentDescription("Brush group Sketch")
         val idle = tab.captureToImage().toPixelMap().let { it[3, it.height / 2] }
         val target = tab.fetchSemanticsNode().boundsInRoot.center

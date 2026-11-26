@@ -110,8 +110,10 @@ class BrushBatchManagementTest {
         }
         composeRule.onNodeWithContentDescription("Brushes").performClick()
         composeRule.waitUntil(5_000) {
+            revealBrushCategory(composeRule, "Brush group $group")
             composeRule.onAllNodesWithContentDescription("Brush group $group").fetchSemanticsNodes().isNotEmpty()
         }
+        revealBrushCategory(composeRule, "Brush group $group"); composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Brush group $group").performClick()
     }
 
@@ -219,6 +221,7 @@ class BrushBatchManagementTest {
         composeRule.onNodeWithContentDescription("Brush categories").performScrollToKey("Target")
         val row = composeRule.onNodeWithContentDescription("Brush preset Batch A")
         val rowBounds = row.fetchSemanticsNode().boundsInRoot
+        revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
         val target = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot.center
         row.performTouchInput {
             down(center)
@@ -313,6 +316,7 @@ class BrushBatchManagementTest {
         composeRule.onNodeWithContentDescription("Brush categories").performScrollToKey("Target")
         val row = composeRule.onNodeWithContentDescription("Brush preset Technical Pencil")
         val bounds = row.fetchSemanticsNode().boundsInRoot
+        revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
         val target = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot.center
         row.performTouchInput {
             down(center)
@@ -409,6 +413,7 @@ class BrushBatchManagementTest {
         openBrushes()
         val row = composeRule.onNodeWithContentDescription("Brush preset Batch A")
         val bounds = row.fetchSemanticsNode().boundsInRoot
+        revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
         val target = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot.center
         row.performTouchInput {
             down(center)
@@ -432,6 +437,7 @@ class BrushBatchManagementTest {
         openBrushes()
         val row = composeRule.onNodeWithContentDescription("Brush preset Batch A")
         val bounds = row.fetchSemanticsNode().boundsInRoot
+        revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
         val target = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot.center
         row.performTouchInput {
             down(Offset(width * .35f, height * .7f))
@@ -464,6 +470,7 @@ class BrushBatchManagementTest {
 
     @Test fun longPressGroupRenamesItsWholeSubtree() {
         openBrushes()
+        revealBrushCategory(composeRule, "Brush group actions Source"); composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Brush group actions Source").performClick()
         composeRule.onNodeWithText("Rename group").performClick()
         composeRule.onNode(hasSetTextAction()).performTextClearance()
@@ -477,7 +484,9 @@ class BrushBatchManagementTest {
 
     @Test fun longPressDragReordersBrushSetTabs() {
         openBrushes()
+        revealBrushCategory(composeRule, "Brush group Source"); composeRule.waitForIdle()
         val source = composeRule.onNodeWithContentDescription("Brush group Source")
+        revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
         val targetBounds = composeRule.onNodeWithContentDescription("Brush group Target").fetchSemanticsNode().boundsInRoot
         val sourceBounds = source.fetchSemanticsNode().boundsInRoot
         source.performTouchInput {

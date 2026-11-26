@@ -269,6 +269,7 @@ class BrushWindowReturnTest {
     }
 
     private fun tap(node: String) {
+        revealBrushCategory(compose, node); compose.waitForIdle()
         tapAt(center(node))
         compose.waitForIdle()
     }

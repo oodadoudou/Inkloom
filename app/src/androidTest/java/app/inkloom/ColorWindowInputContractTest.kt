@@ -678,6 +678,7 @@ class ColorWindowInputContractTest {
     }
 
     private fun tap(node: String) {
+        revealBrushCategory(compose, node); compose.waitForIdle()
         if (node in setOf("Palettes", "Mix", "Nearby")) showColorView(node)
         tapAt(center(node))
         compose.waitForIdle()
