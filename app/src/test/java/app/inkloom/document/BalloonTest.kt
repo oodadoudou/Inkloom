@@ -22,6 +22,14 @@ class BalloonTest {
         assertTrue(outline.near(100f, 100f)); assertTrue(outline.near(0f, 0f))
     }
 
+    @Test fun theJoinOnAWideBodyIsOnlyAsWideAsTheTail() {
+        val balloon = PageElement.Balloon(x = 0f, y = 0f, shape = BalloonShape.RECTANGLE, tails = listOf(BalloonTail(.5f, 2f)))
+        val join = BalloonGeometry.outline(balloon, 200f, 100f).filter { abs(it.y - 100f) < .01f && it.x in 1f..199f }.map { it.x }.sorted()
+        // Base half-width 11 at y 50, tip (100, 200): the sides cross y 100 at 100 ± 11 · 100/150.
+        assertEquals(2, join.size)
+        assertEquals(92.667f, join[0], .01f); assertEquals(107.333f, join[1], .01f)
+    }
+
     @Test fun noOutlinePointLiesInsideTheEllipse() {
         val balloon = PageElement.Balloon(x = 0f, y = 0f, tails = listOf(BalloonTail(.2f, 1.6f), BalloonTail(1.3f, .9f, curved = true)))
         val outline = BalloonGeometry.outline(balloon, 200f, 100f)

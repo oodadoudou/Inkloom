@@ -58,8 +58,20 @@ class MangaTextRenderingTest {
         val balloon = PageElement.Balloon(x = .1f, y = .1f, width = 200f, height = 100f, shape = BalloonShape.RECTANGLE,
             lineWidth = 4f, tails = listOf(BalloonTail(.5f, 2f)))
         val bitmap = render(balloon)
-        assertTrue("the body's lower edge is drawn", Color.red(bitmap.getPixel(100, 140)) < 100)
-        assertTrue("no line where the tail joins", Color.red(bitmap.getPixel(130, 140)) > 200)
-        assertTrue("the tail is outlined", Color.red(bitmap.getPixel(179, 230)) < 160 || Color.red(bitmap.getPixel(180, 236)) < 160)
+        // The page renders at 1 px per page unit; the box starts at (80, 40), so its lower edge is y = 140.
+        val left = 80f; val top = 40f
+        val outline = BalloonGeometry.outline(balloon, 200f, 100f)
+        // The two outline corners on the lower edge where the tail's sides cross it bound the join.
+        val join = outline.filter { kotlin.math.abs(it.y - 100f) < .01f && it.x in 1f..199f }.map { it.x }.sorted()
+        assertEquals(2, join.size)
+        val edgeY = (top + 100f).toInt()
+        val joinX = (left + (join[0] + join[1]) / 2f).toInt()
+        assertTrue("no line where the tail joins", Color.red(bitmap.getPixel(joinX, edgeY)) > 200)
+        assertTrue("the body's lower edge is drawn away from the tail",
+            Color.red(bitmap.getPixel((left + join[0] / 2f).toInt(), edgeY)) < 100)
+        assertTrue("the body's lower edge is drawn past the tail",
+            Color.red(bitmap.getPixel((left + (join[1] + 200f) / 2f).toInt(), edgeY)) < 100)
+        val tip = outline.maxBy { it.y }
+        assertTrue("the tail is outlined at its tip", Color.red(bitmap.getPixel((left + tip.x).toInt(), (top + tip.y - 2f).toInt())) < 160)
     }
 }
