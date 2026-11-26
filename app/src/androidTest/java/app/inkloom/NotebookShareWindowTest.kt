@@ -54,7 +54,8 @@ class NotebookShareWindowTest {
         openMenu()
         compose.onNodeWithText("Share PDF…").performClick()
         val shared = File(compose.activity.cacheDir, "shared")
-        compose.waitUntil(15_000) { shared.walkTopDown().any { it.isFile && it.length() > 0 } }
+        // The PDF is written page by page; wait for its end marker, not just the first bytes.
+        compose.waitUntil(30_000) { shared.walkTopDown().any { it.isFile && it.length() > 0 && it.readBytes().toString(Charsets.ISO_8859_1).trimEnd().endsWith("%%EOF") } }
         val pdf = shared.walkTopDown().single { it.isFile }
         assertEquals("Field notes_ week 1_2.pdf", pdf.name)
         val bytes = pdf.readBytes()

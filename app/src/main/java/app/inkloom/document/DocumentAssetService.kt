@@ -14,7 +14,6 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
 import app.inkloom.engine.v5.storage.DocumentCheckpointCodec
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.android.PixelTileCanvasRenderer
@@ -364,33 +363,38 @@ class DocumentAssetService(private val context: Context) {
         return cropBackground(rotateQuarterTurns(sourceBitmap, rotationQuarterTurns), crop, targetWidth)
     }
 
-    fun exportPdf(document: InkDocument, uri: Uri) {
-        context.contentResolver.openOutputStream(uri)?.use { exportPdf(document, it) } ?: error("Could not open export destination")
+    fun exportPdf(document: InkDocument, uri: Uri, options: PdfExportOptions = PdfExportOptions()) {
+        context.contentResolver.openOutputStream(uri)?.use { exportPdf(document, it, options) } ?: error("Could not open export destination")
     }
 
-    fun exportPdf(document: InkDocument, output: OutputStream) {
-        val pdf = PdfDocument()
-        try {
-            document.pages.map { ComicPageNumbers.stamped(document, it) }.forEachIndexed { index, page ->
-                val outputWidth = 1200
-                val outputHeight = (outputWidth * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
-                val pdfPage = pdf.startPage(PdfDocument.PageInfo.Builder(outputWidth, outputHeight, index + 1).create())
-                drawPage(pdfPage.canvas, page, outputWidth, outputHeight)
-                drawSearchableTextLayer(pdfPage.canvas, page, outputWidth, outputHeight)
-                pdf.finishPage(pdfPage)
+    /** Every page as a print raster at [PdfExportOptions.dpi], one page in memory at a time. */
+    fun exportPdf(document: InkDocument, output: OutputStream, options: PdfExportOptions = PdfExportOptions()) {
+        val pdf = PrintPdfWriter(output)
+        // Comic page numbers go on the exported copy only.
+        document.pages.map { ComicPageNumbers.stamped(document, it) }.forEachIndexed { index, page ->
+            val size = PrintResolution.of(PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page), page.dpi, options.dpi, page.pixelArt)
+            try {
+                app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
+                    withPageLinearRows(page, size.width, size.height, true) { row ->
+                        val converted = FloatArray(size.width * 4)
+                        pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page)) { y, pixels ->
+                            pipeline.convert(row(y), converted)
+                            for (x in pixels.indices) {
+                                fun b(i: Int) = (converted[x * 4 + i].coerceIn(0f, 1f) * 255 + .5f).toInt()
+                                pixels[x] = (b(3) shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
+                            }
+                        }
+                    }
+                }
+            } catch (failure: OutOfMemoryError) {
+                throw IllegalStateException("Not enough memory for page ${index + 1} at ${options.dpi} dpi; choose a lower resolution", failure)
             }
-            pdf.writeTo(output)
-        } finally {
-            pdf.close()
         }
+        pdf.finish()
     }
 
-    private fun drawSearchableTextLayer(canvas: Canvas, page: InkPage, width: Int, height: Int) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK
-            alpha = 1
-            typeface = Typeface.DEFAULT
-        }
+    /** The page's indexed text over its visible area, for the PDF's invisible text layer. */
+    private fun searchableText(page: InkPage): List<PrintPdfWriter.TextRun> {
         val validRecognized = page.recognizedTextBlocks.filter { block ->
             when (block.source) {
                 RecognizedTextSource.HANDWRITING -> page.handwritingIndexFingerprint == HandwritingIndex.fingerprint(page)
@@ -398,17 +402,10 @@ class DocumentAssetService(private val context: Context) {
             }
         }.map { it.text to it.bounds }
         val indexedPdf = page.pdfTextBlocks.flatMap { block -> block.bounds.map { block.text to it } }
-        (validRecognized + indexedPdf).forEach { (rawText, sourceBounds) ->
-            val bounds = PageCropTransform.project(sourceBounds, page.crop) ?: return@forEach
-            val text = rawText.replace('\u0000', ' ').replace(Regex("\\s+"), " ").trim()
-            if (text.isEmpty()) return@forEach
-            val left = bounds.left * width
-            val baseline = (bounds.bottom * height).coerceIn(1f, height.toFloat())
-            paint.textSize = ((bounds.bottom - bounds.top) * height).coerceIn(4f, 96f)
-            val availableWidth = ((bounds.right - bounds.left) * width).coerceAtLeast(4f)
-            val measuredWidth = paint.measureText(text)
-            if (measuredWidth > availableWidth) paint.textSize = (paint.textSize * availableWidth / measuredWidth).coerceAtLeast(2f)
-            canvas.drawText(text.take(MAX_PDF_TEXT_CHARACTERS_PER_PAGE), left, baseline, paint)
+        return (validRecognized + indexedPdf).mapNotNull { (rawText, sourceBounds) ->
+            val bounds = PageCropTransform.project(sourceBounds, page.crop) ?: return@mapNotNull null
+            val text = rawText.replace('\u0000', ' ').replace(Regex("\\s+"), " ").trim().take(MAX_PDF_TEXT_CHARACTERS_PER_PAGE)
+            if (text.isEmpty()) null else PrintPdfWriter.TextRun(text, bounds.left, bounds.top, bounds.right, bounds.bottom)
         }
     }
 
@@ -441,6 +438,14 @@ class DocumentAssetService(private val context: Context) {
     }
 
     fun exportPageRaster(page: InkPage, uri: Uri, options: PageRasterExportOptions) = RasterFormatService(context, this).export(page, uri, options)
+
+    /** Every page of [document] as flat images in one zip at [uri], named by page number. */
+    fun exportPages(document: InkDocument, uri: Uri, options: PageRasterExportOptions) {
+        context.contentResolver.openOutputStream(uri)?.use { output ->
+            PageBatchExport(context.cacheDir) { page, file, pageOptions -> exportPageRaster(page, Uri.fromFile(file), pageOptions) }
+                .write(document, output, options)
+        } ?: error("Could not open export destination")
+    }
     fun importArtwork(uri: Uri, name: String): InkDocument = RasterFormatService(context, this).import(uri, name)
 
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
@@ -458,6 +463,7 @@ class DocumentAssetService(private val context: Context) {
                             fun b(i:Int)=(converted[x*4+i].coerceIn(0f,1f)*255+.5f).toInt()
                             pixels[x]=(b(3) shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
                         }
+                        ExportColorConversion.applyTo(pixels,options.colorMode)
                     }
                 }
             } ?: error("Could not open image destination")

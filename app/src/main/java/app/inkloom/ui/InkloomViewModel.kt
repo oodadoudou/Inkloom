@@ -936,8 +936,11 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun currentDocument(): InkDocument? = mutableState.value.selectedDocumentId?.let(store::get)
     fun currentPage(): InkPage? = currentDocument()?.pages?.firstOrNull { it.id == mutableState.value.selectedPageId }
     /** Writes a notebook's PDF in the background, so long notebooks do not freeze the window. */
-    fun exportDocumentPdf(documentId: String, uri: Uri, onComplete: (Result<Unit>) -> Unit) =
-        exportInBackground(documentId, onComplete) { assets.exportPdf(it, uri) }
+    fun exportDocumentPdf(documentId: String, uri: Uri, options: app.inkloom.document.PdfExportOptions = app.inkloom.document.PdfExportOptions(), onComplete: (Result<Unit>) -> Unit) =
+        exportInBackground(documentId, onComplete) { assets.exportPdf(it, uri, options) }
+    /** Every page of a notebook as images in one zip, in the background. */
+    fun exportDocumentPages(documentId: String, uri: Uri, options: app.inkloom.document.PageRasterExportOptions, onComplete: (Result<Unit>) -> Unit) =
+        exportInBackground(documentId, onComplete) { assets.exportPages(it, uri, options) }
     fun exportDocumentBundle(documentId: String, uri: Uri, onComplete: (Result<Unit>) -> Unit) =
         exportInBackground(documentId, onComplete) { assets.exportBundle(it, uri) }
     fun writeDocumentPdf(documentId: String, file: java.io.File, onComplete: (Result<Unit>) -> Unit) =

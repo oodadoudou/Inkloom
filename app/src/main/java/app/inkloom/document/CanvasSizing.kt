@@ -59,4 +59,6 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     /** Off by default: draft layers are left out, as in Clip Studio Paint's export settings. */
     val includeDraftLayers: Boolean = false,
     /** Tile size for a Tiled map export, in pixels. */
-    val tileSize: Int = 16)
+    val tileSize: Int = 16,
+    /** Output colour of flat PNG, JPEG and TIFF; layered and CMYK formats stay in colour. */
+    val colorMode: ExportColorMode = ExportColorMode.COLOR)

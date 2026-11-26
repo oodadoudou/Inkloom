@@ -630,9 +630,20 @@ fun InkloomApp(initialIntent: Intent?) {
     val sheetExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.SHEET) }
     val sequenceExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }
     fun takeExportDocumentId(): String? = (pendingExportDocumentId ?: viewModel.currentDocument()?.id).also { pendingExportDocumentId = null }
+    // PDF resolution and page batch settings are chosen in a dialog before the file picker opens.
+    var printExportDialog by remember { mutableStateOf<Pair<InkDocument, NotebookOutput>?>(null) }
+    var pendingPdfExport by remember { mutableStateOf(app.inkloom.document.PdfExportOptions()) }
+    var pendingPagesExport by remember { mutableStateOf(PageRasterExportOptions()) }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val documentId = takeExportDocumentId()
-        if (uri != null && documentId != null) viewModel.exportDocumentPdf(documentId, uri) { exportFinished(it) }
+        if (uri != null && documentId != null) viewModel.exportDocumentPdf(documentId, uri, pendingPdfExport) { exportFinished(it) }
+    }
+    val pagesExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val documentId = takeExportDocumentId()
+        if (uri != null && documentId != null) {
+            Toast.makeText(context, settings.language.text("Exporting pages…", "正在导出页面…"), Toast.LENGTH_SHORT).show()
+            viewModel.exportDocumentPages(documentId, uri, pendingPagesExport) { exportFinished(it) }
+        }
     }
     var pendingRasterExport by remember { mutableStateOf(PageRasterExportOptions()) }
     val imageExportPicker = rememberLauncherForActivityResult(RasterExportContract()) { uri ->
@@ -658,7 +669,7 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     fun produceNotebookOutput(document: InkDocument, output: NotebookOutput) = when (output) {
         NotebookOutput.SHARE_PDF -> shareNotebookPdf(document)
-        NotebookOutput.EXPORT_PDF -> { pendingExportDocumentId = document.id; exportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pdf")) }
+        NotebookOutput.EXPORT_PDF, NotebookOutput.EXPORT_PAGES -> printExportDialog = document to output
         NotebookOutput.EXPORT_PACKAGE -> { pendingExportDocumentId = document.id; bundleExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "inkloom.zip")) }
         NotebookOutput.BOOK_PREVIEW -> bookPreview = document to null
     }
@@ -1059,6 +1070,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onSharePage = ::shareCurrentPage,
             onExportPage = { options -> pendingRasterExport = options; imageExportPicker.launch(RasterExportDestination("${viewModel.currentDocument()?.title ?: "Inkloom"}-page.${options.format.extension}", options.format.mime)) },
             onExportBundle = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PACKAGE) } },
+            onExportPages = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PAGES) } },
             onBookPreview = { viewModel.currentDocument()?.let { document -> bookPreview = document to document.pages.indexOfFirst { it.id == libraryState.selectedPageId }.takeIf { it >= 0 } } },
             assets = viewModel.assets,
             selectionRuntime = viewModel.selectionRuntime,
@@ -1091,6 +1103,15 @@ fun InkloomApp(initialIntent: Intent?) {
         confirmButton = { TextButton(onClick = { deletionFailed = false }) { Text(tr("OK", "确定")) } },
     )
     bookPreview?.let { (document, page) -> BookPreviewDialog(document, page, viewModel.assets, settings.language) { bookPreview = null } }
+    printExportDialog?.let { (document, output) ->
+        if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }) { options ->
+            printExportDialog = null; pendingPdfExport = options; pendingExportDocumentId = document.id
+            exportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pdf"))
+        } else PageBatchExportDialog(settings.language, { printExportDialog = null }) { options ->
+            printExportDialog = null; pendingPagesExport = options; pendingExportDocumentId = document.id
+            pagesExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pages.zip"))
+        }
+    }
     materialsLayerId?.let { layerId ->
         MaterialsDialog(materials, settings.language, materialsBusy, materialsMessage,
             onRegisterLayer = { name ->
@@ -1217,6 +1238,7 @@ private fun EditorScreen(
     onSharePage: (PageRasterExportOptions) -> Unit,
     onExportPage: (PageRasterExportOptions) -> Unit,
     onExportBundle: () -> Unit,
+    onExportPages: () -> Unit,
     onBookPreview: () -> Unit,
     assets: DocumentAssetService,
     selectionRuntime: DocumentSelectionRuntime,
@@ -2458,6 +2480,7 @@ private fun EditorScreen(
                         HorizontalDivider(color = OutlineSoft)
                         StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Export all pages", "导出全部页面")) }, onClick = { overlays.workspaceMenu = false; onExportPages() })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
                 }

@@ -4,7 +4,7 @@ import java.io.*
 import kotlin.math.abs
 
 /** PSD v1, 8-bit RGB raster layers/groups, standard blend keys, clipping and user masks.
- * Raw and PackBits channels are accepted. Smart objects, text, effects and adjustments are rejected.
+ * Raw, PackBits and ZIP channels are read; channels are written PackBits-compressed. Smart objects, text, effects and adjustments are rejected.
  */
 object PsdRasterCodec {
     data class Layer(val name: String, val top: Int = 0, val left: Int = 0, val width: Int = 0, val height: Int = 0,
@@ -16,61 +16,25 @@ object PsdRasterCodec {
     private data class Channel(val id: Int, val length: Long)
     private data class Record(val layer: Layer, val channels: List<Channel>)
     private val allowed = setOf("luni", "lsct", "lsdk", "lyid", "clbl", "infx", "knko", "lspf", "lclr", "fxrp", "shmd", "lnsr", "lyvr", "tsly")
-    private fun DataOutputStream.code(value: String) { require(value.length == 4); write(value.toByteArray(Charsets.US_ASCII)) }
     private fun RandomAccessFile.code() = ByteArray(4).also(::readFully).toString(Charsets.US_ASCII)
-    private fun bytes(block: (DataOutputStream) -> Unit) = ByteArrayOutputStream().also { out -> DataOutputStream(out).use(block) }.toByteArray()
 
+    /** Writes [layers] from their pixel arrays, PackBits-compressed; [row] fills the merged image. */
     fun write(output: OutputStream, width: Int, height: Int, layers: List<Layer>, row: (Int, IntArray) -> Unit) {
         require(width in 1..8192 && height in 1..8192 && layers.size in 1..512)
-        val records = layers.map { layer ->
-            require(layer.width >= 0 && layer.height >= 0 && layer.width.toLong()*layer.height <= 67_108_864L)
-            require(layer.pixels.size == layer.width*layer.height)
-            val channels = (if (layer.section == 0) listOf(-1, 0, 1, 2) else emptyList()) + if(layer.mask != null) listOf(-2) else emptyList()
-            bytes { record ->
-                record.writeInt(layer.top); record.writeInt(layer.left); record.writeInt(layer.top+layer.height); record.writeInt(layer.left+layer.width)
-                record.writeShort(channels.size)
-                channels.forEach { id -> record.writeShort(id); record.writeInt(2 + if(id == -2) layer.maskWidth*layer.maskHeight else layer.width*layer.height) }
-                record.code("8BIM"); record.code(layer.blend); record.writeByte(layer.opacity); record.writeByte(if(layer.clipped) 1 else 0)
-                record.writeByte(if(layer.visible) 0 else 2); record.writeByte(0)
-                val extra = bytes { e ->
-                    if(layer.mask == null) e.writeInt(0) else { require(layer.mask.size == layer.maskWidth*layer.maskHeight); e.writeInt(20)
-                        e.writeInt(layer.maskTop); e.writeInt(layer.maskLeft); e.writeInt(layer.maskTop+layer.maskHeight); e.writeInt(layer.maskLeft+layer.maskWidth)
-                        e.writeByte(layer.maskDefault); e.writeByte(if(layer.maskEnabled) 0 else 2); e.writeShort(0)
-                    }
-                    e.writeInt(0) // blending ranges
-                    val name = layer.name.toByteArray(Charsets.ISO_8859_1).take(255).toByteArray()
-                    e.writeByte(name.size); e.write(name); repeat((4-(name.size+1)%4)%4) { e.writeByte(0) }
-                    fun block(key: String, payload: ByteArray) { e.code("8BIM"); e.code(key); e.writeInt(payload.size); e.write(payload); if(payload.size%2 != 0) e.writeByte(0) }
-                    block("luni", bytes { u -> u.writeInt(layer.name.length); layer.name.forEach { u.writeChar(it.code) } })
-                    if(layer.section != 0) block("lsct", bytes { it.writeInt(layer.section) })
+        PsdStreamWriter(width, height).use { psd ->
+            layers.forEach { layer ->
+                require(layer.width >= 0 && layer.height >= 0 && layer.width.toLong()*layer.height <= 67_108_864L)
+                require(layer.pixels.size == layer.width*layer.height)
+                val pixels: ((Int, IntArray) -> Unit)? = if(layer.section == 0) { y, line -> layer.pixels.copyInto(line, 0, y*layer.width, (y+1)*layer.width) } else null
+                val mask: ((Int, ByteArray) -> Unit)? = layer.mask?.let { alpha ->
+                    require(alpha.size == layer.maskWidth*layer.maskHeight)
+                    val rows: (Int, ByteArray) -> Unit = { y, line -> alpha.copyInto(line, 0, y*layer.maskWidth, (y+1)*layer.maskWidth) }
+                    rows
                 }
-                record.writeInt(extra.size); record.write(extra)
+                psd.add(layer, pixels, mask)
             }
+            psd.finish(output, row)
         }
-        val channelLength = layers.sumOf { layer -> (if(layer.section != 0) 0L else 4L*(2L+layer.width.toLong()*layer.height)) + (layer.mask?.let { 2L+it.size } ?: 0L) }
-        val infoLength = 2L + records.sumOf { it.size.toLong() } + channelLength
-        require(infoLength + 8 <= Int.MAX_VALUE) { "PSD layer data exceeds supported size" }
-        val out = DataOutputStream(output)
-        out.code("8BPS"); out.writeShort(1); out.write(ByteArray(6)); out.writeShort(4); out.writeInt(height); out.writeInt(width); out.writeShort(8); out.writeShort(3)
-        out.writeInt(0); out.writeInt(0)
-        out.writeInt((4+infoLength+infoLength%2+4).toInt()); out.writeInt((infoLength+infoLength%2).toInt())
-        out.writeShort(-layers.size) // negative count declares merged alpha channel
-        records.forEach(out::write)
-        val line = ByteArray(maxOf(width, layers.maxOf { it.width }))
-        layers.forEach { layer -> if(layer.section == 0) {
-            for(channel in listOf(3, 0, 1, 2)) { out.writeShort(0)
-                for(y in 0 until layer.height) { for(x in 0 until layer.width) {
-                    val p = layer.pixels[y*layer.width+x]; line[x] = (p ushr when(channel) { 0 -> 16; 1 -> 8; 2 -> 0; else -> 24 }).toByte()
-                }; out.write(line, 0, layer.width) }
-            }
-        }; layer.mask?.let { out.writeShort(0); out.write(it) } }
-        if(infoLength%2 != 0L) out.writeByte(0); out.writeInt(0)
-        out.writeShort(0); val pixels = IntArray(width)
-        for(channel in listOf(0, 1, 2, 3)) for(y in 0 until height) {
-            row(y, pixels); for(x in 0 until width) line[x] = (pixels[x] ushr when(channel) { 0 -> 16; 1 -> 8; 2 -> 0; else -> 24 }).toByte()
-            out.write(line, 0, width)
-        }
-        out.flush()
     }
 
     fun read(file: File): Image = RandomAccessFile(file, "r").use { input ->
