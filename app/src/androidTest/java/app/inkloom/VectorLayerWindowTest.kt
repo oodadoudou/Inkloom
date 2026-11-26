@@ -123,6 +123,79 @@ class VectorLayerWindowTest {
         assertReplayMatches(view)
     }
 
+    @Test fun correctLineConnectsTwoLinesAsOneUndoableEdit() {
+        compose.onNodeWithText("New Note").performClick()
+        compose.onNodeWithText("Create").performClick()
+        val view = canvas()
+        val layer = addVectorLayer(view)
+        val bounds = pageScreenBounds(view)
+        fun at(x: Float, y: Float) = Offset(bounds.left + bounds.width() * x, bounds.top + bounds.height() * y)
+        stroke(at(.08f, .4f), at(.28f, .4f))
+        stroke(at(.32f, .4f), at(.52f, .4f))
+        awaitLines(layer.id, 2)
+
+        compose.onNodeWithContentDescription("Actions").performClick()
+        compose.onNodeWithContentDescription("Actions Views").performClick()
+        compose.onNodeWithText("Views…").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Show Sub tools view").performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Correct line").performClick()
+        compose.onAllNodesWithText("Connect").onFirst().performClick()
+        compose.waitUntil(5_000) { app.inkloom.settings.AppSettingsStore(compose.activity).load().correctLineMode == app.inkloom.document.CorrectLineMode.CONNECT }
+        // The Sub tools window floats over the page; close it so the gesture reaches the lines.
+        compose.onAllNodesWithContentDescription("Close sub tools panel").fetchSemanticsNodes().takeIf { it.isNotEmpty() }?.let {
+            compose.onAllNodesWithContentDescription("Close sub tools panel").onFirst().performClick()
+        }
+        compose.waitForIdle(); SystemClock.sleep(300)
+
+        stroke(at(.27f, .4f), at(.33f, .4f))
+        awaitLines(layer.id, 1)
+        val joined = lines(layer.id).single()
+        assertEquals(.08f, (0 until joined.pointCount).minOf { joined.x(it) }, .01f)
+        assertEquals(.52f, (0 until joined.pointCount).maxOf { joined.x(it) }, .01f)
+        assertReplayMatches(view)
+        compose.onAllNodesWithContentDescription("Undo").onFirst().performClick()
+        awaitLines(layer.id, 2)
+        assertReplayMatches(view)
+    }
+
+    @Test fun vectorEraserErasesUpToTheIntersection() {
+        compose.onNodeWithText("New Note").performClick()
+        compose.onNodeWithText("Create").performClick()
+        val view = canvas()
+        val layer = addVectorLayer(view)
+        val bounds = pageScreenBounds(view)
+        fun at(x: Float, y: Float) = Offset(bounds.left + bounds.width() * x, bounds.top + bounds.height() * y)
+        stroke(at(.08f, .5f), at(.48f, .5f))
+        stroke(at(.28f, .3f), at(.28f, .7f))
+        awaitLines(layer.id, 2)
+
+        openVectorLines(layer.name)
+        compose.onNodeWithText("Up to intersection").performClick()
+        compose.onNodeWithText("Done").performClick()
+        val preferences = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
+        compose.waitUntil(5_000) { preferences.getBoolean("vectorEraseUpToIntersection", false) }
+        compose.waitForIdle(); SystemClock.sleep(300)
+
+        stroke(at(.14f, .45f), at(.14f, .55f), eraser = true)
+        compose.waitUntil(10_000) { lines(layer.id).any { line -> (0 until line.pointCount).all { line.x(it) > .26f } && line.y(0) in .45f..0.55f } }
+        assertEquals(2, lines(layer.id).size)
+        val across = lines(layer.id).first { it.y(0) in .45f..0.55f && it.y(it.pointCount - 1) in .45f..0.55f }
+        assertEquals("cut back to the crossing", .28f, (0 until across.pointCount).minOf { across.x(it) }, .01f)
+        assertReplayMatches(view)
+    }
+
+    private fun addVectorLayer(view: InkCanvasView): app.inkloom.document.InkLayer {
+        compose.onNodeWithContentDescription("Layers").performClick()
+        compose.onNodeWithContentDescription("Add vector, fill, gradient or tone layer").performClick()
+        compose.onNodeWithText("Vector layer").performClick()
+        compose.waitUntil(10_000) { model().currentPage()?.layers?.any { it.vector != null } == true }
+        val layer = model().currentPage()!!.layers.first { it.vector != null }
+        compose.waitUntil(5_000) { view.activeLayerId == layer.id }
+        compose.waitForIdle(); SystemClock.sleep(300)
+        return layer
+    }
+
     private fun lines(layerId: String) = model().currentPage()?.layers?.first { it.id == layerId }?.vector?.strokes.orEmpty()
 
     private fun awaitLines(layerId: String, count: Int) {
