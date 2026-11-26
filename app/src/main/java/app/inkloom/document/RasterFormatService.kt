@@ -41,6 +41,7 @@ internal class RasterFormatService(private val context: Context, private val ass
             else -> DraftLayerOutput.withoutDrafts(source)
         }
         if(options.format == RasterFileFormat.PNG) { assets.exportPagePng(page, uri, options); return }
+        if(options.format == RasterFileFormat.ASEPRITE) { exportAseprite(page, uri); return }
         val width = options.width ?: PagePngExportSize.from(page).width
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
@@ -162,6 +163,34 @@ internal class RasterFormatService(private val context: Context, private val ass
         return InkPage(width = w.toFloat(), height = h.toFloat(), dpi = 72f, pixelArt = true,
             background = PageBackground.Paper(colorArgb = 0xFFFFFFFF),
             layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
+    }
+
+    /**
+     * A pixel-art page as an Aseprite file at its own size: an animation folder's frames with their
+     * times on one layer, or each visible layer as an Aseprite layer.
+     */
+    private fun exportAseprite(page: InkPage, uri: Uri) {
+        require(page.pixelArt) { "Aseprite export is for pixel art" }
+        val size = PagePngExportSize.from(page); val w = size.width; val h = size.height
+        fun straight(snapshot: PixelTileSurfaceSnapshot): IntArray = snapshot.copyPremultipliedPixels(PixelRect(0, 0, w, h)).let { pixels ->
+            IntArray(pixels.size) { i -> val p = pixels[i]; val a = p ushr 24
+                if (a == 0) 0 else if (a == 255) p else (a shl 24) or (((p ushr 16 and 255) * 255 / a).coerceAtMost(255) shl 16) or
+                    (((p ushr 8 and 255) * 255 / a).coerceAtMost(255) shl 8) or ((p and 255) * 255 / a).coerceAtMost(255) }
+        }
+        val folder = page.layers.firstOrNull { it.animation != null && it.animation.cels.isNotEmpty() }
+        val (names, frames) = if (folder != null) {
+            listOf(folder.name.ifBlank { "Frames" }) to AnimationExport.frames(page, folder.id).map { frame ->
+                // Each frame is its cel alone, on a transparent canvas.
+                val cel = frame.page.layers.first { it.id == frame.celId }
+                app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(straight(raw(frame.page, cel, w, h))))
+            }
+        } else {
+            val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
+            require(layers.isNotEmpty()) { "Nothing to export" }
+            layers.map { it.name } to listOf(app.inkloom.pixel.AsepriteWriter.Frame(100, layers.map { straight(raw(page, it, w, h)) }))
+        }
+        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames) }
+            ?: error("Could not open export destination")
     }
 
     private fun isPixelProject(file: File): Boolean = runCatching { ZipFile(file).use(app.inkloom.pixel.PixelProjectZip::isProject) }.getOrDefault(false)

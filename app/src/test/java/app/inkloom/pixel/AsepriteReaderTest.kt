@@ -81,4 +81,21 @@ class AsepriteReaderTest {
         val bytes = file(2, 1, listOf(100 to listOf(layer("Ink", 0, 0), cel(0, 0, 0, 2, 1, intArrayOf(red, red)))))
         assertThrows(Exception::class.java) { AsepriteReader.read(bytes.copyOf(bytes.size - 5)) }
     }
+
+    @Test fun writtenFilesReadBackWithTheirLayersFramesAndTimes() {
+        val a = IntArray(12).also { it[5] = red }
+        val b = IntArray(12).also { it[0] = blue; it[11] = blue }
+        val out = ByteArrayOutputStream()
+        AsepriteWriter.write(out, 4, 3, listOf("Line", "Fill"), listOf(
+            AsepriteWriter.Frame(120, listOf(a, b)),
+            AsepriteWriter.Frame(240, listOf(b, null)),
+        ))
+        val read = AsepriteReader.read(out.toByteArray())
+        assertEquals(listOf("Line", "Fill"), read.layers.map { it.name })
+        assertEquals(listOf(120, 240), read.frames.map { it.durationMs })
+        assertArrayEquals(a, read.frames[0].cels.getValue(0))
+        assertArrayEquals(b, read.frames[0].cels.getValue(1))
+        assertArrayEquals(b, read.frames[1].cels.getValue(0))
+        assertFalse("an empty cel is left out", 1 in read.frames[1].cels)
+    }
 }

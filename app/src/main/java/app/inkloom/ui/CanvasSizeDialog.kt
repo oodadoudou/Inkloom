@@ -137,7 +137,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
             }
             Box {
                 TextButton({ formatMenu = true }) { Text(format.label) }
-                DropdownMenu(formatMenu, { formatMenu = false }) { RasterFileFormat.entries.forEach { next ->
+                DropdownMenu(formatMenu, { formatMenu = false }) { RasterFileFormat.entries.filter { page.pixelArt || it != RasterFileFormat.ASEPRITE }.forEach { next ->
                     StudioMenuItem(text = { Text(next.label) }, onClick = { format = next; formatMenu = false })
                 } }
             }

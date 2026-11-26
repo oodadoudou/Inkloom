@@ -95,4 +95,23 @@ class AsepriteImportTest {
         assertTrue("the group sits just above its layer", page.layers.indexOf(group) == page.layers.indexOf(ink) + 1)
         assertEquals(red, assets.loadRasterTileSurface(requireNotNull(ink.rasterTileSurface)).pixelAt(0, 0))
     }
+
+    @Test fun aPixelFileExportsAndReopensAsAseprite() {
+        val bytes = file(8, 8, listOf(
+            100 to listOf(layer("Ink", 0, 0), cel(0, 0, 0, 1, 1, intArrayOf(red))),
+            200 to listOf(cel(0, 1, 1, 1, 1, intArrayOf(blue))),
+        ))
+        val page = import(bytes, "walk.aseprite").pages.single()
+        val out = File(context.cacheDir, "walk-out.aseprite")
+        try {
+            app.inkloom.document.RasterFormatService(context, assets).export(page, Uri.fromFile(out),
+                app.inkloom.document.PageRasterExportOptions(format = app.inkloom.document.RasterFileFormat.ASEPRITE))
+            val read = app.inkloom.pixel.AsepriteReader.read(out.readBytes())
+            assertEquals(8, read.width)
+            assertEquals(listOf(100, 200), read.frames.map { it.durationMs })
+            assertEquals(red, read.frames[0].cels.values.single()[0])
+            assertEquals(blue, read.frames[1].cels.values.single()[9])
+            assertEquals("transparent around the art", 0, read.frames[1].cels.values.single()[0] ushr 24)
+        } finally { out.delete() }
+    }
 }
