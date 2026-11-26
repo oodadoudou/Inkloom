@@ -57,6 +57,16 @@ class RasterSelectionTransformV5Test {
         })
     }
 
+    @Test fun nearestInterpolationMovesPixelArtAsWholePixels() {
+        val surface = selectedSquareSurface()
+        val session = RasterSelectionTransformSession(surface, squareSelection().snapshot())
+        session.update(SelectionAffineTransform(centerX = 12.3f, centerY = 11.6f, scaleX = 1.5f, scaleY = 1.5f, rotationDegrees = 0f),
+            app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST)
+        session.commit()
+        val alphas = surface.snapshot().let { pixels -> (0 until 64).flatMap { y -> (0 until 64).map { x -> pixels.pixelAt(x, y) ushr 24 } } }.toSet()
+        assertTrue("Only empty or opaque pixels: $alphas", alphas.all { it == 0 || it == 255 })
+    }
+
     @Test fun negativeScaleFlipsSelectedPixelsAndMaskWithoutChangingBounds() {
         val surface = selectedSquareSurface().also { pixels ->
             pixels.beginWrite("asymmetric colors").run {

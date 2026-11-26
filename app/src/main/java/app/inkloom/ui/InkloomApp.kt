@@ -3604,8 +3604,8 @@ private fun EditorScreen(
                     onColorRange = { tolerance, includeAlpha -> canvasView?.selectColorRange(brushColor, tolerance, includeAlpha) == true },
                     onSaveLoad = { savedSelectionsOpen = true },
                     featherPixels = selectionFeather,
-                    interpolation = settings.selectionInterpolation,
-                    onInterpolation = { onSettingsChange(settings.copy(selectionInterpolation = it)) },
+                    interpolation = if (selectedPage.pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else settings.selectionInterpolation,
+                    onInterpolation = { if (!selectedPage.pixelArt) onSettingsChange(settings.copy(selectionInterpolation = it)) },
                     onDone = { finishSelectionTool(deselect = false) },
                     onDeselect = { finishSelectionTool(deselect = true) },
                     onInvert = { selectedElementId = null; canvasView?.invertSelection() },
@@ -3642,8 +3642,8 @@ private fun EditorScreen(
                 )
                 selectionTransformState?.let { state ->
                     SelectionTransformToolbar(state, settings.language,
-                        interpolation = settings.selectionInterpolation,
-                        onInterpolation = { onSettingsChange(settings.copy(selectionInterpolation = it)) },
+                        interpolation = if (selectedPage.pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else settings.selectionInterpolation,
+                        onInterpolation = { if (!selectedPage.pixelArt) onSettingsChange(settings.copy(selectionInterpolation = it)) },
                         onMode = { canvasView?.setSelectionTransformMode(it) },
                         onDimensions = { x, y, w, h, a -> canvasView?.setSelectionTransformGeometry(x, y, w, h, a) },
                         onResetPivot = { canvasView?.resetSelectionTransformPivot() },

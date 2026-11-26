@@ -479,6 +479,8 @@ class InkCanvasView(context: Context) : View(context) {
         removeCallbacks(liquifyHoldFrame)
     }
     private fun liquifyGestureActive(): Boolean = rasterTileLiquifySession != null
+    /** Pixel art moves, scales and turns as whole pixels whatever the chosen interpolation. */
+    private val transformInterpolation get() = if (pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else selectionInterpolation
     var selectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR
         set(value) {
             if (field == value) return
@@ -5896,7 +5898,7 @@ class InkCanvasView(context: Context) : View(context) {
                 translateX = transform.translateX + offset.first,
                 translateY = transform.translateY + offset.second,
             ) ?: transform
-            val result = session.update(adjusted, selectionInterpolation)
+            val result = session.update(adjusted, transformInterpolation)
             if (layerId == activeLayerId) activeResult = result
         }
         val originalSelection = rasterSelectionTransformOriginalMask ?: return
@@ -5907,14 +5909,14 @@ class InkCanvasView(context: Context) : View(context) {
                 translateY = transform.translateY + offset.second,
             ) ?: transform
             val result = app.inkloom.engine.v5.tools.LayerMaskSelectionTransform.apply(
-                original, originalSelection, adjusted, transformWidth, transformHeight, selectionInterpolation)
+                original, originalSelection, adjusted, transformWidth, transformHeight, transformInterpolation)
             layerMaskTransformPreviews[layerId] = result.mask
             layerMaskSurfaces = layerMaskSurfaces + (layerId to result.mask)
             if (layerId == activeLayerId || activeResult == null) rasterSelectionTransformPreviewMask = result.selection
         }
         val transformedSelection = activeResult?.selection ?: rasterSelectionTransformPreviewMask
             ?: app.inkloom.engine.v5.tools.LayerMaskSelectionTransform.transformSelection(
-                originalSelection, transform, transformWidth, transformHeight, selectionInterpolation)
+                originalSelection, transform, transformWidth, transformHeight, transformInterpolation)
         rasterSelectionTransformPreviewMask = transformedSelection
         if (documentSelectionState != null) {
             documentSelectionState?.replaceFrom(transformedSelection)
