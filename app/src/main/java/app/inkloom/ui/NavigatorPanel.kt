@@ -84,7 +84,9 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
     LaunchedEffect(target.page) {
         // Pages change with every committed stroke; wait for a pause before re-rendering.
         if (thumbnail != null) delay(400)
-        thumbnail = withContext(Dispatchers.IO) { runCatching { assets.renderPageBitmap(target.page, 360) }.getOrNull() } ?: thumbnail
+        // Pixel art renders at its own size and is shown without smoothing.
+        val width = if (target.page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(target.page).toInt().coerceIn(1, 1024) else 360
+        thumbnail = withContext(Dispatchers.IO) { runCatching { assets.renderPageBitmap(target.page, width) }.getOrNull() } ?: thumbnail
     }
     val current by rememberUpdatedState(target)
     val moveViewport by rememberUpdatedState(onViewport)
@@ -109,7 +111,8 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
                 val (scale, offset) = navigatorFit(size.width, size.height, target.viewWidth, target.viewHeight)
                 val width = (target.viewWidth * scale).toInt(); val height = (target.viewHeight * scale).toInt()
                 thumbnail?.takeUnless { it.isRecycled }?.let {
-                    drawImage(it.asImageBitmap(), dstOffset = IntOffset(offset.x.toInt(), offset.y.toInt()), dstSize = IntSize(width, height))
+                    drawImage(it.asImageBitmap(), dstOffset = IntOffset(offset.x.toInt(), offset.y.toInt()), dstSize = IntSize(width, height),
+                        filterQuality = if (target.page.pixelArt) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low)
                 } ?: drawRect(Color.White, offset, androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat()))
                 val outline = ViewportTransform.visibleOutline(target.viewport, target.windowWidth, target.windowHeight, target.viewWidth, target.viewHeight)
                 val path = Path().apply {
@@ -118,6 +121,18 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
                     close()
                 }
                 drawPath(path, frame, style = Stroke(2.dp.toPx()))
+            }
+        }
+        // Pixel art at real pixel sizes, 1× and 2× screen pixels, as it will look in a game.
+        if (target.page.pixelArt) thumbnail?.takeUnless { it.isRecycled }?.let { art ->
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            val tall = minOf(art.height * 2, 256)
+            Canvas(Modifier.fillMaxWidth().height((tall / density).dp).clipToBounds()
+                .semantics { contentDescription = tr("Actual size preview", "实际像素预览") }) {
+                drawImage(art.asImageBitmap(), dstOffset = IntOffset(0, 0), dstSize = IntSize(art.width, art.height),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                drawImage(art.asImageBitmap(), dstOffset = IntOffset(art.width + 12, 0), dstSize = IntSize(art.width * 2, art.height * 2),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
             }
         }
         NavigatorZoomRow(target, language) { scale ->
