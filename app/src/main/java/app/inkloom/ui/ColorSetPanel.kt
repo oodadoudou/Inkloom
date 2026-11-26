@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -153,7 +151,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             Box(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth().clickable { chooser = true }.semantics { contentDescription = tr("Choose color set", "选择色板") }, verticalAlignment = Alignment.CenterVertically) {
                     Text(set?.name ?: tr("Color sets", "色板"), Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 12.sp, color = Ink, maxLines = 1)
-                    Icon(Icons.Outlined.UnfoldMore, null, Modifier.size(16.dp), tint = MutedInk)
+                    Icon(InkloomIcons.UnfoldMore, null, Modifier.size(16.dp), tint = MutedInk)
                 }
                 ColorPaletteDropdownMenu(chooser, { chooser = false }) {
                     LaunchedEffect(set?.id) {
@@ -164,13 +162,13 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                         val isActive = set?.id == candidate.id
                         StudioMenuItem(text = { Text(candidate.name) },
                             modifier = (if (isActive) Modifier.bringIntoViewRequester(activeSetRequester) else Modifier).semantics { selected = isActive },
-                            trailingIcon = { if (isActive) Icon(Icons.Outlined.Check, null) },
+                            trailingIcon = { if (isActive) Icon(InkloomIcons.Check, null) },
                             onClick = { edit { it.selectSet(candidate.id) }; chooser = false })
                     }
                 }
             }
             Box {
-                SetAction(Icons.Outlined.MoreHoriz, tr("Color set menu", "色板菜单")) { menu = true }
+                SetAction(InkloomIcons.More, tr("Color set menu", "色板菜单")) { menu = true }
                 ColorPaletteDropdownMenu(menu, { menu = false }) {
                     StudioMenuItem(text = { Text(tr("New color set", "新建色板")) }, onClick = { startName("new", "") })
                     StudioMenuItem(
@@ -241,7 +239,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                     }
                     .clickable { if (set != null) edit { it.selectSwatch(set.id, tile.id) }; onPick(tile.color) }) {
                     // A black-and-white badge stays legible on both very light and very dark colors.
-                    if (set?.selectedSwatchId == tile.id) Icon(Icons.Outlined.Check, null,
+                    if (set?.selectedSwatchId == tile.id) Icon(InkloomIcons.Check, null,
                         Modifier.align(Alignment.BottomEnd).size(14.dp).background(Color.Black).padding(1.dp), tint = Color.White)
                 }
             }
@@ -252,17 +250,17 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                 .semantics { contentDescription = tr("Edit current color", "编辑当前颜色") }
                 .combinedClickable(onClick = { onOpenQuickPicker(color) }, onLongClick = { onOpenQuickPicker(color) }))
             Text(set?.selectedSwatch?.name.orEmpty(), Modifier.weight(1f), maxLines = 1, color = MutedInk, fontSize = 11.sp)
-            SetAction(Icons.Outlined.Add, tr("Save current color", "保存当前颜色")) {
+            SetAction(InkloomIcons.Plus, tr("Save current color", "保存当前颜色")) {
                 edit { current ->
                     val ready = if (current.activeSet == null) current.createSet(tr("Saved colors", "已存颜色")) else current
                     ready.insertSwatch(requireNotNull(ready.activeSetId), color)
                 }
             }
-            SetAction(Icons.Outlined.Edit, tr("Rename selected color", "重命名所选颜色"), set?.selectedSwatch != null) {
+            SetAction(InkloomIcons.Pen, tr("Rename selected color", "重命名所选颜色"), set?.selectedSwatch != null) {
                 set?.selectedSwatch?.let { startName("tile", it.name) }
             }
-            SetAction(Icons.Outlined.SwapHoriz, tr("Replace selected color", "替换所选颜色"), set?.selectedSwatch != null) { if (set?.selectedSwatchId != null) edit { it.replaceSwatch(set.id, set.selectedSwatchId, color) } }
-            SetAction(Icons.Outlined.DeleteOutline, tr("Delete selected color", "删除所选颜色"), set?.selectedSwatch != null) { if (set?.selectedSwatchId != null) edit { it.removeSwatch(set.id, set.selectedSwatchId) } }
+            SetAction(InkloomIcons.Swap, tr("Replace selected color", "替换所选颜色"), set?.selectedSwatch != null) { if (set?.selectedSwatchId != null) edit { it.replaceSwatch(set.id, set.selectedSwatchId, color) } }
+            SetAction(InkloomIcons.Trash, tr("Delete selected color", "删除所选颜色"), set?.selectedSwatch != null) { if (set?.selectedSwatchId != null) edit { it.removeSwatch(set.id, set.selectedSwatchId) } }
         }
         if (importBusy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Ink, trackColor = OutlineSoft)
         error?.let { Text(it, color = Ink, fontSize = 11.sp) }

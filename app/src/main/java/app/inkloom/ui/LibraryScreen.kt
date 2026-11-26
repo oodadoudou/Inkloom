@@ -22,9 +22,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -192,7 +189,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (compact) 16.dp else 32.dp, vertical = 22.dp)) {
             if (compact) {
-                TextButton({compactFoldersOpen=true},modifier=Modifier.semantics{contentDescription="Manage folders"}){Icon(Icons.Outlined.FolderOpen,null);Spacer(Modifier.width(6.dp));Text(tr("Folders","文件夹"))}
+                TextButton({compactFoldersOpen=true},modifier=Modifier.semantics{contentDescription="Manage folders"}){Icon(InkloomIcons.Folder,null);Spacer(Modifier.width(6.dp));Text(tr("Folders","文件夹"))}
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { StudioFilterChip(selected = filter == LibraryFilter.ALL, onClick = { filter = LibraryFilter.ALL }, label = { Text(tr("Library", "资料库")) }) }
                     item { StudioFilterChip(selected = filter == LibraryFilter.RECENT, onClick = { filter = LibraryFilter.RECENT }, label = { Text(tr("Recents", "最近使用")) }) }
@@ -207,19 +204,19 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             val libraryActions: @Composable RowScope.() -> Unit = {
                 // Wide windows keep Settings in the sidebar; only compact windows, whose sidebar is
                 // folded away, need it here.
-                if (compact) IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr("Settings", "设置")) }
+                if (compact) IconButton(onClick = onSettings) { Icon(InkloomIcons.Actions, tr("Settings", "设置")) }
                 TextButton(onClick = { managingNotes = !managingNotes; selectedNoteIds = emptySet() }) {
                     Text(if (managingNotes) tr("Done", "完成") else tr("Select", "选择"))
                 }
                 if(compact) {
-                    IconButton(onClick=onImport){Icon(Icons.Outlined.FileDownload,tr("Import","导入"))}
-                    IconButton(onClick={newNoteCreateFailed=false;newNoteOpen=true}){Icon(Icons.Default.Add,tr("New Note","新建笔记"))}
+                    IconButton(onClick=onImport){Icon(InkloomIcons.Download,tr("Import","导入"))}
+                    IconButton(onClick={newNoteCreateFailed=false;newNoteOpen=true}){Icon(InkloomIcons.Plus,tr("New Note","新建笔记"))}
                 } else {
                     Spacer(Modifier.width(4.dp))
-                    OutlinedButton(onClick = onImport, shape = RoundedCornerShape(50)) { Icon(Icons.Outlined.FileDownload, null); Spacer(Modifier.width(8.dp)); Text(tr("Import", "导入")) }
+                    OutlinedButton(onClick = onImport, shape = RoundedCornerShape(8.dp)) { Icon(InkloomIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(tr("Import", "导入")) }
                     Spacer(Modifier.width(10.dp))
-                    Button(onClick = { newNoteCreateFailed = false; newNoteOpen = true }, shape = RoundedCornerShape(50)) {
-                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text(tr("New Note", "新建笔记"))
+                    Button(onClick = { newNoteCreateFailed = false; newNoteOpen = true }, shape = RoundedCornerShape(8.dp)) {
+                        Icon(InkloomIcons.Plus, null); Spacer(Modifier.width(8.dp)); Text(tr("New Note", "新建笔记"))
                     }
                 }
             }
@@ -241,12 +238,12 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             }
             Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StudioOutlinedTextField(value = search, onValueChange = { search = it }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(tr("Search notes", "搜索笔记")) }, singleLine = true, modifier = Modifier.weight(1f))
+                StudioOutlinedTextField(value = search, onValueChange = { search = it }, leadingIcon = { Icon(InkloomIcons.Search, null) }, placeholder = { Text(tr("Search notes", "搜索笔记")) }, singleLine = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
                 listOf(
-                    Triple(LibraryLayout.GRID, Icons.Outlined.GridView, tr("Grid layout", "网格布局")),
-                    Triple(LibraryLayout.LIST, Icons.Outlined.ViewList, tr("List layout", "列表布局")),
-                    Triple(LibraryLayout.COMPACT_GRID, Icons.Outlined.Apps, tr("Compact grid", "紧凑网格")),
+                    Triple(LibraryLayout.GRID, InkloomIcons.Grid, tr("Grid layout", "网格布局")),
+                    Triple(LibraryLayout.LIST, InkloomIcons.Subtools, tr("List layout", "列表布局")),
+                    Triple(LibraryLayout.COMPACT_GRID, InkloomIcons.GridDense, tr("Compact grid", "紧凑网格")),
                 ).forEach { (candidate, icon, description) ->
                     IconButton(
                         onClick = { onLayout(candidate) },
@@ -264,7 +261,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     Text(tr("Folders in Trash","废纸篓中的文件夹"),style=MaterialTheme.typography.titleSmall)
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max=180.dp)){
                         items(trashedRoots,key={it.id}){f->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            Icon(Icons.Outlined.Folder,null);Text(f.name,Modifier.weight(1f).padding(horizontal=8.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Icon(InkloomIcons.Folder,null);Text(f.name,Modifier.weight(1f).padding(horizontal=8.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             TextButton({if(!onRestoreFolder(f.id))Toast.makeText(folderContext,libraryLanguage.text("Could not restore folder","无法恢复文件夹"),Toast.LENGTH_LONG).show()},modifier=Modifier.semantics{contentDescription="Restore folder ${f.name}"}){Text(tr("Restore","恢复"))}
                         }}
                     }
@@ -314,7 +311,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
         }
     }
     if(compactFoldersOpen) androidx.compose.ui.window.Dialog(onDismissRequest={compactFoldersOpen=false}) {
-        Surface(Modifier.widthIn(min=280.dp,max=420.dp).fillMaxHeight(.9f),shape=RoundedCornerShape(16.dp)) {
+        Surface(Modifier.widthIn(min=280.dp,max=420.dp).fillMaxHeight(.9f),shape=RoundedCornerShape(12.dp)) {
             Column {
                 TextButton({compactFoldersOpen=false},Modifier.align(Alignment.End)){Text(tr("Done","完成"))}
                 LibraryRail(filter,{filter=it;folderId=null;compactFoldersOpen=false},activeFolders,folderId,
@@ -539,19 +536,19 @@ private fun LibraryRail(filter: LibraryFilter, onFilter: (LibraryFilter) -> Unit
     Column(modifier.fillMaxHeight().padding(16.dp)) {
         BrandMark()
         Spacer(Modifier.height(34.dp))
-        RailItem(Icons.Outlined.Book, tr("Library", "资料库"), filter == LibraryFilter.ALL) { onFilter(LibraryFilter.ALL) }
-        RailItem(Icons.Outlined.History, tr("Recents", "最近使用"), filter == LibraryFilter.RECENT) { onFilter(LibraryFilter.RECENT) }
-        RailItem(Icons.Outlined.StarBorder, tr("Favorites", "收藏"), filter == LibraryFilter.FAVORITES) { onFilter(LibraryFilter.FAVORITES) }
-        RailItem(Icons.Outlined.PictureAsPdf, "PDF", filter == LibraryFilter.PDF) { onFilter(LibraryFilter.PDF) }
-        RailItem(Icons.Outlined.Archive, tr("Archive", "归档"), filter == LibraryFilter.ARCHIVED) { onFilter(LibraryFilter.ARCHIVED) }
-        RailItem(Icons.Outlined.Delete, tr("Trash", "废纸篓"), filter == LibraryFilter.TRASH) { onFilter(LibraryFilter.TRASH) }
+        RailItem(InkloomIcons.Book, tr("Library", "资料库"), filter == LibraryFilter.ALL) { onFilter(LibraryFilter.ALL) }
+        RailItem(InkloomIcons.History, tr("Recents", "最近使用"), filter == LibraryFilter.RECENT) { onFilter(LibraryFilter.RECENT) }
+        RailItem(InkloomIcons.Star, tr("Favorites", "收藏"), filter == LibraryFilter.FAVORITES) { onFilter(LibraryFilter.FAVORITES) }
+        RailItem(InkloomIcons.Document, "PDF", filter == LibraryFilter.PDF) { onFilter(LibraryFilter.PDF) }
+        RailItem(InkloomIcons.Archive, tr("Archive", "归档"), filter == LibraryFilter.ARCHIVED) { onFilter(LibraryFilter.ARCHIVED) }
+        RailItem(InkloomIcons.Trash, tr("Trash", "废纸篓"), filter == LibraryFilter.TRASH) { onFilter(LibraryFilter.TRASH) }
         HorizontalDivider(Modifier.padding(vertical = 10.dp), color = OutlineSoft)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("FOLDERS", "文件夹"), fontSize = 11.sp, color = MutedInk, modifier = Modifier.weight(1f))
             TextButton(onClick = { managingFolders = !managingFolders; selectedFolderIds = emptySet() }, modifier = Modifier.height(30.dp).semantics { contentDescription = if (managingFolders) "Finish folder selection" else "Select folders" }) {
                 Text(if (managingFolders) tr("Done", "完成") else tr("Select", "选择"), fontSize = 10.sp)
             }
-            IconButton(onClick = { newFolderOpen = true }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.Add, tr("New folder", "新建文件夹")) }
+            IconButton(onClick = { newFolderOpen = true }, modifier = Modifier.size(30.dp)) { Icon(InkloomIcons.Plus, tr("New folder", "新建文件夹")) }
         }
         if (managingFolders) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${selectedFolderIds.size}", Modifier.weight(1f), color = MutedInk, fontSize = 11.sp)
@@ -569,7 +566,7 @@ private fun LibraryRail(filter: LibraryFilter, onFilter: (LibraryFilter) -> Unit
                         val hovered = draggingDocument && dragPosition?.let { bounds?.contains(it) } == true
                         val selected = folder.id in selectedFolderIds
                         RailItem(
-                            if (depth == 0) Icons.Outlined.Folder else Icons.Outlined.FolderOpen,
+                            if (depth == 0) InkloomIcons.Folder else InkloomIcons.Folder,
                             folder.name,
                             selected || folderId == folder.id || hovered,
                             modifier = Modifier
@@ -581,7 +578,7 @@ private fun LibraryRail(filter: LibraryFilter, onFilter: (LibraryFilter) -> Unit
                         }
                     }
                     if (!managingFolders) Box {
-                        IconButton(onClick = { folderMenuId = folder.id }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.MoreVert, tr("Folder actions", "文件夹操作"), modifier = Modifier.size(14.dp)) }
+                        IconButton(onClick = { folderMenuId = folder.id }, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.MoreVertical, tr("Folder actions", "文件夹操作"), modifier = Modifier.size(14.dp)) }
                         DropdownMenu(expanded = folderMenuId == folder.id, onDismissRequest = { folderMenuId = null }) {
                             StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { folderMenuId = null; renameFolderId = folder.id; renameFolderName = folder.name })
                             StudioMenuItem(text = { Text(tr("Delete folder", "删除文件夹")) }, onClick = { folderMenuId=null;selectedFolderIds=setOf(folder.id);deleteFoldersOpen=true })
@@ -590,7 +587,7 @@ private fun LibraryRail(filter: LibraryFilter, onFilter: (LibraryFilter) -> Unit
                 }
             } }
         }
-        RailItem(Icons.Outlined.Settings, tr("Settings", "设置"), false, onClick = onSettings)
+        RailItem(InkloomIcons.Actions, tr("Settings", "设置"), false, onClick = onSettings)
     }
     if (moveFoldersOpen) StudioDialog(
         onDismissRequest = { moveFoldersOpen = false },
@@ -659,7 +656,7 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, modifi
 @Composable
 private fun BrandMark() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(color = Sage, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(40.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Check, null, tint = Color.White) } }
+        Surface(color = Sage, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(40.dp)) { Box(contentAlignment = Alignment.Center) { Icon(InkloomIcons.Nib, null, tint = Color.White) } }
         Spacer(Modifier.width(12.dp))
         Text("Inkloom", color = MutedInk, fontSize = 25.sp)
     }
@@ -677,7 +674,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
     @Composable
     fun Actions(modifier: Modifier, overlay: Boolean) {
         if (selectionMode) Surface(modifier.padding(8.dp), shape = CircleShape, color = if (selected) Ink else Paper, border = if (overlay) null else androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)) {
-            Icon(if (selected) Icons.Outlined.Check else Icons.Outlined.RadioButtonUnchecked, tr("Select notebook", "选择笔记本"), Modifier.padding(4.dp), tint = if (selected) Paper else Ink)
+            Icon(if (selected) InkloomIcons.Check else InkloomIcons.Circle, tr("Select notebook", "选择笔记本"), Modifier.padding(4.dp), tint = if (selected) Paper else Ink)
         } else Box(modifier) {
             IconButton(
                 onClick = { menu = true },
@@ -685,7 +682,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
             ) {
                 // The scrim sits inside the 48 dp touch target so it stays clear of the card corner.
                 Box(Modifier.size(if (compact) 28.dp else 32.dp).then(if (overlay) Modifier.background(Color.Black.copy(alpha = .48f), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.MoreVert, tr("Document actions", "笔记操作"), Modifier.size(20.dp), tint = if (overlay) Color.White else MutedInk)
+                    Icon(InkloomIcons.MoreVertical, tr("Document actions", "笔记操作"), Modifier.size(20.dp), tint = if (overlay) Color.White else MutedInk)
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -695,7 +692,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
                     if (!document.kind.isPicture) StudioMenuItem(text = { Text(tr("Change cover", "更换封面")) }, onClick = { menu = false; onEditCover(document) })
                     StudioMenuItem(text = { Text(tr("Edit tags", "编辑标签")) }, onClick = { menu = false; tagsOpen = true })
                     StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(document.id) })
-                    StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = { menu = false; onOutput(document, NotebookOutput.SHARE_PDF) })
+                    StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(InkloomIcons.Share, null) }, onClick = { menu = false; onOutput(document, NotebookOutput.SHARE_PDF) })
                     StudioMenuItem(text = { Text(tr("Export PDF…", "导出 PDF…")) }, onClick = { menu = false; onOutput(document, NotebookOutput.EXPORT_PDF) })
                     StudioMenuItem(text = { Text(tr("Export Inkloom package…", "导出 Inkloom 文件…")) }, onClick = { menu = false; onOutput(document, NotebookOutput.EXPORT_PACKAGE) })
                     if (!document.kind.isPicture) StudioMenuItem(text = { Text(tr("3D book preview", "3D 书本预览")) }, onClick = { menu = false; onOutput(document, NotebookOutput.BOOK_PREVIEW) })
@@ -719,7 +716,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(document.title, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (document.favorite) Icon(Icons.Default.Star, null, tint = Ink, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    if (document.favorite) Icon(InkloomIcons.StarSet, null, tint = Ink, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     if (pdf) Surface(Modifier.padding(start = 8.dp), shape = RoundedCornerShape(4.dp), color = Workspace) { Text("PDF", Modifier.padding(6.dp, 2.dp), fontSize = 10.sp) }
                 }
                 Spacer(Modifier.height(4.dp)); Text(documentSizeLabel(document), color = MutedInk, fontSize = 12.sp)
@@ -735,7 +732,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
         }
         // Every card reserves the same title height so neighbouring covers line up.
         Column(Modifier.padding(if (compact) 10.dp else 14.dp)) {
-            Row { Text(document.title, fontSize = if (compact) 15.sp else 17.sp, maxLines = if (compact) 1 else 2, minLines = if (compact) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); if (document.favorite) Icon(Icons.Default.Star, null, tint = Ink, modifier = Modifier.size(18.dp)) }
+            Row { Text(document.title, fontSize = if (compact) 15.sp else 17.sp, maxLines = if (compact) 1 else 2, minLines = if (compact) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); if (document.favorite) Icon(InkloomIcons.StarSet, null, tint = Ink, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.height(if (compact) 4.dp else 6.dp)); Text(documentSizeLabel(document), color = MutedInk, fontSize = 11.sp)
             if (document.tags.isNotEmpty()) Text(document.tags.take(3).joinToString("  ") { "#$it" }, color = MutedInk, fontSize = 10.sp, maxLines = 1)
         }

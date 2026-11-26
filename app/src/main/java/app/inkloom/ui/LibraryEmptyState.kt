@@ -1,8 +1,6 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,7 +46,7 @@ internal fun LibraryEmptyState(reason: LibraryEmptyReason, search: String, modif
     }
     Column(modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp).semantics { contentDescription = title },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.Outlined.MenuBook, null, Modifier.size(40.dp), tint = MutedInk)
+        Icon(InkloomIcons.Book, null, Modifier.size(40.dp), tint = MutedInk)
         Text(title, color = Ink, fontSize = 20.sp, textAlign = TextAlign.Center)
     }
 }

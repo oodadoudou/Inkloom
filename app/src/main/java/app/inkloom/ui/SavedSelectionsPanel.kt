@@ -6,9 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,7 +39,7 @@ internal fun SavedSelectionsPanel(
             Text(t("Selections", "选区"), Modifier.weight(1f))
             IconButton(onClick = onSave, enabled = canSave,
                 modifier = Modifier.semantics { contentDescription = t("Save current selection", "保存当前选区") }) {
-                Icon(Icons.Outlined.Add, null)
+                Icon(InkloomIcons.Plus, null)
             }
         } },
         text = {
@@ -59,7 +56,7 @@ internal fun SavedSelectionsPanel(
                                 SavedSelectionGeometry.rotated(assets.loadMaskTileSurface(entry.surface).snapshot(), entry.rotationQuarterTurns)
                             }.getOrNull() }
                         }
-                        Canvas(Modifier.size(64.dp).background(Color(0xffe6e6e6))) {
+                        Canvas(Modifier.size(64.dp).background(app.inkloom.ui.theme.Field)) {
                             mask?.let { snapshot -> drawIntoCanvas { target ->
                                 app.inkloom.engine.v5.android.MaskTileCanvasRenderer.draw(snapshot, target.nativeCanvas,
                                     android.graphics.RectF(0f, 0f, size.width, size.height),
@@ -88,7 +85,7 @@ internal fun SavedSelectionsPanel(
                         }
                         IconButton(onClick = { onDelete(entry) },
                             modifier = Modifier.semantics { contentDescription = t("Delete saved selection", "删除保存的选区") + " " + entry.name }) {
-                            Icon(Icons.Outlined.DeleteOutline, null)
+                            Icon(InkloomIcons.Trash, null)
                         }
                     }
                 }

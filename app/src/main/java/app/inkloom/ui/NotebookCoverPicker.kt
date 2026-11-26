@@ -6,9 +6,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,7 +40,7 @@ internal fun NotebookCoverPicker(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Cover", "封面"), Modifier.weight(1f), color = MutedInk, fontSize = 12.sp)
-            IconButton(onImport, enabled = !importing) { Icon(Icons.Outlined.AddPhotoAlternate, tr("Import cover image", "导入封面图片")) }
+            IconButton(onImport, enabled = !importing) { Icon(InkloomIcons.Image, tr("Import cover image", "导入封面图片")) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StudioFilterChip(!mine, { onBrowse(); mine = false }, label = { Text(tr("Preset covers", "预设封面")) })
@@ -63,7 +60,7 @@ internal fun NotebookCoverPicker(
                     Row(Modifier.width(CoverWidth + 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(cover.name, Modifier.weight(1f), fontSize = 10.sp, maxLines = 1)
                         IconButton({ deleting = cover }, Modifier.size(28.dp)) {
-                            Icon(Icons.Outlined.DeleteOutline, "${tr("Delete cover", "删除封面")} ${cover.name}", Modifier.size(16.dp))
+                            Icon(InkloomIcons.Trash, "${tr("Delete cover", "删除封面")} ${cover.name}", Modifier.size(16.dp))
                         }
                     }
                 }
@@ -101,5 +98,5 @@ private val CoverHeight = 104.dp
  */
 @Composable
 private fun SelectionRing(selected: Boolean, content: @Composable () -> Unit) {
-    Box(Modifier.border(2.dp, if (selected) Ink else Color.Transparent, RoundedCornerShape(15.dp)).padding(3.dp)) { content() }
+    Box(Modifier.border(2.dp, if (selected) Ink else Color.Transparent, RoundedCornerShape(12.dp)).padding(3.dp)) { content() }
 }

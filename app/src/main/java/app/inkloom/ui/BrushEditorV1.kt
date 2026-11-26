@@ -12,8 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import app.inkloom.ui.theme.Paper
@@ -82,7 +80,7 @@ fun BrushEditorV1Dialog(
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
             contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxSize().widthIn(max = 1200.dp).heightIn(max = 860.dp),
-                shape = RoundedCornerShape(16.dp), color = Paper, contentColor = Ink) {
+                shape = RoundedCornerShape(12.dp), color = Paper, contentColor = Ink) {
                 Column {
                     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 8.dp)) {
                         val title: @Composable () -> Unit = {
@@ -300,7 +298,7 @@ private fun V5ScratchPad(preset: BrushPresetV5, settings: AppSettings, modifier:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 IconButton(onClick = { optionsOpen = true }) {
-                    Icon(Icons.Outlined.Tune, tr("Drawing pad settings", "试笔板设置"))
+                    Icon(InkloomIcons.Properties, tr("Drawing pad settings", "试笔板设置"))
                 }
                 DropdownMenu(optionsOpen, { optionsOpen = false }) {
                     Column(Modifier.width(260.dp).padding(12.dp)) {

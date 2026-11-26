@@ -21,9 +21,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -146,8 +143,8 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         StudioDialogFrame(Modifier.fillMaxWidth(.94f).fillMaxHeight(.92f), title = { Text(tr("3D book preview — ${document.title}", "3D 书本预览 — ${document.title}")) }, footer = {
-            IconButton(::turnLeftPage) { Icon(Icons.Outlined.ChevronLeft, tr("Turn the left page", "翻左页")) }
-            IconButton(::turnRightPage) { Icon(Icons.Outlined.ChevronRight, tr("Turn the right page", "翻右页")) }
+            IconButton(::turnLeftPage) { Icon(InkloomIcons.ChevronLeft, tr("Turn the left page", "翻左页")) }
+            IconButton(::turnRightPage) { Icon(InkloomIcons.ChevronRight, tr("Turn the right page", "翻右页")) }
             Text(spread, Modifier.width(150.dp))
             BookPageField(document.pages.size, language) { page -> target = BookLayout.turnedFor(leaves, page) }
             Spacer(Modifier.weight(1f))
@@ -168,7 +165,7 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
                         { coverFinish = BookFinish.entries[it] }, Modifier.width(300.dp))
                     StudioSegmented(listOf(tr("Book paper", "书写纸"), tr("Coated paper", "铜版纸")), paper.ordinal, { paper = BookPaper.entries[it] }, Modifier.width(240.dp))
                 }
-                Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(Color(0xFF3A3A3A))
+                Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(app.inkloom.ui.theme.Workspace)
                     .semantics { contentDescription = tr("3D book", "3D 书本"); stateDescription = spread }
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, change, _ ->

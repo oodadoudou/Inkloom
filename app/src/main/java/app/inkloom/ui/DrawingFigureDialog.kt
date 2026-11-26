@@ -92,7 +92,7 @@ internal fun DrawingFigureDialog(initial: DrawingFigure, editing: Boolean, pageA
                     FigureRig.bones(figure).forEach { bone ->
                         val p = camera.project(bone.end) ?: return@forEach
                         val selected = bone.joint == joint
-                        drawCircle(if (selected) Color(0xFF2F80ED) else Color(0x992F80ED), if (selected) 7f else 4.5f, Offset(offset.x + p.first * scale, offset.y + p.second * scale))
+                        drawCircle(if (selected) app.inkloom.ui.theme.Accent else app.inkloom.ui.theme.Accent.copy(alpha = .6f), if (selected) 7f else 4.5f, Offset(offset.x + p.first * scale, offset.y + p.second * scale))
                     }
                 }
             }

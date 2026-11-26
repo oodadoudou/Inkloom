@@ -8,11 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,7 +79,7 @@ internal fun PageJumpPopup(pages: List<InkPage>, selectedPageId: String, navigat
                 Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(language.text("Go to page", "跳转页面"), Modifier.weight(1f).padding(start = 6.dp), color = Ink)
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Close, language.text("Close page jump", "关闭页面跳转"), Modifier.size(17.dp))
+                        Icon(InkloomIcons.Close, language.text("Close page jump", "关闭页面跳转"), Modifier.size(17.dp))
                     }
                 }
                 PageNumberField(pages, language, onSelect)
@@ -96,7 +93,7 @@ internal fun PageJumpPopup(pages: List<InkPage>, selectedPageId: String, navigat
                             Text("$label  ${page.title.ifBlank { language.text("Page", "页面") }}", Modifier.weight(1f),
                                 color = if (page.id == selectedPageId) Ink else MutedInk, maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            if (page.bookmarked) Icon(Icons.Outlined.Bookmark, language.text("Bookmarked", "已加书签"), Modifier.size(15.dp), tint = MutedInk)
+                            if (page.bookmarked) Icon(InkloomIcons.Bookmark, language.text("Bookmarked", "已加书签"), Modifier.size(15.dp), tint = MutedInk)
                         }
                     }
                 }

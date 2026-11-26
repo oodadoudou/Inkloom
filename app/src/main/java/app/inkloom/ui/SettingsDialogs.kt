@@ -11,9 +11,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,7 +117,7 @@ internal fun SettingsDialog(
                 item { Text(tr("INTERFACE", "界面"), color = MutedInk, fontSize = 12.sp) }
                 item { SettingSwitch(tr("Show floating toolbar", "显示浮动工具栏"), settings.showToolbar) { onChange(settings.copy(showToolbar = it)) } }
                 if (settings.toolbarDock == ToolbarDock.FREE) item { SettingSwitch(tr("Vertical toolbar", "垂直工具栏"), settings.verticalToolbar) { onChange(settings.copy(verticalToolbar = it)) } }
-                item { OutlinedButton(onClick = { onChange(settings.copy(toolbarDock = ToolbarDock.FREE, toolbarOffsetXDp = 16f, toolbarOffsetYDp = 16f)) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.CenterFocusStrong, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset toolbar position", "重置工具栏位置")) } }
+                item { OutlinedButton(onClick = { onChange(settings.copy(toolbarDock = ToolbarDock.FREE, toolbarOffsetXDp = 16f, toolbarOffsetYDp = 16f)) }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Target, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset toolbar position", "重置工具栏位置")) } }
 
                 }
                 if (settingsTab == 1) {
@@ -190,14 +187,14 @@ internal fun SettingsDialog(
                 item { StylusActionRow(tr("Primary button", "主按键"), settings.stylusPrimaryButton, settings.stylusPrimaryTrigger, { onChange(settings.copy(stylusPrimaryButton = it)) }, { onChange(settings.copy(stylusPrimaryTrigger = it)) }) }
                 item { StylusActionRow(tr("Secondary button", "副按键"), settings.stylusSecondaryButton, settings.stylusSecondaryTrigger, { onChange(settings.copy(stylusSecondaryButton = it)) }, { onChange(settings.copy(stylusSecondaryTrigger = it)) }) }
                 item { Text(tr("TOOLBOX & KEYBOARD", "TOOLBOX 与键盘"), color = MutedInk, fontSize = 12.sp) }
-                item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
+                item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
 
                 }
                 if (settingsTab == 5) aboutItems(settings.language)
                 if (settingsTab == 4) {
                 item { Text(tr("DATA & BACKUP", "数据与备份"), color = MutedInk, fontSize = 12.sp) }
-                item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Backup, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
-                item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Restore, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }
+                item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Upload, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
+                item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.History, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }
                 }
                 }
                 }
@@ -238,8 +235,8 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
         text = {
             Column(Modifier.widthIn(max = 580.dp).heightIn(max = 540.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onImportShortcuts, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.FileOpen, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Import profile", "导入配置"), fontSize = 12.sp) }
-                    OutlinedButton(onClick = onExportShortcuts, modifier = Modifier.weight(1f)) { Icon(Icons.Outlined.SaveAlt, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Export profile", "导出配置"), fontSize = 12.sp) }
+                    OutlinedButton(onClick = onImportShortcuts, modifier = Modifier.weight(1f)) { Icon(InkloomIcons.OpenFile, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Import profile", "导入配置"), fontSize = 12.sp) }
+                    OutlinedButton(onClick = onExportShortcuts, modifier = Modifier.weight(1f)) { Icon(InkloomIcons.Download, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Export profile", "导出配置"), fontSize = 12.sp) }
                 }
                 HorizontalDivider(color = OutlineSoft)
                 LazyColumn(
@@ -268,7 +265,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                         StudioOutlinedTextField(
                             value = search,
                             onValueChange = { search = it },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                            leadingIcon = { Icon(InkloomIcons.Search, null) },
                             placeholder = { Text(tr("Search actions or keys", "搜索操作或按键")) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
@@ -318,7 +315,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                                 )
                             }
                             OutlinedButton(onClick = { quickSlotsOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Outlined.DashboardCustomize, null)
+                                Icon(InkloomIcons.Workspace, null)
                                 Spacer(Modifier.width(8.dp))
                                 Text(tr("Configure 8 quick slots", "配置 8 个快速槽"))
                             }
@@ -341,8 +338,8 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                                 supportingContent = { Text(if (listeningFor == action) tr("Press a key combination…", "请按组合键…") else chords.joinToString(" / ").ifBlank { tr("Not assigned", "未分配") }, color = if (listeningFor == action) Ink else MutedInk) },
                                 trailingContent = {
                                     Row {
-                                        if (chords.isNotEmpty()) IconButton(onClick = { onChange(settings.copy(shortcutBindings = settings.shortcutBindings.filterNot { it.action == action })) }) { Icon(Icons.Outlined.LinkOff, tr("Remove shortcut", "移除快捷键")) }
-                                        if (actionBindings != defaultBindings) IconButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.restoreActionDefaults(settings.shortcutBindings, action))) }) { Icon(Icons.Outlined.RestartAlt, tr("Reset this action", "重置此操作")) }
+                                        if (chords.isNotEmpty()) IconButton(onClick = { onChange(settings.copy(shortcutBindings = settings.shortcutBindings.filterNot { it.action == action })) }) { Icon(InkloomIcons.LinkOff, tr("Remove shortcut", "移除快捷键")) }
+                                        if (actionBindings != defaultBindings) IconButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.restoreActionDefaults(settings.shortcutBindings, action))) }) { Icon(InkloomIcons.Reset, tr("Reset this action", "重置此操作")) }
                                         TextButton(onClick = {
                                             captureMode = ShortcutMatchMode.SCAN_CODE
                                             captureTrigger = ShortcutTrigger.PRESS
@@ -363,7 +360,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             )
                         }
                     }
-                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore CSP defaults", "恢复 CSP 默认键位")) } }
+                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore CSP defaults", "恢复 CSP 默认键位")) } }
                 }
             }
         },
@@ -458,7 +455,7 @@ private fun ShortcutBrushGroupTargetRow(group: ShortcutBrushGroup, selectedPath:
         Box(Modifier.weight(1f)) {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(selectedPath.ifBlank { tr("Automatic", "自动") }, maxLines = 1, modifier = Modifier.weight(1f))
-                Icon(Icons.Outlined.ArrowDropDown, null)
+                Icon(InkloomIcons.ChevronDown, null)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 StudioMenuItem(
@@ -580,7 +577,7 @@ private fun ToolboxQuickSlotEditorDialog(
                 }
                 item {
                     OutlinedButton(onClick = { updateSlot(ToolboxQuickSlot()) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.Clear, null)
+                        Icon(InkloomIcons.Close, null)
                         Spacer(Modifier.width(8.dp))
                         Text(tr("Clear this slot", "清空此快速槽"))
                     }
@@ -604,7 +601,7 @@ private fun ToolboxQuickSlotDropdown(label: String, selected: String, choices: L
                 Text(label, color = MutedInk, fontSize = 10.sp)
                 Text(selected.ifBlank { tr("Choose…", "请选择…") }, maxLines = 1)
             }
-            Icon(Icons.Outlined.ArrowDropDown, null)
+            Icon(InkloomIcons.ChevronDown, null)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             choices.forEach { (value, name) ->

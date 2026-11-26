@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,7 +132,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
             StudioButton(tr("Reset rotation", "重置旋转"), { onViewport(ViewportTransform.resetRotation(target.viewport, target.geometry)) },
                 enabled = target.viewport.rotationDegrees != 0f)
             IconButton(onToggleMirror, Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.Flip, tr("Flip view horizontally", "左右翻转视图"),
+                Icon(InkloomIcons.Flip, tr("Flip view horizontally", "左右翻转视图"),
                     tint = if (target.viewport.mirrored) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
         }
@@ -150,13 +146,13 @@ private fun NavigatorZoomRow(target: NavigatorTarget, language: UiLanguage, onSc
     val colors = MaterialTheme.colorScheme
     val low = ln(ViewportTransform.MINIMUM_SCALE); val high = ln(ViewportTransform.MAXIMUM_SCALE)
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ onScale(target.viewport.scale / 1.25f) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Remove, language.text("Zoom out", "缩小")) }
+        IconButton({ onScale(target.viewport.scale / 1.25f) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Minus, language.text("Zoom out", "缩小")) }
         Slider(ln(target.viewport.scale.coerceIn(ViewportTransform.MINIMUM_SCALE, ViewportTransform.MAXIMUM_SCALE)), { onScale(exp(it)) },
             Modifier.weight(1f).height(28.dp).semantics { contentDescription = language.text("Zoom", "缩放") }, valueRange = low..high,
             thumb = { Box(Modifier.size(14.dp).background(colors.onSurface, CircleShape)) },
             track = { state -> SliderDefaults.Track(state, Modifier.height(2.dp),
                 colors = SliderDefaults.colors(activeTrackColor = colors.onSurface, inactiveTrackColor = colors.outline)) })
-        IconButton({ onScale(target.viewport.scale * 1.25f) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Add, language.text("Zoom in", "放大")) }
+        IconButton({ onScale(target.viewport.scale * 1.25f) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Plus, language.text("Zoom in", "放大")) }
         Text("${target.pixelPercent.roundToInt()}%", Modifier.width(48.dp), style = MaterialTheme.typography.bodySmall)
     }
 }

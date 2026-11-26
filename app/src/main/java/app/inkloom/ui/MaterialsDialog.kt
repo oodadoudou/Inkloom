@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -98,7 +95,7 @@ private fun MaterialThumbnail(material: Material) {
         contentAlignment = Alignment.Center) {
         val image = bitmap
         if (image != null) Image(image.asImageBitmap(), null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
-        else if (material.kind == MaterialKind.TEMPLATE) Icon(Icons.Outlined.Description, null)
-        else if (material.kind == MaterialKind.ANIMATION) Icon(Icons.Outlined.Movie, null)
+        else if (material.kind == MaterialKind.TEMPLATE) Icon(InkloomIcons.Document, null)
+        else if (material.kind == MaterialKind.ANIMATION) Icon(InkloomIcons.Film, null)
     }
 }

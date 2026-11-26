@@ -1,11 +1,6 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Rotate90DegreesCcw
-import androidx.compose.material.icons.outlined.Rotate90DegreesCw
-import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,11 +33,11 @@ internal fun CanvasOrientationDialog(language: UiLanguage, canFlip: Boolean, bus
                         CanvasOrientationChange.FLIP_VERTICAL -> tr("Flip vertically", "垂直翻转")
                     }) },
                     leadingIcon = { when (change) {
-                        CanvasOrientationChange.ROTATE_CLOCKWISE -> Icon(Icons.Outlined.Rotate90DegreesCw, null)
-                        CanvasOrientationChange.ROTATE_180 -> Icon(Icons.Outlined.RotateRight, null)
-                        CanvasOrientationChange.ROTATE_COUNTERCLOCKWISE -> Icon(Icons.Outlined.Rotate90DegreesCcw, null)
-                        CanvasOrientationChange.FLIP_HORIZONTAL -> Icon(Icons.Outlined.Flip, null)
-                        CanvasOrientationChange.FLIP_VERTICAL -> Icon(Icons.Outlined.Flip, null, Modifier.rotate(90f))
+                        CanvasOrientationChange.ROTATE_CLOCKWISE -> Icon(InkloomIcons.Rotate, null)
+                        CanvasOrientationChange.ROTATE_180 -> Icon(InkloomIcons.Rotate, null)
+                        CanvasOrientationChange.ROTATE_COUNTERCLOCKWISE -> Icon(InkloomIcons.Reset, null)
+                        CanvasOrientationChange.FLIP_HORIZONTAL -> Icon(InkloomIcons.Flip, null)
+                        CanvasOrientationChange.FLIP_VERTICAL -> Icon(InkloomIcons.Flip, null, Modifier.rotate(90f))
                     } },
                     enabled = !busy && (!flip || canFlip),
                     onClick = { onChoose(change) })

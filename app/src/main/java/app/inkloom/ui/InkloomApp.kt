@@ -29,9 +29,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1978,7 +1975,7 @@ private fun EditorScreen(
                         },
                     )
                     Spacer(Modifier.weight(1f))
-                    ProcreateTopButton(Icons.Outlined.SwapHoriz, tr("Quick swap foreground and background colors", "快捷交换前景色和背景色"),
+                    ProcreateTopButton(InkloomIcons.Swap, tr("Quick swap foreground and background colors", "快捷交换前景色和背景色"),
                         onClick = ::swapDrawingColors)
                     Box {
                         Box(Modifier.size(44.dp).semantics { contentDescription = colorsDescription }, contentAlignment = Alignment.Center) {
@@ -2022,7 +2019,7 @@ private fun EditorScreen(
                         documents.filter { it.trashedAt == null }.sortedByDescending { it.updatedAt }.forEach { note ->
                             StudioMenuItem(
                                 text = { Column { Text(note.title, maxLines = 2); Text(pageCount(note.pages.size), fontSize = 11.sp, color = MutedInk) } },
-                                leadingIcon = { if (note.id == document.id) Icon(Icons.Outlined.Check, null) },
+                                leadingIcon = { if (note.id == document.id) Icon(InkloomIcons.Check, null) },
                                 onClick = {
                                     overlays.notebookSwitcherOpen = false
                                     if (note.id != document.id) onOpenNotebook(note.id)
@@ -2053,7 +2050,7 @@ private fun EditorScreen(
                             canvasView?.reselect()
                         })
                     if (selectionActive || selectionTransformState != null || tool == EditorTool.SELECT) {
-                        ProcreateTopButton(Icons.Outlined.NearMe, tr("Transform selection", "变换选区"),
+                        ProcreateTopButton(InkloomIcons.Navigate, tr("Transform selection", "变换选区"),
                             selected = selectionTransformState != null, onClick = {
                                 exitCanvasNavigation()
                                 if (selectionTransformState != null) canvasView?.finishSelectionTransform(apply = true)
@@ -2078,7 +2075,7 @@ private fun EditorScreen(
                                 }
                             },
                             label = { Text(if (modes.continueFilling) tr("Done filling", "完成填充") else tr("Continue filling", "继续填充"), fontSize = 10.sp) },
-                            leadingIcon = { Icon(if (modes.continueFilling) Icons.Outlined.Check else Icons.Outlined.FormatColorFill, null, Modifier.size(16.dp)) },
+                            leadingIcon = { Icon(if (modes.continueFilling) InkloomIcons.Check else InkloomIcons.Fill, null, Modifier.size(16.dp)) },
                             modifier = Modifier.height(32.dp),
                         )
                     }
@@ -2093,22 +2090,22 @@ private fun EditorScreen(
             if (overlays.workspaceMenu) EditorActionsDialog(settings.language, commandSection, { commandSection = it }, { overlays.workspaceMenu = false }) {
                 when (commandSection) {
                     0 -> {
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Search this notebook", "搜索当前笔记")) }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, onClick = { overlays.workspaceMenu = false; overlays.searchOpen = true })
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(Icons.Outlined.FileOpen, null) }, onClick = { overlays.workspaceMenu = false; onAppendPageFiles(document.id) })
-                        StudioMenuItem(text = { Text(tr("Materials…", "素材…")) }, leadingIcon = { Icon(Icons.Outlined.Collections, null) }, onClick = { overlays.workspaceMenu = false; onOpenMaterials(activeLayerId) })
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("3D book preview…", "3D 书本预览…")) }, leadingIcon = { Icon(Icons.Outlined.MenuBook, null) }, onClick = { overlays.workspaceMenu = false; onBookPreview() })
-                    StudioMenuItem(text = { Text(tr("Place file object…", "置入文件对象…")) }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { overlays.workspaceMenu = false; onPlaceFileObject() })
-                        StudioMenuItem(text = { Text(tr("Update file objects", "更新文件对象")) }, leadingIcon = { Icon(Icons.Outlined.Sync, null) }, onClick = { overlays.workspaceMenu = false; onUpdateFileObjects() })
-                        if (!pictureFile) StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Bookmarks", "书签")) }, leadingIcon = { Icon(Icons.Outlined.Bookmarks, null) }, onClick = { overlays.workspaceMenu = false; overlays.bookmarksOpen = true })
-                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Page outline", "页面大纲")) }, leadingIcon = { Icon(Icons.Outlined.FormatListBulleted, null) }, onClick = { overlays.workspaceMenu = false; overlays.outlineOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Search this notebook", "搜索当前笔记")) }, leadingIcon = { Icon(InkloomIcons.Search, null) }, onClick = { overlays.workspaceMenu = false; overlays.searchOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(InkloomIcons.OpenFile, null) }, onClick = { overlays.workspaceMenu = false; onAppendPageFiles(document.id) })
+                        StudioMenuItem(text = { Text(tr("Materials…", "素材…")) }, leadingIcon = { Icon(InkloomIcons.Subview, null) }, onClick = { overlays.workspaceMenu = false; onOpenMaterials(activeLayerId) })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("3D book preview…", "3D 书本预览…")) }, leadingIcon = { Icon(InkloomIcons.Book, null) }, onClick = { overlays.workspaceMenu = false; onBookPreview() })
+                    StudioMenuItem(text = { Text(tr("Place file object…", "置入文件对象…")) }, leadingIcon = { Icon(InkloomIcons.Image, null) }, onClick = { overlays.workspaceMenu = false; onPlaceFileObject() })
+                        StudioMenuItem(text = { Text(tr("Update file objects", "更新文件对象")) }, leadingIcon = { Icon(InkloomIcons.Rotate, null) }, onClick = { overlays.workspaceMenu = false; onUpdateFileObjects() })
+                        if (!pictureFile) StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) InkloomIcons.BookmarkSet else InkloomIcons.Bookmark, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Bookmarks", "书签")) }, leadingIcon = { Icon(InkloomIcons.Bookmark, null) }, onClick = { overlays.workspaceMenu = false; overlays.bookmarksOpen = true })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Page outline", "页面大纲")) }, leadingIcon = { Icon(InkloomIcons.Subtools, null) }, onClick = { overlays.workspaceMenu = false; overlays.outlineOpen = true })
 
                     }
                     1 -> {
                         StudioMenuItem(text = { Text(tr("Image filter…", "图像滤镜…")) },
-                            leadingIcon = { Icon(Icons.Outlined.Tune, null) },
+                            leadingIcon = { Icon(InkloomIcons.Properties, null) },
                             onClick = { overlays.workspaceMenu = false; rasterFilterInitialKind = 0; rasterFilterDialogOpen = true })
-                        StudioMenuItem(text = { Text(tr("Obtain screen color", "屏幕取色")) }, leadingIcon = { Icon(Icons.Outlined.Colorize, null) },
+                        StudioMenuItem(text = { Text(tr("Obtain screen color", "屏幕取色")) }, leadingIcon = { Icon(InkloomIcons.Eyedropper, null) },
                             onClick = { overlays.workspaceMenu = false; overlays.screenColorPickOpen = true })
                         StudioMenuItem(text = { Text(tr("Obtain screen color from other apps…", "从其他应用屏幕取色…")) },
                             onClick = { overlays.workspaceMenu = false; overlays.externalScreenColorOpen = true })
@@ -2127,15 +2124,15 @@ private fun EditorScreen(
                             })
                         StudioMenuItem(text = { Text(tr("Tonal correction…", "色调补偿…")) },
                             onClick = { overlays.workspaceMenu = false; rasterFilterInitialKind = app.inkloom.settings.RasterFilterPreset.FIRST_TONAL_KIND; rasterFilterDialogOpen = true })
-                        StudioMenuItem(text = { Text(tr("Fit page", "适合页面")) }, leadingIcon = { Icon(Icons.Outlined.CenterFocusStrong, null) }, onClick = { overlays.workspaceMenu = false; fitPage() })
+                        StudioMenuItem(text = { Text(tr("Fit page", "适合页面")) }, leadingIcon = { Icon(InkloomIcons.Target, null) }, onClick = { overlays.workspaceMenu = false; fitPage() })
                         StudioMenuItem(text = { Text(tr("Actual size", "实际大小")) }, onClick = { overlays.workspaceMenu = false; actualSize() })
                         StudioMenuItem(text = { Text(tr("Fit width", "适合宽度")) }, onClick = { overlays.workspaceMenu = false; fitWidth() })
                         StudioMenuItem(text = { Text(tr("Reset rotation", "重置旋转")) }, onClick = { overlays.workspaceMenu = false; resetViewRotation() })
                         StudioMenuItem(text = { Text(tr("Flip view horizontally", "水平翻转视图")) },
-                            leadingIcon = { Icon(if (viewMirrored) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null) },
+                            leadingIcon = { Icon(if (viewMirrored) InkloomIcons.CheckBox else InkloomIcons.Square, null) },
                             onClick = { overlays.workspaceMenu = false; viewMirrored = !viewMirrored })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Continuous pages", "连续页面")) },
-                            leadingIcon = { Icon(if (settings.continuousPages) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null) },
+                            leadingIcon = { Icon(if (settings.continuousPages) InkloomIcons.CheckBox else InkloomIcons.Square, null) },
                             onClick = {
                                 overlays.workspaceMenu = false
                                 // The strip is vertical, so it starts unrotated with the current page centred.
@@ -2161,20 +2158,20 @@ private fun EditorScreen(
                     }
                     2 -> {
                         listOf(
-                            Triple(EditorTool.EYEDROPPER, Icons.Outlined.Colorize, tr("Eyedropper", "吸管")),
-                            Triple(EditorTool.FILL, Icons.Outlined.FormatColorFill, tr("Fill", "填充")),
-                            Triple(EditorTool.GRADIENT, Icons.Outlined.Gradient, tr("Gradient", "渐变")),
-                            Triple(EditorTool.SMUDGE, Icons.Outlined.BlurOn, tr("Blend", "混色")),
-                            Triple(EditorTool.LIQUIFY, Icons.Outlined.Waves, tr("Liquify", "液化")),
-                            Triple(EditorTool.CORRECT_LINE, Icons.Outlined.Timeline, tr("Correct line", "线条修正")),
-                            Triple(EditorTool.RULER, Icons.Outlined.Straighten, tr("Ruler", "尺规")),
-                            Triple(EditorTool.FRAME, Icons.Outlined.ViewQuilt, tr("Frame border", "分格")),
-                            Triple(EditorTool.SHAPE, Icons.Outlined.Category, tr("Shape", "形状")),
-                            Triple(EditorTool.TEXT, Icons.Outlined.Title, tr("Text", "文字")),
-                            Triple(EditorTool.NOTE, Icons.Outlined.StickyNote2, tr("Note", "便笺")),
-                            Triple(EditorTool.LINK, Icons.Outlined.Link, tr("Link", "链接")),
-                            Triple(EditorTool.IMAGE, Icons.Outlined.Image, tr("Image", "图片")),
-                            Triple(EditorTool.LASER, Icons.Outlined.TrackChanges, tr("Laser pointer", "激光笔")),
+                            Triple(EditorTool.EYEDROPPER, InkloomIcons.Eyedropper, tr("Eyedropper", "吸管")),
+                            Triple(EditorTool.FILL, InkloomIcons.Fill, tr("Fill", "填充")),
+                            Triple(EditorTool.GRADIENT, InkloomIcons.Gradient, tr("Gradient", "渐变")),
+                            Triple(EditorTool.SMUDGE, InkloomIcons.Drop, tr("Blend", "混色")),
+                            Triple(EditorTool.LIQUIFY, InkloomIcons.Liquify, tr("Liquify", "液化")),
+                            Triple(EditorTool.CORRECT_LINE, InkloomIcons.Timeline, tr("Correct line", "线条修正")),
+                            Triple(EditorTool.RULER, InkloomIcons.Ruler, tr("Ruler", "尺规")),
+                            Triple(EditorTool.FRAME, InkloomIcons.Workspace, tr("Frame border", "分格")),
+                            Triple(EditorTool.SHAPE, InkloomIcons.Shape, tr("Shape", "形状")),
+                            Triple(EditorTool.TEXT, InkloomIcons.Text, tr("Text", "文字")),
+                            Triple(EditorTool.NOTE, InkloomIcons.Note, tr("Note", "便笺")),
+                            Triple(EditorTool.LINK, InkloomIcons.Link, tr("Link", "链接")),
+                            Triple(EditorTool.IMAGE, InkloomIcons.Image, tr("Image", "图片")),
+                            Triple(EditorTool.LASER, InkloomIcons.Target, tr("Laser pointer", "激光笔")),
                         ).let { tools ->
                             EditorToolActionGrid(tools) { chosen ->
                                 overlays.workspaceMenu = false
@@ -2195,7 +2192,7 @@ private fun EditorScreen(
                             }
                         }
                         StudioMenuItem(text = { Text(tr("Blend with current brush tip", "用当前笔尖混色")) },
-                            leadingIcon = { Icon(Icons.Outlined.BlurOn, null) }, onClick = {
+                            leadingIcon = { Icon(InkloomIcons.Drop, null) }, onClick = {
                                 overlays.workspaceMenu = false
                                 borrowCurrentTipForSmudge()
                             })
@@ -2205,20 +2202,20 @@ private fun EditorScreen(
                     3 -> {
                         StudioMenuItem(
                             text = { Text(tr(if (settings.rulerEnabled) "Hide ruler" else "Show ruler", if (settings.rulerEnabled) "隐藏直尺" else "显示直尺")) },
-                            leadingIcon = { Icon(Icons.Outlined.Straighten, null) },
-                            trailingIcon = { if (settings.rulerEnabled) Icon(Icons.Outlined.Check, null) },
+                            leadingIcon = { Icon(InkloomIcons.Ruler, null) },
+                            trailingIcon = { if (settings.rulerEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) },
                         )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
-                            leadingIcon = { Icon(Icons.Outlined.GridOn, null) },
-                            trailingIcon = { if (settings.gridSnapEnabled) Icon(Icons.Outlined.Check, null) },
+                            leadingIcon = { Icon(InkloomIcons.GridLines, null) },
+                            trailingIcon = { if (settings.gridSnapEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) },
                         )
                         StudioMenuItem(
                             text = { Text(tr(if (settings.alignmentGuidesEnabled) "Hide alignment guides" else "Show alignment guides", if (settings.alignmentGuidesEnabled) "隐藏对齐参考线" else "显示对齐参考线")) },
-                            leadingIcon = { Icon(Icons.Outlined.AlignHorizontalCenter, null) },
-                            trailingIcon = { if (settings.alignmentGuidesEnabled) Icon(Icons.Outlined.Check, null) },
+                            leadingIcon = { Icon(InkloomIcons.AlignCenter, null) },
+                            trailingIcon = { if (settings.alignmentGuidesEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) },
                         )
                         HorizontalDivider()
@@ -2232,8 +2229,8 @@ private fun EditorScreen(
                             }
                             StudioMenuItem(
                                 text = { Text(label) },
-                                leadingIcon = { Icon(Icons.Outlined.ViewInAr, null) },
-                                trailingIcon = { if (settings.perspectiveGuideMode == mode) Icon(Icons.Outlined.Check, null) },
+                                leadingIcon = { Icon(InkloomIcons.Cube, null) },
+                                trailingIcon = { if (settings.perspectiveGuideMode == mode) Icon(InkloomIcons.Check, null) },
                                 onClick = {
                                     overlays.workspaceMenu = false
                                     val guide = PerspectiveGuideState.defaultFor(mode)
@@ -2256,12 +2253,12 @@ private fun EditorScreen(
                         if (settings.perspectiveGuideMode != PerspectiveGuideMode.NONE) {
                             StudioMenuItem(
                                 text = { Text(tr("Drawing Assist", "绘图辅助")) },
-                                trailingIcon = { if (settings.perspectiveGuideAssisted) Icon(Icons.Outlined.Check, null) },
+                                trailingIcon = { if (settings.perspectiveGuideAssisted) Icon(InkloomIcons.Check, null) },
                                 onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(perspectiveGuideAssisted = !settings.perspectiveGuideAssisted)) },
                             )
                             StudioMenuItem(
                                 text = { Text(tr("Edit vanishing points", "编辑消失点")) },
-                                trailingIcon = { if (settings.perspectiveGuideEditing) Icon(Icons.Outlined.Check, null) },
+                                trailingIcon = { if (settings.perspectiveGuideEditing) Icon(InkloomIcons.Check, null) },
                                 onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(perspectiveGuideEditing = !settings.perspectiveGuideEditing)) },
                             )
                         }
@@ -2277,8 +2274,8 @@ private fun EditorScreen(
                             }
                             StudioMenuItem(
                                 text = { Text(label) },
-                                leadingIcon = { Icon(if (mode == SpecialRulerMode.CONCENTRIC) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.LineAxis, null) },
-                                trailingIcon = { if (settings.specialRulerMode == mode) Icon(Icons.Outlined.Check, null) },
+                                leadingIcon = { Icon(if (mode == SpecialRulerMode.CONCENTRIC) InkloomIcons.Circle else InkloomIcons.Timeline, null) },
+                                trailingIcon = { if (settings.specialRulerMode == mode) Icon(InkloomIcons.Check, null) },
                                 onClick = {
                                     overlays.workspaceMenu = false
                                     onSettingsChange(settings.copy(
@@ -2296,12 +2293,12 @@ private fun EditorScreen(
                         if (settings.specialRulerMode != SpecialRulerMode.NONE) {
                             StudioMenuItem(
                                 text = { Text(tr("Drawing Assist", "绘图辅助")) },
-                                trailingIcon = { if (settings.specialRulerAssisted) Icon(Icons.Outlined.Check, null) },
+                                trailingIcon = { if (settings.specialRulerAssisted) Icon(InkloomIcons.Check, null) },
                                 onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(specialRulerAssisted = !settings.specialRulerAssisted)) },
                             )
                             StudioMenuItem(
                                 text = { Text(tr("Edit ruler", "编辑尺子")) },
-                                trailingIcon = { if (settings.specialRulerEditing) Icon(Icons.Outlined.Check, null) },
+                                trailingIcon = { if (settings.specialRulerEditing) Icon(InkloomIcons.Check, null) },
                                 onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(specialRulerEditing = !settings.specialRulerEditing)) },
                             )
                             StudioMenuItem(
@@ -2351,7 +2348,7 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream")) })
                         panelState.namedLayouts.entries.forEach { saved ->
                             StudioMenuItem(text = { Text(saved.name) },
-                                leadingIcon = { Icon(Icons.Outlined.DashboardCustomize, null) }, onClick = {
+                                leadingIcon = { Icon(InkloomIcons.Workspace, null) }, onClick = {
                                     overlays.workspaceMenu = false
                                     panelState.restoreNamedLayout(saved.name)?.let(::syncRestoredPanelSettings)
                                 })
@@ -2364,10 +2361,10 @@ private fun EditorScreen(
                     }
                     5 -> {
                         // Share sends straight to another app; Export saves a file where the user chooses.
-                        StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(Icons.Outlined.Share, null) }, onClick = { overlays.workspaceMenu = false; onSharePdf() })
-                        StudioMenuItem(text = { Text(tr("Share current page…", "分享当前页…")) }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { overlays.workspaceMenu = false; overlays.pageShareOpen = true })
+                        StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(InkloomIcons.Share, null) }, onClick = { overlays.workspaceMenu = false; onSharePdf() })
+                        StudioMenuItem(text = { Text(tr("Share current page…", "分享当前页…")) }, leadingIcon = { Icon(InkloomIcons.Image, null) }, onClick = { overlays.workspaceMenu = false; overlays.pageShareOpen = true })
                         HorizontalDivider(color = OutlineSoft)
-                        StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
+                        StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
@@ -2575,9 +2572,9 @@ private fun EditorScreen(
                             IconButton(onClick = {
                                 overlays.managePanelLayoutsOpen = false; renamingPanelLayout = saved.name
                                 panelLayoutName = saved.name; overlays.savePanelLayoutOpen = true
-                            }) { Icon(Icons.Outlined.Edit, tr("Rename ${saved.name}", "重命名${saved.name}")) }
+                            }) { Icon(InkloomIcons.Pen, tr("Rename ${saved.name}", "重命名${saved.name}")) }
                             IconButton(onClick = { deletingPanelLayout = saved.name; overlays.managePanelLayoutsOpen = false }) {
-                                Icon(Icons.Outlined.DeleteOutline, tr("Delete ${saved.name}", "删除${saved.name}"))
+                                Icon(InkloomIcons.Trash, tr("Delete ${saved.name}", "删除${saved.name}"))
                             }
                         }
                     }
@@ -3225,7 +3222,7 @@ private fun EditorScreen(
                         }
                         .zIndex(2f)
                         .semantics { contentDescription = navigatorDescription },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Paper,
                     border = CardDefaults.outlinedCardBorder(),
                     shadowElevation = 5.dp,
@@ -3241,7 +3238,7 @@ private fun EditorScreen(
                             val description = tr("Back to page $label", "返回第 $label 页")
                             TextButton(onClick = { stepPageHistory(forward = false) }, contentPadding = PaddingValues(start = 8.dp, end = 6.dp),
                                 modifier = Modifier.heightIn(min = 38.dp).semantics(mergeDescendants = true) { contentDescription = description }) {
-                                Icon(Icons.Outlined.ArrowBack, null, Modifier.size(16.dp), tint = Ink)
+                                Icon(InkloomIcons.Back, null, Modifier.size(16.dp), tint = Ink)
                                 Spacer(Modifier.width(4.dp))
                                 Text(label, fontSize = 11.sp, color = Ink, maxLines = 1)
                             }
@@ -3249,13 +3246,13 @@ private fun EditorScreen(
                         if (forwardTarget != null) {
                             val label = pageLabel(forwardTarget)
                             IconButton(onClick = { stepPageHistory(forward = true) }, modifier = Modifier.size(38.dp)) {
-                                Icon(Icons.Outlined.ArrowForward, tr("Forward to page $label", "前进到第 $label 页"), Modifier.size(16.dp), tint = Ink)
+                                Icon(InkloomIcons.ChevronRight, tr("Forward to page $label", "前进到第 $label 页"), Modifier.size(16.dp), tint = Ink)
                             }
                         }
                         // A flipped view must never be mistaken for the real artwork: say so, one tap restores it.
                         if (viewMirrored) IconButton(onClick = { viewMirrored = false },
-                            modifier = Modifier.size(38.dp).background(SageContainer, RoundedCornerShape(19.dp))) {
-                            Icon(Icons.Outlined.Flip, tr("View flipped horizontally. Tap to restore", "视图已水平翻转，点按恢复"), Modifier.size(18.dp), tint = Ink)
+                            modifier = Modifier.size(38.dp).background(SageContainer, RoundedCornerShape(8.dp))) {
+                            Icon(InkloomIcons.Flip, tr("View flipped horizontally. Tap to restore", "视图已水平翻转，点按恢复"), Modifier.size(18.dp), tint = Ink)
                         }
                         if (backTarget != null || forwardTarget != null || viewMirrored) VerticalDivider(Modifier.height(20.dp), color = OutlineSoft)
                         Box {
@@ -3285,7 +3282,7 @@ private fun EditorScreen(
                             onClick = { document.pages.getOrNull(currentPageIndex - 1)?.let { selectPageWithViewport(it.id) } },
                             enabled = currentPageIndex > 0,
                             modifier = Modifier.size(38.dp),
-                        ) { Icon(Icons.Outlined.KeyboardArrowUp, tr("Previous page", "上一页"), Modifier.size(20.dp)) }
+                        ) { Icon(InkloomIcons.ChevronUp, tr("Previous page", "上一页"), Modifier.size(20.dp)) }
                         Text(
                             "${currentPageIndex + 1}/${document.pages.size}",
                             Modifier
@@ -3305,7 +3302,7 @@ private fun EditorScreen(
                         ) {
                             val atLastPage = currentPageIndex == document.pages.lastIndex
                             Icon(
-                                if (atLastPage) Icons.Outlined.Add else Icons.Outlined.KeyboardArrowDown,
+                                if (atLastPage) InkloomIcons.Plus else InkloomIcons.ChevronDown,
                                 if (atLastPage) tr("Add page using current template", "按当前模板新增页") else tr("Next page", "下一页"),
                                 Modifier.size(20.dp),
                             )
@@ -3526,12 +3523,12 @@ private fun EditorScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { PageSearch.nextIndex(current, documentSearchHits.size, -1)?.let { index ->
                                 val (page, hit) = documentSearchHits[index]; searchFocus = hit; jumpToPage(page.id)
-                            } }) { Icon(Icons.Outlined.KeyboardArrowUp, tr("Previous search match", "上一个搜索命中")) }
+                            } }) { Icon(InkloomIcons.ChevronUp, tr("Previous search match", "上一个搜索命中")) }
                             Text("${current + 1} / ${documentSearchHits.size}", fontSize = 12.sp)
                             IconButton(onClick = { PageSearch.nextIndex(current, documentSearchHits.size, 1)?.let { index ->
                                 val (page, hit) = documentSearchHits[index]; searchFocus = hit; jumpToPage(page.id)
-                            } }) { Icon(Icons.Outlined.KeyboardArrowDown, tr("Next search match", "下一个搜索命中")) }
-                            IconButton(onClick = { searchFocus = null }) { Icon(Icons.Outlined.Close, tr("Close search navigation", "关闭搜索导航")) }
+                            } }) { Icon(InkloomIcons.ChevronDown, tr("Next search match", "下一个搜索命中")) }
+                            IconButton(onClick = { searchFocus = null }) { Icon(InkloomIcons.Close, tr("Close search navigation", "关闭搜索导航")) }
                         }
                     }
                 }
@@ -3647,7 +3644,7 @@ private fun EditorScreen(
                 }
                 imageCanvasTransform?.let { session ->
                     Surface(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).zIndex(4f),
-                        shape = RoundedCornerShape(14.dp), color = Paper, shadowElevation = 5.dp) {
+                        shape = RoundedCornerShape(12.dp), color = Paper, shadowElevation = 5.dp) {
                         Row(Modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = { finishImageTransform(false) }) { Text(tr("Cancel transform", "取消变换")) }
                             ImageTransformMode.entries.forEach { mode ->
@@ -3692,7 +3689,7 @@ private fun EditorScreen(
                         extra = {
                             if (tool == EditorTool.GRADIENT) Box {
                                 var gradientOpen by remember { mutableStateOf(false) }
-                                ProcreateTopButton(Icons.Outlined.Tune, tr("Gradient controls", "渐变参数"), selected = gradientOpen, onClick = { gradientOpen = true })
+                                ProcreateTopButton(InkloomIcons.Properties, tr("Gradient controls", "渐变参数"), selected = gradientOpen, onClick = { gradientOpen = true })
                                 DropdownMenu(expanded = gradientOpen, onDismissRequest = { gradientOpen = false }, modifier = Modifier.widthIn(min = 300.dp, max = 360.dp)) {
                                     Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange,
@@ -3714,7 +3711,7 @@ private fun EditorScreen(
                     QuickPaletteItem(InkloomIcons.Brushes, tr("Brushes", "笔刷"), panelState.isActive(EditorPanel.BRUSHES)) { toggleBrushPanel() },
                     QuickPaletteItem(InkloomIcons.Redo, tr("Redo", "重做")) { canvasView?.redo() },
                     QuickPaletteItem(InkloomIcons.Layers, tr("Layers", "图层"), panelState.isActive(EditorPanel.LAYERS)) { setLayersPanelOpen(!panelState.isActive(EditorPanel.LAYERS)) },
-                    QuickPaletteItem(Icons.Outlined.SwapHoriz, tr("Swap colors", "交换颜色")) { swapDrawingColors() },
+                    QuickPaletteItem(InkloomIcons.Swap, tr("Swap colors", "交换颜色")) { swapDrawingColors() },
                     QuickPaletteItem(InkloomIcons.Wheel, tr("Colors", "颜色"), panelState.isActive(EditorPanel.WHEEL)) { colorChipTapped(secondary = false) },
                     QuickPaletteItem(InkloomIcons.Undo, tr("Undo", "撤销")) { canvasView?.undo() },
                     if (tool == EditorTool.ERASER) QuickPaletteItem(InkloomIcons.Brush, tr("Brush", "画笔")) { chooseTool(EditorTool.PEN) }
@@ -3775,7 +3772,7 @@ private fun EditorScreen(
                     onSubTool = { onSettingsChange(settings.copy(fillSubTool = it)) },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                 )
-                if (settings.showInputDiagnostics) Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = RoundedCornerShape(20.dp), color = Paper, border = CardDefaults.outlinedCardBorder(), shadowElevation = 3.dp) { Text(inputDiagnostic, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Ink, fontSize = 11.sp) }
+                if (settings.showInputDiagnostics) Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = RoundedCornerShape(8.dp), color = Paper, border = CardDefaults.outlinedCardBorder(), shadowElevation = 3.dp) { Text(inputDiagnostic, Modifier.padding(horizontal = 14.dp, vertical = 7.dp), color = Ink, fontSize = 11.sp) }
             }
         }, content = { panel ->
             CompositionLocalProvider(LocalEditorPanelHosted provides true) {
@@ -4058,7 +4055,7 @@ private fun EditorScreen(
                                 ListItem(
                                     headlineContent = { Text(candidate.title, maxLines = 1) },
                                     supportingContent = { Text(tr("Page ${targetDocument.pages.indexOf(candidate) + 1}", "第 ${targetDocument.pages.indexOf(candidate) + 1} 页"), color = MutedInk) },
-                                    leadingContent = { if (candidate.bookmarked) Icon(Icons.Default.Bookmark, null) else Icon(Icons.Outlined.Description, null) },
+                                    leadingContent = { if (candidate.bookmarked) Icon(InkloomIcons.BookmarkSet, null) else Icon(InkloomIcons.Document, null) },
                                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).semantics { selected = candidate.id == targetPage?.id }.clickable { insertLinkPageId = candidate.id },
                                     colors = ListItemDefaults.colors(containerColor = if (candidate.id == targetPage?.id) SageContainer else Color.Transparent),
                                 )
@@ -4173,7 +4170,7 @@ private fun EditorScreen(
         if (overlays.imageInsertOpen) StudioDialog(
             onDismissRequest = { overlays.imageInsertOpen = false },
             title = { Text(tr("Add page image", "添加页面图片")) },
-            confirmButton = { Button(onClick = { overlays.imageInsertOpen = false; onScanImage() }) { Icon(Icons.Outlined.DocumentScanner, null); Spacer(Modifier.width(6.dp)); Text(tr("Scan page", "扫描页面")) } },
+            confirmButton = { Button(onClick = { overlays.imageInsertOpen = false; onScanImage() }) { Icon(InkloomIcons.Scan, null); Spacer(Modifier.width(6.dp)); Text(tr("Scan page", "扫描页面")) } },
             dismissButton = { Row { TextButton(onClick = { overlays.imageInsertOpen = false }) { Text(tr("Cancel", "取消")) }; TextButton(onClick = { overlays.imageInsertOpen = false; onInsertImage() }) { Text(tr("Import image", "导入图片")) } } },
         )
         if (overlays.bookmarksOpen) StudioDialog(
@@ -4187,8 +4184,8 @@ private fun EditorScreen(
                         ListItem(
                             headlineContent = { Text(page.title, maxLines = 1) },
                             supportingContent = { Text(tr("Page ${index + 1}", "第 ${index + 1} 页"), color = MutedInk) },
-                            leadingContent = { Icon(Icons.Default.Bookmark, null) },
-                            trailingContent = { IconButton(onClick = { onToggleBookmark(document.id, page.id) }) { Icon(Icons.Outlined.BookmarkRemove, tr("Remove bookmark", "删除书签")) } },
+                            leadingContent = { Icon(InkloomIcons.BookmarkSet, null) },
+                            trailingContent = { IconButton(onClick = { onToggleBookmark(document.id, page.id) }) { Icon(InkloomIcons.BookmarkRemove, tr("Remove bookmark", "删除书签")) } },
                             modifier = Modifier.clickable { jumpToPage(page.id); overlays.bookmarksOpen = false },
                         )
                     }
@@ -4216,40 +4213,40 @@ private fun EditorScreen(
                             ListItem(
                                 headlineContent = { Text(page.title, maxLines = 1, fontWeight = if (page.outlineLevel == 0) FontWeight.SemiBold else FontWeight.Normal) },
                                 supportingContent = { Text(listOfNotNull(page.customNumber, page.tags.takeIf { it.isNotEmpty() }?.joinToString(" · ")).joinToString(" · ").ifBlank { tr("Page ${index + 1}", "第 ${index + 1} 页") }, color = MutedInk, maxLines = 1) },
-                                leadingContent = { if (page.bookmarked) Icon(Icons.Default.Bookmark, tr("Bookmarked", "已收藏"), tint = Ink) else Text((index + 1).toString(), color = MutedInk) },
+                                leadingContent = { if (page.bookmarked) Icon(InkloomIcons.BookmarkSet, tr("Bookmarked", "已收藏"), tint = Ink) else Text((index + 1).toString(), color = MutedInk) },
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (hasChildren) IconButton(onClick = { onTogglePageOutlineCollapsed(document.id, page.id) }) { Icon(if (page.outlineCollapsed) Icons.Default.ArrowRight else Icons.Default.ArrowDropDown, if (page.outlineCollapsed) tr("Expand", "展开") else tr("Collapse", "折叠")) }
+                                        if (hasChildren) IconButton(onClick = { onTogglePageOutlineCollapsed(document.id, page.id) }) { Icon(if (page.outlineCollapsed) InkloomIcons.ChevronRight else InkloomIcons.ChevronDown, if (page.outlineCollapsed) tr("Expand", "展开") else tr("Collapse", "折叠")) }
                                         Box {
-                                            IconButton(onClick = { outlineMenuPageId = page.id }) { Icon(Icons.Outlined.MoreVert, tr("Edit outline item", "编辑大纲项目")) }
+                                            IconButton(onClick = { outlineMenuPageId = page.id }) { Icon(InkloomIcons.MoreVertical, tr("Edit outline item", "编辑大纲项目")) }
                                             DropdownMenu(expanded = outlineMenuPageId == page.id, onDismissRequest = { outlineMenuPageId = null }) {
                                                 StudioMenuItem(
                                                     text = { Text(tr("Rename", "重命名")) },
-                                                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                                    leadingIcon = { Icon(InkloomIcons.Pen, null) },
                                                     onClick = { outlineMenuPageId = null; outlineRenamePageId = page.id; outlineRenameText = page.title },
                                                 )
                                                 StudioMenuItem(
                                                     text = { Text(tr("Move up", "上移")) },
-                                                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, null) },
+                                                    leadingIcon = { Icon(InkloomIcons.ArrowUp, null) },
                                                     enabled = index > 0,
                                                     onClick = { outlineMenuPageId = null; onMovePage(document.id, page.id, -1) },
                                                 )
                                                 StudioMenuItem(
                                                     text = { Text(tr("Move down", "下移")) },
-                                                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, null) },
+                                                    leadingIcon = { Icon(InkloomIcons.ArrowDown, null) },
                                                     enabled = index < document.pages.lastIndex,
                                                     onClick = { outlineMenuPageId = null; onMovePage(document.id, page.id, 1) },
                                                 )
                                                 HorizontalDivider()
                                                 StudioMenuItem(
                                                     text = { Text(tr("Promote level", "提升层级")) },
-                                                    leadingIcon = { Icon(Icons.Outlined.FormatIndentDecrease, null) },
+                                                    leadingIcon = { Icon(InkloomIcons.IndentLess, null) },
                                                     enabled = page.outlineLevel > 0,
                                                     onClick = { outlineMenuPageId = null; onChangePageOutlineLevel(document.id, page.id, -1) },
                                                 )
                                                 StudioMenuItem(
                                                     text = { Text(tr("Demote level", "降低层级")) },
-                                                    leadingIcon = { Icon(Icons.Outlined.FormatIndentIncrease, null) },
+                                                    leadingIcon = { Icon(InkloomIcons.IndentMore, null) },
                                                     enabled = index > 0 && page.outlineLevel < 3,
                                                     onClick = { outlineMenuPageId = null; onChangePageOutlineLevel(document.id, page.id, 1) },
                                                 )
@@ -4282,7 +4279,7 @@ private fun EditorScreen(
                 onDismissRequest = { overlays.searchOpen = false },
                 title = { Text(tr("Search this note", "搜索此笔记")) },
                 text = { Column(Modifier.dialogContentWidth(340.dp, 560.dp)) {
-                    StudioOutlinedTextField(documentQuery, { documentQuery = it; searchFocus = null }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(tr("Search", "搜索")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    StudioOutlinedTextField(documentQuery, { documentQuery = it; searchFocus = null }, leadingIcon = { Icon(InkloomIcons.Search, null) }, placeholder = { Text(tr("Search", "搜索")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         StudioFilterChip(selected = recognitionLanguageTag == "en-US", onClick = { recognitionLanguageTag = "en-US" }, label = { Text("English") })
                         StudioFilterChip(selected = recognitionLanguageTag == "zh-Hans", onClick = { recognitionLanguageTag = "zh-Hans" }, label = { Text("简体中文") })
@@ -4301,7 +4298,7 @@ private fun EditorScreen(
                             },
                             modifier = Modifier.weight(1f),
                         ) {
-                            if (imageOcrRecognizing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Outlined.DocumentScanner, null)
+                            if (imageOcrRecognizing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(InkloomIcons.Scan, null)
                             Spacer(Modifier.width(6.dp)); Text(tr("OCR current page", "识别当前页"))
                         }
                     }
@@ -4318,7 +4315,7 @@ private fun EditorScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        if (documentRecognizing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Outlined.AutoStories, null)
+                        if (documentRecognizing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(InkloomIcons.Book, null)
                         Spacer(Modifier.width(6.dp)); Text(tr("Index the whole notebook", "识别整本笔记"))
                     }
                     recognitionMessage?.let { Text(it, Modifier.padding(top = 4.dp), color = MutedInk, fontSize = 12.sp) }

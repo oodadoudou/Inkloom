@@ -62,7 +62,7 @@ internal fun PressureScratchpad(settings: AppSettings) {
                 },
                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(180.dp)
                     .clip(RoundedCornerShape(10.dp)).background(Color.White)
-                    .border(1.dp, Color(0xFFDADFD9), RoundedCornerShape(10.dp)),
+                    .border(1.dp, app.inkloom.ui.theme.OutlineSoft, RoundedCornerShape(10.dp)),
             )
         }
     }

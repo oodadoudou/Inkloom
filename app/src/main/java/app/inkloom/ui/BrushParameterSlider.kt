@@ -36,12 +36,12 @@ internal fun BrushParameterSlider(
         onValueChangeFinished = onValueChangeFinished, interactionSource = interactionSource,
         thumb = {
             Box(Modifier.size(18.dp).shadow(1.dp, CircleShape)
-                .background(Color.White, CircleShape).border(.75.dp, Color(0xFFC9CFCC), CircleShape))
+                .background(Color.White, CircleShape).border(.75.dp, app.inkloom.ui.theme.OutlineSoft, CircleShape))
         },
         track = { state ->
             SliderDefaults.Track(state, Modifier.height(3.dp),
                 colors = SliderDefaults.colors(activeTrackColor = app.inkloom.ui.theme.Sage,
-                    inactiveTrackColor = Color(0xFF505050),
+                    inactiveTrackColor = app.inkloom.ui.theme.OutlineSoft,
                     activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 thumbTrackGapSize = 0.dp, trackInsideCornerSize = 1.5.dp,
                 drawStopIndicator = null)

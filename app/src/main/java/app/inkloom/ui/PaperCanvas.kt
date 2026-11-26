@@ -16,9 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -713,8 +710,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 Canvas(Modifier.fillMaxSize()) {
                     val topLeft = Offset(bounds.left * size.width, bounds.top * size.height)
                     val highlightSize = androidx.compose.ui.geometry.Size((bounds.right - bounds.left) * size.width, (bounds.bottom - bounds.top) * size.height)
-                    drawRect(Color(0x33111111), topLeft = topLeft, size = highlightSize)
-                    drawRect(Color(0xFF111111), topLeft = topLeft, size = highlightSize, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                    drawRect(app.inkloom.ui.theme.Accent.copy(alpha = .2f), topLeft = topLeft, size = highlightSize)
+                    drawRect(app.inkloom.ui.theme.Accent, topLeft = topLeft, size = highlightSize, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
                 }
             }
         }
@@ -1150,7 +1147,7 @@ internal fun ObjectElementView(
             }
             is PageElement.Link -> Card(Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = Color(0xFFE7E7E7), contentColor = Color(0xFF111111))) {
                 Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = CircleShape, color = Color.White) { Icon(Icons.Outlined.Link, null, Modifier.padding(10.dp), tint = Color(0xFF111111)) }
+                    Surface(shape = CircleShape, color = Color.White) { Icon(InkloomIcons.Link, null, Modifier.padding(10.dp), tint = Color(0xFF111111)) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(element.title, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -1161,25 +1158,25 @@ internal fun ObjectElementView(
                         val pageId = element.targetPageId
                         if (InternalLinkTarget.isInternal(element) && documentId != null && pageId != null) onOpenInternalLink(documentId, pageId)
                         else openLink(context, element.url, language)
-                    }) { Icon(if (InternalLinkTarget.isInternal(element)) Icons.Outlined.SubdirectoryArrowRight else Icons.Outlined.OpenInNew, tr("Open link", "打开链接")) }
+                    }) { Icon(if (InternalLinkTarget.isInternal(element)) InkloomIcons.Branch else InkloomIcons.External, tr("Open link", "打开链接")) }
                 }
             }
             }
         }
-        if (selected && editable) Surface(Modifier.align(Alignment.TopEnd).offset(y = (-38).dp), shape = RoundedCornerShape(18.dp), color = Paper, shadowElevation = 4.dp) {
+        if (selected && editable) Surface(Modifier.align(Alignment.TopEnd).offset(y = (-38).dp), shape = RoundedCornerShape(12.dp), color = Paper, shadowElevation = 4.dp) {
             Row {
                 if (element is PageElement.Sticky) {
-                    IconButton(onClick = { onChange(element.copy(collapsed = !element.collapsed)) }, modifier = Modifier.size(36.dp)) { Icon(if (element.collapsed) Icons.Outlined.UnfoldMore else Icons.Outlined.UnfoldLess, if (element.collapsed) tr("Expand sticky note", "展开便签") else tr("Collapse sticky note", "折叠便签"), Modifier.size(18.dp)) }
+                    IconButton(onClick = { onChange(element.copy(collapsed = !element.collapsed)) }, modifier = Modifier.size(36.dp)) { Icon(if (element.collapsed) InkloomIcons.UnfoldMore else InkloomIcons.UnfoldLess, if (element.collapsed) tr("Expand sticky note", "展开便签") else tr("Collapse sticky note", "折叠便签"), Modifier.size(18.dp)) }
                 }
                 if (element is PageElement.Link) IconButton(onClick = {
                     val documentId = element.targetDocumentId
                     val pageId = element.targetPageId
                     if (InternalLinkTarget.isInternal(element) && documentId != null && pageId != null) onOpenInternalLink(documentId, pageId)
                     else openLink(context, element.url, language)
-                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.OpenInNew, tr("Open link", "打开链接"), Modifier.size(18.dp)) }
-                IconButton(onClick = { editing = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Tune, tr("Edit object", "编辑对象"), Modifier.size(18.dp)) }
-                IconButton(onClick = onDuplicate, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.ContentCopy, tr("Duplicate object", "复制对象"), Modifier.size(18.dp)) }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Delete, tr("Delete object", "删除对象"), Modifier.size(18.dp)) }
+                }, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.External, tr("Open link", "打开链接"), Modifier.size(18.dp)) }
+                IconButton(onClick = { editing = true }, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Properties, tr("Edit object", "编辑对象"), Modifier.size(18.dp)) }
+                IconButton(onClick = onDuplicate, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Copy, tr("Duplicate object", "复制对象"), Modifier.size(18.dp)) }
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Trash, tr("Delete object", "删除对象"), Modifier.size(18.dp)) }
             }
         }
     }
@@ -1261,7 +1258,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
                     item { BrushSettingSlider("Top", current.crop.top, 0f..0.95f) { draft = current.copy(crop = current.crop.copy(top = it).normalized()) } }
                     item { BrushSettingSlider("Right", current.crop.right, 0.05f..1f) { draft = current.copy(crop = current.crop.copy(right = it).normalized()) } }
                     item { BrushSettingSlider("Bottom", current.crop.bottom, 0.05f..1f) { draft = current.copy(crop = current.crop.copy(bottom = it).normalized()) } }
-                    item { OutlinedButton(onClick = { draft = current.copy(crop = ImageCrop()) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset crop", "重置裁剪")) } }
+                    item { OutlinedButton(onClick = { draft = current.copy(crop = ImageCrop()) }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset crop", "重置裁剪")) } }
                 }
                 is PageElement.Link -> {
                     item { StudioOutlinedTextField(current.title, { draft = current.copy(title = it) }, label = { Text(tr("Title", "标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }

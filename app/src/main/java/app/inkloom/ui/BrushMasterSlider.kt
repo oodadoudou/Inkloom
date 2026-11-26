@@ -17,9 +17,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import app.inkloom.ui.theme.Paper
@@ -140,7 +137,7 @@ internal fun BrushMasterSlider(
             val centerX = size.width / 2f
             val top = 10f
             val bottom = size.height - 10f
-            drawRoundRect(Color(0xFFD4D4D4), Offset(centerX - 4f, top), Size(8f, bottom - top), CornerRadius(4f))
+            drawRoundRect(app.inkloom.ui.theme.OutlineSoft, Offset(centerX - 4f, top), Size(8f, bottom - top), CornerRadius(4f))
             val thumbY = bottom - (bottom - top) * (draft ?: progress).coerceIn(0f, 1f)
             drawRoundRect(Ink, Offset(centerX - 4f, thumbY), Size(8f, bottom - thumbY), CornerRadius(4f))
             marks.forEach { mark ->
@@ -148,7 +145,7 @@ internal fun BrushMasterSlider(
                 drawLine(Ink, Offset(centerX - 10f, y), Offset(centerX + 10f, y), strokeWidth = 2.dp.toPx())
             }
             drawCircle(Color.White, 7f, Offset(centerX, thumbY))
-            drawCircle(Color(0xFF262626), 7f, Offset(centerX, thumbY), style = Stroke(1.5f))
+            drawCircle(app.inkloom.ui.theme.Ink, 7f, Offset(centerX, thumbY), style = Stroke(1.5f))
         }
         Column(Modifier.height(118.dp), verticalArrangement = Arrangement.SpaceBetween) {
             for (direction in listOf(1, -1)) {
@@ -156,7 +153,7 @@ internal fun BrushMasterSlider(
                 Box(Modifier.width(28.dp).height(28.dp)
                     .clickable { onStep(direction) }
                     .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                    Icon(if (direction > 0) Icons.Outlined.Add else Icons.Outlined.Remove,
+                    Icon(if (direction > 0) InkloomIcons.Plus else InkloomIcons.Minus,
                         null, Modifier.width(15.dp).height(15.dp), tint = Ink)
                 }
             }

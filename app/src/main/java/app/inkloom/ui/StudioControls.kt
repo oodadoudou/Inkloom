@@ -23,10 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -137,7 +133,7 @@ internal fun StudioSegmented(options: List<String>, selected: Int, onSelect: (In
 internal fun StudioCheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Row(modifier.fillMaxWidth().heightIn(min = 36.dp).toggleable(checked, enabled, Role.Checkbox, onCheckedChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null, Modifier.size(18.dp),
+        Icon(if (checked) InkloomIcons.CheckBox else InkloomIcons.Square, null, Modifier.size(18.dp),
             tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(label, style = MaterialTheme.typography.bodySmall,
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,7 +152,7 @@ internal fun StudioDropdownField(value: String, expanded: Boolean, onExpandedCha
                 .border(1.dp, colors.outline, StudioFieldShape).clickable(role = Role.DropdownList) { onExpandedChange(true) }
                 .padding(start = 8.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp))
+                Icon(InkloomIcons.ChevronDown, null, Modifier.size(18.dp))
             }
             DropdownMenu(expanded, { onExpandedChange(false) }, content = menu)
         }

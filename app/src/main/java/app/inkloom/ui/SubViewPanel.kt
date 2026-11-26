@@ -17,13 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Colorize
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -101,16 +94,16 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
     Column(Modifier.fillMaxSize().padding(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ index = (index - 1).mod(images.size.coerceAtLeast(1)) }, Modifier.size(32.dp), enabled = images.size > 1) {
-                Icon(Icons.Outlined.ChevronLeft, tr("Previous image", "上一张"))
+                Icon(InkloomIcons.ChevronLeft, tr("Previous image", "上一张"))
             }
             Text(image?.let { "${it.name} · ${index + 1}/${images.size}" } ?: tr("No images", "没有图片"), Modifier.weight(1f),
                 style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton({ index = (index + 1).mod(images.size.coerceAtLeast(1)) }, Modifier.size(32.dp), enabled = images.size > 1) {
-                Icon(Icons.Outlined.ChevronRight, tr("Next image", "下一张"))
+                Icon(InkloomIcons.ChevronRight, tr("Next image", "下一张"))
             }
-            IconButton({ importer.launch(arrayOf("image/*")) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.AddPhotoAlternate, tr("Import images", "导入图片")) }
+            IconButton({ importer.launch(arrayOf("image/*")) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Image, tr("Import images", "导入图片")) }
             IconButton({ image?.let { images = store.remove(it.id); index = index.coerceAtMost((images.size - 1).coerceAtLeast(0)) } },
-                Modifier.size(32.dp), enabled = image != null) { Icon(Icons.Outlined.Delete, tr("Remove image", "移除图片")) }
+                Modifier.size(32.dp), enabled = image != null) { Icon(InkloomIcons.Trash, tr("Remove image", "移除图片")) }
         }
         if (image == null) {
             StudioButton(tr("Import images…", "导入图片…"), { importer.launch(arrayOf("image/*")) })
@@ -135,7 +128,7 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
     var picked by remember { mutableStateOf<Int?>(null) }
     val current by rememberUpdatedState(bitmap)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(Color(0xFF2A2A2A))
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(app.inkloom.ui.theme.Workspace)
             .semantics { contentDescription = tr("Sub view image", "子视图图片"); stateDescription = if (picking) tr("Eyedropper", "取色") else "" }
             .pointerInput(image.id) {
                 detectTransformGestures { _, move, scale, _ -> zoom = (zoom * scale).coerceIn(.1f, 32f); pan += move }
@@ -172,12 +165,12 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ picking = !picking }, Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Colorize, tr("Obtain color", "获取颜色"), tint = if (picking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                Icon(InkloomIcons.Eyedropper, tr("Obtain color", "获取颜色"), tint = if (picking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
             picked?.let { Box(Modifier.size(18.dp).background(Color(it))) }
             StudioButton(tr("Fit", "适合"), { zoom = 1f; pan = Offset.Zero })
             IconButton({ flipped = !flipped }, Modifier.size(34.dp)) {
-                Icon(Icons.Outlined.Flip, tr("Flip horizontally", "左右翻转"), tint = if (flipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                Icon(InkloomIcons.Flip, tr("Flip horizontally", "左右翻转"), tint = if (flipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
             Text("${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
         }

@@ -16,9 +16,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -251,7 +248,7 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
                 onClick = { updateStops(stops.filterIndexed { candidate, _ -> candidate != index }) },
                 enabled = index in 1 until stops.lastIndex,
                 modifier = Modifier.size(28.dp),
-            ) { Icon(Icons.Outlined.Delete, tr("Delete color stop", "删除颜色节点"), Modifier.size(15.dp)) }
+            ) { Icon(InkloomIcons.Trash, tr("Delete color stop", "删除颜色节点"), Modifier.size(15.dp)) }
         }
     }
     OutlinedButton(
@@ -264,7 +261,7 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
         },
         enabled = stops.size < 8,
         modifier = Modifier.fillMaxWidth(),
-    ) { Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Add color stop", "添加颜色节点")) }
+    ) { Icon(InkloomIcons.Plus, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Add color stop", "添加颜色节点")) }
 }
 
 @Composable
@@ -319,7 +316,7 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
             onDragCancel = { currentDragCancel() },
         ) { change, amount -> change.consume(); currentDrag(amount.x, amount.y) }
     }
-    val shape = if (vertical && !docked) RoundedCornerShape(18.dp) else RoundedCornerShape(0.dp)
+    val shape = if (vertical && !docked) RoundedCornerShape(12.dp) else RoundedCornerShape(0.dp)
     Surface(
         (if (docked) modifier else modifier.shadow(if (vertical) 5.dp else 1.dp, shape)).testTag("tool-dock"),
         shape = shape,
@@ -435,7 +432,7 @@ private fun ProcreateSidebar(
     ) {
         Box(dragModifier) {
             Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(Color(0xFF777777), Offset(size.width * .22f, size.height * .35f), androidx.compose.ui.geometry.Size(size.width * .56f, 2f), androidx.compose.ui.geometry.CornerRadius(1f))
+                drawRoundRect(app.inkloom.ui.theme.MutedInk, Offset(size.width * .22f, size.height * .35f), androidx.compose.ui.geometry.Size(size.width * .56f, 2f), androidx.compose.ui.geometry.CornerRadius(1f))
             }
         }
         BrushMasterSlider(
@@ -455,7 +452,7 @@ private fun ProcreateSidebar(
         }
         if (showGradientControls) Box {
             IconButton(onClick = { gradientOpen = true }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.Tune, tr("Gradient controls", "渐变参数"), Modifier.size(18.dp))
+                Icon(InkloomIcons.Properties, tr("Gradient controls", "渐变参数"), Modifier.size(18.dp))
             }
             DropdownMenu(expanded = gradientOpen, onDismissRequest = { gradientOpen = false }, modifier = Modifier.widthIn(min = 300.dp, max = 360.dp)) {
                 Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -473,8 +470,8 @@ private fun ProcreateSidebar(
             onProgress = { onOpacity(.05f + it * .95f) },
             onStep = { direction -> onOpacity((brushOpacity + direction * .01f).coerceIn(.05f, 1f)) },
         )
-        IconButton(onClick = onUndo, modifier = Modifier.size(34.dp)) { Icon(Icons.Outlined.Undo, tr("Undo", "撤销"), Modifier.size(20.dp), tint = Ink) }
-        IconButton(onClick = onRedo, modifier = Modifier.size(34.dp)) { Icon(Icons.Outlined.Redo, tr("Redo", "重做"), Modifier.size(20.dp), tint = Ink) }
+        IconButton(onClick = onUndo, modifier = Modifier.size(34.dp)) { Icon(InkloomIcons.Undo, tr("Undo", "撤销"), Modifier.size(20.dp), tint = Ink) }
+        IconButton(onClick = onRedo, modifier = Modifier.size(34.dp)) { Icon(InkloomIcons.Redo, tr("Redo", "重做"), Modifier.size(20.dp), tint = Ink) }
     }
 }
 
@@ -488,7 +485,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         defaults + brushes.filterNot { imported -> defaults.any { it.id == imported.id } }
     }
     Canvas(dragModifier.semantics { contentDescription = dragToolbarDescription }) {
-        val lineColor = Color(0xFF8A8A8A)
+        val lineColor = app.inkloom.ui.theme.MutedInk
         if (vertical) {
             repeat(3) { index ->
                 val y = 3f + index * 3f
@@ -508,38 +505,38 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 onTool, onSystemPreset, onEraserPreset, onBrushPreset)
         } }
     } else {
-        BrushPresetToolButton(EditorTool.PEN, Icons.Outlined.Brush, tr("Brush", "笔刷"), tool, libraryPresets.filterNot(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
-        ToolButton(EditorTool.HIGHLIGHTER, Icons.Outlined.BorderColor, tr("Marker", "标记笔"), tool, onTool)
+        BrushPresetToolButton(EditorTool.PEN, InkloomIcons.Brush, tr("Brush", "笔刷"), tool, libraryPresets.filterNot(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+        ToolButton(EditorTool.HIGHLIGHTER, InkloomIcons.Pen, tr("Marker", "标记笔"), tool, onTool)
         BrushPresetToolButton(EditorTool.ERASER, InkloomIcons.Eraser, tr("Eraser", "橡皮"), tool, libraryPresets.filter(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
         ToolPaletteButton(EditorTool.SELECT, tool, libraryPresets, selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
     }
     Box {
-        CompactToolbarIconButton(onClick = { onMoreToolsOpen(true) }, description = tr("More tools", "更多工具"), selected = rulerEnabled || gridSnapEnabled || alignmentGuidesEnabled || tool in setOf(EditorTool.EYEDROPPER, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE, EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.SHAPE, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE, EditorTool.LASER)) { Icon(Icons.Outlined.Apps, null, Modifier.size(20.dp)) }
+        CompactToolbarIconButton(onClick = { onMoreToolsOpen(true) }, description = tr("More tools", "更多工具"), selected = rulerEnabled || gridSnapEnabled || alignmentGuidesEnabled || tool in setOf(EditorTool.EYEDROPPER, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE, EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.SHAPE, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE, EditorTool.LASER)) { Icon(InkloomIcons.Grid, null, Modifier.size(20.dp)) }
         DropdownMenu(expanded = moreToolsOpen, onDismissRequest = { onMoreToolsOpen(false) }) {
             val unsortedTools = listOf(
-                Triple(EditorTool.SELECT, Icons.Outlined.TouchApp, tr("Operation", "对象操作")),
-                Triple(EditorTool.EYEDROPPER, Icons.Outlined.Colorize, tr("Eyedropper", "吸管")),
-                Triple(EditorTool.FILL, Icons.Outlined.FormatColorFill, tr("Paint bucket", "油漆桶")),
-                Triple(EditorTool.GRADIENT, Icons.Outlined.Gradient, tr("Gradient", "渐变")),
-                Triple(EditorTool.SMUDGE, Icons.Outlined.BlurOn, tr("Blend", "混色")),
-                Triple(EditorTool.LIQUIFY, Icons.Outlined.Waves, tr("Liquify", "液化")),
-                Triple(EditorTool.CORRECT_LINE, Icons.Outlined.Timeline, tr("Correct line", "线条修正")),
-                Triple(EditorTool.RULER, Icons.Outlined.Straighten, tr("Ruler", "尺规")),
-                Triple(EditorTool.FRAME, Icons.Outlined.ViewQuilt, tr("Frame border", "分格")),
-                Triple(EditorTool.SHAPE, Icons.Outlined.Category, tr("Figure", "图形")),
-                Triple(EditorTool.TEXT, Icons.Outlined.Title, tr("Text", "文字")),
-                Triple(EditorTool.NOTE, Icons.Outlined.StickyNote2, tr("Note", "便笺")),
-                Triple(EditorTool.LINK, Icons.Outlined.Link, tr("Link", "链接")),
-                Triple(EditorTool.IMAGE, Icons.Outlined.Image, tr("Image", "图片")),
-                Triple(EditorTool.LASER, Icons.Outlined.TrackChanges, tr("Laser pointer", "激光笔")),
+                Triple(EditorTool.SELECT, InkloomIcons.Touch, tr("Operation", "对象操作")),
+                Triple(EditorTool.EYEDROPPER, InkloomIcons.Eyedropper, tr("Eyedropper", "吸管")),
+                Triple(EditorTool.FILL, InkloomIcons.Fill, tr("Paint bucket", "油漆桶")),
+                Triple(EditorTool.GRADIENT, InkloomIcons.Gradient, tr("Gradient", "渐变")),
+                Triple(EditorTool.SMUDGE, InkloomIcons.Drop, tr("Blend", "混色")),
+                Triple(EditorTool.LIQUIFY, InkloomIcons.Liquify, tr("Liquify", "液化")),
+                Triple(EditorTool.CORRECT_LINE, InkloomIcons.Timeline, tr("Correct line", "线条修正")),
+                Triple(EditorTool.RULER, InkloomIcons.Ruler, tr("Ruler", "尺规")),
+                Triple(EditorTool.FRAME, InkloomIcons.Workspace, tr("Frame border", "分格")),
+                Triple(EditorTool.SHAPE, InkloomIcons.Shape, tr("Figure", "图形")),
+                Triple(EditorTool.TEXT, InkloomIcons.Text, tr("Text", "文字")),
+                Triple(EditorTool.NOTE, InkloomIcons.Note, tr("Note", "便笺")),
+                Triple(EditorTool.LINK, InkloomIcons.Link, tr("Link", "链接")),
+                Triple(EditorTool.IMAGE, InkloomIcons.Image, tr("Image", "图片")),
+                Triple(EditorTool.LASER, InkloomIcons.Target, tr("Laser pointer", "激光笔")),
             )
             val displayedTools = if (toolLibrarySort == ToolLibrarySort.NAME) unsortedTools.sortedBy { it.third.lowercase() } else unsortedTools
             Row(Modifier.width(292.dp).height(40.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Tools", "工具"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 listOf(
-                    ToolLibraryLayout.LIST to Icons.Outlined.ViewList,
-                    ToolLibraryLayout.GRID to Icons.Outlined.GridView,
-                    ToolLibraryLayout.COMPACT to Icons.Outlined.DensitySmall,
+                    ToolLibraryLayout.LIST to InkloomIcons.Subtools,
+                    ToolLibraryLayout.GRID to InkloomIcons.Grid,
+                    ToolLibraryLayout.COMPACT to InkloomIcons.Lines,
                 ).forEach { (layout, icon) ->
                     IconButton(
                         onClick = { toolLibraryLayout = layout },
@@ -547,7 +544,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                     ) { Icon(icon, layout.name, Modifier.size(16.dp)) }
                 }
                 IconButton(onClick = { toolLibrarySort = if (toolLibrarySort == ToolLibrarySort.DEFAULT) ToolLibrarySort.NAME else ToolLibrarySort.DEFAULT }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Outlined.SortByAlpha, tr("Toggle tool sorting", "切换工具排序"), Modifier.size(16.dp), tint = if (toolLibrarySort == ToolLibrarySort.NAME) Ink else MutedInk)
+                    Icon(InkloomIcons.Sort, tr("Toggle tool sorting", "切换工具排序"), Modifier.size(16.dp), tint = if (toolLibrarySort == ToolLibrarySort.NAME) Ink else MutedInk)
                 }
             }
             HorizontalDivider()
@@ -587,26 +584,26 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
             HorizontalDivider()
             StudioMenuItem(
                 text = { Text(tr(if (rulerEnabled) "Hide ruler" else "Show ruler", if (rulerEnabled) "隐藏直尺" else "显示直尺")) },
-                leadingIcon = { Icon(Icons.Outlined.Straighten, null) },
-                trailingIcon = { if (rulerEnabled) Icon(Icons.Outlined.Check, null) },
+                leadingIcon = { Icon(InkloomIcons.Ruler, null) },
+                trailingIcon = { if (rulerEnabled) Icon(InkloomIcons.Check, null) },
                 onClick = { onMoreToolsOpen(false); onToggleRuler() },
             )
             StudioMenuItem(
                 text = { Text(tr(if (gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
-                leadingIcon = { Icon(Icons.Outlined.GridOn, null) },
-                trailingIcon = { if (gridSnapEnabled) Icon(Icons.Outlined.Check, null) },
+                leadingIcon = { Icon(InkloomIcons.GridLines, null) },
+                trailingIcon = { if (gridSnapEnabled) Icon(InkloomIcons.Check, null) },
                 onClick = { onMoreToolsOpen(false); onToggleGridSnap() },
             )
             StudioMenuItem(
                 text = { Text(tr(if (alignmentGuidesEnabled) "Hide alignment guides" else "Show alignment guides", if (alignmentGuidesEnabled) "隐藏对齐参考线" else "显示对齐参考线")) },
-                leadingIcon = { Icon(Icons.Outlined.AlignHorizontalCenter, null) },
-                trailingIcon = { if (alignmentGuidesEnabled) Icon(Icons.Outlined.Check, null) },
+                leadingIcon = { Icon(InkloomIcons.AlignCenter, null) },
+                trailingIcon = { if (alignmentGuidesEnabled) Icon(InkloomIcons.Check, null) },
                 onClick = { onMoreToolsOpen(false); onToggleAlignmentGuides() },
             )
             HorizontalDivider()
             StudioMenuItem(
                 text = { Text(tr("Symmetry", "对称") + ": " + when (symmetryMode) { SymmetryMode.NONE -> tr("Off", "关"); SymmetryMode.HORIZONTAL -> tr("Horizontal", "水平"); SymmetryMode.VERTICAL -> tr("Vertical", "垂直"); SymmetryMode.QUADRANT -> tr("Quadrant", "四象限"); SymmetryMode.RADIAL_4 -> tr("Radial 4", "径向 4"); SymmetryMode.RADIAL_6 -> tr("Radial 6", "径向 6"); SymmetryMode.RADIAL_8 -> tr("Radial 8", "径向 8") }) },
-                leadingIcon = { Icon(Icons.Outlined.Flip, null) },
+                leadingIcon = { Icon(InkloomIcons.Flip, null) },
                 onClick = {
                     val next = SymmetryMode.entries[(symmetryMode.ordinal + 1) % SymmetryMode.entries.size]
                     onSymmetryMode(next)
@@ -615,7 +612,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         }
     }
     if (tool != EditorTool.SELECT) Box {
-        CompactToolbarIconButton(onClick = { onControlsOpen(true) }, description = tr("Tool controls", "工具参数")) { Icon(Icons.Outlined.Tune, null, Modifier.size(20.dp)) }
+        CompactToolbarIconButton(onClick = { onControlsOpen(true) }, description = tr("Tool controls", "工具参数")) { Icon(InkloomIcons.Properties, null, Modifier.size(20.dp)) }
         DropdownMenu(expanded = controlsOpen, onDismissRequest = { onControlsOpen(false) }, modifier = Modifier.widthIn(min = 300.dp, max = 360.dp)) {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${when (tool) { EditorTool.PEN -> tr("Pen", "钢笔"); EditorTool.HIGHLIGHTER -> tr("Marker", "标记笔"); EditorTool.ERASER -> tr("Eraser", "橡皮"); EditorTool.SMUDGE -> tr("Blend", "混色"); EditorTool.LIQUIFY -> tr("Liquify", "液化"); EditorTool.CORRECT_LINE -> tr("Correct line", "线条修正"); EditorTool.GRADIENT -> tr("Gradient", "渐变"); EditorTool.SELECT -> tr("Selection", "选择"); else -> tool.name.lowercase().replaceFirstChar(Char::uppercase) }} ${tr("controls", "参数")}", fontWeight = FontWeight.SemiBold)
@@ -624,9 +621,9 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 if (tool in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER, EditorTool.SMUDGE, EditorTool.LIQUIFY)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Size", "大小"), Modifier.weight(1f), color = MutedInk)
-                        IconButton(onClick = { onSize(brushSize - maxOf(.5f, brushSize * .12f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Remove, tr("Smaller", "减小")) }
+                        IconButton(onClick = { onSize(brushSize - maxOf(.5f, brushSize * .12f)) }, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Minus, tr("Smaller", "减小")) }
                         Text(if (brushSize < 10f) "%.1f".format(brushSize) else brushSize.toInt().toString(), Modifier.width(38.dp), textAlign = TextAlign.Center)
-                        IconButton(onClick = { onSize(brushSize + maxOf(.5f, brushSize * .12f)) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Add, tr("Larger", "增大")) }
+                        IconButton(onClick = { onSize(brushSize + maxOf(.5f, brushSize * .12f)) }, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Plus, tr("Larger", "增大")) }
                     }
                     if (tool !in setOf(EditorTool.ERASER, EditorTool.LIQUIFY)) {
                         Text("${tr("Opacity", "不透明度")}  ${(brushOpacity * 100).toInt()}%", color = MutedInk, fontSize = 12.sp)
@@ -646,7 +643,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                             StudioFilterChip(selected = rulerSnapDegrees == step, onClick = { onRulerSnap(step) }, label = { Text("${step.toInt()}°", fontSize = 10.sp) })
                         }
                     }
-                    OutlinedButton(onClick = onResetRuler, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(6.dp)); Text(tr("Reset ruler", "重置直尺")) }
+                    OutlinedButton(onClick = onResetRuler, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(6.dp)); Text(tr("Reset ruler", "重置直尺")) }
                 }
                 if (gridSnapEnabled) {
                     HorizontalDivider()
@@ -660,7 +657,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 if (alignmentGuidesEnabled) {
                     HorizontalDivider()
                     Text(tr("Alignment guides", "对齐参考线"), color = MutedInk, fontSize = 12.sp)
-                    OutlinedButton(onClick = onResetAlignmentGuides, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(6.dp)); Text(tr("Center alignment guides", "参考线居中")) }
+                    OutlinedButton(onClick = onResetAlignmentGuides, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(6.dp)); Text(tr("Center alignment guides", "参考线居中")) }
                 }
                 if (tool == EditorTool.FILL) {
                     Text(tr("Reference", "参照范围"), color = MutedInk, fontSize = 12.sp)
@@ -916,7 +913,7 @@ private fun BrushPresetToolButton(
                         .clickable { open = false; onSystemPreset(EditorTool.ERASER); onEraserPreset(preset) }.padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.AutoFixOff, null, Modifier.size(17.dp))
+                    Icon(InkloomIcons.WandOff, null, Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(preset.displayName(), fontSize = 11.sp)
                 }
@@ -970,7 +967,7 @@ internal fun FillOptionsLauncher(
     var expanded by remember { mutableStateOf(false) }
     Surface(modifier, color = Paper, shape = RoundedCornerShape(10.dp), border = CardDefaults.outlinedCardBorder(), shadowElevation = 5.dp) {
         Row(Modifier.height(42.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.FormatColorFill, null, Modifier.size(18.dp))
+            Icon(InkloomIcons.Fill, null, Modifier.size(18.dp))
             Spacer(Modifier.width(7.dp))
             Text(when (subTool) { FillSubTool.BUCKET -> tr("Bucket", "油漆桶"); FillSubTool.ENCLOSE_AND_FILL -> tr("Enclose", "包围并填充"); FillSubTool.ENCLOSE_AND_ERASE -> tr("Enclose erase", "包围并擦除"); FillSubTool.LASSO_FILL -> tr("Lasso", "套索填充"); FillSubTool.LASSO_ERASE -> tr("Lasso erase", "套索擦除"); FillSubTool.LASSO_EDGE -> tr("Lasso with edge", "套索描边"); FillSubTool.LEFTOVER_PEN -> tr("Leftover pen", "漏涂笔") }, fontSize = 11.sp)
             Spacer(Modifier.width(8.dp))
@@ -978,7 +975,7 @@ internal fun FillOptionsLauncher(
             Spacer(Modifier.width(8.dp))
             Text("${tr("Area scaling", "区域缩放")} ${areaScalingPixels.toInt()} px", color = MutedInk, fontSize = 10.sp)
             Box {
-                CompactToolbarIconButton({ expanded = true }, tr("Advanced fill settings", "高级填充设置")) { Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)) }
+                CompactToolbarIconButton({ expanded = true }, tr("Advanced fill settings", "高级填充设置")) { Icon(InkloomIcons.Properties, null, Modifier.size(18.dp)) }
                 DropdownMenu(expanded, { expanded = false }, Modifier.width(300.dp)) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                         Text(tr("Fill sub tool", "填充子工具"), fontSize = 11.sp)

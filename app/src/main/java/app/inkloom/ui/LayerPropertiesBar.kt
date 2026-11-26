@@ -4,9 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,7 +58,7 @@ internal fun LayerPropertiesBar(
                 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text(layer?.let { LayerBlendModeDisplayName.of(it, language) } ?: "—",
                     Modifier.weight(1f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp))
+                Icon(InkloomIcons.ChevronDown, null, Modifier.size(16.dp))
             }
             DropdownMenu(modesOpen && editable, { modesOpen = false },
                 Modifier.widthIn(min = 172.dp).heightIn(max = 320.dp).semantics {
@@ -69,7 +66,7 @@ internal fun LayerPropertiesBar(
                 }) {
                 if (layer?.role == app.inkloom.document.LayerRole.FOLDER) {
                     StudioMenuItem(text = { Text(language.text("Through", "穿透"), fontSize = 13.sp) },
-                        trailingIcon = { if (layer.passThrough) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) },
+                        trailingIcon = { if (layer.passThrough) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
                         onClick = { modesOpen = false; onThrough() })
                     HorizontalDivider(color = OutlineSoft)
                 }
@@ -78,7 +75,7 @@ internal fun LayerPropertiesBar(
                     group.forEach { mode ->
                         StudioMenuItem(
                             text = { Text(LayerBlendModeDisplayName.of(mode, language), fontSize = 13.sp) },
-                            trailingIcon = { if (mode == layer?.blendMode && !layer.passThrough) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) },
+                            trailingIcon = { if (mode == layer?.blendMode && !layer.passThrough) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
                             onClick = { modesOpen = false; onMode(mode) },
                         )
                     }

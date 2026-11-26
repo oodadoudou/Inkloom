@@ -9,8 +9,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,7 +61,7 @@ internal fun CustomPageTemplateDialog(
                         label = { Text(tr("Width (px)", "宽度（px）")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = w == null || w !in 32..20_000)
                     IconButton(onClick = { val previous = width; width = height; height = previous }) {
-                        Icon(Icons.Outlined.SwapHoriz, tr("Swap width and height", "交换宽高"))
+                        Icon(InkloomIcons.Swap, tr("Swap width and height", "交换宽高"))
                     }
                     StudioOutlinedTextField(height, { height = it.filter(Char::isDigit).take(5); error = false }, Modifier.weight(1f),
                         label = { Text(tr("Height (px)", "高度（px）")) }, singleLine = true,

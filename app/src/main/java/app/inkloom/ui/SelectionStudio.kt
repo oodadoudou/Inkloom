@@ -11,9 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -163,13 +160,13 @@ internal fun SelectionStudioPanel(
     Surface(Modifier.offset { IntOffset((bounded.xDp*density).roundToInt(),(bounded.yDp*density).roundToInt()) }
         .widthIn(max = minOf(640.dp, maxWidth)).onGloballyPositioned {
             measuredWidth=it.size.width/density;measuredHeight=it.size.height/density
-        }.semantics { contentDescription = studioDescription }, shape = RoundedCornerShape(14.dp), color = Paper, shadowElevation = 3.dp) {
+        }.semantics { contentDescription = studioDescription }, shape = RoundedCornerShape(12.dp), color = Paper, shadowElevation = 3.dp) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
             // How to select: the tools, then how a new selection combines with the current one. In a
             // narrow window these scroll; the menu and the exit buttons stay in view.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.DragIndicator,tr("Move selection studio", "移动选区面板"),
+                    Icon(InkloomIcons.Grip,tr("Move selection studio", "移动选区面板"),
                         Modifier.size(30.dp).padding(4.dp).pointerInput(containerWidth,containerHeight,measuredWidth,measuredHeight) {
                             detectDragGestures(onDragStart={dragX=bounded.xDp;dragY=bounded.yDp},
                                 onDragEnd={onPosition(dragX,dragY)},onDragCancel={dragX=bounded.xDp;dragY=bounded.yDp}) { change,delta ->
@@ -193,7 +190,7 @@ internal fun SelectionStudioPanel(
                 }
                 SelectionDivider()
                 Box {
-                    SelectionBarButton(Icons.Outlined.MoreHoriz, tr("Selection actions", "选区操作")) { settingsOpen = true }
+                    SelectionBarButton(InkloomIcons.More, tr("Selection actions", "选区操作")) { settingsOpen = true }
                     DropdownMenu(settingsOpen, { settingsOpen = false }) {
                         if (hasSelection) {
                             StudioMenuItem(text = { Text(tr("Stroke selection…", "选区描边…")) }, onClick = { settingsOpen = false; strokeOpen = true })
@@ -208,13 +205,13 @@ internal fun SelectionStudioPanel(
                         StudioMenuItem(text = { Text(tr("Paste to shown position", "粘贴至显示位置")) }, onClick = { settingsOpen = false; onPasteAtView() })
                         StudioMenuItem(text = { Text(tr("Save & Load", "保存与载入")) }, onClick = { settingsOpen = false; onSaveLoad() })
                         HorizontalDivider()
-                        StudioMenuItem(text = { Text(tr("Quick mask", "快速蒙版")) }, trailingIcon = { if (quickMask) Icon(Icons.Outlined.Check, null) }, onClick = { settingsOpen = false; onQuickMask() })
-                        StudioMenuItem(text = { Text(tr("Fill new selections", "新选区自动填色")) }, trailingIcon = { if (colorFill) Icon(Icons.Outlined.Check, null) }, onClick = { settingsOpen = false; onColorFill() })
+                        StudioMenuItem(text = { Text(tr("Quick mask", "快速蒙版")) }, trailingIcon = { if (quickMask) Icon(InkloomIcons.Check, null) }, onClick = { settingsOpen = false; onQuickMask() })
+                        StudioMenuItem(text = { Text(tr("Fill new selections", "新选区自动填色")) }, trailingIcon = { if (colorFill) Icon(InkloomIcons.Check, null) }, onClick = { settingsOpen = false; onColorFill() })
                         StudioMenuItem(text = { Text(tr("Selection settings", "选区设置")) }, onClick = { settingsOpen = false; optionsOpen = true })
                     }
                 }
-                SelectionBarButton(Icons.Outlined.Check, tr("Exit selection tool", "退出选区工具"), onDone)
-                SelectionBarButton(Icons.Outlined.Close, tr("Deselect and exit", "取消选区并退出"), onDeselect)
+                SelectionBarButton(InkloomIcons.Check, tr("Exit selection tool", "退出选区工具"), onDone)
+                SelectionBarButton(InkloomIcons.Close, tr("Deselect and exit", "取消选区并退出"), onDeselect)
             }
             // The current tool's options, where they are used (Photoshop's options bar, CSP's tool property).
             // Lasso, rectangle and ellipse have none, so the row is left out.
@@ -253,10 +250,10 @@ internal fun SelectionStudioPanel(
             if (hasSelection) {
                 HorizontalDivider(color = OutlineSoft)
                 Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    SelectionStudioAction(Icons.Outlined.Deselect, tr("Deselect", "取消选择"), onClick = onClear)
-                    SelectionStudioAction(Icons.Outlined.Flip, tr("Invert", "反选"), onClick = onInvert)
+                    SelectionStudioAction(InkloomIcons.Deselect, tr("Deselect", "取消选择"), onClick = onClear)
+                    SelectionStudioAction(InkloomIcons.Flip, tr("Invert", "反选"), onClick = onInvert)
                     Box {
-                        SelectionStudioAction(Icons.Outlined.BlurOn, tr("Feather", "羽化")) { featherMenu = onBeginFeather() }
+                        SelectionStudioAction(InkloomIcons.Drop, tr("Feather", "羽化")) { featherMenu = onBeginFeather() }
                         DropdownMenu(featherMenu, { onFinishFeather(false); featherMenu = false }) {
                             Column(Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
                                 Text("${tr("Feather", "羽化")} · ${featherPixels.roundToInt()} px", fontSize = 12.sp)
@@ -270,7 +267,7 @@ internal fun SelectionStudioPanel(
                         }
                     }
                     Box {
-                        SelectionStudioAction(Icons.Outlined.OpenInFull, tr("Expand / shrink", "扩大／缩小")) { modifyMenu = true }
+                        SelectionStudioAction(InkloomIcons.Expand, tr("Expand / shrink", "扩大／缩小")) { modifyMenu = true }
                         DropdownMenu(modifyMenu, { modifyMenu = false }) {
                             Column(Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
                                 Text("${tr("Amount", "调整量")} · ${amount.roundToInt()} px", fontSize = 12.sp)
@@ -284,11 +281,11 @@ internal fun SelectionStudioPanel(
                             }
                         }
                     }
-                    SelectionStudioAction(Icons.Outlined.FormatColorFill, tr("Fill", "填充"), onClick = onFill)
-                    SelectionStudioAction(Icons.Outlined.Delete, tr("Delete", "删除"), onClick = onDelete)
-                    SelectionStudioAction(Icons.Outlined.ContentCopy, tr("Copy to layer", "复制到新图层"), onClick = onCopy)
-                    SelectionStudioAction(Icons.Outlined.ContentCut, tr("Cut to layer", "剪切到新图层"), onClick = onCut)
-                    SelectionStudioAction(Icons.Outlined.Transform, tr("Transform", "变换"), onClick = onTransform)
+                    SelectionStudioAction(InkloomIcons.Fill, tr("Fill", "填充"), onClick = onFill)
+                    SelectionStudioAction(InkloomIcons.Trash, tr("Delete", "删除"), onClick = onDelete)
+                    SelectionStudioAction(InkloomIcons.Copy, tr("Copy to layer", "复制到新图层"), onClick = onCopy)
+                    SelectionStudioAction(InkloomIcons.Cut, tr("Cut to layer", "剪切到新图层"), onClick = onCut)
+                    SelectionStudioAction(InkloomIcons.Transform, tr("Transform", "变换"), onClick = onTransform)
                 }
             }
         }
@@ -301,12 +298,12 @@ private val SelectionTools = listOf(SelectionShape.MAGIC_WAND, SelectionShape.FR
     SelectionShape.ELLIPSE, SelectionShape.BRUSH, SelectionShape.SMART_BORDER)
 
 private fun SelectionShape.icon(): ImageVector = when (this) {
-    SelectionShape.MAGIC_WAND -> Icons.Outlined.AutoFixNormal
-    SelectionShape.FREEFORM -> Icons.Outlined.Gesture
-    SelectionShape.RECTANGLE -> Icons.Outlined.CropSquare
-    SelectionShape.ELLIPSE -> Icons.Outlined.PanoramaFishEye
-    SelectionShape.BRUSH -> Icons.Outlined.Brush
-    SelectionShape.SMART_BORDER -> Icons.Outlined.HighlightAlt
+    SelectionShape.MAGIC_WAND -> InkloomIcons.MagicWand
+    SelectionShape.FREEFORM -> InkloomIcons.Gesture
+    SelectionShape.RECTANGLE -> InkloomIcons.Square
+    SelectionShape.ELLIPSE -> InkloomIcons.Circle
+    SelectionShape.BRUSH -> InkloomIcons.Brush
+    SelectionShape.SMART_BORDER -> InkloomIcons.SelectArea
 }
 
 /** Named as a selection tool, so the bar's magic wand differs from the rail's. */

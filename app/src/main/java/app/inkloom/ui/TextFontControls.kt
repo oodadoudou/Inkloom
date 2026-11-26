@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -87,7 +85,7 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
                     trailingIcon = { IconButton({
                         fonts = library.remove(font.id); TextTypefaces.forget()
                         if (reference == TextFonts.IMPORTED + font.id) onReference(null)
-                    }) { Icon(Icons.Outlined.Close, tr("Remove ${font.name}", "移除 ${font.name}")) } })
+                    }) { Icon(InkloomIcons.Close, tr("Remove ${font.name}", "移除 ${font.name}")) } })
             }
             StudioMenuItem(text = { Text(tr("Import font…", "导入字体…")) }, onClick = {
                 open = false

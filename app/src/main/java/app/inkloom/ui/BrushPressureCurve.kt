@@ -82,8 +82,8 @@ internal fun BrushPressureCurve(id: String, preset: BrushPresetV5, language: UiL
         }) {
         for (i in 0..4) {
             val x = size.width * i / 4f; val y = size.height * i / 4f
-            drawLine(Color(0xFFD9DEDA), Offset(x, 0f), Offset(x, size.height))
-            drawLine(Color(0xFFD9DEDA), Offset(0f, y), Offset(size.width, y))
+            drawLine(app.inkloom.ui.theme.OutlineSoft, Offset(x, 0f), Offset(x, size.height))
+            drawLine(app.inkloom.ui.theme.OutlineSoft, Offset(0f, y), Offset(size.width, y))
         }
         val path = Path()
         for (i in 0..256) {

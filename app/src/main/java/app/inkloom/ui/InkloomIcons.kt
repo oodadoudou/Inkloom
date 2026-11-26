@@ -23,6 +23,15 @@ internal object InkloomIcons {
             }
         }.build()
 
+    /** A solid glyph of the same family, for "on" states such as a set bookmark. */
+    private fun solid(name: String, vararg paths: String): ImageVector =
+        ImageVector.Builder(name, 20.dp, 20.dp, 24f, 24f).apply {
+            paths.forEach { data ->
+                addPath(addPathNodes(data), fill = SolidColor(Color.Black), stroke = SolidColor(Color.Black), strokeLineWidth = STROKE,
+                    strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+            }
+        }.build()
+
     // Painting tools.
     val Pen by lazy { icon("Pen", "M4 20l4-1L19 8l-3-3L5 16l-1 4Z", "M14 7l3 3") }
     val Brush by lazy { icon("Brush", "M4.5 20c2.2 0 4-1.2 4-3.2a2.9 2.9 0 0 0-2.9-2.9c-1.1 0-1.8.7-1.8 1.7 0 1.7-.6 3.4.7 4.4Z", "M9.6 13.6 19.2 4l.9.9-9.6 9.6") }
@@ -56,7 +65,8 @@ internal object InkloomIcons {
     val More by lazy { icon("More", "M6 12h.01", "M12 12h.01", "M18 12h.01") }
     val Layers by lazy { icon("Layers", "M12 4l8 4-8 4-8-4 8-4Z", "M4 12l8 4 8-4", "M4 16l8 4 8-4") }
     val Colors by lazy { icon("Colors", "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.5 1-2 2.5-2H18a3 3 0 0 0 3-3c0-5-4-8.5-9-8.5Z", "M7.5 11.5h.01", "M10 7.5h.01", "M15 7.5h.01") }
-    val Brushes by lazy { icon("Brushes", "M4 4h7v7H4Z", "M13 4h7v7h-7Z", "M4 13h7v7H4Z", "M13 13h7v7h-7Z") }
+    val Brushes by lazy { icon("Brushes", "M4.5 20c2.2 0 4-1.2 4-3.2a2.9 2.9 0 0 0-2.9-2.9c-1.1 0-1.8.7-1.8 1.7 0 1.7-.6 3.4.7 4.4Z", "M9.6 13.6 19.2 4l.9.9-9.6 9.6", "M13.5 20H20", "M16.5 16.5H20") }
+    val Grid by lazy { icon("Grid", "M4 4h7v7H4Z", "M13 4h7v7h-7Z", "M4 13h7v7H4Z", "M13 13h7v7h-7Z") }
     val Navigator by lazy { icon("Navigator", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M15 9l-2 4-4 2 2-4 4-2Z") }
     val History by lazy { icon("History", "M12 4a8 8 0 1 0 8 8", "M12 8v4l3 2", "M20 4v4h-4") }
     val Pages by lazy { icon("Pages", "M7 3.5h10v17H7Z", "M4 6.5v11", "M20 6.5v11") }
@@ -89,6 +99,86 @@ internal object InkloomIcons {
     val Nearby by lazy { icon("Nearby", "M9 9h6v6H9Z", "M4 4h3v3H4Z", "M17 4h3v3h-3Z", "M4 17h3v3H4Z", "M17 17h3v3h-3Z") }
 
     val Actions by lazy { icon("Actions", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z", "M12 3v2.5", "M12 18.5V21", "M3 12h2.5", "M18.5 12H21", "M5.6 5.6l1.8 1.8", "M16.6 16.6l1.8 1.8", "M5.6 18.4l1.8-1.8", "M16.6 7.4l1.8-1.8") }
+
+    // Files, folders and library.
+    val Document by lazy { icon("Document", "M6 3.5h8l4 4v13H6Z", "M14 3.5v4h4") }
+    val DocumentAdd by lazy { icon("DocumentAdd", "M6 3.5h8l4 4v13H6Z", "M14 3.5v4h4", "M12 11v6", "M9 14h6") }
+    val OpenFile by lazy { icon("OpenFile", "M6 3.5h8l4 4v13H6Z", "M14 3.5v4h4", "M9 14h6", "M13 12l2 2-2 2") }
+    val Folder by lazy { icon("Folder", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z") }
+    val FolderAdd by lazy { icon("FolderAdd", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M12 11v5", "M9.5 13.5h5") }
+    val FolderMove by lazy { icon("FolderMove", "M3.5 6.5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z", "M9 13.5h6", "M13 11.5l2 2-2 2") }
+    val Download by lazy { icon("Download", "M12 4v11", "M7.5 10.5 12 15l4.5-4.5", "M5 19.5h14") }
+    val Upload by lazy { icon("Upload", "M12 15V4", "M7.5 8.5 12 4l4.5 4.5", "M5 19.5h14") }
+    val Archive by lazy { icon("Archive", "M4 5h16v4H4Z", "M5.5 9v10h13V9", "M10 13h4") }
+    val Share by lazy { icon("Share", "M17 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M7 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M17 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M9.2 10.8l5.6-3.1", "M9.2 13.2l5.6 3.1") }
+    val External by lazy { icon("External", "M14 4.5h5.5V10", "M19.5 4.5 11 13", "M17 14v5.5H4.5V7H10") }
+    val Book by lazy { icon("Book", "M12 6.5c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z", "M12 6.5v13") }
+    val Bookmark by lazy { icon("Bookmark", "M7 4h10v16l-5-3.5L7 20Z") }
+    val BookmarkSet by lazy { solid("BookmarkSet", "M7 4h10v16l-5-3.5L7 20Z") }
+    val BookmarkAdd by lazy { icon("BookmarkAdd", "M7 4h10v16l-5-3.5L7 20Z", "M12 8v6", "M9 11h6") }
+    val BookmarkRemove by lazy { icon("BookmarkRemove", "M7 4h10v16l-5-3.5L7 20Z", "M9 11h6") }
+    val Star by lazy { icon("Star", "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z") }
+    val StarSet by lazy { solid("StarSet", "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z") }
+    val Tag by lazy { icon("Tag", "M3.5 4.5h8.5l8 8-7.5 7.5-9-9Z", "M8 9h.01") }
+    val Pin by lazy { icon("Pin", "M9 4h6", "M10 4v5l-3 4h10l-3-4V4", "M12 13v7") }
+    val Home by lazy { icon("Home", "M4 11l8-7 8 7", "M6 9.5V20h12V9.5") }
+    val Film by lazy { icon("Film", "M4 5h16v14H4Z", "M8 5v14", "M16 5v14", "M4 9.5h4", "M4 14.5h4", "M16 9.5h4", "M16 14.5h4") }
+    val Scan by lazy { icon("Scan", "M4 8V4h4", "M16 4h4v4", "M20 16v4h-4", "M8 20H4v-4", "M8 12h8") }
+
+    // Editing.
+    val Trash by lazy { icon("Trash", "M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10 11v5", "M14 11v5") }
+    val Copy by lazy { icon("Copy", "M8.5 8.5h11v11h-11Z", "M15.5 8.5V4.5h-11v11h4") }
+    val Cut by lazy { icon("Cut", "M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M6 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M8 8.5 20 17", "M8 15.5 20 7") }
+    val Minus by lazy { icon("Minus", "M5 12h14") }
+    val MoreVertical by lazy { icon("MoreVertical", "M12 6h.01", "M12 12h.01", "M12 18h.01") }
+    val Swap by lazy { icon("Swap", "M4 8h14", "M15 5l3 3-3 3", "M20 16H6", "M9 13l-3 3 3 3") }
+    val Flip by lazy { icon("Flip", "M12 3v18", "M9 6.5 4 17.5h5Z", "M15 6.5l5 11h-5Z") }
+    val Rotate by lazy { icon("Rotate", "M19 12a7 7 0 1 1-2.1-5", "M19.5 4.5V8H16") }
+    val Reset by lazy { icon("Reset", "M5 12a7 7 0 1 0 2.1-5", "M4.5 4.5V8H8") }
+    val Merge by lazy { icon("Merge", "M7 4v4a5 5 0 0 0 5 5v7", "M17 4v4a5 5 0 0 1-5 5", "M9.5 17.5 12 20l2.5-2.5") }
+    val Transform by lazy { icon("Transform", "M4 4h4v4H4Z", "M16 4h4v4h-4Z", "M4 16h4v4H4Z", "M16 16h4v4h-4Z", "M8 6h8", "M8 18h8", "M6 8v8", "M18 8v8") }
+    val Expand by lazy { icon("Expand", "M14 4.5h5.5V10", "M10 19.5H4.5V14", "M19.5 4.5 14 10", "M4.5 19.5 10 14") }
+    val SelectArea by lazy { icon("SelectArea", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4") }
+    val Deselect by lazy { icon("Deselect", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4", "M8 8l8 8") }
+    val AlignCenter by lazy { icon("AlignCenter", "M12 3v18", "M6 7h12v4H6Z", "M8.5 13h7v4h-7Z") }
+    val IndentMore by lazy { icon("IndentMore", "M4 5h16", "M11 10h9", "M11 14h9", "M4 19h16", "M4 9.5l3 2.5-3 2.5") }
+    val IndentLess by lazy { icon("IndentLess", "M4 5h16", "M11 10h9", "M11 14h9", "M4 19h16", "M7 9.5l-3 2.5 3 2.5") }
+    val Sort by lazy { icon("Sort", "M7 4v16", "M4 17l3 3 3-3", "M14 6h6", "M14 12h4", "M14 18h2") }
+    val Branch by lazy { icon("Branch", "M6 4v8a3 3 0 0 0 3 3h10", "M15 11l4 4-4 4") }
+    val ClearAll by lazy { icon("ClearAll", "M5 7h14", "M7 12h12", "M9 17h10") }
+    val Checklist by lazy { icon("Checklist", "M4 6.5l1.5 1.5L8.5 5", "M4 13.5l1.5 1.5 3-3", "M11 7h9", "M11 14h9") }
+    val Lines by lazy { icon("Lines", "M4 6h16", "M4 10h16", "M4 14h16", "M4 18h16") }
+    val UnfoldMore by lazy { icon("UnfoldMore", "M8 9l4-4 4 4", "M8 15l4 4 4-4") }
+    val UnfoldLess by lazy { icon("UnfoldLess", "M8 5l4 4 4-4", "M8 19l4-4 4 4") }
+    val ArrowUp by lazy { icon("ArrowUp", "M12 19V5", "M6.5 10.5 12 5l5.5 5.5") }
+    val ArrowDown by lazy { icon("ArrowDown", "M12 5v14", "M6.5 13.5 12 19l5.5-5.5") }
+    val LinkOff by lazy { icon("LinkOff", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "M4 4l16 16") }
+
+    // Shapes, marks and states.
+    val Mask by lazy { icon("Mask", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 3.5v17", "M12 8h5", "M12 12h6.5", "M12 16h5") }
+    val Nib by lazy { icon("Nib", "M12 3l5.5 7.5L12 21l-5.5-10.5Z", "M12 10.5v5", "M12 10.5h.01") }
+    val GridDense by lazy { icon("GridDense", "M4 4h4v4H4Z", "M10 4h4v4h-4Z", "M16 4h4v4h-4Z", "M4 10h4v4H4Z", "M10 10h4v4h-4Z", "M16 10h4v4h-4Z", "M4 16h4v4H4Z", "M10 16h4v4h-4Z", "M16 16h4v4h-4Z") }
+    val Square by lazy { icon("Square", "M5 5h14v14H5Z") }
+    val Circle by lazy { icon("Circle", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z") }
+    val Dot by lazy { solid("Dot", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z") }
+    val Triangle by lazy { icon("Triangle", "M12 4.5l8.5 15h-17Z") }
+    val Cube by lazy { icon("Cube", "M12 3l8 4.5v9L12 21l-8-4.5v-9Z", "M4 7.5l8 4.5 8-4.5", "M12 12v9") }
+    val CheckBox by lazy { icon("CheckBox", "M5 5h14v14H5Z", "M8.5 12l2.5 2.5 4.5-5") }
+    val CheckCircle by lazy { icon("CheckCircle", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M8 12.5l2.7 2.7L16 9.8") }
+    val Alert by lazy { icon("Alert", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 7.5V13", "M12 16.5h.01") }
+    val Target by lazy { icon("Target", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z") }
+    val Sun by lazy { icon("Sun", "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M12 2.5v2", "M12 19.5v2", "M2.5 12h2", "M19.5 12h2", "M5.3 5.3l1.4 1.4", "M17.3 17.3l1.4 1.4", "M5.3 18.7l1.4-1.4", "M17.3 6.7l1.4-1.4") }
+    val Bulb by lazy { icon("Bulb", "M9.5 17.5h5", "M10 20.5h4", "M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-.6c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5Z") }
+    val Drop by lazy { icon("Drop", "M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10Z") }
+    val Filter by lazy { icon("Filter", "M4 5h16l-6 7.5V19l-4-2v-4.5Z") }
+    val FilterOff by lazy { icon("FilterOff", "M4 5h16l-6 7.5V19l-4-2v-4.5Z", "M4 4l16 16") }
+    val Gesture by lazy { icon("Gesture", "M4 15c2-6 4-8 5-6s-2 7 1 7 5-9 7-7-1 5 3 5") }
+    val Timeline by lazy { icon("Timeline", "M3.5 17l5-6 4 3.5 7.5-8.5") }
+    val Touch by lazy { icon("Touch", "M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11", "M12.5 10.5a1.5 1.5 0 0 1 3 0V12", "M15.5 11.5a1.5 1.5 0 0 1 3 0V15a5.5 5.5 0 0 1-5.5 5.5h-1A5 5 0 0 1 7.5 18l-2.3-3.6a1.4 1.4 0 0 1 2.3-1.6L9.5 15") }
+    val Navigate by lazy { icon("Navigate", "M20 4 4 11l7 2 2 7Z") }
+    val Keyboard by lazy { icon("Keyboard", "M3.5 6.5h17v11h-17Z", "M7 10h.01", "M10.3 10h.01", "M13.7 10h.01", "M17 10h.01", "M8 14h8") }
+    val GridLines by lazy { icon("GridLines", "M4 4h16v16H4Z", "M4 9.3h16", "M4 14.7h16", "M9.3 4v16", "M14.7 4v16") }
+    val WandOff by lazy { icon("WandOff", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M4 4l16 16") }
 
     /** The rail icon for [tool]. */
     fun forTool(tool: EditorTool): ImageVector = when (tool) {

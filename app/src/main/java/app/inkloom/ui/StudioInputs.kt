@@ -20,9 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -186,7 +183,7 @@ internal fun StudioCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Uni
     val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Box(modifier.size(36.dp).let { if (onCheckedChange != null) it.toggleable(checked, enabled, Role.Checkbox, onCheckedChange) else it },
         contentAlignment = Alignment.Center) {
-        Icon(if (checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null, Modifier.size(18.dp), tint = tint)
+        Icon(if (checked) InkloomIcons.CheckBox else InkloomIcons.Square, null, Modifier.size(18.dp), tint = tint)
     }
 }
 

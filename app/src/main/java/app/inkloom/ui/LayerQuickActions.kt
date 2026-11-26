@@ -2,8 +2,6 @@ package app.inkloom.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,17 +49,17 @@ internal fun LayerQuickActions(
     var adjustmentOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly) {
-        LayerQuickIcon(Icons.Outlined.ContentCut, tr("Toggle clipping", "切换剪贴"), editable && layer?.canClipToBelow() == true, layer?.clippedToBelow == true, onClip)
-        LayerQuickIcon(Icons.Outlined.Lightbulb, tr("Toggle reference", "切换参考图层"), editable, layer?.reference == true, onReference)
-        LayerQuickIcon(Icons.Outlined.EditNote, tr("Toggle draft", "切换草稿图层"), editable, layer?.draft == true, onDraft)
-        LayerQuickIcon(Icons.Outlined.Lock, tr("Toggle layer lock", "切换图层锁定"), layer != null && layer.role != LayerRole.BACKGROUND, layer?.locked == true, onLock)
-        LayerQuickIcon(Icons.Outlined.GridOn, tr("Toggle alpha lock", "切换透明度锁定"), editable && content, layer?.alphaLock == true, onAlphaLock)
+        LayerQuickIcon(InkloomIcons.Cut, tr("Toggle clipping", "切换剪贴"), editable && layer?.canClipToBelow() == true, layer?.clippedToBelow == true, onClip)
+        LayerQuickIcon(InkloomIcons.Bulb, tr("Toggle reference", "切换参考图层"), editable, layer?.reference == true, onReference)
+        LayerQuickIcon(InkloomIcons.Pen, tr("Toggle draft", "切换草稿图层"), editable, layer?.draft == true, onDraft)
+        LayerQuickIcon(InkloomIcons.Lock, tr("Toggle layer lock", "切换图层锁定"), layer != null && layer.role != LayerRole.BACKGROUND, layer?.locked == true, onLock)
+        LayerQuickIcon(InkloomIcons.GridLines, tr("Toggle alpha lock", "切换透明度锁定"), editable && content, layer?.alphaLock == true, onAlphaLock)
     }
     Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly) {
-        LayerQuickIcon(Icons.Outlined.NoteAdd, tr("Add layer", "添加图层"), true, false, onAdd)
+        LayerQuickIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false, onAdd)
         Box {
-            LayerQuickIcon(Icons.Outlined.Tune, tr("Add adjustment layer", "添加调整图层"), true, false) { adjustmentOpen = true }
+            LayerQuickIcon(InkloomIcons.Properties, tr("Add adjustment layer", "添加调整图层"), true, false) { adjustmentOpen = true }
             DropdownMenu(adjustmentOpen, { adjustmentOpen = false }) {
                 LayerAdjustmentKind.entries.forEach { kind ->
                     StudioMenuItem(text = { Text(adjustmentName(kind, language)) },
@@ -71,7 +69,7 @@ internal fun LayerQuickActions(
         }
         Box {
             var generatedOpen by remember { mutableStateOf(false) }
-            LayerQuickIcon(Icons.Outlined.FormatColorFill, tr("Add vector, fill, gradient or tone layer", "添加矢量、填充、渐变或网点图层"), true, false) { generatedOpen = true }
+            LayerQuickIcon(InkloomIcons.Fill, tr("Add vector, fill, gradient or tone layer", "添加矢量、填充、渐变或网点图层"), true, false) { generatedOpen = true }
             DropdownMenu(generatedOpen, { generatedOpen = false }) {
                 StudioMenuItem(text = { Text(tr("Vector layer", "矢量图层")) }, onClick = { generatedOpen = false; onVector() })
                 StudioMenuItem(text = { Text(tr("Frame border folder…", "分格文件夹…")) }, onClick = { generatedOpen = false; onFrameFolder() })
@@ -83,16 +81,16 @@ internal fun LayerQuickActions(
                 }
             }
         }
-        LayerQuickIcon(Icons.Outlined.CreateNewFolder, tr("Add layer group", "添加图层组"), true, false, onFolder)
-        LayerQuickIcon(Icons.Outlined.ContentCopy, tr("Duplicate active layer", "复制当前图层"), editable, false, onDuplicate)
-        LayerQuickIcon(Icons.Outlined.MergeType, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onMerge)
+        LayerQuickIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false, onFolder)
+        LayerQuickIcon(InkloomIcons.Copy, tr("Duplicate active layer", "复制当前图层"), editable, false, onDuplicate)
+        LayerQuickIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onMerge)
         Box {
-            LayerQuickIcon(Icons.Outlined.Brightness4, tr("Active layer mask", "当前图层蒙版"), editable, layer?.mask != null) { maskOpen = true }
+            LayerQuickIcon(InkloomIcons.Mask, tr("Active layer mask", "当前图层蒙版"), editable, layer?.mask != null) { maskOpen = true }
             DropdownMenu(maskOpen, { maskOpen = false }) {
                 layer?.let { LayerMaskMenuItems(it) { command -> maskOpen = false; onMask(command) } }
             }
         }
-        LayerQuickIcon(Icons.Outlined.Delete, tr("Delete active layer", "删除当前图层"), editable && layer?.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT), false, onDelete)
+        LayerQuickIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"), editable && layer?.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT), false, onDelete)
     }
 }
 

@@ -13,9 +13,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,18 +65,18 @@ internal fun LayerMaskMenuItems(
     if (mask == null) {
         StudioMenuItem(
             text = { Text(tr("Mask selection", "蒙版选区")) },
-            leadingIcon = { Icon(Icons.Outlined.FilterAlt, null) },
+            leadingIcon = { Icon(InkloomIcons.Filter, null) },
             onClick = { onCommand(LayerMaskCommand.CREATE_MASK_SELECTION) },
         )
         StudioMenuItem(
             text = { Text(tr("Mask outside selection", "蒙版选区外")) },
-            leadingIcon = { Icon(Icons.Outlined.FilterAltOff, null) },
+            leadingIcon = { Icon(InkloomIcons.FilterOff, null) },
             onClick = { onCommand(LayerMaskCommand.CREATE_MASK_OUTSIDE_SELECTION) },
         )
     } else {
         StudioMenuItem(
             text = { Text(tr("Edit layer mask", "编辑图层蒙版")) },
-            leadingIcon = { Icon(Icons.Outlined.Brush, null) },
+            leadingIcon = { Icon(InkloomIcons.Brush, null) },
             onClick = { onCommand(LayerMaskCommand.EDIT) },
         )
         StudioMenuItem(text = { Text(tr("Reveal all", "全部显示")) }, onClick = { onCommand(LayerMaskCommand.FILL_WHITE) })
@@ -92,7 +89,7 @@ internal fun LayerMaskMenuItems(
         )
         StudioMenuItem(
             text = { Text(if (mask.linked) tr("Unlink mask from layer", "解除蒙版与图层链接") else tr("Link mask to layer", "链接蒙版与图层")) },
-            leadingIcon = { Icon(if (mask.linked) Icons.Outlined.LinkOff else Icons.Outlined.Link, null) },
+            leadingIcon = { Icon(if (mask.linked) InkloomIcons.LinkOff else InkloomIcons.Link, null) },
             onClick = { onCommand(LayerMaskCommand.TOGGLE_LINKED) },
         )
         StudioMenuItem(
@@ -138,7 +135,7 @@ private fun LayerMaskThumbnailView(mask: LayerMask, modifier: Modifier = Modifie
         snapshot?.let(mask::expressed)
     }
     if (snapshot == null) {
-        Icon(Icons.Outlined.FilterAlt, tr("Layer mask", "图层蒙版"), modifier, tint = if (mask.enabled) Ink else MutedInk)
+        Icon(InkloomIcons.Filter, tr("Layer mask", "图层蒙版"), modifier, tint = if (mask.enabled) Ink else MutedInk)
         return
     }
     Canvas(
@@ -165,7 +162,7 @@ private fun layerPaletteColor(color: LayerPaletteColor): Color = when (color) {
     LayerPaletteColor.GRAY -> Color(0xFF858585)
     LayerPaletteColor.RED -> Color(0xFFB95B5B)
     LayerPaletteColor.ORANGE -> Color(0xFFC17A42)
-    LayerPaletteColor.YELLOW -> Color(0xFFB39A45)
+    LayerPaletteColor.YELLOW -> Color(0xFFD9BE5C)
     LayerPaletteColor.GREEN -> Color(0xFF5F956C)
     LayerPaletteColor.BLUE -> Color(0xFF627FA6)
     LayerPaletteColor.VIOLET -> Color(0xFF8A6D9E)
@@ -428,7 +425,7 @@ private fun PaintingLayerPanel(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box {
                     IconButton(onClick = { displayMenuOpen = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Outlined.Tune, tr("Layer list display", "图层列表显示"), tint = Ink)
+                        Icon(InkloomIcons.Properties, tr("Layer list display", "图层列表显示"), tint = Ink)
                     }
                     DropdownMenu(displayMenuOpen, { displayMenuOpen = false }) {
                         StudioMenuItem(
@@ -470,12 +467,12 @@ private fun PaintingLayerPanel(
                     }
                 }
                 IconButton(onClick = { onLayerPickMode(!layerPickMode) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Outlined.TouchApp, tr("Pick layer from canvas", "从画布点取图层"), tint = if (layerPickMode) Ink else MutedInk)
+                    Icon(InkloomIcons.Touch, tr("Pick layer from canvas", "从画布点取图层"), tint = if (layerPickMode) Ink else MutedInk)
                 }
-                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = "" }, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Search, tr("Search layers", "搜索图层"), tint = Ink) }
+                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = "" }, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Search, tr("Search layers", "搜索图层"), tint = Ink) }
                 Box {
                     IconButton(onClick = { mergeMenuOpen = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Outlined.MoreHoriz, tr("Layer merge commands", "图层合并命令"), tint = Ink)
+                        Icon(InkloomIcons.More, tr("Layer merge commands", "图层合并命令"), tint = Ink)
                     }
                     DropdownMenu(mergeMenuOpen, { mergeMenuOpen = false }) {
                         fun request(operation: RasterLayerMergeOperation) {
@@ -512,23 +509,23 @@ private fun PaintingLayerPanel(
                 singleLine = true,
                 textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
                 placeholder = { Text(tr("Search layers", "搜索图层"), fontSize = 11.sp) },
-                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(17.dp)) },
-                trailingIcon = { if (layerSearch.isNotEmpty()) IconButton({ layerSearch = "" }) { Icon(Icons.Outlined.Close, null, Modifier.size(16.dp)) } },
+                leadingIcon = { Icon(InkloomIcons.Search, null, Modifier.size(17.dp)) },
+                trailingIcon = { if (layerSearch.isNotEmpty()) IconButton({ layerSearch = "" }) { Icon(InkloomIcons.Close, null, Modifier.size(16.dp)) } },
             )
             if (selectedLayerIds.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().height(38.dp).background(Paper).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${selectedLayerIds.size} ${tr("selected", "项已选")}", Modifier.weight(1f), fontSize = 10.sp)
-                    IconButton({ selectedLayerIds.forEach(onVisibility) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Visibility, tr("Toggle selected layer visibility", "切换所选图层可见性"), Modifier.size(17.dp)) }
-                    IconButton({ selectedLayerIds.forEach(onLock) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Lock, tr("Toggle selected layer lock", "切换所选图层锁定"), Modifier.size(17.dp)) }
+                    IconButton({ selectedLayerIds.forEach(onVisibility) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Eye, tr("Toggle selected layer visibility", "切换所选图层可见性"), Modifier.size(17.dp)) }
+                    IconButton({ selectedLayerIds.forEach(onLock) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Lock, tr("Toggle selected layer lock", "切换所选图层锁定"), Modifier.size(17.dp)) }
                     IconButton({ onGroupSelected(activeLayerId, selectedLayerIds + activeLayerId); onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.CreateNewFolder, tr("Group selected layers", "将所选图层编组"), Modifier.size(17.dp))
+                        Icon(InkloomIcons.FolderAdd, tr("Group selected layers", "将所选图层编组"), Modifier.size(17.dp))
                     }
                     IconButton({
                         onMerge(RasterLayerMergeRequest(RasterLayerMergeOperation.MERGE_SELECTED, activeLayerId, selectedLayerIds + activeLayerId))
                         onSecondarySelection(emptySet())
-                    }, Modifier.size(32.dp)) { Icon(Icons.Outlined.MergeType, tr("Merge selected layers", "合并所选图层"), Modifier.size(17.dp)) }
-                    IconButton({ selectedLayerIds.mapNotNull { id -> page.layers.firstOrNull { it.id == id } }.filter { it.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT) }.map { it.id }.toSet().takeIf { it.isNotEmpty() }?.let { ids -> onDeleteSelected(ids.first(), ids) }; onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Delete, tr("Delete selected custom layers", "删除所选自定义图层"), Modifier.size(17.dp)) }
-                    IconButton({ onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, tr("Exit layer selection", "退出图层多选"), Modifier.size(17.dp)) }
+                    }, Modifier.size(32.dp)) { Icon(InkloomIcons.Merge, tr("Merge selected layers", "合并所选图层"), Modifier.size(17.dp)) }
+                    IconButton({ selectedLayerIds.mapNotNull { id -> page.layers.firstOrNull { it.id == id } }.filter { it.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT) }.map { it.id }.toSet().takeIf { it.isNotEmpty() }?.let { ids -> onDeleteSelected(ids.first(), ids) }; onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Trash, tr("Delete selected custom layers", "删除所选自定义图层"), Modifier.size(17.dp)) }
+                    IconButton({ onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Close, tr("Exit layer selection", "退出图层多选"), Modifier.size(17.dp)) }
                 }
             }
             val rowHeight = when (settings.layerRowDensity) {
@@ -593,7 +590,7 @@ private fun PaintingLayerPanel(
                             onClick = { onVisibility(layer.id) }, onLongClick = { onSolo(layer.id) },
                             onLongClickLabel = tr("Solo layer or restore visibility", "独显图层或恢复可见性"),
                         ).semantics { contentDescription = visibilityDescription }, contentAlignment = Alignment.Center) {
-                            Icon(if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                            Icon(if (layer.visible) InkloomIcons.Eye else InkloomIcons.EyeOff,
                                 null, Modifier.size(18.dp), tint = MutedInk)
                         }
                         val secondaryDescription = "${tr("Secondary selection", "图层多选")} ${layer.name}"
@@ -603,7 +600,7 @@ private fun PaintingLayerPanel(
                         }, modifier = Modifier.width(28.dp).fillMaxHeight().background(Paper).semantics {
                             contentDescription = secondaryDescription
                         }, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND) {
-                            Icon(if (layer.id == activeLayerId || layer.id in selectedLayerIds) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                            Icon(if (layer.id == activeLayerId || layer.id in selectedLayerIds) InkloomIcons.CheckBox else InkloomIcons.Square,
                                 null, Modifier.size(18.dp), tint = if (selected) Ink else MutedInk)
                         }
                         Spacer(Modifier.width((4 + depth * 16).dp))
@@ -624,13 +621,13 @@ private fun PaintingLayerPanel(
                             }, shape = RoundedCornerShape(1.dp), color = Paper, border = androidx.compose.foundation.BorderStroke(
                                 if (layer.id == activeLayerId && editingMaskId != layer.id) 2.dp else 1.dp, if (selected) Ink else MutedInk)) {
                                 if (layer.role == LayerRole.ADJUSTMENT) Box(Modifier.fillMaxSize().background(Workspace), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Tune, null, Modifier.size(24.dp), tint = Ink)
+                                    Icon(InkloomIcons.Properties, null, Modifier.size(24.dp), tint = Ink)
                                 }
                                 else if (layer.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER)) LayerContentPreview(page, layer, Modifier.fillMaxSize())
                                 else if (layer.role == LayerRole.BACKGROUND) Box(Modifier.fillMaxSize().background(Color(
                                     (page.background as? PageBackground.Paper)?.colorArgb?.toInt() ?: android.graphics.Color.WHITE)))
                                 else Box(contentAlignment = Alignment.Center) {
-                                    Icon(if (layer.collapsed) Icons.Outlined.Folder else Icons.Outlined.FolderOpen, null, Modifier.size(24.dp), tint = Ink)
+                                    Icon(if (layer.collapsed) InkloomIcons.Folder else InkloomIcons.Folder, null, Modifier.size(24.dp), tint = Ink)
                                 }
                             }
                         layer.mask?.let { mask ->
@@ -654,15 +651,15 @@ private fun PaintingLayerPanel(
                             Text(if (drag.origin == layer.id) "↕ ${layer.name}" else layer.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
 
                         }
-                        if (layer.locked) Icon(Icons.Outlined.Lock, tr("Locked", "已锁定"), Modifier.size(15.dp), tint = MutedInk)
-                        if (layer.reference) Icon(Icons.Outlined.Lightbulb, tr("Reference layer", "参考图层"), Modifier.size(15.dp), tint = MutedInk)
-                        if (layer.draft) Icon(Icons.Outlined.EditNote, tr("Draft layer", "草稿图层"), Modifier.size(15.dp), tint = MutedInk)
-                        if (layer.drawingAssist) Icon(Icons.Outlined.AutoFixHigh, tr("Drawing Assist", "绘图辅助"), Modifier.size(15.dp), tint = MutedInk)
-                        if (layer.vector != null) Icon(Icons.Outlined.Gesture, tr("Vector layer", "矢量图层"), Modifier.size(15.dp), tint = MutedInk)
+                        if (layer.locked) Icon(InkloomIcons.Lock, tr("Locked", "已锁定"), Modifier.size(15.dp), tint = MutedInk)
+                        if (layer.reference) Icon(InkloomIcons.Bulb, tr("Reference layer", "参考图层"), Modifier.size(15.dp), tint = MutedInk)
+                        if (layer.draft) Icon(InkloomIcons.Pen, tr("Draft layer", "草稿图层"), Modifier.size(15.dp), tint = MutedInk)
+                        if (layer.drawingAssist) Icon(InkloomIcons.MagicWand, tr("Drawing Assist", "绘图辅助"), Modifier.size(15.dp), tint = MutedInk)
+                        if (layer.vector != null) Icon(InkloomIcons.Gesture, tr("Vector layer", "矢量图层"), Modifier.size(15.dp), tint = MutedInk)
                         if (layer.rulers?.isEmpty == false) Box {
                             var rulerIconMenu by remember { mutableStateOf(false) }
                             IconButton({ rulerIconMenu = true }, Modifier.size(26.dp)) {
-                                Icon(Icons.Outlined.Straighten, "${tr("Ruler", "尺规")} ${layer.name}", Modifier.size(15.dp),
+                                Icon(InkloomIcons.Ruler, "${tr("Ruler", "尺规")} ${layer.name}", Modifier.size(15.dp),
                                     tint = if (layer.rulers.visible) Ink else MutedInk.copy(alpha = .5f))
                             }
                             DropdownMenu(rulerIconMenu, { rulerIconMenu = false }) {
@@ -671,7 +668,7 @@ private fun PaintingLayerPanel(
                         }
                         val layerActionsDescription = "${tr("Layer actions", "图层操作")} ${layer.name}"
                         Box(Modifier.semantics { contentDescription = layerActionsDescription }) {
-                            IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.MoreVert, tr("Layer actions", "图层操作"), tint = rowInk) }
+                            IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) { Icon(InkloomIcons.MoreVertical, tr("Layer actions", "图层操作"), tint = rowInk) }
                             DropdownMenu(frameMenu, { frameMenu = false }) {
                                 listOf(FrameAction.DIVIDE_EQUALLY to tr("Divide frame border equally…", "等分分格…"),
                                     FrameAction.COMBINE to tr("Combine selected frames", "合并所选分格"),
@@ -711,7 +708,7 @@ private fun PaintingLayerPanel(
                                             Box(Modifier.size(16.dp).background(layerPaletteColor(color), CircleShape)
                                                 .border(1.dp, OutlineSoft, CircleShape))
                                         },
-                                        trailingIcon = { if (layer.paletteColor == color) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp)) },
+                                        trailingIcon = { if (layer.paletteColor == color) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
                                         onClick = { paletteColorMenu = false; onPaletteColor(layer.id, color) },
                                     )
                                 }
@@ -733,9 +730,9 @@ private fun PaintingLayerPanel(
                                 if (layer.role == LayerRole.ADJUSTMENT) StudioMenuItem(text = { Text(tr("Edit adjustment", "编辑调整参数")) }, enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onEditAdjustment(layer.id) })
                                 if (layer.generator != null || layer.figure != null) StudioMenuItem(text = { Text(tr("Edit layer settings", "编辑图层设置")) }, enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onEditGenerated(layer.id) })
                                 if (layer.animation != null) StudioMenuItem(text = { Text(tr("Animation timeline…", "动画时间轴…")) }, onClick = { menu = false; onAnimationTimeline(layer.id) })
-                                if (layer.frame != null) StudioMenuItem(text = { Text(tr("Frames", "分格")) }, trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) },
+                                if (layer.frame != null) StudioMenuItem(text = { Text(tr("Frames", "分格")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) },
                                     onClick = { menu = false; frameMenu = true })
-                                if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Ruler", "尺规")) }, trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) },
+                                if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Ruler", "尺规")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) },
                                     onClick = { menu = false; rulerMenu = true })
                                 if (layer.vector != null) StudioMenuItem(text = { Text(tr("Vector lines…", "矢量线条…")) }, enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onSelect(layer.id); onEditVector(layer.id) })
                                 if (layer.generator != null || layer.vector != null || layer.figure != null)
@@ -749,9 +746,9 @@ private fun PaintingLayerPanel(
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(if (layer.reference) tr("Unset reference layer", "取消参考图层") else tr("Set as reference layer", "设为参考图层")) }, onClick = { menu = false; onToggleReference(layer.id) })
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(if (layer.draft) tr("Unset draft layer", "取消草稿图层") else tr("Set as draft layer", "设为草稿图层")) }, onClick = { menu = false; onToggleDraft(layer.id) })
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(if (layer.drawingAssist) tr("Turn off Drawing Assist", "关闭绘图辅助") else tr("Turn on Drawing Assist", "开启绘图辅助")) }, onClick = { menu = false; onToggleDrawingAssist(layer.id) })
-                                if (layer.isPaintSurfaceLayer() || layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(tr("Select contents", "选取内容")) }, trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) }, onClick = { menu = false; contentsMenu = true })
-                                if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Mask", "蒙版")) }, trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) }, onClick = { menu = false; maskMenu = true })
-                                StudioMenuItem(text = { Text(tr("Palette color", "图层颜色标签")) }, trailingIcon = { Icon(Icons.Outlined.ChevronRight, null) }, onClick = { menu = false; paletteColorMenu = true })
+                                if (layer.isPaintSurfaceLayer() || layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(tr("Select contents", "选取内容")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; contentsMenu = true })
+                                if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Mask", "蒙版")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; maskMenu = true })
+                                StudioMenuItem(text = { Text(tr("Palette color", "图层颜色标签")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; paletteColorMenu = true })
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(
                                     text = { Text(tr("Layer color replacement", "图层着色")) },
                                     onClick = {

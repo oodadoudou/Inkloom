@@ -7,8 +7,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -59,7 +57,7 @@ internal fun SelectionTransformToolbar(
     fun t(en: String, zh: String) = language.text(en, zh)
     var dimensionsOpen by remember { mutableStateOf(false) }
     var skewOpen by remember { mutableStateOf(false) }
-    Surface(modifier.widthIn(max = 640.dp), shape = RoundedCornerShape(14.dp), color = app.inkloom.ui.theme.Paper, shadowElevation = 3.dp) {
+    Surface(modifier.widthIn(max = 640.dp), shape = RoundedCornerShape(12.dp), color = app.inkloom.ui.theme.Paper, shadowElevation = 3.dp) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 SelectionTransformMode.entries.forEach { mode ->
@@ -68,8 +66,8 @@ internal fun SelectionTransformToolbar(
                         Text(when (mode) { SelectionTransformMode.FREEFORM -> t("Freeform", "自由变换"); SelectionTransformMode.UNIFORM -> t("Uniform", "等比变换"); SelectionTransformMode.DISTORT -> t("Distort", "扭曲"); SelectionTransformMode.SKEW -> t("Skew", "歪斜"); SelectionTransformMode.WARP -> t("Warp", "网格变形"); SelectionTransformMode.PUPPET -> t("Puppet", "操控变形") }, fontSize = 12.sp)
                     }
                 }
-                IconButton(onClick = { onFinish(false) }) { Icon(Icons.Outlined.Close, t("Cancel transform", "取消变换")) }
-                IconButton(onClick = { onFinish(true) }) { Icon(Icons.Outlined.Check, t("Apply transform", "应用变换")) }
+                IconButton(onClick = { onFinish(false) }) { Icon(InkloomIcons.Close, t("Cancel transform", "取消变换")) }
+                IconButton(onClick = { onFinish(true) }) { Icon(InkloomIcons.Check, t("Apply transform", "应用变换")) }
             }
             if(state.mixed) Text(t("Text and images remain editable after deformation.", "文字和图片变形后仍可编辑。"),fontSize=11.sp,color=app.inkloom.ui.theme.MutedInk)
             HorizontalDivider(Modifier.widthIn(max = 620.dp))
@@ -197,9 +195,9 @@ internal fun SelectionTransformToolbar(
                 colors = ButtonDefaults.textButtonColors(containerColor = if (state.pivotEditing) app.inkloom.ui.theme.SageContainer else Color.Transparent)) {
                 Text(t("Move pivot", "移动基准点"), fontSize = 12.sp)
             }
-            IconButton(onClick = { onFlip(true) }) { Icon(Icons.Outlined.Flip, t("Flip horizontal", "水平翻转"), Modifier.size(20.dp)) }
-            IconButton(onClick = { onFlip(false) }) { Icon(Icons.Outlined.Flip, t("Flip vertical", "垂直翻转"), Modifier.size(20.dp).then(Modifier.graphicsLayer { rotationZ = 90f })) }
-            IconButton(onClick = onReset) { Icon(Icons.Outlined.RestartAlt, t("Reset transform", "重置变换"), Modifier.size(20.dp)) }
+            IconButton(onClick = { onFlip(true) }) { Icon(InkloomIcons.Flip, t("Flip horizontal", "水平翻转"), Modifier.size(20.dp)) }
+            IconButton(onClick = { onFlip(false) }) { Icon(InkloomIcons.Flip, t("Flip vertical", "垂直翻转"), Modifier.size(20.dp).then(Modifier.graphicsLayer { rotationZ = 90f })) }
+            IconButton(onClick = onReset) { Icon(InkloomIcons.Reset, t("Reset transform", "重置变换"), Modifier.size(20.dp)) }
             }
         }
     }

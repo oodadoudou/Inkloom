@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -126,7 +124,7 @@ internal fun AdjustmentCurveEditor(
         IconButton({
             onChange(normalized.filterIndexed { index, _ -> index != selected }); selected = (selected - 1).coerceAtLeast(0)
         }, enabled = selected in 1 until normalized.lastIndex) {
-            Icon(Icons.Outlined.DeleteOutline, language.text("Delete curve point", "删除曲线点"))
+            Icon(InkloomIcons.Trash, language.text("Delete curve point", "删除曲线点"))
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

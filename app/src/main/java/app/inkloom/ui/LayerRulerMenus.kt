@@ -3,8 +3,6 @@ package app.inkloom.ui
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +37,7 @@ internal fun LayerRulerMenuItems(layer: InkLayer, language: UiLanguage, onAction
     val rulers = layer.rulers?.takeUnless { it.isEmpty }
     @Composable fun item(label: String, action: LayerRulerAction, checked: Boolean? = null, enabled: Boolean = true) =
         StudioMenuItem(text = { Text(label) }, enabled = enabled, onClick = { onAction(action) },
-            trailingIcon = if (checked == true) ({ Icon(Icons.Outlined.Check, null) }) else null)
+            trailingIcon = if (checked == true) ({ Icon(InkloomIcons.Check, null) }) else null)
     if (rulers != null) {
         item(tr("Show ruler", "显示尺规"), LayerRulerAction.TOGGLE_SHOW, rulers.visible)
         item(tr("Show only when editing target", "仅在编辑对象时显示"), LayerRulerAction.RANGE_EDITING_TARGET, rulers.range == RulerRange.EDITING_TARGET)

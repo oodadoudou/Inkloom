@@ -12,9 +12,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,7 +53,7 @@ import kotlinx.coroutines.withContext
 @Composable
 private fun PageInsertionIcon(after: Boolean, description: String) {
     Box(Modifier.size(20.dp).then(if (description.isEmpty()) Modifier else Modifier.semantics { contentDescription = description })) {
-        Icon(Icons.Outlined.NoteAdd, null, Modifier.size(16.dp).align(Alignment.Center))
+        Icon(InkloomIcons.DocumentAdd, null, Modifier.size(16.dp).align(Alignment.Center))
         Canvas(Modifier.fillMaxSize()) {
             val y = if (after) size.height - 1.dp.toPx() else 1.dp.toPx()
             drawLine(Ink, Offset(2.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y), 1.dp.toPx())
@@ -135,7 +132,7 @@ internal fun PageRail(
         Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
             val labels = listOf(tr("Pages", "页面"), tr("Saved", "收藏"), tr("Tags", "标签"))
             val descriptions = listOf(tr("Show all pages", "显示所有页面"), tr("Show bookmarked pages", "显示收藏页"), tr("Show page tag categories", "显示页面标签分类"))
-            val icons = listOf(Icons.Outlined.Description, Icons.Outlined.BookmarkBorder, Icons.Outlined.Label)
+            val icons = listOf(InkloomIcons.Document, InkloomIcons.Bookmark, InkloomIcons.Tag)
             labels.forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                     .background(if (navigationTab == index) SageContainer else Color.Transparent)
@@ -152,17 +149,17 @@ internal fun PageRail(
             Text("${visiblePages.size}", Modifier.weight(1f).padding(start = 6.dp), fontSize = 11.sp, color = MutedInk)
             val current = document.pages.firstOrNull { it.id == selectedPageId }
             IconButton(onClick = { current?.let { onToggleBookmark(document.id, it.id) } }, Modifier.size(32.dp)) {
-                Icon(if (current?.bookmarked == true) Icons.Default.Bookmark else Icons.Outlined.BookmarkAdd,
+                Icon(if (current?.bookmarked == true) InkloomIcons.BookmarkSet else InkloomIcons.BookmarkAdd,
                     tr("Toggle current page bookmark", "切换当前页收藏"), Modifier.size(17.dp))
             }
         }
         if (navigationTab == 2) Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             if (tagGroup != null) IconButton(onClick = { selectedTag = null }, Modifier.size(28.dp)) {
-                Icon(Icons.Outlined.ArrowBack, tr("Back to tag categories", "返回标签分类"), Modifier.size(16.dp))
+                Icon(InkloomIcons.Back, tr("Back to tag categories", "返回标签分类"), Modifier.size(16.dp))
             }
             Text(tagGroup?.name ?: tr("Categories", "分类"), Modifier.weight(1f).padding(start = 4.dp), fontSize = 11.sp, maxLines = 1, color = MutedInk)
             IconButton(onClick = { currentMetadataOpen = true }, Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.Label, tr("Edit current page tags", "编辑当前页标签"), Modifier.size(16.dp))
+                Icon(InkloomIcons.Tag, tr("Edit current page tags", "编辑当前页标签"), Modifier.size(16.dp))
             }
         }
         // One "Add page" button with its choices in a menu (GoodNotes' sidebar "+"), instead of four
@@ -172,7 +169,7 @@ internal fun PageRail(
             val addPageDescription = tr("Add page", "添加页面")
             Row(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).clickable { addMenu = true }
                 .semantics { contentDescription = addPageDescription }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = Ink)
+                Icon(InkloomIcons.Plus, null, Modifier.size(18.dp), tint = Ink)
                 Spacer(Modifier.width(4.dp))
                 Text(addPageDescription, fontSize = 12.sp, color = Ink)
             }
@@ -181,9 +178,9 @@ internal fun PageRail(
                     onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, true) })
                 StudioMenuItem(text = { Text(tr("Insert page before current", "在当前页前插入页面")) }, leadingIcon = { PageInsertionIcon(false, "") },
                     onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, false) })
-                StudioMenuItem(text = { Text(tr("From template…", "从模板添加…")) }, leadingIcon = { Icon(Icons.Outlined.Description, null) },
+                StudioMenuItem(text = { Text(tr("From template…", "从模板添加…")) }, leadingIcon = { Icon(InkloomIcons.Document, null) },
                     onClick = { addMenu = false; addTemplateOpen = true })
-                StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(Icons.Outlined.FileOpen, null) },
+                StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(InkloomIcons.OpenFile, null) },
                     onClick = { addMenu = false; onAppendFiles() })
             }
         }
@@ -193,22 +190,22 @@ internal fun PageRail(
         if (managingPages) stickyHeader(key = "page-management") {
             Column(Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(4.dp)).padding(4.dp)) {
                 Row(Modifier.semantics { contentDescription = pageManagementDescription }, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { managingPages = false; selectedPageIds = emptySet() }, modifier = Modifier.size(26.dp)) { Icon(Icons.Outlined.Close, tr("Exit page management", "退出页面管理"), Modifier.size(16.dp)) }
+                    IconButton(onClick = { managingPages = false; selectedPageIds = emptySet() }, modifier = Modifier.size(26.dp)) { Icon(InkloomIcons.Close, tr("Exit page management", "退出页面管理"), Modifier.size(16.dp)) }
                     Text("${selectedPageIds.size} ${tr("selected", "已选择")}", Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                     TextButton(onClick = { selectedPageIds = document.pages.mapTo(linkedSetOf(), InkPage::id) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(tr("All", "全选"), fontSize = 9.sp) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     IconButton(onClick = { batchTemplateOpen = true }, enabled = selectedPageIds.isNotEmpty(), modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Outlined.Description, tr("Replace selected page templates", "批量替换所选页面模板"), Modifier.size(16.dp))
+                        Icon(InkloomIcons.Document, tr("Replace selected page templates", "批量替换所选页面模板"), Modifier.size(16.dp))
                     }
                     IconButton(onClick = { batchTransferOpen = true }, enabled = selectedPageIds.isNotEmpty() && transferTargets.isNotEmpty(), modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Outlined.DriveFileMove, tr("Move or copy selected pages to another notebook", "移动或复制所选页面到其他笔记本"), Modifier.size(16.dp))
+                        Icon(InkloomIcons.FolderMove, tr("Move or copy selected pages to another notebook", "移动或复制所选页面到其他笔记本"), Modifier.size(16.dp))
                     }
-                    IconButton(onClick = { document.pages.filter { it.id in selectedPageIds }.forEach { onDuplicate(document.id, it.id) }; managingPages = false; selectedPageIds = emptySet() }, enabled = selectedPageIds.isNotEmpty(), modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.ContentCopy, tr("Duplicate selected pages", "复制所选页面"), Modifier.size(16.dp)) }
+                    IconButton(onClick = { document.pages.filter { it.id in selectedPageIds }.forEach { onDuplicate(document.id, it.id) }; managingPages = false; selectedPageIds = emptySet() }, enabled = selectedPageIds.isNotEmpty(), modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Copy, tr("Duplicate selected pages", "复制所选页面"), Modifier.size(16.dp)) }
                     IconButton(onClick = {
                         document.pages.filter { it.id in selectedPageIds }.take((document.pages.size - 1).coerceAtLeast(0)).forEach { onDelete(document.id, it.id) }
                         managingPages = false; selectedPageIds = emptySet()
-                    }, enabled = selectedPageIds.isNotEmpty() && document.pages.size > 1, modifier = Modifier.size(28.dp)) { Icon(Icons.Outlined.Delete, tr("Delete selected pages", "删除所选页面"), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error) }
+                    }, enabled = selectedPageIds.isNotEmpty() && document.pages.size > 1, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Trash, tr("Delete selected pages", "删除所选页面"), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -322,12 +319,12 @@ internal fun PageRail(
                 ) {
                     PageInkPreview(page, assets, Modifier.matchParentSize().clip(RoundedCornerShape(2.dp)))
                     if (page.background is PageBackground.Pdf) Text("PDF", fontSize = 9.sp, color = MutedInk)
-                    if (page.bookmarked) Icon(Icons.Default.Bookmark, tr("Bookmarked", "已收藏"), tint = Ink, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
+                    if (page.bookmarked) Icon(InkloomIcons.BookmarkSet, tr("Bookmarked", "已收藏"), tint = Ink, modifier = Modifier.size(16.dp).align(Alignment.TopEnd))
                     Box(
                         Modifier.align(Alignment.BottomEnd).size(24.dp).background(Paper, RoundedCornerShape(2.dp)).clickable { onOpenLayers(page.id) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.Layers, tr("Open layers for this page", "打开此页面的图层"), Modifier.size(15.dp))
+                        Icon(InkloomIcons.Layers, tr("Open layers for this page", "打开此页面的图层"), Modifier.size(15.dp))
                     }
                     Box(Modifier.matchParentSize().onGloballyPositioned { pagePointerCoordinates[page.id] = it }.pointerInput(page.id, managingPages) {
                         val layerHotspot = 24.dp.toPx()
@@ -344,14 +341,14 @@ internal fun PageRail(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
-                        Icons.Outlined.DragIndicator,
+                        InkloomIcons.Grip,
                         tr("Drag to reorder page", "拖动调整页面顺序"),
                         Modifier.size(36.dp).padding(6.dp).onGloballyPositioned { pagePointerCoordinates[page.id + ":handle"] = it }.pageHandleDrag(),
                         tint = MutedInk,
                     )
                     Text(page.customNumber ?: (document.pages.indexOf(page) + 1).toString(), color = if (page.id == selectedPageId) Ink else MutedInk, fontWeight = if (page.id == selectedPageId) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (page.id == selectedPageId) SageContainer else Color.Transparent).clickable { onSelect(page.id) }.padding(vertical = 6.dp), maxLines = 1)
                     if (page.id == selectedPageId) {
-                        Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Workspace).clickable { menu = true }, contentAlignment = Alignment.Center) { Icon(Icons.Default.MoreVert, tr("Page menu", "页面菜单"), modifier = Modifier.size(16.dp)) }
+                        Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Workspace).clickable { menu = true }, contentAlignment = Alignment.Center) { Icon(InkloomIcons.MoreVertical, tr("Page menu", "页面菜单"), modifier = Modifier.size(16.dp)) }
                     } else {
                         Spacer(Modifier.size(26.dp))
                     }
@@ -417,7 +414,7 @@ internal fun PageRail(
                         item { BrushSettingSlider("${tr("Top", "上")}  ${(cropDraft.top * 100).toInt()}%", cropDraft.top, 0f..0.95f) { cropDraft = PageCropTransform.normalized(cropDraft.copy(top = it)) } }
                         item { BrushSettingSlider("${tr("Right", "右")}  ${(cropDraft.right * 100).toInt()}%", cropDraft.right, .05f..1f) { cropDraft = PageCropTransform.normalized(cropDraft.copy(right = it)) } }
                         item { BrushSettingSlider("${tr("Bottom", "下")}  ${(cropDraft.bottom * 100).toInt()}%", cropDraft.bottom, .05f..1f) { cropDraft = PageCropTransform.normalized(cropDraft.copy(bottom = it)) } }
-                        item { OutlinedButton(onClick = { cropDraft = PageCrop() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset to full page", "重置为完整页面")) } }
+                        item { OutlinedButton(onClick = { cropDraft = PageCrop() }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset to full page", "重置为完整页面")) } }
                     }
                 },
                 confirmButton = { Button(onClick = { onCrop(document.id, page.id, cropDraft); cropOpen = false }) { Text(tr("Apply", "应用")) } },
@@ -572,10 +569,10 @@ internal fun PageTemplatePickerDialog(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedButton(onClick = onImport) { Icon(Icons.Outlined.FileOpen, null); Spacer(Modifier.width(6.dp)); Text(tr("Import image/PDF", "导入图片/PDF")) }
-                            if (onSaveCurrent != null) OutlinedButton(onClick = onSaveCurrent) { Icon(Icons.Outlined.BookmarkAdd, null); Spacer(Modifier.width(6.dp)); Text(tr("Save current", "保存当前页")) }
+                            OutlinedButton(onClick = onImport) { Icon(InkloomIcons.OpenFile, null); Spacer(Modifier.width(6.dp)); Text(tr("Import image/PDF", "导入图片/PDF")) }
+                            if (onSaveCurrent != null) OutlinedButton(onClick = onSaveCurrent) { Icon(InkloomIcons.BookmarkAdd, null); Spacer(Modifier.width(6.dp)); Text(tr("Save current", "保存当前页")) }
                         }
-                        TextButton(onClick = { customSizeOpen = true }) { Icon(Icons.Outlined.Add, null); Text(tr("Custom paper", "自定义纸张")) }
+                        TextButton(onClick = { customSizeOpen = true }) { Icon(InkloomIcons.Plus, null); Text(tr("Custom paper", "自定义纸张")) }
                         Text(tr("Paper color", "纸张颜色"), color = MutedInk, fontSize = 12.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             PaperColorCatalog.options.forEach { option ->
@@ -615,13 +612,13 @@ internal fun PageTemplatePickerDialog(
                         trailingContent = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { onToggleFavorite(template.id) }, modifier = Modifier.size(34.dp).semantics { contentDescription = favoriteDescription }) {
-                                    Icon(if (template.id in library.favoriteIds) Icons.Filled.Star else Icons.Outlined.StarBorder, null, tint = Ink)
+                                    Icon(if (template.id in library.favoriteIds) InkloomIcons.StarSet else InkloomIcons.Star, null, tint = Ink)
                                 }
                                 IconButton(onClick = { onSetDefault(if (isDefault) null else template.id, (displayedTemplate.background as? PageBackground.Paper)?.colorArgb) }, modifier = Modifier.size(34.dp).semantics { contentDescription = defaultDescription }) {
-                                    Icon(if (isDefault) Icons.Filled.Home else Icons.Outlined.Home, null, tint = Ink)
+                                    Icon(if (isDefault) InkloomIcons.Home else InkloomIcons.Home, null, tint = Ink)
                                 }
                                 if (!builtIn) IconButton(onClick = { onDelete(template.id) }, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Outlined.Delete, tr("Delete template", "删除模板"), tint = MutedInk)
+                                    Icon(InkloomIcons.Trash, tr("Delete template", "删除模板"), tint = MutedInk)
                                 }
                                 TextButton(onClick = { onChoose(template, (displayedTemplate.background as? PageBackground.Paper)?.colorArgb) }, modifier = Modifier.semantics { contentDescription = useDescription }) { Text(if (selected) tr("Selected", "已选择") else tr("Use", "使用")) }
                             }

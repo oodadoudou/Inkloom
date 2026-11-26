@@ -20,8 +20,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -198,7 +196,7 @@ internal fun CspColorPanel(
                     .combinedClickable(onClick = { onOpenQuickPicker(draft.color) }, onLongClick = { onOpenQuickPicker(draft.color) }))
             }
             if (pair != null && onSwapColors != null) IconButton(onClick = onSwapColors, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.SwapHoriz, tr("Swap foreground and background colors", "交换前景色和背景色"), Modifier.size(17.dp), tint = Ink)
+                Icon(InkloomIcons.Swap, tr("Swap foreground and background colors", "交换前景色和背景色"), Modifier.size(17.dp), tint = Ink)
             }
             Row(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tr("Color channel values", "颜色通道数值") }
                 .combinedClickable(onClick = { rgbValues = !rgbValues; preferences.edit { putBoolean("wheelRgbValues", rgbValues) } }, onLongClick = { editStart = draft }),
@@ -211,15 +209,15 @@ internal fun CspColorPanel(
                 } }
             }
             IconButton(onClick = { editStart = draft }, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Outlined.Tune, tr("Edit color values", "编辑颜色数值"), Modifier.size(17.dp), tint = MutedInk)
+                Icon(InkloomIcons.Properties, tr("Edit color values", "编辑颜色数值"), Modifier.size(17.dp), tint = MutedInk)
             }
             IconButton(onClick = { triangleMode = !triangleMode; preferences.edit { putBoolean("wheelHlsTriangle", triangleMode) } }, modifier = Modifier.size(28.dp)) {
-                Icon(if (triangleMode) Icons.Outlined.CropSquare else Icons.Outlined.ChangeHistory,
+                Icon(if (triangleMode) InkloomIcons.Square else InkloomIcons.Triangle,
                     if (triangleMode) tr("Use HSV square", "切换 HSV 方形") else tr("Use HLS triangle", "切换 HLS 三角形"), Modifier.size(18.dp), tint = MutedInk)
             }
             if (onResizeWidth != null) Box(Modifier.size(20.dp, 30.dp).semantics { contentDescription = tr("Resize color picker", "调整色环大小") }
                 .pointerInput(onResizeWidth) { detectDragGestures { change, amount -> change.consume(); onResizeWidth(amount.x / density.density) } }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.DragIndicator, null, Modifier.size(14.dp), tint = MutedInk)
+                Icon(InkloomIcons.Grip, null, Modifier.size(14.dp), tint = MutedInk)
             }
         }
     }

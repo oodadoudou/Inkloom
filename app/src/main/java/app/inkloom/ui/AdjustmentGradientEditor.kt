@@ -4,9 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -47,7 +44,7 @@ internal fun AdjustmentGradientEditor(values: List<GradientColorStop>, onChange:
                     contentDescription = language.text("Gradient stop position ${index + 1}", "渐变色标位置 ${index + 1}")
                 })
             IconButton({ onChange(stops.filterIndexed { i, _ -> i != index }) }, enabled = inner, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Outlined.DeleteOutline, language.text("Delete gradient stop ${index + 1}", "删除渐变色标 ${index + 1}"))
+                Icon(InkloomIcons.Trash, language.text("Delete gradient stop ${index + 1}", "删除渐变色标 ${index + 1}"))
             }
         }
     }
@@ -57,7 +54,7 @@ internal fun AdjustmentGradientEditor(values: List<GradientColorStop>, onChange:
         val color = GradientColors.sample(stops, position, GradientEdgeMode.CLAMP).toUInt().toLong() or 0xFF000000L
         onChange((stops + GradientColorStop(position, color)).sortedBy { it.position })
     }, enabled = stops.size < 16 && stops.zipWithNext().any { (a, b) -> b.position - a.position > .004f }) {
-        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+        Icon(InkloomIcons.Plus, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
         Text(language.text("Add color stop", "添加色标"))
     }
     TextButton({ onChange(listOf(GradientColorStop(0f, 0xFF000000L), GradientColorStop(1f, 0xFFFFFFFFL))) }) {

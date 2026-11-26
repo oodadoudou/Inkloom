@@ -19,9 +19,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -411,7 +408,7 @@ private fun ProcreateBrushLibrary(
     @Composable
     fun BrushMoveHandle(brush: ImportedBrush) {
         // The library surface owns long-press/drag, including this handle.
-        Icon(Icons.Outlined.DragIndicator, tr("Move brush ${brush.name}", "移动笔刷 ${brush.name}"),
+        Icon(InkloomIcons.Grip, tr("Move brush ${brush.name}", "移动笔刷 ${brush.name}"),
             tint = MutedInk, modifier = Modifier.size(24.dp)
                 .clickable { moveBrush = brush }.padding(3.dp))
     }
@@ -566,7 +563,7 @@ private fun ProcreateBrushLibrary(
                 Box {
                     IconButton(onClick = { quickPropertiesOpen = !quickPropertiesOpen }, enabled = quickBrush != null,
                         modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Outlined.Tune, tr("Quick brush properties", "笔刷快捷参数"), tint = Ink)
+                        Icon(InkloomIcons.Properties, tr("Quick brush properties", "笔刷快捷参数"), tint = Ink)
                     }
                     DropdownMenu(expanded = quickPropertiesOpen && quickBrush != null,
                         onDismissRequest = { quickPropertiesOpen = false }) {
@@ -580,54 +577,54 @@ private fun ProcreateBrushLibrary(
                     }
                 }
                 IconButton(onClick = { onBrushGridLayout(!gridLayout) }, modifier = Modifier.size(38.dp)) {
-                    Icon(if (gridLayout) Icons.Outlined.ViewList else Icons.Outlined.GridView, if (gridLayout) tr("List view", "列表视图") else tr("Grid view", "网格视图"), tint = Ink)
+                    Icon(if (gridLayout) InkloomIcons.Subtools else InkloomIcons.Grid, if (gridLayout) tr("List view", "列表视图") else tr("Grid view", "网格视图"), tint = Ink)
                 }
                 IconButton(onClick = {
                     brushSearchOpen = !brushSearchOpen
                     if (!brushSearchOpen) brushSearch = ""
                 }, modifier = Modifier.size(38.dp)) {
-                    Icon(if (brushSearchOpen) Icons.Outlined.Close else Icons.Outlined.Search,
+                    Icon(if (brushSearchOpen) InkloomIcons.Close else InkloomIcons.Search,
                         if (brushSearchOpen) tr("Close brush search", "关闭笔刷搜索") else tr("Search brushes", "搜索笔刷"), tint = Ink)
                 }
                 IconButton(onClick = { quickBrush?.let { historyBrush = it } }, enabled = quickBrush != null && quickBrush.format != BrushFormat.SYSTEM,
                     modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.History, tr("Current brush version history", "当前笔刷版本历史"), tint = Ink)
+                    Icon(InkloomIcons.History, tr("Current brush version history", "当前笔刷版本历史"), tint = Ink)
                 }
                 IconButton(
                     onClick = { if (managingBrushes) finishBrushManagement() else managingBrushes = true },
                     modifier = Modifier.size(38.dp),
                 ) {
                     Icon(
-                        if (managingBrushes) Icons.Outlined.Close else Icons.Outlined.Checklist,
+                        if (managingBrushes) InkloomIcons.Close else InkloomIcons.Checklist,
                         if (managingBrushes) tr("Exit brush management", "退出笔刷管理") else tr("Select multiple brushes", "批量选择笔刷"),
                         tint = Ink,
                     )
                 }
                 IconButton(onClick = { manageGroups = true }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Outlined.CreateNewFolder, tr("Manage brush groups", "管理笔刷分组"), tint = Ink)
+                    Icon(InkloomIcons.FolderAdd, tr("Manage brush groups", "管理笔刷分组"), tint = Ink)
                 }
                 Box {
-                    IconButton(onClick = { addMenu = true }, modifier = Modifier.size(38.dp)) { Icon(Icons.Outlined.Add, tr("Add brush or group", "添加笔刷或分组"), tint = Ink) }
+                    IconButton(onClick = { addMenu = true }, modifier = Modifier.size(38.dp)) { Icon(InkloomIcons.Plus, tr("Add brush or group", "添加笔刷或分组"), tint = Ink) }
                     DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                        StudioMenuItem(text = { Text(tr("Create new brush", "新建笔刷")) }, leadingIcon = { Icon(Icons.Outlined.Brush, null) }, onClick = {
+                        StudioMenuItem(text = { Text(tr("Create new brush", "新建笔刷")) }, leadingIcon = { Icon(InkloomIcons.Brush, null) }, onClick = {
                             addMenu = false
                             val group = selectedCategory.takeIf { it in systemCategories || it in importedCategories }
                             val created = BrushPresetV5Import.createUserRecord(ImportedBrush(name = newBrushName, format = BrushFormat.INKLOOM, compatibility = Compatibility.COMPLETE, sizeBytes = 0L, report = listOf(createdInInkloom), groupName = group.orEmpty()))
                             onReplaceBrushes(brushes + created)
                             editBrush = created
                         })
-                        StudioMenuItem(text = { Text(tr("Import from files", "从文件导入")) }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) }, onClick = {
+                        StudioMenuItem(text = { Text(tr("Import from files", "从文件导入")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = {
                             addMenu = false
                             onImportBrushes(selectedCategory.takeIf { it != allLabel && it != ungroupedLabel && it != recentCategory })
                         })
-                        StudioMenuItem(text = { Text(tr("Import folder", "导入文件夹")) }, leadingIcon = { Icon(Icons.Outlined.FolderOpen, null) }, onClick = { addMenu = false; onImportBrushFolder() })
+                        StudioMenuItem(text = { Text(tr("Import folder", "导入文件夹")) }, leadingIcon = { Icon(InkloomIcons.Folder, null) }, onClick = { addMenu = false; onImportBrushFolder() })
                         StudioMenuItem(
                             text = { Text(tr("Import issues ($brushImportFailureCount)", "导入问题（$brushImportFailureCount）")) },
-                            leadingIcon = { Icon(Icons.Outlined.ErrorOutline, null) },
+                            leadingIcon = { Icon(InkloomIcons.Alert, null) },
                             enabled = brushImportFailureCount > 0,
                             onClick = { addMenu = false; onOpenBrushImportFailures() },
                         )
-                        StudioMenuItem(text = { Text(tr("Manage brush sets", "管理笔刷组")) }, leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) }, onClick = { addMenu = false; manageGroups = true })
+                        StudioMenuItem(text = { Text(tr("Manage brush sets", "管理笔刷组")) }, leadingIcon = { Icon(InkloomIcons.FolderAdd, null) }, onClick = { addMenu = false; manageGroups = true })
                     }
                 }
             }
@@ -637,8 +634,8 @@ private fun ProcreateBrushLibrary(
                     value = brushSearch,
                     onValueChange = { brushSearch = it },
                     placeholder = { Text(tr("Search brushes", "搜索笔刷"), fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(17.dp)) },
-                    trailingIcon = { if (brushSearch.isNotEmpty()) IconButton(onClick = { brushSearch = "" }) { Icon(Icons.Outlined.Close, null, Modifier.size(16.dp)) } },
+                    leadingIcon = { Icon(InkloomIcons.Search, null, Modifier.size(17.dp)) },
+                    trailingIcon = { if (brushSearch.isNotEmpty()) IconButton(onClick = { brushSearch = "" }) { Icon(InkloomIcons.Close, null, Modifier.size(16.dp)) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)
                         .semantics { contentDescription = brushSearchDescription },
@@ -651,7 +648,7 @@ private fun ProcreateBrushLibrary(
                         .semantics { contentDescription = brushManagementDescription },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = ::finishBrushManagement, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, tr("Exit brush management", "退出笔刷管理")) }
+                    IconButton(onClick = ::finishBrushManagement, modifier = Modifier.size(36.dp)) { Icon(InkloomIcons.Close, tr("Exit brush management", "退出笔刷管理")) }
                     Text("${selectedBrushIds.size} ${tr("selected", "已选择")}", Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     TextButton(onClick = { selectedBrushIds = displayed.mapTo(linkedSetOf(), ImportedBrush::id) }) { Text(tr("All", "全选"), fontSize = 11.sp) }
                     TextButton(onClick = { batchGroupOperation = BrushBatchGroupOperation.MOVE }, enabled = selectedBrushIds.isNotEmpty()) { Text(tr("Move", "移动"), fontSize = 11.sp) }
@@ -660,7 +657,7 @@ private fun ProcreateBrushLibrary(
                         onClick = { confirmBatchDelete = true },
                         enabled = selectedBrushIds.any { id -> brushes.any { it.id == id } },
                         modifier = Modifier.size(36.dp),
-                    ) { Icon(Icons.Outlined.Delete, tr("Delete selected brushes", "删除所选笔刷"), tint = MaterialTheme.colorScheme.error) }
+                    ) { Icon(InkloomIcons.Trash, tr("Delete selected brushes", "删除所选笔刷"), tint = MaterialTheme.colorScheme.error) }
                 }
                 HorizontalDivider(color = OutlineSoft)
             }
@@ -739,7 +736,7 @@ private fun ProcreateBrushLibrary(
                                     collapsedGroupPaths = if (category in collapsedGroupPaths) collapsedGroupPaths - category else collapsedGroupPaths + category
                                 }, modifier = Modifier.size(24.dp)) {
                                     Icon(
-                                        if (category in collapsedGroupPaths) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore,
+                                        if (category in collapsedGroupPaths) InkloomIcons.ChevronRight else InkloomIcons.ChevronDown,
                                         if (category in collapsedGroupPaths) tr("Expand group $visibleCategoryLabel", "展开分组 $visibleCategoryLabel") else tr("Collapse group $visibleCategoryLabel", "收起分组 $visibleCategoryLabel"),
                                         Modifier.size(16.dp),
                                         tint = MutedInk,
@@ -758,7 +755,7 @@ private fun ProcreateBrushLibrary(
                                     fontSize = 9.sp,
                                 )
                                 if (customGroup) IconButton(onClick = { menuGroup = category }, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.Outlined.MoreVert, tr("Brush group actions $visibleCategoryLabel", "笔刷分组操作 $visibleCategoryLabel"), Modifier.size(17.dp), tint = MutedInk)
+                                    Icon(InkloomIcons.MoreVertical, tr("Brush group actions $visibleCategoryLabel", "笔刷分组操作 $visibleCategoryLabel"), Modifier.size(17.dp), tint = MutedInk)
                                 }
                             }
                             DropdownMenu(expanded = menuGroup == category, onDismissRequest = { menuGroup = null }) {
@@ -816,14 +813,14 @@ private fun ProcreateBrushLibrary(
                         ) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(brush.name, Modifier.weight(1f), color = Ink, fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (brush.id in (if (selectedCategory == recentCategory) usage.pinnedIds else usage.categoryPins[selectedCategory].orEmpty())) Icon(Icons.Outlined.PushPin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(16.dp))
+                                if (brush.id in (if (selectedCategory == recentCategory) usage.pinnedIds else usage.categoryPins[selectedCategory].orEmpty())) Icon(InkloomIcons.Pin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(16.dp))
                                 if (!managingBrushes && selectedCategory != recentCategory) BrushMoveHandle(brush)
                             }
                             Spacer(Modifier.height(4.dp))
                             Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(4.dp), color = Paper) {
                                 BrushTipPreview(brush, Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp))
                             }
-                            if (batchSelected) Icon(Icons.Outlined.CheckCircle, null, Modifier.align(Alignment.End).size(17.dp), tint = Ink)
+                            if (batchSelected) Icon(InkloomIcons.CheckCircle, null, Modifier.align(Alignment.End).size(17.dp), tint = Ink)
                         } }
                     }
                 } else LazyColumn(
@@ -843,8 +840,8 @@ private fun ProcreateBrushLibrary(
                         ) {
                             Row(Modifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(brush.name, Modifier.weight(1f), color = Ink, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                if (batchSelected) Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = Ink)
-                                if (brush.id in (if (selectedCategory == recentCategory) usage.pinnedIds else usage.categoryPins[selectedCategory].orEmpty())) Icon(Icons.Outlined.PushPin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(16.dp))
+                                if (batchSelected) Icon(InkloomIcons.CheckCircle, null, Modifier.size(18.dp), tint = Ink)
+                                if (brush.id in (if (selectedCategory == recentCategory) usage.pinnedIds else usage.categoryPins[selectedCategory].orEmpty())) Icon(InkloomIcons.Pin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(16.dp))
                                 if (!managingBrushes && selectedCategory != recentCategory) BrushMoveHandle(brush)
                             }
                             BrushTipPreview(brush, Modifier.fillMaxWidth().weight(1f))
@@ -1091,9 +1088,9 @@ internal fun BrushGroupManagerDialog(groups: List<String>, onDismiss: () -> Unit
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         val selectedIndex = groups.indexOf(selected)
-                        OutlinedButton(onClick = { onMove(selected, -1) }, enabled = selectedIndex > 0) { Icon(Icons.Outlined.ArrowBack, null, Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(tr("Earlier", "前移")) }
+                        OutlinedButton(onClick = { onMove(selected, -1) }, enabled = selectedIndex > 0) { Icon(InkloomIcons.Back, null, Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text(tr("Earlier", "前移")) }
                         Spacer(Modifier.width(6.dp))
-                        OutlinedButton(onClick = { onMove(selected, 1) }, enabled = selectedIndex in 0 until groups.lastIndex) { Text(tr("Later", "后移")); Spacer(Modifier.width(5.dp)); Icon(Icons.Outlined.ArrowForward, null, Modifier.size(16.dp)) }
+                        OutlinedButton(onClick = { onMove(selected, 1) }, enabled = selectedIndex in 0 until groups.lastIndex) { Text(tr("Later", "后移")); Spacer(Modifier.width(5.dp)); Icon(InkloomIcons.ChevronRight, null, Modifier.size(16.dp)) }
                     }
                     StudioOutlinedTextField(
                         value = replacement,
@@ -1146,7 +1143,7 @@ internal fun BrushImportFailuresDialog(
                                         )
                                     }
                                     TextButton(onClick = { onRetry(failure) }) { Text(language.text("Retry", "重试")) }
-                                    IconButton(onClick = { onDelete(failure) }) { Icon(Icons.Outlined.Delete, language.text("Forget this issue", "移除此问题")) }
+                                    IconButton(onClick = { onDelete(failure) }) { Icon(InkloomIcons.Trash, language.text("Forget this issue", "移除此问题")) }
                                 }
                                 Text(failure.reasons.joinToString("\n"), color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
                                 if (failure.finalStates.isNotEmpty()) Text(failure.finalStates.joinToString(" · "), color = MutedInk, fontSize = 9.sp)
@@ -1197,7 +1194,7 @@ internal fun BrushVersionHistoryDialog(
                                         )
                                     }
                                     TextButton(onClick = { onRestore(version) }) { Text(tr("Restore", "恢复")) }
-                                    IconButton(onClick = { onDelete(version) }) { Icon(Icons.Outlined.Delete, tr("Delete this brush version", "删除此笔刷版本")) }
+                                    IconButton(onClick = { onDelete(version) }) { Icon(InkloomIcons.Trash, tr("Delete this brush version", "删除此笔刷版本")) }
                                 }
                             }
                         }

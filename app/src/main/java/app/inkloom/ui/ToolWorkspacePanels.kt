@@ -18,8 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,19 +82,19 @@ internal fun WorkspaceSubtoolsPanel(
     }
     RevealSelectedItem(listState, tool, selectedVariant.first, selectedVariant.second)
     Column(modifier.fillMaxSize().background(Paper)) {
-        HorizontalDivider(color = Color(0xFF595959))
+        HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         LazyColumn(state = listState, modifier = Modifier.semantics { contentDescription = language.text("Subtool list", "子工具列表") }, contentPadding = PaddingValues(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (brushTool) {
                 items(variants, key = ImportedBrush::id) { brush ->
                     val isSelected = brush.id == selectedBrushId
-                    Row(Modifier.fillMaxWidth().semantics { selected = isSelected }.background(if (isSelected) Color(0xFF5A5A5A) else Color.Transparent,
+                    Row(Modifier.fillMaxWidth().semantics { selected = isSelected }.background(if (isSelected) app.inkloom.ui.theme.SageContainer else Color.Transparent,
                         RoundedCornerShape(5.dp)).clickable { onBrush(brush) }.padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         BrushStrokePreview(brush, language, Modifier.size(width = 74.dp, height = 27.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(brush.name, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f), fontSize = 12.sp, lineHeight = 15.sp, color = if (isSelected) Ink else MutedInk)
-                        if (isSelected) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = Ink)
+                        if (isSelected) Icon(InkloomIcons.Check, null, Modifier.size(16.dp), tint = Ink)
                     }
                 }
             } else if (tool == EditorTool.SELECT) {
@@ -130,7 +128,7 @@ internal fun WorkspaceSubtoolsPanel(
 
 @Composable
 private fun WorkspaceSubtoolRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(label, Modifier.fillMaxWidth().semantics { this.selected = selected }.background(if (selected) Color(0xFF5A5A5A) else Color.Transparent,
+    Text(label, Modifier.fillMaxWidth().semantics { this.selected = selected }.background(if (selected) app.inkloom.ui.theme.SageContainer else Color.Transparent,
         RoundedCornerShape(5.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         color = if (selected) Ink else MutedInk, fontSize = 12.sp)
 }
@@ -211,14 +209,14 @@ internal fun WorkspaceToolPropertiesPanel(
     val language = settings.language
     var organizerOpen by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(Paper)) {
-        HorizontalDivider(color = Color(0xFF595959))
+        HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(language.text("Tool property", "工具属性"), Modifier.weight(1f), color = Ink, fontSize = 12.sp)
             IconButton({ organizerOpen = true }, Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.EditNote, language.text("Customize tool rail", "自定义工具栏"), Modifier.size(18.dp), tint = MutedInk)
+                Icon(InkloomIcons.Pen, language.text("Customize tool rail", "自定义工具栏"), Modifier.size(18.dp), tint = MutedInk)
             }
         }
-        HorizontalDivider(color = Color(0xFF595959))
+        HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         // Short docked panels and large fonts: every property stays reachable by scrolling.
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (tool in setOf(EditorTool.FILL, EditorTool.SELECT)) WorkspacePropertySwitch(
@@ -414,16 +412,16 @@ private fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSe
                                     }
                                 }.semantics { contentDescription = language.text("Reorder tool ${label(entry.tool)}", "拖动排序工具 ${label(entry.tool)}") }
                                 .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.DragIndicator,null,Modifier.size(18.dp),tint=MutedInk)
+                                Icon(InkloomIcons.Grip,null,Modifier.size(18.dp),tint=MutedInk)
                                 Spacer(Modifier.width(8.dp));Text(label(entry.tool),Modifier.weight(1f),color=Ink,fontSize=12.sp)
                             }
                         }
                         ToolPaletteEntry.Separator -> Row(Modifier.fillMaxWidth().height(30.dp),verticalAlignment=Alignment.CenterVertically) {
-                            HorizontalDivider(Modifier.weight(1f),color=Color(0xFF777777))
+                            HorizontalDivider(Modifier.weight(1f),color=app.inkloom.ui.theme.OutlineSoft)
                             IconButton({
                                 val next=ToolPaletteLayout.removeSeparator(entries,index);entries=next
                                 onSettings(settings.copy(toolPaletteLayout=ToolPaletteLayout.encode(next)))
-                            },Modifier.size(30.dp)) { Icon(Icons.Outlined.Delete,language.text("Remove separator", "删除分隔线"),Modifier.size(16.dp),tint=MutedInk) }
+                            },Modifier.size(30.dp)) { Icon(InkloomIcons.Trash,language.text("Remove separator", "删除分隔线"),Modifier.size(16.dp),tint=MutedInk) }
                         }
                     }
                 }
@@ -431,7 +429,7 @@ private fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSe
             TextButton({
                 val next=ToolPaletteLayout.addSeparator(entries);entries=next
                 onSettings(settings.copy(toolPaletteLayout=ToolPaletteLayout.encode(next)))
-            }) { Icon(Icons.Outlined.HorizontalRule,null);Spacer(Modifier.width(6.dp));Text(language.text("Add separator", "添加分隔线")) }
+            }) { Icon(InkloomIcons.Minus,null);Spacer(Modifier.width(6.dp));Text(language.text("Add separator", "添加分隔线")) }
         }},
         confirmButton={TextButton(onClick=onDismiss){Text(language.text("Done", "完成"))}},
         dismissButton={TextButton(onClick={

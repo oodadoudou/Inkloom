@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -115,7 +113,7 @@ internal fun ColorStudioPanel(
                 }
             }
             if (onClearColorHistory != null) IconButton(onClick = onClearColorHistory, modifier = Modifier.size(26.dp)) {
-                Icon(Icons.Outlined.ClearAll, tr("Clear color history", "清空颜色历史"), Modifier.size(17.dp), tint = MutedInk)
+                Icon(InkloomIcons.ClearAll, tr("Clear color history", "清空颜色历史"), Modifier.size(17.dp), tint = MutedInk)
             }
         }
         if (tab == 3) Row(Modifier.fillMaxWidth().height(nearbyFooterHeight).padding(start = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,7 +191,7 @@ private fun NearbyMatrix(draft: ColorPickerDraft, language: UiLanguage, onPick: 
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Saturation × brightness (HSV)", "饱和度 × 明度（HSV）"), Modifier.weight(1f), color = MutedInk, fontSize = 11.sp)
-            StudioIcon(Icons.Outlined.MyLocation, tr("Use current color as reference", "以当前颜色为基准")) { reference = draft }
+            StudioIcon(InkloomIcons.Target, tr("Use current color as reference", "以当前颜色为基准")) { reference = draft }
         }
         repeat(7) { row ->
             Row(Modifier.fillMaxWidth().height(32.dp)) {
@@ -235,11 +233,11 @@ private fun HarmonyPalette(draft: ColorPickerDraft, language: UiLanguage, onPick
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label(mode), Modifier.weight(1f).padding(horizontal = 6.dp), color = Ink, fontSize = 11.sp)
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp), tint = MutedInk)
+                Icon(InkloomIcons.ChevronDown, null, Modifier.size(16.dp), tint = MutedInk)
             }
             ColorPaletteDropdownMenu(menu, { menu = false }) {
                 ColorHarmony.entries.forEach { candidate ->
-                    StudioMenuItem(text = { Text(label(candidate)) }, trailingIcon = { if (candidate == mode) Icon(Icons.Outlined.Check, null) }, onClick = { mode = candidate; menu = false })
+                    StudioMenuItem(text = { Text(label(candidate)) }, trailingIcon = { if (candidate == mode) Icon(InkloomIcons.Check, null) }, onClick = { mode = candidate; menu = false })
                 }
             }
         }
@@ -269,7 +267,7 @@ private fun IntermediateColorPalette(draft: ColorPickerDraft, language: UiLangua
     Column {
         Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
-            StudioIcon(Icons.Outlined.Refresh, tr("Reset intermediate colors", "重置中间色")) { corners = defaults() }
+            StudioIcon(InkloomIcons.Rotate, tr("Reset intermediate colors", "重置中间色")) { corners = defaults() }
         }
         Row(Modifier.fillMaxWidth().height(32.dp)) {
             corners.forEachIndexed { index, value ->
@@ -366,7 +364,7 @@ private fun MixingPalette(
                     }, onLongClick = { editingSwatchId = swatch.id }))
                 }
             }
-            StudioIcon(Icons.Outlined.Add, tr("Add mixing color", "添加混色色块")) {
+            StudioIcon(InkloomIcons.Plus, tr("Add mixing color", "添加混色色块")) {
                 runCatching { paletteStore.update { it.insertSwatch(MixingColorBarStore.SET_ID, color, beforeIndex = it.activeSet?.swatches?.size) } }.onSuccess { library = it }.onFailure { storageError = true }
             }
         }
@@ -374,11 +372,11 @@ private fun MixingPalette(
             Box(Modifier.size(32.dp).padding(7.dp).background(Color(color)).border(.5.dp, OutlineSoft)
                 .semantics { contentDescription = tr("Edit current color", "编辑当前颜色") }
                 .combinedClickable(onClick = { onOpenQuickPicker(color) }, onLongClick = { onOpenQuickPicker(color) }))
-            StudioIcon(Icons.Outlined.DeleteOutline, tr("Clear mixing board", "清空混色画板")) { view.clear() }
-            StudioIcon(Icons.Outlined.Undo, tr("Undo mixing", "撤销混色"), enabled = canUndo) { view.undo() }
-            StudioIcon(Icons.Outlined.Redo, tr("Redo mixing", "重做混色"), enabled = canRedo) { view.redo() }
+            StudioIcon(InkloomIcons.Trash, tr("Clear mixing board", "清空混色画板")) { view.clear() }
+            StudioIcon(InkloomIcons.Undo, tr("Undo mixing", "撤销混色"), enabled = canUndo) { view.undo() }
+            StudioIcon(InkloomIcons.Redo, tr("Redo mixing", "重做混色"), enabled = canRedo) { view.redo() }
             Box {
-                StudioIcon(Icons.Outlined.FiberManualRecord, tr("Mixing brush size", "混色笔刷大小")) { sizeMenu = true }
+                StudioIcon(InkloomIcons.Dot, tr("Mixing brush size", "混色笔刷大小")) { sizeMenu = true }
                 ColorPaletteDropdownMenu(sizeMenu, { sizeMenu = false }) {
                     listOf(4f to tr("Small", "小"), 12f to tr("Medium", "中"), 28f to tr("Large", "大")).forEach { (size, label) ->
                         StudioMenuItem(text = { Text(label) }, onClick = { onRadius(size); sizeMenu = false })
@@ -389,16 +387,16 @@ private fun MixingPalette(
                     }
                 }
             }
-            listOf(Triple(MixingBoard.Tool.PAINT, Icons.Outlined.Brush, tr("Paint on mixing board", "混色画笔")),
-                Triple(MixingBoard.Tool.BLEND, Icons.Outlined.BlurOn, tr("Blend on mixing board", "混合颜色")),
-                Triple(MixingBoard.Tool.PICK, Icons.Outlined.Colorize, tr("Pick from mixing board", "吸取混色"))).forEach { (value, icon, label) ->
+            listOf(Triple(MixingBoard.Tool.PAINT, InkloomIcons.Brush, tr("Paint on mixing board", "混色画笔")),
+                Triple(MixingBoard.Tool.BLEND, InkloomIcons.Drop, tr("Blend on mixing board", "混合颜色")),
+                Triple(MixingBoard.Tool.PICK, InkloomIcons.Eyedropper, tr("Pick from mixing board", "吸取混色"))).forEach { (value, icon, label) ->
                 StudioIcon(icon, label, selected = tool == value) { onTool(value) }
             }
             Box {
-                StudioIcon(Icons.Outlined.MoreHoriz, tr("Mixing palette menu", "混色面板菜单")) { menu = true }
+                StudioIcon(InkloomIcons.More, tr("Mixing palette menu", "混色面板菜单")) { menu = true }
                 ColorPaletteDropdownMenu(menu, { menu = false }) {
                     StudioMenuItem(text = { Text(tr("Reset view", "复位视图")) }, onClick = { view.resetViewport(); menu = false })
-                    StudioMenuItem(text = { Text(tr("Color set bar", "常用色条")) }, trailingIcon = { if (showColors) Icon(Icons.Outlined.Check, null) }, onClick = {
+                    StudioMenuItem(text = { Text(tr("Color set bar", "常用色条")) }, trailingIcon = { if (showColors) Icon(InkloomIcons.Check, null) }, onClick = {
                         showColors = !showColors; prefs.edit().putBoolean("mixShowColors", showColors).apply()
                     })
                     StudioMenuItem(text = { Text(tr("Replace selected color", "替换所选颜色")) }, enabled = library.activeSet?.selectedSwatchId != null, onClick = {
@@ -419,7 +417,7 @@ private fun MixingPalette(
                     StudioMenuItem(text = { Text(tr("Reset color bar", "重置常用色条")) }, onClick = { menu = false; resetColors = true })
                     HorizontalDivider()
                     listOf(tr("Transparent", "透明"), tr("White", "白色"), tr("Black", "黑色"), tr("Gray", "灰色"), tr("Beige", "米色")).forEachIndexed { index, label ->
-                        StudioMenuItem(text = { Text(label) }, trailingIcon = { if (background == index) Icon(Icons.Outlined.Check, null) }, onClick = {
+                        StudioMenuItem(text = { Text(label) }, trailingIcon = { if (background == index) Icon(InkloomIcons.Check, null) }, onClick = {
                             background = index; prefs.edit().putInt("mixBackground", index).apply(); menu = false
                         })
                     }
