@@ -478,10 +478,11 @@ class BrushMasterSettingsWindowTest {
 
     @Test fun advancedMotionControlsSaveThroughTheActualStudioWindow() {
         openPencil()
-        // The selected brush stays selected on a second tap; its editor opens from its settings.
+        // The selected brush stays selected on a second tap; its editor opens from its settings' wrench.
         compose.onNodeWithContentDescription("Brush preset HB Pencil").performClick()
-        tap("Quick brush properties"); tap("Open full brush editor")
-        compose.onNodeWithText("Stabilization").performClick()
+        tap("All brush settings")
+        // Tool Settings behind the Studio also shows Stabilization: pick the Studio's category.
+        compose.onNode(hasText("Stabilization") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
         compose.onNodeWithContentDescription("Motion filtering").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
         compose.onNodeWithContentDescription("Expression").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }
         compose.onNodeWithText("Sources").performClick()
@@ -491,10 +492,11 @@ class BrushMasterSettingsWindowTest {
         compose.onNodeWithContentDescription("Import image").fetchSemanticsNode()
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
+        // A factory brush saves in place under its own name: no Save As.
         compose.onNodeWithContentDescription("Done").performClick()
-        compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
-        val saved=savedBrushes().single { it.name.contains("HB Pencil") }
+        val saved=savedBrushes().single { it.name == "HB Pencil" }
+        assertEquals(app.inkloom.brushpresetv5.BrushInPlaceEdit.recordId("system-hb-pencil"), saved.id)
         val preset=app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(saved)
         assertEquals(.7f,preset.stroke!!.motionFiltering.amount,.001f)
         assertEquals(.4f,preset.stroke!!.motionFiltering.expression,.001f)

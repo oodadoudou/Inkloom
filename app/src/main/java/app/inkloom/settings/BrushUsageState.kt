@@ -70,6 +70,22 @@ data class BrushUsageState(
 
     fun clear(id: String): BrushUsageState = copy(pinnedIds = pinnedIds - id, recentIds = recentIds - id)
 
+    /** Every reference to [old] now names [new]: a brush edited or reset in place keeps its recents and pins. */
+    fun replacingId(old: String, new: String): BrushUsageState {
+        if (old == new || old.isBlank() || new.isBlank()) return this
+        fun List<String>.swapped() = map { if (it == old) new else it }.distinct()
+        fun String?.swapped() = if (this == old) new else this
+        return copy(
+            recentIds = recentIds.swapped(),
+            pinnedIds = pinnedIds.swapped(),
+            categoryPins = categoryPins.mapValues { it.value.swapped() },
+            lastPaintBrushId = lastPaintBrushId.swapped(),
+            lastEraserBrushId = lastEraserBrushId.swapped(),
+            lastSmudgeBrushId = lastSmudgeBrushId.swapped(),
+            lastViewedBrushId = lastViewedBrushId.swapped(),
+        )
+    }
+
     fun displayedIds(available: Set<String>): List<String> =
         (pinnedIds + recentIds).distinct().filter { it in available }
 

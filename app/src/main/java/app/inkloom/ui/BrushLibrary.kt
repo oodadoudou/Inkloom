@@ -31,10 +31,8 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.inkloom.brushpresetv5.OwnedBrushPreset
+import app.inkloom.brushpresetv5.BrushInPlaceEdit
 import app.inkloom.brushpresetv5.BrushPresetV5Import
-import app.inkloom.brushpresetv5.PresetOwnership
-import app.inkloom.brushpresetv5.PresetOwnershipOperations
 import app.inkloom.importer.BrushLibraryInventory
 import app.inkloom.importer.BrushGroupOperations
 import app.inkloom.importer.BrushVersionHistoryStore
@@ -62,19 +60,21 @@ internal fun BrushPanel(
     onBrushGridLayout: (Boolean) -> Unit,
     onBrushCategoryWidth: (Float) -> Unit,
     onExportBrush: (ImportedBrush) -> Unit,
-    onQuickBrushCommit: (ImportedBrush) -> Unit,
     onUpdateBrush: (ImportedBrush) -> Unit,
     onReplaceBrushes: (List<ImportedBrush>) -> Unit,
     onReplaceGroups: (List<String>) -> Unit,
     onDeleteBrush: (String) -> Unit,
     onReorderBrush: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the Brush Studio on a brush: from its long-press menu, or a new brush. */
+    onOpenStudio: (ImportedBrush) -> Unit = {},
+    /** Returns a brush to its initial state; a factory brush's in-place record offers this instead of Delete. */
+    onResetBrush: (ImportedBrush) -> Unit = { onDeleteBrush(it.id) },
     /** The size each brush draws at, shown at the end of its row. */
     savedSize: (ImportedBrush) -> Float = ImportedBrush::defaultSize,
     /** Groups as tabs over the list whatever the width, as a pop-up beside a tool shows them. */
     groupTabs: Boolean = false,
     /** The canvas size the Brush Studio edits for a brush; null hides the Studio's size. */
-    studioSize: (ImportedBrush) -> BrushStudioSize? = { null },
 ) {
     ProcreateBrushLibrary(
         brushes = brushes, usage = usage, onUsage = onUsage, registeredGroups = registeredGroups,
@@ -82,9 +82,9 @@ internal fun BrushPanel(
         onBrushSelected = onBrushSelected, onImportBrushes = onImportBrushes, onImportBrushFolder = onImportBrushFolder,
         brushImportFailureCount = brushImportFailureCount, onOpenBrushImportFailures = onOpenBrushImportFailures,
         onBrushGridLayout = onBrushGridLayout, onBrushCategoryWidth = onBrushCategoryWidth, onExportBrush = onExportBrush,
-        onQuickBrushCommit = onQuickBrushCommit, onUpdateBrush = onUpdateBrush, onReplaceBrushes = onReplaceBrushes,
+        onUpdateBrush = onUpdateBrush, onReplaceBrushes = onReplaceBrushes,
         onReplaceGroups = onReplaceGroups, onDeleteBrush = onDeleteBrush, onReorderBrush = onReorderBrush,
-        savedSize = savedSize, groupTabs = groupTabs, studioSize = studioSize, modifier = modifier,
+        savedSize = savedSize, groupTabs = groupTabs, onOpenStudio = onOpenStudio, onResetBrush = onResetBrush, modifier = modifier,
     )
 }
 
@@ -108,7 +108,6 @@ private fun ProcreateBrushLibrary(
     onBrushGridLayout: (Boolean) -> Unit,
     onBrushCategoryWidth: (Float) -> Unit,
     onExportBrush: (ImportedBrush) -> Unit,
-    onQuickBrushCommit: (ImportedBrush) -> Unit,
     onUpdateBrush: (ImportedBrush) -> Unit,
     onReplaceBrushes: (List<ImportedBrush>) -> Unit,
     onReplaceGroups: (List<String>) -> Unit,
@@ -116,10 +115,12 @@ private fun ProcreateBrushLibrary(
     onReorderBrush: (String, Int) -> Unit,
     savedSize: (ImportedBrush) -> Float,
     groupTabs: Boolean,
-    studioSize: (ImportedBrush) -> BrushStudioSize?,
+    onOpenStudio: (ImportedBrush) -> Unit,
+    onResetBrush: (ImportedBrush) -> Unit,
     modifier: Modifier,
 ) {
-    val systemBrushes = remember { systemBrushCatalog() }
+    // A factory brush edited in place is hidden while its record stands in its slot.
+    val systemBrushes = remember(brushes) { BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) }
     val systemCategories = listOf("Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Decoration", "Blend", "Liquify")
     val usableImportedBrushes = remember(brushes) { BrushGroupOperations.orderForDisplay(BrushLibraryInventory.importedUsable(brushes)) }
     val importedCategories = remember(usableImportedBrushes, registeredGroups) { BrushGroupOperations.treePaths(usableImportedBrushes, registeredGroups) }
@@ -159,7 +160,6 @@ private fun ProcreateBrushLibrary(
     var pendingCategoryReveal by remember { mutableStateOf<String?>(null) }
     val categoryListState = rememberLazyListState(usage.categoryScroll.index.coerceAtLeast(0), usage.categoryScroll.offset.coerceAtLeast(0))
     var manageGroups by remember { mutableStateOf(false) }
-    var editBrush by remember { mutableStateOf<ImportedBrush?>(null) }
     var menuBrush by remember { mutableStateOf<ImportedBrush?>(null) }
     var moveBrush by remember { mutableStateOf<ImportedBrush?>(null) }
     val gridLayout = settings.brushGridLayout
@@ -329,7 +329,7 @@ private fun ProcreateBrushLibrary(
     val usableLibraryBrushes = remember(systemBrushes, usableImportedBrushes) {
         BrushLibraryInventory.selectable(systemBrushes, usableImportedBrushes)
     }
-    val visibleLibraryBrushes = remember(usableLibraryBrushes) { usableLibraryBrushes.filterNot(ImportedBrush::hidden) }
+    val visibleLibraryBrushes = remember(usableLibraryBrushes) { BrushInPlaceEdit.inFactorySlots(usableLibraryBrushes).filterNot(ImportedBrush::hidden) }
     val recentBrushIds = remember(visibleLibraryBrushes, usage) { usage.displayedIds(visibleLibraryBrushes.mapTo(linkedSetOf(), ImportedBrush::id)) }
     var brushSearchOpen by rememberSaveable { mutableStateOf(false) }
     var brushSearch by rememberSaveable { mutableStateOf("") }
@@ -363,7 +363,6 @@ private fun ProcreateBrushLibrary(
         selectedBrushIds = selectedBrushIds.intersect(availableIds)
         if (managingBrushes && selectedBrushIds.isEmpty()) managingBrushes = false
     }
-    var quickPropertiesOpen by remember { mutableStateOf(false) }
     val brushLibraryContext = LocalContext.current
     val versionHistoryStore = remember(brushLibraryContext) { BrushVersionHistoryStore(brushLibraryContext) }
     var historyBrush by remember { mutableStateOf<ImportedBrush?>(null) }
@@ -410,7 +409,7 @@ private fun ProcreateBrushLibrary(
         }
     }
 
-    val quickBrush = usableLibraryBrushes.firstOrNull { it.id == selectedBrushId }
+    val currentBrush = usableLibraryBrushes.firstOrNull { it.id == selectedBrushId }
     val recentView = selectedCategory == recentCategory
     fun pinnedHere(brush: ImportedBrush): Boolean =
         brush.id in (if (recentView) usage.pinnedIds else usage.categoryPins[selectedCategory].orEmpty())
@@ -422,9 +421,14 @@ private fun ProcreateBrushLibrary(
         selectedCategory = tabCategories.firstOrNull { it.equals(brush.groupName, true) } ?: ungroupedLabel
     })
     fun clearAction(brush: ImportedBrush): (() -> Unit)? = if (!recentView && brush.format == BrushFormat.SYSTEM) null else ({
-        if (recentView) onUsage(usage.clear(brush.id)) else onDeleteBrush(brush.id)
+        when {
+            recentView -> onUsage(usage.clear(brush.id))
+            BrushInPlaceEdit.isInPlaceRecord(brush) -> onResetBrush(brush)
+            else -> onDeleteBrush(brush.id)
+        }
     })
     val clearText = if (recentView) tr("Clear", "清除记录") else tr("Delete", "删除")
+    val resetText = tr("Reset", "重置")
     val actionsLabel = tr("Brush actions", "笔刷操作")
     @Composable fun BrushItem(brush: ImportedBrush, grid: Boolean) {
         val selected = selectedBrushId == brush.id
@@ -441,13 +445,14 @@ private fun ProcreateBrushLibrary(
         }
         RecentBrushActions(enabled = !managingBrushes, pinned = marks.pinned, language = settings.language,
             onPin = { togglePin(brush) }, onFind = findAction(brush), onClear = clearAction(brush),
-            clearText = if (recentView) null else clearText) {
+            clearText = if (recentView) null else if (BrushInPlaceEdit.isInPlaceRecord(brush)) resetText else clearText) {
             Box {
                 if (grid) BrushGridCard(brush, marks, item)
                 else BrushListRow(brush, brushSizeLabel(savedSize(brush)), marks, item)
                 BrushRowMenu(expanded = menuBrush?.id == brush.id, onDismiss = { menuBrush = null }, pinned = marks.pinned,
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
-                    onExport = { onExportBrush(brush) }, clearText = clearText, onClear = clearAction(brush))
+                    onExport = { onExportBrush(brush) }, clearText = if (BrushInPlaceEdit.isInPlaceRecord(brush) && !recentView) resetText else clearText,
+                    onClear = clearAction(brush), onEdit = { onOpenStudio(brush) })
             }
         }
     }
@@ -481,7 +486,7 @@ private fun ProcreateBrushLibrary(
                 recentCategory -> recentBrushIds.size
                 allLabel -> usableLibraryBrushes.size
                 ungroupedLabel -> usableImportedBrushes.size
-                else -> systemBrushes.count { it.groupName.equals(category, true) } +
+                else -> systemBrushes.count { !it.hidden && it.groupName.equals(category, true) } +
                     usableImportedBrushes.count { BrushGroupOperations.isWithin(it.groupName, category) }
             },
             depth = BrushGroupOperations.depth(category), system = system, custom = custom,
@@ -516,36 +521,21 @@ private fun ProcreateBrushLibrary(
                 onSearch = { brushSearchOpen = !brushSearchOpen; if (!brushSearchOpen) brushSearch = "" },
                 menu = BrushLibraryMenu(
                     gridLayout = gridLayout, onGridLayout = onBrushGridLayout,
-                    historyEnabled = quickBrush != null && quickBrush.format != BrushFormat.SYSTEM,
-                    onHistory = { quickBrush?.let { historyBrush = it } },
+                    historyEnabled = currentBrush != null && currentBrush.format != BrushFormat.SYSTEM,
+                    onHistory = { currentBrush?.let { historyBrush = it } },
                     managing = managingBrushes, onManaging = { on -> if (on) managingBrushes = true else finishBrushManagement() },
                     onManageGroups = { manageGroups = true },
                     onNewBrush = {
                         val group = selectedCategory.takeIf { it in systemCategories || it in importedCategories }
                         val created = BrushPresetV5Import.createUserRecord(ImportedBrush(name = newBrushName, format = BrushFormat.INKLOOM, compatibility = Compatibility.COMPLETE, sizeBytes = 0L, report = listOf(createdInInkloom), groupName = group.orEmpty()))
                         onReplaceBrushes(brushes + created)
-                        editBrush = created
+                        onOpenStudio(created)
                     },
                     onImportFiles = { onImportBrushes(selectedCategory.takeIf { it != allLabel && it != ungroupedLabel && it != recentCategory }) },
                     onImportFolder = onImportBrushFolder,
                     importIssues = brushImportFailureCount, onImportIssues = onOpenBrushImportFailures,
                 ),
-            ) {
-                // The current brush's quick settings, until the Tool Settings panel takes their place.
-                Box {
-                    IconButton(onClick = { quickPropertiesOpen = !quickPropertiesOpen }, enabled = quickBrush != null, modifier = Modifier.size(32.dp)) {
-                        Icon(InkloomIcons.Properties, tr("Quick brush properties", "笔刷快捷参数"), tint = Ink)
-                    }
-                    DropdownMenu(expanded = quickPropertiesOpen && quickBrush != null, onDismissRequest = { quickPropertiesOpen = false }) {
-                        quickBrush?.let { selected ->
-                            BrushQuickProperties(selected, settings.language, onCommit = { updated ->
-                                if (selected.format != BrushFormat.SYSTEM) versionHistoryStore.record(selected)
-                                onQuickBrushCommit(updated)
-                            }, onEdit = { quickPropertiesOpen = false; editBrush = selected })
-                        }
-                    }
-                }
-            }
+            )
             HorizontalDivider(color = OutlineSoft)
             if (brushSearchOpen) {
                 StudioOutlinedTextField(
@@ -651,64 +641,6 @@ private fun ProcreateBrushLibrary(
             selectedCategory = allLabel
             deleteGroup = null
         })
-    }
-    editBrush?.let { brush ->
-        val owned = remember(brush.id) {
-            if (brush.format == BrushFormat.SYSTEM) {
-                OwnedBrushPreset(
-                    preset = BrushPresetV5Import.requirePreset(brush),
-                    ownership = PresetOwnership.Factory(brush.id),
-                )
-            } else {
-                val derivedFactoryId = brush.derivedFromFactoryId
-                    ?: brush.renderBrushId?.takeIf { renderId -> systemBrushes.any { it.id == renderId } }
-                OwnedBrushPreset(
-                    preset = BrushPresetV5Import.requirePreset(brush),
-                    ownership = PresetOwnership.User(userId = brush.id, derivedFromFactoryId = derivedFactoryId),
-                )
-            }
-        }
-        BrushEditorV1Dialog(
-            source = owned,
-            settings = settings,
-            brush = brush,
-            canvasSize = remember(brush.id) { studioSize(brush) },
-            onDismiss = { editBrush = null },
-            onSaveAs = { v5 ->
-                val updated = BrushPresetV5Import.writePreset(brush, v5, BrushFormat.INKLOOM)
-                if (brushes.any { it.id == updated.id }) {
-                    if (brush.format != BrushFormat.SYSTEM) versionHistoryStore.record(brush)
-                    onUpdateBrush(updated)
-                } else onReplaceBrushes(brushes + updated)
-                editBrush = null
-            },
-            onSaveInPlace = { v5 ->
-                val updated = BrushPresetV5Import.writePreset(brush, v5, BrushFormat.INKLOOM)
-                if (brushes.any { it.id == updated.id }) {
-                    if (brush.format != BrushFormat.SYSTEM) versionHistoryStore.record(brush)
-                    onUpdateBrush(updated)
-                } else onReplaceBrushes(brushes + updated)
-                editBrush = null
-            },
-            onResetToFactory = (owned.ownership as? PresetOwnership.User)?.derivedFromFactoryId
-                ?.let { factoryId -> systemBrushes.firstOrNull { it.id == factoryId } }
-                ?.let(BrushPresetV5Import::requirePreset)
-                ?.let { factoryPreset ->
-                    {
-                        PresetOwnershipOperations.resetToFactory(owned, factoryPreset)?.let { reset ->
-                            versionHistoryStore.record(brush)
-                            onUpdateBrush(
-                                BrushPresetV5Import.writePreset(brush, reset.preset, BrushFormat.INKLOOM),
-                            )
-                            editBrush = null
-                        }
-                    }
-                },
-            onDelete = {
-                onDeleteBrush(brush.id)
-                editBrush = null
-            },
-        )
     }
     historyBrush?.let { brush ->
         var versions by remember(brush.id) { mutableStateOf(versionHistoryStore.versions(brush.id)) }

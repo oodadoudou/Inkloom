@@ -105,6 +105,8 @@ internal object InkloomIcons {
 
     // Panels.
     val Subtools by lazy { icon("Subtools", "M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01") }
+    /** Opens every setting of a brush: a wrench, its open jaw at the top right. */
+    val Wrench by lazy { icon("Wrench", "M14.5 4.2a4.5 4.5 0 0 0-4.8 6L4.6 15.3a2.1 2.1 0 0 0 3 3l5.1-5.1a4.5 4.5 0 0 0 6-4.8l-2.7 2.7-2.6-.6-.6-2.6Z") }
     val Properties by lazy { icon("Properties", "M4 7h9", "M17 7h3", "M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z", "M4 17h3", "M11 17h9", "M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z") }
     val Subview by lazy { icon("Subview", "M8 8h12v11H8Z", "M4 16V4h12", "M8 17l4-4 3 3 2-2 3 3") }
     val Wheel by lazy { icon("Wheel", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z", "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z", "M12 3v5.5", "M12 15.5V21", "M3 12h5.5", "M15.5 12H21") }

@@ -58,7 +58,7 @@ class BrushLibraryWindowTest {
                 selectedBrushId = null, requestedGroup = "Inks", settings = AppSettings(language = UiLanguage.ENGLISH),
                 onClose = {}, onBrushSelected = {}, onImportBrushes = {}, onImportBrushFolder = {},
                 brushImportFailureCount = 0, onOpenBrushImportFailures = {}, onBrushGridLayout = {}, onBrushCategoryWidth = {},
-                onExportBrush = {}, onQuickBrushCommit = {}, onUpdateBrush = {}, onReplaceBrushes = { brushes = it },
+                onExportBrush = {}, onUpdateBrush = {}, onReplaceBrushes = { brushes = it },
                 onReplaceGroups = {}, onDeleteBrush = {}, onReorderBrush = { _, _ -> },
                 savedSize = { 123.4f }, groupTabs = groupTabs,
             )

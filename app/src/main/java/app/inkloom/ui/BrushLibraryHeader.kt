@@ -38,18 +38,16 @@ internal data class BrushLibraryMenu(
     val onImportIssues: () -> Unit,
 )
 
-/** The library's one header row: the current brush's quick settings, search, and everything else under "…". */
+/** The library's one header row: search, and everything else under "…". The brush's settings live in Tool Settings. */
 @Composable
 internal fun BrushLibraryHeader(
     searchOpen: Boolean,
     onSearch: () -> Unit,
     menu: BrushLibraryMenu,
-    leading: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     fun item(action: () -> Unit): () -> Unit = { open = false; action() }
     Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        leading()
         IconButton(onClick = onSearch, modifier = Modifier.size(32.dp)) {
             Icon(if (searchOpen) InkloomIcons.Close else InkloomIcons.Search,
                 if (searchOpen) tr("Close brush search", "关闭笔刷搜索") else tr("Search brushes", "搜索笔刷"), tint = Ink)

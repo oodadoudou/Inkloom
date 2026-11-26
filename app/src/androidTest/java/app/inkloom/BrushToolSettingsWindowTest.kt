@@ -14,6 +14,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.ui.InkCanvasView
 import app.inkloom.importer.BrushMetadataStore
 import app.inkloom.brushpresetv5.BrushPresetV5Import
+import app.inkloom.brushpresetv5.BrushInPlaceEdit
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import app.inkloom.model.SystemBrushCatalog
 import app.inkloom.settings.PreferenceBrushPropertyPinStore
 import org.junit.Assert.assertNotEquals
@@ -25,8 +30,11 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 
-/** All gestures cross Android's window dispatcher. Canvas access below is read-only evidence. */
-class BrushQuickPropertiesWindowTest {
+/**
+ * The Brushes window's Tool Settings: edits save in place, Reset, the eye and the wrench. All
+ * gestures cross Android's window dispatcher. Canvas access below is read-only evidence.
+ */
+class BrushToolSettingsWindowTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val clean = TestRule { base, _ -> object : Statement() {
@@ -39,6 +47,7 @@ class BrushQuickPropertiesWindowTest {
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false)
                 .putBoolean("showPageRail", false).commit()
             context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("inkloom_brush_initial_states", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE).edit().remove("studioTab").putBoolean("wheelHlsTriangle", true).commit()
             resetNotebookTestLibrary(context)
@@ -55,9 +64,16 @@ class BrushQuickPropertiesWindowTest {
     private val context get() = instrumentation.targetContext
     private fun savedBrushes() = BrushMetadataStore(context).load()
 
-    @Test fun factoryFlowDragCommitsOneCopyAndChangesTheNextActualStroke() {
+    private val pencil = "system-hb-pencil"
+    private val pencilRecord = BrushInPlaceEdit.recordId(pencil)
+
+    /** The brushes the library lists in [group]: factory and stored, each in-place record in its factory's slot. */
+    private fun shownIn(group: String) = BrushInPlaceEdit.visible(SystemBrushCatalog.brushes, savedBrushes()).filter { it.groupName == group }
+
+    @Test fun factoryFlowDragSavesInPlaceAndChangesTheNextActualStroke() {
         openPencil()
         val canvas = canvas()
+        val pencilCount = shownIn("Pencil").size
         tap("Close brushes panel")
         tap("Colors")
         val ring = bounds("Hue ring")
@@ -75,10 +91,6 @@ class BrushQuickPropertiesWindowTest {
         tap("Brushes")
         assertEquals("Opening the library must retain live brush settings", masters,
             Triple(canvas.baseWidth, canvas.inkOpacity, canvas.inkColor))
-        compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
-            tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
-        }
-        compose.waitForIdle()
         val preferences = context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE)
         var writes = 0
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -88,18 +100,22 @@ class BrushQuickPropertiesWindowTest {
         try {
             dragFlow(cancel = true) { assertEquals(0, writes); assertTrue(savedBrushes().isEmpty()) }
             assertEquals(0, writes)
-            assertEquals("system-hb-pencil", canvas.brushId)
+            assertEquals(pencil, canvas.brushId)
             assertTrue(savedBrushes().isEmpty())
             dragFlow(cancel = false) { assertEquals(0, writes); assertTrue(savedBrushes().isEmpty()) }
             assertEquals("One completed gesture must save once", 1, writes)
         } finally { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
         val saved = savedBrushes().single()
+        assertEquals(pencilRecord, saved.id)
+        assertEquals("HB Pencil", saved.name)
+        assertEquals("A changed factory brush keeps its group's count", pencilCount, shownIn("Pencil").size)
+        assertTrue(shownIn("Pencil").none { it.name.contains("Modified") })
+        compose.onNodeWithContentDescription("Brush preset HB Pencil").assertExists()
         val program = BrushPresetV5Import.requirePreset(saved)
         assertEquals(program.identity.renderBrushId, canvas.brushId)
         assertTrue(program.deposition.flow < .2f)
-        assertEquals("system-hb-pencil", saved.derivedFromFactoryId)
+        assertEquals(pencil, saved.derivedFromFactoryId)
         assertEquals(masters, Triple(canvas.baseWidth, canvas.inkOpacity, canvas.inkColor))
-        closePopup()
         tap("Close brushes panel")
         drawAt(.43f)
         val edited = requireNotNull(canvas.lastBrushExecutionFingerprint)
@@ -123,35 +139,25 @@ class BrushQuickPropertiesWindowTest {
     }
 
     @Test fun userPressureEditKeepsItsIdAndChangesActualPressureWidth() {
-        // Pinned on the factory brush, as the Studio's eye does; its user copy inherits the pins.
-        PreferenceBrushPropertyPinStore.of(context).toggle(requireNotNull(SystemBrushCatalog.byId("system-hb-pencil")), "pressureSizeEnabled", true)
+        // Pinned on the factory brush, as the eye does; its in-place record shows the same pins.
+        PreferenceBrushPropertyPinStore.of(context).toggle(requireNotNull(SystemBrushCatalog.byId(pencil)), "pressureSizeEnabled", true)
         openPencil()
-        compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
-            tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
-        }
-        compose.waitForIdle()
         dragFlow(cancel = false) {}
         val user = savedBrushes().single()
         // Restore a substantial flow so the measured footprint is not near alpha quantization.
         setProgress("Flow", .82f)
         val beforeRevision = BrushPresetV5Import.requirePreset(savedBrushes().single()).identity.version
-        closePopup()
         tap("Close brushes panel")
         val narrow = drawWidthAt(.25f, .15f)
         val wide = drawWidthAt(.38f, .9f)
         assertTrue("Enabled pressure must change footprint width: $narrow / $wide", wide > narrow + 1)
         tap("Brushes")
-        compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
-            tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
-        }
-        compose.waitForIdle()
         tap("Pressure controls size")
         val saved = savedBrushes().single()
         assertEquals(user.id, saved.id)
         val preset = BrushPresetV5Import.requirePreset(saved)
         assertEquals(beforeRevision + 1, preset.identity.version)
         assertTrue(!preset.dynamics.pressure.widthEnabled)
-        closePopup()
         tap("Close brushes panel")
         val low = drawWidthAt(.51f, .15f)
         val high = drawWidthAt(.64f, .9f)
@@ -160,24 +166,66 @@ class BrushQuickPropertiesWindowTest {
         assertEquals(preset.identity.version, canvas().lastBrushExecutionFingerprint?.presetRevision)
     }
 
-    @Test fun quickEntryCanOpenFactoryFullEditorAndCancelWithoutSaving() {
+    @Test fun wrenchOpensTheFactoryStudioAndCancelSavesNothing() {
         openPencil()
-        compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
-            tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
-        }
-        compose.waitForIdle()
-        tap("Open full brush editor")
+        tap("All brush settings")
         tap("Cancel")
         assertTrue(savedBrushes().isEmpty())
-        assertEquals("system-hb-pencil", canvas().brushId)
+        assertEquals(pencil, canvas().brushId)
+    }
+
+    @Test fun studioDoneOnAFactoryBrushSavesInPlaceWithoutAName() {
+        openPencil()
+        tap("All brush settings")
+        compose.onNodeWithText("Stabilization").performClick()
+        compose.onNodeWithContentDescription("Motion filtering slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.6f) }
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Save brush as").assertDoesNotExist()
+        val saved = savedBrushes().single()
+        assertEquals(pencilRecord, saved.id)
+        assertEquals("HB Pencil", saved.name)
+        assertEquals(.6f, BrushPresetV5Import.requirePreset(saved).stroke!!.motionFiltering.amount, .001f)
+    }
+
+    @Test fun resetReturnsTheFactoryBrushAndRemovesItsRecord() {
+        openPencil()
+        setProgress("Flow", .3f)
+        assertEquals(pencilRecord, savedBrushes().single().id)
+        tap("Reset brush")
+        compose.waitUntil(5_000) { savedBrushes().isEmpty() }
+        assertEquals(pencil, canvas().brushId)
+        compose.onNodeWithContentDescription("Brush preset HB Pencil").assertExists()
+        drawAt(.4f)
+        assertEquals(pencil, canvas().lastBrushExecutionFingerprint?.presetId)
+    }
+
+    @Test fun penShowsStabilizationAndTheEyeUnpinsIt() {
+        tap("New Note")
+        tap("Create")
+        tap("Brushes")
+        tap("Brush category Pen")
+        tap("Brush preset G Pen")
+        bounds("Stabilization")
+        val gPen = requireNotNull(SystemBrushCatalog.byId("system-g-pen"))
+        fun pinned() = PreferenceBrushPropertyPinStore.of(context).pinned(gPen, BrushPresetV5Import.requirePreset(gPen))
+        tap("More brush settings")
+        tap("Hide Stabilization from tool settings")
+        compose.waitUntil(5_000) { "smoothing" !in pinned() }
+        tap("Show Stabilization in tool settings")
+        compose.waitUntil(5_000) { "smoothing" in pinned() }
+        assertTrue("Pinning never edits the brush", savedBrushes().isEmpty())
+    }
+
+    @Test fun toolSettingsSizeIsTheLiveMasterSize() {
+        openPencil()
+        setProgress("Size", 20f)
+        assertEquals(20f, canvas().baseWidth, .01f)
+        assertTrue("Size is the live master, not a brush edit", savedBrushes().isEmpty())
     }
 
     @Test fun accessibilityCommitsOnceAndUserCancelAndNoOpDoNotSave() {
         openPencil()
-        compose.onNodeWithContentDescription("Quick brush properties").fetchSemanticsNode().let { node ->
-            tapAt(node.boundsInWindow.center + node.positionOnScreen - node.positionInWindow)
-        }
-        compose.waitForIdle()
         val preferences = context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE)
         var writes = 0
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -194,7 +242,7 @@ class BrushQuickPropertiesWindowTest {
             dragFlow(cancel = true) { assertEquals(1, writes) }
             assertEquals(1, writes)
             assertEquals(user.v5PresetJson, savedBrushes().single().v5PresetJson)
-            tap("Open full brush editor")
+            tap("All brush settings")
             tap("Cancel")
             assertEquals(user.v5PresetJson, savedBrushes().single().v5PresetJson)
             tap("Close brushes panel")

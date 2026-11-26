@@ -42,9 +42,9 @@ class BrushStudioWindowTest {
     @Test fun appLanguageOwnsStudioAndCustomCurveSurvivesSave() {
         tap("新建笔记"); tap("创建"); tap("笔刷")
         tap("笔刷类别 铅笔")
-        // A long press lifts a brush or offers its actions; the editor opens from the brush's settings.
+        // A long press lifts a brush or offers its actions; the editor opens from the wrench in its settings.
         tap("笔刷预设 HB Pencil")
-        tap("笔刷快捷参数"); tap("打开完整笔刷编辑器")
+        tap("全部笔刷设置")
         // The header is the brush's name; the Studio opens on Properties with the canvas size.
         bounds("HB Pencil"); val pad = bounds("试笔板")
         assertTrue("No Studio title remains", find("笔刷工作室").isEmpty())
@@ -118,7 +118,8 @@ class BrushStudioWindowTest {
                 curve.exactCenterY() - curve.height() * .25f * (index + 1) / 16f, started)
         }
         event(MotionEvent.ACTION_UP, curve.exactCenterX(), curve.top + curve.height() * .25f, started)
-        tap("完成"); tap("保存")
+        // A factory brush saves in place under its own name: no Save As.
+        tap("完成")
         val store = app.inkloom.importer.BrushMetadataStore(context)
         compose.waitUntil(5_000) { store.load().any { it.derivedFromFactoryId == "system-hb-pencil" } }
         val saved = store.load().first { it.derivedFromFactoryId == "system-hb-pencil" }

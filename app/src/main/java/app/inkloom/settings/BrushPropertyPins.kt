@@ -2,6 +2,7 @@ package app.inkloom.settings
 
 import android.content.Context
 import app.inkloom.brushpresetv5.BrushFamily
+import app.inkloom.brushpresetv5.BrushInPlaceEdit
 import app.inkloom.brushpresetv5.BrushOptionDescriptors
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.BrushPresetV5Codec
@@ -107,10 +108,11 @@ class PreferenceBrushPropertyPinStore(private val record: BrushPinRecord) : Brus
     }
 
     override fun pinned(brush: ImportedBrush, preset: BrushPresetV5): List<String> =
-        load().pinned(brush.id, brush.derivedFromFactoryId, preset.identity.family, preset.pinnableOptionIds())
+        load().pinned(BrushInPlaceEdit.visibleId(brush.id), brush.derivedFromFactoryId, preset.identity.family, preset.pinnableOptionIds())
 
     override fun toggle(brush: ImportedBrush, optionId: String, on: Boolean) {
-        update { it.toggled(brush.id, brush.derivedFromFactoryId, familyOf(brush), optionId, on) }
+        // A factory's in-place record pins as that factory, so Reset keeps the brush's settings.
+        update { it.toggled(BrushInPlaceEdit.visibleId(brush.id), brush.derivedFromFactoryId, familyOf(brush), optionId, on) }
     }
 
     fun setFamily(family: BrushFamily, optionIds: List<String>) {

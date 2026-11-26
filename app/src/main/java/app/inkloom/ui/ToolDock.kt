@@ -613,6 +613,11 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 },
             )
             if (symmetryMode == SymmetryMode.LINES) SymmetryLinesControls(symmetryLines)
+            LocalCustomizeToolRail.current?.let { customize ->
+                HorizontalDivider()
+                StudioMenuItem(text = { Text(tr("Customize tool rail", "自定义工具栏")) }, leadingIcon = { Icon(InkloomIcons.Grip, null) },
+                    onClick = { onMoreToolsOpen(false); customize() })
+            }
         }
     }
     if (tool != EditorTool.SELECT) Box {
@@ -868,6 +873,9 @@ private fun ToolButton(value: EditorTool, icon: ImageVector, label: String, sele
 
 /** Opens the grouped Brushes panel; the editor provides it so the rail and the top bar open the same list. */
 internal val LocalOpenBrushLibrary = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
+/** Opens the tool rail's organizer from the rail's own menu; null where the rail can't be customized. */
+internal val LocalCustomizeToolRail = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 private fun BrushPresetToolButton(

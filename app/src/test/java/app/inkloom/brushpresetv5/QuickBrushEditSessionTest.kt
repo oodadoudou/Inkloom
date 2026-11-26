@@ -24,7 +24,7 @@ class QuickBrushEditSessionTest {
         assertFalse(QuickBrushEditSession.start(pen, asked).options.any { it.id == "missing-option" })
     }
 
-    @Test fun factoryGestureChangesCanonicalFieldsAndAllocatesOnlyAtCommit() {
+    @Test fun factoryGestureSavesInPlaceAndAllocatesOnlyAtCommit() {
         val source = factory
         val original = BrushPresetV5Import.requirePreset(source)
         var draft = QuickBrushEditSession.start(source, ids)
@@ -36,6 +36,9 @@ class QuickBrushEditSessionTest {
         val preset = BrushPresetV5Import.requirePreset(saved)
         assertEquals(BrushFormat.INKLOOM, saved.format)
         assertNotEquals(source.id, saved.id)
+        assertEquals(BrushInPlaceEdit.recordId(source.id), saved.id)
+        assertEquals(source.name, saved.name)
+        assertEquals(source.groupName, saved.groupName)
         assertEquals(saved.id, preset.identity.id)
         assertEquals(source.id, saved.derivedFromFactoryId)
         assertEquals(original.identity.version + 1, preset.identity.version)

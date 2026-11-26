@@ -180,7 +180,9 @@ class ToolWorkspacePanelsWindowTest {
         compose.onNodeWithText("Views…").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Show Tool property view").performClick()
         compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithContentDescription("Customize tool rail").performClick()
+        // The organizer lives in the tool rail's own menu, not in Tool Settings.
+        compose.onNodeWithContentDescription("More tools").performClick()
+        compose.onNodeWithText("Customize tool rail").performScrollTo().performClick()
         val brush = compose.onNodeWithContentDescription("Reorder tool Brush")
         val selection = compose.onNodeWithContentDescription("Reorder tool Selection")
         val distance = selection.fetchSemanticsNode().boundsInRoot.center.y - brush.fetchSemanticsNode().boundsInRoot.center.y

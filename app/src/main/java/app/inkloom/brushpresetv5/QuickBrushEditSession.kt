@@ -23,16 +23,15 @@ class QuickBrushEditSession private constructor(
         }, options)
     }
 
-    /** An unchanged edit returns the source, so callers can skip both saving and selection. */
-    fun commit(modifiedName: String = "${source.name} - Modified"): ImportedBrush {
+    /**
+     * The edited brush, saved in place: a user brush keeps its id; a factory brush becomes its one
+     * in-place record (same name and slot, see [BrushInPlaceEdit]). An unchanged edit returns the
+     * source, so callers can skip both saving and selection.
+     */
+    fun commit(): ImportedBrush {
         if (!changed) return source
-        val revision = workingCopy.source.preset.identity.version + 1
-        val owned = workingCopy.update { it.copy(identity = it.identity.copy(version = revision)) }
-            .commit(modifiedName)
-        requireExecutable(owned.preset)
-        return BrushPresetV5Import.writePreset(source, owned.preset, BrushFormat.INKLOOM).copy(
-            derivedFromFactoryId = if (source.format == BrushFormat.SYSTEM) source.id else source.derivedFromFactoryId,
-        )
+        requireExecutable(current)
+        return BrushInPlaceEdit.edited(source, factory = source.takeIf { it.format == BrushFormat.SYSTEM }, current)
     }
 
     companion object {

@@ -69,6 +69,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.content.FileProvider
 import app.inkloom.document.*
 import app.inkloom.brushpresetv5.BrushToolTipReuse
+import app.inkloom.brushpresetv5.BrushInPlaceEdit
+import app.inkloom.brushpresetv5.InPlaceResult
 import app.inkloom.importer.BrushImportRepository
 import app.inkloom.importer.ProductionBrushRenderProbe
 import app.inkloom.importer.BrushImportBatch
@@ -1323,6 +1325,9 @@ private fun EditorScreen(
     }
     val brushMasterSettingsStore = remember { BrushMasterSettingsStore(context) }
     val brushUsageStore = remember { BrushUsageStore(context) }
+    val brushInPlaceEditor = remember { BrushInPlaceEditor(app.inkloom.importer.BrushInitialStateStore(context), app.inkloom.importer.BrushVersionHistoryStore(context)) }
+    var studioBrush by remember { mutableStateOf<ImportedBrush?>(null) }
+    var toolRailOrganizerOpen by remember { mutableStateOf(false) }
     var brushUsage by remember { mutableStateOf(brushUsageStore.load()) }
     fun changeBrushUsage(next: BrushUsageState) {
         brushUsage = next
@@ -1356,9 +1361,10 @@ private fun EditorScreen(
     val selectedPage = appearanceEditor.preview?.apply(storedPage) ?: storedPage
     var secondaryLayers by remember(document.id, storedPage.id) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(storedPage.layers.map(InkLayer::id)) { secondaryLayers = secondaryLayers.intersect(storedPage.layers.mapTo(hashSetOf(), InkLayer::id)) }
-    val availableBrushes = remember(brushes) { (systemBrushCatalog() + brushes).distinctBy(ImportedBrush::id) }
+    // A factory brush edited in place is hidden; its record stands in for it.
+    val availableBrushes = remember(brushes) { (BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) + brushes).distinctBy(ImportedBrush::id) }
     val persistedBrush = availableBrushes.firstOrNull {
-        it.id == settings.persistentBrushPresetId && !it.hidden
+        (it.id == settings.persistentBrushPresetId || it.id == BrushInPlaceEdit.recordId(settings.persistentBrushPresetId)) && !it.hidden
     }
     val persistedTool = when {
         settings.persistentDrawingTool == EditorTool.ERASER && brushUsage.eraserUsesPaintTip &&
@@ -1850,6 +1856,21 @@ private fun EditorScreen(
         syncCanvasInput(prepareAssets = true)
     }
     fun selectWorkspaceBrush(brush: ImportedBrush) = activateWorkspaceBrush(brush, persistSelection = true)
+    /** Shows an in-place edit or reset of [previous]: the library, and the live brush when it was the one changed. */
+    fun showBrushInPlace(previous: ImportedBrush, result: InPlaceResult) {
+        onReplaceBrushes(result.brushes)
+        val next = result.active
+        if (next.id != previous.id) changeBrushUsage(brushUsage.replacingId(previous.id, next.id))
+        if (activeBrush?.id != previous.id) return
+        // The live master size and opacity follow the brush into its record and back; the tool stays.
+        if (next.id != previous.id) brushMasterSettingsStore.save(tool, brushMasterKey(next, tool), brushSize, brushOpacity)
+        exitCanvasNavigation()
+        activeBrush = next
+        selectedBrushId = next.id
+        rememberDrawingSelection()
+        onSettingsChange(settings.copy(persistentDrawingTool = tool, persistentBrushPresetId = next.id))
+        syncCanvasInput(prepareAssets = true)
+    }
 
     fun borrowCurrentTipForSmudge() {
         val paint = activeBrush?.takeIf { BrushRoleClassifier.editorTool(it) == EditorTool.PEN }
@@ -1883,8 +1904,9 @@ private fun EditorScreen(
 
     LaunchedEffect(settings.persistentBrushPresetId, brushes) {
         if (activeBrush?.id == settings.persistentBrushPresetId) return@LaunchedEffect
-        val restored = (systemBrushCatalog() + brushes).firstOrNull {
-            it.id == settings.persistentBrushPresetId && !it.hidden
+        val persistent = settings.persistentBrushPresetId
+        val restored = availableBrushes.firstOrNull {
+            (it.id == persistent || it.id == BrushInPlaceEdit.recordId(persistent)) && !it.hidden
         } ?: return@LaunchedEffect
         val restoredTool = when {
             settings.persistentDrawingTool == EditorTool.ERASER && brushUsage.eraserUsesPaintTip &&
@@ -3648,7 +3670,7 @@ private fun EditorScreen(
                     }
                     syncCanvasInput(prepareAssets = activeBrush != null)
                 }
-                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushLibrary provides ::toggleBrushPanel) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushLibrary provides ::toggleBrushPanel, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {
@@ -4183,24 +4205,6 @@ private fun EditorScreen(
             onBrushGridLayout = onBrushGridLayout,
             onBrushCategoryWidth = onBrushCategoryWidth,
                 onExportBrush = onExportBrush,
-                onQuickBrushCommit = { updated ->
-                    val committed = updated.copy(lastUsedAt = System.currentTimeMillis())
-                    val currentId = activeBrush?.id
-                    onReplaceBrushes(if (brushes.any { it.id == committed.id }) {
-                        brushes.map { if (it.id == committed.id) committed else it }
-                    } else brushes + committed)
-                    // A quick author edit keeps the live master size/opacity and foreground.
-                    if (currentId != committed.id) brushMasterSettingsStore.save(
-                        BrushRoleClassifier.editorTool(committed), committed.id, brushSize, brushOpacity,
-                    )
-                    exitCanvasNavigation()
-                    activeBrush = committed
-                    selectedBrushId = committed.id
-                    tool = BrushRoleClassifier.editorTool(committed)
-                    rememberDrawingSelection()
-                    onSettingsChange(settings.copy(persistentDrawingTool = tool, persistentBrushPresetId = committed.id))
-                    syncCanvasInput(prepareAssets = true)
-                },
                 onUpdateBrush = { updated ->
                     onUpdateBrush(updated)
                     if (activeBrush?.id == updated.id) {
@@ -4223,14 +4227,9 @@ private fun EditorScreen(
                     if (brush.id == activeBrush?.id) brushSize
                     else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
                 },
-                studioSize = { brush ->
-                    val brushTool = BrushRoleClassifier.editorTool(brush)
-                    val active = brush.id == activeBrush?.id
-                    BrushStudioSize(if (active) brushSize else savedBrushSize(brush, brush.defaultSize, brushTool), pixelSizes) { value ->
-                        if (brush.id == activeBrush?.id) changeCurrentBrushSize(value)
-                        else brushMasterSettingsStore.saveSize(brushTool, brushMasterKey(brush, brushTool), value)
-                    }
-                },
+                onOpenStudio = { studioBrush = it },
+                onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
+                    .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
             )
                     }
                     EditorPanel.SUBTOOLS -> WorkspaceSubtoolsPanel(
@@ -4256,6 +4255,13 @@ private fun EditorScreen(
                         cloneBrush = app.inkloom.importer.BrushRoleClassifier.isClone(activeBrush),
                         onCloneCommand = { canvasView?.cloneCommand(it) },
                         vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
+                        brushSettings = activeBrush?.takeIf { tool in setOf(EditorTool.PEN, EditorTool.ERASER) &&
+                            it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> {
+                            LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
+                                ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
+                                onOpenDetail = { studioBrush = brush }, pixelSizes = pixelSizes)
+                        } },
+                        pixelSizes = pixelSizes,
                     )
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                         NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
@@ -4313,6 +4319,22 @@ private fun EditorScreen(
     // The editor's dialogs compile into their own method: one Kotlin function this large would
     // exceed what the Android runtime verifier accepts.
     val editorDialogs: @Composable () -> Unit = {
+        studioBrush?.let { brush ->
+            val studioTool = BrushRoleClassifier.editorTool(brush)
+            val studioSize = BrushStudioSize(if (brush.id == activeBrush?.id) brushSize else savedBrushSize(brush, brush.defaultSize, studioTool), pixelSizes) { value ->
+                if (brush.id == activeBrush?.id) changeCurrentBrushSize(value)
+                else brushMasterSettingsStore.saveSize(studioTool, brushMasterKey(brush, studioTool), value)
+            }
+            BrushStudioHost(brush, settings, studioSize, BrushStudioActions(
+                onEditInPlace = { target, preset -> runCatching { brushInPlaceEditor.edit(brushes, target, preset) }
+                    .onSuccess { showBrushInPlace(target, it) }
+                    .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() } },
+                onReset = if (brushInPlaceEditor.canReset(brushes, brush)) ({ target -> showBrushInPlace(target, brushInPlaceEditor.reset(brushes, target)) }) else null,
+                onAddBrush = { onReplaceBrushes(brushes + it) },
+                onDelete = { id -> onDeleteBrush(id); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } },
+            )) { studioBrush = null }
+        }
+        if (toolRailOrganizerOpen) ToolPaletteOrganizerDialog(settings, onSettingsChange) { toolRailOrganizerOpen = false }
         val defaultStickyText = tr("New note", "新便签")
         if (overlays.textInsertOpen) StudioDialog(
             onDismissRequest = { overlays.textInsertOpen = false },

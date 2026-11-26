@@ -213,18 +213,23 @@ internal fun WorkspaceToolPropertiesPanel(
     cloneBrush: Boolean = false,
     onCloneCommand: (CloneCommand) -> Unit = {},
     vectorLayer: Boolean = false,
+    /** The brush's own Tool Settings, which take the place of the plain size and opacity for a brush. */
+    brushSettings: (@Composable () -> Unit)? = null,
+    /** Whole-pixel sizes for a pixel-art page, as the context bar uses. */
+    pixelSizes: Boolean = false,
+    onSizeFinished: () -> Unit = {},
 ) {
     val language = settings.language
-    var organizerOpen by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(Paper)) {
         HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
-        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(language.text("Tool property", "工具属性"), Modifier.weight(1f), color = Ink, fontSize = 12.sp)
-            IconButton({ organizerOpen = true }, Modifier.size(32.dp)) {
-                Icon(InkloomIcons.Pen, language.text("Customize tool rail", "自定义工具栏"), Modifier.size(18.dp), tint = MutedInk)
+        // The brush's own header names it, so the tool's name shows only for other tools.
+        if (brushSettings == null) {
+            Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(toolLabel(tool, language), Modifier.weight(1f), color = Ink, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         }
-        HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         // Short docked panels and large fonts: every property stays reachable by scrolling.
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (tool in setOf(EditorTool.FILL, EditorTool.SELECT)) WorkspacePropertySwitch(
@@ -249,9 +254,16 @@ internal fun WorkspaceToolPropertiesPanel(
                 onSettings(settings.copy(fillVectorCenterLines = it))
             }
             when (tool) {
-                EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER, EditorTool.SMUDGE, EditorTool.LIQUIFY -> {
-                    WorkspacePropertySlider(language.text("Size", "大小"), "${brushSize.toInt()} px",
-                        brushSize.coerceIn(1f, 500f), 1f..500f, onBrushSize)
+                EditorTool.PEN, EditorTool.ERASER -> {
+                    if (brushSettings != null) brushSettings() else {
+                        ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes)
+                        WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",
+                            brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity)
+                    }
+                    if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings)
+                }
+                EditorTool.HIGHLIGHTER, EditorTool.SMUDGE, EditorTool.LIQUIFY -> {
+                    ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes)
                     if (tool == EditorTool.LIQUIFY) {
                         WorkspacePropertySlider(language.text("Force", "力度"), "${(settings.liquifyStrengthScale * 100).toInt()}%",
                             settings.liquifyStrengthScale, 0f..2f, { onSettings(settings.copy(liquifyStrengthScale = it)) })
@@ -262,7 +274,6 @@ internal fun WorkspaceToolPropertiesPanel(
                     } else WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",
                         brushOpacity.coerceIn(0f, 1f), 0f..1f, onBrushOpacity)
                     if (tool == EditorTool.SMUDGE && cloneBrush) CloneStampProperties(settings, onSettings, onCloneCommand)
-                    if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings)
                 }
                 EditorTool.SELECT -> {
                     if (settings.selectionShape == SelectionShape.BRUSH) WorkspacePropertySlider(
@@ -358,34 +369,37 @@ internal fun WorkspaceToolPropertiesPanel(
             }
         }
     }
-    if (organizerOpen) ToolPaletteOrganizerDialog(settings, onSettings, { organizerOpen = false })
 }
 
+/** A tool's short name, as the tool rail and its organizer show it. */
+internal fun toolLabel(tool: EditorTool, language: app.inkloom.settings.UiLanguage): String = when (tool) {
+    EditorTool.PEN -> language.text("Brush", "笔刷")
+    EditorTool.HIGHLIGHTER -> language.text("Marker", "标记笔")
+    EditorTool.ERASER -> language.text("Eraser", "橡皮")
+    EditorTool.EYEDROPPER -> language.text("Eyedropper", "吸管")
+    EditorTool.SELECT -> language.text("Selection", "选区")
+    EditorTool.SHAPE -> language.text("Shape", "形状")
+    EditorTool.TEXT -> language.text("Text", "文字")
+    EditorTool.NOTE -> language.text("Note", "便笺")
+    EditorTool.LINK -> language.text("Link", "链接")
+    EditorTool.IMAGE -> language.text("Image", "图片")
+    EditorTool.LASER -> language.text("Laser", "激光笔")
+    EditorTool.FILL -> language.text("Fill", "填充")
+    EditorTool.GRADIENT -> language.text("Gradient", "渐变")
+    EditorTool.SMUDGE -> language.text("Blend", "混色")
+    EditorTool.LIQUIFY -> language.text("Liquify", "液化")
+    EditorTool.CORRECT_LINE -> language.text("Correct line", "线条修正")
+    EditorTool.RULER -> language.text("Ruler", "尺规")
+    EditorTool.FRAME -> language.text("Frame border", "分格")
+}
+
+/** Reorders the tool rail by long-press drags; opened from the rail's own menu. */
 @Composable
-private fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSettings) -> Unit, onDismiss: () -> Unit) {
+internal fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSettings) -> Unit, onDismiss: () -> Unit) {
     val language=settings.language
     var entries by remember(settings.toolPaletteLayout) { mutableStateOf(ToolPaletteLayout.decode(settings.toolPaletteLayout)) }
     val latestEntries by rememberUpdatedState(entries)
-    fun label(tool: EditorTool)=when(tool) {
-        EditorTool.PEN -> language.text("Brush", "笔刷")
-        EditorTool.HIGHLIGHTER -> language.text("Marker", "标记笔")
-        EditorTool.ERASER -> language.text("Eraser", "橡皮")
-        EditorTool.EYEDROPPER -> language.text("Eyedropper", "吸管")
-        EditorTool.SELECT -> language.text("Selection", "选区")
-        EditorTool.SHAPE -> language.text("Shape", "形状")
-        EditorTool.TEXT -> language.text("Text", "文字")
-        EditorTool.NOTE -> language.text("Note", "便笺")
-        EditorTool.LINK -> language.text("Link", "链接")
-        EditorTool.IMAGE -> language.text("Image", "图片")
-        EditorTool.LASER -> language.text("Laser", "激光笔")
-        EditorTool.FILL -> language.text("Fill", "填充")
-        EditorTool.GRADIENT -> language.text("Gradient", "渐变")
-        EditorTool.SMUDGE -> language.text("Blend", "混色")
-        EditorTool.LIQUIFY -> language.text("Liquify", "液化")
-        EditorTool.CORRECT_LINE -> language.text("Correct line", "线条修正")
-        EditorTool.RULER -> language.text("Ruler", "尺规")
-        EditorTool.FRAME -> language.text("Frame border", "分格")
-    }
+    fun label(tool: EditorTool) = toolLabel(tool, language)
     StudioDialog(
         onDismissRequest=onDismiss,
         title={Text(language.text("Customize tool rail", "自定义工具栏"))},
