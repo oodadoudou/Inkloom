@@ -51,8 +51,20 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: DocumentAssetService, language: UiLanguage,
-                                     onEdit: ((InkPage) -> InkPage?) -> Unit, onSelectCel: (String) -> Unit, onDismiss: () -> Unit) {
+                                     onEdit: ((InkPage) -> InkPage?) -> Unit, onSelectCel: (String) -> Unit, onDismiss: () -> Unit,
+                                     /** A page edit prepared off the UI thread (new cels with pixels), applied as one undo step. */
+                                     runPrepared: ((InkPage) -> app.inkloom.document.PreparedPageGeometry) -> Unit = {}) {
     val export = LocalAnimationExport.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sheetPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runPrepared { current ->
+            val bitmap = requireNotNull(context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }) { "Unreadable image" }
+            try {
+                val pixels = IntArray(bitmap.width * bitmap.height).also { bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height) }
+                app.inkloom.document.AnimationGenerate.sheet(assets, current, folderId, pixels, bitmap.width, bitmap.height, language.text("Frame", "帧"))
+            } finally { bitmap.recycle() }
+        }
+    }
     fun tr(en: String, zh: String) = language.text(en, zh)
     val folder = page.layers.firstOrNull { it.id == folderId }
     val animation = folder?.animation ?: run { onDismiss(); return }
@@ -87,6 +99,24 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 StudioButton(tr("New cel", "新建赛璐"), { onEdit { current -> AnimationEdits.addCel(current, folderId, names)?.first } })
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", animation.totalFrames / animation.frameRate.toFloat())
                 StudioNote(tr("${animation.totalFrames} frames · $seconds s", "${animation.totalFrames} 帧 · $seconds 秒"))
+            }
+            // Pixel art: loops made from the shown cel, and frames cut from a sprite sheet.
+            if (page.pixelArt) {
+                StudioSection(tr("Motion", "动作"))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        app.inkloom.pixel.MotionHelpers.Kind.BOB to tr("Bob", "上下浮动"),
+                        app.inkloom.pixel.MotionHelpers.Kind.BREATHE to tr("Breathe", "呼吸"),
+                        app.inkloom.pixel.MotionHelpers.Kind.SHAKE to tr("Shake", "抖动"),
+                        app.inkloom.pixel.MotionHelpers.Kind.SQUASH to tr("Squash & stretch", "挤压拉伸"),
+                        app.inkloom.pixel.MotionHelpers.Kind.DRIFT to tr("Drift", "平移"),
+                        app.inkloom.pixel.MotionHelpers.Kind.BOIL to tr("Boil", "线条抖动"),
+                    ).forEach { (kind, label) ->
+                        StudioButton(label, { runPrepared { current -> app.inkloom.document.AnimationGenerate.motion(assets, current, folderId, kind, label) } },
+                            enabled = page.layers.firstOrNull { it.id == animation.current }?.rasterTileSurface != null)
+                    }
+                    StudioButton(tr("Import sprite sheet…", "导入精灵图…"), { sheetPicker.launch(arrayOf("image/*")) })
+                }
             }
             StudioSegmented(listOf(tr("Forward", "正放"), tr("Reverse", "倒放"), tr("Ping-pong", "往返")), animation.playOrder.ordinal,
                 { order -> onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(playOrder = app.inkloom.document.AnimationPlayOrder.entries[order]) } } })

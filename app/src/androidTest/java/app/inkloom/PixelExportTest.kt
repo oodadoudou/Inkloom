@@ -103,4 +103,31 @@ class PixelExportTest {
         listOf(2 to 1, 1 to 2, 3 to 2, 2 to 3).forEach { (x, y) -> assertEquals("outline at ($x, $y)", Color.BLACK, result.pixelAt(x, y)) }
         assertEquals(0, result.pixelAt(1, 1) ushr 24)
     }
+
+    @Test fun motionHelpersAndSpriteSheetsAddCelsAsOneEdit() {
+        val ink = cel(Color.RED)
+        val folder = InkLayer(id = "walk", name = "Walk", role = app.inkloom.document.LayerRole.FOLDER,
+            animation = app.inkloom.document.AnimationFolder(cels = listOf(app.inkloom.document.AnimationCel("a")), current = "a"))
+        val page = InkPage(width = 8f, height = 8f, dpi = 72f, pixelArt = true,
+            layers = listOf(folder, InkLayer(id = "a", name = "A", parentId = "walk", rasterTileSurface = ink)))
+        val bob = app.inkloom.document.AnimationGenerate.motion(assets, page, "walk", app.inkloom.pixel.MotionHelpers.Kind.BOB, "Bob")
+        try {
+            val after = bob.edit.after
+            val cels = after.layers.first { it.id == "walk" }.animation!!.cels
+            assertEquals("the cel plus four bob frames", 5, cels.size)
+            val second = assets.loadRasterTileSurface(requireNotNull(after.layers.first { it.id == cels[2].layerId }.rasterTileSurface))
+            // The diagonal moved up a pixel: (3, 3) is now at (3, 2).
+            assertEquals(Color.RED, second.pixelAt(3, 2))
+            assertEquals(requireNotNull(bob.edit.apply(page, false)), after)
+        } finally { bob.close() }
+        // A 17 × 8 sheet: two 8 × 8 frames with a one-pixel gap.
+        val sheet = IntArray(17 * 8).also { it[0] = Color.BLUE; it[9] = Color.BLUE }
+        val cut = app.inkloom.document.AnimationGenerate.sheet(assets, page, "walk", sheet, 17, 8, "Frame")
+        try {
+            val cels = cut.edit.after.layers.first { it.id == "walk" }.animation!!.cels
+            assertEquals(3, cels.size)
+            val first = assets.loadRasterTileSurface(requireNotNull(cut.edit.after.layers.first { it.id == cels[1].layerId }.rasterTileSurface))
+            assertEquals(Color.BLUE, first.pixelAt(0, 0))
+        } finally { cut.close(); assets.releaseRasterTileReservation(ink) }
+    }
 }

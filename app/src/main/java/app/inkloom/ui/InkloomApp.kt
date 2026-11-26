@@ -2454,7 +2454,12 @@ private fun EditorScreen(
             }
             animationFolderId?.let { folderId ->
                 AnimationTimelineDialog(selectedPage, folderId, maskAssets, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
-                    onSelectCel = ::selectLayerTarget) { animationFolderId = null }
+                    onSelectCel = ::selectLayerTarget, onDismiss = { animationFolderId = null }, runPrepared = { prepare ->
+                        canvasView?.let { view ->
+                            applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
+                                { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
+                        }
+                    })
             }
             figureEditor?.let { (initial, editingId) ->
                 DrawingFigureDialog(initial, editingId != null, selectedPage.height / selectedPage.width.coerceAtLeast(1f), settings.language, brushColor,

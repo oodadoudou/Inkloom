@@ -100,6 +100,21 @@ object AnimationEdits {
         return show(page.copy(layers = layers.map { if (it.id == folderId) it.copy(animation = folder.copy(cels = cels)) else it }), folderId, cel.id) to cel.id
     }
 
+    /**
+     * New cels after the shown one, one per [rasters] entry (named [name] 1, 2, …), each [frames] long;
+     * the first new cel is shown.
+     */
+    fun insertCels(page: InkPage, folderId: String, rasters: List<RasterTileSurfaceRef>, name: String, frames: Int = 1): InkPage {
+        val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
+        if (rasters.isEmpty()) return page
+        val made = rasters.mapIndexed { index, ref -> InkLayer(name = "$name ${index + 1}", parentId = folderId, rasterTileSurface = ref) }
+        val after = folder.current?.let { current -> folder.cels.indexOfFirst { it.layerId == current } }?.takeIf { it >= 0 } ?: (folder.cels.size - 1)
+        val cels = folder.cels.toMutableList().apply { addAll(after + 1, made.map { AnimationCel(it.id, frames.coerceAtLeast(1)) }) }
+        val lastChild = page.layers.indexOfLast { isInside(page.layers, it, folderId) }.let { if (it < 0) page.layers.indexOfFirst { l -> l.id == folderId } else it }
+        val layers = page.layers.toMutableList().apply { addAll(lastChild + 1, made) }
+        return show(page.copy(layers = layers.map { if (it.id == folderId) it.copy(animation = folder.copy(cels = cels)) else it }), folderId, made.first().id)
+    }
+
     /** Shows [celId] and hides the folder's other cels, as CSP does for the current frame. */
     fun show(page: InkPage, folderId: String, celId: String): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
