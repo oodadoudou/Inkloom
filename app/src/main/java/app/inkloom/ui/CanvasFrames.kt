@@ -91,7 +91,9 @@ internal class FrameToolController(private val density: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
         val folder = folderId ?: return
-        val tap = hypot(x - startX, y - startY) < TAP_DP * density / scale
+        // A tap never travels: a closed freehand frame ends where it began but is not a tap.
+        val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
+        val tap = travel < TAP_DP * density / scale
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
         fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) =
             onRequest(folder, build(minOf(startX, x) / width, minOf(startY, y) / height, maxOf(startX, x) / width, maxOf(startY, y) / height))

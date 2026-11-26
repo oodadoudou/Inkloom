@@ -61,7 +61,8 @@ class PageSpreadWindowTest {
 
         // The ordinary page list numbers pages again, and its page menu offers the same.
         compose.onNodeWithContentDescription("Spread view").performClick()
-        compose.onNodeWithContentDescription("Page 3. Long press to manage.").assertExists()
+        // The list is lazy, so look at the first page; page 3 may not be composed yet.
+        compose.onNodeWithContentDescription("Page 1. Long press to manage.").assertExists()
     }
 
     private fun document(): InkDocument = requireNotNull(model().currentDocument())
