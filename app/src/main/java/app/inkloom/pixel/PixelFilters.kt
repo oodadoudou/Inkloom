@@ -5,9 +5,10 @@ package app.inkloom.pixel
  * soft edges; [mask] (row-major, true where allowed) limits what may change.
  */
 object PixelFilters {
-    enum class Kind { OUTLINE, SEL_OUT, CLEANUP, THICKEN, THIN, CLEAN_JAGGIES, ANTI_ALIAS, MOSAIC }
+    enum class Kind { OUTLINE, SEL_OUT, CLEANUP, THICKEN, THIN, CLEAN_JAGGIES, ANTI_ALIAS, MOSAIC, ROTSPRITE }
 
-    fun apply(kind: Kind, pixels: IntArray, width: Int, height: Int, mask: BooleanArray?, color: Int, size: Int): IntArray = when (kind) {
+    fun apply(kind: Kind, pixels: IntArray, width: Int, height: Int, mask: BooleanArray?, color: Int, size: Int, angle: Float = 0f): IntArray = when (kind) {
+        Kind.ROTSPRITE -> rotSprite(pixels, width, height, mask, angle)
         Kind.OUTLINE -> outline(pixels.copyOf(), width, height, color or (0xFF shl 24), mask)
         Kind.SEL_OUT -> selOut(pixels.copyOf(), width, height, mask)
         Kind.CLEANUP -> cleanup(pixels.copyOf(), width, height, mask)
@@ -16,6 +17,52 @@ object PixelFilters {
         Kind.CLEAN_JAGGIES -> cleanJaggies(pixels.copyOf(), width, height, mask)
         Kind.ANTI_ALIAS -> antiAlias(pixels.copyOf(), width, height, mask)
         Kind.MOSAIC -> mosaic(pixels.copyOf(), width, height, mask, size)
+    }
+
+    /**
+     * RotSprite: the picture (or the selected part) turned by [degrees] about its centre without
+     * smearing. It is enlarged 8× with Scale2x three times and turned; each 8 × 8 block then becomes
+     * one pixel of its most common painted colour, so lines keep their shape and no new colours appear.
+     */
+    fun rotSprite(pixels: IntArray, width: Int, height: Int, mask: BooleanArray?, degrees: Float): IntArray {
+        if (degrees % 360f == 0f) return pixels.copyOf()
+        val source = IntArray(pixels.size) { if (allowed(mask, it)) pixels[it] else 0 }
+        var big = source; var w = width; var h = height
+        repeat(3) { big = scale2x(big, w, h); w *= 2; h *= 2 }
+        val radians = Math.toRadians(-degrees.toDouble())
+        val cos = kotlin.math.cos(radians); val sin = kotlin.math.sin(radians)
+        val cx = width / 2.0; val cy = height / 2.0
+        val out = IntArray(pixels.size) { if (allowed(mask, it)) 0 else pixels[it] }
+        val votes = HashMap<Int, Int>()
+        for (y in 0 until height) for (x in 0 until width) {
+            // The 8 × 8 block of the turned picture that becomes this pixel votes on its colour.
+            votes.clear(); var painted = 0
+            for (sy8 in 0 until 8) for (sx8 in 0 until 8) {
+                val dx = x + (sx8 + .5) / 8 - cx; val dy = y + (sy8 + .5) / 8 - cy
+                val sx = ((dx * cos - dy * sin + cx) * 8).toInt(); val sy = ((dx * sin + dy * cos + cy) * 8).toInt()
+                if (sx !in 0 until w || sy !in 0 until h) continue
+                val p = big[sy * w + sx]
+                if (painted(p)) { painted++; votes[p] = (votes[p] ?: 0) + 1 }
+            }
+            // A quarter of the block painted keeps one-pixel lines whole at any angle.
+            if (painted >= 16) out[y * width + x] = votes.maxBy { it.value }.key
+        }
+        return out
+    }
+
+    /** Scale2x (EPX): each pixel becomes four, rounding corners where neighbours agree. */
+    private fun scale2x(p: IntArray, w: Int, h: Int): IntArray {
+        val out = IntArray(w * h * 4); val ow = w * 2
+        fun at(x: Int, y: Int) = p[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)]
+        for (y in 0 until h) for (x in 0 until w) {
+            val e = at(x, y); val b = at(x, y - 1); val d = at(x - 1, y); val f = at(x + 1, y); val hh = at(x, y + 1)
+            val corner = b != hh && d != f
+            out[(2 * y) * ow + 2 * x] = if (corner && d == b) d else e
+            out[(2 * y) * ow + 2 * x + 1] = if (corner && b == f) f else e
+            out[(2 * y + 1) * ow + 2 * x] = if (corner && d == hh) d else e
+            out[(2 * y + 1) * ow + 2 * x + 1] = if (corner && hh == f) f else e
+        }
+        return out
     }
 
     private fun painted(p: Int) = p ushr 24 != 0

@@ -54,4 +54,16 @@ class PixelFiltersTest {
         assertEquals(o, out[5])
         assertEquals(k, out[3])
     }
+
+    @Test fun rotSpriteTurnsExactlyByQuarterTurnsAndAddsNoColours() {
+        // An L in a 6 × 6 picture.
+        val l = IntArray(36).also { p -> for (y in 1..4) p[y * 6 + 1] = r; for (x in 1..3) p[4 * 6 + x] = k }
+        val quarter = PixelFilters.rotSprite(l, 6, 6, null, 90f)
+        val expected = IntArray(36).also { out -> for (y in 0 until 6) for (x in 0 until 6) out[x * 6 + (5 - y)] = l[y * 6 + x] }
+        assertArrayEquals("90° is a clean quarter turn", expected, quarter)
+        val turned = PixelFilters.rotSprite(l, 6, 6, null, 30f)
+        assertTrue("only the drawing's colours", turned.all { it == 0 || it == r || it == k })
+        assertTrue("nothing lost entirely", turned.count { it != 0 } >= 5)
+        assertArrayEquals("0° changes nothing", l, PixelFilters.rotSprite(l, 6, 6, null, 0f))
+    }
 }

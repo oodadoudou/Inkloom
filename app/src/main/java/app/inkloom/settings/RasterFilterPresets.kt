@@ -107,7 +107,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         DROP_SHADOW_KIND->RasterImageFilter.Effect.DropShadow(DropShadowParameters(p.shadowBlur,p.angle,p.shadowDistance,p.shadowOpacity,p.colorArgb))
         GLITCH_KIND->RasterImageFilter.Effect.Glitch(GlitchParameters(p.glitchShift,p.glitchBand,p.glitchDensity,p.glitchSplit,p.seed))
         in FIRST_PIXEL_KIND..LAST_PIXEL_KIND->RasterImageFilter.Effect.PixelArt(app.inkloom.pixel.PixelFilters.Kind.entries[p.kind-FIRST_PIXEL_KIND],
-            p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20))
+            p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20),p.angle)
         else->RasterImageFilter.Effect.Distort(DISTORT_KINDS[p.kind-FIRST_DISTORT_KIND],p.distortParameters())
     }}
     companion object {

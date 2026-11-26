@@ -72,6 +72,8 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
                 if (kind==app.inkloom.pixel.PixelFilters.Kind.OUTLINE) StudioButton(tr("Color","颜色"),{colorPickerOpen=true}) {
                     Box(Modifier.size(14.dp).background(androidx.compose.ui.graphics.Color(state.colorArgb or 0xFF000000.toInt())))
                 }
+                if (kind==app.inkloom.pixel.PixelFilters.Kind.ROTSPRITE) StudioSliderRow(tr("Angle","角度"),state.angle,-180f..180f,
+                    {state=state.copy(angle=kotlin.math.round(it))},unit="°",decimals=0)
                 if (kind==app.inkloom.pixel.PixelFilters.Kind.MOSAIC) StudioSliderRow(tr("Block","块大小"),state.strength.coerceIn(1f,20f),1f..20f,
                     {state=state.copy(strength=kotlin.math.round(it))},unit="px",decimals=0)
             } else if (state.kind >= RasterFilterPreset.FIRST_EFFECT_KIND) RasterFilterEffectControls(state,{state=it},::tr,pageDpi) { colorPickerOpen=true }

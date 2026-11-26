@@ -29,7 +29,8 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Convert layer", "转换图层"), tr("Match color", "色彩参考匹配"),
     tr("Glow", "辉光"), tr("Inflate", "膨胀"), tr("Drop shadow", "投影"), tr("Glitch", "故障"),
     tr("Outline", "描边"), tr("Sel-out outline", "同色系描边"), tr("Remove lone pixels", "清除孤立像素"), tr("Thicken", "加粗"),
-    tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"))
+    tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"),
+    tr("Rotate (RotSprite)", "旋转（RotSprite）"))
 
 /** CSP's Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
 internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(

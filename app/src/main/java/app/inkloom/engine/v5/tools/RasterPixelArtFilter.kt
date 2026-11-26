@@ -11,7 +11,7 @@ internal object RasterPixelArtFilter {
         val width = source.logicalWidth; val height = source.logicalHeight
         val straight = app.inkloom.pixel.PixelSurfaces.straight(source)
         val mask = selection?.let { m -> app.inkloom.pixel.PixelBrushes.selection(width, height, m.logicalWidth, m.logicalHeight, m::alphaAt) }
-        val filtered = app.inkloom.pixel.PixelFilters.apply(effect.kind, straight, width, height, mask, effect.colorArgb, effect.size)
+        val filtered = app.inkloom.pixel.PixelFilters.apply(effect.kind, straight, width, height, mask, effect.colorArgb, effect.size, effect.angle)
         return app.inkloom.pixel.PixelSurfaces.surface(width, height, filtered, source.tileSize)
     }
 }

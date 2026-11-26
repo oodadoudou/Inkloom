@@ -79,7 +79,7 @@ internal object RasterImageFilter {
         data class DropShadow(val parameters: DropShadowParameters) : Effect { override val sigma = 1f }
         data class Glitch(val parameters: GlitchParameters) : Effect { override val sigma = 1f }
         /** A whole-pixel filter for pixel art: [colorArgb] for the outline, [size] for the mosaic. */
-        data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2) : Effect { override val sigma = 1f }
+        data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2, val angle: Float = 0f) : Effect { override val sigma = 1f }
     }
 
     fun apply(
