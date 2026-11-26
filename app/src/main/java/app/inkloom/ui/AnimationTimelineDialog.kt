@@ -63,19 +63,24 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
         if (!playing) return@produceState
         value = withContext(Dispatchers.IO) {
             animation.cels.associate { cel ->
-                val surface = assets.renderRasterLayerSurface(page, cel.layerId, 320).snapshot()
+                // Pixel art previews at its own size and is enlarged without smoothing below.
+                val width = if (page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1) else 320
+                val surface = assets.renderRasterLayerSurface(page, cel.layerId, width).snapshot()
                 cel.layerId to app.inkloom.engine.v5.android.PixelTileBitmapAdapter.render(surface, PixelRect(0, 0, surface.logicalWidth, surface.logicalHeight))
             }
         }
     }
     LaunchedEffect(playing, animation.frameRate) {
-        while (playing) { delay(1000L / animation.frameRate); frame = (frame + 1) % animation.totalFrames.coerceAtLeast(1) }
+        while (playing) { delay(1000L / animation.frameRate); frame = (frame + 1) % animation.playedFrames.coerceAtLeast(1) }
     }
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Animation timeline — ${folder.name}", "动画时间轴 — ${folder.name}")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (playing) Box(Modifier.fillMaxWidth().height(220.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline)
                 .semantics { contentDescription = tr("Animation preview", "动画预览") }, contentAlignment = Alignment.Center) {
-                AnimationEdits.celAt(animation, frame)?.let { cel -> frames[cel.layerId]?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit) } }
+                AnimationEdits.celAt(animation, frame)?.let { cel -> frames[cel.layerId]?.let {
+                    Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit,
+                        filterQuality = if (page.pixelArt) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low)
+                } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing; frame = 0 }, enabled = animation.cels.isNotEmpty())
@@ -83,6 +88,8 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", animation.totalFrames / animation.frameRate.toFloat())
                 StudioNote(tr("${animation.totalFrames} frames · $seconds s", "${animation.totalFrames} 帧 · $seconds 秒"))
             }
+            StudioSegmented(listOf(tr("Forward", "正放"), tr("Reverse", "倒放"), tr("Ping-pong", "往返")), animation.playOrder.ordinal,
+                { order -> onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(playOrder = app.inkloom.document.AnimationPlayOrder.entries[order]) } } })
             StudioSliderRow(tr("Frame rate", "帧率"), animation.frameRate.toFloat(), 1f..60f, { rate ->
                 onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(frameRate = rate.toInt().coerceIn(1, 60)) } } }, unit = "fps", decimals = 0)
             // CSP Timeline › Enable onion skin: neighbouring cels show faintly while you draw.

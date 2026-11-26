@@ -26,7 +26,7 @@ object AnimationVideoExport {
     /** The cel shown at each animation frame, in order. */
     fun frameCels(page: InkPage, folderId: String): List<String> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
-        return folder.cels.filter { cel -> page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
+        return folder.played.filter { cel -> page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
     fun write(assets: DocumentAssetService, page: InkPage, folderId: String, width: Int, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {

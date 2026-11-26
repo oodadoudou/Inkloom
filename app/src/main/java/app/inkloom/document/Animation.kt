@@ -16,10 +16,22 @@ data class AnimationCel(val layerId: String, val frames: Int = 1) {
 @Serializable
 data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel> = emptyList(), val current: String? = null,
     /** CSP's onion skin: neighbouring cels shown faintly while drawing; null when off. */
-    val onionSkin: OnionSkin? = null) {
+    val onionSkin: OnionSkin? = null,
+    /** How the cels play: forward, backward, or forward then back (as Aseprite's tags do). */
+    val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
+    /** The cels in the order they play; ping-pong does not repeat the first and last cels at the turns. */
+    val played: List<AnimationCel> get() = when (playOrder) {
+        AnimationPlayOrder.FORWARD -> cels
+        AnimationPlayOrder.REVERSE -> cels.asReversed()
+        AnimationPlayOrder.PING_PONG -> cels + cels.asReversed().drop(1).dropLast(1)
+    }
+    val playedFrames: Int get() = played.sumOf { it.frames }
 }
+
+@Serializable
+enum class AnimationPlayOrder { FORWARD, REVERSE, PING_PONG }
 
 /**
  * Onion skin settings, as CSP's Timeline offers them: how many cels before and after the current one
@@ -102,10 +114,12 @@ object AnimationEdits {
     }
 
     /** The cel shown at [frame] (0-based) of the timeline. */
+    /** The cel showing at [frame] of playback, in the folder's play order. */
     fun celAt(folder: AnimationFolder, frame: Int): AnimationCel? {
-        var remaining = frame.mod(folder.totalFrames.coerceAtLeast(1))
-        folder.cels.forEach { cel -> if (remaining < cel.frames) return cel; remaining -= cel.frames }
-        return folder.cels.lastOrNull()
+        val played = folder.played
+        var remaining = frame.mod(folder.playedFrames.coerceAtLeast(1))
+        played.forEach { cel -> if (remaining < cel.frames) return cel; remaining -= cel.frames }
+        return played.lastOrNull()
     }
 
     fun update(page: InkPage, folderId: String, change: (AnimationFolder) -> AnimationFolder): InkPage =
