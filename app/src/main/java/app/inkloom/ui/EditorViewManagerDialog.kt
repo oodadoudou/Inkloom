@@ -37,6 +37,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.PAGES -> "Pages"; EditorPanel.BRUSHES -> "Brushes"; EditorPanel.LAYERS -> "Layers"
         EditorPanel.SUBTOOLS -> "Sub tools"; EditorPanel.PROPERTIES -> "Tool property"; EditorPanel.NAVIGATOR -> "Navigator"; EditorPanel.SUBVIEW -> "Sub view"; EditorPanel.MATERIALS -> "Materials"
         EditorPanel.BRUSH_DETAIL -> "Brush detail"; EditorPanel.HISTORY -> "History"
+        EditorPanel.QUICK_ACCESS -> "Quick access"; EditorPanel.INFORMATION -> "Information"
         EditorPanel.WHEEL -> "Wheel"; EditorPanel.PALETTES -> "Palettes"
         EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"; EditorPanel.SLIDERS -> "Sliders"
     },
@@ -44,6 +45,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.PAGES -> "页面"; EditorPanel.BRUSHES -> "笔刷"; EditorPanel.LAYERS -> "图层"
         EditorPanel.SUBTOOLS -> "子工具"; EditorPanel.PROPERTIES -> "工具属性"; EditorPanel.NAVIGATOR -> "导航器"; EditorPanel.SUBVIEW -> "子视图"; EditorPanel.MATERIALS -> "素材"
         EditorPanel.BRUSH_DETAIL -> "笔刷详细"; EditorPanel.HISTORY -> "历史记录"
+        EditorPanel.QUICK_ACCESS -> "快速访问"; EditorPanel.INFORMATION -> "信息"
         EditorPanel.WHEEL -> "色环"; EditorPanel.PALETTES -> "色板"
         EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"; EditorPanel.SLIDERS -> "滑块"
     },
@@ -60,6 +62,8 @@ internal fun editorPanelIcon(panel: EditorPanel): ImageVector = when (panel) {
     EditorPanel.MATERIALS -> InkloomIcons.Tile
     EditorPanel.BRUSH_DETAIL -> InkloomIcons.Wrench
     EditorPanel.HISTORY -> InkloomIcons.History
+    EditorPanel.QUICK_ACCESS -> InkloomIcons.Star
+    EditorPanel.INFORMATION -> InkloomIcons.Info
     EditorPanel.WHEEL -> InkloomIcons.Wheel
     EditorPanel.PALETTES -> InkloomIcons.Colors
     EditorPanel.MIX -> InkloomIcons.Mix
@@ -115,7 +119,7 @@ internal fun EditorViewManagerDialog(
                 bars.forEach { bar -> row(bar.name, bar.icon, bar.shown) { bar.onToggle(!bar.shown) } }
                 HorizontalDivider(Modifier.padding(vertical = 7.dp), color = OutlineSoft)
                 listOf(
-                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.HISTORY),
+                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION),
                     tr("Painting", "绘画") to listOf(EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.BRUSH_DETAIL),
                     tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS),
                 ).forEachIndexed { index, (group, panels) ->

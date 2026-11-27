@@ -83,6 +83,23 @@ class CommandRegistryTest {
         assertEquals(0, player.play("missing"))
     }
 
+    @Test fun `play starts at the chosen step and passes over steps switched off, in nested actions too`() {
+        val ran = mutableListOf<String>()
+        val actions = listOf(
+            AutoAction("outer", "", listOf("x", "y", "auto.inner", "z"), skipped = setOf(1)),
+            AutoAction("inner", "", listOf("i1", "i2", "i3"), skipped = setOf(1)),
+        )
+        val player = AutoActionPlayer({ actions }) { id -> ran += id; true }
+        player.play("outer")
+        assertEquals(listOf("x", "i1", "i3", "z"), ran)
+        ran.clear()
+        assertEquals(3, player.play("outer", from = 2))
+        assertEquals("from the third step: the inner action whole, then the rest", listOf("i1", "i3", "z"), ran)
+        ran.clear()
+        assertEquals(0, player.play("outer", from = 9))
+        assertTrue(ran.isEmpty())
+    }
+
     @Test fun `a replayed step waits until the editor has taken in the one before`() {
         // New layer, Multiply, clip: the layer appears some frames later, and Multiply must land on it.
         var creating = false

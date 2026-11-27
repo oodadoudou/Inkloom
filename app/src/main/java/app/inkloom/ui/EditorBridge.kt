@@ -21,6 +21,13 @@ internal class EditorBridge(
     /** The editor's canvas, registered by the canvas host when it is created. */
     var canvas: InkCanvasView? = null
 
+    /** The editor's commands, registered by its command wiring, for palettes that run them. */
+    var commandHost: EditorCommandHost? = null
+
+    val appSettings: AppSettings get() = settings()
+
+    fun changeSettings(change: (AppSettings) -> AppSettings) = updateSettings(change(settings()))
+
     /** What the app shell does for the editor's commands; the shell sets it before the editor composes. */
     var shell: EditorShellCommands = EditorShellCommands()
 

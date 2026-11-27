@@ -8,7 +8,8 @@ import kotlin.math.abs
  * Colour panels come last: code treats every panel from [WHEEL] on as a colour panel. Panels are
  * stored by name, so a new one joins before [WHEEL].
  */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+/** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -61,6 +62,8 @@ data class EditorPanelLayout(
         // Colours stay the front-most window by default.
         FloatingPanels(PanelNode.Tabs("navigator", listOf(EditorPanel.NAVIGATOR)), PanelRect(880f, 364f, 280f, 340f)),
         FloatingPanels(PanelNode.Tabs("history", listOf(EditorPanel.HISTORY)), PanelRect(880f, 120f, 220f, 360f)),
+        FloatingPanels(PanelNode.Tabs("quick-access", listOf(EditorPanel.QUICK_ACCESS)), PanelRect(128f, 12f, 220f, 260f)),
+        FloatingPanels(PanelNode.Tabs("information", listOf(EditorPanel.INFORMATION)), PanelRect(128f, 280f, 200f, 124f)),
         FloatingPanels(PanelNode.Tabs("subview", listOf(EditorPanel.SUBVIEW)), PanelRect(128f, 180f, 296f, 380f)),
         FloatingPanels(PanelNode.Tabs("materials", listOf(EditorPanel.MATERIALS)), PanelRect(128f, 120f, 340f, 480f)),
         // Every setting of the current brush, beside the left tool rail so the page stays drawable.
@@ -132,7 +135,7 @@ object EditorPanelLayouts {
         EditorPanel.BRUSHES -> 160f
         EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES -> 140f
         EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
-        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY -> 110f
+        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> 110f
         EditorPanel.MATERIALS -> 160f
         EditorPanel.BRUSH_DETAIL -> 200f
     }

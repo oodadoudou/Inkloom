@@ -4293,7 +4293,9 @@ private fun EditorScreen(
                             toggleAlphaLock = { bridge?.shell?.toggleLayerAlphaLock?.invoke(document.id, selectedPage.id, it) },
                             selectLayerContents = ::selectLayerContents, chooseSelectionShape = ::chooseSelectionShape,
                             quickMask = ::toggleQuickMask, transparentColor = ::toggleTransparentDrawing,
-                            orientCanvas = { changeCanvasOrientation(it) }),
+                            orientCanvas = { changeCanvasOrientation(it) },
+                            bridge = bridge, currentColor = { brushColor }, setColor = ::changeBrushColor, brushes = { availableBrushes },
+                            selectBrush = { activateWorkspaceBrush(it, persistSelection = true) }),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
@@ -4457,7 +4459,7 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
-                    EditorPanel.HISTORY -> HistoryPanel(historyList, settings.language, onJump = { canvasView?.jumpToHistory(it) })
+                    EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
                     EditorPanel.MATERIALS -> materialsPanel()
                     EditorPanel.BRUSH_DETAIL -> BrushStudioHost(activeBrush, brushes, brushInPlaceEditor, settings,
                         canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),

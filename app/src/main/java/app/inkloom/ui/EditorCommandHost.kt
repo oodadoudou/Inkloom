@@ -28,6 +28,15 @@ internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame
 
     var autoActionsOpen by mutableStateOf(false)
 
+    /** The auto action set the dialog shows; a recording joins it. */
+    var autoActionSet by mutableStateOf(app.inkloom.settings.AutoActions.DEFAULT_SET)
+
+    /** The drawing colour and the brushes, for Quick Access buttons; the editor's command wiring sets them. */
+    var currentColor: () -> Int = { 0 }
+    var setColor: (Int) -> Unit = {}
+    var brushes: () -> List<app.inkloom.model.ImportedBrush> = { emptyList() }
+    var selectBrush: (app.inkloom.model.ImportedBrush) -> Unit = {}
+
     /** The steps recorded so far, or null when not recording. */
     var recording by mutableStateOf<List<String>?>(null)
         private set
@@ -67,7 +76,8 @@ internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame
     /** Runs [action] as a tapped shortcut. */
     fun dispatch(action: ShortcutAction) = shortcutHandler(ShortcutActivation(action, ShortcutPhase.PRESS, ShortcutTrigger.PRESS))
 
-    fun play(autoActionId: String): Int = player.play(autoActionId)
+    /** Plays an auto action from step [from], passing over its switched-off steps. */
+    fun play(autoActionId: String, from: Int = 0): Int = player.play(autoActionId, from)
 
     fun startRecording() { recording = emptyList() }
 

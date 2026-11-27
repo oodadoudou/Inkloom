@@ -127,6 +127,8 @@ object AppSettingsBackupCodec {
         put("rasterFilterPresets",json.parseToJsonElement(RasterFilterPresetsCodec.encode(rasterFilterPresets)))
         put("quickPaletteCommands", buildJsonArray { QuickPaletteCommands.normalize(quickPaletteCommands).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("autoActions", AutoActionCodec.toJson(autoActions))
+        put("autoActionSets", AutoActionCodec.setsToJson(autoActionSets))
+        put("quickAccess", QuickAccessCodec.toJson(quickAccess))
         put("libraryLayout", libraryLayout.name); put("drawAndHoldEnabled", drawAndHoldEnabled); put("drawAndHoldDelayMillis", drawAndHoldDelayMillis.toFloat())
         put("selectionMaskVisibility", selectionMaskVisibility); put("selectionInterpolation", selectionInterpolation.name)
     }
@@ -237,6 +239,8 @@ object AppSettingsBackupCodec {
             quickPaletteCommands = runCatching { get("quickPaletteCommands")?.jsonArray?.map { it.jsonPrimitive.content } }.getOrNull()
                 ?.let(QuickPaletteCommands::normalize) ?: defaults.quickPaletteCommands,
             autoActions = AutoActionCodec.decode(get("autoActions")?.toString()),
+            autoActionSets = AutoActionCodec.decodeSets(get("autoActionSets")?.toString()),
+            quickAccess = get("quickAccess")?.let { runCatching { QuickAccessCodec.fromJson(it) }.getOrNull() } ?: defaults.quickAccess,
             libraryLayout = enum("libraryLayout", defaults.libraryLayout),
             drawAndHoldEnabled = boolean("drawAndHoldEnabled", defaults.drawAndHoldEnabled),
             drawAndHoldDelayMillis = float("drawAndHoldDelayMillis", defaults.drawAndHoldDelayMillis.toFloat()).toLong().coerceIn(300L, 1500L),

@@ -2018,6 +2018,8 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onHoverEvent(event: MotionEvent): Boolean {
         val pointerIndex = event.stylusPointerIndex()
         if (pointerIndex < 0) return super.onHoverEvent(event)
+        canvasPoint(event, pointerIndex).let { (x, y) -> informationX = x; informationY = y }
+        informationPointerShown = event.actionMasked != MotionEvent.ACTION_HOVER_EXIT
         if (layerPickMode) {
             val next = if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) null
                 else layerCandidatesAt(event.getX(pointerIndex) / width.coerceAtLeast(1), event.getY(pointerIndex) / height.coerceAtLeast(1)).firstOrNull()
@@ -2945,6 +2947,7 @@ class InkCanvasView(context: Context) : View(context) {
             return true
         }
         val inputPoint = canvasPoint(event, pointerIndex)
+        informationX = inputPoint.first; informationY = inputPoint.second; informationPointerShown = true
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
             imageCanvasTransform?.touch(event, inputPoint.first, inputPoint.second, width, height, viewportScale) == true) {
             invalidate()
@@ -6691,6 +6694,40 @@ class InkCanvasView(context: Context) : View(context) {
         layerMoveOffset = 0 to 0
         endContact()
         invalidate()
+    }
+
+    private var informationX = 0f
+    private var informationY = 0f
+    private var informationPointerShown = false
+    private var informationSelectionRevision = -1L
+    private var informationSelection: FloatArray? = null
+
+    /**
+     * What the Information palette shows, in canvas pixels: the pointer, the selection's size (the
+     * transform's while one is open) and the transform's angle. Read once a frame while the
+     * palette is open; the selection's bounds are measured again only when the selection changes.
+     */
+    internal fun information(): CanvasInformation {
+        val surface = rasterTileSurfaceFor(activeLayerId)
+        val pageWidth = surface?.logicalWidth ?: pageModelWidth.roundToInt()
+        val pageHeight = surface?.logicalHeight ?: pageModelHeight.roundToInt()
+        val pointer = if (informationPointerShown && width > 0 && height > 0) informationX / width to informationY / height else null
+        val transform = selectionCanvasTransform
+        val selection = if (transform != null && rasterSelectionTransformWidth > 0 && rasterSelectionTransformHeight > 0) {
+            val pose = transform.pose
+            floatArrayOf(0f, 0f, kotlin.math.abs(pose.width) / rasterSelectionTransformWidth, kotlin.math.abs(pose.height) / rasterSelectionTransformHeight)
+        } else selectionMaskForRasterTools().let { mask ->
+            if (mask == null) { informationSelectionRevision = -1L; informationSelection = null }
+            else if (mask.revision != informationSelectionRevision) {
+                informationSelectionRevision = mask.revision
+                informationSelection = mask.nonZeroBounds()?.let { bounds ->
+                    floatArrayOf(bounds.left.toFloat() / mask.logicalWidth, bounds.top.toFloat() / mask.logicalHeight,
+                        bounds.right.toFloat() / mask.logicalWidth, bounds.bottom.toFloat() / mask.logicalHeight)
+                }
+            }
+            informationSelection
+        }
+        return CanvasInformation.of(pointer, selection, pageWidth, pageHeight, transform?.pose?.angle)
     }
 
     /** With Move layer, arrow keys no shortcut claims nudge the layer 1 px, 10 px with Shift, each press one undo step. */

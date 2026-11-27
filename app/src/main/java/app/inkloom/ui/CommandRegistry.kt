@@ -67,10 +67,13 @@ internal class AutoActionPlayer(
 
     val isPlaying: Boolean get() = queue != null
 
-    /** Plays [id]; returns how many steps ran before the first wait. A play started during another is ignored. */
-    fun play(id: String): Int {
+    /**
+     * Plays [id] from its step [from]; returns how many steps ran before the first wait. Steps
+     * switched off are passed over. A play started during another is ignored.
+     */
+    fun play(id: String, from: Int = 0): Int {
         if (queue != null) return 0
-        val steps = flattened(id, emptyList())
+        val steps = flattened(id, emptyList(), from)
         if (steps.isEmpty()) return 0
         queue = ArrayDeque(steps)
         return advance()
@@ -89,11 +92,11 @@ internal class AutoActionPlayer(
     /** Stops a replay that is waiting. */
     fun stop() { queue = null }
 
-    private fun flattened(id: String, inside: List<String>): List<String> {
+    private fun flattened(id: String, inside: List<String>, from: Int = 0): List<String> {
         if (id in inside) return emptyList()
         val all = actions()
         val action = all.firstOrNull { it.id == id } ?: return emptyList()
         val byCommand = all.associateBy { app.inkloom.settings.CommandCatalog.autoActionCommandId(it.id) }
-        return action.steps.flatMap { step -> byCommand[step]?.let { flattened(it.id, inside + id) } ?: listOf(step) }
+        return action.playable(from).flatMap { step -> byCommand[step]?.let { flattened(it.id, inside + id) } ?: listOf(step) }
     }
 }

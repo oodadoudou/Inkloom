@@ -231,6 +231,7 @@ internal object InkloomIcons {
     val ModifierCtrl by lazy { icon("ModifierCtrl", "M6 14.5l6-6 6 6") }
     val ModifierAlt by lazy { icon("ModifierAlt", "M3.5 7h5.5l6 10h5.5", "M14.5 7h6") }
     val ModifierCtrlAlt by lazy { icon("ModifierCtrlAlt", "M8 8.5l4-4 4 4", "M3.5 12h5l5 7.5h7", "M14 12h6.5") }
+    val Info by lazy { icon("Info", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z", "M12 11v5.5", "M12 7.6h.01") }
     val ModifierSpace by lazy { icon("ModifierSpace", "M4 11v4.5h16V11") }
     val ModifierCtrlShift by lazy { icon("ModifierCtrlShift", "M8 7.5l4-4 4 4", "M12 10l-6 6h3.5v4.5h5V16H18Z") }
     val ModifierShiftAlt by lazy { icon("ModifierShiftAlt", "M12 2.5 7 7.5h3v3.5h4V7.5h3Z", "M3.5 14.5h5l5 6h7", "M14 14.5h6.5") }

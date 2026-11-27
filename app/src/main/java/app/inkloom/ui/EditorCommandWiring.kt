@@ -60,10 +60,21 @@ internal class EditorCommandWiring(
     private val quickMask: () -> Unit,
     private val transparentColor: () -> Unit,
     private val orientCanvas: (CanvasOrientationChange) -> Unit,
+    bridge: EditorBridge? = null,
+    currentColor: () -> Int = { 0 },
+    setColor: (Int) -> Unit = {},
+    brushes: () -> List<app.inkloom.model.ImportedBrush> = { emptyList() },
+    selectBrush: (app.inkloom.model.ImportedBrush) -> Unit = {},
 ) : EditorCommandTarget {
     init {
         PerformedCommands.report = host::performed
         host.settled = ::settled
+        // The palettes that run commands (Quick Access) find the host on the bridge, with the drawing colour and brushes.
+        host.currentColor = currentColor
+        host.setColor = setColor
+        host.brushes = brushes
+        host.selectBrush = selectBrush
+        bridge?.commandHost = host
     }
 
     private fun layer(): InkLayer? = activeLayerId().let { id -> page().layers.firstOrNull { it.id == id } }

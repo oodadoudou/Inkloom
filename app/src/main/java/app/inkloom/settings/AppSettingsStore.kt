@@ -262,6 +262,10 @@ data class AppSettings(
     /** The radial quick palette's slots as command ids, clockwise from the top. */
     val quickPaletteCommands: List<String> = QuickPaletteCommands.DEFAULT,
     val autoActions: List<AutoAction> = emptyList(),
+    /** Names of the auto action sets; each action names its set. */
+    val autoActionSets: List<AutoActionSet> = emptyList(),
+    /** CSP's Quick Access palette: its sets of buttons. */
+    val quickAccess: QuickAccess = QuickAccess(),
 )
 
 enum class LibraryLayout { GRID, LIST, COMPACT_GRID }
@@ -515,6 +519,8 @@ class AppSettingsStore(context: Context) {
             rasterFilterPresets = RasterFilterPresetsCodec.decode(preferences.getString("rasterFilterPresets",null)),
             quickPaletteCommands = QuickPaletteCommands.decode(preferences.getString("quickPaletteCommands", null)),
             autoActions = AutoActionCodec.decode(preferences.getString("autoActions", null)),
+            autoActionSets = AutoActionCodec.decodeSets(preferences.getString("autoActionSets", null)),
+            quickAccess = QuickAccessCodec.decode(preferences.getString("quickAccess", null)),
         )
         val selected = workspace.load().toolRail?.applyTo(loaded) ?: loaded
         lastToolRail = ToolRailLayout.capture(selected)
@@ -725,6 +731,8 @@ class AppSettingsStore(context: Context) {
             .putString("rasterFilterPresets",RasterFilterPresetsCodec.encode(persisted.rasterFilterPresets))
             .putString("quickPaletteCommands", QuickPaletteCommands.encode(persisted.quickPaletteCommands))
             .putString("autoActions", AutoActionCodec.encode(persisted.autoActions))
+            .putString("autoActionSets", AutoActionCodec.encodeSets(persisted.autoActionSets))
+            .putString("quickAccess", QuickAccessCodec.encode(persisted.quickAccess))
             .apply()
         return persisted
     }
