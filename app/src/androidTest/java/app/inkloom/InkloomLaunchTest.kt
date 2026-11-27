@@ -39,6 +39,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.assertCountEquals
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -815,25 +816,25 @@ class InkloomLaunchTest {
         assertEquals("FREE",after.dock)
     }
 
-    @Test fun contextBarKeepsBrushSizeAndOpacityImmediatelyAvailable() {
+    /** As in Clip Studio Paint, the pen floats no bar over the page: a second tap on it brings size and opacity. */
+    @Test fun thePensSizeAndOpacityAreOneTapAwayInItsPopup() {
         createNotebookAndOpenEditor()
-        composeRule.waitUntil(5_000) {
-            runCatching {
-                composeRule.onNodeWithContentDescription("Size").assertIsDisplayed()
-                composeRule.onNodeWithContentDescription("Opacity").assertIsDisplayed()
-                true
-            }.getOrDefault(false)
-        }
+        composeRule.waitUntil(5_000) { findInkCanvasView() != null }
+        composeRule.onAllNodesWithContentDescription("Move tool options").assertCountEquals(0)
+        composeRule.openBrushPopup()
+        composeRule.onNode(inBrushPopup(hasContentDescription("Size"))).assertExists()
+        composeRule.onNode(inBrushPopup(hasContentDescription("Opacity"))).assertExists()
         composeRule.onNodeWithContentDescription("Brush size").assertDoesNotExist()
         composeRule.onAllNodesWithContentDescription("Drag toolbar").onFirst().assertIsDisplayed()
     }
 
-    @Test fun contextBarPublishesOpacityToTheCanvasImmediately() {
+    @Test fun thePopupPublishesOpacityToTheCanvasImmediately() {
         createNotebookAndOpenEditor()
         composeRule.waitUntil(5_000) { findInkCanvasView() != null }
         val canvas = requireNotNull(findInkCanvasView())
+        composeRule.openBrushPopup()
 
-        composeRule.onNodeWithContentDescription("Opacity").performTouchInput {
+        composeRule.onNode(inBrushPopup(hasContentDescription("Opacity"))).performScrollTo().performTouchInput {
             down(Offset(width * .9f, height / 2f)); moveBy(Offset(-width * .5f, 0f)); moveBy(Offset(-width * .5f, 0f)); up()
         }
 

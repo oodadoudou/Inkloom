@@ -79,7 +79,7 @@ class QuickPaletteWindowTest {
         compose.onNodeWithContentDescription("Close quick palette").assertExists()
         compose.onNodeWithContentDescription("Eraser").performClick()
         compose.onNodeWithContentDescription("Close quick palette").assertDoesNotExist()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
         // The eraser is now the tool, so the palette offers the brush back in its place.
         hold(pageCentre())
         compose.onNodeWithContentDescription("Close quick palette").assertExists()

@@ -57,7 +57,7 @@ class RulerWindowTest {
         val ruler = activeRulers(view).single() as RulerShape.Straight
         assertEquals(.5f, ruler.y1, .01f); assertEquals(.5f, ruler.y2, .01f)
 
-        compose.onAllNodesWithContentDescription("Brush").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Pen").onFirst().performClick()
         compose.waitForIdle()
         // Starts just below the ruler and wanders away from it; the stroke follows the ruler.
         stroke(at(.12f, .505f), at(.4f, .56f))
@@ -91,7 +91,7 @@ class RulerWindowTest {
         compose.waitUntil(5_000) { activeRulers(view).size == 1 }
         val ellipse = activeRulers(view).single() as RulerShape.Path
         assertTrue(ellipse.closed)
-        compose.onAllNodesWithContentDescription("Brush").onFirst().performClick()
+        compose.onAllNodesWithContentDescription("Pen").onFirst().performClick()
         compose.waitForIdle()
         // Along the top of the ellipse (centre .25,.45; radii .15 × .15 of the page).
         stroke(at(.25f, .31f), at(.35f, .35f))

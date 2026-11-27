@@ -87,7 +87,7 @@ class LayerTargetWindowTest {
         compose.waitUntil { model.currentPage()!!.layers.first { it.id == target }.locked }
         assertEquals(target, view.activeLayerId)
         tap("Close layers panel"); assertRejectedPaint("unlock")
-        tap("Eraser tool"); assertRejectedPaint("unlock")
+        tap("Eraser"); assertRejectedPaint("unlock")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_B)
         compose.waitForIdle(); assertEquals(target, view.activeLayerId)
         tap("Layers"); tap("Layer actions Layer 2"); tap("Unlock")

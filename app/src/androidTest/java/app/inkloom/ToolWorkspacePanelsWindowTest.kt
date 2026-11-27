@@ -193,19 +193,19 @@ class ToolWorkspacePanelsWindowTest {
         // The organizer lives in the tool rail's own menu, not in Tool Settings.
         compose.onNodeWithContentDescription("More tools").performClick()
         compose.onNodeWithText("Customize tool rail").performScrollTo().performClick()
-        val brush = compose.onNodeWithContentDescription("Reorder tool Brush")
+        val brush = compose.onNodeWithContentDescription("Reorder tool Pen")
         val selection = compose.onNodeWithContentDescription("Reorder tool Selection")
         val distance = selection.fetchSemanticsNode().boundsInRoot.center.y - brush.fetchSemanticsNode().boundsInRoot.center.y
         brush.performTouchInput {
             down(center)
             advanceEventTime(700)
-            moveBy(Offset(0f, distance + 35f), 700)
+            moveBy(Offset(0f, distance - 35f), 700)
             up()
         }
         compose.waitForIdle()
         val entries = app.inkloom.settings.ToolPaletteLayout.decode(AppSettingsStore(compose.activity).load().toolPaletteLayout)
         val brushIndex = entries.indexOf(app.inkloom.settings.ToolPaletteEntry.Tool(app.inkloom.model.EditorTool.PEN))
         val firstSeparator = entries.indexOf(app.inkloom.settings.ToolPaletteEntry.Separator)
-        assertTrue("Brush must cross the first separator", brushIndex > firstSeparator)
+        assertTrue("Pen must cross the first separator, above Selection", brushIndex < firstSeparator)
     }
 }

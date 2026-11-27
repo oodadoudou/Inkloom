@@ -40,7 +40,7 @@ class ToolRailWindowTest {
     @Test fun verticalRailExposesEveryToolAndActivatesPaintBucket() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
-        listOf("Brush", "Marker", "Eraser tool", "Select", "Magic wand", "Eyedropper", "Paint bucket",
+        listOf("Pen", "Pencil", "Brush", "Airbrush", "Decoration", "Marker", "Eraser", "Select", "Magic wand", "Eyedropper", "Paint bucket",
             "Gradient", "Blend", "Clone stamp", "Liquify", "Correct line", "Shape", "Text", "Note",
             "Link", "Image", "Laser pointer").forEach { label ->
             compose.onNodeWithContentDescription(label).assertExists()
@@ -49,18 +49,18 @@ class ToolRailWindowTest {
         assertEquals(EditorTool.FILL, canvas().tool)
     }
 
-    /** The rail's brush, tapped when it is the current tool, opens the brush pop-up with its group tabs; a second tap closes it. */
+    /** The rail's Pen, tapped when it is the current tool, opens the brush pop-up with its group tabs; a second tap closes it. */
     @Test fun railBrushOpensTheBrushPopup() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         compose.waitUntil(5_000) { runCatching { canvas() }.isSuccess }
-        if (canvas().tool != EditorTool.PEN) compose.onNodeWithContentDescription("Brush").performClick()
+        if (canvas().tool != EditorTool.PEN) compose.onNodeWithContentDescription("Pen").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.PEN }
         fun popupOpen() = compose.onAllNodesWithTag(app.inkloom.ui.BrushPopupTag).fetchSemanticsNodes().isNotEmpty()
         fun libraryOpen() = app.inkloom.settings.EditorPanel.BRUSHES in app.inkloom.ui.EditorPanelState(compose.activity).layout.open
         val libraryBefore = libraryOpen()
 
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription("Pen").performClick()
 
         compose.waitUntil(5_000) { popupOpen() }
         assertEquals("the pop-up is not the Brushes window", libraryBefore, libraryOpen())
@@ -68,7 +68,7 @@ class ToolRailWindowTest {
         revealBrushCategory(compose, "Brush category Pen"); compose.waitForIdle()
         compose.onAllNodesWithContentDescription("Brush category Pen").onFirst().assertExists()
         compose.onAllNodesWithText("Brush library").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription("Pen").performClick()
         compose.waitUntil(5_000) { !popupOpen() }
     }
 

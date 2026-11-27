@@ -196,7 +196,7 @@ class BrushMasterSettingsWindowTest {
         compose.waitForIdle()
         assertEquals(3, store.load(owner, "size").size)
         assertEquals(1, store.load(owner, "opacity").size)
-        tap("Eraser tool")
+        tap("Eraser")
         assertTrue(store.load("ERASER:system-hb-pencil", "size").isEmpty())
     }
 
@@ -240,7 +240,7 @@ class BrushMasterSettingsWindowTest {
         setMasters(33f, .62f)
         drawAt(.38f)
         val beforeErase = pixels().sumOf { (it ushr 24).toLong() }
-        tap("Eraser tool")
+        tap("Eraser")
         val eraserId = canvas().brushId
         // The rail's eraser selects the eraser; only the old top-bar button also opened the library.
         if (compose.onAllNodesWithContentDescription("Close brushes panel").fetchSemanticsNodes().isNotEmpty()) tap("Close brushes panel")
@@ -254,7 +254,7 @@ class BrushMasterSettingsWindowTest {
         tap("Close brushes panel")
         assertEquals(33f, canvas().baseWidth, .001f)
         assertEquals(.62f, canvas().inkOpacity, .001f)
-        tap("Eraser tool")
+        tap("Eraser")
         assertEquals(eraserId, canvas().brushId)
         assertEquals(51f, canvas().baseWidth, .001f)
         assertEquals(.43f, canvas().inkOpacity, .001f)

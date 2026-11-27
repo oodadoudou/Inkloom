@@ -102,7 +102,7 @@ class CanvasWorkflowWindowTest {
         val contour = app.inkloom.engine.v5.surface.PixelRect((filled.logicalWidth * .25f).toInt(), (filled.logicalHeight * .35f).toInt(), (filled.logicalWidth * .55f).toInt(), (filled.logicalHeight * .45f).toInt())
         val palePixels = filled.copyPremultipliedPixels(contour).count { it ushr 24 < 250 }
         assertEquals("No pale antialias ring around same-color filled ink", 0, palePixels)
-        tap("Eraser tool")
+        tap("Eraser")
         stroke(pagePoint(view, .4f, .7f), pagePoint(view, .6f, .7f))
         view.awaitV5StrokeWorkerIdleForTest()
         compose.waitForIdle()
@@ -129,7 +129,7 @@ class CanvasWorkflowWindowTest {
         }
         val before = inkCount()
         assertTrue(before > 0)
-        tap("Eraser tool")
+        tap("Eraser")
         stroke(pagePoint(view, .25f, .4f), pagePoint(view, .55f, .4f))
         compose.waitUntil(10_000) { requireNotNull(view.activeRasterSnapshotForTest()).revision > initial.revision }
         val erased = inkCount()

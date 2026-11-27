@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewGroup
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -91,28 +93,36 @@ class PixelModeWindowTest {
         assertTrue("The stroke painted pixels", 255 in alphas)
     }
 
-    private fun sizeText(): String = compose.onNodeWithContentDescription("Size").fetchSemanticsNode()
-        .config[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current.toString()
+    /** The pen's size, read from its pop-up: the drawing tools have no bar over the canvas, as in CSP. */
+    private fun sizeText(): String {
+        compose.openBrushPopup()
+        val size = compose.brushSizeInPopup().toString()
+        compose.closeBrushPopup()
+        return size
+    }
+
+    private fun awaitEditor() =
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription("Pen") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun pixelFilesKeepTheirOwnBrushSizes() {
         compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        awaitEditor()
         assertEquals("A pixel file starts at one pixel", "1.0", sizeText())
-        compose.onNodeWithContentDescription("Size 8 px").performClick()
+        compose.setBrushSize(8f)
         assertEquals("8.0", sizeText())
         compose.onNodeWithContentDescription("Gallery").performClick()
         compose.onNodeWithContentDescription("Notebook Distributed Systems. Long press to move.").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        awaitEditor()
         assertTrue("The same brush in a drawing keeps its own size", sizeText() != "8.0")
         compose.onNodeWithContentDescription("Gallery").performClick()
         compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        awaitEditor()
         assertEquals("And the pixel file remembers its own", "8.0", sizeText())
     }
 
     @Test fun theBucketFillsExactlyTheMatchingPixels() {
         compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Size").fetchSemanticsNodes().isNotEmpty() }
+        awaitEditor()
         SystemClock.sleep(600)
         val view = canvas()
         val location = IntArray(2)

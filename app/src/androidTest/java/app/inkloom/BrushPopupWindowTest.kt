@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasContentDescription
@@ -88,9 +90,9 @@ class BrushPopupWindowTest {
     @Test fun railBrushOpensBesideTheRailAndSwitchesBrushInTwoActions() {
         openNote()
         choose("Pen", "G Pen")
-        val rail = screenBounds(compose.onNodeWithContentDescription("Brush").fetchSemanticsNode())
+        val rail = screenBounds(compose.onNodeWithContentDescription("Pen").fetchSemanticsNode())
 
-        compose.onNodeWithContentDescription("Brush").performClick()                                  // 1
+        compose.onNodeWithContentDescription("Pen").performClick()                                  // 1
         awaitPopup(true)
         val shown = popupBounds()
         val gap = with(compose.density) { 8f * density }
@@ -108,12 +110,12 @@ class BrushPopupWindowTest {
         choose("Pen", "G Pen")
         val penCount = shownIn("Pen").size
 
-        compose.onNodeWithContentDescription("Brush").performClick()                                  // 1
+        compose.onNodeWithContentDescription("Pen").performClick()                                  // 1
         awaitPopup(true)
         setToOtherEnd("Stabilization")                                                                // 2
         compose.waitUntil(5_000) { savedBrushes().any { it.id == BrushInPlaceEdit.recordId(gPen) } }
         assertTrue("still open for the next change", isOpen())
-        compose.onNodeWithContentDescription("Brush").performClick()                                  // 3 (optional)
+        compose.onNodeWithContentDescription("Pen").performClick()                                  // 3 (optional)
         awaitPopup(false)
         assertEquals("edited in place, not copied", penCount, shownIn("Pen").size)
         assertTrue(shownIn("Pen").none { it.name.contains("Modified") })
@@ -124,7 +126,7 @@ class BrushPopupWindowTest {
         choose("Pencil", "HB Pencil")
         val factory = BrushPresetV5Import.requirePreset(requireNotNull(SystemBrushCatalog.byId("system-hb-pencil")))
 
-        compose.onNodeWithContentDescription("Brush").performClick()                                  // 1
+        compose.onNodeWithContentDescription("Pencil").performClick()                                  // 1
         awaitPopup(true)
         compose.onNodeWithContentDescription("Size dynamics").performClick()                          // 2
         compose.onNodeWithContentDescription("Pressure curve").performTouchInput {                    // 3
@@ -140,7 +142,7 @@ class BrushPopupWindowTest {
     @Test fun duplicateAndTweakTakesFourActions() {
         openNote()
         choose("Pen", "G Pen")
-        compose.onNodeWithContentDescription("Brush").performClick()                                  // 1
+        compose.onNodeWithContentDescription("Pen").performClick()                                  // 1
         awaitPopup(true)
         revealBrush("G Pen")
         compose.onNodeWithContentDescription("Brush preset G Pen").performSemanticsAction(SemanticsActions.OnLongClick) // 2
@@ -154,26 +156,23 @@ class BrushPopupWindowTest {
         assertTrue("the original is untouched", savedBrushes().none { it.id == BrushInPlaceEdit.recordId(gPen) })
     }
 
-    @Test fun contextBarToolNameOpensItAboveTheBar() {
+    /** As in Clip Studio Paint, the drawing tools float no bar over the canvas: the pop-up and Tool property hold their settings. */
+    @Test fun drawingToolsShowNoContextBar() {
         openNote()
         choose("Pen", "G Pen")
-        val chip = screenBounds(compose.onNodeWithTag(ContextBarToolTag).fetchSemanticsNode())
-        compose.onNodeWithTag(ContextBarToolTag).performClick()
-        awaitPopup(true)
-        val shown = popupBounds()
-        assertInsideWindow(shown)
-        val gap = with(compose.density) { 8f * density }
-        val nearEdge = if (shown.bottom <= chip.top + 1f) chip.top - shown.bottom else shown.top - chip.bottom
-        assertTrue("near edge $nearEdge px from the tool name", nearEdge in -1f..gap)
-        compose.onNodeWithTag(ContextBarToolTag).performClick()
-        awaitPopup(false)
+        compose.onAllNodesWithTag(ContextBarToolTag).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Eraser").performClick()
+        compose.waitUntil(5_000) { canvas().tool == EditorTool.ERASER }
+        compose.onAllNodesWithTag(ContextBarToolTag).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Paint bucket").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(ContextBarToolTag).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun eraserRetapOpensThePopupOnTheErasers() {
         openNote()
-        compose.onNodeWithContentDescription("Eraser tool").performClick()
+        compose.onNodeWithContentDescription("Eraser").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.ERASER }
-        compose.onNodeWithContentDescription("Eraser tool").performClick()
+        compose.onNodeWithContentDescription("Eraser").performClick()
         awaitPopup(true)
         compose.onAllNodesWithText("Eraser sub tools").let { assertTrue(it.isEmpty()) }
         revealBrushCategory(compose, "Brush category Erasers"); compose.waitForIdle()
@@ -187,13 +186,13 @@ class BrushPopupWindowTest {
     @Test fun aTapOutsideOrAStrokeClosesIt() {
         openNote()
         choose("Pen", "G Pen")
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription("Pen").performClick()
         awaitPopup(true)
         tapOutside(popupBounds())
         awaitPopup(false)
         // Past the moment in which the closing tap's own button press is ignored.
         SystemClock.sleep(400)
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription("Pen").performClick()
         awaitPopup(true)
         val previous = canvas().lastBrushExecutionFingerprint?.strokeId
         strokeOutside(popupBounds())
@@ -204,7 +203,7 @@ class BrushPopupWindowTest {
     @Test fun thePinTurnsItIntoTheBrushesWindow() {
         openNote()
         choose("Pen", "G Pen")
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription("Pen").performClick()
         awaitPopup(true)
         compose.onNodeWithContentDescription("Keep brushes open").performClick()
         awaitPopup(false)
@@ -218,17 +217,17 @@ class BrushPopupWindowTest {
 
     // Setup, not counted: make [brush] of [group] the current brush through the pop-up, then close it.
     private fun choose(group: String, brush: String) {
-        if (canvas().tool != EditorTool.PEN) {
-            compose.onNodeWithContentDescription("Brush").performClick()
-            compose.waitUntil(5_000) { canvas().tool == EditorTool.PEN }
-        }
-        compose.onNodeWithContentDescription("Brush").performClick()
+        // Each brush kind is a rail tool of its own: the first tap picks it, the next opens its pop-up.
+        val tool = when (group) { "Pencil", "Crayon" -> "Pencil"; "Brush", "Watercolor" -> "Brush"; "Airbrush" -> "Airbrush"; "Decoration" -> "Decoration"; else -> "Pen" }
+        compose.onNodeWithContentDescription(tool).performClick()
+        compose.waitForIdle()
+        if (!isOpen()) compose.onNodeWithContentDescription(tool).performClick()
         awaitPopup(true)
         revealBrushCategory(compose, "Brush category $group"); compose.waitForIdle()
         compose.onNodeWithContentDescription("Brush category $group").performClick()
         tapBrush(brush)
         compose.waitUntil(5_000) { isActive(brush) }
-        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.onNodeWithContentDescription(tool).performClick()
         awaitPopup(false)
         SystemClock.sleep(400)
     }

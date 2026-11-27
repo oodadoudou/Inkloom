@@ -45,7 +45,8 @@ class VectorLineToolsWindowTest {
     @Test fun vectorMagnetPullsANewLineEndOntoAnExistingLine() {
         val view = newNote()
         val layer = addVectorLayer(view)
-        compose.onNodeWithContentDescription("Vector magnet").performClick()
+        // The pen has no bar over the canvas; its pop-up holds the vector magnet, as CSP's Tool property does.
+        compose.toggleInBrushPopup("Vector magnet")
         compose.waitUntil(5_000) { preferences.getBoolean("vectorMagnet", false) }
         compose.waitForIdle(); SystemClock.sleep(300)
         val at = pagePoints(view)
@@ -153,7 +154,7 @@ class VectorLineToolsWindowTest {
         val view = newNote()
         val rasterName = model().currentPage()!!.layers.first { it.id == view.activeLayerId }.name
         val layer = addVectorLayer(view)
-        compose.onNodeWithContentDescription("Size 24 px").performClick()
+        compose.setBrushSize(24f)
         compose.waitForIdle(); SystemClock.sleep(200)
         val at = pagePoints(view)
         stroke(at(.1f, .3f), at(.45f, .3f)); stroke(at(.45f, .3f), at(.45f, .7f))

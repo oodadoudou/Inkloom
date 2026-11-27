@@ -44,7 +44,7 @@ class BrushStudioWindowTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(clean).around(compose)
 
     @Test fun studioPaletteFollowsTheAppLanguageAndSavesWhileTheCanvasDraws() {
-        tap("新建笔记"); tap("创建"); tap("笔刷")
+        tap("新建笔记"); tap("创建"); tap("铅笔"); tap("铅笔")
         tap("笔刷类别 铅笔")
         // A long press lifts a brush or offers its actions; the editor opens from the wrench in its settings.
         tap("笔刷预设 HB Pencil")

@@ -44,23 +44,27 @@ class RailsWorkspaceWindowTest {
 
     @Test fun hideAllClearsEveryBarAndViewsBringsEachBack() {
         openNotebook()
-        compose.onNodeWithContentDescription("Eraser tool").assertExists()
+        compose.onNodeWithContentDescription("Eraser").assertExists()
+        // The drawing tools have no context bar, as in CSP; the paint bucket keeps one.
+        compose.onNodeWithContentDescription("Move tool options").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Paint bucket").performClick()
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Move tool options").assertExists()
         views { compose.onNodeWithContentDescription("Hide all views").performClick() }
         compose.onNodeWithContentDescription("Move panel rail").assertDoesNotExist()
         compose.onNodeWithContentDescription("Move tool options").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Eraser tool").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Eraser").assertDoesNotExist()
         // The top bar stays, so Views is always reachable.
         compose.onNodeWithContentDescription("Gallery").assertExists()
 
         views { compose.onNodeWithContentDescription("Show Panel rail view").performClick() }
         compose.onNodeWithContentDescription("Move panel rail").assertExists()
-        compose.onNodeWithContentDescription("Eraser tool").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Eraser").assertDoesNotExist()
         views {
             compose.onNodeWithContentDescription("Show Tools view").performClick()
             compose.onNodeWithContentDescription("Show Tool options view").performClick()
         }
-        compose.onNodeWithContentDescription("Eraser tool").assertExists()
+        compose.onNodeWithContentDescription("Eraser").assertExists()
         compose.onNodeWithContentDescription("Move tool options").assertExists()
     }
 
