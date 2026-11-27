@@ -64,7 +64,9 @@ internal fun ColorStudioPanel(
     val nearbyFooterHeight = if (tab == 3) 38.dp else 0.dp
     // Reserve this row before the first color commit so the wheel never shrinks mid-session.
     val historyHeight = 32.dp
-    val contentHeight = availableHeight?.let { (it - 22.dp - nearbyFooterHeight - historyHeight).coerceAtLeast(100.dp) }
+    // A docked palette has no tab row; the colour chips already say which colour is being set.
+    val header = if (fixedTab != null) 0.dp else 22.dp
+    val contentHeight = availableHeight?.let { (it - header - nearbyFooterHeight - historyHeight).coerceAtLeast(100.dp) }
         ?: (LocalConfiguration.current.screenHeightDp - 200).coerceIn(160, 420).dp - nearbyFooterHeight - historyHeight
     val density = LocalDensity.current
     var visibleContentHeight by remember { mutableStateOf(contentHeight) }
@@ -75,9 +77,6 @@ internal fun ColorStudioPanel(
     fun pick(value: Int) { draft = draft.withColor(value); currentColorCommit(value) }
     fun tr(en: String, zh: String) = language.text(en, zh)
     Column(Modifier.fillMaxWidth()) {
-        if (fixedTab != null) Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (colorPair?.secondarySelected == true) tr("Secondary color", "副色") else tr("Primary color", "主色"), color = MutedInk, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        }
         if (fixedTab == null) Row(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
             listOf(tr("Wheel", "色环"), tr("Palettes", "色板"), tr("Mix", "混色"), tr("Nearby", "近似色"), tr("Sliders", "滑块")).forEachIndexed { index, label ->
                 Box(Modifier.weight(1f).height(40.dp)
@@ -112,8 +111,6 @@ internal fun ColorStudioPanel(
                 TransparentSwatch(transparentSelected, tr("Transparent color", "透明色"), onTransparent)
                 Spacer(Modifier.width(6.dp))
             }
-            Text(tr("History", "历史"), color = MutedInk, fontSize = 10.sp)
-            Spacer(Modifier.width(5.dp))
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 colorHistory.forEachIndexed { index, recent ->
                     val current = recent == color && !transparentSelected

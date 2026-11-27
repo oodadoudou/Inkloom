@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
@@ -187,11 +188,11 @@ internal fun CspColorPanel(
                     Box(Modifier.size(32.dp).background(Color(primary), RoundedCornerShape(2.dp))
                         .border(if (!pair.secondarySelected) 2.dp else 1.dp, if (!pair.secondarySelected) Ink else MutedInk, RoundedCornerShape(2.dp))
                         .combinedClickable(onClick = { pair.select(false) }, onLongClick = { pair.select(false); onOpenQuickPicker(pair.foreground) })
-                        .semantics { contentDescription = tr("Edit primary color", "编辑主色") })
+                        .semantics { contentDescription = tr("Edit primary color", "编辑主色"); selected = !pair.secondarySelected })
                     Box(Modifier.size(32.dp).background(Color(secondary), RoundedCornerShape(2.dp))
                         .border(if (pair.secondarySelected) 2.dp else 1.dp, if (pair.secondarySelected) Ink else MutedInk, RoundedCornerShape(2.dp))
                         .combinedClickable(onClick = { pair.select(true) }, onLongClick = { pair.select(true); onOpenQuickPicker(pair.background) })
-                        .semantics { contentDescription = tr("Edit secondary color", "编辑副色") })
+                        .semantics { contentDescription = tr("Edit secondary color", "编辑副色"); selected = pair.secondarySelected })
                 } else Box(Modifier.size(32.dp).background(Color(draft.color)).border(1.dp, MutedInk)
                     .combinedClickable(onClick = { onOpenQuickPicker(draft.color) }, onLongClick = { onOpenQuickPicker(draft.color) }))
             }

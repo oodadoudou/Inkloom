@@ -333,9 +333,9 @@ class ColorSetWindowTest {
         val wheelForeground = colors.load(documentId).foreground
 
         tap("Edit secondary color")
-        bounds("Secondary color")
+        bounds("Edit secondary color")
         tap("Nearby")
-        bounds("Secondary color")
+        bounds("Edit secondary color")
         tap("Nearby color 4, 7")
         assertTrue("Nearby selection originalForeground=${wheelForeground.toUInt().toString(16)} foreground=${colors.load(documentId).foreground.toUInt().toString(16)} background=${colors.load(documentId).background.toUInt().toString(16)}",
             colors.load(documentId).background != original.background)

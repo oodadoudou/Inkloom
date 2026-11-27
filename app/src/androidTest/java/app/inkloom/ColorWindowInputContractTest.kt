@@ -85,7 +85,7 @@ class ColorWindowInputContractTest {
         assertTrue("RGB is the initial channel display", hasText("R"))
         tap("Color channel values"); assertTrue(hasText("H"))
         tap("Color channel values"); assertTrue(hasText("R"))
-        tap("Edit secondary color"); compose.waitForIdle(); assertTrue("Subcolor hit target", hasText("Secondary color"))
+        tap("Edit secondary color"); compose.waitForIdle(); compose.onNodeWithContentDescription("Edit secondary color").assertIsSelected()
         val secondaryField = bounds("Saturation and brightness field")
         tapAt(Offset(secondaryField.left + secondaryField.width() * .7f, secondaryField.top + secondaryField.height() * .4f))
         compose.waitForIdle()
@@ -129,7 +129,7 @@ class ColorWindowInputContractTest {
             tap("Cancel")
             compose.waitUntil(5_000) { !hasText("Color values") }
             assertEquals(original, view.inkColor)
-            assertTrue(hasText("Primary color"))
+            assertTrue(hasDescription("Edit primary color"))
             assertEquals(0L, trace.snapshot().workspaceCommits)
             tap("Edit secondary color"); tap("Edit color values")
             compose.onNodeWithContentDescription("Color value R").performTextReplacement("0")
@@ -184,7 +184,7 @@ class ColorWindowInputContractTest {
         assertEquals(background, view.inkColor)
         assertEquals(foreground, view.secondaryInkColor)
         assertEquals(brush, view.brushId)
-        assertTrue("Shortcut must not open the color editor", !hasText("Primary color"))
+        assertTrue("Shortcut must not open the color editor", !hasDescription("Edit primary color"))
         tap("Quick swap foreground and background colors")
         assertEquals(foreground, view.inkColor)
         assertEquals(background, view.secondaryInkColor)
@@ -555,7 +555,7 @@ class ColorWindowInputContractTest {
             assertEquals("Tab must not move when the color interface changes", mixTab, center("Mix"))
             // Reuse the physical pen target, rather than searching for a relocated tab.
             tapAt(mixTab); compose.waitForIdle()
-            assertTrue("Switching and picking colors must keep the panel open", hasText("Primary color"))
+            assertTrue("Switching and picking colors must keep the panel open", hasDescription("Edit primary color"))
             compose.onNodeWithContentDescription("Blend on mixing board").assertIsSelected()
         }
         tap("Undo mixing")
@@ -648,6 +648,17 @@ class ColorWindowInputContractTest {
         instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/inkloom-detached-colors.png").use {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(it).use { stream -> stream.readBytes() }
         }
+    }
+
+    /** The colour palette is open: its main colour chip is on screen (the palette has no caption). */
+    private fun hasDescription(description: String): Boolean {
+        fun visit(node: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+            if (node == null) return false
+            node.refresh()
+            if (node.contentDescription?.toString() == description) return true
+            return (0 until node.childCount).any { visit(node.getChild(it)) }
+        }
+        return visit(instrumentation.uiAutomation.rootInActiveWindow)
     }
 
     private fun hasText(text: String): Boolean {
