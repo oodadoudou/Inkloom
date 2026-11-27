@@ -34,8 +34,8 @@ internal fun DocumentAssetService.renderIsolatedLayer(page: InkPage, layer: InkL
 }
 
 /**
- * A page as PSD or PSB: layers, folders, names, opacity, blend modes, visibility, locks, clipping
- * and masks, in RGB or grey at 8 or 16 bits; monochrome is a flat 1-bit Bitmap file. Records go
+ * A page as PSD or PSB: layers, folders, names, opacity, blend modes, visibility, locks, colour
+ * labels, open/closed groups, clipping and masks, in RGB or grey at 8 or 16 bits; monochrome is a flat 1-bit Bitmap file. Records go
  * bottom to top, each group as divider, children, folder record. One layer is rendered and
  * spooled at a time. 16-bit samples come straight from high-precision layers.
  */
@@ -77,7 +77,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
                     // Group masks are kept as mask channels on the folder record.
                     psd.addLayer(PsdRasterCodec.Layer(layer.name, blend = if (layer.passThrough) "pass" else psdBlendKey(layer.blendMode),
                         opacity = (layer.opacity * 255).toInt(), visible = layer.visible, clipped = layer.clippedToBelow,
-                        section = if (layer.collapsed) 2 else 1, locked = layer.locked,
+                        section = if (layer.collapsed) 2 else 1, locked = layer.locked, colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor),
                         maskTop = 0, maskLeft = 0, maskWidth = width, maskHeight = height, maskEnabled = layer.mask?.enabled != false), null, maskRows(layer, width, height))
                 } else appendPixels(psd, page, layer, width, height, deep)
             } }
@@ -92,7 +92,8 @@ internal class PsdPageExport(private val context: Context, private val assets: D
         val record = PsdRasterCodec.Layer(layer.name, bounds.top, bounds.left, bounds.width, bounds.height,
             psdBlendKey(layer.blendMode), (layer.opacity * 255).toInt(), layer.visible, layer.clippedToBelow,
             maskTop = 0, maskLeft = 0, maskWidth = width, maskHeight = height, maskEnabled = layer.mask?.enabled != false,
-            locked = layer.locked, alphaLock = layer.alphaLock, transparencyShapes = layer.blendMode !in PSD_GLOW_KEYS)
+            locked = layer.locked, alphaLock = layer.alphaLock, transparencyShapes = layer.blendMode !in PSD_GLOW_KEYS,
+            colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor))
         val rows = if (deep && pixels.pixelFormat.isHighPrecision) PsdRows.Rgba16 { y, row ->
             for (x in 0 until bounds.width) wideSample(pixels, bounds.left + x, bounds.top + y, row, x)
         } else PsdRows.Argb8 { y, row -> for (x in 0 until bounds.width) row[x] = straight(pixels.pixelAt(bounds.left + x, bounds.top + y)) }

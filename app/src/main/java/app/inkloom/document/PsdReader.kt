@@ -81,7 +81,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
         }
         input.seek(maskEnd); skip(size4())
         val nameLength = input.readUnsignedByte(); var name = ByteArray(nameLength).also(input::readFully).toString(Charsets.ISO_8859_1)
-        input.skipBytes((4 - (nameLength + 1) % 4) % 4); var section = 0; var lock = 0; var shapes = true
+        input.skipBytes((4 - (nameLength + 1) % 4) % 4); var section = 0; var lock = 0; var shapes = true; var label = 0
         while (input.filePointer + 12 <= extraEnd) {
             val signature = code(); require(signature == "8BIM" || signature == "8B64"); val key = code()
             val length = if (format.large && key in LARGE_KEYS) input.readLong() else size4(); val end = input.filePointer + length
@@ -92,13 +92,15 @@ internal class PsdReader(private val input: RandomAccessFile) {
                 "lsct", "lsdk" -> { section = input.readInt(); if (length >= 12) { require(code() == "8BIM"); blend = code() } }
                 "lspf" -> if (length >= 4) lock = input.readInt()
                 "tsly" -> if (length >= 1) shapes = input.readUnsignedByte() != 0
+                "lclr" -> if (length >= 2) label = input.readUnsignedShort()
             }
             input.seek(end + length % 2)
         }
         input.seek(extraEnd)
         return Record(PsdRasterCodec.Layer(name, top, left, w, h, blend, opacity, flags and 2 == 0, clip != 0, section,
             maskTop = mt, maskLeft = ml, maskWidth = mw, maskHeight = mh, maskDefault = md, maskEnabled = me,
-            locked = lock and (PsdStreamWriter.LOCK_ALL or 2) != 0, alphaLock = flags and 1 != 0 || lock and 1 != 0, transparencyShapes = shapes), channels)
+            locked = lock and (PsdStreamWriter.LOCK_ALL or 2) != 0, alphaLock = flags and 1 != 0 || lock and 1 != 0, transparencyShapes = shapes,
+            colorLabel = label.takeIf { it in PsdRasterCodec.LABELS.indices } ?: 0), channels)
     }
 
     private fun readChannels(record: Record, infoEnd: Long): PsdRasterCodec.Layer {

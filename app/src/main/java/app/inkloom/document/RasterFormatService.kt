@@ -377,7 +377,7 @@ internal class RasterFormatService(private val context: Context, private val ass
             val layer=InkLayer(name=source.name,role=if(folder) LayerRole.FOLDER else LayerRole.CUSTOM,parentId=parent,rasterTileSurface=ref,
                 mask=importPsdMask(image,source,reservations),blendMode=if(source.blend=="pass") LayerBlendMode.NORMAL else psdBlendMode(source.blend,source.transparencyShapes),
                 opacity=source.opacity/255f,visible=source.visible,clippedToBelow=source.clipped,locked=source.locked,alphaLock=source.alphaLock && !folder,
-                passThrough=source.blend=="pass",collapsed=source.section==2)
+                passThrough=source.blend=="pass",collapsed=source.section==2,paletteColor=PsdRasterCodec.label(source.colorLabel))
             if(node is PsdLayerOrder.Node.Group) emit(node.children, layer.id)
             layers+=layer
         } }

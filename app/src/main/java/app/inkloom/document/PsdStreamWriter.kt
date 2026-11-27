@@ -121,6 +121,8 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
             if (layer.section != 0) block("lsct", bytes { it.writeInt(layer.section); if (layer.section != 3) { it.code("8BIM"); it.code(layer.blend) } })
             if (layer.locked || layer.alphaLock) block("lspf", bytes { it.writeInt((if (layer.locked) LOCK_ALL else 0) or (if (layer.alphaLock) 1 else 0)) })
             if (!layer.transparencyShapes) block("tsly", byteArrayOf(0, 0, 0, 0))
+            // Sheet colour: the label index then three reserved shorts, as Photoshop writes it.
+            if (layer.colorLabel != 0) block("lclr", bytes { it.writeShort(layer.colorLabel); repeat(3) { _ -> it.writeShort(0) } })
         }
         record.writeInt(extra.size); record.write(extra)
     }

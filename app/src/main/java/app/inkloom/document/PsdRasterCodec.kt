@@ -18,7 +18,16 @@ object PsdRasterCodec {
         /** `lspf` lock all, and transparency protection (flags bit 0, `lspf` bit 0). */
         val locked: Boolean = false, val alphaLock: Boolean = false,
         /** `tsly`: false for CSP's glow modes, whose transparency acts like fill opacity. */
-        val transparencyShapes: Boolean = true)
+        val transparencyShapes: Boolean = true,
+        /** `lclr` colour label: 0 none, 1 red, 2 orange, 3 yellow, 4 green, 5 blue, 6 violet, 7 grey. */
+        val colorLabel: Int = 0)
+
+    /** Inkloom's tag colours by `lclr` index. */
+    val LABELS: List<LayerPaletteColor> = listOf(LayerPaletteColor.NONE, LayerPaletteColor.RED, LayerPaletteColor.ORANGE,
+        LayerPaletteColor.YELLOW, LayerPaletteColor.GREEN, LayerPaletteColor.BLUE, LayerPaletteColor.VIOLET, LayerPaletteColor.GRAY)
+
+    fun label(index: Int): LayerPaletteColor = LABELS.getOrElse(index) { LayerPaletteColor.NONE }
+    fun labelIndex(color: LayerPaletteColor): Int = LABELS.indexOf(color).coerceAtLeast(0)
 
     /** [layers] in PSD file order, bottom to top: a group is its divider, its children, then its folder record. */
     data class Image(val width: Int, val height: Int, val layers: List<Layer>, val dpi: Float = 72f)
