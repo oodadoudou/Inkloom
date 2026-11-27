@@ -91,11 +91,20 @@ class BrushStudioWindowTest {
         assertTrue("The studio must follow the app language on an English emulator", find("Brush Studio").isEmpty())
         val pressure = bounds("压力")
         assertTrue("In a palette this narrow the pad sits under the categories and rows", pad.top > pressure.bottom)
+        // Shape and Grain show the brush's own tip and texture as tiles beside the categories.
+        val studioPencil = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(
+            requireNotNull(app.inkloom.model.SystemBrushCatalog.byId("system-hb-pencil")))
+        fun sourceTile(group: app.inkloom.brushpresetv5.BrushOptionGroup): Rect {
+            val title = app.inkloom.ui.brushSourceCards(studioPencil, group, app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE).first().title
+            var tile: Rect? = null
+            compose.waitUntil(5_000) { tile = find(title).firstOrNull { it.left > pressure.right }; tile != null }
+            return requireNotNull(tile)
+        }
         tap("形状")
-        bounds("程序生成形状预览")
+        sourceTile(app.inkloom.brushpresetv5.BrushOptionGroup.TIP)
         capture("studio-shape-source")
         tap("颗粒")
-        bounds("程序纸张颗粒预览")
+        sourceTile(app.inkloom.brushpresetv5.BrushOptionGroup.PAPER)
         capture("studio-grain-source")
         tap("防抖修正")
         // An eye pins a setting into Tool Settings at once, without saving the brush.
