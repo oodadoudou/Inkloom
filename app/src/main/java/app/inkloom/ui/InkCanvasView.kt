@@ -675,6 +675,16 @@ class InkCanvasView(context: Context) : View(context) {
     internal var virtualModifierKey: VirtualModifierKey? = null
     private var virtualKeyBinding: ShortcutBinding? = null
     private var modifierContactCounted = false
+    /** What the held modifiers make of the contact in progress. Read once at pen-down, so letting a key go mid-gesture changes nothing. */
+    private var contactModifierAction = ModifierAction.NONE
+    private var layerMoveDrag: LayerMoveDrag? = null
+    private var layerMoveOffset = 0 to 0
+    /** The move in progress takes the whole layer and leaves the (empty) selection alone. */
+    private var rasterTransformWholeLayer = false
+    private var layerSelectDown: Pair<Float, Float>? = null
+    private var selectionModeOverride: SelectionMode? = null
+    private var referenceTargetOverride: ReferenceTarget? = null
+    private var liquifyFlipped = false
     private var modifierContactMultiTouch = false
     /** Where the last pen stroke ended, for Shift lines. */
     private var lastPaintEnd: PaintEnd? = null
@@ -1209,6 +1219,8 @@ class InkCanvasView(context: Context) : View(context) {
     var excludeImportedBackgroundFromReference: Boolean = false
     var excludeTextFromReference: Boolean = false
     var liquifyMode: LiquifyMode = LiquifyMode.PUSH
+    /** The mode of the liquify contact in progress: Alt at pen-down turns it the other way. */
+    private val gestureLiquifyMode get() = if (liquifyFlipped) CanvasModifierMap.flipped(liquifyMode) else liquifyMode
     var liquifyStrength: Float = .55f
         set(value) { field = value.coerceIn(0f, 1f) }
     var liquifyHardness: Float = .5f
@@ -2953,6 +2965,31 @@ class InkCanvasView(context: Context) : View(context) {
             }
             return true
         }
+        layerMoveDrag?.let { drag ->
+            when (effectiveAction) {
+                MotionEvent.ACTION_MOVE -> updateLayerMove(drag, inputPoint.first, inputPoint.second, shiftHeld(event))
+                MotionEvent.ACTION_UP -> {
+                    updateLayerMove(drag, inputPoint.first, inputPoint.second, shiftHeld(event))
+                    finishLayerMove(apply = android.os.Build.VERSION.SDK_INT < 33 || event.flags and MotionEvent.FLAG_CANCELED == 0)
+                }
+                else -> finishLayerMove(apply = false)
+            }
+            return true
+        }
+        layerSelectDown?.let { (downX, downY) ->
+            when (effectiveAction) {
+                MotionEvent.ACTION_MOVE -> Unit
+                MotionEvent.ACTION_UP -> {
+                    layerSelectDown = null
+                    endContact()
+                    if (hypot(inputPoint.first - downX, inputPoint.second - downY) <= navigationTouchSlop)
+                        layerCandidatesAt(inputPoint.first / width.coerceAtLeast(1), inputPoint.second / height.coerceAtLeast(1))
+                            .firstOrNull()?.let { onLayerPickCandidates(listOf(it)) }
+                }
+                else -> { layerSelectDown = null; endContact() }
+            }
+            return true
+        }
         val elapsedSinceStylus = if (lastStylusSeenAt == Long.MIN_VALUE) Long.MAX_VALUE else event.eventTime - lastStylusSeenAt
         val hasStylusPointer = (0 until event.pointerCount).any { index ->
             event.getToolType(index) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER
@@ -3149,6 +3186,11 @@ class InkCanvasView(context: Context) : View(context) {
                         return true
                     }
                     val movedFromDown = navigationMoved || hypot(event.x - navigationDownX, event.y - navigationDownY) > navigationTouchSlop
+                    if (zoomNavigation && !viewportGestureActive && hypot(event.x - navigationDownX, event.y - navigationDownY) <= navigationTouchSlop) {
+                        val held = modifiers(event)
+                        onViewportScale(ViewZoomDrag.tap(CanvasModifierMap.action(ToolFamily.OTHER, CanvasModifiers(ctrl = held.ctrl, alt = held.alt, space = true))),
+                            navigationDownX, navigationDownY)
+                    }
                     if (navigationTapEligible && !movedFromDown && !viewportGestureActive) {
                         val link = PdfGotoLinkNavigation.hit(
                             pdfGotoLinks,
@@ -3214,6 +3256,7 @@ class InkCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 activeTool = resolveTool(event, eventToolType)
+                contactModifierAction = modifierAction(event, eventToolType)
                 activeInputWasStylus = isStylus
                 if (activeTool in PAINT_TOOLS) {
                     currentStrokeId = java.util.UUID.randomUUID().toString()
@@ -3222,9 +3265,20 @@ class InkCanvasView(context: Context) : View(context) {
                 // change an in-progress stroke/tool footprint halfway through the gesture.
                 gestureBrushSize = documentBrushSize()
                 gestureEraserSize = documentEraserSize()
-                if (ctrlHeld(event) && altHeld(event) && activeTool in PAINT_TOOLS) {
-                    beginBrushSizeDrag(inputPoint.first, inputPoint.second, if (activeTool == EditorTool.ERASER) eraserWidth else baseWidth)
-                    return true
+                when (contactModifierAction) {
+                    ModifierAction.BRUSH_SIZE -> {
+                        beginBrushSizeDrag(inputPoint.first, inputPoint.second, if (activeTool == EditorTool.ERASER) eraserWidth else baseWidth)
+                        return true
+                    }
+                    ModifierAction.MOVE_LAYER -> {
+                        layerMoveDrag = LayerMoveDrag(inputPoint.first, inputPoint.second, navigationTouchSlop)
+                        return true
+                    }
+                    ModifierAction.SELECT_LAYER -> {
+                        layerSelectDown = inputPoint.first to inputPoint.second
+                        return true
+                    }
+                    else -> Unit
                 }
                 if (activeTool in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER,
                         EditorTool.SHAPE, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE,
@@ -3249,6 +3303,11 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 if (beginLayerMaskGesture(event, pointerIndex, normalizedX, normalizedY)) return true
                 if (activeTool == EditorTool.ERASER) {
+                    if (drawShiftLine(normalizedX, normalizedY)) {
+                        activeTool = null
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        return true
+                    }
                     if (beginV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) return true
                     onPaintCapabilityRejected("This eraser configuration is not available in Paint Engine V5")
                     activeTool = null
@@ -3261,8 +3320,11 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.SELECT) {
+                    // Shift, Alt and Shift+Alt choose the mode for the contour this contact starts.
+                    if (v5LassoSession == null && polylineSelection.corners.isEmpty())
+                        selectionModeOverride = CanvasModifierMap.selectionMode(contactModifierAction)
                     if (selectionShape == SelectionShape.OBJECT) {
-                        pickVectorLine(normalizedX, normalizedY, adding = shiftHeld(event))
+                        pickVectorLine(normalizedX, normalizedY, adding = contactModifierAction == ModifierAction.ADD_TO_PICK)
                         activeTool = null
                         parent?.requestDisallowInterceptTouchEvent(false)
                         return true
@@ -3307,6 +3369,8 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 if (activeTool == EditorTool.FILL) {
                     parent?.requestDisallowInterceptTouchEvent(true)
+                    referenceTargetOverride = referenceTarget.takeIf { contactModifierAction == ModifierAction.TOGGLE_MULTIPLE_REFERRING }
+                        ?.let(CanvasModifierMap::toggledReference)
                     if (fillSubTool == FillSubTool.BUCKET) beginFillGesture(normalizedX, normalizedY, event.x)
                     else {
                         fillGesturePoints.clear()
@@ -3334,6 +3398,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 if (activeTool == EditorTool.LIQUIFY) {
                     parent?.requestDisallowInterceptTouchEvent(true)
+                    liquifyFlipped = contactModifierAction == ModifierAction.FLIP_LIQUIFY
                     if (!beginLiquifyGesture(normalizedX, normalizedY, event.getPressure(pointerIndex))) {
                         onPaintCapabilityRejected("Liquify requires a writable Paint Engine V5 raster layer")
                         activeTool = null
@@ -3349,7 +3414,7 @@ class InkCanvasView(context: Context) : View(context) {
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
                 }
-                if (drawShiftLine(event, normalizedX, normalizedY)) {
+                if (drawShiftLine(normalizedX, normalizedY)) {
                     activeTool = null
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
@@ -3508,7 +3573,7 @@ class InkCanvasView(context: Context) : View(context) {
                 } else if (vectorCorrection != null) {
                     finishVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))
                 } else if (finishV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) {
-                    if (activeTool == EditorTool.PEN) lastPaintEnd = PaintEnd(activeLayerId, normalizedX, normalizedY)
+                    if (activeTool in CanvasModifierKeys.STRAIGHT_LINE_TOOLS) lastPaintEnd = PaintEnd(activeLayerId, normalizedX, normalizedY)
                     // Publishing already invalidated the exact document-space damage. A second
                     // full-view invalidation here made every immutable backdrop tile participate
                     // in the pen-up frame and looked like old ink briefly "refreshed".
@@ -4035,9 +4100,15 @@ class InkCanvasView(context: Context) : View(context) {
         if (deferredEraserReleaseStrokeId == null) flushDeferredStylusButtonReleases()
         activeTool = null
         activeInputWasStylus = false
+        contactModifierAction = ModifierAction.NONE
+        referenceTargetOverride = null
     }
 
     private fun cancelActiveGestureForNavigation() {
+        layerMoveDrag = null
+        layerSelectDown = null
+        referenceTargetOverride = null
+        contactModifierAction = ModifierAction.NONE
         cancelLayerMaskGesture()
         vectorCorrection = null
         stopContinuousPlot()
@@ -5016,7 +5087,7 @@ class InkCanvasView(context: Context) : View(context) {
         // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and CSP's magic wand do.
         automaticSelectionDraft = AutomaticSelectionDraft(source, x, y, screenX,
             documentSelectionState?.snapshot(), selectionFeatherPixels, selectionFeatherBase,
-            selectionMode, selectionThreshold, selectionThreshold)
+            selectionModeOverride ?: selectionMode, selectionThreshold, selectionThreshold)
         updateAutomaticSelection(screenX)
     }
 
@@ -5053,6 +5124,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun finishAutomaticSelection(apply: Boolean) {
         val draft = automaticSelectionDraft ?: return
         automaticSelectionDraft = null
+        selectionModeOverride = null
         if (apply) {
             selectionThreshold = draft.threshold
             recordSelectionHistory(documentSelectionState, draft.before, draft.radius, draft.base)
@@ -5117,11 +5189,13 @@ class InkCanvasView(context: Context) : View(context) {
         if (polygon.size < 3) return
         val selectionState = documentSelectionState
         val beforeAlpha = selectionState?.snapshot()
+        val mode = selectionModeOverride ?: selectionMode
+        selectionModeOverride = null
         composeSelectionAlpha(
             exactMask ?: rasterizeSelectionPolygonV5(polygon),
-            selectionMode,
+            mode,
         )
-        if (selectionMode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
+        if (mode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
         recordSelectionHistory(selectionState, beforeAlpha)
         invalidate()
     }
@@ -5335,7 +5409,7 @@ class InkCanvasView(context: Context) : View(context) {
         // As in Clip Studio Paint, excluding the editing layer applies only when referring to
         // multiple layers; a current-layer reference keeps the layer being edited.
         val multiple = if (excludeActiveLayerFromReference) visibleNonDraft - activeLayerId else visibleNonDraft
-        val chosen = when (referenceTarget) {
+        val chosen = when (referenceTargetOverride ?: referenceTarget) {
             ReferenceTarget.ALL_VISIBLE -> multiple
             ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(visibleNonDraft)
             // The fallback to the editing layer must not bring back an explicitly excluded layer.
@@ -5946,7 +6020,7 @@ class InkCanvasView(context: Context) : View(context) {
         liquifyDownY = liquifyLastY
         liquifyPressure = pressure.coerceIn(0f, 1f)
         liquifyMovedBeyondSlop = false
-        liquifyHoldEligible = liquifyMode in setOf(
+        liquifyHoldEligible = gestureLiquifyMode in setOf(
             LiquifyMode.TWIRL_CLOCKWISE,
             LiquifyMode.TWIRL_COUNTERCLOCKWISE,
             LiquifyMode.PINCH,
@@ -6000,7 +6074,7 @@ class InkCanvasView(context: Context) : View(context) {
                 radius,
                 liquifyStrength * pressure.coerceIn(0f, 1f),
                 liquifyHardness,
-                liquifyMode,
+                gestureLiquifyMode,
                 liquifyDistortion,
             )
             if (dirty != null) {
@@ -6033,7 +6107,7 @@ class InkCanvasView(context: Context) : View(context) {
         liquifyFrameScheduled = false
         hasPendingLiquify = false
         pendingLiquify.clear()
-        if (liquifyMomentum > 0f && liquifyMovedBeyondSlop && liquifyMode in setOf(
+        if (liquifyMomentum > 0f && liquifyMovedBeyondSlop && gestureLiquifyMode in setOf(
                 LiquifyMode.PUSH, LiquifyMode.PUSH_LEFT, LiquifyMode.PUSH_RIGHT, LiquifyMode.EDGE)) {
             val maximumTail = (gestureBrushSize.coerceIn(.01f, 800f) / REFERENCE_WIDTH * .5f).coerceAtMost(.12f)
             val distance = kotlin.math.hypot(liquifyLastDeltaX, liquifyLastDeltaY)
@@ -6132,7 +6206,8 @@ class InkCanvasView(context: Context) : View(context) {
         )
     }
 
-    private fun beginRasterSelectionTransform(): Boolean {
+    /** [wholeLayer] moves everything on the layers with no selection involved, as CSP's Move layer does. */
+    private fun beginRasterSelectionTransform(wholeLayer: Boolean = false): Boolean {
         if (!validateRasterSelectionTransform()) return false
         cancelRasterSelectionTransform()
         val requestedIds = (selectionTransformLayerIds + activeLayerId).toMutableSet()
@@ -6157,7 +6232,9 @@ class InkCanvasView(context: Context) : View(context) {
         rasterSelectionTransformWidth = geometry?.logicalWidth ?: maskGeometry?.logicalWidth ?: return false
         rasterSelectionTransformHeight = geometry?.logicalHeight ?: maskGeometry?.logicalHeight ?: return false
         if (layerIds.isEmpty() && maskIds.isEmpty()) return false
-        val selection = selectionMaskForRasterTools()?.takeUnless(MaskTileSurfaceSnapshot::isEmpty) ?: return false
+        val selection = (if (wholeLayer) SparseAlphaMask.full(pageModelWidth, pageModelHeight)?.surface?.snapshot() else selectionMaskForRasterTools())
+            ?.takeUnless(MaskTileSurfaceSnapshot::isEmpty) ?: return false
+        rasterTransformWholeLayer = wholeLayer
         return runCatching {
             selectionLayerOffsets.clear()
             v5StrokeController.awaitIdle()
@@ -6203,6 +6280,7 @@ class InkCanvasView(context: Context) : View(context) {
             invalidateLayerComposition()
             rasterSelectionTransformOriginalMask = null
             rasterSelectionTransformPreviewMask = null
+            rasterTransformWholeLayer = false
             onPaintCapabilityRejected("Unable to prepare this selection for transformation: ${it.message.orEmpty()}")
             false
         }
@@ -6255,6 +6333,7 @@ class InkCanvasView(context: Context) : View(context) {
             ?: app.inkloom.engine.v5.tools.LayerMaskSelectionTransform.transformSelection(
                 originalSelection, transform, transformWidth, transformHeight, transformInterpolation)
         rasterSelectionTransformPreviewMask = transformedSelection
+        if (rasterTransformWholeLayer) { invalidate(); return }
         if (documentSelectionState != null) {
             documentSelectionState?.replaceFrom(transformedSelection)
             selectionBoundaryPreviewMatrix = if (transform is app.inkloom.engine.v5.tools.SelectionMeshMapping) null else android.graphics.Matrix().apply {
@@ -6281,8 +6360,11 @@ class InkCanvasView(context: Context) : View(context) {
         if (rasterSelectionTransformSessions.isEmpty() && layerMaskTransformPreviews.isEmpty()) return false
         val sessions = rasterSelectionTransformSessions.toMap()
         rasterSelectionTransformSessions.clear()
+        val wholeLayer = rasterTransformWholeLayer
+        rasterTransformWholeLayer = false
         val originalSelection = rasterSelectionTransformOriginalMask
-        val transformedSelection = rasterSelectionTransformPreviewMask
+        // A whole-layer move never had a selection to carry along or to restore.
+        val transformedSelection = rasterSelectionTransformPreviewMask.takeUnless { wholeLayer }
         val maskPreviews = layerMaskTransformPreviews.toMap()
         val maskOriginals = layerMaskTransformOriginals.toMap()
         // Undo and redo replay this transform with the offsets it was finished with, not with
@@ -6356,7 +6438,7 @@ class InkCanvasView(context: Context) : View(context) {
                 results.forEach { (layerId, result) -> result?.transactionRecord?.let { record ->
                     rasterTileSurfaceFor(layerId)?.apply(record, PixelTileSurface.HistoryDirection.UNDO)
                 } }
-                originalSelection?.let { original -> documentSelectionState?.replaceFrom(original)
+                originalSelection.takeUnless { wholeLayer }?.let { original -> documentSelectionState?.replaceFrom(original)
                     ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(original), resetFeather = false) }
                 rebuildSelectionDerivedState()
                 results.keys.forEach { publish(it, false) }
@@ -6407,6 +6489,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun cancelRasterSelectionTransform() {
         vectorTransformSources.clear()
+        val wholeLayer = rasterTransformWholeLayer
+        rasterTransformWholeLayer = false
         if (rasterSelectionTransformSessions.isEmpty() && mixedSelectionDrafts.isEmpty() && layerMaskTransformOriginals.isEmpty()) return
         rasterSelectionTransformSessions.values.forEach(RasterSelectionTransformSession::cancel)
         rasterSelectionTransformSessions.clear()
@@ -6420,7 +6504,7 @@ class InkCanvasView(context: Context) : View(context) {
         layerMaskTransformPreviews.clear()
         selectionLayerOffsets.clear()
         invalidateLayerComposition()
-        rasterSelectionTransformOriginalMask?.let { original ->
+        rasterSelectionTransformOriginalMask.takeUnless { wholeLayer }?.let { original ->
             documentSelectionState?.replaceFrom(original)
                 ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(original), resetFeather = false)
         }
@@ -6478,17 +6562,23 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawCircle(handle.x, handle.y, 8f * density, rulerLinePaint)
     }
 
-    private fun resolveTool(event: MotionEvent, toolType: Int): EditorTool {
+    /** The tool for a contact before modifiers: the chosen tool, the pen's eraser end, or a pen button's tool. */
+    private fun baseTool(event: MotionEvent, toolType: Int): EditorTool {
         if (toolType == MotionEvent.TOOL_TYPE_ERASER) return EditorTool.ERASER
-        val action = resolveStylusButtonAction(event.buttonState)
-        return when (action) {
+        return when (resolveStylusButtonAction(event.buttonState)) {
             StylusButtonAction.ERASER -> EditorTool.ERASER
             StylusButtonAction.LASSO -> EditorTool.SELECT
             StylusButtonAction.EYEDROPPER -> EditorTool.EYEDROPPER
-            StylusButtonAction.HAND, StylusButtonAction.UNDO, StylusButtonAction.REDO, StylusButtonAction.NONE ->
-                CanvasModifierKeys.toolFor(tool, ctrlHeld(event), altHeld(event))
+            StylusButtonAction.HAND, StylusButtonAction.UNDO, StylusButtonAction.REDO, StylusButtonAction.NONE -> tool
         }
     }
+
+    /** Space never reaches a tool: it turns the contact into view navigation first. */
+    private fun modifierAction(event: MotionEvent, toolType: Int): ModifierAction =
+        CanvasModifierMap.action(CanvasModifierMap.family(baseTool(event, toolType), selectionShape), modifiers(event).copy(space = false))
+
+    private fun resolveTool(event: MotionEvent, toolType: Int): EditorTool =
+        CanvasModifierMap.toolFor(baseTool(event, toolType), modifierAction(event, toolType))
 
     /** An unbound mouse wheel scrolls the view; Shift scrolls sideways and Ctrl zooms about the pointer. */
     private fun scrollViewByWheel(event: MotionEvent): Boolean {
@@ -6506,18 +6596,63 @@ class InkCanvasView(context: Context) : View(context) {
     private fun altHeld(event: MotionEvent) = modifiers(event).alt
     private fun shiftHeld(event: MotionEvent) = modifiers(event).shift
 
-    /** CSP's Shift+click: a straight brush line from where the last pen stroke on this layer ended. */
-    private fun drawShiftLine(event: MotionEvent, normalizedX: Float, normalizedY: Float): Boolean {
-        val start = CanvasModifierKeys.straightLineStart(activeTool ?: return false, shiftHeld(event), ctrlHeld(event), altHeld(event),
-            lastPaintEnd, activeLayerId) ?: return false
+    /** CSP's Shift+click: a straight line with the current brush or eraser from where the last stroke on this layer ended. */
+    private fun drawShiftLine(normalizedX: Float, normalizedY: Float): Boolean {
+        val lineTool = activeTool ?: return false
+        val start = CanvasModifierKeys.straightLineStart(lineTool, contactModifierAction, lastPaintEnd, activeLayerId) ?: return false
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
         if (v5StrokeController.isActive) return false
         val end = snapCanvasPoint(normalizedX, normalizedY)
         val w = surface.logicalWidth.toFloat(); val h = surface.logicalHeight.toFloat()
-        paintFigure(surface, floatArrayOf(start.x * w, start.y * h, end.x * w, end.y * h), commit = true)
+        paintFigure(surface, floatArrayOf(start.x * w, start.y * h, end.x * w, end.y * h), commit = true, tool = lineTool)
         lastPaintEnd = PaintEnd(activeLayerId, end.x, end.y)
         invalidate()
         return true
+    }
+
+    /**
+     * CSP's Object on Ctrl: the layer being edited (its selected part when there is a selection,
+     * with the selection) follows the drag. Nothing is prepared until the contact leaves the tap
+     * slop; the finished move is one undo step and a drag that ends where it began leaves none.
+     */
+    private fun updateLayerMove(drag: LayerMoveDrag, x: Float, y: Float, fixDirection: Boolean) {
+        if (drag.rejected) return
+        val wasMoving = drag.moving
+        val layerWidth = rasterSelectionTransformWidth.takeIf { it > 0 } ?: rasterTileSurfaceFor(activeLayerId)?.logicalWidth ?: width
+        val offset = drag.offset(x, y, layerWidth / width.coerceAtLeast(1).toFloat(), fixDirection)
+        if (!drag.moving) return
+        if (!wasMoving && !beginLayerMove()) { drag.rejected = true; return }
+        if (offset == layerMoveOffset) return
+        layerMoveOffset = offset
+        runCatching { updateRasterSelectionTransform(layerMoveTransform(offset)) }.onFailure {
+            drag.rejected = true
+            cancelRasterSelectionTransform()
+            onPaintCapabilityRejected("Unable to move this layer: ${it.message.orEmpty()}")
+        }
+        invalidate()
+    }
+
+    private fun beginLayerMove(): Boolean {
+        commitSelectionContour()
+        finishSelectionColorFill(true)
+        if (selectionCanvasTransform != null) return false
+        layerMoveOffset = 0 to 0
+        return beginRasterSelectionTransform(wholeLayer = !hasSelection())
+    }
+
+    private fun layerMoveTransform(offset: Pair<Int, Int>) =
+        SelectionAffineTransform(centerX = 0f, centerY = 0f, translateX = offset.first.toFloat(), translateY = offset.second.toFloat())
+
+    private fun finishLayerMove(apply: Boolean) {
+        val drag = layerMoveDrag ?: return
+        layerMoveDrag = null
+        if (drag.moving && !drag.rejected) {
+            if (!apply || layerMoveOffset == (0 to 0) || !finishRasterSelectionTransform(layerMoveTransform(layerMoveOffset)))
+                cancelRasterSelectionTransform()
+        }
+        layerMoveOffset = 0 to 0
+        endContact()
+        invalidate()
     }
 
     var drawAndHoldEnabled = true
@@ -6821,26 +6956,28 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** Replaces the figure's stroke with [outline]; committing publishes it as one undoable stroke. */
-    private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean) {
+    private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean, tool: EditorTool = EditorTool.PEN) {
         val samples = app.inkloom.engine.v5.runtime.FigureSamples.along(outline, SystemClock.uptimeMillis() * 1_000_000L)
         if (samples.isEmpty()) return
         val layerId = activeLayerId
-        val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first()) ?: return
+        val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first(), tool) ?: return
         v5StrokeController.replaceActive(layerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, samples,
             configuration.composite)
         if (!commit) return
         figurePaint = null
         val strokeId = java.util.UUID.randomUUID().toString()
         val accepted = v5StrokeController.finish(null) { published ->
-            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, false, null, configuration.vector) }
+            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector) }
         }
         if (accepted) pendingPaintPublicationsForMerge++
     }
 
     /** Starts a figure stroke with the current brush (the pixel pencil on pixel pages); null when it cannot paint here. */
-    private fun beginFigureStroke(surface: PixelTileSurface, first: RawDocumentSample): V5PaintConfiguration? {
-        val unsupported = compiledBrushProgramV5?.let(BrushExecutionCapabilityResolver::resolve) as? BrushExecutionCapabilityResolution.Unsupported
-        val configuration = if (unsupported == null) v5PaintConfiguration(EditorTool.PEN) else null
+    private fun beginFigureStroke(surface: PixelTileSurface, first: RawDocumentSample, tool: EditorTool = EditorTool.PEN): V5PaintConfiguration? {
+        // The eraser paints with its own preset, whatever the pen's brush can or cannot do.
+        val unsupported = if (tool == EditorTool.ERASER) null
+            else compiledBrushProgramV5?.let(BrushExecutionCapabilityResolver::resolve) as? BrushExecutionCapabilityResolution.Unsupported
+        val configuration = if (unsupported == null) v5PaintConfiguration(tool) else null
         if (configuration == null) {
             figureTool.reset()
             onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: " + (unsupported?.reasons?.joinToString(",") { it.name }

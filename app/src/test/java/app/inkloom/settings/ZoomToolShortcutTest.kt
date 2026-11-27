@@ -22,4 +22,12 @@ class ZoomToolShortcutTest {
         val customized = former.filterNot { it.action == ShortcutAction.HAND_TOOL }
         assertEquals(customized, LegacyShortcutImport.migrateLegacyDefaults(customized))
     }
+
+    @Test fun defaultsSavedBeforeAltSpaceGainTheZoomOutHold() {
+        val former = CspShortcutResolver.defaultBindings.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL && it.chord.alt }
+        assertEquals(CspShortcutResolver.defaultBindings.size - 1, former.size)
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
+        val customized = former.filterNot { it.action == ShortcutAction.HAND_TOOL }
+        assertEquals(customized, LegacyShortcutImport.migrateLegacyDefaults(customized))
+    }
 }

@@ -12,6 +12,9 @@ internal object ViewZoomDrag {
         val distance = dx - dy
         return if (!distance.isFinite() || distance == 0f) 1f else exp(distance * PER_PIXEL)
     }
+
+    /** A tap with the Zoom tool steps in; with CSP's zoom out (Alt+Space) it steps out. */
+    fun tap(action: ModifierAction): Float = if (action == ModifierAction.ZOOM_OUT) .5f else 2f
 }
 
 /**

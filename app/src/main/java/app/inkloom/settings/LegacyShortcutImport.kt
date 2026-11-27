@@ -123,10 +123,16 @@ object LegacyShortcutImport {
         (formerDefaults + listOf(defaultsBeforeBlend)).map { list -> list.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL } }
     }
 
+    /** Each former list as saved before Alt+Space held the Zoom tool too. */
+    private val formerDefaultsBeforeZoomOutHold: List<List<ShortcutBinding>> by lazy {
+        formerDefaults.map { list -> list.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL && it.chord.alt } }
+    }
+
     /** A former default list, with or without the Blend tool's J, becomes today's defaults; a customized list is kept. */
     fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
         val core = bindings.filterNot { it.action == ShortcutAction.BLEND_TOOL && it in CspShortcutResolver.defaultBindings }
-        return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool) CspShortcutResolver.defaultBindings else bindings
+        return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool || core in formerDefaultsBeforeZoomOutHold)
+            CspShortcutResolver.defaultBindings else bindings
     }
 
     /** A customized list gains CSP's J for the Blend tool unless J, alone, or the Blend tool is already bound. */

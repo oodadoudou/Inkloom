@@ -198,6 +198,8 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_R)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, shift = true), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, ctrl = true), ShortcutTrigger.HOLD),
+        // CSP's zoom out: the same tool, whose tap steps out while Alt is held.
+        ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, alt = true), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_LEFT, ShortcutChord(KeyEvent.KEYCODE_MINUS)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_RIGHT, ShortcutChord(KeyEvent.KEYCODE_6, shift = true)),
         ShortcutBinding(ShortcutAction.EYEDROPPER_TOOL, ShortcutChord(KeyEvent.KEYCODE_I)),
