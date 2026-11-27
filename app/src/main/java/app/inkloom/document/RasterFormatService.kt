@@ -298,8 +298,11 @@ internal class RasterFormatService(private val context: Context, private val ass
     }
 
     private fun exportStack(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
-        require(page.layers.none { it.role == LayerRole.ADJUSTMENT || it.colorReplacement != null || it.hasPropertyEffects() }) {
-            "Interchange export requires raster layers without adjustment layers, layer color replacement or layer property effects; flatten a copy first" }
+        // PSD and PSB carry curves and levels adjustment layers, as CSP exports them; other kinds and formats refuse.
+        val psd = options.format in PSD_FORMATS
+        require(page.layers.none { (it.role == LayerRole.ADJUSTMENT && !(psd && it.adjustment?.let(PsdAdjustment::encode) != null)) ||
+            it.colorReplacement != null || it.hasPropertyEffects() }) {
+            "Interchange export requires raster layers without adjustment layers (PSD keeps curves and levels), layer color replacement or layer property effects; flatten a copy first" }
         require(width.toLong()*height <= STACK_MAX_PIXELS) { "Layered export supports up to 64 megapixels; use PNG or TIFF for larger pages" }
         if(options.format in PSD_FORMATS) { PsdPageExport(context, assets).export(page, uri, options, width, height); return }
         var selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
@@ -373,11 +376,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         fun emit(nodes: List<PsdLayerOrder.Node>, parent: String?) { nodes.forEach { node ->
             val source=node.layer
             val folder=node is PsdLayerOrder.Node.Group
-            val ref=if(folder) null else save(surface(image.width,image.height,source.pixels,source.width,source.height,source.left,source.top))
-            val layer=InkLayer(name=source.name,role=if(folder) LayerRole.FOLDER else LayerRole.CUSTOM,parentId=parent,rasterTileSurface=ref,
-                mask=importPsdMask(image,source,reservations),blendMode=if(source.blend=="pass") LayerBlendMode.NORMAL else psdBlendMode(source.blend,source.transparencyShapes),
-                opacity=source.opacity/255f,visible=source.visible,clippedToBelow=source.clipped,locked=source.locked,alphaLock=source.alphaLock && !folder,
-                passThrough=source.blend=="pass",collapsed=source.section==2,paletteColor=PsdRasterCodec.label(source.colorLabel))
+            val ref=if(PsdLayerImport.hasPixels(source,folder)) save(surface(image.width,image.height,source.pixels,source.width,source.height,source.left,source.top)) else null
+            val layer=PsdLayerImport.layer(source,folder,parent,ref,importPsdMask(image,source,reservations))
             if(node is PsdLayerOrder.Node.Group) emit(node.children, layer.id)
             layers+=layer
         } }

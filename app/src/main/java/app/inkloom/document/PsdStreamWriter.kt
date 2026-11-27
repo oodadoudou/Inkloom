@@ -38,7 +38,13 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         val side = format.maxSide
         require(layer.width in 0..side && layer.height in 0..side && layer.maskWidth in 0..side && layer.maskHeight in 0..side)
         val channels = mutableListOf<Pair<Int, Long>>()
-        if (layer.section == 0) {
+        val adjustment = layer.adjustment?.let { requireNotNull(PsdAdjustment.encode(it)) { "PSD carries curves and levels adjustments only" } }
+        if (adjustment != null) {
+            // As CSP writes its corrections: no bounds, every channel empty (raw, no rows), a mask that defaults to white.
+            require(layer.width == 0 && layer.height == 0 && layer.section == 0)
+            val ids = listOf(-1) + (0 until format.mode.colorChannels) + (if (mask == null) listOf(-2) else emptyList())
+            ids.forEach { id -> spoolOut.writeShort(0); channels += id to 2L }
+        } else if (layer.section == 0) {
             val source = requireNotNull(pixels) { "A pixel layer needs pixel rows" }
             val samples = PsdSamples(layer.width, format)
             val lengths = PsdPlanes(samples.channelCount, format.rowBytes(layer.width), layer.height, format, directory).use { planes ->
@@ -116,6 +122,7 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
             val name = layer.name.toByteArray(Charsets.ISO_8859_1).take(255).toByteArray()
             e.writeByte(name.size); e.write(name); repeat((4 - (name.size + 1) % 4) % 4) { e.writeByte(0) }
             fun block(key: String, payload: ByteArray) { e.code("8BIM"); e.code(key); e.writeInt(payload.size); e.write(payload); if (payload.size % 2 != 0) e.writeByte(0) }
+            layer.adjustment?.let(PsdAdjustment::encode)?.let { (key, payload) -> block(key, payload) }
             block("luni", bytes { u -> u.writeInt(layer.name.length); layer.name.forEach { u.writeChar(it.code) } })
             // A folder record repeats its blend key, "pass" included, after the type.
             if (layer.section != 0) block("lsct", bytes { it.writeInt(layer.section); if (layer.section != 3) { it.code("8BIM"); it.code(layer.blend) } })

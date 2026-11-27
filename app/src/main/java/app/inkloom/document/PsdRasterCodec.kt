@@ -20,7 +20,9 @@ object PsdRasterCodec {
         /** `tsly`: false for CSP's glow modes, whose transparency acts like fill opacity. */
         val transparencyShapes: Boolean = true,
         /** `lclr` colour label: 0 none, 1 red, 2 orange, 3 yellow, 4 green, 5 blue, 6 violet, 7 grey. */
-        val colorLabel: Int = 0)
+        val colorLabel: Int = 0,
+        /** `curv` or `levl`: an adjustment layer, as CSP exports its correction layers. */
+        val adjustment: LayerAdjustment? = null)
 
     /** Inkloom's tag colours by `lclr` index. */
     val LABELS: List<LayerPaletteColor> = listOf(LayerPaletteColor.NONE, LayerPaletteColor.RED, LayerPaletteColor.ORANGE,

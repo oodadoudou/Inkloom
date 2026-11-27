@@ -147,4 +147,37 @@ class RasterFormatRoundTripTest {
             } finally { file.delete() }
         } } finally { assets.releaseRasterTileReservation(ref) }
     }
+
+    @Test fun psdKeepsCurvesAndLevelsAdjustmentLayersAndRefusesOtherKinds() {
+        val assets=DocumentAssetService(context)
+        val ref=assets.saveRasterTileSurface(PixelTileSurface(64,64).also { s ->
+            s.beginWrite("base").use { w -> for(y in 0 until 64) for(x in 0 until 64) w.setPixel(x,y,Color.rgb(x*4,y*4,128)); w.commit().close() } })
+        val mask=MaskTileSurface(64,64,initialDefaultAlpha=255)
+        mask.beginWrite("top hidden").use { w -> for(y in 0 until 32) for(x in 0 until 64) w.setAlpha(x,y,0); w.commit().close() }
+        val maskRef=assets.saveMaskTileSurface(mask.snapshot())
+        val curves=LayerAdjustment(kind=LayerAdjustmentKind.CURVES,curveSmooth=true,redCurveSmooth=true,greenCurveSmooth=true,blueCurveSmooth=true,
+            curve=listOf(AdjustmentCurvePoint(0f,0f),AdjustmentCurvePoint(128/255f,179/255f),AdjustmentCurvePoint(1f,1f)))
+        val levels=LayerAdjustment(kind=LayerAdjustmentKind.LEVELS,inputBlack=26/255f,inputGamma=1.5f,outputWhite=230/255f)
+        val page=InkPage(width=64f,height=64f,layers=listOf(InkLayer(id="base",name="Base",rasterTileSurface=ref),
+            InkLayer(id="curves",name="色調曲線 1",role=LayerRole.ADJUSTMENT,adjustment=curves,clippedToBelow=true),
+            InkLayer(id="levels",name="色階 1",role=LayerRole.ADJUSTMENT,adjustment=levels,visible=false,mask=LayerMask(surface=maskRef))))
+        try {
+            for(format in listOf(RasterFileFormat.PSD,RasterFileFormat.PSB)) {
+                val file=File(context.cacheDir,"adjust-roundtrip.${format.extension}")
+                try {
+                    assets.exportPageRaster(page,Uri.fromFile(file),PageRasterExportOptions(64,64,false,format))
+                    val restored=assets.importArtwork(Uri.fromFile(file),file.name).pages.single()
+                    assertEquals(listOf("Base","色調曲線 1","色階 1"),restored.layers.map { it.name })
+                    restored.layers[1].let { assertEquals(LayerRole.ADJUSTMENT,it.role); assertEquals(curves,it.adjustment); assertTrue(it.clippedToBelow); assertNull(it.rasterTileSurface) }
+                    restored.layers[2].let { assertEquals(levels,it.adjustment); assertFalse(it.visible)
+                        val alpha=assets.loadMaskTileSurface(requireNotNull(it.mask?.surface)).snapshot()
+                        assertEquals(0,alpha.alphaAt(10,10)); assertEquals(255,alpha.alphaAt(10,50)) }
+                    assertEquals(assets.renderPageCompositeSurface(page,64,64).pixelAt(40,40),assets.renderPageCompositeSurface(restored,64,64).pixelAt(40,40))
+                } finally { file.delete() }
+            }
+            val posterized=page.copy(layers=page.layers+InkLayer(name="Posterize",role=LayerRole.ADJUSTMENT,adjustment=LayerAdjustment(kind=LayerAdjustmentKind.POSTERIZE)))
+            val file=File(context.cacheDir,"adjust-refused.psd")
+            try { assertTrue(runCatching { assets.exportPageRaster(posterized,Uri.fromFile(file),PageRasterExportOptions(64,64,false,RasterFileFormat.PSD)) }.isFailure) } finally { file.delete() }
+        } finally { assets.releaseRasterTileReservation(ref) }
+    }
 }

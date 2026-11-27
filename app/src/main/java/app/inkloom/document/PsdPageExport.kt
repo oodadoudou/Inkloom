@@ -35,7 +35,7 @@ internal fun DocumentAssetService.renderIsolatedLayer(page: InkPage, layer: InkL
 
 /**
  * A page as PSD or PSB: layers, folders, names, opacity, blend modes, visibility, locks, colour
- * labels, open/closed groups, clipping and masks, in RGB or grey at 8 or 16 bits; monochrome is a flat 1-bit Bitmap file. Records go
+ * labels, open/closed groups, clipping, masks and curves/levels adjustment layers, in RGB or grey at 8 or 16 bits; monochrome is a flat 1-bit Bitmap file. Records go
  * bottom to top, each group as divider, children, folder record. One layer is rendered and
  * spooled at a time. 16-bit samples come straight from high-precision layers.
  */
@@ -79,7 +79,8 @@ internal class PsdPageExport(private val context: Context, private val assets: D
                         opacity = (layer.opacity * 255).toInt(), visible = layer.visible, clipped = layer.clippedToBelow,
                         section = if (layer.collapsed) 2 else 1, locked = layer.locked, colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor),
                         maskTop = 0, maskLeft = 0, maskWidth = width, maskHeight = height, maskEnabled = layer.mask?.enabled != false), null, maskRows(layer, width, height))
-                } else appendPixels(psd, page, layer, width, height, deep)
+                } else if (layer.role == LayerRole.ADJUSTMENT) appendAdjustment(psd, layer, width, height)
+                else appendPixels(psd, page, layer, width, height, deep)
             } }
             append(null)
             compositeRows(page, width, height, options.includeBackground, deep) { rows -> psd.finish(output, rows) }
@@ -98,6 +99,16 @@ internal class PsdPageExport(private val context: Context, private val assets: D
             for (x in 0 until bounds.width) wideSample(pixels, bounds.left + x, bounds.top + y, row, x)
         } else PsdRows.Argb8 { y, row -> for (x in 0 until bounds.width) row[x] = straight(pixels.pixelAt(bounds.left + x, bounds.top + y)) }
         psd.addLayer(record, rows, maskRows(layer, width, height))
+    }
+
+    /** Curves or levels with no pixels of their own; the mask, when there is one, covers the canvas. */
+    private fun appendAdjustment(psd: PsdStreamWriter, layer: InkLayer, width: Int, height: Int) {
+        val mask = maskRows(layer, width, height)
+        val side = if (mask == null) 0 else 1
+        psd.addLayer(PsdRasterCodec.Layer(layer.name, blend = psdBlendKey(layer.blendMode), opacity = (layer.opacity * 255).toInt(),
+            visible = layer.visible, clipped = layer.clippedToBelow, locked = layer.locked, colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor),
+            adjustment = layer.adjustment, maskTop = 0, maskLeft = 0, maskWidth = width * side, maskHeight = height * side,
+            maskEnabled = layer.mask?.enabled != false), null, mask)
     }
 
     private fun maskRows(layer: InkLayer, width: Int, height: Int): ((Int, ByteArray) -> Unit)? {

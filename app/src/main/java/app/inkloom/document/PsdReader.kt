@@ -82,17 +82,20 @@ internal class PsdReader(private val input: RandomAccessFile) {
         input.seek(maskEnd); skip(size4())
         val nameLength = input.readUnsignedByte(); var name = ByteArray(nameLength).also(input::readFully).toString(Charsets.ISO_8859_1)
         input.skipBytes((4 - (nameLength + 1) % 4) % 4); var section = 0; var lock = 0; var shapes = true; var label = 0
+        var adjustment: LayerAdjustment? = null
         while (input.filePointer + 12 <= extraEnd) {
             val signature = code(); require(signature == "8BIM" || signature == "8B64"); val key = code()
             val length = if (format.large && key in LARGE_KEYS) input.readLong() else size4(); val end = input.filePointer + length
             require(end <= extraEnd) { "Truncated PSD layer block $key" }
-            // Unknown blocks (effects, text, smart objects, adjustments) are skipped: their rendered pixels import as a raster.
+            // Curves and levels (CSP's corrections) become adjustments; other blocks (effects, text, smart objects, other
+            // adjustments) are skipped and their stored pixels import as a raster.
             when (key) {
                 "luni" -> { val units = input.readInt(); require(units in 0..16384 && units * 2L <= length - 4); name = CharArray(units) { input.readChar() }.concatToString() }
                 "lsct", "lsdk" -> { section = input.readInt(); if (length >= 12) { require(code() == "8BIM"); blend = code() } }
                 "lspf" -> if (length >= 4) lock = input.readInt()
                 "tsly" -> if (length >= 1) shapes = input.readUnsignedByte() != 0
                 "lclr" -> if (length >= 2) label = input.readUnsignedShort()
+                in PsdAdjustment.KEYS -> if (length <= MAX_ADJUSTMENT) adjustment = PsdAdjustment.decode(key, ByteArray(length.toInt()).also(input::readFully))
             }
             input.seek(end + length % 2)
         }
@@ -100,7 +103,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
         return Record(PsdRasterCodec.Layer(name, top, left, w, h, blend, opacity, flags and 2 == 0, clip != 0, section,
             maskTop = mt, maskLeft = ml, maskWidth = mw, maskHeight = mh, maskDefault = md, maskEnabled = me,
             locked = lock and (PsdStreamWriter.LOCK_ALL or 2) != 0, alphaLock = flags and 1 != 0 || lock and 1 != 0, transparencyShapes = shapes,
-            colorLabel = label.takeIf { it in PsdRasterCodec.LABELS.indices } ?: 0), channels)
+            colorLabel = label.takeIf { it in PsdRasterCodec.LABELS.indices } ?: 0, adjustment = adjustment), channels)
     }
 
     private fun readChannels(record: Record, infoEnd: Long): PsdRasterCodec.Layer {
@@ -205,6 +208,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
     private fun skip(length: Long) = input.seek(input.filePointer + length)
 
     private companion object {
+        const val MAX_ADJUSTMENT = 65_536L
         /** Blocks whose length is 8 bytes in PSB. */
         val LARGE_KEYS = setOf("LMsk", "Lr16", "Lr32", "Layr", "Mt16", "Mt32", "Mtrn", "Alph", "FMsk", "lnk2", "FEid", "FXid", "PxSD")
     }
