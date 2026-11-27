@@ -25,20 +25,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.inkloom.document.FigureKind
 import app.inkloom.document.FrameDivision
 import app.inkloom.document.RulerToolMode
 import app.inkloom.document.ShapeKind
-import app.inkloom.document.ShapeOutput
 import app.inkloom.model.EditorTool
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.FillTargetMode
 import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.UiLanguage
-import app.inkloom.settings.shapeOutput
 import app.inkloom.settings.text
-import app.inkloom.settings.withShapeOutput
 import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.OutlineSoft
 import java.util.Locale
@@ -174,19 +170,6 @@ private fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
             language.text("Delete", "删除") to { input.onFrameAction(FrameAction.DELETE_SELECTED) },
         )),
     )
-}
-
-private fun shapeSettings(input: ToolSettingsInput): List<ToolSetting> {
-    val s = input.settings
-    val language = input.language
-    val outputs = ShapeOutput.entries
-    val result = mutableListOf(choiceSetting(Ids.SHAPE_OUTPUT, language.text("Output", "输出"),
-        outputs.map { if (it == ShapeOutput.OBJECT) language.text("Object", "对象") else language.text("Brush", "画笔") },
-        outputs.indexOf(s.shapeOutput(input.pictureFile))) { input.onSettings(s.withShapeOutput(input.pictureFile, outputs[it])) })
-    if (s.shapeOutput(input.pictureFile) == ShapeOutput.BRUSH && s.figureKind == FigureKind.POLYGON) result += barSetting(Ids.SHAPE_SIDES,
-        language.text("Sides", "边数"), ToolSettingValue(s.figurePolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() },
-            { input.change { copy(figurePolygonSides = it.roundToInt()) } }))
-    return result
 }
 
 private fun liquifySettings(input: ToolSettingsInput): List<ToolSetting> {
