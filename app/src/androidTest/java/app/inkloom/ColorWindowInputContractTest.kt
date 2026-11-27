@@ -555,7 +555,8 @@ class ColorWindowInputContractTest {
             assertEquals("Tab must not move when the color interface changes", mixTab, center("Mix"))
             // Reuse the physical pen target, rather than searching for a relocated tab.
             tapAt(mixTab); compose.waitForIdle()
-            assertTrue("Switching and picking colors must keep the panel open", hasDescription("Edit primary color"))
+            // The Mix tab shows no colour chips (the palette has no caption either): its board says it is open.
+            assertTrue("Switching and picking colors must keep the panel open", hasDescription("Color mixing board"))
             compose.onNodeWithContentDescription("Blend on mixing board").assertIsSelected()
         }
         tap("Undo mixing")

@@ -334,11 +334,13 @@ class ColorSetWindowTest {
 
         tap("Edit secondary color")
         bounds("Edit secondary color")
+        // Nearby shows no colour chips (nor, since the captions went, a "Secondary color" caption),
+        // so the pick below proves the secondary colour stayed the target across the tab switch.
         tap("Nearby")
-        bounds("Edit secondary color")
         tap("Nearby color 4, 7")
         assertTrue("Nearby selection originalForeground=${wheelForeground.toUInt().toString(16)} foreground=${colors.load(documentId).foreground.toUInt().toString(16)} background=${colors.load(documentId).background.toUInt().toString(16)}",
             colors.load(documentId).background != original.background)
+        assertEquals("Nearby must not write the primary colour", wheelForeground, colors.load(documentId).foreground)
         val secondary = colors.load(documentId).background
         val primary = colors.load(documentId).foreground
         tap("Wheel")
