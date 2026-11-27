@@ -36,7 +36,9 @@ object ColorSetImport {
         val decoded = when (extension) {
             "aco" -> ImportedColorSet(baseName, decodeAco(bytes), "ACO")
             "swatches" -> decodeStructured(baseName, bytes, "Procreate .swatches")
-            "cls" -> decodeStructured(baseName, bytes, "CSP .cls")
+            "cls" -> if (ClsFormat.looksLikeCls(bytes)) ClsFormat.decode(bytes).let { (name, colours) ->
+                ImportedColorSet(name.ifBlank { baseName }, colours.map { (color, label) -> ColorSetSwatch(UUID.randomUUID().toString(), color, label) }, "CSP .cls")
+            } else decodeStructured(baseName, bytes, "CSP .cls")
             // Pixel-art palettes: GIMP .gpl, JASC .pal, Paint.NET .txt, or a list of hex colours.
             "gpl", "pal", "hex", "txt" -> ImportedColorSet(baseName, app.inkloom.pixel.PixelPalettes.parse(bytes.decodeToString()).map {
                 ColorSetSwatch(UUID.randomUUID().toString(), it) }, ".$extension")

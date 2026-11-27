@@ -106,6 +106,7 @@ internal fun ColorStudioPanel(
                 }
             }
         }
+        var historyMenu by remember { mutableStateOf<Int?>(null) }
         Row(Modifier.fillMaxWidth().height(historyHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onTransparent != null) {
                 TransparentSwatch(transparentSelected, tr("Transparent color", "透明色"), onTransparent)
@@ -114,10 +115,13 @@ internal fun ColorStudioPanel(
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 colorHistory.forEachIndexed { index, recent ->
                     val current = recent == color && !transparentSelected
-                    Box(Modifier.size(24.dp).background(Color(recent), RoundedCornerShape(2.dp))
-                        .border(if (current) 2.dp else .5.dp, if (current) Ink else OutlineSoft, RoundedCornerShape(2.dp))
-                        .semantics { contentDescription = tr("Recent color ${index + 1}", "历史颜色 ${index + 1}"); selected = current }
-                        .combinedClickable(onClick = { pick(recent) }, onLongClick = { pickerStart = recent }))
+                    Box {
+                        Box(Modifier.size(24.dp).background(Color(recent), RoundedCornerShape(2.dp))
+                            .border(if (current) 2.dp else .5.dp, if (current) Ink else OutlineSoft, RoundedCornerShape(2.dp))
+                            .semantics { contentDescription = tr("Recent color ${index + 1}", "历史颜色 ${index + 1}"); selected = current }
+                            .combinedClickable(onClick = { pick(recent) }, onLongClick = { historyMenu = index }))
+                        HistoryColorMenu(historyMenu == index, recent, language, onDismiss = { historyMenu = null }, onEdit = { pickerStart = recent })
+                    }
                 }
             }
             if (onAppWideHistory != null) IconButton(onClick = { onAppWideHistory(!appWideHistory) },

@@ -655,7 +655,9 @@ class InkCanvasView(context: Context) : View(context) {
         onColorSampled(color)
     }
 
-    private fun endEyedropperContact() {
+    /** [picked]: the contact ended on a colour (not cancelled), which is then reported once to [onColorPicked]. */
+    private fun endEyedropperContact(picked: Boolean = false) {
+        if (picked) eyedropperRing?.let { onColorPicked(it[0]) }
         fingerEyedropperActive = false
         eyedropperRing = null
     }
@@ -1367,6 +1369,8 @@ class InkCanvasView(context: Context) : View(context) {
     var onUndoGesture: () -> Unit = {}
     var onRedoGesture: () -> Unit = {}
     var onColorSampled: (Int) -> Unit = {}
+    /** An eyedropper contact ended on this colour (CSP's Auto-register color in Eyedropper listens here). */
+    var onColorPicked: (Int) -> Unit = {}
     var onBrushSizeAdjusted: (Float) -> Unit = {}
     var onInputDiagnostic: (String, Float, Float, Int) -> Unit = { _, _, _, _ -> }
     var onKeyInputDiagnostic: (KeyInputDiagnostic) -> Unit = {}
@@ -3186,7 +3190,7 @@ class InkCanvasView(context: Context) : View(context) {
                     }
                     if (fingerEyedropperActive) {
                         sampleEyedropperAt(inputPoint.first, inputPoint.second)
-                        endEyedropperContact()
+                        endEyedropperContact(picked = true)
                         navigationTapEligible = false
                         navigationSwipeEligible = false
                         viewportGestureActive = false
@@ -3615,7 +3619,7 @@ class InkCanvasView(context: Context) : View(context) {
                     parent?.requestDisallowInterceptTouchEvent(false)
                 } else if (activeTool == EditorTool.EYEDROPPER) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
-                    endEyedropperContact()
+                    endEyedropperContact(picked = true)
                 } else if (activeTool == EditorTool.SELECT) {
                     if (selectionShape == SelectionShape.SMART_BORDER || selectionShape == SelectionShape.MAGIC_WAND) {
                         updateAutomaticSelection(event.getX(pointerIndex))

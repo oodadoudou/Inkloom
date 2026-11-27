@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -49,6 +50,8 @@ import app.inkloom.settings.ImagePaletteExtractor
 import app.inkloom.settings.ImportedColorSet
 import app.inkloom.settings.ColorSetLibrary
 import app.inkloom.settings.ColorSetLibraryStore
+import app.inkloom.settings.ColorSetExport
+import app.inkloom.settings.ColorSetView
 import app.inkloom.settings.StarterColorSet
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
@@ -75,6 +78,9 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     var library by remember { mutableStateOf(runCatching { store.load(tr("Saved colors", "已存颜色")) }.getOrElse {
         error = tr("Color sets could not be opened", "无法打开色板"); ColorSetLibrary()
     }) }
+    // Colours added elsewhere (eyedropper, history) show while the palette is open.
+    val saves by ColorSetLibraryStore.revision.collectAsState()
+    LaunchedEffect(saves) { runCatching { store.load(tr("Saved colors", "已存颜色")) }.onSuccess { library = it } }
     fun edit(operation: (ColorSetLibrary) -> ColorSetLibrary) {
         runCatching { store.update(tr("Saved colors", "已存颜色"), operation) }
             .onSuccess { library = it; error = null }
@@ -147,6 +153,25 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             importBusy = false
         }
     }
+    var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val request = pendingExport.also { pendingExport = null }
+        val target = request?.let { (setId, _) -> library.sets.firstOrNull { it.id == setId } }
+        if (uri != null && target != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val bytes = if (request.second == "cls") ColorSetExport.cls(target) else ColorSetExport.aco(target)
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "w")) { "The file could not be written" }.use { it.write(bytes) }
+                }
+            }.onFailure { error = tr("Color set could not be exported", "无法导出色板") }
+        }
+    }
+    fun export(extension: String) {
+        val current = set ?: return
+        menu = false
+        pendingExport = current.id to extension
+        exporter.launch(ColorSetExport.fileName(current, extension))
+    }
     fun startName(action: String, initial: String) { naming = action; name = initial; menu = false }
     Column(Modifier.fillMaxWidth().onSizeChanged { gridWidth = with(density) { it.width.toDp() } }) {
         Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,6 +197,17 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             Box {
                 SetAction(InkloomIcons.More, tr("Color set menu", "色板菜单")) { menu = true }
                 ColorPaletteDropdownMenu(menu, { menu = false }) {
+                    ColorSetView.entries.forEach { view ->
+                        StudioMenuItem(text = { Text(when (view) {
+                            ColorSetView.SMALL -> tr("Small tiles", "小色块")
+                            ColorSetView.MEDIUM -> tr("Medium tiles", "中色块")
+                            ColorSetView.LARGE -> tr("Large tiles", "大色块")
+                            ColorSetView.LIST -> tr("List", "列表")
+                        }) }, modifier = Modifier.semantics { selected = library.view == view },
+                            trailingIcon = { if (library.view == view) Icon(InkloomIcons.Check, null) },
+                            onClick = { edit { it.withView(view) }; menu = false })
+                    }
+                    HorizontalDivider(color = OutlineSoft, thickness = .5.dp)
                     StudioMenuItem(text = { Text(tr("New color set", "新建色板")) }, onClick = { startName("new", "") })
                     StudioMenuItem(
                         text = { Text(tr("Import color set from file", "从文件导入色板")) },
@@ -185,6 +221,12 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                     )
                     StudioMenuItem(text = { Text(tr("Add starter color set", "添加基础色板")) }, onClick = { menu = false; starterPicker = true })
                     if (set != null) {
+                        StudioMenuItem(text = { Text(tr("Auto-register", "自动登录颜色")) },
+                            modifier = Modifier.semantics { selected = set.autoRegister },
+                            trailingIcon = { if (set.autoRegister) Icon(InkloomIcons.Check, null) },
+                            onClick = { edit { it.setAutoRegister(set.id, !set.autoRegister) }; menu = false })
+                        StudioMenuItem(text = { Text(tr("Export .cls", "导出 .cls")) }, onClick = { export("cls") })
+                        StudioMenuItem(text = { Text(tr("Export .aco", "导出 .aco")) }, onClick = { export("aco") })
                         StudioMenuItem(text = { Text(tr("Rename color set", "重命名色板")) }, onClick = { startName("rename", set.name) })
                         StudioMenuItem(text = { Text(tr("Duplicate color set", "复制色板")) }, onClick = { edit { it.duplicateSet(set.id, "${set.name} ${tr("copy", "副本")}".take(120)) }; menu = false })
                         StudioMenuItem(text = { Text(tr("Delete color set", "删除色板")) }, onClick = { deletion = true; menu = false })
@@ -199,7 +241,12 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             }
         }
         HorizontalDivider(color = OutlineSoft, thickness = .5.dp)
-        LazyVerticalGrid(GridCells.Adaptive(30.dp), Modifier.width(gridWidth).height(minOf(280.dp, (availableHeight - 68.dp).coerceAtLeast(30.dp))), state = gridState, contentPadding = PaddingValues(vertical = 2.dp)) {
+        val paletteHeight = minOf(280.dp, (availableHeight - 68.dp).coerceAtLeast(30.dp))
+        if (library.view == ColorSetView.LIST) ColorSetList(set, paletteHeight, language,
+            onPick = { tile -> if (set != null) edit { it.selectSwatch(set.id, tile.id) }; onPick(tile.color) },
+            onRename = { tile -> if (set != null) { edit { it.selectSwatch(set.id, tile.id) }; startName("tile", tile.name) } })
+        else LazyVerticalGrid(GridCells.Adaptive(when (library.view) { ColorSetView.SMALL -> 22.dp; ColorSetView.LARGE -> 44.dp; else -> 30.dp }),
+            Modifier.width(gridWidth).height(paletteHeight), state = gridState, contentPadding = PaddingValues(vertical = 2.dp)) {
             itemsIndexed(set?.swatches.orEmpty(), key = { _, tile -> tile.id }) { index, tile ->
                 DisposableEffect(tile.id) { onDispose { bounds.remove(tile.id) } }
                 Box(Modifier.aspectRatio(1f).padding(.5.dp)
@@ -384,4 +431,37 @@ private fun InputStream.readPaletteBytes(): ByteArray {
 @Composable
 private fun SetAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     IconButton(onClick, Modifier.size(32.dp), enabled = enabled) { Icon(icon, label, Modifier.size(17.dp), tint = if (enabled) Ink else MutedInk.copy(alpha = .35f)) }
+}
+
+/** CSP's List view: each colour with its name; a double tap on a row renames it. */
+@Composable
+private fun ColorSetList(set: app.inkloom.settings.NamedColorSet?, height: Dp, language: UiLanguage,
+                         onPick: (ColorSetSwatch) -> Unit, onRename: (ColorSetSwatch) -> Unit) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(height), contentPadding = PaddingValues(vertical = 2.dp)) {
+        items(set?.swatches.orEmpty().size, key = { set!!.swatches[it].id }) { index ->
+            val tile = set!!.swatches[index]
+            val selected = set.selectedSwatchId == tile.id
+            Row(Modifier.fillMaxWidth().height(30.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                .background(if (selected) OutlineSoft.copy(alpha = .5f) else Color.Transparent)
+                .combinedClickable(onClick = { onPick(tile) }, onDoubleClick = { onRename(tile) })
+                .semantics { contentDescription = tile.name.ifBlank { language.text("Color ${index + 1}", "颜色 ${index + 1}") }; this.selected = selected }
+                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(20.dp).background(Color(tile.color)).border(.5.dp, OutlineSoft))
+                Text(tile.name, Modifier.weight(1f).padding(start = 8.dp), color = Ink, fontSize = 12.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A History colour's long-press menu: edit it, or add it to the end of the current colour set. */
+@Composable
+internal fun HistoryColorMenu(expanded: Boolean, color: Int, language: UiLanguage, onDismiss: () -> Unit, onEdit: () -> Unit) {
+    val context = LocalContext.current
+    ColorPaletteDropdownMenu(expanded, onDismiss) {
+        StudioMenuItem(text = { Text(language.text("Edit color", "编辑颜色")) }, onClick = { onDismiss(); onEdit() })
+        StudioMenuItem(text = { Text(language.text("Add to color set", "添加到色板")) }, onClick = {
+            onDismiss()
+            runCatching { ColorSetLibraryStore(context).update(language.text("Saved colors", "已存颜色")) { it.appendToActive(color, language.text("Saved colors", "已存颜色")) } }
+        })
+    }
 }

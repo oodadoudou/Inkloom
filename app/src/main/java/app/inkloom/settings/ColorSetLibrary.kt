@@ -14,9 +14,15 @@ data class NamedColorSet(
     val name: String,
     val swatches: List<ColorSetSwatch> = emptyList(),
     val selectedSwatchId: String? = null,
+    /** CSP's Auto-register color in Eyedropper, for this set. */
+    val autoRegister: Boolean = false,
 ) {
     val selectedSwatch: ColorSetSwatch? get() = swatches.firstOrNull { it.id == selectedSwatchId }
 }
+
+/** How the Color Set palette shows its colours (CSP's View). */
+@Serializable
+enum class ColorSetView { SMALL, MEDIUM, LARGE, LIST }
 
 /** A swatch is an identity, not a unique color: equal colors may have different names. */
 @Serializable
@@ -24,6 +30,7 @@ data class ColorSetLibrary(
     val sets: List<NamedColorSet> = emptyList(),
     val activeSetId: String? = null,
     val version: Int = 1,
+    val view: ColorSetView = ColorSetView.MEDIUM,
 ) {
     val activeSet: NamedColorSet? get() = sets.firstOrNull { it.id == activeSetId }
 
@@ -95,6 +102,27 @@ data class ColorSetLibrary(
             val swatches = set.swatches.toMutableList().apply { add(index, ColorSetSwatch(id, color, name.trim())) }
             set.copy(swatches = swatches, selectedSwatchId = id)
         }
+    }
+
+    fun setAutoRegister(setId: String, on: Boolean): ColorSetLibrary = changeSet(setId) { it.copy(autoRegister = on) }
+
+    fun withView(view: ColorSetView): ColorSetLibrary = copy(view = view)
+
+    /**
+     * A colour picked with the eyedropper: the current set, when its Auto-register is on, gets it
+     * at the end, unless its last colour already is that colour. The selected tile stays.
+     */
+    fun autoRegister(color: Int): ColorSetLibrary {
+        val set = activeSet?.takeIf { it.autoRegister } ?: return this
+        if (set.swatches.lastOrNull()?.color == color || set.swatches.size >= MAX_SWATCHES_PER_SET || totalSwatches >= MAX_TOTAL_SWATCHES) return this
+        return insertSwatch(set.id, color, beforeIndex = set.swatches.size).changeSet(set.id) { it.copy(selectedSwatchId = set.selectedSwatchId) }
+    }
+
+    /** [color] at the end of the current set (a new set named [defaultSetName] when there is none), selected. */
+    fun appendToActive(color: Int, defaultSetName: String): ColorSetLibrary {
+        val ready = if (activeSet == null) createSet(defaultSetName) else this
+        val setId = requireNotNull(ready.activeSetId)
+        return ready.insertSwatch(setId, color, beforeIndex = ready.activeSet!!.swatches.size)
     }
 
     fun replaceSwatch(setId: String, swatchId: String, color: Int): ColorSetLibrary = changeSet(setId) { set ->
@@ -202,16 +230,27 @@ class ColorSetLibraryStore(context: Context) {
         change(load(defaultSetName)).validated().also(::save)
     }
 
+    /** A finished eyedropper pick, for the current set's Auto-register; nothing is written when the set does not take it. */
+    fun registerPicked(color: Int): Unit = synchronized(lock) {
+        val saved = preferences.getString(KEY, null) ?: return
+        val library = runCatching { ColorSetLibraryCodec.decode(saved) }.getOrNull() ?: return
+        val next = library.autoRegister(color)
+        if (next != library) save(next.validated())
+    }
+
     fun replace(library: ColorSetLibrary): ColorSetLibrary = synchronized(lock) {
         library.validated().also(::save)
     }
 
     private fun save(library: ColorSetLibrary) {
         preferences.edit().putString(KEY, ColorSetLibraryCodec.encode(library)).apply()
+        revision.value++
     }
 
     companion object {
         const val KEY = "colorSetLibraryV1"
         private val lock = Any()
+        /** Counts saves, so an open palette shows colours added elsewhere (eyedropper, history). */
+        val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
     }
 }

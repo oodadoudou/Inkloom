@@ -567,6 +567,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onInputDiagnostic = onInputDiagnostic
                 view.showStrokeTraceOverlay = settings.showStrokeTraceOverlay
                 view.onColorSampled = onColorSampled
+                view.onColorPicked = { picked -> app.inkloom.settings.ColorSetLibraryStore(context).registerPicked(picked) }
                 view.onBrushSizeAdjusted = onBrushSizeAdjusted
                 view.onKeyInputDiagnostic = onKeyInputDiagnostic
                 view.onMotionInputDiagnostic = onMotionInputDiagnostic
@@ -713,6 +714,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onInputDiagnostic = onInputDiagnostic
                 view.showStrokeTraceOverlay = settings.showStrokeTraceOverlay
                 view.onColorSampled = onColorSampled
+                view.onColorPicked = { picked -> app.inkloom.settings.ColorSetLibraryStore(context).registerPicked(picked) }
                 view.onBrushSizeAdjusted = onBrushSizeAdjusted
                 view.onKeyInputDiagnostic = onKeyInputDiagnostic
                 view.onMotionInputDiagnostic = onMotionInputDiagnostic
