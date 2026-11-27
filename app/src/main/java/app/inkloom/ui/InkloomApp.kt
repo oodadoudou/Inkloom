@@ -4476,7 +4476,8 @@ private fun EditorScreen(
         if (overlays.textInsertOpen) StudioDialog(
             onDismissRequest = { overlays.textInsertOpen = false },
             title = { Text(tr("Insert text", "插入文本")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The text's settings run past a short window (or one the keyboard shares), so they scroll.
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!selectedPage.pixelArt) BalloonShapePicker(overlays.textInsertBalloon, allowNone = true) { overlays.textInsertBalloon = it }
                 StudioOutlinedTextField(insertText, { insertText = it }, minLines = 3, label = { Text(tr("Text", "文本")) })
                 // The Text tool's settings, as CSP shows them while typing: what this text is set in.
