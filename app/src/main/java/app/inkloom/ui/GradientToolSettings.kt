@@ -68,6 +68,9 @@ internal class GradientSettingsInput(
 internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
+    // Contour line paint takes its colours from the drawn lines: only how it blends applies.
+    if (s.gradientContourPaint) return listOf(
+        blendSetting("gradient.blend", s.gradientBlendMode, language) { input.change { copy(gradientBlendMode = it) } })
     val edges = GradientEdgeMode.entries
     val result = mutableListOf(
         ToolSetting(Ids.GRADIENT_COLORS, language.text("Gradient", "渐变")) { modifier ->
@@ -81,6 +84,7 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
         switchSetting(Ids.GRADIENT_REVERSE, language.text("Reverse", "反转"), s.gradientReverse) { input.change { copy(gradientReverse = it) } },
         blendSetting("gradient.blend", s.gradientBlendMode, language) { input.change { copy(gradientBlendMode = it) } },
         switchSetting("gradient.dither", language.text("Dither", "抖动"), s.gradientDither) { input.change { copy(gradientDither = it) } },
+        switchSetting("gradient.layer", language.text("Create gradient layer", "创建渐变图层"), s.gradientCreatesLayer) { input.change { copy(gradientCreatesLayer = it) } },
         switchSetting("gradient.snap", language.text("Angle snap", "角度吸附"), s.gradientAngleSnapEnabled) { input.change { copy(gradientAngleSnapEnabled = it) } },
     )
     if (s.gradientAngleSnapEnabled) {
@@ -88,6 +92,8 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
         result += choiceSetting("gradient.snapStep", language.text("Snap angle", "吸附角度"), steps.map { "${it.roundToInt()}°" },
             steps.indexOf(s.gradientAngleSnapDegrees).coerceAtLeast(0)) { input.change { copy(gradientAngleSnapDegrees = steps[it]) } }
     }
+    if (s.gradientKind == GradientKind.LINEAR) result += switchSetting("gradient.center", language.text("Start from center", "从中心开始"),
+        s.gradientStartFromCenter) { input.change { copy(gradientStartFromCenter = it) } }
     if (s.gradientKind == GradientKind.ELLIPSE) result += percentSetting("gradient.ellipse", language.text("Ellipse thickness", "椭圆厚度"),
         s.gradientEllipseRatio, .1f..1f) { input.change { copy(gradientEllipseRatio = it) } }
     return result

@@ -1348,6 +1348,11 @@ class InkCanvasView(context: Context) : View(context) {
     var fillNarrowAreas: Boolean = false
     var fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     var gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
+    var gradientCreatesLayer = false
+    var gradientStartFromCenter = false
+    var gradientContourPaint = false
+    /** Create gradient layer: the editor makes a new gradient layer from the drag; null leaves the gradient on the layer. */
+    var onGradientLayerRequested: ((app.inkloom.document.LayerGenerator.Gradient) -> Unit)? = null
     private val activeFillBlendMode get() = if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     /** A pixel-art page fills exactly the matching pixels: no smoothing, no growing under lines. */
     private val fillSmooth: Boolean get() = fillAntiAlias && !pixelArt
@@ -3601,11 +3606,14 @@ class InkCanvasView(context: Context) : View(context) {
                     }
                     parent?.requestDisallowInterceptTouchEvent(false)
                 } else if (activeTool == EditorTool.GRADIENT) {
-                    val start = gradientStart
                     val end = gradientEnd
-                    if (start != null && end != null && hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()) > .002 &&
-                        !paintGradientIntoActiveRaster(start.x, start.y, end.x, end.y)) {
-                        onGradientCommitted(start.x, start.y, end.x, end.y, gradientDefinition.normalized(), selectionMaskForRasterTools())
+                    val start = gradientStart?.let { s -> end?.let { RasterGradientPaint.startPoint(s, it, gradientStartFromCenter, gradientDefinition.kind) } }
+                    val layerRequest = onGradientLayerRequested.takeIf { gradientCreatesLayer }
+                    if (gradientContourPaint) gradientStart?.let { paintContourLines(it.x, it.y) }
+                    else if (start != null && end != null && hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()) > .002) {
+                        if (layerRequest != null) layerRequest(app.inkloom.document.LayerGenerator.Gradient(gradientDefinition.normalized(), start.x, start.y, end.x, end.y))
+                        else if (!paintGradientIntoActiveRaster(start.x, start.y, end.x, end.y))
+                            onGradientCommitted(start.x, start.y, end.x, end.y, gradientDefinition.normalized(), selectionMaskForRasterTools())
                     }
                     gradientStart = null; gradientEnd = null
                     parent?.requestDisallowInterceptTouchEvent(false)
@@ -4908,8 +4916,9 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun drawGradientPreview(canvas: Canvas) {
-        val start = gradientStart ?: return
+        if (gradientContourPaint) return
         val end = gradientEnd ?: return
+        val start = gradientStart?.let { RasterGradientPaint.startPoint(it, end, gradientStartFromCenter, gradientDefinition.kind) } ?: return
         val x0 = start.x * width
         val y0 = start.y * height
         var x1 = end.x * width
@@ -8838,6 +8847,33 @@ class InkCanvasView(context: Context) : View(context) {
         recordRasterToolTransaction(layerId, surface, record, Rect(left, top, right, bottom), step = HistoryStep.STROKE)
         invalidate()
         return true
+    }
+
+    /**
+     * Contour line paint at the touch: the closed area of the drawn lines under it shades from each
+     * contour to the next in their colours, painted into the editing layer as one undo step.
+     */
+    private fun paintContourLines(normalizedX: Float, normalizedY: Float) {
+        val layerId = activeLayerId
+        val surface = rasterTileSurfaceFor(layerId) ?: return onPaintCapabilityRejected("Select a paint layer first")
+        if (rejectLayerContentEdit()) return
+        if (layerId in protectedLayerIds || editingLayerMaskId != null) return onPaintCapabilityRejected("Select an unlocked paint layer before filling")
+        val scale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(width, height).coerceAtLeast(1).toFloat())
+        val sampleWidth = (width * scale).toInt().coerceAtLeast(1)
+        val sampleHeight = (height * scale).toInt().coerceAtLeast(1)
+        val reference = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = false)
+        val pixels = IntArray(sampleWidth * sampleHeight)
+        try { reference.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight) } finally { reference.recycle() }
+        val result = app.inkloom.engine.v5.fill.ContourLinePaint.paint(pixels, sampleWidth, sampleHeight,
+            (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1))
+            ?: return onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
+                "请在闭合的轮廓线内点按" else "Tap inside an area closed by contour lines")
+        v5StrokeController.awaitIdle()
+        val edit = RasterGradientPaint.paintColors(surface, result, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers)
+        if (edit == null || edit.record.changedTileCount == 0) { edit?.record?.close(); return }
+        val bounds = edit.dirtyBounds
+        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.GRADIENT)
+        invalidate()
     }
 
     /** A gradient with a blending mode is painted into the raster layer; false leaves it to the element path. */

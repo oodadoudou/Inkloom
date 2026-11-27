@@ -83,6 +83,86 @@ internal object RasterGradientPaint {
         }
     }
 
+    /**
+     * CSP's Start from center for a linear gradient: the drag's start is the gradient's middle, so it
+     * runs from as far behind the start as the end is ahead. Other kinds already centre on the start.
+     */
+    fun startPoint(start: app.inkloom.document.ShapePoint, end: app.inkloom.document.ShapePoint, fromCenter: Boolean,
+                   kind: app.inkloom.document.GradientKind): app.inkloom.document.ShapePoint =
+        if (fromCenter && kind == app.inkloom.document.GradientKind.LINEAR) app.inkloom.document.ShapePoint(2f * start.x - end.x, 2f * start.y - end.y)
+        else start
+
+    /**
+     * Contour line paint's colours ([result], worked out on a [sampleWidth] by [sampleHeight] copy of
+     * the page) painted into [surface] with a blending mode, sampled smoothly up to the layer's pixels.
+     */
+    fun paintColors(
+        surface: PixelTileSurface,
+        result: app.inkloom.engine.v5.fill.ContourLinePaint.Result,
+        mode: BrushBlendMode,
+        selection: MaskTileSurfaceSnapshot?,
+        preserveAlpha: Boolean,
+    ): RasterSelectionEdit? {
+        if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
+        val width = surface.logicalWidth
+        val height = surface.logicalHeight
+        val scaleX = result.width / width.toFloat()
+        val scaleY = result.height / height.toFloat()
+        val bounds = PixelRect((result.left / scaleX).toInt().coerceIn(0, width), (result.top / scaleY).toInt().coerceIn(0, height),
+            ((result.right + 1) / scaleX).toInt().coerceIn(0, width), ((result.bottom + 1) / scaleY).toInt().coerceIn(0, height))
+            .let { area -> selection?.let { RasterSelectionContent.selectionBoundsInPixels(it, width, height)?.let(area::intersect) } ?: area }
+        if (bounds.isEmpty) return null
+        val size = surface.tileSize
+        val scratch = FloatArray(4)
+        val transaction = surface.beginWrite("contour line paint")
+        try {
+            for (row in bounds.top / size..(bounds.bottom - 1) / size) for (column in bounds.left / size..(bounds.right - 1) / size) {
+                val left = column * size
+                val top = row * size
+                val area = PixelRect(left, top, minOf(left + size, width), minOf(top + size, height)).intersect(bounds)
+                if (area.isEmpty) continue
+                val local = PixelRect(area.left - left, area.top - top, area.right - left, area.bottom - top)
+                transaction.editTile(PixelTileKey(column, row), local) { values, stride ->
+                    for (y in area.top until area.bottom) for (x in area.left until area.right) {
+                        val color = sampledColor(result, (x + .5f) * scaleX - .5f, (y + .5f) * scaleY - .5f)
+                        if (color == 0) continue
+                        val coverage = selection?.let { RasterSelectionContent.selectionAlphaAtPixel(it, x, y, width, height) } ?: 255
+                        val pigment = premultiplied(color, coverage)
+                        if (pigment == 0) continue
+                        val index = (y - top) * stride + x - left
+                        values[index] = StrokeBlend.composite(values[index], pigment, mode, preserveAlpha, scratch)
+                    }
+                }
+            }
+            return RasterSelectionEdit(transaction.commit(), bounds)
+        } catch (failure: Throwable) {
+            transaction.close()
+            throw failure
+        }
+    }
+
+    /** Bilinear inside the painted area; at its edge the nearest painted sample, so nothing bleeds past it. */
+    internal fun sampledColor(result: app.inkloom.engine.v5.fill.ContourLinePaint.Result, sx: Float, sy: Float): Int {
+        val w = result.width; val h = result.height
+        val nearest = result.colors[sy.roundToIntIn(h) * w + sx.roundToIntIn(w)]
+        if (nearest == 0) return 0
+        val x0 = sx.toInt().coerceIn(0, w - 1); val y0 = sy.toInt().coerceIn(0, h - 1)
+        val x1 = (x0 + 1).coerceAtMost(w - 1); val y1 = (y0 + 1).coerceAtMost(h - 1)
+        val c00 = result.colors[y0 * w + x0]; val c10 = result.colors[y0 * w + x1]
+        val c01 = result.colors[y1 * w + x0]; val c11 = result.colors[y1 * w + x1]
+        if (c00 == 0 || c10 == 0 || c01 == 0 || c11 == 0) return nearest
+        val fx = (sx - x0).coerceIn(0f, 1f); val fy = (sy - y0).coerceIn(0f, 1f)
+        fun channel(shift: Int): Int {
+            fun v(c: Int) = (c shr shift) and 0xff
+            val top = v(c00) + (v(c10) - v(c00)) * fx
+            val bottom = v(c01) + (v(c11) - v(c01)) * fx
+            return (top + (bottom - top) * fy + .5f).toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+
+    private fun Float.roundToIntIn(size: Int) = (this + .5f).toInt().coerceIn(0, size - 1)
+
     /** Straight ARGB scaled by [coverage] (0..255), premultiplied. */
     internal fun premultiplied(color: Int, coverage: Int): Int {
         val alpha = (color ushr 24) * coverage / 255

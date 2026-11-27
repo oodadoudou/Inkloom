@@ -44,6 +44,12 @@ data class AppSettings(
     val gradientReverse: Boolean = false,
     val gradientDither: Boolean = true,
     val gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
+    /** CSP's Create gradient layer: the gradient tool makes a new gradient layer, editable afterwards. */
+    val gradientCreatesLayer: Boolean = false,
+    /** CSP's Start from center: a linear gradient's middle is where the drag starts. */
+    val gradientStartFromCenter: Boolean = false,
+    /** The Contour line paint sub tool in place of the gradient shapes. */
+    val gradientContourPaint: Boolean = false,
     val gradientEllipseRatio: Float = .6f,
     val gradientAngleSnapEnabled: Boolean = false,
     val gradientAngleSnapDegrees: Float = 45f,
@@ -353,6 +359,9 @@ class AppSettingsStore(context: Context) {
             gradientReverse = preferences.getBoolean("gradientReverse", false),
             gradientDither = preferences.getBoolean("gradientDither", true),
             gradientBlendMode = enumValue(preferences.getString("gradientBlendMode", null), app.inkloom.brushpresetv5.BrushBlendMode.NORMAL),
+            gradientCreatesLayer = preferences.getBoolean("gradientCreatesLayer", false),
+            gradientStartFromCenter = preferences.getBoolean("gradientStartFromCenter", false),
+            gradientContourPaint = preferences.getBoolean("gradientContourPaint", false),
             gradientEllipseRatio = preferences.getFloat("gradientEllipseRatio", .6f).takeIf(Float::isFinite)?.coerceIn(.1f, 1f) ?: .6f,
             gradientAngleSnapEnabled = preferences.getBoolean("gradientAngleSnapEnabled", false),
             gradientAngleSnapDegrees = preferences.getFloat("gradientAngleSnapDegrees", 45f).takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f,
@@ -572,6 +581,9 @@ class AppSettingsStore(context: Context) {
             .putBoolean("gradientReverse", persisted.gradientReverse)
             .putBoolean("gradientDither", persisted.gradientDither)
             .putString("gradientBlendMode", persisted.gradientBlendMode.name)
+            .putBoolean("gradientCreatesLayer", persisted.gradientCreatesLayer)
+            .putBoolean("gradientStartFromCenter", persisted.gradientStartFromCenter)
+            .putBoolean("gradientContourPaint", persisted.gradientContourPaint)
             .putFloat("gradientEllipseRatio", persisted.gradientEllipseRatio.takeIf(Float::isFinite)?.coerceIn(.1f, 1f) ?: .6f)
             .putBoolean("gradientAngleSnapEnabled", persisted.gradientAngleSnapEnabled)
             .putFloat("gradientAngleSnapDegrees", persisted.gradientAngleSnapDegrees.takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f)

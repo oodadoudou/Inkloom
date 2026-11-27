@@ -3176,6 +3176,9 @@ private fun EditorScreen(
                         view.onLayerMaskEditingChanged = { editingMaskId = it }
                         maskEditor.attach(view)
                         view.onLayerMaskStrokeCommitted = maskEditor::publishStroke
+                        view.onGradientLayerRequested = { generator -> createGradientLayer(appearanceScope, view, { currentAppearancePage }, maskAssets,
+                            generator, settings.language, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) },
+                            { modes.canvasSizeBusy = it }, ::selectLayerTarget) }
                     },
                     page = paintingPage,
                     documentId = document.id,

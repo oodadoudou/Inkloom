@@ -91,7 +91,11 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
             ToolSubtool(sub.name, fillSubtoolIcon(sub), fillSubtoolLabel(sub, language), settings.fillSubTool == sub) { change { copy(fillSubTool = sub) } }
         }
         EditorTool.GRADIENT -> GradientKind.entries.map { kind ->
-            ToolSubtool(kind.name, gradientKindIcon(kind), gradientKindLabel(kind, language), settings.gradientKind == kind) { change { copy(gradientKind = kind) } }
+            ToolSubtool(kind.name, gradientKindIcon(kind), gradientKindLabel(kind, language), settings.gradientKind == kind && !settings.gradientContourPaint) {
+                change { copy(gradientKind = kind, gradientContourPaint = false) }
+            }
+        } + ToolSubtool("CONTOUR_LINE_PAINT", InkloomIcons.ContourLines, language.text("Contour line paint", "等高线填充"), settings.gradientContourPaint) {
+            change { copy(gradientContourPaint = true) }
         }
         EditorTool.CORRECT_LINE -> CorrectLineMode.entries.map { mode ->
             ToolSubtool(mode.name, correctLineIcon(mode), correctLineModeLabel(mode, language), settings.correctLineMode == mode) { change { copy(correctLineMode = mode) } }

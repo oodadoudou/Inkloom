@@ -556,6 +556,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillNarrowAreas = settings.fillNarrowAreas
                 view.fillBlendMode = settings.fillBlendMode
                 view.gradientBlendMode = settings.gradientBlendMode
+                view.gradientCreatesLayer = settings.gradientCreatesLayer
+                view.gradientStartFromCenter = settings.gradientStartFromCenter
+                view.gradientContourPaint = settings.gradientContourPaint
                 view.symmetryMode = symmetryMode
                 view.symmetryGuide = symmetryGuide
                 view.onSymmetryGuideChanged = onSymmetryGuideChange
@@ -703,6 +706,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillNarrowAreas = settings.fillNarrowAreas
                 view.fillBlendMode = settings.fillBlendMode
                 view.gradientBlendMode = settings.gradientBlendMode
+                view.gradientCreatesLayer = settings.gradientCreatesLayer
+                view.gradientStartFromCenter = settings.gradientStartFromCenter
+                view.gradientContourPaint = settings.gradientContourPaint
                 view.symmetryMode = symmetryMode
                 view.symmetryGuide = symmetryGuide
                 view.onSymmetryGuideChanged = onSymmetryGuideChange
@@ -932,6 +938,9 @@ internal fun InkCanvasView.applyBrushConfiguration(
     fillNarrowAreas = settings.fillNarrowAreas
     fillBlendMode = settings.fillBlendMode
     gradientBlendMode = settings.gradientBlendMode
+    gradientCreatesLayer = settings.gradientCreatesLayer
+    gradientStartFromCenter = settings.gradientStartFromCenter
+    gradientContourPaint = settings.gradientContourPaint
     correctLineMode = settings.correctLineMode
     correctLineAmount = settings.correctLineAmount
     baseWidth = brushSize
