@@ -36,7 +36,11 @@ data class ClipLayerRow(
     val draft: Boolean,
     val reference: Boolean,
     val text: Boolean,
+    /** UTF-8 text of a text layer, lines split by CRLF. */
+    val textString: ByteArray?,
     val textAttributes: ByteArray?,
+    /** More than one text frame on the layer (balloons): `TextLayerStringArray` is set. */
+    val textGroups: Boolean,
     val gradientFill: Boolean,
     val filterInfo: ByteArray?,
     val threeD: Boolean,
@@ -78,7 +82,7 @@ data class ClipProject(
             "DrawColorEnable", "DrawColorMainRed", "DrawColorMainGreen", "DrawColorMainBlue",
             "DrawColorSubRed", "DrawColorSubGreen", "DrawColorSubBlue", "LayerUsePaletteColor",
             "LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue", "LayerColorTypeIndex", "DraftLayer", "OutputAttribute", "ReferLayer",
-            "TextLayerString", "TextLayerAttributes", "GradationFillInfo", "FilterLayerInfo", "FirstLayerObject",
+            "TextLayerString", "TextLayerAttributes", "TextLayerStringArray", "GradationFillInfo", "FilterLayerInfo", "FirstLayerObject",
             "ResizableImageInfo", "LayerEffectInfo", "AnimationFolder", "ComicFrameLineMipmap",
         )
 
@@ -160,7 +164,9 @@ data class ClipProject(
             draft = row.long("DraftLayer") != 0L || (row.long("OutputAttribute") and 1L) != 0L,
             reference = row.long("ReferLayer") != 0L,
             text = row.has("TextLayerString"),
+            textString = row.blob("TextLayerString") ?: row.string("TextLayerString")?.toByteArray(Charsets.UTF_8),
             textAttributes = row.blob("TextLayerAttributes"),
+            textGroups = row.has("TextLayerStringArray"),
             gradientFill = row.has("GradationFillInfo"),
             filterInfo = row.blob("FilterLayerInfo"),
             threeD = row.has("FirstLayerObject"),

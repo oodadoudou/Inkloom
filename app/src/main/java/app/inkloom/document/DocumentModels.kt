@@ -550,7 +550,8 @@ sealed interface PageElement {
         /** CSP's horizontal and vertical ratio: glyph width and height scale, 1 is 100 %. */ val horizontalRatio: Float = 1f,
         val verticalRatio: Float = 1f,
         /** CSP's background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
-        /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2) : PageElement
+        /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2,
+        /** The font another app set this text in (a Clip Studio text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(
@@ -615,6 +616,10 @@ data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = f
 /** Ruby text over the characters [start] until [end] of a text object. */
 @Serializable
 data class RubySpan(val start: Int, val end: Int, val text: String)
+
+/** A font by its family and PostScript name, as Clip Studio stores it. */
+@Serializable
+data class SourceFont(val family: String, val postScript: String = "")
 
 @Serializable
 enum class ShapeKind { RECTANGLE, ELLIPSE, TRIANGLE, DIAMOND, LINE, ARROW, FREEFORM }

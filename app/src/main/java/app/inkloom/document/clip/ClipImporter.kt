@@ -11,6 +11,7 @@ import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerRole
 import app.inkloom.document.MaskTileSurfaceRef
 import app.inkloom.document.PageBackground
+import app.inkloom.document.PageElement
 import app.inkloom.document.RasterTileSurfaceRef
 import app.inkloom.document.defaultInkLayers
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
@@ -32,7 +33,10 @@ data class ClipImportResult(val page: InkPage, val notes: List<String>)
  * and reference flags, colour tags, layer colour, grey/monochrome expression colour, and all nine
  * correction layer kinds with their values ([ClipCorrection]).
  *
- * Rasterised from CSP's stored full-size render (no live re-editing in Inkloom): text, vector,
+ * Text layers become editable Inkloom text when every setting maps ([ClipText]); the rest keep
+ * CSP's rendered text image.
+ *
+ * Rasterised from CSP's stored full-size render (no live re-editing in Inkloom): other text, vector,
  * gradient and fill, 3D, image material and any other kind that carries pixels. Vector layers
  * usually store no pixels, so they arrive empty. A correction layer of an unknown kind or with
  * damaged settings becomes an empty raster layer (no effect, flags kept). Skipped with a note: layer property effects, story-info and camera layers, animation
@@ -46,6 +50,7 @@ class ClipImporter(
 ) {
     private val notes = mutableListOf<String>()
     private val layers = mutableListOf<InkLayer>()
+    private val elements = mutableListOf<PageElement>()
     private var paper: ClipLayerRow? = null
 
     fun read(): ClipImportResult {
@@ -61,6 +66,7 @@ class ClipImporter(
             width = canvas.width.toFloat(), height = canvas.height.toFloat(), dpi = canvas.dpi,
             background = PageBackground.Paper(colorArgb = paperRow?.let(::paperColor) ?: 0xFFFFFFFFL),
             layers = listOfNotNull(background) + layers,
+            elements = elements.toList(),
         )
         return ClipImportResult(page, notes.toList())
     }
@@ -121,6 +127,7 @@ class ClipImporter(
     }
 
     private fun pixelLayer(row: ClipLayerRow, parentId: String?) {
+        if (row.text && editableText(row, parentId)) return
         val full = project.fullOffscreen(row.renderMipmap)
         // Classified in csp-format's order (§3.5); only plain raster layers are not rasterised copies.
         val described = when {
@@ -182,6 +189,22 @@ class ClipImporter(
         val surface = pixels.mask(requireNotNull(offscreen),
             row.offsetX + row.maskOffsetX + row.maskOffscreenOffsetX, row.offsetY + row.maskOffsetY + row.maskOffscreenOffsetY) ?: return null
         return LayerMask(surface = saveMask(surface.snapshot()), enabled = (row.visibility and MASK_ENABLED) != 0L)
+    }
+
+    /**
+     * A text layer as an editable Inkloom text on its own layer, when every setting maps
+     * ([ClipText]); otherwise false, and the layer keeps CSP's rendered image.
+     */
+    private fun editableText(row: ClipLayerRow, parentId: String?): Boolean {
+        val layerId = UUID.randomUUID().toString()
+        val canvas = project.canvas
+        val read = ClipText.read(row.textString, row.textAttributes, row.textGroups, row.offsetX, row.offsetY,
+            canvas.width, canvas.height, canvas.dpi, layerId)
+        if (read is ClipText.Read.Kept) { note("${row.name}: text kept as an image (${read.reason})"); return false }
+        if (row.effects) note("${row.name}: layer property effects not imported")
+        elements += (read as ClipText.Read.Text).text
+        layers += common(row, InkLayer(id = layerId, name = row.name.ifBlank { "Text" }, parentId = parentId), blend(row))
+        return true
     }
 
     /** CSP's rendered text image: Offscreen from text attribute 50, placed at the bbox (attribute 42) plus the layer offset. */
