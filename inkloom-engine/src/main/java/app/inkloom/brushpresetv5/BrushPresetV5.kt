@@ -50,6 +50,8 @@ data class BrushPresetV5(
     val dual: DualBrushSettings? = null,
     /** CSP watercolor edge; null draws no edge. */
     val watercolorEdge: WatercolorEdgeSettings? = null,
+    /** CSP's Erase category for erasers; null erases the editing layer only. */
+    val erase: EraseSettings? = null,
     /** Reserved for family-specific knobs that are not part of the common contract. */
     val engineOptions: EngineOptions = EngineOptions(),
 )

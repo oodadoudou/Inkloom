@@ -114,6 +114,12 @@ object SystemBrushCatalog {
 
         systemBrush(id = "system-hard-eraser", name = "Hard Eraser", group = "Erasers", size = 24f, hardness = 1f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "hard")),
         systemBrush(id = "system-soft-eraser", name = "Soft Eraser", group = "Erasers", size = 68f, hardness = .12f, blur = .28f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "soft")),
+        // CSP's other default erasers: a toothy edge, a light pass that lifts paint a little at a
+        // time, the vector eraser, and one that erases every layer under it.
+        systemBrush(id = "system-rough-eraser", name = "Rough Eraser", group = "Erasers", size = 40f, hardness = .7f, spacing = .1f, sizePressureMinimum = .6f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "rough")),
+        systemBrush(id = "system-kneaded-eraser", name = "Kneaded Eraser", group = "Erasers", size = 60f, opacity = .3f, hardness = .2f, blur = .3f, sizePressureEnabled = false, opacityPressureEnabled = true, opacityPressureMinimum = .2f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "kneaded")),
+        systemBrush(id = "system-vector-eraser", name = "Vector Eraser", group = "Erasers", size = 24f, hardness = 1f, sizePressureEnabled = false, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "vector")),
+        systemBrush(id = "system-multi-layer-eraser", name = "Multiple Layers Eraser", group = "Erasers", size = 24f, hardness = 1f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "all-layers")),
         systemBrush(id = "system-blend-smear", toolBinding = BrushToolBinding(BrushToolRole.SMUDGE), name = "Finger Smear", group = "Blend", size = 56f, colorMix = .82f, paintMix = 0f, tags = listOf("blend", "smear")),
         systemBrush(id = "system-blend-copy-stamp", toolBinding = BrushToolBinding(BrushToolRole.CLONE), name = "Copy Stamp", group = "Blend", size = 48f, hardness = .6f, tags = listOf("blend", "clone")),
         systemBrush(id = "system-textured-blender", toolBinding = BrushToolBinding(BrushToolRole.SMUDGE), name = "Textured Blender", group = "Blend", size = 48f, hardness = .55f, colorMix = .6f, tags = listOf("blend", "texture")),
@@ -203,6 +209,9 @@ object SystemBrushCatalog {
             preset.copy(dynamics = preset.dynamics.copy(pressure = preset.dynamics.pressure.copy(
                 widthCurve = curve(0f to 0f, .2f to .32f, .6f to .82f, 1f to 1f))))
         },
+        "system-rough-eraser" to { preset -> chalkStick(preset, tooth = .8f) },
+        "system-vector-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION)) },
+        "system-multi-layer-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(allLayers = true)) },
         "system-cream-pencil" to { preset ->
             preset.copy(tipTexture = TipTextureSettings(procedural = true, proceduralKind = ProceduralTipKind.GRAPHITE, toothStrength = .45f))
         },

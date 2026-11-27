@@ -6765,6 +6765,8 @@ class InkCanvasView(context: Context) : View(context) {
         val vector: VectorGesture? = null,
         val smoothingBySpeed: Boolean = false,
         val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
+        /** Erase on all layers: the same stroke on every other editable layer. */
+        val otherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null,
     )
 
     /** What a held shape needs to be edited after its stroke lands. */
@@ -7069,6 +7071,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val vectorExpected = mutableMapOf<String, app.inkloom.document.VectorLayerContent>()
     private var vectorPageCrop = app.inkloom.document.PageCrop()
     private var activeVectorGesture: VectorGesture? = null
+    private var activeOtherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null
     var vectorEraseMode = app.inkloom.document.VectorEraseMode.TOUCHED_AREA
     var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
     /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
@@ -7112,6 +7115,14 @@ class InkCanvasView(context: Context) : View(context) {
                 vectorMagnet.wholeLine))
     }
 
+    /** The eraser brush's own vector erase mode, as CSP's Vector eraser sub tool, or the app-wide one. */
+    private fun brushVectorEraseMode(): app.inkloom.document.VectorEraseMode = when (compiledBrushProgramV5?.preset?.erase?.vector) {
+        app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA -> app.inkloom.document.VectorEraseMode.TOUCHED_AREA
+        app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION -> app.inkloom.document.VectorEraseMode.UP_TO_INTERSECTION
+        app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE -> app.inkloom.document.VectorEraseMode.WHOLE_LINE
+        null -> vectorEraseMode
+    }
+
     /** [dp] on screen in a surface's pixels at the current zoom. */
     private fun screenSlop(dp: Float, surface: PixelTileSurface) = dp * resources.displayMetrics.density /
         viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
@@ -7142,7 +7153,7 @@ class InkCanvasView(context: Context) : View(context) {
             before.copy(strokes = before.strokes + snapped)
         } else gesture.transforms.fold(before) { content, transform ->
             app.inkloom.document.VectorGeometry.erase(content, samples.flatMap { sample -> transform.apply(sample).point.let { listOf(it.x, it.y) } },
-                gesture.eraserRadius, vectorEraseMode, frame)
+                gesture.eraserRadius, brushVectorEraseMode(), frame)
         }
         val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<app.inkloom.document.VectorStroke, Boolean>()).apply { addAll(after.strokes) }
         before.strokes.filterNot(kept::contains).forEach { changed ->
@@ -7351,8 +7362,9 @@ class InkCanvasView(context: Context) : View(context) {
         requestedDiameter: Float? = null,
         maskCoverageSurface: PixelTileSurface? = null,
     ): V5PaintConfiguration? {
-        val configuration = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface) ?: return null
-        val program = compiledBrushProgramV5?.takeIf { configuration.runtimeId.startsWith("preset-v5:") } ?: return configuration
+        val unshaped = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface) ?: return null
+        val program = compiledBrushProgramV5?.takeIf { unshaped.runtimeId.startsWith("preset-v5:") } ?: return unshaped
+        val configuration = if (maskCoverageSurface == null) withOtherLayers(unshaped, program, requestedTool, requestedDiameter) else unshaped
         val surface = maskCoverageSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return configuration
         // Taper, speed and direction dynamics and post correction wrap the brush's own PaintOp.
         return configuration.copy(
@@ -7364,14 +7376,32 @@ class InkCanvasView(context: Context) : View(context) {
         )
     }
 
+    /** An eraser with Erase on all layers also erases every other visible, unlocked raster layer. */
+    private fun withOtherLayers(configuration: V5PaintConfiguration, program: CompiledBrushProgramV5,
+                                requestedTool: EditorTool?, requestedDiameter: Float?): V5PaintConfiguration {
+        if (program.output != BrushOutputV5.ERASE || program.preset.erase?.allLayers != true) return configuration
+        val others = layerOrder.ifEmpty { rasterLayerTileSurfaces.keys.toList() }.distinct().filter { id ->
+            id != activeLayerId && layerContentRejection(id) == null && id !in alphaLockedLayers
+        }.mapNotNull { id ->
+            val target = rasterTileSurfaceFor(id)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }
+            target?.let { v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, null, it) }
+                ?.let { app.inkloom.engine.v5.raster.LayerFanOutPaintOp.Layer(id, target, it.paintOp) }
+        }
+        if (others.isEmpty()) return configuration
+        val fanOut = app.inkloom.engine.v5.raster.LayerFanOutPaintOp(configuration.paintOp, others)
+        return configuration.copy(paintOp = fanOut, otherLayers = fanOut)
+    }
+
     private fun v5UnshapedPaintConfiguration(
         requestedTool: EditorTool?,
         requestedDiameter: Float?,
         maskCoverageSurface: PixelTileSurface?,
+        /** Another layer's surface to paint instead of the editing layer's (Erase on all layers). */
+        targetSurface: PixelTileSurface? = null,
     ): V5PaintConfiguration? {
         val active = requestedTool ?: return null
         if (active !in PAINT_TOOLS) return null
-        val surface = maskCoverageSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return null
+        val surface = maskCoverageSurface ?: targetSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return null
         val maskCoverage = maskCoverageSurface != null
         val inkColor = if (maskCoverage) Color.WHITE else this.inkColor
         if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
@@ -7388,7 +7418,7 @@ class InkCanvasView(context: Context) : View(context) {
             .coerceAtLeast(.1f)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
         val sampleTransforms = v5SampleTransforms(surface)
-        if (!maskCoverage && vectorContent() != null) return vectorPaintConfiguration(surface,
+        if (!maskCoverage && targetSurface == null && vectorContent() != null) return vectorPaintConfiguration(surface,
             if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms)
         // A pixel-art page: whole pixels, no anti-aliasing, the size counted in pixels.
         if (pixelArt && !maskCoverage && active in PIXEL_PENCIL_TOOLS) {
@@ -7538,6 +7568,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         activeV5Execution = configuration.executionIdentity?.let { it to configuration.paintOp.javaClass.name }
         activeVectorGesture = configuration.vector
+        activeOtherLayers = configuration.otherLayers
         if (activeTool == EditorTool.ERASER) {
             EraserLifecycleTrace.record(
                 EraserLifecycleTrace.Event(
@@ -7687,7 +7718,10 @@ class InkCanvasView(context: Context) : View(context) {
         activeV5Execution = null
         val finishingVector = activeVectorGesture?.takeIf { it.layerId == layerId }
         activeVectorGesture = null
+        val finishingOtherLayers = activeOtherLayers
+        activeOtherLayers = null
         val accepted = v5StrokeController.finish(sample) { published ->
+            val others = finishingOtherLayers?.takeOthers().orEmpty()
             v5MainHandler.post {
                 acceptV5PublishedGesture(
                     layerId,
@@ -7698,6 +7732,7 @@ class InkCanvasView(context: Context) : View(context) {
                     finishingExecution,
                     finishingVector,
                     shapeSeed,
+                    others,
                 )
             }
         }
@@ -7729,8 +7764,13 @@ class InkCanvasView(context: Context) : View(context) {
         execution: Pair<BrushExecutionIdentity, String>?,
         vector: VectorGesture? = null,
         shapeSeed: ShapeSeed? = null,
+        others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>> = emptyList(),
     ) {
         try {
+            if (others.isNotEmpty()) {
+                acceptAllLayerErase(layerId, surface, published, strokeId, others)
+                return
+            }
             v5DryPublishedGeneration = published.snapshot.revision
             if (BuildConfig.PAINTING_DIAGNOSTICS && execution != null) {
                 // Fingerprint generation is diagnostic evidence, not document work. Hashing must
@@ -7794,6 +7834,53 @@ class InkCanvasView(context: Context) : View(context) {
         } finally {
             pendingPaintPublicationsForMerge = (pendingPaintPublicationsForMerge - 1).coerceAtLeast(0)
         }
+    }
+
+    private class RasterLayerEdit(val layerId: String, val surface: PixelTileSurface,
+                                  val record: app.inkloom.engine.v5.surface.PixelTileTransactionRecord, val bounds: PixelRect,
+                                  val snapshot: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot)
+
+    /** Erase on all layers lands as one undo step for every layer the stroke changed. */
+    private fun acceptAllLayerErase(layerId: String, surface: PixelTileSurface, published: app.inkloom.engine.v5.raster.PublishedPaintDelta,
+                                    strokeId: String, others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>>) {
+        val edits = ArrayList<RasterLayerEdit>(others.size + 1)
+        try {
+            v5DryPublishedGeneration = published.snapshot.revision
+            (listOf(layerId to published) + others).forEach { (id, delta) ->
+                val target = if (id == layerId) surface else rasterTileSurfaceFor(id)
+                val bounds = delta.dirtyBounds?.takeIf { delta.record.changedTileCount > 0 }
+                if (target == null || bounds == null) delta.record.close()
+                else edits += RasterLayerEdit(id, target, delta.record, bounds, delta.snapshot)
+            }
+        } catch (failure: Throwable) {
+            edits.forEach { it.record.close() }
+            others.forEach { it.second.record.close() }
+            throw failure
+        }
+        if (edits.any { it.layerId == layerId }) v5PresentationBarrier.awaitVisible(published.snapshot.revision, published.record.transactionId)
+        else if (deferredEraserReleaseStrokeId == strokeId) {
+            deferredEraserReleaseStrokeId = null
+            flushDeferredStylusButtonReleases(strokeId)
+        }
+        if (edits.isEmpty()) {
+            onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: EMPTY_RENDER_RESULT")
+            return
+        }
+        fun show(edit: RasterLayerEdit, snapshot: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot) {
+            commitRasterLayerPatch(snapshot, Rect(edit.bounds.left, edit.bounds.top, edit.bounds.right, edit.bounds.bottom), edit.layerId)
+            invalidateV5Damage(edit.surface, edit.bounds)
+        }
+        edits.forEach { show(it, it.snapshot) }
+        fun replay(direction: PixelTileSurface.HistoryDirection) = edits.forEach { edit ->
+            edit.surface.apply(edit.record, direction)
+            show(edit, edit.surface.snapshot())
+        }
+        recordExternalEdit(
+            undo = { replay(PixelTileSurface.HistoryDirection.UNDO) },
+            redo = { replay(PixelTileSurface.HistoryDirection.REDO) },
+            dispose = { edits.forEach { it.record.close() } },
+            step = HistoryStep.ERASE,
+        )
     }
 
     private fun v5DocumentSample(
