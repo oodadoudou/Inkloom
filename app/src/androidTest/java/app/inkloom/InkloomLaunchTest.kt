@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -959,13 +960,15 @@ class InkloomLaunchTest {
         createNotebookAndOpenEditor()
         composeRule.onNodeWithContentDescription("Selection").performClick()
         composeRule.onNodeWithContentDescription("Selection studio").assertIsDisplayed()
+        composeRule.openToolPopup()
         listOf("Magic wand selection", "Lasso selection", "Rectangle selection", "Ellipse selection", "Selection pen", "Smart border selection").forEach {
-            composeRule.onNodeWithContentDescription(it).assertIsDisplayed()
+            composeRule.onNodeWithContentDescription(it).assertExists()
         }
-        composeRule.onNodeWithContentDescription("Selection pen").performClick()
+        composeRule.closeToolPopup()
+        composeRule.pickSubtool("Selection pen")
         composeRule.waitForIdle()
         assertEquals(app.inkloom.settings.SelectionShape.BRUSH, findInkCanvasView()!!.selectionShape)
-        // The pen's size sits in the bar, not in a settings dialog.
+        // The pen's size sits in the context bar, not in a settings dialog.
         composeRule.onNodeWithText("42 px").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Exit selection tool").performClick()
         composeRule.waitUntil(5_000) { findInkCanvasView()?.tool == app.inkloom.model.EditorTool.PEN }
@@ -993,7 +996,7 @@ class InkloomLaunchTest {
         createNotebookAndOpenEditor()
         assertTrue(composeRule.onAllNodesWithContentDescription("Selection studio").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription("Selection").performClick()
-        composeRule.onNodeWithContentDescription("Lasso selection").performClick()
+        composeRule.pickSubtool("Lasso selection")
         composeRule.waitForIdle()
 
         val view = requireNotNull(findInkCanvasView())
@@ -1064,12 +1067,12 @@ class InkloomLaunchTest {
         composeRule.onAllNodes(hasContentDescription("Layer actions")).onFirst().performClick()
         composeRule.onNodeWithText("Duplicate").performClick()
 
-        composeRule.onNodeWithText("Layer 1 copy").assertIsDisplayed()
+        composeRule.onNodeWithText("Layer 2 copy").assertIsDisplayed()
         composeRule.onAllNodes(hasContentDescription("Layer actions")).onFirst().performClick()
         composeRule.onNodeWithText("Merge down").performScrollTo().performClick()
 
-        composeRule.waitUntil(15_000) { composeRule.onAllNodes(hasText("Layer 1 copy")).fetchSemanticsNodes().isEmpty() }
-        composeRule.onNodeWithText("Layer 1").assertIsDisplayed()
+        composeRule.waitUntil(15_000) { composeRule.onAllNodes(hasText("Layer 2 copy")).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText("Layer 2").assertIsDisplayed()
     }
 
     @Test fun procreateTopBarOpensColorsAndThePageLayerStack() {
@@ -1182,11 +1185,13 @@ class InkloomLaunchTest {
         // Close the panel so the gradient control has an unobstructed touch target.
         composeRule.onNodeWithContentDescription("Toggle pages").performClick()
 
-        composeRule.onNodeWithContentDescription("Gradient controls").performClick()
+        composeRule.openToolPopup()
 
-        composeRule.onAllNodesWithText("Diamond").onLast().performClick()
+        composeRule.onNodeWithTag(app.inkloom.ui.ToolSubtoolTagPrefix + "DIAMOND").performClick()
+        composeRule.onNodeWithContentDescription("Edge process").performScrollTo().performClick()
         composeRule.onAllNodesWithText("Repeat").onLast().performClick()
-        composeRule.onAllNodesWithText("Add color stop").onLast().performScrollTo().performClick()
+        composeRule.onNodeWithTag(app.inkloom.ui.ToolSettingsMoreTag).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Add color stop").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         val settings = AppSettingsStore(composeRule.activity).load()
@@ -1267,18 +1272,18 @@ class InkloomLaunchTest {
         createNotebookAndOpenEditor()
         composeRule.onNodeWithContentDescription("Layers").performClick()
         composeRule.onNodeWithContentDescription("Add layer group").performClick()
-        composeRule.onNodeWithContentDescription("Select layer Notes").performClick()
+        composeRule.onNodeWithContentDescription("Select layer Layer 1").performClick()
         composeRule.onNodeWithContentDescription("Add layer").performClick()
 
         composeRule.onNodeWithText("Folder 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Layer 1").assertIsDisplayed()
-        composeRule.onNode(hasContentDescription("Layer actions") and hasAnyAncestor(hasContentDescription("Layer actions Layer 1")), useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Layer 2").assertIsDisplayed()
+        composeRule.onNode(hasContentDescription("Layer actions") and hasAnyAncestor(hasContentDescription("Layer actions Layer 2")), useUnmergedTree = true).performClick()
         composeRule.onNodeWithText("Move into Folder 1").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Toggle folder Folder 1").performClick()
         composeRule.waitForIdle()
 
-        assertTrue(composeRule.onAllNodes(hasText("Layer 1")).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodes(hasText("Layer 2")).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithText("Folder 1").assertIsDisplayed()
     }
 
@@ -1287,13 +1292,13 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Layers").performClick()
         composeRule.onNodeWithContentDescription("Add layer").performClick()
 
-        composeRule.onNodeWithText("Layer 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Layer 2").assertIsDisplayed()
         val view = requireNotNull(findInkCanvasView())
         composeRule.runOnIdle {
             val store = FileDocumentStore(composeRule.activity.filesDir)
             val layer = store.list().flatMap { it.pages }.flatMap { it.layers }.single { it.id == view.activeLayerId }
             assertEquals(app.inkloom.document.LayerRole.CUSTOM, layer.role)
-            assertEquals("Layer 1", layer.name)
+            assertEquals("Layer 2", layer.name)
         }
     }
 
@@ -1304,8 +1309,8 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Add layer").performClick()
         composeRule.onNodeWithContentDescription("Layer opacity").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Add layer").performClick()
-        val source = composeRule.onNodeWithContentDescription("Reorder layer Layer 2")
-        val target = composeRule.onNodeWithContentDescription("Reorder layer Layer 1")
+        val source = composeRule.onNodeWithContentDescription("Reorder layer Layer 3")
+        val target = composeRule.onNodeWithContentDescription("Reorder layer Layer 2")
         val delta = target.fetchSemanticsNode().boundsInRoot.center.y - source.fetchSemanticsNode().boundsInRoot.center.y
         source.performTouchInput {
             down(center)
@@ -1316,14 +1321,14 @@ class InkloomLaunchTest {
             up()
         }
         composeRule.waitForIdle()
-        assertTrue(composeRule.onNodeWithText("Layer 2").fetchSemanticsNode().boundsInRoot.top >
-            composeRule.onNodeWithText("Layer 1").fetchSemanticsNode().boundsInRoot.top)
-        composeRule.onNodeWithContentDescription("Select layer Layer 2").performTouchInput {
+        assertTrue(composeRule.onNodeWithText("Layer 3").fetchSemanticsNode().boundsInRoot.top >
+            composeRule.onNodeWithText("Layer 2").fetchSemanticsNode().boundsInRoot.top)
+        composeRule.onNodeWithContentDescription("Select layer Layer 3").performTouchInput {
             swipe(Offset(width * .7f, height * .5f), Offset(width * .2f, height * .5f), 250)
         }
         composeRule.onNodeWithText("Duplicate").assertIsDisplayed()
         composeRule.onNodeWithText("Duplicate").performClick()
-        composeRule.onNodeWithText("Layer 2 copy").assertIsDisplayed()
+        composeRule.onNodeWithText("Layer 3 copy").assertIsDisplayed()
     }
 
     @Test fun layerBlendDropdownClosesAfterChoiceAndRightSwipeAddsSecondarySelection() {
@@ -1340,14 +1345,14 @@ class InkloomLaunchTest {
         }
         composeRule.onNodeWithContentDescription("Add layer").performClick()
         val active = FileDocumentStore(composeRule.activity.filesDir).list().flatMap { it.pages }
-            .single { page -> page.layers.any { it.id == blendLayerId } }.layers.single { it.name == "Layer 2" }.id
+            .single { page -> page.layers.any { it.id == blendLayerId } }.layers.single { it.name == "Layer 3" }.id
         composeRule.waitUntil(5_000) { requireNotNull(findInkCanvasView()).activeLayerId == active }
-        composeRule.onNodeWithContentDescription("Select layer Layer 1").performTouchInput {
+        composeRule.onNodeWithContentDescription("Select layer Layer 2").performTouchInput {
             swipe(Offset(width * .35f, height * .5f), Offset(width * .75f, height * .5f), 250)
         }
         composeRule.onNodeWithContentDescription("Exit layer selection").assertIsDisplayed()
         assertEquals("Secondary selection must not change the drawing target", active, requireNotNull(findInkCanvasView()).activeLayerId)
-        composeRule.onNodeWithContentDescription("Select layer Layer 1").performTouchInput {
+        composeRule.onNodeWithContentDescription("Select layer Layer 2").performTouchInput {
             swipe(Offset(width * .35f, height * .5f), Offset(width * .75f, height * .5f), 250)
         }
         assertTrue(composeRule.onAllNodesWithContentDescription("Exit layer selection").fetchSemanticsNodes().isEmpty())
@@ -1357,9 +1362,9 @@ class InkloomLaunchTest {
         createNotebookAndOpenEditor()
         composeRule.onNodeWithContentDescription("Layers").performClick()
         composeRule.onNodeWithContentDescription("Add layer group").performClick()
-        composeRule.onNodeWithContentDescription("Select layer Notes").performClick()
+        composeRule.onNodeWithContentDescription("Select layer Layer 1").performClick()
         composeRule.onNodeWithContentDescription("Add layer").performClick()
-        val source = composeRule.onNodeWithContentDescription("Reorder layer Layer 1")
+        val source = composeRule.onNodeWithContentDescription("Reorder layer Layer 2")
         val target = composeRule.onNodeWithContentDescription("Reorder layer Folder 1")
         val distance = target.fetchSemanticsNode().boundsInRoot.center.y - source.fetchSemanticsNode().boundsInRoot.center.y
         source.performTouchInput {
@@ -1368,7 +1373,7 @@ class InkloomLaunchTest {
         val activeLayer = requireNotNull(findInkCanvasView()).activeLayerId
         composeRule.runOnIdle {
             val layers = FileDocumentStore(composeRule.activity.filesDir).list().flatMap { it.pages }.single { page -> page.layers.any { it.id == activeLayer } }.layers
-            assertEquals(layers.single { it.name == "Folder 1" }.id, layers.single { it.name == "Layer 1" }.parentId)
+            assertEquals(layers.single { it.name == "Folder 1" }.id, layers.single { it.name == "Layer 2" }.parentId)
         }
     }
 

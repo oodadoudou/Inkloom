@@ -69,7 +69,7 @@ class LayerTargetWindowTest {
         stroke(a, b)
         compose.waitUntil(10_000) { model.currentPage()?.layers?.any { it.rasterTileSurface != null } == true }
         tap("Layers"); tap("Add layer"); val target = view.activeLayerId
-        assertNativeSelected("Layer 1")
+        assertNativeSelected("Layer 2")
         tap("Close layers panel"); stroke(a, b)
         compose.waitUntil(10_000) { model.currentPage()?.layers?.first { it.id == target }?.rasterTileSurface != null }
         fun assertRejectedPaint(reason: String) {
@@ -83,19 +83,19 @@ class LayerTargetWindowTest {
             assertEquals("Rejected paint cannot write another layer", before.layers, model.currentPage()!!.layers)
             assertEquals(before.elements, model.currentPage()!!.elements)
         }
-        tap("Layers"); tap("Layer actions Layer 1"); tap("Lock")
+        tap("Layers"); tap("Layer actions Layer 2"); tap("Lock")
         compose.waitUntil { model.currentPage()!!.layers.first { it.id == target }.locked }
         assertEquals(target, view.activeLayerId)
         tap("Close layers panel"); assertRejectedPaint("unlock")
         tap("Eraser tool"); assertRejectedPaint("unlock")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_B)
         compose.waitForIdle(); assertEquals(target, view.activeLayerId)
-        tap("Layers"); tap("Layer actions Layer 1"); tap("Unlock")
-        tapVisibility("Layer 1")
+        tap("Layers"); tap("Layer actions Layer 2"); tap("Unlock")
+        tapVisibility("Layer 2")
         compose.waitUntil { !model.currentPage()!!.layers.first { it.id == target }.visible }
         assertEquals(target, view.activeLayerId)
         tap("Close layers panel"); assertRejectedPaint("show")
-        tap("Layers"); tapVisibility("Layer 1"); tap("Close layers panel")
+        tap("Layers"); tapVisibility("Layer 2"); tap("Close layers panel")
         val before = pixels(view)
         stroke(pagePoint(view, .2f, .5f), pagePoint(view, .5f, .5f))
         compose.waitUntil(10_000) { !before.contentEquals(pixels(view)) }
@@ -115,7 +115,7 @@ class LayerTargetWindowTest {
         pinch(view)
         compose.waitForIdle()
         assertTrue("An unwritable target must not block pinch navigation", view.viewportScale > beforeScale + .05f)
-        tap("Layers"); tap("Layer content Layer 1")
+        tap("Layers"); tap("Layer content Layer 2")
         assertEquals(target, view.activeLayerId)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals("Recreation retains the explicit target", target, canvas().activeLayerId)
@@ -139,7 +139,7 @@ class LayerTargetWindowTest {
         tap("New Note"); tap("Create")
         lateinit var model: app.inkloom.ui.InkloomViewModel
         instrumentation.runOnMainSync { model = androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java] }
-        tap("Layers"); tap("Add adjustment layer"); tap("Brightness / Contrast")
+        tap("Layers"); tap("Add vector, fill, gradient or tone layer"); tap("Add adjustment layer"); tap("Brightness / Contrast")
         compose.waitUntil(10_000) { model.currentPage()?.layers?.any { it.role == app.inkloom.document.LayerRole.ADJUSTMENT } == true }
         val id = model.currentPage()!!.layers.single { it.role == app.inkloom.document.LayerRole.ADJUSTMENT }.id
         compose.onNodeWithContentDescription("Brightness adjustment").performSemanticsAction(SemanticsActions.SetProgress) { it(.3f) }
@@ -164,7 +164,7 @@ class LayerTargetWindowTest {
         tap("New Note"); tap("Create")
         lateinit var model: app.inkloom.ui.InkloomViewModel
         instrumentation.runOnMainSync { model = androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java] }
-        tap("Layers"); tap("Add adjustment layer"); tap("Brightness / Contrast")
+        tap("Layers"); tap("Add vector, fill, gradient or tone layer"); tap("Add adjustment layer"); tap("Brightness / Contrast")
         compose.waitUntil(10_000) { model.currentPage()?.layers?.any { it.role == app.inkloom.document.LayerRole.ADJUSTMENT } == true }
         tap("Cancel")
         val id = model.currentPage()!!.layers.single { it.role == app.inkloom.document.LayerRole.ADJUSTMENT }.id
@@ -202,7 +202,7 @@ class LayerTargetWindowTest {
             }
             view.replaceSelectionFromMask(mask.snapshot())
         }
-        tap("Layers"); tap("Add adjustment layer"); tap("Brightness / Contrast")
+        tap("Layers"); tap("Add vector, fill, gradient or tone layer"); tap("Add adjustment layer"); tap("Brightness / Contrast")
         compose.waitUntil(10_000) { model.currentPage()?.layers?.any { it.role == app.inkloom.document.LayerRole.ADJUSTMENT } == true }
         tap("Cancel")
         val layer = model.currentPage()!!.layers.single { it.role == app.inkloom.document.LayerRole.ADJUSTMENT }
@@ -250,7 +250,7 @@ class LayerTargetWindowTest {
             return red
         }
         val ink = shown()
-        tap("Layers"); tap("Add adjustment layer"); tap("Brightness / Contrast")
+        tap("Layers"); tap("Add vector, fill, gradient or tone layer"); tap("Add adjustment layer"); tap("Brightness / Contrast")
         compose.waitUntil(10_000) { model.currentPage()?.layers?.any { it.role == app.inkloom.document.LayerRole.ADJUSTMENT } == true }
         val id = model.currentPage()!!.layers.single { it.role == app.inkloom.document.LayerRole.ADJUSTMENT }.id
         compose.onNodeWithContentDescription("Brightness adjustment").performSemanticsAction(SemanticsActions.SetProgress) { it(.6f) }
@@ -291,22 +291,22 @@ class LayerTargetWindowTest {
             instrumentation.sendKeySync(android.view.KeyEvent(time, time + 1, android.view.KeyEvent.ACTION_UP, key, 0, android.view.KeyEvent.META_CTRL_ON))
             compose.waitForIdle()
         }
-        tap("Layers"); tap("Add layer"); assertNativeSelected("Layer 1")
-        tap("Add layer"); assertNativeSelected("Layer 2")
-        tap("Select layer Notes"); tap("Add layer"); assertNativeSelected("Layer 3")
-        assertEquals(listOf("Layer 2", "Layer 1", "Layer 3", "Notes", "Background"),
+        tap("Layers"); tap("Add layer"); assertNativeSelected("Layer 2")
+        tap("Add layer"); assertNativeSelected("Layer 3")
+        tap("Select layer Layer 1"); tap("Add layer"); assertNativeSelected("Layer 4")
+        assertEquals(listOf("Layer 3", "Layer 2", "Layer 4", "Layer 1", "Background"),
             app.inkloom.document.LayerHierarchy.panelOrder(layers()).map { it.name })
         tap("Add layer group"); assertNativeSelected("Folder 1")
         val folderId = id("Folder 1")
-        tap("Toggle folder Folder 1"); tap("Add layer"); assertNativeSelected("Layer 4")
-        val childId = id("Layer 4")
+        tap("Toggle folder Folder 1"); tap("Add layer"); assertNativeSelected("Layer 5")
+        val childId = id("Layer 5")
         assertEquals(folderId, layers().single { it.id == childId }.parentId)
         assertTrue(!layers().single { it.id == folderId }.collapsed)
         history()
         compose.waitUntil { layers().none { it.id == childId } }
         assertNativeSelected("Folder 1")
         assertTrue(layers().single { it.id == folderId }.collapsed)
-        history(true); assertNativeSelected("Layer 4")
+        history(true); assertNativeSelected("Layer 5")
         assertEquals(childId, view.activeLayerId)
         tap("Close layers panel")
         stroke(pagePoint(view, .25f, .5f), pagePoint(view, .6f, .5f))
@@ -325,14 +325,14 @@ class LayerTargetWindowTest {
         history(true)
         compose.waitUntil(10_000) { layers().single { it.id == childId }.rasterTileSurface != null }
         compose.waitUntil(10_000) { painted.contentEquals(pixels(view)) }
-        tap("Layers"); assertNativeSelected("Layer 4")
+        tap("Layers"); assertNativeSelected("Layer 5")
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals(childId, canvas().activeLayerId)
         assertEquals(folderId, model.currentPage()!!.layers.single { it.id == childId }.parentId)
         // Create while the parent is hidden, then reveal it before drawing. The history surface
         // must already be retained even though a visibility-filtered reconciliation would omit it.
         tap("Select layer Folder 1"); tapVisibility("Folder 1"); tap("Add layer")
-        assertNativeSelected("Layer 5"); val hiddenChild = id("Layer 5")
+        assertNativeSelected("Layer 6"); val hiddenChild = id("Layer 6")
         tapVisibility("Folder 1"); tap("Close layers panel")
         val recreatedView = canvas()
         stroke(pagePoint(recreatedView, .25f, .7f), pagePoint(recreatedView, .6f, .7f))

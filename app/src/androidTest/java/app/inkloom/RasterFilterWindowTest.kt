@@ -115,7 +115,8 @@ class RasterFilterWindowTest {
         compose.onNodeWithText("New Note").performClick();compose.onNodeWithText("Create").performClick()
         compose.onNodeWithContentDescription("Layers").performClick()
         compose.onNodeWithContentDescription("Add layer").performClick()
-        compose.onNodeWithContentDescription("Active layer mask").performClick()
+        compose.onNodeWithContentDescription("Layer commands").performClick()
+        compose.onNodeWithText("Active layer mask").performClick()
         compose.onNodeWithText("Mask selection").performClick()
         compose.waitForIdle()
         val view=canvas()
@@ -123,7 +124,7 @@ class RasterFilterWindowTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             model=androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java]
         }
-        val id=model.currentPage()!!.layers.first { it.name=="Layer 1" }.id
+        val id=model.currentPage()!!.layers.first { it.name=="Layer 2" }.id
         compose.waitUntil(10_000){view.layerMaskSurfaces.containsKey(id)}
         compose.waitUntil(10_000){view.isEditingLayerMask(id)}
         val original=fingerprint(view)

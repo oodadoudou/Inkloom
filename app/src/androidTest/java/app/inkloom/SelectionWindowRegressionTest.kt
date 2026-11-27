@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithText
@@ -158,7 +160,7 @@ class SelectionWindowRegressionTest {
         assertTrue(alphaAt(.27f, .3f) > 0); assertEquals(0, alphaAt(.67f, .3f)); assertEquals(0, alphaAt(.5f, .7f))
         tapAt(pagePoint(view, .67f, .3f)); compose.waitForIdle()
         assertEquals("New selection replaces the first area", 0, alphaAt(.27f, .3f)); assertTrue(alphaAt(.67f, .3f) > 0)
-        tap("Contiguous")
+        openMoreSelectionSettings(); compose.onNodeWithText("Contiguous").performClick(); compose.closeToolPopup()
         compose.waitUntil(5_000) { !app.inkloom.settings.AppSettingsStore(compose.activity).load().selectionContiguous }
         tapAt(pagePoint(view, .27f, .3f)); compose.waitForIdle()
         assertTrue("every area of the touched colour", alphaAt(.27f, .3f) > 0 && alphaAt(.67f, .3f) > 0 && alphaAt(.5f, .7f) > 0)
@@ -316,21 +318,21 @@ class SelectionWindowRegressionTest {
     @Test fun lightFingerAndPenTapsKeepSelectionModesAndHighlightsInSync() {
         tap("New Note"); tap("Create"); tap("Selection")
         val view = canvas()
-        val shapes = listOf("Rectangle selection" to app.inkloom.settings.SelectionShape.RECTANGLE,
-            "Ellipse selection" to app.inkloom.settings.SelectionShape.ELLIPSE,
-            "Lasso selection" to app.inkloom.settings.SelectionShape.FREEFORM)
+        val modes = listOf("New selection" to app.inkloom.settings.SelectionMode.REPLACE,
+            "Intersect with selection" to app.inkloom.settings.SelectionMode.INTERSECT,
+            "Add to selection" to app.inkloom.settings.SelectionMode.ADD)
         for (type in listOf(MotionEvent.TOOL_TYPE_FINGER, MotionEvent.TOOL_TYPE_STYLUS)) {
             repeat(3) {
-                shapes.forEach { (label, shape) ->
+                modes.forEach { (label, mode) ->
                     val point = center(label)
                     val time = SystemClock.uptimeMillis()
                     event(MotionEvent.ACTION_DOWN, point, time, type)
                     event(MotionEvent.ACTION_MOVE, point + Offset(3f, 2f), time, type)
                     event(MotionEvent.ACTION_UP, point + Offset(3f, 2f), time, type)
                     compose.waitForIdle()
-                    assertEquals(shape, view.selectionShape)
+                    assertEquals(mode, view.selectionMode)
                     compose.onNodeWithContentDescription(label).assertIsSelected()
-                    shapes.filter { it.first != label }.forEach { (other, _) ->
+                    modes.filter { it.first != label }.forEach { (other, _) ->
                         compose.onNodeWithContentDescription(other).assertIsNotSelected()
                     }
                 }
@@ -352,7 +354,12 @@ class SelectionWindowRegressionTest {
         tap("New Note"); tap("Create"); tap("Selection"); tap("Rectangle selection")
         val view = canvas()
         stroke(pagePoint(view, .2f, .3f), pagePoint(view, .6f, .6f))
-        tap("Lasso selection"); tap("Subtract from selection")
+        tap("Lasso selection")
+        openMoreSelectionSettings()
+        compose.onNodeWithContentDescription("Lasso").performScrollTo().performClick()
+        compose.onNodeWithText("Multiple input").performClick()
+        compose.closeToolPopup()
+        tap("Subtract from selection")
         listOf(.3f to .35f, .5f to .35f, .4f to .5f).forEach { (x, y) ->
             tapAt(pagePoint(view, x, y)); SystemClock.sleep(120)
         }
@@ -396,8 +403,8 @@ class SelectionWindowRegressionTest {
         assertTrue(view.hasActiveSelection())
         val confirm = center("Exit selection tool")
         val dismiss = center("Deselect and exit")
-        // Scroll only the mode strip, leaving exit controls stationary.
-        val mode = center("Rectangle selection")
+        // Scroll only the launcher's actions, leaving exit controls stationary.
+        val mode = center("Invert")
         stroke(mode, Offset(mode.x - 180f, mode.y))
         compose.waitForIdle()
         assertEquals(confirm, center("Exit selection tool"))
@@ -408,7 +415,9 @@ class SelectionWindowRegressionTest {
         tapAt(toolbarCenter("Selection")); compose.waitForIdle()
         org.junit.Assert.assertFalse(view.hasActiveSelection())
         tap("Select"); assertEquals(EditorTool.SELECT, view.tool)
-        tap("Select"); assertEquals(EditorTool.PEN, view.tool)
+        // As in CSP, tapping the current tool again opens its pop-up; the launcher's check leaves the tool.
+        tap("Select"); compose.openToolPopup(); assertEquals(EditorTool.SELECT, view.tool)
+        compose.closeToolPopup(); tap("Exit selection tool"); assertEquals(EditorTool.PEN, view.tool)
     }
 
     @Test fun exitingQuickMaskRestoresDrawingToolAndRemovesItsEditingOverlay() {
@@ -468,14 +477,11 @@ class SelectionWindowRegressionTest {
         stroke(pagePoint(view, .2f, .3f), pagePoint(view, .6f, .6f))
         compose.waitForIdle()
         assertEquals(app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR, view.selectionInterpolation)
-        tap("Selection actions")
-        compose.onNode(hasText("Selection settings")).performScrollTo()
-        tap("Selection settings")
-        compose.onNode(hasText("Bicubic")).performScrollTo()
-        tap("Bicubic")
+        openMoreSelectionSettings()
+        compose.onNodeWithContentDescription("Interpolation").performScrollTo().performClick()
+        compose.onNodeWithText("Bicubic").performClick()
         compose.waitUntil(5_000) { view.selectionInterpolation == app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC }
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitForIdle()
+        compose.closeToolPopup()
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals(app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC, canvas().selectionInterpolation)
     }
@@ -793,7 +799,7 @@ class SelectionWindowRegressionTest {
         stroke(pagePoint(view, .3f, .4f), pagePoint(view, .5f, .4f))
         compose.waitUntil(10_000) { (view.activeRasterSnapshotForTest()?.tileCount ?: 0) > 0 }
         tap("Layers")
-        tap("Layer actions Notes")
+        tap("Layer actions Layer 1")
         tap("Select contents"); tap("Create selection")
         compose.waitUntil(5_000) { view.hasActiveSelection() }
         val mask = view.selectionMaskSurfaceSnapshot()!!
@@ -814,26 +820,26 @@ class SelectionWindowRegressionTest {
             tap("Layers"); tap("Layer actions $name"); tap("Select contents"); tap(command)
             compose.waitForIdle()
         }
-        select("Layer 1", "Create selection")
+        select("Layer 2", "Create selection")
         val second = view.selectionMaskSurfaceSnapshot()!!
-        select("Notes", "Create selection")
+        select("Layer 1", "Create selection")
         val first = view.selectionMaskSurfaceSnapshot()!!
         val area = app.inkloom.engine.v5.surface.PixelRect(0, 0, first.logicalWidth, first.logicalHeight)
         fun assertMask(expected: app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot) {
             org.junit.Assert.assertArrayEquals(expected.copyAlpha(area), view.selectionMaskSurfaceSnapshot()!!.copyAlpha(area))
         }
-        select("Layer 1", "Add to selection")
+        select("Layer 2", "Add to selection")
         val both = app.inkloom.engine.v5.selection.SavedSelectionComposition.apply(first, second, app.inkloom.engine.v5.surface.MaskComposeMode.ADD)
         assertMask(both)
-        select("Layer 1", "Subtract from selection")
+        select("Layer 2", "Subtract from selection")
         // Antialiased edges remain partially selected after subtracting their soft alpha.
         val subtracted = app.inkloom.engine.v5.selection.SavedSelectionComposition.apply(both, second, app.inkloom.engine.v5.surface.MaskComposeMode.SUBTRACT)
         assertMask(subtracted)
-        select("Layer 1", "Intersect selection")
+        select("Layer 2", "Intersect selection")
         val intersected = app.inkloom.engine.v5.selection.SavedSelectionComposition.apply(subtracted, second, app.inkloom.engine.v5.surface.MaskComposeMode.INTERSECT)
         assertMask(intersected)
         tap("Layers"); tap("Add layer"); tap("Close layers panel")
-        select("Layer 2", "Intersect selection")
+        select("Layer 3", "Intersect selection")
         org.junit.Assert.assertFalse(view.hasActiveSelection())
         tapAt(toolbarCenter("Undo")); compose.waitForIdle(); assertMask(intersected)
         tapAt(toolbarCenter("Redo")); compose.waitForIdle()
@@ -856,19 +862,19 @@ class SelectionWindowRegressionTest {
             tap("Layers"); tap("Layer actions $name"); tap("Select contents"); tap("Create selection")
             compose.waitForIdle()
         }
-        create("Layer 1"); val first = view.selectionMaskSurfaceSnapshot()!!
-        create("Layer 2"); val second = view.selectionMaskSurfaceSnapshot()!!
-        create("Notes"); val outside = view.selectionMaskSurfaceSnapshot()!!
+        create("Layer 2"); val first = view.selectionMaskSurfaceSnapshot()!!
+        create("Layer 3"); val second = view.selectionMaskSurfaceSnapshot()!!
+        create("Layer 1"); val outside = view.selectionMaskSurfaceSnapshot()!!
         create("Folder 1")
         val grouped = app.inkloom.engine.v5.selection.SavedSelectionComposition.apply(first, second, app.inkloom.engine.v5.surface.MaskComposeMode.ADD)
         val area = app.inkloom.engine.v5.surface.PixelRect(0, 0, first.logicalWidth, first.logicalHeight)
         org.junit.Assert.assertArrayEquals(grouped.copyAlpha(area), view.selectionMaskSurfaceSnapshot()!!.copyAlpha(area))
-        tap("Layers"); tap("Secondary selection Notes")
+        tap("Layers"); tap("Secondary selection Layer 1")
         tap("Layer actions Folder 1"); tap("Select contents"); tap("Create selection"); compose.waitForIdle()
         val all = app.inkloom.engine.v5.selection.SavedSelectionComposition.apply(grouped, outside, app.inkloom.engine.v5.surface.MaskComposeMode.ADD)
         org.junit.Assert.assertArrayEquals(all.copyAlpha(area), view.selectionMaskSurfaceSnapshot()!!.copyAlpha(area))
         assertEquals(0, view.selectionMaskSurfaceSnapshot()!!.alphaAt(0, 0))
-        tap("Layers"); tap("Select layer Notes"); tap("Add layer group")
+        tap("Layers"); tap("Select layer Layer 1"); tap("Add layer group")
         val previous = view.selectionMaskSurfaceSnapshot()!!
         tap("Layer actions Folder 2"); tap("Select contents"); tap("Create selection"); compose.waitForIdle()
         org.junit.Assert.assertFalse(view.hasActiveSelection())
@@ -1003,7 +1009,15 @@ class SelectionWindowRegressionTest {
         event(MotionEvent.ACTION_UP, point, time, MotionEvent.TOOL_TYPE_STYLUS)
     }
 
+    /** The selection tool's pop-up with every setting listed. */
+    private fun openMoreSelectionSettings() {
+        compose.openToolPopup()
+        compose.onNodeWithTag(app.inkloom.ui.ToolSettingsMoreTag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
     private fun tap(node: String) {
+        if (node in SelectionSubtoolNames) { compose.pickSubtool(node); return }
         tapAt(center(node))
         compose.waitForIdle()
     }

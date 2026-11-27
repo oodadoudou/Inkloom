@@ -164,7 +164,7 @@ class LayerOpacityWindowTest {
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals(app.inkloom.document.LayerBlendMode.SCREEN, mode())
         assertEquals(.5f, baseOpacity())
-        tap("Layers"); tap("Layer 1")
+        tap("Layers"); tap("Layer 2")
         assertEquals(fixed, bounds("Layer properties"))
         assertTrue(hasText("Screen"))
     }
@@ -216,7 +216,7 @@ class LayerOpacityWindowTest {
         checkPicture()
         tap("Undo"); compose.waitUntil { opacity() == 1f }
         tap("Redo"); compose.waitUntil { opacity() == .5f }
-        tap("Select layer Layer 2"); tap("Close layers panel")
+        tap("Select layer Layer 3"); tap("Close layers panel")
         stroke(pagePoint(view, .2f, .7f), pagePoint(view, .6f, .7f))
         compose.waitUntil(10_000) { !original.contentEquals(pixels(view)) }
         tap("Undo"); compose.waitUntil(10_000) { original.contentEquals(pixels(view)) }
@@ -283,7 +283,7 @@ class LayerOpacityWindowTest {
         assertEquals("Changing group opacity must not rerender or reconvert retained content", conversions, view.retainedBitmapConversionCount)
         android.util.Log.i("InkloomLayers", "Through window backdrop=$backdrop isolated=$isolated through=$through half=$half")
         assertEquals("Half-strength Through interpolates the actual backdrop once", (backdrop + through) / 2.0, half.toDouble(), 2.0)
-        tap("Select layer Layer 1"); tap("Close layers panel")
+        tap("Select layer Layer 2"); tap("Close layers panel")
         stroke(pagePoint(view, .2f, .65f), pagePoint(view, .6f, .65f))
         compose.waitUntil(10_000) { !ink.contentEquals(pixels(view)) }
         tap("Undo"); compose.waitUntil(10_000) { ink.contentEquals(pixels(view)) }

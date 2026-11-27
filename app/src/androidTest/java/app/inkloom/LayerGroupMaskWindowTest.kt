@@ -53,16 +53,16 @@ class LayerGroupMaskWindowTest {
 
     @Test fun propertiesAndCommandPlacementPersistWithoutLosingTheLayerList() {
         tap("New Note"); tap("Create"); tap("Layers")
-        tap("Layer list display"); tap("Show properties bar"); tap("Show command bar")
-        tap("Commands at bottom"); compose.onNodeWithContentDescription("Layer list display").performClick()
+        tap("Layer commands"); tap("Layer list display"); tap("Show properties bar"); tap("Show command bar")
+        tap("Commands at bottom"); compose.onNodeWithContentDescription("Layer commands").performClick()
         compose.onNodeWithContentDescription("Layer properties").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add layer").assertDoesNotExist()
         compose.onNodeWithContentDescription("Layer list").assertExists()
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         val settings = app.inkloom.settings.AppSettingsStore(instrumentation.targetContext).load()
         assertTrue(!settings.layerShowProperties && !settings.layerShowCommands && settings.layerCommandsAtBottom)
-        tap("Layer list display"); tap("Show properties bar"); tap("Show command bar")
-        compose.onNodeWithContentDescription("Layer list display").performClick()
+        tap("Layer commands"); tap("Layer list display"); tap("Show properties bar"); tap("Show command bar")
+        compose.onNodeWithContentDescription("Layer commands").performClick()
         compose.onNodeWithContentDescription("Layer properties").assertExists()
         compose.onNodeWithContentDescription("Add layer").assertExists()
     }
@@ -71,7 +71,7 @@ class LayerGroupMaskWindowTest {
         tap("New Note"); tap("Create"); tap("Layers")
         val store = app.inkloom.settings.AppSettingsStore(instrumentation.targetContext)
 
-        tap("Layer list display"); tap("Two layer lists"); tap("Compact rows")
+        tap("Layer commands"); tap("Layer list display"); tap("Two layer lists"); tap("Compact rows")
         compose.waitUntil(10_000) {
             store.load().layerPanelDualList &&
                 store.load().layerRowDensity == app.inkloom.settings.LayerRowDensity.COMPACT
@@ -82,7 +82,7 @@ class LayerGroupMaskWindowTest {
         dragFinger(divider, divider + Offset(0f, 72f))
         compose.waitUntil(10_000) { store.load().layerPanelSplitFraction > splitBefore + .03f }
 
-        tap("Layer list display"); tap("Show thumbnails")
+        tap("Layer commands"); tap("Layer list display"); tap("Show thumbnails")
         compose.waitUntil(10_000) { !store.load().layerShowThumbnails }
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertTrue(store.load().layerPanelDualList)
@@ -96,11 +96,11 @@ class LayerGroupMaskWindowTest {
         instrumentation.runOnMainSync {
             model = androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java]
         }
-        fun color() = requireNotNull(model.currentPage()).layers.first { it.name == "Layer 1" }.paletteColor
+        fun color() = requireNotNull(model.currentPage()).layers.first { it.name == "Layer 2" }.paletteColor
 
         tap("Layers")
         tap("Add layer")
-        tap("Layer actions Layer 1")
+        tap("Layer actions Layer 2")
         compose.onNodeWithText("Palette color").performScrollTo().performClick()
         tap("Red")
         compose.waitUntil(10_000) { color() == app.inkloom.document.LayerPaletteColor.RED }
@@ -116,11 +116,11 @@ class LayerGroupMaskWindowTest {
         instrumentation.runOnMainSync {
             model = androidx.lifecycle.ViewModelProvider(compose.activity)[app.inkloom.ui.InkloomViewModel::class.java]
         }
-        fun mask() = requireNotNull(model.currentPage()).layers.first { it.name == "Layer 1" }.mask
+        fun mask() = requireNotNull(model.currentPage()).layers.first { it.name == "Layer 2" }.mask
         tap("Layers"); tap("Add layer")
-        tap("Layer actions Layer 1"); tap("Mask"); tap("Mask selection")
+        tap("Layer actions Layer 2"); tap("Mask"); tap("Mask selection")
         compose.waitUntil(10_000) { mask() != null }
-        tap("Layer actions Layer 1"); tap("Mask")
+        tap("Layer actions Layer 2"); tap("Mask")
         compose.onNodeWithText("Mask gradients and threshold").performScrollTo().performClick()
         tap("Show mask gradients switch")
         tap("Apply")
@@ -158,7 +158,7 @@ class LayerGroupMaskWindowTest {
         compose.waitUntil(10_000) { layers().none { it.id == originalGroupId } }
         assertEquals(null, layers().single { it.id == childId }.parentId)
         tap("Undo"); compose.waitUntil(10_000) { layers().single { it.id == childId }.parentId == originalGroupId }
-        tap("Select layer Layer 1")
+        tap("Select layer Layer 2")
         assertTrue("One structural history entry must preserve the prior stroke", painted.contentEquals(pixels(view)))
     }
 
@@ -211,12 +211,12 @@ class LayerGroupMaskWindowTest {
         menu("Hide all"); assertEquals(0, mask().alphaAt(0, 0))
         tap("Undo"); compose.waitUntil { group().mask?.surface == inverted }
         tap("Edit layer mask Folder 1"); assertTrue(view.isEditingLayerMask(groupId))
-        tap("Select layer Layer 1"); assertTrue(!view.isEditingLayerMask(groupId))
+        tap("Select layer Layer 2"); assertTrue(!view.isEditingLayerMask(groupId))
         org.junit.Assert.assertArrayEquals("Mask commands must not rewrite child pixels", originalPixels, pixels(view))
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
         assertEquals(inverted, group().mask?.surface)
         assertEquals(255, mask().alphaAt(0, 0))
-        tap("Layers"); tap("Select layer Layer 1")
+        tap("Layers"); tap("Select layer Layer 2")
         org.junit.Assert.assertArrayEquals(originalPixels, pixels(canvas()))
     }
 

@@ -8,6 +8,20 @@ enum class BuiltInWorkspace {
 }
 
 object BuiltInWorkspaces {
+    /** Below this window width (dp) a fresh install keeps the Layers dock as icons, so the page stays drawable. */
+    const val ICON_DOCK_BELOW_DP = 600f
+
+    /**
+     * The layout of a fresh install: CSP's tablet Studio layout docks the Layer palette, so Layers sits
+     * docked on the right, open; on a phone the dock shows as icons. Saved layouts never get this.
+     */
+    fun freshInstall(windowWidthDp: Float): EditorPanelLayout {
+        val defaults = EditorPanelLayout()
+        val docked = EditorPanelLayouts.move(defaults, BrushPanelPairing.LAYERS_ID, null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 280f, 600f))
+        val opened = docked.copy(open = docked.open + EditorPanel.LAYERS)
+        return if (windowWidthDp >= ICON_DOCK_BELOW_DP) opened else EditorPanelLayouts.setDockDisplay(opened, BrushPanelPairing.LAYERS_ID, DockDisplay.ICONS)
+    }
+
     fun snapshot(workspace: BuiltInWorkspace): NamedPanelLayout {
         val defaults = EditorPanelLayout()
         val layout = when (workspace) {

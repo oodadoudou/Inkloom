@@ -405,7 +405,6 @@ private fun PaintingLayerPanel(
     var colorLight by remember { mutableIntStateOf(secondaryBrushColor) }
     var renameValue by remember { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
-    var mergeMenuOpen by remember { mutableStateOf(false) }
     var layerSearch by remember { mutableStateOf(app.inkloom.document.LayerSearch()) }
     val selectedLayerIds = secondarySelection
     val primaryListState = rememberLazyListState()
@@ -435,80 +434,8 @@ private fun PaintingLayerPanel(
     val layerListDescription = tr("Layer list", "图层列表")
     val secondaryLayerListDescription = tr("Second layer list", "第二图层列表")
     val resizeLayerListsDescription = tr("Resize layer lists", "调整双图层列表高度")
-    var displayMenuOpen by remember { mutableStateOf(false) }
     Surface(modifier, shape = RoundedCornerShape(0.dp), color = Paper, contentColor = Ink) {
         Column {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Box {
-                    IconButton(onClick = { displayMenuOpen = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(InkloomIcons.Properties, tr("Layer list display", "图层列表显示"), tint = Ink)
-                    }
-                    DropdownMenu(displayMenuOpen, { displayMenuOpen = false }) {
-                        StudioMenuItem(
-                            text = { Text(tr("Two layer lists", "双图层列表")) },
-                            leadingIcon = { StudioCheckbox(settings.layerPanelDualList, null) },
-                            onClick = { onSettingsChange(settings.copy(layerPanelDualList = !settings.layerPanelDualList)) },
-                        )
-                        StudioMenuItem(
-                            text = { Text(tr("Show thumbnails", "显示缩略图")) },
-                            leadingIcon = { StudioCheckbox(settings.layerShowThumbnails, null) },
-                            onClick = { onSettingsChange(settings.copy(layerShowThumbnails = !settings.layerShowThumbnails)) },
-                        )
-                        StudioMenuItem(
-                            text = { Text(tr("Show opacity and blend mode", "显示透明度和混合模式")) },
-                            leadingIcon = { StudioCheckbox(settings.layerShowDetails, null) },
-                            onClick = { onSettingsChange(settings.copy(layerShowDetails = !settings.layerShowDetails)) },
-                        )
-                        StudioMenuItem(text = { Text(tr("Show properties bar", "显示属性栏")) },
-                            leadingIcon = { StudioCheckbox(settings.layerShowProperties, null) },
-                            onClick = { onSettingsChange(settings.copy(layerShowProperties = !settings.layerShowProperties)) })
-                        StudioMenuItem(text = { Text(tr("Show command bar", "显示命令栏")) },
-                            leadingIcon = { StudioCheckbox(settings.layerShowCommands, null) },
-                            onClick = { onSettingsChange(settings.copy(layerShowCommands = !settings.layerShowCommands)) })
-                        StudioMenuItem(text = { Text(tr("Commands at bottom", "命令栏置于底部")) },
-                            leadingIcon = { StudioCheckbox(settings.layerCommandsAtBottom, null) },
-                            onClick = { onSettingsChange(settings.copy(layerCommandsAtBottom = !settings.layerCommandsAtBottom)) })
-                        HorizontalDivider()
-                        LayerRowDensity.entries.forEach { density ->
-                            StudioMenuItem(
-                                text = { Text(when (density) {
-                                    LayerRowDensity.COMPACT -> tr("Compact rows", "紧凑行")
-                                    LayerRowDensity.COMFORTABLE -> tr("Comfortable rows", "标准行")
-                                    LayerRowDensity.LARGE -> tr("Large rows", "大号行")
-                                }) },
-                                leadingIcon = { StudioRadioButton(settings.layerRowDensity == density, null) },
-                                onClick = { onSettingsChange(settings.copy(layerRowDensity = density)); displayMenuOpen = false },
-                            )
-                        }
-                    }
-                }
-                IconButton(onClick = { onLayerPickMode(!layerPickMode) }, modifier = Modifier.size(28.dp)) {
-                    Icon(InkloomIcons.Touch, tr("Pick layer from canvas", "从画布点取图层"), tint = if (layerPickMode) Ink else MutedInk)
-                }
-                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = app.inkloom.document.LayerSearch() }, modifier = Modifier.size(28.dp)) { Icon(InkloomIcons.Search, tr("Search layers", "搜索图层"), tint = Ink) }
-                Box {
-                    IconButton(onClick = { mergeMenuOpen = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(InkloomIcons.More, tr("Layer merge commands", "图层合并命令"), tint = Ink)
-                    }
-                    DropdownMenu(mergeMenuOpen, { mergeMenuOpen = false }) {
-                        fun request(operation: RasterLayerMergeOperation) {
-                            mergeMenuOpen = false
-                            onMerge(RasterLayerMergeRequest(operation, activeLayerId, selectedLayerIds + activeLayerId))
-                        }
-                        StudioMenuItem(text = { Text(tr("Transfer to lower layer", "转移到下一图层")) }, onClick = { request(RasterLayerMergeOperation.TRANSFER_TO_LOWER) })
-                        StudioMenuItem(text = { Text(tr("Merge selected layers", "合并所选图层")) }, enabled = selectedLayerIds.isNotEmpty(), onClick = { request(RasterLayerMergeOperation.MERGE_SELECTED) })
-                        StudioMenuItem(text = { Text(tr("Merge visible layers", "合并可见图层")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE) })
-                        StudioMenuItem(text = { Text(tr("Merge visible to new layer", "合并可见图层副本")) }, onClick = { request(RasterLayerMergeOperation.MERGE_VISIBLE_COPY) })
-                        StudioMenuItem(text = { Text(tr("Flatten image", "平面化图像")) }, onClick = { request(RasterLayerMergeOperation.FLATTEN) })
-                        HorizontalDivider()
-                        LayerBulkAction.entries.forEach { action ->
-                            StudioMenuItem(text = { Text(layerBulkActionName(action)) }, onClick = { mergeMenuOpen = false; onBulkLayers(action) })
-                        }
-                        HorizontalDivider()
-                        StudioMenuItem(text = { Text(tr("Layer comps…", "图层复合…")) }, onClick = { mergeMenuOpen = false; onLayerComps() })
-                    }
-                }
-            }
             val propertyLayer = page.layers.firstOrNull { it.id == activeLayerId }
             if (settings.layerShowProperties) LayerPropertiesBar(propertyLayer,
                 editable = propertyLayer != null && propertyLayer.role != LayerRole.BACKGROUND &&
@@ -516,13 +443,20 @@ private fun PaintingLayerPanel(
                 language = LocalUiLanguage.current,
                 onOpacity = { onOpacity(activeLayerId, it) },
                 onMode = { onBlendMode(activeLayerId, it) }, onThrough = { onThrough(activeLayerId) })
-            val commands: @Composable () -> Unit = { LayerQuickActions(propertyLayer, page.layers, LocalUiLanguage.current, onAdd, onAddFolder, onAddAdjustment,
-                onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
-                onClip = { onToggleClippedToBelow(activeLayerId) }, onReference = { onToggleReference(activeLayerId) },
-                onDraft = { onToggleDraft(activeLayerId) }, onMask = { onMaskCommand(activeLayerId, it) },
-                onDuplicate = { onDuplicate(activeLayerId) }, onMerge = { onMergeDown(activeLayerId) },
-                onDelete = { onDelete(activeLayerId) }, onGenerated = onAddGenerated, onVector = onAddVector, onFrameFolder = { onFrameAction(null, FrameAction.CREATE) }, onFigure = onAddFigure, onAnimation = onAddAnimation) }
-            if (settings.layerShowCommands && !settings.layerCommandsAtBottom) commands()
+            // One compact command row (CSP's Layer command bar); "…" holds the rest, and stays when the row is hidden.
+            val commands: @Composable (Boolean) -> Unit = { shown -> LayerCommandRow(propertyLayer, page.layers, settings, onSettingsChange, LayerCommands(
+                onAdd = onAdd, onFolder = onAddFolder, onAdjustment = onAddAdjustment, onGenerated = onAddGenerated, onVector = onAddVector,
+                onFrameFolder = { onFrameAction(null, FrameAction.CREATE) }, onFigure = onAddFigure, onAnimation = onAddAnimation,
+                onClip = { onToggleClippedToBelow(activeLayerId) }, onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
+                onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) }, onMask = { onMaskCommand(activeLayerId, it) },
+                onDuplicate = { onDuplicate(activeLayerId) }, onMergeDown = { onMergeDown(activeLayerId) }, onDelete = { onDelete(activeLayerId) },
+                onMerge = { operation -> onMerge(RasterLayerMergeRequest(operation, activeLayerId, selectedLayerIds + activeLayerId)) },
+                canMergeSelected = selectedLayerIds.isNotEmpty(), onBulk = onBulkLayers, onLayerComps = onLayerComps,
+                layerPickMode = layerPickMode, onLayerPickMode = onLayerPickMode,
+                searchOpen = searchOpen, onSearch = { searchOpen = !searchOpen; if (!searchOpen) layerSearch = app.inkloom.document.LayerSearch() },
+            ), commandsShown = shown) }
+            if (!settings.layerShowCommands || !settings.layerCommandsAtBottom) commands(settings.layerShowCommands)
+
             HorizontalDivider(color = OutlineSoft)
             if (searchOpen) LayerSearchBar(layerSearch, { layerSearch = it })
             if (selectedLayerIds.isNotEmpty()) {
@@ -663,7 +597,8 @@ private fun PaintingLayerPanel(
                                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 fontSize = 10.sp, color = MutedInk,
                             )
-                            Text(if (drag.origin == layer.id) "↕ ${layer.name}" else layer.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
+                            val shownName = LayerDisplayName.of(layer.name, LocalUiLanguage.current)
+                            Text(if (drag.origin == layer.id) "↕ $shownName" else shownName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
 
                         }
                         if (layer.locked) Icon(InkloomIcons.Lock, tr("Locked", "已锁定"), Modifier.size(15.dp), tint = MutedInk)
@@ -828,7 +763,7 @@ private fun PaintingLayerPanel(
             }
             if (settings.layerShowCommands && settings.layerCommandsAtBottom) {
                 HorizontalDivider(color = OutlineSoft)
-                commands()
+                commands(true)
             }
         }
     }

@@ -499,7 +499,8 @@ enum class FillSubTool {
 
 fun defaultInkLayers(): List<InkLayer> = listOf(
     InkLayer(LayerIds.BACKGROUND, "Background", LayerRole.BACKGROUND, locked = true),
-    InkLayer(LayerIds.INK, "Notes", LayerRole.INK),
+    // CSP's first layer; older files keep the name they were saved with.
+    InkLayer(LayerIds.INK, "Layer 1", LayerRole.INK),
 )
 
 @Serializable

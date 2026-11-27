@@ -125,7 +125,7 @@ class RasterLayerMergeWindowTest {
         stroke(pagePoint(view, .25f, .4f), pagePoint(view, .7f, .4f))
         tap("Layers")
         val before = requireNotNull(model.currentPage()).layers
-        tap("Layer merge commands"); tap("Merge visible to new layer")
+        tap("Layer commands"); tap("Layer merge commands"); tap("Merge visible to new layer")
         compose.waitUntil(15_000) {
             model.currentPage()?.layers?.size == before.size + 1 && !view.selectionLayerTransferPending
         }

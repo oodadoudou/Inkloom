@@ -70,7 +70,10 @@ class EditorWorkspaceStore(private val context: Context) {
             }.namedLayouts
         } ?: NamedPanelLayouts()
         val oldProfile = legacy.orientationLayouts[orientation]
-        val migrated = legacy.copy(layout = currentTree ?: oldProfile?.layout ?: legacy.layout, namedLayouts = named,
+        // Only a brand-new install starts with Layers docked; anything saved before keeps its own layout.
+        val fresh = currentTree == null && oldProfile == null && isFreshInstall()
+        val firstLayout = if (fresh) BuiltInWorkspaces.freshInstall(metrics.widthPixels / metrics.density) else legacy.layout
+        val migrated = legacy.copy(layout = currentTree ?: oldProfile?.layout ?: firstLayout, namedLayouts = named,
             toolRail = oldProfile?.toolRail ?: legacy.toolRail, activeOrientation = orientation).let { value ->
             value.copy(orientationLayouts = value.orientationLayouts + (orientation to NamedPanelLayout(orientation, value.layout, value.toolRail)))
         }
@@ -80,6 +83,18 @@ class EditorWorkspaceStore(private val context: Context) {
         finishLegacyCleanup()
         return migrated
     }
+    /**
+     * True on the first start after installing: no panel state, no language ever saved, and the app
+     * never updated. A store cleared by hand (as tests do) still has the language it was cleared with.
+     */
+    private fun isFreshInstall(): Boolean {
+        if (preferences.all.isNotEmpty() || settings.contains("language")) return false
+        return runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.firstInstallTime == info.lastUpdateTime
+        }.getOrDefault(false)
+    }
+
     private fun finishLegacyCleanup() {
         if(preferences.getBoolean("legacyCleanupComplete",false)) return
         val cleanup=settings.edit()

@@ -37,7 +37,8 @@ class AdjustmentControlsWindowTest {
         compose.onNodeWithContentDescription("Layers").performClick()
     }
     private fun add(label: String) {
-        compose.onNodeWithContentDescription("Add adjustment layer").performClick()
+        compose.onNodeWithContentDescription("Add vector, fill, gradient or tone layer").performClick()
+        compose.onNodeWithText("Add adjustment layer").performClick()
         compose.onNodeWithText(label).performClick()
     }
     private fun adjustment(kind: LayerAdjustmentKind): InkLayer = requireNotNull(model.currentPage()).layers.last { it.adjustment?.kind == kind }
