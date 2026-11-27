@@ -1103,8 +1103,11 @@ class InkloomLaunchTest {
 
         composeRule.onNodeWithContentDescription("Colors").performClick()
         composeRule.onNodeWithContentDescription("Brushes").performClick()
-        composeRule.onNodeWithText("Pencil").performClick()
-        composeRule.onNodeWithText("Technical Pencil").performClick()
+        // The category and brush lists are lazy: scroll each to what is tapped.
+        listOf("Brush category Pencil", "Brush preset Technical Pencil").forEach { label ->
+            revealBrushCategory(composeRule, label); composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription(label).performClick()
+        }
         composeRule.waitUntil(5_000) { view.brushId == "system-technical-pencil" }
         assertEquals("Changing a docked brush must retain the shared foreground color", selectedColor, view.inkColor)
 
