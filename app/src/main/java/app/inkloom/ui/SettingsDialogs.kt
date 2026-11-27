@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import app.inkloom.document.*
 import app.inkloom.model.*
+import app.inkloom.settings.ModifierKeyAssignment
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.AxisShortcutBinding
 import app.inkloom.settings.ButtonShortcutBinding
@@ -192,6 +193,15 @@ internal fun SettingsDialog(
                 item { Text(tr("PEN BUTTONS", "笔按键"), color = MutedInk, fontSize = 12.sp) }
                 item { StylusActionRow(tr("Primary button", "主按键"), settings.stylusPrimaryButton, settings.stylusPrimaryTrigger, { onChange(settings.copy(stylusPrimaryButton = it)) }, { onChange(settings.copy(stylusPrimaryTrigger = it)) }) }
                 item { StylusActionRow(tr("Secondary button", "副按键"), settings.stylusSecondaryButton, settings.stylusSecondaryTrigger, { onChange(settings.copy(stylusSecondaryButton = it)) }, { onChange(settings.copy(stylusSecondaryTrigger = it)) }) }
+                item { SettingSwitch(tr("Modifier key", "修饰键"), settings.modifierKey) { onChange(settings.copy(modifierKey = it)) } }
+                if (settings.modifierKey) item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(ModifierKeyAssignment.entries, key = { it.name }) { choice ->
+                            StudioFilterChip(selected = settings.modifierKeyAssignment == choice, onClick = { onChange(settings.copy(modifierKeyAssignment = choice)) },
+                                label = { Text(choice.label()) }, leadingIcon = { Icon(choice.icon(), null, Modifier.size(16.dp)) })
+                        }
+                    }
+                }
                 item { Text(tr("TOOLBOX & KEYBOARD", "TOOLBOX 与键盘"), color = MutedInk, fontSize = 12.sp) }
                 item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
                 item { OutlinedButton(onClick = { quickPaletteOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Wheel, null); Spacer(Modifier.width(8.dp)); Text(tr("Quick palette", "快捷轮盘")) } }

@@ -202,6 +202,12 @@ internal object InkloomIcons {
     val CurveRuler by lazy { icon("CurveRuler", "M4 18c2-7 5-10 8-8s6 1 8-5", "M4 13c2-4 4-5 6-4") }
     val Touch by lazy { icon("Touch", "M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11", "M12.5 10.5a1.5 1.5 0 0 1 3 0V12", "M15.5 11.5a1.5 1.5 0 0 1 3 0V15a5.5 5.5 0 0 1-5.5 5.5h-1A5 5 0 0 1 7.5 18l-2.3-3.6a1.4 1.4 0 0 1 2.3-1.6L9.5 15") }
     val Navigate by lazy { icon("Navigate", "M20 4 4 11l7 2 2 7Z") }
+    // Keyboard modifiers, as their key-cap symbols, for the on-canvas modifier key.
+    val ModifierShift by lazy { icon("ModifierShift", "M12 4.5 4.5 12H9v7.5h6V12h4.5Z") }
+    val ModifierCtrl by lazy { icon("ModifierCtrl", "M6 14.5l6-6 6 6") }
+    val ModifierAlt by lazy { icon("ModifierAlt", "M3.5 7h5.5l6 10h5.5", "M14.5 7h6") }
+    val ModifierCtrlAlt by lazy { icon("ModifierCtrlAlt", "M8 8.5l4-4 4 4", "M3.5 12h5l5 7.5h7", "M14 12h6.5") }
+    val ModifierSpace by lazy { icon("ModifierSpace", "M4 11v4.5h16V11") }
     val Keyboard by lazy { icon("Keyboard", "M3.5 6.5h17v11h-17Z", "M7 10h.01", "M10.3 10h.01", "M13.7 10h.01", "M17 10h.01", "M8 14h8") }
     val GridLines by lazy { icon("GridLines", "M4 4h16v16H4Z", "M4 9.3h16", "M4 14.7h16", "M9.3 4v16", "M14.7 4v16") }
     val WandOff by lazy { icon("WandOff", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M4 4l16 16") }

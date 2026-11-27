@@ -136,7 +136,21 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
         addView(cursorSurface, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
+    /** Window bounds of an on-canvas control (the modifier key); contacts that start there never reach the canvas. */
+    var excludedWindowBounds: android.graphics.RectF? = null
+    private val excludedPointers = ExcludedPointerFilter()
+    private val windowOrigin = IntArray(2)
+
+    private fun excludedAt(x: Float, y: Float): Boolean {
+        val bounds = excludedWindowBounds ?: return false
+        getLocationInWindow(windowOrigin)
+        return bounds.contains(x + windowOrigin[0], y + windowOrigin[1])
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean =
+        excludedPointers.filter(event, ::excludedAt, dropped = true, block = ::handleTouch)
+
+    private fun handleTouch(event: MotionEvent): Boolean {
         if (updatePageActivation(event)) return true
         if (updateImageHold(event)) return true
         val stylusIndex = event.stylusPointerIndex(activeStylusPointerId)

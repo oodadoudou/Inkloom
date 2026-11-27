@@ -93,6 +93,7 @@ object AppSettingsBackupCodec {
         put("toolPaletteLayout", ToolPaletteLayout.encode(ToolPaletteLayout.decode(toolPaletteLayout)))
         put("singleFingerDoubleTapUndo", singleFingerDoubleTapUndo); put("twoFingerDoubleTapUndo", twoFingerDoubleTapUndo); put("threeFingerTapRedo", threeFingerTapRedo); put("touchHoldEyedropper", touchHoldEyedropper); put("touchHoldPalette", touchHoldPalette); put("pixelGrid", pixelGrid); put("pixelWrap", pixelWrap); put("pixelGuideGrid", pixelGuideGrid.name); put("pixelLinkedTiles", pixelLinkedTiles); put("touchHoldEyedropperDelayMillis", touchHoldEyedropperDelayMillis.toFloat()); put("fourFingerTapFullScreen", fourFingerTapFullScreen); put("quickPinchToFit", quickPinchToFit); put("threeFingerScrubClear", threeFingerScrubClear); put("holdToRepeatUndo", holdToRepeatUndo); put("twoFingerRotation", twoFingerRotation); put("swipeToTurnPages", swipeToTurnPages); put("continuousPages", continuousPages)
         put("autoBackup", autoBackup); put("autoBackupMinutes", autoBackupMinutes); put("autoBackupKeep", autoBackupKeep); put("undoSteps", undoSteps)
+        put("modifierKey", modifierKey); put("modifierKeyAssignment", modifierKeyAssignment.name); put("modifierKeyX", modifierKeyX); put("modifierKeyY", modifierKeyY)
         put("symmetryMode", symmetryMode.name); put("symmetryCenterX", symmetryCenterX); put("symmetryCenterY", symmetryCenterY); put("symmetryAngleDegrees", symmetryAngleDegrees)
         put("symmetryLines", symmetryLines); put("symmetryRotationOnly", symmetryRotationOnly)
         put("rulerEnabled", rulerEnabled); put("rulerCenterX", rulerCenterX); put("rulerCenterY", rulerCenterY); put("rulerAngleDegrees", rulerAngleDegrees); put("rulerSnapDegrees", rulerSnapDegrees)
@@ -186,6 +187,9 @@ object AppSettingsBackupCodec {
             autoBackupMinutes = int("autoBackupMinutes", defaults.autoBackupMinutes).takeIf { it in app.inkloom.document.AutoBackupService.INTERVALS } ?: defaults.autoBackupMinutes,
             undoSteps = int("undoSteps", defaults.undoSteps).coerceIn(app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY, app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY),
             autoBackupKeep = int("autoBackupKeep", defaults.autoBackupKeep).takeIf { it in app.inkloom.document.AutoBackupService.GENERATIONS } ?: defaults.autoBackupKeep,
+            modifierKey = boolean("modifierKey", defaults.modifierKey), modifierKeyAssignment = enum("modifierKeyAssignment", defaults.modifierKeyAssignment),
+            modifierKeyX = ModifierKeyPlacement.clamp(float("modifierKeyX", defaults.modifierKeyX), defaults.modifierKeyX),
+            modifierKeyY = ModifierKeyPlacement.clamp(float("modifierKeyY", defaults.modifierKeyY), defaults.modifierKeyY),
             symmetryMode = enum("symmetryMode", defaults.symmetryMode), symmetryCenterX = float("symmetryCenterX", defaults.symmetryCenterX).coerceIn(0f, 1f), symmetryCenterY = float("symmetryCenterY", defaults.symmetryCenterY).coerceIn(0f, 1f),
             symmetryAngleDegrees = app.inkloom.document.SymmetryGuideState.normalizeAngle(float("symmetryAngleDegrees", defaults.symmetryAngleDegrees)),
             symmetryLines = app.inkloom.document.SymmetryLines.clamp(int("symmetryLines", defaults.symmetryLines)), symmetryRotationOnly = boolean("symmetryRotationOnly", defaults.symmetryRotationOnly),

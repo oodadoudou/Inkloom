@@ -1302,6 +1302,7 @@ private fun EditorScreen(
     }
     val storedPage = document.pages.firstOrNull { it.id == selectedPageId } ?: document.pages.first()
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
+    val modifierKeyHost = rememberModifierKeyHost(canvasView, settings.modifierKey, settings.modifierKeyAssignment)
     var historyList by remember { mutableStateOf(app.inkloom.engine.v5.history.HistoryList.EMPTY) }
     // The quick palette: its centre in window px while open, and the slice under the held finger.
     var quickPaletteCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
@@ -2400,6 +2401,12 @@ private fun EditorScreen(
                             leadingIcon = { Icon(InkloomIcons.Ruler, null) },
                             trailingIcon = { if (settings.rulerEnabled) Icon(InkloomIcons.Check, null) },
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) },
+                        )
+                        StudioMenuItem(
+                            text = { Text(tr("Modifier key", "修饰键")) },
+                            leadingIcon = { Icon(settings.modifierKeyAssignment.icon(), null) },
+                            trailingIcon = { if (settings.modifierKey) Icon(InkloomIcons.Check, null) },
+                            onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(modifierKey = !settings.modifierKey)) },
                         )
                         if (document != null && document.kind != app.inkloom.document.DocumentKind.PIXEL) ComicGuideMenuItems(document.comic,
                             onToggleGuides = { setup -> overlays.workspaceMenu = false; onSetComicSetup(document.id, setup.copy(showGuides = !setup.showGuides)) },
@@ -3565,6 +3572,7 @@ private fun EditorScreen(
                     factory = { InkViewportTouchProxy(it) },
                     update = { proxy ->
                         proxy.target = canvasView
+                        proxy.excludedWindowBounds = modifierKeyHost.bounds.takeIf { settings.modifierKey }
                         proxy.activatePageAt = { x, y -> continuousPages && stripActivateAt(Offset(x, y)) }
                         proxy.imageAtPoint = { x, y ->
                             if (imageCanvasTransform != null || modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || modes.zoomToolHeld || tool == EditorTool.ERASER) null
@@ -3656,6 +3664,19 @@ private fun EditorScreen(
                             )
                         }
                 }
+                if (settings.modifierKey) ModifierKeyButton(
+                    key = modifierKeyHost.key,
+                    state = modifierKeyHost.state,
+                    assignment = settings.modifierKeyAssignment,
+                    x = settings.modifierKeyX,
+                    y = settings.modifierKeyY,
+                    areaWidthPx = with(LocalDensity.current) { maxWidth.toPx() },
+                    areaHeightPx = with(LocalDensity.current) { maxHeight.toPx() },
+                    onPlace = { x, y -> onSettingsChange(settings.copy(modifierKeyX = x, modifierKeyY = y)) },
+                    onAssign = { onSettingsChange(settings.copy(modifierKeyAssignment = it)) },
+                    onBounds = { modifierKeyHost.bounds = it },
+                    modifier = Modifier.align(Alignment.TopStart).zIndex(2f),
+                )
                 val currentPageIndex = document.pages.indexOfFirst { it.id == selectedPage.id }.coerceAtLeast(0)
                 val navigatorPreferences = remember(context) { context.getSharedPreferences("inkloom_page_navigator", android.content.Context.MODE_PRIVATE) }
                 var navigatorX by remember { mutableFloatStateOf(navigatorPreferences.getFloat("x", 1f).coerceIn(0f, 1f)) }

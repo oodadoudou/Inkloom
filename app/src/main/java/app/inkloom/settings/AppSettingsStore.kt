@@ -137,6 +137,11 @@ data class AppSettings(
     val autoBackupKeep: Int = 3,
     /** CSP's Preferences > Performance > Number of undo. */
     val undoSteps: Int = app.inkloom.engine.v5.history.EngineTransactionJournal.DEFAULT_CAPACITY,
+    /** CSP's tablet modifier key: a floating on-canvas key that holds or latches [modifierKeyAssignment]. */
+    val modifierKey: Boolean = false,
+    val modifierKeyAssignment: ModifierKeyAssignment = ModifierKeyAssignment.SHIFT,
+    val modifierKeyX: Float = ModifierKeyPlacement.DEFAULT_X,
+    val modifierKeyY: Float = ModifierKeyPlacement.DEFAULT_Y,
     val symmetryMode: SymmetryMode = SymmetryMode.NONE,
     val symmetryCenterX: Float = .5f,
     val symmetryCenterY: Float = .5f,
@@ -379,6 +384,10 @@ class AppSettingsStore(context: Context) {
             autoBackupMinutes = preferences.getInt("autoBackupMinutes", 10).takeIf { it in app.inkloom.document.AutoBackupService.INTERVALS } ?: 10,
             undoSteps = preferences.getInt("undoSteps", app.inkloom.engine.v5.history.EngineTransactionJournal.DEFAULT_CAPACITY).coerceIn(app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY, app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY),
             autoBackupKeep = preferences.getInt("autoBackupKeep", 3).takeIf { it in app.inkloom.document.AutoBackupService.GENERATIONS } ?: 3,
+            modifierKey = preferences.getBoolean("modifierKey", false),
+            modifierKeyAssignment = enumValue(preferences.getString("modifierKeyAssignment", null), ModifierKeyAssignment.SHIFT),
+            modifierKeyX = ModifierKeyPlacement.clamp(preferences.getFloat("modifierKeyX", ModifierKeyPlacement.DEFAULT_X), ModifierKeyPlacement.DEFAULT_X),
+            modifierKeyY = ModifierKeyPlacement.clamp(preferences.getFloat("modifierKeyY", ModifierKeyPlacement.DEFAULT_Y), ModifierKeyPlacement.DEFAULT_Y),
             twoFingerRotation = if (migrateCanvasRotation) true else preferences.getBoolean("twoFingerRotation", true),
             symmetryMode = enumValue(preferences.getString("symmetryMode", null), SymmetryMode.NONE),
             symmetryCenterX = preferences.getFloat("symmetryCenterX", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
@@ -585,6 +594,10 @@ class AppSettingsStore(context: Context) {
             .putBoolean("autoBackup", persisted.autoBackup)
             .putInt("autoBackupMinutes", persisted.autoBackupMinutes)
             .putInt("autoBackupKeep", persisted.autoBackupKeep)
+            .putBoolean("modifierKey", persisted.modifierKey)
+            .putString("modifierKeyAssignment", persisted.modifierKeyAssignment.name)
+            .putFloat("modifierKeyX", ModifierKeyPlacement.clamp(persisted.modifierKeyX, ModifierKeyPlacement.DEFAULT_X))
+            .putFloat("modifierKeyY", ModifierKeyPlacement.clamp(persisted.modifierKeyY, ModifierKeyPlacement.DEFAULT_Y))
             .putInt("undoSteps", persisted.undoSteps.coerceIn(app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY, app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY))
             .putBoolean("twoFingerRotation", persisted.twoFingerRotation)
             .putString("symmetryMode", persisted.symmetryMode.name)

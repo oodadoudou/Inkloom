@@ -671,6 +671,11 @@ class InkCanvasView(context: Context) : View(context) {
     private var ctrlModifierHeld = false
     private var altModifierHeld = false
     private var shiftModifierHeld = false
+    /** The on-canvas modifier key, merged with the hardware keys wherever a modifier is read. */
+    internal var virtualModifierKey: VirtualModifierKey? = null
+    private var virtualKeyBinding: ShortcutBinding? = null
+    private var modifierContactCounted = false
+    private var modifierContactMultiTouch = false
     /** Where the last pen stroke ended, for Shift lines. */
     private var lastPaintEnd: PaintEnd? = null
     private var lastStylusButtonState = 0
@@ -1427,7 +1432,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (selectionCanvasTransform != null) {
-            val step=if(event.isShiftPressed) 10f else 1f
+            val step=if(event.isShiftPressed || heldModifiers().shift) 10f else 1f
             when(keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { nudgeSelection(-step,0f); return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> { nudgeSelection(step,0f); return true }
@@ -1450,9 +1455,9 @@ class InkCanvasView(context: Context) : View(context) {
         val binding = CspShortcutResolver.resolveBinding(
             ShortcutChord(
                 keyCode = keyCode,
-                ctrl = event.isCtrlPressed || ctrlModifierHeld,
-                alt = event.isAltPressed || altModifierHeld,
-                shift = event.isShiftPressed,
+                ctrl = event.isCtrlPressed || heldModifiers().ctrl,
+                alt = event.isAltPressed || heldModifiers().alt,
+                shift = event.isShiftPressed || heldModifiers().shift,
                 scanCode = event.scanCode,
             ),
             shortcutBindings,
@@ -1477,9 +1482,9 @@ class InkCanvasView(context: Context) : View(context) {
         val binding = CspShortcutResolver.resolveBinding(
             ShortcutChord(
                 keyCode = keyCode,
-                ctrl = event.isCtrlPressed || ctrlModifierHeld,
-                alt = event.isAltPressed || altModifierHeld,
-                shift = event.isShiftPressed,
+                ctrl = event.isCtrlPressed || heldModifiers().ctrl,
+                alt = event.isAltPressed || heldModifiers().alt,
+                shift = event.isShiftPressed || heldModifiers().shift,
                 scanCode = event.scanCode,
             ),
             shortcutBindings,
@@ -1503,6 +1508,31 @@ class InkCanvasView(context: Context) : View(context) {
             source = source,
             matchedAction = matchedAction,
         )
+
+    /**
+     * The on-canvas key's Space goes through the same shortcut bindings as the keyboard's, with
+     * the other held modifiers, so Space, Shift+Space and Ctrl+Space keep their tools.
+     */
+    internal fun pressVirtualSpace(pressed: Boolean) {
+        if (pressed) {
+            val held = heldModifiers()
+            val binding = CspShortcutResolver.resolveBinding(
+                // 57 is Space's Linux scan code, for bindings matched by scan code.
+                ShortcutChord(keyCode = KeyEvent.KEYCODE_SPACE, ctrl = held.ctrl, alt = held.alt, shift = held.shift, scanCode = 57),
+                shortcutBindings, null,
+            ) ?: return
+            virtualKeyBinding = binding
+            onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
+        } else {
+            val binding = virtualKeyBinding ?: return
+            virtualKeyBinding = null
+            if (binding.trigger == ShortcutTrigger.HOLD) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.RELEASE, binding.trigger))
+        }
+    }
+
+    private fun heldModifiers(): CanvasModifiers =
+        CanvasModifiers(shift = shiftModifierHeld, ctrl = ctrlModifierHeld, alt = altModifierHeld) +
+            (virtualModifierKey?.modifiers ?: CanvasModifiers.NONE)
 
     private fun updateModifierState(keyCode: Int, pressed: Boolean): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> { ctrlModifierHeld = pressed; true }
@@ -2767,6 +2797,27 @@ class InkCanvasView(context: Context) : View(context) {
     internal var imageCanvasTransform: ImageCanvasTransform? = null
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val masked = event.actionMasked
+        if (masked == MotionEvent.ACTION_DOWN) { modifierContactCounted = false; modifierContactMultiTouch = false }
+        if (masked == MotionEvent.ACTION_POINTER_DOWN && !event.hasStylusPointer()) modifierContactMultiTouch = true
+        val handled = handleTouchEvent(event)
+        // A latched on-canvas key lasts one drawing contact: any pen contact, or a lone finger that draws.
+        if (!modifierContactCounted && (event.hasStylusPointer() || (fingerDrawingEnabled && !modifierContactMultiTouch && handled))) {
+            modifierContactCounted = true
+            virtualModifierKey?.contactStarted()
+        }
+        if (masked == MotionEvent.ACTION_UP || masked == MotionEvent.ACTION_CANCEL) {
+            if (modifierContactCounted) virtualModifierKey?.contactEnded()
+            modifierContactCounted = false
+        }
+        return handled
+    }
+
+    private fun MotionEvent.hasStylusPointer() = (0 until pointerCount).any {
+        getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || getToolType(it) == MotionEvent.TOOL_TYPE_ERASER
+    }
+
+    private fun handleTouchEvent(event: MotionEvent): Boolean {
         if (selectionLayerTransferPending) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN && gapMarks.isNotEmpty()) { gapMarks = emptyList(); invalidate() }
         if (layerPickMode && event.pointerCount == 1) {
@@ -3168,9 +3219,7 @@ class InkCanvasView(context: Context) : View(context) {
                 // change an in-progress stroke/tool footprint halfway through the gesture.
                 gestureBrushSize = documentBrushSize()
                 gestureEraserSize = documentEraserSize()
-                val motionCtrlPressed = event.metaState and KeyEvent.META_CTRL_ON != 0
-                val motionAltPressed = event.metaState and KeyEvent.META_ALT_ON != 0
-                if ((motionCtrlPressed || ctrlModifierHeld) && (motionAltPressed || altModifierHeld) && activeTool in PAINT_TOOLS) {
+                if (ctrlHeld(event) && altHeld(event) && activeTool in PAINT_TOOLS) {
                     beginBrushSizeDrag(inputPoint.first, inputPoint.second, if (activeTool == EditorTool.ERASER) eraserWidth else baseWidth)
                     return true
                 }
@@ -3210,7 +3259,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 if (activeTool == EditorTool.SELECT) {
                     if (selectionShape == SelectionShape.OBJECT) {
-                        pickVectorLine(normalizedX, normalizedY, adding = event.metaState and KeyEvent.META_SHIFT_ON != 0)
+                        pickVectorLine(normalizedX, normalizedY, adding = shiftHeld(event))
                         activeTool = null
                         parent?.requestDisallowInterceptTouchEvent(false)
                         return true
@@ -6449,9 +6498,10 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun ctrlHeld(event: MotionEvent) = ctrlModifierHeld || event.metaState and KeyEvent.META_CTRL_ON != 0
-    private fun altHeld(event: MotionEvent) = altModifierHeld || event.metaState and KeyEvent.META_ALT_ON != 0
-    private fun shiftHeld(event: MotionEvent) = shiftModifierHeld || event.metaState and KeyEvent.META_SHIFT_ON != 0
+    private fun modifiers(event: MotionEvent) = heldModifiers() + CanvasModifiers.fromMeta(event.metaState)
+    private fun ctrlHeld(event: MotionEvent) = modifiers(event).ctrl
+    private fun altHeld(event: MotionEvent) = modifiers(event).alt
+    private fun shiftHeld(event: MotionEvent) = modifiers(event).shift
 
     /** CSP's Shift+click: a straight brush line from where the last pen stroke on this layer ended. */
     private fun drawShiftLine(event: MotionEvent, normalizedX: Float, normalizedY: Float): Boolean {
