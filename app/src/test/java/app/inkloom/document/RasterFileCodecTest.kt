@@ -19,18 +19,18 @@ class RasterFileCodecTest {
     @Test fun psdRasterGroupsClippingMaskAndUnicodeRoundTrip() {
         val file=File.createTempFile("psd-roundtrip", ".psd")
         try {
+            // PSD order: bottom to top, the divider below the group's children and the folder record above them.
             val layers=listOf(
-                PsdRasterCodec.Layer("漫画組",blend="pass",opacity=128,section=1),
+                PsdRasterCodec.Layer(PsdRasterCodec.GROUP_DIVIDER,section=3),
                 PsdRasterCodec.Layer("线稿",top=1,left=1,width=2,height=1,blend="mul ",clipped=true,
                     pixels=intArrayOf(0x80ff0000.toInt(),0xff00ff00.toInt()),mask=byteArrayOf(0, -1),maskWidth=2,maskHeight=1),
-                PsdRasterCodec.Layer("</Layer group>",section=3))
+                PsdRasterCodec.Layer("漫画組",blend="pass",opacity=128,section=1))
             file.outputStream().use { PsdRasterCodec.write(it,4,3,layers) { _,row -> row.fill(0) } }
             val image=PsdRasterCodec.read(file)
-            assertEquals(4,image.width); assertEquals(3,image.height); assertEquals("漫画組",image.layers[0].name)
-            assertEquals("pass",image.layers[0].blend); assertEquals(128,image.layers[0].opacity)
+            assertEquals(4,image.width); assertEquals(3,image.height); assertEquals(3,image.layers[0].section)
             assertEquals("线稿",image.layers[1].name); assertTrue(image.layers[1].clipped)
             assertArrayEquals(layers[1].pixels,image.layers[1].pixels); assertArrayEquals(layers[1].mask,image.layers[1].mask)
-            assertEquals(3,image.layers[2].section)
+            assertEquals("漫画組",image.layers[2].name); assertEquals("pass",image.layers[2].blend); assertEquals(128,image.layers[2].opacity)
         } finally { file.delete() }
     }
     @Test fun psdRejectsWrongColorModeAndTruncatedData() {

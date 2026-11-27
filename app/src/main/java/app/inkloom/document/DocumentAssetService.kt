@@ -165,7 +165,7 @@ class DocumentAssetService(private val context: Context) {
         val source = when {
             mime == "application/pdf" || name.endsWith(".pdf", ignoreCase = true) ->
                 importPdf(uri, name, indexText = true, onProgress = onProgress, checkCancelled = checkCancelled)
-            name.substringAfterLast('.').lowercase() in setOf("psd", "ora", "tif", "tiff", "zip") -> importArtwork(uri, name).also { onProgress(1, 1) }
+            name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip") -> importArtwork(uri, name).also { onProgress(1, 1) }
             mime.startsWith("image/") || name.substringAfterLast('.', "").lowercase() in setOf("png", "jpg", "jpeg", "webp", "heic", "heif", "bmp", "gif") -> {
                 checkCancelled()
                 importImage(uri, name).also { onProgress(1, 1) }
@@ -377,12 +377,15 @@ class DocumentAssetService(private val context: Context) {
                 app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
                     withPageLinearRows(page, size.width, size.height, true) { row ->
                         val converted = FloatArray(size.width * 4)
-                        pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page)) { y, pixels ->
+                        val dpi = size.width * 72f / size.widthPoints
+                        pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page),
+                            ExportChannels.of(options.colorMode, opaque = true)) { y, pixels ->
                             pipeline.convert(row(y), converted)
                             for (x in pixels.indices) {
                                 fun b(i: Int) = (converted[x * 4 + i].coerceIn(0f, 1f) * 255 + .5f).toInt()
                                 pixels[x] = (b(3) shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
                             }
+                            ExportColorConversion.applyTo(pixels, y, options.colorMode, options.monochrome, dpi)
                         }
                     }
                 }
@@ -446,6 +449,13 @@ class DocumentAssetService(private val context: Context) {
                 .write(document, output, options)
         } ?: error("Could not open export destination")
     }
+    /** [document] as a fixed-layout EPUB at [uri], one page image rendered at a time. */
+    fun exportEpub(document: InkDocument, uri: Uri, options: EpubExportOptions, coverTitle: String) {
+        context.contentResolver.openOutputStream(uri)?.use { output ->
+            EpubExport(context.cacheDir) { page, file, pageOptions -> exportPageRaster(page, Uri.fromFile(file), pageOptions) }
+                .write(document, output, options, coverTitle)
+        } ?: error("Could not open export destination")
+    }
     /** One PNG per layer comp of [page], in one zip at [uri]. */
     fun exportLayerComps(page: InkPage, uri: Uri) {
         context.contentResolver.openOutputStream(uri)?.use { output ->
@@ -463,13 +473,15 @@ class DocumentAssetService(private val context: Context) {
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 withPageLinearRows(page,width,height,options.includeBackground) { row ->
                     val converted=FloatArray(width*4)
-                    StreamingPng.write(output,width,height,page.dpi,profile) { y,pixels ->
+                    // Halftone dots sit on output pixels, at the page's dpi scaled to the export width.
+                    val dpi=page.dpi*width/PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
+                    StreamingPng.write(output,width,height,page.dpi,profile,ExportChannels.of(options.colorMode,options.includeBackground)) { y,pixels ->
                         pipeline.convert(row(y),converted)
                         for(x in pixels.indices) {
                             fun b(i:Int)=(converted[x*4+i].coerceIn(0f,1f)*255+.5f).toInt()
                             pixels[x]=(b(3) shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
                         }
-                        ExportColorConversion.applyTo(pixels,options.colorMode)
+                        ExportColorConversion.applyTo(pixels,y,options.colorMode,options.monochrome,dpi)
                     }
                 }
             } ?: error("Could not open image destination")

@@ -97,7 +97,7 @@ class PrintExportTest {
                     .write(document, ByteArrayOutputStream(), PageRasterExportOptions())
             }.exceptionOrNull()
             assertEquals("Page 2: boom", failure?.message)
-            assertTrue(runCatching { PageBatchExport(directory) { _, _, _ -> }.write(document, ByteArrayOutputStream(), PageRasterExportOptions(format = RasterFileFormat.PSD)) }.isFailure)
+            assertTrue(runCatching { PageBatchExport(directory) { _, _, _ -> }.write(document, ByteArrayOutputStream(), PageRasterExportOptions(format = RasterFileFormat.LAYERED_PNG)) }.isFailure)
             assertTrue(directory.listFiles().isNullOrEmpty())
         } finally { directory.deleteRecursively() }
     }

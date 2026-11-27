@@ -25,11 +25,12 @@ internal class DocumentTools {
     var storyDocumentId by mutableStateOf<String?>(null)
     var timelapseDocumentId by mutableStateOf<String?>(null)
     var webtoonDocumentId by mutableStateOf<String?>(null)
+    var epubDocumentId by mutableStateOf<String?>(null)
     var backupsOpen by mutableStateOf(false)
 }
 
 /**
- * The story editor, timelapse, webtoon export and automatic backup list, with their file pickers.
+ * The story editor, timelapse, webtoon and EPUB export and automatic backup list, with their file pickers.
  * Lives in the app shell beside the editor, so the editor's own parameter list stays unchanged.
  */
 @Composable
@@ -47,6 +48,12 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         val (documentId, width, height) = pendingWebtoon ?: return@rememberLauncherForActivityResult
         pendingWebtoon = null
         if (uri != null) { started(); viewModel.exportWebtoon(documentId, uri, width, height, exportFinished) }
+    }
+    var pendingEpub by remember { mutableStateOf<Pair<String, app.inkloom.document.EpubExportOptions>?>(null) }
+    val epubPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri: Uri? ->
+        val (documentId, options) = pendingEpub ?: return@rememberLauncherForActivityResult
+        pendingEpub = null
+        if (uri != null) { started(); viewModel.exportDocumentEpub(documentId, uri, options, language.text("Cover", "封面"), exportFinished) }
     }
     var pendingTimelapse by remember { mutableStateOf<Pair<String, Int?>?>(null) }
     val timelapsePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri: Uri? ->
@@ -67,6 +74,13 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
             tools.webtoonDocumentId = null
             pendingWebtoon = Triple(document.id, width, height)
             webtoonPicker.launch(ShareFileName.of(document.title, "zip"))
+        }
+    }
+    document(tools.epubDocumentId)?.let { document ->
+        EpubExportDialog(document, language, onDismiss = { tools.epubDocumentId = null }) { options ->
+            tools.epubDocumentId = null
+            pendingEpub = document.id to options
+            epubPicker.launch(ShareFileName.of(options.title, "epub"))
         }
     }
     document(tools.timelapseDocumentId)?.let { document ->

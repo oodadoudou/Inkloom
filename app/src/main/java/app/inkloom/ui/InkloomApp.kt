@@ -582,7 +582,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     }
                     return@runCatching
                 }
-                name.substringAfterLast('.').lowercase() in setOf("psd", "ora", "tif", "tiff", "zip", "aseprite", "ase") -> {
+                name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "aseprite", "ase") -> {
                     viewModel.importArtworkAsync(uri, name) { result ->
                         result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
                     }
@@ -678,6 +678,7 @@ fun InkloomApp(initialIntent: Intent?) {
         NotebookOutput.EXPORT_PACKAGE -> { pendingExportDocumentId = document.id; bundleExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "inkloom.zip")) }
         NotebookOutput.BOOK_PREVIEW -> bookPreview = document to null
         NotebookOutput.EXPORT_WEBTOON -> documentTools.webtoonDocumentId = document.id
+        NotebookOutput.EXPORT_EPUB -> documentTools.epubDocumentId = document.id
     }
     val libraryBackupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
@@ -862,12 +863,13 @@ fun InkloomApp(initialIntent: Intent?) {
                             result.onSuccess { destination = AppDestination.EDITOR }
                                 .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
                         }
-                        type.startsWith("image/") -> { viewModel.importImage(uri, name); destination = AppDestination.EDITOR }
                         // A pixel canvas from 豆豆速写 or 像素, or layered artwork: opened as a file, not as brushes.
-                        isPixelProjectZip(context, uri) || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "aseprite", "ase") ->
-                            viewModel.importArtworkAsync(uri, if (name.contains('.')) name else "$name.zip") { result ->
+                        // Checked before plain images, since Photoshop files are shared as image/vnd.adobe.photoshop.
+                        isPixelProjectZip(context, uri) || type in LAYERED_ARTWORK_TYPES || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "psb", "aseprite", "ase") ->
+                            viewModel.importArtworkAsync(uri, layeredArtworkName(name, type)) { result ->
                                 result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
                             }
+                        type.startsWith("image/") -> { viewModel.importImage(uri, name); destination = AppDestination.EDITOR }
                         else -> repository.importAll(uri).getOrThrow().let { brushes ->
                             importedBrushes = BrushGroupOperations.mergeImports(importedBrushes, brushes)
                             brushStore.save(importedBrushes)
@@ -2602,6 +2604,7 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export all pages", "导出全部页面")) }, onClick = { overlays.workspaceMenu = false; onExportPages() })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export webtoon…", "导出条漫…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.webtoonDocumentId = document.id })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Export EPUB…", "导出 EPUB…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.epubDocumentId = document.id })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
                 }
@@ -4784,3 +4787,14 @@ private fun isPixelProjectZip(context: android.content.Context, uri: Uri): Boole
 internal fun pageDisplayAspect(page: app.inkloom.document.InkPage): Float =
     PageCropTransform.visibleWidth(page) / PageCropTransform.visibleHeight(page).coerceAtLeast(1f) *
         (if (page.pixelArt) page.pixelAspect.coerceIn(.5f, 2f) else 1f)
+
+/** Shared types that are layered files rather than flat pictures. */
+private val LAYERED_ARTWORK_TYPES = setOf("image/vnd.adobe.photoshop", "image/x-photoshop", "application/x-photoshop", "image/openraster")
+
+/** A shared layered file's name with the extension its reader needs: the type's when the name has none. */
+private fun layeredArtworkName(name: String, type: String): String = when {
+    name.contains('.') -> name
+    type == "image/openraster" -> "$name.ora"
+    type in LAYERED_ARTWORK_TYPES -> "$name.psd"
+    else -> "$name.zip"
+}

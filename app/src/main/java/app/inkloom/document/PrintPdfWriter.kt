@@ -28,12 +28,14 @@ internal class PrintPdfWriter(output: OutputStream) {
     /**
      * Adds a [widthPoints] × [heightPoints] page whose picture is [pixelWidth] × [pixelHeight];
      * [rows] fills straight ARGB for image row y, top first. Transparency prints over white.
+     * [channels] picks an RGB image, 8-bit DeviceGray, or 1-bit DeviceGray for black-and-white print.
      */
-    fun page(widthPoints: Int, heightPoints: Int, pixelWidth: Int, pixelHeight: Int, text: List<TextRun>, rows: (Int, IntArray) -> Unit) {
+    fun page(widthPoints: Int, heightPoints: Int, pixelWidth: Int, pixelHeight: Int, text: List<TextRun>,
+             channels: ExportChannels = ExportChannels.RGBA, rows: (Int, IntArray) -> Unit) {
         check(!finished)
         require(widthPoints in 1..PrintResolution.MAX_POINTS && heightPoints in 1..PrintResolution.MAX_POINTS)
         require(pixelWidth in 1..PrintResolution.MAX_SIDE && pixelHeight in 1..PrintResolution.MAX_SIDE)
-        val image = writeImage(pixelWidth, pixelHeight, rows)
+        val image = writeImage(pixelWidth, pixelHeight, channels, rows)
         val fonts = SearchableText.fonts(text)
         val fontIds = fonts.map { writeFont(it) }
         val content = deflate(contentStream(widthPoints, heightPoints, text, fonts))
@@ -60,25 +62,24 @@ internal class PrintPdfWriter(output: OutputStream) {
         out.flush()
     }
 
-    private fun writeImage(width: Int, height: Int, rows: (Int, IntArray) -> Unit): Int {
+    private fun writeImage(width: Int, height: Int, channels: ExportChannels, rows: (Int, IntArray) -> Unit): Int {
         val lengthId = nextId++
         var length = 0L
+        val gray = channels != ExportChannels.RGBA
+        val bits = if (channels == ExportChannels.BILEVEL) 1 else 8
         val imageId = obj {
-            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /DeviceRGB " +
-                "/BitsPerComponent 8 /Filter /FlateDecode /Length $lengthId 0 R >>\nstream\n").ascii()
+            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /${if (gray) "DeviceGray" else "DeviceRGB"} " +
+                "/BitsPerComponent $bits /Filter /FlateDecode /Length $lengthId 0 R >>\nstream\n").ascii()
             val start = out.count
             val deflater = Deflater(6)
             try {
                 val stream = DeflaterOutputStream(NonClosing(out), deflater, 1 shl 16)
-                val argb = IntArray(width); val rgb = ByteArray(width * 3)
+                val argb = IntArray(width)
+                val line = ByteArray(when { bits == 1 -> (width + 7) / 8; gray -> width; else -> width * 3 })
                 for (y in 0 until height) {
                     rows(y, argb)
-                    for (x in 0 until width) {
-                        val p = argb[x]; val a = p ushr 24
-                        fun over(c: Int) = ((c * a + 255 * (255 - a) + 127) / 255).toByte()
-                        rgb[x * 3] = over(p ushr 16 and 255); rgb[x * 3 + 1] = over(p ushr 8 and 255); rgb[x * 3 + 2] = over(p and 255)
-                    }
-                    stream.write(rgb)
+                    encodeRow(argb, line, channels)
+                    stream.write(line)
                 }
                 stream.finish()
             } finally { deflater.end() }
@@ -88,6 +89,21 @@ internal class PrintPdfWriter(output: OutputStream) {
         // The compressed size is known only afterwards, so it is an indirect object.
         obj(lengthId) { "$length".ascii() }
         return imageId
+    }
+
+    /** One row over white paper: RGB, grey, or 1 bit where 1 is white (DeviceGray). */
+    private fun encodeRow(argb: IntArray, line: ByteArray, channels: ExportChannels) {
+        when (channels) {
+            ExportChannels.RGBA -> for (x in argb.indices) {
+                val p = ExportColorConversion.overWhite(argb[x])
+                line[x * 3] = (p ushr 16).toByte(); line[x * 3 + 1] = (p ushr 8).toByte(); line[x * 3 + 2] = p.toByte()
+            }
+            ExportChannels.GRAY, ExportChannels.GRAY_ALPHA -> for (x in argb.indices) line[x] = ExportColorConversion.luma(ExportColorConversion.overWhite(argb[x])).toByte()
+            ExportChannels.BILEVEL -> {
+                line.fill(0)
+                for (x in argb.indices) if (!ExportColorConversion.isDark(argb[x])) line[x / 8] = (line[x / 8].toInt() or (0x80 ushr (x % 8))).toByte()
+            }
+        }
     }
 
     private fun writeFont(font: SearchableText.Font): Int {

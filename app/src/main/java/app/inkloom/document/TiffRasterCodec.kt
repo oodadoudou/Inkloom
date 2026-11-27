@@ -3,27 +3,58 @@ package app.inkloom.document
 import java.io.*
 import java.util.zip.InflaterInputStream
 
-/** TIFF 6.0 chunky 8-bit RGB/RGBA: raw, PackBits and Deflate, multiple IFDs on read. */
+/** TIFF 6.0 chunky 8-bit RGB/RGBA, 8-bit grey (with alpha) and 1-bit bilevel: raw, PackBits and Deflate, multiple IFDs on read. */
 object TiffRasterCodec {
     data class Image(val width: Int, val height: Int, val dpi: Float, val pixels: IntArray)
-    fun write(output: OutputStream, width: Int, height: Int, dpi: Float, row: (Int, IntArray) -> Unit) {
+
+    /**
+     * One uncompressed strip, big endian, in [channels]: RGBA or grey with straight alpha
+     * (ExtraSamples 2), grey flattened over white (BlackIsZero), or 1 bit (WhiteIsZero, 1 is ink).
+     */
+    fun write(output: OutputStream, width: Int, height: Int, dpi: Float, channels: ExportChannels = ExportChannels.RGBA, row: (Int, IntArray) -> Unit) {
         require(width in 1..8192 && height in 1..8192 && dpi.isFinite() && dpi > 0)
+        val layout = Layout.of(channels, width)
         val out = DataOutputStream(output)
-        // Big endian, one uncompressed RGBA strip. ExtraSamples=2 means straight alpha.
-        val count = 13; val extras = 8 + 2 + count * 12 + 4
-        val pixelsOffset = extras + 8 + 16
+        val count = if (layout.alpha) 13 else 12
+        val ifdEnd = 8 + 2 + count * 12 + 4
+        val bitsOffset = ifdEnd; val bitsBytes = if (layout.samples > 2) layout.samples * 2 else 0
+        val resolution = bitsOffset + bitsBytes
+        val pixelsOffset = resolution + 16
         out.writeBytes("MM"); out.writeShort(42); out.writeInt(8); out.writeShort(count)
         fun tag(id: Int, type: Int, n: Int, value: Int) { out.writeShort(id); out.writeShort(type); out.writeInt(n); out.writeInt(value) }
-        tag(256, 4, 1, width); tag(257, 4, 1, height); tag(258, 3, 4, extras)
-        tag(259, 3, 1, 1 shl 16); tag(262, 3, 1, 2 shl 16); tag(273, 4, 1, pixelsOffset)
-        tag(277, 3, 1, 4 shl 16); tag(278, 4, 1, height); tag(279, 4, 1, width * height * 4)
-        tag(282, 5, 1, extras + 8); tag(283, 5, 1, extras + 16); tag(296, 3, 1, 2 shl 16)
-        tag(338, 3, 1, 2 shl 16); out.writeInt(0)
-        repeat(4) { out.writeShort(8) }; repeat(2) { out.writeInt((dpi * 1000).toInt()); out.writeInt(1000) }
-        val line = IntArray(width); val bytes = ByteArray(width * 4)
-        for (y in 0 until height) { row(y, line); line.forEachIndexed { x, p ->
-            bytes[x*4] = (p ushr 16).toByte(); bytes[x*4+1] = (p ushr 8).toByte(); bytes[x*4+2] = p.toByte(); bytes[x*4+3] = (p ushr 24).toByte()
-        }; out.write(bytes) }; out.flush()
+        val bits = when (layout.samples) { 1 -> layout.bits shl 16; 2 -> (8 shl 16) or 8; else -> bitsOffset }
+        tag(256, 4, 1, width); tag(257, 4, 1, height); tag(258, 3, layout.samples, bits)
+        tag(259, 3, 1, 1 shl 16); tag(262, 3, 1, layout.photometric shl 16); tag(273, 4, 1, pixelsOffset)
+        tag(277, 3, 1, layout.samples shl 16); tag(278, 4, 1, height); tag(279, 4, 1, layout.rowBytes * height)
+        tag(282, 5, 1, resolution); tag(283, 5, 1, resolution + 8); tag(296, 3, 1, 2 shl 16)
+        if (layout.alpha) tag(338, 3, 1, 2 shl 16)
+        out.writeInt(0)
+        repeat(bitsBytes / 2) { out.writeShort(8) }; repeat(2) { out.writeInt((dpi * 1000).toInt()); out.writeInt(1000) }
+        val line = IntArray(width); val bytes = ByteArray(layout.rowBytes)
+        for (y in 0 until height) { row(y, line); encodeRow(line, bytes, channels); out.write(bytes) }
+        out.flush()
+    }
+
+    private data class Layout(val samples: Int, val bits: Int, val photometric: Int, val alpha: Boolean, val rowBytes: Int) {
+        companion object {
+            fun of(channels: ExportChannels, width: Int) = when (channels) {
+                ExportChannels.RGBA -> Layout(4, 8, 2, true, width * 4)
+                ExportChannels.GRAY -> Layout(1, 8, 1, false, width)
+                ExportChannels.GRAY_ALPHA -> Layout(2, 8, 1, true, width * 2)
+                ExportChannels.BILEVEL -> Layout(1, 1, 0, false, (width + 7) / 8)
+            }
+        }
+    }
+
+    private fun encodeRow(line: IntArray, bytes: ByteArray, channels: ExportChannels) {
+        when (channels) {
+            ExportChannels.RGBA -> line.forEachIndexed { x, p ->
+                bytes[x*4] = (p ushr 16).toByte(); bytes[x*4+1] = (p ushr 8).toByte(); bytes[x*4+2] = p.toByte(); bytes[x*4+3] = (p ushr 24).toByte()
+            }
+            ExportChannels.GRAY -> line.forEachIndexed { x, p -> bytes[x] = ExportColorConversion.luma(ExportColorConversion.overWhite(p)).toByte() }
+            ExportChannels.GRAY_ALPHA -> line.forEachIndexed { x, p -> bytes[x*2] = ExportColorConversion.luma(p).toByte(); bytes[x*2+1] = (p ushr 24).toByte() }
+            ExportChannels.BILEVEL -> PsdBitmapWriter.packBits(line, bytes)
+        }
     }
 
     /** TIFF separated CMYK, no alpha, with the actual printer ICC profile embedded. */
@@ -63,16 +94,22 @@ object TiffRasterCodec {
             }
             ifd = long()
             fun first(id: Int, default: Int = 0) = tags[id]?.firstOrNull()?.toInt() ?: default
-            val w = first(256); val h = first(257); val channels = first(277, 3)
+            val w = first(256); val h = first(257); val channels = first(277, 3); val photometric = first(262, 2)
             require(w in 1..8192 && h in 1..8192 && w.toLong()*h <= 67_108_864L)
-            require(channels in 3..4 && first(262) == 2 && first(284, 1) == 1 && first(274, 1) == 1 && first(317, 1) == 1 && tags[258]?.all { it == 8L } == true) {
-                "TIFF requires chunky 8-bit RGB/RGBA, top-left orientation and no predictor" }
+            val bits = tags[258]?.firstOrNull()?.toInt() ?: 1
+            val rgb = photometric == 2 && channels in 3..4 && tags[258]?.all { it == 8L } == true
+            val grey = photometric in 0..1 && ((channels in 1..2 && tags[258]?.all { it == 8L } == true) || (channels == 1 && bits == 1))
+            require((rgb || grey) && first(284, 1) == 1 && first(274, 1) == 1 && first(317, 1) == 1) {
+                "TIFF requires chunky 8-bit RGB/RGBA or grey, or 1-bit bilevel, top-left orientation and no predictor" }
             val compression = first(259, 1); require(compression in listOf(1, 8, 32946, 32773)) { "TIFF compression $compression is unsupported (raw, Deflate or PackBits required)" }
             val offsets = requireNotNull(tags[273]) { "Tiled TIFF is unsupported" }; val counts = requireNotNull(tags[279]); require(offsets.size == counts.size)
             val rows = first(278, h).coerceAtMost(h); require(rows > 0)
+            val bilevel = bits == 1
+            val rowBytes = if (bilevel) (w + 7) / 8 else w * channels
+            val premultiplied = first(338, 2) == 1
             val pixels = IntArray(w*h); var y = 0
             offsets.forEachIndexed { index, position ->
-                val expected = minOf(rows, h-y)*w*channels
+                val stripRows = minOf(rows, h-y); val expected = stripRows*rowBytes
                 require(expected >= 0 && counts[index] in 0..(expected.toLong()*2+65536))
                 input.seek(position); val bytes = ByteArray(counts[index].toInt()); input.readFully(bytes)
                 val data = when(compression) {
@@ -80,20 +117,33 @@ object TiffRasterCodec {
                     8, 32946 -> InflaterInputStream(ByteArrayInputStream(bytes)).use { stream -> readBounded(stream, expected) }
                     else -> unpackBits(bytes, expected)
                 }
-                require(data.size == expected) { "Incomplete TIFF strip" }
-                for (i in 0 until expected/channels) {
-                    var r = data[i*channels].toInt().and(255); var g = data[i*channels+1].toInt().and(255); var b = data[i*channels+2].toInt().and(255)
-                    val a = if(channels == 4) data[i*channels+3].toInt().and(255) else 255
-                    if (channels == 4 && first(338, 2) == 1 && a > 0) { r = (r*255/a).coerceAtMost(255); g = (g*255/a).coerceAtMost(255); b = (b*255/a).coerceAtMost(255) }
-                    pixels[y*w+i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+                require(data.size >= expected) { "Incomplete TIFF strip" }
+                for (r in 0 until stripRows) for (x in 0 until w) {
+                    pixels[(y+r)*w+x] = when {
+                        bilevel -> if ((data[r*rowBytes + x/8].toInt() and (0x80 ushr (x % 8)) != 0) == (photometric == 0)) 0xff000000.toInt() else -1
+                        grey -> pixel(data, r*rowBytes + x*channels, channels, photometric == 0, premultiplied)
+                        else -> pixel(data, r*rowBytes + x*channels, channels, premultiplied)
+                    }
                 }
-                y += minOf(rows, h-y)
+                y += stripRows
             }
             require(y == h)
             val density = tags[282]?.let { if(it.size >= 2 && it[1] != 0L) it[0].toFloat()/it[1] else 72f } ?: 72f
             result += Image(w, h, density * if(first(296, 2) == 3) 2.54f else 1f, pixels)
         }
         require(result.isNotEmpty()) { "TIFF has no image directories" }; result
+    }
+    private fun pixel(data: ByteArray, i: Int, channels: Int, premultiplied: Boolean): Int {
+        var r = data[i].toInt().and(255); var g = data[i+1].toInt().and(255); var b = data[i+2].toInt().and(255)
+        val a = if (channels == 4) data[i+3].toInt().and(255) else 255
+        if (channels == 4 && premultiplied && a > 0) { r = (r*255/a).coerceAtMost(255); g = (g*255/a).coerceAtMost(255); b = (b*255/a).coerceAtMost(255) }
+        return (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    private fun pixel(data: ByteArray, i: Int, channels: Int, whiteIsZero: Boolean, premultiplied: Boolean): Int {
+        var v = data[i].toInt().and(255).let { if (whiteIsZero) 255 - it else it }
+        val a = if (channels == 2) data[i+1].toInt().and(255) else 255
+        if (channels == 2 && premultiplied && a > 0) v = (v*255/a).coerceAtMost(255)
+        return (a shl 24) or (v shl 16) or (v shl 8) or v
     }
     private fun readBounded(input: InputStream, size: Int): ByteArray {
         val result = ByteArray(size); DataInputStream(input).readFully(result); require(input.read() == -1) { "TIFF strip exceeds declared dimensions" }; return result

@@ -60,7 +60,11 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     val includeDraftLayers: Boolean = false,
     /** Tile size for a Tiled map export, in pixels. */
     val tileSize: Int = 16,
-    /** Output colour of flat PNG, JPEG and TIFF; layered and CMYK formats stay in colour. */
+    /** Output colour of flat PNG, JPEG and TIFF and of PSD/PSB; other layered and CMYK formats stay in colour. */
     val colorMode: ExportColorMode = ExportColorMode.COLOR,
+    /** How monochrome output turns shades into black and white. */
+    val monochrome: MonochromeOptions = MonochromeOptions(),
+    /** PSD and PSB: 16 bits per channel instead of 8. */
+    val deepColor: Boolean = false,
     /** Batch export: each two-page spread is written as its two pages. */
     val splitSpreads: Boolean = false)

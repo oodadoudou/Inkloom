@@ -1025,6 +1025,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     /** Every page of a notebook as images in one zip, in the background. */
     fun exportDocumentPages(documentId: String, uri: Uri, options: app.inkloom.document.PageRasterExportOptions, onComplete: (Result<Unit>) -> Unit) =
         exportInBackground(documentId, onComplete) { assets.exportPages(it, uri, options) }
+    /** A notebook as a fixed-layout EPUB, in the background. */
+    fun exportDocumentEpub(documentId: String, uri: Uri, options: app.inkloom.document.EpubExportOptions, coverTitle: String, onComplete: (Result<Unit>) -> Unit) =
+        exportInBackground(documentId, onComplete) { assets.exportEpub(it, uri, options, coverTitle) }
     fun exportDocumentBundle(documentId: String, uri: Uri, onComplete: (Result<Unit>) -> Unit) =
         exportInBackground(documentId, onComplete) { assets.exportBundle(it, uri) }
     fun writeDocumentPdf(documentId: String, file: java.io.File, onComplete: (Result<Unit>) -> Unit) =

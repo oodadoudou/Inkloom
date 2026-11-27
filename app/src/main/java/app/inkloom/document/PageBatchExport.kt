@@ -7,12 +7,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Every page of a notebook as flat images in one zip, one page at a time through the per-page
+ * Every page of a notebook as images (flat, or layered PSD/PSB) in one zip, one page at a time through the per-page
  * export, named by page number so the files sort in page order.
  */
 internal class PageBatchExport(private val directory: File, private val exportPage: (InkPage, File, PageRasterExportOptions) -> Unit) {
     fun write(document: InkDocument, output: OutputStream, options: PageRasterExportOptions) {
-        require(options.format in FORMATS) { "Batch export writes PNG, JPEG or TIFF" }
+        require(options.format in FORMATS) { "Batch export writes PNG, JPEG, TIFF, PSD or PSB" }
         require(document.pages.isNotEmpty()) { "Nothing to export" }
         // Each page keeps its own size; pixel art stays at its native pixels.
         val pageOptions = options.copy(width = null, height = null)
@@ -38,7 +38,8 @@ internal class PageBatchExport(private val directory: File, private val exportPa
 
     companion object {
         /** The flat formats a batch can hold. */
-        val FORMATS = listOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.CMYK_TIFF)
+        val FORMATS = listOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.CMYK_TIFF,
+            RasterFileFormat.PSD, RasterFileFormat.PSB)
         private val COMPRESSED = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG)
 
         /** `001.png` for page 1 of up to 999; wider numbers for longer notebooks. */

@@ -3,81 +3,86 @@ package app.inkloom.document
 import java.io.*
 
 /**
- * PSD v1 written one layer at a time. Each layer's channels are PackBits-compressed into a
- * temporary spool as its rows arrive, so memory holds one row, never a whole layer; [finish]
- * then writes the header, the layer records, the spooled channels and the merged image.
- * Only a PSD's 2 GB layer-section limit bounds the canvas, not memory.
+ * A layered PSD or PSB written one layer at a time. Each layer's channels are PackBits-compressed
+ * into a temporary spool as its rows arrive, so memory holds one row, never a whole layer;
+ * [finish] then writes the header, the layer records, the spooled channels and the merged image.
+ *
+ * [format] picks PSD or PSB (8-byte section and channel lengths, 4-byte row counts), RGB or
+ * grayscale, and 8 or 16 bits. 16-bit layers go in an `Lr16` block, as Photoshop writes them.
+ * Bitmap (1-bit) files have no layers; [PsdBitmapWriter] writes those.
  */
-internal class PsdStreamWriter(private val width: Int, private val height: Int, private val directory: File? = null) : Closeable {
+internal class PsdStreamWriter(private val width: Int, private val height: Int, private val directory: File? = null,
+                               private val format: PsdFormat = PsdFormat(), private val dpi: Float? = null) : Closeable {
     private data class Entry(val layer: PsdRasterCodec.Layer, val channels: List<Pair<Int, Long>>)
     private val entries = mutableListOf<Entry>()
     private val spool = File.createTempFile("psd-layers-", ".bin", directory)
-    private val spoolOut = DataOutputStream(BufferedOutputStream(FileOutputStream(spool), BUFFER))
+    private val spoolOut = DataOutputStream(BufferedOutputStream(FileOutputStream(spool), PsdPlanes.BUFFER))
     private var finished = false
 
-    init { require(width in 1..8192 && height in 1..8192) }
+    init {
+        require(format.mode != PsdColorMode.BITMAP) { "Bitmap PSDs are flat" }
+        require(width in 1..format.maxSide && height in 1..format.maxSide) { "${if (format.large) "PSB" else "PSD"} supports up to ${format.maxSide} px a side" }
+    }
+
+    /** [add] with 8-bit straight ARGB rows. */
+    fun add(layer: PsdRasterCodec.Layer, pixels: ((Int, IntArray) -> Unit)?, mask: ((Int, ByteArray) -> Unit)?) =
+        addLayer(layer, pixels?.let(PsdRows::Argb8), mask)
 
     /**
      * Appends [layer] (geometry and flags; its pixel and mask arrays are ignored). [pixels] fills
-     * straight ARGB for row y of the layer's bounds; [mask] fills row y of its mask rectangle.
+     * row y of the layer's bounds; [mask] fills 8-bit row y of its mask rectangle.
      */
-    fun add(layer: PsdRasterCodec.Layer, pixels: ((Int, IntArray) -> Unit)?, mask: ((Int, ByteArray) -> Unit)?) {
+    fun addLayer(layer: PsdRasterCodec.Layer, pixels: PsdRows?, mask: ((Int, ByteArray) -> Unit)?) {
         check(!finished)
         require(entries.size < MAX_LAYERS) { "PSD supports up to $MAX_LAYERS layers" }
-        require(layer.width in 0..8192 && layer.height in 0..8192 && layer.maskWidth in 0..8192 && layer.maskHeight in 0..8192)
+        val side = format.maxSide
+        require(layer.width in 0..side && layer.height in 0..side && layer.maskWidth in 0..side && layer.maskHeight in 0..side)
         val channels = mutableListOf<Pair<Int, Long>>()
         if (layer.section == 0) {
             val source = requireNotNull(pixels) { "A pixel layer needs pixel rows" }
-            val argb = IntArray(layer.width)
-            val lengths = Planes(4, layer.width, layer.height).use { planes ->
-                planes.fill { y, rows ->
-                    source(y, argb)
-                    for (x in 0 until layer.width) {
-                        val p = argb[x]
-                        rows[0][x] = (p ushr 24).toByte(); rows[1][x] = (p ushr 16).toByte(); rows[2][x] = (p ushr 8).toByte(); rows[3][x] = p.toByte()
-                    }
-                }
+            val samples = PsdSamples(layer.width, format)
+            val lengths = PsdPlanes(samples.channelCount, format.rowBytes(layer.width), layer.height, format, directory).use { planes ->
+                planes.fill { y, rows -> samples.fill(source, y, rows, alphaIndex = 0) }
                 planes.writeChannels(spoolOut)
             }
-            channels += listOf(-1, 0, 1, 2).zip(lengths)
+            channels += (listOf(-1) + (0 until format.mode.colorChannels)).zip(lengths)
         }
-        if (mask != null) channels += -2 to Planes(1, layer.maskWidth, layer.maskHeight).use { planes ->
-            planes.fill { y, rows -> mask(y, rows[0]) }
+        if (mask != null) channels += -2 to PsdPlanes(1, format.rowBytes(layer.maskWidth), layer.maskHeight, format, directory).use { planes ->
+            val line = ByteArray(layer.maskWidth)
+            planes.fill { y, rows -> mask(y, line); PsdSamples.maskRow(line, rows[0], layer.maskWidth, format.depth) }
             planes.writeChannels(spoolOut).single()
         }
         entries += Entry(layer, channels)
     }
 
-    /** Writes the PSD to [output]; [composite] fills straight ARGB for row y of the merged image. */
-    fun finish(output: OutputStream, composite: (Int, IntArray) -> Unit) {
+    /** Writes the file to [output]; [composite] fills 8-bit straight ARGB for row y of the merged image. */
+    fun finish(output: OutputStream, composite: (Int, IntArray) -> Unit) = finish(output, PsdRows.Argb8(composite))
+
+    /** Writes the file to [output]; [composite] fills row y of the merged image. */
+    fun finish(output: OutputStream, composite: PsdRows) {
         check(!finished); finished = true
         require(entries.isNotEmpty())
         spoolOut.close()
         val records = entries.map(::record)
-        val infoLength = 2L + records.sumOf { it.size.toLong() } + spool.length()
-        require(infoLength + 8 <= Int.MAX_VALUE) { "PSD layer data exceeds 2 GB; use layered PNG or a smaller size" }
-        val out = DataOutputStream(BufferedOutputStream(output, BUFFER))
-        out.code("8BPS"); out.writeShort(1); out.write(ByteArray(6)); out.writeShort(4); out.writeInt(height); out.writeInt(width); out.writeShort(8); out.writeShort(3)
-        out.writeInt(0); out.writeInt(0)
-        out.writeInt((4 + infoLength + infoLength % 2 + 4).toInt()); out.writeInt((infoLength + infoLength % 2).toInt())
-        out.writeShort(-entries.size) // negative count declares merged alpha channel
-        records.forEach(out::write)
-        spool.inputStream().use { it.copyTo(out, BUFFER) }
-        if (infoLength % 2 != 0L) out.writeByte(0)
-        out.writeInt(0)
-        // Merged image: one compression flag, every row count of R, G, B, A, then their rows.
-        Planes(4, width, height).use { planes ->
-            val argb = IntArray(width)
-            planes.fill { y, rows ->
-                composite(y, argb)
-                for (x in 0 until width) {
-                    val p = argb[x]
-                    rows[0][x] = (p ushr 16).toByte(); rows[1][x] = (p ushr 8).toByte(); rows[2][x] = p.toByte(); rows[3][x] = (p ushr 24).toByte()
-                }
-            }
-            out.writeShort(1)
-            for (p in 0 until 4) planes.counts[p].forEach(out::writeShort)
-            for (p in 0 until 4) planes.copyData(p, out)
+        val info = 2L + records.sumOf { it.size.toLong() } + spool.length()
+        val padded = info + (4 - info % 4) % 4
+        val deep = format.depth == 16
+        // 8-bit: layer info length and info, global mask info. 16-bit: empty layer info, global mask info, Lr16 block.
+        val section = format.lengthBytes() + (if (deep) 0 else padded) + 4 + (if (deep) 8 + format.lengthBytes() + padded else 0)
+        val out = DataOutputStream(BufferedOutputStream(output, PsdPlanes.BUFFER))
+        writeHeader(out, format, width, height, format.mode.colorChannels + 1, dpi)
+        format.writeLength(out, section)
+        if (deep) {
+            format.writeLength(out, 0); out.writeInt(0)
+            out.code("8BIM"); out.code("Lr16"); format.writeLength(out, padded)
+            writeInfo(out, records, padded - info)
+        } else {
+            format.writeLength(out, padded); writeInfo(out, records, padded - info); out.writeInt(0)
+        }
+        val samples = PsdSamples(width, format)
+        PsdPlanes(samples.channelCount, format.rowBytes(width), height, format, directory).use { planes ->
+            planes.fill { y, rows -> samples.fill(composite, y, rows, alphaIndex = samples.channelCount - 1) }
+            planes.writeImage(out)
         }
         out.flush()
     }
@@ -87,13 +92,20 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         spool.delete()
     }
 
+    private fun writeInfo(out: DataOutputStream, records: List<ByteArray>, padding: Long) {
+        out.writeShort(-entries.size) // a negative count declares the merged image's alpha channel
+        records.forEach(out::write)
+        spool.inputStream().use { it.copyTo(out, PsdPlanes.BUFFER) }
+        repeat(padding.toInt()) { out.writeByte(0) }
+    }
+
     private fun record(entry: Entry): ByteArray = bytes { record ->
         val layer = entry.layer; val hasMask = entry.channels.any { it.first == -2 }
         record.writeInt(layer.top); record.writeInt(layer.left); record.writeInt(layer.top + layer.height); record.writeInt(layer.left + layer.width)
         record.writeShort(entry.channels.size)
-        entry.channels.forEach { (id, length) -> record.writeShort(id); record.writeInt(length.toInt()) }
+        entry.channels.forEach { (id, length) -> record.writeShort(id); format.writeLength(record, length) }
         record.code("8BIM"); record.code(layer.blend); record.writeByte(layer.opacity); record.writeByte(if (layer.clipped) 1 else 0)
-        record.writeByte(if (layer.visible) 0 else 2); record.writeByte(0)
+        record.writeByte(flags(layer)); record.writeByte(0)
         val extra = bytes { e ->
             if (!hasMask) e.writeInt(0) else {
                 e.writeInt(20)
@@ -105,48 +117,57 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
             e.writeByte(name.size); e.write(name); repeat((4 - (name.size + 1) % 4) % 4) { e.writeByte(0) }
             fun block(key: String, payload: ByteArray) { e.code("8BIM"); e.code(key); e.writeInt(payload.size); e.write(payload); if (payload.size % 2 != 0) e.writeByte(0) }
             block("luni", bytes { u -> u.writeInt(layer.name.length); layer.name.forEach { u.writeChar(it.code) } })
-            if (layer.section != 0) block("lsct", bytes { it.writeInt(layer.section) })
+            // A folder record repeats its blend key, "pass" included, after the type.
+            if (layer.section != 0) block("lsct", bytes { it.writeInt(layer.section); if (layer.section != 3) { it.code("8BIM"); it.code(layer.blend) } })
+            if (layer.locked || layer.alphaLock) block("lspf", bytes { it.writeInt((if (layer.locked) LOCK_ALL else 0) or (if (layer.alphaLock) 1 else 0)) })
+            if (!layer.transparencyShapes) block("tsly", byteArrayOf(0, 0, 0, 0))
         }
         record.writeInt(extra.size); record.write(extra)
     }
 
-    /** [count] byte planes of [planeWidth] × [planeHeight], each row PackBits-compressed into its own temporary file. */
-    private inner class Planes(private val count: Int, private val planeWidth: Int, private val planeHeight: Int) : Closeable {
-        val counts = Array(count) { IntArray(planeHeight) }
-        private val files = List(count) { File.createTempFile("psd-plane-", ".bin", directory) }
-        private val streams = files.map { BufferedOutputStream(FileOutputStream(it), BUFFER) }
+    /** Bit 0 transparency protected, bit 1 hidden; groups and dividers also set bits 3 and 4 (no pixel data), as Photoshop does. */
+    private fun flags(layer: PsdRasterCodec.Layer): Int =
+        (if (layer.alphaLock) 1 else 0) or (if (layer.visible) 0 else 2) or (if (layer.section != 0) 0x18 else 0)
 
-        fun fill(row: (Int, Array<ByteArray>) -> Unit) {
-            val rows = Array(count) { ByteArray(planeWidth) }
-            val packed = ByteArray(PackBits.maxEncodedSize(planeWidth))
-            for (y in 0 until planeHeight) {
-                row(y, rows)
-                for (p in 0 until count) {
-                    val n = PackBits.encode(rows[p], planeWidth, packed)
-                    streams[p].write(packed, 0, n); counts[p][y] = n
-                }
-            }
-            streams.forEach(OutputStream::close)
-        }
-
-        /** Each plane as a PSD channel: compression flag, row counts, rows. Returns the channel lengths. */
-        fun writeChannels(out: DataOutputStream): List<Long> = (0 until count).map { p ->
-            out.writeShort(1); counts[p].forEach(out::writeShort); copyData(p, out)
-            2L + 2L * planeHeight + files[p].length()
-        }
-
-        fun copyData(plane: Int, out: OutputStream) { files[plane].inputStream().use { it.copyTo(out, BUFFER) } }
-
-        override fun close() {
-            streams.forEach { runCatching { it.close() } }
-            files.forEach(File::delete)
-        }
-    }
-
-    private companion object {
-        const val BUFFER = 1 shl 16
+    internal companion object {
         const val MAX_LAYERS = 512
+        /** `lspf` value Photoshop writes for "lock all". */
+        const val LOCK_ALL = 0x80000000.toInt()
         fun DataOutputStream.code(value: String) { require(value.length == 4); write(value.toByteArray(Charsets.US_ASCII)) }
         fun bytes(block: (DataOutputStream) -> Unit) = ByteArrayOutputStream().also { out -> DataOutputStream(out).use(block) }.toByteArray()
+        fun PsdFormat.lengthBytes(): Long = if (large) 8L else 4L
+
+        /** Signature, version, channels, size, depth and mode; empty colour data; the resolution resource. */
+        fun writeHeader(out: DataOutputStream, format: PsdFormat, width: Int, height: Int, channels: Int, dpi: Float?) {
+            out.code("8BPS"); out.writeShort(format.version); out.write(ByteArray(6)); out.writeShort(channels)
+            out.writeInt(height); out.writeInt(width); out.writeShort(format.depth); out.writeShort(format.mode.code)
+            out.writeInt(0)
+            val resources = dpi?.takeIf { it.isFinite() && it > 0f }?.let(PsdResolution::resource) ?: ByteArray(0)
+            out.writeInt(resources.size); out.write(resources)
+        }
+    }
+}
+
+/** Photoshop Bitmap mode: one flat 1-bit image, black where the pixel is dark, PackBits rows. */
+internal object PsdBitmapWriter {
+    /** [rows] fills straight ARGB; transparency counts as white paper. */
+    fun write(output: OutputStream, width: Int, height: Int, large: Boolean, dpi: Float?, directory: File?, rows: (Int, IntArray) -> Unit) {
+        val format = PsdFormat(large, 1, PsdColorMode.BITMAP)
+        require(width in 1..format.maxSide && height in 1..format.maxSide)
+        val out = DataOutputStream(BufferedOutputStream(output, PsdPlanes.BUFFER))
+        PsdStreamWriter.writeHeader(out, format, width, height, 1, dpi)
+        format.writeLength(out, 0)
+        val argb = IntArray(width)
+        PsdPlanes(1, format.rowBytes(width), height, format, directory).use { planes ->
+            planes.fill { y, plane -> rows(y, argb); packBits(argb, plane[0]) }
+            planes.writeImage(out)
+        }
+        out.flush()
+    }
+
+    /** Eight pixels a byte, most significant first; 1 is black. */
+    fun packBits(argb: IntArray, target: ByteArray) {
+        target.fill(0)
+        for (x in argb.indices) if (ExportColorConversion.isDark(argb[x])) target[x / 8] = (target[x / 8].toInt() or (0x80 ushr (x % 8))).toByte()
     }
 }

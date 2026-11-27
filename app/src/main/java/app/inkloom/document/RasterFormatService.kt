@@ -19,7 +19,9 @@ internal class RasterFormatService(private val context: Context, private val ass
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     companion object {
         /** Formats whose pixels follow [PageRasterExportOptions.colorMode]. */
-        val COLOR_MODE_FORMATS = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF)
+        val COLOR_MODE_FORMATS = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
+        /** Photoshop formats, which can also be 16 bits per channel. */
+        val PSD_FORMATS = setOf(RasterFileFormat.PSD, RasterFileFormat.PSB)
         /**
          * Layered export (PSD, OpenRaster, layered PNG) renders and writes one layer at a time, so it
          * allows the whole canvas budget, 8192 px a side and 64 MP; A4 at 600 dpi is about 35 MP.
@@ -32,18 +34,11 @@ internal class RasterFormatService(private val context: Context, private val ass
         LayerBlendMode.COLOR_BURN to "svg:color-burn", LayerBlendMode.HARD_LIGHT to "svg:hard-light", LayerBlendMode.SOFT_LIGHT to "svg:soft-light",
         LayerBlendMode.DIFFERENCE to "svg:difference", LayerBlendMode.HUE to "svg:hue", LayerBlendMode.SATURATION to "svg:saturation",
         LayerBlendMode.COLOR to "svg:color", LayerBlendMode.LUMINOSITY to "svg:luminosity")
-    private val psdModes = mapOf(LayerBlendMode.NORMAL to "norm", LayerBlendMode.MULTIPLY to "mul ", LayerBlendMode.SCREEN to "scrn",
-        LayerBlendMode.ADD to "lddg", LayerBlendMode.OVERLAY to "over", LayerBlendMode.DARKEN to "dark", LayerBlendMode.LIGHTEN to "lite",
-        LayerBlendMode.COLOR_DODGE to "div ", LayerBlendMode.COLOR_BURN to "idiv", LayerBlendMode.HARD_LIGHT to "hLit",
-        LayerBlendMode.SOFT_LIGHT to "sLit", LayerBlendMode.DIFFERENCE to "diff", LayerBlendMode.EXCLUSION to "smud", LayerBlendMode.HUE to "hue ",
-        LayerBlendMode.SATURATION to "sat ", LayerBlendMode.COLOR to "colr", LayerBlendMode.LUMINOSITY to "lum ", LayerBlendMode.LINEAR_BURN to "lbrn",
-        LayerBlendMode.SUBTRACT to "fsub", LayerBlendMode.DIVIDE to "fdiv", LayerBlendMode.VIVID_LIGHT to "vLit", LayerBlendMode.LINEAR_LIGHT to "lLit",
-        LayerBlendMode.PIN_LIGHT to "pLit", LayerBlendMode.HARD_MIX to "hMix", LayerBlendMode.DARKER_COLOR to "dkCl", LayerBlendMode.LIGHTER_COLOR to "lgCl")
     @Serializable private data class Stack(val version: Int = 1, val width: Int, val height: Int, val dpi: Float,
         val layers: List<InkLayer>, val files: Map<String, String>, val masks: Map<String, String>)
 
     fun export(source: InkPage, uri: Uri, requested: PageRasterExportOptions) {
-        // Grey and black-and-white output applies to flat RGB images only.
+        // Grey and black-and-white output applies to flat images and Photoshop files only.
         val options = if(requested.format in COLOR_MODE_FORMATS) requested else requested.copy(colorMode = ExportColorMode.COLOR)
         // Inkloom's own layered package always keeps drafts as drafts; other outputs follow the option.
         val page = when {
@@ -57,7 +52,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         val width = options.width ?: PagePngExportSize.from(page).width
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
-        if(options.format in setOf(RasterFileFormat.OPEN_RASTER, RasterFileFormat.PSD, RasterFileFormat.LAYERED_PNG)) {
+        if(options.format in PSD_FORMATS + setOf(RasterFileFormat.OPEN_RASTER, RasterFileFormat.LAYERED_PNG)) {
             require(page.colorManagement.assignedProfile==null && page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) { "Profile-assigned artwork requires a native Inkloom bundle or flattened PNG export" }
             try { exportStack(page, uri, options, width, height) } catch(failure: OutOfMemoryError) {
                 // One layer at a time still has to fit; the unwound layer is free again by now.
@@ -93,7 +88,8 @@ internal class RasterFormatService(private val context: Context, private val ass
                     val bitmap = BitmapFactory.decodeFile(temporary.path) ?: error("Could not decode export composite")
                     try { check(bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.coerceIn(1,100), output)) } finally { bitmap.recycle() }
                 }
-                RasterFileFormat.TIFF -> withPngRows(temporary) { row -> TiffRasterCodec.write(output, width, height, page.dpi, row) }
+                RasterFileFormat.TIFF -> withPngRows(temporary) { row ->
+                    TiffRasterCodec.write(output, width, height, page.dpi, ExportChannels.of(options.colorMode, options.includeBackground), row) }
                 else -> error("Unsupported export format")
             } } ?: error("Could not open export destination")
         } finally { temporary.delete() }
@@ -115,7 +111,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                     InkPage(width=image.width.toFloat(), height=image.height.toFloat(), dpi=image.dpi,
                         layers=listOf(InkLayer(name="Image", rasterTileSurface=ref)))
                 }
-                "psd" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
+                "psd", "psb" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
                 "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)
                     else importStack(temporary, ::save, masks))
                 "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
@@ -205,12 +201,12 @@ internal class RasterFormatService(private val context: Context, private val ass
             listOf(folder.name.ifBlank { "Frames" }) to AnimationExport.frames(page, folder.id, all = true).map { frame ->
                 // Each frame is its cel alone, on a transparent canvas.
                 val cel = frame.page.layers.first { it.id == frame.celId }
-                app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(straight(raw(frame.page, cel, w, h))))
+                app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(straight(assets.renderIsolatedLayer(frame.page, cel, w, h))))
             }
         } else {
             val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
             require(layers.isNotEmpty()) { "Nothing to export" }
-            layers.map { it.name } to listOf(app.inkloom.pixel.AsepriteWriter.Frame(100, layers.map { straight(raw(page, it, w, h)) }))
+            layers.map { it.name } to listOf(app.inkloom.pixel.AsepriteWriter.Frame(100, layers.map { straight(assets.renderIsolatedLayer(page, it, w, h)) }))
         }
         // With a tileset, every still layer made wholly of its tiles is written as a tilemap layer.
         val tilemap = page.tileset?.takeIf { folder == null && it.tiles.isNotEmpty() }?.let { set ->
@@ -232,7 +228,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         val size = PagePngExportSize.from(page); val w = size.width; val h = size.height
         val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
         require(layers.isNotEmpty()) { "Nothing to export" }
-        val map = app.inkloom.pixel.TileMaps.build(layers.map { it.name to app.inkloom.pixel.PixelSurfaces.straight(raw(page, it, w, h)) }, w, h, tileSize.coerceIn(1, 256))
+        val map = app.inkloom.pixel.TileMaps.build(layers.map { it.name to app.inkloom.pixel.PixelSurfaces.straight(assets.renderIsolatedLayer(page, it, w, h)) }, w, h, tileSize.coerceIn(1, 256))
         val (pixels, iw, ih) = app.inkloom.pixel.TileMaps.tilesetImage(map.tileset)
         val image = Bitmap.createBitmap(pixels, iw, ih, Bitmap.Config.ARGB_8888)
         try {
@@ -289,22 +285,16 @@ internal class RasterFormatService(private val context: Context, private val ass
             layers = defaultInkLayers().filter { it.role == LayerRole.BACKGROUND } + layers)
     }
 
-    private fun raw(page: InkPage, layer: InkLayer, width: Int, height: Int): PixelTileSurfaceSnapshot {
-        val isolated = layer.copy(parentId=null, visible=true, opacity=1f, blendMode=LayerBlendMode.NORMAL,
-            clippedToBelow=false, mask=null, colorReplacement=null, alphaLock=false, draft=false)
-        return assets.renderPageCompositeSurface(page.copy(layers=listOf(isolated)), width, height)
-    }
     private fun exportStack(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
         require(page.layers.none { it.role == LayerRole.ADJUSTMENT || it.colorReplacement != null || it.hasPropertyEffects() }) {
             "Interchange export requires raster layers without adjustment layers, layer color replacement or layer property effects; flatten a copy first" }
         require(width.toLong()*height <= STACK_MAX_PIXELS) { "Layered export supports up to 64 megapixels; use PNG or TIFF for larger pages" }
+        if(options.format in PSD_FORMATS) { PsdPageExport(context, assets).export(page, uri, options, width, height); return }
         var selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         require(selected.isNotEmpty())
         if(options.format == RasterFileFormat.OPEN_RASTER) require(selected.all {
             it.blendMode in oraModes && !it.clippedToBelow && (it.role != LayerRole.FOLDER || it.mask == null) && !it.alphaLock }) {
             "ORA supports standard blend modes and unmasked groups; use PSD/layered PNG for clipping or group masks" }
-        if(options.format == RasterFileFormat.PSD) require(selected.all { it.blendMode in psdModes }) {
-            "CSP glow modes have no exact PSD blend key; use layered PNG or flatten a copy first" }
         val paperFile = if(options.includeBackground) File.createTempFile("stack-paper-", ".png", context.cacheDir) else null
         val paperLayer = paperFile?.let { file ->
             assets.exportPagePng(page.copy(layers=page.layers.filter { it.role == LayerRole.BACKGROUND },elements=emptyList()), Uri.fromFile(file), options.copy(format=RasterFileFormat.PNG))
@@ -315,33 +305,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         try {
             assets.exportPagePng(page, Uri.fromFile(composite), options.copy(format=RasterFileFormat.PNG))
             context.contentResolver.openOutputStream(uri)?.use { output ->
-                if(options.format == RasterFileFormat.PSD) PsdStreamWriter(width, height, context.cacheDir).use { psd ->
-                    // One layer is rendered and spooled at a time; only its rows reach the writer.
-                    fun maskRows(layer: InkLayer): ((Int, ByteArray) -> Unit)? = layer.mask?.surface?.let { assets.loadMaskTileSurface(it).snapshot() }?.let { source ->
-                        val alpha = requireNotNull(layer.mask).expressed(source)
-                        val rows: (Int, ByteArray) -> Unit = { y, row -> for(x in 0 until width) row[x] = alpha.alphaAt(x*alpha.logicalWidth/width, y*alpha.logicalHeight/height).toByte() }
-                        rows
-                    }
-                    fun append(parent: String?) { selected.filter { it.parentId == parent }.asReversed().forEach { layer ->
-                        if(layer.role == LayerRole.FOLDER) {
-                            // PSD group masks are retained as mask channels on the section record.
-                            psd.add(PsdRasterCodec.Layer(layer.name, blend=if(layer.passThrough) "pass" else psdModes.getValue(layer.blendMode),
-                                opacity=(layer.opacity*255).toInt(), visible=layer.visible, section=if(layer.collapsed) 2 else 1,
-                                maskTop=0,maskLeft=0,maskWidth=width,maskHeight=height,maskEnabled=layer.mask?.enabled != false), null, maskRows(layer))
-                            append(layer.id); psd.add(PsdRasterCodec.Layer("</Layer group>", section=3), null, null)
-                        } else if(layer.id==paperLayer?.id) withPngRows(requireNotNull(paperFile)) { row ->
-                            psd.add(PsdRasterCodec.Layer(layer.name,0,0,width,height,maskTop=0,maskLeft=0,maskWidth=width,maskHeight=height), row, null)
-                        } else {
-                            val pixels = raw(page,layer,width,height)
-                            val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0,0,1,1)
-                            psd.add(PsdRasterCodec.Layer(layer.name,bounds.top,bounds.left,bounds.width,bounds.height,
-                                psdModes.getValue(layer.blendMode),(layer.opacity*255).toInt(),layer.visible,layer.clippedToBelow,
-                                maskTop=0,maskLeft=0,maskWidth=width,maskHeight=height,maskEnabled=layer.mask?.enabled != false),
-                                { y, row -> for(x in 0 until bounds.width) row[x] = straight(pixels.pixelAt(bounds.left+x, bounds.top+y)) }, maskRows(layer))
-                        }
-                    } }; append(null)
-                    withPngRows(composite) { row -> psd.finish(output, row) }
-                } else ZipOutputStream(output.buffered()).use { zip ->
+                ZipOutputStream(output.buffered()).use { zip ->
                     val type = "image/openraster".toByteArray(); val crc = CRC32().also { it.update(type) }
                     zip.putNextEntry(ZipEntry("mimetype").apply { method=ZipEntry.STORED; size=type.size.toLong(); compressedSize=size; this.crc=crc.value }); zip.write(type); zip.closeEntry()
                     val files = mutableMapOf<String,String>(); val maskFiles = mutableMapOf<String,String>()
@@ -350,7 +314,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                         zip.putNextEntry(ZipEntry(path))
                         // The paper is already a PNG of the canvas size; it is copied, not decoded.
                         if(layer.id==paperLayer?.id) requireNotNull(paperFile).inputStream().use { it.copyTo(zip) } else {
-                            val source = if(options.format == RasterFileFormat.OPEN_RASTER) assets.renderPageCompositeSurface(page.copy(layers=listOf(layer.copy(parentId=null,visible=true,opacity=1f,blendMode=LayerBlendMode.NORMAL))),width,height) else raw(page,layer,width,height)
+                            val source = if(options.format == RasterFileFormat.OPEN_RASTER) assets.renderPageCompositeSurface(page.copy(layers=listOf(layer.copy(parentId=null,visible=true,opacity=1f,blendMode=LayerBlendMode.NORMAL))),width,height) else assets.renderIsolatedLayer(page,layer,width,height)
                             png(zip,source,page.dpi)
                         }
                         zip.closeEntry()
@@ -382,31 +346,34 @@ internal class RasterFormatService(private val context: Context, private val ass
         } finally { composite.delete(); paperFile?.delete() }
     }
 
+    /** A PSD's group tree, bottom to top, as page layers: each folder after its children, as Inkloom stores them. */
     private fun importPsd(image: PsdRasterCodec.Image, save:(PixelTileSurface)->RasterTileSurfaceRef, reservations:MutableList<String>): InkPage {
-        val topOrder=mutableListOf<InkLayer>(); val parents=mutableListOf<String>()
-        image.layers.forEach { source ->
-            if(source.section==3) { require(parents.isNotEmpty()) { "Unbalanced PSD groups" }; parents.removeAt(parents.lastIndex); return@forEach }
-            val blend=if(source.blend=="pass") LayerBlendMode.NORMAL else psdModes.entries.firstOrNull { it.value==source.blend }?.key
-                ?: error("Unsupported PSD blend mode ${source.blend}")
-            val role=if(source.section in 1..2) LayerRole.FOLDER else LayerRole.CUSTOM
-            val ref=if(role==LayerRole.FOLDER) null else save(surface(image.width,image.height,source.pixels,source.width,source.height,source.left,source.top))
-            val mask=source.mask?.let { alpha ->
-                val mask=MaskTileSurface(image.width,image.height,initialDefaultAlpha=source.maskDefault)
-                mask.beginWrite("import PSD mask").use { write ->
-                    for(y in 0 until source.maskHeight) for(x in 0 until source.maskWidth) {
-                        val dx=x+source.maskLeft; val dy=y+source.maskTop
-                        if(dx in 0 until image.width && dy in 0 until image.height) write.setAlpha(dx,dy,alpha[y*source.maskWidth+x].toInt().and(255))
-                    }; write.commit().close()
-                }
-                LayerMask(surface=assets.saveMaskTileSurface(mask.snapshot()).also { reservations+=it.assetPath },enabled=source.maskEnabled)
-            }
-            val layer=InkLayer(name=source.name,role=role,parentId=parents.lastOrNull(),rasterTileSurface=ref,mask=mask,
-                blendMode=blend,opacity=source.opacity/255f,visible=source.visible,clippedToBelow=source.clipped,
+        val layers=mutableListOf<InkLayer>()
+        fun emit(nodes: List<PsdLayerOrder.Node>, parent: String?) { nodes.forEach { node ->
+            val source=node.layer
+            val folder=node is PsdLayerOrder.Node.Group
+            val ref=if(folder) null else save(surface(image.width,image.height,source.pixels,source.width,source.height,source.left,source.top))
+            val layer=InkLayer(name=source.name,role=if(folder) LayerRole.FOLDER else LayerRole.CUSTOM,parentId=parent,rasterTileSurface=ref,
+                mask=importPsdMask(image,source,reservations),blendMode=if(source.blend=="pass") LayerBlendMode.NORMAL else psdBlendMode(source.blend,source.transparencyShapes),
+                opacity=source.opacity/255f,visible=source.visible,clippedToBelow=source.clipped,locked=source.locked,alphaLock=source.alphaLock && !folder,
                 passThrough=source.blend=="pass",collapsed=source.section==2)
-            topOrder+=layer; if(role==LayerRole.FOLDER) parents+=layer.id
+            if(node is PsdLayerOrder.Node.Group) emit(node.children, layer.id)
+            layers+=layer
+        } }
+        emit(PsdLayerOrder.tree(image.layers), null)
+        return InkPage(width=image.width.toFloat(),height=image.height.toFloat(),dpi=image.dpi.coerceIn(1f,2400f),layers=layers)
+    }
+
+    private fun importPsdMask(image: PsdRasterCodec.Image, source: PsdRasterCodec.Layer, reservations: MutableList<String>): LayerMask? {
+        val alpha=source.mask ?: return null
+        val mask=MaskTileSurface(image.width,image.height,initialDefaultAlpha=source.maskDefault)
+        mask.beginWrite("import PSD mask").use { write ->
+            for(y in 0 until source.maskHeight) for(x in 0 until source.maskWidth) {
+                val dx=x+source.maskLeft; val dy=y+source.maskTop
+                if(dx in 0 until image.width && dy in 0 until image.height) write.setAlpha(dx,dy,alpha[y*source.maskWidth+x].toInt().and(255))
+            }; write.commit().close()
         }
-        require(parents.isEmpty()) { "Unbalanced PSD groups" }
-        return InkPage(width=image.width.toFloat(),height=image.height.toFloat(),layers=topOrder.asReversed())
+        return LayerMask(surface=assets.saveMaskTileSurface(mask.snapshot()).also { reservations+=it.assetPath },enabled=source.maskEnabled)
     }
 
     private fun importStack(file:File,save:(PixelTileSurface)->RasterTileSurfaceRef,reservations:MutableList<String>):InkPage = ZipFile(file).use { zip ->

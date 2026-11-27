@@ -4,8 +4,9 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** PDF export settings. */
-data class PdfExportOptions(val dpi: Int = PrintResolution.DEFAULT_DPI) {
+/** PDF export settings: resolution and output colour. */
+data class PdfExportOptions(val dpi: Int = PrintResolution.DEFAULT_DPI, val colorMode: ExportColorMode = ExportColorMode.COLOR,
+                            val monochrome: MonochromeOptions = MonochromeOptions()) {
     init { require(dpi in PrintResolution.MIN_DPI..PrintResolution.MAX_DPI) { "PDF resolution must be ${PrintResolution.MIN_DPI}–${PrintResolution.MAX_DPI} dpi" } }
 }
 

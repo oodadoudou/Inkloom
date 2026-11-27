@@ -35,12 +35,12 @@ class PrintCodecTest {
             val w = 300; val h = 200
             val pixels = IntArray(w * h) { i -> if (i % 7 == 0) 0x80ff8000.toInt() else 0xff102030.toInt() }
             val mask = ByteArray(w * h) { (it % 256).toByte() }
-            val layers = listOf(PsdRasterCodec.Layer("组", blend = "pass", section = 1),
+            val layers = listOf(PsdRasterCodec.Layer(PsdRasterCodec.GROUP_DIVIDER, section = 3),
                 PsdRasterCodec.Layer("Ink", top = 0, left = 0, width = w, height = h, blend = "mul ", pixels = pixels, mask = mask),
-                PsdRasterCodec.Layer("</Layer group>", section = 3))
+                PsdRasterCodec.Layer("组", blend = "pass", section = 1))
             file.outputStream().use { PsdRasterCodec.write(it, w, h, layers) { y, row -> row.fill(-1 - y) } }
             val image = PsdRasterCodec.read(file)
-            assertEquals(3, image.layers.size); assertEquals("组", image.layers[0].name)
+            assertEquals(3, image.layers.size); assertEquals("组", image.layers[2].name)
             assertArrayEquals(pixels, image.layers[1].pixels); assertArrayEquals(mask, image.layers[1].mask)
             // Runs compress below the 300 KB of raw layer and mask channels.
             assertTrue(file.length() < 300_000)
