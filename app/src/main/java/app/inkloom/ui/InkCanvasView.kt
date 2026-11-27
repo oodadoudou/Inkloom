@@ -774,6 +774,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var configuredInputTool: EditorTool? = null
     private var configuredInputBrushId: String? = null
     private var compiledBrushProgramV5: CompiledBrushProgramV5? = null
+    /** The last painting brush, kept while a non-paint tool (the Object tool) is active: the "current brush". */
+    private var lastPaintBrushProgramV5: CompiledBrushProgramV5? = null
     private var brushExecutionIdentity: BrushExecutionIdentity? = null
     @Volatile @VisibleForTesting internal var lastBrushExecutionFingerprint: BrushExecutionFingerprint? = null
         private set
@@ -2710,6 +2712,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (activeTool != null) cancelActiveGestureForNavigation()
         compiledBrushProgramV5 = program
         compiledBrushProgramV5Required = required
+        if (program != null && required && program.output == BrushOutputV5.PAINT) lastPaintBrushProgramV5 = program
         brushExecutionIdentity = program?.let { BrushExecutionFingerprints.identity(it, sourceBrush) }
         program?.let {
             brushId = it.renderBrushId
@@ -6950,7 +6953,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** The current pen as a vector line style, with the current brush when lines can keep it, as a new line would get it. */
     internal fun currentVectorPenStyle(): app.inkloom.document.VectorPenStyle =
-        app.inkloom.engine.v5.tools.VectorBrushPainter.penStyle(compiledBrushProgramV5, inkOpacity, secondaryInkColor)
+        app.inkloom.engine.v5.tools.VectorBrushPainter.penStyle(
+            compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT } ?: lastPaintBrushProgramV5, inkOpacity, secondaryInkColor)
 
     /** A vector line's page-unit width for a brush size, and back. */
     internal fun vectorDiameterForBrushSize(size: Float) = size * pageModelWidth.coerceAtLeast(1f) / REFERENCE_WIDTH
