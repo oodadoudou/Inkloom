@@ -104,6 +104,10 @@ internal object InkloomIcons {
     val ChevronDown by lazy { icon("ChevronDown", "M6 9l6 6 6-6") }
     val Grip by lazy { icon("Grip", "M9 6h.01", "M15 6h.01", "M9 12h.01", "M15 12h.01", "M9 18h.01", "M15 18h.01") }
     val Search by lazy { icon("Search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4") }
+    val ZoomTool by lazy { icon("ZoomTool", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z", "M20 20l-4.8-4.8", "M10.5 7.5v6", "M7.5 10.5h6") }
+    val Hand by lazy { icon("Hand", "M8 12V6.5a1.5 1.5 0 0 1 3 0V11", "M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5",
+        "M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.9-2.5L4 13.8a1.4 1.4 0 0 1 2.2-1.7L8 14") }
+    val MoveLayer by lazy { icon("MoveLayer", "M12 3v6", "M9.5 5.5 12 3l2.5 2.5", "M5 13l7 3.5 7-3.5-7-3.5-7 3.5Z", "M5 17l7 3.5 7-3.5") }
     val Eye by lazy { icon("Eye", "M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z", "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z") }
     val Lock by lazy { icon("Lock", "M7.5 11V8a4.5 4.5 0 0 1 9 0v3", "M5.5 11h13v9.5h-13Z") }
     val ChevronUp by lazy { icon("ChevronUp", "M6 15l6-6 6 6") }

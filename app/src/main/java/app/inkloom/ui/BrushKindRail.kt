@@ -97,7 +97,7 @@ internal fun BrushKindButton(kind: BrushToolKind, side: BrushPopupSide, lit: Boo
     val rail = LocalBrushKindRail.current
     val openBrushPopup = LocalOpenBrushPopup.current
     val bounds = remember { arrayOf(IntRect.Zero) }
-    val selected = lit && rail.current == kind
+    val selected = lit && rail.current == kind && ViewToolSelection.current == null
     val label = brushKindLabel(kind, LocalUiLanguage.current)
     // A brush group carried here from its tab becomes this tool's.
     DisposableEffect(kind) { onDispose { BrushGroupToolDrag.unregister(kind) } }

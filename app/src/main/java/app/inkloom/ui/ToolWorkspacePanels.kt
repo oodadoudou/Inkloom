@@ -200,6 +200,7 @@ internal fun toolLabel(tool: EditorTool, language: app.inkloom.settings.UiLangua
 /** A rail entry's name: the drawing tools by their kind (the Pen, Eraser and Blend buttons included). */
 private fun railEntryLabel(entry: ToolPaletteEntry, language: app.inkloom.settings.UiLanguage): String = when (entry) {
     is ToolPaletteEntry.Kind -> brushKindLabel(entry.kind, language)
+    is ToolPaletteEntry.View -> viewToolLabel(entry.kind, language)
     is ToolPaletteEntry.Tool -> when (entry.tool) {
         EditorTool.PEN -> brushKindLabel(app.inkloom.settings.BrushToolKind.PEN, language)
         EditorTool.ERASER -> brushKindLabel(app.inkloom.settings.BrushToolKind.ERASER, language)
@@ -220,9 +221,9 @@ internal fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppS
         title={Text(language.text("Customize tool rail", "自定义工具栏"))},
         text={Column(Modifier.dialogContentWidth(300.dp, 420.dp).heightIn(max=560.dp)) {
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(entries,key={ index,entry -> when(entry) { is ToolPaletteEntry.Tool -> entry.tool.name; is ToolPaletteEntry.Kind -> "kind-${entry.kind.name}"; ToolPaletteEntry.Separator -> "separator-$index" } }) { index,entry ->
+                itemsIndexed(entries,key={ index,entry -> when(entry) { is ToolPaletteEntry.Tool -> entry.tool.name; is ToolPaletteEntry.Kind -> "kind-${entry.kind.name}"; is ToolPaletteEntry.View -> "view-${entry.kind.name}"; ToolPaletteEntry.Separator -> "separator-$index" } }) { index,entry ->
                     when(entry) {
-                        is ToolPaletteEntry.Tool, is ToolPaletteEntry.Kind -> {
+                        is ToolPaletteEntry.Tool, is ToolPaletteEntry.Kind, is ToolPaletteEntry.View -> {
                             val name = railEntryLabel(entry, language)
                             val latestIndex by rememberUpdatedState(index)
                             Row(Modifier.fillMaxWidth().height(42.dp).background(app.inkloom.ui.theme.SageContainer,RoundedCornerShape(5.dp))

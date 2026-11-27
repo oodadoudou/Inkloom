@@ -522,6 +522,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
             ToolPaletteEntry.Separator -> HorizontalDivider(Modifier.width(30.dp).padding(vertical = 2.dp), color = OutlineSoft)
             is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
             is ToolPaletteEntry.Kind -> BrushKindButton(entry.kind, BrushPopupSide.BESIDE)
+            is ToolPaletteEntry.View -> ViewToolButton(entry.kind)
         }
         // A short edge wraps the tools into two columns, as CSP's Tool palette does.
         val columns = ToolPaletteLayout.railColumns(ToolPaletteLayout.decode(toolPaletteLayout), railHeightDp)
@@ -827,7 +828,9 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
 
 /** A rail button for [tool]: a tap picks it with [onClick]; a tap while it is current opens its pop-up beside it. */
 @Composable
-private fun RailToolButton(icon: ImageVector, label: String, selected: Boolean, tool: EditorTool? = null, onClick: () -> Unit) {
+private fun RailToolButton(icon: ImageVector, label: String, current: Boolean, tool: EditorTool? = null, onClick: () -> Unit) {
+    // A view tool picked over the drawing tool lights alone, as on CSP's palette.
+    val selected = current && ViewToolSelection.current == null
     val openToolPopup = LocalOpenToolPopup.current
     val bounds = remember { arrayOf(IntRect.Zero) }
     HoverTooltip(label, longPressShows = false) {

@@ -6,6 +6,8 @@ sealed interface ToolPaletteEntry {
     data class Tool(val tool: EditorTool) : ToolPaletteEntry
     /** A drawing tool of its own beside Pen: Pencil, Brush, Airbrush, Decoration ([BrushToolKinds.railKinds]). */
     data class Kind(val kind: BrushToolKind) : ToolPaletteEntry
+    /** Zoom, Hand, Rotate or Move layer ([ViewToolKinds.railKinds]). */
+    data class View(val kind: ViewToolKind) : ToolPaletteEntry
     data object Separator : ToolPaletteEntry
 }
 
@@ -16,9 +18,12 @@ sealed interface ToolPaletteEntry {
 object ToolPaletteLayout {
     /** Kind tokens are prefixed so they never read as an engine tool's name. */
     private const val KIND_PREFIX = "KIND_"
+    private const val VIEW_PREFIX = "VIEW_"
 
-    /** Clip Studio Paint's palette: selection and eyedropper, the drawing tools, then fill to correct line. */
+    /** Clip Studio Paint's palette: the view tools, selection and eyedropper, the drawing tools, then fill to correct line. */
     val defaultEntries: List<ToolPaletteEntry> = listOf<Any?>(
+        ViewToolKind.ZOOM, ViewToolKind.HAND, ViewToolKind.ROTATE, ViewToolKind.MOVE_LAYER,
+        null,
         EditorTool.SELECT, EditorTool.EYEDROPPER,
         null,
         EditorTool.PEN, BrushToolKind.PENCIL, BrushToolKind.BRUSH, BrushToolKind.AIRBRUSH, BrushToolKind.DECORATION,
@@ -32,6 +37,7 @@ object ToolPaletteLayout {
         when (item) {
             is EditorTool -> ToolPaletteEntry.Tool(item)
             is BrushToolKind -> ToolPaletteEntry.Kind(item)
+            is ViewToolKind -> ToolPaletteEntry.View(item)
             else -> ToolPaletteEntry.Separator
         }
     }
@@ -43,6 +49,7 @@ object ToolPaletteLayout {
             if (token == "|") ToolPaletteEntry.Separator
             else runCatching { ToolPaletteEntry.Tool(EditorTool.valueOf(token)) }.getOrNull()
                 ?: kindToken(token)?.let(ToolPaletteEntry::Kind)
+                ?: viewToken(token)?.let(ToolPaletteEntry::View)
         }
         val tools = parsed.filterIsInstance<ToolPaletteEntry.Tool>().map { it.tool }
         if (tools.size != tools.toSet().size) return defaultEntries
@@ -50,6 +57,9 @@ object ToolPaletteLayout {
         val missing = EditorTool.entries.filterNot { it in tools }.map(ToolPaletteEntry::Tool)
         return normalize(parsed + missing)
     }
+
+    private fun viewToken(token: String): ViewToolKind? = if (!token.startsWith(VIEW_PREFIX)) null
+        else ViewToolKinds.railKinds.firstOrNull { it.name == token.removePrefix(VIEW_PREFIX) }
 
     private fun kindToken(token: String): BrushToolKind? = if (!token.startsWith(KIND_PREFIX)) null
         else BrushToolKinds.railKinds.firstOrNull { it.name == token.removePrefix(KIND_PREFIX) }
@@ -73,6 +83,7 @@ object ToolPaletteLayout {
         when (it) {
             is ToolPaletteEntry.Tool -> it.tool.name
             is ToolPaletteEntry.Kind -> KIND_PREFIX + it.kind.name
+            is ToolPaletteEntry.View -> VIEW_PREFIX + it.kind.name
             ToolPaletteEntry.Separator -> "|"
         }
     }
@@ -96,17 +107,26 @@ object ToolPaletteLayout {
     fun normalize(entries: List<ToolPaletteEntry>): List<ToolPaletteEntry> {
         val seen = mutableSetOf<EditorTool>()
         val seenKinds = mutableSetOf<BrushToolKind>()
+        val seenViews = mutableSetOf<ViewToolKind>()
         val output = mutableListOf<ToolPaletteEntry>()
         entries.forEach { entry ->
             when (entry) {
                 is ToolPaletteEntry.Tool -> if (seen.add(entry.tool)) output += entry
                 is ToolPaletteEntry.Kind -> if (entry.kind in BrushToolKinds.railKinds && seenKinds.add(entry.kind)) output += entry
+                is ToolPaletteEntry.View -> if (seenViews.add(entry.kind)) output += entry
                 ToolPaletteEntry.Separator -> if (output.lastOrNull().let { it != null && it != ToolPaletteEntry.Separator }) output += entry
             }
         }
         EditorTool.entries.filter(seen::add).forEach { output += ToolPaletteEntry.Tool(it) }
         while (output.lastOrNull() == ToolPaletteEntry.Separator) output.removeAt(output.lastIndex)
-        return withKinds(output)
+        return withViews(withKinds(output))
+    }
+
+    /** A rail saved before the view tools: they join its end as one group, and nothing else moves. */
+    private fun withViews(entries: List<ToolPaletteEntry>): List<ToolPaletteEntry> {
+        val missing = ViewToolKinds.railKinds.map(ToolPaletteEntry::View).filterNot { it in entries }
+        if (missing.isEmpty()) return entries
+        return entries + (if (entries.isEmpty()) emptyList() else listOf(ToolPaletteEntry.Separator)) + missing
     }
 
     /** A rail button's height and a separator's, in dp. */

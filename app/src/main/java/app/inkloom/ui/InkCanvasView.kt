@@ -1479,7 +1479,7 @@ class InkCanvasView(context: Context) : View(context) {
             event.device?.descriptor,
         )
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, binding?.action))
-        binding ?: return super.onKeyDown(keyCode, event)
+        binding ?: return viewToolKey(keyCode, event) || super.onKeyDown(keyCode, event)
         if (event.repeatCount == 0 || CspShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
         return true
     }
@@ -3257,7 +3257,7 @@ class InkCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 activeTool = resolveTool(event, eventToolType)
-                contactModifierAction = modifierAction(event, eventToolType)
+                contactModifierAction = MoveLayerDrag.contactAction(modifierAction(event, eventToolType), ViewToolSelection.current)
                 activeInputWasStylus = isStylus
                 if (activeTool in PAINT_TOOLS) {
                     currentStrokeId = java.util.UUID.randomUUID().toString()
@@ -6679,6 +6679,33 @@ class InkCanvasView(context: Context) : View(context) {
         layerMoveOffset = 0 to 0
         endContact()
         invalidate()
+    }
+
+    /**
+     * Keys no shortcut claims: CSP's / and K pick Zoom and Move layer (H and R are shortcuts already),
+     * and with Move layer the arrows nudge the layer 1 px, 10 px with Shift, each press one undo step.
+     */
+    private fun viewToolKey(keyCode: Int, event: KeyEvent): Boolean {
+        val held = heldModifiers() + CanvasModifiers.fromMeta(event.metaState)
+        if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER && !held.ctrl && !held.alt) {
+            app.inkloom.settings.ViewToolKinds.nudge(keyCode, held.shift)?.let { (dx, dy) -> nudgeLayer(dx, dy); return true }
+        }
+        if (held.ctrl || held.alt || held.shift || event.repeatCount > 0) return false
+        val kind = app.inkloom.settings.ViewToolKinds.keys[keyCode]
+            ?.takeIf { it == app.inkloom.settings.ViewToolKind.ZOOM || it == app.inkloom.settings.ViewToolKind.MOVE_LAYER } ?: return false
+        ViewToolSelection.pick(kind)
+        return true
+    }
+
+    /** Moves the editing layer (or its selected part) by whole layer pixels, as one undo step. */
+    internal fun nudgeLayer(dx: Int, dy: Int): Boolean {
+        if (layerMoveDrag != null || (dx == 0 && dy == 0) || !beginLayerMove()) return false
+        val applied = runCatching { updateRasterSelectionTransform(layerMoveTransform(dx to dy)) }.isSuccess &&
+            finishRasterSelectionTransform(layerMoveTransform(dx to dy))
+        if (!applied) cancelRasterSelectionTransform()
+        layerMoveOffset = 0 to 0
+        invalidate()
+        return applied
     }
 
     var drawAndHoldEnabled = true

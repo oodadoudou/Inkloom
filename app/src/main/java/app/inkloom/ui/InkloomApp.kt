@@ -1556,8 +1556,8 @@ private fun EditorScreen(
     var drawingReturnTarget by remember(document.id) {
         mutableStateOf(DrawingToolReturnTarget(persistedTool, persistedBrush, brushSize, brushOpacity))
     }
-    fun exitCanvasNavigation() { modes.handToolEnabled = false; modes.handToolHeld = false; modes.rotateToolEnabled = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
-    SideEffect { canvasView?.zoomNavigation = modes.zoomToolHeld }
+    fun exitCanvasNavigation() { ViewToolSelection.clear(); modes.handToolHeld = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
+    SideEffect { canvasView?.zoomNavigation = modes.zoomNavigation }
     var commandSection by rememberSaveable { mutableIntStateOf(0) }
     val overlays = remember { EditorOverlays() }
     var panelLayoutName by remember { mutableStateOf("") }
@@ -3297,7 +3297,7 @@ private fun EditorScreen(
                     activeLayerId = activeLayerId,
                     transformLayerIds = secondaryLayers + activeLayerId,
                     eraserPreset = settings.eraserPreset,
-                    forceNavigation = modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || modes.zoomToolHeld,
+                    forceNavigation = modes.viewNavigation,
                     rotateNavigation = modes.rotateToolEnabled || modes.rotateToolHeld,
                     searchBounds = (searchFocus?.takeIf { it.pageId == selectedPage.id }?.bounds ?: pdfLinkFocus?.takeIf { it.first == selectedPage.id }?.second)?.let { PageCropTransform.project(it, storedPage.crop) },
                     onPdfGotoLink = { link ->
@@ -3456,7 +3456,7 @@ private fun EditorScreen(
                             }
                             ShortcutAction.SELECT_TOOL -> { exitCanvasNavigation(); if (tool != EditorTool.SELECT) rememberDrawingSelection(); tool = EditorTool.SELECT; syncCanvasInput() }
                             ShortcutAction.HAND_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) { modes.rotateToolEnabled = false; modes.rotateToolHeld = false; modes.handToolHeld = true } else { val enable = !modes.handToolEnabled; exitCanvasNavigation(); modes.handToolEnabled = enable }
-                            ShortcutAction.ZOOM_VIEW_TOOL -> { exitCanvasNavigation(); modes.zoomToolHeld = activation.trigger == ShortcutTrigger.HOLD }
+                            ShortcutAction.ZOOM_VIEW_TOOL -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) modes.zoomToolHeld = true else ViewToolSelection.pick(app.inkloom.settings.ViewToolKind.ZOOM) }
                             ShortcutAction.ROTATE_VIEW_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) { modes.handToolEnabled = false; modes.handToolHeld = false; modes.rotateToolHeld = true } else { val enable = !modes.rotateToolEnabled; exitCanvasNavigation(); modes.rotateToolEnabled = enable }
                             ShortcutAction.EYEDROPPER_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) {
                                 exitCanvasNavigation()
@@ -3623,7 +3623,7 @@ private fun EditorScreen(
                         proxy.excludedWindowBounds = modifierKeyHost.bounds.takeIf { settings.modifierKey }
                         proxy.activatePageAt = { x, y -> continuousPages && stripActivateAt(Offset(x, y)) }
                         proxy.imageAtPoint = { x, y ->
-                            if (imageCanvasTransform != null || modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || modes.zoomToolHeld || tool == EditorTool.ERASER) null
+                            if (imageCanvasTransform != null || modes.viewToolActive || tool == EditorTool.ERASER) null
                             else ImageElementHitTest.find(PageCropTransform.project(selectedPage), x, y)?.id
                         }
                         proxy.onImageLongPress = { id ->

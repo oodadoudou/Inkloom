@@ -53,11 +53,24 @@ internal class EditorOverlays {
 @Stable
 internal class EditorModes {
     var continueFilling by mutableStateOf(false)
-    var handToolEnabled by mutableStateOf(false)
+    /** The Hand tool picked (on the rail, by H or the Move canvas button): [ViewToolSelection] holds it. */
+    var handToolEnabled: Boolean
+        get() = ViewToolSelection.current == app.inkloom.settings.ViewToolKind.HAND
+        set(value) { ViewToolSelection.set(app.inkloom.settings.ViewToolKind.HAND, value) }
     var handToolHeld by mutableStateOf(false)
-    var rotateToolEnabled by mutableStateOf(false)
+    /** The Rotate tool picked (on the rail or by R). */
+    var rotateToolEnabled: Boolean
+        get() = ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ROTATE
+        set(value) { ViewToolSelection.set(app.inkloom.settings.ViewToolKind.ROTATE, value) }
     var rotateToolHeld by mutableStateOf(false)
     var zoomToolHeld by mutableStateOf(false)
+    /** Hand, Rotate or Zoom, picked or held: contacts navigate the view. */
+    val viewNavigation: Boolean get() = handToolHeld || rotateToolHeld || zoomToolHeld ||
+        ViewToolSelection.current.let { it != null && it != app.inkloom.settings.ViewToolKind.MOVE_LAYER }
+    /** The Zoom tool picked or held. */
+    val zoomNavigation: Boolean get() = zoomToolHeld || ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ZOOM
+    /** Any view tool or Move layer in use: drawing tools' bars stay away. */
+    val viewToolActive: Boolean get() = viewNavigation || ViewToolSelection.current != null
     var canvasSizeBusy by mutableStateOf(false)
     var editSecondaryColor by mutableStateOf(false)
     var panelsHiddenByShortcut by mutableStateOf(false)
