@@ -33,6 +33,14 @@ internal class BrushInPlaceEditor(
         return BrushInPlaceEdit.apply(brushes, target, preset)
     }
 
+    fun antiAlias(brushes: List<ImportedBrush>, target: ImportedBrush, mode: Int): InPlaceResult {
+        if (target.format != BrushFormat.SYSTEM) {
+            versions?.record(target)
+            if (!BrushInPlaceEdit.isInPlaceRecord(target) && initialStates.initial(target.id) == null) save(target)
+        }
+        return BrushInPlaceEdit.withAntiAlias(brushes, target, mode)
+    }
+
     fun reset(brushes: List<ImportedBrush>, target: ImportedBrush): InPlaceResult {
         val record = record(brushes, target)
         if (record != null) versions?.record(record)

@@ -32,6 +32,23 @@ internal object InkloomIcons {
             }
         }.build()
 
+    /** A dot with [rings] fading halos: anti-aliasing from none (stepped) to strong, as CSP's four buttons. */
+    private fun antiAliasDot(name: String, rings: Int, stepped: Boolean = false): ImageVector =
+        ImageVector.Builder(name, 20.dp, 20.dp, 24f, 24f).apply {
+            val dot = if (stepped) "M10 6.5h4v1.5h2v2h1.5v4H16v2h-2v1.5h-4V16H8v-2H6.5v-4H8V8h2Z" else "M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11Z"
+            addPath(addPathNodes(dot), fill = SolidColor(Color.Black))
+            repeat(rings) { ring ->
+                val r = 7.2f + ring * 2f
+                addPath(addPathNodes("M12 ${12 - r}a$r $r 0 1 0 0 ${2 * r}a$r $r 0 1 0 0-${2 * r}Z"),
+                    stroke = SolidColor(Color.Black), strokeAlpha = .45f / (ring + 1), strokeLineWidth = 1.6f)
+            }
+        }.build()
+
+    val AntiAliasNone by lazy { antiAliasDot("AntiAliasNone", 0, stepped = true) }
+    val AntiAliasWeak by lazy { antiAliasDot("AntiAliasWeak", 0) }
+    val AntiAliasMedium by lazy { antiAliasDot("AntiAliasMedium", 1) }
+    val AntiAliasStrong by lazy { antiAliasDot("AntiAliasStrong", 2) }
+
     // Painting tools.
     val Pen by lazy { icon("Pen", "M4 20l4-1L19 8l-3-3L5 16l-1 4Z", "M14 7l3 3") }
     val Brush by lazy { icon("Brush", "M4.5 20c2.2 0 4-1.2 4-3.2a2.9 2.9 0 0 0-2.9-2.9c-1.1 0-1.8.7-1.8 1.7 0 1.7-.6 3.4.7 4.4Z", "M9.6 13.6 19.2 4l.9.9-9.6 9.6") }

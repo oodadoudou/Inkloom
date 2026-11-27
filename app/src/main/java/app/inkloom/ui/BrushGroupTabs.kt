@@ -49,6 +49,8 @@ internal fun BrushGroupTabs(
     groupMenu: @Composable (String) -> Unit,
     onGroupMenu: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** A tab's icon before its name, as CSP's group tabs; none when null. */
+    icon: (String) -> androidx.compose.ui.graphics.vector.ImageVector? = { null },
 ) {
     val description = tr("Brush group tabs", "笔刷分组标签")
     val actionsLabel = tr("Group actions", "分组操作")
@@ -76,8 +78,11 @@ internal fun BrushGroupTabs(
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    icon(entry.path)?.let { androidx.compose.material3.Icon(it, null, Modifier.padding(end = 4.dp).size(14.dp), tint = if (isSelected) Ink else MutedInk) }
                     Text(entry.label, color = if (isSelected) Ink else MutedInk, fontSize = 11.sp, maxLines = 1,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
+                    }
                 }
                 groupMenu(entry.path)
             }

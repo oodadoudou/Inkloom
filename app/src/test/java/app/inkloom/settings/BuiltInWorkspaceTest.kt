@@ -35,6 +35,17 @@ class BuiltInWorkspaceTest {
         assertTrue("The canvas keeps the larger part of the window",canvas.width>=640f)
     }
 
+    /** CSP's Sub Tool palette over Tool property: one column left of the canvas, beside the rail docked on the left. */
+    @Test fun paintingDocksTheBrushColumnBesideTheRail() {
+        val preset=BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING)
+        assertEquals(ToolbarDock.LEFT.name, preset.toolRail!!.dock)
+        val brushes=rect(preset,EditorPanel.BRUSHES); val properties=rect(preset,EditorPanel.PROPERTIES); val page=canvas(preset)
+        assertTrue("one column", kotlin.math.abs(brushes.x-properties.x)<1f && kotlin.math.abs(brushes.width-properties.width)<1f)
+        assertTrue("brushes above Tool property", brushes.y+brushes.height<=properties.y+1f)
+        assertTrue("left of the canvas", brushes.x+brushes.width<=page.x+1f)
+        assertTrue("a narrow column", brushes.width<=360f)
+    }
+
     private fun rect(preset: NamedPanelLayout, panel: EditorPanel) =
         EditorPanelLayouts.slots(preset.layout, 1280f, 700f).single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect
     private fun canvas(preset: NamedPanelLayout) = EditorPanelLayouts.slots(preset.layout, 1280f, 700f).single { it.node is PanelNode.Canvas }.rect

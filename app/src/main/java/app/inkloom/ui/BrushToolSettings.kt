@@ -62,6 +62,8 @@ internal fun BrushToolSettings(
     onSaveAsInitial: (() -> Unit)? = null,
     onDynamics: ((String) -> Unit)? = null,
     dynamicsAnchor: (String) -> Modifier = { Modifier },
+    /** Anti-aliasing's four buttons under Opacity, as CSP's Tool property; none without it. */
+    onAntiAlias: ((Int) -> Unit)? = null,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     val language = LocalUiLanguage.current
@@ -81,6 +83,7 @@ internal fun BrushToolSettings(
             BrushSizeAndOpacity(size, opacity, onSize, onOpacity, onValueFinished, pixelSizes,
                 sizeDynamics = preset?.dynamics?.pressure?.widthEnabled, opacityDynamics = preset?.dynamics?.pressure?.depositionEnabled,
                 onDynamics = onDynamics, anchor = dynamicsAnchor)
+            onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
                 val byId = draft.options.associateBy(BrushOptionDescriptor::id)

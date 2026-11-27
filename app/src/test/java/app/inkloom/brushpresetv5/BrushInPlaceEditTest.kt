@@ -44,6 +44,20 @@ class BrushInPlaceEditTest {
         assertEquals(gPen.id, penGroup(reset.brushes)[slot].id)
     }
 
+    @Test fun antiAliasingIsSavedInPlaceLikeAnyOtherSetting() {
+        val strong = BrushInPlaceEdit.withAntiAlias(emptyList(), gPen, app.inkloom.document.CspAntiAlias.STRONG)
+        val record = strong.brushes.single()
+        assertEquals(BrushInPlaceEdit.recordId(gPen.id), record.id)
+        assertEquals(app.inkloom.document.CspAntiAlias.STRONG, record.antiAliasMode)
+        assertEquals(record, strong.active)
+        assertEquals(BrushPresetV5Import.requirePreset(gPen).identity.version + 1, BrushPresetV5Import.requirePreset(record).identity.version)
+        val none = BrushInPlaceEdit.withAntiAlias(strong.brushes, gPen, 9)
+        assertEquals("out of range is clamped", app.inkloom.document.CspAntiAlias.STRONG, none.active.antiAliasMode)
+        val off = BrushInPlaceEdit.withAntiAlias(none.brushes, gPen, app.inkloom.document.CspAntiAlias.NONE)
+        assertEquals(1, off.brushes.size)
+        assertEquals(app.inkloom.document.CspAntiAlias.NONE, off.active.antiAliasMode)
+    }
+
     @Test fun anEditKeepsRenderIdentitySeedNameAndToolBinding() {
         val preset = BrushPresetV5Import.requirePreset(gPen)
         val record = BrushInPlaceEdit.apply(emptyList(), gPen, preset.copy(deposition = preset.deposition.copy(flow = .4f))).active

@@ -492,6 +492,7 @@ private fun ProcreateBrushLibrary(
             clearText = if (recentView) null else if (BrushInPlaceEdit.isInPlaceRecord(brush)) resetText else clearText) {
             Box {
                 if (grid) BrushGridCard(brush, marks, item)
+                else if (kind != null) BrushStrokeRow(brush, marks, item)
                 else BrushListRow(brush, brushSizeLabel(savedSize(brush)), marks, item)
                 BrushRowMenu(expanded = menuBrush?.id == brush.id, onDismiss = { menuBrush = null }, pinned = marks.pinned,
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
@@ -609,9 +610,14 @@ private fun ProcreateBrushLibrary(
                 if (tabs) Column(Modifier.fillMaxSize()) {
                     BrushGroupTabs(entries(tabCategories), selectedCategory, categoryListState, hover, groupDropBounds,
                         onViewport = { categoryViewport[0] = it }, onSelect = { selectedCategory = it },
-                        groupMenu = { GroupMenu(it) }, onGroupMenu = { menuGroup = it })
+                        groupMenu = { GroupMenu(it) }, onGroupMenu = { menuGroup = it },
+                        icon = { path -> if (kind == null) null else brushGroupIcon(path, groupKinds) })
                     HorizontalDivider(color = OutlineSoft)
                     PresetList(Modifier.weight(1f).fillMaxWidth())
+                    if (kind != null && !managingBrushes) BrushColumnCommands(
+                        onImport = { onImportBrushes(selectedCategory.takeIf { it != allLabel && it != ungroupedLabel && it != recentCategory }) },
+                        onDuplicate = currentBrush?.let { brush -> { duplicate(brush) } },
+                        onDelete = currentBrush?.let(::clearAction))
                 } else BrushLibrarySplitLayout(settings.brushCategoryWidthDp, onBrushCategoryWidth,
                     tr("Resize brush categories", "调整笔刷分类栏宽度"), Modifier.fillMaxSize()) { categoryWidth, divider ->
                     BrushCategoryColumn(entries(allCategories), selectedCategory, categoryListState, categoryWidth, hover, groupDropBounds,

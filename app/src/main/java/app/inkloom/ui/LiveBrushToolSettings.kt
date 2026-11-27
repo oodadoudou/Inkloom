@@ -39,5 +39,9 @@ internal fun LiveBrushToolSettings(
         onPinned = { id, on -> pinStore.toggle(brush, id, on) },
         onSaveAsInitial = if (brush.format != BrushFormat.SYSTEM) ({ editor.saveAsInitial(brush) }) else null,
         onDynamics = onDynamics, dynamicsAnchor = dynamicsAnchor,
+        onAntiAlias = { mode ->
+            runCatching { editor.antiAlias(brushes, brush, mode) }.onSuccess { onResult(brush, it) }
+                .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
+        },
     )
 }
