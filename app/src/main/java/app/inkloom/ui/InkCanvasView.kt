@@ -4582,6 +4582,7 @@ class InkCanvasView(context: Context) : View(context) {
                 return true
             }
             activeAxis?.let { (axis, value) -> onMotionInputDiagnostic(event.toMotionDiagnostic(axis.axisCode, value, 0, null)) }
+            if (activeAxis != null && event.isFromSource(android.view.InputDevice.SOURCE_MOUSE) && scrollViewByWheel(event)) return true
         }
         if (!isStylus && (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS || event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE)) {
             val phase = if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) ShortcutPhase.PRESS else ShortcutPhase.RELEASE
@@ -6435,6 +6436,17 @@ class InkCanvasView(context: Context) : View(context) {
             StylusButtonAction.HAND, StylusButtonAction.UNDO, StylusButtonAction.REDO, StylusButtonAction.NONE ->
                 CanvasModifierKeys.toolFor(tool, ctrlHeld(event), altHeld(event))
         }
+    }
+
+    /** An unbound mouse wheel scrolls the view; Shift scrolls sideways and Ctrl zooms about the pointer. */
+    private fun scrollViewByWheel(event: MotionEvent): Boolean {
+        val step = MouseWheelNavigation.step(event.getAxisValue(MotionEvent.AXIS_VSCROLL), event.getAxisValue(MotionEvent.AXIS_HSCROLL),
+            ctrlHeld(event), shiftHeld(event), WHEEL_NOTCH_DP * resources.displayMetrics.density) ?: return false
+        when (step) {
+            is WheelStep.Zoom -> onViewportScale(step.factor, event.x, event.y)
+            is WheelStep.Pan -> onViewportPan(step.dx, step.dy)
+        }
+        return true
     }
 
     private fun ctrlHeld(event: MotionEvent) = ctrlModifierHeld || event.metaState and KeyEvent.META_CTRL_ON != 0
@@ -9031,6 +9043,7 @@ class InkCanvasView(context: Context) : View(context) {
         const val QUICKSHAPE_HOLD_MS = 120L
         const val SELECTION_ANTS_FRAME_MS = 80L
         const val VIEW_ROTATION_DEGREES_PER_PIXEL = .25f
+        private const val WHEEL_NOTCH_DP = 48f
         /** Page swipes only at (or just above) fit-to-page zoom; zoomed in, one finger pans. */
         const val PAGE_SWIPE_MAX_SCALE = 1.02f
         const val RULER_TOUCH_RADIUS_DP = 38f
