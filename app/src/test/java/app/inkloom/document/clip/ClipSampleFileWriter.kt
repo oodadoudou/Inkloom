@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
  * ./gradlew --offline :app:testDebugUnitTest --rerun --tests 'app.inkloom.document.clip.ClipSampleFileWriter' -PclipSampleOut=/path/to/dir
  *
  * Writes `inkloom_sample.clip` (paper shown), `inkloom_sample_nopaper.clip` (paper hidden) and
- * `inkloom_adjust.clip` (the sample plus one correction layer of every kind).
+ * `inkloom_adjust.clip` (the sample plus one correction layer of every kind) and `inkloom_text.clip`
+ * (the sample plus [ClipSamplePage.texts]).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
@@ -30,6 +31,7 @@ class ClipSampleFileWriter {
         ClipSamplePage.write(ClipSamplePage.template, scratch, shown)
         ClipSamplePage.write(ClipSamplePage.template, scratch, hidden, includeBackground = false)
         ClipSamplePage.writeAdjusted(ClipSamplePage.template, scratch, File(directory, "inkloom_adjust.clip"))
+        ClipSamplePage.writeText(ClipSamplePage.template, scratch, File(directory, "inkloom_text.clip"))
         println("Wrote ${shown.absolutePath} and ${hidden.absolutePath}")
     }
 }

@@ -96,6 +96,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             if (layers.any { it.draft }) db.ensureColumn("Layer", "OutputAttribute")
             if (layers.any { it.reference }) db.ensureColumn("Layer", "ReferLayer")
             if (layers.any { it.adjustment != null }) db.ensureColumn("Layer", "FilterLayerInfo", "BLOB DEFAULT NULL")
+            if (layers.any { it.text != null }) TEXT_COLUMNS.forEach { (column, declaration) -> db.ensureColumn("Layer", column, declaration) }
             // Pixels first: chunks are spooled while each layer's rows are collected.
             val rows = mutableListOf<Pair<String, Map<String, Any?>>>()
             fun firstOf(list: List<ClipLayerPlan>) = list.firstOrNull()?.let(layerIds::get) ?: 0L
@@ -125,6 +126,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             val values = when {
                 layer.folder -> folderRow(id, rootProto, firstChild, rows)
                 correction != null -> correctionRow(id, correction, rows)
+                layer.text != null -> textRow(id, layer.text, rows)
                 else -> rasterRow(id, layer, rows)
             }
             // Loaded after the pixels are written, so one surface is held at a time. A correction
@@ -133,7 +135,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             val maskSource = (if (layer.hasMask) source.mask(layer) else null)
                 ?: if (correction != null) SHOWN_MASK else null
             val mask = maskSource?.let { surfaces(id, ClipPixelKind.ALPHA, rows, alpha = it, thumbnailKind = TYPE_RASTER) }
-            val kind = when { layer.folder -> 0L; correction != null -> TYPE_CORRECTION; else -> TYPE_RASTER }
+            val kind = when { layer.folder || layer.text != null -> 0L; correction != null -> TYPE_CORRECTION; else -> TYPE_RASTER }
             val type = kind or (if (mask != null) MASK_BIT else 0L)
             return values + mapOf(
                 "LayerName" to layer.name,
@@ -176,6 +178,19 @@ class ClipWriter(private val template: File, private val directory: File) {
                 "LayerColorTypeIndex" to null, "LayerColorTypeBlackChecked" to null, "LayerColorTypeWhiteChecked" to null,
                 "FilterLayerInfo" to ClipCorrection.encode(adjustment),
                 "FilterLayerV132" to gradient, "FilterLayerColorMixingInfo" to gradient)
+        }
+
+        /**
+         * A text layer as CSP writes one (samples s4/text_*): `LayerType` 0, material content 110,
+         * render types 40/40/50, a chunkless render surface, and the string and attributes with
+         * no rendered image (attribute 50 is 0), so CSP lays the text out when it opens the file.
+         */
+        private fun textRow(id: Long, text: ClipTextPlan, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
+            val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, thumbnailKind = TYPE_RASTER)
+            return base(rasterProto, id) + mapOf("LayerRenderMipmap" to mipmap, "LayerRenderThumbnail" to thumbnail,
+                "MaterialContentType" to TEXT_MATERIAL, "DrawToRenderOffscreenType" to TEXT_RENDER, "DrawToRenderMipmapType" to TEXT_RENDER,
+                "MoveOffsetAndExpandType" to TEXT_MOVE, "TextLayerType" to 0L, "TextLayerString" to text.string,
+                "TextLayerAttributes" to text.attributes, "TextLayerAttributesVersion" to 1L, "TextLayerNameAutoChangeEnabled" to 0L)
         }
 
         private fun rasterRow(id: Long, layer: ClipLayerPlan, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
@@ -291,6 +306,16 @@ class ClipWriter(private val template: File, private val directory: File) {
         const val OPACITY_FULL = 256
         const val THUMBNAIL = 512
         const val THUMBNAIL_REFRESH = 50L
+        const val TEXT_MATERIAL = 110L
+        const val TEXT_RENDER = 40L
+        const val TEXT_MOVE = 50L
+
+        /** The text columns CSP adds to `Layer`, with CSP's declarations (sample s4/text_right). */
+        private val TEXT_COLUMNS = listOf("MaterialContentType" to "INTEGER DEFAULT NULL", "TextLayerType" to "INTEGER DEFAULT NULL",
+            "TextLayerString" to "BLOB DEFAULT NULL", "TextLayerAttributes" to "BLOB DEFAULT NULL",
+            "TextLayerStringArray" to "NULL DEFAULT NULL", "TextLayerAttributesArray" to "NULL DEFAULT NULL",
+            "TextLayerAddAttributesV01" to "BLOB DEFAULT NULL", "TextLayerAttributesVersion" to "INTEGER DEFAULT NULL",
+            "TextLayerVersion" to "NULL DEFAULT NULL", "TextLayerNameAutoChangeEnabled" to "INTEGER DEFAULT NULL")
 
         /** A mask that shows everything. */
         private val SHOWN_MASK = ClipAlphaSource { _, rows, width, out -> out.fill(-1, 0, rows * width) }

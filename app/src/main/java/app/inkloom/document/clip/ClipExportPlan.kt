@@ -7,6 +7,8 @@ import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerRole
 import app.inkloom.document.PageBackground
+import app.inkloom.document.PageCropTransform
+import app.inkloom.document.PageElement
 
 /** One CSP layer to write; siblings run bottom to top, as in Inkloom and CSP. */
 data class ClipLayerPlan(
@@ -29,8 +31,13 @@ data class ClipLayerPlan(
     val maskEnabled: Boolean = true,
     /** Set for a correction layer: written as CSP's correction layer of the same kind, without pixels. */
     val adjustment: LayerAdjustment? = null,
+    /** Set for a layer holding one text CSP can model: written as a CSP text layer, which CSP lays out. */
+    val text: ClipTextPlan? = null,
     val children: List<ClipLayerPlan> = emptyList(),
 )
+
+/** A CSP text layer's `TextLayerString` and `TextLayerAttributes` ([ClipText]). */
+class ClipTextPlan(val string: ByteArray, val attributes: ByteArray)
 
 /** What a page becomes in CSP: canvas, paper and the layer tree under the root folder. */
 data class ClipPagePlan(
@@ -57,8 +64,9 @@ data class ClipPagePlan(
  * opacity, visibility, all blend modes, pass-through, clipping, locks, draft and reference flags,
  * colour tags, collapsed state and masks carry over as CSP structure.
  *
- * Version 1 flattens to plain raster layers everything CSP would model as its own layer kind:
- * vector strokes, text and other page objects, fill/gradient/tone generators, 3D figures, images,
+ * A layer holding nothing but one text CSP can model becomes a CSP text layer ([ClipText]).
+ * Everything else CSP would model as its own layer kind is flattened to plain raster layers:
+ * vector strokes, other text and page objects, fill/gradient/tone generators, 3D figures, images,
  * layer colour, expression colour and border/tone property effects are rendered into the layer's
  * pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
  * the folder's mask) and their line layer, with the "outside frame" layers placed just above
@@ -79,9 +87,11 @@ object ClipExportPlanner {
         val plainPaper = paper != null && paper.pattern == app.inkloom.document.PaperPattern.PLAIN
         val paperVisible = includeBackground && background?.visible != false
         val children = page.layers.groupBy { it.parentId }
+        val texts = texts(page, width, height, dpi)
         fun nodes(parent: String?): List<ClipLayerPlan> = children[parent].orEmpty()
             .filter { it.role != LayerRole.BACKGROUND }
             .flatMap { node(it, ::nodes) }
+            .map { plan -> texts[plan.source.id]?.let { plan.copy(text = it) } ?: plan }
         val tree = nodes(null)
         // Patterns, PDF pages and images under the page are drawn into a raster layer above the paper.
         val backdrop = if (plainPaper || background == null) emptyList() else listOf(ClipLayerPlan(
@@ -92,6 +102,30 @@ object ClipExportPlanner {
             paperVisible = paperVisible,
             layers = backdrop + tree)
     }
+
+    /**
+     * Layers that hold nothing but one text CSP can model ([ClipText.writable]), with that text
+     * placed on the [width] × [height] export canvas at [dpi]. Other text stays in the pixels.
+     */
+    private fun texts(page: InkPage, width: Int, height: Int, dpi: Float): Map<String, ClipTextPlan> {
+        val projected = PageCropTransform.project(page)
+        val sx = width / projected.width.coerceAtLeast(1f); val sy = height / projected.height.coerceAtLeast(1f)
+        val byLayer = projected.elements.groupBy { it.layerId }
+        return page.layers.filter(::onlyElements).mapNotNull { layer ->
+            val text = byLayer[layer.id]?.singleOrNull() as? PageElement.Text ?: return@mapNotNull null
+            if (!ClipText.writable(text)) return@mapNotNull null
+            val left = Math.round(text.x * projected.width * sx); val top = Math.round(text.y * projected.height * sy)
+            val w = Math.round(text.width * sx).coerceAtLeast(1); val h = Math.round(text.height * sy).coerceAtLeast(1)
+            val points = text.textSize * sx * 72f / dpi.coerceAtLeast(1f)
+            layer.id to ClipTextPlan(ClipText.string(text), ClipText.encode(text.copy(textSize = text.textSize * sx), left, top, w, h, points))
+        }.toMap()
+    }
+
+    /** A plain layer whose look is its page objects alone: no pixels, lines, generators or effects. */
+    private fun onlyElements(layer: InkLayer): Boolean = layer.role !in setOf(LayerRole.FOLDER, LayerRole.ADJUSTMENT, LayerRole.BACKGROUND) &&
+        layer.rasterTileSurface == null && layer.vector == null && layer.generator == null && layer.figure == null &&
+        layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null &&
+        layer.textureOverlay == null && layer.frame == null
 
     private fun node(layer: InkLayer, nodes: (String?) -> List<ClipLayerPlan>): List<ClipLayerPlan> {
         val folder = layer.role == LayerRole.FOLDER

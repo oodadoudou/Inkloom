@@ -142,6 +142,26 @@ object ClipSamplePage {
         target.outputStream().use { ClipWriter(template, directory).write(plan, source(), it) }
     }
 
+    /** Text layers: a horizontal, bold, centred one with a background; a vertical one with ratios; one CSP cannot model. */
+    val texts = listOf(
+        app.inkloom.document.PageElement.Text(id = "t1", x = 60f / WIDTH, y = 40f / HEIGHT, width = 420f, height = 150f, layerId = "text1",
+            text = "Inkloom 文字\nsecond line", colorArgb = 0xFF2050A0L, textSize = 48f, bold = true, underline = true,
+            alignment = app.inkloom.document.InkTextAlignment.CENTER, lineSpacing = 1.5f, backgroundArgb = 0x80FFEE00L),
+        app.inkloom.document.PageElement.Text(id = "t2", x = 470f / WIDTH, y = 120f / HEIGHT, width = 70f, height = 380f, layerId = "text2",
+            text = "縦書き12AB", colorArgb = 0xFF111111L, textSize = 54f, italic = true, vertical = true,
+            horizontalRatio = .8f, verticalRatio = 1.2f, lineSpacing = 1.25f),
+        app.inkloom.document.PageElement.Text(id = "t3", x = .1f, y = .8f, layerId = "text3", text = "spaced", letterSpacing = .2f),
+    )
+
+    val textPage: InkPage = page.copy(layers = page.layers + listOf(InkLayer(id = "text1", name = "文字 横"),
+        InkLayer(id = "text2", name = "文字 縦"), InkLayer(id = "text3", name = "文字 spaced")), elements = texts)
+
+    /** Writes [textPage] with the app's template to [target]. */
+    fun writeText(template: File, directory: File, target: File) {
+        val plan = ClipExportPlanner.plan(textPage, WIDTH, HEIGHT, page.dpi, true)
+        target.outputStream().use { ClipWriter(template, directory).write(plan, source(), it) }
+    }
+
     /** Writes the sample with the app's template to [target]. */
     fun write(template: File, directory: File, target: File, includeBackground: Boolean = true) {
         target.outputStream().use { ClipWriter(template, directory).write(plan(includeBackground), source(), it) }
