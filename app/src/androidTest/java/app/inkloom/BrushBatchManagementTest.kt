@@ -68,7 +68,7 @@ class BrushBatchManagementTest {
                     .putString("brushPanelDock", "RIGHT")
                     .remove("workspaceLayouts")
                     .commit()
-                val scrollingFixtures = if (description.methodName in setOf("ordinaryListAndGridSwipesOnlyScrollBrushes", "partlyClippedHandleUsesTheActualPointerDropPosition", "partlyClippedGridHandleUsesTheActualPointerDropPosition")) List(30) {
+                val scrollingFixtures = if (description.methodName in setOf("ordinaryListAndGridSwipesOnlyScrollBrushes", "partlyClippedRowUsesTheActualPointerDropPosition", "partlyClippedGridCardUsesTheActualPointerDropPosition")) List(30) {
                     brush("scroll-$it", "Scroll %02d".format(it), "Source", it + 2)
                 }.map(BrushPresetV5Import::convertDecodedSource) else emptyList()
                 app.inkloom.settings.BrushUsageStore(context).save(app.inkloom.settings.BrushUsageState())
@@ -117,6 +117,13 @@ class BrushBatchManagementTest {
         composeRule.onNodeWithContentDescription("Brush group $group").performClick()
     }
 
+    /** Picks a category or group; the list is lazy, so it is scrolled into view first. */
+    private fun selectCategory(label: String) {
+        revealBrushCategory(composeRule, label); composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(label).performClick()
+        composeRule.waitForIdle()
+    }
+
     /** Opens the library's "…" menu and picks [item]. */
     private fun menu(item: String) {
         composeRule.onNodeWithContentDescription("Brush library menu").performClick()
@@ -130,7 +137,7 @@ class BrushBatchManagementTest {
         menu("Grid view")
         composeRule.onNodeWithContentDescription("Brush library menu").performClick()
         composeRule.onNodeWithText("List view").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Pencil").performClick()
+        selectCategory("Brush category Pencil")
         composeRule.onNodeWithContentDescription("Brush preset Technical Pencil").assertIsDisplayed()
     }
 
@@ -257,8 +264,9 @@ class BrushBatchManagementTest {
         repeat(2) { layout ->
             if (layout == 1) menu("Grid view")
             composeRule.onNodeWithContentDescription("Brush preset Batch A").assertIsDisplayed()
-            val card = windowBounds("Brush preset Scroll 02")
             val list = windowBounds("Brush presets")
+            // The lowest brush wholly in view, so the swipe has room to scroll the list.
+            val card = lowestCardIn(list)
             val start = Offset(card.left + card.width() * .3f, card.exactCenterY())
             val end = Offset(start.x, maxOf(list.top + 30f, start.y - list.height() * .55f))
             windowDrag(start, end)
@@ -312,8 +320,7 @@ class BrushBatchManagementTest {
 
     @Test fun aFactoryBrushDroppedOnAUserGroupIsCopiedThere() {
         openBrushes()
-        composeRule.onNodeWithText("Pencil").performClick()
-        composeRule.onNodeWithContentDescription("Brush categories").performScrollToKey("Target")
+        selectCategory("Brush category Pencil")
         val row = composeRule.onNodeWithContentDescription("Brush preset Technical Pencil")
         val bounds = row.fetchSemanticsNode().boundsInRoot
         revealBrushCategory(composeRule, "Brush group Target"); composeRule.waitForIdle()
@@ -383,6 +390,25 @@ class BrushBatchManagementTest {
                 else repeat(node.childCount) { visit(node.getChild(it)) }
             }
             visit(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
+            result != null
+        }
+        return requireNotNull(result)
+    }
+
+    /** The lowest brush lying wholly inside [list], in screen pixels. */
+    private fun lowestCardIn(list: android.graphics.Rect): android.graphics.Rect {
+        var result: android.graphics.Rect? = null
+        composeRule.waitUntil(5_000) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+            val cards = mutableListOf<android.graphics.Rect>()
+            fun visit(node: android.view.accessibility.AccessibilityNodeInfo?) {
+                if (node == null) return
+                if (node.contentDescription?.toString()?.startsWith("Brush preset ") == true)
+                    android.graphics.Rect().also { node.getBoundsInScreen(it) }.takeIf { list.contains(it) }?.let(cards::add)
+                else repeat(node.childCount) { visit(node.getChild(it)) }
+            }
+            visit(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
+            result = cards.maxByOrNull { it.bottom }
             result != null
         }
         return requireNotNull(result)
@@ -515,7 +541,7 @@ class BrushBatchManagementTest {
 
     @Test fun creatingAGroupWhilePencilIsSelectedCreatesItInsidePencil() {
         openBrushes()
-        composeRule.onNodeWithText("Pencil").performClick()
+        selectCategory("Brush category Pencil")
         menu("Manage groups")
         composeRule.onNodeWithContentDescription("New brush group path").performTextInput("Sketching")
         composeRule.onNodeWithText("Create").performClick()
