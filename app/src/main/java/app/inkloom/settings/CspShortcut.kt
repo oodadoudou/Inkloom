@@ -1,6 +1,7 @@
 package app.inkloom.settings
 
 import android.view.KeyEvent
+import app.inkloom.document.LayerAdjustmentKind
 
 enum class ShortcutAction {
     PEN_OR_PENCIL_GROUP,
@@ -151,6 +152,42 @@ data class KeyInputDiagnostic(
 )
 
 object CspShortcutResolver {
+    private fun command(id: String, keyCode: Int, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false) =
+        ShortcutBinding(ShortcutAction.COMMAND, ShortcutChord(keyCode, ctrl, alt, shift), command = id)
+
+    /** CSP's O: the Operation tool's Object sub tool. Until version 4 of the defaults O picked Selection, as M does. */
+    val objectToolKey: ShortcutBinding = command(CommandCatalog.OBJECT_TOOL, KeyEvent.KEYCODE_O)
+
+    /**
+     * CSP's default keys (its manual's Tool, Menu and Optional Shortcuts) for commands with no
+     * [ShortcutAction] of their own, and Ctrl+R for the ruler. They joined the defaults together
+     * in version 4, so saved lists from before are recognised without them.
+     */
+    val commandKeyDefaults: List<ShortcutBinding> = listOf(
+        command(CommandCatalog.AUTO_SELECT_TOOL, KeyEvent.KEYCODE_W),
+        command(CommandCatalog.FILL_OR_GRADIENT_TOOL, KeyEvent.KEYCODE_G),
+        command(CommandCatalog.CORRECT_LINE_TOOL, KeyEvent.KEYCODE_Y),
+        command(CommandCatalog.SWAP_COLORS, KeyEvent.KEYCODE_X),
+        command(CommandCatalog.TRANSPARENT_COLOR, KeyEvent.KEYCODE_C),
+        command(CommandCatalog.CLEAR_OUTSIDE, KeyEvent.KEYCODE_FORWARD_DEL, shift = true),
+        command(CommandCatalog.CLEAR_OUTSIDE, KeyEvent.KEYCODE_DEL, shift = true),
+        command(CommandCatalog.FILL_SELECTION, KeyEvent.KEYCODE_FORWARD_DEL, alt = true),
+        command(CommandCatalog.FILL_SELECTION, KeyEvent.KEYCODE_DEL, alt = true),
+        command(CommandCatalog.tonalId(LayerAdjustmentKind.HUE_SATURATION), KeyEvent.KEYCODE_U, ctrl = true),
+        command(CommandCatalog.tonalId(LayerAdjustmentKind.INVERT), KeyEvent.KEYCODE_I, ctrl = true),
+        command(CommandCatalog.TRANSFORM, KeyEvent.KEYCODE_T, ctrl = true),
+        command(CommandCatalog.FREE_TRANSFORM, KeyEvent.KEYCODE_T, ctrl = true, shift = true),
+        command(CommandCatalog.GROUP_LAYERS, KeyEvent.KEYCODE_G, ctrl = true),
+        command(CommandCatalog.UNGROUP_LAYERS, KeyEvent.KEYCODE_G, ctrl = true, shift = true),
+        command(CommandCatalog.CLIP_LAYER, KeyEvent.KEYCODE_G, ctrl = true, alt = true),
+        command(CommandCatalog.MERGE_SELECTED, KeyEvent.KEYCODE_E, alt = true, shift = true),
+        command(CommandCatalog.MERGE_VISIBLE, KeyEvent.KEYCODE_E, ctrl = true, shift = true),
+        command(CommandCatalog.RESELECT, KeyEvent.KEYCODE_D, ctrl = true, shift = true),
+        command(CommandCatalog.INVERT_SELECTION, KeyEvent.KEYCODE_I, ctrl = true, shift = true),
+        command(CommandCatalog.INVERT_SELECTION, KeyEvent.KEYCODE_F7, shift = true),
+        ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_R, ctrl = true)),
+    )
+
     val defaultBindings: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
@@ -192,7 +229,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.TOGGLE_ERASER, ShortcutChord(KeyEvent.KEYCODE_E)),
         ShortcutBinding(ShortcutAction.BLEND_TOOL, ShortcutChord(KeyEvent.KEYCODE_J)),
         ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M)),
-        ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_O)),
+        objectToolKey,
         ShortcutBinding(ShortcutAction.HAND_TOOL, ShortcutChord(KeyEvent.KEYCODE_H)),
         ShortcutBinding(ShortcutAction.HAND_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_R)),
@@ -214,7 +251,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PREVIOUS_CEL, ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)),
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
-    )
+    ) + commandKeyDefaults
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

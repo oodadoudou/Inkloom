@@ -35,6 +35,12 @@ object CommandShortcuts {
 
     fun unbind(bindings: List<ShortcutBinding>, id: String): List<ShortcutBinding> = bindings.filterNot { commandOf(it) == id }
 
-    fun restoreDefaults(bindings: List<ShortcutBinding>, id: String): List<ShortcutBinding> =
-        CommandCatalog.shortcutAction(id)?.let { CspShortcutResolver.restoreActionDefaults(bindings, it) } ?: unbind(bindings, id)
+    /** Gives [id] its default keys back, taking them from whatever holds them now. */
+    fun restoreDefaults(bindings: List<ShortcutBinding>, id: String): List<ShortcutBinding> {
+        CommandCatalog.shortcutAction(id)?.let { return CspShortcutResolver.restoreActionDefaults(bindings, it) }
+        val defaults = defaultsFor(id)
+        return unbind(bindings, id).filterNot { existing ->
+            defaults.any { default -> existing.deviceDescriptor == default.deviceDescriptor && CspShortcutResolver.sameInput(existing.chord, default.chord) }
+        } + defaults
+    }
 }

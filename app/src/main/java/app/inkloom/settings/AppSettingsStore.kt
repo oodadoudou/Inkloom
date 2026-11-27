@@ -299,7 +299,8 @@ class AppSettingsStore(context: Context) {
         const val INPUT_GESTURES_VERSION = 3
         // 2: the cel shortcuts joined the defaults.
         // 3: J for the Blend tool, where it is free.
-        const val SHORTCUT_DEFAULTS_VERSION = 3
+        // 4: CSP's command keys (X, C, W, G, Y, Ctrl+T, Ctrl+G and the rest), where they are free; O picks Object.
+        const val SHORTCUT_DEFAULTS_VERSION = 4
     }
 
     private val preferences = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
@@ -310,7 +311,7 @@ class AppSettingsStore(context: Context) {
     fun load(): AppSettings {
         if (preferences.getInt("shortcutDefaultsMigrationVersion",0) < SHORTCUT_DEFAULTS_VERSION) {
             val bindings=ShortcutBindingCodec.decode(preferences.getString("shortcutBindings",null))
-            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.withBlendKey(LegacyShortcutImport.migrateLegacyDefaults(bindings))))
+            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.withCommandKeys(LegacyShortcutImport.withBlendKey(LegacyShortcutImport.migrateLegacyDefaults(bindings)))))
                 .putInt("shortcutDefaultsMigrationVersion",SHORTCUT_DEFAULTS_VERSION).commit()) { "Could not migrate shortcuts" }
         }
         val savedInputVersion = preferences.getInt(INPUT_GESTURES_VERSION_KEY, 0)

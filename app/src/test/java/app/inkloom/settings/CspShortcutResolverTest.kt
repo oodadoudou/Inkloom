@@ -225,7 +225,7 @@ class CspShortcutResolverTest {
 
     @Test fun migratesPreviousDefaultsToOfficialCspCanvasSnapShortcutsWithoutTouchingCustomProfiles() {
         val snapActions = setOf(ShortcutAction.TOGGLE_RULER, ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutAction.TOGGLE_GRID_SNAP)
-        val formerDefaults = CspShortcutResolver.defaultBindings.filterNot { it.action in snapActions }
+        val formerDefaults = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action in snapActions }
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(formerDefaults))
 
         val customized = formerDefaults.map { if (it.action == ShortcutAction.BRUSH_GROUP) it.copy(chord = ShortcutChord(KeyEvent.KEYCODE_F12)) else it }
@@ -237,7 +237,7 @@ class CspShortcutResolverTest {
 
     private fun defaultsBeforeAdditionalAliases(): List<ShortcutBinding> = defaultsBeforeCurrentCspCommands().filterNot { it in additionalAliases() }
 
-    private fun defaultsBeforeCurrentCspCommands(): List<ShortcutBinding> = CspShortcutResolver.defaultBindings.filterNot { binding ->
+    private fun defaultsBeforeCurrentCspCommands(): List<ShortcutBinding> = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { binding ->
         binding.action in setOf(
             ShortcutAction.SELECT_ALL,
             ShortcutAction.DESELECT,

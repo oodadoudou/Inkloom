@@ -16,7 +16,7 @@ class BlendToolShortcutTest {
     }
 
     @Test fun savedDefaultsGainJAndCustomListsGetItOnlyWhereItIsFree() {
-        val savedDefaults = CspShortcutResolver.defaultBindings - blend
+        val savedDefaults = LegacyShortcutImport.defaultsBeforeCommandKeys - blend
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.withBlendKey(LegacyShortcutImport.migrateLegacyDefaults(savedDefaults)))
         val custom = savedDefaults.map { if (it.action == ShortcutAction.BRUSH_GROUP) it.copy(chord = ShortcutChord(KeyEvent.KEYCODE_F12)) else it }
         assertEquals(custom + blend, LegacyShortcutImport.withBlendKey(LegacyShortcutImport.migrateLegacyDefaults(custom)))

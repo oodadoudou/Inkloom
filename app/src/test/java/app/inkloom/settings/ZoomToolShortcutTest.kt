@@ -15,7 +15,7 @@ class ZoomToolShortcutTest {
     }
 
     @Test fun defaultsSavedBeforeTheZoomToolGainIt() {
-        val former = CspShortcutResolver.defaultBindings.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL }
+        val former = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL }
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
         val olderStill = former.filterNot { it.action in setOf(ShortcutAction.PREVIOUS_CEL, ShortcutAction.NEXT_CEL, ShortcutAction.NEW_CEL) }
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(olderStill))
@@ -24,8 +24,8 @@ class ZoomToolShortcutTest {
     }
 
     @Test fun defaultsSavedBeforeAltSpaceGainTheZoomOutHold() {
-        val former = CspShortcutResolver.defaultBindings.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL && it.chord.alt }
-        assertEquals(CspShortcutResolver.defaultBindings.size - 1, former.size)
+        val former = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL && it.chord.alt }
+        assertEquals(LegacyShortcutImport.defaultsBeforeCommandKeys.size - 1, former.size)
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
         val customized = former.filterNot { it.action == ShortcutAction.HAND_TOOL }
         assertEquals(customized, LegacyShortcutImport.migrateLegacyDefaults(customized))

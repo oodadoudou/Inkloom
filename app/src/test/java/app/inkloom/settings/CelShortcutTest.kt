@@ -17,7 +17,7 @@ class CelShortcutTest {
     }
 
     @Test fun defaultsSavedBeforeTheCelCommandsGainThemButCustomSetsDoNot() {
-        val former = CspShortcutResolver.defaultBindings.filterNot { it.action in celActions }
+        val former = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action in celActions }
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
         val snapActions = setOf(ShortcutAction.TOGGLE_RULER, ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutAction.TOGGLE_GRID_SNAP)
         assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former.filterNot { it.action in snapActions }))

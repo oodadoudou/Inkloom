@@ -1,0 +1,111 @@
+package app.inkloom.settings
+
+import android.view.KeyEvent
+import app.inkloom.document.LayerAdjustmentKind
+import app.inkloom.document.LayerBlendMode
+import app.inkloom.document.LayerMaskCommand
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** CSP's default keys, from its manual's Tool Shortcuts, Menu Shortcuts and Optional Shortcuts pages. */
+class CspCommandKeysTest {
+    private fun key(code: Int, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false, bindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings) =
+        CspShortcutResolver.resolveBinding(ShortcutChord(code, ctrl, alt, shift), bindings)?.let(CommandShortcuts::commandOf)
+
+    @Test fun `a fresh install has CSP's tool and colour keys`() {
+        assertEquals(ShortcutAction.SELECT_TOOL.name, key(KeyEvent.KEYCODE_M))
+        assertEquals("O is the Object tool, no longer a second Selection key", CommandCatalog.OBJECT_TOOL, key(KeyEvent.KEYCODE_O))
+        assertEquals(CommandCatalog.AUTO_SELECT_TOOL, key(KeyEvent.KEYCODE_W))
+        assertEquals(CommandCatalog.FILL_OR_GRADIENT_TOOL, key(KeyEvent.KEYCODE_G))
+        assertEquals(CommandCatalog.CORRECT_LINE_TOOL, key(KeyEvent.KEYCODE_Y))
+        assertEquals(CommandCatalog.SWAP_COLORS, key(KeyEvent.KEYCODE_X))
+        assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C))
+    }
+
+    @Test fun `a fresh install has CSP's menu keys`() {
+        assertEquals(CommandCatalog.TRANSFORM, key(KeyEvent.KEYCODE_T, ctrl = true))
+        assertEquals(CommandCatalog.FREE_TRANSFORM, key(KeyEvent.KEYCODE_T, ctrl = true, shift = true))
+        assertEquals(CommandCatalog.tonalId(LayerAdjustmentKind.HUE_SATURATION), key(KeyEvent.KEYCODE_U, ctrl = true))
+        assertEquals(CommandCatalog.tonalId(LayerAdjustmentKind.INVERT), key(KeyEvent.KEYCODE_I, ctrl = true))
+        assertEquals(CommandCatalog.INVERT_SELECTION, key(KeyEvent.KEYCODE_I, ctrl = true, shift = true))
+        assertEquals(CommandCatalog.INVERT_SELECTION, key(KeyEvent.KEYCODE_F7, shift = true))
+        assertEquals(CommandCatalog.RESELECT, key(KeyEvent.KEYCODE_D, ctrl = true, shift = true))
+        assertEquals(CommandCatalog.FILL_SELECTION, key(KeyEvent.KEYCODE_DEL, alt = true))
+        assertEquals(CommandCatalog.FILL_SELECTION, key(KeyEvent.KEYCODE_FORWARD_DEL, alt = true))
+        assertEquals(CommandCatalog.CLEAR_OUTSIDE, key(KeyEvent.KEYCODE_DEL, shift = true))
+        assertEquals(CommandCatalog.GROUP_LAYERS, key(KeyEvent.KEYCODE_G, ctrl = true))
+        assertEquals(CommandCatalog.UNGROUP_LAYERS, key(KeyEvent.KEYCODE_G, ctrl = true, shift = true))
+        assertEquals(CommandCatalog.CLIP_LAYER, key(KeyEvent.KEYCODE_G, ctrl = true, alt = true))
+        assertEquals(ShortcutAction.MERGE_LAYER_DOWN.name, key(KeyEvent.KEYCODE_E, ctrl = true))
+        assertEquals(CommandCatalog.MERGE_SELECTED, key(KeyEvent.KEYCODE_E, alt = true, shift = true))
+        assertEquals(CommandCatalog.MERGE_VISIBLE, key(KeyEvent.KEYCODE_E, ctrl = true, shift = true))
+        assertEquals(ShortcutAction.TOGGLE_RULER.name, key(KeyEvent.KEYCODE_R, ctrl = true))
+    }
+
+    @Test fun `no key is given to two commands and every key names a real command`() {
+        val global = CspShortcutResolver.defaultBindings.filter { it.deviceDescriptor == null }
+        global.forEachIndexed { index, binding ->
+            assertNotNull(CommandShortcuts.commandOf(binding), CommandCatalog.find(CommandShortcuts.commandOf(binding)))
+            assertTrue("${binding.chord} is bound twice",
+                global.drop(index + 1).none { CspShortcutResolver.sameInput(it.chord, binding.chord) })
+        }
+    }
+
+    @Test fun `defaults saved before the command keys become today's`() {
+        val former = LegacyShortcutImport.defaultsBeforeCommandKeys
+        assertEquals("O picked Selection then", ShortcutAction.SELECT_TOOL.name, key(KeyEvent.KEYCODE_O, bindings = former))
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrateLegacyDefaults(former))
+    }
+
+    @Test fun `a customised profile keeps its keys and gains the free ones`() {
+        val mine = ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_X))
+        val custom = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.HAND_TOOL } + mine
+        assertEquals("not a former default list", custom, LegacyShortcutImport.migrateLegacyDefaults(custom))
+        val migrated = LegacyShortcutImport.withCommandKeys(custom)
+        assertTrue("nothing the profile had is lost, bar O", migrated.containsAll(custom.filterNot { it.chord.keyCode == KeyEvent.KEYCODE_O }))
+        assertEquals("X stays the user's", ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_X, bindings = migrated))
+        assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C, bindings = migrated))
+        assertEquals(CommandCatalog.GROUP_LAYERS, key(KeyEvent.KEYCODE_G, ctrl = true, bindings = migrated))
+        assertEquals("O and M both still picked Selection: O becomes Object", CommandCatalog.OBJECT_TOOL, key(KeyEvent.KEYCODE_O, bindings = migrated))
+        assertEquals("removed keys stay removed", null, key(KeyEvent.KEYCODE_H, bindings = migrated))
+        assertEquals("running it again changes nothing", migrated, LegacyShortcutImport.withCommandKeys(migrated))
+    }
+
+    @Test fun `an O the user chose stays`() {
+        val onlyO = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.SELECT_TOOL && it.chord.keyCode == KeyEvent.KEYCODE_M }
+        assertEquals(ShortcutAction.SELECT_TOOL.name, key(KeyEvent.KEYCODE_O, bindings = LegacyShortcutImport.withCommandKeys(onlyO)))
+        val eyedropperOnO = CommandShortcuts.bind(LegacyShortcutImport.defaultsBeforeCommandKeys, ShortcutAction.EYEDROPPER_TOOL.name, ShortcutChord(KeyEvent.KEYCODE_O))
+        assertEquals(ShortcutAction.EYEDROPPER_TOOL.name, key(KeyEvent.KEYCODE_O, bindings = LegacyShortcutImport.withCommandKeys(eyedropperOnO)))
+    }
+
+    @Test fun `a command key can be unbound and gets its default back`() {
+        val unbound = CommandShortcuts.unbind(CspShortcutResolver.defaultBindings, CommandCatalog.CLEAR_OUTSIDE)
+        assertEquals(null, key(KeyEvent.KEYCODE_DEL, shift = true, bindings = unbound))
+        val stolen = CommandShortcuts.bind(unbound, CommandCatalog.FLATTEN, ShortcutChord(KeyEvent.KEYCODE_DEL, shift = true))
+        val restored = CommandShortcuts.restoreDefaults(stolen, CommandCatalog.CLEAR_OUTSIDE)
+        assertEquals(CommandCatalog.CLEAR_OUTSIDE, key(KeyEvent.KEYCODE_DEL, shift = true, bindings = restored))
+        assertEquals(CommandCatalog.CLEAR_OUTSIDE, key(KeyEvent.KEYCODE_FORWARD_DEL, shift = true, bindings = restored))
+    }
+
+    @Test fun `every menu command a palette button runs is in the catalog`() {
+        val ids = listOf(
+            CommandCatalog.CLIP_LAYER, CommandCatalog.LOCK_LAYER, CommandCatalog.LOCK_TRANSPARENT, CommandCatalog.REFERENCE_LAYER, CommandCatalog.DRAFT_LAYER,
+            CommandCatalog.GROUP_LAYERS, CommandCatalog.UNGROUP_LAYERS, CommandCatalog.DUPLICATE_LAYER, CommandCatalog.MERGE_SELECTED, CommandCatalog.MERGE_VISIBLE,
+            CommandCatalog.FLATTEN, CommandCatalog.TRANSFER_TO_LOWER, CommandCatalog.SELECTION_FROM_LAYER, CommandCatalog.LAYER_OPACITY_UP, CommandCatalog.LAYER_OPACITY_DOWN,
+            CommandCatalog.EXPAND_SELECTION, CommandCatalog.FEATHER_SELECTION, CommandCatalog.RESELECT, CommandCatalog.QUICK_MASK, CommandCatalog.COLOR_RANGE,
+            CommandCatalog.CLEAR_OUTSIDE, CommandCatalog.FREE_TRANSFORM, CommandCatalog.TRANSFORM, CommandCatalog.ROTATE_CANVAS_CLOCKWISE,
+            CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180, CommandCatalog.TRANSPARENT_COLOR,
+            ShortcutAction.TOGGLE_RULER.name, ShortcutAction.TOGGLE_GRID_SNAP.name, ShortcutAction.TOGGLE_ALIGNMENT_GUIDES.name,
+            // "Brightness to opacity" is filter kind 13 in the filter list.
+            CommandCatalog.filterId(13),
+        ) + LayerAdjustmentKind.entries.filter { it in RasterFilterPreset.TONAL_KINDS }.map(CommandCatalog::tonalId) +
+            LayerBlendMode.entries.map(CommandCatalog::blendId) +
+            listOf(LayerMaskCommand.CREATE_MASK_SELECTION, LayerMaskCommand.TOGGLE_ENABLED, LayerMaskCommand.APPLY, LayerMaskCommand.DELETE).map(CommandCatalog::maskId)
+        ids.forEach { assertNotNull(it, CommandCatalog.find(it)) }
+        assertEquals("ids are unique", CommandCatalog.all().size, CommandCatalog.all().map(CommandSpec::id).toSet().size)
+        assertEquals(LayerBlendMode.MULTIPLY, CommandCatalog.blendMode(CommandCatalog.blendId(LayerBlendMode.MULTIPLY)))
+        assertEquals(LayerMaskCommand.APPLY, CommandCatalog.maskCommand(CommandCatalog.maskId(LayerMaskCommand.APPLY)))
+    }
+}
