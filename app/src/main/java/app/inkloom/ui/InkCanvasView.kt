@@ -670,6 +670,9 @@ class InkCanvasView(context: Context) : View(context) {
     private var activeStylusPointerId = MotionEvent.INVALID_POINTER_ID
     private var ctrlModifierHeld = false
     private var altModifierHeld = false
+    private var shiftModifierHeld = false
+    /** Where the last pen stroke ended, for Shift lines. */
+    private var lastPaintEnd: PaintEnd? = null
     private var lastStylusButtonState = 0
     private val heldStylusButtons = mutableMapOf<Int, Pair<StylusButtonAction, ShortcutTrigger>>()
     private var stylusCommandConsumesContact = false
@@ -1403,6 +1406,7 @@ class InkCanvasView(context: Context) : View(context) {
             abandonGuideGestures()
             ctrlModifierHeld = false
             altModifierHeld = false
+            shiftModifierHeld = false
             singleFingerDoubleTapUndoGesture.cancel()
             twoFingerTapUndoGesture.cancel()
             threeFingerTapRedoGesture.cancel()
@@ -1435,6 +1439,7 @@ class InkCanvasView(context: Context) : View(context) {
             backKeyConsumed = true
             return true
         }
+        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) shiftModifierHeld = true
         if (updateModifierState(keyCode, pressed = true)) {
             onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, null))
             return true
@@ -1461,6 +1466,7 @@ class InkCanvasView(context: Context) : View(context) {
             backKeyConsumed = false
             return true
         }
+        if (keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT) shiftModifierHeld = false
         if (updateModifierState(keyCode, pressed = false)) {
             onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.RELEASE, null))
             return true
@@ -3278,6 +3284,11 @@ class InkCanvasView(context: Context) : View(context) {
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
                 }
+                if (drawShiftLine(event, normalizedX, normalizedY)) {
+                    activeTool = null
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    return true
+                }
                 if (beginV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) return true
                 onPaintCapabilityRejected("This canvas tool is not available in Paint Engine V5")
                 activeTool = null
@@ -3432,6 +3443,7 @@ class InkCanvasView(context: Context) : View(context) {
                 } else if (vectorCorrection != null) {
                     finishVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))
                 } else if (finishV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) {
+                    if (activeTool == EditorTool.PEN) lastPaintEnd = PaintEnd(activeLayerId, normalizedX, normalizedY)
                     // Publishing already invalidated the exact document-space damage. A second
                     // full-view invalidation here made every immutable backdrop tile participate
                     // in the pen-up frame and looked like old ink briefly "refreshed".
@@ -6407,8 +6419,27 @@ class InkCanvasView(context: Context) : View(context) {
             StylusButtonAction.ERASER -> EditorTool.ERASER
             StylusButtonAction.LASSO -> EditorTool.SELECT
             StylusButtonAction.EYEDROPPER -> EditorTool.EYEDROPPER
-            StylusButtonAction.HAND, StylusButtonAction.UNDO, StylusButtonAction.REDO, StylusButtonAction.NONE -> tool
+            StylusButtonAction.HAND, StylusButtonAction.UNDO, StylusButtonAction.REDO, StylusButtonAction.NONE ->
+                CanvasModifierKeys.toolFor(tool, ctrlHeld(event), altHeld(event))
         }
+    }
+
+    private fun ctrlHeld(event: MotionEvent) = ctrlModifierHeld || event.metaState and KeyEvent.META_CTRL_ON != 0
+    private fun altHeld(event: MotionEvent) = altModifierHeld || event.metaState and KeyEvent.META_ALT_ON != 0
+    private fun shiftHeld(event: MotionEvent) = shiftModifierHeld || event.metaState and KeyEvent.META_SHIFT_ON != 0
+
+    /** CSP's Shift+click: a straight brush line from where the last pen stroke on this layer ended. */
+    private fun drawShiftLine(event: MotionEvent, normalizedX: Float, normalizedY: Float): Boolean {
+        val start = CanvasModifierKeys.straightLineStart(activeTool ?: return false, shiftHeld(event), ctrlHeld(event), altHeld(event),
+            lastPaintEnd, activeLayerId) ?: return false
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
+        if (v5StrokeController.isActive) return false
+        val end = snapCanvasPoint(normalizedX, normalizedY)
+        val w = surface.logicalWidth.toFloat(); val h = surface.logicalHeight.toFloat()
+        paintFigure(surface, floatArrayOf(start.x * w, start.y * h, end.x * w, end.y * h), commit = true)
+        lastPaintEnd = PaintEnd(activeLayerId, end.x, end.y)
+        invalidate()
+        return true
     }
 
     var drawAndHoldEnabled = true
