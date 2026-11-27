@@ -74,7 +74,10 @@ internal fun BrushPanel(
     savedSize: (ImportedBrush) -> Float = ImportedBrush::defaultSize,
     /** Groups as tabs over the list whatever the width, as a pop-up beside a tool shows them. */
     groupTabs: Boolean = false,
-    /** The canvas size the Brush Studio edits for a brush; null hides the Studio's size. */
+    /** The group shown on opening, whatever was browsed last: the eraser's pop-up opens on Erasers. */
+    openGroup: String? = null,
+    /** An extra icon at the end of the header, such as the pop-up's pin. */
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
     ProcreateBrushLibrary(
         brushes = brushes, usage = usage, onUsage = onUsage, registeredGroups = registeredGroups,
@@ -85,6 +88,7 @@ internal fun BrushPanel(
         onUpdateBrush = onUpdateBrush, onReplaceBrushes = onReplaceBrushes,
         onReplaceGroups = onReplaceGroups, onDeleteBrush = onDeleteBrush, onReorderBrush = onReorderBrush,
         savedSize = savedSize, groupTabs = groupTabs, onOpenStudio = onOpenStudio, onResetBrush = onResetBrush, modifier = modifier,
+        openGroup = openGroup, headerAction = headerAction,
     )
 }
 
@@ -118,6 +122,8 @@ private fun ProcreateBrushLibrary(
     onOpenStudio: (ImportedBrush) -> Unit,
     onResetBrush: (ImportedBrush) -> Unit,
     modifier: Modifier,
+    openGroup: String?,
+    headerAction: (@Composable () -> Unit)?,
 ) {
     // A factory brush edited in place is hidden while its record stands in its slot.
     val systemBrushes = remember(brushes) { BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) }
@@ -154,7 +160,8 @@ private fun ProcreateBrushLibrary(
     val revealActiveOnOpen = remember { usage.category == null ||
         (usage.lastViewedBrushId != null && usage.lastViewedBrushId != selectedBrushId) }
     var selectedCategory by remember {
-        mutableStateOf((if (revealActiveOnOpen) activeGroup?.takeIf { it in tabCategories } else null)
+        mutableStateOf(openGroup?.takeIf { it in tabCategories }
+            ?: (if (revealActiveOnOpen) activeGroup?.takeIf { it in tabCategories } else null)
             ?: usage.category?.takeIf { it in tabCategories } ?: activeGroup?.takeIf { it in tabCategories } ?: systemCategories.first())
     }
     var pendingCategoryReveal by remember { mutableStateOf<String?>(null) }
@@ -427,6 +434,13 @@ private fun ProcreateBrushLibrary(
             else -> onDeleteBrush(brush.id)
         }
     })
+    /** A copy of [brush] in its own group, made the current brush so the settings beside the list edit it at once. */
+    fun duplicate(brush: ImportedBrush) {
+        val copyId = UUID.randomUUID().toString()
+        val updated = BrushGroupDrop.into(brushes, systemBrushes, setOf(brush.id), brush.groupName, copy = true, groupCopySuffix) { copyId }
+        onReplaceBrushes(updated)
+        updated.firstOrNull { it.id == copyId }?.let(onBrushSelected)
+    }
     val clearText = if (recentView) tr("Clear", "清除记录") else tr("Delete", "删除")
     val resetText = tr("Reset", "重置")
     val actionsLabel = tr("Brush actions", "笔刷操作")
@@ -452,7 +466,7 @@ private fun ProcreateBrushLibrary(
                 BrushRowMenu(expanded = menuBrush?.id == brush.id, onDismiss = { menuBrush = null }, pinned = marks.pinned,
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
                     onExport = { onExportBrush(brush) }, clearText = if (BrushInPlaceEdit.isInPlaceRecord(brush) && !recentView) resetText else clearText,
-                    onClear = clearAction(brush), onEdit = { onOpenStudio(brush) })
+                    onClear = clearAction(brush), onEdit = { onOpenStudio(brush) }, onDuplicate = { duplicate(brush) })
             }
         }
     }
@@ -535,6 +549,7 @@ private fun ProcreateBrushLibrary(
                     onImportFolder = onImportBrushFolder,
                     importIssues = brushImportFailureCount, onImportIssues = onOpenBrushImportFailures,
                 ),
+                action = headerAction,
             )
             HorizontalDivider(color = OutlineSoft)
             if (brushSearchOpen) {

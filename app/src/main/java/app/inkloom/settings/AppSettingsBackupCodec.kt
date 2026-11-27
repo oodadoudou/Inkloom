@@ -81,6 +81,7 @@ object AppSettingsBackupCodec {
         put("gradientPresets", json.parseToJsonElement(GradientPresetLibraryCodec.encode(gradientPresets).toString(Charsets.UTF_8)))
         put("liquifyStrengthScale", liquifyStrengthScale); put("liquifyDistortion", liquifyDistortion); put("liquifyMomentum", liquifyMomentum); put("cloneAligned", cloneAligned)
         put("brushGridLayout", brushGridLayout); put("brushCategoryWidthDp",brushCategoryWidthDp);
+        put("brushPopupWidthDp", brushPopupWidthDp); put("brushPopupHeightDp", brushPopupHeightDp); put("brushPopupSplit", brushPopupSplit)
         put("layerPanelDualList", layerPanelDualList); put("layerPanelSplitFraction", layerPanelSplitFraction); put("layerRowDensity", layerRowDensity.name)
         put("layerShowThumbnails", layerShowThumbnails); put("layerShowDetails", layerShowDetails); put("vectorEraseWholeLine", vectorEraseWholeLine)
         put("vectorEraseUpToIntersection", vectorEraseUpToIntersection)
@@ -147,6 +148,9 @@ object AppSettingsBackupCodec {
             showToolbar = boolean("showToolbar", defaults.showToolbar),
             brushGridLayout = boolean("brushGridLayout", defaults.brushGridLayout),
             brushCategoryWidthDp = float("brushCategoryWidthDp",defaults.brushCategoryWidthDp).coerceIn(56f,360f),
+            brushPopupWidthDp = BrushPopupSettings.width(float("brushPopupWidthDp", defaults.brushPopupWidthDp)),
+            brushPopupHeightDp = BrushPopupSettings.height(float("brushPopupHeightDp", defaults.brushPopupHeightDp)),
+            brushPopupSplit = BrushPopupSettings.split(float("brushPopupSplit", defaults.brushPopupSplit)),
             layerPanelDualList = boolean("layerPanelDualList", defaults.layerPanelDualList), layerPanelSplitFraction = float("layerPanelSplitFraction", defaults.layerPanelSplitFraction).coerceIn(.2f, .8f),
             layerRowDensity = enum("layerRowDensity", defaults.layerRowDensity), layerShowThumbnails = boolean("layerShowThumbnails", defaults.layerShowThumbnails), layerShowDetails = boolean("layerShowDetails", defaults.layerShowDetails),
             vectorEraseWholeLine = boolean("vectorEraseWholeLine", defaults.vectorEraseWholeLine),

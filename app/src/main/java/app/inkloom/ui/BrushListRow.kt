@@ -99,10 +99,13 @@ internal fun BrushRowMenu(
     clearText: String?,
     onClear: (() -> Unit)?,
     onEdit: (() -> Unit)? = null,
+    onDuplicate: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(10.dp)) {
         onEdit?.let { edit -> StudioMenuItem(text = { Text(tr("Edit", "编辑")) },
             leadingIcon = { Icon(InkloomIcons.Wrench, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); edit() }) }
+        onDuplicate?.let { copy -> StudioMenuItem(text = { Text(tr("Duplicate", "复制")) },
+            leadingIcon = { Icon(InkloomIcons.Copy, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); copy() }) }
         StudioMenuItem(text = { Text(if (pinned) tr("Unpin", "取消置顶") else tr("Pin", "置顶")) },
             leadingIcon = { Icon(InkloomIcons.Pin, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); onPin() })
         onFind?.let { find -> StudioMenuItem(text = { Text(tr("Find", "查找原组")) },

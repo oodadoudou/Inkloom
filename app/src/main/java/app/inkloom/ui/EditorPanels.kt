@@ -22,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
@@ -86,6 +88,8 @@ internal class EditorPanelState(context: Context) {
     }
     /** The workspace size in dp, kept by the panel host so opening a window can find a free spot. */
     var viewport: PanelRect? = null
+    /** Where the workspace's top-left sits in its window, in px. */
+    var windowOrigin: Offset = Offset.Zero
     fun show(panel: EditorPanel, open: Boolean) {
         if (!open && popup == panel) popup = null
         val shown = BrushPanelPairing.withOpen(layout, panel, open)
@@ -231,7 +235,8 @@ internal fun EditorPanels(
     DisposableEffect(Unit) { onDispose {
         resize?.let { state.commit(it.original) }; resize=null; drag=null
     } }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Workspace).focusRequester(dragFocus).focusable().onPreviewKeyEvent {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { state.windowOrigin = it.positionInWindow() }
+        .background(Workspace).focusRequester(dragFocus).focusable().onPreviewKeyEvent {
         if(it.key==Key.Escape && (drag!=null || resize!=null)) {
             if (resize != null) cancelResize() else cancel(); true
         } else false

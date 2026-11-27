@@ -219,11 +219,13 @@ internal fun WorkspaceToolPropertiesPanel(
     pixelSizes: Boolean = false,
     onSizeFinished: () -> Unit = {},
     brushDynamics: BrushDynamicsBinding? = null,
+    /** Off where something above already draws the line, as the brush pop-up's divider does. */
+    topDivider: Boolean = true,
 ) {
     val language = settings.language
     val dynamicsPopup = rememberBrushDynamicsPopupState()
     Column(modifier.fillMaxSize().background(Paper)) {
-        HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
+        if (topDivider) HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         // The brush's own header names it, so the tool's name shows only for other tools.
         if (brushSettings == null) {
             Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

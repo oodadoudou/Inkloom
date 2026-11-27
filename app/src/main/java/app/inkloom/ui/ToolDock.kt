@@ -11,6 +11,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -296,7 +300,7 @@ private fun ProcreateTopButtonBody(icon: ImageVector, description: String, selec
 }
 
 @Composable
-internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, onDragStart: () -> Unit, onDrag: (Float, Float) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit, layoutLocked: Boolean, vertical: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onSystemPreset: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit,
+internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, onDragStart: () -> Unit, onDrag: (Float, Float) -> Unit, onDragEnd: () -> Unit, onDragCancel: () -> Unit, layoutLocked: Boolean, vertical: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     /** Snapped to a window edge: drawn as a docked palette, flush and square, along the whole edge. */
     docked: Boolean = false,
@@ -363,7 +367,6 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
                 brushColor = brushColor,
                 brushes = brushes,
                 selectedBrushId = selectedBrushId,
-                onSystemPreset = onSystemPreset,
                 onBrushPreset = onBrushPreset,
                 onSize = onSize,
                 onOpacity = onOpacity,
@@ -479,7 +482,7 @@ private fun ProcreateSidebar(
 }
 
 @Composable
-private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, dragModifier: Modifier, vertical: Boolean, moreToolsOpen: Boolean, onMoreToolsOpen: (Boolean) -> Unit, controlsOpen: Boolean, onControlsOpen: (Boolean) -> Unit, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onSystemPreset: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, symmetryLines: SymmetryLinesSetting, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit) {
+private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, dragModifier: Modifier, vertical: Boolean, moreToolsOpen: Boolean, onMoreToolsOpen: (Boolean) -> Unit, controlsOpen: Boolean, onControlsOpen: (Boolean) -> Unit, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, symmetryLines: SymmetryLinesSetting, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit) {
     val dragToolbarDescription = tr("Drag toolbar", "拖动工具栏")
     var toolLibraryLayout by rememberSaveable { mutableStateOf(ToolLibraryLayout.LIST) }
     var toolLibrarySort by rememberSaveable { mutableStateOf(ToolLibrarySort.DEFAULT) }
@@ -504,14 +507,13 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
     if (vertical) {
         ToolPaletteLayout.decode(toolPaletteLayout).forEach { entry -> when(entry) {
             ToolPaletteEntry.Separator -> HorizontalDivider(Modifier.width(30.dp).padding(vertical = 2.dp), color = OutlineSoft)
-            is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, libraryPresets, selectedBrushId, eraserPreset,
-                onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+            is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
         } }
     } else {
-        BrushPresetToolButton(EditorTool.PEN, InkloomIcons.Brush, tr("Brush", "笔刷"), tool, libraryPresets.filterNot(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+        BrushPresetToolButton(EditorTool.PEN, InkloomIcons.Brush, tr("Brush", "笔刷"), tool, onTool, BrushPopupSide.ABOVE_OR_BELOW)
         ToolButton(EditorTool.HIGHLIGHTER, InkloomIcons.Pen, tr("Marker", "标记笔"), tool, onTool)
-        BrushPresetToolButton(EditorTool.ERASER, InkloomIcons.Eraser, tr("Eraser", "橡皮"), tool, libraryPresets.filter(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
-        ToolPaletteButton(EditorTool.SELECT, tool, libraryPresets, selectedBrushId, eraserPreset, onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+        BrushPresetToolButton(EditorTool.ERASER, InkloomIcons.Eraser, tr("Eraser", "橡皮"), tool, onTool, BrushPopupSide.ABOVE_OR_BELOW)
+        ToolPaletteButton(EditorTool.SELECT, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
     }
     Box {
         CompactToolbarIconButton(onClick = { onMoreToolsOpen(true) }, description = tr("More tools", "更多工具"), selected = rulerEnabled || gridSnapEnabled || alignmentGuidesEnabled || tool in setOf(EditorTool.EYEDROPPER, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE, EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.SHAPE, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE, EditorTool.LASER)) { Icon(InkloomIcons.Grid, null, Modifier.size(20.dp)) }
@@ -745,18 +747,13 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
 
 @Composable
 private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
-                              eraserPreset: EraserPreset, onTool: (EditorTool) -> Unit, onSystemPreset: (EditorTool) -> Unit,
-                              onEraserPreset: (EraserPreset) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {
+                              onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {
     if (value == EditorTool.PEN) {
-        BrushPresetToolButton(value, InkloomIcons.Brush, tr("Brush", "笔刷"), selected,
-            brushes.filterNot(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset,
-            onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+        BrushPresetToolButton(value, InkloomIcons.Brush, tr("Brush", "笔刷"), selected, onTool, BrushPopupSide.BESIDE)
         return
     }
     if (value == EditorTool.ERASER) {
-        BrushPresetToolButton(value, InkloomIcons.Eraser, tr("Eraser tool", "橡皮工具"), selected,
-            brushes.filter(BrushRoleClassifier::isEraser), selectedBrushId, eraserPreset,
-            onTool, onSystemPreset, onEraserPreset, onBrushPreset)
+        BrushPresetToolButton(value, InkloomIcons.Eraser, tr("Eraser tool", "橡皮工具"), selected, onTool, BrushPopupSide.BESIDE)
         return
     }
     // Clip Studio Paint and Photoshop keep the magic wand and the clone stamp as tools of their own,
@@ -871,89 +868,39 @@ private fun ToolButton(value: EditorTool, icon: ImageVector, label: String, sele
         }
     }
 
-/** Opens the grouped Brushes panel; the editor provides it so the rail and the top bar open the same list. */
-internal val LocalOpenBrushLibrary = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+/**
+ * Opens the brush pop-up beside a tool button: the editor provides it, so the rail's brush and eraser
+ * and the context bar open the same list and settings. It gets the button's bounds in its window.
+ */
+internal val LocalOpenBrushPopup = androidx.compose.runtime.staticCompositionLocalOf<(EditorTool, IntRect, BrushPopupSide) -> Unit> { { _, _, _ -> } }
 
 /** Opens the tool rail's organizer from the rail's own menu; null where the rail can't be customized. */
 internal val LocalCustomizeToolRail = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** The brush or eraser tool: a tap selects it; a tap while it is the current tool opens the brush pop-up beside it. */
 @Composable
 private fun BrushPresetToolButton(
     value: EditorTool,
     icon: ImageVector,
     label: String,
     selected: EditorTool,
-    presets: List<ImportedBrush>,
-    selectedBrushId: String?,
-    eraserPreset: EraserPreset,
     onTool: (EditorTool) -> Unit,
-    onSystemPreset: (EditorTool) -> Unit,
-    onEraserPreset: (EraserPreset) -> Unit,
-    onPreset: (ImportedBrush) -> Unit,
+    side: BrushPopupSide,
 ) {
-    var open by remember { mutableStateOf(false) }
-    val openBrushLibrary = LocalOpenBrushLibrary.current
-    Box {
-        Box(
-            Modifier
-                .size(32.dp)
-                .background(if (value == selected) SageContainer else Color.Transparent)
-                .clickable {
-                    // The brush opens the grouped library; the eraser keeps its preset menu.
-                    if (value != selected) onTool(value) else if (value == EditorTool.PEN) openBrushLibrary() else open = true
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, label, Modifier.size(20.dp), tint = Ink)
-            Canvas(Modifier.align(Alignment.BottomEnd).size(8.dp).padding(1.dp)) {
-                val path = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width, 0f); close() }
-                drawPath(path, MutedInk)
-            }
-        }
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            modifier = Modifier.widthIn(min = 172.dp, max = 224.dp).background(Paper),
-        ) {
-            Text(
-                tr("Eraser sub tools", "橡皮子工具"),
-                Modifier.fillMaxWidth().height(25.dp).background(Paper).padding(horizontal = 7.dp).wrapContentHeight(Alignment.CenterVertically),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            EraserPreset.entries.forEach { preset ->
-                Row(
-                    Modifier.fillMaxWidth().height(36.dp).background(if (selectedBrushId == null && eraserPreset == preset && selected == value) SageContainer else Color.Transparent)
-                        .clickable { open = false; onSystemPreset(EditorTool.ERASER); onEraserPreset(preset) }.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(InkloomIcons.WandOff, null, Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(preset.displayName(), fontSize = 11.sp)
-                }
-            }
-            if (presets.isNotEmpty()) {
-                HorizontalDivider()
-                Text(tr("Brush library", "笔刷库"), Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 7.dp).wrapContentHeight(Alignment.CenterVertically), color = MutedInk, fontSize = 9.sp)
-            }
-            presets.sortedWith(compareBy<ImportedBrush> { it.groupName }.thenBy { it.sortOrder }).forEach { brush ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .background(if (brush.id == selectedBrushId) SageContainer else Color.Transparent)
-                        .clickable { open = false; onPreset(brush) }
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BrushTipPreview(brush, Modifier.width(58.dp).height(28.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(brush.name, maxLines = 1, fontSize = 11.sp)
-                        if (brush.groupName.isNotBlank()) Text(BrushGroupOperations.displayName(brush.groupName), maxLines = 1, fontSize = 9.sp, color = MutedInk)
-                    }
-                }
-            }
+    val openBrushPopup = LocalOpenBrushPopup.current
+    val bounds = remember { arrayOf(IntRect.Zero) }
+    Box(
+        Modifier
+            .size(32.dp)
+            .onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect() }
+            .background(if (value == selected) SageContainer else Color.Transparent)
+            .clickable { if (value != selected) onTool(value) else openBrushPopup(value, bounds[0], side) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(20.dp), tint = Ink)
+        Canvas(Modifier.align(Alignment.BottomEnd).size(8.dp).padding(1.dp)) {
+            val path = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width, 0f); close() }
+            drawPath(path, MutedInk)
         }
     }
 }

@@ -49,25 +49,27 @@ class ToolRailWindowTest {
         assertEquals(EditorTool.FILL, canvas().tool)
     }
 
-    /** The rail's brush, tapped when it is the current tool, opens the same grouped library as the top bar. */
-    @Test fun railBrushOpensTheGroupedBrushLibrary() {
+    /** The rail's brush, tapped when it is the current tool, opens the brush pop-up with its group tabs; a second tap closes it. */
+    @Test fun railBrushOpensTheBrushPopup() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         compose.waitUntil(5_000) { runCatching { canvas() }.isSuccess }
         if (canvas().tool != EditorTool.PEN) compose.onNodeWithContentDescription("Brush").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.PEN }
+        fun popupOpen() = compose.onAllNodesWithTag(app.inkloom.ui.BrushPopupTag).fetchSemanticsNodes().isNotEmpty()
         fun libraryOpen() = app.inkloom.settings.EditorPanel.BRUSHES in app.inkloom.ui.EditorPanelState(compose.activity).layout.open
-        if (libraryOpen()) {
-            compose.onNodeWithContentDescription("Brush").performClick()
-            compose.waitUntil(5_000) { !libraryOpen() }
-        }
+        val libraryBefore = libraryOpen()
 
         compose.onNodeWithContentDescription("Brush").performClick()
 
-        compose.waitUntil(5_000) { libraryOpen() }
+        compose.waitUntil(5_000) { popupOpen() }
+        assertEquals("the pop-up is not the Brushes window", libraryBefore, libraryOpen())
+        compose.onAllNodesWithContentDescription("Brush group tabs").onFirst().assertExists()
         revealBrushCategory(compose, "Brush category Pen"); compose.waitForIdle()
-        compose.onNodeWithContentDescription("Brush category Pen").assertExists()
+        compose.onAllNodesWithContentDescription("Brush category Pen").onFirst().assertExists()
         compose.onAllNodesWithText("Brush library").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Brush").performClick()
+        compose.waitUntil(5_000) { !popupOpen() }
     }
 
     /** Like Clip Studio Paint and Photoshop, the magic wand and the clone stamp are tools of their own. */

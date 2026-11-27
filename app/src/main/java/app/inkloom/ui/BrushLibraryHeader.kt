@@ -44,6 +44,7 @@ internal fun BrushLibraryHeader(
     searchOpen: Boolean,
     onSearch: () -> Unit,
     menu: BrushLibraryMenu,
+    action: (@Composable () -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     fun item(action: () -> Unit): () -> Unit = { open = false; action() }
@@ -53,6 +54,7 @@ internal fun BrushLibraryHeader(
                 if (searchOpen) tr("Close brush search", "关闭笔刷搜索") else tr("Search brushes", "搜索笔刷"), tint = Ink)
         }
         Spacer(Modifier.weight(1f))
+        action?.invoke()
         Box {
             IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
                 Icon(InkloomIcons.More, tr("Brush library menu", "笔刷库菜单"), tint = Ink)

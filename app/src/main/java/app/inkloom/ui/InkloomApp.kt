@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -1593,6 +1594,14 @@ private fun EditorScreen(
         else if (toolbar) panelState.hide(EditorPanel.BRUSHES) else panelState.show(EditorPanel.BRUSHES, false)
     }
     fun toggleBrushPanel() = setBrushPanelOpen(!panelState.isActive(EditorPanel.BRUSHES))
+    val brushPopup = remember { BrushPopupState() }
+    val contextToolBounds = remember { arrayOf(androidx.compose.ui.unit.IntRect.Zero) }
+    /** The brush pop-up from a tool button: the brush shows the current brush's group, the eraser its erasers. */
+    fun openBrushPopup(from: EditorTool, anchor: androidx.compose.ui.unit.IntRect, side: BrushPopupSide) {
+        val group = if (from == EditorTool.ERASER) activeBrush?.takeIf(BrushRoleClassifier::isEraser)?.groupName?.ifBlank { null } ?: "Erasers"
+            else activeBrush?.groupName?.ifBlank { null }
+        brushPopup.toggle(BrushPopupRequest(anchor, side, group))
+    }
     var zoom by remember(document.id) { mutableFloatStateOf(1f) }
     var panX by remember(document.id) { mutableFloatStateOf(0f) }
     var panY by remember(document.id) { mutableFloatStateOf(0f) }
@@ -2885,6 +2894,105 @@ private fun EditorScreen(
                 }
             }
         }
+        /** The brush library: the Brushes palette, or the list of the brush pop-up ([popup]). */
+        @Composable
+        fun BrushLibraryPane(modifier: Modifier, popup: Boolean = false, popupGroup: String? = null, headerAction: (@Composable () -> Unit)? = null) {
+            BrushPanel(
+                brushes = brushes,
+                usage = brushUsage,
+                onUsage = ::changeBrushUsage,
+                registeredGroups = brushGroups,
+                selectedBrushId = selectedBrushId,
+                requestedGroup = activeBrush?.groupName ?: if (tool == EditorTool.ERASER) "Erasers" else null,
+                settings = settings,
+                onClose = { if (popup) brushPopup.close() else setBrushPanelOpen(false) },
+                onBrushSelected = ::selectWorkspaceBrush,
+                onImportBrushes = onImportBrushes,
+                onImportBrushFolder = onImportBrushFolder,
+                brushImportFailureCount = brushImportFailureCount,
+                onOpenBrushImportFailures = onOpenBrushImportFailures,
+                onBrushGridLayout = onBrushGridLayout,
+                onBrushCategoryWidth = onBrushCategoryWidth,
+                onExportBrush = onExportBrush,
+                onUpdateBrush = { updated ->
+                    onUpdateBrush(updated)
+                    if (activeBrush?.id == updated.id) {
+                        activeBrush = updated
+                        brushSize = savedBrushSize(updated, updated.defaultSize)
+                        brushOpacity = savedBrushOpacity(updated, updated.defaultOpacity)
+                        syncCanvasInput(prepareAssets = true)
+                    }
+                },
+                onReplaceBrushes = { updated ->
+                    onReplaceBrushes(updated)
+                    activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } }
+                    if (activeBrush == null) selectedBrushId = null
+                },
+                onReplaceGroups = onReplaceBrushGroups,
+                onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
+                onReorderBrush = onReorderBrush,
+                modifier = modifier,
+                savedSize = { brush ->
+                    if (brush.id == activeBrush?.id) brushSize
+                    else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
+                },
+                onOpenStudio = { brushPopup.close(); studioBrush = it },
+                onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
+                    .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
+                groupTabs = popup, openGroup = popupGroup, headerAction = headerAction,
+            )
+        }
+        /** The current tool's settings: the Tool Settings palette, and the settings of the brush pop-up. */
+        @Composable
+        fun ToolPropertiesPane(modifier: Modifier = Modifier, topDivider: Boolean = true) {
+            WorkspaceToolPropertiesPanel(
+                brushDynamics = rememberActiveBrushDynamics(activeBrush,
+                    modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
+                    onLive = ::previewBrushDynamics, onCommit = ::saveBrushDynamics,
+                    onCommitInPlace = { source, preset ->
+                        runCatching { brushInPlaceEditor.edit(brushes, source, preset) }.onSuccess { showBrushInPlace(source, it) }
+                            .onFailure { previewBrushDynamics(source); Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
+                    }),
+                tool = tool, brushSize = brushSize, brushOpacity = brushOpacity,
+                settings = settings, onBrushSize = ::changeCurrentBrushSize,
+                onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
+                shapeKind = insertShape, onShapeKind = { insertShape = it }, pictureFile = document.kind.isPicture,
+                onRulerCommand = { canvasView?.rulerCommand(it) },
+                onFrameAction = { frameAction = it },
+                cloneBrush = app.inkloom.importer.BrushRoleClassifier.isClone(activeBrush),
+                onCloneCommand = { canvasView?.cloneCommand(it) },
+                vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
+                brushSettings = activeBrush?.takeIf { tool in setOf(EditorTool.PEN, EditorTool.ERASER) &&
+                    it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> { popup ->
+                    LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
+                        ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
+                        onOpenDetail = { brushPopup.close(); studioBrush = brush }, pixelSizes = pixelSizes,
+                        onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
+                } },
+                pixelSizes = pixelSizes, modifier = modifier, topDivider = topDivider,
+            )
+        }
+        /** The pin turns the pop-up into the Brushes window where the pop-up was, kept open while drawing. */
+        fun pinBrushPopup(bounds: androidx.compose.ui.unit.IntRect) {
+            brushPopup.close()
+            val area = panelState.viewport
+            val origin = panelState.windowOrigin
+            val scale = editorDensity.density
+            if (area != null) panelState.commit(app.inkloom.settings.BrushPopupPin.pinned(panelState.layout,
+                (bounds.left - origin.x) / scale, (bounds.top - origin.y) / scale, area.width, area.height))
+            setBrushPanelOpen(true)
+        }
+        @Composable
+        fun BrushPopupHost() = BrushPopup(brushPopup,
+            saved = BrushPopupSize(settings.brushPopupWidthDp, settings.brushPopupHeightDp, settings.brushPopupSplit),
+            onSaved = { onSettingsChange(settings.copy(brushPopupWidthDp = it.widthDp, brushPopupHeightDp = it.heightDp, brushPopupSplit = it.split)) },
+            onPin = ::pinBrushPopup,
+            content = BrushPopupContent(
+                list = { group, pin, modifier -> BrushLibraryPane(modifier, popup = true, popupGroup = group, headerAction = pin) },
+                settings = { modifier -> ToolPropertiesPane(modifier, topDivider = false) },
+                collapsedHeader = { modifier -> BrushPopupCollapsedHeader(activeBrush, toolLabel(tool, settings.language), modifier) { brushPopup.settingsCollapsed = false } },
+            ),
+        )
         EditorPanels(panelState, onBackBeforePanels = {
             when {
                 canvasView?.selectionTransformUiState != null -> { canvasView?.finishSelectionTransform(apply = false); true }
@@ -3043,7 +3151,10 @@ private fun EditorScreen(
                     },
                     onUndoGesture = { canvasView?.undo() },
                     onRedoGesture = { canvasView?.redo() },
-                    onCanvasContact = { if (EditorPanel.BRUSHES in panelState.layout.open && EditorPanel.BRUSHES !in panelState.layout.placed) setBrushPanelOpen(false) },
+                    onCanvasContact = {
+                        brushPopup.close()
+                        if (EditorPanel.BRUSHES in panelState.layout.open && EditorPanel.BRUSHES !in panelState.layout.placed) setBrushPanelOpen(false)
+                    },
                     onBackKey = {
                         when {
                             imageCanvasTransform != null && imageTransformId == null -> { finishImageTransform(false); true }
@@ -3711,7 +3822,7 @@ private fun EditorScreen(
                     }
                     syncCanvasInput(prepareAssets = activeBrush != null)
                 }
-                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushLibrary provides ::toggleBrushPanel, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushPopup provides ::openBrushPopup, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {
@@ -3745,11 +3856,7 @@ private fun EditorScreen(
                         onSettingsChange(settings.copy(toolbarDock = dock, toolbarOffsetXDp = x, toolbarOffsetYDp = y))
                     }
                     toolbarDragOrigin = null; toolbarDragTravel = 0f
-                }, layoutLocked = panelState.layout.locked, vertical = dockVertical, brushSize = brushSize, brushOpacity = brushOpacity, brushColor = brushColor, brushes = brushes, selectedBrushId = selectedBrushId, onSystemPreset = { presetTool ->
-                    exitCanvasNavigation()
-                    val presetId = if (presetTool == EditorTool.ERASER) "system-hard-eraser" else "system-g-pen"
-                    selectWorkspaceBrush(requireNotNull(SystemBrushCatalog.byId(presetId)))
-                }, onBrushPreset = ::selectWorkspaceBrush, onSize = { raw ->
+                }, layoutLocked = panelState.layout.locked, vertical = dockVertical, brushSize = brushSize, brushOpacity = brushOpacity, brushColor = brushColor, brushes = brushes, selectedBrushId = selectedBrushId, onBrushPreset = ::selectWorkspaceBrush, onSize = { raw ->
                     changeCurrentBrushSize(raw)
                 }, onOpacity = { raw ->
                     changeCurrentBrushOpacity(raw)
@@ -3986,7 +4093,8 @@ private fun EditorScreen(
                     ContextBar(
                         toolIcon = InkloomIcons.forTool(tool),
                         toolName = if (tool == EditorTool.GRADIENT) tr("Gradient", "渐变") else activeBrush?.name ?: tr("Brush", "笔刷"),
-                        onToolName = { if (tool == EditorTool.PEN || tool == EditorTool.ERASER) toggleBrushPanel() },
+                        onToolName = { if (tool == EditorTool.PEN || tool == EditorTool.ERASER) openBrushPopup(tool, contextToolBounds[0], BrushPopupSide.ABOVE_OR_BELOW) },
+                        onToolNameBounds = { contextToolBounds[0] = it.roundToIntRect() },
                         size = brushSize, onSize = ::changeCurrentBrushSize,
                         opacity = brushOpacity, onOpacity = ::changeCurrentBrushOpacity,
                         onChangeFinished = {},
@@ -4233,51 +4341,7 @@ private fun EditorScreen(
                 modifier = Modifier.fillMaxSize(),
             )
                     }
-                    EditorPanel.BRUSHES -> {
-            BrushPanel(
-                brushes = brushes,
-                usage = brushUsage,
-                onUsage = ::changeBrushUsage,
-                registeredGroups = brushGroups,
-                selectedBrushId = selectedBrushId,
-                requestedGroup = activeBrush?.groupName ?: if (tool == EditorTool.ERASER) "Erasers" else null,
-                settings = settings,
-                onClose = { setBrushPanelOpen(false) },
-                onBrushSelected = ::selectWorkspaceBrush,
-                onImportBrushes = onImportBrushes,
-                onImportBrushFolder = onImportBrushFolder,
-                brushImportFailureCount = brushImportFailureCount,
-                onOpenBrushImportFailures = onOpenBrushImportFailures,
-            onBrushGridLayout = onBrushGridLayout,
-            onBrushCategoryWidth = onBrushCategoryWidth,
-                onExportBrush = onExportBrush,
-                onUpdateBrush = { updated ->
-                    onUpdateBrush(updated)
-                    if (activeBrush?.id == updated.id) {
-                        activeBrush = updated
-                        brushSize = savedBrushSize(updated, updated.defaultSize)
-                        brushOpacity = savedBrushOpacity(updated, updated.defaultOpacity)
-                        syncCanvasInput(prepareAssets = true)
-                    }
-                },
-                onReplaceBrushes = { updated ->
-                    onReplaceBrushes(updated)
-                    activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } }
-                    if (activeBrush == null) selectedBrushId = null
-                },
-                onReplaceGroups = onReplaceBrushGroups,
-                onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
-                onReorderBrush = onReorderBrush,
-                modifier = Modifier.fillMaxSize(),
-                savedSize = { brush ->
-                    if (brush.id == activeBrush?.id) brushSize
-                    else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
-                },
-                onOpenStudio = { studioBrush = it },
-                onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
-                    .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
-            )
-                    }
+                    EditorPanel.BRUSHES -> BrushLibraryPane(Modifier.fillMaxSize())
                     EditorPanel.SUBTOOLS -> WorkspaceSubtoolsPanel(
                         tool = tool, brushes = availableBrushes, selectedBrushId = selectedBrushId,
                         settings = settings, onBrush = ::selectWorkspaceBrush,
@@ -4291,32 +4355,7 @@ private fun EditorScreen(
                         onRulerToolMode = { canvasView?.rulerCommand(RulerCommand.CANCEL); onSettingsChange(settings.copy(rulerToolMode = it)) },
                         onFrameToolMode = { onSettingsChange(settings.copy(frameToolMode = it)) },
                     )
-                    EditorPanel.PROPERTIES -> WorkspaceToolPropertiesPanel(
-                        brushDynamics = rememberActiveBrushDynamics(activeBrush,
-                            modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
-                            onLive = ::previewBrushDynamics, onCommit = ::saveBrushDynamics,
-                            onCommitInPlace = { source, preset ->
-                                runCatching { brushInPlaceEditor.edit(brushes, source, preset) }.onSuccess { showBrushInPlace(source, it) }
-                                    .onFailure { previewBrushDynamics(source); Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
-                            }),
-                        tool = tool, brushSize = brushSize, brushOpacity = brushOpacity,
-                        settings = settings, onBrushSize = ::changeCurrentBrushSize,
-                        onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
-                        shapeKind = insertShape, onShapeKind = { insertShape = it }, pictureFile = document.kind.isPicture,
-                        onRulerCommand = { canvasView?.rulerCommand(it) },
-                        onFrameAction = { frameAction = it },
-                        cloneBrush = app.inkloom.importer.BrushRoleClassifier.isClone(activeBrush),
-                        onCloneCommand = { canvasView?.cloneCommand(it) },
-                        vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
-                        brushSettings = activeBrush?.takeIf { tool in setOf(EditorTool.PEN, EditorTool.ERASER) &&
-                            it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> { popup ->
-                            LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
-                                ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
-                                onOpenDetail = { studioBrush = brush }, pixelSizes = pixelSizes,
-                                onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
-                        } },
-                        pixelSizes = pixelSizes,
-                    )
+                    EditorPanel.PROPERTIES -> ToolPropertiesPane()
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
                         NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
@@ -4363,6 +4402,7 @@ private fun EditorScreen(
                 }
             }
         })
+        BrushPopupHost()
         // Where the dragged panel rail will land.
         if (panelRailDrag != null) Box(Modifier.align(if (panelRailLandsLeft()) Alignment.CenterStart else Alignment.CenterEnd)
             .fillMaxHeight().width(52.dp).zIndex(40f).background(Accent.copy(alpha = .18f)).border(1.5.dp, Accent.copy(alpha = .7f)))

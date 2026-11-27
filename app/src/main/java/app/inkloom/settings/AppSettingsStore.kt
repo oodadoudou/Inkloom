@@ -51,6 +51,10 @@ data class AppSettings(
     /** Copy stamp: keep the source offset between strokes. */
     val cloneAligned: Boolean = true,
     val brushCategoryWidthDp: Float = 120f,
+    /** The brush pop-up beside the tool rail: its size and the list's share of it. */
+    val brushPopupWidthDp: Float = BrushPopupSettings.DEFAULT_WIDTH_DP,
+    val brushPopupHeightDp: Float = BrushPopupSettings.DEFAULT_HEIGHT_DP,
+    val brushPopupSplit: Float = BrushPopupSettings.DEFAULT_SPLIT,
     val brushGridLayout: Boolean = false,
     val layerPanelDualList: Boolean = false,
     val layerPanelSplitFraction: Float = .5f,
@@ -326,6 +330,9 @@ class AppSettingsStore(context: Context) {
             cloneAligned = preferences.getBoolean("cloneAligned", true),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
+            brushPopupWidthDp = BrushPopupSettings.width(preferences.getFloat("brushPopupWidthDp", BrushPopupSettings.DEFAULT_WIDTH_DP)),
+            brushPopupHeightDp = BrushPopupSettings.height(preferences.getFloat("brushPopupHeightDp", BrushPopupSettings.DEFAULT_HEIGHT_DP)),
+            brushPopupSplit = BrushPopupSettings.split(preferences.getFloat("brushPopupSplit", BrushPopupSettings.DEFAULT_SPLIT)),
             layerPanelDualList = preferences.getBoolean("layerPanelDualList", false),
             layerPanelSplitFraction = preferences.getFloat("layerPanelSplitFraction", .5f).takeIf(Float::isFinite)?.coerceIn(.2f, .8f) ?: .5f,
             layerRowDensity = enumValue(preferences.getString("layerRowDensity", null), LayerRowDensity.COMFORTABLE),
@@ -524,6 +531,9 @@ class AppSettingsStore(context: Context) {
             .putBoolean("cloneAligned", persisted.cloneAligned)
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
+            .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))
+            .putFloat("brushPopupHeightDp", BrushPopupSettings.height(persisted.brushPopupHeightDp))
+            .putFloat("brushPopupSplit", BrushPopupSettings.split(persisted.brushPopupSplit))
             .putBoolean("layerPanelDualList", persisted.layerPanelDualList)
             .putFloat("layerPanelSplitFraction", persisted.layerPanelSplitFraction.takeIf(Float::isFinite)?.coerceIn(.2f, .8f) ?: .5f)
             .putString("layerRowDensity", persisted.layerRowDensity.name)

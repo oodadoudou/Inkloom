@@ -33,6 +33,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +59,9 @@ internal val ContextBarTools = setOf(app.inkloom.model.EditorTool.PEN, app.inklo
 
 /** Tools the bar serves with a size and an opacity; the others bring their own controls. */
 internal val ContextBarSizedTools = ContextBarTools - app.inkloom.model.EditorTool.GRADIENT
+
+/** Test tag of the bar's tool name, which opens the brush pop-up. */
+internal const val ContextBarToolTag = "context-bar-tool"
 
 /** The brush size range the bar spans, on a square-root curve. */
 internal val ContextBarSizes = .5f..400f
@@ -109,6 +116,8 @@ internal fun ContextBar(
     onSizePresets: (List<Float>) -> Unit = {},
     /** The tool's own controls, after the size and opacity. */
     extra: @Composable () -> Unit = {},
+    /** Where the tool's name sits in its window, for the brush pop-up it opens. */
+    onToolNameBounds: (Rect) -> Unit = {},
 ) {
     val drag by rememberUpdatedState(onDrag)
     val dragEnd by rememberUpdatedState(onDragEnd)
@@ -120,7 +129,8 @@ internal fun ContextBar(
                 contentAlignment = Alignment.Center) {
                 Icon(InkloomIcons.Grip, null, Modifier.size(16.dp), tint = MutedInk)
             }
-            Row(Modifier.height(36.dp).widthIn(max = 160.dp).clip(RoundedCornerShape(8.dp)).background(SageContainer)
+            Row(Modifier.height(36.dp).widthIn(max = 160.dp).onGloballyPositioned { onToolNameBounds(it.boundsInWindow()) }
+                .testTag(ContextBarToolTag).clip(RoundedCornerShape(8.dp)).background(SageContainer)
                 .clickable(onClick = onToolName).padding(start = 6.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(toolIcon, null, Modifier.size(20.dp), tint = Ink)
