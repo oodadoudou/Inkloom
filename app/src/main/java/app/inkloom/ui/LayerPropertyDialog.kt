@@ -22,12 +22,14 @@ import app.inkloom.document.LayerBorderEffect
 import app.inkloom.document.LayerExpressionColor
 import app.inkloom.document.LayerExpressionMode
 import app.inkloom.document.LayerPropertyEffects
+import app.inkloom.document.LayerTextureOverlay
 import app.inkloom.document.LayerToneEffect
 import kotlin.math.roundToInt
 
 /** CSP Layer property: border effect, tone and expression colour, applied as one undo step. */
 @Composable
-internal fun LayerPropertyDialog(initial: LayerPropertyEffects, onDismiss: () -> Unit, onApply: (LayerPropertyEffects) -> Unit) {
+internal fun LayerPropertyDialog(initial: LayerPropertyEffects, onDismiss: () -> Unit, allowTexture: Boolean = true,
+    onApply: (LayerPropertyEffects) -> Unit) {
     var value by remember { mutableStateOf(initial) }
     var pickingColor by remember { mutableStateOf(false) }
     val language = LocalUiLanguage.current
@@ -42,6 +44,10 @@ internal fun LayerPropertyDialog(initial: LayerPropertyEffects, onDismiss: () ->
             ToneControls(value.tone) { value = value.copy(tone = it) }
             HorizontalDivider()
             ExpressionControls(value.expression) { value = value.copy(expression = it) }
+            if (allowTexture) {
+                HorizontalDivider()
+                TextureOverlayControls(value.texture) { value = value.copy(texture = it) }
+            }
         }
     }, confirmButton = { TextButton({ onApply(value) }) { Text(tr("Apply", "应用")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
@@ -91,6 +97,17 @@ private fun ExpressionControls(expression: LayerExpressionColor?, onChange: (Lay
         onChange(when (it) { 1 -> (expression ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.GRAY)
             2 -> (expression ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.MONOCHROME); else -> null })
     }, label = tr("Expression", "表现色"))
-    if (expression?.mode == LayerExpressionMode.MONOCHROME)
-        StudioSliderRow(tr("Threshold", "阈值"), expression.threshold * 100f, 0f..100f, { onChange(expression.copy(threshold = it / 100f)) }, unit = "%")
+    if (expression?.mode != LayerExpressionMode.MONOCHROME) return
+    StudioSliderRow(tr("Threshold", "阈值"), expression.threshold * 100f, 0f..100f, { onChange(expression.copy(threshold = it / 100f)) }, unit = "%")
+    PropertyBar(tr("Alpha threshold", "透明度阈值"), expression.alphaThreshold * 100f, 0f..100f,
+        { onChange(expression.copy(alphaThreshold = it / 100f)) }, {}, { "${it.roundToInt()}%" })
+    PropertySwitch(tr("White", "白色"), expression.showWhite, { onChange(expression.copy(showWhite = it)) })
+}
+
+@Composable
+private fun TextureOverlayControls(texture: LayerTextureOverlay?, onChange: (LayerTextureOverlay?) -> Unit) {
+    PropertySwitch(tr("Texture overlay", "纹理合成"), texture != null, { onChange(if (it) texture ?: LayerTextureOverlay() else null) })
+    if (texture == null) return
+    PropertyBar(tr("Strength", "强度"), texture.strength * 100f, 0f..100f,
+        { onChange(texture.copy(strength = it / 100f)) }, {}, { "${it.roundToInt()}%" })
 }

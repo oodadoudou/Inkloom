@@ -15,7 +15,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Page-scoped filter transaction. The document is untouched until Apply succeeds. */
+/**
+ * Page-scoped filter transaction over the active layer and any other selected layers. One dialog
+ * previews the same effect on every layer; Apply publishes all of them as one undo step. The
+ * document is untouched until Apply succeeds.
+ */
 internal class RasterFilterController(
     private val context: Context,
     private val documentId: String,
@@ -29,96 +33,98 @@ internal class RasterFilterController(
     private val applyEdit: (RasterLayerFilterEdit, Boolean, InkPage?) -> Boolean,
     private val language: UiLanguage,
 ) {
-    private data class Session(
-        val layerId: String,
-        val page: InkPage,
-        val source: PixelTileSurface,
-        val snapshot: PixelTileSurfaceSnapshot,
+    private class Target(val layer: InkLayer, val source: PixelTileSurface) {
+        val layerId get() = layer.id
+        val snapshot: PixelTileSurfaceSnapshot = source.snapshot()
+    }
+
+    private class Session(
+        val requested: Set<String>,
+        val targets: List<Target>,
         val selection: MaskTileSurfaceSnapshot?,
-        var generation: Int = 0,
-        var effect: RasterImageFilter.Effect? = null,
-        var preview: PixelTileSurface? = null,
-        var displayedPreview: PixelTileSurface? = null,
-        var worker: Job? = null,
-    )
+    ) {
+        var generation = 0
+        var effect: RasterImageFilter.Effect? = null
+        var previews: Map<String, PixelTileSurface>? = null
+        var displayed: Map<String, PixelTileSurface> = emptyMap()
+        var worker: Job? = null
+    }
 
     private var session: Session? = null
     private var starting: Job? = null
     private var pendingEffect: RasterImageFilter.Effect? = null
     private var finishing = false
 
-    fun preview(view: InkCanvasView, layerId: String, effect: RasterImageFilter.Effect) {
+    fun preview(view: InkCanvasView, layerIds: Set<String>, effect: RasterImageFilter.Effect) {
         if (finishing) return
-        if (view.isEditingLayerMask(layerId)) {
+        if (layerIds.any(view::isEditingLayerMask)) {
             reject("Select layer content before using color filters", "请先选中图层内容，再使用颜色滤镜")
             return
         }
         pendingEffect = effect
         val active = session
         if (active == null) {
-            if (starting != null) return
-            if (view.selectionLayerTransferPending || view.hasActivePaintContact()) {
-                reject("Finish the current stroke or operation before filtering", "请先完成当前笔画或操作")
-                return
-            }
-            view.selectionLayerTransferPending = true
-            starting = scope.launch {
-                try {
-                    withTimeout(15_000) {
-                        while (view.hasPendingPaintPublicationForMerge() || pendingSaves.get() > 0) delay(8)
-                    }
-                    mutex.withLock {
-                        check(view.isBoundToSelectionPage(documentId, pageId))
-                        val page = pageProvider()
-                        val layer = page.layers.firstOrNull { it.id == layerId }
-                        require(layer != null && layer.isPaintSurfaceLayer() &&
-                            !LayerHierarchy.effectiveLocked(page.layers, layer) &&
-                            LayerHierarchy.effectiveVisible(page.layers, layer)) {
-                            "Choose an unlocked, visible pixel layer"
-                        }
-                        require(layer.generator == null) { "Rasterize this fill, gradient or tone layer before filtering it" }
-                        require(layer.vector == null) { "Rasterize this vector layer before filtering it" }
-                        val surface = runtime.retainedSurface(layerId)
-                            ?: withContext(Dispatchers.Default) {
-                                assets.renderRasterLayerSurface(page, layerId, CanvasRasterResolution.forPage(page))
-                            }
-                        val selection = view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty }
-                        session = Session(layerId, page, surface, surface.snapshot(), selection)
-                    }
-                    session?.let { renderPreview(view, it, checkNotNull(pendingEffect)) }
-                } catch (error: Exception) {
-                    android.util.Log.e("InkloomFilters", "Could not start filter preview", error)
-                    reject(error.message ?: "Could not preview this layer", "无法预览此图层：${error.message ?: "未知原因"}")
-                    view.selectionLayerTransferPending = false
-                } finally { starting = null }
-            }
+            if (starting == null) start(view, layerIds)
             return
         }
-        if (active.layerId != layerId) {
+        if (active.requested != layerIds) {
             reject("Finish this filter before changing layers", "请先完成当前滤镜再切换图层")
             return
         }
         renderPreview(view, active, effect)
     }
 
+    private fun start(view: InkCanvasView, layerIds: Set<String>) {
+        if (view.selectionLayerTransferPending || view.hasActivePaintContact()) {
+            reject("Finish the current stroke or operation before filtering", "请先完成当前笔画或操作")
+            return
+        }
+        view.selectionLayerTransferPending = true
+        starting = scope.launch {
+            try {
+                withTimeout(15_000) {
+                    while (view.hasPendingPaintPublicationForMerge() || pendingSaves.get() > 0) delay(8)
+                }
+                mutex.withLock {
+                    check(view.isBoundToSelectionPage(documentId, pageId))
+                    val page = pageProvider()
+                    val layers = RasterFilterTargets.resolve(page, layerIds).getOrThrow()
+                    val targets = layers.map { layer ->
+                        Target(layer, runtime.retainedSurface(layer.id) ?: withContext(Dispatchers.Default) {
+                            assets.renderRasterLayerSurface(page, layer.id, CanvasRasterResolution.forPage(page))
+                        })
+                    }
+                    val selection = view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty }
+                    session = Session(layerIds, targets, selection)
+                }
+                session?.let { renderPreview(view, it, checkNotNull(pendingEffect)) }
+            } catch (error: Exception) {
+                android.util.Log.e("InkloomFilters", "Could not start filter preview", error)
+                reject(error.message ?: "Could not preview this layer", "无法预览此图层：${error.message ?: "未知原因"}")
+                view.selectionLayerTransferPending = false
+            } finally { starting = null }
+        }
+    }
+
     private fun renderPreview(view: InkCanvasView, current: Session, effect: RasterImageFilter.Effect) {
         current.effect = effect
-        current.preview = null
+        current.previews = null
         current.worker?.cancel()
         val generation = ++current.generation
         current.worker = scope.launch {
             try {
-                val output = withContext(Dispatchers.Default) {
-                    RasterImageFilter.apply(current.snapshot, effect, current.selection) {
-                        !isActive || current.generation != generation
+                val outputs = withContext(Dispatchers.Default) {
+                    current.targets.associate { target ->
+                        target.layerId to RasterImageFilter.apply(target.snapshot, effect, current.selection) {
+                            !isActive || current.generation != generation
+                        }
                     }
                 }
                 if (session !== current || generation != current.generation || finishing) return@launch
-                current.preview = output
-                current.displayedPreview = output
-                val page = pageProvider()
+                current.previews = outputs
+                current.displayed = outputs
                 if (view.isBoundToSelectionPage(documentId, pageId)) {
-                    view.setRasterLayerSurfaces(runtime.reconcile(page) + (current.layerId to output))
+                    view.setRasterLayerSurfaces(runtime.reconcile(pageProvider()) + outputs)
                 }
             } catch (_: CancellationException) {
                 // A newer parameter value owns the preview.
@@ -132,16 +138,18 @@ internal class RasterFilterController(
     /** Compose must not replace a fast completed preview with the durable input generation. */
     fun presentationSurfaces(durable: Map<String, PixelTileSurface>): Map<String, PixelTileSurface> {
         val current = session ?: return durable
-        val preview = current.displayedPreview ?: return durable
-        return durable + (current.layerId to preview)
+        return durable + current.displayed
     }
+
+    /** What Apply made for one layer: its new pixels, and the saved references to release when history drops them. */
+    private class Published(val target: Target, val output: PixelTileSurface, val after: RasterTileSurfaceRef,
+        val beforeReservation: RasterTileSurfaceRef?)
 
     fun finish(view: InkCanvasView, apply: Boolean) {
         if (finishing) return
         finishing = true
         scope.launch(NonCancellable) {
-            var newReference: RasterTileSurfaceRef? = null
-            var oldReservation: RasterTileSurfaceRef? = null
+            val prepared = mutableListOf<Published>()
             var published = false
             try {
                 starting?.join()
@@ -151,64 +159,26 @@ internal class RasterFilterController(
                 mutex.withLock {
                     check(view.isBoundToSelectionPage(documentId, pageId))
                     val page = pageProvider()
-                    val layer = checkNotNull(page.layers.firstOrNull { it.id == current.layerId })
-                    check(layer.rasterTileSurface == current.page.layers.first { it.id == current.layerId }.rasterTileSurface) {
-                        "The layer changed while the filter was open"
-                    }
-                    val output = current.preview ?: withContext(Dispatchers.Default) {
-                        RasterImageFilter.apply(current.snapshot, checkNotNull(current.effect), current.selection)
-                    }
-                    val bitmap = withContext(Dispatchers.Default) { PixelTileBitmapAdapter.render(output.snapshot()) }
-                    val durable = try {
-                        withContext(Dispatchers.Default) {
-                            assets.composeVisibleRasterTilePatch(page, current.layerId, bitmap,
-                                0, 0, output.logicalWidth, output.logicalHeight)
-                        }
-                    } finally { bitmap.recycle() }
-                    newReference = withContext(Dispatchers.IO) { assets.saveRasterTileSurface(durable) }
-                    val before = layer.rasterTileSurface
-                    if (before != null) oldReservation = withContext(Dispatchers.IO) {
-                        assets.saveRasterTileSurface(assets.loadRasterTileSurface(before), before)
-                    }
-                    val edit = RasterLayerFilterEdit(current.layerId, before,
-                        layer.rasterRotationQuarterTurns, checkNotNull(newReference))
-                    val afterPage = checkNotNull(edit.apply(page, false))
+                    current.targets.forEach { target -> prepared += prepare(page, current, target) }
+                    val edit = RasterLayerFilterEdit(prepared.map { item ->
+                        RasterLayerFilterEdit.Patch(item.target.layerId, item.target.layer.rasterTileSurface,
+                            item.target.layer.rasterRotationQuarterTurns, item.after)
+                    })
+                    val afterPage = checkNotNull(edit.apply(page, false)) { "The layer changed while saving the filter" }
                     withContext(Dispatchers.Main.immediate) {
                         check(applyEdit(edit, false, page)) { "The layer changed while saving the filter" }
                         published = true
-                        runtime.retainHistoryLayer(afterPage, afterPage.layers.first { it.id == current.layerId }, output)
+                        retain(afterPage, prepared, undo = false)
                         view.setRasterLayerSurfaces(runtime.reconcile(afterPage))
-                        fun restore(undo: Boolean) {
-                            view.selectionLayerTransferPending = true
-                            scope.launch(NonCancellable) {
-                                try {
-                                    withTimeout(15_000) {
-                                        while (view.hasPendingPaintPublicationForMerge() || pendingSaves.get() > 0) delay(8)
-                                    }
-                                    mutex.withLock {
-                                        val beforeRestore = pageProvider()
-                                        val restored = checkNotNull(edit.apply(beforeRestore, undo))
-                                        check(applyEdit(edit, undo, beforeRestore))
-                                        val restoredLayer = restored.layers.first { it.id == current.layerId }
-                                        runtime.retainHistoryLayer(restored, restoredLayer,
-                                            if (undo) current.source else output)
-                                        if (view.isBoundToSelectionPage(documentId, pageId)) {
-                                            view.setRasterLayerSurfaces(runtime.reconcile(restored))
-                                        }
-                                    }
-                                } catch (error: Exception) {
-                                    android.util.Log.e("InkloomFilters", "Could not restore filter history", error)
-                                    reject("Could not restore filter history", "无法恢复滤镜历史")
-                                } finally { view.selectionLayerTransferPending = false }
-                            }
-                        }
-                        val afterReservation = checkNotNull(newReference)
-                        val beforeReservation = oldReservation
-                        view.recordExternalEdit(undo = { restore(true) }, redo = { restore(false) }, dispose = {
-                            assets.releaseRasterTileReservation(afterReservation)
-                            assets.releaseRasterTileReservation(beforeReservation)
-                            runtime.releaseHistoryLayer(current.layerId)
-                        })
+                        val history = prepared.toList()
+                        view.recordExternalEdit(undo = { restore(view, edit, history, true) }, redo = { restore(view, edit, history, false) },
+                            dispose = {
+                                history.forEach { item ->
+                                    assets.releaseRasterTileReservation(item.after)
+                                    assets.releaseRasterTileReservation(item.beforeReservation)
+                                    runtime.releaseHistoryLayer(item.target.layerId)
+                                }
+                            })
                     }
                 }
             } catch (error: Exception) {
@@ -216,8 +186,10 @@ internal class RasterFilterController(
                 reject(error.message ?: "Could not apply filter", "无法应用滤镜：${error.message ?: "未知原因"}")
             } finally {
                 if (!published) {
-                    assets.releaseRasterTileReservation(newReference)
-                    assets.releaseRasterTileReservation(oldReservation)
+                    prepared.forEach { item ->
+                        assets.releaseRasterTileReservation(item.after)
+                        assets.releaseRasterTileReservation(item.beforeReservation)
+                    }
                     if (view.isBoundToSelectionPage(documentId, pageId)) {
                         view.setRasterLayerSurfaces(runtime.reconcile(pageProvider()))
                     }
@@ -227,6 +199,54 @@ internal class RasterFilterController(
                 finishing = false
                 view.selectionLayerTransferPending = false
             }
+        }
+    }
+
+    /** Filters (or reuses the preview of) one layer and saves the result; the old pixels stay reserved for undo. */
+    private suspend fun prepare(page: InkPage, current: Session, target: Target): Published {
+        val layer = checkNotNull(page.layers.firstOrNull { it.id == target.layerId })
+        check(layer.rasterTileSurface == target.layer.rasterTileSurface && layer.rasterRotationQuarterTurns == target.layer.rasterRotationQuarterTurns) {
+            "The layer changed while the filter was open"
+        }
+        val output = current.previews?.get(target.layerId) ?: withContext(Dispatchers.Default) {
+            RasterImageFilter.apply(target.snapshot, checkNotNull(current.effect), current.selection)
+        }
+        val bitmap = withContext(Dispatchers.Default) { PixelTileBitmapAdapter.render(output.snapshot()) }
+        val durable = try {
+            withContext(Dispatchers.Default) {
+                assets.composeVisibleRasterTilePatch(page, target.layerId, bitmap, 0, 0, output.logicalWidth, output.logicalHeight)
+            }
+        } finally { bitmap.recycle() }
+        val after = withContext(Dispatchers.IO) { assets.saveRasterTileSurface(durable) }
+        val before = layer.rasterTileSurface
+        val reservation = try {
+            before?.let { withContext(Dispatchers.IO) { assets.saveRasterTileSurface(assets.loadRasterTileSurface(it), it) } }
+        } catch (failure: Throwable) { assets.releaseRasterTileReservation(after); throw failure }
+        return Published(target, output, after, reservation)
+    }
+
+    private fun retain(page: InkPage, items: List<Published>, undo: Boolean) = items.forEach { item ->
+        runtime.retainHistoryLayer(page, page.layers.first { it.id == item.target.layerId }, if (undo) item.target.source else item.output)
+    }
+
+    private fun restore(view: InkCanvasView, edit: RasterLayerFilterEdit, items: List<Published>, undo: Boolean) {
+        view.selectionLayerTransferPending = true
+        scope.launch(NonCancellable) {
+            try {
+                withTimeout(15_000) {
+                    while (view.hasPendingPaintPublicationForMerge() || pendingSaves.get() > 0) delay(8)
+                }
+                mutex.withLock {
+                    val beforeRestore = pageProvider()
+                    val restored = checkNotNull(edit.apply(beforeRestore, undo))
+                    check(applyEdit(edit, undo, beforeRestore))
+                    retain(restored, items, undo)
+                    if (view.isBoundToSelectionPage(documentId, pageId)) view.setRasterLayerSurfaces(runtime.reconcile(restored))
+                }
+            } catch (error: Exception) {
+                android.util.Log.e("InkloomFilters", "Could not restore filter history", error)
+                reject("Could not restore filter history", "无法恢复滤镜历史")
+            } finally { view.selectionLayerTransferPending = false }
         }
     }
 

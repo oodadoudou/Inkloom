@@ -208,6 +208,7 @@ internal fun LayerPanel(
     onAnimationTimeline: (String) -> Unit = {},
     onRasterize: (String) -> Unit = {},
     onConvertLayer: (String) -> Unit = {},
+    onLineTone: (String) -> Unit = {},
     onConvertToVector: (String) -> Unit = {},
     onConvertToFileObject: (String) -> Unit = {},
     onLayerComps: () -> Unit = {},
@@ -273,6 +274,7 @@ internal fun LayerPanel(
             onAnimationTimeline = onAnimationTimeline,
             onRasterize = onRasterize,
             onConvertLayer = onConvertLayer,
+            onLineTone = onLineTone,
             onConvertToVector = onConvertToVector,
             onConvertToFileObject = onConvertToFileObject,
             onLayerComps = onLayerComps,
@@ -354,6 +356,7 @@ private fun PaintingLayerPanel(
     onAnimationTimeline: (String) -> Unit = {},
     onRasterize: (String) -> Unit = {},
     onConvertLayer: (String) -> Unit = {},
+    onLineTone: (String) -> Unit = {},
     onConvertToVector: (String) -> Unit = {},
     onConvertToFileObject: (String) -> Unit = {},
     onLayerComps: () -> Unit = {},
@@ -755,6 +758,8 @@ private fun PaintingLayerPanel(
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(if (layer.alphaLock) tr("Unlock alpha", "解锁透明度") else tr("Lock alpha", "锁定透明度")) }, onClick = { menu = false; onToggleAlphaLock(layer.id) })
                                 if (layer.isPaintSurfaceLayer() && layer.generator == null && layer.vector == null && layer.figure == null) StudioMenuItem(text = { Text(tr("Convert layer…", "转换图层…")) },
                                     enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onConvertLayer(layer.id) })
+                                if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(tr("LT conversion…", "LT 转换…")) },
+                                    onClick = { menu = false; onLineTone(layer.id) })
                                 if (layer.isPaintSurfaceLayer() && layer.generator == null && layer.vector == null && layer.figure == null) StudioMenuItem(text = { Text(tr("Convert to vector layer", "转换为矢量图层")) },
                                     enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; onConvertToVector(layer.id) })
                                 if (layer.isPaintSurfaceLayer() && layer.generator == null && layer.vector == null && layer.rasterTileSurface != null) StudioMenuItem(text = { Text(tr("Convert to file object…", "转换为文件对象…")) },
@@ -858,7 +863,7 @@ private fun PaintingLayerPanel(
             TextButton(onClick = { colorLayer = null }) { Text(tr("Cancel", "取消")) }
         } },
     ) }
-    effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, onDismiss = { effectsLayer = null }) {
+    effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, onDismiss = { effectsLayer = null }, allowTexture = layer.isPaintSurfaceLayer()) {
         onLayerEffects(layer.id, it); effectsLayer = null
     } }
     expressionLayer?.let { layer -> StudioDialog(

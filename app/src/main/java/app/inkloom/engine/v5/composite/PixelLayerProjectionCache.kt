@@ -32,6 +32,9 @@ data class PixelLayerProjectionInput(
     val clippingBaseOnly: Boolean = false,
     /** Layer property effects; [PixelGroupProjectionCache] resolves them before compositing. */
     val effects: PixelLayerEffects? = null,
+    /** Texture overlay strength: the layer modulates the composite below instead of drawing itself.
+     * [PixelGroupProjectionCache] resolves it before compositing. */
+    val textureOverlay: Float? = null,
 )
 
 enum class PixelActiveDeltaBlend { SOURCE_OVER, DESTINATION_OUT, SOURCE_ATOP }

@@ -44,6 +44,7 @@ class PixelGroupProjectionCache(
     private val contributions = mutableMapOf<String, PixelBackdropInterpolationCache>()
     private val adjustments = mutableMapOf<String, PixelAdjustmentProjectionCache>()
     private val effectCaches = mutableMapOf<String, PixelLayerEffectCache>()
+    private val textures = mutableMapOf<String, PixelTextureOverlayCache>()
     val emptySnapshot = PixelTileSurface(width, height, tileSize, "$surfaceId/empty", pixelFormat = format).snapshot()
     val snapshot get() = caches.getValue("root").snapshot
 
@@ -53,6 +54,7 @@ class PixelGroupProjectionCache(
         val usedContributions = hashSetOf<String>()
         val usedAdjustments = hashSetOf<String>()
         val usedEffects = hashSetOf<String>()
+        val usedTextures = hashSetOf<String>()
         var recomposed = 0
         var reused = 0
         fun count(update: PixelLayerProjectionUpdate): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
@@ -86,8 +88,29 @@ class PixelGroupProjectionCache(
                 if (!input.clipToBaseBelow && input.isClippingBase) clippingBase = input
             }
             initialBackdrop?.let { inputs += PixelLayerProjectionInput("$scope/backdrop", it, isClippingBase = false) }
+            /** A texture overlay folds everything below into one backdrop, like an adjustment. */
+            fun overlayTexture(raw: PixelLayerProjectionInput, strength: Float) {
+                val input = withEffects(raw.copy(textureOverlay = null))
+                val base = clippingBase.takeIf { input.clipToBaseBelow }
+                if (!input.visible || input.clippingBaseOnly || (input.clipToBaseBelow && base?.visible != true)) return
+                val id = input.layerId
+                val before = compose("before-texture/$id", inputs)
+                val texture = compose("texture/$id", listOf(input.copy(layerId = "$id/texture", opacity = 1f,
+                    blendMode = PixelBlendMode.NORMAL, mask = null, clipToBaseBelow = false)))
+                val coverage = base?.let {
+                    compose("texture-clip/$id", listOf(it.copy(layerId = "$id/clip-base", blendMode = PixelBlendMode.NORMAL,
+                        colorReplacement = null, clipToBaseBelow = false, clippingBaseOnly = false)))
+                }
+                usedTextures += id
+                val cache = textures.getOrPut(id) { PixelTextureOverlayCache(width, height, tileSize, format, "$surfaceId/texture/$id") }
+                val result = count(cache.update(before, texture, strength * input.opacity.coerceIn(0f, 1f), input.mask, coverage))
+                inputs.clear()
+                inputs += PixelLayerProjectionInput(id, result, isClippingBase = false)
+                if (base != null) inputs += base.copy(clippingBaseOnly = true) else clippingBase = null
+            }
             for (node in children) when (node) {
-                is PixelProjectionNode.Paint -> add(withEffects(node.input))
+                is PixelProjectionNode.Paint -> node.input.textureOverlay?.let { overlayTexture(node.input, it) }
+                    ?: add(withEffects(node.input))
                 is PixelProjectionNode.Adjustment -> {
                     val base = clippingBase.takeIf { node.clipToBaseBelow }
                     // A clipped correction without a visible base has nothing to correct.
@@ -139,6 +162,7 @@ class PixelGroupProjectionCache(
         contributions.keys.retainAll(usedContributions)
         adjustments.keys.retainAll(usedAdjustments)
         effectCaches.keys.retainAll(usedEffects)
+        textures.keys.retainAll(usedTextures)
         return PixelLayerProjectionUpdate(result, recomposed, reused)
     }
 }

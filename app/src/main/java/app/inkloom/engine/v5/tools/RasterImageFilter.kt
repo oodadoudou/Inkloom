@@ -85,6 +85,8 @@ internal object RasterImageFilter {
             override val sigma = 1f
             init { require(size in 1..RasterDustFilter.MAX_SIZE) { "Dust size must be between 1 and ${RasterDustFilter.MAX_SIZE} pixels" } }
         }
+        /** CSP Extract lines: the layer becomes its line drawing, in the line colour on transparency. */
+        data class ExtractLines(val parameters: LineExtractionParameters) : Effect { override val sigma = 1f }
     }
 
     fun apply(
@@ -93,6 +95,7 @@ internal object RasterImageFilter {
         selection: MaskTileSurfaceSnapshot? = null,
         cancelled: () -> Boolean = { false },
     ): PixelTileSurface {
+        if (effect is Effect.ExtractLines) return RasterLineExtraction.apply(source, effect.parameters, selection, cancelled)
         if (effect is Effect.PixelArt) return RasterPixelArtFilter.apply(source, effect, selection)
         if (effect is Effect.RemoveDust) return RasterDustFilter.apply(source, effect, selection, cancelled)
         if (effect is Effect.ConvertToDrawingColor || effect == Effect.BrightnessToOpacity)

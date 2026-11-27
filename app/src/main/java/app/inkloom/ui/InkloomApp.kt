@@ -1158,6 +1158,10 @@ fun InkloomApp(initialIntent: Intent?) {
             },
             onAddPage = { material -> libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }; materialsLayerId = null },
             onDelete = { viewModel.deleteMaterial(it.id) },
+            onPlaceLayer = { material ->
+                viewModel.placeImageMaterialLayer(material.id, layerId) { error -> error?.let { materialsMessage = it } }
+                materialsLayerId = null
+            },
             onDismiss = { materialsLayerId = null },
             onRegisterAnimation = viewModel.currentPage()?.let { page -> activeAnimationFolder(page.layers, layerId) }?.let { folder -> { name: String ->
                 val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
@@ -1533,6 +1537,7 @@ private fun EditorScreen(
     }
     // Fill, gradient and tone layers: the settings being created (no layer ID) or edited.
     var generatedLayerEditor by remember(document.id, selectedPage.id) { mutableStateOf<Pair<app.inkloom.document.LayerGenerator, String?>?>(null) }
+    var lineToneLayerId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var vectorLinesOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     val vectorConversion = rememberVectorLayerConversion(settings.language)
     var rulerDialog by remember(document.id, selectedPage.id) { mutableStateOf<Pair<LayerRulerAction, String>?>(null) }
@@ -2645,6 +2650,17 @@ private fun EditorScreen(
                     }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
                         generatedLayerEditor = null
                         createdId?.let { id -> view.clearSelection(); selectLayerTarget(id) }
+                    }
+                }
+            }
+            lineToneLayerId?.let { sourceId ->
+                val names = app.inkloom.document.LineToneNames(tr("LT conversion", "LT 转换"), tr("Lines", "线条"), tr("Tone", "网点"))
+                LineToneDialog(modes.canvasSizeBusy, onDismiss = { lineToneLayerId = null }) { lineTone ->
+                    val view = canvasView ?: return@LineToneDialog
+                    applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
+                        app.inkloom.document.LineToneConversionEdits.create(maskAssets, page, sourceId, lineTone, names)
+                    }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
+                        lineToneLayerId = null
                     }
                 }
             }
@@ -4160,6 +4176,7 @@ private fun EditorScreen(
                     fileObjectLayerId = layerId
                     fileObjectSaver.launch("${selectedPage.layers.firstOrNull { it.id == layerId }?.name ?: "Layer"}.png")
                 },
+                onLineTone = { layerId -> selectLayerTarget(layerId); lineToneLayerId = layerId },
                 onConvertLayer = { layerId ->
                     selectLayerTarget(layerId)
                     rasterFilterInitialKind = app.inkloom.settings.RasterFilterPreset.CONVERT_LAYER_KIND; rasterFilterDialogOpen = true

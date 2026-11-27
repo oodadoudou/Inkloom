@@ -124,6 +124,7 @@ class LibraryBackupService(private val filesRoot: File) {
                     savedSelections = page.savedSelections.map { it.copy(surface = it.surface.copy(assetPath = register(it.surface.assetPath, DOCUMENT_ASSETS)!!)) },
                     layers = page.layers.map { layer -> layer.copy(
                         rasterTileSurface = registerRaster(layer.rasterTileSurface),
+                        generator = layer.generator?.mapAsset { register(it, DOCUMENT_ASSETS)!! },
                         mask = layer.mask?.copy(surface = layer.mask.surface?.let { reference ->
                             reference.copy(assetPath = register(reference.assetPath, DOCUMENT_ASSETS)!!)
                         }),
@@ -239,6 +240,7 @@ class LibraryBackupService(private val filesRoot: File) {
                     page.layers.forEach { layer ->
                         verifyRaster(layer.rasterTileSurface)
                         verifyAsset(layer.mask?.surface?.assetPath, DOCUMENT_ASSETS)
+                        verifyAsset(layer.materialAssetPath, DOCUMENT_ASSETS)
                     }
                     page.elements.forEach { element -> when (element) {
                         is PageElement.Image -> verifyAsset(element.assetPath, DOCUMENT_ASSETS)
@@ -356,6 +358,7 @@ class LibraryBackupService(private val filesRoot: File) {
                             savedSelections = page.savedSelections.map { it.copy(surface = it.surface.copy(assetPath = retained(it.surface.assetPath, DOCUMENT_ASSETS)!!)) },
                             layers = page.layers.map { layer -> layer.copy(
                                 rasterTileSurface = retainedRaster(layer.rasterTileSurface),
+                                generator = layer.generator?.mapAsset { retained(it, DOCUMENT_ASSETS)!! },
                                 mask = layer.mask?.copy(surface = layer.mask.surface?.let { reference ->
                                     reference.copy(assetPath = retained(reference.assetPath, DOCUMENT_ASSETS)!!)
                                 }),

@@ -280,6 +280,8 @@ data class InkLayer(
     val toneEffect: LayerToneEffect? = null,
     /** Layer property: shown in gray or black and white. */
     val expressionColor: LayerExpressionColor? = null,
+    /** Layer property: a texture over the layers below instead of drawing itself. */
+    val textureOverlay: LayerTextureOverlay? = null,
     /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */
     val motion: LayerMotion? = null,
 )
@@ -313,6 +315,21 @@ sealed interface LayerGenerator {
     data class EffectLines(val kind: EffectLineKind = EffectLineKind.FOCUS, val centerX: Float = .5f, val centerY: Float = .5f,
         val innerWidth: Float = .5f, val innerHeight: Float = .35f, val angleDegrees: Float = 0f, val count: Int = 120,
         val lengthJitter: Float = .3f, val thickness: Float = 8f, val colorArgb: Long = 0xFF000000, val seed: Int = 1) : LayerGenerator
+    /**
+     * CSP image material layer: a placed picture kept as its file, so scaling and rotating never
+     * lose detail. Its centre is a page fraction, [scale] is page pixels per image pixel, and with
+     * [tiling] it repeats ([mirror] reflects every other copy). [offsetX] and [offsetY] slide the
+     * pattern by fractions of one copy.
+     */
+    @Serializable @SerialName("imageMaterial")
+    data class ImageMaterial(val assetPath: String, val imageWidth: Int, val imageHeight: Int, val centerX: Float = .5f,
+        val centerY: Float = .5f, val scale: Float = 1f, val angleDegrees: Float = 0f, val tiling: ImageTiling = ImageTiling.NONE,
+        val mirror: Boolean = false, val offsetX: Float = 0f, val offsetY: Float = 0f) : LayerGenerator {
+        companion object {
+            const val MIN_SCALE = .01f
+            const val MAX_SCALE = 8f
+        }
+    }
 }
 
 /** Focus lines close in on the centre, speed lines run parallel, flash lines burst out of the ellipse. */

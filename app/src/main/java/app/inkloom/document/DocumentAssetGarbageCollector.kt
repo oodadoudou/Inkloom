@@ -32,6 +32,7 @@ object DocumentAssetGarbageCollector {
                 page.savedSelections.forEach { retain(it.surface.assetPath) }
                 page.layers.forEach { layer ->
                     retain(layer.mask?.surface?.assetPath)
+                    retain(layer.materialAssetPath)
                 }
                 page.elements.forEach { element -> when (element) {
                     is PageElement.Image -> retain(element.assetPath)

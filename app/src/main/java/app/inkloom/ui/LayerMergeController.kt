@@ -83,7 +83,7 @@ internal class LayerMergeController(
                         }
                     }
                     val maskPaths = effectivePage.layers.filter { it.id in plan.removedLayerIds }
-                        .mapNotNull { it.mask?.surface?.assetPath }
+                        .flatMap { listOfNotNull(it.mask?.surface?.assetPath, it.generator?.assetPath) }
                     releaseAssets = assets.retainHistoryAssets(elementPaths + maskPaths)
                     val mergedFull = withContext(Dispatchers.Default) { assets.renderLayerMergeSurface(plan) }
                     val mergedRef = withContext(Dispatchers.IO) {

@@ -310,6 +310,25 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
+    /** CSP's image material layer: the picture stays a file the layer is rendered from, above [layerId]. */
+    fun placeImageMaterialLayer(materialId: String, layerId: String, onDone: (String?) -> Unit) {
+        val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.IMAGE } ?: return
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
+        val target = page.layers.firstOrNull { it.id == layerId }?.id ?: page.layers.lastOrNull()?.id ?: return onDone("Choose a layer first")
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.Default) {
+                val generator = app.inkloom.document.LayerGenerator.ImageMaterial.placed(requireNotNull(material.imageAssetPath),
+                    material.imageWidth, material.imageHeight, page.width)
+                app.inkloom.document.GeneratedLayerEdits.create(assets, page, target, generator, material.name, null)
+            } }.onSuccess { prepared ->
+                prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
+                onDone(null)
+            }.onFailure { onDone(it.message ?: "Could not place the image") }
+        }
+    }
+
     /** A frame material becomes a new frame folder above [layerId]'s top-level layer on the current page, scaled to it. */
     fun placeFrameMaterial(materialId: String, layerId: String, names: app.inkloom.document.FrameNames, onDone: (String?) -> Unit) {
         val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.FRAMES } ?: return

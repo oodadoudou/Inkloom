@@ -52,6 +52,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
     val glitchShift:Float=40f,val glitchBand:Float=24f,val glitchDensity:Float=40f,val glitchSplit:Float=6f,
     /** Remove dust: the largest speck in px; [mode] 0 specks, 1 holes, 2 both. */
     val dustSize:Float=4f,
+    /** Extract lines: edge, threshold and black fill in percent; width and noise in px. */
+    val extractEdge:Float=50f,val extractThreshold:Float=50f,val extractWidth:Float=1f,val extractNoise:Float=2f,val extractBlack:Float=0f,
     /** The version of [kind]'s algorithm the preset was saved with ([RasterFilterAlgorithms]); presets saved before versions were recorded are version 1. */
     val algorithmVersion:Int=1) {
     fun normalized():RasterFilterPreset {
@@ -79,7 +81,14 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         inflateSmoothness=inflateSmoothness.bounded(0f..10f,2f),shadowBlur=shadowBlur.bounded(0f..100f,8f),shadowDistance=shadowDistance.bounded(0f..500f,12f),
         shadowOpacity=shadowOpacity.bounded(0f..100f,60f),glitchShift=glitchShift.bounded(0f..400f,40f),glitchBand=glitchBand.bounded(2f..400f,24f),
         glitchDensity=glitchDensity.bounded(0f..100f,40f),glitchSplit=glitchSplit.bounded(0f..100f,6f),
-        dustSize=dustSize.bounded(1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),4f))
+        dustSize=dustSize.bounded(1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),4f),
+        extractEdge=extractEdge.bounded(0f..100f,50f),extractThreshold=extractThreshold.bounded(0f..100f,50f),
+        extractWidth=extractWidth.bounded(1f..app.inkloom.engine.v5.tools.RasterLineExtraction.MAX_WIDTH,1f),
+        extractNoise=extractNoise.bounded(0f..app.inkloom.engine.v5.tools.RasterLineExtraction.MAX_NOISE.toFloat(),2f),
+        extractBlack=extractBlack.bounded(0f..100f,0f))
+    }
+    internal fun lineExtraction()=normalized().let{p->app.inkloom.engine.v5.tools.LineExtractionParameters(p.extractEdge,p.extractThreshold,
+        p.extractWidth,p.extractNoise.roundToInt(),p.extractBlack,p.colorArgb or (0xFF shl 24))
     }
     internal fun distortParameters()=DistortParameters(distortion,centerX,centerY,radius,shape,angle,tension,count,
         wavelengthMin,wavelengthMax,amplitudeMin,amplitudeMax,horizontalRatio,verticalRatio,mode,wrap,scale,seed)
@@ -113,6 +122,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         in FIRST_PIXEL_KIND..LAST_PIXEL_KIND->RasterImageFilter.Effect.PixelArt(app.inkloom.pixel.PixelFilters.Kind.entries[p.kind-FIRST_PIXEL_KIND],
             p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20),p.angle)
         REMOVE_DUST_KIND->RasterImageFilter.Effect.RemoveDust(p.dustSize.roundToInt(),specks=p.mode!=1,holes=p.mode!=0)
+        EXTRACT_LINES_KIND->RasterImageFilter.Effect.ExtractLines(p.lineExtraction())
         else->RasterImageFilter.Effect.Distort(DISTORT_KINDS[p.kind-FIRST_DISTORT_KIND],p.distortParameters())
     }}
     companion object {
@@ -142,7 +152,9 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         val LAST_PIXEL_KIND=FIRST_PIXEL_KIND+app.inkloom.pixel.PixelFilters.Kind.entries.lastIndex
         /** CSP Correct line > Remove dust, listed under Line art. */
         val REMOVE_DUST_KIND=LAST_PIXEL_KIND+1
-        val LAST_KIND=REMOVE_DUST_KIND
+        /** CSP Extract lines, listed under Line art. */
+        val EXTRACT_LINES_KIND=REMOVE_DUST_KIND+1
+        val LAST_KIND=EXTRACT_LINES_KIND
     }
 }
 /**

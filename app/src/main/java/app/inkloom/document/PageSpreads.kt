@@ -152,6 +152,7 @@ object PageSpreads {
                 generator = when (val generator = layer.generator) {
                     is LayerGenerator.Gradient -> generator.copy(startX = x(generator.startX), endX = x(generator.endX))
                     is LayerGenerator.EffectLines -> generator.copy(centerX = x(generator.centerX), innerWidth = generator.innerWidth * scale)
+                    is LayerGenerator.ImageMaterial -> generator.copy(centerX = x(generator.centerX))
                     else -> generator
                 },
             )

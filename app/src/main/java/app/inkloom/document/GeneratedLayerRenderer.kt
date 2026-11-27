@@ -31,6 +31,7 @@ internal object GeneratedLayerRenderer {
             is LayerGenerator.Gradient -> gradient(generator, width, height)
             is LayerGenerator.Tone -> tone(generator, dpi)
             is LayerGenerator.EffectLines -> effectLines(generator, width, height)
+            is LayerGenerator.ImageMaterial -> error("Image material layers render through ImageMaterialRenderer")
         }
         val surface = PixelTileSurface(width, height, pixelFormat = format)
         val tile = surface.tileSize

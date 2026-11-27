@@ -62,6 +62,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
             HorizontalDivider(Modifier.padding(vertical=6.dp),color=MaterialTheme.colorScheme.outline)
             RasterFilterBasicControls(state,{state=it},::tr) { colorPickerOpen=true }
             if (state.kind == RasterFilterPreset.REMOVE_DUST_KIND) RasterDustControls(state,{state=it},::tr)
+            else if (state.kind == RasterFilterPreset.EXTRACT_LINES_KIND) ExtractLinesControls(state,{state=it},::tr) { colorPickerOpen=true }
             else if (state.kind == RasterFilterPreset.MATCH_COLOR_KIND) {
                 StudioDropdownField(referenceLayers.firstOrNull{it.first==referenceId}?.second ?: tr("No other layer","没有其他图层"),referenceMenu,{referenceMenu=it},label=tr("Reference","参考图层")){
                     referenceLayers.forEach{(id,name)->StudioMenuItem(text={Text(name)},onClick={referenceId=id;referenceMenu=false})}

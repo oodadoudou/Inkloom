@@ -71,7 +71,7 @@ class RasterDustFilterTest {
     }
 
     @Test fun presetKindIsAppendedAndModesMapToEffects() {
-        assertEquals(RasterFilterPreset.LAST_KIND, RasterFilterPreset.REMOVE_DUST_KIND)
+        assertEquals(RasterFilterPreset.LAST_KIND, RasterFilterPreset.EXTRACT_LINES_KIND)
         assertEquals(RasterFilterPreset.LAST_PIXEL_KIND + 1, RasterFilterPreset.REMOVE_DUST_KIND)
         val kind = RasterFilterPreset.REMOVE_DUST_KIND
         assertEquals(RasterImageFilter.Effect.RemoveDust(4, specks = true, holes = false), RasterFilterPreset(kind = kind).effect())

@@ -10,6 +10,12 @@ internal object GeneratedLayerEdits {
     private fun pixelSize(page: InkPage): Pair<Int, Int> =
         page.width.roundToInt().coerceIn(1, 8192) to page.height.roundToInt().coerceIn(1, 8192)
 
+    /** Image materials read their file; every other generator is computed. */
+    private fun renderGenerator(generator: LayerGenerator, width: Int, height: Int, page: InkPage) = when (generator) {
+        is LayerGenerator.ImageMaterial -> ImageMaterialRenderer.render(generator, ImageMaterialDecoder.decode(generator), width, height, page.pixelFormat())
+        else -> GeneratedLayerRenderer.render(generator, width, height, page.dpi, page.pixelFormat())
+    }
+
     /**
      * A new generated layer directly above [targetId] (or inside it, for a folder). As in CSP an
      * active selection becomes the layer's mask; on a cropped page the layer is left unmasked.
@@ -18,7 +24,7 @@ internal object GeneratedLayerEdits {
                selection: MaskTileSurfaceSnapshot?): PreparedPageGeometry {
         val insertion = requireNotNull(LayerInsertionEdit.create(page, targetId, folder = false)) { "Choose an unlocked layer or folder first" }
         val (width, height) = pixelSize(page)
-        val raster = assets.saveRasterTileSurface(GeneratedLayerRenderer.render(generator, width, height, page.dpi, page.pixelFormat()))
+        val raster = assets.saveRasterTileSurface(renderGenerator(generator, width, height, page))
         val mask = try { selection?.takeIf { !it.isEmpty && page.crop == PageCrop() }?.let(assets::saveMaskTileSurface) }
             catch (failure: Throwable) { assets.releaseRasterTileReservation(raster); throw failure }
         fun release() { assets.releaseRasterTileReservation(raster); mask?.let { assets.releaseAssetReservation(it.assetPath) } }
@@ -35,7 +41,7 @@ internal object GeneratedLayerEdits {
         val layer = requireNotNull(page.layers.firstOrNull { it.id == layerId && it.generator != null }) { "This is not a fill, gradient or tone layer" }
         val reserved = layer.rasterTileSurface?.let { assets.saveRasterTileSurface(assets.loadRasterTileSurface(it), it) }
         val (width, height) = pixelSize(page)
-        val raster = try { assets.saveRasterTileSurface(GeneratedLayerRenderer.render(generator, width, height, page.dpi, page.pixelFormat())) }
+        val raster = try { assets.saveRasterTileSurface(renderGenerator(generator, width, height, page)) }
             catch (failure: Throwable) { reserved?.let(assets::releaseRasterTileReservation); throw failure }
         val after = page.copy(layers = page.layers.map {
             if (it.id == layerId) it.copy(rasterTileSurface = raster, rasterRotationQuarterTurns = 0, generator = generator) else it

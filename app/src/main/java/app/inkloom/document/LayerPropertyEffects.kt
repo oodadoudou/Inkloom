@@ -37,15 +37,26 @@ data class LayerExpressionColor(
     val mode: LayerExpressionMode = LayerExpressionMode.GRAY,
     /** Monochrome only: pixels darker than this brightness become black, the rest white. */
     val threshold: Float = .5f,
+    /** Monochrome only: pixels less opaque than this become transparent. */
+    val alphaThreshold: Float = .5f,
+    /** Monochrome only: the white part is shown (CSP's white drawing colour); off leaves it transparent. */
+    val showWhite: Boolean = true,
 )
 
-/** The three layer properties together, as one undoable value. */
+/** CSP layer property "Texture overlay": the layer's brightness modulates the layers below by [strength]. */
+@Serializable
+data class LayerTextureOverlay(val strength: Float = 1f)
+
+/** The layer properties together, as one undoable value. */
 data class LayerPropertyEffects(
     val border: LayerBorderEffect? = null,
     val tone: LayerToneEffect? = null,
     val expression: LayerExpressionColor? = null,
+    val texture: LayerTextureOverlay? = null,
 ) {
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && texture == null
+    /** Border, tone and expression colour change the layer's own pixels; texture overlay works on the layers below. */
+    val hasPixelEffects: Boolean get() = border != null || tone != null || expression != null
 
     companion object {
         const val MAX_BORDER_PX = 64f
@@ -55,10 +66,15 @@ data class LayerPropertyEffects(
 }
 
 val InkLayer.propertyEffects: LayerPropertyEffects
-    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor)
+    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor, textureOverlay)
 
 fun InkLayer.withPropertyEffects(effects: LayerPropertyEffects): InkLayer =
-    copy(borderEffect = effects.border, toneEffect = effects.tone, expressionColor = effects.expression)
+    copy(borderEffect = effects.border, toneEffect = effects.tone, expressionColor = effects.expression,
+        textureOverlay = effects.texture?.takeIf { isPaintSurfaceLayer() })
+
+/** Texture overlay strength for the compositor, or null when the layer draws itself normally. */
+val InkLayer.textureOverlayStrength: Float?
+    get() = textureOverlay?.takeIf { isPaintSurfaceLayer() }?.strength?.takeIf(Float::isFinite)?.coerceIn(0f, 1f)
 
 fun InkLayer.hasPropertyEffects(): Boolean = !propertyEffects.isEmpty
 

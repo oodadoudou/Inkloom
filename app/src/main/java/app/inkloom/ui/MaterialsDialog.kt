@@ -45,7 +45,8 @@ import kotlinx.coroutines.withContext
 internal fun MaterialsDialog(materials: List<Material>, language: UiLanguage, busy: Boolean, message: String?,
     onRegisterLayer: (String) -> Unit, onRegisterPage: (String) -> Unit, onPlace: (Material) -> Unit,
     onAddPage: (Material) -> Unit, onDelete: (Material) -> Unit, onDismiss: () -> Unit,
-    onRegisterAnimation: ((String) -> Unit)? = null, onRegisterFrames: ((String) -> Unit)? = null) {
+    onRegisterAnimation: ((String) -> Unit)? = null, onRegisterFrames: ((String) -> Unit)? = null,
+    onPlaceLayer: ((Material) -> Unit)? = null) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var name by remember { mutableStateOf("") }
     StudioDialog(onDismissRequest = onDismiss, wide = true, title = { Text(tr("Materials", "素材")) }, text = {
@@ -76,6 +77,7 @@ internal fun MaterialsDialog(materials: List<Material>, language: UiLanguage, bu
                         }
                         if (material.kind == MaterialKind.TEMPLATE) StudioButton(tr("Add page", "添加页面"), { onAddPage(material) })
                         else StudioButton(tr("Place", "置入"), { onPlace(material) })
+                        if (material.kind == MaterialKind.IMAGE) onPlaceLayer?.let { place -> StudioButton(tr("Material layer", "素材图层"), { place(material) }) }
                         StudioButton(tr("Delete", "删除"), { onDelete(material) })
                     }
                 }

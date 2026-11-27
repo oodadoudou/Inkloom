@@ -339,7 +339,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 { edit, undo, expected -> onApplyRasterLayerMerge(documentId, page.id, edit, undo, expected) },
                 onSelectionTransferLayerChosen, settings.language).merge(view, request)
         }
-        view.onRasterFilterPreviewRequested = { effect -> filterController.preview(view, view.activeLayerId, effect) }
+        view.onRasterFilterPreviewRequested = { effect -> filterController.preview(view, view.selectionTransformLayerIds + view.activeLayerId, effect) }
         view.onRasterFilterFinished = { apply -> filterController.finish(view, apply) }
         view.onLayerTreeRequested = { action, targetId, selectedIds ->
             LayerTreeController(context, documentId, page.id, assets, rasterSurfaceRuntime, rasterCommitMutex,

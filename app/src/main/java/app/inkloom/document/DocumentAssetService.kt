@@ -759,7 +759,7 @@ class DocumentAssetService(private val context: Context) {
             layer.id to PixelLayerProjectionInput(layer.id, content, opacity = layer.opacity,
                 blendMode = layer.blendMode.toPixelBlendMode(), mask = mask(layer),
                 clipToBaseBelow = layer.clippedToBelow, colorReplacement = layer.colorReplacement,
-                effects = PixelLayerEffects.of(layer.propertyEffects, page.dpi, width / page.width.coerceAtLeast(1f)))
+                effects = PixelLayerEffects.of(layer.propertyEffects, page.dpi, width / page.width.coerceAtLeast(1f)), textureOverlay = layer.textureOverlayStrength)
         }
         val nodes = LayerCompositingTree.project<PixelProjectionNode>(page.layers,
             paint = { layer -> when {
@@ -857,7 +857,7 @@ class DocumentAssetService(private val context: Context) {
         val height = (visibleHeight * scale).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val isolated = page.copy(layers = listOf(layer.copy(visible = true, parentId = null,
-            opacity = 1f, blendMode = LayerBlendMode.NORMAL, clippedToBelow = false)))
+            opacity = 1f, blendMode = LayerBlendMode.NORMAL, clippedToBelow = false, textureOverlay = null)))
         if (layer.isPaintSurfaceLayer() && layer.hasPropertyEffects()) {
             // Layer property effects exist only in the pixel compositor.
             PixelTileCanvasRenderer().use { renderer ->
@@ -1101,6 +1101,7 @@ class DocumentAssetService(private val context: Context) {
                 savedSelections = page.savedSelections.map { it.copy(surface = it.surface.copy(assetPath = "assets/${File(it.surface.assetPath).name}")) },
                 layers = page.layers.map { layer -> layer.copy(
                     rasterTileSurface = portableRaster(layer.rasterTileSurface),
+                    generator = layer.generator?.mapAsset { "assets/${File(it).name}" },
                     mask = layer.mask?.copy(surface = layer.mask.surface?.let { reference ->
                         reference.copy(assetPath = "assets/${File(reference.assetPath).name}")
                     }),
@@ -1118,6 +1119,7 @@ class DocumentAssetService(private val context: Context) {
                 document.pages.mapNotNull { page -> when (val background = page.background) { is PageBackground.Pdf -> background.assetPath; is PageBackground.Image -> background.assetPath; else -> null } } +
                 document.pages.flatMap { it.savedSelections }.map { it.surface.assetPath } +
                 document.pages.flatMap(InkPage::layers).mapNotNull { it.mask?.surface?.assetPath } +
+                document.pages.flatMap(InkPage::layers).mapNotNull { it.materialAssetPath } +
                 document.pages.flatMap { it.elements }.mapNotNull { element -> when (element) { is PageElement.Image -> element.assetPath; is PageElement.Fill -> element.maskAssetPath; is PageElement.Shape -> element.maskAssetPath; else -> null } }
             writeDistinctFiles(zip, "assets", assets)
             writeRasterTileFiles(
@@ -1216,6 +1218,7 @@ class DocumentAssetService(private val context: Context) {
                     savedSelections = page.savedSelections.map { it.copy(surface = it.surface.copy(assetPath = retained(it.surface.assetPath))) },
                     layers = page.layers.map { layer -> layer.copy(
                         rasterTileSurface = retainedRaster(layer.rasterTileSurface),
+                        generator = layer.generator?.mapAsset { retained(it) },
                         mask = layer.mask?.copy(surface = layer.mask.surface?.let { reference ->
                             reference.copy(assetPath = retained(reference.assetPath))
                         }),
@@ -1707,7 +1710,7 @@ class DocumentAssetService(private val context: Context) {
             val content = transforms[layer.id]?.let { matrix ->
                 unmoved.copy(pixels = LayerMotionRaster.transform(unmoved.pixels, matrix, projectedPage.pixelArt).snapshot()) } ?: unmoved
             layer.id to content.copy(opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
-                colorReplacement = layer.colorReplacement, effects = exportEffects(layer),
+                colorReplacement = layer.colorReplacement, effects = exportEffects(layer), textureOverlay = layer.textureOverlayStrength,
                 mask = layer.mask?.takeIf(LayerMask::enabled)?.let { mask ->
                     mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } },
                 clipToBaseBelow = layer.clippedToBelow)

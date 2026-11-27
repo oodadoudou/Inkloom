@@ -43,7 +43,7 @@ internal class LayerTreeController(
                     val transaction = LayerTreeEdit.create(effective, action, targetId, selectedIds)
                     val changed = checkNotNull(transaction.apply(effective, false))
                     val historyPaths = (transaction.beforeLayers + transaction.afterLayers).flatMap { layer ->
-                        listOfNotNull(layer.rasterTileSurface?.manifestAssetPath, layer.mask?.surface?.assetPath)
+                        listOfNotNull(layer.rasterTileSurface?.manifestAssetPath, layer.mask?.surface?.assetPath, layer.generator?.assetPath)
                     } + (transaction.beforeElements + transaction.afterElements).mapNotNull { element ->
                         when (element) {
                             is PageElement.Image -> element.assetPath

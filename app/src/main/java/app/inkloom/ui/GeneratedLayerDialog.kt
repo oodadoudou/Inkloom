@@ -45,6 +45,7 @@ internal fun generatedLayerName(generator: LayerGenerator, language: UiLanguage)
     is LayerGenerator.Gradient -> language.text("Gradient", "渐变")
     is LayerGenerator.Tone -> language.text("Tone", "网点")
     is LayerGenerator.EffectLines -> language.text("Effect lines", "效果线")
+    is LayerGenerator.ImageMaterial -> language.text("Image", "图像素材")
 }
 
 @Composable
@@ -67,6 +68,7 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
         is LayerGenerator.Gradient -> if (editing) tr("Gradient layer", "渐变图层") else tr("New gradient layer", "新建渐变图层")
         is LayerGenerator.Tone -> if (editing) tr("Tone layer", "网点图层") else tr("New tone layer", "新建网点图层")
         is LayerGenerator.EffectLines -> if (editing) tr("Effect lines", "效果线") else tr("New effect lines", "新建效果线")
+        is LayerGenerator.ImageMaterial -> tr("Image material", "图像素材")
     }
     StudioDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(title) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -114,6 +116,7 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
                     EffectLinesControls(current, language) { value = it }
                     colorRow(tr("Color", "颜色"), current.colorArgb) { value = current.copy(colorArgb = it) }
                 }
+                is LayerGenerator.ImageMaterial -> ImageMaterialControls(current) { value = it }
             }
         }
     }, confirmButton = { TextButton({ onApply(value) }, enabled = !busy) { Text(if (editing) tr("Apply", "应用") else tr("Create", "创建")) } },

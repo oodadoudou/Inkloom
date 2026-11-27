@@ -160,6 +160,7 @@ import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.hasPropertyEffects
 import app.inkloom.document.propertyEffects
+import app.inkloom.document.textureOverlayStrength
 import app.inkloom.document.toColorFilter
 import app.inkloom.document.LayerMask
 import app.inkloom.document.expressed
@@ -2507,7 +2508,7 @@ class InkCanvasView(context: Context) : View(context) {
             else PixelProjectionNode.Paint((inputs[layer.id] ?: PixelLayerProjectionInput(layer.id,
                 cache.emptySnapshot, opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
                 clipToBaseBelow = layer.clippedToBelow)).copy(visible = (layer.visible || layer.id in onion) && (layerFilter == null || layer.id in layerFilter),
-                effects = layerEffects(layer, geometry.width))) },
+                effects = layerEffects(layer, geometry.width), textureOverlay = layer.textureOverlayStrength)) },
             group = { layer, children -> PixelProjectionNode.Group(layer.id, children,
                 layerOpacities[layer.id] ?: layer.opacity,
                 (layerBlendModes[layer.id] ?: layer.blendMode).toPixelBlendMode(),

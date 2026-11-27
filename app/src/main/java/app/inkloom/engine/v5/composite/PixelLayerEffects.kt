@@ -47,7 +47,7 @@ data class PixelLayerEffects(
 
     companion object {
         fun of(effects: LayerPropertyEffects, dpi: Float, scale: Float): PixelLayerEffects? =
-            if (effects.isEmpty) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi)
+            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi)
     }
 }
 
@@ -96,11 +96,18 @@ object LayerEffectPixels {
                 (alpha shl 24) or (value shl 16) or (value shl 8) or value
             }
             LayerExpressionMode.MONOCHROME -> when {
-                alpha < 128 -> 0
+                alpha < monochromeAlphaCutoff(expression) -> 0
                 gray < expression.threshold.coerceIn(0f, 1f) -> 0xFF000000.toInt()
-                else -> -1
+                expression.showWhite -> -1
+                else -> 0
             }
         }
+    }
+
+    /** The lowest alpha a monochrome layer keeps; never 0, so transparent pixels stay transparent. */
+    fun monochromeAlphaCutoff(expression: LayerExpressionColor): Int {
+        val fraction = expression.alphaThreshold.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f
+        return kotlin.math.round(fraction * 255f).toInt().coerceIn(1, 255)
     }
 
     /** Darker pixels get larger black dots; dot alpha follows the pixel's alpha. */
