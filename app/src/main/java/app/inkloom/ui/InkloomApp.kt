@@ -1542,7 +1542,8 @@ private fun EditorScreen(
     var drawingReturnTarget by remember(document.id) {
         mutableStateOf(DrawingToolReturnTarget(persistedTool, persistedBrush, brushSize, brushOpacity))
     }
-    fun exitCanvasNavigation() { modes.handToolEnabled = false; modes.handToolHeld = false; modes.rotateToolEnabled = false; modes.rotateToolHeld = false }
+    fun exitCanvasNavigation() { modes.handToolEnabled = false; modes.handToolHeld = false; modes.rotateToolEnabled = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
+    SideEffect { canvasView?.zoomNavigation = modes.zoomToolHeld }
     var commandSection by rememberSaveable { mutableIntStateOf(0) }
     val overlays = remember { EditorOverlays() }
     var panelLayoutName by remember { mutableStateOf("") }
@@ -3244,7 +3245,7 @@ private fun EditorScreen(
                     activeLayerId = activeLayerId,
                     transformLayerIds = secondaryLayers + activeLayerId,
                     eraserPreset = settings.eraserPreset,
-                    forceNavigation = modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld,
+                    forceNavigation = modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || modes.zoomToolHeld,
                     rotateNavigation = modes.rotateToolEnabled || modes.rotateToolHeld,
                     searchBounds = (searchFocus?.takeIf { it.pageId == selectedPage.id }?.bounds ?: pdfLinkFocus?.takeIf { it.first == selectedPage.id }?.second)?.let { PageCropTransform.project(it, storedPage.crop) },
                     onPdfGotoLink = { link ->
@@ -3362,7 +3363,8 @@ private fun EditorScreen(
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_RULER) onSettingsChange(settings.copy(rulerEnabled = modes.rulerBeforeShortcut))
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_GRID_SNAP) onSettingsChange(settings.copy(gridSnapEnabled = modes.gridBeforeShortcut))
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_ALIGNMENT_GUIDES) onSettingsChange(settings.copy(alignmentGuidesEnabled = modes.guidesBeforeShortcut))
-                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.HAND_TOOL) modes.handToolHeld = false
+                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.HAND_TOOL) { modes.handToolHeld = false; modes.zoomToolHeld = false }
+                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ZOOM_VIEW_TOOL) modes.zoomToolHeld = false
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ROTATE_VIEW_TOOL) modes.rotateToolHeld = false
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_ERASER && tool == EditorTool.ERASER) restorePreviousDrawingTool()
                             if (activation.trigger == ShortcutTrigger.HOLD && action in setOf(ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP, ShortcutAction.HIGHLIGHTER_TOOL, ShortcutAction.SELECT_TOOL, ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.LASER_TOOL)) restorePreviousDrawingTool()
@@ -3399,6 +3401,7 @@ private fun EditorScreen(
                             }
                             ShortcutAction.SELECT_TOOL -> { exitCanvasNavigation(); if (tool != EditorTool.SELECT) rememberDrawingSelection(); tool = EditorTool.SELECT; syncCanvasInput() }
                             ShortcutAction.HAND_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) { modes.rotateToolEnabled = false; modes.rotateToolHeld = false; modes.handToolHeld = true } else { val enable = !modes.handToolEnabled; exitCanvasNavigation(); modes.handToolEnabled = enable }
+                            ShortcutAction.ZOOM_VIEW_TOOL -> { exitCanvasNavigation(); modes.zoomToolHeld = activation.trigger == ShortcutTrigger.HOLD }
                             ShortcutAction.ROTATE_VIEW_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) { modes.handToolEnabled = false; modes.handToolHeld = false; modes.rotateToolHeld = true } else { val enable = !modes.rotateToolEnabled; exitCanvasNavigation(); modes.rotateToolEnabled = enable }
                             ShortcutAction.EYEDROPPER_TOOL -> if (activation.trigger == ShortcutTrigger.HOLD) {
                                 exitCanvasNavigation()
@@ -3564,7 +3567,7 @@ private fun EditorScreen(
                         proxy.target = canvasView
                         proxy.activatePageAt = { x, y -> continuousPages && stripActivateAt(Offset(x, y)) }
                         proxy.imageAtPoint = { x, y ->
-                            if (imageCanvasTransform != null || modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || tool == EditorTool.ERASER) null
+                            if (imageCanvasTransform != null || modes.handToolEnabled || modes.handToolHeld || modes.rotateToolEnabled || modes.rotateToolHeld || modes.zoomToolHeld || tool == EditorTool.ERASER) null
                             else ImageElementHitTest.find(PageCropTransform.project(selectedPage), x, y)?.id
                         }
                         proxy.onImageLongPress = { id ->

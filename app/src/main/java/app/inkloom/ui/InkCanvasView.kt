@@ -811,6 +811,9 @@ class InkCanvasView(context: Context) : View(context) {
     /** View-only vertical flip, the counterpart of [viewportMirrored]. */
     var viewportFlippedVertically: Boolean = false
     var rotateNavigation: Boolean = false
+    /** CSP's Zoom tool held (Ctrl+Space): a one-contact drag right or up zooms in about where it started. */
+    var zoomNavigation: Boolean = false
+    private val steppedRotation = SteppedRotation()
     var externalViewportGestures: Boolean = false
     var viewportScale: Float = 1f
         set(value) {
@@ -2941,6 +2944,7 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_DOWN -> {
                     navigationFirstContactAt=event.eventTime
                     twoPointerRotationGesture.reset()
+                    steppedRotation.reset()
                     navigationSpan = 0f
                     navigationGestureStartSpan = 0f
                     navigationGestureRotation = 0f
@@ -2954,7 +2958,7 @@ class InkCanvasView(context: Context) : View(context) {
                     // Same finger, palm and recent-pen rules as taps; explicit pan tools and zoomed or
                     // rotated views keep one-finger drags as pans.
                     navigationSwipeEligible = pageSwipeEnabled && navigationTapEligible && !forceNavigation &&
-                        !buttonForcesNavigation && !rotateNavigation && !viewportGestureActive &&
+                        !buttonForcesNavigation && !rotateNavigation && !zoomNavigation && !viewportGestureActive &&
                         viewportScale <= PAGE_SWIPE_MAX_SCALE && kotlin.math.abs(viewportRotationDegrees) < .5f
                     navigationDownTime = event.eventTime
                     navigationSwipePanX = 0f; navigationSwipePanY = 0f
@@ -3040,9 +3044,18 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationX = focus.first; navigationY = focus.second
                     navigationSpan = span
                     navigationMoved = true
+                } else if (zoomNavigation) {
+                    singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
+                    val factor = ViewZoomDrag.factor(event.x - navigationX, event.y - navigationY)
+                    if (factor != 1f) onViewportScale(factor, navigationDownX, navigationDownY)
+                    navigationX = event.x; navigationY = event.y
+                    navigationMoved = true
                 } else if (rotateNavigation) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
-                    onViewportRotate((event.x - navigationX) * VIEW_ROTATION_DEGREES_PER_PIXEL)
+                    val delta = (event.x - navigationX) * VIEW_ROTATION_DEGREES_PER_PIXEL
+                    // Shift turns the view in 15° steps, as CSP's Rotate tool does.
+                    val applied = if (shiftHeld(event)) steppedRotation.drag(viewportRotationDegrees, delta) else { steppedRotation.reset(); delta }
+                    if (applied != 0f) onViewportRotate(applied)
                     navigationX = event.x; navigationY = event.y
                     navigationMoved = true
                 } else if (fingerEyedropperActive) {

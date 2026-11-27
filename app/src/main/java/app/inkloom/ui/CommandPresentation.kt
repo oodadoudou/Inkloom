@@ -46,6 +46,7 @@ private fun shortcutIcon(action: ShortcutAction): ImageVector = when (action) {
     ShortcutAction.HIGHLIGHTER_TOOL -> InkloomIcons.Marker
     ShortcutAction.SELECT_TOOL -> InkloomIcons.Lasso
     ShortcutAction.HAND_TOOL -> InkloomIcons.Move
+    ShortcutAction.ZOOM_VIEW_TOOL -> InkloomIcons.Search
     ShortcutAction.ROTATE_VIEW_TOOL, ShortcutAction.ROTATE_VIEW_LEFT, ShortcutAction.ROTATE_VIEW_RIGHT -> InkloomIcons.Rotate
     ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.OBTAIN_SCREEN_COLOR -> InkloomIcons.Eyedropper
     ShortcutAction.SHAPE_TOOL -> InkloomIcons.Shape

@@ -12,6 +12,8 @@ enum class ShortcutAction {
     SELECT_TOOL,
     HAND_TOOL,
     ROTATE_VIEW_TOOL,
+    /** CSP's Zoom tool, held: drag to zoom about the contact. */
+    ZOOM_VIEW_TOOL,
     EYEDROPPER_TOOL,
     SHAPE_TOOL,
     TEXT_TOOL,
@@ -81,7 +83,7 @@ fun ShortcutAction.category(): ShortcutCategory = when (this) {
     ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP,
     ShortcutAction.PREVIOUS_BRUSH, ShortcutAction.NEXT_BRUSH -> ShortcutCategory.BRUSH_GROUPS
     ShortcutAction.TOGGLE_ERASER, ShortcutAction.HIGHLIGHTER_TOOL, ShortcutAction.SELECT_TOOL, ShortcutAction.HAND_TOOL,
-    ShortcutAction.ROTATE_VIEW_TOOL, ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.SHAPE_TOOL, ShortcutAction.TEXT_TOOL,
+    ShortcutAction.ROTATE_VIEW_TOOL, ShortcutAction.ZOOM_VIEW_TOOL, ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.SHAPE_TOOL, ShortcutAction.TEXT_TOOL,
     ShortcutAction.NOTE_TOOL, ShortcutAction.LINK_TOOL, ShortcutAction.IMAGE_TOOL,
     ShortcutAction.LASER_TOOL -> ShortcutCategory.TOOLS
     ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutAction.OPACITY_DECREASE,
@@ -192,6 +194,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.HAND_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_R)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, shift = true), ShortcutTrigger.HOLD),
+        ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, ctrl = true), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_LEFT, ShortcutChord(KeyEvent.KEYCODE_MINUS)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_RIGHT, ShortcutChord(KeyEvent.KEYCODE_6, shift = true)),
         ShortcutBinding(ShortcutAction.EYEDROPPER_TOOL, ShortcutChord(KeyEvent.KEYCODE_I)),

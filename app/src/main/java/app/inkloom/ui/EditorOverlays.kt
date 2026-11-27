@@ -57,6 +57,7 @@ internal class EditorModes {
     var handToolHeld by mutableStateOf(false)
     var rotateToolEnabled by mutableStateOf(false)
     var rotateToolHeld by mutableStateOf(false)
+    var zoomToolHeld by mutableStateOf(false)
     var canvasSizeBusy by mutableStateOf(false)
     var editSecondaryColor by mutableStateOf(false)
     var panelsHiddenByShortcut by mutableStateOf(false)

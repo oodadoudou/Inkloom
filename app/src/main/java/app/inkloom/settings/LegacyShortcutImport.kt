@@ -113,7 +113,12 @@ object LegacyShortcutImport {
             older.map { list -> list.filterNot { it.action in celCommandsAddedAfterPreviousDefaults } }
     }
 
+    /** Each former list as saved before the Zoom tool hold existed. */
+    private val formerDefaultsBeforeZoomTool: List<List<ShortcutBinding>> by lazy {
+        (formerDefaults + listOf(CspShortcutResolver.defaultBindings)).map { list -> list.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL } }
+    }
+
     fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> =
-        if (bindings in formerDefaults) CspShortcutResolver.defaultBindings else bindings
+        if (bindings in formerDefaults || bindings in formerDefaultsBeforeZoomTool) CspShortcutResolver.defaultBindings else bindings
 
 }

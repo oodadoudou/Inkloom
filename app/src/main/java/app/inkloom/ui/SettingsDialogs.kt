@@ -656,6 +656,7 @@ internal fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): 
     ShortcutAction.SELECT_TOOL -> language.text("Selection tool", "选择工具")
     ShortcutAction.HAND_TOOL -> language.text("Hand / canvas navigation", "抓手／画布导航")
     ShortcutAction.ROTATE_VIEW_TOOL -> language.text("Rotate canvas view", "旋转画布视图")
+    ShortcutAction.ZOOM_VIEW_TOOL -> language.text("Zoom canvas view", "缩放画布视图")
     ShortcutAction.EYEDROPPER_TOOL -> language.text("Eyedropper", "吸管")
     ShortcutAction.SHAPE_TOOL -> language.text("Shape tool", "形状工具")
     ShortcutAction.TEXT_TOOL -> language.text("Text tool", "文字工具")
