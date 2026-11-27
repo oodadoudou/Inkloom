@@ -94,7 +94,8 @@ class EditorWorkspaceStoreTest {
         }finally{master.edit().clear().commit()}
     }
     @Test fun onceMigratedShortcutListIsNeverReinterpretedOnReload() {
-        val old=CspShortcutResolver.defaultBindings.filterNot{it.action in setOf(ShortcutAction.TOGGLE_RULER,ShortcutAction.TOGGLE_GRID_SNAP,ShortcutAction.TOGGLE_ALIGNMENT_GUIDES)}
+        // A real older default list: the defaults as they were before the command keys, saved before the snap shortcuts existed.
+        val old=app.inkloom.settings.LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot{it.action in setOf(ShortcutAction.TOGGLE_RULER,ShortcutAction.TOGGLE_GRID_SNAP,ShortcutAction.TOGGLE_ALIGNMENT_GUIDES)}
         settings.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(old)).commit()
         assertEquals(CspShortcutResolver.defaultBindings,AppSettingsStore(context).load().shortcutBindings)
         AppSettingsStore(context).save(AppSettings(shortcutBindings=old))
