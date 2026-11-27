@@ -197,6 +197,8 @@ private fun ProcreateBrushLibrary(
     var renameGroupValue by remember { mutableStateOf("") }
     var deleteGroup by remember { mutableStateOf<String?>(null) }
     var groupTabsShown by remember { mutableStateOf(groupTabs || kind != null) }
+    // As CSP's Sub Tool palette wherever the groups are tabs: the pop-up, and a narrow docked window.
+    val columnLook = kinds != null && (kind != null || groupTabsShown)
     val groupDropBounds = remember { mutableMapOf<String, Rect>() }
     val brushDragBounds = remember { mutableMapOf<String, Rect>() }
     val categoryViewport = remember { arrayOf<Rect?>(null) }
@@ -492,7 +494,7 @@ private fun ProcreateBrushLibrary(
             clearText = if (recentView) null else if (BrushInPlaceEdit.isInPlaceRecord(brush)) resetText else clearText) {
             Box {
                 if (grid) BrushGridCard(brush, marks, item)
-                else if (kind != null) BrushStrokeRow(brush, marks, item)
+                else if (columnLook) BrushStrokeRow(brush, marks, item)
                 else BrushListRow(brush, brushSizeLabel(savedSize(brush)), marks, item)
                 BrushRowMenu(expanded = menuBrush?.id == brush.id, onDismiss = { menuBrush = null }, pinned = marks.pinned,
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
@@ -611,10 +613,10 @@ private fun ProcreateBrushLibrary(
                     BrushGroupTabs(entries(tabCategories), selectedCategory, categoryListState, hover, groupDropBounds,
                         onViewport = { categoryViewport[0] = it }, onSelect = { selectedCategory = it },
                         groupMenu = { GroupMenu(it) }, onGroupMenu = { menuGroup = it },
-                        icon = { path -> if (kind == null) null else brushGroupIcon(path, groupKinds) })
+                        icon = { path -> if (!columnLook || path == recentCategory || path == allLabel || path == ungroupedLabel) null else brushGroupIcon(path, groupKinds) })
                     HorizontalDivider(color = OutlineSoft)
                     PresetList(Modifier.weight(1f).fillMaxWidth())
-                    if (kind != null && !managingBrushes) BrushColumnCommands(
+                    if (columnLook && !managingBrushes) BrushColumnCommands(
                         onImport = { onImportBrushes(selectedCategory.takeIf { it != allLabel && it != ungroupedLabel && it != recentCategory }) },
                         onDuplicate = currentBrush?.let { brush -> { duplicate(brush) } },
                         onDelete = currentBrush?.let(::clearAction))

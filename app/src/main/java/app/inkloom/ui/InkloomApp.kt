@@ -2949,7 +2949,8 @@ private fun EditorScreen(
                 onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
                     .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
                 groupTabs = popup, openGroup = popupGroup, headerAction = headerAction,
-                kinds = BrushLibraryKinds(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), settings.brushGroupKinds) {
+                // The pop-up is the tool's own palette; the Brushes window stays the whole library.
+                kinds = BrushLibraryKinds(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds).takeIf { popup }, settings.brushGroupKinds) {
                     onSettingsChange(settings.copy(brushGroupKinds = it))
                 },
             )
