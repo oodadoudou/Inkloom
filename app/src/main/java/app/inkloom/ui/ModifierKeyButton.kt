@@ -56,6 +56,8 @@ internal fun ModifierKeyAssignment.icon(): ImageVector = when (this) {
     ModifierKeyAssignment.ALT -> InkloomIcons.ModifierAlt
     ModifierKeyAssignment.CTRL_ALT -> InkloomIcons.ModifierCtrlAlt
     ModifierKeyAssignment.SPACE -> InkloomIcons.ModifierSpace
+    ModifierKeyAssignment.CTRL_SHIFT -> InkloomIcons.ModifierCtrlShift
+    ModifierKeyAssignment.SHIFT_ALT -> InkloomIcons.ModifierShiftAlt
 }
 
 @Composable
@@ -65,6 +67,8 @@ internal fun ModifierKeyAssignment.label(): String = when (this) {
     ModifierKeyAssignment.ALT -> "Alt"
     ModifierKeyAssignment.CTRL_ALT -> "Ctrl+Alt"
     ModifierKeyAssignment.SPACE -> tr("Space", "空格")
+    ModifierKeyAssignment.CTRL_SHIFT -> "Ctrl+Shift"
+    ModifierKeyAssignment.SHIFT_ALT -> "Shift+Alt"
 }
 
 /**

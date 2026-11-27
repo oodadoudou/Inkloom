@@ -7,6 +7,8 @@ enum class ModifierKeyAssignment(val shift: Boolean = false, val ctrl: Boolean =
     ALT(alt = true),
     CTRL_ALT(ctrl = true, alt = true),
     SPACE(space = true),
+    CTRL_SHIFT(shift = true, ctrl = true),
+    SHIFT_ALT(shift = true, alt = true),
 }
 
 /** Where the modifier key sits, as fractions of the free canvas area; values outside 0..1 are pulled back in. */
