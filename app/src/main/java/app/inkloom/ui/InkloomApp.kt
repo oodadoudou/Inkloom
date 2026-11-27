@@ -1945,18 +1945,8 @@ private fun EditorScreen(
     }
 
     LaunchedEffect(settings.persistentBrushPresetId, brushes) {
-        if (activeBrush?.id == settings.persistentBrushPresetId) return@LaunchedEffect
-        val persistent = settings.persistentBrushPresetId
-        val restored = availableBrushes.firstOrNull {
-            (it.id == persistent || it.id == BrushInPlaceEdit.recordId(persistent)) && !it.hidden
-        } ?: return@LaunchedEffect
-        val restoredTool = when {
-            settings.persistentDrawingTool == EditorTool.ERASER && brushUsage.eraserUsesPaintTip &&
-                restored.id == brushUsage.lastEraserBrushId -> EditorTool.ERASER
-            settings.persistentDrawingTool == EditorTool.SMUDGE && brushUsage.smudgeUsesPaintTip &&
-                restored.id == brushUsage.lastSmudgeBrushId -> EditorTool.SMUDGE
-            else -> BrushRoleClassifier.editorTool(restored)
-        }
+        val (restored, restoredTool) = persistentBrushToRestore(activeBrush?.id, settings, availableBrushes, brushUsage)
+            ?: return@LaunchedEffect
         activeBrush = restored
         selectedBrushId = restored.id
         tool = restoredTool
