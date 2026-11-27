@@ -48,6 +48,8 @@ class BrushToolSettingsWindowTest {
             context.getSharedPreferences("inkloom_editor_panels", Context.MODE_PRIVATE).edit().clear().commit()
             useSideColumn(context)
             placeStudioPalette(context)
+            // The Studio remembers each brush's last category; every test starts on Properties.
+            context.getSharedPreferences(app.inkloom.settings.BrushStudioCategoryStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE).edit().clear()
                 .putString("language", "ENGLISH").putInt("studioWorkspaceVersion", 2)
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false)
@@ -235,7 +237,9 @@ class BrushToolSettingsWindowTest {
         compose.waitUntil(5_000) { savedBrushes().size == 1 }
         val copy = savedBrushes().single()
         assertEquals("Pencil", copy.groupName)
-        assertEquals("The copy is the live brush, so the palette edits it", copy.id, canvas().brushId)
+        // A copy keeps its source's render identity (so it draws the same); the stroke names the copy.
+        drawAt(.86f)
+        assertEquals("The copy is the live brush, so the palette edits it", copy.id, canvas().lastBrushExecutionFingerprint?.presetId)
         bounds("Brush parameters")
         setProgress("Flow", .4f)
         assertEquals(.4f, BrushPresetV5Import.requirePreset(savedBrushes().single { it.id == copy.id }).deposition.flow, .001f)
@@ -312,7 +316,12 @@ class BrushToolSettingsWindowTest {
             if (node.contentDescription?.toString() == label) target = node
             else repeat(node.childCount) { visit(node.getChild(it)) }
         }
-        visit(instrumentation.uiAutomation.rootInActiveWindow)
+        // A Studio category's rows replace the last ones in place: read the window afresh until they appear.
+        compose.waitUntil(5_000) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
+            visit(instrumentation.uiAutomation.rootInActiveWindow)
+            target != null
+        }
         val node = requireNotNull(target)
         assertTrue(node.actionList.contains(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS))
         node.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
@@ -371,6 +380,7 @@ class BrushToolSettingsWindowTest {
     private fun bounds(label: String): android.graphics.Rect {
         var result: android.graphics.Rect? = null
         compose.waitUntil(5_000) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
             fun visit(node: android.view.accessibility.AccessibilityNodeInfo?) {
                 if (node == null) return
                 if (node.contentDescription?.toString() == label) result = android.graphics.Rect().also { node.getBoundsInScreen(it) }
@@ -416,6 +426,7 @@ class BrushToolSettingsWindowTest {
     private fun center(label: String): Offset {
         var result: Offset? = null
         compose.waitUntil(5_000) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
             fun visit(node: android.view.accessibility.AccessibilityNodeInfo?) {
                 if (node == null) return
                 if (node.text?.toString() == label || node.contentDescription?.toString() == label) {
