@@ -11,7 +11,12 @@ internal fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
     val language = input.language
     val targets = FillTargetMode.entries
     val result = mutableListOf(
+        switchSetting("fill.connected", language.text("Connected pixels only", "仅相连像素"), s.fillConnectedOnly) { input.change { copy(fillConnectedOnly = it) } },
         pixelSetting(Ids.FILL_CLOSE_GAP, language.text("Close gap", "闭合间隙"), s.fillCloseGapPixels, 0f..64f) { input.change { copy(fillCloseGapPixels = it) } },
+    )
+    if (s.fillCloseGapPixels > 0f && s.fillConnectedOnly) result += switchSetting("fill.narrow", language.text("Fill narrow areas", "填充狭窄区域"),
+        s.fillNarrowAreas) { input.change { copy(fillNarrowAreas = it) } }
+    result += listOf(
         percentSetting(Ids.FILL_TOLERANCE, language.text("Tolerance", "容差"), s.fillSensitivity, 0f..1f) { input.change { copy(fillSensitivity = it) } },
         pixelSetting(Ids.FILL_AREA_SCALING, language.text("Area scaling", "区域缩放"), s.fillAreaScalingPixels, -64f..64f) { input.change { copy(fillAreaScalingPixels = it) } },
         choiceSetting("fill.target", language.text("Fill target", "填充目标"), targets.map { fillTargetLabel(it, language) }, targets.indexOf(s.fillTargetMode)) {
@@ -24,8 +29,14 @@ internal fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
     result += blendSetting("fill.blend", s.fillBlendMode, language) { input.change { copy(fillBlendMode = it) } }
     if (s.fillAreaScalingPixels != 0f) {
         val shapes = FillExpansionShape.entries
-        result += choiceSetting("fill.corners", language.text("Scaling corners", "扩张边角"),
-            shapes.map { if (it == FillExpansionShape.ROUND) language.text("Round", "圆形") else language.text("Rectangle", "矩形") },
+        result += choiceSetting("fill.corners", language.text("Scaling mode", "缩放模式"),
+            shapes.map {
+                when (it) {
+                    FillExpansionShape.ROUND -> language.text("Round", "圆形")
+                    FillExpansionShape.RECTANGLE -> language.text("Rectangle", "矩形")
+                    FillExpansionShape.DARKEST -> language.text("To darkest pixel", "到最暗像素")
+                }
+            },
             shapes.indexOf(s.fillExpansionShape)) { input.change { copy(fillExpansionShape = shapes[it]) } }
     }
     result += switchSetting("fill.vectorCenter", language.text("Vector center line", "矢量中心线"), s.fillVectorCenterLines) { input.change { copy(fillVectorCenterLines = it) } }

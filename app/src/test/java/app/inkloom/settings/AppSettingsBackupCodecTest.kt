@@ -107,8 +107,10 @@ class AppSettingsBackupCodecTest {
 
     @Test fun `backup retains independent fill target color`() {
         val original = AppSettings(fillTargetMode = FillTargetMode.SPECIFIED_COLOR, fillTargetColor = 0xFFCA7733.toInt(),
-            fillExpansionShape = FillExpansionShape.RECTANGLE, fillAntiAlias = false)
+            fillExpansionShape = FillExpansionShape.DARKEST, fillAntiAlias = false, fillConnectedOnly = false, fillNarrowAreas = true)
         val restored = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(original)).getOrThrow().settings
+        assertEquals(false, restored.fillConnectedOnly)
+        assertEquals(true, restored.fillNarrowAreas)
         assertEquals(original.fillTargetMode, restored.fillTargetMode)
         assertEquals(original.fillTargetColor, restored.fillTargetColor)
         assertEquals(original.fillExpansionShape, restored.fillExpansionShape)

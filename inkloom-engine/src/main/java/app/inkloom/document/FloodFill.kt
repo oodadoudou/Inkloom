@@ -1,6 +1,7 @@
 package app.inkloom.document
 
 import android.graphics.Bitmap
+import app.inkloom.engine.v5.fill.BucketRegion
 import app.inkloom.engine.v5.tools.NativeRasterOps
 import app.inkloom.settings.FillExpansionShape
 
@@ -23,9 +24,17 @@ object FloodFill {
         targetColor: Int? = null,
         expansionShape: FillExpansionShape = FillExpansionShape.ROUND,
         antiAlias: Boolean = true,
+        /** CSP's "Apply to connected pixels only"; off fills every pixel of that colour. */
+        connectedOnly: Boolean = true,
+        /** CSP's "Fill narrow areas", with Close gap: tips thinner than the gap are filled too. */
+        narrowAreas: Boolean = false,
     ): Result {
         if (source.isRecycled || startX !in 0 until source.width || startY !in 0 until source.height) {
             return empty()
+        }
+        if (!connectedOnly || (narrowAreas && closeGapPixels > 0) || (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
+            return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
+                areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas))
         }
         val fullMask = scratchMask(source.width, source.height)
         val bounds = NativeRasterOps.floodFill(
@@ -40,6 +49,7 @@ object FloodFill {
             expansionShape = when (expansionShape) {
                 FillExpansionShape.ROUND -> 0
                 FillExpansionShape.RECTANGLE -> 1
+                FillExpansionShape.DARKEST -> 0
             },
             antiAlias = antiAlias,
         )
@@ -52,6 +62,33 @@ object FloodFill {
         val subset = Bitmap.createBitmap(fullMask, bounds.left, bounds.top, bounds.width(), bounds.height())
         val cropped = if (subset === fullMask) fullMask.copy(Bitmap.Config.ARGB_8888, true) else subset
         return Result(cropped, bounds.left, bounds.top, bounds.right - 1, bounds.bottom - 1)
+    }
+
+    /** The options the native fill lacks, through [BucketRegion]; a hard-edged mask in the native's layout. */
+    private fun region(source: Bitmap, startX: Int, startY: Int, options: BucketRegion.Options): Result {
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        val mask = BucketRegion.mask(pixels, width, height, startX, startY, options) ?: return empty()
+        var left = width; var top = height; var right = -1; var bottom = -1
+        for (index in mask.indices) {
+            if (!mask[index]) continue
+            val x = index % width
+            val y = index / width
+            if (x < left) left = x; if (x > right) right = x
+            if (y < top) top = y; if (y > bottom) bottom = y
+        }
+        if (right < left) return empty()
+        val cropWidth = right - left + 1
+        val cropHeight = bottom - top + 1
+        val cropped = IntArray(cropWidth * cropHeight)
+        for (y in 0 until cropHeight) {
+            val row = (top + y) * width + left
+            for (x in 0 until cropWidth) if (mask[row + x]) cropped[y * cropWidth + x] = -1
+        }
+        val bitmap = Bitmap.createBitmap(cropped, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        return Result(bitmap, left, top, right, bottom)
     }
 
     private fun scratchMask(width: Int, height: Int): Bitmap {

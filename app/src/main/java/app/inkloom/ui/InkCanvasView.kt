@@ -345,8 +345,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var fillGestureUsesSelection = false
     private var fillSeedX = 0
     private var fillSeedY = 0
-    private var fillBaseSensitivity = 0f
-    private var fillDragOriginX = 0f
+    private var fillDrag: FillDragGesture? = null
     private var fillSensitivityNow = 0f
     private var fillPreviewTolerance = -1
     private var fillPreviewComputedAt = 0L
@@ -1340,6 +1339,8 @@ class InkCanvasView(context: Context) : View(context) {
     var fillTargetColor: Int = Color.WHITE
     var fillExpansionShape: app.inkloom.settings.FillExpansionShape = app.inkloom.settings.FillExpansionShape.ROUND
     var fillAntiAlias: Boolean = true
+    var fillConnectedOnly: Boolean = true
+    var fillNarrowAreas: Boolean = false
     var fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     var gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     private val activeFillBlendMode get() = if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
@@ -2951,7 +2952,7 @@ class InkCanvasView(context: Context) : View(context) {
                     inputPoint.second / height.coerceAtLeast(1).toFloat(),
                     event.x,
                 )
-                MotionEvent.ACTION_MOVE -> adjustFillSensitivity(event.x)
+                MotionEvent.ACTION_MOVE -> extendFillGesture(inputPoint.first / width.coerceAtLeast(1).toFloat(), inputPoint.second / height.coerceAtLeast(1).toFloat())
                 MotionEvent.ACTION_UP -> commitFillGesture()
                 MotionEvent.ACTION_CANCEL -> cancelFillGesture()
             }
@@ -3443,7 +3444,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (vectorCorrection != null) { appendVectorCorrection(event, pointerIndex); return true }
                 if (appendV5PaintGesture(event, pointerIndex)) return true
                 if (activeTool == EditorTool.FILL) {
-                    if (fillSubTool == FillSubTool.BUCKET) adjustFillSensitivity(event.x)
+                    if (fillSubTool == FillSubTool.BUCKET) extendFillGesture(normalizedX, normalizedY)
                     else {
                         for (index in 0 until event.historySize) fillGesturePoints += StrokePoint(
                             event.getHistoricalX(pointerIndex, index) / width.coerceAtLeast(1),
@@ -5303,12 +5304,13 @@ class InkCanvasView(context: Context) : View(context) {
         removeCallbacks(continuousPlotRunnable)
     }
 
+    /** The bucket's pen down: the area under it, and with [extendFillGesture] every area the drag passes. */
+    @Suppress("UNUSED_PARAMETER")
     private fun beginFillGesture(normalizedX: Float, normalizedY: Float, rawX: Float) {
         fillGestureUsesSelection = hasSelection()
+        fillSensitivityNow = fillSensitivity
+        fillDrag = null
         if (fillGestureUsesSelection) {
-            fillBaseSensitivity = fillSensitivity
-            fillSensitivityNow = fillBaseSensitivity
-            fillDragOriginX = rawX
             fillPreviewTolerance = -1
             recomputeFillPreview(force = true)
             return
@@ -5324,22 +5326,74 @@ class InkCanvasView(context: Context) : View(context) {
             includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY,
         )
         fillSourceBitmap = source
+        fillDrag = FillDragGesture(sampleWidth, sampleHeight)
         fillSeedX = (normalizedX.coerceIn(0f, 1f) * sampleWidth).toInt().coerceIn(0, sampleWidth - 1)
         fillSeedY = (normalizedY.coerceIn(0f, 1f) * sampleHeight).toInt().coerceIn(0, sampleHeight - 1)
-        fillBaseSensitivity = fillSensitivity
-        fillSensitivityNow = fillBaseSensitivity
-        fillDragOriginX = rawX
         fillPreviewTolerance = -1
         recomputeFillPreview(force = true)
     }
 
-    private fun adjustFillSensitivity(rawX: Float) {
-        val next = (fillBaseSensitivity + (rawX - fillDragOriginX) / 480f).coerceIn(0f, 1f)
-        if (next != fillSensitivityNow) {
-            fillSensitivityNow = next
-            recomputeFillPreview(force = false)
+    /** The bucket dragged, as in CSP: each closed area the pen passes over joins the one fill. */
+    private fun extendFillGesture(normalizedX: Float, normalizedY: Float) {
+        val drag = fillDrag ?: return
+        val source = fillSourceBitmap ?: return
+        val x = (normalizedX.coerceIn(0f, 1f) * drag.width).toInt()
+        val y = (normalizedY.coerceIn(0f, 1f) * drag.height).toInt()
+        if (drag.extend(x, y) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }) {
+            showFillDrag(source, drag)
             invalidate()
         }
+    }
+
+    /** One area's coverage from ([seedX], [seedY]) with the fill tool's settings, or null when nothing fills there. */
+    private fun fillCoverageAt(source: Bitmap, seedX: Int, seedY: Int): FillDragGesture.Coverage? {
+        val modelToSample = source.width / pageModelWidth.coerceAtLeast(1f)
+        val result = FloodFill.fill(
+            source,
+            seedX,
+            seedY,
+            (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
+            closeGapPixels = (fillCloseGapPixels * modelToSample).toInt(),
+            areaScalingPixels = (fillGrowPixels * modelToSample).toInt(),
+            targetColor = when (fillTargetMode) {
+                app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+                app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+                app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+            },
+            expansionShape = fillExpansionShape,
+            antiAlias = fillSmooth,
+            connectedOnly = fillConnectedOnly,
+            narrowAreas = fillNarrowAreas,
+        )
+        try {
+            if (result.isEmpty) return null
+            val pixels = IntArray(result.width * result.height)
+            result.mask.getPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
+            return FillDragGesture.Coverage(ByteArray(pixels.size) { (pixels[it] ushr 24).toByte() },
+                result.left, result.top, result.width, result.height)
+        } finally {
+            result.mask.recycle()
+        }
+    }
+
+    /** The fill so far as the preview, which the pen up commits. */
+    private fun showFillDrag(source: Bitmap, drag: FillDragGesture) {
+        fillPreviewMask?.recycle()
+        fillPreviewMask = null
+        if (!drag.isEmpty) {
+            val cropWidth = drag.right - drag.left + 1
+            val cropHeight = drag.bottom - drag.top + 1
+            val mask = Bitmap.createBitmap(drag.maskPixels(), cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+            fillPreviewMask = SelectionMaskCompositor.clipRegion(mask, drag.left, drag.top, source.width, source.height, null)
+            if (fillPreviewMask !== mask) mask.recycle()
+        }
+        val safeWidth = source.width.coerceAtLeast(1).toFloat()
+        val safeHeight = source.height.coerceAtLeast(1).toFloat()
+        fillPreviewLeft = drag.left / safeWidth
+        fillPreviewTop = drag.top / safeHeight
+        fillPreviewWidth = if (fillPreviewMask == null) 0f else (drag.right - drag.left + 1) / safeWidth
+        fillPreviewHeight = if (fillPreviewMask == null) 0f else (drag.bottom - drag.top + 1) / safeHeight
+        fillPreviewComputedAt = SystemClock.uptimeMillis()
     }
 
     private fun recomputeFillPreview(force: Boolean) {
@@ -5355,43 +5409,13 @@ class InkCanvasView(context: Context) : View(context) {
             return
         }
         val source = fillSourceBitmap ?: return
-        val tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
-        val now = SystemClock.uptimeMillis()
-        if (!force && (tolerance == fillPreviewTolerance || now - fillPreviewComputedAt < FILL_PREVIEW_THROTTLE_MS)) return
-        val modelToSample = source.width / pageModelWidth.coerceAtLeast(1f)
-        val result = FloodFill.fill(
-            source,
-            fillSeedX,
-            fillSeedY,
-            tolerance,
-            closeGapPixels = (fillCloseGapPixels * modelToSample).toInt(),
-            areaScalingPixels = (fillGrowPixels * modelToSample).toInt(),
-            targetColor = when (fillTargetMode) {
-                app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-                app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-                app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-            },
-            expansionShape = fillExpansionShape,
-            antiAlias = fillSmooth,
-        )
-        fillPreviewMask?.recycle()
-        fillPreviewMask = if (result.isEmpty) null else SelectionMaskCompositor.clipRegion(
-            result.mask,
-            result.left,
-            result.top,
-            source.width,
-            source.height,
-            null,
-        )
-        result.mask.recycle()
-        val safeWidth = source.width.coerceAtLeast(1).toFloat()
-        val safeHeight = source.height.coerceAtLeast(1).toFloat()
-        fillPreviewLeft = result.left / safeWidth
-        fillPreviewTop = result.top / safeHeight
-        fillPreviewWidth = if (fillPreviewMask == null) 0f else result.width / safeWidth
-        fillPreviewHeight = if (fillPreviewMask == null) 0f else result.height / safeHeight
-        fillPreviewTolerance = tolerance
-        fillPreviewComputedAt = now
+        val drag = fillDrag ?: return
+        // The pen down's own area; later areas come from the drag, so the pen up keeps them all.
+        if (force && drag.isFresh) {
+            drag.extend(fillSeedX, fillSeedY) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }
+            showFillDrag(source, drag)
+        }
+        fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
     }
 
     private fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
@@ -5485,6 +5509,7 @@ class InkCanvasView(context: Context) : View(context) {
             }
         } finally {
             mask?.recycle()
+            fillDrag = null
             fillPreviewMask = null
             fillSourceBitmap?.recycle()
             fillSourceBitmap = null
@@ -5769,6 +5794,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun cancelFillGesture() {
+        fillDrag = null
         fillPreviewMask?.recycle()
         fillPreviewMask = null
         fillSourceBitmap?.recycle()

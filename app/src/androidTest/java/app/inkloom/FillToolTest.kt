@@ -261,18 +261,37 @@ class FillToolTest {
         assertTrue("A fill must be committed on tap", committed)
     }
 
-    @Test fun draggingAdjustsSensitivityAndCommitsOneFill() {
-        var commitCount = 0
+    @Test fun draggingAcrossClosedAreasFillsEveryAreaPassedAsOneFill() {
+        val color = PixelTileSurface(200, 200)
+        val lineArt = PixelTileSurface(200, 200).also { surface ->
+            surface.beginWrite("three walls").use { transaction ->
+                for (y in 0 until 200) for (x in listOf(50, 100, 150)) for (dx in 0..2) transaction.setPixel(x + dx, y, Color.BLACK)
+                transaction.commit().close()
+            }
+        }
+        val covered = mutableListOf<List<Int>>()
         val view = canvas {
             tool = EditorTool.FILL
             fingerDrawingEnabled = true
-            pagePaperColor = android.graphics.Color.WHITE
-            onSparseFillCommitted = { _, _, _, _ -> commitCount++ }
+            pagePaperColor = Color.WHITE
+            pageModelWidth = 200f
+            pageModelHeight = 200f
+            activeLayerId = "color"
+            referenceTarget = ReferenceTarget.REFERENCE_LAYERS
+            referenceLayerIds = setOf("line-art")
+            layerOrder = listOf("color", "line-art")
+            setRasterLayerSurfaces(mapOf("color" to color, "line-art" to lineArt))
+            onSparseFillCommitted = { mask, _, _, _ -> covered += listOf(25, 75, 125, 175).map { mask.alphaAt(it, 100) } }
         }
-        send(view, 0L, MotionEvent.ACTION_DOWN, 100f, 100f)
-        send(view, 50L, MotionEvent.ACTION_MOVE, 160f, 100f)
-        send(view, 100L, MotionEvent.ACTION_UP, 160f, 100f)
-        assertEquals("Dragging then lifting commits exactly one fill", 1, commitCount)
+        send(view, 0L, MotionEvent.ACTION_DOWN, 20f, 100f)
+        send(view, 30L, MotionEvent.ACTION_MOVE, 110f, 100f)
+        send(view, 60L, MotionEvent.ACTION_MOVE, 160f, 100f)
+        send(view, 90L, MotionEvent.ACTION_UP, 160f, 100f)
+        assertEquals("one fill for the whole drag", 1, covered.size)
+        assertTrue("every area the pen crossed is filled: ${covered.single()}", covered.single().all { it > 0 })
+        send(view, 120L, MotionEvent.ACTION_DOWN, 20f, 100f)
+        send(view, 150L, MotionEvent.ACTION_UP, 20f, 100f)
+        assertEquals("a tap fills only its own area", listOf(255, 0, 0, 0), covered.last())
     }
 
     @Test fun fingerCannotFillWhenFingerDrawingIsDisabled() {

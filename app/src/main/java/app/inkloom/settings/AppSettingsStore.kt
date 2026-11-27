@@ -33,6 +33,10 @@ data class AppSettings(
     val fillTargetColor: Int = android.graphics.Color.WHITE,
     val fillExpansionShape: FillExpansionShape = FillExpansionShape.ROUND,
     val fillAntiAlias: Boolean = true,
+    /** CSP's "Apply to connected pixels only". */
+    val fillConnectedOnly: Boolean = true,
+    /** CSP's "Fill narrow areas", with Close gap. */
+    val fillNarrowAreas: Boolean = false,
     val fillSubTool: FillSubTool = FillSubTool.BUCKET,
     val fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     val gradientKind: GradientKind = GradientKind.LINEAR,
@@ -330,6 +334,8 @@ class AppSettingsStore(context: Context) {
             fillTargetColor = preferences.getInt("fillTargetColor", android.graphics.Color.WHITE),
             fillExpansionShape = enumValue(preferences.getString("fillExpansionShape", null), FillExpansionShape.ROUND),
             fillAntiAlias = preferences.getBoolean("fillAntiAlias", true),
+            fillConnectedOnly = preferences.getBoolean("fillConnectedOnly", true),
+            fillNarrowAreas = preferences.getBoolean("fillNarrowAreas", false),
             fillSubTool = enumValue(preferences.getString("fillSubTool", null), FillSubTool.BUCKET),
             fillBlendMode = enumValue(preferences.getString("fillBlendMode", null), app.inkloom.brushpresetv5.BrushBlendMode.NORMAL),
             gradientKind = enumValue(preferences.getString("gradientKind", null), GradientKind.LINEAR),
@@ -543,6 +549,8 @@ class AppSettingsStore(context: Context) {
             .putInt("fillTargetColor", persisted.fillTargetColor)
             .putString("fillExpansionShape", persisted.fillExpansionShape.name)
             .putBoolean("fillAntiAlias", persisted.fillAntiAlias)
+            .putBoolean("fillConnectedOnly", persisted.fillConnectedOnly)
+            .putBoolean("fillNarrowAreas", persisted.fillNarrowAreas)
             .putString("fillSubTool", persisted.fillSubTool.name)
             .putString("fillBlendMode", persisted.fillBlendMode.name)
             .putString("gradientKind", persisted.gradientKind.name)
