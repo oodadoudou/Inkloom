@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.brushpresetv5.BrushPresetV5Codec
 import app.inkloom.importer.BrushGroupOperations
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
@@ -33,15 +34,24 @@ internal object BrushGroupDrop {
         val retained = if (copy) brushes else BrushGroupOperations.assignMany(brushes, ownIds, normalized)
         val firstSlot = (brushes.maxOfOrNull(ImportedBrush::sortOrder) ?: -1) + 1
         val copies = source.filter { copy || it.format == BrushFormat.SYSTEM }.mapIndexed { index, brush ->
+            val id = newId()
+            val name = if (copy) "${brush.name} $copySuffix" else brush.name
             brush.copy(
-                id = newId(),
-                name = if (copy) "${brush.name} $copySuffix" else brush.name,
+                id = id,
+                name = name,
                 format = BrushFormat.INKLOOM,
                 groupName = normalized,
                 lastUsedAt = 0L,
                 sortOrder = firstSlot + index,
+                v5PresetJson = reidentified(brush.v5PresetJson, id, name),
             )
         }
         return retained + copies
+    }
+
+    /** A copy's preset under its own id and name: the canvas refuses a brush whose preset names another. */
+    private fun reidentified(json: String?, id: String, name: String): String? {
+        val preset = BrushPresetV5Codec.decodeOrNull(json) ?: return json
+        return BrushPresetV5Codec.encode(preset.copy(identity = preset.identity.copy(id = id, name = name)))
     }
 }

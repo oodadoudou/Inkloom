@@ -42,6 +42,16 @@ class BrushGroupDropTest {
         assertTrue(result.drop(mine.size).all { it.groupName == "Sketch" })
     }
 
+    @Test fun aCopyCarriesItsOwnPresetIdentity() {
+        val gPen = requireNotNull(app.inkloom.model.SystemBrushCatalog.byId("system-g-pen"))
+        val result = BrushGroupDrop.into(mine, listOf(gPen), ids(gPen.id), "Inks", copy = true, copySuffix = "copy", newId = newId)
+        val copy = result.single { it.id == "new-0" }
+        val preset = requireNotNull(app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(copy.v5PresetJson))
+        assertEquals(copy.id, preset.identity.id)
+        assertEquals(copy.name, preset.identity.name)
+        assertEquals(app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(gPen).identity.renderBrushId, preset.identity.renderBrushId)
+    }
+
     @Test fun onlyBrushesFromOtherGroupsJoin() {
         assertEquals(ids("c"), BrushGroupDrop.joining(ids("a", "c"), "inks", factory + mine))
         assertEquals(emptySet<String>(), BrushGroupDrop.joining(ids("g-pen"), "Pen", factory + mine))
