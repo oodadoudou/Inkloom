@@ -853,36 +853,43 @@ class InkloomLaunchTest {
     @Test fun factoryBrushGroupsExposeProfessionalPenPencilAndPs19Presets() {
         createNotebookAndOpenEditor()
         composeRule.onNodeWithContentDescription("Brushes").performClick()
-
-        composeRule.onNodeWithText("Pen").performClick()
-        // The context bar also names the active brush, so look in the library's list.
-        composeRule.onNode(hasText("G Pen") and hasAnyAncestor(hasScrollAction())).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Pencil").performClick()
-        composeRule.onNodeWithText("6B Pencil").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Brush").performClick()
-        composeRule.onNodeWithText("Classic PS No. 19").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Pen").performClick()
-        composeRule.onNodeWithText("Clean Liner").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Ink G Pen").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Pencil").performClick()
-        composeRule.onNodeWithText("Cream Pencil").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Lineart Pencil").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Crayon").performClick()
-        composeRule.onNodeWithText("Wax Crayon").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Soft Pastel").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Watercolor").performClick()
-        listOf("Wet Wash", "Watercolor Edge", "Triangle Watercolor", "Square Watercolor").forEach {
-            composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        // Categories and their brushes are lazy lists: scroll each into view in the library itself.
+        fun category(name: String) {
+            revealBrushCategory(composeRule, "Brush category $name"); composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription("Brush category $name").performClick()
+            composeRule.waitForIdle()
         }
-        composeRule.onNodeWithText("Brush").performClick()
-        composeRule.onNodeWithText("Gouache").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Flat Gouache").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Blend").performClick()
-        composeRule.onNodeWithText("Textured Blender").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Decoration").performScrollTo().performClick()
-        // The Decoration list is built lazily; the brushes below the fold are covered by SystemBrushCatalogTest.
-        composeRule.onNodeWithText("Lace").assertIsDisplayed()
-        composeRule.onNodeWithText("Scallop Border").assertIsDisplayed()
+        fun shows(name: String) {
+            composeRule.onNodeWithContentDescription("Brush presets")
+                .performScrollToNode(hasContentDescription("Brush preset $name"))
+            composeRule.onNodeWithContentDescription("Brush preset $name").assertIsDisplayed()
+        }
+
+        category("Pen")
+        shows("G Pen")
+        category("Pencil")
+        shows("6B Pencil")
+        category("Brush")
+        shows("Classic PS No. 19")
+        category("Pen")
+        shows("Clean Liner")
+        shows("Ink G Pen")
+        category("Pencil")
+        shows("Cream Pencil")
+        shows("Lineart Pencil")
+        category("Crayon")
+        shows("Wax Crayon")
+        shows("Soft Pastel")
+        category("Watercolor")
+        listOf("Wet Wash", "Watercolor Edge", "Triangle Watercolor", "Square Watercolor").forEach(::shows)
+        category("Brush")
+        shows("Gouache")
+        shows("Flat Gouache")
+        category("Blend")
+        shows("Textured Blender")
+        category("Decoration")
+        shows("Lace")
+        shows("Scallop Border")
     }
 
     @Test fun brushPanelCanFloatMoveResizeAndReopenInPlace() {
