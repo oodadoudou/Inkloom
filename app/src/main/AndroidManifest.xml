@@ -40,6 +40,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/zip" />
+                <!-- Clip Studio Paint canvases (registered type; many apps send octet-stream instead). -->
+                <data android:mimeType="image/vnd.clip" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

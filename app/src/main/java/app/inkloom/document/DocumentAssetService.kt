@@ -165,7 +165,7 @@ class DocumentAssetService(private val context: Context) {
         val source = when {
             mime == "application/pdf" || name.endsWith(".pdf", ignoreCase = true) ->
                 importPdf(uri, name, indexText = true, onProgress = onProgress, checkCancelled = checkCancelled)
-            name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip") -> importArtwork(uri, name).also { onProgress(1, 1) }
+            mime == "image/vnd.clip" || name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "clip") -> importArtwork(uri, name).also { onProgress(1, 1) }
             mime.startsWith("image/") || name.substringAfterLast('.', "").lowercase() in setOf("png", "jpg", "jpeg", "webp", "heic", "heif", "bmp", "gif") -> {
                 checkCancelled()
                 importImage(uri, name).also { onProgress(1, 1) }

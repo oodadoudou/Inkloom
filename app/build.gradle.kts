@@ -89,6 +89,9 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    // Binary fixtures (e.g. the Clip Studio sample) are shared by JVM and instrumented tests.
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/resources")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

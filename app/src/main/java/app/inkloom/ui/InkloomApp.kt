@@ -583,9 +583,9 @@ fun InkloomApp(initialIntent: Intent?) {
                     }
                     return@runCatching
                 }
-                name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "aseprite", "ase") -> {
+                name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "aseprite", "ase", "clip") || isClipFile(context, uri) -> {
                     viewModel.importArtworkAsync(uri, name) { result ->
-                        result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
+                        result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = importFailureMessage(it, settings.language) }
                     }
                     return@runCatching
                 }
@@ -803,7 +803,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 uri to name
             }
             viewModel.appendFilesAsync(targetId, files) { result ->
-                result.onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
+                result.onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = importFailureMessage(it, settings.language) }
             }
         }.onFailure { importError = it.message }
     }
@@ -864,6 +864,11 @@ fun InkloomApp(initialIntent: Intent?) {
                             result.onSuccess { destination = AppDestination.EDITOR }
                                 .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
                         }
+                        // Clip Studio files arrive as image/vnd.clip or application/octet-stream; the magic decides.
+                        type == "image/vnd.clip" || name.endsWith(".clip", true) || isClipFile(context, uri) ->
+                            viewModel.importArtworkAsync(uri, name) { result ->
+                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = importFailureMessage(it, settings.language) }
+                            }
                         // A pixel canvas from 豆豆速写 or 像素, or layered artwork: opened as a file, not as brushes.
                         // Checked before plain images, since Photoshop files are shared as image/vnd.adobe.photoshop.
                         isPixelProjectZip(context, uri) || type in LAYERED_ARTWORK_TYPES || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "psb", "aseprite", "ase") ->
@@ -4785,6 +4790,20 @@ private fun EditorScreen(
     }
     editorDialogs()
 }
+
+/** True when [uri] starts with the CSFCHUNK magic of a Clip Studio Paint file. */
+private fun isClipFile(context: android.content.Context, uri: Uri): Boolean = runCatching {
+    requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+        val head = ByteArray(8); var read = 0
+        while (read < head.size) { val n = input.read(head, read, head.size - read); if (n < 0) break; read += n }
+        app.inkloom.document.clip.ClipContainer.isClipHeader(head.copyOf(read))
+    }
+}.getOrDefault(false)
+
+/** An import failure in the reader's language when the importer gave both wordings. */
+private fun importFailureMessage(error: Throwable, language: app.inkloom.settings.UiLanguage): String? =
+    generateSequence(error) { it.cause }.take(4).filterIsInstance<app.inkloom.document.clip.ClipImportException>().firstOrNull()
+        ?.let { language.text(it.english, it.chinese) } ?: error.message
 
 /** True when [uri] is a zip holding a pixel canvas's project.json (豆豆速写's and 像素's hand-over format). */
 private fun isPixelProjectZip(context: android.content.Context, uri: Uri): Boolean = runCatching {

@@ -105,13 +105,16 @@ internal class RasterFormatService(private val context: Context, private val ass
                 while(true) { val n = input.read(buffer); if(n < 0) break; count += n; require(count <= 1_073_741_824L) { "Artwork exceeds 1 GB import limit" }; output.write(buffer,0,n) }
             } } ?: error("Unreadable artwork")
             fun save(surface: PixelTileSurface) = assets.saveRasterTileSurface(surface).also(reservations::add)
-            val pages = when(extension) {
+            // Clip Studio files are recognised by their CSFCHUNK magic, whatever the name says.
+            val format = if (app.inkloom.document.clip.ClipContainer.isClip(temporary)) "clip" else extension
+            val pages = when(format) {
                 "tif", "tiff" -> TiffRasterCodec.read(temporary).map { image ->
                     val ref = save(surface(image.width, image.height, image.pixels))
                     InkPage(width=image.width.toFloat(), height=image.height.toFloat(), dpi=image.dpi,
                         layers=listOf(InkLayer(name="Image", rasterTileSurface=ref)))
                 }
                 "psd", "psb" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
+                "clip" -> listOf(importClip(temporary, ::save, masks))
                 "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)
                     else importStack(temporary, ::save, masks))
                 "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
@@ -344,6 +347,15 @@ internal class RasterFormatService(private val context: Context, private val ass
                 }
             } ?: error("Could not open artwork destination")
         } finally { composite.delete(); paperFile?.delete() }
+    }
+
+    /** A Clip Studio Paint canvas; what could not be carried over is logged, not shown. */
+    private fun importClip(file: File, save: (PixelTileSurface) -> RasterTileSurfaceRef, reservations: MutableList<String>): InkPage {
+        val result = app.inkloom.document.clip.ClipImporter.import(file, context.cacheDir, save,
+            { mask -> assets.saveMaskTileSurface(mask).also { reservations += it.assetPath } },
+            app.inkloom.document.clip.AndroidClipTables::open)
+        result.notes.forEach { android.util.Log.w("Inkloom", "Clip Studio import: $it") }
+        return result.page
     }
 
     /** A PSD's group tree, bottom to top, as page layers: each folder after its children, as Inkloom stores them. */
