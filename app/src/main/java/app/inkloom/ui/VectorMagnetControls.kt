@@ -16,10 +16,3 @@ internal fun VectorMagnetProperties(settings: AppSettings, onSettings: (AppSetti
         onSettings(settings.copy(vectorMagnetWholeLine = it))
     }
 }
-
-/** The vector magnet's toggle in the pen's context bar on a vector layer. */
-@Composable
-internal fun VectorMagnetToggle(settings: AppSettings, onSettings: (AppSettings) -> Unit) {
-    ProcreateTopButton(InkloomIcons.Magnet, tr("Vector magnet", "矢量吸附"), selected = settings.vectorMagnet,
-        onClick = { onSettings(settings.copy(vectorMagnet = !settings.vectorMagnet)) })
-}

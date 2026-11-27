@@ -4188,10 +4188,7 @@ private fun EditorScreen(
                         toolIcon = if (tool in ContextBarBrushTools) InkloomIcons.forTool(tool) else currentSubtoolIcon(tool, settings, subtoolActions()),
                         toolName = if (tool in ContextBarBrushTools) activeBrush?.name ?: toolLabel(tool, settings.language)
                             else currentSubtoolLabel(tool, settings, subtoolActions()),
-                        onToolName = {
-                            if (tool == EditorTool.PEN || tool == EditorTool.ERASER) openBrushPopup(tool, contextToolBounds[0], BrushPopupSide.ABOVE_OR_BELOW)
-                            else openToolPopup(contextToolBounds[0], BrushPopupSide.ABOVE_OR_BELOW)
-                        },
+                        onToolName = { openToolPopup(contextToolBounds[0], BrushPopupSide.ABOVE_OR_BELOW) },
                         onToolNameBounds = { contextToolBounds[0] = it.roundToIntRect() },
                         size = brushSize, onSize = ::changeCurrentBrushSize,
                         opacity = brushOpacity, onOpacity = ::changeCurrentBrushOpacity,
@@ -4210,8 +4207,6 @@ private fun EditorScreen(
                             onSettingsChange(if (pixelBar) settings.copy(contextBarPixelSizePresets = presets) else settings.copy(contextBarSizePresets = presets))
                         },
                         extra = {
-                            if (tool == EditorTool.PEN && selectedPage.layers.any { it.id == activeLayerId && it.vector != null })
-                                VectorMagnetToggle(settings, onSettingsChange)
                             val barRows = toolSettings(tool, toolSettingsInput()).filterNot { tool in ContextBarSizedTools &&
                                 (it.id == app.inkloom.settings.ToolPropertyPins.SIZE || it.id == app.inkloom.settings.ToolPropertyPins.OPACITY) }
                             contextBarSettings(barRows, settings.toolPropertyPins.pinned(tool, barRows.map(ToolSetting::id)), contextBarSettingRoom(areaWidth)).forEach { row ->
