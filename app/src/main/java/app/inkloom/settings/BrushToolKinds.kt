@@ -23,7 +23,8 @@ enum class BrushToolKind(val engineTool: EditorTool, val categories: List<String
     /** CSP's Brush tool holds the Watercolor and Thick paint groups. */
     BRUSH(EditorTool.PEN, listOf("Brush", "Watercolor")),
     AIRBRUSH(EditorTool.PEN, listOf("Airbrush")),
-    DECORATION(EditorTool.PEN, listOf("Decoration")),
+    /** CSP's Decoration tool groups, each filled from the factory decoration brushes. */
+    DECORATION(EditorTool.PEN, listOf("Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape")),
     ERASER(EditorTool.ERASER, listOf("Erasers")),
     BLEND(EditorTool.SMUDGE, listOf("Blend")),
 }

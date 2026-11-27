@@ -254,7 +254,7 @@ class CompiledBrushProgramV5 private constructor(
                 motion = compileMotion(preset.dynamics),
                 stamp = preset.stamp,
                 wetMix = preset.wetMix,
-                dual = preset.dual,
+                dual = preset.dual?.takeIf { it.enabled },
             )
         }
 

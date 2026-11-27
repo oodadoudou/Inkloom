@@ -25,7 +25,7 @@ class BrushToolKindsTest {
         assertEquals("CSP keeps crayon and pastel in the Pencil tool", BrushToolKind.PENCIL, BrushToolKinds.ofCategory("Crayon"))
         assertEquals("CSP keeps watercolour in the Brush tool", BrushToolKind.BRUSH, BrushToolKinds.ofCategory("Watercolor"))
         assertEquals(BrushToolKind.AIRBRUSH, BrushToolKinds.ofCategory("Airbrush"))
-        assertEquals(BrushToolKind.DECORATION, BrushToolKinds.ofCategory("Decoration"))
+        assertEquals(BrushToolKind.DECORATION, BrushToolKinds.ofCategory("Clothing"))
         assertEquals(BrushToolKind.ERASER, BrushToolKinds.ofCategory("Erasers"))
         assertEquals(BrushToolKind.BLEND, BrushToolKinds.ofCategory("Blend"))
         assertNull("Liquify keeps its own tool", BrushToolKinds.ofCategory("Liquify"))
@@ -33,6 +33,15 @@ class BrushToolKindsTest {
         assertTrue(categories.all { it == "Liquify" || BrushToolKinds.ofCategory(it) != null })
         assertEquals(BrushToolKind.PEN, BrushToolKinds.of(SystemBrushCatalog.byId("system-g-pen")!!, emptyMap()))
         assertEquals(BrushToolKind.PENCIL, BrushToolKinds.of(SystemBrushCatalog.byId("system-wax-crayon")!!, emptyMap()))
+    }
+
+    @Test fun decorationHasClipStudioPaintsGroupsAndNoneIsEmpty() {
+        val decoration = factory.filter { BrushToolKinds.of(it, emptyMap()) == BrushToolKind.DECORATION }
+        assertEquals(13, decoration.size)
+        BrushToolKind.DECORATION.categories.forEach { group ->
+            assertTrue("$group has brushes", decoration.any { it.groupName == group })
+        }
+        assertEquals(listOf("Lace", "Chain", "Stitch", "Pearl String", "Denim"), decoration.filter { it.groupName == "Clothing" }.map { it.name })
     }
 
     @Test fun userGroupsFollowTheirNameUntilMovedAndNestedGroupsTheirParent() {

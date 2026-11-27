@@ -417,7 +417,7 @@ fun InkloomApp(initialIntent: Intent?) {
         val refreshed = withContext(Dispatchers.IO) {
             repository.refreshMetadataLibrary(importedBrushes)
                 .filter { brush -> brush.compatibility != Compatibility.FAILED && brush.v5PresetJson != null }
-        }.distinctBy(ImportedBrush::id)
+        }.distinctBy(ImportedBrush::id).let { app.inkloom.brushpresetv5.BrushInPlaceEdit.followFactoryGroups(it, systemBrushCatalog()) }
         if (refreshed != importedBrushes) { importedBrushes = refreshed; brushStore.save(refreshed) }
         val reconciledGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, refreshed)
         if (reconciledGroups != brushGroups) { brushGroups = reconciledGroups; brushGroupStore.save(reconciledGroups) }
@@ -1294,7 +1294,7 @@ private fun EditorScreen(
     }
     val brushMasterSettingsStore = remember { BrushMasterSettingsStore(context) }
     val brushUsageStore = remember { BrushUsageStore(context) }
-    val brushInPlaceEditor = remember { BrushInPlaceEditor(app.inkloom.importer.BrushInitialStateStore(context), app.inkloom.importer.BrushVersionHistoryStore(context)) }
+    val brushInPlaceEditor = remember { BrushInPlaceEditor.of(context) }
     var toolRailOrganizerOpen by remember { mutableStateOf(false) }
     var brushUsage by remember { mutableStateOf(brushUsageStore.load()) }
     fun changeBrushUsage(next: BrushUsageState) {
@@ -1815,12 +1815,26 @@ private fun EditorScreen(
         if (canvasView?.selectionTransformUiState != null) canvasView?.finishSelectionTransform(apply = false)
         else finishSelectionTool(deselect = true)
     }
+    /** Switching away from a locked brush returns it to its lock-time settings, size and opacity, as CSP's sub tool lock. */
+    fun leaveLockedBrush(nextId: String?) {
+        val current = activeBrush?.takeIf { it.id != nextId } ?: return
+        val (result, lock) = brushInPlaceEditor.leave(brushes, current) ?: return
+        val back = result?.active ?: current
+        result?.let {
+            onReplaceBrushes(it.brushes)
+            if (back.id != current.id) changeBrushUsage(brushUsage.replacingId(current.id, back.id))
+            activeBrush = back
+            selectedBrushId = back.id
+        }
+        brushMasterSettingsStore.save(tool, brushMasterKey(back, tool), lock.size, lock.opacity)
+    }
     fun activateWorkspaceBrush(brush: ImportedBrush, persistSelection: Boolean) {
         if (!brush.toolBinding.isSupported) {
             android.widget.Toast.makeText(context, brush.toolBinding.unsupportedReason ?: "Unsupported brush tool", android.widget.Toast.LENGTH_LONG).show()
             return
         }
         exitCanvasNavigation()
+        leaveLockedBrush(brush.id)
         val usedBrush = brush.copy(lastUsedAt = System.currentTimeMillis())
         // Selection history lives in BrushUsageStore below. Rewriting the entire imported brush
         // JSON (including hundreds of large preset descriptors) on every tap blocked the UI
@@ -3857,6 +3871,7 @@ private fun EditorScreen(
                         return
                     }
                     exitCanvasNavigation()
+                    if (chosen != tool) leaveLockedBrush(null)
                     if (chosen == EditorTool.SELECT) rememberSelectionReturnTarget()
                     if (chosen == EditorTool.EYEDROPPER && tool != EditorTool.EYEDROPPER) {
                         rememberDrawingSelection()

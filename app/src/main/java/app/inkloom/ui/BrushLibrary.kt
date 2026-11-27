@@ -144,7 +144,7 @@ private fun ProcreateBrushLibrary(
     val groupKinds = kinds?.assignments.orEmpty()
     // A factory brush edited in place is hidden while its record stands in its slot.
     val systemBrushes = remember(brushes) { BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) }
-    val systemCategories = listOf("Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Decoration", "Blend", "Liquify")
+    val systemCategories = listOf("Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape", "Blend", "Liquify")
     val usableImportedBrushes = remember(brushes) { BrushGroupOperations.orderForDisplay(BrushLibraryInventory.importedUsable(brushes)) }
     val importedCategories = remember(usableImportedBrushes, registeredGroups) { BrushGroupOperations.treePaths(usableImportedBrushes, registeredGroups) }
     val manageableCategories = remember(importedCategories) { importedCategories.filterNot { category -> systemCategories.any { it.equals(category, true) } } }
@@ -251,6 +251,12 @@ private fun ProcreateBrushLibrary(
         "Watercolor" -> tr("Watercolor", "水彩")
         "Brush" -> tr("Brush", "画笔")
         "Decoration" -> tr("Decoration", "装饰")
+        "Effect" -> tr("Effect", "效果")
+        "Hatching" -> tr("Hatching", "排线")
+        "Pattern" -> tr("Pattern", "花纹")
+        "Clothing" -> tr("Clothing", "服饰")
+        "Plant" -> tr("Plant", "植物")
+        "Landscape" -> tr("Landscape", "风景")
         "Blend" -> tr("Blend", "混色")
         "Liquify" -> tr("Liquify", "液化")
         "Airbrush" -> tr("Airbrush", "喷枪")
@@ -613,7 +619,8 @@ private fun ProcreateBrushLibrary(
                     BrushGroupTabs(entries(tabCategories), selectedCategory, categoryListState, hover, groupDropBounds,
                         onViewport = { categoryViewport[0] = it }, onSelect = { selectedCategory = it },
                         groupMenu = { GroupMenu(it) }, onGroupMenu = { menuGroup = it },
-                        icon = { path -> if (!columnLook || path == recentCategory || path == allLabel || path == ungroupedLabel) null else brushGroupIcon(path, groupKinds) })
+                        icon = { path -> if (!columnLook || path == recentCategory || path == allLabel || path == ungroupedLabel) null else brushGroupIcon(path, groupKinds) },
+                        onDropOnTool = kinds?.let { library -> { path, moved -> library.onAssignments(BrushToolKinds.assign(groupKinds, path, moved)) } })
                     HorizontalDivider(color = OutlineSoft)
                     PresetList(Modifier.weight(1f).fillMaxWidth())
                     if (columnLook && !managingBrushes) BrushColumnCommands(

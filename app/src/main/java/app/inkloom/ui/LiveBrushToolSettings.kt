@@ -27,6 +27,7 @@ internal fun LiveBrushToolSettings(
     val context = LocalContext.current
     val pins = pinnedBrushOptions(brush)
     val pinStore = rememberBrushPropertyPinStore()
+    val locked = remember(brush.id, editor.lockRevision) { editor.isLocked(brush) }
     val resettable = remember(brush.id, brush.v5PresetJson, brushes, editor.initialRevision) { editor.canReset(brushes, brush) }
     BrushToolSettings(
         brush = brush, size = size, opacity = opacity, onSize = onSize, onOpacity = onOpacity,
@@ -39,6 +40,12 @@ internal fun LiveBrushToolSettings(
         onPinned = { id, on -> pinStore.toggle(brush, id, on) },
         onSaveAsInitial = if (brush.format != BrushFormat.SYSTEM) ({ editor.saveAsInitial(brush) }) else null,
         onDynamics = onDynamics, dynamicsAnchor = dynamicsAnchor,
+        onDualBrush = { on ->
+            runCatching { editor.dualBrush(brushes, brush, on) }.onSuccess { result -> result?.let { onResult(brush, it) } }
+                .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
+        },
+        locked = locked,
+        onLocked = { on -> editor.setLocked(brush, on, size, opacity) },
         onAntiAlias = { mode ->
             runCatching { editor.antiAlias(brushes, brush, mode) }.onSuccess { onResult(brush, it) }
                 .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }

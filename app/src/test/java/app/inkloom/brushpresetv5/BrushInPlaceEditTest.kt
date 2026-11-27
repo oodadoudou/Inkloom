@@ -134,4 +134,13 @@ class BrushInPlaceEditTest {
         assertEquals(record, moved.lastPaintBrushId)
         assertEquals(usage, moved.replacingId(record, gPen.id))
     }
+
+    @Test fun aLaceEditedBeforeDecorationWasSplitListsUnderClothing() {
+        val lace = factory.first { it.id == "system-decoration-lace" }
+        val record = BrushInPlaceEdit.withAntiAlias(emptyList(), lace, app.inkloom.document.CspAntiAlias.WEAK).active
+        val old = record.copy(groupName = "Decoration")
+        val moved = BrushInPlaceEdit.followFactoryGroups(listOf(old), factory).single()
+        assertEquals("Clothing", moved.groupName)
+        assertEquals(old.v5PresetJson, moved.v5PresetJson)
+    }
 }

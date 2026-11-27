@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,11 +65,16 @@ internal fun BrushToolSettings(
     dynamicsAnchor: (String) -> Modifier = { Modifier },
     /** Anti-aliasing's four buttons under Opacity, as CSP's Tool property; none without it. */
     onAntiAlias: ((Int) -> Unit)? = null,
+    /** CSP's Dual brush switch, shown for a brush that has one. */
+    onDualBrush: ((Boolean) -> Unit)? = null,
+    /** CSP's sub tool lock in the header; none without [onLocked]. */
+    locked: Boolean = false,
+    onLocked: ((Boolean) -> Unit)? = null,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     val language = LocalUiLanguage.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
-        BrushSettingsHeader(brush, onReset, onOpenDetail)
+        BrushSettingsHeader(brush, onReset, onOpenDetail, locked, onLocked)
         key(brush.id, brush.v5PresetJson) {
             val initial = remember { runCatching { QuickBrushEditSession.start(brush, allSettings(brush, pins)) } }
             var session by remember { mutableStateOf(initial.getOrNull()) }
@@ -84,6 +90,8 @@ internal fun BrushToolSettings(
                 sizeDynamics = preset?.dynamics?.pressure?.widthEnabled, opacityDynamics = preset?.dynamics?.pressure?.depositionEnabled,
                 onDynamics = onDynamics, anchor = dynamicsAnchor)
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
+            val dual = preset?.dual
+            if (dual != null && onDualBrush != null) PropertySwitch(tr("Dual brush", "双重画笔"), dual.enabled, onDualBrush)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
                 val byId = draft.options.associateBy(BrushOptionDescriptor::id)
@@ -118,11 +126,18 @@ private fun allSettings(brush: ImportedBrush, pins: List<String>): List<String> 
 }
 
 @Composable
-private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, onOpenDetail: () -> Unit) {
+private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, onOpenDetail: () -> Unit,
+                                locked: Boolean, onLocked: ((Boolean) -> Unit)?) {
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         BrushStrokePreview(brush, LocalUiLanguage.current, Modifier.size(56.dp, 28.dp))
         Text(brush.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink, fontSize = 13.sp,
             fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        onLocked?.let { toggle ->
+            IconButton(onClick = { toggle(!locked) }, modifier = Modifier.size(32.dp).semantics { selected = locked }) {
+                Icon(if (locked) InkloomIcons.Lock else InkloomIcons.LockOpen, tr("Lock brush", "锁定笔刷"), Modifier.size(18.dp),
+                    tint = if (locked) Ink else MutedInk)
+            }
+        }
         IconButton(onClick = { onReset?.invoke() }, enabled = onReset != null, modifier = Modifier.size(32.dp)) {
             Icon(InkloomIcons.Reset, tr("Reset brush", "重置笔刷"), Modifier.size(18.dp), tint = if (onReset != null) Ink else OutlineSoft)
         }

@@ -889,8 +889,9 @@ class InkloomLaunchTest {
         shows("Flat Gouache")
         category("Blend")
         shows("Textured Blender")
-        category("Decoration")
+        category("Clothing")
         shows("Lace")
+        category("Pattern")
         shows("Scallop Border")
     }
 

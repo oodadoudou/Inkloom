@@ -10,7 +10,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +43,8 @@ internal val BrushGroupTabsBelow = 300.dp
 /**
  * Groups as a strip of tabs over the brush list, Recent first, as Clip Studio Paint's Tool Group
  * palette shows them. A brush dragged onto a tab joins that group; a long press on a user group's
- * tab offers its actions.
+ * tab offers its actions, and dragging it on from there onto a drawing tool's rail button hands the
+ * group to that tool ([onDropOnTool]).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -51,6 +61,7 @@ internal fun BrushGroupTabs(
     modifier: Modifier = Modifier,
     /** A tab's icon before its name, as CSP's group tabs; none when null. */
     icon: (String) -> androidx.compose.ui.graphics.vector.ImageVector? = { null },
+    onDropOnTool: ((String, app.inkloom.settings.BrushToolKind) -> Unit)? = null,
 ) {
     val description = tr("Brush group tabs", "笔刷分组标签")
     val actionsLabel = tr("Group actions", "分组操作")
@@ -64,17 +75,23 @@ internal fun BrushGroupTabs(
     ) {
         items(entries, key = { it.path }) { entry ->
             val isSelected = entry.path == selected
-            val dropping = hover.dragging && entry.dropTarget && hover.category == entry.path
+            val dropping = hover.dragging && entry.dropTarget && hover.category == entry.path ||
+                BrushGroupToolDrag.group == entry.path
             val shape = RoundedCornerShape(8.dp)
+            val toTool = onDropOnTool.takeIf { entry.custom }
             Box {
                 Box(
                     Modifier.height(28.dp).clip(shape)
                         .brushCategoryDropBounds(entry, dropBounds)
+                        .then(if (toTool != null) Modifier.liftToTool(entry.path, { onGroupMenu(entry.path) }, toTool) else Modifier)
                         .background(brushCategoryFill(entry, isSelected, hover))
                         .border(1.dp, if (dropping) Accent else if (isSelected) Ink.copy(alpha = .2f) else OutlineSoft, shape)
                         .combinedClickable(onLongClickLabel = if (entry.custom) actionsLabel else null,
-                            onLongClick = if (entry.custom) ({ onGroupMenu(entry.path) }) else null) { onSelect(entry.path) }
-                        .semantics { contentDescription = entry.description; this.selected = isSelected }
+                            onLongClick = if (entry.custom && toTool == null) ({ onGroupMenu(entry.path) }) else null) { onSelect(entry.path) }
+                        .semantics {
+                            contentDescription = entry.description; this.selected = isSelected
+                            if (toTool != null) onLongClick(actionsLabel) { onGroupMenu(entry.path); true }
+                        }
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -89,3 +106,34 @@ internal fun BrushGroupTabs(
         }
     }
 }
+
+/**
+ * A long press lifts the group: released in place it opens the group's actions ([onMenu]); carried
+ * onto a drawing tool's rail button it is dropped there ([onDrop]). Screen points, as the tabs may sit
+ * in the pop-up's own window.
+ */
+private fun Modifier.liftToTool(path: String, onMenu: () -> Unit, onDrop: (String, app.inkloom.settings.BrushToolKind) -> Unit): Modifier =
+    composed {
+        val origin = remember { arrayOf(Offset.Zero) }
+        val latestMenu by rememberUpdatedState(onMenu)
+        val latestDrop by rememberUpdatedState(onDrop)
+        onGloballyPositioned { origin[0] = it.positionOnScreen() }.pointerInput(path) {
+            var moved = false
+            detectDragGesturesAfterLongPress(
+                onDragStart = { moved = false },
+                onDrag = { change, _ ->
+                    change.consume()
+                    moved = true
+                    BrushGroupToolDrag.move(path, origin[0] + change.position)
+                },
+                onDragEnd = {
+                    val dropped = BrushGroupToolDrag.drop()
+                    when {
+                        dropped != null -> latestDrop(dropped.first, dropped.second)
+                        !moved -> latestMenu()
+                    }
+                },
+                onDragCancel = BrushGroupToolDrag::cancel,
+            )
+        }
+    }

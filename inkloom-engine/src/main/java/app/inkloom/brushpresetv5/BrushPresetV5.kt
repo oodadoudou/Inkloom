@@ -379,6 +379,8 @@ data class DualBrushSettings(
     val compositeMode: DualCompositeMode = DualCompositeMode.NORMAL,
     val textureGrain: TextureGrainSettings? = null,
     val spray: SpraySettings? = null,
+    /** CSP's Dual brush switch: off draws with the main tip alone and keeps these settings for when it is on again. */
+    val enabled: Boolean = true,
 )
 
 @Serializable

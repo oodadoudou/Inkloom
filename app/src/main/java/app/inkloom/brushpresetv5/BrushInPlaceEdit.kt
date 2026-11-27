@@ -43,6 +43,15 @@ object BrushInPlaceEdit {
         return factory.map { if (it.id in replaced && !it.hidden) it.copy(hidden = true) else it }
     }
 
+    /** [stored] with each in-place record in its factory's current group, after a factory group is renamed or split. */
+    fun followFactoryGroups(stored: List<ImportedBrush>, factory: List<ImportedBrush>): List<ImportedBrush> {
+        val groups = factory.associate { it.id to it.groupName }
+        return stored.map { brush ->
+            val group = brush.takeIf(::isInPlaceRecord)?.derivedFromFactoryId?.let(groups::get)
+            if (group != null && group != brush.groupName) brush.copy(groupName = group) else brush
+        }
+    }
+
     /** [brushes] with each in-place record moved into its factory's slot, so it lists where the factory did. */
     fun inFactorySlots(brushes: List<ImportedBrush>): List<ImportedBrush> {
         val records = brushes.filter(::isInPlaceRecord).associateBy { requireNotNull(it.derivedFromFactoryId) }
@@ -82,6 +91,15 @@ object BrushInPlaceEdit {
         return InPlaceResult(applied.brushes.map { if (it.id == edited.id) edited else it }, edited)
     }
 
+    /** Turns [target]'s dual brush on or off in place, keeping its settings; null when it has no dual brush. */
+    fun withDualBrush(brushes: List<ImportedBrush>, target: ImportedBrush, on: Boolean): InPlaceResult? {
+        val base = if (target.format == BrushFormat.SYSTEM) brushes.firstOrNull { it.id == recordId(target.id) } ?: target else target
+        val preset = BrushPresetV5Import.requirePreset(base)
+        val dual = preset.dual ?: return null
+        if (dual.enabled == on) return null
+        return apply(brushes, target, preset.copy(dual = dual.copy(enabled = on)))
+    }
+
     /** The record [preset] becomes for [base]; [factory] is set when [base] stands for (or is) a factory brush. */
     fun edited(base: ImportedBrush, factory: ImportedBrush?, preset: BrushPresetV5): ImportedBrush {
         val previous = BrushPresetV5Import.requirePreset(base)
@@ -95,7 +113,7 @@ object BrushInPlaceEdit {
         return BrushPresetV5Import.writePreset(base, owned, BrushFormat.INKLOOM).copy(
             id = id,
             name = name,
-            groupName = base.groupName,
+            groupName = factory?.groupName ?: base.groupName,
             sortOrder = base.sortOrder,
             hidden = false,
             derivedFromFactoryId = factory?.id ?: base.derivedFromFactoryId,
@@ -129,6 +147,23 @@ object BrushInPlaceEdit {
             ?: return InPlaceResult(brushes, record)
         val restored = edited(record, factory = null, reset.preset.copy(identity = reset.preset.identity.copy(name = record.name)))
         return InPlaceResult(brushes.map { if (it.id == record.id) restored else it }, restored)
+    }
+
+    /**
+     * The brush shown as [visibleId] back to its settings at lock time, as CSP's sub tool lock does on
+     * switching away: [snapshot] null stands for the factory brush itself, so its in-place record goes.
+     * The brush keeps its place, name and group. Null when its settings are already those, or it is gone.
+     */
+    fun restoreLocked(brushes: List<ImportedBrush>, visibleId: String, snapshot: ImportedBrush?, factory: List<ImportedBrush>): InPlaceResult? {
+        if (snapshot == null) {
+            val original = factory.firstOrNull { it.id == visibleId } ?: return null
+            if (brushes.none { it.id == recordId(visibleId) }) return null
+            return InPlaceResult(brushes.filterNot { it.id == recordId(visibleId) }, original.copy(hidden = false))
+        }
+        val current = brushes.firstOrNull { it.id == snapshot.id } ?: return null
+        if (sameSettings(current, snapshot) && current.antiAliasMode == snapshot.antiAliasMode) return null
+        val back = restored(current, snapshot).copy(name = current.name)
+        return InPlaceResult(brushes.map { if (it.id == back.id) back else it }, back)
     }
 
     /** The snapshot that [resetToInitial] will restore [target] to from now on. */
