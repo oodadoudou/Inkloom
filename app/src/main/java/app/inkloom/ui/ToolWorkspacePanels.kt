@@ -40,6 +40,7 @@ import app.inkloom.settings.AppSettings
 import app.inkloom.settings.ToolPropertyPins
 import app.inkloom.settings.SelectionShape
 import app.inkloom.settings.text
+import app.inkloom.settings.BrushToolKinds
 import app.inkloom.settings.ToolPaletteEntry
 import app.inkloom.settings.ToolPaletteLayout
 import app.inkloom.ui.theme.Ink
@@ -62,8 +63,11 @@ internal fun WorkspaceSubtoolsPanel(
 ) {
     val language = settings.language
     val brushTool = tool in setOf(EditorTool.PEN, EditorTool.ERASER, EditorTool.SMUDGE, EditorTool.LIQUIFY)
-    val variants = remember(brushes, tool) {
-        if (brushTool) brushes.filter { !it.hidden && BrushRoleClassifier.editorTool(it) == tool }
+    // A drawing tool's sub tools are its own kind's brushes: the Pencil palette lists no pens.
+    val kind = BrushToolKinds.current(tool, brushes.firstOrNull { it.id == selectedBrushId }, settings.brushGroupKinds)
+    val variants = remember(brushes, tool, kind, settings.brushGroupKinds) {
+        if (brushTool) brushes.filter { !it.hidden && BrushRoleClassifier.editorTool(it) == tool &&
+            (kind == null || BrushToolKinds.of(it, settings.brushGroupKinds) == kind) }
         else emptyList()
     }
     val listState = key(tool) { rememberLazyListState() }
@@ -193,24 +197,36 @@ internal fun toolLabel(tool: EditorTool, language: app.inkloom.settings.UiLangua
     EditorTool.FRAME -> language.text("Frame border", "分格")
 }
 
+/** A rail entry's name: the drawing tools by their kind (the Pen, Eraser and Blend buttons included). */
+private fun railEntryLabel(entry: ToolPaletteEntry, language: app.inkloom.settings.UiLanguage): String = when (entry) {
+    is ToolPaletteEntry.Kind -> brushKindLabel(entry.kind, language)
+    is ToolPaletteEntry.Tool -> when (entry.tool) {
+        EditorTool.PEN -> brushKindLabel(app.inkloom.settings.BrushToolKind.PEN, language)
+        EditorTool.ERASER -> brushKindLabel(app.inkloom.settings.BrushToolKind.ERASER, language)
+        EditorTool.SMUDGE -> brushKindLabel(app.inkloom.settings.BrushToolKind.BLEND, language)
+        else -> toolLabel(entry.tool, language)
+    }
+    ToolPaletteEntry.Separator -> ""
+}
+
 /** Reorders the tool rail by long-press drags; opened from the rail's own menu. */
 @Composable
 internal fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppSettings) -> Unit, onDismiss: () -> Unit) {
     val language=settings.language
     var entries by remember(settings.toolPaletteLayout) { mutableStateOf(ToolPaletteLayout.decode(settings.toolPaletteLayout)) }
     val latestEntries by rememberUpdatedState(entries)
-    fun label(tool: EditorTool) = toolLabel(tool, language)
     StudioDialog(
         onDismissRequest=onDismiss,
         title={Text(language.text("Customize tool rail", "自定义工具栏"))},
         text={Column(Modifier.dialogContentWidth(300.dp, 420.dp).heightIn(max=560.dp)) {
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(entries,key={ index,entry -> when(entry) { is ToolPaletteEntry.Tool -> entry.tool.name; ToolPaletteEntry.Separator -> "separator-$index" } }) { index,entry ->
+                itemsIndexed(entries,key={ index,entry -> when(entry) { is ToolPaletteEntry.Tool -> entry.tool.name; is ToolPaletteEntry.Kind -> "kind-${entry.kind.name}"; ToolPaletteEntry.Separator -> "separator-$index" } }) { index,entry ->
                     when(entry) {
-                        is ToolPaletteEntry.Tool -> {
+                        is ToolPaletteEntry.Tool, is ToolPaletteEntry.Kind -> {
+                            val name = railEntryLabel(entry, language)
                             val latestIndex by rememberUpdatedState(index)
                             Row(Modifier.fillMaxWidth().height(42.dp).background(app.inkloom.ui.theme.SageContainer,RoundedCornerShape(5.dp))
-                                .pointerInput(entry.tool) {
+                                .pointerInput(entry) {
                                     var current=latestIndex
                                     var travel=0f
                                     var pending=latestEntries
@@ -227,10 +243,10 @@ internal fun ToolPaletteOrganizerDialog(settings: AppSettings, onSettings: (AppS
                                             entries=pending;current=next;travel-=direction*30f
                                         }
                                     }
-                                }.semantics { contentDescription = language.text("Reorder tool ${label(entry.tool)}", "拖动排序工具 ${label(entry.tool)}") }
+                                }.semantics { contentDescription = language.text("Reorder tool $name", "拖动排序工具 $name") }
                                 .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Icon(InkloomIcons.Grip,null,Modifier.size(18.dp),tint=MutedInk)
-                                Spacer(Modifier.width(8.dp));Text(label(entry.tool),Modifier.weight(1f),color=Ink,fontSize=12.sp)
+                                Spacer(Modifier.width(8.dp));Text(name,Modifier.weight(1f),color=Ink,fontSize=12.sp)
                             }
                         }
                         ToolPaletteEntry.Separator -> Row(Modifier.fillMaxWidth().height(30.dp),verticalAlignment=Alignment.CenterVertically) {

@@ -667,6 +667,7 @@ internal fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): 
     ShortcutAction.PENCIL_GROUP -> language.text("Switch directly to pencil group", "直接切换到铅笔组")
     ShortcutAction.BRUSH_GROUP -> language.text("Switch brush group", "切换 Brushes 组")
     ShortcutAction.TOGGLE_ERASER -> language.text("Toggle eraser and previous tool", "橡皮与上一工具切换")
+    ShortcutAction.BLEND_TOOL -> language.text("Blend", "混色")
     ShortcutAction.HIGHLIGHTER_TOOL -> language.text("Marker / highlighter", "标记笔／荧光笔")
     ShortcutAction.SELECT_TOOL -> language.text("Selection tool", "选择工具")
     ShortcutAction.HAND_TOOL -> language.text("Hand / canvas navigation", "抓手／画布导航")

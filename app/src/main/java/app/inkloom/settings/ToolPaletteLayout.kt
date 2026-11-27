@@ -4,20 +4,37 @@ import app.inkloom.model.EditorTool
 
 sealed interface ToolPaletteEntry {
     data class Tool(val tool: EditorTool) : ToolPaletteEntry
+    /** A drawing tool of its own beside Pen: Pencil, Brush, Airbrush, Decoration ([BrushToolKinds.railKinds]). */
+    data class Kind(val kind: BrushToolKind) : ToolPaletteEntry
     data object Separator : ToolPaletteEntry
 }
 
-/** Durable CSP-style tool rail order. A separator creates a visual tool group. */
+/**
+ * Durable CSP-style tool rail order. A separator creates a visual tool group. The Pen, Eraser and
+ * Blend (SMUDGE) buttons are tool entries; Pencil, Brush, Airbrush and Decoration are kind entries.
+ */
 object ToolPaletteLayout {
-    val defaultEntries: List<ToolPaletteEntry> = listOf(
-        EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER,
+    /** Kind tokens are prefixed so they never read as an engine tool's name. */
+    private const val KIND_PREFIX = "KIND_"
+
+    /** Clip Studio Paint's palette: selection and eyedropper, the drawing tools, then fill to correct line. */
+    val defaultEntries: List<ToolPaletteEntry> = listOf<Any?>(
+        EditorTool.SELECT, EditorTool.EYEDROPPER,
         null,
-        EditorTool.SELECT, EditorTool.EYEDROPPER, EditorTool.FILL, EditorTool.GRADIENT,
-        EditorTool.SMUDGE, EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.RULER, EditorTool.FRAME,
+        EditorTool.PEN, BrushToolKind.PENCIL, BrushToolKind.BRUSH, BrushToolKind.AIRBRUSH, BrushToolKind.DECORATION,
+        EditorTool.ERASER, EditorTool.SMUDGE, EditorTool.LIQUIFY,
         null,
-        EditorTool.SHAPE, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK,
-        EditorTool.IMAGE, EditorTool.LASER,
-    ).map { it?.let(ToolPaletteEntry::Tool) ?: ToolPaletteEntry.Separator }
+        EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SHAPE, EditorTool.FRAME, EditorTool.RULER,
+        EditorTool.TEXT, EditorTool.CORRECT_LINE,
+        null,
+        EditorTool.HIGHLIGHTER, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE, EditorTool.LASER,
+    ).map { item ->
+        when (item) {
+            is EditorTool -> ToolPaletteEntry.Tool(item)
+            is BrushToolKind -> ToolPaletteEntry.Kind(item)
+            else -> ToolPaletteEntry.Separator
+        }
+    }
 
     fun decode(raw: String?): List<ToolPaletteEntry> {
         val tokens = raw.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
@@ -25,6 +42,7 @@ object ToolPaletteLayout {
         val parsed = tokens.mapNotNull { token ->
             if (token == "|") ToolPaletteEntry.Separator
             else runCatching { ToolPaletteEntry.Tool(EditorTool.valueOf(token)) }.getOrNull()
+                ?: kindToken(token)?.let(ToolPaletteEntry::Kind)
         }
         val tools = parsed.filterIsInstance<ToolPaletteEntry.Tool>().map { it.tool }
         if (tools.size != tools.toSet().size) return defaultEntries
@@ -33,8 +51,30 @@ object ToolPaletteLayout {
         return normalize(parsed + missing)
     }
 
+    private fun kindToken(token: String): BrushToolKind? = if (!token.startsWith(KIND_PREFIX)) null
+        else BrushToolKinds.railKinds.firstOrNull { it.name == token.removePrefix(KIND_PREFIX) }
+
+    /**
+     * A rail saved before the drawing tools were split: each missing kind goes right after the kind
+     * before it, so Pencil, Brush, Airbrush and Decoration follow Pen and nothing else moves.
+     */
+    private fun withKinds(entries: List<ToolPaletteEntry>): List<ToolPaletteEntry> {
+        val output = entries.toMutableList()
+        var previous: ToolPaletteEntry = ToolPaletteEntry.Tool(EditorTool.PEN)
+        BrushToolKinds.railKinds.forEach { kind ->
+            val entry = ToolPaletteEntry.Kind(kind)
+            if (entry !in output) output.add(output.indexOf(previous).let { if (it < 0) output.size else it + 1 }, entry)
+            previous = entry
+        }
+        return output
+    }
+
     fun encode(entries: List<ToolPaletteEntry>): String = normalize(entries).joinToString(",") {
-        when (it) { is ToolPaletteEntry.Tool -> it.tool.name; ToolPaletteEntry.Separator -> "|" }
+        when (it) {
+            is ToolPaletteEntry.Tool -> it.tool.name
+            is ToolPaletteEntry.Kind -> KIND_PREFIX + it.kind.name
+            ToolPaletteEntry.Separator -> "|"
+        }
     }
 
     fun move(entries: List<ToolPaletteEntry>, from: Int, to: Int): List<ToolPaletteEntry> {
@@ -52,17 +92,20 @@ object ToolPaletteLayout {
         if (entries.getOrNull(index) != ToolPaletteEntry.Separator) normalize(entries)
         else normalize(entries.toMutableList().apply { removeAt(index) })
 
+    /** Every tool and rail kind once, in the given order, with missing ones added and no stray separators. */
     fun normalize(entries: List<ToolPaletteEntry>): List<ToolPaletteEntry> {
         val seen = mutableSetOf<EditorTool>()
+        val seenKinds = mutableSetOf<BrushToolKind>()
         val output = mutableListOf<ToolPaletteEntry>()
         entries.forEach { entry ->
             when (entry) {
                 is ToolPaletteEntry.Tool -> if (seen.add(entry.tool)) output += entry
-                ToolPaletteEntry.Separator -> if (output.lastOrNull() is ToolPaletteEntry.Tool) output += entry
+                is ToolPaletteEntry.Kind -> if (entry.kind in BrushToolKinds.railKinds && seenKinds.add(entry.kind)) output += entry
+                ToolPaletteEntry.Separator -> if (output.lastOrNull().let { it != null && it != ToolPaletteEntry.Separator }) output += entry
             }
         }
         EditorTool.entries.filter(seen::add).forEach { output += ToolPaletteEntry.Tool(it) }
         while (output.lastOrNull() == ToolPaletteEntry.Separator) output.removeAt(output.lastIndex)
-        return output
+        return withKinds(output)
     }
 }

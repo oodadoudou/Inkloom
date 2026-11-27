@@ -38,6 +38,8 @@ import app.inkloom.importer.BrushGroupOperations
 import app.inkloom.importer.BrushVersionHistoryStore
 import app.inkloom.model.*
 import app.inkloom.settings.AppSettings
+import app.inkloom.settings.BrushToolKind
+import app.inkloom.settings.BrushToolKinds
 import app.inkloom.settings.BrushUsageState
 import app.inkloom.ui.theme.*
 import java.util.UUID
@@ -78,6 +80,8 @@ internal fun BrushPanel(
     openGroup: String? = null,
     /** An extra icon at the end of the header, such as the pop-up's pin. */
     headerAction: (@Composable () -> Unit)? = null,
+    /** The current drawing tool's sub tool groups only, and where groups are moved between tools. */
+    kinds: BrushLibraryKinds? = null,
 ) {
     ProcreateBrushLibrary(
         brushes = brushes, usage = usage, onUsage = onUsage, registeredGroups = registeredGroups,
@@ -88,9 +92,19 @@ internal fun BrushPanel(
         onUpdateBrush = onUpdateBrush, onReplaceBrushes = onReplaceBrushes,
         onReplaceGroups = onReplaceGroups, onDeleteBrush = onDeleteBrush, onReorderBrush = onReorderBrush,
         savedSize = savedSize, groupTabs = groupTabs, onOpenStudio = onOpenStudio, onResetBrush = onResetBrush, modifier = modifier,
-        openGroup = openGroup, headerAction = headerAction,
+        openGroup = openGroup, headerAction = headerAction, kinds = kinds,
     )
 }
+
+/**
+ * The drawing tool the library shows ([current]; every group when null, as for a tool without
+ * brushes), which tool each user group belongs to, and where a moved group's new tool is saved.
+ */
+internal class BrushLibraryKinds(
+    val current: BrushToolKind?,
+    val assignments: Map<String, BrushToolKind>,
+    val onAssignments: (Map<String, BrushToolKind>) -> Unit,
+)
 
 internal fun systemBrushCatalog(): List<ImportedBrush> = SystemBrushCatalog.brushes
 
@@ -124,7 +138,10 @@ private fun ProcreateBrushLibrary(
     modifier: Modifier,
     openGroup: String?,
     headerAction: (@Composable () -> Unit)?,
+    kinds: BrushLibraryKinds?,
 ) {
+    val kind = kinds?.current
+    val groupKinds = kinds?.assignments.orEmpty()
     // A factory brush edited in place is hidden while its record stands in its slot.
     val systemBrushes = remember(brushes) { BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) }
     val systemCategories = listOf("Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Decoration", "Blend", "Liquify")
@@ -137,6 +154,9 @@ private fun ProcreateBrushLibrary(
             .none { ancestor -> collapsedGroupPaths.any { it.equals(ancestor, true) } }
     } }
     val ungroupedLabel = tr("Imported", "已导入")
+    // A drawing tool's library holds only its own brushes, as CSP's Sub Tool palette does.
+    fun ofKind(brush: ImportedBrush) = kind == null || BrushToolKinds.of(brush, groupKinds) == kind
+    val kindHasUngrouped = kind != null && usableImportedBrushes.any { it.groupName.isBlank() && ofKind(it) }
     val newBrushName = tr("New brush", "新笔刷")
     val createdInInkloom = tr("Created in Inkloom", "在 Inkloom 中创建")
     val recentCategory = BrushUsageState.RECENT_CATEGORY
@@ -150,6 +170,8 @@ private fun ProcreateBrushLibrary(
             listOf(system) + groups.filter { !it.equals(system, true) && BrushGroupOperations.isWithin(it, system) }
         }
         val standalone = groups.filter { group -> systemCategories.none { BrushGroupOperations.isWithin(group, it) } }
+        if (kind != null) return (BrushToolKinds.groupsOf(kind, inside + standalone, groupKinds) +
+            listOfNotNull(ungroupedLabel.takeIf { kindHasUngrouped })).distinct()
         return (listOf(recentCategory, allLabel) + inside + standalone + ungroupedLabel).distinct()
     }
     val allCategories = ordered(visibleImportedCategories)
@@ -162,7 +184,7 @@ private fun ProcreateBrushLibrary(
     var selectedCategory by remember {
         mutableStateOf(openGroup?.takeIf { it in tabCategories }
             ?: (if (revealActiveOnOpen) activeGroup?.takeIf { it in tabCategories } else null)
-            ?: usage.category?.takeIf { it in tabCategories } ?: activeGroup?.takeIf { it in tabCategories } ?: systemCategories.first())
+            ?: usage.category?.takeIf { it in tabCategories } ?: activeGroup?.takeIf { it in tabCategories } ?: tabCategories.firstOrNull() ?: systemCategories.first())
     }
     var pendingCategoryReveal by remember { mutableStateOf<String?>(null) }
     val categoryListState = rememberLazyListState(usage.categoryScroll.index.coerceAtLeast(0), usage.categoryScroll.offset.coerceAtLeast(0))
@@ -174,7 +196,7 @@ private fun ProcreateBrushLibrary(
     var renameGroup by remember { mutableStateOf<String?>(null) }
     var renameGroupValue by remember { mutableStateOf("") }
     var deleteGroup by remember { mutableStateOf<String?>(null) }
-    var groupTabsShown by remember { mutableStateOf(groupTabs) }
+    var groupTabsShown by remember { mutableStateOf(groupTabs || kind != null) }
     val groupDropBounds = remember { mutableMapOf<String, Rect>() }
     val brushDragBounds = remember { mutableMapOf<String, Rect>() }
     val categoryViewport = remember { arrayOf<Rect?>(null) }
@@ -301,6 +323,11 @@ private fun ProcreateBrushLibrary(
             onReplaceGroups(BrushGroupOperations.moveRegisteredGroup(registeredGroups, category, to - from))
         }
     }
+    /** A group made or copied here stays with the tool it was made in, whatever its name suggests. */
+    fun keepKind(path: String, wanted: BrushToolKind?) {
+        if (kinds != null && wanted != null && BrushToolKinds.ofGroup(path, groupKinds) != wanted)
+            kinds.onAssignments(BrushToolKinds.assign(groupKinds, path, wanted))
+    }
     fun duplicateGroup(category: String) {
         val parent = BrushGroupOperations.parent(category)
         val base = "${BrushGroupOperations.displayName(category)} $groupCopySuffix"
@@ -313,6 +340,7 @@ private fun ProcreateBrushLibrary(
         val updated = BrushGroupOperations.duplicateGroup(brushes, category, candidate, groupCopySuffix)
         onReplaceBrushes(updated)
         onReplaceGroups(BrushGroupOperations.reconcileRegisteredGroups(registeredGroups + candidate, updated))
+        keepKind(candidate, BrushToolKinds.ofGroup(category, groupKinds))
         selectedCategory = candidate
     }
     LaunchedEffect(tabCategories, pendingCategoryReveal) {
@@ -336,7 +364,9 @@ private fun ProcreateBrushLibrary(
     val usableLibraryBrushes = remember(systemBrushes, usableImportedBrushes) {
         BrushLibraryInventory.selectable(systemBrushes, usableImportedBrushes)
     }
-    val visibleLibraryBrushes = remember(usableLibraryBrushes) { BrushInPlaceEdit.inFactorySlots(usableLibraryBrushes).filterNot(ImportedBrush::hidden) }
+    val visibleLibraryBrushes = remember(usableLibraryBrushes, kind, groupKinds) {
+        BrushInPlaceEdit.inFactorySlots(usableLibraryBrushes).filter { !it.hidden && ofKind(it) }
+    }
     val recentBrushIds = remember(visibleLibraryBrushes, usage) { usage.displayedIds(visibleLibraryBrushes.mapTo(linkedSetOf(), ImportedBrush::id)) }
     var brushSearchOpen by rememberSaveable { mutableStateOf(false) }
     var brushSearch by rememberSaveable { mutableStateOf("") }
@@ -355,7 +385,7 @@ private fun ProcreateBrushLibrary(
             } else visibleLibraryBrushes.filter { brush ->
                 when (selectedCategory) {
                     allLabel -> true
-                    ungroupedLabel -> brush.format != BrushFormat.SYSTEM
+                    ungroupedLabel -> brush.format != BrushFormat.SYSTEM && (kind == null || brush.groupName.isBlank())
                     else -> if (brush.format == BrushFormat.SYSTEM) brush.groupName == selectedCategory else BrushGroupOperations.isWithin(brush.groupName, selectedCategory)
                 }
             }
@@ -488,6 +518,8 @@ private fun ProcreateBrushLibrary(
         onRename = { renameGroup = category; renameGroupValue = category },
         onDuplicate = { duplicateGroup(category) },
         onDelete = { deleteGroup = category },
+        kind = BrushToolKinds.ofGroup(category, groupKinds),
+        onKind = kinds?.let { library -> { moved -> library.onAssignments(BrushToolKinds.assign(groupKinds, category, moved)) } },
     )
     @Composable fun entries(paths: List<String>): List<BrushCategoryEntry> = paths.map { category ->
         val system = category in systemCategories
@@ -572,7 +604,7 @@ private fun ProcreateBrushLibrary(
                 onDelete = { confirmBatchDelete = true },
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val tabs = groupTabs || maxWidth < BrushGroupTabsBelow
+                val tabs = groupTabs || kind != null || maxWidth < BrushGroupTabsBelow
                 SideEffect { groupTabsShown = tabs }
                 if (tabs) Column(Modifier.fillMaxSize()) {
                     BrushGroupTabs(entries(tabCategories), selectedCategory, categoryListState, hover, groupDropBounds,
@@ -644,6 +676,7 @@ private fun ProcreateBrushLibrary(
             val updated = BrushGroupOperations.rename(brushes, oldName, renameGroupValue)
             onReplaceBrushes(updated)
             onReplaceGroups(BrushGroupOperations.reconcileRegisteredGroups(BrushGroupOperations.renameRegisteredGroups(registeredGroups, oldName, renameGroupValue), updated))
+            kinds?.onAssignments?.invoke(BrushToolKinds.renamed(groupKinds, oldName, renameGroupValue))
             selectedCategory = BrushGroupOperations.normalize(renameGroupValue).takeIf(String::isNotBlank) ?: allLabel
             renameGroup = null
         })
@@ -653,6 +686,7 @@ private fun ProcreateBrushLibrary(
             val updated = BrushGroupOperations.deleteGroup(brushes, group)
             onReplaceBrushes(updated)
             onReplaceGroups(BrushGroupOperations.reconcileRegisteredGroups(BrushGroupOperations.deleteRegisteredGroup(registeredGroups, group), updated))
+            kinds?.onAssignments?.invoke(BrushToolKinds.deleted(groupKinds, group))
             selectedCategory = allLabel
             deleteGroup = null
         })
@@ -696,6 +730,7 @@ private fun ProcreateBrushLibrary(
                 selectedCategory = normalized
                 collapsedGroupPaths = collapsedGroupPaths - generateSequence(BrushGroupOperations.parent(normalized), BrushGroupOperations::parent).toSet()
                 onReplaceGroups(BrushGroupOperations.reconcileRegisteredGroups(registeredGroups + normalized, brushes))
+                keepKind(normalized, kind)
             }
         },
     )

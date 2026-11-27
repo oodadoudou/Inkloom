@@ -43,6 +43,7 @@ private fun shortcutIcon(action: ShortcutAction): ImageVector = when (action) {
     ShortcutAction.PENCIL_GROUP -> InkloomIcons.Nib
     ShortcutAction.BRUSH_GROUP -> InkloomIcons.Brush
     ShortcutAction.TOGGLE_ERASER -> InkloomIcons.Eraser
+    ShortcutAction.BLEND_TOOL -> InkloomIcons.Smudge
     ShortcutAction.HIGHLIGHTER_TOOL -> InkloomIcons.Marker
     ShortcutAction.SELECT_TOOL -> InkloomIcons.Lasso
     ShortcutAction.HAND_TOOL -> InkloomIcons.Move

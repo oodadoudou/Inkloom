@@ -91,6 +91,7 @@ object AppSettingsBackupCodec {
         put("layerShowProperties", layerShowProperties); put("layerShowCommands", layerShowCommands); put("layerCommandsAtBottom", layerCommandsAtBottom)
         put("toolbarOffsetXDp", toolbarOffsetXDp); put("toolbarOffsetYDp", toolbarOffsetYDp); put("selectionStudioXDp",selectionStudioXDp); put("selectionStudioYDp",selectionStudioYDp); put("verticalToolbar", verticalToolbar); put("toolbarDock", toolbarDock.name); put("contextBar", contextBar); put("contextBarXDp", contextBarXDp); put("contextBarYDp", contextBarYDp); put("showToolOptions", showToolOptions); put("showPanelRail", showPanelRail); put("panelRailLeft", panelRailLeft)
         put("toolPaletteLayout", ToolPaletteLayout.encode(ToolPaletteLayout.decode(toolPaletteLayout)))
+        put("brushGroupKinds", BrushToolKinds.encodeGroupKinds(brushGroupKinds)); put("brushKindBrushes", BrushToolKinds.encodeKindBrushes(brushKindBrushes))
         put("singleFingerDoubleTapUndo", singleFingerDoubleTapUndo); put("twoFingerDoubleTapUndo", twoFingerDoubleTapUndo); put("threeFingerTapRedo", threeFingerTapRedo); put("touchHoldEyedropper", touchHoldEyedropper); put("touchHoldPalette", touchHoldPalette); put("pixelGrid", pixelGrid); put("pixelWrap", pixelWrap); put("pixelGuideGrid", pixelGuideGrid.name); put("pixelLinkedTiles", pixelLinkedTiles); put("touchHoldEyedropperDelayMillis", touchHoldEyedropperDelayMillis.toFloat()); put("fourFingerTapFullScreen", fourFingerTapFullScreen); put("quickPinchToFit", quickPinchToFit); put("threeFingerScrubClear", threeFingerScrubClear); put("holdToRepeatUndo", holdToRepeatUndo); put("twoFingerRotation", twoFingerRotation); put("swipeToTurnPages", swipeToTurnPages); put("continuousPages", continuousPages)
         put("autoBackup", autoBackup); put("autoBackupMinutes", autoBackupMinutes); put("autoBackupKeep", autoBackupKeep); put("undoSteps", undoSteps)
         put("modifierKey", modifierKey); put("modifierKeyAssignment", modifierKeyAssignment.name); put("modifierKeyX", modifierKeyX); put("modifierKeyY", modifierKeyY)
@@ -172,6 +173,8 @@ object AppSettingsBackupCodec {
             panelRailLeft = boolean("panelRailLeft", defaults.panelRailLeft),
             contextBarXDp = float("contextBarXDp", defaults.contextBarXDp).coerceIn(-4000f, 4000f), contextBarYDp = float("contextBarYDp", defaults.contextBarYDp).coerceIn(-4000f, 4000f),
             toolPaletteLayout = ToolPaletteLayout.encode(ToolPaletteLayout.decode(text("toolPaletteLayout").ifBlank { defaults.toolPaletteLayout })),
+            brushGroupKinds = BrushToolKinds.decodeGroupKinds(text("brushGroupKinds")),
+            brushKindBrushes = BrushToolKinds.decodeKindBrushes(text("brushKindBrushes")),
             singleFingerDoubleTapUndo = boolean("singleFingerDoubleTapUndo", defaults.singleFingerDoubleTapUndo), twoFingerDoubleTapUndo = boolean("twoFingerDoubleTapUndo", defaults.twoFingerDoubleTapUndo), threeFingerTapRedo = boolean("threeFingerTapRedo", defaults.threeFingerTapRedo),
             touchHoldEyedropper = boolean("touchHoldEyedropper", defaults.touchHoldEyedropper),
             touchHoldPalette = boolean("touchHoldPalette", defaults.touchHoldPalette),

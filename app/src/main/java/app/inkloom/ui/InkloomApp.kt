@@ -116,6 +116,7 @@ import app.inkloom.settings.PanelWorkspaceBackup
 import app.inkloom.settings.ShortcutTrigger
 import app.inkloom.settings.ShortcutBrushGroup
 import app.inkloom.settings.ShortcutBrushSelection
+import app.inkloom.settings.BrushToolKinds
 import app.inkloom.settings.ToolbarDock
 import app.inkloom.settings.ToolboxQuickSlotKind
 import app.inkloom.settings.ToolboxQuickSlots
@@ -1566,10 +1567,10 @@ private fun EditorScreen(
         toolPopup.toggle(BrushPopupRequest(anchor, side))
     }
     val contextToolBounds = remember { arrayOf(androidx.compose.ui.unit.IntRect.Zero) }
-    /** The brush pop-up from a tool button: the brush shows the current brush's group, the eraser its erasers. */
+    /** The brush pop-up from a drawing tool's button: its sub tool groups, on the current brush's group. */
     fun openBrushPopup(from: EditorTool, anchor: androidx.compose.ui.unit.IntRect, side: BrushPopupSide) {
-        val group = if (from == EditorTool.ERASER) activeBrush?.takeIf(BrushRoleClassifier::isEraser)?.groupName?.ifBlank { null } ?: "Erasers"
-            else activeBrush?.groupName?.ifBlank { null }
+        val group = BrushToolKinds.current(from, activeBrush, settings.brushGroupKinds)
+            ?.let { BrushToolKinds.popupGroup(it, activeBrush, settings.brushGroupKinds) }
         toolPopup.close()
         brushPopup.toggle(BrushPopupRequest(anchor, side, group))
     }
@@ -1842,6 +1843,7 @@ private fun EditorScreen(
                 settings.copy(
                     persistentDrawingTool = chosenTool,
                     persistentBrushPresetId = usedBrush.id,
+                    brushKindBrushes = BrushToolKinds.remember(settings.brushKindBrushes, usedBrush, settings.brushGroupKinds),
                 ),
             )
         }
@@ -2947,6 +2949,9 @@ private fun EditorScreen(
                 onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
                     .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
                 groupTabs = popup, openGroup = popupGroup, headerAction = headerAction,
+                kinds = BrushLibraryKinds(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), settings.brushGroupKinds) {
+                    onSettingsChange(settings.copy(brushGroupKinds = it))
+                },
             )
         }
         /** What a non-brush tool's settings read and change, for its pop-up, its palette and the context bar. */
@@ -3326,9 +3331,11 @@ private fun EditorScreen(
                             group: ShortcutBrushGroup,
                             fallbackToSystemPen: Boolean = false,
                             persistent: Boolean = true,
+                            toggle: Boolean = false,
                         ) {
-                            val targetPath = settings.shortcutBrushGroupTargets.forGroup(group)
-                            ShortcutBrushSelection.preferred(availableBrushes, group, targetPath)?.let {
+                            // CSP: P toggles Pen and Pencil, B steps Brush, Airbrush and Decoration, each with its last brush.
+                            val kind = BrushToolKinds.shortcutKind(group, BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), toggle)
+                            BrushToolKinds.shortcutBrush(kind, settings, availableBrushes)?.let {
                                 selectImportedBrush(it, persistent)
                             } ?: if (fallbackToSystemPen) {
                                 requireNotNull(SystemBrushCatalog.byId("system-g-pen")).let {
@@ -3387,12 +3394,13 @@ private fun EditorScreen(
                             ShortcutAction.PEN_OR_PENCIL_GROUP -> {
                                 exitCanvasNavigation()
                                 if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection()
-                                val target = if (ShortcutBrushSelection.matches(activeBrush, ShortcutBrushGroup.PEN)) ShortcutBrushGroup.PENCIL else ShortcutBrushGroup.PEN
-                                selectBrushGroup(target, fallbackToSystemPen = true, persistent = activation.trigger != ShortcutTrigger.HOLD)
+                                selectBrushGroup(ShortcutBrushGroup.PEN, fallbackToSystemPen = true, persistent = activation.trigger != ShortcutTrigger.HOLD,
+                                    toggle = activation.trigger != ShortcutTrigger.HOLD)
                             }
+                            ShortcutAction.BLEND_TOOL -> { exitCanvasNavigation(); activateRememberedSmudge() }
                             ShortcutAction.PEN_GROUP -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection(); selectBrushGroup(ShortcutBrushGroup.PEN, fallbackToSystemPen = true, persistent = activation.trigger != ShortcutTrigger.HOLD) }
                             ShortcutAction.PENCIL_GROUP -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection(); selectBrushGroup(ShortcutBrushGroup.PENCIL, fallbackToSystemPen = true, persistent = activation.trigger != ShortcutTrigger.HOLD) }
-                            ShortcutAction.BRUSH_GROUP -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection(); selectBrushGroup(ShortcutBrushGroup.BRUSH, persistent = activation.trigger != ShortcutTrigger.HOLD) }
+                            ShortcutAction.BRUSH_GROUP -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection(); selectBrushGroup(ShortcutBrushGroup.BRUSH, persistent = activation.trigger != ShortcutTrigger.HOLD, toggle = activation.trigger != ShortcutTrigger.HOLD) }
                             ShortcutAction.TOGGLE_ERASER -> if (activation.trigger == ShortcutTrigger.HOLD) {
                                 exitCanvasNavigation()
                                 if (tool != EditorTool.ERASER) enterEraser()
@@ -3913,7 +3921,9 @@ private fun EditorScreen(
                     }
                     syncCanvasInput(prepareAssets = activeBrush != null)
                 }
-                if (settings.showToolbar) CompositionLocalProvider(LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds)) { kind ->
+                    when (val pick = brushKindPick(kind, activeBrush, settings, availableBrushes)) { is BrushKindPick.Tool -> chooseTool(pick.tool); is BrushKindPick.Brush -> selectWorkspaceBrush(pick.brush) }
+                }, LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {

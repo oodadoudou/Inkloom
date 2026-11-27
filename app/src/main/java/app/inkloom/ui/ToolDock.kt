@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.layout.boundsInWindow
@@ -401,7 +402,7 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
                     gradientControls = gradientControls,
                     dragModifier = dragModifier.semantics { contentDescription = dragToolbarDescription },
                 )
-            } else Row(verticalAlignment = Alignment.CenterVertically) { content() }
+            } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { content() }
         }
     }
 }
@@ -508,11 +509,12 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         ToolPaletteLayout.decode(toolPaletteLayout).forEach { entry -> when(entry) {
             ToolPaletteEntry.Separator -> HorizontalDivider(Modifier.width(30.dp).padding(vertical = 2.dp), color = OutlineSoft)
             is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
+            is ToolPaletteEntry.Kind -> BrushKindButton(entry.kind, BrushPopupSide.BESIDE)
         } }
     } else {
-        BrushPresetToolButton(EditorTool.PEN, InkloomIcons.Brush, tr("Brush", "笔刷"), tool, onTool, BrushPopupSide.ABOVE_OR_BELOW)
+        app.inkloom.settings.BrushToolKind.entries.filter { it.engineTool == EditorTool.PEN }.forEach { BrushKindButton(it, BrushPopupSide.ABOVE_OR_BELOW) }
         ToolButton(EditorTool.HIGHLIGHTER, InkloomIcons.Pen, tr("Marker", "标记笔"), tool, onTool)
-        BrushPresetToolButton(EditorTool.ERASER, InkloomIcons.Eraser, tr("Eraser", "橡皮"), tool, onTool, BrushPopupSide.ABOVE_OR_BELOW)
+        BrushKindButton(app.inkloom.settings.BrushToolKind.ERASER, BrushPopupSide.ABOVE_OR_BELOW)
         ToolPaletteButton(EditorTool.SELECT, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
     }
     Box {
@@ -749,11 +751,11 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
 private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
                               onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {
     if (value == EditorTool.PEN) {
-        BrushPresetToolButton(value, InkloomIcons.Brush, tr("Brush", "笔刷"), selected, onTool, BrushPopupSide.BESIDE)
+        BrushKindButton(app.inkloom.settings.BrushToolKind.PEN, BrushPopupSide.BESIDE)
         return
     }
     if (value == EditorTool.ERASER) {
-        BrushPresetToolButton(value, InkloomIcons.Eraser, tr("Eraser tool", "橡皮工具"), selected, onTool, BrushPopupSide.BESIDE)
+        BrushKindButton(app.inkloom.settings.BrushToolKind.ERASER, BrushPopupSide.BESIDE)
         return
     }
     // Clip Studio Paint and Photoshop keep the magic wand and the clone stamp as tools of their own,
@@ -773,10 +775,7 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     }
     if (value == EditorTool.SMUDGE) {
         val cloning = selected == EditorTool.SMUDGE && BrushRoleClassifier.isClone(brushes.firstOrNull { it.id == selectedBrushId })
-        RailToolButton(InkloomIcons.Smudge, tr("Blend", "混色"), selected == EditorTool.SMUDGE && !cloning, EditorTool.SMUDGE) {
-            val blend = brushes.firstOrNull { BrushRoleClassifier.isBlend(it) && !BrushRoleClassifier.isClone(it) }
-            if (cloning && blend != null) onBrushPreset(blend) else onTool(EditorTool.SMUDGE)
-        }
+        BrushKindButton(app.inkloom.settings.BrushToolKind.BLEND, BrushPopupSide.BESIDE, lit = !cloning)
         brushes.firstOrNull(BrushRoleClassifier::isClone)?.let { clone ->
             RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning, EditorTool.SMUDGE) { onBrushPreset(clone) }
         }
@@ -883,30 +882,3 @@ internal val LocalOpenToolPopup = androidx.compose.runtime.staticCompositionLoca
 /** Opens the tool rail's organizer from the rail's own menu; null where the rail can't be customized. */
 internal val LocalCustomizeToolRail = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** The brush or eraser tool: a tap selects it; a tap while it is the current tool opens the brush pop-up beside it. */
-@Composable
-private fun BrushPresetToolButton(
-    value: EditorTool,
-    icon: ImageVector,
-    label: String,
-    selected: EditorTool,
-    onTool: (EditorTool) -> Unit,
-    side: BrushPopupSide,
-) {
-    val openBrushPopup = LocalOpenBrushPopup.current
-    val bounds = remember { arrayOf(IntRect.Zero) }
-    Box(
-        Modifier
-            .size(32.dp)
-            .onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect() }
-            .background(if (value == selected) SageContainer else Color.Transparent)
-            .clickable { if (value != selected) onTool(value) else openBrushPopup(value, bounds[0], side) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, Modifier.size(20.dp), tint = Ink)
-        Canvas(Modifier.align(Alignment.BottomEnd).size(8.dp).padding(1.dp)) {
-            val path = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width, 0f); close() }
-            drawPath(path, MutedInk)
-        }
-    }
-}

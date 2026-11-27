@@ -35,6 +35,9 @@ internal object InkloomIcons {
     // Painting tools.
     val Pen by lazy { icon("Pen", "M4 20l4-1L19 8l-3-3L5 16l-1 4Z", "M14 7l3 3") }
     val Brush by lazy { icon("Brush", "M4.5 20c2.2 0 4-1.2 4-3.2a2.9 2.9 0 0 0-2.9-2.9c-1.1 0-1.8.7-1.8 1.7 0 1.7-.6 3.4.7 4.4Z", "M9.6 13.6 19.2 4l.9.9-9.6 9.6") }
+    val Pencil by lazy { icon("Pencil", "M15.5 4.5l4 4L9 19H5v-4Z", "M13 7l4 4", "M5 15l4 4") }
+    val Airbrush by lazy { icon("Airbrush", "M6.5 10.5h7v10h-7Z", "M8.5 10.5V7.5h3v3", "M16.5 7h.01", "M19 5h.01", "M19 9h.01", "M21 7h.01") }
+    val Decoration by lazy { icon("Decoration", "M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5Z") }
     val Marker by lazy { icon("Marker", "M14.5 4.5l5 5-8.5 8.5H6v-5l8.5-8.5Z", "M4 20.5h8") }
     val Eraser by lazy { icon("Eraser", "M8.2 20H20", "M4.7 15.2 13.9 6a2 2 0 0 1 2.8 0l2.3 2.3a2 2 0 0 1 0 2.8L10.1 20H8.2l-3.5-3.5a1 1 0 0 1 0-1.3Z", "M9 10.9l4.6 4.6") }
     val Smudge by lazy { icon("Smudge", "M8.5 12V6a2 2 0 0 1 4 0v5", "M12.5 10a2 2 0 0 1 4 0v3.5a6 6 0 0 1-12 0V12a2 2 0 0 1 4 0") }

@@ -43,6 +43,23 @@ object ShortcutBrushSelection {
     private val pencilTerms = listOf("pencil", "铅笔")
     private val brushTerms = listOf("brush", "brushes", "画笔", "笔刷")
 
+    /** Name terms per tool kind, checked in this order so "pencil" and "airbrush" are not read as pen and brush. */
+    private val kindTerms: List<Pair<BrushToolKind, List<String>>> = listOf(
+        BrushToolKind.ERASER to listOf("eraser", "erase", "橡皮", "消しゴム"),
+        BrushToolKind.BLEND to listOf("blend", "smudge", "blur", "混色", "涂抹", "色混ぜ"),
+        BrushToolKind.AIRBRUSH to listOf("airbrush", "spray", "喷枪", "喷笔", "エアブラシ"),
+        BrushToolKind.DECORATION to listOf("decoration", "pattern", "装饰", "デコレーション"),
+        BrushToolKind.PENCIL to pencilTerms + listOf("crayon", "pastel", "chalk", "charcoal", "蜡笔", "粉彩", "鉛筆"),
+        BrushToolKind.PEN to penTerms + listOf("ink", "liner", "marker", "マーカー", "ペン"),
+        BrushToolKind.BRUSH to brushTerms + listOf("paint", "watercolor", "watercolour", "gouache", "oil", "水彩", "筆"),
+    )
+
+    /** The tool kind a group or brush name suggests, or null when no term in it names one. */
+    fun kindByName(name: String): BrushToolKind? {
+        val searchable = name.lowercase()
+        return kindTerms.firstOrNull { (_, terms) -> terms.any(searchable::contains) }?.first
+    }
+
     fun matches(brush: ImportedBrush?, group: ShortcutBrushGroup): Boolean {
         if (brush == null) return false
         val searchable = "${brush.groupName} ${brush.name}".lowercase()

@@ -4,6 +4,11 @@ import android.view.KeyEvent
 
 /** Historical defaults are recognized once at the settings import boundary. */
 object LegacyShortcutImport {
+    /** The defaults before J joined them for CSP's Blend tool; every former list is derived from these. */
+    private val defaultsBeforeBlend: List<ShortcutBinding> by lazy {
+        CspShortcutResolver.defaultBindings.filterNot { it.action == ShortcutAction.BLEND_TOOL }
+    }
+
     private val canvasSnapActionsAddedAfterPreviousDefaults = setOf(
         ShortcutAction.TOGGLE_RULER,
         ShortcutAction.TOGGLE_ALIGNMENT_GUIDES,
@@ -11,7 +16,7 @@ object LegacyShortcutImport {
     )
 
     private val defaultsBeforeCanvasSnapCommands: List<ShortcutBinding> by lazy {
-        CspShortcutResolver.defaultBindings.filterNot { it.action in canvasSnapActionsAddedAfterPreviousDefaults }
+        defaultsBeforeBlend.filterNot { it.action in canvasSnapActionsAddedAfterPreviousDefaults }
     }
 
     private val cspCommonActionsAddedAfterPreviousDefaults = setOf(
@@ -109,16 +114,26 @@ object LegacyShortcutImport {
     private val formerDefaults: List<List<ShortcutBinding>> by lazy {
         val older = listOf(defaultsBeforeCanvasSnapCommands, defaultsBeforeCspCommonCommands, defaultsBeforeAdditionalCspAliases, defaultsBeforeEyedropper,
             defaultsBeforeActualSize, clipboardDefaultsBeforeToolCommands, workspaceDefaultsBeforeClipboard, legacyReversedBrushSizeDefaults, previousDefaultBindings)
-        listOf(CspShortcutResolver.defaultBindings.filterNot { it.action in celCommandsAddedAfterPreviousDefaults }) + older +
+        listOf(defaultsBeforeBlend, defaultsBeforeBlend.filterNot { it.action in celCommandsAddedAfterPreviousDefaults }) + older +
             older.map { list -> list.filterNot { it.action in celCommandsAddedAfterPreviousDefaults } }
     }
 
     /** Each former list as saved before the Zoom tool hold existed. */
     private val formerDefaultsBeforeZoomTool: List<List<ShortcutBinding>> by lazy {
-        (formerDefaults + listOf(CspShortcutResolver.defaultBindings)).map { list -> list.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL } }
+        (formerDefaults + listOf(defaultsBeforeBlend)).map { list -> list.filterNot { it.action == ShortcutAction.ZOOM_VIEW_TOOL } }
     }
 
-    fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> =
-        if (bindings in formerDefaults || bindings in formerDefaultsBeforeZoomTool) CspShortcutResolver.defaultBindings else bindings
+    /** A former default list, with or without the Blend tool's J, becomes today's defaults; a customized list is kept. */
+    fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
+        val core = bindings.filterNot { it.action == ShortcutAction.BLEND_TOOL && it in CspShortcutResolver.defaultBindings }
+        return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool) CspShortcutResolver.defaultBindings else bindings
+    }
+
+    /** A customized list gains CSP's J for the Blend tool unless J, alone, or the Blend tool is already bound. */
+    fun withBlendKey(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
+        val blend = CspShortcutResolver.defaultBindings.first { it.action == ShortcutAction.BLEND_TOOL }
+        val taken = bindings.any { it.action == ShortcutAction.BLEND_TOOL || CspShortcutResolver.sameInput(it.chord, blend.chord) }
+        return if (taken) bindings else bindings + blend
+    }
 
 }

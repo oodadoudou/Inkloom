@@ -196,6 +196,10 @@ data class AppSettings(
     /** Durable drawing selection. Temporary stylus-button/tool overrides never mutate these. */
     val persistentDrawingTool: EditorTool = EditorTool.PEN,
     val persistentBrushPresetId: String = "system-g-pen",
+    /** The tool kind of each user brush group the user moved; others follow their names. */
+    val brushGroupKinds: Map<String, BrushToolKind> = emptyMap(),
+    /** The brush each tool kind last drew with, so its rail button returns to it. */
+    val brushKindBrushes: Map<BrushToolKind, String> = emptyMap(),
     val highlighterSize: Float = 28f,
     val highlighterOpacity: Float = .35f,
     val eraserSize: Float = 24f,
@@ -290,7 +294,8 @@ class AppSettingsStore(context: Context) {
         const val INPUT_GESTURES_VERSION_KEY = "inputGesturesVersion"
         const val INPUT_GESTURES_VERSION = 3
         // 2: the cel shortcuts joined the defaults.
-        const val SHORTCUT_DEFAULTS_VERSION = 2
+        // 3: J for the Blend tool, where it is free.
+        const val SHORTCUT_DEFAULTS_VERSION = 3
     }
 
     private val preferences = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
@@ -301,13 +306,15 @@ class AppSettingsStore(context: Context) {
     fun load(): AppSettings {
         if (preferences.getInt("shortcutDefaultsMigrationVersion",0) < SHORTCUT_DEFAULTS_VERSION) {
             val bindings=ShortcutBindingCodec.decode(preferences.getString("shortcutBindings",null))
-            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.migrateLegacyDefaults(bindings)))
+            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.withBlendKey(LegacyShortcutImport.migrateLegacyDefaults(bindings))))
                 .putInt("shortcutDefaultsMigrationVersion",SHORTCUT_DEFAULTS_VERSION).commit()) { "Could not migrate shortcuts" }
         }
         val savedInputVersion = preferences.getInt(INPUT_GESTURES_VERSION_KEY, 0)
         val migrateCanvasRotation = savedInputVersion < 2
         val pressureMinimum = preferences.getFloat("pressureMinimumInput", 0f).coerceIn(0f, .95f)
         val pressureMaximum = preferences.getFloat("pressureMaximumInput", 1f).coerceIn(pressureMinimum + .05f, 1f)
+        val popupSize = BrushPopupSettings.stored(preferences.getFloat("brushPopupWidthDp", BrushPopupSettings.DEFAULT_WIDTH_DP),
+            preferences.getFloat("brushPopupHeightDp", BrushPopupSettings.DEFAULT_HEIGHT_DP))
         val loaded = AppSettings(
             language = enumValue(preferences.getString("language", null), systemLanguage),
             uiGrayTheme = UiGrayTheme.decode(preferences.getString("uiGrayTheme", null)),
@@ -345,8 +352,8 @@ class AppSettingsStore(context: Context) {
             textTool = TextToolSettings.decode(preferences.getString("textTool", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
-            brushPopupWidthDp = BrushPopupSettings.width(preferences.getFloat("brushPopupWidthDp", BrushPopupSettings.DEFAULT_WIDTH_DP)),
-            brushPopupHeightDp = BrushPopupSettings.height(preferences.getFloat("brushPopupHeightDp", BrushPopupSettings.DEFAULT_HEIGHT_DP)),
+            brushPopupWidthDp = popupSize.first,
+            brushPopupHeightDp = popupSize.second,
             brushPopupSplit = BrushPopupSettings.split(preferences.getFloat("brushPopupSplit", BrushPopupSettings.DEFAULT_SPLIT)),
             layerPanelDualList = preferences.getBoolean("layerPanelDualList", false),
             layerPanelSplitFraction = preferences.getFloat("layerPanelSplitFraction", .5f).takeIf(Float::isFinite)?.coerceIn(.2f, .8f) ?: .5f,
@@ -445,6 +452,8 @@ class AppSettingsStore(context: Context) {
             ),
             persistentBrushPresetId = preferences.getString("persistentBrushPresetId", "system-g-pen")
                 ?.trim()?.take(160).orEmpty().ifBlank { "system-g-pen" },
+            brushGroupKinds = BrushToolKinds.decodeGroupKinds(preferences.getString("brushGroupKinds", null)),
+            brushKindBrushes = BrushToolKinds.decodeKindBrushes(preferences.getString("brushKindBrushes", null)),
             highlighterSize = preferences.getFloat("highlighterSize", 28f).coerceIn(.5f, 400f),
             highlighterOpacity = preferences.getFloat("highlighterOpacity", .35f).coerceIn(.05f, 1f),
             eraserSize = preferences.getFloat("eraserSize", 24f).coerceIn(.5f, 400f),
@@ -652,6 +661,8 @@ class AppSettingsStore(context: Context) {
             .putFloat("penOpacity", persisted.penOpacity)
             .putString("persistentDrawingTool", persisted.persistentDrawingTool.name)
             .putString("persistentBrushPresetId", persisted.persistentBrushPresetId.trim().take(160))
+            .putString("brushGroupKinds", BrushToolKinds.encodeGroupKinds(persisted.brushGroupKinds))
+            .putString("brushKindBrushes", BrushToolKinds.encodeKindBrushes(persisted.brushKindBrushes))
             .putFloat("highlighterSize", persisted.highlighterSize)
             .putFloat("highlighterOpacity", persisted.highlighterOpacity)
             .putFloat("eraserSize", persisted.eraserSize)

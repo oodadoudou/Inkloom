@@ -72,9 +72,23 @@ internal fun Modifier.brushCategoryDropBounds(entry: BrushCategoryEntry, bounds:
 
 /** Rename, duplicate and delete for a user's brush group. */
 @Composable
-internal fun BrushGroupMenu(expanded: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+internal fun BrushGroupMenu(expanded: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit,
+                            kind: app.inkloom.settings.BrushToolKind? = null, onKind: ((app.inkloom.settings.BrushToolKind) -> Unit)? = null) {
+    // "Move to tool" swaps the menu for the drawing tools, the group's own one checked.
+    var choosingKind by remember(expanded) { mutableStateOf(false) }
+    val language = LocalUiLanguage.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(10.dp)) {
+        if (choosingKind && onKind != null) {
+            app.inkloom.settings.BrushToolKind.entries.forEach { option ->
+                StudioMenuItem(text = { Text(brushKindLabel(option, language)) },
+                    leadingIcon = { Icon(brushKindIcon(option), null, Modifier.size(18.dp)) },
+                    trailingIcon = { if (option == kind) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
+                    onClick = { onDismiss(); if (option != kind) onKind(option) })
+            }
+            return@DropdownMenu
+        }
         StudioMenuItem(text = { Text(tr("Rename group", "重命名分组")) }, onClick = { onDismiss(); onRename() })
+        if (onKind != null) StudioMenuItem(text = { Text(tr("Move to tool", "移到工具")) }, onClick = { choosingKind = true })
         StudioMenuItem(text = { Text(tr("Duplicate group", "复制分组")) }, onClick = { onDismiss(); onDuplicate() })
         StudioMenuItem(text = { Text(tr("Delete group", "删除分组"), color = MaterialTheme.colorScheme.error) }, onClick = { onDismiss(); onDelete() })
     }

@@ -8,6 +8,8 @@ enum class ShortcutAction {
     PENCIL_GROUP,
     BRUSH_GROUP,
     TOGGLE_ERASER,
+    /** CSP's Blend tool (J), with the blend brush it last used. */
+    BLEND_TOOL,
     HIGHLIGHTER_TOOL,
     SELECT_TOOL,
     HAND_TOOL,
@@ -82,7 +84,7 @@ enum class ShortcutCategory { QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMEN
 fun ShortcutAction.category(): ShortcutCategory = when (this) {
     ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP,
     ShortcutAction.PREVIOUS_BRUSH, ShortcutAction.NEXT_BRUSH -> ShortcutCategory.BRUSH_GROUPS
-    ShortcutAction.TOGGLE_ERASER, ShortcutAction.HIGHLIGHTER_TOOL, ShortcutAction.SELECT_TOOL, ShortcutAction.HAND_TOOL,
+    ShortcutAction.TOGGLE_ERASER, ShortcutAction.BLEND_TOOL, ShortcutAction.HIGHLIGHTER_TOOL, ShortcutAction.SELECT_TOOL, ShortcutAction.HAND_TOOL,
     ShortcutAction.ROTATE_VIEW_TOOL, ShortcutAction.ZOOM_VIEW_TOOL, ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.SHAPE_TOOL, ShortcutAction.TEXT_TOOL,
     ShortcutAction.NOTE_TOOL, ShortcutAction.LINK_TOOL, ShortcutAction.IMAGE_TOOL,
     ShortcutAction.LASER_TOOL -> ShortcutCategory.TOOLS
@@ -188,6 +190,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutChord(KeyEvent.KEYCODE_P)),
         ShortcutBinding(ShortcutAction.BRUSH_GROUP, ShortcutChord(KeyEvent.KEYCODE_B)),
         ShortcutBinding(ShortcutAction.TOGGLE_ERASER, ShortcutChord(KeyEvent.KEYCODE_E)),
+        ShortcutBinding(ShortcutAction.BLEND_TOOL, ShortcutChord(KeyEvent.KEYCODE_J)),
         ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M)),
         ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_O)),
         ShortcutBinding(ShortcutAction.HAND_TOOL, ShortcutChord(KeyEvent.KEYCODE_H)),

@@ -8,7 +8,24 @@ class ToolPaletteLayoutTest {
     @Test fun roundTripKeepsEveryToolAndSeparators() {
         val decoded=ToolPaletteLayout.decode(ToolPaletteLayout.encode(ToolPaletteLayout.defaultEntries))
         assertEquals(EditorTool.entries.toSet(),decoded.filterIsInstance<ToolPaletteEntry.Tool>().map { it.tool }.toSet())
-        assertEquals(2,decoded.count { it == ToolPaletteEntry.Separator })
+        assertEquals(3,decoded.count { it == ToolPaletteEntry.Separator })
+        assertEquals(BrushToolKinds.railKinds,decoded.filterIsInstance<ToolPaletteEntry.Kind>().map { it.kind })
+    }
+
+    @Test fun freshRailsFollowClipStudioPaintsDrawingTools() {
+        val drawing=ToolPaletteLayout.defaultEntries.dropWhile { it != ToolPaletteEntry.Tool(EditorTool.PEN) }.take(7)
+        assertEquals(listOf(ToolPaletteEntry.Tool(EditorTool.PEN))+BrushToolKinds.railKinds.map(ToolPaletteEntry::Kind)+
+            listOf(ToolPaletteEntry.Tool(EditorTool.ERASER),ToolPaletteEntry.Tool(EditorTool.SMUDGE)),drawing)
+    }
+
+    @Test fun aSavedRailGetsTheNewToolsWherePenWasAndNothingElseMoves() {
+        val saved="LASER,PEN,HIGHLIGHTER,ERASER,|,SELECT,EYEDROPPER,FILL,GRADIENT,SMUDGE,LIQUIFY,CORRECT_LINE,RULER,FRAME,|,SHAPE,TEXT,NOTE,LINK,IMAGE"
+        val migrated=ToolPaletteLayout.encode(ToolPaletteLayout.decode(saved))
+        assertEquals("LASER,PEN,KIND_PENCIL,KIND_BRUSH,KIND_AIRBRUSH,KIND_DECORATION,HIGHLIGHTER,ERASER,|,SELECT,EYEDROPPER,FILL,GRADIENT,SMUDGE,LIQUIFY,CORRECT_LINE,RULER,FRAME,|,SHAPE,TEXT,NOTE,LINK,IMAGE",migrated)
+        assertEquals("migrating twice changes nothing",migrated,ToolPaletteLayout.encode(ToolPaletteLayout.decode(migrated)))
+        val moved=ToolPaletteLayout.encode(ToolPaletteLayout.decode("PEN,KIND_BRUSH,ERASER,|,KIND_PENCIL"))
+        assertTrue("a kind the user moved stays put",moved.startsWith("PEN,KIND_BRUSH,KIND_AIRBRUSH,KIND_DECORATION,ERASER,|,KIND_PENCIL"))
+        assertEquals("an unknown kind token is dropped",ToolPaletteLayout.decode("PEN,ERASER"),ToolPaletteLayout.decode("PEN,KIND_NOPE,ERASER"))
     }
 
     @Test fun movingAcrossSeparatorChangesGroupWithoutLosingTools() {
