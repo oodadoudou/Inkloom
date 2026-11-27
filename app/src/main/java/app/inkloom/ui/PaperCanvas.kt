@@ -659,6 +659,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.shapeKind = shapeKind
                 view.shapeFigure = shapeFigure
                 view.figureTool.sides = settings.figurePolygonSides
+                view.figureTool.options = settings.figureOptions
                 view.pageModelWidth = renderedPage.width
                 view.pageDpi = page.dpi
                 view.pageModelHeight = renderedPage.height

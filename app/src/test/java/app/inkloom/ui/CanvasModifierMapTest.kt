@@ -47,7 +47,7 @@ class CanvasModifierMapTest {
     @Test fun fillGradientFigureAndLiquify() {
         assertEquals(listOf(MOVE_LAYER, EYEDROPPER, TOGGLE_MULTIPLE_REFERRING, NONE, NONE, SELECT_LAYER), row(ToolFamily.FILL))
         assertEquals(listOf(MOVE_LAYER, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.GRADIENT))
-        assertEquals(listOf(MOVE_LAYER, EYEDROPPER, NONE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FIGURE))
+        assertEquals(listOf(MOVE_LAYER, EYEDROPPER, ModifierAction.CONSTRAIN_FIGURE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FIGURE))
         assertEquals(listOf(MOVE_LAYER, FLIP_LIQUIFY, NONE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.LIQUIFY))
     }
 

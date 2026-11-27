@@ -47,6 +47,8 @@ internal enum class ModifierAction {
     TOGGLE_MULTIPLE_REFERRING,
     /** Liquify works the opposite way for one contact. */
     FLIP_LIQUIFY,
+    /** A figure is a square or circle, or a line at 45° steps. */
+    CONSTRAIN_FIGURE,
     HAND,
     ROTATE_VIEW,
     ZOOM_IN,
@@ -106,6 +108,7 @@ internal object CanvasModifierMap {
             ALT to ModifierAction.EYEDROPPER,
             CTRL to ModifierAction.MOVE_LAYER,
             CTRL + ALT to ModifierAction.BRUSH_SIZE,
+            SHIFT to ModifierAction.CONSTRAIN_FIGURE,
         ),
         ToolFamily.FRAME to mapOf(CTRL to ModifierAction.MOVE_LAYER),
         ToolFamily.RULER to mapOf(CTRL to ModifierAction.MOVE_LAYER),

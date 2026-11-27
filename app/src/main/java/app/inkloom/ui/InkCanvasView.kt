@@ -809,7 +809,8 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) {
             if (field == value) return
             if (field == EditorTool.LIQUIFY) clearLiquifyReconstruction()
-            if (field == EditorTool.SHAPE) figureTool.reset()
+            // A figure still waiting to be turned keeps a preview stroke open; it goes with the tool.
+            if (field == EditorTool.SHAPE) { figureTool.reset(); figureFillPreview = null; dropFigureStroke() }
             if (value != EditorTool.SELECT) { commitSelectionContour(); finishSelectionColorFill(true); finishSelectionTransform(apply = true) }
             field = value
             hoverToolCode = ToolCursorGlyph.code(value)
@@ -1189,6 +1190,8 @@ class InkCanvasView(context: Context) : View(context) {
     internal val figureTool = FigureToolController()
     private val figureDraftPainter = FigureDraftPainter()
     private var figurePaint: V5PaintConfiguration? = null
+    /** The inside of the figure being dragged, shown in the main colour until it is filled. */
+    private var figureFillPreview: FloatArray? = null
     var selectionShape: SelectionShape = SelectionShape.FREEFORM
         set(value) { if (field != value) polylineSelection = PolylineSelection(); field = value }
     var selectionBrushSize: Float = 42f
@@ -2130,6 +2133,9 @@ class InkCanvasView(context: Context) : View(context) {
         if (tool == EditorTool.SHAPE && shapeFigure != null) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
             figureDraftPainter.draw(canvas, figureTool, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
                 inkColor, resources.displayMetrics.density / rulerScale())
+            figureFillPreview?.let { outline ->
+                figureDraftPainter.drawFill(canvas, outline, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight, inkColor, inkOpacity)
+            }
         }
         drawAlignmentGuides(canvas)
         drawSpecialRulerGuide(canvas)
@@ -3352,7 +3358,7 @@ class InkCanvasView(context: Context) : View(context) {
                     invalidate(); return true
                 }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
-                    figureContact(MotionEvent.ACTION_DOWN, normalizedX, normalizedY, event.eventTime)
+                    figureContact(MotionEvent.ACTION_DOWN, normalizedX, normalizedY, event.eventTime, figureConstrained(event))
                     return true
                 }
                 if (activeTool == EditorTool.SHAPE) {
@@ -3434,7 +3440,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 if (activeTool == EditorTool.FRAME) { frameTool.move(inputPoint.first, inputPoint.second); return true }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
-                    figureContact(MotionEvent.ACTION_MOVE, normalizedX, normalizedY, event.eventTime)
+                    figureContact(MotionEvent.ACTION_MOVE, normalizedX, normalizedY, event.eventTime, figureConstrained(event))
                     return true
                 }
                 if (layerMaskGesture != null) {
@@ -3523,7 +3529,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
-                    figureContact(if (contactCanceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, normalizedX, normalizedY, event.eventTime)
+                    figureContact(if (contactCanceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, normalizedX, normalizedY, event.eventTime,
+                        figureConstrained(event))
                     endContact()
                     return true
                 }
@@ -6991,40 +6998,90 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** One shape-tool contact event in Direct draw: previews and the finished figure are strokes of the current brush. */
-    private fun figureContact(action: Int, normalizedX: Float, normalizedY: Float, timeMillis: Long) {
+    /** Shift on the figure tool: a square or circle, or a line at 45° steps (CSP's Modifier Key Settings). */
+    private fun figureConstrained(event: MotionEvent): Boolean =
+        CanvasModifierMap.action(ToolFamily.FIGURE, modifiers(event).copy(space = false)) == ModifierAction.CONSTRAIN_FIGURE
+
+    private fun figureContact(action: Int, normalizedX: Float, normalizedY: Float, timeMillis: Long, constrain: Boolean = false) {
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return
         val point = snapCanvasPoint(normalizedX, normalizedY)
         val x = point.x * surface.logicalWidth; val y = point.y * surface.logicalHeight
         val tapRadius = RulerToolController.TAP_DP * resources.displayMetrics.density / rulerScale() * surface.logicalWidth / width.coerceAtLeast(1)
         val step = when (action) {
             MotionEvent.ACTION_DOWN -> { figureTool.down(x, y); invalidate(); return }
-            MotionEvent.ACTION_MOVE -> figureTool.move(x, y)
-            MotionEvent.ACTION_UP -> figureTool.up(x, y, timeMillis, tapRadius)
+            MotionEvent.ACTION_MOVE -> figureTool.move(x, y, constrain)
+            MotionEvent.ACTION_UP -> figureTool.up(x, y, timeMillis, tapRadius, constrain)
             else -> { figureTool.cancelContact(); FigureToolController.Step.Idle }
         }
         when (step) {
-            is FigureToolController.Step.Preview -> paintFigure(surface, step.outline, commit = false)
-            is FigureToolController.Step.Commit -> paintFigure(surface, step.outline, commit = true)
-            FigureToolController.Step.Idle -> dropFigureStroke()
+            is FigureToolController.Step.Preview -> {
+                figureFillPreview = step.outline.takeIf { figureTool.paintsFill }
+                if (figureTool.paintsLine) paintFigure(surface, step.outline, commit = false) else dropFigureStroke()
+            }
+            is FigureToolController.Step.Commit -> commitFigure(surface, step.outline)
+            FigureToolController.Step.Idle -> { figureFillPreview = null; dropFigureStroke() }
         }
         invalidate()
     }
 
+    /** CSP's Line/Fill: the inside in the main colour, then the outline with the brush over it, as one undo step. */
+    private fun commitFigure(surface: PixelTileSurface, outline: FloatArray) {
+        figureFillPreview = null
+        if (!figureTool.paintsFill) return paintFigure(surface, outline, commit = true)
+        // The preview line goes first, so the fill lands on the layer as it was; the line is painted again over it.
+        dropFigureStroke()
+        v5StrokeController.awaitIdle()
+        val fill = figureFill(surface, outline)
+        if (figureTool.paintsLine) return paintFigure(surface, outline, commit = true, underneath = fill)
+        fill?.let { recordRasterToolTransaction(it.layerId, surface, it.record, Rect(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom),
+            it.snapshot, HistoryStep.FILL) }
+    }
+
+    /** Fills the closed [outline] with the main colour on the editing layer, within the selection; null when nothing changed. */
+    private fun figureFill(surface: PixelTileSurface, outline: FloatArray): RasterLayerEdit? {
+        if (vectorContent() != null || app.inkloom.color.TransparentInk.isTransparent(inkColor)) return null
+        if (layerContentRejection()?.let(::reportLayerEditRejection) == true) return null
+        val (bounds, coverage) = app.inkloom.document.FigureGeometry.fillCoverage(outline, surface.logicalWidth, surface.logicalHeight) ?: return null
+        val rect = PixelRect(bounds[0], bounds[1], bounds[2], bounds[3])
+        selectionMaskForRasterTools()?.takeUnless { it.isEmpty }?.let { selection ->
+            for (index in coverage.indices) {
+                val alpha = coverage[index].toInt() and 0xff
+                if (alpha == 0) continue
+                val x = rect.left + index % rect.width; val y = rect.top + index / rect.width
+                val kept = selection.alphaAt(((x + .5f) * selection.logicalWidth / surface.logicalWidth).toInt(),
+                    ((y + .5f) * selection.logicalHeight / surface.logicalHeight).toInt())
+                coverage[index] = (alpha * kept / 255).toByte()
+            }
+        }
+        val mask = app.inkloom.engine.v5.surface.MaskTileSurface(surface.logicalWidth, surface.logicalHeight)
+        mask.beginWrite("figure fill").use { write -> write.replaceAlpha(rect, coverage); write.commit().close() }
+        val edit = app.inkloom.engine.v5.surface.RasterSelectionContent.fill(surface, wholePixelMask(mask.snapshot(), surface), inkColor, inkOpacity,
+            preserveAlpha = activeLayerId in alphaLockedLayers) ?: return null
+        if (edit.record.changedTileCount == 0) { edit.record.close(); return null }
+        return RasterLayerEdit(activeLayerId, surface, edit.record, edit.dirtyBounds, surface.snapshot())
+    }
+
     /** Replaces the figure's stroke with [outline]; committing publishes it as one undoable stroke. */
-    private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean, tool: EditorTool = EditorTool.PEN) {
+    private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean, tool: EditorTool = EditorTool.PEN,
+                            underneath: RasterLayerEdit? = null) {
+        // A fill already on the layer is kept as its own step when no line can be drawn over it.
+        fun keepFillAlone() = underneath?.let { recordRasterToolTransaction(it.layerId, it.surface, it.record,
+            Rect(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom), it.snapshot, HistoryStep.FILL) }
         val samples = app.inkloom.engine.v5.runtime.FigureSamples.along(outline, SystemClock.uptimeMillis() * 1_000_000L)
-        if (samples.isEmpty()) return
+        if (samples.isEmpty()) { keepFillAlone(); return }
         val layerId = activeLayerId
-        val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first(), tool) ?: return
+        val configuration = figurePaint?.takeIf { v5StrokeController.isActive } ?: beginFigureStroke(surface, samples.first(), tool)
+            ?: run { keepFillAlone(); return }
         v5StrokeController.replaceActive(layerId, surface, configuration.paintOp, configuration.maximumRadius, configuration.runtimeId, samples,
             configuration.composite)
         if (!commit) return
         figurePaint = null
         val strokeId = java.util.UUID.randomUUID().toString()
         val accepted = v5StrokeController.finish(null) { published ->
-            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector) }
+            v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector,
+                underneath = underneath) }
         }
-        if (accepted) pendingPaintPublicationsForMerge++
+        if (accepted) pendingPaintPublicationsForMerge++ else keepFillAlone()
     }
 
     /** Starts a figure stroke with the current brush (the pixel pencil on pixel pages); null when it cannot paint here. */
@@ -7858,10 +7915,12 @@ class InkCanvasView(context: Context) : View(context) {
         vector: VectorGesture? = null,
         shapeSeed: ShapeSeed? = null,
         others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>> = emptyList(),
+        /** An edit already on the layer that this stroke lands with as one undo step (a figure's fill). */
+        underneath: RasterLayerEdit? = null,
     ) {
         try {
-            if (others.isNotEmpty()) {
-                acceptAllLayerErase(layerId, surface, published, strokeId, others)
+            if (others.isNotEmpty() || underneath != null) {
+                acceptLayerEdits(layerId, surface, published, strokeId, others, underneath, if (wasEraser) HistoryStep.ERASE else HistoryStep.STROKE)
                 return
             }
             v5DryPublishedGeneration = published.snapshot.revision
@@ -7933,10 +7992,15 @@ class InkCanvasView(context: Context) : View(context) {
                                   val record: app.inkloom.engine.v5.surface.PixelTileTransactionRecord, val bounds: PixelRect,
                                   val snapshot: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot)
 
-    /** Erase on all layers lands as one undo step for every layer the stroke changed. */
-    private fun acceptAllLayerErase(layerId: String, surface: PixelTileSurface, published: app.inkloom.engine.v5.raster.PublishedPaintDelta,
-                                    strokeId: String, others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>>) {
-        val edits = ArrayList<RasterLayerEdit>(others.size + 1)
+    /**
+     * A stroke that lands with other edits as one undo step: Erase on all layers' other layers, or the
+     * fill under a figure's line.
+     */
+    private fun acceptLayerEdits(layerId: String, surface: PixelTileSurface, published: app.inkloom.engine.v5.raster.PublishedPaintDelta,
+                                 strokeId: String, others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>>,
+                                 underneath: RasterLayerEdit?, step: HistoryStep) {
+        val edits = ArrayList<RasterLayerEdit>(others.size + 2)
+        underneath?.let(edits::add)
         try {
             v5DryPublishedGeneration = published.snapshot.revision
             (listOf(layerId to published) + others).forEach { (id, delta) ->
@@ -7963,16 +8027,18 @@ class InkCanvasView(context: Context) : View(context) {
             commitRasterLayerPatch(snapshot, Rect(edit.bounds.left, edit.bounds.top, edit.bounds.right, edit.bounds.bottom), edit.layerId)
             invalidateV5Damage(edit.surface, edit.bounds)
         }
-        edits.forEach { show(it, it.snapshot) }
-        fun replay(direction: PixelTileSurface.HistoryDirection) = edits.forEach { edit ->
-            edit.surface.apply(edit.record, direction)
-            show(edit, edit.surface.snapshot())
-        }
+        edits.forEach { show(it, if (it === underneath) it.surface.snapshot() else it.snapshot) }
+        // Undo goes back through the edits in reverse, as two edits of one layer must.
+        fun replay(direction: PixelTileSurface.HistoryDirection) =
+            (if (direction == PixelTileSurface.HistoryDirection.UNDO) edits.asReversed() else edits).forEach { edit ->
+                edit.surface.apply(edit.record, direction)
+                show(edit, edit.surface.snapshot())
+            }
         recordExternalEdit(
             undo = { replay(PixelTileSurface.HistoryDirection.UNDO) },
             redo = { replay(PixelTileSurface.HistoryDirection.REDO) },
             dispose = { edits.forEach { it.record.close() } },
-            step = HistoryStep.ERASE,
+            step = step,
         )
     }
 

@@ -307,4 +307,5 @@ private fun figureIcon(kind: FigureKind): ImageVector = when (kind) {
     FigureKind.ELLIPSE -> InkloomIcons.Circle
     FigureKind.POLYGON -> InkloomIcons.Triangle
     FigureKind.SPLINE -> InkloomIcons.Gesture
+    FigureKind.LASSO_FILL -> InkloomIcons.Lasso
 }

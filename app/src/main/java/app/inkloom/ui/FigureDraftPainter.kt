@@ -10,6 +10,17 @@ internal class FigureDraftPainter {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val path = Path()
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    /** The inside of [outline] (surface pixels) in [color] at [opacity], as the fill will land. */
+    fun drawFill(canvas: Canvas, outline: FloatArray, scaleX: Float, scaleY: Float, color: Int, opacity: Float) {
+        if (outline.size < 6) return
+        path.reset(); path.moveTo(outline[0] * scaleX, outline[1] * scaleY)
+        for (i in 1 until outline.size / 2) path.lineTo(outline[i * 2] * scaleX, outline[i * 2 + 1] * scaleY)
+        path.close()
+        fill.color = color; fill.alpha = (Color.alpha(color) * opacity.coerceIn(0f, 1f)).toInt()
+        canvas.drawPath(path, fill)
+    }
 
     /** [scaleX] and [scaleY] take surface pixels to view pixels; [unit] is one density pixel on screen. */
     fun draw(canvas: Canvas, figure: FigureToolController, scaleX: Float, scaleY: Float, color: Int, unit: Float) {

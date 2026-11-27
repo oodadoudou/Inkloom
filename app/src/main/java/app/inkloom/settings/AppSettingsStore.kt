@@ -241,6 +241,8 @@ data class AppSettings(
     val pictureShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.BRUSH,
     val figureKind: app.inkloom.document.FigureKind = app.inkloom.document.FigureKind.LINE,
     val figurePolygonSides: Int = 5,
+    /** CSP's Figure Tool property for Direct draw. */
+    val figureOptions: FigureOptions = FigureOptions(),
     /** CSP's Snap to ruler: strokes starting near a ruler follow it. */
     val snapToRulers: Boolean = true,
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
@@ -492,6 +494,7 @@ class AppSettingsStore(context: Context) {
             pictureShapeOutput = enumValue(preferences.getString("pictureShapeOutput", null), app.inkloom.document.ShapeOutput.BRUSH),
             figureKind = enumValue(preferences.getString("figureKind", null), app.inkloom.document.FigureKind.LINE),
             figurePolygonSides = preferences.getInt("figurePolygonSides", 5).coerceIn(3, 32),
+            figureOptions = FigureOptionsCodec.decode(preferences.getString("figureOptions", null)),
             snapToRulers = preferences.getBoolean("snapToRulers", true),
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
@@ -703,6 +706,7 @@ class AppSettingsStore(context: Context) {
             .putString("pictureShapeOutput", persisted.pictureShapeOutput.name)
             .putString("figureKind", persisted.figureKind.name)
             .putInt("figurePolygonSides", persisted.figurePolygonSides.coerceIn(3, 32))
+            .putString("figureOptions", FigureOptionsCodec.encode(persisted.figureOptions))
             .putBoolean("snapToRulers", persisted.snapToRulers)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)

@@ -120,7 +120,7 @@ object AppSettingsBackupCodec {
         put("correctLineMode", correctLineMode.name); put("correctLineAmount", correctLineAmount)
         put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("snapToRulers", snapToRulers)
         put("notebookShapeOutput", notebookShapeOutput.name); put("pictureShapeOutput", pictureShapeOutput.name)
-        put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides)
+        put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides); put("figureOptions", FigureOptionsCodec.encode(figureOptions))
         put("alignToTextPixels", alignToTextPixels); put("alignToVectorPaths", alignToVectorPaths)
         put("frameToolMode", frameToolMode.name); put("frameDivision", frameDivision.name)
         put("frameHorizontalGutter", frameHorizontalGutter); put("frameVerticalGutter", frameVerticalGutter)
@@ -227,6 +227,7 @@ object AppSettingsBackupCodec {
             snapToRulers = boolean("snapToRulers", defaults.snapToRulers),
             notebookShapeOutput = enum("notebookShapeOutput", defaults.notebookShapeOutput), pictureShapeOutput = enum("pictureShapeOutput", defaults.pictureShapeOutput),
             figureKind = enum("figureKind", defaults.figureKind), figurePolygonSides = int("figurePolygonSides", defaults.figurePolygonSides).coerceIn(3, 32),
+            figureOptions = FigureOptionsCodec.decode(text("figureOptions")),
             alignToTextPixels = boolean("alignToTextPixels", defaults.alignToTextPixels), alignToVectorPaths = boolean("alignToVectorPaths", defaults.alignToVectorPaths),
             frameToolMode = enum("frameToolMode", defaults.frameToolMode), frameDivision = enum("frameDivision", defaults.frameDivision),
             frameHorizontalGutter = float("frameHorizontalGutter", defaults.frameHorizontalGutter).coerceIn(0f, 500f),

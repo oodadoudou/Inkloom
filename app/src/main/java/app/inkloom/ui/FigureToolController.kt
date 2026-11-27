@@ -1,21 +1,27 @@
 package app.inkloom.ui
 
+import app.inkloom.document.FigureBoxRule
 import app.inkloom.document.FigureGeometry
 import app.inkloom.document.FigureKind
+import app.inkloom.settings.FigureAspect
+import app.inkloom.settings.FigureLineFill
+import app.inkloom.settings.FigureOptions
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
  * CSP's Direct draw: turns shape-tool contacts into figure outlines in surface pixels. Lines,
- * rectangles, ellipses and polygons are dragged and finish on lift. A curve is dragged end to end,
- * then a second contact bends it. A polyline or spline takes one point per contact and ends on a
- * double tap, or closes on a tap at its first point.
+ * rectangles, ellipses and polygons are dragged and finish on lift; with Adjust angle after fixed, a
+ * second drag turns them first. A curve is dragged end to end, then a second contact bends it. A
+ * polyline or spline takes one point per contact and ends on a double tap, or closes on a tap at its
+ * first point. Lasso fill is drawn freehand and fills on lift.
  */
 internal class FigureToolController {
     /** What the canvas paints after a contact event. */
     sealed interface Step {
-        /** Paint [outline] with the brush as a live preview. */
+        /** Show [outline] as a live preview. */
         class Preview(val outline: FloatArray) : Step
-        /** Paint [outline] with the brush and keep it. */
+        /** Paint [outline] and keep it. */
         class Commit(val outline: FloatArray) : Step
         /** Nothing on the page; any draft waits for the next contact. */
         data object Idle : Step
@@ -25,15 +31,33 @@ internal class FigureToolController {
         set(value) { if (field != value) { field = value; reset() } }
     var sides = 5
         set(value) { field = value.coerceIn(3, 32) }
+    var options = FigureOptions()
+        set(value) { field = value.normalized() }
+
+    /** Whether the finished figure is drawn as a brush line, filled in the main colour, or both. */
+    val paintsLine: Boolean get() = kind != FigureKind.LASSO_FILL && (!kind.boxed || options.lineFill != FigureLineFill.FILL)
+    val paintsFill: Boolean get() = kind == FigureKind.LASSO_FILL || (kind.boxed && options.lineFill != FigureLineFill.LINE)
 
     /** Placed points (polyline, spline) or the two ends of a curve being bent. */
     private val placed = ArrayList<Float>()
+    /** The freehand outline of a lasso fill. */
+    private val lasso = ArrayList<Float>()
     private var startX = 0f
     private var startY = 0f
     private var x = 0f
     private var y = 0f
     private var contact = false
+    private var constrained = false
     private var lastTapMillis = Long.MIN_VALUE
+    /** A figure waiting to be turned: its outline, its centre and the angle so far. */
+    private var turning: FloatArray? = null
+    private var turnCentreX = 0f
+    private var turnCentreY = 0f
+    private var turnAngle = 0f
+    private var turnFrom = 0f
+
+    /** True while a fixed figure waits for the drag that turns it. */
+    val awaitingTurn: Boolean get() = turning != null && !contact
 
     /** The figure placed so far, shown between contacts; null when there is none. */
     val draft: FloatArray?
@@ -49,25 +73,31 @@ internal class FigureToolController {
     fun down(x: Float, y: Float) {
         contact = true
         startX = x; startY = y; this.x = x; this.y = y
+        if (turning != null) turnFrom = atan2(y - turnCentreY, x - turnCentreX) - turnAngle
+        if (kind == FigureKind.LASSO_FILL) { lasso.clear(); lasso += x; lasso += y }
     }
 
-    fun move(x: Float, y: Float): Step {
+    /** [constrain] is Shift: square box, circle, or a line at 45° steps. */
+    fun move(x: Float, y: Float, constrain: Boolean = false): Step {
         if (!contact) return Step.Idle
-        this.x = x; this.y = y
+        this.x = x; this.y = y; constrained = constrain
+        if (kind == FigureKind.LASSO_FILL && hypot(x - lasso[lasso.size - 2], y - lasso[lasso.size - 1]) >= LASSO_STEP) { lasso += x; lasso += y }
         return outline()?.let(Step::Preview) ?: Step.Idle
     }
 
     /** Ends the contact; [tapRadius] is how far a tap may wander, in surface pixels. */
-    fun up(x: Float, y: Float, timeMillis: Long, tapRadius: Float): Step {
+    fun up(x: Float, y: Float, timeMillis: Long, tapRadius: Float, constrain: Boolean = false): Step {
         if (!contact) return Step.Idle
-        move(x, y)
+        move(x, y, constrain)
         contact = false
         val tap = hypot(x - startX, y - startY) <= tapRadius
+        turning?.let { base -> return finishTurn(base) }
         return when {
             kind == FigureKind.CURVE -> curveUp(tap)
             kind.pointByPoint -> pointUp(tap, timeMillis, tapRadius)
+            kind == FigureKind.LASSO_FILL -> lassoUp()
             tap -> Step.Idle
-            else -> outline()?.let(Step::Commit) ?: Step.Idle
+            else -> outline()?.let { outline -> if (options.adjustAngle && turnable()) startTurn(outline) else Step.Commit(outline) } ?: Step.Idle
         }
     }
 
@@ -76,7 +106,29 @@ internal class FigureToolController {
 
     /** Forgets the contact and the draft. */
     fun reset() {
-        placed.clear(); contact = false; lastTapMillis = Long.MIN_VALUE
+        placed.clear(); lasso.clear(); contact = false; lastTapMillis = Long.MIN_VALUE; turning = null; turnAngle = 0f
+    }
+
+    private fun turnable() = kind.boxed || kind == FigureKind.LINE
+
+    private fun startTurn(outline: FloatArray): Step {
+        turning = outline
+        val (cx, cy) = FigureGeometry.centre(outline)
+        turnCentreX = cx; turnCentreY = cy; turnAngle = 0f
+        return Step.Preview(outline)
+    }
+
+    /** A drag has turned the figure, or a tap keeps its angle: either way it is fixed now. */
+    private fun finishTurn(base: FloatArray): Step {
+        val outline = FigureGeometry.rotated(base, turnCentreX, turnCentreY, turnAngle)
+        reset()
+        return Step.Commit(outline)
+    }
+
+    private fun lassoUp(): Step {
+        val outline = if (lasso.size >= 6) (lasso + listOf(lasso[0], lasso[1])).toFloatArray() else null
+        lasso.clear()
+        return outline?.let(Step::Commit) ?: Step.Idle
     }
 
     private fun curveUp(tap: Boolean): Step {
@@ -109,18 +161,38 @@ internal class FigureToolController {
         return Step.Commit(outline)
     }
 
+    private fun boxRule() = FigureBoxRule(
+        fromCenter = options.startFromCenter,
+        ratio = (options.aspectWidth / options.aspectHeight).takeIf { options.aspect == FigureAspect.RATIO },
+        size = (options.aspectWidth to options.aspectHeight).takeIf { options.aspect == FigureAspect.SIZE },
+        square = constrained,
+    )
+
     /** The figure with the contact where it is now, or null while it is too small to show. */
-    private fun outline(): FloatArray? = when {
-        kind == FigureKind.CURVE && placed.size == 4 -> FigureGeometry.curve(placed[0], placed[1], placed[2], placed[3], x, y)
-        kind == FigureKind.CURVE -> if (hypot(x - startX, y - startY) < 1f) null else floatArrayOf(startX, startY, x, y)
-        kind.pointByPoint -> if (placed.isEmpty()) null
-            else FigureGeometry.through((placed + listOf(x, y)).toFloatArray(), kind == FigureKind.SPLINE, closed = false)
-        kind == FigureKind.LINE -> if (hypot(x - startX, y - startY) < 1f) null else FigureGeometry.dragged(kind, startX, startY, x, y, sides)
-        else -> if (kotlin.math.abs(x - startX) < 1f || kotlin.math.abs(y - startY) < 1f) null
-            else FigureGeometry.dragged(kind, startX, startY, x, y, sides)
+    private fun outline(): FloatArray? {
+        turning?.let { base ->
+            turnAngle = FigureGeometry.snapAngle(atan2(y - turnCentreY, x - turnCentreX) - turnFrom, options.snapAngleDegrees)
+            return FigureGeometry.rotated(base, turnCentreX, turnCentreY, turnAngle)
+        }
+        return when {
+            kind == FigureKind.LASSO_FILL -> if (lasso.size < 6) null else lasso.toFloatArray()
+            kind == FigureKind.CURVE && placed.size == 4 -> FigureGeometry.curve(placed[0], placed[1], placed[2], placed[3], x, y)
+            kind == FigureKind.CURVE -> if (hypot(x - startX, y - startY) < 1f) null else floatArrayOf(startX, startY, x, y)
+            kind.pointByPoint -> if (placed.isEmpty()) null
+                else FigureGeometry.through((placed + listOf(x, y)).toFloatArray(), kind == FigureKind.SPLINE, closed = false)
+            kind == FigureKind.LINE -> if (hypot(x - startX, y - startY) < 1f) null
+                else if (constrained) FigureGeometry.snappedLine(startX, startY, x, y) else floatArrayOf(startX, startY, x, y)
+            else -> {
+                val box = FigureGeometry.box(startX, startY, x, y, boxRule())
+                if (kotlin.math.abs(box[2] - box[0]) < 1f || kotlin.math.abs(box[3] - box[1]) < 1f) null
+                else FigureGeometry.dragged(kind, box[0], box[1], box[2], box[3], sides, if (kind.cornered) options.cornerRoundness else 0f)
+            }
+        }
     }
 
     private companion object {
         const val DOUBLE_TAP_MS = 350L
+        /** Lasso points closer than this, in surface pixels, are skipped. */
+        const val LASSO_STEP = 1.5f
     }
 }
