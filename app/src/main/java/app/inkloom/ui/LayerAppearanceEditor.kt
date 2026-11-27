@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.settings.CommandCatalog
 import app.inkloom.engine.v5.history.HistoryStep
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +72,7 @@ internal class LayerAppearanceEditor(
 
     fun setBlendMode(layerId: String, mode: LayerBlendMode) {
         if (closed || finishing || preview != null) { rejected(); return }
-        if (begin(layerId) { LayerBlendEdit(layerId, it.blendMode, mode, it.passThrough) }) commit()
+        if (begin(layerId) { LayerBlendEdit(layerId, it.blendMode, mode, it.passThrough) }) { commit(); PerformedCommands.report(CommandCatalog.blendId(mode)) }
         // A discrete choice owns no subsequent pointer-up to clear this flag.
         rejectedGesture = false
     }
@@ -88,7 +89,7 @@ internal class LayerAppearanceEditor(
         val layer = page().layers.firstOrNull { it.id == layerId && it.canClipToBelow() } ?: run { rejected(); return }
         val edit = app.inkloom.document.LayerClippingEdit(layerId, layer.clippedToBelow, !layer.clippedToBelow)
         if (edit.apply(page(), false) == null) { throughRejected(); return }
-        if (begin(layerId) { edit }) commit()
+        if (begin(layerId) { edit }) { commit(); PerformedCommands.report(CommandCatalog.CLIP_LAYER) }
         rejectedGesture = false
     }
 
@@ -97,7 +98,10 @@ internal class LayerAppearanceEditor(
         if (begin(layerId) { layer ->
                 val before = if (flag == app.inkloom.document.LayerReferenceFlag.REFERENCE) layer.reference else layer.draft
                 app.inkloom.document.LayerReferenceFlagEdit(layerId, flag, before, !before)
-            }) commit()
+            }) {
+            commit()
+            PerformedCommands.report(if (flag == app.inkloom.document.LayerReferenceFlag.REFERENCE) CommandCatalog.REFERENCE_LAYER else CommandCatalog.DRAFT_LAYER)
+        }
         rejectedGesture = false
     }
 

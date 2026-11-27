@@ -99,6 +99,7 @@ import app.inkloom.settings.ColorSetLibraryStore
 import app.inkloom.settings.ColorSetLibrary
 import app.inkloom.settings.FloatingToolbarPlacement
 import app.inkloom.settings.FloatingToolbarPosition
+import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
 import app.inkloom.settings.BrushMasterSettingsStore
@@ -990,7 +991,15 @@ fun InkloomApp(initialIntent: Intent?) {
                 app.inkloom.document.AnimationExportFormat.SHEET -> sheetExportPicker
                 app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE -> sequenceExportPicker
             }.launch("$name.${format.extension}")
-        }, LocalEditorBridge provides editorBridge, LocalMaterialHost provides materialHost) { EditorScreen(
+        }, LocalEditorBridge provides editorBridge, LocalMaterialHost provides materialHost) {
+            // One set of export and lock callbacks: the editor's menus and layer rows get them as parameters, its commands through the bridge.
+            val shellCommands = EditorShellCommands(
+                exportPdf = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PDF) } },
+                exportBundle = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PACKAGE) } },
+                exportPages = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PAGES) } },
+                toggleLayerLock = viewModel::toggleLayerLock, toggleLayerAlphaLock = viewModel::toggleLayerAlphaLock)
+            editorBridge.shell = shellCommands
+            EditorScreen(
             panelState = panelState,
             document = libraryState.documents.firstOrNull { it.id == libraryState.selectedDocumentId } ?: viewModel.currentDocument(),
             documents = libraryState.documents,
@@ -1069,11 +1078,11 @@ fun InkloomApp(initialIntent: Intent?) {
             onApplyLayerInsertion = viewModel::applyLayerInsertion,
             onRenameLayer = viewModel::renameLayer,
             onToggleLayerVisibility = viewModel::toggleLayerVisibility,
-            onToggleLayerLock = viewModel::toggleLayerLock,
+            onToggleLayerLock = shellCommands.toggleLayerLock,
             onApplyLayerAppearanceEdit = viewModel::applyLayerAppearanceEdit,
             onSetLayerRasterTileSurface = viewModel::setLayerRasterTileSurface,
             onSetLayerRulers = viewModel::setLayerRulers,
-            onToggleLayerAlphaLock = viewModel::toggleLayerAlphaLock,
+            onToggleLayerAlphaLock = shellCommands.toggleLayerAlphaLock,
             onToggleLayerDrawingAssist = viewModel::toggleLayerDrawingAssist,
             onUpdateLayerDrawingGuide = viewModel::updateLayerDrawingGuide,
             onToggleLayerFolderCollapsed = viewModel::toggleLayerFolderCollapsed,
@@ -1088,12 +1097,12 @@ fun InkloomApp(initialIntent: Intent?) {
             onOpenMaterials = { layerId -> materialsLayerId = layerId },
             onUpdateFileObjects = ::updateFileObjects,
             onScanImage = ::launchPageScanner,
-            onExport = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PDF) } },
+            onExport = shellCommands.exportPdf,
             onSharePdf = { viewModel.currentDocument()?.let(::shareNotebookPdf) },
             onSharePage = ::shareCurrentPage,
             onExportPage = { options -> pendingRasterExport = options; imageExportPicker.launch(RasterExportDestination("${viewModel.currentDocument()?.title ?: "Inkloom"}-page.${options.format.extension}", options.format.mime)) },
-            onExportBundle = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PACKAGE) } },
-            onExportPages = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PAGES) } },
+            onExportBundle = shellCommands.exportBundle,
+            onExportPages = shellCommands.exportPages,
             onBookPreview = { viewModel.currentDocument()?.let { document -> bookPreview = document to document.pages.indexOfFirst { it.id == libraryState.selectedPageId }.takeIf { it >= 0 } } },
             assets = viewModel.assets,
             selectionRuntime = viewModel.selectionRuntime,
@@ -1412,7 +1421,10 @@ private fun EditorScreen(
             { activeLayerId = it })
     }
     DisposableEffect(maskEditor) { onDispose { maskEditor.close() } }
-    fun createLayer(folder: Boolean) { canvasView?.onLayerCreationRequested?.invoke(activeLayerId, folder) }
+    fun createLayer(folder: Boolean) {
+        PerformedCommands.report(if (folder) CommandCatalog.NEW_FOLDER else ShortcutAction.NEW_LAYER.name)
+        canvasView?.onLayerCreationRequested?.invoke(activeLayerId, folder)
+    }
     fun createAdjustmentLayer(kind: LayerAdjustmentKind) {
         canvasView?.onAdjustmentLayerCreationRequested?.invoke(activeLayerId, LayerAdjustment(kind)) { adjustmentDialogId = it }
     }
@@ -2985,9 +2997,19 @@ private fun EditorScreen(
                 onImport = { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
                 onExport = { gradientExportPicker.launch("Inkloom-gradients.json") }),
         )
+        fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
+        fun toggleQuickMask() {
+            quickMaskActive = !quickMaskActive
+            canvasView?.quickMaskActive = quickMaskActive
+            if (quickMaskActive) {
+                canvasView?.beginSelectionInput(SelectionShape.BRUSH)
+                canvasView?.selectionMode = SelectionMode.ADD
+                onSettingsChange(settings.copy(selectionShape = SelectionShape.BRUSH, selectionMode = SelectionMode.ADD))
+            }
+        }
         /** What picking a sub tool does on the canvas, beside the settings it changes. */
         fun subtoolActions() = ToolSubtoolActions(
-            onSelectionShape = { shape -> canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) },
+            onSelectionShape = ::chooseSelectionShape,
             onRulerMode = { mode -> canvasView?.rulerCommand(RulerCommand.CANCEL); onSettingsChange(settings.copy(rulerToolMode = mode)) },
             shapeKind = insertShape, onShapeKind = { insertShape = it }, pictureFile = document.kind.isPicture,
         )
@@ -4120,15 +4142,7 @@ private fun EditorScreen(
                         onPasteAtView = { canvasView?.pasteSelectionFromClipboard(atViewCenter = true) },
                         onColorRange = { tolerance, includeAlpha -> canvasView?.selectColorRange(brushColor, tolerance, includeAlpha) == true },
                         onSaveLoad = { savedSelectionsOpen = true },
-                        onQuickMask = {
-                            quickMaskActive = !quickMaskActive
-                            canvasView?.quickMaskActive = quickMaskActive
-                            if (quickMaskActive) {
-                                canvasView?.beginSelectionInput(SelectionShape.BRUSH)
-                                canvasView?.selectionMode = SelectionMode.ADD
-                                onSettingsChange(settings.copy(selectionShape = SelectionShape.BRUSH, selectionMode = SelectionMode.ADD))
-                            }
-                        },
+                        onQuickMask = ::toggleQuickMask,
                         onColorFill = { if (canvasView?.setSelectionColorFill(!selectionColorFill) == true) selectionColorFill = !selectionColorFill },
                         onDone = { finishSelectionTool(deselect = false) },
                         onDeselect = { finishSelectionTool(deselect = true) },
@@ -4238,6 +4252,7 @@ private fun EditorScreen(
                     }
                 }
                 // Every bindable command, run by shortcuts, the quick palette and auto actions.
+                val bridge = LocalEditorBridge.current
                 commandHost.update(settings.autoActions) { onRun ->
                     editorCommandRegistry(EditorCommandHandlers(
                         shortcut = commandHost::dispatch,
@@ -4262,14 +4277,21 @@ private fun EditorScreen(
                         canvasOrientation = { overlays.canvasOrientationOpen = true },
                         canvasSize = { overlays.canvasSizeOpen = true },
                         filter = { kind -> rasterFilterInitialKind = kind; rasterFilterDialogOpen = true },
-                        exportPdf = onExport,
+                        exportPdf = { bridge?.shell?.exportPdf?.invoke() },
                         exportPage = { overlays.pageExportOpen = true },
-                        exportPages = onExportPages.takeUnless { pictureFile },
-                        exportBundle = onExportBundle,
+                        exportPages = if (pictureFile) null else ({ bridge?.shell?.exportPages?.invoke() }),
+                        exportBundle = { bridge?.shell?.exportBundle?.invoke() },
                         autoActions = { commandHost.autoActionsOpen = true },
                         playAutoAction = { commandHost.play(it) },
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
+                        target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
+                            appearanceEditor, maskEditor,
+                            toggleLock = { bridge?.shell?.toggleLayerLock?.invoke(document.id, selectedPage.id, it) },
+                            toggleAlphaLock = { bridge?.shell?.toggleLayerAlphaLock?.invoke(document.id, selectedPage.id, it) },
+                            selectLayerContents = ::selectLayerContents, chooseSelectionShape = ::chooseSelectionShape,
+                            quickMask = ::toggleQuickMask, transparentColor = ::toggleTransparentDrawing,
+                            orientCanvas = { changeCanvasOrientation(it) }),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))

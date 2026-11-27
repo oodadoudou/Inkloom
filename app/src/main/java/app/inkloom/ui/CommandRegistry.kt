@@ -26,11 +26,17 @@ internal class CommandRegistry(commands: List<EditorCommand>, private val onRun:
 
     fun isEnabled(id: String): Boolean = byId[id]?.enabled?.invoke() == true
 
+    /** A command is running: what its code does is part of it, not a step of its own. */
+    var running: Boolean = false
+        private set
+
     /** Runs [id] if it is registered and enabled. */
     fun run(id: String): Boolean {
         val command = byId[id]?.takeIf { it.enabled() } ?: return false
         if (command.recordable) onRun(id)
-        command.run()
+        val outer = running
+        running = true
+        try { command.run() } finally { running = outer }
         return true
     }
 
@@ -39,24 +45,55 @@ internal class CommandRegistry(commands: List<EditorCommand>, private val onRun:
     }
 }
 
+/** Calls back once the editor has taken in the step just run; [EditorSettle] waits on frames. */
+internal fun interface StepPacer {
+    /** Calls [next] when it is time to look again, or [giveUp] to drop the steps left. */
+    fun then(next: () -> Unit, giveUp: () -> Unit)
+}
+
 /**
- * Replays auto actions step by step through [run]. A step naming an auto action already playing
- * is skipped, so an action that contains itself cannot loop.
+ * Replays auto actions step by step through [run]. Steps naming other auto actions are replaced
+ * by those actions' steps, an action never inside itself, so one flat list plays in order.
+ * Before each step the editor must be [settled]: a new layer has to exist before the step that
+ * sets its blending mode. While it is not, [pacer] decides when to look again.
  */
-internal class AutoActionPlayer(private val actions: () -> List<AutoAction>, private val run: (String) -> Boolean) {
-    private var playing: List<String> = emptyList()
+internal class AutoActionPlayer(
+    private val actions: () -> List<AutoAction>,
+    private val settled: () -> Boolean = { true },
+    private val pacer: StepPacer = StepPacer { next, _ -> next() },
+    private val run: (String) -> Boolean,
+) {
+    private var queue: ArrayDeque<String>? = null
 
-    val isPlaying: Boolean get() = playing.isNotEmpty()
+    val isPlaying: Boolean get() = queue != null
 
-    /** Plays [id]; returns how many steps ran. */
+    /** Plays [id]; returns how many steps ran before the first wait. A play started during another is ignored. */
     fun play(id: String): Int {
-        val action = actions().firstOrNull { it.id == id } ?: return 0
-        if (id in playing) return 0
-        playing = playing + id
-        try {
-            return action.steps.count(run)
-        } finally {
-            playing = playing - id
+        if (queue != null) return 0
+        val steps = flattened(id, emptyList())
+        if (steps.isEmpty()) return 0
+        queue = ArrayDeque(steps)
+        return advance()
+    }
+
+    private fun advance(): Int {
+        var ran = 0
+        while (true) {
+            val steps = queue ?: return ran
+            if (steps.isEmpty()) { queue = null; return ran }
+            if (!settled()) { pacer.then({ advance() }, ::stop); return ran }
+            if (run(steps.removeFirst())) ran++
         }
+    }
+
+    /** Stops a replay that is waiting. */
+    fun stop() { queue = null }
+
+    private fun flattened(id: String, inside: List<String>): List<String> {
+        if (id in inside) return emptyList()
+        val all = actions()
+        val action = all.firstOrNull { it.id == id } ?: return emptyList()
+        val byCommand = all.associateBy { app.inkloom.settings.CommandCatalog.autoActionCommandId(it.id) }
+        return action.steps.flatMap { step -> byCommand[step]?.let { flattened(it.id, inside + id) } ?: listOf(step) }
     }
 }

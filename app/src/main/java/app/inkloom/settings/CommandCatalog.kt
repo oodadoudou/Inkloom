@@ -1,5 +1,9 @@
 package app.inkloom.settings
 
+import app.inkloom.document.LayerAdjustmentKind
+import app.inkloom.document.LayerBlendMode
+import app.inkloom.document.LayerMaskCommand
+
 /**
  * One command a shortcut, a quick palette slot or an auto action can name: a [ShortcutAction],
  * a menu command, a filter or an auto action. Menu commands carry their own names.
@@ -40,10 +44,52 @@ object CommandCatalog {
     const val EXPORT_PAGES = "file.exportPages"
     const val EXPORT_BUNDLE = "file.exportBundle"
     const val AUTO_ACTIONS = "actions.auto"
+    const val CLIP_LAYER = "layer.clip"
+    const val LOCK_LAYER = "layer.lock"
+    const val LOCK_TRANSPARENT = "layer.lockTransparent"
+    const val REFERENCE_LAYER = "layer.reference"
+    const val DRAFT_LAYER = "layer.draft"
+    const val GROUP_LAYERS = "layer.group"
+    const val UNGROUP_LAYERS = "layer.ungroup"
+    const val DUPLICATE_LAYER = "layer.duplicate"
+    const val DELETE_LAYER = "layer.delete"
+    const val MERGE_SELECTED = "layer.mergeSelected"
+    const val MERGE_VISIBLE = "layer.mergeVisible"
+    const val MERGE_VISIBLE_COPY = "layer.mergeVisibleCopy"
+    const val FLATTEN = "layer.flatten"
+    const val TRANSFER_TO_LOWER = "layer.transferDown"
+    const val SELECTION_FROM_LAYER = "layer.selectContents"
+    const val LAYER_OPACITY_DOWN = "layer.opacityDown"
+    const val LAYER_OPACITY_UP = "layer.opacityUp"
+    const val EXPAND_SELECTION = "selection.expand"
+    const val FEATHER_SELECTION = "selection.feather"
+    const val RESELECT = "selection.reselect"
+    const val QUICK_MASK = "selection.quickMask"
+    const val COLOR_RANGE = "selection.colorRange"
+    const val CLEAR_OUTSIDE = "selection.clearOutside"
+    const val FREE_TRANSFORM = "selection.freeTransform"
+    const val ROTATE_CANVAS_CLOCKWISE = "canvas.rotateClockwise"
+    const val ROTATE_CANVAS_COUNTERCLOCKWISE = "canvas.rotateCounterclockwise"
+    const val ROTATE_CANVAS_180 = "canvas.rotate180"
+    const val TRANSPARENT_COLOR = "color.transparent"
+    const val AUTO_SELECT_TOOL = "tool.autoSelect"
+    const val OBJECT_TOOL = "tool.object"
+    const val FILL_OR_GRADIENT_TOOL = "tool.fillGradient"
+    const val CORRECT_LINE_TOOL = "tool.correctLine"
+    private const val MASK_PREFIX = "layer.mask."
+    private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
     private const val AUTO_PREFIX = "auto."
 
     fun filterId(kind: Int): String = "$FILTER_PREFIX$kind"
+    /** The Edit > Tonal correction command of [kind]. */
+    fun tonalId(kind: LayerAdjustmentKind): String = filterId(RasterFilterPreset.FIRST_TONAL_KIND + RasterFilterPreset.TONAL_KINDS.indexOf(kind))
+    fun maskId(command: LayerMaskCommand): String = "$MASK_PREFIX${command.name}"
+    fun blendId(mode: LayerBlendMode): String = "$BLEND_PREFIX${mode.name}"
+    fun maskCommand(id: String): LayerMaskCommand? =
+        id.takeIf { it.startsWith(MASK_PREFIX) }?.let { name -> LayerMaskCommand.entries.firstOrNull { it.name == name.removePrefix(MASK_PREFIX) } }
+    fun blendMode(id: String): LayerBlendMode? =
+        id.takeIf { it.startsWith(BLEND_PREFIX) }?.let { name -> LayerBlendMode.entries.firstOrNull { it.name == name.removePrefix(BLEND_PREFIX) } }
     fun autoActionCommandId(autoActionId: String): String = "$AUTO_PREFIX$autoActionId"
 
     /** The [ShortcutAction] behind [id], if it is one. */
@@ -83,8 +129,55 @@ object CommandCatalog {
     val filterCommands: List<CommandSpec> = (0..RasterFilterPreset.LAST_KIND)
         .map { CommandSpec(filterId(it), ShortcutCategory.FILTERS, filterKind = it) }
 
+    /**
+     * CSP's Layer, Select, Edit and View menu commands and tool keys that the palettes' buttons
+     * already run; the editor runs each through the same code as its button.
+     */
+    val editorCommands: List<CommandSpec> = listOf(
+        CommandSpec(AUTO_SELECT_TOOL, ShortcutCategory.TOOLS, "Auto select", "自动选择"),
+        CommandSpec(OBJECT_TOOL, ShortcutCategory.TOOLS, "Object", "对象"),
+        CommandSpec(FILL_OR_GRADIENT_TOOL, ShortcutCategory.TOOLS, "Fill / Gradient", "填充／渐变"),
+        CommandSpec(CORRECT_LINE_TOOL, ShortcutCategory.TOOLS, "Correct line", "线修正"),
+        CommandSpec(TRANSPARENT_COLOR, ShortcutCategory.EDITING, "Transparent color", "透明色"),
+        CommandSpec(RESELECT, ShortcutCategory.EDITING, "Reselect", "重新选择"),
+        CommandSpec(EXPAND_SELECTION, ShortcutCategory.EDITING, "Expand / shrink selection", "扩大／缩小选区"),
+        CommandSpec(FEATHER_SELECTION, ShortcutCategory.EDITING, "Feather selection", "羽化选区"),
+        CommandSpec(COLOR_RANGE, ShortcutCategory.EDITING, "Color range", "色域选择"),
+        CommandSpec(QUICK_MASK, ShortcutCategory.EDITING, "Quick mask", "快速蒙版"),
+        CommandSpec(CLEAR_OUTSIDE, ShortcutCategory.EDITING, "Clear outside selection", "删除选区外内容"),
+        CommandSpec(FREE_TRANSFORM, ShortcutCategory.EDITING, "Free transform", "自由变换"),
+        CommandSpec(ROTATE_CANVAS_CLOCKWISE, ShortcutCategory.CANVAS, "Rotate canvas 90° clockwise", "画布顺时针旋转 90°"),
+        CommandSpec(ROTATE_CANVAS_COUNTERCLOCKWISE, ShortcutCategory.CANVAS, "Rotate canvas 90° counterclockwise", "画布逆时针旋转 90°"),
+        CommandSpec(ROTATE_CANVAS_180, ShortcutCategory.CANVAS, "Rotate canvas 180°", "画布旋转 180°"),
+        CommandSpec(CLIP_LAYER, ShortcutCategory.LAYERS, "Clip to layer below", "剪贴到下方图层"),
+        CommandSpec(LOCK_LAYER, ShortcutCategory.LAYERS, "Lock layer", "锁定图层"),
+        CommandSpec(LOCK_TRANSPARENT, ShortcutCategory.LAYERS, "Lock transparent pixels", "锁定透明像素"),
+        CommandSpec(REFERENCE_LAYER, ShortcutCategory.LAYERS, "Set as reference layer", "设为参照图层"),
+        CommandSpec(DRAFT_LAYER, ShortcutCategory.LAYERS, "Set as draft layer", "设为草稿图层"),
+        CommandSpec(GROUP_LAYERS, ShortcutCategory.LAYERS, "Create folder and insert layer", "创建文件夹并插入图层"),
+        CommandSpec(UNGROUP_LAYERS, ShortcutCategory.LAYERS, "Ungroup layer folder", "解除图层文件夹"),
+        CommandSpec(DUPLICATE_LAYER, ShortcutCategory.LAYERS, "Duplicate layer", "复制图层"),
+        CommandSpec(DELETE_LAYER, ShortcutCategory.LAYERS, "Delete layer", "删除图层"),
+        CommandSpec(MERGE_SELECTED, ShortcutCategory.LAYERS, "Merge selected layers", "合并所选图层"),
+        CommandSpec(MERGE_VISIBLE, ShortcutCategory.LAYERS, "Merge visible layers", "合并可见图层"),
+        CommandSpec(MERGE_VISIBLE_COPY, ShortcutCategory.LAYERS, "Merge visible to new layer", "合并可见图层副本"),
+        CommandSpec(FLATTEN, ShortcutCategory.LAYERS, "Flatten image", "平面化图像"),
+        CommandSpec(TRANSFER_TO_LOWER, ShortcutCategory.LAYERS, "Transfer to lower layer", "转移到下一图层"),
+        CommandSpec(SELECTION_FROM_LAYER, ShortcutCategory.LAYERS, "Selection from layer", "根据图层创建选区"),
+        CommandSpec(LAYER_OPACITY_DOWN, ShortcutCategory.LAYERS, "Layer opacity −10%", "图层不透明度 −10%"),
+        CommandSpec(LAYER_OPACITY_UP, ShortcutCategory.LAYERS, "Layer opacity +10%", "图层不透明度 +10%"),
+    )
+
+    /** One command per layer mask command and per blending mode; the editor names them. */
+    val maskCommands: List<CommandSpec> = LayerMaskCommand.entries.filter { it != LayerMaskCommand.REPLACE_SURFACE }
+        .map { CommandSpec(maskId(it), ShortcutCategory.LAYERS) }
+    val blendCommands: List<CommandSpec> = LayerBlendMode.entries.map { CommandSpec(blendId(it), ShortcutCategory.LAYERS) }
+
+    /** Every command the editor runs on its palettes' own handlers. */
+    val targetCommands: List<CommandSpec> = editorCommands + maskCommands + blendCommands
+
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =

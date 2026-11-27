@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,8 @@ internal fun SelectionStudioPanel(
         onApply = { width, placement, color, opacity -> if (actions.onStroke(width, placement, color, opacity)) strokeOpen = false },
         onDismiss = { strokeOpen = false })
     if (colorRangeOpen) ColorRangeDialog(colorRangeTarget, actions.onColorRange) { colorRangeOpen = false }
+    // The Color range command opens the same dialog as the menu item.
+    if (SelectionLauncherRequests.pending == SelectionLauncherPopup.COLOR_RANGE) SideEffect { SelectionLauncherRequests.take(); colorRangeOpen = true }
     val studioDescription = tr("Selection studio", "选区面板")
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current.density
@@ -167,6 +170,12 @@ internal fun SelectionStudioPanel(
 private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: Float) {
     var featherMenu by remember { mutableStateOf(false) }
     var modifyMenu by remember { mutableStateOf(false) }
+    // The Expand / shrink and Feather commands open the popups of the buttons below.
+    val requested = SelectionLauncherRequests.pending
+    if (requested == SelectionLauncherPopup.MODIFY || requested == SelectionLauncherPopup.FEATHER) SideEffect {
+        SelectionLauncherRequests.take()
+        if (requested == SelectionLauncherPopup.MODIFY) modifyMenu = true else featherMenu = actions.onBeginFeather()
+    }
     var amount by rememberSaveable { mutableFloatStateOf(8f) }
     // A feather preview still open when the bar goes away (tool change, transform) is cancelled.
     val finishFeather by rememberUpdatedState(actions.onFinishFeather)

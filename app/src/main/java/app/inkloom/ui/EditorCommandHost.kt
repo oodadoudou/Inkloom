@@ -15,10 +15,13 @@ import app.inkloom.settings.ShortcutTrigger
  * player. The canvas's shortcut handler is registered here so commands can run shortcut actions.
  */
 @Stable
-internal class EditorCommandHost {
+internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame) {
     private var shortcutHandler: (ShortcutActivation) -> Unit = {}
     private var autoActions: List<AutoAction> = emptyList()
-    private val player = AutoActionPlayer({ autoActions }) { registry.run(it) }
+    /** Whether the editor has taken in the last step: nothing publishing, the current layer on the page. */
+    var settled: () -> Boolean = { true }
+    private val player = AutoActionPlayer({ autoActions }, { settled() }, SettlePacer({ settled() }, nextFrame)) { registry.run(it) }
+    private var handlingShortcut = false
 
     var registry: CommandRegistry = CommandRegistry.EMPTY
         private set
@@ -46,9 +49,19 @@ internal class EditorCommandHost {
                 if (activation.phase == ShortcutPhase.PRESS) activation.command?.let(registry::run)
             } else {
                 if (activation.phase == ShortcutPhase.PRESS && activation.trigger == ShortcutTrigger.PRESS) record(activation.action.name)
-                handler(activation)
+                val outer = handlingShortcut
+                handlingShortcut = true
+                try { handler(activation) } finally { handlingShortcut = outer }
             }
         }
+    }
+
+    /**
+     * A palette button did what command [id] does. While recording it becomes a step, unless a
+     * command or shortcut is doing it, which is already one.
+     */
+    fun performed(id: String) {
+        if (!registry.running && !handlingShortcut) record(id)
     }
 
     /** Runs [action] as a tapped shortcut. */

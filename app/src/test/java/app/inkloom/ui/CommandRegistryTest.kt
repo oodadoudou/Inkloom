@@ -15,14 +15,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommandRegistryTest {
-    private fun handlers(log: MutableList<String>, host: EditorCommandHost? = null) = EditorCommandHandlers(
+    private fun handlers(log: MutableList<String>, host: EditorCommandHost? = null, target: EditorCommandTarget? = null) = EditorCommandHandlers(
         shortcut = { log += it.name }, chooseTool = { log += "tool:$it" }, tool = { EditorTool.ERASER }, panelActive = { false },
         pixelArt = { false }, canFlipCanvas = { false }, swapColors = { log += "swap" }, colorPanel = { log += "colors" },
         newFolder = { log += "folder" }, clearLayer = { log += "clear" }, layerComps = { log += "comps" },
         invertSelection = { log += "invert" }, fillSelection = { log += "fill" }, transform = { log += "transform" },
         flipCanvas = { log += "flip:$it" }, canvasOrientation = { log += "orientation" }, canvasSize = { log += "size" },
         filter = { log += "filter:$it" }, exportPdf = { log += "pdf" }, exportPage = { log += "page" }, exportPages = null,
-        exportBundle = { log += "bundle" }, autoActions = { log += "dialog" }, playAutoAction = { id -> host?.play(id) },
+        exportBundle = { log += "bundle" }, autoActions = { log += "dialog" }, playAutoAction = { id -> host?.play(id) }, target = target,
     )
 
     @Test fun `every catalog command and default slot is registered`() {
@@ -73,18 +73,79 @@ class CommandRegistryTest {
         assertEquals(listOf("saw a", "ran a", "ran b"), log)
     }
 
-    @Test fun `the player replays steps in order and stops self reference`() {
+    @Test fun `the player replays nested actions as one list and never an action inside itself`() {
         val ran = mutableListOf<String>()
-        var player: AutoActionPlayer? = null
         val actions = listOf(AutoAction("outer", "", listOf("x", "auto.inner", "y", "auto.outer")), AutoAction("inner", "", listOf("i1", "i2")))
-        player = AutoActionPlayer({ actions }) { id ->
-            ran += id
-            if (id.startsWith("auto.")) player!!.play(id.removePrefix("auto.")) > 0 else true
-        }
-        assertEquals(3, player.play("outer"))
-        assertEquals(listOf("x", "auto.inner", "i1", "i2", "y", "auto.outer"), ran)
+        val player = AutoActionPlayer({ actions }) { id -> ran += id; true }
+        assertEquals(4, player.play("outer"))
+        assertEquals(listOf("x", "i1", "i2", "y"), ran)
         assertFalse(player.isPlaying)
         assertEquals(0, player.play("missing"))
+    }
+
+    @Test fun `a replayed step waits until the editor has taken in the one before`() {
+        // New layer, Multiply, clip: the layer appears some frames later, and Multiply must land on it.
+        var creating = false
+        val frames = ArrayDeque<() -> Unit>()
+        val ran = mutableListOf<String>()
+        val steps = listOf(ShortcutAction.NEW_LAYER.name, CommandCatalog.blendId(app.inkloom.document.LayerBlendMode.MULTIPLY), CommandCatalog.CLIP_LAYER)
+        val player = AutoActionPlayer({ listOf(AutoAction("a", "", steps)) }, settled = { !creating },
+            pacer = SettlePacer({ !creating }, { frames += it })) { id -> ran += id; if (id == ShortcutAction.NEW_LAYER.name) creating = true; true }
+        assertEquals(1, player.play("a"))
+        repeat(3) { frames.removeFirst()() }
+        assertEquals("nothing runs while the layer is being made", steps.take(1), ran)
+        assertTrue(player.isPlaying)
+        creating = false
+        frames.removeFirst()()
+        assertEquals("one settled frame is not enough: the page has yet to show the layer", steps.take(1), ran)
+        frames.removeFirst()()
+        assertEquals(steps, ran)
+        assertFalse(player.isPlaying)
+        assertTrue(frames.isEmpty())
+    }
+
+    @Test fun `a replay that never settles gives up instead of running the rest on the wrong layer`() {
+        val frames = ArrayDeque<() -> Unit>()
+        val ran = mutableListOf<String>()
+        var stuck = false
+        val player = AutoActionPlayer({ listOf(AutoAction("a", "", listOf("x", "y"))) }, settled = { !stuck },
+            pacer = SettlePacer({ !stuck }, { frames += it }, limit = 5)) { id -> ran += id; stuck = true; true }
+        player.play("a")
+        while (frames.isNotEmpty()) frames.removeFirst()()
+        assertEquals(listOf("x"), ran)
+        assertFalse(player.isPlaying)
+    }
+
+    @Test fun `palette buttons become steps while recording, and a command or key that does the same is one step`() {
+        val host = EditorCommandHost()
+        val pressed = mutableListOf<String>()
+        // The buttons' code reports what it did, whoever called it.
+        val target = object : EditorCommandTarget {
+            override fun run(id: String, editor: EditorCommandHandlers) { pressed += id; host.performed(id) }
+            override fun enabled(id: String, editor: EditorCommandHandlers) = id != CommandCatalog.FLATTEN
+            override fun selected(id: String, editor: EditorCommandHandlers) = id == CommandCatalog.LOCK_LAYER
+        }
+        host.update(emptyList()) { onRun -> editorCommandRegistry(handlers(mutableListOf(), host, target), emptyList(), onRun) }
+        val keys = host.shortcuts { host.performed(it.action.name) }
+        val multiply = CommandCatalog.blendId(app.inkloom.document.LayerBlendMode.MULTIPLY)
+        host.startRecording()
+        host.performed(ShortcutAction.NEW_LAYER.name)
+        host.performed(multiply)
+        host.performed(CommandCatalog.CLIP_LAYER)
+        assertTrue(host.registry.run(CommandCatalog.CLIP_LAYER))
+        keys(ShortcutActivation(ShortcutAction.NEW_LAYER, ShortcutPhase.PRESS, ShortcutTrigger.PRESS))
+        assertFalse("the target says when a command is unavailable", host.registry.run(CommandCatalog.FLATTEN))
+        assertEquals(listOf(ShortcutAction.NEW_LAYER.name, multiply, CommandCatalog.CLIP_LAYER, CommandCatalog.CLIP_LAYER, ShortcutAction.NEW_LAYER.name), host.stopRecording())
+        assertEquals(listOf(CommandCatalog.CLIP_LAYER), pressed)
+        assertTrue(host.registry[CommandCatalog.LOCK_LAYER]!!.selected())
+        host.performed(CommandCatalog.CLIP_LAYER)
+        assertNull("nothing is kept when not recording", host.recording)
+    }
+
+    @Test fun `without the editor's target its commands are listed but do nothing`() {
+        val registry = editorCommandRegistry(handlers(mutableListOf()), emptyList()) {}
+        assertTrue(CommandCatalog.targetCommands.all { registry[it.id] != null })
+        assertFalse(registry.run(CommandCatalog.CLIP_LAYER))
     }
 
     @Test fun `the host records shortcut presses and commands in order, and replays them`() {

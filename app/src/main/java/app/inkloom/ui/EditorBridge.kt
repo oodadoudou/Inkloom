@@ -21,6 +21,9 @@ internal class EditorBridge(
     /** The editor's canvas, registered by the canvas host when it is created. */
     var canvas: InkCanvasView? = null
 
+    /** What the app shell does for the editor's commands; the shell sets it before the editor composes. */
+    var shell: EditorShellCommands = EditorShellCommands()
+
     val selectionShape: SelectionShape get() = settings().selectionShape
 
     fun setSelectionShape(shape: SelectionShape) {
@@ -38,5 +41,18 @@ internal class EditorBridge(
 
     fun cycleSelectionCloseGap() = updateSettings(settings().copy(selectionCloseGapLevel = (settings().selectionCloseGapLevel + 1) % 4))
 }
+
+/**
+ * The file exports and layer locks the app shell owns, as the editor's menus and layer rows get
+ * them. The command registry reaches them here, not through the editor's own parameters.
+ */
+internal class EditorShellCommands(
+    val exportPdf: () -> Unit = {},
+    val exportBundle: () -> Unit = {},
+    val exportPages: () -> Unit = {},
+    /** Document, page and layer id. */
+    val toggleLayerLock: (String, String, String) -> Unit = { _, _, _ -> },
+    val toggleLayerAlphaLock: (String, String, String) -> Unit = { _, _, _ -> },
+)
 
 internal val LocalEditorBridge = staticCompositionLocalOf<EditorBridge?> { null }

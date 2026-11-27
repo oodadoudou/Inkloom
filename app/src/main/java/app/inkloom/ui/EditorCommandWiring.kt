@@ -1,0 +1,197 @@
+package app.inkloom.ui
+
+import android.view.Choreographer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.inkloom.color.TransparentInk
+import app.inkloom.document.CanvasOrientationChange
+import app.inkloom.document.InkLayer
+import app.inkloom.document.InkPage
+import app.inkloom.document.LayerReferenceFlag
+import app.inkloom.document.LayerRole
+import app.inkloom.document.LayerTreeAction
+import app.inkloom.document.RasterLayerMergeOperation
+import app.inkloom.document.RasterLayerMergeRequest
+import app.inkloom.document.canClipToBelow
+import app.inkloom.engine.v5.surface.MaskComposeMode
+import app.inkloom.engine.v5.tools.SelectionTransformMode
+import app.inkloom.model.EditorTool
+import app.inkloom.settings.CommandCatalog
+import app.inkloom.settings.SelectionShape
+
+/**
+ * Where the palettes' own code says which command it just did, so an auto action being recorded
+ * gets the step whichever button, key or command did it. The editor on screen listens. It is not
+ * a field of the editors that report, so Compose's view of them stays as it was.
+ */
+internal object PerformedCommands {
+    var report: (String) -> Unit = {}
+}
+
+/** A popup of the selection launcher that a command asks for; the launcher opens it and clears the request. */
+internal enum class SelectionLauncherPopup { MODIFY, FEATHER, COLOR_RANGE }
+
+internal object SelectionLauncherRequests {
+    var pending by mutableStateOf<SelectionLauncherPopup?>(null)
+
+    fun take(): SelectionLauncherPopup? = pending.also { pending = null }
+}
+
+/**
+ * The editor's layer, selection, colour and tool-key commands, each on the code its palette
+ * button already calls: the canvas, the layer appearance and mask editors, and the few editor
+ * callbacks that keep state. Built once per composition; it also tells [host] when the editor is
+ * settled and takes the palettes' reports of what their buttons did, so they can be recorded.
+ */
+internal class EditorCommandWiring(
+    host: EditorCommandHost,
+    private val canvas: () -> InkCanvasView?,
+    private val page: () -> InkPage,
+    private val activeLayerId: () -> String,
+    private val selectedLayers: () -> Set<String>,
+    private val appearance: LayerAppearanceEditor,
+    private val masks: LayerMaskEditor,
+    private val toggleLock: (String) -> Unit,
+    private val toggleAlphaLock: (String) -> Unit,
+    private val selectLayerContents: (String, MaskComposeMode) -> Unit,
+    private val chooseSelectionShape: (SelectionShape) -> Unit,
+    private val quickMask: () -> Unit,
+    private val transparentColor: () -> Unit,
+    private val orientCanvas: (CanvasOrientationChange) -> Unit,
+) : EditorCommandTarget {
+    init {
+        PerformedCommands.report = host::performed
+        host.settled = ::settled
+    }
+
+    private fun layer(): InkLayer? = activeLayerId().let { id -> page().layers.firstOrNull { it.id == id } }
+
+    /** Nothing is being published and the page shows the current layer, so the next step acts on what the last one left. */
+    private fun settled(): Boolean = canvas()?.selectionLayerTransferPending != true && layer() != null
+
+    override fun run(id: String, editor: EditorCommandHandlers) {
+        val layerId = activeLayerId()
+        val view = canvas()
+        when (id) {
+            CommandCatalog.CLIP_LAYER -> appearance.toggleClipping(layerId)
+            CommandCatalog.LOCK_LAYER -> toggleLock(layerId)
+            CommandCatalog.LOCK_TRANSPARENT -> toggleAlphaLock(layerId)
+            CommandCatalog.REFERENCE_LAYER -> appearance.toggleReferenceFlag(layerId, LayerReferenceFlag.REFERENCE)
+            CommandCatalog.DRAFT_LAYER -> appearance.toggleReferenceFlag(layerId, LayerReferenceFlag.DRAFT)
+            CommandCatalog.GROUP_LAYERS -> view?.requestLayerTree(LayerTreeAction.GROUP_SELECTED, layerId, selectedLayers() + layerId)
+            CommandCatalog.UNGROUP_LAYERS -> view?.requestLayerTree(LayerTreeAction.UNGROUP, layerId)
+            CommandCatalog.DUPLICATE_LAYER -> view?.requestLayerTree(LayerTreeAction.DUPLICATE, layerId)
+            CommandCatalog.DELETE_LAYER -> view?.requestLayerTree(LayerTreeAction.DELETE, layerId)
+            CommandCatalog.MERGE_SELECTED -> merge(RasterLayerMergeOperation.MERGE_SELECTED)
+            CommandCatalog.MERGE_VISIBLE -> merge(RasterLayerMergeOperation.MERGE_VISIBLE)
+            CommandCatalog.MERGE_VISIBLE_COPY -> merge(RasterLayerMergeOperation.MERGE_VISIBLE_COPY)
+            CommandCatalog.FLATTEN -> merge(RasterLayerMergeOperation.FLATTEN)
+            CommandCatalog.TRANSFER_TO_LOWER -> merge(RasterLayerMergeOperation.TRANSFER_TO_LOWER)
+            CommandCatalog.SELECTION_FROM_LAYER -> selectLayerContents(layerId, MaskComposeMode.REPLACE)
+            CommandCatalog.LAYER_OPACITY_DOWN -> stepOpacity(-OPACITY_STEP)
+            CommandCatalog.LAYER_OPACITY_UP -> stepOpacity(OPACITY_STEP)
+            CommandCatalog.RESELECT -> { selectionTool(editor); view?.reselect() }
+            CommandCatalog.EXPAND_SELECTION -> SelectionLauncherRequests.pending = SelectionLauncherPopup.MODIFY
+            CommandCatalog.FEATHER_SELECTION -> SelectionLauncherRequests.pending = SelectionLauncherPopup.FEATHER
+            CommandCatalog.COLOR_RANGE -> { selectionTool(editor); SelectionLauncherRequests.pending = SelectionLauncherPopup.COLOR_RANGE }
+            CommandCatalog.QUICK_MASK -> quickMask()
+            CommandCatalog.CLEAR_OUTSIDE -> view?.deleteOutsideSelection()
+            CommandCatalog.FREE_TRANSFORM -> if (view?.enterFreeTransform() == true) view.setSelectionTransformMode(SelectionTransformMode.DISTORT)
+            CommandCatalog.ROTATE_CANVAS_CLOCKWISE -> orientCanvas(CanvasOrientationChange.ROTATE_CLOCKWISE)
+            CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE -> orientCanvas(CanvasOrientationChange.ROTATE_COUNTERCLOCKWISE)
+            CommandCatalog.ROTATE_CANVAS_180 -> orientCanvas(CanvasOrientationChange.ROTATE_180)
+            CommandCatalog.TRANSPARENT_COLOR -> transparentColor()
+            CommandCatalog.AUTO_SELECT_TOOL -> { selectionTool(editor); chooseSelectionShape(SelectionShape.MAGIC_WAND) }
+            CommandCatalog.OBJECT_TOOL -> { selectionTool(editor); chooseSelectionShape(SelectionShape.OBJECT) }
+            CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.chooseTool(if (editor.tool() == EditorTool.FILL) EditorTool.GRADIENT else EditorTool.FILL)
+            CommandCatalog.CORRECT_LINE_TOOL -> editor.chooseTool(EditorTool.CORRECT_LINE)
+            else -> {
+                CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
+                CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
+            }
+        }
+    }
+
+    override fun enabled(id: String, editor: EditorCommandHandlers): Boolean {
+        val layer = layer()
+        return when (id) {
+            CommandCatalog.CLIP_LAYER -> layer?.canClipToBelow() == true
+            CommandCatalog.MERGE_SELECTED -> selectedLayers().isNotEmpty()
+            CommandCatalog.UNGROUP_LAYERS -> layer?.role == LayerRole.FOLDER
+            CommandCatalog.EXPAND_SELECTION, CommandCatalog.FEATHER_SELECTION, CommandCatalog.CLEAR_OUTSIDE,
+            CommandCatalog.FREE_TRANSFORM -> canvas()?.hasActiveSelection() == true
+            CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> editor.canFlipCanvas()
+            else -> true
+        }
+    }
+
+    override fun selected(id: String, editor: EditorCommandHandlers): Boolean {
+        val layer = layer()
+        return when (id) {
+            CommandCatalog.CLIP_LAYER -> layer?.clippedToBelow == true
+            CommandCatalog.LOCK_LAYER -> layer?.locked == true
+            CommandCatalog.LOCK_TRANSPARENT -> layer?.alphaLock == true
+            CommandCatalog.REFERENCE_LAYER -> layer?.reference == true
+            CommandCatalog.DRAFT_LAYER -> layer?.draft == true
+            CommandCatalog.QUICK_MASK -> canvas()?.quickMaskActive == true
+            CommandCatalog.TRANSPARENT_COLOR -> canvas()?.let { TransparentInk.isTransparent(it.inkColor) } == true
+            CommandCatalog.AUTO_SELECT_TOOL -> editor.tool() == EditorTool.SELECT && canvas()?.selectionShape == SelectionShape.MAGIC_WAND
+            CommandCatalog.OBJECT_TOOL -> editor.tool() == EditorTool.SELECT && canvas()?.selectionShape == SelectionShape.OBJECT
+            CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.tool() == EditorTool.FILL || editor.tool() == EditorTool.GRADIENT
+            CommandCatalog.CORRECT_LINE_TOOL -> editor.tool() == EditorTool.CORRECT_LINE
+            else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true
+        }
+    }
+
+    private fun merge(operation: RasterLayerMergeOperation) {
+        val layerId = activeLayerId()
+        canvas()?.requestLayerMerge(RasterLayerMergeRequest(operation, layerId, selectedLayers() + layerId))
+    }
+
+    /** One step on the layer opacity bar: a preview and its commit, as a drag that ends there. */
+    private fun stepOpacity(delta: Float) {
+        val layer = layer() ?: return
+        appearance.handle(layer.id, LayerOpacityAction.Preview((layer.opacity + delta).coerceIn(0f, 1f)))
+        appearance.handle(layer.id, LayerOpacityAction.Commit)
+    }
+
+    /** Chooses the selection tool unless it is the tool already (choosing it again would leave it). */
+    private fun selectionTool(editor: EditorCommandHandlers) {
+        if (editor.tool() != EditorTool.SELECT) editor.chooseTool(EditorTool.SELECT)
+    }
+
+    private companion object {
+        const val OPACITY_STEP = .1f
+    }
+}
+
+/**
+ * Waits on frames until the editor has been settled for two in a row, so a replayed step sees
+ * what the step before it published; gives up after [limit] frames.
+ */
+internal class SettlePacer(
+    private val settled: () -> Boolean,
+    private val nextFrame: (() -> Unit) -> Unit,
+    private val limit: Int = 600,
+) : StepPacer {
+    override fun then(next: () -> Unit, giveUp: () -> Unit) = wait(0, 0, next, giveUp)
+
+    private fun wait(frames: Int, stable: Int, next: () -> Unit, giveUp: () -> Unit) {
+        nextFrame {
+            val now = if (settled()) stable + 1 else 0
+            when {
+                now >= SETTLED_FRAMES -> next()
+                frames + 1 >= limit -> giveUp()
+                else -> wait(frames + 1, now, next, giveUp)
+            }
+        }
+    }
+
+    private companion object {
+        const val SETTLED_FRAMES = 2
+    }
+}
+
+/** Runs [block] on the next display frame. */
+internal fun onNextFrame(block: () -> Unit) = Choreographer.getInstance().postFrameCallback { block() }

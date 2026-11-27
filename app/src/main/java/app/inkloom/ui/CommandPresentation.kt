@@ -2,6 +2,7 @@ package app.inkloom.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.inkloom.document.LayerMaskCommand
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.CommandSpec
@@ -15,7 +16,28 @@ private val filterNames: Map<UiLanguage, List<String>> by lazy { UiLanguage.entr
 internal fun commandLabel(spec: CommandSpec, settings: AppSettings, language: UiLanguage): String = when {
     spec.action != null -> shortcutActionDisplayLabel(spec.action, settings, language)
     spec.filterKind != null -> filterNames[language]?.getOrNull(spec.filterKind) ?: spec.id
-    else -> language.text(spec.english, spec.chinese)
+    spec.english.isNotEmpty() -> language.text(spec.english, spec.chinese)
+    else -> CommandCatalog.blendMode(spec.id)?.let { language.text("Blending mode: ", "混合模式：") + LayerBlendModeDisplayName.of(it, language) }
+        ?: CommandCatalog.maskCommand(spec.id)?.let { maskCommandLabel(it, language) } ?: spec.id
+}
+
+/** The layer mask menu's names, as commands. */
+private fun maskCommandLabel(command: LayerMaskCommand, language: UiLanguage): String = when (command) {
+    LayerMaskCommand.EDIT -> language.text("Edit layer mask", "编辑图层蒙版")
+    LayerMaskCommand.REPLACE_SURFACE -> language.text("Replace layer mask", "替换图层蒙版")
+    LayerMaskCommand.FILL_WHITE -> language.text("Mask: reveal all", "蒙版：全部显示")
+    LayerMaskCommand.FILL_BLACK -> language.text("Mask: hide all", "蒙版：全部隐藏")
+    LayerMaskCommand.CREATE_MASK_SELECTION -> language.text("Mask selection", "蒙版选区")
+    LayerMaskCommand.CREATE_MASK_OUTSIDE_SELECTION -> language.text("Mask outside selection", "蒙版选区外")
+    LayerMaskCommand.HIDE_SELECTION -> language.text("Mask: hide current selection", "蒙版：隐藏当前选区")
+    LayerMaskCommand.REVEAL_SELECTION -> language.text("Mask: reveal current selection", "蒙版：显示当前选区")
+    LayerMaskCommand.TOGGLE_ENABLED -> language.text("Enable / disable layer mask", "启用／停用图层蒙版")
+    LayerMaskCommand.TOGGLE_LINKED -> language.text("Link / unlink mask", "链接／解除蒙版链接")
+    LayerMaskCommand.TOGGLE_OVERLAY -> language.text("Show / hide mask overlay", "显示／隐藏蒙版覆盖")
+    LayerMaskCommand.INVERT -> language.text("Invert layer mask", "反相图层蒙版")
+    LayerMaskCommand.LOAD_AS_SELECTION -> language.text("Load mask as selection", "从蒙版载入选区")
+    LayerMaskCommand.APPLY -> language.text("Apply layer mask", "应用图层蒙版")
+    LayerMaskCommand.DELETE -> language.text("Delete layer mask", "删除图层蒙版")
 }
 
 /** A command's icon; [swapped] gives the eraser slot its brush face. */
@@ -35,7 +57,35 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.COLOR_PANEL -> InkloomIcons.Wheel
     CommandCatalog.EXPORT_PDF, CommandCatalog.EXPORT_PAGE, CommandCatalog.EXPORT_PAGES, CommandCatalog.EXPORT_BUNDLE -> InkloomIcons.Download
     CommandCatalog.AUTO_ACTIONS -> InkloomIcons.Actions
-    else -> if (spec.autoActionId != null) InkloomIcons.Actions else InkloomIcons.Filter
+    CommandCatalog.AUTO_SELECT_TOOL -> InkloomIcons.MagicWand
+    CommandCatalog.OBJECT_TOOL -> InkloomIcons.ObjectPick
+    CommandCatalog.FILL_OR_GRADIENT_TOOL -> InkloomIcons.Gradient
+    CommandCatalog.CORRECT_LINE_TOOL -> InkloomIcons.CorrectLine
+    CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
+    CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
+    CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand
+    CommandCatalog.FEATHER_SELECTION, CommandCatalog.LAYER_OPACITY_DOWN, CommandCatalog.LAYER_OPACITY_UP -> InkloomIcons.Drop
+    CommandCatalog.COLOR_RANGE -> InkloomIcons.Eyedropper
+    CommandCatalog.QUICK_MASK -> InkloomIcons.Mask
+    CommandCatalog.CLEAR_OUTSIDE -> InkloomIcons.Trim
+    CommandCatalog.FREE_TRANSFORM -> InkloomIcons.Transform
+    CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> InkloomIcons.Rotate
+    CommandCatalog.CLIP_LAYER -> InkloomIcons.Cut
+    CommandCatalog.LOCK_LAYER, CommandCatalog.LOCK_TRANSPARENT -> InkloomIcons.Lock
+    CommandCatalog.REFERENCE_LAYER -> InkloomIcons.Bulb
+    CommandCatalog.DRAFT_LAYER -> InkloomIcons.Pencil
+    CommandCatalog.GROUP_LAYERS -> InkloomIcons.FolderAdd
+    CommandCatalog.UNGROUP_LAYERS -> InkloomIcons.Folder
+    CommandCatalog.DUPLICATE_LAYER -> InkloomIcons.Copy
+    CommandCatalog.DELETE_LAYER -> InkloomIcons.Trash
+    CommandCatalog.MERGE_SELECTED, CommandCatalog.MERGE_VISIBLE, CommandCatalog.MERGE_VISIBLE_COPY, CommandCatalog.FLATTEN,
+    CommandCatalog.TRANSFER_TO_LOWER -> InkloomIcons.Merge
+    else -> when {
+        spec.autoActionId != null -> InkloomIcons.Actions
+        CommandCatalog.maskCommand(spec.id) != null -> InkloomIcons.Mask
+        CommandCatalog.blendMode(spec.id) != null -> InkloomIcons.Layers
+        else -> InkloomIcons.Filter
+    }
 }
 
 private fun shortcutIcon(action: ShortcutAction): ImageVector = when (action) {

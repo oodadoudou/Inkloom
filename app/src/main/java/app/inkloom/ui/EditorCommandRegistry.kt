@@ -8,6 +8,16 @@ import app.inkloom.settings.EditorPanel
 import app.inkloom.settings.RasterFilterPreset
 import app.inkloom.settings.ShortcutAction
 
+/**
+ * Runs the commands in [CommandCatalog.targetCommands] on the code the palettes' buttons use; the
+ * editor's own is [EditorCommandWiring].
+ */
+internal interface EditorCommandTarget {
+    fun run(id: String, editor: EditorCommandHandlers)
+    fun enabled(id: String, editor: EditorCommandHandlers): Boolean = true
+    fun selected(id: String, editor: EditorCommandHandlers): Boolean = false
+}
+
 /** The editor's own handlers, passed in so the registry reuses them rather than copying their logic. */
 internal class EditorCommandHandlers(
     val shortcut: (ShortcutAction) -> Unit,
@@ -39,11 +49,13 @@ internal class EditorCommandHandlers(
     val deleteEmptyLayers: () -> Unit = {},
     val deleteHiddenLayers: () -> Unit = {},
     val hideDraftLayers: () -> Unit = {},
+    /** Null leaves the layer, selection and colour commands registered but unavailable. */
+    val target: EditorCommandTarget? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 
@@ -86,6 +98,11 @@ private fun menuCommands(h: EditorCommandHandlers): List<EditorCommand> = listOf
     EditorCommand(CommandCatalog.IMAGE_FILTER) { h.filter(0) },
     EditorCommand(CommandCatalog.AUTO_ACTIONS, recordable = false, run = h.autoActions),
 )
+
+private fun targetCommands(h: EditorCommandHandlers): List<EditorCommand> = CommandCatalog.targetCommands.map { spec ->
+    val target = h.target
+    EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
+}
 
 /** One command per filter kind; the whole-pixel filters only on pixel-art pages. */
 private fun filterCommands(h: EditorCommandHandlers): List<EditorCommand> = CommandCatalog.filterCommands.mapNotNull { spec ->
