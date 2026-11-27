@@ -257,7 +257,8 @@ class ClipImporter(
             24 to LayerBlendMode.SATURATION, 25 to LayerBlendMode.COLOR, 26 to LayerBlendMode.LUMINOSITY, 36 to LayerBlendMode.DIVIDE,
         )
 
-        private val TAGS = listOf(
+        /** Colours of the seven tags, as read and written. */
+        internal val TAGS = listOf(
             LayerPaletteColor.RED to 0xE05050, LayerPaletteColor.ORANGE to 0xE89040, LayerPaletteColor.YELLOW to 0xE0D040,
             LayerPaletteColor.GREEN to 0x50B060, LayerPaletteColor.BLUE to 0x5080E0, LayerPaletteColor.VIOLET to 0xA060D0,
             LayerPaletteColor.GRAY to 0x909090,

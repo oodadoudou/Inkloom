@@ -117,6 +117,10 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("inkloomAuditOutputDir").orNull?.let {
         systemProperty("inkloom.audit.output.dir", it)
     }
+    // ClipSampleFileWriter writes sample .clip files here for checking in Clip Studio Paint.
+    providers.gradleProperty("clipSampleOut").orNull?.let {
+        systemProperty("clip.sample.out", it)
+    }
 }
 
 dependencies {
@@ -139,6 +143,8 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    // Android's SQLite on the JVM for the Clip Studio writer and reader tests (SDK 34 runtime).
+    testImplementation("org.robolectric:robolectric:4.14.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     // Same version Compose UI test already brings in; declared for the custom InkloomTestRunner.
     // Keep it equal to the resolved transitive version rather than moving the test runtime.

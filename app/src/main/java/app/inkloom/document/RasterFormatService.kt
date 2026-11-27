@@ -27,6 +27,8 @@ internal class RasterFormatService(private val context: Context, private val ass
          * allows the whole canvas budget, 8192 px a side and 64 MP; A4 at 600 dpi is about 35 MP.
          */
         const val STACK_MAX_PIXELS = 67_108_864L
+        /** Layered formats that keep draft layers as drafts instead of following the export option. */
+        val DRAFT_KEEPING_FORMATS = setOf(RasterFileFormat.LAYERED_PNG, RasterFileFormat.CLIP)
     }
     private val oraModes = mapOf(LayerBlendMode.NORMAL to "svg:src-over", LayerBlendMode.MULTIPLY to "svg:multiply",
         LayerBlendMode.SCREEN to "svg:screen", LayerBlendMode.ADD to "svg:plus", LayerBlendMode.OVERLAY to "svg:overlay",
@@ -40,9 +42,9 @@ internal class RasterFormatService(private val context: Context, private val ass
     fun export(source: InkPage, uri: Uri, requested: PageRasterExportOptions) {
         // Grey and black-and-white output applies to flat images and Photoshop files only.
         val options = if(requested.format in COLOR_MODE_FORMATS) requested else requested.copy(colorMode = ExportColorMode.COLOR)
-        // Inkloom's own layered package always keeps drafts as drafts; other outputs follow the option.
+        // Inkloom's own layered package and Clip Studio files keep drafts as drafts; other outputs follow the option.
         val page = when {
-            options.format == RasterFileFormat.LAYERED_PNG -> source
+            options.format in DRAFT_KEEPING_FORMATS -> source
             options.includeDraftLayers -> DraftLayerOutput.asOrdinaryLayers(source)
             else -> DraftLayerOutput.withoutDrafts(source)
         }
@@ -52,6 +54,13 @@ internal class RasterFormatService(private val context: Context, private val ass
         val width = options.width ?: PagePngExportSize.from(page).width
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
+        if(options.format == RasterFileFormat.CLIP) {
+            require(page.colorManagement.assignedProfile==null && page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) { "Profile-assigned artwork requires a native Inkloom bundle or flattened PNG export" }
+            require(width.toLong()*height <= STACK_MAX_PIXELS) { "Layered export supports up to 64 megapixels; use PNG or TIFF for larger pages" }
+            try { ClipPageExport(context, assets).export(page, uri, options, width, height) } catch(failure: OutOfMemoryError) {
+                throw IllegalStateException("Not enough memory for $width × $height px layers; use PNG or TIFF, or a smaller size", failure)
+            }; return
+        }
         if(options.format in PSD_FORMATS + setOf(RasterFileFormat.OPEN_RASTER, RasterFileFormat.LAYERED_PNG)) {
             require(page.colorManagement.assignedProfile==null && page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) { "Profile-assigned artwork requires a native Inkloom bundle or flattened PNG export" }
             try { exportStack(page, uri, options, width, height) } catch(failure: OutOfMemoryError) {

@@ -154,14 +154,14 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, onDismi
             ExportColorSection(format, colorMode, mono, deep, language, { colorMode = it }, { mono = it }, { deep = it })
             Row { StudioCheckbox(background, { background = it }, enabled = format != RasterFileFormat.JPEG); Text(tr("Include paper", "包含纸张背景")) }
             // Layered PNG keeps draft layers with their flags; other formats ask.
-            if (page.layers.any { it.draft } && format != RasterFileFormat.LAYERED_PNG) {
+            if (page.layers.any { it.draft } && format !in RasterFormatService.DRAFT_KEEPING_FORMATS) {
                 Row(Modifier.toggleable(drafts, role = Role.Checkbox) { drafts = it }, verticalAlignment = Alignment.CenterVertically) {
                     StudioCheckbox(drafts, onCheckedChange = null); Text(tr("Include draft layers", "包含草稿图层"))
                 }
             }
         }
     }, confirmButton = { TextButton(enabled = w != null && h != null && w in 1..8192 && h in 1..8192,
-        onClick = { if (w != null && h != null) onExport(PageRasterExportOptions(w, h, background, format, includeDraftLayers = drafts && format != RasterFileFormat.LAYERED_PNG, tileSize = tileSize,
+        onClick = { if (w != null && h != null) onExport(PageRasterExportOptions(w, h, background, format, includeDraftLayers = drafts && format !in RasterFormatService.DRAFT_KEEPING_FORMATS, tileSize = tileSize,
             colorMode = if (format in RasterFormatService.COLOR_MODE_FORMATS) colorMode else ExportColorMode.COLOR, monochrome = mono,
             deepColor = deep && format in RasterFormatService.PSD_FORMATS)) }) { Text(if (sharing) tr("Share", "分享") else tr("Export", "导出")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })

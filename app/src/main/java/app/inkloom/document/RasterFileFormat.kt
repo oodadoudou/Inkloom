@@ -6,7 +6,10 @@ enum class RasterFileFormat(val extension: String, val mime: String, val label: 
     TIFF("tif", "image/tiff", "TIFF"), CMYK_TIFF("tif", "image/tiff", "CMYK TIFF"), OPEN_RASTER("ora", "image/openraster", "OpenRaster"),
     PSD("psd", "image/vnd.adobe.photoshop", "PSD"),
     /** Photoshop's large document format: 8-byte lengths, for files past PSD's 2 GB and 30 000 px. */
-    PSB("psb", "image/vnd.adobe.photoshop", "PSB"), LAYERED_PNG("layers.zip", "application/zip", "Layered PNG"),
+    PSB("psb", "image/vnd.adobe.photoshop", "PSB"),
+    /** Clip Studio Paint's own format (IANA image/vnd.clip). */
+    CLIP("clip", "image/vnd.clip", "Clip Studio"),
+    LAYERED_PNG("layers.zip", "application/zip", "Layered PNG"),
     /** Pixel art only: layers, or an animation's frames with their times. */
     ASEPRITE("aseprite", "application/x-aseprite", "Aseprite"),
     /** Pixel art only: a Tiled map (.tmj) and its tileset image, zipped. */
