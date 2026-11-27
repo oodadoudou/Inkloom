@@ -7361,8 +7361,10 @@ class InkCanvasView(context: Context) : View(context) {
         requestedTool: EditorTool? = activeTool,
         requestedDiameter: Float? = null,
         maskCoverageSurface: PixelTileSurface? = null,
+        /** Where the pen went down (normalized), for the brush's Anti-overflow. */
+        strokeStart: Pair<Float, Float>? = null,
     ): V5PaintConfiguration? {
-        val unshaped = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface) ?: return null
+        val unshaped = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface, strokeStart = strokeStart) ?: return null
         val program = compiledBrushProgramV5?.takeIf { unshaped.runtimeId.startsWith("preset-v5:") } ?: return unshaped
         val configuration = if (maskCoverageSurface == null) withOtherLayers(unshaped, program, requestedTool, requestedDiameter) else unshaped
         val surface = maskCoverageSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return configuration
@@ -7374,6 +7376,66 @@ class InkCanvasView(context: Context) : View(context) {
             composite = program.strokeComposite(surface.logicalWidth / REFERENCE_WIDTH,
                 plain = maskCoverageSurface != null || requestedTool == EditorTool.ERASER),
         )
+    }
+
+    private data class ReferenceBarrierKey(val width: Int, val height: Int, val vectorPath: Boolean, val layers: List<Any?>)
+    private var referenceBarrier: Pair<ReferenceBarrierKey, app.inkloom.engine.v5.raster.ReferenceLineBarrier>? = null
+    private var antiOverflowClipCache: Triple<app.inkloom.engine.v5.raster.ReferenceLineBarrier.Area, MaskTileSurfaceSnapshot?, MaskTileSurfaceSnapshot>? = null
+
+    /**
+     * The brush's Anti-overflow as a clip mask: the closed area of the reference layers' lines under
+     * the pen, met with [selection]. Null when the brush has it off or no reference layer is shown.
+     */
+    private fun antiOverflowClip(surface: PixelTileSurface, start: Pair<Float, Float>, selection: MaskTileSurfaceSnapshot?): MaskTileSurfaceSnapshot? {
+        val settings = compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT }?.preset?.antiOverflow?.takeIf { it.enabled } ?: return null
+        val barrier = referenceLineBarrier(surface.logicalWidth, surface.logicalHeight, settings.vectorPath) ?: return null
+        val options = app.inkloom.engine.v5.raster.ReferenceLineBarrier.Options(
+            colorMargin = settings.colorMargin,
+            areaScalingPixels = if (settings.areaScaling) kotlin.math.round(settings.areaScalingPixels).toInt() else 0,
+            scaling = when (settings.scalingMode) {
+                app.inkloom.brushpresetv5.AntiOverflowScaling.ROUND -> app.inkloom.engine.v5.raster.ReferenceLineBarrier.Scaling.ROUND
+                app.inkloom.brushpresetv5.AntiOverflowScaling.RECTANGLE -> app.inkloom.engine.v5.raster.ReferenceLineBarrier.Scaling.RECTANGLE
+                app.inkloom.brushpresetv5.AntiOverflowScaling.DARKEST -> app.inkloom.engine.v5.raster.ReferenceLineBarrier.Scaling.DARKEST
+            },
+        )
+        val area = barrier.area((start.first * surface.logicalWidth).toInt(), (start.second * surface.logicalHeight).toInt(), options) ?: return null
+        antiOverflowClipCache?.takeIf { it.first === area && it.second === selection }?.let { return it.third }
+        return app.inkloom.engine.v5.raster.AntiOverflowPaintOp.clip(area, surface.logicalWidth, surface.logicalHeight, selection)
+            .also { antiOverflowClipCache = Triple(area, selection, it) }
+    }
+
+    /** The shown reference layers other than the editing one, as line strength; kept until one changes. */
+    private fun referenceLineBarrier(pageWidth: Int, pageHeight: Int, vectorPath: Boolean): app.inkloom.engine.v5.raster.ReferenceLineBarrier? {
+        val referenced = (referenceLayerIds - activeLayerId).filterTo(linkedSetOf()) { id ->
+            layerOrder.isEmpty() || id in layerOrder
+        }
+        if (referenced.isEmpty() || width <= 0 || height <= 0) return null
+        val key = ReferenceBarrierKey(pageWidth, pageHeight, vectorPath, referenced.flatMap { id ->
+            listOf(id, rasterTileSurfaceFor(id)?.revision, vectorContent(id)?.let(System::identityHashCode), layerElementBitmaps[id]?.let(System::identityHashCode))
+        } + System.identityHashCode(retainedElements))
+        referenceBarrier?.takeIf { it.first == key }?.let { return it.second }
+        val centreLines = if (vectorPath) referenced.mapNotNull { id -> vectorContent(id)?.let { id to it } }.toMap() else emptyMap()
+        val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
+        val ink = ByteArray(pageWidth * pageHeight)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.scale(pageWidth / width.toFloat(), pageHeight / height.toFloat())
+            synchronized(renderLock) {
+                drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLines.keys, includePageBackground = false)
+            }
+            val row = IntArray(pageWidth)
+            for (y in 0 until pageHeight) {
+                bitmap.getPixels(row, 0, pageWidth, 0, y, pageWidth, 1)
+                for (x in 0 until pageWidth) ink[y * pageWidth + x] = app.inkloom.engine.v5.raster.ReferenceLineBarrier.inkOf(row[x]).toByte()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        // Fill up to vector path: a vector layer stops paint at its centre line, not its drawn edge.
+        if (centreLines.isNotEmpty()) app.inkloom.document.VectorCenterLines.mask(centreLines.values.toList(),
+            app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop), 0f)
+            .forEachIndexed { index, line -> if (line) ink[index] = 255.toByte() }
+        return app.inkloom.engine.v5.raster.ReferenceLineBarrier(pageWidth, pageHeight, ink).also { referenceBarrier = key to it }
     }
 
     /** An eraser with Erase on all layers also erases every other visible, unlocked raster layer. */
@@ -7398,6 +7460,7 @@ class InkCanvasView(context: Context) : View(context) {
         maskCoverageSurface: PixelTileSurface?,
         /** Another layer's surface to paint instead of the editing layer's (Erase on all layers). */
         targetSurface: PixelTileSurface? = null,
+        strokeStart: Pair<Float, Float>? = null,
     ): V5PaintConfiguration? {
         val active = requestedTool ?: return null
         if (active !in PAINT_TOOLS) return null
@@ -7416,7 +7479,10 @@ class InkCanvasView(context: Context) : View(context) {
         val diameter = requestedDiameter ?: if (active == EditorTool.ERASER) gestureEraserSize else gestureBrushSize
         val diameterPixels = (diameter.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth)
             .coerceAtLeast(.1f)
-        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }.let { selected ->
+            if (maskCoverage || active == EditorTool.ERASER || strokeStart == null) selected
+            else antiOverflowClip(surface, strokeStart, selected) ?: selected
+        }
         val sampleTransforms = v5SampleTransforms(surface)
         if (!maskCoverage && targetSurface == null && vectorContent() != null) return vectorPaintConfiguration(surface,
             if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms)
@@ -7508,7 +7574,7 @@ class InkCanvasView(context: Context) : View(context) {
             )
             return true
         }
-        val configuration = v5PaintConfiguration()
+        val configuration = v5PaintConfiguration(strokeStart = normalizedX to normalizedY)
         if (surface == null || configuration == null) {
             v5RejectedContact = true
             onPaintCapabilityRejected(

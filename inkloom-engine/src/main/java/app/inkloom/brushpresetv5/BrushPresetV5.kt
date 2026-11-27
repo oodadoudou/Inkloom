@@ -52,6 +52,8 @@ data class BrushPresetV5(
     val watercolorEdge: WatercolorEdgeSettings? = null,
     /** CSP's Erase category for erasers; null erases the editing layer only. */
     val erase: EraseSettings? = null,
+    /** CSP's Anti-overflow for painting brushes; null paints across reference lines. */
+    val antiOverflow: AntiOverflowSettings? = null,
     /** Reserved for family-specific knobs that are not part of the common contract. */
     val engineOptions: EngineOptions = EngineOptions(),
 )
