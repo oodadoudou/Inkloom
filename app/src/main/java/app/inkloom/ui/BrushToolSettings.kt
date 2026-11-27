@@ -92,7 +92,6 @@ internal fun BrushToolSettings(
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
             val dual = preset?.dual
             if (dual != null && onDualBrush != null) PropertySwitch(tr("Dual brush", "双重画笔"), dual.enabled, onDualBrush)
-            preset?.let { AntiOverflowRows(it) { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } } }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
                 val byId = draft.options.associateBy(BrushOptionDescriptor::id)
@@ -106,6 +105,8 @@ internal fun BrushToolSettings(
                     if (more) PinnableBrushSettingRow(option, pinned = true, onPinned = { on -> onPinned(option.id, on) }) { row -> SettingRow(option, row) }
                     else SettingRow(option)
                 }
+                // Below the brush's own rows, so those stay where the hand expects them.
+                AntiOverflowRows(draft.current) { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } }
                 MoreToggle(more) { more = !more }
                 if (more) {
                     draft.options.filterNot { it in pinned }.forEach { option ->
