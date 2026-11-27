@@ -50,8 +50,8 @@ class ClipTemplateStructureTest {
         val schema = "SELECT type, name, sql FROM sqlite_master WHERE name <> 'Layer' ORDER BY name"
         assertEquals(templateDb.strings(schema), writtenDb.strings(schema))
         val layerColumns = "SELECT name, type FROM pragma_table_info('Layer')"
-        // ReferLayer is the only column the writer may add (CSP adds columns on first use).
-        assertEquals(templateDb.strings(layerColumns) + "ReferLayer|INTEGER", writtenDb.strings(layerColumns))
+        // The writer adds only the columns CSP adds on first use, in CSP's order: the sample has a draft and a reference layer.
+        assertEquals(templateDb.strings(layerColumns) + "OutputAttribute|INTEGER" + "ReferLayer|INTEGER", writtenDb.strings(layerColumns))
         assertTrue(writtenDb.strings("SELECT name FROM sqlite_master WHERE name = 'android_metadata'").isEmpty())
         val header = ByteArray(20).also { bytes -> RandomAccessFile(File(temp.root, "written.sqlite"), "r").use { it.readFully(bytes) } }
         assertEquals("rollback journal, not WAL", listOf<Byte>(1, 1), listOf(header[18], header[19]))

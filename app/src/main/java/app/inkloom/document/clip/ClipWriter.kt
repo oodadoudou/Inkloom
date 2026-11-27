@@ -1,5 +1,7 @@
 package app.inkloom.document.clip
 
+import app.inkloom.document.LayerAdjustment
+import app.inkloom.document.LayerAdjustmentKind
 import java.io.File
 import java.io.OutputStream
 import java.util.IdentityHashMap
@@ -22,6 +24,10 @@ interface ClipExportSource {
  * (Layer, Mipmap, MipmapInfo, Offscreen, LayerThumbnail, ExternalChunk), updates Canvas, Project,
  * ElemScheme and CanvasPreview, and keeps every other row as CSP wrote it.
  *
+ * Measured in CSP PRO 1.5 files (§8 samples flags2, tags): `LayerLock` bits (1 lock, 16
+ * transparency), `LayerFolder` 16 = closed, `ReferLayer` 1, `OutputAttribute` 1 for a draft
+ * (these columns are added when needed), the six preset tag colours.
+ *
  * Proven rules followed (§4.1): BLOB block ids and TEXT external ids, offsets recomputed, Adler-32
  * block checksums, MipmapCount equal to the chain, a chunk for every raster level, a refreshed
  * canvas preview, a live current layer, a new file id, MaxIndex updated, no orphan rows.
@@ -31,8 +37,7 @@ interface ClipExportSource {
  * - mask Offscreen geometry words and InitColor ([ClipAttributeWriter]);
  * - thumbnails are written without pixels and with every `Thumbnail…NeedRefresh` set to
  *   [THUMBNAIL_REFRESH] so CSP redraws them, as clipparse reports CSP does for new layers;
- * - `LayerLock` bits (1 edit, 16 transparency), `LayerFolder` 16 = closed, `ReferLayer`
- *   (added as a new INTEGER column when needed), `DraftLayer` 1, colour tag RGB columns;
+ * - correction layers ([correctionRow]) as measured in CSP's own files;
  * - `LayerUuid` follows the template's 10-4-4-4-10 digit grouping;
  * - lower mip levels are stored too (csp-format does; CSP itself sometimes omits them).
  */
@@ -87,7 +92,10 @@ class ClipWriter(private val template: File, private val directory: File) {
             val rootId = next("Layer"); val paperId = next("Layer")
             layers.forEach { layerIds[it] = next("Layer") }
             val current = layers.lastOrNull { !it.folder }?.let(layerIds::get) ?: paperId
+            // CSP adds these columns on first use, in this order; the template has none of them.
+            if (layers.any { it.draft }) db.ensureColumn("Layer", "OutputAttribute")
             if (layers.any { it.reference }) db.ensureColumn("Layer", "ReferLayer")
+            if (layers.any { it.adjustment != null }) db.ensureColumn("Layer", "FilterLayerInfo", "BLOB DEFAULT NULL")
             // Pixels first: chunks are spooled while each layer's rows are collected.
             val rows = mutableListOf<Pair<String, Map<String, Any?>>>()
             fun firstOf(list: List<ClipLayerPlan>) = list.firstOrNull()?.let(layerIds::get) ?: 0L
@@ -113,12 +121,20 @@ class ClipWriter(private val template: File, private val directory: File) {
 
         private fun layerRow(layer: ClipLayerPlan, id: Long, next: Long, firstChild: Long, current: Long,
                              rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
-            val values = if (layer.folder) folderRow(id, rootProto, firstChild, rows)
-                else rasterRow(id, layer, rows)
-            // Loaded after the pixels are written, so one surface is held at a time.
-            val mask = (if (layer.hasMask) source.mask(layer) else null)
-                ?.let { surfaces(id, ClipPixelKind.ALPHA, rows, alpha = it, thumbnailKind = TYPE_RASTER) }
-            val type = (if (layer.folder) 0L else TYPE_RASTER) or (if (mask != null) MASK_BIT else 0L)
+            val correction = layer.adjustment
+            val values = when {
+                layer.folder -> folderRow(id, rootProto, firstChild, rows)
+                correction != null -> correctionRow(id, correction, rows)
+                else -> rasterRow(id, layer, rows)
+            }
+            // Loaded after the pixels are written, so one surface is held at a time. A correction
+            // layer always has a mask in CSP, stored with pixels (a chunkless mask reads as damaged):
+            // a fully shown one when Inkloom has none.
+            val maskSource = (if (layer.hasMask) source.mask(layer) else null)
+                ?: if (correction != null) SHOWN_MASK else null
+            val mask = maskSource?.let { surfaces(id, ClipPixelKind.ALPHA, rows, alpha = it, thumbnailKind = TYPE_RASTER) }
+            val kind = when { layer.folder -> 0L; correction != null -> TYPE_CORRECTION; else -> TYPE_RASTER }
+            val type = kind or (if (mask != null) MASK_BIT else 0L)
             return values + mapOf(
                 "LayerName" to layer.name,
                 "LayerType" to type,
@@ -133,8 +149,9 @@ class ClipWriter(private val template: File, private val directory: File) {
                 "LayerFirstChildIndex" to firstChild,
                 "LayerLayerMaskMipmap" to (mask?.first ?: 0L),
                 "LayerLayerMaskThumbnail" to (mask?.second ?: 0L),
-                "DraftLayer" to if (layer.draft) 1L else null,
-            ) + palette(layer) + (if (layer.reference) mapOf("ReferLayer" to 1L) else emptyMap())
+            ) + palette(layer) + (if (layer.reference) mapOf("ReferLayer" to 1L) else emptyMap()) +
+                // CSP PRO 1.5 stores a draft as OutputAttribute 1 and leaves DraftLayer empty.
+                (if (layer.draft) mapOf("OutputAttribute" to 1L) else emptyMap())
         }
 
         private fun palette(layer: ClipLayerPlan): Map<String, Any?> {
@@ -142,6 +159,23 @@ class ClipWriter(private val template: File, private val directory: File) {
             return mapOf("LayerUsePaletteColor" to if (rgb != null) 1L else 0L,
                 "LayerPaletteRed" to channel(rgb?.ushr(16) ?: 0), "LayerPaletteGreen" to channel(rgb?.ushr(8) ?: 0),
                 "LayerPaletteBlue" to channel(rgb ?: 0))
+        }
+
+        /**
+         * A correction layer as CSP writes one (sample flags2): a white, chunkless render surface
+         * like the paper's, `LayerMasking` 33, `SpecialRenderType` 13, thumbnail types 20, the
+         * settings BLOB, and for a gradient map the two colour-mixing flags.
+         */
+        private fun correctionRow(id: Long, adjustment: LayerAdjustment, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
+            val init = ClipAttributeWriter.Init.Paper(ClipAttributeWriter.rgba(0xFFFFFFFFL))
+            val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, init = init, thumbnailKind = TYPE_RASTER)
+            val gradient = if (adjustment.kind == LayerAdjustmentKind.GRADIENT_MAP) 1L else null
+            return base(rasterProto, id) + mapOf("LayerRenderMipmap" to mipmap, "LayerRenderThumbnail" to thumbnail,
+                "LayerMasking" to CORRECTION_MASKING, "SpecialRenderType" to CORRECTION_RENDER,
+                "SetRenderThumbnailInfoType" to CORRECTION_THUMBNAIL, "DrawRenderThumbnailType" to CORRECTION_THUMBNAIL,
+                "LayerColorTypeIndex" to null, "LayerColorTypeBlackChecked" to null, "LayerColorTypeWhiteChecked" to null,
+                "FilterLayerInfo" to ClipCorrection.encode(adjustment),
+                "FilterLayerV132" to gradient, "FilterLayerColorMixingInfo" to gradient)
         }
 
         private fun rasterRow(id: Long, layer: ClipLayerPlan, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
@@ -244,6 +278,10 @@ class ClipWriter(private val template: File, private val directory: File) {
         const val TYPE_ROOT = 256L
         const val TYPE_PAPER = 1584L
         const val TYPE_RASTER = 1L
+        const val TYPE_CORRECTION = 4096L
+        const val CORRECTION_MASKING = 33L
+        const val CORRECTION_RENDER = 13L
+        const val CORRECTION_THUMBNAIL = 20L
         const val MASK_BIT = 2L
         const val MASK_ENABLED = 2L
         const val FOLDER_BIT = 1L
@@ -253,6 +291,9 @@ class ClipWriter(private val template: File, private val directory: File) {
         const val OPACITY_FULL = 256
         const val THUMBNAIL = 512
         const val THUMBNAIL_REFRESH = 50L
+
+        /** A mask that shows everything. */
+        private val SHOWN_MASK = ClipAlphaSource { _, rows, width, out -> out.fill(-1, 0, rows * width) }
 
         /** CSP colour channels: the 8-bit value repeated through a u32 (255 → 0xFFFFFFFF). */
         fun channel(value: Int): Long = (value and 255).toLong() * 0x01010101L

@@ -1,6 +1,10 @@
 package app.inkloom.document.clip
 
+import app.inkloom.document.AdjustmentCurvePoint
+import app.inkloom.document.GradientColorStop
 import app.inkloom.document.InkLayer
+import app.inkloom.document.LayerAdjustment
+import app.inkloom.document.LayerAdjustmentKind
 import app.inkloom.document.InkPage
 import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerMask
@@ -108,6 +112,34 @@ object ClipSamplePage {
             return minOf(255, (sc * dc + sc * (255 - da) + dc * (255 - sa) + 127) / 255)
         }
         return (minOf(255, sa + da - (sa * da + 127) / 255) shl 24) or (c(16) shl 16) or (c(8) shl 8) or c(0)
+    }
+
+    /** One adjustment of every kind; written after the sample's layers by [writeAdjusted]. */
+    val adjustments = listOf(
+        LayerAdjustment(kind = LayerAdjustmentKind.BRIGHTNESS_CONTRAST, brightness = .2f, contrast = -.1f),
+        LayerAdjustment(kind = LayerAdjustmentKind.HUE_SATURATION, hueDegrees = 40f, saturation = -.3f, luminosity = .05f),
+        LayerAdjustment(kind = LayerAdjustmentKind.LEVELS, inputBlack = .1f, inputGamma = 1.5f, outputWhite = .9f),
+        LayerAdjustment(kind = LayerAdjustmentKind.CURVES, curve = listOf(AdjustmentCurvePoint(0f, 0f), AdjustmentCurvePoint(.5f, .65f), AdjustmentCurvePoint(1f, 1f))),
+        LayerAdjustment(kind = LayerAdjustmentKind.COLOR_BALANCE, midtonesRed = .15f, shadowsBlue = -.1f),
+        LayerAdjustment(kind = LayerAdjustmentKind.GRADIENT_MAP, gradient = listOf(GradientColorStop(0f, 0xFF203040L), GradientColorStop(1f, 0xFFF0E0A0L))),
+        LayerAdjustment(kind = LayerAdjustmentKind.POSTERIZE, posterizeLevels = 4),
+        LayerAdjustment(kind = LayerAdjustmentKind.INVERT),
+        LayerAdjustment(kind = LayerAdjustmentKind.THRESHOLD, threshold = 100 / 255f),
+    )
+
+    /**
+     * The sample plus [adjustments] as layers named "補正 KIND" on top: the second (hue/saturation)
+     * hidden, the third (levels) clipped, the fourth (curves) inside the folder.
+     */
+    val adjustedPage: InkPage = page.copy(layers = page.layers + adjustments.mapIndexed { i, adjustment ->
+        InkLayer(id = "adjust$i", name = "補正 ${adjustment.kind}", role = LayerRole.ADJUSTMENT, adjustment = adjustment,
+            visible = i != 1, clippedToBelow = i == 2, parentId = if (i == 3) folderId else null)
+    })
+
+    /** Writes [adjustedPage] with the app's template to [target]. */
+    fun writeAdjusted(template: File, directory: File, target: File) {
+        val plan = ClipExportPlanner.plan(adjustedPage, WIDTH, HEIGHT, page.dpi, true)
+        target.outputStream().use { ClipWriter(template, directory).write(plan, source(), it) }
     }
 
     /** Writes the sample with the app's template to [target]. */

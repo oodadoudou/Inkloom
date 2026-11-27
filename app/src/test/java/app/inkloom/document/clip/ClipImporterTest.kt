@@ -95,7 +95,7 @@ class ClipImporterTest {
         assertEquals(300f, page.width); assertEquals(260f, page.height); assertEquals(350f, page.dpi)
         assertEquals(0xFF204080L, (page.background as PageBackground.Paper).colorArgb)
         // Bottom to top; a folder follows its children.
-        assertEquals(listOf("紙張", "ink", "inner", "f", "pass", "invert", "lines"), page.layers.map { it.name })
+        assertEquals(listOf("紙張", "ink", "inner", "f", "pass", "invert", "curve", "lines"), page.layers.map { it.name })
         assertEquals(LayerRole.BACKGROUND, page.layers.first().role)
         val ink = page.layers.named("ink")
         assertEquals(.5f, ink.opacity); assertEquals(LayerBlendMode.GLOW_DODGE, ink.blendMode)
@@ -109,6 +109,8 @@ class ClipImporterTest {
         val pass = page.layers.named("pass")
         assertTrue(pass.passThrough); assertFalse(pass.visible); assertFalse(pass.collapsed)
         assertEquals(LayerAdjustmentKind.INVERT, page.layers.named("invert").adjustment?.kind)
+        // A damaged correction layer stays as an empty, neutral raster layer.
+        page.layers.named("curve").let { assertEquals(LayerRole.CUSTOM, it.role); assertNull(it.adjustment); assertNull(it.rasterTileSurface) }
         assertTrue(notes.any { it.startsWith("curve:") }); assertTrue(notes.any { it.startsWith("story:") })
         assertTrue(notes.any { it.startsWith("lines: vector") })
         assertNull(page.layers.named("lines").rasterTileSurface)

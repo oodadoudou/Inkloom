@@ -21,7 +21,6 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import java.io.File
 import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,14 +103,15 @@ class ClipExportTest {
         } finally { file.delete(); release() }
     }
 
-    @Test fun correctionLayersAreRefused() {
+    @Test fun correctionLayersAreKept() {
         val (page, release) = page()
-        val file = File(context.cacheDir, "refused-${System.nanoTime()}.clip")
+        val file = File(context.cacheDir, "corrected-${System.nanoTime()}.clip")
         try {
-            val withCorrection = page.copy(layers = page.layers + InkLayer(name = "invert", role = LayerRole.ADJUSTMENT,
-                adjustment = app.inkloom.document.LayerAdjustment(kind = app.inkloom.document.LayerAdjustmentKind.INVERT)))
-            val failure = runCatching { assets.exportPageRaster(withCorrection, Uri.fromFile(file), PageRasterExportOptions(300, 280, format = RasterFileFormat.CLIP)) }
-            assertFalse(failure.isSuccess)
+            val posterize = app.inkloom.document.LayerAdjustment(kind = app.inkloom.document.LayerAdjustmentKind.POSTERIZE, posterizeLevels = 5)
+            val withCorrection = page.copy(layers = page.layers + InkLayer(name = "posterize", role = LayerRole.ADJUSTMENT, adjustment = posterize))
+            assets.exportPageRaster(withCorrection, Uri.fromFile(file), PageRasterExportOptions(300, 280, format = RasterFileFormat.CLIP))
+            val back = assets.importArtwork(Uri.fromFile(file), file.name).pages.single().layers.single { it.name == "posterize" }
+            assertEquals(LayerRole.ADJUSTMENT, back.role); assertEquals(posterize, back.adjustment)
         } finally { file.delete(); release() }
     }
 

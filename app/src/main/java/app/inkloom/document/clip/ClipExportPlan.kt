@@ -2,6 +2,7 @@ package app.inkloom.document.clip
 
 import app.inkloom.document.InkLayer
 import app.inkloom.document.InkPage
+import app.inkloom.document.LayerAdjustment
 import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerRole
@@ -26,6 +27,8 @@ data class ClipLayerPlan(
     val palette: LayerPaletteColor = LayerPaletteColor.NONE,
     val hasMask: Boolean = false,
     val maskEnabled: Boolean = true,
+    /** Set for a correction layer: written as CSP's correction layer of the same kind, without pixels. */
+    val adjustment: LayerAdjustment? = null,
     val children: List<ClipLayerPlan> = emptyList(),
 )
 
@@ -60,8 +63,8 @@ data class ClipPagePlan(
  * pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
  * the folder's mask) and their line layer, with the "outside frame" layers placed just above
  * them, as Inkloom composites them. Animation
- * folders become plain folders. Correction (adjustment) layers have no raster equivalent and
- * are refused, as for PSD.
+ * folders become plain folders. Adjustment layers become CSP correction layers of the same kind
+ * with their values ([ClipCorrection]).
  */
 object ClipExportPlanner {
     /** Inkloom blend modes to CSP's `LayerComposite` ids. */
@@ -71,8 +74,6 @@ object ClipExportPlanner {
     fun plan(page: InkPage, width: Int, height: Int, dpi: Float, includeBackground: Boolean): ClipPagePlan {
         require(width in 1..ClipProject.MAX_CANVAS_SIDE && height in 1..ClipProject.MAX_CANVAS_SIDE &&
             width.toLong() * height <= ClipProject.MAX_CANVAS_PIXELS) { "Clip Studio export supports up to 8192 px a side and 64 megapixels" }
-        require(page.layers.none { it.role == LayerRole.ADJUSTMENT }) {
-            "Clip Studio export cannot keep correction layers; flatten a copy first" }
         val background = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }
         val paper = page.background as? PageBackground.Paper
         val plainPaper = paper != null && paper.pattern == app.inkloom.document.PaperPattern.PLAIN
@@ -118,6 +119,7 @@ object ClipExportPlanner {
             palette = layer.paletteColor,
             hasMask = layer.mask?.surface != null,
             maskEnabled = layer.mask?.enabled != false,
+            adjustment = if (layer.role == LayerRole.ADJUSTMENT) layer.adjustment ?: LayerAdjustment() else null,
             children = inside,
         )
         return listOf(plan) + outside

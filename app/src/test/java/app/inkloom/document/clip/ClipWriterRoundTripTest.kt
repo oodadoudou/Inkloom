@@ -1,6 +1,7 @@
 package app.inkloom.document.clip
 
 import app.inkloom.document.InkLayer
+import app.inkloom.document.LayerAdjustmentKind
 import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerRole
@@ -115,6 +116,64 @@ class ClipWriterRoundTripTest {
                 ClipSamplePage.pixel("base", 2 * x, 2 * y + 1), ClipSamplePage.pixel("base", 2 * x + 1, 2 * y + 1))
             assertClose("half at $x,$y", expected, surface.pixelAt(x, y))
         }
+    }
+
+    private fun writtenAdjusted(): File = File(temp.root, "adjusted.clip").also {
+        ClipSamplePage.writeAdjusted(ClipSamplePage.template, temp.root, it)
+    }
+
+    private val adjustments get() = ClipSamplePage.adjustments
+
+    private fun layerRows(file: File): Map<String, ClipRow> {
+        val db = File(temp.root, "rows-${file.name}.sqlite").also(ClipContainer.open(file)::extractDatabase)
+        return AndroidClipTables.open(db).use { t ->
+            t.rows("Layer", listOf("LayerName", "LayerType", "DraftLayer", "OutputAttribute", "LayerPaletteRed", "LayerPaletteGreen",
+                "LayerPaletteBlue", "SpecialRenderType", "FilterLayerInfo", "FilterLayerV132", "LayerLayerMaskMipmap", "LayerVisibility"))
+                .associateBy { it.string("LayerName").orEmpty() }
+        }
+    }
+
+    @Test fun draftIsWrittenAsCspWritesIt() {
+        val rows = layerRows(written())
+        val draft = rows.getValue("下書き 草稿")
+        assertEquals(1L, draft.long("OutputAttribute")); assertFalse(draft.has("DraftLayer"))
+        assertFalse(rows.getValue("base 底色").has("OutputAttribute"))
+    }
+
+    @Test fun colourTagsUseCspTagColours() {
+        val locked = layerRows(written()).getValue("鎖 locked")
+        assertEquals(listOf(0xFFFFFFFFL, 0x5A5A5A5AL, 0x5A5A5A5AL),
+            listOf("LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue").map { locked.long(it) and 0xFFFFFFFFL })
+    }
+
+    @Test fun correctionLayersAreWrittenAsCspCorrectionLayers() {
+        val file = writtenAdjusted()
+        val rows = layerRows(file)
+        adjustments.forEach { adjustment ->
+            val row = rows.getValue("補正 ${adjustment.kind}")
+            assertEquals(4098L, row.long("LayerType")); assertEquals(13L, row.long("SpecialRenderType"))
+            assertTrue(row.long("LayerLayerMaskMipmap") != 0L)
+            assertTrue(java.util.Arrays.equals(ClipCorrection.encode(adjustment), row.blob("FilterLayerInfo")))
+            assertEquals(if (adjustment.kind == LayerAdjustmentKind.GRADIENT_MAP) 1L else 0L, row.long("FilterLayerV132"))
+        }
+        // As in CSP's own files: the render surface has no chunk, the mask has pixels (CSP reports a chunkless mask as damaged).
+        val db = File(temp.root, "project.sqlite").also(ClipContainer.open(file)::extractDatabase)
+        val project = AndroidClipTables.open(db).use { ClipProject.read(it) }
+        project.layers.values.filter { it.name.startsWith("補正") }.forEach { row ->
+            val render = requireNotNull(project.fullOffscreen(row.renderMipmap)); val mask = requireNotNull(project.fullOffscreen(row.maskMipmap))
+            assertFalse(row.name, render.externalId in project.externalOffsets)
+            assertTrue(row.name, mask.externalId in project.externalOffsets)
+        }
+        val page = readBack(file).page
+        assertEquals(255, masks.getValue(requireNotNull(byName(page.layers, "補正 INVERT").mask?.surface).assetPath).alphaAt(300, 260))
+        adjustments.forEachIndexed { i, adjustment ->
+            val layer = byName(page.layers, "補正 ${adjustment.kind}")
+            assertEquals(LayerRole.ADJUSTMENT, layer.role); assertEquals(i != 1, layer.visible); assertEquals(i == 2, layer.clippedToBelow)
+            assertEquals(adjustment.kind, layer.adjustment?.kind)
+        }
+        assertEquals(byName(page.layers, "フォルダー 文件夹").id, byName(page.layers, "補正 CURVES").parentId)
+        assertEquals(.65f, byName(page.layers, "補正 CURVES").adjustment!!.curve[1].output, 1e-4f)
+        assertEquals(4, byName(page.layers, "補正 POSTERIZE").adjustment!!.posterizeLevels)
     }
 
     private fun assertClose(message: String, expected: Int, actual: Int) {

@@ -12,7 +12,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,7 +85,7 @@ class ClipBlockWriterTest {
         assertTrue(stored[2] != 0)
     }
 
-    @Test fun planKeepsStructureAndRefusesCorrections() {
+    @Test fun planKeepsStructureAndCorrections() {
         val frame = InkLayer(id = "frame", name = "frame", role = LayerRole.FOLDER, frame = app.inkloom.document.FrameBorder(frames = emptyList()))
         val page = InkPage(width = 100f, height = 100f, background = PageBackground.Paper(0xFF336699, PaperPattern.GRID), layers = listOf(
             InkLayer(name = "Paper", role = LayerRole.BACKGROUND),
@@ -101,9 +100,10 @@ class ClipBlockWriterTest {
         assertEquals(0xFF336699L, plan.paperArgb)
         assertEquals(10, plan.layers.last().composite)
         assertEquals(LayerBlendMode.entries.toSet(), ClipExportPlanner.COMPOSITE.keys)
-        assertThrows(IllegalArgumentException::class.java) {
-            ClipExportPlanner.plan(page.copy(layers = page.layers + InkLayer(name = "curve", role = LayerRole.ADJUSTMENT,
-                adjustment = LayerAdjustment(kind = LayerAdjustmentKind.INVERT))), 100, 100, 300f, true)
-        }
+        // Adjustment layers are kept as correction layers with their settings.
+        val corrected = ClipExportPlanner.plan(page.copy(layers = page.layers + InkLayer(name = "curve", role = LayerRole.ADJUSTMENT,
+            adjustment = LayerAdjustment(kind = LayerAdjustmentKind.INVERT))), 100, 100, 300f, true)
+        assertEquals(LayerAdjustmentKind.INVERT, corrected.layers.last().adjustment?.kind)
+        assertEquals(null, plan.layers.last().adjustment)
     }
 }

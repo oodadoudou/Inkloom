@@ -77,7 +77,7 @@ data class ClipProject(
             "LayerMaskOffscrOffsetX", "LayerMaskOffscrOffsetY", "LayerRenderMipmap", "LayerLayerMaskMipmap",
             "DrawColorEnable", "DrawColorMainRed", "DrawColorMainGreen", "DrawColorMainBlue",
             "DrawColorSubRed", "DrawColorSubGreen", "DrawColorSubBlue", "LayerUsePaletteColor",
-            "LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue", "LayerColorTypeIndex", "DraftLayer", "ReferLayer",
+            "LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue", "LayerColorTypeIndex", "DraftLayer", "OutputAttribute", "ReferLayer",
             "TextLayerString", "TextLayerAttributes", "GradationFillInfo", "FilterLayerInfo", "FirstLayerObject",
             "ResizableImageInfo", "LayerEffectInfo", "AnimationFolder", "ComicFrameLineMipmap",
         )
@@ -156,7 +156,8 @@ data class ClipProject(
             usePaletteColor = row.long("LayerUsePaletteColor") != 0L,
             paletteRgb = rgb(row, "LayerPalette"),
             colorTypeIndex = row.int("LayerColorTypeIndex"),
-            draft = row.long("DraftLayer") != 0L,
+            // CSP PRO 1.5 writes drafts as OutputAttribute bit 0 and still reads the older DraftLayer = 1.
+            draft = row.long("DraftLayer") != 0L || (row.long("OutputAttribute") and 1L) != 0L,
             reference = row.long("ReferLayer") != 0L,
             text = row.has("TextLayerString"),
             textAttributes = row.blob("TextLayerAttributes"),

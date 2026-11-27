@@ -2,8 +2,6 @@ package app.inkloom.document.clip
 
 import app.inkloom.document.InkLayer
 import app.inkloom.document.InkPage
-import app.inkloom.document.LayerAdjustment
-import app.inkloom.document.LayerAdjustmentKind
 import app.inkloom.document.LayerBlendMode
 import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.LayerExpressionColor
@@ -31,13 +29,13 @@ data class ClipImportResult(val page: InkPage, val notes: List<String>)
  * Carried over as Inkloom structure: canvas size and dpi, paper colour, the layer tree in CSP's
  * bottom-to-top order, names, opacity, visibility, all 28 blend modes, pass-through folders,
  * open/closed folders, clipping, edit and transparency locks, layer masks (enabled state), draft
- * and reference flags, colour tags, layer colour, grey/monochrome expression colour, and the
- * correction layers whose parameters are known (invert, posterize, binarize).
+ * and reference flags, colour tags, layer colour, grey/monochrome expression colour, and all nine
+ * correction layer kinds with their values ([ClipCorrection]).
  *
  * Rasterised from CSP's stored full-size render (no live re-editing in Inkloom): text, vector,
  * gradient and fill, 3D, image material and any other kind that carries pixels. Vector layers
- * usually store no pixels, so they arrive empty. Skipped with a note: correction layers whose
- * parameter layout is unknown, layer property effects, story-info and camera layers, animation
+ * usually store no pixels, so they arrive empty. A correction layer of an unknown kind or with
+ * damaged settings becomes an empty raster layer (no effect, flags kept). Skipped with a note: layer property effects, story-info and camera layers, animation
  * timing (folders stay plain folders), and masks CSP rebuilds on open (frame border folders).
  */
 class ClipImporter(
@@ -105,14 +103,19 @@ class ClipImporter(
         val passThrough = row.composite == COMPOSITE_PASS_THROUGH
         layers += common(row, InkLayer(id = id, name = row.name.ifBlank { "Folder" }, role = LayerRole.FOLDER, parentId = parentId,
             passThrough = passThrough,
-            // Assumed (sources disagree): bit 4 of LayerFolder marks a closed folder, as in CSP's own PSD export.
+            // Bit 4 of LayerFolder marks a closed folder (CSP PRO 1.5 sample flags2).
             collapsed = (row.folder and FOLDER_CLOSED) != 0L),
             blend = if (passThrough) LayerBlendMode.NORMAL else blend(row))
     }
 
+    /** A correction layer; one Inkloom cannot model stays as an empty, neutral raster layer with its flags. */
     private fun correction(row: ClipLayerRow, parentId: String?) {
-        val adjustment = adjustment(row.filterInfo)
-        if (adjustment == null) { note("${row.name}: correction layer with unknown settings skipped"); return }
+        val adjustment = ClipCorrection.decode(row.filterInfo)
+        if (adjustment == null) {
+            note("${row.name}: correction layer with unknown settings kept as an empty layer")
+            layers += common(row, InkLayer(name = row.name.ifBlank { "Correction" }, parentId = parentId), blend(row))
+            return
+        }
         layers += common(row, InkLayer(name = row.name.ifBlank { "Correction" }, role = LayerRole.ADJUSTMENT, parentId = parentId,
             adjustment = adjustment), blend(row))
     }
@@ -159,10 +162,10 @@ class ClipImporter(
         opacity = (row.opacity.coerceIn(0L, 256L) / 256f),
         blendMode = blend,
         clippedToBelow = row.clip != 0L,
-        // Assumed (one source each): LayerLock bit 0 locks editing, bit 4 locks transparent pixels.
+        // LayerLock bit 0 locks the layer, bit 4 its transparent pixels (sample flags2).
         locked = (row.lock and 1L) != 0L,
         alphaLock = (row.lock and LOCK_ALPHA) != 0L,
-        // Assumed column names: DraftLayer and ReferLayer (csp-format); not yet seen in a sample.
+        // Draft: OutputAttribute bit 0 (or the older DraftLayer); reference: ReferLayer (sample flags2).
         draft = row.draft,
         reference = row.reference,
         paletteColor = if (row.usePaletteColor) nearestTag(row.paletteRgb) else LayerPaletteColor.NONE,
@@ -199,23 +202,6 @@ class ClipImporter(
         return pixels.raster(offscreen, row.offsetX + x0, row.offsetY + y0)
     }
 
-    /** Only the correction kinds with a single, self-evident parameter are mapped; the rest are skipped. */
-    private fun adjustment(info: ByteArray?): LayerAdjustment? {
-        if (info == null || info.size < 8) return null
-        val be = ByteBuffer.wrap(info).order(ByteOrder.BIG_ENDIAN)
-        val data = if (be.getInt(0) in 1..9) be else ByteBuffer.wrap(info).order(ByteOrder.LITTLE_ENDIAN)
-        val type = data.getInt(0)
-        val first = if (info.size >= 12) data.getInt(8) else null
-        return when (type) {
-            FILTER_INVERT -> LayerAdjustment(kind = LayerAdjustmentKind.INVERT)
-            // Assumed: the first value is the level count (CSP's dialog offers 2–20).
-            FILTER_POSTERIZE -> first?.takeIf { it in 2..255 }?.let { LayerAdjustment(kind = LayerAdjustmentKind.POSTERIZE, posterizeLevels = it.coerceIn(2, 20)) }
-            // Assumed: the first value is the 1–255 threshold.
-            FILTER_BINARIZE -> first?.takeIf { it in 1..255 }?.let { LayerAdjustment(kind = LayerAdjustmentKind.THRESHOLD, threshold = it / 255f) }
-            else -> null
-        }
-    }
-
     private fun blend(row: ClipLayerRow): LayerBlendMode = BLEND_MODES[row.composite] ?: run {
         note("${row.name}: blend mode ${row.composite} shown as normal"); LayerBlendMode.NORMAL
     }
@@ -242,9 +228,6 @@ class ClipImporter(
         private const val COMPOSITE_PASS_THROUGH = 30
         private const val TEXT_BOUNDS = 42
         private const val TEXT_IMAGE = 50
-        private const val FILTER_INVERT = 6
-        private const val FILTER_POSTERIZE = 7
-        private const val FILTER_BINARIZE = 8
 
         /** `LayerComposite` ids (§3.7); every Inkloom mode has a CSP id. */
         val BLEND_MODES: Map<Int, LayerBlendMode> = mapOf(
@@ -257,10 +240,13 @@ class ClipImporter(
             24 to LayerBlendMode.SATURATION, 25 to LayerBlendMode.COLOR, 26 to LayerBlendMode.LUMINOSITY, 36 to LayerBlendMode.DIVIDE,
         )
 
-        /** Colours of the seven tags, as read and written. */
+        /**
+         * Tag colours as read and written: CSP's six preset layer colours (CSP PRO 1.5 sample tags);
+         * CSP has no grey preset, so grey is written as a custom colour.
+         */
         internal val TAGS = listOf(
-            LayerPaletteColor.RED to 0xE05050, LayerPaletteColor.ORANGE to 0xE89040, LayerPaletteColor.YELLOW to 0xE0D040,
-            LayerPaletteColor.GREEN to 0x50B060, LayerPaletteColor.BLUE to 0x5080E0, LayerPaletteColor.VIOLET to 0xA060D0,
+            LayerPaletteColor.RED to 0xFF5A5A, LayerPaletteColor.ORANGE to 0xFFAA82, LayerPaletteColor.YELLOW to 0xFFFF82,
+            LayerPaletteColor.GREEN to 0x96FF96, LayerPaletteColor.BLUE to 0x7878FF, LayerPaletteColor.VIOLET to 0xC878FF,
             LayerPaletteColor.GRAY to 0x909090,
         )
 
