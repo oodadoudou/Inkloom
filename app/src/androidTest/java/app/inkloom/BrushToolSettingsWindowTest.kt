@@ -21,6 +21,7 @@ import app.inkloom.brushpresetv5.BrushPresetV5Import
 import app.inkloom.brushpresetv5.BrushInPlaceEdit
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import app.inkloom.model.SystemBrushCatalog
@@ -157,6 +158,9 @@ class BrushToolSettingsWindowTest {
         val wide = drawWidthAt(.38f, .9f)
         assertTrue("Enabled pressure must change footprint width: $narrow / $wide", wide > narrow + 1)
         tap("Brushes")
+        // The pin goes last, under the pencil's own settings: scroll Tool Settings down to it.
+        compose.onNodeWithText("Pressure controls size").performScrollTo()
+        compose.waitForIdle()
         tap("Pressure controls size")
         val saved = savedBrushes().single()
         assertEquals(user.id, saved.id)
