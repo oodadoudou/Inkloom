@@ -426,7 +426,7 @@ class WetPaintOp(
                             val previous = finePixelColors[key] ?: PremultipliedColor.fromPacked(before)
                             val accumulated = track.reservoir.over(previous, deposition).limitAlpha(definition.opacity)
                             finePixelColors[key] = accumulated
-                            accumulated.packed()
+                            accumulated.packedVisible()
                         } else track.reservoir.sourceOver(before, deposition, definition.opacity)
                         if (after != before) {
                             pixels[index] = after
@@ -527,6 +527,16 @@ private data class PremultipliedColor(val a: Float, val r: Float, val g: Float, 
         (r * 255f + .5f).toInt().coerceIn(0, 255).shl(16) or
         (g * 255f + .5f).toInt().coerceIn(0, 255).shl(8) or
         (b * 255f + .5f).toInt().coerceIn(0, 255)
+
+    /**
+     * [packed], but ink that reached a pixel keeps at least one alpha level. A fine tip at low
+     * pressure under grain can leave well under half a level per pixel; rounding that to zero
+     * cut a hairline into dashes. Colour channels never exceed alpha, so they round to zero here.
+     */
+    fun packedVisible(): Int {
+        val packed = packed()
+        return if (a > 0f && packed ushr 24 == 0) 1 shl 24 else packed
+    }
 
     fun sourceOver(destination: Int, coverage: Float, opacityLimit: Float): Int {
         val sourceAlpha = (a * coverage).coerceIn(0f, 1f)

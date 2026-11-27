@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.raster
 
+import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.material.BrushTipMask
 import app.inkloom.engine.v5.stroke.PaintBatch
@@ -25,6 +26,27 @@ class ThinStampContinuityTest {
             session.publish().record.close()
             for (x in 10..86) assertTrue("Missing thin ink: diameter=$diameter offset=$offset x=$x",
                 ((18 + ((x - 8) * slope).toInt())..(23 + ((x - 8) * slope).toInt())).any { y -> surface.pixelAt(x, y) ushr 24 > 0 })
+        }
+    }
+
+    @Test fun faintSubpixelWetInkUnderGrainStaysVisible() {
+        // A low-pressure liner: a 0.09 px wet tip, glaze-weak deposits and a grain that lets
+        // through an eighth of the ink. Each pixel holds well under half an alpha level, and
+        // rounding that to zero cut the line into dashes.
+        for (offset in listOf(0f, .25f, .5f)) {
+            val surface = PixelTileSurface(96, 48)
+            val op = WetPaintOp(surface, WetPaintDefinition(.5f, 0xff000000.toInt(), hardness = 1f,
+                tips = listOf(BrushTipMask(1, 1, byteArrayOf(-1))), grain = BrushTipMask(1, 1, byteArrayOf(32)),
+                grainDensity = 1f, charge = .15f, dilution = 0f, attack = .7f, pull = .5f, spacingRatio = .01f,
+                transferMode = DabTransferMode.INTENSE_BLENDING))
+            val session = op.begin(PaintOpContext(1, 0, "faint")) as PublishablePaintOpSession
+            val samples = listOf(StrokeSample(1, DocumentPoint(8f, 20f + offset), 1, 1f, 0f, 0f, sizeScale = .18f, opacityScale = .77f),
+                StrokeSample(2, DocumentPoint(88f, 20f + offset), 2, 1f, 0f, 0f, sizeScale = .18f, opacityScale = .77f))
+            session.apply(PaintBatch(1, 0, samples, null, false))
+            session.finish(PaintBatch.empty(1, 1, true))
+            session.publish().record.close()
+            val missing = (10..86).filter { x -> (18..23).none { y -> surface.pixelAt(x, y) ushr 24 > 0 } }
+            assertTrue("Faint wet ink vanished: offset=$offset columns=$missing", missing.isEmpty())
         }
     }
 }
