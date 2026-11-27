@@ -3222,6 +3222,17 @@ private fun EditorScreen(
                             viewportPanY = next.panY
                         }
                     },
+                    onRotateAround = { delta, focusX, focusY ->
+                        val view = canvasView ?: return@PaperCanvas
+                        val next = ViewportTransform.rotateAroundScreen(view.viewportState(), delta, focusX - view.width / 2f, focusY - view.height / 2f, currentViewportGeometry())
+                        applyViewport(next)
+                        view.apply {
+                            viewportRotationDegrees = next.rotationDegrees
+                            viewportPanX = next.panX
+                            viewportPanY = next.panY
+                        }
+                        followStrip()
+                    },
                     onUndoGesture = { canvasView?.undo() },
                     onRedoGesture = { canvasView?.redo() },
                     onCanvasContact = {

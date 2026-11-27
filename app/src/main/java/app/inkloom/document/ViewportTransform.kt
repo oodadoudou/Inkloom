@@ -226,6 +226,30 @@ object ViewportTransform {
     fun rotateBy(current: ViewportState, deltaDegrees: Float, geometry: ViewportGeometry? = null): ViewportState =
         sanitize(current).let { safe -> clamp(safe.copy(rotationDegrees = normalizeDegrees(safe.rotationDegrees + (deltaDegrees.takeIf(Float::isFinite) ?: 0f))), geometry) }
 
+    /**
+     * Turns the view about a screen point given as an offset from the viewport centre, so the page point
+     * under the fingers stays under them (CSP, Procreate). [rotateBy] turns about the page centre instead.
+     */
+    fun rotateAroundScreen(
+        current: ViewportState,
+        deltaDegrees: Float,
+        focusOffsetX: Float,
+        focusOffsetY: Float,
+        geometry: ViewportGeometry? = null,
+    ): ViewportState {
+        val safe = sanitize(current)
+        val delta = deltaDegrees.takeIf(Float::isFinite) ?: return clamp(safe, geometry)
+        val focusX = focusOffsetX.takeIf(Float::isFinite) ?: 0f
+        val focusY = focusOffsetY.takeIf(Float::isFinite) ?: 0f
+        val (turnedX, turnedY) = rotate(focusX - safe.panX, focusY - safe.panY, delta)
+        val next = safe.copy(
+            rotationDegrees = normalizeDegrees(safe.rotationDegrees + delta),
+            panX = (focusX - turnedX).coerceIn(-MAXIMUM_PAN, MAXIMUM_PAN),
+            panY = (focusY - turnedY).coerceIn(-MAXIMUM_PAN, MAXIMUM_PAN),
+        )
+        return clamp(next, geometry)
+    }
+
     fun actualSize(
         current: ViewportState,
         pageModelWidth: Float,

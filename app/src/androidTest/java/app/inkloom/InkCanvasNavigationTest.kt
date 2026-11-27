@@ -414,6 +414,31 @@ class InkCanvasNavigationTest {
         assertEquals(90f, rotation, .001f)
     }
 
+    @Test fun twoFingerRotationTurnsAboutTheFingersMidpoint() {
+        val view = canvas().apply {
+            tool = EditorTool.PEN
+            fingerDrawingEnabled = false
+            twoFingerRotationEnabled = true
+        }
+        val turns = mutableListOf<Triple<Float, Float, Float>>()
+        var centreTurns = 0
+        view.onViewportRotate = { centreTurns++ }
+        view.onViewportRotateAround = { delta, x, y -> turns += Triple(delta, x, y) }
+
+        send(view, 0L, MotionEvent.ACTION_DOWN, point(0, 100f, 100f))
+        send(view, 10L, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), point(0, 100f, 100f), point(1, 300f, 100f))
+        send(view, 30L, MotionEvent.ACTION_MOVE, point(0, 200f, 0f), point(1, 200f, 200f))
+        send(view, 50L, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), point(0, 200f, 0f), point(1, 200f, 200f))
+        send(view, 60L, MotionEvent.ACTION_UP, point(0, 200f, 0f))
+
+        assertEquals(0, centreTurns)
+        assertEquals(1, turns.size)
+        assertEquals(90f, turns.single().first, .001f)
+        assertEquals(200f, turns.single().second, .001f)
+        assertEquals(100f, turns.single().third, .001f)
+        assertEquals("Navigation gestures must never leave ink", 0L, paintSurface(view).revision)
+    }
+
     @Test fun twoFingerRotationDoesNothingWhenTheSettingIsOff() {
         val view = canvas().apply { twoFingerRotationEnabled = false }
         var rotation = 0f

@@ -1344,6 +1344,8 @@ class InkCanvasView(context: Context) : View(context) {
     var onViewportPan: (Float, Float) -> Unit = { _, _ -> }
     var onViewportPinch: ((Float, Float, Float, Float, Float) -> Unit)? = null
     var onViewportRotate: (Float) -> Unit = {}
+    /** Two-finger turns: degrees plus the pivot in view pixels (the fingers' midpoint before this move). */
+    var onViewportRotateAround: ((Float, Float, Float) -> Unit)? = null
     var pdfGotoLinks: List<PdfGotoLink> = emptyList()
     var onPdfGotoLink: (PdfGotoLink) -> Unit = {}
     var onUndoGesture: () -> Unit = {}
@@ -3082,7 +3084,8 @@ class InkCanvasView(context: Context) : View(context) {
                     }
                     rotationDelta?.let { delta ->
                         navigationGestureRotation += kotlin.math.abs(delta)
-                        onViewportRotate(delta)
+                        // Turn about the fingers, so the page under them stays under them.
+                        onViewportRotateAround?.invoke(delta, navigationX, navigationY) ?: onViewportRotate(delta)
                     }
                     val transforming = kotlin.math.abs(span - navigationGestureStartSpan) > navigationTouchSlop || navigationGestureRotation > 2f
                     if (event.pointerCount == 3) threeFingerTapRedoGesture.move(focus.first, focus.second, transforming)
