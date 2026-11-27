@@ -214,8 +214,10 @@ class BrushMasterSettingsWindowTest {
             assertTrue(label.boundsInWindow.width > 30f)
             val automation = instrumentation.uiAutomation
             val info = automation.serviceInfo
-            info.flags = info.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            val flagsBefore = info.flags
+            info.flags = flagsBefore or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
             automation.serviceInfo = info
+            try {
             var screenBounds: android.graphics.Rect? = null
             fun visit(node: android.view.accessibility.AccessibilityNodeInfo?) {
                 if (node == null) return
@@ -231,6 +233,10 @@ class BrushMasterSettingsWindowTest {
             assertEquals(before, canvas().baseWidth, .001f)
             android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
                 "screencap -p /data/local/tmp/inkloom-173-size-readout.png")).use { it.readBytes() }
+            } finally {
+                // Later classes find pop-up menus through the active window; leaving this flag on hides them.
+                automation.serviceInfo = automation.serviceInfo.also { it.flags = flagsBefore }
+            }
         }
         assertTrue(compose.onAllNodesWithText(" px", substring = true).fetchSemanticsNodes().isEmpty())
         assertEquals(before, canvas().baseWidth, .001f)
