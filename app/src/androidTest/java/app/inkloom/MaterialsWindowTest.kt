@@ -56,6 +56,8 @@ class MaterialsWindowTest {
         compose.onNodeWithText("This page").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Layout").fetchSemanticsNodes().isNotEmpty() }
 
+        compose.onNodeWithContentDescription("Swoosh").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Place").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Place").performClick()
         compose.waitUntil(10_000) { model().currentPage()?.layers?.any { it.name == "Swoosh" } == true }
         val page = model().currentPage()!!
@@ -64,6 +66,8 @@ class MaterialsWindowTest {
 
         val pages = model().currentDocument()!!.pages.size
         openMaterials()
+        compose.onNodeWithContentDescription("Layout").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Add page").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Add page").performClick()
         compose.waitUntil(10_000) { model().currentDocument()?.pages?.size == pages + 1 }
         val added = model().currentPage()!!

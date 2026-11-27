@@ -54,7 +54,9 @@ private fun SourceAction(icon: ImageVector, label: String, enabled: Boolean, onC
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun BrushSourceGrid(draft: BrushPresetV5, role: BrushSourceRole, current: String?, language: UiLanguage, enabled: Boolean,
-    onImport: () -> Unit, onBuiltIn: (BuiltInBrushSource) -> Unit, onGenerated: (ProceduralTipKind) -> Unit) {
+    onImport: () -> Unit, onBuiltIn: (BuiltInBrushSource) -> Unit, onGenerated: (ProceduralTipKind) -> Unit,
+    /** Brush-tip materials from the material library, by name and picture path; a tap uses the picture. */
+    materials: List<Pair<String, String>> = emptyList(), onMaterial: (String) -> Unit = {}) {
     val grain = role.grain
     val chosenBuiltIn by produceState<BuiltInBrushSource?>(null, current, grain) {
         value = withContext(Dispatchers.Default) { runCatching { BrushSourceWorkspace.builtInAt(current, grain) }.getOrNull() }
@@ -62,6 +64,10 @@ internal fun BrushSourceGrid(draft: BrushPresetV5, role: BrushSourceRole, curren
     val generated = if (role == BrushSourceRole.SHAPE) BrushSourceEdits.generatedTip(draft) else null
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SourceTile(null, language.text("Import image", "导入图片"), false, onImport, icon = InkloomIcons.Image, enabled = enabled)
+        materials.forEach { (name, path) ->
+            SourceTile(if (grain) BrushSourcePreview.Grain(app.inkloom.engine.v5.material.GrainMaskRequest(path)) else BrushSourcePreview.Shape(app.inkloom.engine.v5.material.BrushTipMaskRequest(path, 1f)),
+                name, current == path, { onMaterial(path) }, enabled = enabled)
+        }
         if (role == BrushSourceRole.SHAPE) BrushSourceEdits.generatedTips.forEach { kind ->
             val hardness = draft.tip.hardness.coerceIn(0f, 1f)
             val tooth = draft.tipTexture?.toothStrength?.coerceIn(0f, 1f) ?: .8f

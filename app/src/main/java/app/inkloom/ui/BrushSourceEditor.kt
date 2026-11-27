@@ -47,6 +47,10 @@ internal fun BrushSourceEditor(preset:BrushPresetV5,role:BrushSourceRole,workspa
     val scope=rememberCoroutineScope()
     val grain=role.grain
     fun paths()=sourcePaths(draft,role)
+    // Brush-tip materials from the material library can be picked like the built-in sources.
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val tipMaterials=remember(context) { app.inkloom.document.MaterialStore(context.filesDir).list()
+        .filter { it.kind==app.inkloom.document.MaterialKind.BRUSH_TIP && it.imageAssetPath!=null }.map { it.name to it.imageAssetPath!! } }
     // "Add" points past the last image; a failed add points back at a real one.
     fun settle() { index=index.coerceAtMost((paths().size-1).coerceAtLeast(0)) }
     fun accept(candidate:BrushPresetV5) {
@@ -91,7 +95,8 @@ internal fun BrushSourceEditor(preset:BrushPresetV5,role:BrushSourceRole,workspa
             if(grain && current!=null) BrushSourceTilingCheck(current,language)
             HorizontalDivider()
             BrushSourceGrid(draft,role,current,language,!busy,onImport={picker.launch(arrayOf("image/*"))},
-                onBuiltIn={ source -> edit { workspace.builtIn(source) } },onGenerated=::generate)
+                onBuiltIn={ source -> edit { workspace.builtIn(source) } },onGenerated=::generate,
+                materials=tipMaterials,onMaterial={ path -> edit { workspace.import(android.net.Uri.fromFile(java.io.File(path))) } })
             if(role==BrushSourceRole.SHAPE && paths().isNotEmpty()) AlphaThreshold(draft,!busy,language) { draft=it }
             if(busy) CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
             failure?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=13.sp) }

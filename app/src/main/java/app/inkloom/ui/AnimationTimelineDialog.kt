@@ -64,7 +64,9 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                                      /** The layer selected in the layer list; its keyframes can be edited here. */
                                      selectedLayerId: String? = null,
                                      /** The camera frame's corners in fractions of the page at the playhead, or null; shown on the canvas. */
-                                     onCameraFrame: (FloatArray?) -> Unit = {}) {
+                                     onCameraFrame: (FloatArray?) -> Unit = {},
+                                     /** Opens the page's timesheet in place of the timeline. */
+                                     onTimesheet: (() -> Unit)? = null) {
     val export = LocalAnimationExport.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val sheetPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -126,6 +128,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing }, enabled = length > 0)
                 AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
+                onTimesheet?.let { StudioButton(tr("Timesheet", "摄影表"), it) }
                 val total = if (staged) length else animation.totalFrames
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", total / (if (staged) rate else animation.frameRate).toFloat())
                 StudioNote(tr("$total frames · $seconds s", "$total 帧 · $seconds 秒"))

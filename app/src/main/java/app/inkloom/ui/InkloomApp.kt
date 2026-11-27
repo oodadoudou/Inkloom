@@ -772,9 +772,9 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     // Materials: opened from the editor with the layer that "Current layer" registers.
     var materialsLayerId by remember { mutableStateOf<String?>(null) }
-    var materialsBusy by remember { mutableStateOf(false) }
-    var materialsMessage by remember { mutableStateOf<String?>(null) }
-    val materials by viewModel.materials.collectAsState()
+    val materialHost = rememberMaterialHost(viewModel.materialLibrary, settings.language) { material ->
+        libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }
+    }
     val fileObjectPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -983,7 +983,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 app.inkloom.document.AnimationExportFormat.SHEET -> sheetExportPicker
                 app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE -> sequenceExportPicker
             }.launch("$name.${format.extension}")
-        }, LocalEditorBridge provides editorBridge) { EditorScreen(
+        }, LocalEditorBridge provides editorBridge, LocalMaterialHost provides materialHost) { EditorScreen(
             panelState = panelState,
             document = libraryState.documents.firstOrNull { it.id == libraryState.selectedDocumentId } ?: viewModel.currentDocument(),
             documents = libraryState.documents,
@@ -1078,7 +1078,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onDuplicateElement = viewModel::duplicateElement,
             onInsertImage = { pageImagePicker.launch(arrayOf("image/*")) },
             onPlaceFileObject = { fileObjectPicker.launch(arrayOf("image/*")) },
-            onOpenMaterials = { layerId -> materialsMessage = null; materialsLayerId = layerId },
+            onOpenMaterials = { layerId -> materialsLayerId = layerId },
             onUpdateFileObjects = ::updateFileObjects,
             onScanImage = ::launchPageScanner,
             onExport = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PDF) } },
@@ -1130,52 +1130,7 @@ fun InkloomApp(initialIntent: Intent?) {
         }
     }
     materialsLayerId?.let { layerId ->
-        MaterialsDialog(materials, settings.language, materialsBusy, materialsMessage,
-            onRegisterLayer = { name ->
-                val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
-                if (documentId != null && pageId != null) {
-                    materialsBusy = true
-                    viewModel.registerLayerAsMaterial(documentId, pageId, layerId, name) { error ->
-                        materialsBusy = false
-                        materialsMessage = error ?: settings.language.text("Registered \"$name\"", "已登记“$name”")
-                    }
-                }
-            },
-            onRegisterPage = { name ->
-                val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
-                if (documentId != null && pageId != null) {
-                    viewModel.registerPageAsTemplate(documentId, pageId, name)
-                    materialsMessage = settings.language.text("Registered \"$name\"", "已登记“$name”")
-                }
-            },
-            onPlace = { material ->
-                when (material.kind) {
-                    app.inkloom.document.MaterialKind.ANIMATION -> viewModel.placeAnimationMaterial(material.id)
-                    app.inkloom.document.MaterialKind.FRAMES -> viewModel.placeFrameMaterial(material.id, layerId, app.inkloom.document.FrameNames(
-                        settings.language.text("Frame", "分格"), settings.language.text("Layer 1", "图层 1"), settings.language.text("Frame border", "分格框线"))) { error ->
-                        error?.let { materialsMessage = it }
-                    }
-                    else -> viewModel.placeMaterial(material.id)
-                }
-                materialsLayerId = null
-            },
-            onAddPage = { material -> libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }; materialsLayerId = null },
-            onDelete = { viewModel.deleteMaterial(it.id) },
-            onPlaceLayer = { material ->
-                viewModel.placeImageMaterialLayer(material.id, layerId) { error -> error?.let { materialsMessage = it } }
-                materialsLayerId = null
-            },
-            onDismiss = { materialsLayerId = null },
-            onRegisterAnimation = viewModel.currentPage()?.let { page -> activeAnimationFolder(page.layers, layerId) }?.let { folder -> { name: String ->
-                val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
-                if (documentId != null && pageId != null) materialsMessage = viewModel.registerAnimationMaterial(documentId, pageId, folder.id, name)
-                    ?: settings.language.text("Registered \"$name\"", "已登记“$name”")
-            } },
-            onRegisterFrames = viewModel.currentPage()?.let { page -> activeFrameFolder(page.layers, layerId) }?.let { folder -> { name: String ->
-                val documentId = libraryState.selectedDocumentId; val pageId = libraryState.selectedPageId
-                if (documentId != null && pageId != null) materialsMessage = viewModel.registerFrameMaterial(documentId, pageId, folder.id, name)
-                    ?: settings.language.text("Registered \"$name\"", "已登记“$name”")
-            } })
+        MaterialsWindow(viewModel, materialHost, layerId, libraryState.selectedDocumentId, libraryState.selectedPageId, settings.language) { materialsLayerId = null }
     }
     if (settingsOpen) SettingsDialog(
         settings = settings,
@@ -1547,6 +1502,7 @@ private fun EditorScreen(
     var frameAction by remember(document.id, selectedPage.id) { mutableStateOf<FrameAction?>(null) }
     var figureEditor by remember(document.id, selectedPage.id) { mutableStateOf<Pair<app.inkloom.document.DrawingFigure, String?>?>(null) }
     var animationFolderId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
+    var timesheetFolderId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     // The animation camera's frame, drawn on the canvas while the timeline is open.
     var animationCameraFrame by remember(document.id, selectedPage.id) { mutableStateOf<FloatArray?>(null) }
     /** A whole-page change from the current page as one undo step; false when nothing changed or it could not apply. */
@@ -2702,12 +2658,16 @@ private fun EditorScreen(
             animationFolderId?.let { folderId ->
                 AnimationTimelineDialog(selectedPage, folderId, maskAssets, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
                     onSelectCel = ::selectLayerTarget, onDismiss = { animationFolderId = null }, selectedLayerId = activeLayerId,
-                    onCameraFrame = { animationCameraFrame = it }, runPrepared = { prepare ->
+                    onCameraFrame = { animationCameraFrame = it }, onTimesheet = { timesheetFolderId = folderId; animationFolderId = null }, runPrepared = { prepare ->
                         canvasView?.let { view ->
                             applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
                                 { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
                         }
                     })
+            }
+            timesheetFolderId?.let { folderId ->
+                TimesheetDialog(selectedPage, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
+                    onDismiss = { timesheetFolderId = null; animationFolderId = folderId }, initialFolderId = folderId)
             }
             figureEditor?.let { (initial, editingId) ->
                 DrawingFigureDialog(initial, editingId != null, selectedPage.height / selectedPage.width.coerceAtLeast(1f), settings.language, brushColor,
@@ -2882,12 +2842,21 @@ private fun EditorScreen(
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
     if (settings.showPanelRail && settings.panelRailLeft) panelRail()
     Box(Modifier.weight(1f).clipToBounds()) {
+        // CSP's material palette: placing is one undo step, and a material dropped on the canvas lands where it was dropped.
+        val materialsPanel: @Composable () -> Unit = {
+            MaterialsPanel(settings.language, maskAssets, activeLayerId, onPlain = { change -> applyPlainPageEdit(change) },
+                onPrepared = { prepare -> canvasView?.let { view -> applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
+                    { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {} } },
+                dropPoint = { window -> canvasView?.let { view ->
+                    canvasDropPoint(view, window, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically))
+                } })
+        }
         fun closeEditorPanel(panel: EditorPanel) {
             when (panel) {
                 EditorPanel.PAGES -> panelState.show(EditorPanel.PAGES, false)
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
-                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW -> Unit
+                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -4361,6 +4330,7 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
+                    EditorPanel.MATERIALS -> materialsPanel()
                     else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,

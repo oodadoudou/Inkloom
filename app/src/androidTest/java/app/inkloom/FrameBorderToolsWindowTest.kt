@@ -96,6 +96,8 @@ class FrameBorderToolsWindowTest {
         compose.onNodeWithContentDescription("Material name").performTextReplacement("One panel")
         compose.onNodeWithText("Frames").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Registered \"One panel\"").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("One panel").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Place").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Place").onFirst().performClick()
         compose.waitUntil(10_000) { model().currentPage()!!.layers.count { it.frame != null } == 2 }
         val placed = model().currentPage()!!.layers.last { it.frame != null }

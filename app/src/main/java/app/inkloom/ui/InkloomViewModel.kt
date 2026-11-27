@@ -259,106 +259,91 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
     val fileObjects by lazy { app.inkloom.document.FileObjects(getApplication(), assets) }
 
-    // CSP material palette: registered pictures and page templates.
-    private val materialStore = app.inkloom.document.MaterialStore(application.filesDir)
-    private val mutableMaterials = MutableStateFlow(materialStore.list())
-    val materials = mutableMaterials.asStateFlow()
+
+    // CSP material palette: registered pictures, templates, animation, frames, balloons, text, tones and brush tips.
+    internal val materialLibrary = MaterialLibraryController(application, assets, viewModelScope) { scheduleAssetGarbageCollection() }
+    val materialShelf = materialLibrary.shelf
+
+    private fun openPage(documentId: String, pageId: String) = store.get(documentId)?.pages?.firstOrNull { it.id == pageId }
 
     fun registerLayerAsMaterial(documentId: String, pageId: String, layerId: String, name: String, onDone: (String?) -> Unit) {
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return onDone("The page is no longer open")
+        val page = openPage(documentId, pageId) ?: return onDone("The page is no longer open")
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
-                materialStore.add(app.inkloom.document.MaterialImages.register(assets, getApplication<Application>().cacheDir, page, layerId, name))
-            } }.onSuccess { mutableMaterials.value = it; onDone(null) }.onFailure { onDone(it.message ?: "Could not register the layer") }
+                app.inkloom.document.MaterialImages.register(assets, getApplication<Application>().cacheDir, page, layerId, name)
+            } }.onSuccess { materialLibrary.add(it); onDone(null) }.onFailure { onDone(it.message ?: "Could not register the layer") }
         }
     }
 
     fun registerPageAsTemplate(documentId: String, pageId: String, name: String) {
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
-        mutableMaterials.value = materialStore.add(app.inkloom.document.Material(name = name,
-            kind = app.inkloom.document.MaterialKind.TEMPLATE, page = page))
-    }
-
-    /** An image material goes on a new layer, at most half the page wide. */
-    fun placeMaterial(materialId: String) {
-        val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.imageAssetPath != null } ?: return
-        val documentId = mutableState.value.selectedDocumentId ?: return
-        val pageId = mutableState.value.selectedPageId ?: return
-        updatePage(documentId, pageId) { page ->
-            val visibleWidth = PageCropTransform.visibleWidth(page)
-            val width = minOf(material.imageWidth.toFloat(), visibleWidth * .5f).coerceAtLeast(16f)
-            val height = width * material.imageHeight / material.imageWidth.coerceAtLeast(1)
-            val layer = InkLayer(name = material.name)
-            val image = PageElement.Image(x = .25f, y = .2f, width = width, height = height, assetPath = requireNotNull(material.imageAssetPath), layerId = layer.id)
-            page.copy(layers = page.layers + layer, elements = page.elements + (PageCropTransform.unproject(image, page.crop) as PageElement.Image))
-        }
+        val page = openPage(documentId, pageId) ?: return
+        materialLibrary.add(app.inkloom.document.Material(name = name, kind = app.inkloom.document.MaterialKind.TEMPLATE, page = page))
     }
 
     /** ED-22: CSP's Register material > Animation: the animation folder and its cels. */
     fun registerAnimationMaterial(documentId: String, pageId: String, folderId: String, name: String): String? {
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return "The page is no longer open"
+        val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val template = runCatching { app.inkloom.document.AnimationEdits.subtree(page, folderId) }.getOrElse { return it.message }
-        mutableMaterials.value = materialStore.add(app.inkloom.document.Material(name = name, kind = app.inkloom.document.MaterialKind.ANIMATION, page = template))
+        materialLibrary.add(app.inkloom.document.Material(name = name, kind = app.inkloom.document.MaterialKind.ANIMATION, page = template))
         return null
     }
 
     /** CSP's frame border material: the frames of a frame folder, without its layers. */
     fun registerFrameMaterial(documentId: String, pageId: String, folderId: String, name: String): String? {
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return "The page is no longer open"
+        val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val folder = page.layers.firstOrNull { it.id == folderId && it.frame != null } ?: return "Choose a frame border folder"
-        mutableMaterials.value = materialStore.add(app.inkloom.document.FrameTemplates.register(name, folder, page.width))
+        materialLibrary.add(app.inkloom.document.FrameTemplates.register(name, folder, page.width))
         return null
     }
 
-    /** CSP's image material layer: the picture stays a file the layer is rendered from, above [layerId]. */
-    fun placeImageMaterialLayer(materialId: String, layerId: String, onDone: (String?) -> Unit) {
-        val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.IMAGE } ?: return
-        val documentId = mutableState.value.selectedDocumentId ?: return
-        val pageId = mutableState.value.selectedPageId ?: return
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
-        val target = page.layers.firstOrNull { it.id == layerId }?.id ?: page.layers.lastOrNull()?.id ?: return onDone("Choose a layer first")
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.Default) {
-                val generator = app.inkloom.document.LayerGenerator.ImageMaterial.placed(requireNotNull(material.imageAssetPath),
-                    material.imageWidth, material.imageHeight, page.width)
-                app.inkloom.document.GeneratedLayerEdits.create(assets, page, target, generator, material.name, null)
-            } }.onSuccess { prepared ->
-                prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
-                onDone(null)
-            }.onFailure { onDone(it.message ?: "Could not place the image") }
-        }
+    /** CSP's balloon and text materials: the balloons, text and other objects on the layer. */
+    fun registerObjectsMaterial(documentId: String, pageId: String, layerId: String, name: String): String? {
+        val page = openPage(documentId, pageId) ?: return "The page is no longer open"
+        val material = runCatching { app.inkloom.document.MaterialPlacement.registerObjects(page, layerId, name) }.getOrElse { return it.message }
+        materialLibrary.add(material, preview = app.inkloom.document.InkPage(width = page.width, height = page.height,
+            layers = app.inkloom.document.defaultInkLayers(), elements = material.elements.map { app.inkloom.document.MaterialStore.withLayer(it, app.inkloom.document.LayerIds.INK) }))
+        return null
     }
 
-    /** A frame material becomes a new frame folder above [layerId]'s top-level layer on the current page, scaled to it. */
-    fun placeFrameMaterial(materialId: String, layerId: String, names: app.inkloom.document.FrameNames, onDone: (String?) -> Unit) {
-        val material = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.FRAMES } ?: return
-        val documentId = mutableState.value.selectedDocumentId ?: return
-        val pageId = mutableState.value.selectedPageId ?: return
-        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
-        // The new folder goes above the top-level layer holding [layerId], never inside another folder.
-        val target = generateSequence(page.layers.firstOrNull { it.id == layerId }) { layer -> page.layers.firstOrNull { it.id == layer.parentId } }
-            .lastOrNull()?.id ?: return onDone("Choose a layer first")
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.Default) {
-                app.inkloom.document.FrameBorderEdits.create(assets, page, target, app.inkloom.document.FrameTemplates.placed(material, page.width), names)
-            } }.onSuccess { prepared ->
-                prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
-                onDone(null)
-            }.onFailure { onDone(it.message ?: "Could not place the frames") }
-        }
+    /** CSP's tone materials: the setting of a fill, gradient, tone or effect-line layer. */
+    fun registerToneMaterial(documentId: String, pageId: String, layerId: String, name: String): String? {
+        val page = openPage(documentId, pageId) ?: return "The page is no longer open"
+        val generator = page.layers.firstOrNull { it.id == layerId }?.generator ?: return "Choose a fill, gradient or tone layer"
+        materialLibrary.add(app.inkloom.document.Material(name = name, kind = app.inkloom.document.MaterialKind.TONE, generator = generator))
+        return null
     }
 
-    /** An animation material's folder goes on the current page, above its layers. */
-    fun placeAnimationMaterial(materialId: String) {
-        val template = mutableMaterials.value.firstOrNull { it.id == materialId && it.kind == app.inkloom.document.MaterialKind.ANIMATION }?.page ?: return
+    /** A picture or object material goes on a new layer in the middle of the visible page; an animation material's folder above the layers. */
+    fun placeMaterial(materialId: String) {
+        val material = materialLibrary.find(materialId) ?: return
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
-        updatePage(documentId, pageId) { page -> app.inkloom.document.AnimationEdits.place(page, template) }
+        updatePage(documentId, pageId) { page -> MaterialPlacementEdits.plain(page, material) ?: page }
+    }
+
+    /**
+     * A frame or tone material: frames become a frame folder and tones a new layer, both rendered off the main thread.
+     * With [asLayer], an image material becomes an image material layer (CSP's material layer) instead.
+     */
+    internal fun placePreparedMaterial(materialId: String, layerId: String, names: MaterialPlacementNames, asLayer: Boolean = false, onDone: (String?) -> Unit) {
+        val material = materialLibrary.find(materialId) ?: return
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        val page = openPage(documentId, pageId) ?: return
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.Default) {
+                if (asLayer) MaterialPlacementEdits.imageLayer(assets, page, material, layerId) else MaterialPlacementEdits.prepared(assets, page, material, layerId, names)
+            } }
+                .onSuccess { prepared ->
+                    prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
+                    onDone(null)
+                }.onFailure { onDone(it.message ?: "Could not place the material") }
+        }
     }
 
     /** A new page after the current one, made from a template material. */
     fun addPageFromTemplate(documentId: String, materialId: String) {
-        val template = mutableMaterials.value.firstOrNull { it.id == materialId }?.page ?: return
+        val template = materialLibrary.find(materialId)?.page ?: return
         val currentId = mutableState.value.selectedPageId
         var added: String? = null
         update(documentId) { document ->
@@ -369,7 +354,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         added?.let { selectPage(it) }
     }
 
-    fun deleteMaterial(materialId: String) { mutableMaterials.value = materialStore.delete(materialId); scheduleAssetGarbageCollection() }
+    fun deleteMaterial(materialId: String) = materialLibrary.delete(materialId)
 
     /** CSP Create file object: the linked image goes on a new layer named after its file. */
     fun insertFileObject(uri: Uri) {
@@ -1003,7 +988,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             // that as a stale collection attempt and retry on the next scheduled pass; asset GC
             // must never take down the editor process.
             runCatching {
-                assets.garbageCollectUnreferencedAssets(store.list() + app.inkloom.document.MaterialStore.asDocument(materialStore.list()),
+                assets.garbageCollectUnreferencedAssets(store.list() + app.inkloom.document.MaterialStore.asDocument(materialLibrary.materials),
                     mutablePageTemplates.value)
             }
         }
@@ -1121,7 +1106,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.use { output ->
-                        backupService.export(store.list(), loadFolders(), brushes, output, brushGroups, preferences, mutablePageTemplates.value)
+                        backupService.export(store.list(), loadFolders(), brushes, output, brushGroups, preferences, mutablePageTemplates.value, materialLibrary.materials)
                     } ?: error("Could not open the backup destination")
                 }
             }
@@ -1155,6 +1140,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
                         runCatching { mutablePageTemplates.value = pageTemplateStore.save(existingTemplates) }.onFailure(failure::addSuppressed)
                         throw failure
                     }
+                    materialLibrary.addAll(restored.materials)
                     restored
                 }
             }

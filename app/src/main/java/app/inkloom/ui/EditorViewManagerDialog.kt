@@ -35,13 +35,13 @@ import app.inkloom.ui.theme.OutlineSoft
 internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String = language.text(
     when (panel) {
         EditorPanel.PAGES -> "Pages"; EditorPanel.BRUSHES -> "Brushes"; EditorPanel.LAYERS -> "Layers"
-        EditorPanel.SUBTOOLS -> "Sub tools"; EditorPanel.PROPERTIES -> "Tool property"; EditorPanel.NAVIGATOR -> "Navigator"; EditorPanel.SUBVIEW -> "Sub view"
+        EditorPanel.SUBTOOLS -> "Sub tools"; EditorPanel.PROPERTIES -> "Tool property"; EditorPanel.NAVIGATOR -> "Navigator"; EditorPanel.SUBVIEW -> "Sub view"; EditorPanel.MATERIALS -> "Materials"
         EditorPanel.WHEEL -> "Wheel"; EditorPanel.PALETTES -> "Palettes"
         EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"; EditorPanel.SLIDERS -> "Sliders"
     },
     when (panel) {
         EditorPanel.PAGES -> "页面"; EditorPanel.BRUSHES -> "笔刷"; EditorPanel.LAYERS -> "图层"
-        EditorPanel.SUBTOOLS -> "子工具"; EditorPanel.PROPERTIES -> "工具属性"; EditorPanel.NAVIGATOR -> "导航器"; EditorPanel.SUBVIEW -> "子视图"
+        EditorPanel.SUBTOOLS -> "子工具"; EditorPanel.PROPERTIES -> "工具属性"; EditorPanel.NAVIGATOR -> "导航器"; EditorPanel.SUBVIEW -> "子视图"; EditorPanel.MATERIALS -> "素材"
         EditorPanel.WHEEL -> "色环"; EditorPanel.PALETTES -> "色板"
         EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"; EditorPanel.SLIDERS -> "滑块"
     },
@@ -55,6 +55,7 @@ internal fun editorPanelIcon(panel: EditorPanel): ImageVector = when (panel) {
     EditorPanel.PROPERTIES -> InkloomIcons.Properties
     EditorPanel.NAVIGATOR -> InkloomIcons.Navigator
     EditorPanel.SUBVIEW -> InkloomIcons.Subview
+    EditorPanel.MATERIALS -> InkloomIcons.Tile
     EditorPanel.WHEEL -> InkloomIcons.Wheel
     EditorPanel.PALETTES -> InkloomIcons.Colors
     EditorPanel.MIX -> InkloomIcons.Mix
@@ -110,7 +111,7 @@ internal fun EditorViewManagerDialog(
                 bars.forEach { bar -> row(bar.name, bar.icon, bar.shown) { bar.onToggle(!bar.shown) } }
                 HorizontalDivider(Modifier.padding(vertical = 7.dp), color = OutlineSoft)
                 listOf(
-                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW),
+                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS),
                     tr("Painting", "绘画") to listOf(EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES),
                     tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS),
                 ).forEachIndexed { index, (group, panels) ->

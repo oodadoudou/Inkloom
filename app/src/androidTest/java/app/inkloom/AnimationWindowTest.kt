@@ -89,7 +89,9 @@ class AnimationWindowTest {
         compose.onNodeWithText("Materials…").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Material name").performTextReplacement("Walk cycle")
         inDialog("Animation").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Animation · 2 cels").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Walk cycle").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasContentDescription("Walk cycle") and hasAnyAncestor(isDialog())).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Place") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
         inDialog("Place").performClick()
         compose.waitUntil(10_000) { folders().size == 2 }
         val placed = folders().first { it.id != folder.id }

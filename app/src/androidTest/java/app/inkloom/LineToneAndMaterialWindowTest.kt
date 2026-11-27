@@ -15,6 +15,11 @@ import app.inkloom.engine.v5.tools.RasterImageFilter
 import app.inkloom.ui.GeneratedLayerDialog
 import app.inkloom.ui.LayerPropertyDialog
 import app.inkloom.ui.LineToneDialog
+import app.inkloom.document.MaterialShelf
+import app.inkloom.ui.MaterialFolderActions
+import app.inkloom.ui.MaterialItemActions
+import app.inkloom.ui.MaterialLibraryActions
+import app.inkloom.ui.MaterialRegistration
 import app.inkloom.ui.MaterialsDialog
 import app.inkloom.ui.RasterFilterDialog
 import org.junit.Assert.*
@@ -90,9 +95,13 @@ class LineToneAndMaterialWindowTest {
         var placed: Material? = null
         val material = Material(name = "Fabric", kind = MaterialKind.IMAGE, imageAssetPath = "/missing.png", imageWidth = 10, imageHeight = 10)
         compose.setContent {
-            MaterialsDialog(listOf(material), UiLanguage.ENGLISH, busy = false, message = null, onRegisterLayer = {}, onRegisterPage = {},
-                onPlace = {}, onAddPage = {}, onDelete = {}, onDismiss = {}, onPlaceLayer = { placed = it })
+            MaterialsDialog(MaterialShelf(listOf(material), emptyList()), UiLanguage.ENGLISH, busy = false, message = null,
+                MaterialRegistration(onLayer = {}, onPage = {}),
+                MaterialLibraryActions(MaterialItemActions(onPlace = {}, onUpdate = {}, onExport = {}, onDelete = {}, onPlaceLayer = { placed = it }),
+                    MaterialFolderActions({ _, _ -> }, { _, _ -> }, {}), onImport = { _, _ -> }, onExportAll = { _, _ -> }), onDismiss = {})
         }
+        compose.onNodeWithContentDescription("Fabric").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Material layer").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Material layer").performClick()
         compose.waitForIdle()
         assertEquals(material, placed)
