@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -47,10 +49,13 @@ class BrushStudioWindowTest {
         // A long press lifts a brush or offers its actions; the editor opens from the wrench in its settings.
         tap("笔刷预设 HB Pencil")
         tap("全部笔刷设置")
-        // Only the palette and the page remain, so its labels are the only ones on screen.
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("关闭笔刷面板"))
-            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // Only the palette and the page remain, so its labels are the only ones on screen: the brush
+        // pop-up closes as the palette opens, and a docked Brushes panel is closed here.
+        val brushesPanel = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("关闭笔刷面板"))
+        if (brushesPanel.fetchSemanticsNodes().isNotEmpty())
+            brushesPanel.onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
+        assertTrue("The brush pop-up gives way to the palette", find("笔刷预设 HB Pencil").isEmpty())
         assertTrue("The Studio is a palette, not a dialog", compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isEmpty())
         // The header is the brush's name; the Studio opens on Properties with the canvas size.
         bounds("HB Pencil"); val pad = bounds("试笔板设置")
@@ -100,13 +105,13 @@ class BrushStudioWindowTest {
             compose.waitUntil(5_000) { tile = find(title).firstOrNull { it.left > pressure.right }; tile != null }
             return requireNotNull(tile)
         }
-        tap("形状")
+        category("形状")
         sourceTile(app.inkloom.brushpresetv5.BrushOptionGroup.TIP)
         capture("studio-shape-source")
-        tap("颗粒")
+        category("颗粒")
         sourceTile(app.inkloom.brushpresetv5.BrushOptionGroup.PAPER)
         capture("studio-grain-source")
-        tap("防抖修正")
+        category("防抖修正")
         // An eye pins a setting into Tool Settings at once, without saving the brush.
         val pins = app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context)
         val pencil = requireNotNull(app.inkloom.model.SystemBrushCatalog.byId("system-hb-pencil"))
@@ -128,7 +133,7 @@ class BrushStudioWindowTest {
         // The drag saved in place as it ended: the factory pencil's own record, under its own name.
         compose.waitUntil(5_000) { store.load().any { it.derivedFromFactoryId == "system-hb-pencil" } }
         capture("studio-stabilization")
-        tap("压力")
+        category("压力")
         val curve = bounds("可编辑的笔刷压力曲线")
         capture("studio-pressure")
         val started = SystemClock.uptimeMillis()
@@ -202,6 +207,13 @@ class BrushStudioWindowTest {
             repeat(node.childCount) { visit(node.getChild(it)) }
         }
         visit(instrumentation.uiAutomation.rootInActiveWindow)
+        // The brush pop-up beside the tool is a window of its own that never takes focus, so the
+        // active window does not hold it: find its nodes on screen through their semantics.
+        if (result.isEmpty()) compose.onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+            .fetchSemanticsNodes().forEach { node ->
+                val at = node.positionOnScreen
+                result += Rect(at.x.toInt(), at.y.toInt(), (at.x + node.size.width).toInt(), (at.y + node.size.height).toInt())
+            }
         return result.filterNot(Rect::isEmpty)
     }
 
@@ -223,7 +235,27 @@ class BrushStudioWindowTest {
         return requireNotNull(result)
     }
 
+    /**
+     * A Studio category, in its own list: the list is lazy and, with the pad below, short, and the
+     * tool rail has a "形状" of its own.
+     */
+    private fun category(name: String) {
+        val list = compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷类别") and androidx.compose.ui.test.hasScrollToNodeAction())
+        list.performScrollToNode(androidx.compose.ui.test.hasText(name))
+        compose.waitForIdle()
+        val node = list.fetchSemanticsNode()
+        val at = node.positionOnScreen
+        val column = Rect(at.x.toInt(), at.y.toInt(), (at.x + node.size.width).toInt(), (at.y + node.size.height).toInt())
+        var target: Rect? = null
+        compose.waitUntil(5_000) { target = find(name).firstOrNull { column.contains(it.centerX(), it.centerY()) }; target != null }
+        val rect = requireNotNull(target); val down = SystemClock.uptimeMillis()
+        event(MotionEvent.ACTION_DOWN, rect.exactCenterX(), rect.exactCenterY(), down)
+        event(MotionEvent.ACTION_UP, rect.exactCenterX(), rect.exactCenterY(), down)
+        compose.waitForIdle()
+    }
+
     private fun tap(label: String, row: Rect? = null) {
+        revealBrushCategory(compose, label); compose.waitForIdle()
         val target = bounds(label, row); val down = SystemClock.uptimeMillis()
         event(MotionEvent.ACTION_DOWN, target.exactCenterX(), target.exactCenterY(), down)
         event(MotionEvent.ACTION_UP, target.exactCenterX(), target.exactCenterY(), down)

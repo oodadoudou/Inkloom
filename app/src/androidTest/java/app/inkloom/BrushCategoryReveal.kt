@@ -17,6 +17,10 @@ fun revealBrushCategory(rule: SemanticsNodeInteractionsProvider, label: String) 
         label.startsWith("Brush category ") || label.startsWith("Brush group ") ->
             hasContentDescription("Brush categories") or hasContentDescription("Brush group tabs")
         label.startsWith("Brush preset ") -> hasContentDescription("Brush presets")
+        // The same lists in Chinese.
+        label.startsWith("笔刷类别 ") || label.startsWith("笔刷分组 ") ->
+            hasContentDescription("笔刷分类") or hasContentDescription("笔刷分组标签")
+        label.startsWith("笔刷预设 ") -> hasContentDescription("笔刷预设列表")
         else -> return
     }
     val containers = rule.onAllNodes(hasScrollToNodeAction() and container)
