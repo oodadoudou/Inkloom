@@ -39,6 +39,10 @@ object TextElementRenderer {
         val alpha = text.opacity.coerceIn(0f, 1f)
         canvas.save()
         canvas.translate(left, top)
+        text.backgroundArgb?.let { argb ->
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb.toInt(); this.alpha = (this.alpha * alpha).toInt() }
+            canvas.drawRect(0f, 0f, width, height, fill)
+        }
         if (text.edgeWidth > 0f) {
             paint.style = Paint.Style.STROKE
             paint.strokeJoin = Paint.Join.ROUND
@@ -57,10 +61,12 @@ object TextElementRenderer {
     private fun drawRun(canvas: Canvas, paint: Paint, run: PlacedRun, underline: Boolean) {
         paint.textSize = run.size
         paint.isUnderlineText = underline && !run.ruby
-        if (!run.sideways) { canvas.drawText(run.text, run.x, run.y, paint); return }
+        val scaled = run.scaleX != 1f || run.scaleY != 1f
+        if (!run.sideways && !scaled) { canvas.drawText(run.text, run.x, run.y, paint); return }
         canvas.save()
         canvas.translate(run.x, run.y)
-        canvas.rotate(90f)
+        if (scaled) canvas.scale(run.scaleX, run.scaleY)
+        if (run.sideways) canvas.rotate(90f)
         canvas.drawText(run.text, 0f, 0f, paint)
         canvas.restore()
     }

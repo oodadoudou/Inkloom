@@ -16,7 +16,13 @@ object TextElementLayout {
             vertical = text.vertical,
             clip = clip,
             centered = text.centered,
+            horizontalRatio = text.horizontalRatio.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
+            verticalRatio = text.verticalRatio.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
+            tateChuYoko = text.tateChuYoko,
         )
+
+    /** The ratios a text object may carry (25 % to 400 %). */
+    val RATIO_RANGE = .25f..4f
 
     /** Ruby spans moved onto display lines (after any list marker); spans across a line break are dropped. */
     fun lineRuby(text: String, listStyle: TextListStyle, spans: List<RubySpan>): List<LineRuby> {

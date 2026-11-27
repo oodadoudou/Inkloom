@@ -2996,6 +2996,8 @@ private fun EditorScreen(
             gradient = GradientSettingsInput(brushColor, backgroundColor, ::changeBrushColor,
                 onImport = { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
                 onExport = { gradientExportPicker.launch("Inkloom-gradients.json") }),
+            selectedText = selectedPage.elements.firstOrNull { it.id == selectedElementId } as? PageElement.Text,
+            onSelectedText = { onElement(document.id, selectedPage.id, it) },
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -4540,9 +4542,8 @@ private fun EditorScreen(
                     .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
                 else if (insertText.isNotBlank()) {
                     if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
-                    else onElement(document.id, selectedPage.id, PageCropTransform.unproject(
-                        settings.textTool.applied(PageElement.Text(x = textPlacement?.first ?: .18f, y = textPlacement?.second ?: .2f, text = insertText.trim()),
-                            brushColor.toLong() and 0xFFFFFFFFL), selectedPage.crop))
+                    else onElement(document.id, selectedPage.id,
+                        insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement, brushColor.toLong() and 0xFFFFFFFFL))
                 }
                 overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
             }) { Text(tr("Insert", "插入")) } },

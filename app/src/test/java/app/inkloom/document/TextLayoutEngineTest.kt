@@ -61,17 +61,17 @@ class TextLayoutEngineTest {
     }
 
     @Test fun verticalPunctuationMovesOrTurnsAsInCsp() {
-        val runs = layout("あ。「ab」12", vertical = true, lineSpacing = 1f).runs
+        val runs = layout("あ。「abc」12", vertical = true, lineSpacing = 1f).runs
         val stop = runs.single { it.text == "。" }
         assertEquals(95f, stop.x, .001f); assertEquals(14f, stop.y, .001f)
         val bracket = runs.single { it.text == "「" }
         assertTrue(bracket.sideways); assertEquals(91f, bracket.x, .001f); assertEquals(20f, bracket.y, .001f)
-        val latin = runs.single { it.text == "ab" }
+        val latin = runs.single { it.text == "abc" }  // three letters: past Auto TateChuYoko's two
         assertTrue(latin.sideways); assertEquals(30f, latin.y, .001f)
         val number = runs.single { it.text == "12" }
         assertFalse(number.sideways)
         assertEquals(9.5f, number.size, .001f)
-        assertEquals(90.25f, number.x, .001f); assertEquals(58.8f, number.y, .001f)
+        assertEquals(90.25f, number.x, .001f); assertEquals(63.8f, number.y, .001f)
     }
 
     @Test fun verticalTextWrapsAtTheBoxBottom() {

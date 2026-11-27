@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.document.InkTextAlignment
+import app.inkloom.settings.TextAddMode
 import app.inkloom.settings.TextToolSettings
 import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.UiLanguage
@@ -33,12 +34,24 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
 import kotlin.math.roundToInt
 
-/** The Text tool's settings, as CSP's: font, size, style, alignment, direction, edge. */
+/**
+ * The Text tool's settings, as CSP's: font, size, style, alignment, direction, edge, line space,
+ * character spacing, ratios, background, TateChuYoko and How to add. A change also reaches the
+ * selected text, as CSP's Tool property does.
+ */
 internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val text = input.settings.textTool
     val language = input.language
-    fun change(next: TextToolSettings) = input.change { copy(textTool = next.normalized()) }
+    fun change(next: TextToolSettings) {
+        input.selectedText?.let { selected -> next.changes(text, selected).takeIf { it != selected }?.let(input.onSelectedText) }
+        input.change { copy(textTool = next.normalized()) }
+    }
     val alignments = InkTextAlignment.entries
+    return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change)
+}
+
+private fun baseRows(input: ToolSettingsInput, text: TextToolSettings, language: UiLanguage, alignments: List<InkTextAlignment>,
+                     change: (TextToolSettings) -> Unit): List<ToolSetting> {
     return listOf(
         ToolSetting(Ids.TEXT_FONT, language.text("Font", "字体")) { modifier ->
             Box(modifier.fillMaxWidth()) { TextFontField(text.font, language) { change(text.copy(font = it)) } }
@@ -65,6 +78,49 @@ internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
             { if (it <= 0f) language.text("Off", "关") else pageUnitLabel(it) }, { change(text.copy(edge = (it * 2f).roundToInt() / 2f)) })),
     )
 }
+
+private fun percent(value: Float): String = "${(value * 100f).roundToInt()}%"
+
+private fun typographyRows(text: TextToolSettings, language: UiLanguage, change: (TextToolSettings) -> Unit): List<ToolSetting> {
+    val modes = TextAddMode.entries
+    val background = text.background
+    val rows = mutableListOf(
+        barSetting("text.lineSpace", language.text("Line space", "行距"), ToolSettingValue(text.lineSpacing, TextToolSettings.lineSpacingRange,
+            ::percent, { change(text.copy(lineSpacing = (it * 100f).roundToInt() / 100f)) })),
+        barSetting("text.spacing", language.text("Spacing", "字距"), ToolSettingValue(text.letterSpacing, TextToolSettings.letterSpacingRange,
+            ::percent, { change(text.copy(letterSpacing = (it * 100f).roundToInt() / 100f)) })),
+        barSetting("text.hRatio", language.text("Width ratio", "水平比例"), ToolSettingValue(text.horizontalRatio, TextToolSettings.ratioRange,
+            ::percent, { change(text.copy(horizontalRatio = (it * 100f).roundToInt() / 100f)) },
+            { ValueBarMath.sqrtFraction(it, TextToolSettings.ratioRange) }, { ValueBarMath.sqrtValue(it, TextToolSettings.ratioRange) })),
+        barSetting("text.vRatio", language.text("Height ratio", "垂直比例"), ToolSettingValue(text.verticalRatio, TextToolSettings.ratioRange,
+            ::percent, { change(text.copy(verticalRatio = (it * 100f).roundToInt() / 100f)) },
+            { ValueBarMath.sqrtFraction(it, TextToolSettings.ratioRange) }, { ValueBarMath.sqrtValue(it, TextToolSettings.ratioRange) })),
+        ToolSetting("text.background", language.text("Background", "背景")) { modifier ->
+            Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PropertySwitch(language.text("Background", "背景"), background != null,
+                    { change(text.copy(background = if (it) BACKGROUND_DEFAULT else null)) }, Modifier.weight(1f))
+                if (background != null) BrushColorPicker((background or 0xFF000000L).toInt(), onColor = { color ->
+                    change(text.copy(background = (background and 0xFF000000L) or (color.toLong() and 0xFFFFFFL)))
+                })
+            }
+        },
+    )
+    if (background != null) rows += barSetting("text.backgroundOpacity", language.text("Opacity", "不透明度"),
+        ToolSettingValue(((background ushr 24) and 0xFF) / 255f, 0f..1f, ::percent, { alpha ->
+            change(text.copy(background = ((alpha * 255f).roundToInt().coerceIn(0, 255).toLong() shl 24) or (background and 0xFFFFFFL)))
+        }))
+    rows += choiceSetting("text.tateChuYoko", language.text("TateChuYoko", "纵中横"),
+        listOf(language.text("Off", "关")) + (1..TextToolSettings.MAX_TATE_CHU_YOKO).map(Int::toString), text.tateChuYoko) {
+        change(text.copy(tateChuYoko = it))
+    }
+    rows += choiceSetting("text.howToAdd", language.text("Add to", "添加到"),
+        listOf(language.text("New", "新建"), language.text("Selected", "所选"), language.text("Auto", "自动")), modes.indexOf(text.howToAdd)) {
+        change(text.copy(howToAdd = modes[it]))
+    }
+    return rows
+}
+
+private const val BACKGROUND_DEFAULT = 0xFFFFFFFFL
 
 private fun alignmentLabel(alignment: InkTextAlignment, language: UiLanguage): String = when (alignment) {
     InkTextAlignment.START -> language.text("Left", "左")

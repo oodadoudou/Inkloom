@@ -19,7 +19,7 @@ enum class PieceKind {
     SMALL,
     /** One sideways bracket or dash in vertical text. */
     SIDEWAYS,
-    /** Tate-chu-yoko: a short number set across the column. */
+    /** Tate-chu-yoko: a short half-width run set across the column. */
     ACROSS,
 }
 
@@ -28,7 +28,8 @@ data class TextPiece(val start: Int, val end: Int, val kind: PieceKind, val adva
 
 /** Splits lines into pieces and breaks them to a width, keeping ruby bases whole and following kinsoku. */
 object TextLineBreaker {
-    fun pieces(line: String, vertical: Boolean, size: Float, letterSpacing: Float, measure: TextMeasure): List<TextPiece> {
+    fun pieces(line: String, vertical: Boolean, size: Float, letterSpacing: Float, measure: TextMeasure,
+               tateChuYoko: Int = VerticalGlyphs.DEFAULT_ACROSS): List<TextPiece> {
         val result = mutableListOf<TextPiece>()
         val cell = size * (1f + letterSpacing)
         var index = 0
@@ -64,7 +65,7 @@ object TextLineBreaker {
                         if (c == ' '.code || c == '\t'.code || VerticalGlyphs.isIdeographic(c)) break
                         end += Character.charCount(c)
                     }
-                    val across = vertical && VerticalGlyphs.isAcross(line.substring(index, end))
+                    val across = vertical && VerticalGlyphs.isAcross(line.substring(index, end), tateChuYoko)
                     add(index, end, if (across) PieceKind.ACROSS else PieceKind.WORD); index = end
                 }
             }

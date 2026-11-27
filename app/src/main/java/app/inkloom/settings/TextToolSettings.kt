@@ -5,6 +5,17 @@ import app.inkloom.document.PageElement
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** CSP's "How to add": where typed text goes when a text is selected. */
+@Serializable
+enum class TextAddMode {
+    /** Create layer always: every text is a new text object. */
+    NEW,
+    /** Add to selected text: joins the selected text as a new line. */
+    SELECTED,
+    /** Auto detect where to insert: joins the selected text when placed inside its frame. */
+    AUTO,
+}
+
 /** The Text tool's settings (CSP's Tool Settings for Text): what the next text placed starts with. */
 @Serializable
 data class TextToolSettings(
@@ -19,24 +30,73 @@ data class TextToolSettings(
     val vertical: Boolean = false,
     /** CSP's text edge, in page units; 0 is none. */
     val edge: Float = 0f,
+    /** Line pitch as a share of the size (CSP's line space in %). */
+    val lineSpacing: Float = DEFAULT_LINE_SPACING,
+    /** Extra space between letters, in em (CSP's character spacing in %). */
+    val letterSpacing: Float = 0f,
+    val horizontalRatio: Float = 1f,
+    val verticalRatio: Float = 1f,
+    /** Background colour with its opacity as alpha; null is none. */
+    val background: Long? = null,
+    /** Auto TateChuYoko letters, 0 (none) to 4. */
+    val tateChuYoko: Int = DEFAULT_TATE_CHU_YOKO,
+    val howToAdd: TextAddMode = TextAddMode.NEW,
 ) {
     /** These settings within their ranges. */
     fun normalized(): TextToolSettings = copy(
         size = size.takeIf(Float::isFinite)?.coerceIn(sizeRange) ?: DEFAULT_SIZE,
         edge = edge.takeIf(Float::isFinite)?.coerceIn(edgeRange) ?: 0f,
+        lineSpacing = lineSpacing.takeIf(Float::isFinite)?.coerceIn(lineSpacingRange) ?: DEFAULT_LINE_SPACING,
+        letterSpacing = letterSpacing.takeIf(Float::isFinite)?.coerceIn(letterSpacingRange) ?: 0f,
+        horizontalRatio = horizontalRatio.takeIf(Float::isFinite)?.coerceIn(ratioRange) ?: 1f,
+        verticalRatio = verticalRatio.takeIf(Float::isFinite)?.coerceIn(ratioRange) ?: 1f,
+        tateChuYoko = tateChuYoko.coerceIn(0, MAX_TATE_CHU_YOKO),
     )
 
     /** [text] set in these settings. */
     fun applied(text: PageElement.Text, colorArgb: Long): PageElement.Text = normalized().let { settings ->
         text.copy(fontFamily = settings.font, textSize = settings.size, bold = settings.bold, italic = settings.italic,
             underline = settings.underline, alignment = settings.alignment, vertical = settings.vertical,
-            edgeWidth = settings.edge, colorArgb = colorArgb)
+            edgeWidth = settings.edge, colorArgb = colorArgb, lineSpacing = settings.lineSpacing, letterSpacing = settings.letterSpacing,
+            horizontalRatio = settings.horizontalRatio, verticalRatio = settings.verticalRatio, backgroundArgb = settings.background,
+            tateChuYoko = settings.tateChuYoko)
+    }
+
+    /** [text] with only what changed from [old] to these settings, as CSP applies a tool change to the selected text. */
+    fun changes(old: TextToolSettings, text: PageElement.Text): PageElement.Text {
+        val new = normalized()
+        val before = old.normalized()
+        var result = text
+        fun <T> on(value: (TextToolSettings) -> T, set: PageElement.Text.(T) -> PageElement.Text) {
+            if (value(new) != value(before)) result = result.set(value(new))
+        }
+        on({ it.font }) { copy(fontFamily = it) }
+        on({ it.size }) { copy(textSize = it) }
+        on({ it.bold }) { copy(bold = it) }
+        on({ it.italic }) { copy(italic = it) }
+        on({ it.underline }) { copy(underline = it) }
+        on({ it.alignment }) { copy(alignment = it) }
+        on({ it.vertical }) { copy(vertical = it) }
+        on({ it.edge }) { copy(edgeWidth = it) }
+        on({ it.lineSpacing }) { copy(lineSpacing = it) }
+        on({ it.letterSpacing }) { copy(letterSpacing = it) }
+        on({ it.horizontalRatio }) { copy(horizontalRatio = it) }
+        on({ it.verticalRatio }) { copy(verticalRatio = it) }
+        on({ it.background }) { copy(backgroundArgb = it) }
+        on({ it.tateChuYoko }) { copy(tateChuYoko = it) }
+        return result
     }
 
     companion object {
         const val DEFAULT_SIZE = 42f
+        const val DEFAULT_LINE_SPACING = 1.2f
+        const val DEFAULT_TATE_CHU_YOKO = 2
+        const val MAX_TATE_CHU_YOKO = 4
         val sizeRange = 6f..400f
         val edgeRange = 0f..24f
+        val lineSpacingRange = .8f..2f
+        val letterSpacingRange = -.1f..0.5f
+        val ratioRange = .25f..4f
         private val json = Json { ignoreUnknownKeys = true }
 
         fun encode(settings: TextToolSettings): String = json.encodeToString(serializer(), settings.normalized())

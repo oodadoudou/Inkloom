@@ -40,7 +40,13 @@ object VerticalGlyphs {
     /** Ideographic text: lines may break between any two of these characters. */
     fun isIdeographic(codePoint: Int): Boolean = codePoint >= 0x2E80 || codePoint in 0x1100..0x11FF
 
-    /** Short ASCII runs set across the column in one cell (tate-chu-yoko): "12", "!?". */
-    fun isAcross(run: String): Boolean = run.length in 1..2 &&
-        (run.all { it in '0'..'9' } || run.all { it == '!' || it == '?' })
+    /** CSP's default Auto TateChuYoko: 2 letters. */
+    const val DEFAULT_ACROSS = 2
+
+    /**
+     * Half-width runs CSP's Auto TateChuYoko sets across the column in one cell: letters and digits
+     * ("12", "AB", "2026" at 4), or "!?" marks, of at most [max] characters; 0 sets none across.
+     */
+    fun isAcross(run: String, max: Int = DEFAULT_ACROSS): Boolean = run.length in 1..max.coerceIn(0, 4) &&
+        (run.all { it in '0'..'9' || it in 'A'..'Z' || it in 'a'..'z' } || run.all { it == '!' || it == '?' })
 }

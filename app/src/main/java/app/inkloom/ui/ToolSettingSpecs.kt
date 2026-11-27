@@ -58,6 +58,9 @@ internal class ToolSettingsInput(
     val onCloneCommand: (CloneCommand) -> Unit = {},
     val onSelectionMode: (app.inkloom.settings.SelectionMode) -> Unit = { onSettings(settings.copy(selectionMode = it)) },
     val gradient: GradientSettingsInput? = null,
+    /** The selected text object, which the Text tool's settings change too. */
+    val selectedText: app.inkloom.document.PageElement.Text? = null,
+    val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit = {},
 ) {
     val language: UiLanguage get() = settings.language
     fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())

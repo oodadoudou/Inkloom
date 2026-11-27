@@ -546,7 +546,11 @@ sealed interface PageElement {
         val edgeArgb: Long = 0xFFFFFFFF,
         /** Vertical writing: top-to-bottom columns, placed right to left. */ val vertical: Boolean = false,
         /** Furigana over (or, in vertical text, beside) spans of [text]. */ val ruby: List<RubySpan> = emptyList(),
-        /** Centres the lines in the box across the line direction, as text inside a balloon. */ val centered: Boolean = false) : PageElement
+        /** Centres the lines in the box across the line direction, as text inside a balloon. */ val centered: Boolean = false,
+        /** CSP's horizontal and vertical ratio: glyph width and height scale, 1 is 100 %. */ val horizontalRatio: Float = 1f,
+        val verticalRatio: Float = 1f,
+        /** CSP's background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
+        /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(
