@@ -3070,11 +3070,13 @@ private fun EditorScreen(
             val dockVertical = settings.toolbarDock in setOf(ToolbarDock.LEFT, ToolbarDock.RIGHT) || (settings.toolbarDock == ToolbarDock.FREE && settings.verticalToolbar)
             // Start from the rail's real width so a docked rail does not shift the page once it is measured.
             val railOnly = settings.contextBar || !settings.showToolOptions
+            val railExtra = androidx.compose.ui.platform.LocalConfiguration.current.let {
+                railSecondColumnDp(settings.toolPaletteLayout, it.screenWidthDp, it.screenHeightDp, settings.toolbarDock != ToolbarDock.FREE) }
             var measuredToolbarWidth by remember(dockVertical, railOnly) { mutableFloatStateOf(when {
                 !dockVertical -> FloatingToolbarPlacement.LONG_EDGE_DP
                 railOnly -> FloatingToolbarPlacement.VERTICAL_RAIL_ONLY_WIDTH_DP
                 else -> FloatingToolbarPlacement.VERTICAL_RAIL_WIDTH_DP
-            }) }
+            } + if (dockVertical) railExtra else 0f) }
             var measuredToolbarHeight by remember(dockVertical) { mutableFloatStateOf(if (dockVertical) 600f else FloatingToolbarPlacement.SHORT_EDGE_DP) }
             // A toolbar snapped to an edge is docked like the palettes: it takes its own column (or
             // row) and the page fits beside it. The clip stays on the whole area so it sits flush there.

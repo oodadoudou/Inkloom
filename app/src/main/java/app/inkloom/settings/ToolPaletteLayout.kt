@@ -108,4 +108,28 @@ object ToolPaletteLayout {
         while (output.lastOrNull() == ToolPaletteEntry.Separator) output.removeAt(output.lastIndex)
         return withKinds(output)
     }
+
+    /** A rail button's height and a separator's, in dp. */
+    const val TOOL_DP = 32f
+    const val SEPARATOR_DP = 5f
+
+    fun railHeightDp(entries: List<ToolPaletteEntry>): Float =
+        entries.sumOf { (if (it == ToolPaletteEntry.Separator) SEPARATOR_DP else TOOL_DP).toDouble() }.toFloat()
+
+    /**
+     * The rail's columns for an edge [availableDp] tall: one when it fits, else two of about equal
+     * height, as CSP's Tool palette wraps on a short screen. Neither column starts or ends with a separator.
+     */
+    fun railColumns(entries: List<ToolPaletteEntry>, availableDp: Float): List<List<ToolPaletteEntry>> {
+        if (entries.size < 2 || railHeightDp(entries) <= availableDp) return listOf(entries)
+        val half = railHeightDp(entries) / 2f
+        var height = 0f
+        val cut = entries.indexOfFirst { entry ->
+            height += if (entry == ToolPaletteEntry.Separator) SEPARATOR_DP else TOOL_DP
+            height >= half
+        } + 1
+        val first = entries.take(cut).dropLastWhile { it == ToolPaletteEntry.Separator }
+        val second = entries.drop(cut).dropWhile { it == ToolPaletteEntry.Separator }
+        return listOf(first, second).filter { it.isNotEmpty() }
+    }
 }

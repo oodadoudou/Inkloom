@@ -43,4 +43,17 @@ class ToolPaletteLayoutTest {
         assertFalse(normalized.first() == ToolPaletteEntry.Separator)
         assertFalse(normalized.last() == ToolPaletteEntry.Separator)
     }
+
+    @Test fun aShortEdgeWrapsTheRailIntoTwoColumnsAsClipStudioPaintDoes() {
+        val entries=ToolPaletteLayout.defaultEntries
+        assertEquals("a tall edge keeps one column",listOf(entries),ToolPaletteLayout.railColumns(entries,2000f))
+        val columns=ToolPaletteLayout.railColumns(entries,500f)
+        assertEquals(2,columns.size)
+        assertEquals("every entry once, in order",entries.filterNot { it==ToolPaletteEntry.Separator },columns.flatten().filterNot { it==ToolPaletteEntry.Separator })
+        columns.forEach { column ->
+            assertTrue("no column starts or ends with a separator",column.first()!=ToolPaletteEntry.Separator&&column.last()!=ToolPaletteEntry.Separator)
+        }
+        val tall=columns.map { ToolPaletteLayout.railHeightDp(it) }
+        assertTrue("balanced: $tall",kotlin.math.abs(tall[0]-tall[1])<=ToolPaletteLayout.TOOL_DP*2)
+    }
 }

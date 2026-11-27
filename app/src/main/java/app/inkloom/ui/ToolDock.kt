@@ -332,7 +332,7 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
         border = CardDefaults.outlinedCardBorder(),
         tonalElevation = 0.dp,
     ) {
-        val content: @Composable () -> Unit = {
+        val content: @Composable (RailPart, Float) -> Unit = { part, railHeight ->
             ToolDockItems(
                 tool = tool,
                 toolPaletteLayout = toolPaletteLayout,
@@ -377,17 +377,28 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
                 symmetryLines = symmetryLines,
                 gradientControls = gradientControls,
                 liquifyControls = liquifyControls,
+                part = part,
+                railHeightDp = railHeight,
             )
         }
         CompositionLocalProvider(LocalTooltipBeside provides vertical) {
             if (vertical) Row(verticalAlignment = Alignment.Top) {
                 val railScroll = rememberScrollState()
                 // Docked, the tools use the whole edge and scroll only when it is too short.
-                Column(
-                    Modifier.width(40.dp).then(if (docked) Modifier.fillMaxHeight() else Modifier.heightIn(max = 600.dp))
-                        .scrollEdgeFades(railScroll, Paper).verticalScroll(railScroll),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) { content() }
+                // The tools scroll when the edge is too short; More tools and the colours stay in reach below them.
+                Box(if (docked) Modifier.fillMaxHeight() else Modifier.heightIn(max = 600.dp)) {
+                    // From the screen, not the measured edge, so insets settling or the keyboard never re-wrap the
+                    // rail and move the page. A phone keeps one scrolling column: a second takes too much of it.
+                    val screen = androidx.compose.ui.platform.LocalConfiguration.current
+                    val toolsHeight = railToolsHeightDp(screen.screenWidthDp, screen.screenHeightDp, docked)
+                    val columns = ToolPaletteLayout.railColumns(ToolPaletteLayout.decode(toolPaletteLayout), toolsHeight).size
+                    Column(Modifier.width(if (columns > 1) 76.dp else 40.dp).then(if (docked) Modifier.fillMaxHeight() else Modifier),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f, fill = false).scrollEdgeFades(railScroll, Paper).verticalScroll(railScroll),
+                            horizontalAlignment = Alignment.CenterHorizontally) { content(RailPart.TOOLS, toolsHeight) }
+                        content(RailPart.FOOTER, toolsHeight)
+                    }
+                }
                 if (sideColumn) VerticalDivider(if (docked) Modifier.fillMaxHeight() else Modifier.height(600.dp), color = OutlineSoft)
                 if (sideColumn) ProcreateSidebar(
                     brushSize = brushSize,
@@ -402,7 +413,7 @@ internal fun ToolDock(tool: EditorTool, toolPaletteLayout: String, onTool: (Edit
                     gradientControls = gradientControls,
                     dragModifier = dragModifier.semantics { contentDescription = dragToolbarDescription },
                 )
-            } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { content() }
+            } else Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { content(RailPart.ALL, Float.POSITIVE_INFINITY) }
         }
     }
 }
@@ -483,7 +494,7 @@ private fun ProcreateSidebar(
 }
 
 @Composable
-private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, dragModifier: Modifier, vertical: Boolean, moreToolsOpen: Boolean, onMoreToolsOpen: (Boolean) -> Unit, controlsOpen: Boolean, onControlsOpen: (Boolean) -> Unit, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, symmetryLines: SymmetryLinesSetting, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit) {
+private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (EditorTool) -> Unit, referenceTarget: ReferenceTarget, onReferenceTarget: (ReferenceTarget) -> Unit, correctLineMode: CorrectLineMode, correctLineAmount: Float, onCorrectLineMode: (CorrectLineMode) -> Unit, onCorrectLineAmount: (Float) -> Unit, eraserPreset: EraserPreset, onEraserPreset: (EraserPreset) -> Unit, rulerEnabled: Boolean, rulerSnapDegrees: Float, onToggleRuler: () -> Unit, onRulerSnap: (Float) -> Unit, onResetRuler: () -> Unit, gridSnapEnabled: Boolean, gridSpacing: Float, alignmentGuidesEnabled: Boolean, onToggleGridSnap: () -> Unit, onGridSpacing: (Float) -> Unit, onToggleAlignmentGuides: () -> Unit, onResetAlignmentGuides: () -> Unit, dragModifier: Modifier, vertical: Boolean, moreToolsOpen: Boolean, onMoreToolsOpen: (Boolean) -> Unit, controlsOpen: Boolean, onControlsOpen: (Boolean) -> Unit, brushSize: Float, brushOpacity: Float, brushColor: Int, brushes: List<ImportedBrush>, selectedBrushId: String?, onBrushPreset: (ImportedBrush) -> Unit, onSize: (Float) -> Unit, onOpacity: (Float) -> Unit, onColor: (Int) -> Unit, symmetryMode: SymmetryMode, onSymmetryMode: (SymmetryMode) -> Unit, symmetryLines: SymmetryLinesSetting, gradientControls: @Composable ColumnScope.() -> Unit, liquifyControls: @Composable ColumnScope.() -> Unit, part: RailPart = RailPart.ALL, railHeightDp: Float = Float.POSITIVE_INFINITY) {
     val dragToolbarDescription = tr("Drag toolbar", "拖动工具栏")
     var toolLibraryLayout by rememberSaveable { mutableStateOf(ToolLibraryLayout.LIST) }
     var toolLibrarySort by rememberSaveable { mutableStateOf(ToolLibrarySort.DEFAULT) }
@@ -491,6 +502,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         val defaults = systemBrushCatalog()
         defaults + brushes.filterNot { imported -> defaults.any { it.id == imported.id } }
     }
+    if (part != RailPart.FOOTER) {
     Canvas(dragModifier.semantics { contentDescription = dragToolbarDescription }) {
         val lineColor = app.inkloom.ui.theme.MutedInk
         if (vertical) {
@@ -506,17 +518,25 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         }
     }
     if (vertical) {
-        ToolPaletteLayout.decode(toolPaletteLayout).forEach { entry -> when(entry) {
+        @Composable fun Entry(entry: ToolPaletteEntry) = when(entry) {
             ToolPaletteEntry.Separator -> HorizontalDivider(Modifier.width(30.dp).padding(vertical = 2.dp), color = OutlineSoft)
             is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
             is ToolPaletteEntry.Kind -> BrushKindButton(entry.kind, BrushPopupSide.BESIDE)
-        } }
+        }
+        // A short edge wraps the tools into two columns, as CSP's Tool palette does.
+        val columns = ToolPaletteLayout.railColumns(ToolPaletteLayout.decode(toolPaletteLayout), railHeightDp)
+        if (columns.size == 1) columns.single().forEach { Entry(it) }
+        else Row(verticalAlignment = Alignment.Top) {
+            columns.forEach { column -> Column(horizontalAlignment = Alignment.CenterHorizontally) { column.forEach { Entry(it) } } }
+        }
     } else {
         app.inkloom.settings.BrushToolKind.entries.filter { it.engineTool == EditorTool.PEN }.forEach { BrushKindButton(it, BrushPopupSide.ABOVE_OR_BELOW) }
         ToolButton(EditorTool.HIGHLIGHTER, InkloomIcons.Pen, tr("Marker", "标记笔"), tool, onTool)
         BrushKindButton(app.inkloom.settings.BrushToolKind.ERASER, BrushPopupSide.ABOVE_OR_BELOW)
         ToolPaletteButton(EditorTool.SELECT, tool, libraryPresets, selectedBrushId, onTool, onBrushPreset)
     }
+    }
+    if (part != RailPart.TOOLS) {
     Box {
         CompactToolbarIconButton(onClick = { onMoreToolsOpen(true) }, description = tr("More tools", "更多工具"), selected = rulerEnabled || gridSnapEnabled || alignmentGuidesEnabled || tool in setOf(EditorTool.EYEDROPPER, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE, EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.SHAPE, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE, EditorTool.LASER)) { Icon(InkloomIcons.Grid, null, Modifier.size(20.dp)) }
         DropdownMenu(expanded = moreToolsOpen, onDismissRequest = { onMoreToolsOpen(false) }) {
@@ -745,6 +765,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
     } else {
         BrushColorPicker(brushColor, onColor, square = true)
     }
+    }
 }
 
 @Composable
@@ -882,3 +903,23 @@ internal val LocalOpenToolPopup = androidx.compose.runtime.staticCompositionLoca
 /** Opens the tool rail's organizer from the rail's own menu; null where the rail can't be customized. */
 internal val LocalCustomizeToolRail = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+
+/** The vertical rail's parts: the tools, which scroll, and the footer (More tools, controls, colours), which stays put. */
+internal enum class RailPart { ALL, TOOLS, FOOTER }
+
+/** The footer's height and the drag handle's, which the tools leave free on the edge (dp). */
+private const val RailFooterDp = 124f
+
+/** The editor's top bar and margins above and below a docked rail (dp). */
+private const val EditorChromeDp = 125f
+
+/** The height the rail's tools may take on this screen: unbounded on a phone, which keeps one scrolling column. */
+private fun railToolsHeightDp(screenWidthDp: Int, screenHeightDp: Int, docked: Boolean): Float {
+    if (screenWidthDp < 600) return Float.POSITIVE_INFINITY
+    val edge = (screenHeightDp - EditorChromeDp).let { if (docked) it else minOf(it, 600f) }
+    return edge - RailFooterDp
+}
+
+/** What a second rail column adds to the rail's width, so the editor reserves it before the rail is measured. */
+internal fun railSecondColumnDp(toolPaletteLayout: String, screenWidthDp: Int, screenHeightDp: Int, docked: Boolean): Float =
+    if (ToolPaletteLayout.railColumns(ToolPaletteLayout.decode(toolPaletteLayout), railToolsHeightDp(screenWidthDp, screenHeightDp, docked)).size > 1) 36f else 0f
