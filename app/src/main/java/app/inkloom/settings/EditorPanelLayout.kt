@@ -4,9 +4,11 @@ import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
 @Serializable
-/** Colour panels come last: code treats every panel from [WHEEL] on as a colour panel. */
-/** Editor palettes. The colour palettes stay last, from [WHEEL] on. */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+/**
+ * Colour panels come last: code treats every panel from [WHEEL] on as a colour panel. Panels are
+ * stored by name, so a new one joins before [WHEEL].
+ */
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -60,6 +62,8 @@ data class EditorPanelLayout(
         FloatingPanels(PanelNode.Tabs("navigator", listOf(EditorPanel.NAVIGATOR)), PanelRect(880f, 364f, 280f, 340f)),
         FloatingPanels(PanelNode.Tabs("subview", listOf(EditorPanel.SUBVIEW)), PanelRect(128f, 180f, 296f, 380f)),
         FloatingPanels(PanelNode.Tabs("materials", listOf(EditorPanel.MATERIALS)), PanelRect(128f, 120f, 340f, 480f)),
+        // Every setting of the current brush, beside the left tool rail so the page stays drawable.
+        FloatingPanels(PanelNode.Tabs(BRUSH_DETAIL_ID, listOf(EditorPanel.BRUSH_DETAIL)), PanelRect(128f, 12f, 520f, 620f)),
         FloatingPanels(PanelNode.Tabs("colors", listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS)), PanelRect(850f, 12f, 324f, 340f)),
     ),
     val open: Set<EditorPanel> = emptySet(),
@@ -74,6 +78,9 @@ data class EditorPanelLayout(
     /** Palettes that an icon dock opens by expanding the whole dock (CSP's "display palette as tab"); the others pop up. */
     val tabPalettes: Set<EditorPanel> = emptySet(),
 )
+
+/** The window holding the brush detail panel in the default layout. */
+const val BRUSH_DETAIL_ID = "brush-detail"
 
 enum class PanelEdge { LEFT, RIGHT, TOP, BOTTOM, TAB }
 data class PanelDropTarget(val nodeId: String, val edge: PanelEdge, val tabIndex: Int = 0)
@@ -126,6 +133,7 @@ object EditorPanelLayouts {
         EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
         EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW -> 110f
         EditorPanel.MATERIALS -> 160f
+        EditorPanel.BRUSH_DETAIL -> 200f
     }
 
     /** Tabs share the title row equally, as CSP's stacked palettes do, so every tab stays reachable without scrolling. */

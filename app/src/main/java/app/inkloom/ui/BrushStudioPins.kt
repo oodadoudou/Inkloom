@@ -8,11 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.inkloom.brushpresetv5.BrushPresetV5
-import app.inkloom.brushpresetv5.BrushPresetV5Codec
-import app.inkloom.brushpresetv5.OwnedBrushPreset
-import app.inkloom.brushpresetv5.PresetOwnership
-import app.inkloom.model.BrushFormat
-import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.PreferenceBrushPropertyPinStore
 import app.inkloom.settings.isPinnableBrushOption
@@ -39,18 +34,3 @@ internal fun rememberBrushStudioPins(brush: ImportedBrush, preset: BrushPresetV5
     }
     return BrushStudioPins(pinned) { id, on -> store.toggle(brush, id, on) }
 }
-
-/**
- * The library record the pins of [this] belong to, when the caller didn't pass one: the same id and
- * factory lineage, so the pins match the ones Tool Settings reads for that brush.
- */
-internal fun OwnedBrushPreset.pinTarget(): ImportedBrush = ImportedBrush(
-    id = id,
-    name = preset.identity.name,
-    format = if (isFactory) BrushFormat.SYSTEM else BrushFormat.INKLOOM,
-    compatibility = Compatibility.COMPLETE,
-    sizeBytes = 0L,
-    report = emptyList(),
-    derivedFromFactoryId = (ownership as? PresetOwnership.User)?.derivedFromFactoryId,
-    v5PresetJson = BrushPresetV5Codec.encode(preset),
-)

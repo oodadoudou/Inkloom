@@ -55,7 +55,8 @@ private val PinWidth = 28.dp
 
 /**
  * One Studio setting: the eye, then its control. [pinned] is whether the setting shows in Tool
- * Settings; null for settings that always show there, which get no eye.
+ * Settings; null for settings that always show there, which get no eye. [onValue] follows a moving
+ * finger; [onFinished] ends the gesture, at once for a switch, a choice or a curve shape.
  */
 @Composable
 internal fun BrushStudioOptionRow(
@@ -65,19 +66,21 @@ internal fun BrushStudioOptionRow(
     pinned: Boolean?,
     onPin: (Boolean) -> Unit,
     onValue: (BrushPresetV5) -> Unit,
+    onFinished: () -> Unit,
 ) {
     val label = option.localizedLabel(language)
+    fun set(next: BrushPresetV5) { onValue(next); onFinished() }
     StudioPinnedRow(label, pinned, onPin, language) {
         val current = option.get(preset)
         when (BrushStudioLayout.kind(option)) {
             BrushStudioRowKind.CHOICE -> {
                 val labels = choiceLabels(option.id, language)
-                PropertyChoice(label, labels, current.toInt().coerceIn(labels.indices), { onValue(option.apply(preset, it.toFloat())) })
+                PropertyChoice(label, labels, current.toInt().coerceIn(labels.indices), { set(option.apply(preset, it.toFloat())) })
             }
-            BrushStudioRowKind.CURVE -> PressureCurveRow(option, preset, label, language, onValue)
-            BrushStudioRowKind.SWITCH -> PropertySwitch(label, current >= .5f, { onValue(option.apply(preset, if (it) 1f else 0f)) })
+            BrushStudioRowKind.CURVE -> PressureCurveRow(option, preset, label, language, onValue, onFinished)
+            BrushStudioRowKind.SWITCH -> PropertySwitch(label, current >= .5f, { set(option.apply(preset, if (it) 1f else 0f)) })
             BrushStudioRowKind.BAR -> PropertyBar(
-                label, current, option.valueRange, { onValue(option.apply(preset, it)) }, onFinished = {},
+                label, current, option.valueRange, { onValue(option.apply(preset, it)) }, onFinished = onFinished,
                 format = { BrushStudioLayout.format(option, it) },
             )
         }
@@ -137,6 +140,7 @@ private fun PressureCurveRow(
     label: String,
     language: UiLanguage,
     onValue: (BrushPresetV5) -> Unit,
+    onFinished: () -> Unit,
 ) {
     val current = option.get(preset).toInt()
     Column(Modifier.fillMaxWidth()) {
@@ -145,12 +149,12 @@ private fun PressureCurveRow(
             Text(label, Modifier.weight(1f), color = Ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             PressureCurveShapes.forEach { shape ->
                 CurveShapeButton(shape, shape.ordinal == current, shape.localizedLabel(language)) {
-                    onValue(option.apply(preset, shape.ordinal.toFloat()))
+                    onValue(option.apply(preset, shape.ordinal.toFloat())); onFinished()
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        BrushPressureCurve(option.id, preset, language, onValue)
+        BrushPressureCurve(option.id, preset, language, onValue, onFinished)
     }
 }
 

@@ -8,7 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -245,60 +247,63 @@ class DialogLayoutAuditTest {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("关闭页面跳转")).performClick()
     }
 
-    @Test fun brushStudioTitleAndActionsFitAtLargeFont() {
-        val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.brushes.first())
-        val owned = app.inkloom.brushpresetv5.OwnedBrushPreset(preset,
-            app.inkloom.brushpresetv5.PresetOwnership.Factory(preset.identity.id))
+    /** The Studio palette filling a phone-wide window, as it does when it is the only panel there. */
+    private fun showStudioPalette(canvasSize: BrushStudioSize? = null) {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences(app.inkloom.settings.BrushStudioPadStore.FILE, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences(app.inkloom.settings.BrushStudioCategoryStore.FILE, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val brush = app.inkloom.model.SystemBrushCatalog.brushes.first()
         compose.runOnUiThread { compose.activity.setContent { MaterialTheme {
-            BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {})
+            BrushStudioPanel(brush, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), onEdit = {},
+                actions = BrushStudioActions(onReset = {}, onDuplicate = {}, onSaveAsInitial = {}, onHistory = {}, onDelete = {}),
+                modifier = androidx.compose.ui.Modifier.fillMaxSize(), canvasSize = canvasSize)
         } } }
         compose.waitForIdle()
+    }
+
+    @Test fun brushStudioHeaderAndActionsFitAtLargeFont() {
+        showStudioPalette()
+        val name = app.inkloom.model.SystemBrushCatalog.brushes.first().name
         compose.onNodeWithText("笔刷工作室").assertDoesNotExist()
+        assertTrue("The Studio is a palette, not a dialog", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNodeWithText(preset.identity.name).assertIsDisplayed().performSemanticsAction(
+        compose.onNodeWithText(name).assertIsDisplayed().performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(results) }
         assertTrue("The brush name keeps to one line: " + results.map { "${it.size} lines=${it.lineCount}" },
             results.isNotEmpty() && results.single().lineCount == 1)
         val screenWidth = compose.activity.resources.displayMetrics.widthPixels
-        listOf("重置", "复制", "更多", "取消", "完成").forEach { action ->
+        listOf("重置", "复制", "试笔板", "更多").forEach { action ->
             val bounds = compose.onNodeWithContentDescription(action).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
             assertTrue("$action fits the phone-width header: $bounds", bounds.right <= screenWidth + 1f)
         }
+        // Edits save as they are made: no Cancel or Done.
+        listOf("取消", "完成").forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
         compose.onNodeWithContentDescription("更多").performClick(); compose.waitForIdle()
-        open("另存为")
-        check("笔刷另存为", "保存", "取消", focus = "笔刷名称")
+        listOf("设为初始设置", "版本历史", "删除").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("另存为").assertDoesNotExist()
     }
 
     @Test fun brushStudioParametersRemainReachableInShortLandscape() {
-        val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.brushes.first())
-        val owned = app.inkloom.brushpresetv5.OwnedBrushPreset(preset,
-            app.inkloom.brushpresetv5.PresetOwnership.Factory(preset.identity.id))
-        compose.runOnUiThread { compose.activity.setContent { MaterialTheme {
-            BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {},
-                canvasSize = BrushStudioSize(12f, pixels = false) {})
-        } } }
-        compose.waitForIdle()
+        showStudioPalette(BrushStudioSize(12f, pixels = false) {})
         compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷参数"))
             .performScrollToNode(androidx.compose.ui.test.hasText("大小"))
         compose.onNodeWithText("大小").assertIsDisplayed()
-        compose.onNodeWithContentDescription("完成").assertIsDisplayed()
-        open("试画板")
-        compose.onNodeWithText("试笔板").assertIsDisplayed()
-        open("参数")
+        // A phone-sized screen starts with the pad shown under the rows; hiding it gives them the room.
+        compose.onNodeWithContentDescription("试笔板设置").assertIsDisplayed()
+        compose.onNodeWithContentDescription("试笔板").assertIsOn().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("试笔板设置").assertDoesNotExist()
         compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷参数"))
             .performScrollToNode(androidx.compose.ui.test.hasText("大小"))
         compose.onNodeWithText("大小").assertIsDisplayed()
     }
 
     @Test fun brushPressurePresetsRemainReachableAtLargeFont() {
-        val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.brushes.first())
-        val owned = app.inkloom.brushpresetv5.OwnedBrushPreset(preset,
-            app.inkloom.brushpresetv5.PresetOwnership.Factory(preset.identity.id))
-        compose.runOnUiThread { compose.activity.setContent { MaterialTheme {
-            BrushEditorV1Dialog(owned, app.inkloom.settings.AppSettings(language = UiLanguage.SIMPLIFIED_CHINESE), {}, {}, {}, null, {})
-        } } }
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷类别"))
-            .performScrollToNode(androidx.compose.ui.test.hasText("压力"))
+        showStudioPalette()
+        // A phone-wide palette offers its categories as a menu, so the rows keep the width.
+        compose.onNodeWithContentDescription("笔刷类别").assertDoesNotExist()
+        compose.onNodeWithContentDescription("类别").assertIsDisplayed().performClick()
+        compose.waitForIdle()
         open("压力")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("笔刷参数"))
             .performScrollToNode(androidx.compose.ui.test.hasContentDescription("硬朗"))

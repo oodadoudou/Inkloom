@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -476,34 +477,50 @@ class BrushMasterSettingsWindowTest {
         assertEquals(before, bounds("Brush preset Browse 25"))
     }
 
-    @Test fun advancedMotionControlsSaveThroughTheActualStudioWindow() {
+    @Test fun advancedMotionControlsSaveThroughTheActualStudioPalette() {
         openPencil()
         // The selected brush stays selected on a second tap; its editor opens from its settings' wrench.
         compose.onNodeWithContentDescription("Brush preset HB Pencil").performClick()
         tap("All brush settings")
-        // Tool Settings behind the Studio also shows Stabilization: pick the Studio's category.
-        compose.onNode(hasText("Stabilization") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+        // Tool Settings beside the palette also shows Stabilization: pick the palette's category.
+        studioCategory("Stabilization")
         compose.onNodeWithContentDescription("Motion filtering").performSemanticsAction(SemanticsActions.SetProgress) { it(.7f) }
         compose.onNodeWithContentDescription("Expression").performSemanticsAction(SemanticsActions.SetProgress) { it(.4f) }
-        compose.onNodeWithText("Sources").performClick()
+        studioCategory("Sources")
         // The source tile, not the "Shape" category in the side list: tiles carry a selected state.
         compose.onAllNodesWithContentDescription("Shape").filter(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(
             androidx.compose.ui.semantics.SemanticsProperties.Selected)).onFirst().performClick()
         compose.onNodeWithContentDescription("Import image").fetchSemanticsNode()
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
-        // A factory brush saves in place under its own name: no Save As.
-        compose.onNodeWithContentDescription("Done").performClick()
-        compose.waitForIdle()
+        // A factory brush saves in place under its own name as each gesture ends: no Done, no Save As.
+        compose.onNodeWithContentDescription("Done").assertDoesNotExist()
         val saved=savedBrushes().single { it.name == "HB Pencil" }
         assertEquals(app.inkloom.brushpresetv5.BrushInPlaceEdit.recordId("system-hb-pencil"), saved.id)
         val preset=app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(saved)
         assertEquals(.7f,preset.stroke!!.motionFiltering.amount,.001f)
         assertEquals(.4f,preset.stroke!!.motionFiltering.expression,.001f)
+        compose.onNodeWithContentDescription("Close brush detail panel").performSemanticsAction(SemanticsActions.OnClick)
         tap("Close brushes panel")
         drawAt(.4f)
         compose.activityRule.scenario.recreate();compose.waitForIdle()
         assertEquals(preset.stroke!!.motionFiltering,app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(savedBrushes().single {it.id==saved.id}).stroke!!.motionFiltering)
+    }
+
+    /** A category of the Studio palette, from its list or, in a narrow palette, its menu. */
+    private fun studioCategory(name: String) {
+        // The library's group list has the same description; the Studio's starts with Properties.
+        val studio = androidx.compose.ui.test.hasContentDescription("Brush categories") and
+            androidx.compose.ui.test.hasAnyDescendant(hasText("Properties"))
+        val lists = compose.onAllNodes(studio)
+        if (lists.fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithContentDescription("Category").performClick(); compose.waitForIdle()
+            compose.onAllNodes(hasText(name)).onLast().performClick()
+        } else {
+            lists.onFirst().performScrollToNode(hasText(name))
+            compose.onNode(hasText(name) and androidx.compose.ui.test.hasAnyAncestor(studio)).performClick()
+        }
+        compose.waitForIdle()
     }
 
     private fun openPencil() {

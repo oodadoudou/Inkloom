@@ -7,7 +7,11 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
+import app.inkloom.settings.EditorPanel
+import app.inkloom.settings.EditorWorkspaceStore
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,6 +46,7 @@ class BrushToolSettingsWindowTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             context.getSharedPreferences("inkloom_editor_panels", Context.MODE_PRIVATE).edit().clear().commit()
             useSideColumn(context)
+            placeStudioPalette(context)
             context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE).edit().clear()
                 .putString("language", "ENGLISH").putInt("studioWorkspaceVersion", 2)
                 .putBoolean("showBrushPanel", false).putBoolean("showLayerPanel", false)
@@ -166,26 +171,71 @@ class BrushToolSettingsWindowTest {
         assertEquals(preset.identity.version, canvas().lastBrushExecutionFingerprint?.presetRevision)
     }
 
-    @Test fun wrenchOpensTheFactoryStudioAndCancelSavesNothing() {
+    @Test fun wrenchOpensTheStudioPaletteAndOpeningSavesNothing() {
         openPencil()
         tap("All brush settings")
-        tap("Cancel")
+        bounds("Brush parameters")
+        assertTrue("The Studio is a palette beside the canvas, not a dialog", compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty())
+        assertTrue(EditorPanel.BRUSH_DETAIL in EditorWorkspaceStore(context).load().layout.open)
+        // The wrench again brings the open palette to the front instead of opening a second one.
+        tap("All brush settings")
+        assertEquals(1, compose.onAllNodes(hasContentDescription("Brush parameters")).fetchSemanticsNodes().size)
+        closeStudio()
         assertTrue(savedBrushes().isEmpty())
         assertEquals(pencil, canvas().brushId)
     }
 
-    @Test fun studioDoneOnAFactoryBrushSavesInPlaceWithoutAName() {
+    @Test fun studioPaletteEditsSaveInPlaceAndTheNextStrokeUsesThemWhileItIsOpen() {
         openPencil()
         tap("All brush settings")
-        compose.onNodeWithText("Stabilization").performClick()
-        compose.onNodeWithContentDescription("Motion filtering slider").performSemanticsAction(SemanticsActions.SetProgress) { it(.6f) }
-        compose.onNodeWithText("Done").performClick()
-        compose.waitForIdle()
+        // Only the palette and the page remain, so its labels are the only ones.
+        closeByAction("Close brushes panel")
+        studioCategory("Stabilization")
+        setProgress("Motion filtering", .6f)
         compose.onNodeWithText("Save brush as").assertDoesNotExist()
-        val saved = savedBrushes().single()
-        assertEquals(pencilRecord, saved.id)
-        assertEquals("HB Pencil", saved.name)
-        assertEquals(.6f, BrushPresetV5Import.requirePreset(saved).stroke!!.motionFiltering.amount, .001f)
+        val first = savedBrushes().single()
+        assertEquals(pencilRecord, first.id)
+        assertEquals("HB Pencil", first.name)
+        assertEquals(.6f, BrushPresetV5Import.requirePreset(first).stroke!!.motionFiltering.amount, .001f)
+        // The palette stays open; the page below it draws with what it holds now.
+        drawAt(.86f)
+        assertEquals(pencilRecord, canvas().lastBrushExecutionFingerprint?.presetId)
+        assertEquals(BrushPresetV5Import.requirePreset(first).identity.version, canvas().lastBrushExecutionFingerprint?.presetRevision)
+        setProgress("Motion filtering", .2f)
+        val second = BrushPresetV5Import.requirePreset(savedBrushes().single())
+        assertTrue("Each finished gesture is a new revision", second.identity.version > BrushPresetV5Import.requirePreset(first).identity.version)
+        drawAt(.92f)
+        assertEquals(second.identity.version, canvas().lastBrushExecutionFingerprint?.presetRevision)
+        bounds("Brush parameters")
+        // Closing keeps every change: nothing was waiting for a Done.
+        closeStudio()
+        assertTrue(EditorPanel.BRUSH_DETAIL !in EditorWorkspaceStore(context).load().layout.open)
+        assertEquals(.2f, BrushPresetV5Import.requirePreset(savedBrushes().single()).stroke!!.motionFiltering.amount, .001f)
+        drawAt(.4f)
+        assertEquals(pencilRecord, canvas().lastBrushExecutionFingerprint?.presetId)
+        compose.activityRule.scenario.recreate(); compose.waitForIdle()
+        assertEquals(.2f, BrushPresetV5Import.requirePreset(savedBrushes().single()).stroke!!.motionFiltering.amount, .001f)
+        assertTrue("The palette reopens only when asked", compose.onAllNodes(hasContentDescription("Brush parameters")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun studioResetAndDuplicateWorkOnTheLiveBrush() {
+        openPencil()
+        tap("All brush settings")
+        closeByAction("Close brushes panel")
+        setProgress("Flow", .3f)
+        assertEquals(pencilRecord, savedBrushes().single().id)
+        tap("Reset")
+        compose.waitUntil(5_000) { savedBrushes().isEmpty() }
+        assertEquals(pencil, canvas().brushId)
+        tap("Duplicate")
+        compose.waitUntil(5_000) { savedBrushes().size == 1 }
+        val copy = savedBrushes().single()
+        assertEquals("Pencil", copy.groupName)
+        assertEquals("The copy is the live brush, so the palette edits it", copy.id, canvas().brushId)
+        bounds("Brush parameters")
+        setProgress("Flow", .4f)
+        assertEquals(.4f, BrushPresetV5Import.requirePreset(savedBrushes().single { it.id == copy.id }).deposition.flow, .001f)
+        assertTrue("The factory pencil is untouched", savedBrushes().none { it.id == pencilRecord })
     }
 
     @Test fun resetReturnsTheFactoryBrushAndRemovesItsRecord() {
@@ -243,7 +293,7 @@ class BrushToolSettingsWindowTest {
             assertEquals(1, writes)
             assertEquals(user.v5PresetJson, savedBrushes().single().v5PresetJson)
             tap("All brush settings")
-            tap("Cancel")
+            closeStudio()
             assertEquals(user.v5PresetJson, savedBrushes().single().v5PresetJson)
             tap("Close brushes panel")
             drawAt(.35f)
@@ -274,6 +324,24 @@ class BrushToolSettingsWindowTest {
         tap("Brushes")
         tap("Brush category Pencil")
         tap("Brush preset HB Pencil")
+    }
+
+    /** The Studio palette's close button in its title row: closing keeps its changes. */
+    private fun closeStudio() {
+        tap("Close brush detail panel")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Brush parameters")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** A Studio category, from its list or, in a narrow palette, its menu. */
+    private fun studioCategory(name: String) {
+        if (compose.onAllNodes(hasContentDescription("Category")).fetchSemanticsNodes().isNotEmpty()) tap("Category")
+        tap(name)
+    }
+
+    /** A close button that may sit under another window, pressed through its semantics. */
+    private fun closeByAction(label: String) {
+        compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
     }
 
     private fun closePopup() {

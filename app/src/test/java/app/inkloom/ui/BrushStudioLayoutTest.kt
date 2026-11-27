@@ -3,12 +3,8 @@ package app.inkloom.ui
 import app.inkloom.brushpresetv5.BrushOptionDescriptors
 import app.inkloom.brushpresetv5.BrushOptionGroup
 import app.inkloom.brushpresetv5.BrushPresetV5Import
-import app.inkloom.brushpresetv5.OwnedBrushPreset
-import app.inkloom.brushpresetv5.PresetOwnership
 import app.inkloom.model.SystemBrushCatalog
-import app.inkloom.settings.BrushPinRecord
 import app.inkloom.settings.BrushStudioCategoryStore
-import app.inkloom.settings.PreferenceBrushPropertyPinStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,20 +92,5 @@ class BrushStudioLayoutTest {
         assertEquals(BrushOptionGroup.PRESSURE, BrushStudioCategoryStore.decode("PRESSURE"))
         assertNull(BrushStudioCategoryStore.decode("Pressure"))
         assertNull(BrushStudioCategoryStore.decode(null))
-    }
-
-    @Test fun aStudioWithoutItsLibraryRecordPinsTheSameBrush() {
-        val record = object : BrushPinRecord {
-            var value: String? = null
-            override fun read(): String? = value
-            override fun write(value: String) { this.value = value }
-        }
-        val store = PreferenceBrushPropertyPinStore(record)
-        val target = OwnedBrushPreset(pencilPreset, PresetOwnership.Factory(pencil.id)).pinTarget()
-        assertEquals(pencil.id, target.id)
-        store.toggle(target, "spacing", true)
-        assertTrue("spacing" in store.pinned(pencil, pencilPreset))
-        val user = OwnedBrushPreset(pencilPreset, PresetOwnership.User("mine", pencil.id)).pinTarget()
-        assertEquals("A user copy inherits its factory's pins", store.pinned(pencil, pencilPreset), store.pinned(user, pencilPreset))
     }
 }

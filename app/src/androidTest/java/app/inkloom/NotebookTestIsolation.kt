@@ -32,6 +32,24 @@ internal fun seedTestNotebooks(context: Context) {
     ).forEach(store::save)
 }
 
+/**
+ * Puts the Studio palette in the page's top-left corner, as a user who placed it there, with its
+ * drawing pad hidden, so strokes along the bottom of the page land on the canvas beside it.
+ */
+fun placeStudioPalette(context: Context) {
+    val store = app.inkloom.settings.EditorWorkspaceStore(context)
+    val layout = store.load().layout
+    store.updateLayout(layout.copy(
+        floating = layout.floating.map { window ->
+            if (app.inkloom.settings.EditorPanel.BRUSH_DETAIL in app.inkloom.settings.EditorPanelLayouts.members(window.node))
+                window.copy(rect = app.inkloom.settings.PanelRect(64f, 8f, 460f, 420f)) else window
+        },
+        placed = layout.placed + app.inkloom.settings.EditorPanel.BRUSH_DETAIL,
+    ))
+    context.getSharedPreferences(app.inkloom.settings.BrushStudioPadStore.FILE, Context.MODE_PRIVATE).edit()
+        .putBoolean("shown", false).commit()
+}
+
 /** Puts the tool options in the column beside the rail, as the Procreate layout does, for tests of that column. */
 fun useSideColumn(context: android.content.Context) {
     app.inkloom.settings.EditorWorkspaceStore(context).updateToolRail(

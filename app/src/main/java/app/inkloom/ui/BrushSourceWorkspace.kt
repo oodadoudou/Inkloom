@@ -14,7 +14,8 @@ internal class BrushSourceWorkspace(private val context:Context): AutoCloseable 
     private val created=mutableSetOf<File>()
     private var retained=setOf<String>()
     private var closed=false
-    @Synchronized fun retain(preset:BrushPresetV5) { retained=paths(preset).toSet() }
+    /** Keeps the images [preset] uses; every saved state keeps its own, so version history can return to it. */
+    @Synchronized fun retain(preset:BrushPresetV5) { retained=retained+paths(preset) }
     @Synchronized override fun close() { closed=true;created.filter { it.path !in retained }.forEach(File::delete) }
     /**
      * Sources are named by the SHA-256 of their PNG bytes, so the same image is stored once however

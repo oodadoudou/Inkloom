@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,10 +54,10 @@ internal fun BrushStudioScratchPad(preset: BrushPresetV5, size: Float?, settings
     var previewScale by remember { mutableFloatStateOf(1f) }
     var previewColor by remember { mutableIntStateOf(AndroidColor.rgb(17, 17, 17)) }
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
-    Column(modifier.background(Paper).padding(12.dp)) {
+    Column(modifier.background(Paper).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PadOptions(previewScale, { previewScale = it }, previewColor, { previewColor = it }, settings)
-            Text(tr("Drawing pad", "试笔板"), Modifier.weight(1f), fontSize = 14.sp)
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = { reset++ }) { Text(tr("Clear", "清空")) }
         }
         val tipSize = (size ?: preset.tip.size) * previewScale

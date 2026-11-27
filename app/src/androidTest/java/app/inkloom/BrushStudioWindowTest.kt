@@ -34,19 +34,26 @@ class BrushStudioWindowTest {
             context.getSharedPreferences(app.inkloom.settings.BrushStudioCategoryStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
             app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context).clear()
             resetNotebookTestLibrary(context)
+            placeStudioPalette(context)
+            context.getSharedPreferences(app.inkloom.settings.BrushStudioPadStore.FILE, Context.MODE_PRIVATE).edit().putBoolean("shown", true).commit()
             base.evaluate()
         }
     } }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(clean).around(compose)
 
-    @Test fun appLanguageOwnsStudioAndCustomCurveSurvivesSave() {
+    @Test fun studioPaletteFollowsTheAppLanguageAndSavesWhileTheCanvasDraws() {
         tap("新建笔记"); tap("创建"); tap("笔刷")
         tap("笔刷类别 铅笔")
         // A long press lifts a brush or offers its actions; the editor opens from the wrench in its settings.
         tap("笔刷预设 HB Pencil")
         tap("全部笔刷设置")
+        // Only the palette and the page remain, so its labels are the only ones on screen.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("关闭笔刷面板"))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertTrue("The Studio is a palette, not a dialog", compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().isEmpty())
         // The header is the brush's name; the Studio opens on Properties with the canvas size.
-        bounds("HB Pencil"); val pad = bounds("试笔板")
+        bounds("HB Pencil"); val pad = bounds("试笔板设置")
         assertTrue("No Studio title remains", find("笔刷工作室").isEmpty())
         bounds("大小")
         tap("试笔板设置")
@@ -54,6 +61,7 @@ class BrushStudioWindowTest {
         tap("预览颜色 红色")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
+        bounds("笔刷参数")
         val livePad = drawingPad()
         val drawingBounds = Rect()
         instrumentation.runOnMainSync { assertTrue(livePad.canvas.getGlobalVisibleRect(drawingBounds)) }
@@ -82,7 +90,7 @@ class BrushStudioWindowTest {
 
         assertTrue("The studio must follow the app language on an English emulator", find("Brush Studio").isEmpty())
         val pressure = bounds("压力")
-        assertTrue("Drawing pad must sit to the right of categories", pad.left > pressure.right)
+        assertTrue("In a palette this narrow the pad sits under the categories and rows", pad.top > pressure.bottom)
         tap("形状")
         bounds("程序生成形状预览")
         capture("studio-shape-source")
@@ -97,6 +105,8 @@ class BrushStudioWindowTest {
         assertFalse("motionFiltering" in pins.pinned(pencil, pencilPreset))
         tap("运动过滤 显示在工具属性")
         compose.waitUntil(5_000) { "motionFiltering" in pins.pinned(pencil, pencilPreset) }
+        val store = app.inkloom.importer.BrushMetadataStore(context)
+        assertTrue("Pinning never edits the brush", store.load().isEmpty())
         val stabilization = bounds("此笔刷防抖")
         val adjustment = SystemClock.uptimeMillis()
         event(MotionEvent.ACTION_DOWN, stabilization.left + stabilization.width() * .15f, stabilization.exactCenterY(), adjustment)
@@ -106,6 +116,8 @@ class BrushStudioWindowTest {
         }
         event(MotionEvent.ACTION_UP, stabilization.left + stabilization.width() * .75f, stabilization.exactCenterY(), adjustment)
         compose.waitForIdle()
+        // The drag saved in place as it ended: the factory pencil's own record, under its own name.
+        compose.waitUntil(5_000) { store.load().any { it.derivedFromFactoryId == "system-hb-pencil" } }
         capture("studio-stabilization")
         tap("压力")
         val curve = bounds("可编辑的笔刷压力曲线")
@@ -118,17 +130,56 @@ class BrushStudioWindowTest {
                 curve.exactCenterY() - curve.height() * .25f * (index + 1) / 16f, started)
         }
         event(MotionEvent.ACTION_UP, curve.exactCenterX(), curve.top + curve.height() * .25f, started)
-        // A factory brush saves in place under its own name: no Save As.
-        tap("完成")
-        val store = app.inkloom.importer.BrushMetadataStore(context)
-        compose.waitUntil(5_000) { store.load().any { it.derivedFromFactoryId == "system-hb-pencil" } }
-        val saved = store.load().first { it.derivedFromFactoryId == "system-hb-pencil" }
-        val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(saved)
-        assertTrue("Pencil stabilization must persist independently in its preset", (preset.stroke?.smoothing ?: 0f) > 0f)
-        assertTrue("Custom curve must reach the saved compiled preset", preset.dynamics.pressure.widthCurve.any {
-            it.x in .35f.. .65f && it.y > .65f
-        })
+        compose.waitForIdle()
+        fun savedPreset() = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(
+            store.load().single { it.derivedFromFactoryId == "system-hb-pencil" })
+        compose.waitUntil(5_000) { savedPreset().dynamics.pressure.widthCurve.any { it.x in .35f..0.65f && it.y > .65f } }
+        assertTrue("Pencil stabilization must persist independently in its preset", (savedPreset().stroke?.smoothing ?: 0f) > 0f)
+        assertEquals("No copy is made", 1, store.load().size)
+        // With the palette still open, the page under it draws with the edited brush.
+        val record = store.load().single()
+        drawOnCanvas(.88f)
+        assertEquals(record.id, canvas().lastBrushExecutionFingerprint?.presetId)
+        assertEquals(savedPreset().identity.version, canvas().lastBrushExecutionFingerprint?.presetRevision)
+        bounds("笔刷参数")
+        // Closing the palette keeps everything.
+        tap("关闭笔刷详细面板")
+        compose.waitUntil(5_000) { find("笔刷参数").isEmpty() }
+        assertEquals(record.v5PresetJson, store.load().single().v5PresetJson)
         assertTrue(find("笔刷工作室").isEmpty())
+    }
+
+    /** A stylus stroke across the page at [yFraction] of its height, below the placed palette. */
+    private fun drawOnCanvas(yFraction: Float) {
+        val canvas = canvas()
+        val previous = canvas.lastBrushExecutionFingerprint?.strokeId
+        val location = IntArray(2)
+        instrumentation.runOnMainSync { canvas.getLocationOnScreen(location) }
+        val x = location[0] + canvas.width * .2f
+        val y = location[1] + canvas.height * yFraction
+        val down = SystemClock.uptimeMillis()
+        event(MotionEvent.ACTION_DOWN, x, y, down, stylus = true)
+        repeat(20) { index ->
+            SystemClock.sleep(8)
+            event(MotionEvent.ACTION_MOVE, x + canvas.width * .25f * (index + 1) / 20f, y, down, stylus = true)
+        }
+        event(MotionEvent.ACTION_UP, x + canvas.width * .25f, y, down, stylus = true)
+        compose.waitUntil(10_000) { canvas.lastBrushExecutionFingerprint?.strokeId?.let { it != previous } == true }
+    }
+
+    private fun canvas(): app.inkloom.ui.InkCanvasView {
+        var result: app.inkloom.ui.InkCanvasView? = null
+        compose.waitUntil(5_000) {
+            instrumentation.runOnMainSync {
+                fun visit(view: android.view.View) {
+                    if (view is app.inkloom.ui.InkCanvasView && view.isShown) result = view
+                    else if (view is android.view.ViewGroup) repeat(view.childCount) { visit(view.getChildAt(it)) }
+                }
+                visit(compose.activity.window.decorView)
+            }
+            result != null
+        }
+        return requireNotNull(result)
     }
 
     private fun find(label: String): List<Rect> {

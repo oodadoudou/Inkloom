@@ -1,48 +1,91 @@
 package app.inkloom.ui
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import app.inkloom.brushpresetv5.BrushInPlaceEdit
-import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.BrushPresetV5Import
+import app.inkloom.brushpresetv5.InPlaceResult
 import app.inkloom.brushpresetv5.OwnedBrushPreset
 import app.inkloom.brushpresetv5.PresetOwnership
+import app.inkloom.importer.BrushVersionHistoryStore
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.AppSettings
+import app.inkloom.settings.text
 
-/** What the Studio does with a brush; every save lands on the brush the user sees. */
-internal data class BrushStudioSaveActions(
-    val onEditInPlace: (ImportedBrush, BrushPresetV5) -> Unit,
-    /** Null when the brush is already in its initial state. */
-    val onReset: ((ImportedBrush) -> Unit)?,
-    val onAddBrush: (ImportedBrush) -> Unit,
+/** What the Studio palette does to the library beyond editing the brush in place. */
+internal class BrushStudioLibraryActions(
+    /** Shows an in-place edit or reset: the library, and the live brush when it was the one changed. */
+    val onResult: (ImportedBrush, InPlaceResult) -> Unit,
+    /** A copy beside the brush, made the current brush so the palette edits it at once. */
+    val onDuplicate: (ImportedBrush) -> Unit,
+    /** A version restored from history, to show in the library and on the canvas. */
+    val onRestored: (ImportedBrush) -> Unit,
     val onDelete: (String) -> Unit,
 )
 
 /**
- * The Brush Studio for [brush], saving in place. A factory brush opens as its own in-place record,
- * so Done saves to it under its own name instead of asking for a new one.
+ * The Studio palette for the current [brush], saving every gesture in place through [editor], so
+ * the canvas draws with it while the palette stays open. Reset and version history undo edits.
  */
 @Composable
-internal fun BrushStudioHost(brush: ImportedBrush, settings: AppSettings, canvasSize: BrushStudioSize?, actions: BrushStudioSaveActions, onDismiss: () -> Unit) {
-    val factoryIds = remember { systemBrushCatalog().mapTo(hashSetOf(), ImportedBrush::id) }
-    val owned = remember(brush.id, brush.v5PresetJson) { studioSource(brush, factoryIds) }
-    BrushEditorV1Dialog(
-        source = owned,
-        settings = settings,
-        onDismiss = onDismiss,
-        onSaveAs = { v5 -> actions.onAddBrush(BrushPresetV5Import.writePreset(brush, v5, BrushFormat.INKLOOM)); onDismiss() },
-        // Done without a change leaves the brush, and a factory brush, as they are.
-        onSaveInPlace = { v5 -> if (v5 != owned.preset) actions.onEditInPlace(brush, v5); onDismiss() },
-        onResetToFactory = actions.onReset?.let { reset -> { reset(brush); onDismiss() } },
-        onDelete = {
-            if (brush.format != BrushFormat.SYSTEM) actions.onDelete(brush.id)
-            onDismiss()
-        },
+internal fun BrushStudioHost(
+    brush: ImportedBrush?,
+    brushes: List<ImportedBrush>,
+    editor: BrushInPlaceEditor,
+    settings: AppSettings,
+    canvasSize: BrushStudioSize?,
+    actions: BrushStudioLibraryActions,
+    modifier: Modifier = Modifier,
+) {
+    val language = settings.language
+    if (brush == null) {
+        BrushStudioMessage(language.text("No brush", "没有笔刷"), modifier = modifier)
+        return
+    }
+    val context = LocalContext.current
+    val versions = remember(context) { BrushVersionHistoryStore(context) }
+    var historyOpen by remember(brush.id) { mutableStateOf(false) }
+    val resettable = remember(brush.id, brush.v5PresetJson, brushes, editor.initialRevision) { editor.canReset(brushes, brush) }
+    val own = brush.format != BrushFormat.SYSTEM
+    BrushStudioPanel(
         brush = brush,
+        settings = settings,
+        onEdit = { preset -> actions.onResult(brush, editor.edit(brushes, brush, preset)) },
+        actions = BrushStudioActions(
+            onReset = if (resettable) ({
+                runCatching { editor.reset(brushes, brush) }.onSuccess { actions.onResult(brush, it) }
+                    .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() }
+            }) else null,
+            onDuplicate = { actions.onDuplicate(brush) },
+            onSaveAsInitial = if (own) ({ editor.saveAsInitial(brush) }) else null,
+            onHistory = if (own) ({ historyOpen = true }) else null,
+            // An edited factory brush goes back with Reset; only the user's own brushes are deleted.
+            onDelete = if (own && !BrushInPlaceEdit.isInPlaceRecord(brush)) ({ actions.onDelete(brush.id) }) else null,
+        ),
+        modifier = modifier,
         canvasSize = canvasSize,
     )
+    if (historyOpen) {
+        var listed by remember(brush.id) { mutableStateOf(versions.versions(brush.id)) }
+        BrushVersionHistoryDialog(
+            brush = brush,
+            versions = listed,
+            onDismiss = { historyOpen = false },
+            onRestore = { version ->
+                versions.record(brush)
+                actions.onRestored(versions.restore(brush, version))
+                historyOpen = false
+            },
+            onDelete = { version -> versions.delete(version.versionId); listed = versions.versions(brush.id) },
+        )
+    }
 }
 
 /** The Studio's source: a factory brush as the user record it will become, a user brush as itself. */

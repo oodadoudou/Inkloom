@@ -39,7 +39,13 @@ private val GraphShape = RoundedCornerShape(8.dp)
 
 /** The Brush Studio's curve for one `*CurveShape` option, drawn with the production evaluator. */
 @Composable
-internal fun BrushPressureCurve(id: String, preset: BrushPresetV5, language: UiLanguage, onValue: (BrushPresetV5) -> Unit) {
+internal fun BrushPressureCurve(
+    id: String,
+    preset: BrushPresetV5,
+    language: UiLanguage,
+    onValue: (BrushPresetV5) -> Unit,
+    onFinished: () -> Unit = {},
+) {
     val channel = requireNotNull(BrushDynamicsChannels.all.firstOrNull { it.curveShapeId == id }) { "Unknown pressure channel: $id" }
     val latest by rememberUpdatedState(preset)
     PressureCurveEditor(
@@ -48,6 +54,7 @@ internal fun BrushPressureCurve(id: String, preset: BrushPresetV5, language: UiL
         description = language.text("Editable brush pressure curve", "可编辑的笔刷压力曲线"),
         modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(1f),
         inset = 16.dp,
+        onFinished = onFinished,
     )
 }
 

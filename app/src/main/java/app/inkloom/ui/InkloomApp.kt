@@ -1293,7 +1293,6 @@ private fun EditorScreen(
     val brushMasterSettingsStore = remember { BrushMasterSettingsStore(context) }
     val brushUsageStore = remember { BrushUsageStore(context) }
     val brushInPlaceEditor = remember { BrushInPlaceEditor(app.inkloom.importer.BrushInitialStateStore(context), app.inkloom.importer.BrushVersionHistoryStore(context)) }
-    var studioBrush by remember { mutableStateOf<ImportedBrush?>(null) }
     var toolRailOrganizerOpen by remember { mutableStateOf(false) }
     var brushUsage by remember { mutableStateOf(brushUsageStore.load()) }
     fun changeBrushUsage(next: BrushUsageState) {
@@ -1852,6 +1851,35 @@ private fun EditorScreen(
         rememberDrawingSelection()
         onSettingsChange(settings.copy(persistentDrawingTool = tool, persistentBrushPresetId = next.id))
         syncCanvasInput(prepareAssets = true)
+    }
+
+    /** A brush changed in the library (a restored version, a Studio save): the canvas follows when it is the live one. */
+    fun updateLibraryBrush(updated: ImportedBrush) {
+        onUpdateBrush(updated)
+        if (activeBrush?.id == updated.id) {
+            activeBrush = updated
+            brushSize = savedBrushSize(updated, updated.defaultSize)
+            brushOpacity = savedBrushOpacity(updated, updated.defaultOpacity)
+            syncCanvasInput(prepareAssets = true)
+        }
+    }
+    /**
+     * The wrench: the Studio palette for [brush], made the current brush, opened beside the canvas or
+     * brought to the front, so the next stroke tries each change.
+     */
+    fun openBrushDetail(brush: ImportedBrush) {
+        brushPopup.close()
+        if (activeBrush?.id != brush.id) selectWorkspaceBrush(brush)
+        panelState.show(EditorPanel.BRUSH_DETAIL, true)
+        panelState.focus(EditorPanel.BRUSH_DETAIL)
+    }
+    /** A copy of [brush] in its own group, made the current brush so the Studio palette edits it at once. */
+    fun duplicateBrush(brush: ImportedBrush) {
+        val copyId = java.util.UUID.randomUUID().toString()
+        val factory = app.inkloom.brushpresetv5.BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes)
+        val updated = BrushGroupDrop.into(brushes, factory, setOf(brush.id), brush.groupName, copy = true, settings.language.text("copy", "副本")) { copyId }
+        onReplaceBrushes(updated)
+        updated.firstOrNull { it.id == copyId }?.let(::selectWorkspaceBrush)
     }
 
     // Dynamics popup edits: the canvas draws with the edited brush at once; each finished gesture saves it.
@@ -2861,7 +2889,7 @@ private fun EditorScreen(
                 EditorPanel.PAGES -> panelState.show(EditorPanel.PAGES, false)
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
-                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS -> Unit
+                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -2888,15 +2916,7 @@ private fun EditorScreen(
                 onBrushGridLayout = onBrushGridLayout,
                 onBrushCategoryWidth = onBrushCategoryWidth,
                 onExportBrush = onExportBrush,
-                onUpdateBrush = { updated ->
-                    onUpdateBrush(updated)
-                    if (activeBrush?.id == updated.id) {
-                        activeBrush = updated
-                        brushSize = savedBrushSize(updated, updated.defaultSize)
-                        brushOpacity = savedBrushOpacity(updated, updated.defaultOpacity)
-                        syncCanvasInput(prepareAssets = true)
-                    }
-                },
+                onUpdateBrush = ::updateLibraryBrush,
                 onReplaceBrushes = { updated ->
                     onReplaceBrushes(updated)
                     activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } }
@@ -2910,7 +2930,7 @@ private fun EditorScreen(
                     if (brush.id == activeBrush?.id) brushSize
                     else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
                 },
-                onOpenStudio = { brushPopup.close(); studioBrush = it },
+                onOpenStudio = ::openBrushDetail,
                 onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
                     .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
                 groupTabs = popup, openGroup = popupGroup, headerAction = headerAction,
@@ -2940,7 +2960,7 @@ private fun EditorScreen(
                     it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> { popup ->
                     LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
                         ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
-                        onOpenDetail = { brushPopup.close(); studioBrush = brush }, pixelSizes = pixelSizes,
+                        onOpenDetail = { openBrushDetail(brush) }, pixelSizes = pixelSizes,
                         onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
                 } },
                 pixelSizes = pixelSizes, modifier = modifier, topDivider = topDivider,
@@ -4336,6 +4356,12 @@ private fun EditorScreen(
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     EditorPanel.MATERIALS -> materialsPanel()
+                    EditorPanel.BRUSH_DETAIL -> BrushStudioHost(activeBrush, brushes, brushInPlaceEditor, settings,
+                        canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),
+                        actions = BrushStudioLibraryActions(onResult = ::showBrushInPlace, onDuplicate = ::duplicateBrush,
+                            onRestored = ::updateLibraryBrush,
+                            onDelete = { id -> onDeleteBrush(id); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } }),
+                        modifier = Modifier.fillMaxSize())
                     else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,
@@ -4388,21 +4414,6 @@ private fun EditorScreen(
     // The editor's dialogs compile into their own method: one Kotlin function this large would
     // exceed what the Android runtime verifier accepts.
     val editorDialogs: @Composable () -> Unit = {
-        studioBrush?.let { brush ->
-            val studioTool = BrushRoleClassifier.editorTool(brush)
-            val studioSize = BrushStudioSize(if (brush.id == activeBrush?.id) brushSize else savedBrushSize(brush, brush.defaultSize, studioTool), pixelSizes) { value ->
-                if (brush.id == activeBrush?.id) changeCurrentBrushSize(value)
-                else brushMasterSettingsStore.saveSize(studioTool, brushMasterKey(brush, studioTool), value)
-            }
-            BrushStudioHost(brush, settings, studioSize, BrushStudioSaveActions(
-                onEditInPlace = { target, preset -> runCatching { brushInPlaceEditor.edit(brushes, target, preset) }
-                    .onSuccess { showBrushInPlace(target, it) }
-                    .onFailure { Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() } },
-                onReset = if (brushInPlaceEditor.canReset(brushes, brush)) ({ target -> showBrushInPlace(target, brushInPlaceEditor.reset(brushes, target)) }) else null,
-                onAddBrush = { onReplaceBrushes(brushes + it) },
-                onDelete = { id -> onDeleteBrush(id); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } },
-            )) { studioBrush = null }
-        }
         if (toolRailOrganizerOpen) ToolPaletteOrganizerDialog(settings, onSettingsChange) { toolRailOrganizerOpen = false }
         val defaultStickyText = tr("New note", "新便签")
         if (overlays.textInsertOpen) StudioDialog(
