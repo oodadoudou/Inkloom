@@ -168,6 +168,8 @@ class VectorLineToolsWindowTest {
         compose.onNodeWithContentDescription("Paint bucket").performClick()
         compose.onNodeWithText("Vector center line").performScrollTo().performClick()
         compose.waitUntil(5_000) { preferences.getBoolean("fillVectorCenterLines", false) }
+        // The Tool property panel floats over the page: close it so the tap reaches the canvas.
+        compose.onNodeWithContentDescription("Close tool property panel").performClick()
         compose.waitForIdle(); SystemClock.sleep(300)
         tap(at(.28f, .5f))
         compose.waitUntil(10_000) { (view.activeRasterSnapshotForTest()?.tileCount ?: 0) > 0 }
