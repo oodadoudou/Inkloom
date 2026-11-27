@@ -179,7 +179,9 @@ internal fun SettingsDialog(
                 item { BrushParameterSlider(settings.pressureMaximumInput, { value -> onChange(settings.copy(pressureMaximumInput = value.coerceAtLeast(settings.pressureMinimumInput + .05f))) }, valueRange = 0.05f..1f) }
                 item { PressureCurveEditor(settings.pressureResponseCurve) { onChange(settings.copy(pressureResponseCurve = it)) } }
                 item {
-                    PressureScratchpad(settings)
+                    PressureScratchpad(settings) { fit ->
+                        onChange(settings.copy(pressureMinimumInput = fit.minimumInput, pressureMaximumInput = fit.maximumInput, pressureResponseCurve = fit.responseCurve))
+                    }
                     TextButton(onClick = { onChange(settings.copy(pressureSensitivity = 1f, pressureMinimumInput = 0f, pressureMaximumInput = 1f, pressureResponseCurve = PressureResponseCurve.LINEAR)) }) {
                         Text(tr("Reset pressure settings", "重置压感设置"))
                     }
