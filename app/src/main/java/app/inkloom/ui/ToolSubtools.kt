@@ -71,9 +71,21 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
     val language = settings.language
     fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())
     return when (tool) {
-        EditorTool.SELECT -> SelectionSubtoolOrder.map { shape ->
-            ToolSubtool(shape.name, selectionShapeIcon(shape), selectionShapeLabel(shape, language), settings.selectionShape == shape,
-                selectionShapeDescription(shape, language)) { actions.onSelectionShape(shape) }
+        EditorTool.SELECT -> {
+            // CSP's Erase selection: the selection pen taking away from the selection.
+            val erasing = settings.selectionShape == SelectionShape.BRUSH && settings.selectionMode == app.inkloom.settings.SelectionMode.SUBTRACT
+            SelectionSubtoolOrder.flatMap { shape ->
+                val entry = ToolSubtool(shape.name, selectionShapeIcon(shape), selectionShapeLabel(shape, language),
+                    settings.selectionShape == shape && !(shape == SelectionShape.BRUSH && erasing), selectionShapeDescription(shape, language)) {
+                    actions.onSelectionShape(shape)
+                    if (shape == SelectionShape.BRUSH && erasing) change { copy(selectionShape = shape, selectionMode = app.inkloom.settings.SelectionMode.ADD) }
+                }
+                if (shape != SelectionShape.BRUSH) listOf(entry) else listOf(entry,
+                    ToolSubtool("ERASE_SELECTION", InkloomIcons.Eraser, language.text("Erase selection", "擦除选区"), erasing) {
+                        actions.onSelectionShape(SelectionShape.BRUSH)
+                        change { copy(selectionShape = SelectionShape.BRUSH, selectionMode = app.inkloom.settings.SelectionMode.SUBTRACT) }
+                    })
+            }
         }
         EditorTool.FILL -> FillSubTool.entries.map { sub ->
             ToolSubtool(sub.name, fillSubtoolIcon(sub), fillSubtoolLabel(sub, language), settings.fillSubTool == sub) { change { copy(fillSubTool = sub) } }

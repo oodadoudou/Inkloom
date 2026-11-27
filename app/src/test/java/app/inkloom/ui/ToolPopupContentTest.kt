@@ -24,7 +24,12 @@ class ToolPopupContentTest {
         assertEquals(FillSubTool.entries.size, fill.size)
         assertEquals(listOf(FillSubTool.LASSO_FILL.name), fill.filter(ToolSubtool::selected).map(ToolSubtool::key))
         val selection = toolSubtools(EditorTool.SELECT, settings, {}, actions)
-        assertEquals(SelectionSubtoolOrder.map(SelectionShape::name), selection.map(ToolSubtool::key))
+        assertEquals(SelectionSubtoolOrder.flatMap { if (it == SelectionShape.BRUSH) listOf(it.name, "ERASE_SELECTION") else listOf(it.name) },
+            selection.map(ToolSubtool::key))
+        val erasing = toolSubtools(EditorTool.SELECT, settings.copy(selectionShape = SelectionShape.BRUSH,
+            selectionMode = app.inkloom.settings.SelectionMode.SUBTRACT), {}, actions)
+        assertEquals("Erase selection is the selection pen subtracting", listOf("ERASE_SELECTION"),
+            erasing.filter(ToolSubtool::selected).map(ToolSubtool::key))
         EditorTool.entries.forEach { tool ->
             val subtools = toolSubtools(tool, settings, {}, actions)
             assertTrue("$tool lists something", subtools.isNotEmpty())
