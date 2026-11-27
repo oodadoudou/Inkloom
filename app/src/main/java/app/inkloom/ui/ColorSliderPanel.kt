@@ -134,13 +134,13 @@ private fun GradientTrack(channel: ColorChannel, value: Float, track: List<Int>,
             awaitEachGesture {
                 val down = awaitFirstDown()
                 down.consume()
-                change(channel.at(down.position.x / size.width))
+                change(channel.at(trackFraction(down.position.x, size.width)))
                 while (true) {
                     val event = awaitPointerEvent()
                     val drag = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!drag.pressed) break
                     drag.consume()
-                    change(channel.at(drag.position.x / size.width))
+                    change(channel.at(trackFraction(drag.position.x, size.width)))
                 }
                 finish()
             }
@@ -151,6 +151,9 @@ private fun GradientTrack(channel: ColorChannel, value: Float, track: List<Int>,
         drawLine(Paper, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
     }
 }
+
+/** The track position of pixel [x]: its first and last pixels reach the ends of the range. */
+private fun trackFraction(x: Float, width: Int): Float = x / (width - 1).coerceAtLeast(1)
 
 @Composable
 private fun HexRow(color: Int, onHex: (String) -> Unit) {
