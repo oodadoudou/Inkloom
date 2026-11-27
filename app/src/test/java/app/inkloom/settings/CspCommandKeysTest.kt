@@ -109,3 +109,44 @@ class CspCommandKeysTest {
         assertEquals(LayerMaskCommand.APPLY, CommandCatalog.maskCommand(CommandCatalog.maskId(LayerMaskCommand.APPLY)))
     }
 }
+
+/** / and K as shortcut entries, and the migration of stored and imported lists. */
+class ViewToolKeysTest {
+    private fun key(code: Int, bindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings) =
+        CspShortcutResolver.resolveBinding(ShortcutChord(code), bindings)?.let(CommandShortcuts::commandOf)
+
+    @Test fun `a fresh install picks Zoom on slash and Move layer on K, beside H and R`() {
+        assertEquals(ShortcutAction.ZOOM_VIEW_TOOL.name, key(KeyEvent.KEYCODE_SLASH))
+        assertEquals(ShortcutTrigger.PRESS, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_SLASH))!!.trigger)
+        assertEquals(CommandCatalog.MOVE_LAYER_TOOL, key(KeyEvent.KEYCODE_K))
+        assertEquals(ShortcutAction.HAND_TOOL.name, key(KeyEvent.KEYCODE_H))
+        assertEquals(ShortcutAction.ROTATE_VIEW_TOOL.name, key(KeyEvent.KEYCODE_R))
+        assertNotNull(CommandCatalog.find(CommandCatalog.MOVE_LAYER_TOOL))
+    }
+
+    @Test fun `stored lists gain the two keys where they are free`() {
+        val former = LegacyShortcutImport.defaultsBeforeViewToolKeys
+        assertEquals(null, key(KeyEvent.KEYCODE_K, former))
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrated(former))
+        assertEquals("older defaults too", CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeCommandKeys))
+        val kTaken = CommandShortcuts.bind(former.filterNot { it.action == ShortcutAction.HAND_TOOL }, ShortcutAction.UNDO.name, ShortcutChord(KeyEvent.KEYCODE_K))
+        val migrated = LegacyShortcutImport.migrated(kTaken)
+        assertEquals("the user's K stays", ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_K, migrated))
+        assertEquals(ShortcutAction.ZOOM_VIEW_TOOL.name, key(KeyEvent.KEYCODE_SLASH, migrated))
+    }
+
+    @Test fun `an imported profile from before gains the keys and one exported today is taken as it is`() {
+        val custom = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.HAND_TOOL }
+        val exported = ShortcutProfileCodec.encode(custom).toString(Charsets.UTF_8)
+        val today = ShortcutProfileCodec.decode(exported.encodeToByteArray()).getOrThrow()
+        assertEquals("exported today: nothing is added back", custom, today)
+        val old = exported.replace(Regex("\"defaults\"\\s*:\\s*${LegacyShortcutImport.DEFAULTS_VERSION}"), "\"defaults\": 3")
+        assertTrue("the file names its defaults version", old != exported)
+        val imported = ShortcutProfileCodec.decode(old.encodeToByteArray()).getOrThrow()
+        assertEquals(CommandCatalog.MOVE_LAYER_TOOL, key(KeyEvent.KEYCODE_K, imported))
+        assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C, imported))
+        assertEquals("removed keys stay removed", null, key(KeyEvent.KEYCODE_H, imported))
+        val unversioned = old.replace(Regex("\"defaults\"\\s*:\\s*3\\s*,"), "")
+        assertEquals(imported, ShortcutProfileCodec.decode(unversioned.encodeToByteArray()).getOrThrow())
+    }
+}

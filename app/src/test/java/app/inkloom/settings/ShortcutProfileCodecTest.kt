@@ -54,13 +54,17 @@ class ShortcutProfileCodecTest {
 
         assertEquals(ShortcutBrushGroupTargets(), decoded.brushGroupTargets)
         assertEquals(true, decoded.quickSlots.all { it.kind == ToolboxQuickSlotKind.EMPTY })
-        assertEquals(ShortcutAction.BRUSH_GROUP, decoded.bindings.single().action)
+        assertEquals("the file's own binding comes first; the default keys added since follow", ShortcutAction.BRUSH_GROUP, decoded.bindings.first().action)
+        assertEquals(1, decoded.bindings.count { it.action == ShortcutAction.BRUSH_GROUP })
     }
 
     @Test fun `a binding for an action that no longer exists is dropped instead of rejecting the profile`() {
         val profile = """{"format":"inkloom-shortcuts","version":1,"bindings":[{"action":"RETIRED_ACTION","keyCode":31,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"},{"action":"BRUSH_GROUP","keyCode":30,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
 
-        assertEquals(listOf(ShortcutAction.BRUSH_GROUP), ShortcutProfileCodec.decode(profile.toByteArray()).getOrThrow().map { it.action })
+        val actions = ShortcutProfileCodec.decode(profile.toByteArray()).getOrThrow().map { it.action }
+        assertEquals(ShortcutAction.BRUSH_GROUP, actions.first())
+        assertEquals("only default keys added since were joined to it", emptyList<ShortcutAction>(),
+            actions.drop(1).filterNot { action -> CspShortcutResolver.defaultBindings.any { it.action == action } })
     }
 
     @Test fun `malformed oversized and unknown version profiles are rejected`() {

@@ -76,6 +76,7 @@ object CommandCatalog {
     const val OBJECT_TOOL = "tool.object"
     const val FILL_OR_GRADIENT_TOOL = "tool.fillGradient"
     const val CORRECT_LINE_TOOL = "tool.correctLine"
+    const val MOVE_LAYER_TOOL = "tool.moveLayer"
     private const val MASK_PREFIX = "layer.mask."
     private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
@@ -138,6 +139,7 @@ object CommandCatalog {
         CommandSpec(OBJECT_TOOL, ShortcutCategory.TOOLS, "Object", "对象"),
         CommandSpec(FILL_OR_GRADIENT_TOOL, ShortcutCategory.TOOLS, "Fill / Gradient", "填充／渐变"),
         CommandSpec(CORRECT_LINE_TOOL, ShortcutCategory.TOOLS, "Correct line", "线修正"),
+        CommandSpec(MOVE_LAYER_TOOL, ShortcutCategory.TOOLS, "Move layer", "移动图层"),
         CommandSpec(TRANSPARENT_COLOR, ShortcutCategory.EDITING, "Transparent color", "透明色"),
         CommandSpec(RESELECT, ShortcutCategory.EDITING, "Reselect", "重新选择"),
         CommandSpec(EXPAND_SELECTION, ShortcutCategory.EDITING, "Expand / shrink selection", "扩大／缩小选区"),

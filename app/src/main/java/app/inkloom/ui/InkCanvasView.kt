@@ -6693,19 +6693,12 @@ class InkCanvasView(context: Context) : View(context) {
         invalidate()
     }
 
-    /**
-     * Keys no shortcut claims: CSP's / and K pick Zoom and Move layer (H and R are shortcuts already),
-     * and with Move layer the arrows nudge the layer 1 px, 10 px with Shift, each press one undo step.
-     */
+    /** With Move layer, arrow keys no shortcut claims nudge the layer 1 px, 10 px with Shift, each press one undo step. */
     private fun viewToolKey(keyCode: Int, event: KeyEvent): Boolean {
         val held = heldModifiers() + CanvasModifiers.fromMeta(event.metaState)
-        if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER && !held.ctrl && !held.alt) {
-            app.inkloom.settings.ViewToolKinds.nudge(keyCode, held.shift)?.let { (dx, dy) -> nudgeLayer(dx, dy); return true }
-        }
-        if (held.ctrl || held.alt || held.shift || event.repeatCount > 0) return false
-        val kind = app.inkloom.settings.ViewToolKinds.keys[keyCode]
-            ?.takeIf { it == app.inkloom.settings.ViewToolKind.ZOOM || it == app.inkloom.settings.ViewToolKind.MOVE_LAYER } ?: return false
-        ViewToolSelection.pick(kind)
+        if (ViewToolSelection.current != app.inkloom.settings.ViewToolKind.MOVE_LAYER || held.ctrl || held.alt) return false
+        val (dx, dy) = app.inkloom.settings.ViewToolKinds.nudge(keyCode, held.shift) ?: return false
+        nudgeLayer(dx, dy)
         return true
     }
 

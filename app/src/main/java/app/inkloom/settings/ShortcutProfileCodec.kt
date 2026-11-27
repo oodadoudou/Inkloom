@@ -43,6 +43,8 @@ object ShortcutProfileCodec {
         val root = buildJsonObject {
             put("format", FORMAT)
             put("version", VERSION)
+            // The version of the default keys these bindings are at, so an older file gains the newer keys on import.
+            put("defaults", LegacyShortcutImport.DEFAULTS_VERSION)
             put("bindings", buildJsonArray {
                 profile.bindings.forEach { binding ->
                     add(buildJsonObject {
@@ -174,7 +176,9 @@ object ShortcutProfileCodec {
                 deviceName = name,
             ).normalized()
         }?.distinct().orEmpty() else emptyList()
-        ShortcutProfile(bindings, targets, quickSlots, axisBindings, buttonBindings)
+        val defaults = root["defaults"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+        ShortcutProfile(if (defaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings) else bindings,
+            targets, quickSlots, axisBindings, buttonBindings)
     }
 
     private fun knownAction(name: String): ShortcutAction? = ShortcutAction.entries.firstOrNull { it.name == name }

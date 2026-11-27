@@ -19,6 +19,7 @@ import app.inkloom.engine.v5.tools.SelectionTransformMode
 import app.inkloom.model.EditorTool
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.SelectionShape
+import app.inkloom.settings.ViewToolKind
 
 /**
  * Where the palettes' own code says which command it just did, so an auto action being recorded
@@ -106,6 +107,7 @@ internal class EditorCommandWiring(
             CommandCatalog.OBJECT_TOOL -> { selectionTool(editor); chooseSelectionShape(SelectionShape.OBJECT) }
             CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.chooseTool(if (editor.tool() == EditorTool.FILL) EditorTool.GRADIENT else EditorTool.FILL)
             CommandCatalog.CORRECT_LINE_TOOL -> editor.chooseTool(EditorTool.CORRECT_LINE)
+            CommandCatalog.MOVE_LAYER_TOOL -> ViewToolSelection.pick(ViewToolKind.MOVE_LAYER)
             else -> {
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
@@ -140,6 +142,7 @@ internal class EditorCommandWiring(
             CommandCatalog.OBJECT_TOOL -> editor.tool() == EditorTool.SELECT && canvas()?.selectionShape == SelectionShape.OBJECT
             CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.tool() == EditorTool.FILL || editor.tool() == EditorTool.GRADIENT
             CommandCatalog.CORRECT_LINE_TOOL -> editor.tool() == EditorTool.CORRECT_LINE
+            CommandCatalog.MOVE_LAYER_TOOL -> ViewToolSelection.current == ViewToolKind.MOVE_LAYER
             else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true
         }
     }

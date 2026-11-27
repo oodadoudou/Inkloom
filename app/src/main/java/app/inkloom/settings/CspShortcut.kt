@@ -188,6 +188,15 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_R, ctrl = true)),
     )
 
+    /**
+     * CSP's / for the Zoom tool and K for Move layer. Shortcut entries since version 5 of the
+     * defaults; before, the canvas picked the two tools itself when nothing claimed the key.
+     */
+    val viewToolKeyDefaults: List<ShortcutBinding> = listOf(
+        ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SLASH)),
+        command(CommandCatalog.MOVE_LAYER_TOOL, KeyEvent.KEYCODE_K),
+    )
+
     val defaultBindings: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
@@ -251,7 +260,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PREVIOUS_CEL, ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)),
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
-    ) + commandKeyDefaults
+    ) + commandKeyDefaults + viewToolKeyDefaults
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

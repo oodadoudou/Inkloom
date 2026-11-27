@@ -64,7 +64,7 @@ class CommandShortcutsTest {
     }
 
     @Test fun `restoring defaults and unbinding work for both kinds`() {
-        val chord = ShortcutChord(KeyEvent.KEYCODE_K)
+        val chord = ShortcutChord(KeyEvent.KEYCODE_F10)
         val menu = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.CLEAR_LAYER, chord)
         assertEquals(CspShortcutResolver.defaultBindings, CommandShortcuts.restoreDefaults(menu, CommandCatalog.CLEAR_LAYER))
         assertTrue(CommandShortcuts.defaultsFor(CommandCatalog.CLEAR_LAYER).isEmpty())
@@ -81,7 +81,8 @@ class CommandShortcutsTest {
         assertEquals("action bindings keep the ten field form", 10, ShortcutBindingCodec.encode(listOf(bindings.first())).split(',').size)
         assertEquals(bindings, ShortcutProfileCodec.decode(ShortcutProfileCodec.encode(bindings)).getOrThrow())
         val orphan = """{"format":"inkloom-shortcuts","version":4,"bindings":[{"action":"COMMAND","keyCode":31,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"},{"action":"UNDO","keyCode":54,"ctrl":true,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
-        assertEquals("a command binding without its command is dropped", listOf(ShortcutAction.UNDO),
-            ShortcutProfileCodec.decode(orphan.toByteArray()).getOrThrow().map(ShortcutBinding::action))
+        val decoded = ShortcutProfileCodec.decode(orphan.toByteArray()).getOrThrow()
+        assertEquals("the file's own binding comes first; the default keys added since follow", ShortcutAction.UNDO, decoded.first().action)
+        assertTrue("a command binding without its command is dropped", decoded.none { it.action == ShortcutAction.COMMAND && it.command == null })
     }
 }

@@ -4,12 +4,23 @@ import android.view.KeyEvent
 
 /** Historical defaults are recognized once at the settings import boundary. */
 object LegacyShortcutImport {
+    /** The version of the defaults a stored or exported list was last brought up to; see [migrated]. */
+    const val DEFAULTS_VERSION = 5
+
+    /** The defaults before / and K became shortcut entries. */
+    internal val defaultsBeforeViewToolKeys: List<ShortcutBinding> by lazy {
+        CspShortcutResolver.defaultBindings.filterNot { it in CspShortcutResolver.viewToolKeyDefaults }
+    }
+
+    /** A list from an older version, stored or imported, brought up to today's defaults. */
+    fun migrated(bindings: List<ShortcutBinding>): List<ShortcutBinding> = withCommandKeys(withBlendKey(migrateLegacyDefaults(bindings)))
+
     private val formerSelectionOnO = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_O))
     private val selectionOnM = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M))
 
     /** The defaults before CSP's command keys joined them and O moved from Selection to Object; every former list is derived from these. */
     internal val defaultsBeforeCommandKeys: List<ShortcutBinding> by lazy {
-        CspShortcutResolver.defaultBindings.filterNot { it in CspShortcutResolver.commandKeyDefaults }
+        defaultsBeforeViewToolKeys.filterNot { it in CspShortcutResolver.commandKeyDefaults }
             .map { if (it == CspShortcutResolver.objectToolKey) formerSelectionOnO else it }
     }
 
@@ -140,7 +151,8 @@ object LegacyShortcutImport {
     /** A former default list, with or without the Blend tool's J, becomes today's defaults; a customized list is kept. */
     fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
         val core = bindings.filterNot { it.action == ShortcutAction.BLEND_TOOL && it in CspShortcutResolver.defaultBindings }
-        return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool || core in formerDefaultsBeforeZoomOutHold)
+        val beforeViewToolKeys = defaultsBeforeViewToolKeys.filterNot { it.action == ShortcutAction.BLEND_TOOL }
+        return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool || core in formerDefaultsBeforeZoomOutHold || core == beforeViewToolKeys)
             CspShortcutResolver.defaultBindings else bindings
     }
 
@@ -153,7 +165,7 @@ object LegacyShortcutImport {
         if (bindings == CspShortcutResolver.defaultBindings) return bindings
         val moved = if (formerSelectionOnO in bindings && selectionOnM in bindings)
             bindings.map { if (it == formerSelectionOnO) CspShortcutResolver.objectToolKey else it } else bindings
-        return CspShortcutResolver.commandKeyDefaults.fold(moved) { list, default ->
+        return (CspShortcutResolver.commandKeyDefaults + CspShortcutResolver.viewToolKeyDefaults).fold(moved) { list, default ->
             val taken = list.any { it.deviceDescriptor == null && CspShortcutResolver.sameInput(it.chord, default.chord) }
             if (taken) list else list + default
         }
