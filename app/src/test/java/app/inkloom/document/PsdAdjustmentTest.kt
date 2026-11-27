@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * PSD adjustment layers (`curv`, `levl`) as CSP PRO 1.5 exports its correction layers
- * (docs/clip-psd-format.md §8). The fixture psd/csp_channels.psb is CSP's own PSB export of
+ * (docs/clip-psd-format.md §8). The fixtures psd/csp_channels.psd and .psb are CSP's own exports of
  * channels.clip: paper, an empty 圖層 1, a tone curve whose green channel goes through
  * (0.504, 0.297), and levels whose blue output white is 0xC652 (198 of 255).
  */
@@ -67,10 +67,10 @@ class PsdAdjustmentTest {
         assertNull(PsdAdjustment.decode("curv", ByteArray(0)))
     }
 
-    @Test fun cspPsbExportReadsWithItsAdjustments() {
-        val file = File.createTempFile("csp_channels", ".psb")
+    @Test fun cspPsdAndPsbExportsReadWithTheirAdjustments() = listOf("psd", "psb").forEach { extension ->
+        val file = File.createTempFile("csp_channels", ".$extension")
         try {
-            file.writeBytes(requireNotNull(PsdAdjustmentTest::class.java.getResourceAsStream("/psd/csp_channels.psb")) { "fixture missing" }.use { it.readBytes() })
+            file.writeBytes(requireNotNull(PsdAdjustmentTest::class.java.getResourceAsStream("/psd/csp_channels.$extension")) { "fixture $extension missing" }.use { it.readBytes() })
             val image = PsdRasterCodec.read(file)
             assertEquals(1000, image.width); assertEquals(1000, image.height); assertEquals(350f, image.dpi, .01f)
             assertEquals(listOf("紙張", "圖層 1", "色調曲線 1", "色階 1"), image.layers.map { it.name })
