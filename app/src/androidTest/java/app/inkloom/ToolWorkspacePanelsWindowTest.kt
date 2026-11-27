@@ -30,10 +30,17 @@ class ToolWorkspacePanelsWindowTest {
         compose.onNodeWithContentDescription("Show Tool property view").performClick()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithContentDescription("Liquify").performClick()
-        compose.onNodeWithText("Force").assertExists()
-        compose.onNodeWithTag(app.inkloom.ui.ToolSettingsMoreTag).performScrollTo().performClick()
-        compose.onNodeWithText("Distortion").assertExists()
-        compose.onNodeWithText("Momentum").assertExists()
+        // The context bar shows the pinned Force too; this checks the Tool property view's own rows.
+        compose.onNode(hasText("Force") and inEditorPanel).assertExists()
+        compose.onNode(hasTestTag(app.inkloom.ui.ToolSettingsMoreTag) and inEditorPanel).performScrollTo().performClick()
+        compose.onNode(hasText("Distortion") and inEditorPanel).assertExists()
+        compose.onNode(hasText("Momentum") and inEditorPanel).assertExists()
+    }
+
+    private val inEditorPanel = SemanticsMatcher("inside an editor panel") { node ->
+        generateSequence(node.parent) { it.parent }.any {
+            it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.startsWith("editor-panel-") == true
+        }
     }
 
     @Test fun fillToolPropertyTogglesLockedAndEditingLayerReferenceExclusions() {
