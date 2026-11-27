@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.raster
 
+import app.inkloom.brushpresetv5.TaperLengthMode
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.material.BrushTipMask
 import app.inkloom.engine.v5.material.PressureResponse
@@ -94,6 +95,23 @@ class StrokeShapingPaintOpTest {
         val rows = inkRows(stroke.pixels, 160)
         assertTrue("smoothed rows $rows", rows.first >= 60 && rows.last <= 68)
         assertEquals(1, stroke.publications)
+    }
+
+    @Test fun sparseInputTapersLikeDenseInput() {
+        // Stroke-share tapers that meet mid-stroke, as on a liner: the taper is a curve with a
+        // corner where the two ends meet, and 70 px between reports must not cut across it.
+        val program = StrokeShapingProgram(taperMode = TaperLengthMode.FRACTION, taperStartLength = .69f,
+            taperEndLength = .37f, taperStartMinimum = .4f, taperEndMinimum = .4f)
+        fun stroke(step: Int): IntArray {
+            val surface = PixelTileSurface(WIDTH, HEIGHT, 64)
+            val op = StrokeShapingPaintOp(DryInkPaintOp(surface, DryInkDefinition(16f, INK, minimumPressureScale = 1f)), program)
+            return draw(surface, op, (0..280 / step).map { i -> sample(i, 20f + i * step, 64f) }).pixels
+        }
+        val dense = stroke(2)
+        val sparse = stroke(70)
+        fun width(pixels: IntArray, x: Int) = (0 until HEIGHT).sumOf { y -> pixels[y * WIDTH + x] ushr 24 } / 255f
+        val error = (40 until 280).maxOf { x -> kotlin.math.abs(width(dense, x) - width(sparse, x)) }
+        assertTrue("sparse and dense line widths differ by $error px", error <= .05f)
     }
 
     private class Drawn(val pixels: IntArray, val livePreview: IntArray, val publications: Int, val usedCheckpoints: Boolean)

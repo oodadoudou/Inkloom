@@ -3,6 +3,7 @@ package app.inkloom.engine.v5.stroke
 import app.inkloom.brushpresetv5.TaperLengthMode
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.hypot
 
 /**
@@ -20,37 +21,90 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private var previousX = 0f
     private var previousY = 0f
     private var previousTime = 0L
+    private var previousSample: StrokeSample? = null
     private var started = false
     private var speed = 0f
     private var speedKnown = false
     private var direction = 0f
     private var directionKnown = false
+    private var motionSize = 1f
+    private var motionOpacity = 1f
 
     private val startLength = taperLength(program.taperStartLength)
     private val endLength = taperLength(program.taperEndLength)
+    private val taperStep = listOf(startLength, endLength).filter { it > 0f }.minOrNull()
+        ?.let { (it / TAPER_STEPS_PER_LENGTH).coerceIn(MINIMUM_TAPER_STEP, MAXIMUM_TAPER_STEP) } ?: MAXIMUM_TAPER_STEP
 
     fun next(sample: StrokeSample): StrokeSample {
         advance(sample)
-        var size = 1f
-        var opacity = 1f
-        // A tap has no length to taper over; it stays a full dot.
-        if (program.hasTaper && !(totalLength < DOT_LENGTH)) {
-            val start = if (startLength > 0f) ease(distance / startLength) else 1f
-            val end = if (endLength > 0f && totalLength.isFinite()) ease((totalLength - distance) / endLength) else 1f
-            size = minOf(ramp(program.taperStartMinimum, start), ramp(program.taperEndMinimum, end))
-            opacity = 1f - program.taperOpacity * (1f - minOf(start, end))
-        }
-        if (speedKnown) {
-            val input = (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)
-            size *= program.speedSize.evaluate(input)
-            opacity *= program.speedOpacity.evaluate(input)
-        }
-        if (directionKnown) {
-            size *= program.directionSize.evaluate(direction)
-            opacity *= program.directionOpacity.evaluate(direction)
-        }
+        updateMotion()
+        val size = taperSize(distance) * motionSize
+        val opacity = taperOpacity(distance) * motionOpacity
         return if (size == sample.sizeScale && opacity == sample.opacityScale) sample
         else sample.copy(sizeScale = size, opacityScale = opacity)
+    }
+
+    /**
+     * [next] for [sample], led by in-between samples every few pixels wherever a taper changes
+     * along the segment from the previous sample. Paint ops interpolate size and opacity
+     * linearly between samples, so sparse input would otherwise cut across the taper's curve
+     * and the corner where the two tapers meet, and draw another line than dense input.
+     * Speed and direction still change only at input samples, as before.
+     */
+    fun nextSegment(sample: StrokeSample): List<StrokeSample> {
+        val from = previousSample
+        val fromDistance = distance
+        val fromMotionSize = motionSize
+        val fromMotionOpacity = motionOpacity
+        val shaped = next(sample)
+        val length = distance - fromDistance
+        if (from == null || !program.hasTaper || length <= taperStep || !taperChanges(fromDistance, distance)) return listOf(shaped)
+        val count = ceil(length / taperStep).toInt()
+        return List(count) { index ->
+            if (index == count - 1) shaped else {
+                val t = (index + 1f) / count
+                val at = fromDistance + length * t
+                between(from, sample, t).copy(
+                    sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t),
+                    opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t),
+                )
+            }
+        }
+    }
+
+    private fun taperChanges(from: Float, to: Float): Boolean =
+        taperSize(from) != 1f || taperSize(to) != 1f || taperOpacity(from) != 1f || taperOpacity(to) != 1f
+
+    private fun taperProgress(at: Float, length: Float, remaining: Boolean): Float = when {
+        length <= 0f -> 1f
+        !remaining -> ease(at / length)
+        totalLength.isFinite() -> ease((totalLength - at) / length)
+        else -> 1f
+    }
+
+    // A tap has no length to taper over; it stays a full dot.
+    private fun tapers(): Boolean = program.hasTaper && !(totalLength < DOT_LENGTH)
+
+    private fun taperSize(at: Float): Float = if (!tapers()) 1f else minOf(
+        ramp(program.taperStartMinimum, taperProgress(at, startLength, remaining = false)),
+        ramp(program.taperEndMinimum, taperProgress(at, endLength, remaining = true)),
+    )
+
+    private fun taperOpacity(at: Float): Float = if (!tapers()) 1f else 1f - program.taperOpacity * (1f - minOf(
+        taperProgress(at, startLength, remaining = false), taperProgress(at, endLength, remaining = true)))
+
+    private fun updateMotion() {
+        motionSize = 1f
+        motionOpacity = 1f
+        if (speedKnown) {
+            val input = (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)
+            motionSize *= program.speedSize.evaluate(input)
+            motionOpacity *= program.speedOpacity.evaluate(input)
+        }
+        if (directionKnown) {
+            motionSize *= program.directionSize.evaluate(direction)
+            motionOpacity *= program.directionOpacity.evaluate(direction)
+        }
     }
 
     private fun advance(sample: StrokeSample) {
@@ -79,6 +133,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         previousX = x
         previousY = y
         previousTime = sample.eventTimeNanos
+        previousSample = sample
     }
 
     private fun taperLength(length: Float): Float = when {
@@ -101,6 +156,22 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         const val DOT_LENGTH = 1f
         private const val SPEED_SMOOTHING = .35f
         private const val MINIMUM_DIRECTION_STEP = .5f
+        /** In-between samples inside a taper: at most this far apart, in document pixels. */
+        private const val MAXIMUM_TAPER_STEP = 2f
+        private const val MINIMUM_TAPER_STEP = .25f
+        private const val TAPER_STEPS_PER_LENGTH = 16f
+
+        private fun between(start: StrokeSample, end: StrokeSample, t: Float) = StrokeSample(
+            inputSequence = end.inputSequence,
+            point = app.inkloom.engine.v5.coordinates.DocumentPoint(
+                start.point.x + (end.point.x - start.point.x) * t,
+                start.point.y + (end.point.y - start.point.y) * t,
+            ),
+            eventTimeNanos = start.eventTimeNanos + ((end.eventTimeNanos - start.eventTimeNanos) * t).toLong(),
+            pressure = start.pressure + (end.pressure - start.pressure) * t,
+            tiltRadians = start.tiltRadians + (end.tiltRadians - start.tiltRadians) * t,
+            orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
+        )
 
         /** Arc length of [samples] in document pixels. */
         fun pathLength(samples: List<StrokeSample>): Float {

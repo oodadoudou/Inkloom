@@ -40,6 +40,7 @@ class StrokeShapingPaintOp(
         private val live = StrokeShaper(program)
         private val pending = ArrayList<StrokeSample>(BATCH_SAMPLES)
         private var innerOrdinal = 0L
+        private var innerSequence = 0L
         private var dirty: PixelRect? = null
         private var callDirty: PixelRect? = null
         private val tail = (paint as? CheckpointablePaintOpSession)?.takeIf { it.supportsCheckpoints && program.repaintsTail }
@@ -56,7 +57,7 @@ class StrokeShapingPaintOp(
             var changed = false
             for (sample in batch.samples) {
                 record(sample)
-                val shaped = live.next(sample)
+                val shaped = live.nextSegment(sample)
                 if (tail != null && samples.size > 1 && live.distance >= nextMarkDistance) {
                     changed = flush(terminal = false) || changed
                     marks.addLast(TailMark(samples.lastIndex, tail.checkpoint()))
@@ -83,7 +84,7 @@ class StrokeShapingPaintOp(
                     repaintFrom(mark.sampleIndex, samples, total)
                 }
                 else -> {
-                    batch.samples.forEach { pending += live.next(it) }
+                    batch.samples.forEach { pending += live.nextSegment(it) }
                     flush(terminal = true)
                 }
             }
@@ -116,10 +117,10 @@ class StrokeShapingPaintOp(
         private fun repaintFrom(firstIndex: Int, path: List<StrokeSample>, total: Float) {
             val shaper = StrokeShaper(program, total)
             path.forEachIndexed { index, sample ->
-                val shaped = shaper.next(sample)
+                val shaped = shaper.nextSegment(sample)
                 if (index >= firstIndex) {
                     pending += shaped
-                    if (pending.size == BATCH_SAMPLES) flush(terminal = false)
+                    if (pending.size >= BATCH_SAMPLES) flush(terminal = false)
                 }
             }
             flush(terminal = true)
@@ -144,7 +145,10 @@ class StrokeShapingPaintOp(
 
         private fun flush(terminal: Boolean): Boolean {
             if (pending.isEmpty() && !terminal) return false
-            val batch = PaintBatch(context.transactionId, innerOrdinal++, pending.toList(), null, terminal)
+            // In-between taper samples share their input report's sequence, so the inner paint
+            // op gets its own strictly increasing numbering.
+            val batch = PaintBatch(context.transactionId, innerOrdinal++,
+                pending.map { it.copy(inputSequence = innerSequence++) }, null, terminal)
             pending.clear()
             val result = if (terminal) paint.finish(batch) else paint.apply(batch)
             result.dirtyBounds?.let { bounds ->
