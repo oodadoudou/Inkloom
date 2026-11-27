@@ -80,6 +80,7 @@ class BrushImportRepository(
             app.inkloom.model.BrushFormat.INKLOOM -> listOf(inkloomPackage.read(target, hash, retained))
             else -> listOf(retained)
         }.map(BrushSemanticMapper::apply).map(BrushPresetV5Import::convertOrReject)
+            .map { if (it.format == app.inkloom.model.BrushFormat.SUT) sutParser.withReferenceSettings(it, target) else it }
             .let { brushes -> BrushImportBatch.classify(filesScanned = 1, brushes, renderProbe) }
     }
 
@@ -99,6 +100,7 @@ class BrushImportRepository(
             brush.format == app.inkloom.model.BrushFormat.INKLOOM && brush.parserVersion < InkloomBrushPackage.CURRENT_VERSION -> listOf(inkloomPackage.read(source, hash, brush))
             else -> listOf(brush)
         }.map(BrushSemanticMapper::apply).map(BrushPresetV5Import::convertOrReject)
+            .map { if (it.format == app.inkloom.model.BrushFormat.SUT) sutParser.withReferenceSettings(it, source) else it }
     }
 
     /** Refreshes each retained source container exactly once. A brushset with N brushes must not

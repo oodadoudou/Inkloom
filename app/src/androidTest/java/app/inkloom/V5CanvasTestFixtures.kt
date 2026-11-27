@@ -32,6 +32,8 @@ internal fun InkCanvasView.installV5TestInk(
     continuousPlot: Boolean = false,
     wetMix: WetMixSettings? = null,
     smoothing: Float = 0f,
+    erase: app.inkloom.brushpresetv5.EraseSettings? = null,
+    antiOverflow: app.inkloom.brushpresetv5.AntiOverflowSettings? = null,
 ): InkCanvasView = apply {
     val drawWithFinger = fingerDrawingEnabled
     val singleFingerUndo = singleFingerDoubleTapUndo
@@ -63,6 +65,8 @@ internal fun InkCanvasView.installV5TestInk(
             },
             wetMix = wetMix,
             stroke = StrokeSettings(smoothing = smoothing),
+            erase = erase,
+            antiOverflow = antiOverflow,
         ),
         AppSettings(),
         brushColor = color,

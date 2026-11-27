@@ -353,6 +353,33 @@ class SutBrushParser(private val assetDirectory: File) {
         }
     }.getOrElse { failure -> fallback.copy(report = fallback.report + "SUT parameter parsing failed: ${failure.message}") }
 
+    /**
+     * Adds CSP's Anti-overflow and Erase settings from [source] to the converted [brush]'s preset.
+     * They go straight into the preset, since the imported record has no room for more fields.
+     */
+    fun withReferenceSettings(brush: ImportedBrush, source: File): ImportedBrush = runCatching {
+        val preset = app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson) ?: return brush
+        val values = SQLiteDatabase.openDatabase(source.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            val columns = db.rawQuery("PRAGMA table_info(Variant)", null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) } }
+            val wanted = SutReferenceDecoder.COLUMNS.filter(columns::contains)
+            if (wanted.isEmpty()) return brush
+            db.rawQuery("SELECT ${wanted.joinToString { "v.$it" }} FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor ->
+                if (!cursor.moveToFirst()) return brush
+                wanted.associateWith { name -> cursor.number(name) }
+            }
+        }
+        val antiOverflow = SutReferenceDecoder.antiOverflow { name, default -> values.float(name, default) }
+        val erase = SutReferenceDecoder.erase { name, default -> values.float(name, default) }
+        if (antiOverflow == preset.antiOverflow && erase == preset.erase) return brush
+        brush.copy(
+            v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(preset.copy(antiOverflow = antiOverflow, erase = erase)),
+            report = (brush.report + listOfNotNull(
+                antiOverflow?.let { "CSP Anti-overflow mapped: reference lines ${if (it.enabled) "on" else "off"}, vector path ${if (it.vectorPath) "on" else "off"}, color margin ${(it.colorMargin * 100).toInt()}%${if (it.areaScaling) ", area scaling ${it.areaScalingPixels} px ${it.scalingMode.name.lowercase()}" else ""}" },
+                erase?.let { "CSP Erase mapped: all layers ${if (it.allLayers) "on" else "off"}${it.vector?.let { mode -> ", vector eraser ${mode.name.lowercase()}" }.orEmpty()}" },
+            )).distinct(),
+        )
+    }.getOrDefault(brush)
+
     private fun extractMaterialPreviews(database: SQLiteDatabase, referenceColumn: String, hash: String, suffix: String): List<File> {
         val tableExists = database.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='MaterialFile'", null).use(Cursor::moveToFirst)
         if (!tableExists) return emptyList()
