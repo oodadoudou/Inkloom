@@ -135,6 +135,8 @@ data class AppSettings(
     val autoBackup: Boolean = true,
     val autoBackupMinutes: Int = 10,
     val autoBackupKeep: Int = 3,
+    /** CSP's Preferences > Performance > Number of undo. */
+    val undoSteps: Int = app.inkloom.engine.v5.history.EngineTransactionJournal.DEFAULT_CAPACITY,
     val symmetryMode: SymmetryMode = SymmetryMode.NONE,
     val symmetryCenterX: Float = .5f,
     val symmetryCenterY: Float = .5f,
@@ -375,6 +377,7 @@ class AppSettingsStore(context: Context) {
             continuousPages = preferences.getBoolean("continuousPages", false),
             autoBackup = preferences.getBoolean("autoBackup", true),
             autoBackupMinutes = preferences.getInt("autoBackupMinutes", 10).takeIf { it in app.inkloom.document.AutoBackupService.INTERVALS } ?: 10,
+            undoSteps = preferences.getInt("undoSteps", app.inkloom.engine.v5.history.EngineTransactionJournal.DEFAULT_CAPACITY).coerceIn(app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY, app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY),
             autoBackupKeep = preferences.getInt("autoBackupKeep", 3).takeIf { it in app.inkloom.document.AutoBackupService.GENERATIONS } ?: 3,
             twoFingerRotation = if (migrateCanvasRotation) true else preferences.getBoolean("twoFingerRotation", true),
             symmetryMode = enumValue(preferences.getString("symmetryMode", null), SymmetryMode.NONE),
@@ -582,6 +585,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("autoBackup", persisted.autoBackup)
             .putInt("autoBackupMinutes", persisted.autoBackupMinutes)
             .putInt("autoBackupKeep", persisted.autoBackupKeep)
+            .putInt("undoSteps", persisted.undoSteps.coerceIn(app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY, app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY))
             .putBoolean("twoFingerRotation", persisted.twoFingerRotation)
             .putString("symmetryMode", persisted.symmetryMode.name)
             .putFloat("symmetryCenterX", persisted.symmetryCenterX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)

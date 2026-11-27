@@ -511,6 +511,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onLayerPickPreview = onLayerPickPreview
                 view.forceNavigation = forceNavigation
                 view.rotateNavigation = rotateNavigation
+                view.undoSteps = settings.undoSteps
                 view.externalViewportGestures = false
                 view.viewportScale = viewportState.scale
                 view.viewportPanX = viewportState.panX
@@ -598,6 +599,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onLayerPickPreview = onLayerPickPreview
                 view.forceNavigation = forceNavigation
                 view.rotateNavigation = rotateNavigation
+                view.undoSteps = settings.undoSteps
                 view.externalViewportGestures = false
                 view.viewportScale = viewportState.scale
                 view.viewportPanX = viewportState.panX

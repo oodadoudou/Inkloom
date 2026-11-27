@@ -199,6 +199,11 @@ internal fun SettingsDialog(
                 }
                 if (settingsTab == 5) aboutItems(settings.language)
                 if (settingsTab == 4) {
+                item {
+                    PropertyBar(tr("Undo steps", "撤销步数"), settings.undoSteps.toFloat(),
+                        app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY.toFloat()..app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY.toFloat(),
+                        onValue = { onChange(settings.copy(undoSteps = Math.round(it))) }, onFinished = {}, format = { Math.round(it).toString() }, step = 1f)
+                }
                 item { Text(tr("DATA & BACKUP", "数据与备份"), color = MutedInk, fontSize = 12.sp) }
                 item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Upload, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
                 item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.History, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }
