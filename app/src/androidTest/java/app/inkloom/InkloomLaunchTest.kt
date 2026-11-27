@@ -963,6 +963,7 @@ class InkloomLaunchTest {
         composeRule.onNodeWithContentDescription("Selection studio").assertIsDisplayed()
         composeRule.openToolPopup()
         listOf("Magic wand selection", "Lasso selection", "Rectangle selection", "Ellipse selection", "Selection pen", "Smart border selection").forEach {
+            composeRule.revealSubtool(it)
             composeRule.onNodeWithContentDescription(it).assertExists()
         }
         composeRule.closeToolPopup()

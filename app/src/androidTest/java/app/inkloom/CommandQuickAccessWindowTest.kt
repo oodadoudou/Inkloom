@@ -56,8 +56,9 @@ class CommandQuickAccessWindowTest {
         openNotebook()
         holdOnPage()
         compose.onNodeWithContentDescription("Close quick palette").assertExists()
-        // Palette slices carry a selected state; the top bar's Undo button does not.
+        // Palette slices carry a selected state; the top bar's Undo button does not, and the rail's tools are not slices.
         fun slices(name: String) = compose.onAllNodesWithContentDescription(name).filter(SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+            .filter(!androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tool-dock")))
         slices("Undo").assertCountEquals(1)
         slices("Clear layer").assertCountEquals(1)
         slices("Eraser").assertCountEquals(0)

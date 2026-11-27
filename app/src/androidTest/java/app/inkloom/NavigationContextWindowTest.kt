@@ -192,12 +192,12 @@ class NavigationContextWindowTest {
     @Test fun layerPanelRevealsActiveLayerInCollapsedFolderOnReopen() {
         openFixtureAtPage30()
         compose.onNodeWithContentDescription("Layers").performClick()
-        compose.onNodeWithContentDescription("Select layer Notes").assertIsSelected().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Select layer Layer 1").assertIsSelected().assertIsDisplayed()
         compose.onNodeWithContentDescription("Layer list").performScrollToIndex(0)
         compose.onNodeWithContentDescription("Select layer Extra layer 29").assertIsDisplayed()
         compose.onNodeWithContentDescription("Layers").performClick()
         compose.onNodeWithContentDescription("Layers").performClick()
-        compose.onNodeWithContentDescription("Select layer Notes").assertIsSelected().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Select layer Layer 1").assertIsSelected().assertIsDisplayed()
     }
 
     @Test fun linkTargetPickerReopensAtLastChosenPage() {

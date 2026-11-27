@@ -267,9 +267,13 @@ class BrushToolSettingsWindowTest {
         bounds("Stabilization")
         val gPen = requireNotNull(SystemBrushCatalog.byId("system-g-pen"))
         fun pinned() = PreferenceBrushPropertyPinStore.of(context).pinned(gPen, BrushPresetV5Import.requirePreset(gPen))
+        // Anti-aliasing sits above it now, so the settings may need a scroll to reach More.
+        compose.onNodeWithContentDescription("More brush settings").performScrollTo()
         tap("More brush settings")
+        compose.onNodeWithContentDescription("Hide Stabilization from tool settings").performScrollTo()
         tap("Hide Stabilization from tool settings")
         compose.waitUntil(5_000) { "smoothing" !in pinned() }
+        compose.onNodeWithContentDescription("Show Stabilization in tool settings").performScrollTo()
         tap("Show Stabilization in tool settings")
         compose.waitUntil(5_000) { "smoothing" in pinned() }
         assertTrue("Pinning never edits the brush", savedBrushes().isEmpty())

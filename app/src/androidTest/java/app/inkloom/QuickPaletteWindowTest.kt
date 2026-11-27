@@ -77,13 +77,15 @@ class QuickPaletteWindowTest {
         openNotebook()
         hold(pageCentre())
         compose.onNodeWithContentDescription("Close quick palette").assertExists()
-        compose.onNodeWithContentDescription("Eraser").performClick()
+        // The palette's Eraser slice; the rail has an Eraser button of its own.
+        val slice = androidx.compose.ui.test.hasContentDescription("Eraser") and !androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tool-dock"))
+        compose.onNode(slice).performClick()
         compose.onNodeWithContentDescription("Close quick palette").assertDoesNotExist()
         compose.waitForIdle()
         // The eraser is now the tool, so the palette offers the brush back in its place.
         hold(pageCentre())
         compose.onNodeWithContentDescription("Close quick palette").assertExists()
-        compose.onNodeWithContentDescription("Eraser").assertDoesNotExist()
+        compose.onNode(slice).assertDoesNotExist()
         compose.onNodeWithContentDescription("Close quick palette").performClick()
         compose.onNodeWithContentDescription("Close quick palette").assertDoesNotExist()
     }

@@ -74,7 +74,7 @@ class PixelModeWindowTest {
 
     @Test fun strokesOnAPixelFileAreWholeOpaquePixels() {
         compose.onNodeWithContentDescription("Notebook Sprite. Long press to move.").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("px", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        awaitEditor()
         SystemClock.sleep(600)
         val view = canvas()
         val location = IntArray(2)

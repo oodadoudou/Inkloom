@@ -56,6 +56,8 @@ class BrushMasterSettingsWindowTest {
             context.getSharedPreferences("inkloom_brushes", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("brush_preset_sizes", Context.MODE_PRIVATE).edit().clear().commit()
             context.getSharedPreferences("brush_slider_memories", Context.MODE_PRIVATE).edit().clear().commit()
+            // Settings another class pinned to Tool settings would otherwise show twice beside the Studio.
+            app.inkloom.settings.PreferenceBrushPropertyPinStore.of(context).clear()
             resetNotebookTestLibrary(context)
             try { base.evaluate() }
             finally {
@@ -416,7 +418,7 @@ class BrushMasterSettingsWindowTest {
             app.inkloom.brushpresetv5.BrushPresetV5Import.createUserRecord(app.inkloom.model.ImportedBrush(
                 id = "external-$i", name = "External $i", format = app.inkloom.model.BrushFormat.INKLOOM,
                 compatibility = app.inkloom.model.Compatibility.COMPLETE, sizeBytes = 0,
-                report = emptyList(), groupName = "External group"))
+                report = emptyList(), groupName = "External pencils"))
         }
         BrushMetadataStore(context).save(records)
         compose.activityRule.scenario.recreate(); compose.waitForIdle()
@@ -434,7 +436,7 @@ class BrushMasterSettingsWindowTest {
         tap("Brushes")
         compose.onNodeWithContentDescription("Brush preset External 38").assertIsDisplayed()
         tap("Close brushes panel")
-        assertEquals("External group", app.inkloom.settings.BrushUsageStore(context).load().category)
+        assertEquals("External pencils", app.inkloom.settings.BrushUsageStore(context).load().category)
     }
 
     @Test fun reopeningBrushesRestoresBrowsedCategoryAndScrollInsteadOfSelectedBrush() {
@@ -509,9 +511,10 @@ class BrushMasterSettingsWindowTest {
 
     /** A category of the Studio palette, from its list or, in a narrow palette, its menu. */
     private fun studioCategory(name: String) {
-        // The library's group list has the same description; the Studio's starts with Properties.
+        // The library's group list has the same description; the Studio's sits beside its parameters.
+        // (Not "starts with Properties": a lazy list drops Properties once it scrolls toward the category.)
         val studio = androidx.compose.ui.test.hasContentDescription("Brush categories") and
-            androidx.compose.ui.test.hasAnyDescendant(hasText("Properties"))
+            androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("Brush parameters"))
         val lists = compose.onAllNodes(studio)
         if (lists.fetchSemanticsNodes().isEmpty()) {
             compose.onNodeWithContentDescription("Category").performClick(); compose.waitForIdle()

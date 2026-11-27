@@ -366,8 +366,15 @@ class DialogLayoutAuditTest {
         check("新建", "创建", "取消", focus = "标题")
         open("创建")
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("选择"))[0].performClick()
-        fun selectionMenu() = compose.onNode(androidx.compose.ui.test.hasContentDescription("选区操作")).performClick()
-        selectionMenu(); open("选区设置"); check("选区设置", "完成", "完成"); open("完成")
+        // The selection settings dialog became the tool pop-up's More (8208fb0d): it must stay reachable here too.
+        val railSelect = androidx.compose.ui.test.hasContentDescription("选择") and androidx.compose.ui.test.hasClickAction() and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("tool-dock"))
+        compose.onNode(railSelect).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag(app.inkloom.ui.ToolPopupTag)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("更多工具设置")).performScrollTo().assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNode(railSelect).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag(app.inkloom.ui.ToolPopupTag)).fetchSemanticsNodes().isEmpty() }
         compose.onNode(androidx.compose.ui.test.hasContentDescription("退出选区工具")).performClick()
         compose.onNode(androidx.compose.ui.test.hasContentDescription("图库")).performClick(); compose.waitForIdle()
         fun noteMenu() = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("笔记操作"))[0].performClick()
