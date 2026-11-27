@@ -181,7 +181,11 @@ class SelectionWindowRegressionTest {
         }
         tapAt(pagePoint(view, .35f, .32f)); compose.waitForIdle()
         assertTrue("without Close gap the fill leaks out", alphaAt(.35f, .32f) > 0 && alphaAt(.7f, .7f) > 0)
-        repeat(3) { compose.onNode(androidx.compose.ui.test.hasContentDescription("Gap", substring = true)).performClick(); compose.waitForIdle() }
+        // Close gap is a choice in the tool pop-up now, no longer a toggle cycled in the selection bar.
+        openMoreSelectionSettings()
+        compose.onNodeWithContentDescription("Close gap").performScrollTo().performClick()
+        compose.onNodeWithText("Large").performClick()
+        compose.closeToolPopup()
         compose.waitUntil(5_000) { app.inkloom.settings.AppSettingsStore(compose.activity).load().selectionCloseGapLevel == 3 }
         tapAt(pagePoint(view, .35f, .32f)); compose.waitForIdle()
         assertTrue("with Close gap only the inside", alphaAt(.35f, .32f) > 0 && alphaAt(.7f, .7f) == 0)
@@ -355,10 +359,7 @@ class SelectionWindowRegressionTest {
         val view = canvas()
         stroke(pagePoint(view, .2f, .3f), pagePoint(view, .6f, .6f))
         tap("Lasso selection")
-        openMoreSelectionSettings()
-        compose.onNodeWithContentDescription("Lasso").performScrollTo().performClick()
-        compose.onNodeWithText("Multiple input").performClick()
-        compose.closeToolPopup()
+        useMultipleInputLasso()
         tap("Subtract from selection")
         listOf(.3f to .35f, .5f to .35f, .4f to .5f).forEach { (x, y) ->
             tapAt(pagePoint(view, x, y)); SystemClock.sleep(120)
@@ -450,8 +451,9 @@ class SelectionWindowRegressionTest {
         val original = alpha()
         fun preview() {
             tap("Feather")
+            // The feather bar is a CSP value bar: a drag changes it, a tap types a value.
             val slider = center("Selection feather radius")
-            tapAt(slider + Offset(40f, 0f)); compose.waitForIdle()
+            fingerDrag(slider, slider + Offset(160f, 0f)); compose.waitForIdle()
             assertTrue(view.selectionFeatherPixels > 0f)
             assertTrue(!original.contentEquals(alpha()))
         }
@@ -748,6 +750,8 @@ class SelectionWindowRegressionTest {
         tap("New Note"); tap("Create")
         val view = canvas()
         tap("Selection"); tap("Lasso selection")
+        // One pen-up closes a single-stroke lasso; segments that wait for the origin are Multiple input.
+        useMultipleInputLasso()
         tapAt(pagePoint(view, .2f, .3f)); tapAt(pagePoint(view, .6f, .3f))
         stroke(pagePoint(view, .6f, .3f), pagePoint(view, .6f, .6f))
         compose.waitForIdle()
@@ -1014,6 +1018,24 @@ class SelectionWindowRegressionTest {
         compose.openToolPopup()
         compose.onNodeWithTag(app.inkloom.ui.ToolSettingsMoreTag).performScrollTo().performClick()
         compose.waitForIdle()
+    }
+
+    private fun useMultipleInputLasso() {
+        openMoreSelectionSettings()
+        compose.onNodeWithContentDescription("Lasso").performScrollTo().performClick()
+        compose.onNodeWithText("Multiple input").performClick()
+        compose.closeToolPopup()
+        compose.waitUntil(5_000) { app.inkloom.settings.AppSettingsStore(compose.activity).load().lassoMultipleInput }
+    }
+
+    private fun fingerDrag(start: Offset, end: Offset) {
+        val time = SystemClock.uptimeMillis()
+        event(MotionEvent.ACTION_DOWN, start, time, MotionEvent.TOOL_TYPE_FINGER)
+        repeat(16) { index ->
+            SystemClock.sleep(8)
+            event(MotionEvent.ACTION_MOVE, start + (end - start) * ((index + 1) / 16f), time, MotionEvent.TOOL_TYPE_FINGER)
+        }
+        event(MotionEvent.ACTION_UP, end, time, MotionEvent.TOOL_TYPE_FINGER)
     }
 
     private fun tap(node: String) {
