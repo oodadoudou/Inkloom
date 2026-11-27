@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.content.Context
 import android.widget.Toast
 import app.inkloom.document.*
@@ -92,7 +93,7 @@ internal class LayerTreeController(
                         view.recordExternalEdit(undo = { restore(true) }, redo = { restore(false) }, dispose = {
                             releaseAssets()
                             (transaction.removedLayers + transaction.insertedLayers).forEach { runtime.releaseHistoryLayer(it.id) }
-                        })
+                        }, step = HistoryStep.LAYER)
                     }
                 }
             } catch (error: LayerTreeRejected) {

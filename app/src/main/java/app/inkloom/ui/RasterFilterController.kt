@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.content.Context
 import android.widget.Toast
 import app.inkloom.document.*
@@ -178,7 +179,7 @@ internal class RasterFilterController(
                                     assets.releaseRasterTileReservation(item.beforeReservation)
                                     runtime.releaseHistoryLayer(item.target.layerId)
                                 }
-                            })
+                            }, step = HistoryStep.FILTER)
                     }
                 }
             } catch (error: Exception) {

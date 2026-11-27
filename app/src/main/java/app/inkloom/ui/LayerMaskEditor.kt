@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import app.inkloom.document.*
 import kotlinx.coroutines.*
 
@@ -96,7 +97,7 @@ internal class LayerMaskEditor(
                         view.recordExternalEdit(
                             undo = { if (apply(edit, true)) view.installLayerMaskAttachment(layerId, edit.before, assets) else rejected("STALE_HISTORY") },
                             redo = { if (apply(edit, false)) view.installLayerMaskAttachment(layerId, edit.after, assets) else rejected("STALE_HISTORY") },
-                            dispose = transaction::close,
+                            dispose = transaction::close, step = HistoryStep.MASK,
                         )
                         recorded = true
                         if (edit.before == null && edit.after != null) {
@@ -139,7 +140,7 @@ internal class LayerMaskEditor(
             view.recordExternalEdit(
                 undo = { if (apply(edit, true)) view.layerMasks = view.layerMasks + (layerId to before) else rejected("STALE_HISTORY") },
                 redo = { if (apply(edit, false)) view.layerMasks = view.layerMasks + (layerId to after) else rejected("STALE_HISTORY") },
-                dispose = release,
+                dispose = release, step = HistoryStep.MASK,
             )
         } catch (_: Exception) { release(); rejected("MASK_ASSET_OR_HISTORY_UNAVAILABLE") }
     }
@@ -178,7 +179,7 @@ internal class LayerMaskEditor(
                         view.installLayerMaskAttachment(targetLayerId, edit.targetAfter, assets)
                     } else rejected("STALE_HISTORY")
                 },
-                dispose = release,
+                dispose = release, step = HistoryStep.MASK,
             )
             selected(targetLayerId)
         } catch (_: Exception) { release(); rejected("MASK_ASSET_OR_HISTORY_UNAVAILABLE") }

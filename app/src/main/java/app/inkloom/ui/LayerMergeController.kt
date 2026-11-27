@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.content.Context
 import android.widget.Toast
 import app.inkloom.document.*
@@ -163,7 +164,7 @@ internal class LayerMergeController(
                             reserved.forEach(assets::releaseRasterTileReservation)
                             releaseAssets()
                             (removedPaintLayers.map(InkLayer::id) + edit.merged.id).distinct().forEach(runtime::releaseHistoryLayer)
-                        })
+                        }, step = HistoryStep.LAYER)
                     }
                 }
             } catch (error: Exception) {

@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
@@ -267,7 +268,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                         view.recordExternalEdit(
                             undo = { if (cut) edit.undoSource(); apply(previous.first, null) },
                             redo = { if (cut) edit.redoSource(); apply(sourceRef, target) },
-                            dispose = { edit.close(); reserved.forEach(assets::releaseRasterTileReservation); rasterSurfaceRuntime.releaseHistoryLayer(target.id) },
+                            dispose = { edit.close(); reserved.forEach(assets::releaseRasterTileReservation); rasterSurfaceRuntime.releaseHistoryLayer(target.id) }, step = HistoryStep.PAPER,
                         )
                         }
                     }

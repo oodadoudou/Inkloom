@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.widget.Toast
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +43,7 @@ internal fun applyPreparedPageEdit(scope: CoroutineScope, view: InkCanvasView, p
             prepared = withContext(Dispatchers.IO) { prepare(before) }
             val transaction = requireNotNull(prepared)
             check(apply(transaction.edit, false)) { "The page changed before the edit could be applied" }
-            view.recordExternalEdit(undo = { apply(transaction.edit, true) }, redo = { apply(transaction.edit, false) }, dispose = transaction::close)
+            view.recordExternalEdit(undo = { apply(transaction.edit, true) }, redo = { apply(transaction.edit, false) }, dispose = transaction::close, step = HistoryStep.PAGE)
             published = true
             onApplied()
         } catch (failure: Throwable) {

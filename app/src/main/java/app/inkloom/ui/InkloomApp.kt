@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color as AndroidColor
@@ -1301,6 +1302,7 @@ private fun EditorScreen(
     }
     val storedPage = document.pages.firstOrNull { it.id == selectedPageId } ?: document.pages.first()
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
+    var historyList by remember { mutableStateOf(app.inkloom.engine.v5.history.HistoryList.EMPTY) }
     // The quick palette: its centre in window px while open, and the slice under the held finger.
     var quickPaletteCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     var quickPaletteSlice by remember { mutableStateOf<Int?>(null) }
@@ -1516,7 +1518,7 @@ private fun EditorScreen(
         val after = change(before)?.takeIf { it != before } ?: return false
         val edit = app.inkloom.document.PageGeometryEdit(before, after)
         if (!onApplyPageGeometry(document.id, before.id, edit, false)) return false
-        view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, before.id, edit, true) }, redo = { onApplyPageGeometry(document.id, before.id, edit, false) })
+        view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, before.id, edit, true) }, redo = { onApplyPageGeometry(document.id, before.id, edit, false) }, step = HistoryStep.PAGE)
         return true
     }
     fun createGeneratedLayer(kind: GeneratedLayerKind) { generatedLayerEditor = defaultGenerator(kind, brushColor, backgroundColor) to null }
@@ -2341,6 +2343,8 @@ private fun EditorScreen(
                             else applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { prepareFitCanvasToSelection(maskAssets, it, bounds) },
                                 { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) { view.clearSelection(); fitPage() }
                         })
+                        StudioMenuItem(text = { Text(tr("History", "历史记录")) }, leadingIcon = { Icon(InkloomIcons.History, null) },
+                            onClick = { overlays.workspaceMenu = false; setManagedPanelVisible(EditorPanel.HISTORY, true) })
                         StudioMenuItem(text = { Text(tr("Clear undo history…", "清除历史记录…")) }, onClick = { overlays.workspaceMenu = false; overlays.clearHistoryOpen = true })
 
                     }
@@ -2636,7 +2640,7 @@ private fun EditorScreen(
                                 val transaction=requireNotNull(prepared)
                                 check(onApplyPageGeometry(document.id,before.id,transaction.edit,false)) { "Page changed during color setup" }
                                 view.recordExternalEdit(undo={onApplyPageGeometry(document.id,before.id,transaction.edit,true)},
-                                    redo={onApplyPageGeometry(document.id,before.id,transaction.edit,false)},dispose=transaction::close)
+                                    redo={onApplyPageGeometry(document.id,before.id,transaction.edit,false)},dispose=transaction::close, step = HistoryStep.PAGE)
                                 published=true;overlays.colorManagementOpen=false
                             } catch(failure:Throwable) { Toast.makeText(context,failure.message?:"Color management failed",Toast.LENGTH_LONG).show() }
                             finally { if(!published)prepared?.close();view.selectionLayerTransferPending=false;modes.canvasSizeBusy=false }
@@ -2809,7 +2813,7 @@ private fun EditorScreen(
                                 check(onApplyPageGeometry(document.id, before.id, transaction.edit, false)) { "Page changed during resize" }
                                 view.recordExternalEdit(
                                     undo = { onApplyPageGeometry(document.id, before.id, transaction.edit, true) },
-                                    redo = { onApplyPageGeometry(document.id, before.id, transaction.edit, false) }, dispose = transaction::close)
+                                    redo = { onApplyPageGeometry(document.id, before.id, transaction.edit, false) }, dispose = transaction::close, step = HistoryStep.PAGE)
                                 published = true; overlays.canvasSizeOpen = false; fitPage()
                             } catch (failure: Throwable) {
                                 android.util.Log.e("InkloomCanvas", "Canvas resize failed", failure)
@@ -2900,7 +2904,7 @@ private fun EditorScreen(
                 EditorPanel.PAGES -> panelState.show(EditorPanel.PAGES, false)
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
-                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL -> Unit
+                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -3128,6 +3132,8 @@ private fun EditorScreen(
                     onLayerPickPreview = { layerPickPreviewId = it },
                     onView = { view ->
                         canvasView = view
+                        view.onHistoryChanged = { historyList = it }
+                        historyList = view.historyList
                         view.onSelectionTransformChanged = { selectionTransformState = it }
                         view.onLayerMaskEditingChanged = { editingMaskId = it }
                         maskEditor.attach(view)
@@ -3948,7 +3954,7 @@ private fun EditorScreen(
                                         view.recordExternalEdit(
                                             undo = { onSetSavedSelections(document.id, selectedPage.id, before) },
                                             redo = { onSetSavedSelections(document.id, selectedPage.id, after) },
-                                            dispose = releaseHistoryAsset,
+                                            dispose = releaseHistoryAsset, step = HistoryStep.SELECTION,
                                         )
                                     }
                                 } finally { assets.releaseAssetReservation(reference.assetPath) }
@@ -3970,7 +3976,7 @@ private fun EditorScreen(
                             onSetSavedSelections(document.id, selectedPage.id, after)
                             canvasView?.recordExternalEdit(
                                 undo = { onSetSavedSelections(document.id, selectedPage.id, before) },
-                                redo = { onSetSavedSelections(document.id, selectedPage.id, after) },
+                                redo = { onSetSavedSelections(document.id, selectedPage.id, after) }, step = HistoryStep.SELECTION,
                             )
                         }
                     },
@@ -3984,7 +3990,7 @@ private fun EditorScreen(
                                 view.recordExternalEdit(
                                     undo = { onSetSavedSelections(document.id, selectedPage.id, before) },
                                     redo = { onSetSavedSelections(document.id, selectedPage.id, after) },
-                                    dispose = releaseHistoryAsset,
+                                    dispose = releaseHistoryAsset, step = HistoryStep.SELECTION,
                                 )
                             }
                         }
@@ -4331,7 +4337,7 @@ private fun EditorScreen(
                     val page = currentAppearancePage
                     if (view != null) runCatching { app.inkloom.document.GeneratedLayerEdits.rasterize(page, layerId) }.onSuccess { edit ->
                         if (onApplyPageGeometry(document.id, page.id, edit, false))
-                            view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, page.id, edit, true) }, redo = { onApplyPageGeometry(document.id, page.id, edit, false) })
+                            view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, page.id, edit, true) }, redo = { onApplyPageGeometry(document.id, page.id, edit, false) }, step = HistoryStep.LAYER)
                     }
                 },
                 onRename = { layerId, name -> onRenameLayer(document.id, selectedPage.id, layerId, name) },
@@ -4379,6 +4385,7 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
+                    EditorPanel.HISTORY -> HistoryPanel(historyList, settings.language, onJump = { canvasView?.jumpToHistory(it) })
                     EditorPanel.MATERIALS -> materialsPanel()
                     EditorPanel.BRUSH_DETAIL -> BrushStudioHost(activeBrush, brushes, brushInPlaceEditor, settings,
                         canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),
@@ -4613,7 +4620,7 @@ private fun EditorScreen(
                             val transaction=requireNotNull(prepared)
                             check(onApplyPageGeometry(document.id,before.id,transaction.edit,false)){"Page changed during filter"}
                             view.recordExternalEdit(undo={onApplyPageGeometry(document.id,before.id,transaction.edit,true)},
-                                redo={onApplyPageGeometry(document.id,before.id,transaction.edit,false)},dispose=transaction::close)
+                                redo={onApplyPageGeometry(document.id,before.id,transaction.edit,false)},dispose=transaction::close, step = HistoryStep.FILTER)
                             activeLayerId=transaction.edit.after.layers.last().id
                             published=true;rasterFilterDialogOpen=false;compositeFilterPreview=null
                         } catch(failure:Throwable){Toast.makeText(context,failure.message?:"Filter failed",Toast.LENGTH_LONG).show()}

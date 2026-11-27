@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -212,7 +213,7 @@ internal class LayerAppearanceEditor(
                 check(apply(edit, false))
                 view.recordExternalEdit(
                     undo = { if (!apply(edit, true)) rejected() },
-                    redo = { if (!apply(edit, false)) rejected() },
+                    redo = { if (!apply(edit, false)) rejected() }, step = HistoryStep.LAYER,
                 )
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 if (!closed) rejected()

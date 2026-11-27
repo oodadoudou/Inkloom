@@ -43,6 +43,8 @@ import app.inkloom.engine.v5.diagnostics.BrushExecutionFingerprints
 import app.inkloom.engine.v5.diagnostics.BrushExecutionIdentity
 import app.inkloom.engine.v5.history.EngineTransaction
 import app.inkloom.engine.v5.history.EngineTransactionJournal
+import app.inkloom.engine.v5.history.HistoryList
+import app.inkloom.engine.v5.history.HistoryStep
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.android.PixelTileCanvasRenderer
 import app.inkloom.engine.v5.android.MaskTileCanvasRenderer
@@ -325,7 +327,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (!apply) { restore(draft.alpha, draft.radius, draft.base); updateSelectionColorFill() }
         else if (afterRadius != draft.radius) recordExternalEdit(
             undo = { restore(draft.alpha, draft.radius, draft.base) },
-            redo = { restore(after, afterRadius, afterBase) },
+            redo = { restore(after, afterRadius, afterBase) }, step = HistoryStep.SELECTION,
         )
         return true
     }
@@ -1882,7 +1884,7 @@ class InkCanvasView(context: Context) : View(context) {
         recordExternalEdit(
             undo = { surface.apply(record, MaskTileSurface.HistoryDirection.UNDO); persistent?.undo?.invoke(); publishPreview() },
             redo = { surface.apply(record, MaskTileSurface.HistoryDirection.REDO); persistent?.redo?.invoke(); publishPreview() },
-            dispose = { record.close(); persistent?.dispose?.invoke() },
+            dispose = { record.close(); persistent?.dispose?.invoke() }, step = HistoryStep.MASK,
         )
         return true
     }
@@ -2268,6 +2270,7 @@ class InkCanvasView(context: Context) : View(context) {
         releaseActiveStrokePreview()
         resetSelectionViewBinding(clearReselect = true, unbindDocument = true)
         editHistory.clear()
+        notifyHistory()
         v5BrushTipMasks.clear()
         releaseRasterLayerProjection()
         retainedContentProjectionCache = null
@@ -5090,7 +5093,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         recordExternalEdit(
             undo = { restore(beforeAlpha, beforeRadius, beforeBase) },
-            redo = { restore(afterAlpha, afterRadius, afterBase) },
+            redo = { restore(afterAlpha, afterRadius, afterBase) }, step = HistoryStep.SELECTION,
         )
         updateSelectionColorFill()
     }
@@ -5552,7 +5555,7 @@ class InkCanvasView(context: Context) : View(context) {
         recordExternalEdit(
             undo = { edits.asReversed().forEach { surface.apply(it.record, PixelTileSurface.HistoryDirection.UNDO) }; publish() },
             redo = { edits.forEach { surface.apply(it.record, PixelTileSurface.HistoryDirection.REDO) }; publish() },
-            dispose = { edits.forEach { it.record.close() } },
+            dispose = { edits.forEach { it.record.close() } }, step = HistoryStep.FILL,
         )
         return true
     }
@@ -5774,7 +5777,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (cloneStamp.enabled) {
             val surface = rasterTileSurfaceFor(activeLayerId)
             cloneStamp.finish()?.let { (record, bounds) ->
-                if (surface != null && record.changedTileCount > 0) recordRasterToolTransaction(activeLayerId, surface, record, android.graphics.Rect(bounds.left, bounds.top, bounds.right, bounds.bottom)) else record.close()
+                if (surface != null && record.changedTileCount > 0) recordRasterToolTransaction(activeLayerId, surface, record, android.graphics.Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.BLEND) else record.close()
             }
             invalidate()
             return
@@ -5787,7 +5790,7 @@ class InkCanvasView(context: Context) : View(context) {
                 val surface = rasterTileSurfaceFor(activeLayerId)
                 val bounds = smudgeDirtyBounds
                 if (record.changedTileCount > 0 && surface != null && bounds != null) {
-                    recordRasterToolTransaction(activeLayerId, surface, record, bounds)
+                    recordRasterToolTransaction(activeLayerId, surface, record, bounds, step = HistoryStep.BLEND)
                     committed = true
                 } else record.close()
             } else tileSession.restoreOriginal()
@@ -5970,7 +5973,7 @@ class InkCanvasView(context: Context) : View(context) {
                 val surface = rasterTileSurfaceFor(activeLayerId)
                 val bounds = liquifyDirtyBounds
                 if (record.changedTileCount > 0 && surface != null && bounds != null) {
-                    recordRasterToolTransaction(activeLayerId, surface, record, bounds)
+                    recordRasterToolTransaction(activeLayerId, surface, record, bounds, step = HistoryStep.LIQUIFY)
                     committed = true
                 } else record.close()
             } else tileSession.restoreOriginal()
@@ -6016,6 +6019,7 @@ class InkCanvasView(context: Context) : View(context) {
         record: app.inkloom.engine.v5.surface.PixelTileTransactionRecord,
         dirtyBounds: Rect,
         publishedSnapshot: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot = surface.snapshot(),
+        step: HistoryStep = HistoryStep.EDIT,
     ) {
         fun publish(snapshot: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot) {
             commitRasterLayerPatch(snapshot, dirtyBounds, layerId)
@@ -6035,6 +6039,7 @@ class InkCanvasView(context: Context) : View(context) {
                 publish(surface.snapshot())
             },
             dispose = record::close,
+            step = step,
         )
     }
 
@@ -6296,7 +6301,7 @@ class InkCanvasView(context: Context) : View(context) {
                 vectorEdits.values.forEach { it.fixup?.close() }
                 mixed.values.forEach(MixedSelectionDraft::close)
                 maskHistories.forEach { it.dispose() }
-            },
+            }, step = HistoryStep.TRANSFORM,
         )
         return true
     }
@@ -6540,7 +6545,7 @@ class InkCanvasView(context: Context) : View(context) {
                 recordExternalEdit(
                     undo = { edit.paint?.let { surface.apply(it, PixelTileSurface.HistoryDirection.UNDO) }; surface.apply(edit.restore, PixelTileSurface.HistoryDirection.UNDO); publish() },
                     redo = { surface.apply(edit.restore, PixelTileSurface.HistoryDirection.REDO); edit.paint?.let { surface.apply(it, PixelTileSurface.HistoryDirection.REDO) }; publish() },
-                    dispose = { edit.restore.close(); edit.paint?.close() },
+                    dispose = { edit.restore.close(); edit.paint?.close() }, step = HistoryStep.STROKE,
                 )
                 invalidate()
                 return true
@@ -6623,7 +6628,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** Changes a layer's rulers (whole-page fractions) as one undoable step. */
     internal fun editLayerRulers(layerId: String, change: (app.inkloom.document.LayerRulers?) -> app.inkloom.document.LayerRulers?): Boolean {
         val (before, after) = changeLayerRulers(layerId, change) ?: return false
-        recordExternalEdit(undo = { changeLayerRulers(layerId) { before } }, redo = { changeLayerRulers(layerId) { after } })
+        recordExternalEdit(undo = { changeLayerRulers(layerId) { before } }, redo = { changeLayerRulers(layerId) { after } }, step = HistoryStep.RULER)
         return true
     }
 
@@ -6682,7 +6687,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         if (vector) return editVectorLayer { content, _ -> content.copy(strokes = content.strokes + strokes) }
         val (record, bounds) = app.inkloom.engine.v5.tools.VectorLayerRenderer.drawOnto(surface, strokes, frame, antiAlias) ?: return false
-        recordRasterToolTransaction(activeLayerId, surface, record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+        recordRasterToolTransaction(activeLayerId, surface, record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.STROKE)
         return true
     }
 
@@ -6892,7 +6897,7 @@ class InkCanvasView(context: Context) : View(context) {
                 fixup?.let { surface.apply(it, PixelTileSurface.HistoryDirection.REDO) }
                 publish(after)
             },
-            dispose = { record.close(); fixup?.close() },
+            dispose = { record.close(); fixup?.close() }, step = HistoryStep.STROKE,
         )
     }
 
@@ -6957,7 +6962,7 @@ class InkCanvasView(context: Context) : View(context) {
         recordExternalEdit(
             undo = { record?.let { surface.apply(it, PixelTileSurface.HistoryDirection.UNDO) }; publish(before) },
             redo = { record?.let { surface.apply(it, PixelTileSurface.HistoryDirection.REDO) }; publish(after) },
-            dispose = { record?.close() },
+            dispose = { record?.close() }, step = HistoryStep.VECTOR,
         )
         return true
     }
@@ -7493,6 +7498,7 @@ class InkCanvasView(context: Context) : View(context) {
                         published.record,
                         Rect(bounds.left, bounds.top, bounds.right, bounds.bottom),
                         published.snapshot,
+                        step = if (wasEraser) HistoryStep.ERASE else HistoryStep.STROKE,
                     )
                     if (shapeSeed != null) {
                         shapeEditor = HeldShapeEditor(layerId, surface, shapeSeed.backdrop, shapeSeed.configuration.paintOp, shapeSeed.configuration.runtimeId,
@@ -7655,6 +7661,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val edit = editHistory.takeUndo() ?: return
         edit.undo()
+        notifyHistory()
     }
 
     fun redo() {
@@ -7667,6 +7674,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val edit = editHistory.takeRedo() ?: return
         edit.redo()
+        notifyHistory()
     }
 
     /**
@@ -7678,17 +7686,50 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val count = editHistory.size
         editHistory.clear()
+        notifyHistory()
         return count
     }
 
     internal val historySize: Int get() = editHistory.size
 
+    /** Every held undo step and how many are applied, as Window > History lists them. */
+    internal val historyList: HistoryList get() = editHistory.list()
+
+    /** Called on the main thread whenever a step is recorded, undone, redone or cleared. */
+    var onHistoryChanged: ((HistoryList) -> Unit)? = null
+
+    /** Preferences > Performance > Number of undo. */
+    var undoSteps: Int
+        get() = editHistory.capacity
+        set(value) { if (value != editHistory.capacity) { editHistory.capacity = value; notifyHistory() } }
+
+    /** Undoes or redoes until [position] steps are applied; stops early if a step cannot move. */
+    fun jumpToHistory(position: Int) {
+        var guard = editHistory.size + 1
+        while (guard-- > 0) {
+            val current = editHistory.list().position
+            when {
+                position < current -> undo()
+                position > current -> redo()
+                else -> return
+            }
+            if (editHistory.list().position == current) return
+        }
+    }
+
+    private fun notifyHistory() {
+        val listener = onHistoryChanged ?: return
+        val list = editHistory.list()
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) listener(list) else post { listener(list) }
+    }
+
     /** Selection bounds as fractions of the visible page, or null without a selection. */
     internal fun selectionPageBounds(): android.graphics.RectF? = selectionBounds()
 
     /** Adds a host-owned page mutation to the same chronological stream as ink edits. */
-    fun recordExternalEdit(undo: () -> Unit, redo: () -> Unit, dispose: () -> Unit = {}) {
-        editHistory.record(EngineTransaction(undo, redo, dispose))
+    fun recordExternalEdit(undo: () -> Unit, redo: () -> Unit, dispose: () -> Unit = {}, step: HistoryStep = HistoryStep.EDIT) {
+        editHistory.record(EngineTransaction(undo, redo, dispose, step))
+        notifyHistory()
     }
 
     fun scaleSelection(factor: Float) = transformSelection(factor, 0f)
@@ -7894,7 +7935,7 @@ class InkCanvasView(context: Context) : View(context) {
                     rasterSurface.apply(edit.record, PixelTileSurface.HistoryDirection.REDO)
                     publishRasterSelectionEdit(layerId, rasterSurface, edit.dirtyBounds)
                     restoreMask(afterMask, 0f, null)
-                }, dispose = edit.record::close,
+                }, dispose = edit.record::close, step = HistoryStep.PASTE,
             )
             return true
         }
@@ -8081,7 +8122,7 @@ class InkCanvasView(context: Context) : View(context) {
             return false
         }
         val bounds = edit.dirtyBounds
-        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.ERASE)
         return true
     }
 
@@ -8231,7 +8272,7 @@ class InkCanvasView(context: Context) : View(context) {
             commit()
         }
         if (right <= left) { record.close(); return false }
-        recordRasterToolTransaction(layerId, surface, record, Rect(left, top, right, bottom))
+        recordRasterToolTransaction(layerId, surface, record, Rect(left, top, right, bottom), step = HistoryStep.STROKE)
         invalidate()
         return true
     }
@@ -8262,7 +8303,7 @@ class InkCanvasView(context: Context) : View(context) {
             return true
         }
         val bounds = edit.dirtyBounds
-        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.GRADIENT)
         return true
     }
 
@@ -8287,7 +8328,7 @@ class InkCanvasView(context: Context) : View(context) {
             return false
         }
         val bounds = edit.dirtyBounds
-        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom))
+        recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.FILL)
         return true
     }
 
@@ -8340,7 +8381,7 @@ class InkCanvasView(context: Context) : View(context) {
         draft.edit?.let { edit ->
             if (apply && edit.record.changedTileCount > 0) {
                 recordRasterToolTransaction(draft.layerId, draft.surface, edit.record,
-                    Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom))
+                    Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom), step = HistoryStep.FILL)
             } else {
                 draft.surface.apply(edit.record, PixelTileSurface.HistoryDirection.UNDO)
                 edit.record.close()
@@ -8829,7 +8870,7 @@ class InkCanvasView(context: Context) : View(context) {
                 recordExternalEdit(
                     undo = { rasterSurface.apply(edit.record, app.inkloom.engine.v5.surface.PixelTileSurface.HistoryDirection.UNDO); publishRasterSelectionEdit(layerId, rasterSurface, edit.dirtyBounds) },
                     redo = { rasterSurface.apply(edit.record, app.inkloom.engine.v5.surface.PixelTileSurface.HistoryDirection.REDO); publishRasterSelectionEdit(layerId, rasterSurface, edit.dirtyBounds) },
-                    dispose = edit.record::close,
+                    dispose = edit.record::close, step = HistoryStep.DELETE,
                 )
                 return
             }
@@ -8861,7 +8902,7 @@ class InkCanvasView(context: Context) : View(context) {
         val surface = rasterTileSurfaceFor(layerId) ?: return refuse("This layer has no pixels to clear", "此图层没有可清除的像素")
         val edit = RasterSelectionContent.clearAll(surface) ?: return refuse("This layer is already empty", "此图层已经是空的")
         recordRasterToolTransaction(layerId, surface, edit.record,
-            Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom))
+            Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom), step = HistoryStep.DELETE)
         return true
     }
 
@@ -8903,7 +8944,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val layerId = activeLayerId
         recordRasterToolTransaction(layerId, surface, edit.record,
-            Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom))
+            Rect(edit.dirtyBounds.left, edit.dirtyBounds.top, edit.dirtyBounds.right, edit.dirtyBounds.bottom), step = HistoryStep.DELETE)
         return true
     }
 

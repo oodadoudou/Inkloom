@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import app.inkloom.engine.v5.history.HistoryStep
 import app.inkloom.document.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -76,7 +77,7 @@ internal class LayerCreationEditor(
                     }
                     val history = mask
                     view.recordExternalEdit(undo = { restore(true) }, redo = { restore(false) },
-                        dispose = { runtime.releaseHistoryLayer(edit.layer.id); history?.close() })
+                        dispose = { runtime.releaseHistoryLayer(edit.layer.id); history?.close() }, step = HistoryStep.LAYER)
                     recorded = true
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
