@@ -2,7 +2,9 @@ package app.inkloom.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.inkloom.settings.FloatingToolbarPlacement
+import app.inkloom.settings.CommandCatalog
+import app.inkloom.settings.SelectionLauncherLayout
 import app.inkloom.settings.SelectionMode
 import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
@@ -86,7 +91,22 @@ internal class SelectionLauncherActions(
     val onColorFill: () -> Unit,
     val onDone: () -> Unit,
     val onDeselect: () -> Unit,
+    /** CSP's Crop: the canvas fitted to the selection. */
+    val onCrop: () -> Unit = {},
+    /** CSP's New tone: a tone layer masked to the selection. */
+    val onNewTone: () -> Unit = {},
 )
+
+/** The launcher's buttons as the user arranged them, and the commands any of them may run. */
+internal class SelectionLauncherLayoutInput(
+    val settings: app.inkloom.settings.AppSettings,
+    val onSettings: (app.inkloom.settings.AppSettings) -> Unit,
+    val registry: CommandRegistry,
+) {
+    val items: List<String> get() = app.inkloom.settings.SelectionLauncherLayout.decode(settings.selectionLauncherItems)
+    fun change(items: List<String>) =
+        onSettings(settings.copy(selectionLauncherItems = app.inkloom.settings.SelectionLauncherLayout.encode(items)))
+}
 
 /**
  * CSP's selection launcher: the bar of what to do with the selection, shown while something is
@@ -110,6 +130,7 @@ internal fun SelectionStudioPanel(
     onPosition: (Float, Float) -> Unit,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 0.dp,
+    layout: SelectionLauncherLayoutInput? = null,
 ) {
     var strokeOpen by remember { mutableStateOf(false) }
     var colorRangeOpen by remember { mutableStateOf(false) }
@@ -151,7 +172,7 @@ internal fun SelectionStudioPanel(
                     }, tint = MutedInk)
                 // In a narrow window the actions scroll; the menu and the exit stay in view.
                 if (hasSelection) Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    SelectionActions(actions, featherPixels)
+                    SelectionActions(actions, featherPixels, layout)
                 }
                 if (hasSelection) SelectionDivider()
                 SelectionMoreMenu(hasSelection, quickMask, colorFill, handwriting != null, actions,
@@ -165,9 +186,12 @@ internal fun SelectionStudioPanel(
     }
 }
 
-/** The launcher's own buttons: CSP's most used selection commands. */
+/**
+ * The launcher's buttons in the user's order. A long press on any of them starts arranging, as CSP's
+ * Selection Launcher Settings: drag a button sideways to move it, its cross removes it, + adds one.
+ */
 @Composable
-private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: Float) {
+private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: Float, layout: SelectionLauncherLayoutInput?) {
     var featherMenu by remember { mutableStateOf(false) }
     var modifyMenu by remember { mutableStateOf(false) }
     // The Expand / shrink and Feather commands open the popups of the buttons below.
@@ -181,10 +205,77 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
     val finishFeather by rememberUpdatedState(actions.onFinishFeather)
     val featherPreviewing by rememberUpdatedState(featherMenu)
     DisposableEffect(Unit) { onDispose { if (featherPreviewing) finishFeather(false) } }
-    SelectionStudioAction(InkloomIcons.Deselect, tr("Deselect", "取消选择"), onClick = actions.onClear)
-    SelectionStudioAction(InkloomIcons.Flip, tr("Invert", "反选"), onClick = actions.onInvert)
-    Box {
-        SelectionStudioAction(InkloomIcons.Expand, tr("Expand / shrink", "扩大／缩小")) { modifyMenu = true }
+    var arranging by remember { mutableStateOf(false) }
+    val saved = layout?.items ?: SelectionLauncherLayout.defaultItems
+    var order by remember(saved) { mutableStateOf(saved) }
+    val language = LocalUiLanguage.current
+    val step = with(LocalDensity.current) { 40.dp.toPx() }
+    @Composable fun Item(id: String) {
+        val label: String
+        val icon: ImageVector
+        val run: () -> Unit
+        when (id) {
+            SelectionLauncherLayout.DESELECT -> { label = tr("Deselect", "取消选择"); icon = InkloomIcons.Deselect; run = actions.onClear }
+            SelectionLauncherLayout.INVERT -> { label = tr("Invert", "反选"); icon = InkloomIcons.Flip; run = actions.onInvert }
+            SelectionLauncherLayout.EXPAND -> { label = tr("Expand / shrink", "扩大／缩小"); icon = InkloomIcons.Expand; run = { modifyMenu = true } }
+            SelectionLauncherLayout.FEATHER -> { label = tr("Feather", "羽化"); icon = InkloomIcons.Drop; run = { featherMenu = actions.onBeginFeather() } }
+            SelectionLauncherLayout.FILL -> { label = tr("Fill", "填充"); icon = InkloomIcons.Fill; run = actions.onFill }
+            SelectionLauncherLayout.DELETE -> { label = tr("Delete", "删除"); icon = InkloomIcons.Trash; run = actions.onDelete }
+            SelectionLauncherLayout.COPY -> { label = tr("Copy to layer", "复制到新图层"); icon = InkloomIcons.Copy; run = actions.onCopy }
+            SelectionLauncherLayout.CUT -> { label = tr("Cut to layer", "剪切到新图层"); icon = InkloomIcons.Cut; run = actions.onCut }
+            SelectionLauncherLayout.TRANSFORM -> { label = tr("Transform", "变换"); icon = InkloomIcons.Transform; run = actions.onTransform }
+            SelectionLauncherLayout.CROP -> { label = tr("Crop", "裁剪"); icon = InkloomIcons.Crop; run = actions.onCrop }
+            SelectionLauncherLayout.NEW_TONE -> { label = tr("New tone", "新建网点"); icon = InkloomIcons.Tone; run = actions.onNewTone }
+            else -> {
+                val spec = layout?.let { CommandCatalog.find(id, it.settings.autoActions) } ?: return
+                label = commandLabel(spec, layout.settings, language); icon = commandIcon(spec); run = { layout.registry.run(id) }
+            }
+        }
+        val latestOrder by rememberUpdatedState(order)
+        Box {
+            SelectionStudioAction(icon, label, onLongClick = if (layout != null && !arranging) ({ arranging = true }) else null,
+                modifier = if (!arranging) Modifier else Modifier.pointerInput(id) {
+                    var travel = 0f
+                    detectHorizontalDragGestures(onDragEnd = { layout?.change(latestOrder) }) { change, delta ->
+                        change.consume(); travel += delta
+                        val index = latestOrder.indexOf(id)
+                        val target = when { travel > step -> index + 1; travel < -step -> index - 1; else -> index }
+                        if (target != index && target in latestOrder.indices) {
+                            order = SelectionLauncherLayout.move(latestOrder, index, target)
+                            travel -= if (target > index) step else -step
+                        }
+                    }
+                }, onClick = if (arranging) ({}) else run)
+            val removeLabel = "${tr("Remove", "移除")} $label"
+            if (arranging) Box(Modifier.align(Alignment.TopEnd).size(16.dp).clip(RoundedCornerShape(8.dp)).background(Paper)
+                .clickable { order = SelectionLauncherLayout.remove(order, id); layout?.change(order) }
+                .semantics { contentDescription = removeLabel }, contentAlignment = Alignment.Center) {
+                Icon(InkloomIcons.Close, null, Modifier.size(12.dp), tint = MutedInk)
+            }
+        }
+    }
+    order.forEach { id -> key(id) { Item(id) } }
+    if (arranging && layout != null) {
+        var addMenu by remember { mutableStateOf(false) }
+        var picking by remember { mutableStateOf(false) }
+        Box {
+            SelectionBarButton(InkloomIcons.Plus, tr("Add", "添加")) { addMenu = true }
+            DropdownMenu(addMenu, { addMenu = false }, shape = RoundedCornerShape(10.dp)) {
+                SelectionLauncherLayout.launcherItems.filterNot { it in order }.forEach { id ->
+                    StudioMenuItem(text = { Text(launcherItemLabel(id)) }, onClick = {
+                        addMenu = false; order = SelectionLauncherLayout.add(order, id); layout.change(order)
+                    })
+                }
+                StudioMenuItem(text = { Text(tr("Command…", "命令…")) }, onClick = { addMenu = false; picking = true })
+            }
+        }
+        if (picking) CommandPickerDialog(layout.settings, exclude = order.toSet(), onDismiss = { picking = false }, onPick = { id ->
+            picking = false
+            if (id != null) { order = SelectionLauncherLayout.add(order, id); layout.change(order) }
+        })
+        SelectionBarButton(InkloomIcons.Check, tr("Done", "完成")) { arranging = false }
+    }
+    if (modifyMenu) Box {
         DropdownMenu(modifyMenu, { modifyMenu = false }, shape = RoundedCornerShape(10.dp)) {
             Column(Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
                 PropertyBar(tr("Amount", "调整量"), amount, 1f..128f, { amount = it }, {}, { "${it.roundToInt()} px" },
@@ -197,8 +288,7 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
             }
         }
     }
-    Box {
-        SelectionStudioAction(InkloomIcons.Drop, tr("Feather", "羽化")) { featherMenu = actions.onBeginFeather() }
+    if (featherMenu) Box {
         DropdownMenu(featherMenu, { actions.onFinishFeather(false); featherMenu = false }, shape = RoundedCornerShape(10.dp)) {
             Column(Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
                 PropertyBar(tr("Feather", "羽化"), featherPixels.coerceIn(0f, 128f), 0f..128f, actions.onFeather, {}, { "${it.roundToInt()} px" },
@@ -210,11 +300,22 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
             }
         }
     }
-    SelectionStudioAction(InkloomIcons.Fill, tr("Fill", "填充"), onClick = actions.onFill)
-    SelectionStudioAction(InkloomIcons.Trash, tr("Delete", "删除"), onClick = actions.onDelete)
-    SelectionStudioAction(InkloomIcons.Copy, tr("Copy to layer", "复制到新图层"), onClick = actions.onCopy)
-    SelectionStudioAction(InkloomIcons.Cut, tr("Cut to layer", "剪切到新图层"), onClick = actions.onCut)
-    SelectionStudioAction(InkloomIcons.Transform, tr("Transform", "变换"), onClick = actions.onTransform)
+}
+
+@Composable
+private fun launcherItemLabel(id: String): String = when (id) {
+    SelectionLauncherLayout.DESELECT -> tr("Deselect", "取消选择")
+    SelectionLauncherLayout.INVERT -> tr("Invert", "反选")
+    SelectionLauncherLayout.EXPAND -> tr("Expand / shrink", "扩大／缩小")
+    SelectionLauncherLayout.FEATHER -> tr("Feather", "羽化")
+    SelectionLauncherLayout.FILL -> tr("Fill", "填充")
+    SelectionLauncherLayout.DELETE -> tr("Delete", "删除")
+    SelectionLauncherLayout.COPY -> tr("Copy to layer", "复制到新图层")
+    SelectionLauncherLayout.CUT -> tr("Cut to layer", "剪切到新图层")
+    SelectionLauncherLayout.TRANSFORM -> tr("Transform", "变换")
+    SelectionLauncherLayout.CROP -> tr("Crop", "裁剪")
+    SelectionLauncherLayout.NEW_TONE -> tr("New tone", "新建网点")
+    else -> id
 }
 
 /** Everything else about selections, in one menu. */
@@ -287,13 +388,16 @@ internal fun SelectionModeGlyph(mode: SelectionMode, tint: Color) {
     }
 }
 
-/** An action of the launcher: an icon, named on hover, long press and for accessibility. */
+/** An action of the launcher: an icon, named on hover and for accessibility; [onLongClick] starts arranging. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SelectionStudioAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun SelectionStudioAction(icon: ImageVector, label: String, modifier: Modifier = Modifier,
+                                  onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     // No ripple: a second pressed ripple looked like the command ran twice.
-    HoverTooltip(label) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+    HoverTooltip(label, longPressShows = onLongClick == null) {
+        Box(modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
+            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onLongClick = onLongClick, onClick = onClick)
             .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(20.dp), tint = Ink)
         }

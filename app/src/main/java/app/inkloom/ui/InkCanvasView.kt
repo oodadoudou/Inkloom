@@ -502,7 +502,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var selectionCanvasTransform: SelectionCanvasTransform? = null
     internal var onSelectionTransformChanged: (SelectionTransformUiState?) -> Unit = {}
     internal val selectionTransformUiState: SelectionTransformUiState?
-        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference()) }
+        get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.original, transformKeepsOriginal) }
 
     private var selectionTransformCenterX = 0f
     private var selectionTransformCenterY = 0f
@@ -9054,6 +9054,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (selectionCanvasTransform != null) return true
         if (!hasSelection() || !validateRasterSelectionTransform()) return false
         if (!beginRasterSelectionTransform()) return false
+        rasterSelectionTransformSessions.values.forEach { it.keepOriginal = transformKeepsOriginal }
         val transformWidth = rasterSelectionTransformWidth.takeIf { it > 0 } ?: return false
         val transformHeight = rasterSelectionTransformHeight.takeIf { it > 0 } ?: return false
         val bounds = requireNotNull(selectionBounds())
@@ -9108,6 +9109,23 @@ class InkCanvasView(context: Context) : View(context) {
 
     internal fun setSelectionTransformGeometry(x: Float, y: Float, width: Float, height: Float, angle: Float) {
         selectionCanvasTransform?.setGeometry(x, y, width, height, angle)
+    }
+
+    /** Transform's Scale ratio (percent) and Rotation angle fields, about the reference point. */
+    internal fun setSelectionTransformScale(widthPercent: Float, heightPercent: Float, angle: Float) {
+        selectionCanvasTransform?.setScale(widthPercent, heightPercent, angle)
+    }
+
+    /** CSP's Keep original image; it stays on for later transforms until turned off. */
+    private var transformKeepsOriginal = false
+
+    internal fun setSelectionTransformKeepOriginal(keep: Boolean) {
+        transformKeepsOriginal = keep
+        val draft = selectionCanvasTransform ?: return
+        rasterSelectionTransformSessions.values.forEach { it.keepOriginal = keep }
+        runCatching { updateRasterSelectionTransform(draft.pose.rasterMappingFrom(draft.original)) }
+        onSelectionTransformChanged(selectionTransformUiState)
+        invalidate()
     }
 
     internal fun resetSelectionTransformPivot() { selectionCanvasTransform?.resetPivot() }

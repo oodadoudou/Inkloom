@@ -87,6 +87,8 @@ data class AppSettings(
     val showToolbar: Boolean = true,
     val toolbarOffsetXDp: Float = 16f,
     val toolbarOffsetYDp: Float = 16f,
+    /** The selection launcher's buttons ([SelectionLauncherLayout]); empty is its default set. */
+    val selectionLauncherItems: String = "",
     val selectionStudioXDp: Float = -1f,
     val selectionStudioYDp: Float = -1f,
     val verticalToolbar: Boolean = true,
@@ -383,6 +385,7 @@ class AppSettingsStore(context: Context) {
             layerShowProperties = preferences.getBoolean("layerShowProperties", true),
             layerShowCommands = preferences.getBoolean("layerShowCommands", true),
             layerCommandsAtBottom = preferences.getBoolean("layerCommandsAtBottom", false),
+            selectionLauncherItems = preferences.getString("selectionLauncherItems", null).orEmpty(),
             selectionStudioXDp = preferences.getFloat("selectionStudioXDp", -1f).takeIf(Float::isFinite)?.coerceIn(-1f, 2400f) ?: -1f,
             selectionStudioYDp = preferences.getFloat("selectionStudioYDp", -1f).takeIf(Float::isFinite)?.coerceIn(-1f, 2400f) ?: -1f,
             singleFingerDoubleTapUndo = preferences.getBoolean("singleFingerDoubleTapUndo", true),
@@ -599,6 +602,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("layerShowProperties", persisted.layerShowProperties)
             .putBoolean("layerShowCommands", persisted.layerShowCommands)
             .putBoolean("layerCommandsAtBottom", persisted.layerCommandsAtBottom)
+            .putString("selectionLauncherItems", persisted.selectionLauncherItems)
             .putFloat("selectionStudioXDp", persisted.selectionStudioXDp.takeIf(Float::isFinite)?.coerceIn(-1f, 2400f) ?: -1f)
             .putFloat("selectionStudioYDp", persisted.selectionStudioYDp.takeIf(Float::isFinite)?.coerceIn(-1f, 2400f) ?: -1f)
             // The customizable Procreate-style launcher row was replaced by the fixed selection bar.

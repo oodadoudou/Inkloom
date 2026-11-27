@@ -320,15 +320,14 @@ class DialogLayoutAuditTest {
                     app.inkloom.engine.v5.tools.SelectionTransformMode.SKEW),
                 language = UiLanguage.SIMPLIFIED_CHINESE, onMode = {},
                 interpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR, onInterpolation = {},
-                onDimensions = { _, _, _, _, _ -> }, onResetPivot = {}, onPivotEditing = {}, onSkewBy = { _, _ -> },
+                onScale = { _, _, _ -> }, onResetPivot = {}, onPivotEditing = {}, onSkewBy = { _, _ -> },
                 onMeshDensity = { _, _ -> }, onClearPuppetPins = {}, onReference = {}, onAlign = {},
-                onDistribute = { _, _ -> }, onFlip = {}, onReset = {}, onSnapping = { _, _, _ -> }, onNudge = { _, _ -> }, onFinish = {})
+                onDistribute = { _, _ -> }, onFlip = {}, onReset = {}, onSnapping = { _, _, _ -> }, onKeepOriginal = {}, onFinish = {})
         } } }
-        open("数值歪斜")
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("变换设置")).performScrollTo().performClick()
+        open("数值歪斜…")
         check("数值歪斜", "应用", "取消", focus = "垂直（像素）")
         open("取消")
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("变换尺寸")).performScrollTo().performClick()
-        check("变换尺寸", "更新尺寸", "取消", focus = "位置 X（像素）")
     }
 
     @Test fun settingsTabsAndShortcutSearchRemainReachableWithKeyboard() {

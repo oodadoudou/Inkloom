@@ -64,6 +64,16 @@ internal fun applyPreparedPageEdit(scope: CoroutineScope, view: InkCanvasView, p
     }
 }
 
+/** CSP Edit > Fit canvas to selection, from the workspace menu or the selection launcher's Crop; the selection then goes. */
+internal fun fitCanvasToSelection(view: InkCanvasView?, context: android.content.Context, language: app.inkloom.settings.UiLanguage,
+    scope: CoroutineScope, page: () -> InkPage, assets: DocumentAssetService, apply: (PageGeometryEdit, Boolean) -> Boolean,
+    setBusy: (Boolean) -> Unit, onFitted: () -> Unit) {
+    val bounds = view?.selectionPageBounds()
+    if (view == null || bounds == null || bounds.width() <= 0f || bounds.height() <= 0f)
+        android.widget.Toast.makeText(context, language.text("Make a selection first", "请先创建选区"), android.widget.Toast.LENGTH_SHORT).show()
+    else applyPreparedPageEdit(scope, view, page, { prepareFitCanvasToSelection(assets, it, bounds) }, apply, setBusy) { view.clearSelection(); onFitted() }
+}
+
 /**
  * CSP Edit > Fit canvas to selection. The selection's bounds (fractions of the visible page)
  * become the crop, and the canvas is then cropped to exactly that area, as one edit of [page].

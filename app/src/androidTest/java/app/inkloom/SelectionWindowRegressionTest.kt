@@ -539,7 +539,7 @@ class SelectionWindowRegressionTest {
         val originalPixels = initial.copyPremultipliedPixels(all)
         tap("Selection"); tap("Rectangle selection")
         stroke(pagePoint(view, .2f, .3f), pagePoint(view, .6f, .5f)); compose.waitForIdle()
-        tap("Transform selection"); tap("Uniform")
+        tap("Transform selection"); tap("Transform mode"); tap("Uniform")
         val start = requireNotNull(view.selectionTransformUiState).pose
         val corner = start.point(0f, 0f)
         val resizedAt = SystemClock.uptimeMillis()
@@ -564,13 +564,17 @@ class SelectionWindowRegressionTest {
         assertEquals(start.width, moved.width, 1f)
         assertEquals(start.centerX + initial.logicalWidth * .05f, moved.centerX, 2f)
         assertEquals(start.centerY + initial.logicalHeight * .1f, moved.centerY, 2f)
-        tap("Transform dimensions")
-        compose.onNode(hasText("Width (px)") and hasSetTextAction()).performTextReplacement("480")
-        compose.onNode(hasText("Height (px)") and hasSetTextAction()).performTextReplacement("320")
-        compose.onNode(hasText("Rotation (degrees)") and hasSetTextAction()).performTextReplacement("30")
-        compose.waitForIdle()
-        tap("Update dimensions")
-        compose.waitUntil(5_000) { view.selectionTransformUiState?.pose?.width == 480f }
+        // Scale ratio and angle are typed in the Transform bar's fields, as CSP's Tool property.
+        fun type(field: String, value: String) {
+            compose.onNode(androidx.compose.ui.test.hasContentDescription(field) and hasSetTextAction()).performTextReplacement(value)
+            compose.onNode(androidx.compose.ui.test.hasContentDescription(field) and hasSetTextAction()).performImeAction()
+            compose.waitForIdle()
+        }
+        val unscaled = requireNotNull(view.selectionTransformUiState).original
+        type("Width scale", String.format(java.util.Locale.ROOT, "%.4f", 480f / unscaled.width * 100f))
+        type("Height scale", String.format(java.util.Locale.ROOT, "%.4f", 320f / unscaled.height * 100f))
+        type("Rotation angle", "30")
+        compose.waitUntil(5_000) { kotlin.math.abs((view.selectionTransformUiState?.pose?.angle ?: 0f) - 30f) < .01f }
         val numeric = requireNotNull(view.selectionTransformUiState).pose
         assertEquals(480f, numeric.width, .01f); assertEquals(320f, numeric.height, .01f)
         assertEquals(30f, numeric.angle, .01f)
@@ -595,7 +599,7 @@ class SelectionWindowRegressionTest {
         val pixels=source.copyPremultipliedPixels(all)
         tap("Selection"); tap("Rectangle selection")
         stroke(pagePoint(view,.2f,.3f),pagePoint(view,.6f,.5f)); compose.waitForIdle()
-        tap("Transform selection"); tap("Distort")
+        tap("Transform selection"); tap("Transform mode"); tap("Distort")
         val original=requireNotNull(view.selectionTransformUiState).pose
         val q=original.sourceCorners()
         stroke(pagePoint(view,q[0].first/source.logicalWidth,q[0].second/source.logicalHeight),pagePoint(view,.3f,.33f))
@@ -604,7 +608,7 @@ class SelectionWindowRegressionTest {
         assertTrue(distorted.corners != null)
         assertEquals(q.drop(1),distorted.corners!!.drop(1))
         assertTrue(!pixels.contentEquals(requireNotNull(view.activeRasterSnapshotForTest()).copyPremultipliedPixels(all)))
-        tap("Uniform")
+        tap("Transform mode"); tap("Uniform")
         stroke(pagePoint(view,.75f,.4f),pagePoint(view,.8f,.4f))
         compose.waitForIdle()
         val moved=requireNotNull(view.selectionTransformUiState).pose
@@ -612,7 +616,7 @@ class SelectionWindowRegressionTest {
         distorted.corners.zip(moved.corners!!).forEach { (a,b) -> assertEquals(a.first+source.logicalWidth*.05f,b.first,2f) }
         tap("Cancel transform")
         org.junit.Assert.assertArrayEquals(pixels,requireNotNull(view.activeRasterSnapshotForTest()).copyPremultipliedPixels(all))
-        tap("Transform selection"); tap("Distort")
+        tap("Transform selection"); tap("Transform mode"); tap("Distort")
         stroke(pagePoint(view,q[0].first/source.logicalWidth,q[0].second/source.logicalHeight),pagePoint(view,.3f,.33f))
         tap("Transform selection")
         val after=requireNotNull(view.activeRasterSnapshotForTest()).copyPremultipliedPixels(all)
@@ -928,7 +932,7 @@ class SelectionWindowRegressionTest {
         val original=snapshot.copyPremultipliedPixels(bounds)
         tap("Selection");tap("Rectangle selection")
         stroke(pagePoint(view,.2f,.3f),pagePoint(view,.6f,.6f))
-        tap("Transform selection");tap("Warp")
+        tap("Transform selection");tap("Transform mode"); tap("Warp")
         stroke(pagePoint(view,.2f+.4f/3,.4f),pagePoint(view,.2f+.4f/3+.035f,.43f))
         compose.waitForIdle()
         assertTrue(view.selectionTransformUiState!!.pose.mesh != null)
@@ -937,9 +941,9 @@ class SelectionWindowRegressionTest {
         org.junit.Assert.assertArrayEquals(original,view.activeRasterSnapshotForTest()!!.copyPremultipliedPixels(bounds))
         tap("Transform selection")
         val start=view.selectionTransformUiState!!.pose.centerX
-        tap("Nudge → 1 px")
+        instrumentation.runOnMainSync { view.nudgeSelection(1f, 0f) }
         assertEquals(start+1,view.selectionTransformUiState!!.pose.centerX,.001f)
-        tap("Snapping");tap("Magnetics")
+        tap("Transform settings");tap("Snapping");tap("Magnetics")
         assertTrue(view.selectionTransformUiState!!.magnetics)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);compose.waitForIdle()
         tap("Apply transform")
@@ -972,10 +976,10 @@ class SelectionWindowRegressionTest {
         stroke(pagePoint(view,.1f,.25f),pagePoint(view,.55f,.55f))
         tap("Transform selection")
         assertTrue(view.selectionTransformUiState!!.mixed)
-        tap("Nudge → 1 px"); tap("Cancel transform")
+        instrumentation.runOnMainSync { view.nudgeSelection(1f, 0f) }; tap("Cancel transform")
         assertEquals(listOf(image),page().elements)
         org.junit.Assert.assertArrayEquals(original,view.activeRasterSnapshotForTest()!!.copyPremultipliedPixels(bounds))
-        tap("Transform selection"); tap("Nudge → 1 px"); tap("Apply transform")
+        tap("Transform selection"); instrumentation.runOnMainSync { view.nudgeSelection(1f, 0f) }; tap("Apply transform")
         compose.waitUntil(20_000) { page().elements.any { it.id==image.id && it.x>image.x } }
         val movedImage=page().elements.single { it.id==image.id } as app.inkloom.document.PageElement.Image
         val applied=view.activeRasterSnapshotForTest()!!.copyPremultipliedPixels(bounds)

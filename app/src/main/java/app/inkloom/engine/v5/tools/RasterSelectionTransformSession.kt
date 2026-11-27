@@ -73,6 +73,8 @@ class RasterSelectionTransformSession(
     private val maskScaleY = originalSelection.logicalHeight.toFloat() / surface.logicalHeight
     private val samplingSource = SelectionSamplerSource(originalPixels, originalSelection)
     private val retainedMaskSource = SelectionSamplerSource(originalPixels, originalSelection)
+    /** CSP's Keep original image: the selected pixels stay where they were and the transform moves a copy. */
+    var keepOriginal = false
     private val maskSourceKeys = sourceTileKeys(originalSelection)
     private val sourceKeys = mapTileKeys(maskSourceKeys, originalSelection.tileSize,
         originalSelection.logicalWidth, originalSelection.logicalHeight,
@@ -131,14 +133,14 @@ class RasterSelectionTransformSession(
                     tileBounds.bottom - tileTop,
                 )
                 val nativeSource = if (identity || transform is SelectionMeshMapping) null else nativeSource(tileBounds, inverse, halo)
-                val retainedAlpha = nativeSource?.let { rasterAlpha(tileBounds) }
+                val retainedAlpha = nativeSource?.let { if (keepOriginal) ByteArray(tileBounds.width * tileBounds.height) else rasterAlpha(tileBounds) }
                 when (surface.pixelFormat) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> transaction.editTile(key, localDirty) { pixels, stride ->
                         if (identity || (nativeSource != null && nativeTile(nativeSource, pixels, requireNotNull(retainedAlpha), tileBounds, stride, inverse, interpolation))) return@editTile
                         for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
-                                val retained = scalePremultiplied(original, 255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
+                                val retained = if (keepOriginal) original else scalePremultiplied(original, 255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
                                 sourceOver(sampler.selectedArgb(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value
@@ -149,7 +151,7 @@ class RasterSelectionTransformSession(
                         for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
-                                val retained = SelectionPixelSampler.scaleF16(original, (255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt())) / 255f)
+                                val retained = if (keepOriginal) original else SelectionPixelSampler.scaleF16(original, (255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt())) / 255f)
                                 SelectionPixelSampler.overF16(sampler.selectedF16(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value

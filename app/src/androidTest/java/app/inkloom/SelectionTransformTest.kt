@@ -92,6 +92,37 @@ class SelectionTransformTest {
         assertEquals(3, publications)
     }
 
+    @Test fun keepOriginalLeavesTheSourceInPlaceAndMovesACopy() {
+        val surface = PixelTileSurface(128, 128, 64)
+        surface.beginWrite("ink").use { write ->
+            for (y in 45 until 55) for (x in 45 until 55) write.setPixel(x, y, Color.RED)
+            write.commit().close()
+        }
+        val mask = MaskTileSurface(128, 128, 64)
+        mask.beginWrite("mask").use { write ->
+            write.composeAlpha(PixelRect(32, 32, 64, 64), ByteArray(1024) { -1 }, mode = MaskComposeMode.REPLACE)
+            write.commit().close()
+        }
+        val view = canvas {
+            pageModelWidth = 128f; pageModelHeight = 128f; activeLayerId = "paint"
+            setRasterLayerSurfaces(mapOf("paint" to surface))
+            bindDocumentSelectionState(DocumentSelectionRuntime(64).stateFor("draft", "page", 128, 128))
+            replaceSelectionFromMask(mask.snapshot())
+            onRasterLayerCommitted = { }
+            assertTrue(enterFreeTransform())
+            setSelectionTransformKeepOriginal(true)
+        }
+        send(view, 1, MotionEvent.ACTION_DOWN, 150f, 150f)
+        send(view, 2, MotionEvent.ACTION_MOVE, 250f, 150f)
+        send(view, 3, MotionEvent.ACTION_UP, 250f, 150f)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { assertTrue(view.finishSelectionTransform(apply = true)) }
+        assertEquals("the source stays", Color.RED, surface.pixelAt(49, 49))
+        assertEquals("and a copy moved 32 px", Color.RED, surface.pixelAt(81, 49))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { view.undo() }
+        assertEquals(0, surface.pixelAt(81, 49))
+        assertEquals(Color.RED, surface.pixelAt(49, 49))
+    }
+
     @Test fun oneTransformMovesMultipleSelectedLayersAndOneUndoRestoresAll() {
         fun layer(color: Int) = PixelTileSurface(64, 64, 64).also { surface ->
             surface.beginWrite("layer fixture").use { write -> write.setPixel(20, 20, color); write.commit().close() }

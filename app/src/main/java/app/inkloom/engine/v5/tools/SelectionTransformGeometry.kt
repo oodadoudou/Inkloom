@@ -2,7 +2,15 @@ package app.inkloom.engine.v5.tools
 
 import kotlin.math.*
 
-enum class SelectionTransformMode { FREEFORM, UNIFORM, DISTORT, SKEW, WARP, PUPPET }
+enum class SelectionTransformMode {
+    FREEFORM, UNIFORM, DISTORT, SKEW,
+    /** CSP's Perspective: a corner dragged along an edge moves the corner across that edge the other way. */
+    PERSPECTIVE,
+    WARP, PUPPET;
+
+    /** Modes whose handles are the four corners of a quad rather than the box. */
+    val cornerHandles: Boolean get() = this == DISTORT || this == SKEW || this == PERSPECTIVE
+}
 
 enum class SelectionAlignment { LEFT, HORIZONTAL_CENTER, RIGHT, TOP, VERTICAL_CENTER, BOTTOM }
 
@@ -161,6 +169,51 @@ data class SelectionTransformPose(
         return SelectionTransformPose((left+right)/2, (top+bottom)/2, right-left, bottom-top, corners=next)
     }
 
+    /**
+     * Perspective: a corner's sideways move is mirrored by the corner beside it on the same top or
+     * bottom edge, its up-down move by the corner on the same side, so that edge narrows or widens
+     * about its middle. Edge handles move their edge as in Distort.
+     */
+    fun perspective(node: SelectionTransformNode, dx: Float, dy: Float): SelectionTransformPose? {
+        val corner = when (node) {
+            SelectionTransformNode.TOP_LEFT -> 0; SelectionTransformNode.TOP_RIGHT -> 1
+            SelectionTransformNode.BOTTOM_RIGHT -> 2; SelectionTransformNode.BOTTOM_LEFT -> 3
+            else -> return distort(node, dx, dy)
+        }
+        if (dx == 0f && dy == 0f) return this
+        // Corners are 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left.
+        val acrossTop = when (corner) { 0 -> 1; 1 -> 0; 2 -> 3; else -> 2 }
+        val acrossSide = when (corner) { 0 -> 3; 3 -> 0; 1 -> 2; else -> 1 }
+        val next = sourceCorners().mapIndexed { index, (x, y) ->
+            when (index) {
+                corner -> x + dx to y + dy
+                acrossTop -> x - dx to y
+                acrossSide -> x to y - dy
+                else -> x to y
+            }
+        }
+        if (!SelectionProjectiveMapping.validCorners(next)) return null
+        val left = next.minOf { it.first }; val right = next.maxOf { it.first }
+        val top = next.minOf { it.second }; val bottom = next.maxOf { it.second }
+        return SelectionTransformPose((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, corners = next)
+    }
+
+    /** The scale of each axis against [original], in percent, as CSP's Scale ratio fields show it. */
+    fun scalePercent(original: SelectionTransformPose): Pair<Float, Float> =
+        width / original.width * 100f to height / original.height * 100f
+
+    /**
+     * This pose at [nextWidth] by [nextHeight] and [nextAngle] degrees, with the point ([anchorX],
+     * [anchorY]) (the reference point) left where it is, as typing a scale or an angle does.
+     */
+    fun scaledAbout(anchorX: Float, anchorY: Float, nextWidth: Float, nextHeight: Float, nextAngle: Float): SelectionTransformPose? {
+        if (!listOf(anchorX, anchorY, nextWidth, nextHeight, nextAngle).all(Float::isFinite) || nextWidth < 1f || nextHeight < 1f) return null
+        val local = rotate(centerX - anchorX, centerY - anchorY, -angle)
+        val moved = rotate(local.first * nextWidth / width, local.second * nextHeight / height, nextAngle.mod(360f))
+        return withPose(copy(centerX = anchorX + moved.first, centerY = anchorY + moved.second,
+            width = nextWidth, height = nextHeight, angle = nextAngle.mod(360f)))
+    }
+
     /** A constrained parallelogram shear, separate from arbitrary four-corner distortion. */
     fun skew(node: SelectionTransformNode, dx: Float, dy: Float): SelectionTransformPose? {
         if (node == SelectionTransformNode.MOVE || node == SelectionTransformNode.ROTATE) return this
@@ -183,6 +236,7 @@ data class SelectionTransformPose(
     fun drag(node: SelectionTransformNode, startX: Float, startY: Float, x: Float, y: Float,
              mode: SelectionTransformMode): SelectionTransformPose {
         if (mode == SelectionTransformMode.DISTORT) return distort(node, x-startX, y-startY) ?: this
+        if (mode == SelectionTransformMode.PERSPECTIVE) return perspective(node, x-startX, y-startY) ?: this
         if (mode == SelectionTransformMode.SKEW && node != SelectionTransformNode.MOVE) return skew(node, x-startX, y-startY) ?: this
         if (node == SelectionTransformNode.MOVE) return withPose(copy(centerX = centerX + x - startX, centerY = centerY + y - startY))
         if (node == SelectionTransformNode.ROTATE) {

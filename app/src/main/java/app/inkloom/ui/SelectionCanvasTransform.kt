@@ -10,7 +10,8 @@ import kotlin.math.*
 
 internal enum class SelectionAlignmentReference { CANVAS, ACTIVE_LAYER, SELECTION, GUIDES, AUTO }
 
-internal data class SelectionTransformUiState(val pose: SelectionTransformPose, val mode: SelectionTransformMode, val snapping: Boolean = false, val magnetics: Boolean = false, val snapDistance: Float = 12f, val mixed: Boolean = false, val layerCount: Int = 1, val alignmentReference: SelectionAlignmentReference = SelectionAlignmentReference.CANVAS, val pivotX: Float = pose.centerX, val pivotY: Float = pose.centerY, val pivotEditing: Boolean = false, val resolvedAlignmentReference: SelectionAlignmentReference = alignmentReference)
+internal data class SelectionTransformUiState(val pose: SelectionTransformPose, val mode: SelectionTransformMode, val snapping: Boolean = false, val magnetics: Boolean = false, val snapDistance: Float = 12f, val mixed: Boolean = false, val layerCount: Int = 1, val alignmentReference: SelectionAlignmentReference = SelectionAlignmentReference.CANVAS, val pivotX: Float = pose.centerX, val pivotY: Float = pose.centerY, val pivotEditing: Boolean = false, val resolvedAlignmentReference: SelectionAlignmentReference = alignmentReference,
+    val original: SelectionTransformPose = pose, val keepOriginal: Boolean = false)
 
 /** Geometry owns the draft; its callback always samples the original raster and selection. */
 internal class SelectionCanvasTransform(
@@ -73,6 +74,11 @@ internal class SelectionCanvasTransform(
         val rotated = SelectionTransformPose.rotate(local.first * next.width / start.width,
             local.second * next.height / start.height, next.angle)
         return next.withPose(next.copy(centerX = anchorX + rotated.first, centerY = anchorY + rotated.second))
+    }
+    /** Typed scale ratio (percent of the original) and angle, about the reference point. */
+    fun setScale(widthPercent: Float, heightPercent: Float, angle: Float) {
+        val next = pose.scaledAbout(pivotX, pivotY, original.width * widthPercent / 100f, original.height * heightPercent / 100f, angle) ?: return
+        replace(next)
     }
     fun setMeshDensity(columns: Int, rows: Int) = replace(pose.withMeshDensity(columns, rows))
     fun skewBy(horizontalPixels: Float, verticalPixels: Float): Boolean {
@@ -162,9 +168,12 @@ internal class SelectionCanvasTransform(
                     replace(start.warp(meshNode,dx,dy))
                 } else if (mode == SelectionTransformMode.PUPPET && meshNode >= 0) {
                     replace(start.puppetWarp(meshNode, dx, dy, puppetPins - meshNode))
-                } else if (mode == SelectionTransformMode.DISTORT || mode == SelectionTransformMode.SKEW) {
-                    val next = if (mode == SelectionTransformMode.DISTORT) start.distort(node, px-startX, py-startY)
-                        else start.skew(node, px-startX, py-startY)
+                } else if (mode.cornerHandles) {
+                    val next = when (mode) {
+                        SelectionTransformMode.DISTORT -> start.distort(node, px-startX, py-startY)
+                        SelectionTransformMode.PERSPECTIVE -> start.perspective(node, px-startX, py-startY)
+                        else -> start.skew(node, px-startX, py-startY)
+                    }
                     if (next != null) replace(next) else if (event.actionMasked == MotionEvent.ACTION_UP) rejected()
                 } else {
                     var tx=px; var ty=py
@@ -212,8 +221,8 @@ internal class SelectionCanvasTransform(
         return true
     }
 
-    private fun handles(w: Int, h: Int, zoom: Float) = SelectionTransformNode.entries.filter { it != SelectionTransformNode.MOVE && (mode !in setOf(SelectionTransformMode.DISTORT, SelectionTransformMode.SKEW) || it != SelectionTransformNode.ROTATE) }.map { node ->
-        val point = if (mode == SelectionTransformMode.DISTORT || mode == SelectionTransformMode.SKEW) {
+    private fun handles(w: Int, h: Int, zoom: Float) = SelectionTransformNode.entries.filter { it != SelectionTransformNode.MOVE && (!mode.cornerHandles || it != SelectionTransformNode.ROTATE) }.map { node ->
+        val point = if (mode.cornerHandles) {
             val q = pose.sourceCorners()
             val index = SelectionTransformNode.entries.indexOf(node)
             if (index % 2 == 0) q[index/2] else {
@@ -261,7 +270,7 @@ internal class SelectionCanvasTransform(
         path.close()
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * scale; paint.color = Color.rgb(57, 103, 85)
         canvas.drawPath(path, paint)
-        if (mode != SelectionTransformMode.DISTORT && mode != SelectionTransformMode.SKEW) {
+        if (!mode.cornerHandles) {
             val top = points[1].second; val rotate = points.last().second
             canvas.drawLine(top.first, top.second, rotate.first, rotate.second, paint)
         }
