@@ -78,16 +78,28 @@ private fun StudioPalette(
     val padStore = remember(context) { BrushStudioPadStore.of(context) }
     var padShown by remember { mutableStateOf(padStore.shown()) }
     // The brush as saved; a save comes back as a new brush and starts the next gesture from it.
-    var draft by remember(source.id, source.preset) { mutableStateOf(BrushStudioDraft(source.preset)) }
-    var error by remember(source.id) { mutableStateOf<String?>(null) }
+    val draftState = remember(source.id, source.preset) { mutableStateOf(BrushStudioDraft(source.preset)) }
+    val draft by draftState
+    val errorState = remember(source.id) { mutableStateOf<String?>(null) }
+    val error by errorState
     val latestEdit by rememberUpdatedState(onEdit)
-    fun finish() {
-        val pending = draft.pending() ?: return
-        runCatching { latestEdit(pending) }
-            .onSuccess { sources.retain(pending); draft = draft.savedNow(); error = null }
-            .onFailure { error = it.message ?: language.text("Brush could not be saved", "无法保存笔刷"); draft = draft.reverted() }
+    // Change and finish share this draft: each save starts a new one, and a row holding an older
+    // pair would change one draft and save another, dropping the edit.
+    val edit = remember(draftState, errorState, sources, language) {
+        BrushStudioEdit(
+            change = { draftState.value = draftState.value.change(it) },
+            finish = {
+                draftState.value.pending()?.let { pending ->
+                    runCatching { latestEdit(pending) }
+                        .onSuccess { sources.retain(pending); draftState.value = draftState.value.savedNow(); errorState.value = null }
+                        .onFailure {
+                            errorState.value = it.message ?: language.text("Brush could not be saved", "无法保存笔刷")
+                            draftState.value = draftState.value.reverted()
+                        }
+                }
+            },
+        )
     }
-    val edit = BrushStudioEdit(change = { draft = draft.change(it) }, finish = ::finish)
     var sourceRole by remember { mutableStateOf<BrushSourceRole?>(null) }
     var sourceIndex by remember { mutableIntStateOf(0) }
     var liveSize by remember(canvasSize?.value) { mutableFloatStateOf(canvasSize?.value ?: 0f) }
