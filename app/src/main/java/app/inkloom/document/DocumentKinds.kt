@@ -16,17 +16,27 @@ object DocumentKinds {
 
     fun sides(kind: DocumentKind): IntRange = if (kind == DocumentKind.PIXEL) pixelSides else canvasSides
 
-    /** A new canvas or pixel file: one plain page of [width] × [height] on paper of [paperColorArgb]. */
-    fun picture(title: String, kind: DocumentKind, width: Int, height: Int, paperColorArgb: Long): InkDocument {
+    /** Resolutions a new canvas may have, in dpi (CSP's Resolution field). */
+    val dpiRange = 72..1200
+
+    /** The resolution a new [kind] starts with. */
+    fun defaultDpi(kind: DocumentKind): Int = if (kind == DocumentKind.PIXEL) PIXEL_DPI.toInt() else CANVAS_DPI.toInt()
+
+    /**
+     * A new canvas or pixel file: one plain page of [width] × [height] on paper of [paperColorArgb],
+     * at [dpi] (the kind's default when null).
+     */
+    fun picture(title: String, kind: DocumentKind, width: Int, height: Int, paperColorArgb: Long, dpi: Int? = null): InkDocument {
         require(kind.isPicture) { "A picture is a canvas or a pixel file" }
         val range = sides(kind)
         require(width in range && height in range) { "Size must be ${range.first}–${range.last} px a side" }
         require(PaperColorCatalog.normalize(paperColorArgb) != null) { "Paper colour must be opaque" }
+        require(dpi == null || dpi in dpiRange) { "Resolution must be ${dpiRange.first}–${dpiRange.last} dpi" }
         val page = InkPage(
             title = "Page 1",
             width = width.toFloat(),
             height = height.toFloat(),
-            dpi = if (kind == DocumentKind.PIXEL) PIXEL_DPI else CANVAS_DPI,
+            dpi = dpi?.toFloat() ?: defaultDpi(kind).toFloat(),
             pixelArt = kind == DocumentKind.PIXEL,
             background = PageBackground.Paper(colorArgb = paperColorArgb, pattern = PaperPattern.PLAIN),
         )

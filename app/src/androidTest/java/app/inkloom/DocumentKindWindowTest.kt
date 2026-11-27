@@ -34,12 +34,16 @@ class DocumentKindWindowTest {
     @Test fun creatingCanvasAndPixelFilesUsesTheirSizes() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Canvas").performClick()
-        compose.onNodeWithText("Square").performClick()
+        // CSP's New dialog: the size list names each preset with its pixels, and the dpi is in view.
+        compose.onNodeWithText("Resolution (dpi)").performTextReplacement("350")
+        compose.onNodeWithContentDescription("Size").performClick()
+        compose.onNodeWithText("Square · 2048 × 2048 px").performClick()
         compose.onNodeWithText("Create").performClick()
         compose.waitUntil(10_000) { documents().any { it.kind == DocumentKind.CANVAS } }
         val canvas = documents().single { it.kind == DocumentKind.CANVAS }
         assertEquals("Untitled Canvas", canvas.title)
         assertEquals(2048f, canvas.pages.single().width)
+        assertEquals(350f, canvas.pages.single().dpi)
         // A picture opens without notebook controls but keeps its zoom.
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Quick zoom").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Toggle pages").assertDoesNotExist()
@@ -50,9 +54,10 @@ class DocumentKindWindowTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("New Note").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Pixel").performClick()
+        compose.onNodeWithContentDescription("Size").performClick()
         compose.onNodeWithText("Custom").performClick()
-        compose.onNodeWithText("Width (px)").performTextInput("48")
-        compose.onNodeWithText("Height (px)").performTextInput("24")
+        compose.onNodeWithText("Width (px)").performTextReplacement("48")
+        compose.onNodeWithText("Height (px)").performTextReplacement("24")
         compose.onNodeWithText("Create").performClick()
         compose.waitUntil(10_000) { documents().any { it.kind == DocumentKind.PIXEL } }
         val pixel = documents().single { it.kind == DocumentKind.PIXEL }

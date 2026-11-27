@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,7 +61,30 @@ internal fun pictureSize(kind: DocumentKind, key: String, width: String, height:
 
 internal const val CUSTOM_SIZE_KEY = "custom"
 
-/** Size and paper for a new canvas or pixel file. */
+/** The resolution typed for a new picture, or null for the kind's default (an empty field). */
+internal fun pictureDpi(kind: DocumentKind, text: String): Int? =
+    text.trim().takeIf { it.isNotEmpty() && kind != DocumentKind.PIXEL }?.toIntOrNull()
+
+/** Whether the typed resolution can be used: empty (the default) or within [DocumentKinds.dpiRange]. */
+internal fun validPictureDpi(kind: DocumentKind, text: String): Boolean =
+    kind == DocumentKind.PIXEL || text.isBlank() || pictureDpi(kind, text)?.let { it in DocumentKinds.dpiRange } == true
+
+/** A preset as the size list names it: "A4 · 2480 × 3508 px". */
+@Composable
+private fun sizePresetName(preset: DocumentKinds.SizePreset): String {
+    val size = "${preset.width} × ${preset.height} px"
+    return when (preset.key) {
+        "a4" -> "A4 · $size"
+        "square" -> "${tr("Square", "方形")} · $size"
+        "screen" -> "${tr("Screen", "屏幕")} · $size"
+        else -> size
+    }
+}
+
+/**
+ * Size, resolution and paper for a new canvas or pixel file, as CSP's New dialog: a preset list that
+ * names each size, width and height in px always in view (typing makes it custom), and the dpi.
+ */
 @Composable
 internal fun PictureCreateFields(
     kind: DocumentKind,
@@ -70,37 +92,43 @@ internal fun PictureCreateFields(
     width: String, onWidth: (String) -> Unit,
     height: String, onHeight: (String) -> Unit,
     paperColor: Long, onPaperColor: (Long) -> Unit,
+    dpi: String = "", onDpi: (String) -> Unit = {},
     /** False when the size comes from elsewhere (a comic page setup). */
     showSize: Boolean = true,
 ) {
     val presets = if (kind == DocumentKind.PIXEL) DocumentKinds.pixelPresets else DocumentKinds.canvasPresets
-    if (showSize) Text(tr("Size", "尺寸"), color = MutedInk, fontSize = 12.sp)
-    if (showSize) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        presets.forEach { preset ->
-            val label = when (preset.key) {
-                "a4" -> "A4"
-                "square" -> tr("Square", "方形")
-                "screen" -> tr("Screen", "屏幕")
-                else -> "${preset.width} × ${preset.height}"
-            }
-            StudioFilterChip(sizeKey == preset.key, { onSizeKey(preset.key) }, label = { Text(label) })
+    val preset = presets.firstOrNull { it.key == sizeKey }
+    if (showSize) {
+        val names = presets.map { sizePresetName(it) } + tr("Custom", "自定义")
+        PropertyChoice(tr("Size", "尺寸"), names, preset?.let(presets::indexOf) ?: presets.size, { index ->
+            if (index == presets.size) preset?.let { onWidth(it.width.toString()); onHeight(it.height.toString()) }
+            onSizeKey(presets.getOrNull(index)?.key ?: CUSTOM_SIZE_KEY)
+        })
+        // Typing a side makes the size custom, starting from the preset's other side.
+        fun custom(change: () -> Unit) {
+            if (preset != null) { onWidth(preset.width.toString()); onHeight(preset.height.toString()); onSizeKey(CUSTOM_SIZE_KEY) }
+            change()
         }
-        StudioFilterChip(sizeKey == CUSTOM_SIZE_KEY, { onSizeKey(CUSTOM_SIZE_KEY) }, label = { Text(tr("Custom", "自定义")) })
-    }
-    if (showSize && sizeKey == CUSTOM_SIZE_KEY) {
-        val range = DocumentKinds.sides(kind)
-        val valid = pictureSize(kind, sizeKey, width, height) != null
+        val shownWidth = preset?.width?.toString() ?: width
+        val shownHeight = preset?.height?.toString() ?: height
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StudioOutlinedTextField(width, { onWidth(it.filter(Char::isDigit).take(5)) }, label = { Text(tr("Width (px)", "宽 (px)")) },
+            StudioOutlinedTextField(shownWidth, { value -> custom { onWidth(value.filter(Char::isDigit).take(5)) } }, label = { Text(tr("Width (px)", "宽 (px)")) },
                 singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Text("×", color = MutedInk)
-            StudioOutlinedTextField(height, { onHeight(it.filter(Char::isDigit).take(5)) }, label = { Text(tr("Height (px)", "高 (px)")) },
+            StudioOutlinedTextField(shownHeight, { value -> custom { onHeight(value.filter(Char::isDigit).take(5)) } }, label = { Text(tr("Height (px)", "高 (px)")) },
                 singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         }
-        if (!valid) Text(tr("${range.first}–${range.last} px a side", "每边 ${range.first}–${range.last} px"), color = Ink, fontSize = 12.sp)
+        val range = DocumentKinds.sides(kind)
+        if (pictureSize(kind, sizeKey, width, height) == null) Text(tr("${range.first}–${range.last} px a side", "每边 ${range.first}–${range.last} px"), color = Ink, fontSize = 12.sp)
     }
-    Text(tr("Paper color", "纸张颜色"), color = MutedInk, fontSize = 12.sp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    if (kind != DocumentKind.PIXEL) {
+        StudioOutlinedTextField(dpi.ifEmpty { DocumentKinds.defaultDpi(kind).toString() }, { onDpi(it.filter(Char::isDigit).take(4)) },
+            label = { Text(tr("Resolution (dpi)", "分辨率 (dpi)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        if (!validPictureDpi(kind, dpi)) Text("${DocumentKinds.dpiRange.first}–${DocumentKinds.dpiRange.last} dpi", color = Ink, fontSize = 12.sp)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Paper color", "纸张颜色"), Modifier.weight(1f), color = Ink, fontSize = 12.sp)
         PaperColorCatalog.options.forEach { option ->
             val label = paperColorName(option)
             val description = tr("Paper color $label", "纸张颜色 $label")

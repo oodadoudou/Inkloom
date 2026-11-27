@@ -443,8 +443,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return true
     }
     /** A new canvas or pixel file, opened at once. */
-    fun createPicture(title: String, kind: app.inkloom.document.DocumentKind, width: Int, height: Int, paperColorArgb: Long): InkDocument {
-        val document = app.inkloom.document.DocumentKinds.picture(title, kind, width, height, paperColorArgb)
+    fun createPicture(title: String, kind: app.inkloom.document.DocumentKind, width: Int, height: Int, paperColorArgb: Long, dpi: Int? = null): InkDocument {
+        val document = app.inkloom.document.DocumentKinds.picture(title, kind, width, height, paperColorArgb, dpi)
         store.save(document)
         refresh()
         select(document.id)

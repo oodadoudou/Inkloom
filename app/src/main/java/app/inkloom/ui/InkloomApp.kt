@@ -943,9 +943,9 @@ fun InkloomApp(initialIntent: Intent?) {
                     android.util.Log.e("Inkloom", "Could not create notebook", it)
                 }.isSuccess
             },
-            onNewPicture = { title, kind, width, height, paperColor, comic ->
+            onNewPicture = { title, kind, width, height, paperColor, comic, dpi ->
                 runCatching {
-                    val created = viewModel.createPicture(title, kind, width, height, paperColor)
+                    val created = viewModel.createPicture(title, kind, width, height, paperColor, dpi)
                     comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
                     destination = AppDestination.EDITOR
                 }.onFailure {

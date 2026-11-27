@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?) -> Boolean, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit) {
+internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit) {
     val folderContext=LocalContext.current
     val activeFolders=remember(folders){folders.filter{it.trashedAt==null}}
     var compactFoldersOpen by remember{mutableStateOf(false)}
@@ -116,6 +116,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
     var newSizeKey by remember { mutableStateOf("a4") }
     var newWidth by remember { mutableStateOf("") }
     var newHeight by remember { mutableStateOf("") }
+    var newDpi by remember { mutableStateOf("") }
     var newNotePaperColor by remember { mutableLongStateOf(PaperColorCatalog.WHITE) }
     var newComic by remember { mutableStateOf<app.inkloom.document.ComicStart?>(null) }
     val imagePaperImporter = if (newNoteOpen) rememberImagePaperImporter(onPrepareImagePaper, onSaveImagePaper) { saved ->
@@ -366,9 +367,9 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 Spacer(Modifier.width(4.dp))
                 val comic = newComic.takeIf { newKind != app.inkloom.document.DocumentKind.PIXEL }
                 val pictureSize = comic?.let { app.inkloom.document.ComicPageLayout.pageSize(it.setup, it.dpi) } ?: pictureSize(newKind, newSizeKey, newWidth, newHeight)
-                TextButton(enabled = !coverImporting && (!newKind.isPicture || pictureSize != null), onClick = {
+                TextButton(enabled = !coverImporting && (!newKind.isPicture || pictureSize != null && validPictureDpi(newKind, newDpi)), onClick = {
                     finishName()
-                    val created = if (newKind.isPicture) pictureSize?.let { (w, h) -> onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor, comic) } == true
+                    val created = if (newKind.isPicture) pictureSize?.let { (w, h) -> onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor, comic, pictureDpi(newKind, newDpi)) } == true
                         else onNewNote(newNoteTitle, newNoteCover, newNoteTemplateId, newNotePaperColor, newNoteCoverId, comic)
                     if (created) newNoteOpen = false else newNoteCreateFailed = true
                 }) { Text(tr("Create", "创建")) }
@@ -393,7 +394,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finishName() }))
                 if (newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic) { finishName(); newComic = it }
                 if (newKind.isPicture) PictureCreateFields(newKind, newSizeKey, { finishName(); newSizeKey = it }, newWidth, { newWidth = it },
-                    newHeight, { newHeight = it }, newNotePaperColor, { newNotePaperColor = it },
+                    newHeight, { newHeight = it }, newNotePaperColor, { newNotePaperColor = it }, newDpi, { newDpi = it },
                     showSize = newComic == null || newKind == app.inkloom.document.DocumentKind.PIXEL)
                 if (!newKind.isPicture) NotebookCoverPicker(newNoteTitle, pageTemplates.customCovers, newNoteCover, newNoteCoverId, coverImporting, LocalUiLanguage.current,
                     onSelect = { style, id -> finishName(); newNoteCover = style; newNoteCoverId = id },
