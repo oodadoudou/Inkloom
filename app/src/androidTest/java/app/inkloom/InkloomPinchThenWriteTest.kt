@@ -159,7 +159,7 @@ class InkloomPinchThenWriteTest {
     @Test fun selectionModeUsesStableViewportPlaneAcrossRepeatedPinchPanThenWrites() {
         openEditor()
         composeRule.onNodeWithContentDescription("Selection").performClick()
-        composeRule.onNodeWithContentDescription("Lasso selection").performClick()
+        composeRule.pickSubtool("Lasso selection")
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Selection studio").assertIsDisplayed()
 

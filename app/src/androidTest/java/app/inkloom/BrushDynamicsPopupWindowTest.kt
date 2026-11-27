@@ -58,7 +58,7 @@ class BrushDynamicsPopupWindowTest {
                 WorkspaceToolPropertiesPanel(
                     tool = EditorTool.PEN, brushSize = 12f, brushOpacity = 1f, settings = AppSettings(),
                     onBrushSize = {}, onBrushOpacity = {}, onSettings = {},
-                    shapeKind = ShapeKind.RECTANGLE, onShapeKind = {}, brushDynamics = binding,
+                    brushDynamics = binding,
                 )
             }
         }

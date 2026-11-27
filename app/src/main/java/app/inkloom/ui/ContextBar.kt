@@ -53,14 +53,22 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
 import app.inkloom.settings.BrushSizePresets
 
-/** Tools whose options are a size and an opacity: the ones the context bar serves. */
-internal val ContextBarTools = setOf(app.inkloom.model.EditorTool.PEN, app.inkloom.model.EditorTool.HIGHLIGHTER,
-    app.inkloom.model.EditorTool.ERASER, app.inkloom.model.EditorTool.SMUDGE, app.inkloom.model.EditorTool.GRADIENT)
+/**
+ * Tools the context bar serves: every tool that stays current while it is used. Note, link and image
+ * open their dialog at once and hand the pen back, so they have no bar.
+ */
+internal val ContextBarTools = app.inkloom.model.EditorTool.entries.toSet() -
+    setOf(app.inkloom.model.EditorTool.NOTE, app.inkloom.model.EditorTool.LINK, app.inkloom.model.EditorTool.IMAGE)
 
-/** Tools the bar serves with a size and an opacity; the others bring their own controls. */
-internal val ContextBarSizedTools = ContextBarTools - app.inkloom.model.EditorTool.GRADIENT
+/** Tools the bar serves with a size and an opacity; the others show their pinned settings instead. */
+internal val ContextBarSizedTools = setOf(app.inkloom.model.EditorTool.PEN, app.inkloom.model.EditorTool.HIGHLIGHTER,
+    app.inkloom.model.EditorTool.ERASER, app.inkloom.model.EditorTool.SMUDGE)
 
-/** Test tag of the bar's tool name, which opens the brush pop-up. */
+/** Tools whose chip names the current brush; the others name their sub tool. */
+internal val ContextBarBrushTools = setOf(app.inkloom.model.EditorTool.PEN, app.inkloom.model.EditorTool.ERASER,
+    app.inkloom.model.EditorTool.SMUDGE, app.inkloom.model.EditorTool.LIQUIFY)
+
+/** Test tag of the bar's tool name, which opens the tool's pop-up. */
 internal const val ContextBarToolTag = "context-bar-tool"
 
 /** The brush size range the bar spans, on a square-root curve. */

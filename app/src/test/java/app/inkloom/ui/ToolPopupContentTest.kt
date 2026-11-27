@@ -1,0 +1,104 @@
+package app.inkloom.ui
+
+import app.inkloom.document.FillSubTool
+import app.inkloom.document.RulerToolMode
+import app.inkloom.document.ShapeKind
+import app.inkloom.model.EditorTool
+import app.inkloom.settings.AppSettings
+import app.inkloom.settings.SelectionShape
+import app.inkloom.settings.ToolPropertyPins
+import app.inkloom.settings.UiLanguage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What the tool pop-up lists and shows, without composing it. */
+class ToolPopupContentTest {
+    private val actions = ToolSubtoolActions({}, {}, ShapeKind.RECTANGLE, {}, pictureFile = true)
+
+    @Test
+    fun everyToolWithSubToolsListsThemWithOneSelected() {
+        val settings = AppSettings(fillSubTool = FillSubTool.LASSO_FILL, selectionShape = SelectionShape.RECTANGLE)
+        val fill = toolSubtools(EditorTool.FILL, settings, {}, actions)
+        assertEquals(FillSubTool.entries.size, fill.size)
+        assertEquals(listOf(FillSubTool.LASSO_FILL.name), fill.filter(ToolSubtool::selected).map(ToolSubtool::key))
+        val selection = toolSubtools(EditorTool.SELECT, settings, {}, actions)
+        assertEquals(SelectionSubtoolOrder.map(SelectionShape::name), selection.map(ToolSubtool::key))
+        EditorTool.entries.forEach { tool ->
+            val subtools = toolSubtools(tool, settings, {}, actions)
+            assertTrue("$tool lists something", subtools.isNotEmpty())
+            assertTrue("$tool has one current sub tool", subtools.count(ToolSubtool::selected) <= 1)
+        }
+    }
+
+    @Test
+    fun pickingASubToolChangesOnlyItsSetting() {
+        var changed: AppSettings? = null
+        val settings = AppSettings()
+        toolSubtools(EditorTool.FILL, settings, { changed = it }, actions).first { it.key == FillSubTool.LEFTOVER_PEN.name }.onSelect()
+        assertEquals(settings.copy(fillSubTool = FillSubTool.LEFTOVER_PEN), changed)
+        var ruler: RulerToolMode? = null
+        toolSubtools(EditorTool.RULER, settings, {}, ToolSubtoolActions({}, { ruler = it }, ShapeKind.RECTANGLE, {}, true))
+            .first { it.key == RulerToolMode.CURVE.name }.onSelect()
+        assertEquals(RulerToolMode.CURVE, ruler)
+    }
+
+    @Test
+    fun theChipNamesTheCurrentSubTool() {
+        val settings = AppSettings(fillSubTool = FillSubTool.ENCLOSE_AND_FILL)
+        assertEquals("Enclose and fill", currentSubtoolLabel(EditorTool.FILL, settings, actions))
+        assertEquals("包围并填充", currentSubtoolLabel(EditorTool.FILL, settings.copy(language = UiLanguage.SIMPLIFIED_CHINESE), actions))
+        assertEquals("Text", currentSubtoolLabel(EditorTool.TEXT, settings, actions))
+    }
+
+    @Test
+    fun fillShowsCspsPinnedSettingsAndTheRestUnderMore() {
+        val settings = AppSettings()
+        val rows = toolSettings(EditorTool.FILL, ToolSettingsInput(settings, {}))
+        val ids = rows.map(ToolSetting::id)
+        val pins = settings.toolPropertyPins.pinned(EditorTool.FILL, ids)
+        assertEquals(ToolPropertyPins.defaults(EditorTool.FILL), shownToolSettings(rows, pins).map(ToolSetting::id))
+        assertTrue("Reference exclusions are offered under More", "ref.draft" in ids)
+        assertEquals(ToolPropertyPins.defaults(EditorTool.FILL), contextBarSettings(rows, pins).map(ToolSetting::id))
+    }
+
+    @Test
+    fun textAndRulerHaveRealSettings() {
+        val settings = AppSettings()
+        val text = toolSettings(EditorTool.TEXT, ToolSettingsInput(settings, {})).map(ToolSetting::id)
+        assertTrue(text.containsAll(listOf(ToolPropertyPins.TEXT_FONT, ToolPropertyPins.TEXT_SIZE, ToolPropertyPins.TEXT_STYLE,
+            ToolPropertyPins.TEXT_ALIGNMENT, ToolPropertyPins.TEXT_DIRECTION)))
+        val ruler = toolSettings(EditorTool.RULER, ToolSettingsInput(settings.copy(rulerToolMode = RulerToolMode.POLYGON), {})).map(ToolSetting::id)
+        assertEquals(listOf(ToolPropertyPins.RULER_SNAP, ToolPropertyPins.RULER_SIDES), ruler)
+    }
+
+    @Test
+    fun aChangedTextSizeReachesTheSettings() {
+        var changed: AppSettings? = null
+        val rows = toolSettings(EditorTool.TEXT, ToolSettingsInput(AppSettings(), { changed = it }))
+        rows.first { it.id == ToolPropertyPins.TEXT_SIZE }.value!!.onValue(60f)
+        assertEquals(60f, changed!!.textTool.size)
+    }
+
+    @Test
+    fun selectionSettingsFollowTheSubTool() {
+        val wand = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(selectionShape = SelectionShape.MAGIC_WAND), {})).map(ToolSetting::id)
+        assertTrue(ToolPropertyPins.SELECT_TOLERANCE in wand && ToolPropertyPins.SELECT_GAP in wand)
+        val lasso = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(selectionShape = SelectionShape.FREEFORM), {})).map(ToolSetting::id)
+        assertTrue(ToolPropertyPins.SELECT_MODE in lasso && "select.lassoInput" in lasso)
+        assertFalse(ToolPropertyPins.SELECT_TOLERANCE in lasso)
+        val pixel = toolSettings(EditorTool.SELECT, ToolSettingsInput(AppSettings(), {}, pixelSizes = true)).map(ToolSetting::id)
+        assertFalse("Pixel art moves by whole pixels", "select.interpolation" in pixel)
+    }
+
+    @Test
+    fun theContextBarCarriesAtMostThreePinnedBars() {
+        val rows = (1..5).map { index -> barSetting("bar$index", "Bar $index", ToolSettingValue(1f, 0f..2f, { "$it" }, {})) } +
+            switchSetting("switch", "Switch", true) {}
+        val pins = listOf("switch", "bar2", "bar1", "bar3", "bar4")
+        assertEquals(listOf("bar2", "bar1", "bar3"), contextBarSettings(rows, pins).map(ToolSetting::id))
+        val fixed = commandSetting("go", listOf("Go" to {}))
+        assertEquals(listOf("bar1", "go"), shownToolSettings(rows + fixed, listOf("bar1")).map(ToolSetting::id))
+    }
+}

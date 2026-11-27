@@ -37,22 +37,6 @@ private fun ShapeOutputChoice(settings: AppSettings, picture: Boolean, onSetting
         settings.shapeOutput(picture).ordinal, { onSettings(settings.withShapeOutput(picture, ShapeOutput.entries[it])) })
 }
 
-/** The shape tool's docked properties: output, then shapes (objects) or figures (brush). */
-@Composable
-internal fun ShapeToolProperties(settings: AppSettings, picture: Boolean, shapeKind: ShapeKind, onShapeKind: (ShapeKind) -> Unit,
-                                 onSettings: (AppSettings) -> Unit) {
-    val language = settings.language
-    ShapeOutputChoice(settings, picture, onSettings)
-    Text(language.text("Shape", "形状"), color = Ink, fontSize = 11.sp)
-    if (settings.shapeOutput(picture) == ShapeOutput.OBJECT) {
-        ShapeKind.entries.forEach { kind -> WorkspaceSubtoolRow(localizedShapeKind(kind), kind == shapeKind) { onShapeKind(kind) } }
-        return
-    }
-    FigureKind.entries.forEach { kind -> WorkspaceSubtoolRow(language.figureName(kind), kind == settings.figureKind) { onSettings(settings.copy(figureKind = kind)) } }
-    if (settings.figureKind == FigureKind.POLYGON) WorkspacePropertySlider(language.text("Sides", "边数"), "${settings.figurePolygonSides}",
-        settings.figurePolygonSides.toFloat(), 3f..32f, { onSettings(settings.copy(figurePolygonSides = it.roundToInt())) })
-}
-
 /** The shape tool's choices in its dialog. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

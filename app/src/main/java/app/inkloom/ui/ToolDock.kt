@@ -761,11 +761,11 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     if (value == EditorTool.SELECT) {
         val bridge = LocalEditorBridge.current
         val wand = bridge?.selectionShape == app.inkloom.settings.SelectionShape.MAGIC_WAND
-        RailToolButton(InkloomIcons.Lasso, tr("Select", "选择"), selected == EditorTool.SELECT && !wand) {
+        RailToolButton(InkloomIcons.Lasso, tr("Select", "选择"), selected == EditorTool.SELECT && !wand, EditorTool.SELECT) {
             onTool(EditorTool.SELECT)
             if (wand) bridge?.setSelectionShape(app.inkloom.settings.SelectionShape.FREEFORM)
         }
-        if (bridge != null) RailToolButton(InkloomIcons.MagicWand, tr("Magic wand", "魔棒"), selected == EditorTool.SELECT && wand) {
+        if (bridge != null) RailToolButton(InkloomIcons.MagicWand, tr("Magic wand", "魔棒"), selected == EditorTool.SELECT && wand, EditorTool.SELECT) {
             onTool(EditorTool.SELECT)
             bridge.setSelectionShape(app.inkloom.settings.SelectionShape.MAGIC_WAND)
         }
@@ -773,12 +773,12 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     }
     if (value == EditorTool.SMUDGE) {
         val cloning = selected == EditorTool.SMUDGE && BrushRoleClassifier.isClone(brushes.firstOrNull { it.id == selectedBrushId })
-        RailToolButton(InkloomIcons.Smudge, tr("Blend", "混色"), selected == EditorTool.SMUDGE && !cloning) {
+        RailToolButton(InkloomIcons.Smudge, tr("Blend", "混色"), selected == EditorTool.SMUDGE && !cloning, EditorTool.SMUDGE) {
             val blend = brushes.firstOrNull { BrushRoleClassifier.isBlend(it) && !BrushRoleClassifier.isClone(it) }
             if (cloning && blend != null) onBrushPreset(blend) else onTool(EditorTool.SMUDGE)
         }
         brushes.firstOrNull(BrushRoleClassifier::isClone)?.let { clone ->
-            RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning) { onBrushPreset(clone) }
+            RailToolButton(InkloomIcons.CloneStamp, tr("Clone stamp", "仿制图章"), cloning, EditorTool.SMUDGE) { onBrushPreset(clone) }
         }
         return
     }
@@ -805,13 +805,20 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
     ToolButton(value, icon, label, selected, onTool)
 }
 
+/** A rail button for [tool]: a tap picks it with [onClick]; a tap while it is current opens its pop-up beside it. */
 @Composable
-private fun RailToolButton(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) =
+private fun RailToolButton(icon: ImageVector, label: String, selected: Boolean, tool: EditorTool? = null, onClick: () -> Unit) {
+    val openToolPopup = LocalOpenToolPopup.current
+    val bounds = remember { arrayOf(IntRect.Zero) }
     HoverTooltip(label, longPressShows = false) {
-        Box(Modifier.size(32.dp).background(if (selected) SageContainer else Color.Transparent).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect() }
+            .background(if (selected) SageContainer else Color.Transparent)
+            .clickable { if (selected && tool != null) openToolPopup(tool, bounds[0], BrushPopupSide.BESIDE) else onClick() },
+            contentAlignment = Alignment.Center) {
             Icon(icon, label, Modifier.size(20.dp), tint = Ink)
         }
     }
+}
 
 @Composable
 private fun CompactToolbarIconButton(onClick: () -> Unit, description: String, selected: Boolean = false, content: @Composable () -> Unit) =
@@ -862,17 +869,16 @@ private fun CspToolbarColorSwatches(color: Int, onColor: (Int) -> Unit) {
 
 @Composable
 private fun ToolButton(value: EditorTool, icon: ImageVector, label: String, selected: EditorTool, onTool: (EditorTool) -> Unit) =
-    HoverTooltip(label, longPressShows = false) {
-        Box(Modifier.size(32.dp).background(if (value == selected) SageContainer else Color.Transparent).clickable { onTool(value) }, contentAlignment = Alignment.Center) {
-            Icon(icon, label, Modifier.size(20.dp), tint = Ink)
-        }
-    }
+    RailToolButton(icon, label, value == selected, value) { onTool(value) }
 
 /**
  * Opens the brush pop-up beside a tool button: the editor provides it, so the rail's brush and eraser
  * and the context bar open the same list and settings. It gets the button's bounds in its window.
  */
 internal val LocalOpenBrushPopup = androidx.compose.runtime.staticCompositionLocalOf<(EditorTool, IntRect, BrushPopupSide) -> Unit> { { _, _, _ -> } }
+
+/** Opens the pop-up of any other tool beside its button: its sub tools and their settings. */
+internal val LocalOpenToolPopup = androidx.compose.runtime.staticCompositionLocalOf<(EditorTool, IntRect, BrushPopupSide) -> Unit> { { _, _, _ -> } }
 
 /** Opens the tool rail's organizer from the rail's own menu; null where the rail can't be customized. */
 internal val LocalCustomizeToolRail = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -901,96 +907,6 @@ private fun BrushPresetToolButton(
         Canvas(Modifier.align(Alignment.BottomEnd).size(8.dp).padding(1.dp)) {
             val path = Path().apply { moveTo(0f, size.height); lineTo(size.width, size.height); lineTo(size.width, 0f); close() }
             drawPath(path, MutedInk)
-        }
-    }
-}
-
-@Composable
-internal fun FillOptionsLauncher(
-    subTool: FillSubTool,
-    sensitivity: Float,
-    closeGapPixels: Float,
-    areaScalingPixels: Float,
-    targetMode: app.inkloom.settings.FillTargetMode,
-    targetColor: Int,
-    expansionShape: app.inkloom.settings.FillExpansionShape,
-    antiAlias: Boolean,
-    onSensitivity: (Float) -> Unit,
-    onCloseGap: (Float) -> Unit,
-    onAreaScaling: (Float) -> Unit,
-    onTargetMode: (app.inkloom.settings.FillTargetMode) -> Unit,
-    onTargetColor: (Int) -> Unit,
-    onExpansionShape: (app.inkloom.settings.FillExpansionShape) -> Unit,
-    onAntiAlias: (Boolean) -> Unit,
-    onSubTool: (FillSubTool) -> Unit,
-    modifier: Modifier = Modifier,
-    blendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
-    onBlendMode: (app.inkloom.brushpresetv5.BrushBlendMode) -> Unit = {},
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Surface(modifier, color = Paper, shape = RoundedCornerShape(10.dp), border = CardDefaults.outlinedCardBorder(), shadowElevation = 5.dp) {
-        Row(Modifier.height(42.dp).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(InkloomIcons.Fill, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
-            Text(when (subTool) { FillSubTool.BUCKET -> tr("Bucket", "油漆桶"); FillSubTool.ENCLOSE_AND_FILL -> tr("Enclose", "包围并填充"); FillSubTool.ENCLOSE_AND_ERASE -> tr("Enclose erase", "包围并擦除"); FillSubTool.LASSO_FILL -> tr("Lasso", "套索填充"); FillSubTool.LASSO_ERASE -> tr("Lasso erase", "套索擦除"); FillSubTool.LASSO_EDGE -> tr("Lasso with edge", "套索描边"); FillSubTool.LEFTOVER_PEN -> tr("Leftover pen", "漏涂笔") }, fontSize = 11.sp)
-            Spacer(Modifier.width(8.dp))
-            Text("${tr("Close gap", "闭合缝隙")} ${closeGapPixels.toInt()} px", color = MutedInk, fontSize = 10.sp)
-            Spacer(Modifier.width(8.dp))
-            Text("${tr("Area scaling", "区域缩放")} ${areaScalingPixels.toInt()} px", color = MutedInk, fontSize = 10.sp)
-            Box {
-                CompactToolbarIconButton({ expanded = true }, tr("Advanced fill settings", "高级填充设置")) { Icon(InkloomIcons.Properties, null, Modifier.size(18.dp)) }
-                DropdownMenu(expanded, { expanded = false }, Modifier.width(300.dp)) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Text(tr("Fill sub tool", "填充子工具"), fontSize = 11.sp)
-                        FillSubTool.entries.forEach { option ->
-                            Row(Modifier.fillMaxWidth().height(34.dp).clickable { onSubTool(option) }, verticalAlignment = Alignment.CenterVertically) {
-                                StudioRadioButton(subTool == option, { onSubTool(option) })
-                                Text(when (option) { FillSubTool.BUCKET -> tr("Refer and fill", "参照并填充"); FillSubTool.ENCLOSE_AND_FILL -> tr("Enclose and fill", "包围并填充"); FillSubTool.ENCLOSE_AND_ERASE -> tr("Enclose and erase", "包围并擦除"); FillSubTool.LASSO_FILL -> tr("Lasso fill", "套索填充"); FillSubTool.LASSO_ERASE -> tr("Lasso erase", "套索擦除"); FillSubTool.LASSO_EDGE -> tr("Lasso with edge", "套索描边"); FillSubTool.LEFTOVER_PEN -> tr("Leftover pen", "漏涂笔") }, fontSize = 11.sp)
-                            }
-                        }
-                        HorizontalDivider()
-                        Text(tr("Fill target", "填充目标"), fontSize = 11.sp)
-                        app.inkloom.settings.FillTargetMode.entries.forEach { option ->
-                            Row(Modifier.fillMaxWidth().height(34.dp).clickable { onTargetMode(option) }, verticalAlignment = Alignment.CenterVertically) {
-                                StudioRadioButton(targetMode == option, { onTargetMode(option) })
-                                Text(when (option) {
-                                    app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> tr("Touched color", "触点颜色")
-                                    app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> tr("Transparent area", "透明区域")
-                                    app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> tr("Specified color", "指定颜色")
-                                }, fontSize = 11.sp)
-                            }
-                        }
-                        if (targetMode == app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Target color", "目标颜色"), Modifier.weight(1f), fontSize = 11.sp)
-                                BrushColorPicker(targetColor, onTargetColor, square = true)
-                            }
-                        }
-                        HorizontalDivider()
-                        Text("${tr("Tolerance", "容差")} ${(sensitivity * 100).toInt()}%", fontSize = 11.sp)
-                        BrushParameterSlider(sensitivity, onSensitivity, valueRange = 0f..1f)
-                        Text("${tr("Close gap", "闭合缝隙")} ${closeGapPixels.toInt()} px", fontSize = 11.sp)
-                        BrushParameterSlider(closeGapPixels, onCloseGap, valueRange = 0f..64f)
-                        Text("${tr("Area scaling", "区域缩放")} ${areaScalingPixels.toInt()} px", fontSize = 11.sp)
-                        BrushParameterSlider(areaScalingPixels, onAreaScaling, valueRange = -64f..64f)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("Anti-aliasing", "抗锯齿"), Modifier.weight(1f), fontSize = 11.sp)
-                            Switch(antiAlias, onAntiAlias)
-                        }
-                        BlendModeField(blendMode, LocalUiLanguage.current, onBlendMode)
-                        Text(tr("Scaling corners", "扩张边角"), fontSize = 11.sp)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            app.inkloom.settings.FillExpansionShape.entries.forEach { shape ->
-                                StudioFilterChip(
-                                    selected = expansionShape == shape,
-                                    onClick = { onExpansionShape(shape) },
-                                    label = { Text(if (shape == app.inkloom.settings.FillExpansionShape.ROUND) tr("Round", "圆形") else tr("Rectangle", "矩形")) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

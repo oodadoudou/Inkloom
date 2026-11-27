@@ -117,9 +117,9 @@ private fun PaneDivider(stacked: Boolean, split: Float, onDrag: (Float) -> Unit,
 
 /** Turns the pop-up into the Brushes window, which stays open while drawing. */
 @Composable
-internal fun PinToWindowButton(onPin: () -> Unit) {
+internal fun PinToWindowButton(description: String? = null, onPin: () -> Unit) {
     IconButton(onClick = onPin, modifier = Modifier.size(32.dp)) {
-        Icon(InkloomIcons.Pin, tr("Keep brushes open", "固定笔刷窗口"), Modifier.size(18.dp), tint = Ink)
+        Icon(InkloomIcons.Pin, description ?: tr("Keep brushes open", "固定笔刷窗口"), Modifier.size(18.dp), tint = Ink)
     }
 }
 

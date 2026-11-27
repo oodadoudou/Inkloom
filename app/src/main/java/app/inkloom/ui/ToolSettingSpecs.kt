@@ -1,0 +1,279 @@
+package app.inkloom.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.inkloom.document.FigureKind
+import app.inkloom.document.FrameDivision
+import app.inkloom.document.RulerToolMode
+import app.inkloom.document.ShapeKind
+import app.inkloom.document.ShapeOutput
+import app.inkloom.model.EditorTool
+import app.inkloom.settings.AppSettings
+import app.inkloom.settings.FillExpansionShape
+import app.inkloom.settings.FillTargetMode
+import app.inkloom.settings.ReferenceTarget
+import app.inkloom.settings.ToolPropertyPins as Ids
+import app.inkloom.settings.UiLanguage
+import app.inkloom.settings.shapeOutput
+import app.inkloom.settings.text
+import app.inkloom.settings.withShapeOutput
+import app.inkloom.ui.theme.Ink
+import app.inkloom.ui.theme.OutlineSoft
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** What a tool's settings read and change: the app settings plus the editor's live values and commands. */
+internal class ToolSettingsInput(
+    val settings: AppSettings,
+    val onSettings: (AppSettings) -> Unit,
+    val brushSize: Float = 12f,
+    val onBrushSize: (Float) -> Unit = {},
+    val brushOpacity: Float = 1f,
+    val onBrushOpacity: (Float) -> Unit = {},
+    val pixelSizes: Boolean = false,
+    val pictureFile: Boolean = false,
+    val shapeKind: ShapeKind = ShapeKind.RECTANGLE,
+    val onShapeKind: (ShapeKind) -> Unit = {},
+    val onRulerCommand: (RulerCommand) -> Unit = {},
+    val onFrameAction: (FrameAction) -> Unit = {},
+    val cloneBrush: Boolean = false,
+    val onCloneCommand: (CloneCommand) -> Unit = {},
+    val onSelectionMode: (app.inkloom.settings.SelectionMode) -> Unit = { onSettings(settings.copy(selectionMode = it)) },
+    val gradient: GradientSettingsInput? = null,
+) {
+    val language: UiLanguage get() = settings.language
+    fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())
+}
+
+/** Every setting [tool] offers now, for its current sub tool, in palette order. */
+internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = when (tool) {
+    EditorTool.FILL -> fillSettings(input) + referenceSettings(input)
+    EditorTool.SELECT -> selectionToolSettings(input) + referenceSettings(input)
+    EditorTool.TEXT -> textToolSettings(input)
+    EditorTool.RULER -> rulerSettings(input)
+    EditorTool.GRADIENT -> input.gradient?.let { gradientToolSettings(input, it) }.orEmpty()
+    EditorTool.EYEDROPPER -> eyedropperSettings(input)
+    EditorTool.CORRECT_LINE -> listOf(percentSetting(Ids.CORRECT_STRENGTH, input.language.text("Correction strength", "修正强度"),
+        input.settings.correctLineAmount, 0f..1f) { input.change { copy(correctLineAmount = it.coerceIn(0f, 1f)) } })
+    EditorTool.FRAME -> frameSettings(input)
+    EditorTool.SHAPE -> shapeSettings(input)
+    EditorTool.LIQUIFY -> listOf(sizeSetting(input)) + liquifySettings(input)
+    EditorTool.HIGHLIGHTER, EditorTool.SMUDGE -> listOf(sizeSetting(input), opacitySetting(input)) + cloneSettings(input)
+    EditorTool.LASER -> listOf(barSetting(Ids.SIZE, input.language.text("Pointer size", "指示大小"),
+        ToolSettingValue(input.brushSize.coerceIn(1f, 500f), 1f..500f, { "${it.roundToInt()} px" }, input.onBrushSize)))
+    else -> emptyList()
+}
+
+/** A 0..1 setting shown as a percent. */
+internal fun percentSetting(id: String, label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) =
+    barSetting(id, label, ToolSettingValue(value.coerceIn(range), range, { "${(it * 100).roundToInt()}%" }, onValue))
+
+/** A whole-pixel setting. */
+internal fun pixelSetting(id: String, label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) =
+    barSetting(id, label, ToolSettingValue(value.coerceIn(range), range, { "${it.roundToInt()} px" }, { onValue(it.roundToInt().toFloat()) }))
+
+private fun sizeSetting(input: ToolSettingsInput): ToolSetting {
+    val label = input.language.text("Size", "大小")
+    val range = if (input.pixelSizes) ContextBarPixelSizes else ContextBarSizes
+    val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, { "${it.roundToInt()} px" }, { input.onBrushSize(kotlin.math.round(it)) })
+        else ToolSettingValue(input.brushSize.coerceIn(range), range, ::brushSizeLabel, input.onBrushSize,
+            { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+    return barSetting(Ids.SIZE, label, value)
+}
+
+private fun opacitySetting(input: ToolSettingsInput): ToolSetting = barSetting(Ids.OPACITY, input.language.text("Opacity", "不透明度"),
+    ToolSettingValue((input.brushOpacity * 100f).coerceIn(5f, 100f), 5f..100f, { "${it.roundToInt()}%" }, { input.onBrushOpacity(it / 100f) }))
+
+private fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val targets = FillTargetMode.entries
+    val result = mutableListOf(
+        pixelSetting(Ids.FILL_CLOSE_GAP, language.text("Close gap", "闭合间隙"), s.fillCloseGapPixels, 0f..64f) { input.change { copy(fillCloseGapPixels = it) } },
+        percentSetting(Ids.FILL_TOLERANCE, language.text("Tolerance", "容差"), s.fillSensitivity, 0f..1f) { input.change { copy(fillSensitivity = it) } },
+        pixelSetting(Ids.FILL_AREA_SCALING, language.text("Area scaling", "区域缩放"), s.fillAreaScalingPixels, -64f..64f) { input.change { copy(fillAreaScalingPixels = it) } },
+        choiceSetting("fill.target", language.text("Fill target", "填充目标"), targets.map { fillTargetLabel(it, language) }, targets.indexOf(s.fillTargetMode)) {
+            input.change { copy(fillTargetMode = targets[it]) }
+        },
+    )
+    if (s.fillTargetMode == FillTargetMode.SPECIFIED_COLOR) result += colorSetting("fill.targetColor", language.text("Target color", "目标颜色"),
+        s.fillTargetColor, language) { input.change { copy(fillTargetColor = it) } }
+    result += switchSetting("fill.antiAlias", language.text("Anti-aliasing", "抗锯齿"), s.fillAntiAlias) { input.change { copy(fillAntiAlias = it) } }
+    result += blendSetting("fill.blend", s.fillBlendMode, language) { input.change { copy(fillBlendMode = it) } }
+    if (s.fillAreaScalingPixels != 0f) {
+        val shapes = FillExpansionShape.entries
+        result += choiceSetting("fill.corners", language.text("Scaling corners", "扩张边角"),
+            shapes.map { if (it == FillExpansionShape.ROUND) language.text("Round", "圆形") else language.text("Rectangle", "矩形") },
+            shapes.indexOf(s.fillExpansionShape)) { input.change { copy(fillExpansionShape = shapes[it]) } }
+    }
+    result += switchSetting("fill.vectorCenter", language.text("Vector center line", "矢量中心线"), s.fillVectorCenterLines) { input.change { copy(fillVectorCenterLines = it) } }
+    return result
+}
+
+internal fun fillTargetLabel(mode: FillTargetMode, language: UiLanguage): String = when (mode) {
+    FillTargetMode.TOUCHED_COLOR -> language.text("Touched color", "触点颜色")
+    FillTargetMode.TRANSPARENT_ONLY -> language.text("Transparent area", "透明区域")
+    FillTargetMode.SPECIFIED_COLOR -> language.text("Specified color", "指定颜色")
+}
+
+/** Which layers the fill and auto-select tools leave out of what they read (CSP's Reference category). */
+private fun referenceSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    return listOf(
+        switchSetting("ref.draft", language.text("Exclude draft layers", "排除草稿图层"), s.excludeDraftLayersFromReference) { input.change { copy(excludeDraftLayersFromReference = it) } },
+        switchSetting("ref.locked", language.text("Exclude locked layers", "排除锁定图层"), s.excludeLockedLayersFromReference) { input.change { copy(excludeLockedLayersFromReference = it) } },
+        switchSetting("ref.editing", language.text("Exclude editing layer", "排除编辑中的图层"), s.excludeActiveLayerFromReference) { input.change { copy(excludeActiveLayerFromReference = it) } },
+        switchSetting("ref.paper", language.text("Exclude paper", "排除纸张"), s.excludePaperFromReference) { input.change { copy(excludePaperFromReference = it) } },
+        switchSetting("ref.background", language.text("Exclude imported page background", "排除导入的页面背景"), s.excludeImportedBackgroundFromReference) {
+            input.change { copy(excludeImportedBackgroundFromReference = it) }
+        },
+        switchSetting("ref.text", language.text("Exclude text", "排除文字"), s.excludeTextFromReference) { input.change { copy(excludeTextFromReference = it) } },
+    )
+}
+
+private fun eyedropperSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    if (s.eyedropperReferenceTarget != ReferenceTarget.ALL_VISIBLE) return emptyList()
+    return listOf(switchSetting(Ids.EYEDROPPER_PAPER, input.language.text("Include paper", "包含纸张"), s.eyedropperIncludePaper) {
+        input.change { copy(eyedropperIncludePaper = it) }
+    })
+}
+
+private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val result = mutableListOf(switchSetting(Ids.RULER_SNAP, language.text("Snap to rulers", "吸附到尺规"), s.snapToRulers) { input.change { copy(snapToRulers = it) } })
+    if (s.rulerToolMode == RulerToolMode.POLYGON) result += barSetting(Ids.RULER_SIDES, language.text("Sides", "边数"),
+        ToolSettingValue(s.rulerPolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() }, { input.change { copy(rulerPolygonSides = it.roundToInt()) } }))
+    if (s.rulerToolMode == RulerToolMode.CURVE || s.rulerToolMode == RulerToolMode.POLYLINE) result += commandSetting("ruler.finish", listOf(
+        language.text("Finish", "完成") to { input.onRulerCommand(RulerCommand.FINISH) },
+        language.text("Cancel", "取消") to { input.onRulerCommand(RulerCommand.CANCEL) },
+    ))
+    if (s.rulerToolMode == RulerToolMode.EDIT) result += commandSetting("ruler.delete", listOf(
+        language.text("Delete ruler", "删除尺规") to { input.onRulerCommand(RulerCommand.DELETE) }))
+    return result
+}
+
+private fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val divisions = FrameDivision.entries
+    return listOf(
+        barSetting(Ids.FRAME_GUTTER_X, language.text("Left–right gutter", "左右间隔"),
+            ToolSettingValue(s.frameHorizontalGutter.coerceIn(0f, 300f), 0f..300f, { it.roundToInt().toString() }, { input.change { copy(frameHorizontalGutter = it) } })),
+        barSetting(Ids.FRAME_GUTTER_Y, language.text("Top–bottom gutter", "上下间隔"),
+            ToolSettingValue(s.frameVerticalGutter.coerceIn(0f, 300f), 0f..300f, { it.roundToInt().toString() }, { input.change { copy(frameVerticalGutter = it) } })),
+        choiceSetting("frame.division", language.text("Dividing", "分割方式"), divisions.map {
+            when (it) {
+                FrameDivision.BORDER_ONLY -> language.text("Border only", "仅框线")
+                FrameDivision.FOLDERS_EMPTY -> language.text("New folders", "新建文件夹")
+                FrameDivision.FOLDERS_DUPLICATE -> language.text("Folders with copies", "复制图层")
+            }
+        }, divisions.indexOf(s.frameDivision)) { input.change { copy(frameDivision = divisions[it]) } },
+        commandSetting("frame.commands", listOf(
+            language.text("New…", "新建…") to { input.onFrameAction(FrameAction.CREATE) },
+            language.text("Divide…", "等分…") to { input.onFrameAction(FrameAction.DIVIDE_EQUALLY) },
+            language.text("Combine", "合并") to { input.onFrameAction(FrameAction.COMBINE) },
+            language.text("Delete", "删除") to { input.onFrameAction(FrameAction.DELETE_SELECTED) },
+        )),
+    )
+}
+
+private fun shapeSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val outputs = ShapeOutput.entries
+    val result = mutableListOf(choiceSetting(Ids.SHAPE_OUTPUT, language.text("Output", "输出"),
+        outputs.map { if (it == ShapeOutput.OBJECT) language.text("Object", "对象") else language.text("Brush", "画笔") },
+        outputs.indexOf(s.shapeOutput(input.pictureFile))) { input.onSettings(s.withShapeOutput(input.pictureFile, outputs[it])) })
+    if (s.shapeOutput(input.pictureFile) == ShapeOutput.BRUSH && s.figureKind == FigureKind.POLYGON) result += barSetting(Ids.SHAPE_SIDES,
+        language.text("Sides", "边数"), ToolSettingValue(s.figurePolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() },
+            { input.change { copy(figurePolygonSides = it.roundToInt()) } }))
+    return result
+}
+
+private fun liquifySettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    return listOf(
+        percentSetting(Ids.LIQUIFY_FORCE, language.text("Force", "力度"), s.liquifyStrengthScale, 0f..2f) { input.change { copy(liquifyStrengthScale = it) } },
+        percentSetting("liquify.distortion", language.text("Distortion", "畸变"), s.liquifyDistortion, 0f..1f) { input.change { copy(liquifyDistortion = it) } },
+        percentSetting("liquify.momentum", language.text("Momentum", "惯性"), s.liquifyMomentum, 0f..1f) { input.change { copy(liquifyMomentum = it) } },
+    )
+}
+
+private fun cloneSettings(input: ToolSettingsInput): List<ToolSetting> {
+    if (!input.cloneBrush) return emptyList()
+    val language = input.language
+    return listOf(
+        switchSetting("clone.aligned", language.text("Aligned", "对齐"), input.settings.cloneAligned) { input.change { copy(cloneAligned = it) } },
+        commandSetting("clone.source", listOf(
+            language.text("Choose source", "选择复制源") to { input.onCloneCommand(CloneCommand.PICK_SOURCE) },
+            language.text("Clear source", "清除复制源") to { input.onCloneCommand(CloneCommand.CLEAR_SOURCE) },
+        )),
+    )
+}
+
+/** A blending mode as a choice row. */
+internal fun blendSetting(id: String, mode: app.inkloom.brushpresetv5.BrushBlendMode, language: UiLanguage,
+                          onMode: (app.inkloom.brushpresetv5.BrushBlendMode) -> Unit): ToolSetting {
+    val modes = app.inkloom.brushpresetv5.BrushBlendMode.entries
+    return choiceSetting(id, language.text("Blending mode", "合成模式"), modes.map { it.localizedLabel(language) }, modes.indexOf(mode)) { onMode(modes[it]) }
+}
+
+/** A colour as a boxed swatch beside its label; a tap opens the colour picker. */
+internal fun colorSetting(id: String, label: String, color: Int, language: UiLanguage, onColor: (Int) -> Unit): ToolSetting =
+    ToolSetting(id, label) { modifier ->
+        var picking by remember { mutableStateOf(false) }
+        val shape = RoundedCornerShape(8.dp)
+        Row(modifier.fillMaxWidth().height(32.dp).clip(shape).clickable(role = Role.Button) { picking = true }
+            .semantics(mergeDescendants = true) { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), color = Ink, fontSize = 12.sp)
+            Box(Modifier.size(28.dp).clip(shape).background(Color(color)).border(1.dp, OutlineSoft, shape))
+        }
+        if (picking) StandardColorPickerDialog(color, language, onConfirm = { onColor(it); picking = false }, onDismiss = { picking = false })
+    }
+
+/** Commands that act once (finish, delete, divide), as small boxed buttons; always shown. */
+internal fun commandSetting(id: String, commands: List<Pair<String, () -> Unit>>): ToolSetting =
+    ToolSetting(id, commands.joinToString(" · ") { it.first }, pinnable = false) { modifier ->
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            commands.forEach { (label, run) -> CommandChip(label, run, Modifier.weight(1f)) }
+        }
+    }
+
+@androidx.compose.runtime.Composable
+private fun CommandChip(label: String, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(modifier.height(32.dp).clip(shape).background(app.inkloom.ui.theme.Field).border(1.dp, OutlineSoft, shape)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = Ink, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+/** A size or edge in page units, as typed. */
+internal fun pageUnitLabel(value: Float): String = String.format(Locale.ROOT, if (value < 10f) "%.1f" else "%.0f", value)

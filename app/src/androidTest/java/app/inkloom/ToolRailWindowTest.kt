@@ -79,7 +79,7 @@ class ToolRailWindowTest {
         val store = app.inkloom.settings.AppSettingsStore(compose.activity)
         compose.onNodeWithContentDescription("Magic wand").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.SELECT && store.load().selectionShape == app.inkloom.settings.SelectionShape.MAGIC_WAND }
-        compose.onNodeWithContentDescription("Magic wand selection").assertExists()
+        compose.onNodeWithTag(app.inkloom.ui.ContextBarToolTag).assertTextContains("Magic wand")
         compose.onNodeWithContentDescription("Select").performClick()
         compose.waitUntil(5_000) { store.load().selectionShape == app.inkloom.settings.SelectionShape.FREEFORM }
         compose.onNodeWithContentDescription("Clone stamp").performClick()

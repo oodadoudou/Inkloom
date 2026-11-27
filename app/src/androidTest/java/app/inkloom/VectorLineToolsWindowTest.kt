@@ -71,7 +71,7 @@ class VectorLineToolsWindowTest {
         val lower = lines(layer.id).first { it.y(0) > .5f }
 
         compose.onNodeWithContentDescription("Selection").performClick()
-        compose.onNodeWithContentDescription("Object tool").performClick()
+        compose.pickSubtool("Object tool")
         compose.waitUntil(5_000) { preferences.getString("selectionShape", null) == "OBJECT" }
         compose.waitForIdle(); SystemClock.sleep(300)
         tap(at(.25f, .6f))
@@ -113,7 +113,7 @@ class VectorLineToolsWindowTest {
             assertReplayMatches(view)
         }
         compose.onNodeWithContentDescription("Selection").performClick()
-        compose.onNodeWithContentDescription("Object tool").performClick()
+        compose.pickSubtool("Object tool")
         compose.waitUntil(5_000) { preferences.getString("selectionShape", null) == "OBJECT" }
         compose.waitForIdle(); SystemClock.sleep(300)
         tap(at(.25f, .4f))
@@ -166,6 +166,7 @@ class VectorLineToolsWindowTest {
         compose.waitUntil(5_000) { view.activeLayerId != layer.id }
         showToolProperties()
         compose.onNodeWithContentDescription("Paint bucket").performClick()
+        compose.onNodeWithTag(app.inkloom.ui.ToolSettingsMoreTag).performScrollTo().performClick()
         compose.onNodeWithText("Vector center line").performScrollTo().performClick()
         compose.waitUntil(5_000) { preferences.getBoolean("fillVectorCenterLines", false) }
         // The Tool property panel floats over the page: close it so the tap reaches the canvas.

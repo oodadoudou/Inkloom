@@ -134,6 +134,7 @@ class TemporaryToolWindowContractTest {
     }
 
     private fun tap(node: String) {
+        if (node in SelectionSubtoolNames) { compose.pickSubtool(node); return }
         revealBrushCategory(compose, node); compose.waitForIdle()
         tapAt(center(node))
         compose.waitForIdle()

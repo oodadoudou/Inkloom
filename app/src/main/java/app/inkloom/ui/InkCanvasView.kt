@@ -1177,6 +1177,11 @@ class InkCanvasView(context: Context) : View(context) {
     var selectionContiguous: Boolean = true
     /** Magic wand: bridge gaps in line art (0 off, 1-3 small to large), as CSP's Close gap. */
     var selectionCloseGapLevel: Int = 0
+    /**
+     * CSP's Lasso selection mode: false (Single stroke) closes a freehand lasso when the pen lifts;
+     * true (Multiple input) keeps adding strokes until the start point is tapped.
+     */
+    var lassoMultipleInput: Boolean = false
     var selectionMode: SelectionMode = SelectionMode.REPLACE
     var selectionFilter: SelectionFilter = SelectionFilter.ALL
     var referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE
@@ -2769,6 +2774,7 @@ class InkCanvasView(context: Context) : View(context) {
             layerPickContact = false
             return false
         }
+        if (tool == EditorTool.TEXT && onTextPlacement != null) return handleTextPlacement(event)
         if (tool !in CANVAS_CONTACT_TOOLS) return false
         val pointerIndex = event.stylusPointerIndex(activeStylusPointerId).takeIf { it >= 0 }
             ?: event.actionIndex.coerceIn(0, event.pointerCount - 1)
@@ -3464,7 +3470,7 @@ class InkCanvasView(context: Context) : View(context) {
                     } else if (selectionShape == SelectionShape.FREEFORM) {
                         appendSelectionPoint(normalizedX, normalizedY)
                         v5LassoSession?.endContact()
-                        if (isSelectionOriginHit(normalizedX, normalizedY)) commitSelectionContour()
+                        if (!lassoMultipleInput || isSelectionOriginHit(normalizedX, normalizedY)) commitSelectionContour()
                     } else if (selectionShape == SelectionShape.POLYLINE) {
                         tapPolyline(normalizedX, normalizedY, event.eventTime)
                     } else {
@@ -3871,6 +3877,29 @@ class InkCanvasView(context: Context) : View(context) {
         val action = actionIndex.coerceIn(0, pointerCount - 1)
         if (getToolType(action) in STYLUS_TOOL_TYPES) return action
         return (0 until pointerCount).firstOrNull { getToolType(it) in STYLUS_TOOL_TYPES } ?: -1
+    }
+
+    /** Where a tap of the Text tool landed (0..1 of the page); a text box opens there, as in CSP. */
+    var onTextPlacement: ((Float, Float) -> Unit)? = null
+    private var textTapStart: Pair<Float, Float>? = null
+
+    /** The Text tool: one pointer that lifts near where it went down places text there; more pointers leave it. */
+    private fun handleTextPlacement(event: MotionEvent): Boolean {
+        val type = event.getToolType(event.actionIndex.coerceIn(0, event.pointerCount - 1))
+        // A finger navigates unless it draws, as on the other tools.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && type == MotionEvent.TOOL_TYPE_FINGER && !fingerDrawingEnabled) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> textTapStart = event.x to event.y
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> textTapStart = null
+            MotionEvent.ACTION_UP -> {
+                val start = textTapStart ?: return true
+                textTapStart = null
+                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if (hypot(event.x - start.first, event.y - start.second) <= slop && width > 0 && height > 0)
+                    onTextPlacement?.invoke((event.x / width).coerceIn(0f, 1f), (event.y / height).coerceIn(0f, 1f))
+            }
+        }
+        return true
     }
 
     private fun canvasPoint(event: MotionEvent, pointerIndex: Int = event.actionIndex.coerceIn(0, event.pointerCount - 1)): Pair<Float, Float> {

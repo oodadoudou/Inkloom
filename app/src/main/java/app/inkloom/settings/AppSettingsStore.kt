@@ -50,6 +50,10 @@ data class AppSettings(
     val liquifyMomentum: Float = 0f,
     /** Copy stamp: keep the source offset between strokes. */
     val cloneAligned: Boolean = true,
+    /** Which settings each non-brush tool shows in its Tool Settings (the eye column). */
+    val toolPropertyPins: ToolPropertyPins = ToolPropertyPins(),
+    /** What the next text placed with the Text tool starts with. */
+    val textTool: TextToolSettings = TextToolSettings(),
     val brushCategoryWidthDp: Float = 120f,
     /** The brush pop-up beside the tool rail: its size and the list's share of it. */
     val brushPopupWidthDp: Float = BrushPopupSettings.DEFAULT_WIDTH_DP,
@@ -196,6 +200,8 @@ data class AppSettings(
     val selectionContiguous: Boolean = true,
     /** Magic wand "Close gap" (CSP): 0 off, then small, medium and large gaps in the line art are bridged. */
     val selectionCloseGapLevel: Int = 0,
+    /** CSP's Lasso selection mode: off closes a freehand lasso on pen-up (Single stroke), on keeps adding strokes (Multiple input). */
+    val lassoMultipleInput: Boolean = false,
     val selectionMaskVisibility: Float = .25f,
     val selectionInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
     val selectionMode: SelectionMode = SelectionMode.REPLACE,
@@ -328,6 +334,8 @@ class AppSettingsStore(context: Context) {
             liquifyDistortion = preferences.getFloat("liquifyDistortion", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             liquifyMomentum = preferences.getFloat("liquifyMomentum", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             cloneAligned = preferences.getBoolean("cloneAligned", true),
+            toolPropertyPins = ToolPropertyPins.decode(preferences.getString("toolPropertyPins", null)),
+            textTool = TextToolSettings.decode(preferences.getString("textTool", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
             brushPopupWidthDp = BrushPopupSettings.width(preferences.getFloat("brushPopupWidthDp", BrushPopupSettings.DEFAULT_WIDTH_DP)),
@@ -435,6 +443,7 @@ class AppSettingsStore(context: Context) {
             selectionThreshold = preferences.getFloat("selectionThreshold", .25f).coerceIn(0f, 1f),
             selectionContiguous = preferences.getBoolean("selectionContiguous", true),
             selectionCloseGapLevel = preferences.getInt("selectionCloseGapLevel", 0).coerceIn(0, 3),
+            lassoMultipleInput = preferences.getBoolean("lassoMultipleInput", false),
             selectionInterpolation = enumValue(preferences.getString("selectionInterpolation", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR),
             selectionMode = enumValue(preferences.getString("selectionMode", null), SelectionMode.REPLACE),
             selectionFilter = enumValue(preferences.getString("selectionFilter", null), SelectionFilter.ALL),
@@ -529,6 +538,8 @@ class AppSettingsStore(context: Context) {
             .putFloat("liquifyDistortion", persisted.liquifyDistortion.coerceIn(0f, 1f))
             .putFloat("liquifyMomentum", persisted.liquifyMomentum.coerceIn(0f, 1f))
             .putBoolean("cloneAligned", persisted.cloneAligned)
+            .putString("toolPropertyPins", ToolPropertyPins.encode(persisted.toolPropertyPins))
+            .putString("textTool", TextToolSettings.encode(persisted.textTool))
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))
@@ -634,6 +645,7 @@ class AppSettingsStore(context: Context) {
             .putFloat("selectionThreshold", persisted.selectionThreshold.coerceIn(0f, 1f))
             .putBoolean("selectionContiguous", persisted.selectionContiguous)
             .putInt("selectionCloseGapLevel", persisted.selectionCloseGapLevel.coerceIn(0, 3))
+            .putBoolean("lassoMultipleInput", persisted.lassoMultipleInput)
             .putString("selectionInterpolation", persisted.selectionInterpolation.name)
             .putString("selectionMode", persisted.selectionMode.name)
             .putString("selectionFilter", persisted.selectionFilter.name)

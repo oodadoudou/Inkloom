@@ -29,7 +29,7 @@ class SelectedItemNavigationTest {
         val open = mutableStateOf(true)
         compose.setContent {
             if (open.value) WorkspaceSubtoolsPanel(EditorTool.PEN, brushes, active.value,
-                AppSettings(language = UiLanguage.ENGLISH), { active.value = it.id }, {}, {}, {}, {}, Modifier.width(280.dp).height(220.dp))
+                AppSettings(language = UiLanguage.ENGLISH), { active.value = it.id }, emptyList(), Modifier.width(280.dp).height(220.dp))
         }
         compose.onNode(hasText("Test pen 72") and isSelected()).assertIsDisplayed()
         compose.onNodeWithContentDescription("Subtool list").performScrollToIndex(0)
@@ -46,9 +46,11 @@ class SelectedItemNavigationTest {
     @Test fun switchingToolFamiliesRevealsTheirActiveVariantInSmallPanels() {
         val tool = mutableStateOf(EditorTool.GRADIENT)
         compose.setContent {
-            WorkspaceSubtoolsPanel(tool.value, emptyList(), null,
-                AppSettings(language = UiLanguage.ENGLISH, gradientKind = app.inkloom.document.GradientKind.DIAMOND,
-                    selectionShape = SelectionShape.RECTANGLE), {}, {}, {}, {}, {}, Modifier.width(240.dp).height(120.dp))
+            val settings = AppSettings(language = UiLanguage.ENGLISH, gradientKind = app.inkloom.document.GradientKind.DIAMOND,
+                selectionShape = SelectionShape.RECTANGLE)
+            val actions = app.inkloom.ui.ToolSubtoolActions({}, {}, app.inkloom.document.ShapeKind.RECTANGLE, {}, false)
+            WorkspaceSubtoolsPanel(tool.value, emptyList(), null, settings, {},
+                app.inkloom.ui.toolSubtools(tool.value, settings, {}, actions), Modifier.width(240.dp).height(120.dp))
         }
         compose.onNode(hasText("Diamond") and isSelected()).assertIsDisplayed()
         compose.runOnIdle { tool.value = EditorTool.SELECT }

@@ -44,6 +44,9 @@ private val MinimumSize = 240.dp
 /** Test tag of the brush pop-up's frame. */
 internal const val BrushPopupTag = "brush-popup"
 
+/** Test tag of the pop-up every other tool opens: its sub tools and their settings. */
+internal const val ToolPopupTag = "tool-popup"
+
 /** What fills the pop-up: the brush list (with the pin action for its header), the settings, and their collapsed header. */
 internal class BrushPopupContent(
     val list: @Composable (group: String?, pin: @Composable () -> Unit, modifier: Modifier) -> Unit,
@@ -65,6 +68,10 @@ internal fun BrushPopup(
     onSaved: (BrushPopupSize) -> Unit,
     onPin: (IntRect) -> Unit,
     content: BrushPopupContent,
+    /** The pop-up's name for accessibility; the brushes' when null. */
+    title: String? = null,
+    tag: String = BrushPopupTag,
+    pinDescription: String? = null,
 ) {
     val request = state.request ?: return
     // Unless typing, the pop-up has no keyboard focus, so back reaches the editor: close it from there.
@@ -90,12 +97,12 @@ internal fun BrushPopup(
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(typing) { if (typing) { kotlinx.coroutines.delay(80); keyboard?.show() } }
         TrackVisibleFrame(LocalView.current) { visible = visibleFrame(hostView) }
-        val title = tr("Brushes", "笔刷")
+        val paneName = title ?: tr("Brushes", "笔刷")
         val widthDp = with(density) { size.width.toDp() }
         val heightDp = with(density) { size.height.toDp() }
         Surface(shape = PopupShape, color = Paper, shadowElevation = 8.dp,
             modifier = Modifier.size(widthDp, heightDp).border(1.dp, OutlineSoft, PopupShape)
-                .semantics { paneTitle = title }.testTag(BrushPopupTag).onFocusChanged { typing = it.hasFocus }) {
+                .semantics { paneTitle = paneName }.testTag(tag).onFocusChanged { typing = it.hasFocus }) {
             Box {
                 val split = BrushPopupGeometry.clampSplit(shown.split, if (BrushPopupGeometry.stacked(widthDp.value)) size.height.toFloat() else size.width.toFloat(),
                     with(density) { (if (BrushPopupGeometry.stacked(widthDp.value)) BrushPopupGeometry.MIN_PANE_HEIGHT_DP else BrushPopupGeometry.MIN_PANE_WIDTH_DP).dp.toPx() })
@@ -103,7 +110,7 @@ internal fun BrushPopup(
                     stacked = BrushPopupGeometry.stacked(widthDp.value), split = split,
                     collapsed = state.settingsCollapsed, onCollapsed = { state.settingsCollapsed = it },
                     onSplit = { draft = shown.copy(split = it) }, onSplitDone = { draft?.let(onSaved); draft = null },
-                    list = { modifier -> content.list(request.group, { PinToWindowButton { onPin(IntRect(offset, size)) } }, modifier) },
+                    list = { modifier -> content.list(request.group, { PinToWindowButton(pinDescription) { onPin(IntRect(offset, size)) } }, modifier) },
                     settings = content.settings, collapsedHeader = content.collapsedHeader,
                 )
                 ResizeGrip(grip, Modifier.align(grip.alignment()),
