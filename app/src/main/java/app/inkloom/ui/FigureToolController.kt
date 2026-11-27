@@ -38,8 +38,10 @@ internal class FigureToolController {
     val paintsLine: Boolean get() = kind != FigureKind.LASSO_FILL && (!kind.boxed || options.lineFill != FigureLineFill.FILL)
     val paintsFill: Boolean get() = kind == FigureKind.LASSO_FILL || (kind.boxed && options.lineFill != FigureLineFill.LINE)
 
-    /** Placed points (polyline, spline) or the two ends of a curve being bent. */
+    /** Placed points (polyline, spline, Bezier anchors) or the two ends of a curve being bent. */
     private val placed = ArrayList<Float>()
+    /** Each Bezier anchor's outgoing handle, as dx, dy. */
+    private val handles = ArrayList<Float>()
     /** The freehand outline of a lasso fill. */
     private val lasso = ArrayList<Float>()
     private var startX = 0f
@@ -64,6 +66,7 @@ internal class FigureToolController {
         get() = when {
             contact || placed.size < 4 -> null
             kind == FigureKind.CURVE -> placed.toFloatArray()
+            kind == FigureKind.BEZIER -> FigureGeometry.bezier(placed.toFloatArray(), handles.toFloatArray(), closed = false)
             else -> FigureGeometry.through(placed.toFloatArray(), kind == FigureKind.SPLINE, closed = false)
         }
 
@@ -106,7 +109,7 @@ internal class FigureToolController {
 
     /** Forgets the contact and the draft. */
     fun reset() {
-        placed.clear(); lasso.clear(); contact = false; lastTapMillis = Long.MIN_VALUE; turning = null; turnAngle = 0f
+        placed.clear(); handles.clear(); lasso.clear(); contact = false; lastTapMillis = Long.MIN_VALUE; turning = null; turnAngle = 0f
     }
 
     private fun turnable() = kind.boxed || kind == FigureKind.LINE
@@ -144,19 +147,31 @@ internal class FigureToolController {
     private fun pointUp(tap: Boolean, timeMillis: Long, tapRadius: Float): Step {
         val count = placed.size / 2
         val near = tapRadius * 2f
-        val closes = count >= 3 && hypot(x - placed[0], y - placed[1]) <= near
+        // A Bezier anchor sits where the contact began; the drag only pulled out its handle.
+        val bezier = kind == FigureKind.BEZIER
+        val px = if (bezier) startX else x
+        val py = if (bezier) startY else y
+        val closes = count >= 3 && (!bezier || tap) && hypot(px - placed[0], py - placed[1]) <= near
         val doubleTap = tap && count >= 1 && timeMillis - lastTapMillis <= DOUBLE_TAP_MS &&
             hypot(x - placed[placed.size - 2], y - placed[placed.size - 1]) <= near
         lastTapMillis = if (tap) timeMillis else Long.MIN_VALUE
         return when {
             closes -> finish(closed = true)
             doubleTap -> if (count >= 2) finish(closed = false) else { reset(); Step.Idle }
-            else -> { placed += x; placed += y; Step.Idle }
+            else -> {
+                placed += px; placed += py
+                if (bezier) { handles += if (tap) 0f else x - startX; handles += if (tap) 0f else y - startY }
+                Step.Idle
+            }
         }
     }
 
+    /** Ends a point-by-point figure as it stands (Enter); null when it has too few points. */
+    fun finishDraft(): Step? = if (kind.pointByPoint && placed.size >= 4 && !contact) finish(closed = false) else null
+
     private fun finish(closed: Boolean): Step {
-        val outline = FigureGeometry.through(placed.toFloatArray(), kind == FigureKind.SPLINE, closed)
+        val outline = if (kind == FigureKind.BEZIER) FigureGeometry.bezier(placed.toFloatArray(), handles.toFloatArray(), closed)
+            else FigureGeometry.through(placed.toFloatArray(), kind == FigureKind.SPLINE, closed)
         reset()
         return Step.Commit(outline)
     }
@@ -178,6 +193,8 @@ internal class FigureToolController {
             kind == FigureKind.LASSO_FILL -> if (lasso.size < 6) null else lasso.toFloatArray()
             kind == FigureKind.CURVE && placed.size == 4 -> FigureGeometry.curve(placed[0], placed[1], placed[2], placed[3], x, y)
             kind == FigureKind.CURVE -> if (hypot(x - startX, y - startY) < 1f) null else floatArrayOf(startX, startY, x, y)
+            kind == FigureKind.BEZIER -> if (placed.isEmpty()) null
+                else FigureGeometry.bezier((placed + listOf(startX, startY)).toFloatArray(), (handles + listOf(x - startX, y - startY)).toFloatArray(), closed = false)
             kind.pointByPoint -> if (placed.isEmpty()) null
                 else FigureGeometry.through((placed + listOf(x, y)).toFloatArray(), kind == FigureKind.SPLINE, closed = false)
             kind == FigureKind.LINE -> if (hypot(x - startX, y - startY) < 1f) null

@@ -18,10 +18,12 @@ enum class ShapeOutput { OBJECT, BRUSH }
 enum class FigureKind {
     LINE, CURVE, POLYLINE, RECTANGLE, ELLIPSE, POLYGON, SPLINE,
     /** A freehand outline filled in the main colour when the pen lifts. */
-    LASSO_FILL;
+    LASSO_FILL,
+    /** Anchors placed one per contact; dragging pulls out the anchor's handles. */
+    BEZIER;
 
     /** Placed point by point; a double tap or a tap on the first point ends the figure. */
-    val pointByPoint: Boolean get() = this == POLYLINE || this == SPLINE
+    val pointByPoint: Boolean get() = this == POLYLINE || this == SPLINE || this == BEZIER
 
     /** Dragged out as a box: these take Line/Fill, Start from center, Aspect type and turning. */
     val boxed: Boolean get() = this == RECTANGLE || this == ELLIPSE || this == POLYGON
@@ -159,6 +161,33 @@ object FigureGeometry {
                 out[i * 2 + 1] = u * u * y0 + 2f * u * t * cy + t * t * y1
             }
         }
+    }
+
+    /**
+     * Cubic Bézier segments through [anchors] (x, y pairs). [handles] holds each anchor's outgoing
+     * handle as an offset (dx, dy); the incoming handle is its mirror, as a smooth anchor in CSP.
+     */
+    fun bezier(anchors: FloatArray, handles: FloatArray, closed: Boolean): FloatArray {
+        require(anchors.size >= 4 && anchors.size % 2 == 0 && handles.size == anchors.size) { "A Bezier curve needs two anchors and their handles" }
+        val count = anchors.size / 2
+        val out = ArrayList<Float>(count * 32)
+        out += anchors[0]; out += anchors[1]
+        val segments = if (closed) count else count - 1
+        for (i in 0 until segments) {
+            val j = (i + 1) % count
+            val x0 = anchors[i * 2]; val y0 = anchors[i * 2 + 1]
+            val x3 = anchors[j * 2]; val y3 = anchors[j * 2 + 1]
+            val x1 = x0 + handles[i * 2]; val y1 = y0 + handles[i * 2 + 1]
+            val x2 = x3 - handles[j * 2]; val y2 = y3 - handles[j * 2 + 1]
+            val reach = hypot(x1 - x0, y1 - y0) + hypot(x2 - x1, y2 - y1) + hypot(x3 - x2, y3 - y2)
+            val steps = ceil(reach / 2f).toInt().coerceIn(4, 1024)
+            for (step in 1..steps) {
+                val t = step.toFloat() / steps; val u = 1f - t
+                out += u * u * u * x0 + 3f * u * u * t * x1 + 3f * u * t * t * x2 + t * t * t * x3
+                out += u * u * u * y0 + 3f * u * u * t * y1 + 3f * u * t * t * y2 + t * t * t * y3
+            }
+        }
+        return out.toFloatArray()
     }
 
     /** Straight segments ([smooth] false) or a Catmull–Rom spline through [points]. */

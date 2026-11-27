@@ -28,6 +28,7 @@ internal fun UiLanguage.figureName(kind: FigureKind): String = when (kind) {
     FigureKind.POLYGON -> text("Polygon", "多边形")
     FigureKind.SPLINE -> text("Spline", "连续曲线")
     FigureKind.LASSO_FILL -> text("Lasso fill", "套索填充")
+    FigureKind.BEZIER -> text("Bezier", "贝塞尔曲线")
 }
 
 /** Object or brush output; it is remembered separately for notebooks and for canvas and pixel files. */

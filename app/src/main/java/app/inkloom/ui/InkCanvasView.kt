@@ -1465,6 +1465,7 @@ class InkCanvasView(context: Context) : View(context) {
                 KeyEvent.KEYCODE_BACK -> { finishSelectionTransform(false); backKeyConsumed = true; return true }
             }
         }
+        if (keyCode == KeyEvent.KEYCODE_ENTER && finishFigureDraft()) return true
         if (keyCode == KeyEvent.KEYCODE_BACK && onBackKey()) {
             backKeyConsumed = true
             return true
@@ -7026,6 +7027,16 @@ class InkCanvasView(context: Context) : View(context) {
             FigureToolController.Step.Idle -> { figureFillPreview = null; dropFigureStroke() }
         }
         invalidate()
+    }
+
+    /** Enter ends a polyline, spline or Bezier curve as it stands. */
+    private fun finishFigureDraft(): Boolean {
+        if (tool != EditorTool.SHAPE || shapeFigure == null) return false
+        val step = figureTool.finishDraft() ?: return false
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return true
+        if (step is FigureToolController.Step.Commit) commitFigure(surface, step.outline)
+        invalidate()
+        return true
     }
 
     /** CSP's Line/Fill: the inside in the main colour, then the outline with the brush over it, as one undo step. */
