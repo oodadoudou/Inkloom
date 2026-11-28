@@ -71,6 +71,7 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
         ?: app.inkloom.brushpresetv5.BrushInkOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushSprayOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushColorJitterOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushDynamicsInputOptions.chinese[id]
         ?: error("Missing brush editor translation: $id")
 })
 }

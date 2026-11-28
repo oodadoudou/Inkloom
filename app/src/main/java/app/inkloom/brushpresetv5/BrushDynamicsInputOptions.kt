@@ -15,6 +15,23 @@ internal object BrushDynamicsInputOptions {
     private fun BrushPresetV5.withVelocity(change: (VelocityMappings) -> VelocityMappings) =
         copy(dynamics = dynamics.copy(velocity = change(velocity(this))))
 
+    /** Chinese labels for every option below. */
+    val chinese: Map<String, String> = mapOf(
+        "tiltWidthMinimum" to "倾斜大小最小值",
+        "tiltOpacityEnabled" to "倾斜控制不透明度",
+        "tiltOpacityMinimum" to "倾斜不透明度最小值",
+        "tiltFlowEnabled" to "倾斜控制浓度",
+        "tiltFlowMinimum" to "倾斜浓度最小值",
+        "speedFlowEnabled" to "速度控制浓度",
+        "speedFlowMinimum" to "速度浓度最小值",
+        "randomSizeEnabled" to "随机控制大小",
+        "randomSizeMinimum" to "随机大小最小值",
+        "randomOpacityEnabled" to "随机控制不透明度",
+        "randomOpacityMinimum" to "随机不透明度最小值",
+        "randomFlowEnabled" to "随机控制浓度",
+        "randomFlowMinimum" to "随机浓度最小值",
+    )
+
     val all: List<BrushOptionDescriptor> = listOf(
         option("tiltWidthMinimum", "Tilt size minimum", BrushOptionGroup.TILT, { it.dynamics.tilt.widthMinimum.coerceIn(0f, 1f) },
             { p, v -> p.withTilt { it.copy(widthMinimum = v) } }),
