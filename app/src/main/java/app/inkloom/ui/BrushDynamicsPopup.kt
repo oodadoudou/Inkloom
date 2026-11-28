@@ -116,13 +116,13 @@ internal fun BrushDynamicsContent(values: BrushDynamicsValues, binding: BrushDyn
         }
         // CSP's other inputs: each a switch, and its own minimum while it is on.
         values.inputs.forEach { input ->
-            val label = when (input.ids.input) {
-                app.inkloom.brushpresetv5.DynamicsInput.TILT -> tr("Tilt", "倾斜")
-                app.inkloom.brushpresetv5.DynamicsInput.SPEED -> tr("Speed", "速度")
-                app.inkloom.brushpresetv5.DynamicsInput.RANDOM -> tr("Random", "随机")
+            val (label, minimumLabel) = when (input.ids.input) {
+                app.inkloom.brushpresetv5.DynamicsInput.TILT -> tr("Tilt", "倾斜") to tr("Tilt minimum", "倾斜最小值")
+                app.inkloom.brushpresetv5.DynamicsInput.SPEED -> tr("Speed", "速度") to tr("Speed minimum", "速度最小值")
+                app.inkloom.brushpresetv5.DynamicsInput.RANDOM -> tr("Random", "随机") to tr("Random minimum", "随机最小值")
             }
             PropertySwitch(label, input.on, { on -> apply(finish = true) { BrushDynamicsChannels.withInput(it, input.ids, on) } })
-            if (input.on) PropertyBar(tr("Minimum", "最小值"), input.minimum, 0f..1f,
+            if (input.on) PropertyBar(minimumLabel, input.minimum, 0f..1f,
                 onValue = { value -> apply(finish = false) { BrushDynamicsChannels.withInputMinimum(it, input.ids, value) } },
                 onFinished = binding.onFinished, format = { "${(it * 100).roundToInt()}%" })
         }
