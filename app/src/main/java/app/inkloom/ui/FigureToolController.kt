@@ -73,9 +73,21 @@ internal class FigureToolController {
     /** Points placed so far, as x, y pairs. */
     val draftPoints: FloatArray get() = placed.toFloatArray()
 
-    fun down(x: Float, y: Float) {
+    /** Each placed Bezier anchor's outgoing handle (dx, dy), in [draftPoints] order. */
+    val draftHandles: FloatArray get() = handles.toFloatArray()
+
+    /** A placed Bezier point being dragged: its anchor index, and whether it is the anchor (0), its handle (1) or its mirrored handle (-1). */
+    private var editAnchor = -1
+    private var editPart = 0
+    private var editFromX = 0f
+    private var editFromY = 0f
+
+    /** [pickRadius]: how near a placed Bezier anchor or handle end a contact must start to drag it, in surface pixels. */
+    fun down(x: Float, y: Float, pickRadius: Float = 0f) {
         contact = true
         startX = x; startY = y; this.x = x; this.y = y
+        editAnchor = -1
+        if (kind == FigureKind.BEZIER && pickRadius > 0f) pickBezierPoint(x, y, pickRadius)
         if (turning != null) turnFrom = atan2(y - turnCentreY, x - turnCentreX) - turnAngle
         if (kind == FigureKind.LASSO_FILL) { lasso.clear(); lasso += x; lasso += y }
     }
@@ -84,6 +96,7 @@ internal class FigureToolController {
     fun move(x: Float, y: Float, constrain: Boolean = false): Step {
         if (!contact) return Step.Idle
         this.x = x; this.y = y; constrained = constrain
+        if (editAnchor >= 0) { dragBezierPoint(); return if (placed.size >= 4) Step.Preview(requireNotNull(draft())) else Step.Idle }
         if (kind == FigureKind.LASSO_FILL && hypot(x - lasso[lasso.size - 2], y - lasso[lasso.size - 1]) >= LASSO_STEP) { lasso += x; lasso += y }
         return outline()?.let(Step::Preview) ?: Step.Idle
     }
@@ -95,6 +108,12 @@ internal class FigureToolController {
         contact = false
         val tap = hypot(x - startX, y - startY) <= tapRadius
         turning?.let { base -> return finishTurn(base) }
+        // A placed point was dragged: the curve is reshaped and waits for more points.
+        if (editAnchor >= 0) {
+            if (!tap) { editAnchor = -1; return Step.Idle }
+            restoreBezierPoint()
+            editAnchor = -1
+        }
         return when {
             kind == FigureKind.CURVE -> curveUp(tap)
             kind.pointByPoint -> pointUp(tap, timeMillis, tapRadius)
@@ -105,7 +124,48 @@ internal class FigureToolController {
     }
 
     /** The contact was cancelled: nothing is painted and the draft stays. */
-    fun cancelContact() { contact = false }
+    fun cancelContact() {
+        if (editAnchor >= 0) restoreBezierPoint()
+        editAnchor = -1
+        contact = false
+    }
+
+    private fun draft(): FloatArray? = if (placed.size < 4) null else FigureGeometry.bezier(placed.toFloatArray(), handles.toFloatArray(), closed = false)
+
+    /** CSP's Bezier editing while drawing: a handle end moves the handle (its mirror follows), an anchor moves with its handles. */
+    private fun pickBezierPoint(x: Float, y: Float, radius: Float) {
+        // Handle ends win over anchors, so a short handle can still be caught.
+        fun nearest(parts: List<Int>): Pair<Int, Int>? {
+            var best: Pair<Int, Int>? = null
+            var bestDistance = radius
+            for (i in 0 until placed.size / 2) for (part in parts) {
+                val hx = handles[i * 2] * part; val hy = handles[i * 2 + 1] * part
+                if (part != 0 && hx == 0f && hy == 0f) continue
+                val d = hypot(x - placed[i * 2] - hx, y - placed[i * 2 + 1] - hy)
+                if (d <= bestDistance) { bestDistance = d; best = i to part }
+            }
+            return best
+        }
+        val (anchor, part) = nearest(listOf(1, -1)) ?: nearest(listOf(0)) ?: return
+        editAnchor = anchor; editPart = part
+        editFromX = if (part == 0) placed[anchor * 2] else handles[anchor * 2]
+        editFromY = if (part == 0) placed[anchor * 2 + 1] else handles[anchor * 2 + 1]
+    }
+
+    private fun dragBezierPoint() {
+        val i = editAnchor
+        if (editPart == 0) { placed[i * 2] = editFromX + x - startX; placed[i * 2 + 1] = editFromY + y - startY }
+        else {
+            val hx = x - placed[i * 2]; val hy = y - placed[i * 2 + 1]
+            handles[i * 2] = hx * editPart; handles[i * 2 + 1] = hy * editPart
+        }
+    }
+
+    private fun restoreBezierPoint() {
+        val i = editAnchor
+        if (editPart == 0) { placed[i * 2] = editFromX; placed[i * 2 + 1] = editFromY }
+        else { handles[i * 2] = editFromX; handles[i * 2 + 1] = editFromY }
+    }
 
     /** Forgets the contact and the draft. */
     fun reset() {

@@ -7178,7 +7178,7 @@ class InkCanvasView(context: Context) : View(context) {
         val x = point.x * surface.logicalWidth; val y = point.y * surface.logicalHeight
         val tapRadius = RulerToolController.TAP_DP * resources.displayMetrics.density / rulerScale() * surface.logicalWidth / width.coerceAtLeast(1)
         val step = when (action) {
-            MotionEvent.ACTION_DOWN -> { figureTool.down(x, y); invalidate(); return }
+            MotionEvent.ACTION_DOWN -> { figureTool.down(x, y, tapRadius * 2f); invalidate(); return }
             MotionEvent.ACTION_MOVE -> figureTool.move(x, y, constrain)
             MotionEvent.ACTION_UP -> figureTool.up(x, y, timeMillis, tapRadius, constrain)
             else -> { figureTool.cancelContact(); FigureToolController.Step.Idle }

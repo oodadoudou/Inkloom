@@ -32,6 +32,18 @@ internal class FigureDraftPainter {
             line.color = color; line.alpha = 190; line.strokeWidth = 1.5f * unit
             canvas.drawPath(path, line)
         }
+        // A Bezier curve's handles: a thin line through each anchor, with a knob at each end to drag.
+        val handles = figure.draftHandles
+        if (handles.size == points.size) for (i in 0 until points.size / 2) {
+            val hx = handles[i * 2]; val hy = handles[i * 2 + 1]
+            if (hx == 0f && hy == 0f) continue
+            val ax = points[i * 2]; val ay = points[i * 2 + 1]
+            line.color = color; line.alpha = 150; line.strokeWidth = 1f * unit
+            canvas.drawLine((ax - hx) * scaleX, (ay - hy) * scaleY, (ax + hx) * scaleX, (ay + hy) * scaleY, line)
+            for (sign in listOf(-1f, 1f)) {
+                dot.color = color; canvas.drawCircle((ax + hx * sign) * scaleX, (ay + hy * sign) * scaleY, 3f * unit, dot)
+            }
+        }
         for (i in 0 until points.size / 2) {
             val x = points[i * 2] * scaleX; val y = points[i * 2 + 1] * scaleY
             dot.color = color; canvas.drawCircle(x, y, 4f * unit, dot)
