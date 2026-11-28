@@ -16,7 +16,9 @@ import kotlinx.serialization.json.put
 /**
  * CSP's auto action: a named list of command ids, replayed in order. Strokes are never steps.
  * [skipped] holds the indexes of steps switched off: they stay listed and are passed over when
- * played. [set] is the auto action set it belongs to.
+ * played. [set] is the auto action set it belongs to. [settings] holds, by step index, the
+ * values a step's dialog was applied with (a filter's settings); such a step replays them without
+ * the dialog unless its index is in [asking], CSP's "change settings" switch.
  */
 data class AutoAction(
     val id: String,
@@ -24,10 +26,31 @@ data class AutoAction(
     val steps: List<String> = emptyList(),
     val skipped: Set<Int> = emptySet(),
     val set: String = AutoActions.DEFAULT_SET,
+    val settings: Map<Int, String> = emptyMap(),
+    val asking: Set<Int> = emptySet(),
 ) {
     /** The steps that play when started at step [from]: each with its index, the switched-off ones left out. */
     fun playable(from: Int = 0): List<String> = steps.filterIndexed { index, _ -> index >= from && index !in skipped }
+
+    /** [playable] with each step's recorded settings and whether it asks for them. */
+    fun playableSteps(from: Int = 0): List<AutoActionStep> = steps.indices.filter { it >= from && it !in skipped }
+        .map { AutoActionStep(steps[it], settings[it], it in asking) }
+
+    /**
+     * This action with its steps rearranged: [order] lists old step indexes in their new order (an
+     * index may repeat, to copy a step). Switches and settings go with their steps.
+     */
+    fun rearranged(order: List<Int>): AutoAction {
+        val kept = order.filter { it in steps.indices }
+        return copy(steps = kept.map(steps::get),
+            skipped = kept.withIndex().filter { it.value in skipped }.mapTo(linkedSetOf()) { it.index },
+            settings = kept.withIndex().mapNotNull { (at, old) -> settings[old]?.let { at to it } }.toMap(),
+            asking = kept.withIndex().filter { it.value in asking }.mapTo(linkedSetOf()) { it.index })
+    }
 }
+
+/** One step as it plays: the command, the values it was recorded with, and whether its dialog opens instead. */
+data class AutoActionStep(val id: String, val settings: String? = null, val ask: Boolean = false)
 
 /** A named group of auto actions. The default set has no entry until it is renamed. */
 data class AutoActionSet(val id: String, val name: String)
@@ -40,15 +63,17 @@ object AutoActions {
     /** The set every action recorded before sets existed belongs to. It cannot be deleted. */
     const val DEFAULT_SET = "default"
     private const val MAX_ID_LENGTH = 128
+    /** A step's recorded settings: a filter's values fit easily. */
+    const val MAX_SETTINGS_LENGTH = 8 * 1024
 
     fun normalize(values: List<AutoAction>): List<AutoAction> = values
         .map { action ->
             val steps = action.steps.map(String::trim)
             val kept = steps.indices.filter { steps[it].isNotEmpty() && steps[it].length <= MAX_ID_LENGTH }.take(MAX_STEPS)
-            action.copy(id = action.id.trim().take(MAX_ID_LENGTH), name = action.name.take(MAX_NAME_LENGTH), steps = kept.map(steps::get),
-                // A dropped step takes its switch with it; the others keep theirs at their new places.
-                skipped = kept.withIndex().filter { (_, old) -> old in action.skipped }.mapTo(linkedSetOf()) { it.index },
-                set = action.set.trim().take(MAX_ID_LENGTH).ifEmpty { DEFAULT_SET })
+            // A dropped step takes its switches and settings with it; the others keep theirs at their new places.
+            action.copy(steps = steps, settings = action.settings.filterValues { it.length <= MAX_SETTINGS_LENGTH }).rearranged(kept)
+                .copy(id = action.id.trim().take(MAX_ID_LENGTH), name = action.name.take(MAX_NAME_LENGTH),
+                    set = action.set.trim().take(MAX_ID_LENGTH).ifEmpty { DEFAULT_SET })
         }
         .filter { it.id.isNotEmpty() }
         .distinctBy(AutoAction::id)
@@ -87,10 +112,42 @@ object AutoActions {
     fun toggledStep(action: AutoAction, index: Int): AutoAction =
         if (index !in action.steps.indices) action else action.copy(skipped = if (index in action.skipped) action.skipped - index else action.skipped + index)
 
+    /** Switches CSP's "change settings" of step [index]: on, the step's dialog opens when it plays. */
+    fun toggledAsking(action: AutoAction, index: Int): AutoAction =
+        if (index !in action.steps.indices) action else action.copy(asking = if (index in action.asking) action.asking - index else action.asking + index)
+
     /** [action] without step [index]; the switches of the steps after it move up with them. */
-    fun withoutStep(action: AutoAction, index: Int): AutoAction = if (index !in action.steps.indices) action else action.copy(
-        steps = action.steps.filterIndexed { at, _ -> at != index },
-        skipped = action.skipped.filter { it != index }.mapTo(linkedSetOf()) { if (it > index) it - 1 else it })
+    fun withoutStep(action: AutoAction, index: Int): AutoAction =
+        if (index !in action.steps.indices) action else action.rearranged(action.steps.indices.filter { it != index })
+
+    /** Step [from] dragged to place [to] within [action]. */
+    fun movedStep(action: AutoAction, from: Int, to: Int): AutoAction {
+        if (from !in action.steps.indices) return action
+        val order = action.steps.indices.toMutableList().apply { removeAt(from); add(to.coerceIn(0, size), from) }
+        return action.rearranged(order)
+    }
+
+    /** Action [id] dragged to place [to] among the actions of its set; actions of other sets keep their places. */
+    fun movedAction(values: List<AutoAction>, id: String, to: Int): List<AutoAction> {
+        val action = values.firstOrNull { it.id == id } ?: return values
+        val siblings = inSet(values, action.set).toMutableList().apply { remove(action); add(to.coerceIn(0, size), action) }
+        val queue = ArrayDeque(siblings)
+        return values.map { if (it.set == action.set) queue.removeFirst() else it }
+    }
+
+    /** CSP's Duplicate auto action: a copy named [name] with the id [newId], right after the original. */
+    fun duplicated(values: List<AutoAction>, id: String, newId: String, name: String): List<AutoAction> {
+        val index = values.indexOfFirst { it.id == id }
+        if (index < 0 || values.size >= MAX_ACTIONS) return values
+        return normalize(values.toMutableList().apply { add(index + 1, values[index].copy(id = newId, name = name.take(MAX_NAME_LENGTH))) })
+    }
+
+    /** CSP's Move auto action to a different set; with [copyId], Copy auto action to a different set. */
+    fun toSet(values: List<AutoAction>, id: String, set: String, copyId: String? = null): List<AutoAction> {
+        val action = values.firstOrNull { it.id == id } ?: return values
+        if (copyId == null) return values.map { if (it.id == id) it.copy(set = set) else it }
+        return if (values.size >= MAX_ACTIONS) values else normalize(values + action.copy(id = copyId, set = set))
+    }
 
     /** The first "<base> n" not already taken. */
     fun nextName(values: List<AutoAction>, base: String): String =
@@ -123,6 +180,8 @@ object AutoActionCodec {
         put("steps", buildJsonArray { action.steps.forEach { add(JsonPrimitive(it)) } })
         if (action.skipped.isNotEmpty()) put("skipped", buildJsonArray { action.skipped.sorted().forEach { add(JsonPrimitive(it)) } })
         if (action.set != AutoActions.DEFAULT_SET) put("set", action.set)
+        if (action.settings.isNotEmpty()) put("settings", buildJsonObject { action.settings.toSortedMap().forEach { (index, value) -> put(index.toString(), value) } })
+        if (action.asking.isNotEmpty()) put("asking", buildJsonArray { action.asking.sorted().forEach { add(JsonPrimitive(it)) } })
     }
 
     private fun action(element: JsonElement): AutoAction? = runCatching {
@@ -133,6 +192,9 @@ object AutoActionCodec {
             steps = item["steps"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
             skipped = item["skipped"]?.jsonArray?.mapTo(linkedSetOf()) { it.jsonPrimitive.int }.orEmpty(),
             set = item["set"]?.jsonPrimitive?.content ?: AutoActions.DEFAULT_SET,
+            settings = item["settings"]?.jsonObject?.entries?.mapNotNull { (index, value) ->
+                index.toIntOrNull()?.let { it to value.jsonPrimitive.content } }?.toMap().orEmpty(),
+            asking = item["asking"]?.jsonArray?.mapTo(linkedSetOf()) { it.jsonPrimitive.int }.orEmpty(),
         )
     }.getOrNull()
 

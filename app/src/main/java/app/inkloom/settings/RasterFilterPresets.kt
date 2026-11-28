@@ -19,6 +19,7 @@ import app.inkloom.engine.v5.tools.FixedBlurKind
 import app.inkloom.engine.v5.tools.RasterImageFilter
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -175,4 +176,37 @@ object RasterFilterPresetsCodec {
         require(text.length<=256*1024)
         json.decodeFromString(ListSerializer(RasterFilterPreset.serializer()),text).map{it.normalized()}.filter{it.name.isNotBlank()}.distinctBy{it.id}.take(100)
     }.getOrDefault(emptyList())
+}
+
+/**
+ * A filter as an auto action step records it (CSP keeps a dialog's settings with its command):
+ * the values applied and whether the visible copy was processed.
+ */
+@Serializable
+data class RasterFilterStep(val preset: RasterFilterPreset, val visibleCopy: Boolean = false) {
+    /**
+     * Whether the step can play without its dialog. A visible copy is made by the dialog, and Match
+     * color needs the reference layer picked in it, so those open the dialog with the recorded values.
+     */
+    val replaysWithoutDialog: Boolean get() = !visibleCopy && preset.normalized().kind != RasterFilterPreset.MATCH_COLOR_KIND
+}
+
+object RasterFilterStepCodec {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    fun encode(step: RasterFilterStep): String =
+        json.encodeToString(RasterFilterStep.serializer(), step.copy(preset = step.preset.normalized().copy(id = "", name = "", favorite = false)))
+    fun decode(text: String?): RasterFilterStep? = if (text.isNullOrBlank() || text.length > 8 * 1024) null else
+        runCatching { json.decodeFromString(RasterFilterStep.serializer(), text).let { it.copy(preset = it.preset.normalized()) } }.getOrNull()
+}
+
+/** The values each filter and tonal correction was last applied with, by kind; CSP opens a filter with them. */
+object RasterFilterMemoryCodec {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val serializer = kotlinx.serialization.builtins.MapSerializer(Int.serializer(), RasterFilterPreset.serializer())
+    fun encode(values: Map<Int, RasterFilterPreset>): String =
+        json.encodeToString(serializer, values.filterKeys { it in 0..RasterFilterPreset.LAST_KIND }.mapValues { it.value.normalized() })
+    fun decode(text: String?): Map<Int, RasterFilterPreset> = if (text.isNullOrBlank() || text.length > 256 * 1024) emptyMap() else runCatching {
+        json.decodeFromString(serializer, text).filter { (kind, preset) -> kind in 0..RasterFilterPreset.LAST_KIND && preset.normalized().kind == kind }
+            .mapValues { it.value.normalized() }
+    }.getOrDefault(emptyMap())
 }

@@ -82,6 +82,10 @@ internal class EditorCommandWiring(
         }
         PerformedCommands.report = host::performed
         host.settled = ::settled
+        // A recorded filter step replays as the dialog's Apply does, on the current layers.
+        host.applyFilter = { preset ->
+            canvas()?.let { view -> view.onRasterFilterPreviewRequested(preset.effect()); view.onRasterFilterFinished(true); true } ?: false
+        }
         // The palettes that run commands (Quick Access) find the host on the bridge, with the drawing colour and brushes.
         host.currentColor = currentColor
         host.setColor = setColor

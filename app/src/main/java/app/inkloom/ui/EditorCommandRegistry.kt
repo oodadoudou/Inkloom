@@ -95,7 +95,8 @@ private fun menuCommands(h: EditorCommandHandlers): List<EditorCommand> = listOf
     EditorCommand(CommandCatalog.EXPORT_PAGE, run = h.exportPage),
     EditorCommand(CommandCatalog.EXPORT_PAGES, enabled = { h.exportPages != null }) { h.exportPages?.invoke() },
     EditorCommand(CommandCatalog.EXPORT_BUNDLE, run = h.exportBundle),
-    EditorCommand(CommandCatalog.IMAGE_FILTER) { h.filter(0) },
+    // The filter dialog records the filter it applies, with its values; opening it is not a step.
+    EditorCommand(CommandCatalog.IMAGE_FILTER, recordable = false) { h.filter(0) },
     EditorCommand(CommandCatalog.AUTO_ACTIONS, recordable = false, run = h.autoActions),
 )
 
@@ -104,9 +105,12 @@ private fun targetCommands(h: EditorCommandHandlers): List<EditorCommand> = Comm
     EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
 }
 
-/** One command per filter kind; the whole-pixel filters only on pixel-art pages. */
+/**
+ * One command per filter kind; the whole-pixel filters only on pixel-art pages. Running one opens
+ * its dialog; the step is recorded when the dialog applies, with the values it applied.
+ */
 private fun filterCommands(h: EditorCommandHandlers): List<EditorCommand> = CommandCatalog.filterCommands.mapNotNull { spec ->
     val kind = spec.filterKind ?: return@mapNotNull null
     val pixelOnly = kind in RasterFilterPreset.FIRST_PIXEL_KIND..RasterFilterPreset.LAST_PIXEL_KIND
-    EditorCommand(spec.id, enabled = { !pixelOnly || h.pixelArt() }) { h.filter(kind) }
+    EditorCommand(spec.id, enabled = { !pixelOnly || h.pixelArt() }, recordable = false) { h.filter(kind) }
 }

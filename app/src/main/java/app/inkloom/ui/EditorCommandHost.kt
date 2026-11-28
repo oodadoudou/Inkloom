@@ -5,6 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.inkloom.settings.AutoAction
+import app.inkloom.settings.AutoActionStep
+import app.inkloom.settings.CommandCatalog
+import app.inkloom.settings.RasterFilterPreset
+import app.inkloom.settings.RasterFilterStep
+import app.inkloom.settings.RasterFilterStepCodec
 import app.inkloom.settings.ShortcutAction
 import app.inkloom.settings.ShortcutActivation
 import app.inkloom.settings.ShortcutPhase
@@ -15,12 +20,28 @@ import app.inkloom.settings.ShortcutTrigger
  * player. The canvas's shortcut handler is registered here so commands can run shortcut actions.
  */
 @Stable
-internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame) {
+internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = ::onNextFrame) {
     private var shortcutHandler: (ShortcutActivation) -> Unit = {}
     private var autoActions: List<AutoAction> = emptyList()
     /** Whether the editor has taken in the last step: nothing publishing, the current layer on the page. */
     var settled: () -> Boolean = { true }
-    private val player = AutoActionPlayer({ autoActions }, { settled() }, SettlePacer({ settled() }, nextFrame)) { registry.run(it) }
+    /** A step's dialog is open for its settings (CSP's "change settings"); the replay waits until it closes. */
+    private var awaitingDialog = false
+    private val pacer = SettlePacer({ settled() }, nextFrame)
+    private val player = AutoActionPlayer({ autoActions }, { settled() && !awaitingDialog }, StepPacer(::waitThen)) { registry.run(it) }
+        .also { it.runStep = ::runStep }
+
+    /** While a step's dialog is open the replay waits as long as the user takes; then for the editor to settle. */
+    private fun waitThen(next: () -> Unit, giveUp: () -> Unit) {
+        if (awaitingDialog) nextFrame { waitThen(next, giveUp) } else pacer.then(next, giveUp)
+    }
+
+    /** Applies a filter to the current layers without its dialog, as Apply would; false when it cannot. The editor's wiring sets it. */
+    var applyFilter: (RasterFilterPreset) -> Boolean = { false }
+
+    /** The values a replayed filter step opens its dialog with, while that dialog is open. */
+    var filterStepValues by mutableStateOf<RasterFilterPreset?>(null)
+        private set
     private var handlingShortcut = false
 
     var registry: CommandRegistry = CommandRegistry.EMPTY
@@ -40,6 +61,8 @@ internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame
     /** The steps recorded so far, or null when not recording. */
     var recording by mutableStateOf<List<String>?>(null)
         private set
+    /** Settings recorded with the steps, by step index. */
+    private var recordedSettings: Map<Int, String> = emptyMap()
 
     /** Replaces the registry with one built from [build], which receives the recorder. */
     fun update(actions: List<AutoAction>, build: (onRun: (String) -> Unit) -> CommandRegistry) {
@@ -79,13 +102,42 @@ internal class EditorCommandHost(nextFrame: (() -> Unit) -> Unit = ::onNextFrame
     /** Plays an auto action from step [from], passing over its switched-off steps. */
     fun play(autoActionId: String, from: Int = 0): Int = player.play(autoActionId, from)
 
-    fun startRecording() { recording = emptyList() }
+    fun startRecording() { recording = emptyList(); recordedSettings = emptyMap() }
 
     /** Ends recording and returns the steps. */
-    fun stopRecording(): List<String> = recording.orEmpty().also { recording = null }
+    fun stopRecording(): List<String> = stopRecordingWithSettings().first
 
-    private fun record(id: String) {
+    /** Ends recording and returns the steps with the settings recorded for them, by step index. */
+    fun stopRecordingWithSettings(): Pair<List<String>, Map<Int, String>> =
+        (recording.orEmpty() to recordedSettings).also { recording = null; recordedSettings = emptyMap() }
+
+    /**
+     * A filter or tonal correction was applied from its dialog with [preset]: while recording it
+     * becomes a step that carries these values, as CSP records a dialog's settings.
+     */
+    fun filterApplied(preset: RasterFilterPreset, visibleCopy: Boolean) =
+        record(CommandCatalog.filterId(preset.normalized().kind), RasterFilterStepCodec.encode(RasterFilterStep(preset, visibleCopy)))
+
+    /** The filter dialog closed, applied or not; a replay waiting on it goes on. */
+    fun filterDialogClosed() { awaitingDialog = false; filterStepValues = null }
+
+    private fun record(id: String, settings: String? = null) {
         val steps = recording ?: return
-        if (!player.isPlaying) recording = steps + id
+        if (player.isPlaying) return
+        if (settings != null) recordedSettings = recordedSettings + (steps.size to settings)
+        recording = steps + id
+    }
+
+    /**
+     * A step with recorded settings plays them without its dialog; one whose "change settings"
+     * switch is on, or that only its dialog can do, opens the dialog with them and holds the replay.
+     */
+    private fun runStep(step: AutoActionStep): Boolean {
+        if (CommandCatalog.filterCommands.none { it.id == step.id }) return registry.run(step.id)
+        val filter = RasterFilterStepCodec.decode(step.settings)
+        if (filter != null && !step.ask && filter.replaysWithoutDialog) return applyFilter(filter.preset)
+        filterStepValues = filter?.preset
+        awaitingDialog = true
+        return registry.run(step.id).also { opened -> if (!opened) filterDialogClosed() }
     }
 }

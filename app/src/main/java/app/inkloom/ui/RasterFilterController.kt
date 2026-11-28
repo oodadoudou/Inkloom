@@ -16,6 +16,22 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The values each filter kind was last applied with, kept across sessions (CSP reopens a filter with them). */
+internal class RasterFilterMemory(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("inkloom_filter_values", Context.MODE_PRIVATE)
+    private var values = app.inkloom.settings.RasterFilterMemoryCodec.decode(prefs.getString(KEY, null))
+
+    fun last(kind: Int): app.inkloom.settings.RasterFilterPreset? = values[kind]
+
+    fun remember(preset: app.inkloom.settings.RasterFilterPreset) {
+        val normalized = preset.normalized()
+        values = values + (normalized.kind to normalized)
+        prefs.edit().putString(KEY, app.inkloom.settings.RasterFilterMemoryCodec.encode(values)).apply()
+    }
+
+    private companion object { const val KEY = "last" }
+}
+
 /**
  * Page-scoped filter transaction over the active layer and any other selected layers. One dialog
  * previews the same effect on every layer; Apply publishes all of them as one undo step. The

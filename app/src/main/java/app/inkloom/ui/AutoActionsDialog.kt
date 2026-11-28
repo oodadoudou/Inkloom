@@ -32,6 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -64,9 +69,10 @@ internal fun AutoActionsHost(host: EditorCommandHost, settings: AppSettings, onS
                 Icon(InkloomIcons.Dot, null, Modifier.size(14.dp), tint = Accent)
                 Text("${steps.size}", fontSize = 13.sp, color = Ink)
                 IconButton(onClick = {
-                    val recorded = host.stopRecording()
+                    val (recorded, values) = host.stopRecordingWithSettings()
                     if (recorded.isNotEmpty()) onSettingsChange(settings.copy(autoActions = AutoActions.withAction(settings.autoActions,
-                        AutoAction(UUID.randomUUID().toString(), AutoActions.nextName(settings.autoActions, language.text("Auto action", "自动动作")), recorded, set = host.autoActionSet))))
+                        AutoAction(UUID.randomUUID().toString(), AutoActions.nextName(settings.autoActions, language.text("Auto action", "自动动作")), recorded,
+                            set = host.autoActionSet, settings = values))))
                     host.autoActionsOpen = true
                 }) { Icon(InkloomIcons.Square, tr("Stop recording", "停止录制"), Modifier.size(18.dp)) }
             }
@@ -157,9 +163,20 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done", "完成")) } },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                shown.forEach { action ->
+                val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { ACTION_ROW.dp.toPx() }
+                var dragging by remember { mutableStateOf<Pair<String, Float>?>(null) }
+                shown.forEachIndexed { position, action ->
                     val open = expanded == action.id
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val shift = dragging?.takeIf { it.first == action.id }?.second ?: 0f
+                    Row(Modifier.heightIn(min = ACTION_ROW.dp).graphicsLayer { translationY = shift }, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(InkloomIcons.Grip, tr("Move", "移动"), Modifier.size(18.dp).reorderDrag(
+                            onDrag = { dy -> dragging = action.id to ((dragging?.second ?: 0f) + dy) },
+                            onEnd = {
+                                val moved = dragging?.second ?: 0f
+                                dragging = null
+                                val to = position + kotlin.math.round(moved / rowHeight).toInt()
+                                if (to != position) update(AutoActions.movedAction(actions, action.id, to))
+                            }), tint = MutedInk)
                         IconButton(onClick = { expanded = if (open) null else action.id; selected = null }) {
                             Icon(if (open) InkloomIcons.ChevronUp else InkloomIcons.ChevronDown, tr("Steps", "步骤"), Modifier.size(18.dp))
                         }
@@ -170,9 +187,11 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
                         IconButton(onClick = { onPlay(action.id, from) }, enabled = action.playable(from).isNotEmpty()) {
                             Icon(InkloomIcons.Triangle, tr("Play", "播放"), Modifier.size(18.dp).rotate(90f))
                         }
-                        IconButton(onClick = { update(AutoActions.without(actions, action.id)) }) {
-                            Icon(InkloomIcons.Trash, tr("Delete", "删除"), Modifier.size(18.dp))
-                        }
+                        AutoActionMenu(action, sets.filter { it.id != current.id }, onDuplicate = {
+                            update(AutoActions.duplicated(actions, action.id, UUID.randomUUID().toString(), AutoActions.nextName(actions, action.name)))
+                        }, onToSet = { set, copy ->
+                            update(AutoActions.toSet(actions, action.id, set, if (copy) UUID.randomUUID().toString() else null))
+                        }, onDelete = { update(AutoActions.without(actions, action.id)) })
                     }
                     if (open) AutoActionSteps(action, settings, selected?.takeIf { it.first == action.id }?.second,
                         onSelect = { index -> selected = if (selected == action.id to index) null else action.id to index },
@@ -203,23 +222,66 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
     }
 }
 
-/** An action's steps: each with its on/off box; a tap picks the step Play starts at. */
+/** Duplicate, move or copy to another set, and delete: CSP's Auto Action palette menu for one action. */
+@Composable
+private fun AutoActionMenu(action: AutoAction, others: List<AutoActionSet>, onDuplicate: () -> Unit, onToSet: (String, Boolean) -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    // Picking a set for a move (false) or a copy (true).
+    var picking by remember { mutableStateOf<Boolean?>(null) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(InkloomIcons.MoreVertical, "${tr("Auto action", "自动动作")} ${action.name}", Modifier.size(18.dp)) }
+        DropdownMenu(open, { open = false; picking = null }, shape = RoundedCornerShape(10.dp)) {
+            val copying = picking
+            if (copying == null) {
+                StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { open = false; onDuplicate() })
+                StudioMenuItem(text = { Text(tr("Move to set", "移动到集")) }, enabled = others.isNotEmpty(), onClick = { picking = false })
+                StudioMenuItem(text = { Text(tr("Copy to set", "复制到集")) }, enabled = others.isNotEmpty(), onClick = { picking = true })
+                StudioMenuItem(text = { Text(tr("Delete", "删除")) }, onClick = { open = false; onDelete() })
+            } else others.forEach { set ->
+                StudioMenuItem(text = { Text(set.name) }, onClick = { open = false; picking = null; onToSet(set.id, copying) })
+            }
+        }
+    }
+}
+
+/**
+ * An action's steps: each with its run switch, its "change settings" switch where the step has a
+ * dialog, and a handle to drag it to another place; a tap picks the step Play starts at.
+ */
 @Composable
 private fun AutoActionSteps(action: AutoAction, settings: AppSettings, selected: Int?, onSelect: (Int) -> Unit, onAction: (AutoAction) -> Unit,
     onToggle: (Int) -> Unit, onAdd: () -> Unit) {
     val language = LocalUiLanguage.current
-    Column(Modifier.padding(start = 28.dp)) {
+    val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) { STEP_ROW.dp.toPx() }
+    var dragging by remember { mutableStateOf<Pair<Int, Float>?>(null) }
+    Column(Modifier.padding(start = 12.dp)) {
         action.steps.forEachIndexed { index, id ->
             val spec = CommandCatalog.find(id, settings.autoActions)
             val on = index !in action.skipped
             val tint = if (spec != null && on) Ink else MutedInk
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (selected == index) SageContainer else Color.Transparent).clickable { onSelect(index) },
+            val shift = dragging?.takeIf { it.first == index }?.second ?: 0f
+            Row(Modifier.fillMaxWidth().heightIn(min = STEP_ROW.dp).graphicsLayer { translationY = shift }.clip(RoundedCornerShape(8.dp))
+                .background(if (selected == index) SageContainer else Color.Transparent).clickable { onSelect(index) },
                 verticalAlignment = Alignment.CenterVertically) {
+                Icon(InkloomIcons.Grip, tr("Move", "移动"), Modifier.size(16.dp).reorderDrag(
+                    onDrag = { dy -> dragging = index to ((dragging?.second ?: 0f) + dy) },
+                    onEnd = {
+                        val moved = dragging?.second ?: 0f
+                        dragging = null
+                        val to = (index + kotlin.math.round(moved / rowHeight).toInt()).coerceIn(0, action.steps.lastIndex)
+                        if (to != index) onAction(AutoActions.movedStep(action, index, to))
+                    }), tint = MutedInk)
                 IconButton(onClick = { onToggle(index) }, Modifier.size(32.dp)) {
                     Icon(if (on) InkloomIcons.CheckBox else InkloomIcons.Square, if (on) tr("On", "开") else tr("Off", "关"), Modifier.size(16.dp), tint = tint)
                 }
                 Icon(spec?.let { commandIcon(it) } ?: InkloomIcons.Alert, null, Modifier.size(16.dp), tint = tint)
                 Text(spec?.let { commandLabel(it, settings, language) } ?: id, Modifier.weight(1f).padding(start = 8.dp), fontSize = 13.sp, color = tint, maxLines = 1)
+                if (spec?.filterKind != null) {
+                    val asking = index in action.asking
+                    IconButton(onClick = { onAction(AutoActions.toggledAsking(action, index)) }, Modifier.size(32.dp)) {
+                        Icon(InkloomIcons.Sliders, tr("Change settings", "变更设置"), Modifier.size(16.dp), tint = if (asking) Accent else MutedInk.copy(alpha = .45f))
+                    }
+                }
                 IconButton(onClick = { onAction(AutoActions.withoutStep(action, index)) }, Modifier.size(32.dp)) {
                     Icon(InkloomIcons.Close, tr("Remove", "移除"), Modifier.size(16.dp))
                 }
@@ -228,6 +290,18 @@ private fun AutoActionSteps(action: AutoAction, settings: AppSettings, selected:
         IconButton(onClick = onAdd) { Icon(InkloomIcons.Plus, tr("Add step", "添加步骤"), Modifier.size(18.dp)) }
     }
 }
+
+/** A drag handle: reports each vertical movement and the end of the drag. */
+private fun Modifier.reorderDrag(onDrag: (Float) -> Unit, onEnd: () -> Unit): Modifier = composed {
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    pointerInput(Unit) {
+        detectDragGestures(onDragEnd = { end() }, onDragCancel = { end() }) { change, amount -> change.consume(); drag(amount.y) }
+    }.padding(horizontal = 6.dp)
+}
+
+private const val ACTION_ROW = 56
+private const val STEP_ROW = 36
 
 /** Reads up to a little past [limit] bytes, so a file that is too large is refused without being loaded whole. */
 private fun java.io.InputStream.readAtMost(limit: Int): ByteArray {

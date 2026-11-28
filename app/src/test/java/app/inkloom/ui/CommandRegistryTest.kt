@@ -4,6 +4,9 @@ import app.inkloom.model.EditorTool
 import app.inkloom.settings.AutoAction
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.QuickPaletteCommands
+import app.inkloom.settings.RasterFilterPreset
+import app.inkloom.settings.RasterFilterStep
+import app.inkloom.settings.RasterFilterStepCodec
 import app.inkloom.settings.ShortcutAction
 import app.inkloom.settings.ShortcutActivation
 import app.inkloom.settings.ShortcutPhase
@@ -176,18 +179,36 @@ class CommandRegistryTest {
         keys(ShortcutActivation(ShortcutAction.HAND_TOOL, ShortcutPhase.PRESS, ShortcutTrigger.HOLD))
         keys(ShortcutActivation(ShortcutAction.HAND_TOOL, ShortcutPhase.RELEASE, ShortcutTrigger.HOLD))
         keys(ShortcutActivation(ShortcutAction.COMMAND, ShortcutPhase.PRESS, ShortcutTrigger.PRESS, CommandCatalog.CLEAR_LAYER))
+        // Opening a filter is not a step; applying it is, with the values applied.
         host.registry.run(CommandCatalog.filterId(2))
+        host.filterApplied(RasterFilterPreset(kind = 2, strength = 3f), visibleCopy = false)
         host.registry.run(CommandCatalog.AUTO_ACTIONS)
-        val steps = host.stopRecording()
+        val (steps, values) = host.stopRecordingWithSettings()
         assertNull(host.recording)
         assertEquals(listOf("NEW_LAYER", CommandCatalog.CLEAR_LAYER, CommandCatalog.filterId(2)), steps)
+        assertEquals(3f, RasterFilterStepCodec.decode(values[2])!!.preset.strength)
 
-        build(listOf(AutoAction("a", "A", steps)))
+        host.applyFilter = { log += "applied:${it.kind}:${it.strength}"; true }
+        build(listOf(AutoAction("a", "A", steps, settings = values)))
         log.clear()
         host.startRecording()
         assertTrue(host.registry.run(CommandCatalog.autoActionCommandId("a")))
         assertEquals("only the auto action itself is recorded", listOf("auto.a"), host.stopRecording())
-        assertEquals(listOf("NEW_LAYER", "clear", "filter:2"), log)
+        assertEquals("the filter replays its values without its dialog", listOf("NEW_LAYER", "clear", "applied:2:3.0"), log)
+    }
+
+    @Test fun `a filter step with change settings on opens its dialog with the recorded values and waits for it`() {
+        val log = mutableListOf<String>()
+        val host = EditorCommandHost(nextFrame = { log += "wait" })
+        val values = mapOf(0 to RasterFilterStepCodec.encode(RasterFilterStep(RasterFilterPreset(kind = 2, strength = 3f))))
+        val actions = listOf(AutoAction("a", "A", listOf(CommandCatalog.filterId(2), CommandCatalog.CLEAR_LAYER), settings = values, asking = setOf(0)))
+        host.applyFilter = { log += "applied"; true }
+        host.update(actions) { onRun -> editorCommandRegistry(handlers(log, host), actions, onRun) }
+        host.play("a")
+        assertEquals("the dialog opened; the next step waits", listOf("filter:2", "wait"), log)
+        assertEquals(3f, host.filterStepValues?.strength)
+        host.filterDialogClosed()
+        assertNull(host.filterStepValues)
     }
 
     @Test fun `registry shortcut commands reach the wrapped handler as taps`() {

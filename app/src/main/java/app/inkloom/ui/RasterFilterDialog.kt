@@ -29,7 +29,13 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
     pixelArt:Boolean=false) {
     val language=LocalUiLanguage.current
     fun tr(en:String,zh:String)=language.text(en,zh)
-    var state by remember{mutableStateOf(RasterFilterPreset(colorArgb=drawingColor,kind=initialKind))}
+    // CSP opens a filter with the values it was last applied with; a replayed step opens with its recorded ones.
+    val host=LocalEditorBridge.current?.commandHost
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val memory=remember{RasterFilterMemory(context)}
+    fun opening(kind:Int)=memory.last(kind) ?: RasterFilterPreset(colorArgb=drawingColor,kind=kind)
+    var state by remember{mutableStateOf(host?.filterStepValues ?: opening(initialKind))}
+    DisposableEffect(Unit){onDispose{host?.filterDialogClosed()}}
     var channel by remember{mutableIntStateOf(0)}
     var composite by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")}
@@ -50,7 +56,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
         Column(Modifier.verticalScroll(rememberScrollState())) {
             StudioDropdownField(names[state.kind],kinds,{kinds=it},label=tr("Filter","滤镜")){
                 RasterFilterKindMenuItems(::tr,pixelArt){i->
-                    state=state.copy(kind=i,mode=if(i==RasterFilterPreset.REMOVE_DUST_KIND)0 else state.mode,strength=when(i){2,3,4->1f;5->8f;else->2f},distortion=if(i==28)kotlin.math.abs(state.distortion) else state.distortion,
+                    state=memory.last(i) ?: state.copy(kind=i,mode=if(i==RasterFilterPreset.REMOVE_DUST_KIND)0 else state.mode,strength=when(i){2,3,4->1f;5->8f;else->2f},distortion=if(i==28)kotlin.math.abs(state.distortion) else state.distortion,
                         angle=when(i){RasterFilterPreset.INFLATE_KIND->135f;RasterFilterPreset.DROP_SHADOW_KIND->-45f;else->state.angle});kinds=false}
             }
             StudioDropdownField(presets.firstOrNull{it.id==state.id}?.let{(if(it.favorite) "★ " else "")+it.name} ?: tr("None","无"),presetMenu,{presetMenu=it},
@@ -101,7 +107,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
                 StudioButton(tr("Delete preset","删除预设"),{onPresets(presets.filterNot{it.id==saved.id})})
             }}
         }
-    },confirmButton={TextButton({onApply(effect,composite)},enabled=!copyBusy){Text(tr("Apply","应用"))}},dismissButton={TextButton(onCancel,enabled=!copyBusy){Text(tr("Cancel","取消"))}})
+    },confirmButton={TextButton({memory.remember(state);host?.filterApplied(state,composite);onApply(effect,composite)},enabled=!copyBusy){Text(tr("Apply","应用"))}},dismissButton={TextButton(onCancel,enabled=!copyBusy){Text(tr("Cancel","取消"))}})
 }
 
 /** Settings for the original sixteen filters (kinds 0–15). */

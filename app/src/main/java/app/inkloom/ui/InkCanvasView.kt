@@ -8631,6 +8631,16 @@ class InkCanvasView(context: Context) : View(context) {
         }
         finishSelectionColorFill(true)
         finishSelectionTransform(true)
+        // A palette button doing a command becomes an auto action step while recording.
+        when (request.operation) {
+            app.inkloom.document.RasterLayerMergeOperation.MERGE_DOWN -> app.inkloom.settings.ShortcutAction.MERGE_LAYER_DOWN.name
+            app.inkloom.document.RasterLayerMergeOperation.MERGE_SELECTED -> app.inkloom.settings.CommandCatalog.MERGE_SELECTED
+            app.inkloom.document.RasterLayerMergeOperation.MERGE_VISIBLE -> app.inkloom.settings.CommandCatalog.MERGE_VISIBLE
+            app.inkloom.document.RasterLayerMergeOperation.MERGE_VISIBLE_COPY -> app.inkloom.settings.CommandCatalog.MERGE_VISIBLE_COPY
+            app.inkloom.document.RasterLayerMergeOperation.FLATTEN -> app.inkloom.settings.CommandCatalog.FLATTEN
+            app.inkloom.document.RasterLayerMergeOperation.TRANSFER_TO_LOWER -> app.inkloom.settings.CommandCatalog.TRANSFER_TO_LOWER
+            app.inkloom.document.RasterLayerMergeOperation.APPLY_MASK -> app.inkloom.settings.CommandCatalog.maskId(app.inkloom.document.LayerMaskCommand.APPLY)
+        }.let(PerformedCommands.report)
         onLayerMergeRequested(request)
     }
 
@@ -8644,6 +8654,12 @@ class InkCanvasView(context: Context) : View(context) {
         }
         finishSelectionColorFill(true)
         finishSelectionTransform(true)
+        PerformedCommands.report(when (action) {
+            app.inkloom.document.LayerTreeAction.GROUP_SELECTED -> app.inkloom.settings.CommandCatalog.GROUP_LAYERS
+            app.inkloom.document.LayerTreeAction.UNGROUP -> app.inkloom.settings.CommandCatalog.UNGROUP_LAYERS
+            app.inkloom.document.LayerTreeAction.DUPLICATE -> app.inkloom.settings.CommandCatalog.DUPLICATE_LAYER
+            app.inkloom.document.LayerTreeAction.DELETE -> app.inkloom.settings.CommandCatalog.DELETE_LAYER
+        })
         onLayerTreeRequested(action, layerId, selectedIds)
     }
 
@@ -9291,6 +9307,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun fillSelection(): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.FILL_SELECTION)
         finishSelectionTransform(apply = true)
         val mask = selectionMaskForRasterTools() ?: return false
         val callback = onSparseFillCommitted ?: return false
@@ -9332,6 +9349,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Selects every editable stroke that is not currently selected. */
     fun invertSelection(): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.INVERT_SELECTION)
         finishSelectionTransform(apply = true)
         val selectionState = documentSelectionState
         val beforeAlpha = selectionState?.snapshot()
@@ -9682,6 +9700,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun reselect(): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.RESELECT)
         finishSelectionTransform(apply = true)
         val restoredDocumentAlpha = documentSelectionState?.restoreReselect() == true
         val restoredIsolatedAlpha = isolatedTestLastDeselectedAlphaMask?.isEmpty == false
@@ -9778,6 +9797,7 @@ class InkCanvasView(context: Context) : View(context) {
      * objects and the selection stay. Every refusal names its reason.
      */
     fun clearLayerContents(layerId: String = activeLayerId): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.CLEAR_LAYER)
         val chinese = feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
         fun refuse(english: String, simplifiedChinese: String): Boolean {
             onPaintCapabilityRejected(if (chinese) simplifiedChinese else english)
@@ -9803,6 +9823,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Clears unselected pixels without altering the document selection or adding inverse history. */
     fun deleteOutsideSelection(): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.CLEAR_OUTSIDE)
         if (editingLayerMaskId == null && vectorContent() != null) return eraseVectorsBySelection(selected = false)
         if (selectionLayerTransferPending || rejectLayerContentEdit()) return false
         if (hasActivePaintContact()) {

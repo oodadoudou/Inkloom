@@ -127,7 +127,7 @@ internal class LayerAppearanceEditor(
     fun setColorReplacement(layerId: String, replacement: LayerColorReplacement?) {
         if (closed || finishing || preview != null) { rejected(); return }
         if (begin(layerId) { layer -> several(layerId, { it.isPaintSurfaceLayer() }) { LayerColorReplacementEdit(it.id, it.colorReplacement, replacement) }
-                ?: LayerColorReplacementEdit(layerId, layer.colorReplacement, replacement) }) commit()
+                ?: LayerColorReplacementEdit(layerId, layer.colorReplacement, replacement) }) { commit(); PerformedCommands.report(CommandCatalog.LAYER_COLOR) }
         rejectedGesture = false
     }
 

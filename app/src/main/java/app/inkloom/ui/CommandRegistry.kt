@@ -1,6 +1,7 @@
 package app.inkloom.ui
 
 import app.inkloom.settings.AutoAction
+import app.inkloom.settings.AutoActionStep
 
 /**
  * A command the editor can run now. [selected] lights it in the quick palette; [swapped] shows its
@@ -63,7 +64,10 @@ internal class AutoActionPlayer(
     private val pacer: StepPacer = StepPacer { next, _ -> next() },
     private val run: (String) -> Boolean,
 ) {
-    private var queue: ArrayDeque<String>? = null
+    private var queue: ArrayDeque<AutoActionStep>? = null
+
+    /** Runs a step that carries recorded settings or asks for them; null runs every step by its id alone. */
+    var runStep: ((AutoActionStep) -> Boolean)? = null
 
     val isPlaying: Boolean get() = queue != null
 
@@ -85,18 +89,20 @@ internal class AutoActionPlayer(
             val steps = queue ?: return ran
             if (steps.isEmpty()) { queue = null; return ran }
             if (!settled()) { pacer.then({ advance() }, ::stop); return ran }
-            if (run(steps.removeFirst())) ran++
+            val step = steps.removeFirst()
+            val special = runStep.takeIf { step.settings != null || step.ask }
+            if (special?.invoke(step) ?: run(step.id)) ran++
         }
     }
 
     /** Stops a replay that is waiting. */
     fun stop() { queue = null }
 
-    private fun flattened(id: String, inside: List<String>, from: Int = 0): List<String> {
+    private fun flattened(id: String, inside: List<String>, from: Int = 0): List<AutoActionStep> {
         if (id in inside) return emptyList()
         val all = actions()
         val action = all.firstOrNull { it.id == id } ?: return emptyList()
         val byCommand = all.associateBy { app.inkloom.settings.CommandCatalog.autoActionCommandId(it.id) }
-        return action.playable(from).flatMap { step -> byCommand[step]?.let { flattened(it.id, inside + id) } ?: listOf(step) }
+        return action.playableSteps(from).flatMap { step -> byCommand[step.id]?.let { flattened(it.id, inside + id) } ?: listOf(step) }
     }
 }

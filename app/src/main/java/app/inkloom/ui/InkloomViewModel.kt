@@ -842,7 +842,13 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         page.copy(layers = page.layers.map { if (it.id == layerId) it.copy(visible = !it.visible) else it })
     }
 
-    fun toggleLayerLock(documentId: String, pageId: String, layerId: String) = updatePage(documentId, pageId) { page ->
+    fun toggleLayerLock(documentId: String, pageId: String, layerId: String) {
+        // A palette button doing a command becomes an auto action step while recording.
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.LOCK_LAYER)
+        toggleLayerLockNow(documentId, pageId, layerId)
+    }
+
+    private fun toggleLayerLockNow(documentId: String, pageId: String, layerId: String) = updatePage(documentId, pageId) { page ->
         page.copy(layers = page.layers.map { if (it.id == layerId) it.copy(locked = !it.locked) else it })
     }
 
@@ -906,7 +912,13 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun setLayerRulers(documentId: String, pageId: String, layerId: String, rulers: app.inkloom.document.LayerRulers?) =
         updatePage(documentId, pageId) { page -> page.copy(layers = page.layers.map { if (it.id == layerId) it.copy(rulers = rulers) else it }) }
 
-    fun toggleLayerAlphaLock(documentId: String, pageId: String, layerId: String) = updatePage(documentId, pageId) { page ->
+    fun toggleLayerAlphaLock(documentId: String, pageId: String, layerId: String) {
+        // A palette button doing a command becomes an auto action step while recording.
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.LOCK_TRANSPARENT)
+        toggleLayerAlphaLockNow(documentId, pageId, layerId)
+    }
+
+    private fun toggleLayerAlphaLockNow(documentId: String, pageId: String, layerId: String) = updatePage(documentId, pageId) { page ->
         val existingContentIds = page.elements.filter { it.layerId == layerId }.map(PageElement::id)
         page.copy(layers = page.layers.map { layer ->
             if (layer.id != layerId || !layer.isPaintSurfaceLayer()) layer

@@ -51,6 +51,7 @@ internal class LayerMaskEditor(
             view.hasActivePaintContact() || !view.isBoundToSelectionPage(documentId, pageId)) {
             rejected("BUSY"); return
         }
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.maskId(command))
         if (command == LayerMaskCommand.EDIT) {
             if (view.isEditingLayerMask(layerId)) view.selectLayerContent(layerId)
             else if (!view.toggleLayerMaskEditing(layerId)) { rejected("MASK_TARGET_UNAVAILABLE"); return }
