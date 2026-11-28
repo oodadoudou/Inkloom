@@ -46,9 +46,10 @@ data class FigureBoxRule(
 /** Figure outlines as x, y pairs in pixels; closed outlines repeat their first point. */
 object FigureGeometry {
     /** A figure dragged from (x0, y0) to (x1, y1): a line, or a rectangle, ellipse or regular polygon in that box. */
-    fun dragged(kind: FigureKind, x0: Float, y0: Float, x1: Float, y1: Float, sides: Int = 5, roundness: Float = 0f): FloatArray = when (kind) {
+    fun dragged(kind: FigureKind, x0: Float, y0: Float, x1: Float, y1: Float, sides: Int = 5, roundness: Float = 0f,
+                cornerLength: Float? = null): FloatArray = when (kind) {
         FigureKind.LINE -> floatArrayOf(x0, y0, x1, y1)
-        FigureKind.RECTANGLE -> if (roundness > 0f) rounded(floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y1), roundness)
+        FigureKind.RECTANGLE -> if (roundness > 0f || (cornerLength ?: 0f) > 0f) rounded(floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y1), roundness, cornerLength)
             else floatArrayOf(x0, y0, x1, y0, x1, y1, x0, y1, x0, y0)
         FigureKind.ELLIPSE -> {
             val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
@@ -57,7 +58,7 @@ object FigureGeometry {
             ring(count, x0, y0, x1, y1)
         }
         FigureKind.POLYGON -> ring(sides.coerceIn(3, 32), x0, y0, x1, y1).let { closed ->
-            if (roundness > 0f) rounded(closed.copyOf(closed.size - 2), roundness) else closed
+            if (roundness > 0f || (cornerLength ?: 0f) > 0f) rounded(closed.copyOf(closed.size - 2), roundness, cornerLength) else closed
         }
         else -> throw IllegalArgumentException("$kind is not dragged")
     }
@@ -122,9 +123,10 @@ object FigureGeometry {
 
     /**
      * The closed polygon [corners] (x, y pairs, first not repeated) with each corner cut back by
-     * [roundness] of its shorter neighbouring half-edge and joined by a smooth curve.
+     * [roundness] of its shorter neighbouring half-edge, or by [length] pixels along each edge (at most
+     * half of it), and joined by a smooth curve.
      */
-    fun rounded(corners: FloatArray, roundness: Float): FloatArray {
+    fun rounded(corners: FloatArray, roundness: Float, length: Float? = null): FloatArray {
         val count = corners.size / 2
         require(count >= 3) { "A polygon needs three corners" }
         val amount = roundness.coerceIn(0f, 1f)
@@ -134,7 +136,7 @@ object FigureGeometry {
             val ax = corners[((i + count - 1) % count) * 2]; val ay = corners[((i + count - 1) % count) * 2 + 1]
             val bx = corners[((i + 1) % count) * 2]; val by = corners[((i + 1) % count) * 2 + 1]
             val toA = hypot(ax - px, ay - py); val toB = hypot(bx - px, by - py)
-            val cut = amount * min(toA, toB) / 2f
+            val cut = if (length != null) min(length.coerceAtLeast(0f), min(toA, toB) / 2f) else amount * min(toA, toB) / 2f
             if (cut <= 0f || toA == 0f || toB == 0f) { out += px; out += py; continue }
             val sx = px + (ax - px) / toA * cut; val sy = py + (ay - py) / toA * cut
             val ex = px + (bx - px) / toB * cut; val ey = py + (by - py) / toB * cut

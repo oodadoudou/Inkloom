@@ -2167,7 +2167,8 @@ class InkCanvasView(context: Context) : View(context) {
             figureDraftPainter.draw(canvas, figureTool, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
                 inkColor, resources.displayMetrics.density / rulerScale())
             figureFillPreview?.let { outline ->
-                figureDraftPainter.drawFill(canvas, outline, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight, inkColor, inkOpacity)
+                figureDraftPainter.drawFill(canvas, outline, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
+                    figureTool.options.fillColorOf(inkColor, secondaryInkColor), inkOpacity)
             }
         }
         drawAlignmentGuides(canvas)
@@ -7218,7 +7219,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Fills the closed [outline] with the main colour on the editing layer, within the selection; null when nothing changed. */
     private fun figureFill(surface: PixelTileSurface, outline: FloatArray): RasterLayerEdit? {
-        if (vectorContent() != null || app.inkloom.color.TransparentInk.isTransparent(inkColor)) return null
+        val fillColor = figureTool.options.fillColorOf(inkColor, secondaryInkColor)
+        if (vectorContent() != null || app.inkloom.color.TransparentInk.isTransparent(fillColor)) return null
         if (layerContentRejection()?.let(::reportLayerEditRejection) == true) return null
         val (bounds, coverage) = app.inkloom.document.FigureGeometry.fillCoverage(outline, surface.logicalWidth, surface.logicalHeight) ?: return null
         val rect = PixelRect(bounds[0], bounds[1], bounds[2], bounds[3])
@@ -7234,7 +7236,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val mask = app.inkloom.engine.v5.surface.MaskTileSurface(surface.logicalWidth, surface.logicalHeight)
         mask.beginWrite("figure fill").use { write -> write.replaceAlpha(rect, coverage); write.commit().close() }
-        val edit = app.inkloom.engine.v5.surface.RasterSelectionContent.fill(surface, wholePixelMask(mask.snapshot(), surface), inkColor, inkOpacity,
+        val edit = app.inkloom.engine.v5.surface.RasterSelectionContent.fill(surface, wholePixelMask(mask.snapshot(), surface), fillColor, inkOpacity,
             preserveAlpha = activeLayerId in alphaLockedLayers) ?: return null
         if (edit.record.changedTileCount == 0) { edit.record.close(); return null }
         return RasterLayerEdit(activeLayerId, surface, edit.record, edit.dirtyBounds, surface.snapshot())
@@ -7268,7 +7270,8 @@ class InkCanvasView(context: Context) : View(context) {
         // The eraser paints with its own preset, whatever the pen's brush can or cannot do.
         val unsupported = if (tool == EditorTool.ERASER) null
             else compiledBrushProgramV5?.let(BrushExecutionCapabilityResolver::resolve) as? BrushExecutionCapabilityResolution.Unsupported
-        val configuration = if (unsupported == null) v5PaintConfiguration(tool) else null
+        val lineColor = if (tool == EditorTool.ERASER) null else figureTool.options.lineColorOf(inkColor, secondaryInkColor).takeIf { it != inkColor }
+        val configuration = if (unsupported == null) v5PaintConfiguration(tool, colorOverride = lineColor) else null
         if (configuration == null) {
             figureTool.reset()
             onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: " + (unsupported?.reasons?.joinToString(",") { it.name }
@@ -7361,10 +7364,10 @@ class InkCanvasView(context: Context) : View(context) {
      * alpha lock do not clip vector lines.
      */
     private fun vectorPaintConfiguration(surface: PixelTileSurface, tool: EditorTool, diameterPixels: Float,
-                                         transforms: List<PaintSampleTransform>): V5PaintConfiguration {
+                                         transforms: List<PaintSampleTransform>, color: Int = inkColor): V5PaintConfiguration {
         val frame = vectorFrame(surface)
         val program = compiledBrushProgramV5
-        val drawn = if (tool == EditorTool.ERASER) null else app.inkloom.engine.v5.tools.VectorBrushPainter.pen(program, inkColor, inkOpacity,
+        val drawn = if (tool == EditorTool.ERASER) null else app.inkloom.engine.v5.tools.VectorBrushPainter.pen(program, color, inkOpacity,
             secondaryInkColor, diameterPixels / frame.pixelsPerUnit)
         val brush = drawn?.let { vectorBrushes.paint(surface, it, frame, transforms) }
         val pen = if (brush == null) drawn?.copy(brush = null) else drawn
@@ -7638,8 +7641,11 @@ class InkCanvasView(context: Context) : View(context) {
         maskCoverageSurface: PixelTileSurface? = null,
         /** Where the pen went down (normalized), for the brush's Anti-overflow. */
         strokeStart: Pair<Float, Float>? = null,
+        /** A colour other than the main one (a figure's own Line color). */
+        colorOverride: Int? = null,
     ): V5PaintConfiguration? {
-        val unshaped = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface, strokeStart = strokeStart) ?: return null
+        val unshaped = v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, maskCoverageSurface, strokeStart = strokeStart,
+            colorOverride = colorOverride) ?: return null
         val program = compiledBrushProgramV5?.takeIf { unshaped.runtimeId.startsWith("preset-v5:") } ?: return unshaped
         val configuration = if (maskCoverageSurface == null) withOtherLayers(unshaped, program, requestedTool, requestedDiameter) else unshaped
         val surface = maskCoverageSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return configuration
@@ -7744,12 +7750,13 @@ class InkCanvasView(context: Context) : View(context) {
         /** Another layer's surface to paint instead of the editing layer's (Erase on all layers). */
         targetSurface: PixelTileSurface? = null,
         strokeStart: Pair<Float, Float>? = null,
+        colorOverride: Int? = null,
     ): V5PaintConfiguration? {
         val active = requestedTool ?: return null
         if (active !in PAINT_TOOLS) return null
         val surface = maskCoverageSurface ?: targetSurface ?: rasterTileSurfaceFor(activeLayerId) ?: return null
         val maskCoverage = maskCoverageSurface != null
-        val inkColor = if (maskCoverage) Color.WHITE else this.inkColor
+        val inkColor = if (maskCoverage) Color.WHITE else colorOverride ?: this.inkColor
         if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
         // Opacity, blend, clipping and layer masks are projection properties. They must never
         // disable edits to the layer's own pixel surface. Paint on an alpha-locked layer publishes
@@ -7766,7 +7773,7 @@ class InkCanvasView(context: Context) : View(context) {
         val antiOverflow = if (maskCoverage || active == EditorTool.ERASER || strokeStart == null) null else antiOverflowClip(surface, strokeStart)
         val sampleTransforms = v5SampleTransforms(surface)
         if (!maskCoverage && targetSurface == null && vectorContent() != null) return vectorPaintConfiguration(surface,
-            if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms)
+            if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms, inkColor)
         // A pixel-art page: whole pixels, no anti-aliasing, the size counted in pixels.
         if (pixelArt && !maskCoverage && active in PIXEL_PENCIL_TOOLS) {
             val pixels = app.inkloom.pixel.PixelBrushes.size(diameter)

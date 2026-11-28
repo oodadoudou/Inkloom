@@ -3,6 +3,7 @@ package app.inkloom.ui
 import app.inkloom.document.FigureKind
 import app.inkloom.document.ShapeOutput
 import app.inkloom.settings.FigureAspect
+import app.inkloom.settings.FigureColorSource
 import app.inkloom.settings.FigureLineFill
 import app.inkloom.settings.FigureOptions
 import app.inkloom.settings.ToolPropertyPins as Ids
@@ -43,9 +44,22 @@ private fun figureSettings(input: ToolSettingsInput): List<ToolSetting> {
                 FigureLineFill.BOTH -> language.text("Line and fill", "线和填充")
             }
         }, modes.indexOf(o.lineFill)) { set(o.copy(lineFill = modes[it])) }
+        // CSP shows Line color and Fill color with Line and fill only.
+        if (o.lineFill == FigureLineFill.BOTH) {
+            result += colorSourceSettings("figure.lineColor", language.text("Line color", "线条颜色"), o.lineColor, o.lineUserColor, language,
+                { set(o.copy(lineColor = it)) }, { set(o.copy(lineUserColor = it)) })
+            result += colorSourceSettings("figure.fillColor", language.text("Fill color", "填充颜色"), o.fillColor, o.fillUserColor, language,
+                { set(o.copy(fillColor = it)) }, { set(o.copy(fillUserColor = it)) })
+        }
     }
-    if (kind.cornered) result += percentSetting("figure.roundness", language.text("Roundness", "圆角"), o.cornerRoundness, 0f..1f) {
-        set(o.copy(cornerRoundness = it))
+    if (kind.cornered) {
+        result += choiceSetting("figure.cornerBy", language.text("Corners by", "圆角方式"),
+            listOf(language.text("Ratio", "比例"), language.text("Length", "长度")), if (o.cornerByLength) 1 else 0) {
+            set(o.copy(cornerByLength = it == 1))
+        }
+        result += if (o.cornerByLength) pixelSetting("figure.cornerLength", language.text("Roundness", "圆角"), o.cornerLength,
+            0f..200f) { set(o.copy(cornerLength = it)) }
+        else percentSetting("figure.roundness", language.text("Roundness", "圆角"), o.cornerRoundness, 0f..1f) { set(o.copy(cornerRoundness = it)) }
     }
     if (kind.boxed) {
         result += switchSetting("figure.fromCenter", language.text("From center", "从中心开始"), o.startFromCenter) { set(o.copy(startFromCenter = it)) }
@@ -72,4 +86,18 @@ private fun figureSettings(input: ToolSettingsInput): List<ToolSetting> {
             ToolSettingValue(o.snapAngleDegrees, 0f..90f, { "${it.roundToInt()}°" }, { set(o.copy(snapAngleDegrees = it.roundToInt().toFloat())) }))
     }
     return result
+}
+
+/** A figure colour's source (Main, Sub, User) and, for User, its own colour. */
+private fun colorSourceSettings(id: String, label: String, source: FigureColorSource, user: Int, language: app.inkloom.settings.UiLanguage,
+                                onSource: (FigureColorSource) -> Unit, onUser: (Int) -> Unit): List<ToolSetting> {
+    val sources = FigureColorSource.entries
+    val choice = choiceSetting(id, label, sources.map {
+        when (it) {
+            FigureColorSource.MAIN -> language.text("Main color", "主颜色")
+            FigureColorSource.SUB -> language.text("Sub color", "辅助颜色")
+            FigureColorSource.USER -> language.text("User color", "用户颜色")
+        }
+    }, sources.indexOf(source)) { onSource(sources[it]) }
+    return if (source == FigureColorSource.USER) listOf(choice, colorSetting("$id.user", language.text("Color", "颜色"), user, language, onUser)) else listOf(choice)
 }

@@ -78,6 +78,15 @@ class FigureToolPropertiesTest {
         assertTrue(polygonFill.any { (it.toInt() and 0xff) in 1..254 })
     }
 
+    @Test fun `corners by length cut each corner back by that many pixels, at most half an edge`() {
+        fun touches(outline: FloatArray, x: Float, y: Float) = (0 until outline.size / 2).any { i -> abs(outline[i * 2] - x) < .01f && abs(outline[i * 2 + 1] - y) < .01f }
+        val six = committed(figure(FigureKind.RECTANGLE, FigureOptions(cornerByLength = true, cornerLength = 6f)).drag(0f, 0f, 40f, 20f))
+        assertTrue(touches(six, 6f, 0f) && touches(six, 0f, 6f) && touches(six, 34f, 0f))
+        assertFalse("the corner itself is cut away", touches(six, 0f, 0f))
+        val tooLong = committed(figure(FigureKind.RECTANGLE, FigureOptions(cornerByLength = true, cornerLength = 50f)).drag(0f, 0f, 40f, 20f))
+        assertTrue("a length past half the short edge stops there", touches(tooLong, 0f, 10f) && touches(tooLong, 10f, 0f))
+    }
+
     @Test fun `with adjust angle a lift only fixes the figure and a second drag turns it, snapped`() {
         val figure = figure(FigureKind.RECTANGLE, FigureOptions(adjustAngle = true, snapAngleDegrees = 30f))
         val fixed = figure.drag(0f, 0f, 40f, 20f)

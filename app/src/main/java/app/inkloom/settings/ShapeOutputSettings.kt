@@ -18,6 +18,10 @@ fun AppSettings.brushFigure(picture: Boolean): FigureKind? = figureKind.takeIf {
 @Serializable
 enum class FigureLineFill { LINE, FILL, BOTH }
 
+/** CSP's Line color and Fill color: the main or sub drawing colour, or a colour of its own. */
+@Serializable
+enum class FigureColorSource { MAIN, SUB, USER }
+
 /** CSP's Aspect type: free, a fixed ratio, or a fixed size. */
 @Serializable
 enum class FigureAspect { FREE, RATIO, SIZE }
@@ -37,6 +41,15 @@ data class FigureOptions(
     val adjustAngle: Boolean = false,
     /** The angle the turn snaps to, in degrees; 0 turns freely. */
     val snapAngleDegrees: Float = 0f,
+    /** With Line and fill: where the outline's and the inside's colours come from. */
+    val lineColor: FigureColorSource = FigureColorSource.MAIN,
+    val fillColor: FigureColorSource = FigureColorSource.SUB,
+    val lineUserColor: Int = 0xff000000.toInt(),
+    val fillUserColor: Int = 0xffffffff.toInt(),
+    /** Roundness of corner by length (CSP's Specify length) rather than by ratio. */
+    val cornerByLength: Boolean = false,
+    /** The length each corner is cut back by, in surface pixels. */
+    val cornerLength: Float = 16f,
 ) {
     /** The same options with every value in its range. */
     fun normalized(): FigureOptions = copy(
@@ -44,11 +57,25 @@ data class FigureOptions(
         aspectWidth = aspectWidth.finiteOr(1f).coerceIn(MINIMUM_ASPECT, MAXIMUM_ASPECT),
         aspectHeight = aspectHeight.finiteOr(1f).coerceIn(MINIMUM_ASPECT, MAXIMUM_ASPECT),
         snapAngleDegrees = snapAngleDegrees.finiteOr(0f).coerceIn(0f, 90f),
+        cornerLength = cornerLength.finiteOr(16f).coerceIn(0f, MAXIMUM_CORNER_LENGTH),
     )
+
+    /** The outline's colour: with Line and fill its own choice, otherwise the main colour, as CSP. */
+    fun lineColorOf(main: Int, sub: Int): Int = if (lineFill != FigureLineFill.BOTH) main else pick(lineColor, main, sub, lineUserColor)
+
+    /** The inside's colour: with Line and fill its own choice; Create fill uses the main colour. */
+    fun fillColorOf(main: Int, sub: Int): Int = if (lineFill != FigureLineFill.BOTH) main else pick(fillColor, main, sub, fillUserColor)
+
+    private fun pick(source: FigureColorSource, main: Int, sub: Int, user: Int) = when (source) {
+        FigureColorSource.MAIN -> main
+        FigureColorSource.SUB -> sub
+        FigureColorSource.USER -> user
+    }
 
     companion object {
         const val MINIMUM_ASPECT = 1f
         const val MAXIMUM_ASPECT = 4000f
+        const val MAXIMUM_CORNER_LENGTH = 1000f
         private fun Float.finiteOr(fallback: Float) = if (isFinite()) this else fallback
     }
 }

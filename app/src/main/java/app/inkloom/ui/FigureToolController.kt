@@ -202,7 +202,9 @@ internal class FigureToolController {
             else -> {
                 val box = FigureGeometry.box(startX, startY, x, y, boxRule())
                 if (kotlin.math.abs(box[2] - box[0]) < 1f || kotlin.math.abs(box[3] - box[1]) < 1f) null
-                else FigureGeometry.dragged(kind, box[0], box[1], box[2], box[3], sides, if (kind.cornered) options.cornerRoundness else 0f)
+                else if (!kind.cornered) FigureGeometry.dragged(kind, box[0], box[1], box[2], box[3], sides)
+                else if (options.cornerByLength) FigureGeometry.dragged(kind, box[0], box[1], box[2], box[3], sides, cornerLength = options.cornerLength)
+                else FigureGeometry.dragged(kind, box[0], box[1], box[2], box[3], sides, options.cornerRoundness)
             }
         }
     }
