@@ -43,4 +43,12 @@ class FillDragGestureTest {
         assertFalse(drag.isFresh)
         assertEquals(0, drag.coverageAt(44, 5))
     }
+
+    @Test fun withSnapToSymmetryRulerATapFillsTheMirroredAreaToo() {
+        val calls = mutableListOf<Int>()
+        val drag = FillDragGesture(100, 20)
+        drag.extend(15, 10, mirror = { x, y -> listOf(99 - x to y) }, fill = columnFill(calls))
+        assertEquals("the touched column and its mirror", listOf(1, 8), calls)
+        assertEquals(255, drag.coverageAt(84, 10))
+    }
 }

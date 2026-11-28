@@ -33,3 +33,15 @@ object SymmetryLines {
         return List(count) { baseRadians + (2.0 * PI * it / count).toFloat() }
     }
 }
+
+/** ([x], [y]) through [transform], the same map a mirrored stroke sample takes. */
+fun app.inkloom.engine.v5.raster.PaintSampleTransform.map(x: Float, y: Float): Pair<Float, Float> = (a * x + c * y + tx) to (b * x + d * y + ty)
+
+/** [points] (x, y pairs) through [transform]; a mirror reverses the winding, which a fill does not mind. */
+fun app.inkloom.engine.v5.raster.PaintSampleTransform.map(points: FloatArray): FloatArray =
+    FloatArray(points.size).also { out ->
+        for (i in 0 until points.size / 2) {
+            val (x, y) = map(points[i * 2], points[i * 2 + 1])
+            out[i * 2] = x; out[i * 2 + 1] = y
+        }
+    }

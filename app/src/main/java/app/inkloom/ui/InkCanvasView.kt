@@ -80,6 +80,7 @@ import app.inkloom.engine.v5.raster.DryInkPaintOp
 import app.inkloom.engine.v5.raster.PaintResult
 import app.inkloom.engine.v5.raster.PaintOpKind
 import app.inkloom.engine.v5.raster.PaintSampleTransform
+import app.inkloom.document.map
 import app.inkloom.engine.v5.raster.StampBrushDefinition
 import app.inkloom.engine.v5.raster.StampPaintOp
 import app.inkloom.engine.v5.raster.WetPaintDefinition
@@ -3412,6 +3413,9 @@ class InkCanvasView(context: Context) : View(context) {
                         v5LassoSession?.beginContact()
                         lassoLastContactWasStylus = isStylus
                     } else if (selectionShape != SelectionShape.POLYLINE) clearLassoInput()
+                    // The selection pen follows rulers as a pen stroke does, deciding at the touch.
+                    forgetStrokeSnaps()
+                    v5GestureStartNormalized = if (selectionShape == SelectionShape.BRUSH && followsRulers()) normalizedX to normalizedY else null
                     appendSelectionPoint(normalizedX, normalizedY)
                     invalidate(); return true
                 }
@@ -5078,7 +5082,9 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun appendSelectionPoint(x: Float, y: Float) {
         if (selectionShape.tracesPath) {
-            appendLassoPoint(x, y)
+            val (px, py) = if (selectionShape == SelectionShape.BRUSH && v5GestureStartNormalized != null && followsRulers())
+                v5ConstrainedNormalizedPoint(x, y) else x to y
+            appendLassoPoint(px, py)
             return
         }
         if (selectionShape == SelectionShape.POLYLINE) {
@@ -5182,7 +5188,17 @@ class InkCanvasView(context: Context) : View(context) {
         val page = draft.page
         val seedX = (draft.seedX * (page.width - 1)).toInt().coerceIn(0, page.width - 1)
         val seedY = (draft.seedY * (page.height - 1)).toInt().coerceIn(0, page.height - 1)
-        val exactMask = if (!smartBorder && !selectionContiguous) {
+        documentSelectionState?.replaceFrom(draft.before)
+        // Snap to symmetry ruler: a selection on each division too; the copies add to the touched one.
+        val copies = if (smartBorder || !selectionContiguous) emptyList() else mirroredSeeds(seedX, seedY, page.width, page.height, EditorTool.SELECT)
+        composeSelectionAlpha(automaticSelectionAt(draft, page, seedX, seedY, smartBorder, tolerance), draft.mode)
+        val copyMode = if (draft.mode == SelectionMode.SUBTRACT) SelectionMode.SUBTRACT else SelectionMode.ADD
+        if (draft.mode != SelectionMode.INTERSECT) copies.forEach { (x, y) -> composeSelectionAlpha(automaticSelectionAt(draft, page, x, y, smartBorder, tolerance), copyMode) }
+        invalidate()
+    }
+
+    private fun automaticSelectionAt(draft: AutomaticSelectionDraft, page: Bitmap, seedX: Int, seedY: Int, smartBorder: Boolean, tolerance: Int): SparseAlphaMask? {
+        return if (!smartBorder && !selectionContiguous) {
             val pixels = draft.pixels ?: IntArray(page.width * page.height).also { page.getPixels(it, 0, page.width, 0, 0, page.width, page.height); draft.pixels = it }
             val matched = WandColorMatch.select(pixels, pixels[seedY * page.width + seedX], tolerance)
             if (matched.none { it != 0 }) null else {
@@ -5197,9 +5213,6 @@ class InkCanvasView(context: Context) : View(context) {
                     region.mask, region.left, region.top, page.width, page.height, pageModelWidth, pageModelHeight)
             } finally { region.mask.recycle() }
         }
-        documentSelectionState?.replaceFrom(draft.before)
-        composeSelectionAlpha(exactMask, draft.mode)
-        invalidate()
     }
 
     private fun finishAutomaticSelection(apply: Boolean) {
@@ -5419,11 +5432,19 @@ class InkCanvasView(context: Context) : View(context) {
         val source = fillSourceBitmap ?: return
         val x = (normalizedX.coerceIn(0f, 1f) * drag.width).toInt()
         val y = (normalizedY.coerceIn(0f, 1f) * drag.height).toInt()
-        if (drag.extend(x, y) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }) {
+        if (drag.extend(x, y, mirror = { mx, my -> mirroredSeeds(mx, my, drag.width, drag.height) }) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }) {
             showFillDrag(source, drag)
             invalidate()
         }
     }
+
+    /** Snap to symmetry ruler: the point ([x], [y]) of a [w] by [h] sample on the ruler's other divisions. */
+    private fun mirroredSeeds(x: Int, y: Int, w: Int, h: Int, tool: EditorTool = activeTool ?: this.tool): List<Pair<Int, Int>> =
+        symmetryCopies(w.toFloat(), h.toFloat(), tool).drop(1).mapNotNull { copy ->
+            val (mx, my) = copy.map(x + .5f, y + .5f)
+            val px = kotlin.math.floor(mx).toInt(); val py = kotlin.math.floor(my).toInt()
+            if (px in 0 until w && py in 0 until h) px to py else null
+        }
 
     /** One area's coverage from ([seedX], [seedY]) with the fill tool's settings, or null when nothing fills there. */
     private fun fillCoverageAt(source: Bitmap, seedX: Int, seedY: Int): FillDragGesture.Coverage? {
@@ -5492,7 +5513,7 @@ class InkCanvasView(context: Context) : View(context) {
         val drag = fillDrag ?: return
         // The pen down's own area; later areas come from the drag, so the pen up keeps them all.
         if (force && drag.isFresh) {
-            drag.extend(fillSeedX, fillSeedY) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }
+            drag.extend(fillSeedX, fillSeedY, mirror = { mx, my -> mirroredSeeds(mx, my, drag.width, drag.height) }) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }
             showFillDrag(source, drag)
         }
         fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
@@ -5618,20 +5639,30 @@ class InkCanvasView(context: Context) : View(context) {
         val strokePadding = if (fillSubTool == FillSubTool.LEFTOVER_PEN) {
             gestureBrushSize.coerceAtLeast(.1f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f) / 2f + 2f
         } else 2f
-        val left = kotlin.math.floor(fillGesturePoints.minOf(StrokePoint::x) * bitmapWidth - strokePadding)
+        // Snap to symmetry ruler: the lasso fills on each division of the symmetrical ruler.
+        val outlines = symmetryCopies(bitmapWidth.toFloat(), bitmapHeight.toFloat(), EditorTool.FILL).map { copy ->
+            if (copy == PaintSampleTransform.Identity) fillGesturePoints.toList() else fillGesturePoints.map { point ->
+                copy.map(point.x * bitmapWidth, point.y * bitmapHeight).let { (x, y) -> point.copy(x = x / bitmapWidth, y = y / bitmapHeight) }
+            }
+        }
+        val every = outlines.flatten()
+        val left = kotlin.math.floor(every.minOf(StrokePoint::x) * bitmapWidth - strokePadding)
             .toInt().coerceIn(0, bitmapWidth - 1)
-        val top = kotlin.math.floor(fillGesturePoints.minOf(StrokePoint::y) * bitmapHeight - strokePadding)
+        val top = kotlin.math.floor(every.minOf(StrokePoint::y) * bitmapHeight - strokePadding)
             .toInt().coerceIn(0, bitmapHeight - 1)
-        val right = kotlin.math.ceil(fillGesturePoints.maxOf(StrokePoint::x) * bitmapWidth + strokePadding)
+        val right = kotlin.math.ceil(every.maxOf(StrokePoint::x) * bitmapWidth + strokePadding)
             .toInt().coerceIn(left + 1, bitmapWidth)
-        val bottom = kotlin.math.ceil(fillGesturePoints.maxOf(StrokePoint::y) * bitmapHeight + strokePadding)
+        val bottom = kotlin.math.ceil(every.maxOf(StrokePoint::y) * bitmapHeight + strokePadding)
             .toInt().coerceIn(top + 1, bitmapHeight)
         val drawnMask = Bitmap.createBitmap(right - left, bottom - top, Bitmap.Config.ARGB_8888)
         val maskCanvas = Canvas(drawnMask)
         val path = Path().apply {
-            moveTo(fillGesturePoints.first().x * bitmapWidth - left, fillGesturePoints.first().y * bitmapHeight - top)
-            fillGesturePoints.drop(1).forEach { point -> lineTo(point.x * bitmapWidth - left, point.y * bitmapHeight - top) }
-            if (fillSubTool != FillSubTool.LEFTOVER_PEN) close()
+            fillType = Path.FillType.WINDING
+            outlines.forEach { points ->
+                moveTo(points.first().x * bitmapWidth - left, points.first().y * bitmapHeight - top)
+                points.drop(1).forEach { point -> lineTo(point.x * bitmapWidth - left, point.y * bitmapHeight - top) }
+                if (fillSubTool != FillSubTool.LEFTOVER_PEN) close()
+            }
         }
         val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -6002,15 +6033,16 @@ class InkCanvasView(context: Context) : View(context) {
             val rasterHeight = surface.logicalHeight
             val radius = (gestureBrushSize.coerceIn(.01f, 800f) / REFERENCE_WIDTH * rasterWidth *
                 smudgeWidthPressure.evaluate(pressure)).coerceAtLeast(.125f)
-            val dirty = tileSession.blend(
-                smudgeLastX * rasterWidth,
-                smudgeLastY * rasterHeight,
-                x * rasterWidth,
-                y * rasterHeight,
-                radius,
-                ((.3f + brushColorMix.coerceIn(0f, 1f) * .7f) * smudgeStrength).coerceIn(0f, 1f),
-                smudgeHardness,
-            )
+            val strength = ((.3f + brushColorMix.coerceIn(0f, 1f) * .7f) * smudgeStrength).coerceIn(0f, 1f)
+            // The symmetrical ruler blends each copy of the stroke, each carrying its own paint.
+            var blended: Rect? = null
+            for ((copy, transform) in symmetryCopies(rasterWidth.toFloat(), rasterHeight.toFloat()).withIndex()) {
+                val (fromX, fromY) = transform.map(smudgeLastX * rasterWidth, smudgeLastY * rasterHeight)
+                val (toX, toY) = transform.map(x * rasterWidth, y * rasterHeight)
+                val changed = tileSession.blend(fromX, fromY, toX, toY, radius, strength, smudgeHardness, copy) ?: continue
+                blended = blended?.apply { union(changed) } ?: Rect(changed)
+            }
+            val dirty = blended
             if (dirty != null) {
                 smudgeChanged = true
                 smudgeDirtyBounds = mergeDirtyBounds(smudgeDirtyBounds, dirty)
@@ -7067,6 +7099,18 @@ class InkCanvasView(context: Context) : View(context) {
     private var activeShapeRulerSnap: app.inkloom.document.RulerSnapSession? = null
     private var rulerSnapDecided = false
     var snapToRulers = true
+    /** Each tool's Enable snapping and Fill's / Auto select's Snap to symmetry ruler, as [app.inkloom.settings.ToolRulerSnapping] stores them. */
+    var toolRulerSnapping = ""
+
+    /** Whether [tool] with its sub tool follows rulers, special and perspective rulers and the symmetrical ruler. */
+    private fun followsRulers(tool: EditorTool? = activeTool ?: this.tool): Boolean {
+        val target = app.inkloom.settings.ToolRulerSnapping.target(tool ?: return false, selectionShape, fillSubTool) ?: return false
+        return app.inkloom.settings.ToolRulerSnapping.enabled(toolRulerSnapping, target)
+    }
+
+    /** The symmetrical ruler's copies in a [width] by [height] pixel space, the identity first; only it when [tool] does not follow. */
+    private fun symmetryCopies(width: Float, height: Float, tool: EditorTool? = activeTool ?: this.tool): List<PaintSampleTransform> =
+        if (!symmetryAssisted || !followsRulers(tool)) listOf(PaintSampleTransform.Identity) else symmetryTransforms(width, height)
     internal val rulerTool = RulerToolController(resources.displayMetrics.density).apply {
         onChanged = { invalidate() }
         onCommit = { edited -> editLayerRulers(activeLayerId) { RulerCrop.unproject(edited, rulerPageCrop) } }
@@ -7174,7 +7218,12 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun figureContact(action: Int, normalizedX: Float, normalizedY: Float, timeMillis: Long, constrain: Boolean = false) {
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return
-        val point = snapCanvasPoint(normalizedX, normalizedY)
+        val snapped = snapCanvasPoint(normalizedX, normalizedY)
+        // With Enable snapping, a figure follows rulers, special rulers and the perspective ruler as a pen stroke does.
+        val snapping = followsRulers(EditorTool.SHAPE)
+        if (action == MotionEvent.ACTION_DOWN) { forgetStrokeSnaps(); v5GestureStartNormalized = if (snapping) snapped.x to snapped.y else null }
+        val point = if (snapping && v5GestureStartNormalized != null) v5ConstrainedNormalizedPoint(snapped.x, snapped.y).let { ShapePoint(it.first, it.second) }
+            else ShapePoint(snapped.x, snapped.y)
         val x = point.x * surface.logicalWidth; val y = point.y * surface.logicalHeight
         val tapRadius = RulerToolController.TAP_DP * resources.displayMetrics.density / rulerScale() * surface.logicalWidth / width.coerceAtLeast(1)
         val step = when (action) {
@@ -7222,20 +7271,31 @@ class InkCanvasView(context: Context) : View(context) {
         val fillColor = figureTool.options.fillColorOf(inkColor, secondaryInkColor)
         if (vectorContent() != null || app.inkloom.color.TransparentInk.isTransparent(fillColor)) return null
         if (layerContentRejection()?.let(::reportLayerEditRejection) == true) return null
-        val (bounds, coverage) = app.inkloom.document.FigureGeometry.fillCoverage(outline, surface.logicalWidth, surface.logicalHeight) ?: return null
-        val rect = PixelRect(bounds[0], bounds[1], bounds[2], bounds[3])
-        selectionMaskForRasterTools()?.takeUnless { it.isEmpty }?.let { selection ->
-            for (index in coverage.indices) {
-                val alpha = coverage[index].toInt() and 0xff
-                if (alpha == 0) continue
-                val x = rect.left + index % rect.width; val y = rect.top + index / rect.width
-                val kept = selection.alphaAt(((x + .5f) * selection.logicalWidth / surface.logicalWidth).toInt(),
-                    ((y + .5f) * selection.logicalHeight / surface.logicalHeight).toInt())
-                coverage[index] = (alpha * kept / 255).toByte()
-            }
-        }
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
         val mask = app.inkloom.engine.v5.surface.MaskTileSurface(surface.logicalWidth, surface.logicalHeight)
-        mask.beginWrite("figure fill").use { write -> write.replaceAlpha(rect, coverage); write.commit().close() }
+        var filled = false
+        // The symmetrical ruler fills each copy of the outline, as it draws each copy of the line.
+        mask.beginWrite("figure fill").use { write ->
+            symmetryCopies(surface.logicalWidth.toFloat(), surface.logicalHeight.toFloat()).forEach { copy ->
+                val copied = if (copy == PaintSampleTransform.Identity) outline else copy.map(outline)
+                val (bounds, coverage) = app.inkloom.document.FigureGeometry.fillCoverage(copied, surface.logicalWidth, surface.logicalHeight) ?: return@forEach
+                val rect = PixelRect(bounds[0], bounds[1], bounds[2], bounds[3])
+                selection?.let { selected ->
+                    for (index in coverage.indices) {
+                        val alpha = coverage[index].toInt() and 0xff
+                        if (alpha == 0) continue
+                        val x = rect.left + index % rect.width; val y = rect.top + index / rect.width
+                        val kept = selected.alphaAt(((x + .5f) * selected.logicalWidth / surface.logicalWidth).toInt(),
+                            ((y + .5f) * selected.logicalHeight / surface.logicalHeight).toInt())
+                        coverage[index] = (alpha * kept / 255).toByte()
+                    }
+                }
+                write.composeAlpha(rect, coverage, mode = app.inkloom.engine.v5.surface.MaskComposeMode.ADD)
+                filled = true
+            }
+            write.commit().close()
+        }
+        if (!filled) return null
         val edit = app.inkloom.engine.v5.surface.RasterSelectionContent.fill(surface, wholePixelMask(mask.snapshot(), surface), fillColor, inkOpacity,
             preserveAlpha = activeLayerId in alphaLockedLayers) ?: return null
         if (edit.record.changedTileCount == 0) { edit.record.close(); return null }
@@ -7786,7 +7846,8 @@ class InkCanvasView(context: Context) : View(context) {
                     app.inkloom.pixel.TileMaps.Links(app.inkloom.pixel.PixelSurfaces.straight(surface.snapshot()), surface.logicalWidth, surface.logicalHeight, grid.size)::instances
                 },
                 mirror = symmetryGuide.normalized().let { guide ->
-                    app.inkloom.pixel.PixelBrushes.mirror(symmetryMode, guide.centerX, guide.centerY, surface.logicalWidth, surface.logicalHeight, guide.lines, guide.rotationOnly)
+                    app.inkloom.pixel.PixelBrushes.mirror(if (followsRulers()) symmetryMode else SymmetryMode.NONE, guide.centerX, guide.centerY,
+                        surface.logicalWidth, surface.logicalHeight, guide.lines, guide.rotationOnly)
                 })
             return V5PaintConfiguration(app.inkloom.pixel.PixelPaintOp(surface, pencil), maximumRadius = pixels / 2f + 1f, runtimeId = "pixel-pencil")
         }
@@ -7950,11 +8011,13 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun v5SampleTransforms(surface: PixelTileSurface): List<PaintSampleTransform> {
-        if (!symmetryAssisted) return listOf(PaintSampleTransform.Identity)
+    private fun v5SampleTransforms(surface: PixelTileSurface): List<PaintSampleTransform> =
+        symmetryCopies(surface.logicalWidth.toFloat(), surface.logicalHeight.toFloat())
+
+    private fun symmetryTransforms(width: Float, height: Float): List<PaintSampleTransform> {
         val guide = symmetryGuide.normalized()
-        val centerX = surface.logicalWidth * guide.centerX
-        val centerY = surface.logicalHeight * guide.centerY
+        val centerX = width * guide.centerX
+        val centerY = height * guide.centerY
         val angle = Math.toRadians(guide.angleDegrees.toDouble()).toFloat()
         return when (symmetryMode) {
         SymmetryMode.NONE -> listOf(PaintSampleTransform.Identity)
@@ -8294,7 +8357,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun v5ConstrainedNormalizedPoint(x: Float, y: Float): Pair<Float, Float> {
         val start = v5GestureStartNormalized
-        if (!rulerSnapDecided && start != null && activeTool in PAINT_TOOLS) {
+        if (!rulerSnapDecided && start != null && followsRulers()) {
             // As in CSP, a stroke follows the ruler nearest to where the pen went down.
             rulerSnapDecided = true
             activeShapeRulerSnap = if (!snapToRulers || width <= 0 || height <= 0) null else app.inkloom.document.RulerGeometry.nearest(
@@ -8306,7 +8369,7 @@ class InkCanvasView(context: Context) : View(context) {
             val (px, py) = snap.project(x * width, y * height)
             return (px / width.coerceAtLeast(1)).coerceIn(0f, 1f) to (py / height.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
-        if (!(rulerEnabled && rulerAssisted) && activeTool in INK_TOOLS &&
+        if (!(rulerEnabled && rulerAssisted) && followsRulers() &&
             activePerspectiveSnapConstraint == null && start != null
         ) {
             val fisheye = layerPerspective?.takeIf { it.fisheye > 0f }
@@ -8326,7 +8389,7 @@ class InkCanvasView(context: Context) : View(context) {
             )
         }
         if (!(rulerEnabled && rulerAssisted) && effectivePerspectiveGuide().mode == PerspectiveGuideMode.NONE &&
-            activeTool in INK_TOOLS &&
+            followsRulers() &&
             activeSpecialRulerConstraint == null && start != null
         ) {
             activeSpecialRulerConstraint = SpecialRulers.constraintAt(
@@ -8340,7 +8403,7 @@ class InkCanvasView(context: Context) : View(context) {
                 GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density,
             )
         }
-        val result = if (rulerEnabled && rulerAssisted && activeTool in INK_TOOLS) {
+        val result = if (rulerEnabled && rulerAssisted && followsRulers()) {
             RulerGuide.project(rulerGuide, x, y, width.toFloat(), height.toFloat())
         } else {
             activePerspectiveSnapConstraint?.apply(x, y)

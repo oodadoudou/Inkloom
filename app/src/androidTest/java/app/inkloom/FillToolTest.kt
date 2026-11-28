@@ -60,6 +60,33 @@ class FillToolTest {
         }
     }
 
+    @Test fun aLassoFillIsMirroredByTheSymmetricalRulerOnlyWithSnapToSymmetryRuler() {
+        val masks = mutableListOf<app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot>()
+        val view = canvas {
+            tool = EditorTool.FILL; fillSubTool = FillSubTool.LASSO_FILL; fingerDrawingEnabled = true; pagePaperColor = Color.WHITE
+            pageModelWidth = 200f; pageModelHeight = 200f
+            symmetryMode = app.inkloom.model.SymmetryMode.VERTICAL
+            symmetryAssisted = true
+            onSparseFillCommitted = { mask, _, _, _ -> masks += mask }
+        }
+        fun lassoOnTheLeft(start: Long) {
+            send(view, start, MotionEvent.ACTION_DOWN, 20f, 80f)
+            send(view, start + 20L, MotionEvent.ACTION_MOVE, 60f, 80f)
+            send(view, start + 40L, MotionEvent.ACTION_MOVE, 60f, 120f)
+            send(view, start + 60L, MotionEvent.ACTION_MOVE, 20f, 120f)
+            send(view, start + 80L, MotionEvent.ACTION_UP, 20f, 80f)
+        }
+        lassoOnTheLeft(0L)
+        assertEquals("Snap to symmetry ruler starts off, as in CSP", 0, masks.single().alphaAt(160, 100))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            view.toolRulerSnapping = app.inkloom.settings.ToolRulerSnapping.with("", app.inkloom.settings.RulerSnapTool.FILL_SYMMETRY, true)
+        }
+        lassoOnTheLeft(200L)
+        assertTrue("the drawn side is filled", masks.last().alphaAt(40, 100) > 0)
+        assertTrue("and so is its mirror", masks.last().alphaAt(160, 100) > 0)
+        assertEquals("one fill", 2, masks.size)
+    }
+
     /** A lasso around the whole 200 px page. */
     private fun lassoAround(view: InkCanvasView, start: Long) {
         send(view, start, MotionEvent.ACTION_DOWN, 20f, 20f)

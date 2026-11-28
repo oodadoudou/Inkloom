@@ -31,10 +31,12 @@ internal class FillDragGesture(val width: Int, val height: Int) {
 
     /**
      * Moves the pen to ([x], [y]) and fills from each untried point passed on the way, [step] pixels
-     * apart. [fill] returns a seed's coverage, or null when nothing there can be filled. True when
+     * apart. [fill] returns a seed's coverage, or null when nothing there can be filled. [mirror]
+     * gives each point's copies on a symmetrical ruler's other divisions, filled as well. True when
      * the fill grew.
      */
-    fun extend(x: Int, y: Int, step: Int = 2, fill: (Int, Int) -> Coverage?): Boolean {
+    fun extend(x: Int, y: Int, step: Int = 2, mirror: (Int, Int) -> List<Pair<Int, Int>> = { _, _ -> emptyList() },
+               fill: (Int, Int) -> Coverage?): Boolean {
         val toX = x.coerceIn(0, width - 1)
         val toY = y.coerceIn(0, height - 1)
         val fromX = if (lastX < 0) toX else lastX
@@ -46,10 +48,12 @@ internal class FillDragGesture(val width: Int, val height: Int) {
         for (at in (if (fromX == toX && fromY == toY) steps else 1)..steps) {
             val px = (fromX + (toX - fromX) * at.toFloat() / steps).roundToInt()
             val py = (fromY + (toY - fromY) * at.toFloat() / steps).roundToInt()
-            if (tried[py * width + px]) continue
-            val area = fill(px, py)
-            if (area == null || !add(area)) miss(px, py)
-            else grew = true
+            for ((sx, sy) in listOf(px to py) + mirror(px, py)) {
+                if (sx !in 0 until width || sy !in 0 until height || tried[sy * width + sx]) continue
+                val area = fill(sx, sy)
+                if (area == null || !add(area)) miss(sx, sy)
+                else grew = true
+            }
         }
         return grew
     }

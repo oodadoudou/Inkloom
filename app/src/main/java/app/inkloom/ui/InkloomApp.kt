@@ -574,6 +574,14 @@ fun InkloomApp(initialIntent: Intent?) {
         onDelete = { failure -> brushImportFailureStore.remove(failure.id); brushImportFailures = brushImportFailureStore.load() },
         onClear = { brushImportFailureStore.clear(); brushImportFailures = emptyList() },
     )
+    /** CSP's File > New from clipboard: the image on the clipboard as a new canvas of its size, from the library or the editor. */
+    fun newFromClipboard() {
+        val uri = clipboardImage(context)
+        if (uri == null) Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show()
+        else runCatching { viewModel.importImage(uri, settings.language.text("Clipboard", "剪贴板") + ".png") }
+            .onSuccess { destination = AppDestination.EDITOR }
+            .onFailure { Toast.makeText(context, it.message ?: "Could not read the clipboard image", Toast.LENGTH_LONG).show() }
+    }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -963,13 +971,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onDeleteCover = viewModel::deleteNotebookCover,
             onChangeCover = viewModel::changeNotebookCover,
             onImport = { documentPicker.launch(arrayOf("application/pdf", "image/*", "application/zip", "application/x-aseprite", "application/octet-stream")) },
-            onNewFromClipboard = {
-                val uri = clipboardImage(context)
-                if (uri == null) Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show()
-                else runCatching { viewModel.importImage(uri, settings.language.text("Clipboard", "剪贴板") + ".png") }
-                    .onSuccess { destination = AppDestination.EDITOR }
-                    .onFailure { Toast.makeText(context, it.message ?: "Could not read the clipboard image", Toast.LENGTH_LONG).show() }
-            },
+            onNewFromClipboard = ::newFromClipboard,
             onFavorite = viewModel::toggleFavorite,
             onArchive = viewModel::toggleArchive,
             onTags = viewModel::setDocumentTags,
@@ -1005,6 +1007,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 exportPdf = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PDF) } },
                 exportBundle = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PACKAGE) } },
                 exportPages = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PAGES) } },
+                newFromClipboard = ::newFromClipboard,
                 toggleLayerLock = viewModel::toggleLayerLock, toggleLayerAlphaLock = viewModel::toggleLayerAlphaLock)
             editorBridge.shell = shellCommands
             EditorScreen(
@@ -2637,6 +2640,10 @@ private fun EditorScreen(
 
                     }
                     5 -> {
+                        val shell = LocalEditorBridge.current?.shell
+                        StudioMenuItem(text = { Text(tr("New from clipboard", "从剪贴板新建")) }, leadingIcon = { Icon(InkloomIcons.Clipboard, null) },
+                            onClick = { overlays.workspaceMenu = false; shell?.newFromClipboard?.invoke() })
+                        HorizontalDivider(color = OutlineSoft)
                         // Share sends straight to another app; Export saves a file where the user chooses.
                         StudioMenuItem(text = { Text(tr("Share PDF…", "分享 PDF…")) }, leadingIcon = { Icon(InkloomIcons.Share, null) }, onClick = { overlays.workspaceMenu = false; onSharePdf() })
                         StudioMenuItem(text = { Text(tr("Share current page…", "分享当前页…")) }, leadingIcon = { Icon(InkloomIcons.Image, null) }, onClick = { overlays.workspaceMenu = false; overlays.pageShareOpen = true })

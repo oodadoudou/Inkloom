@@ -67,7 +67,20 @@ internal class ToolSettingsInput(
 }
 
 /** Every setting [tool] offers now, for its current sub tool, in palette order. */
-internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = when (tool) {
+internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
+
+/** CSP's Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
+private fun rulerSnapSetting(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val target = app.inkloom.settings.ToolRulerSnapping.target(tool, s.selectionShape, s.fillSubTool) ?: return emptyList()
+    val symmetryOnly = target == app.inkloom.settings.RulerSnapTool.FILL_SYMMETRY || target == app.inkloom.settings.RulerSnapTool.AUTO_SELECT_SYMMETRY
+    val label = if (symmetryOnly) input.language.text("Snap to symmetry ruler", "吸附到对称尺规") else input.language.text("Enable snapping", "启用吸附")
+    return listOf(switchSetting("ruler.snap.${target.name.lowercase()}", label, app.inkloom.settings.ToolRulerSnapping.enabled(s.toolRulerSnapping, target)) { on ->
+        input.change { copy(toolRulerSnapping = app.inkloom.settings.ToolRulerSnapping.with(toolRulerSnapping, target, on)) }
+    })
+}
+
+private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = when (tool) {
     EditorTool.FILL -> fillSettings(input) + referenceSettings(input)
     EditorTool.SELECT -> selectionToolSettings(input) + referenceSettings(input)
     EditorTool.TEXT -> textToolSettings(input)

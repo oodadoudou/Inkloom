@@ -86,11 +86,22 @@ class RasterTileBlendSession private constructor(
     private var transportCanvas: Canvas? = null
     private var coverageBitmap: Bitmap? = null
     private var coverageCanvas: Canvas? = null
-    private val reservoir = PigmentBucketReservoir()
-    private val reservoirPixels = IntArray(reservoir.bucketCount)
-    private val reservoirBitmap = Bitmap.createBitmap(reservoir.columns, reservoir.rows, Bitmap.Config.ARGB_8888)
+    /** The paint a stroke carries along. Each mirrored copy of a stroke (symmetrical ruler) carries its own. */
+    private class Carrier {
+        val reservoir = PigmentBucketReservoir()
+        val pixels = IntArray(reservoir.bucketCount)
+        val bitmap: Bitmap = Bitmap.createBitmap(reservoir.columns, reservoir.rows, Bitmap.Config.ARGB_8888)
+        var pickupDistance = Float.POSITIVE_INFINITY
+    }
+    private val carriers = mutableListOf(Carrier())
+    private var carrier = carriers[0]
+    private val reservoir get() = carrier.reservoir
+    private val reservoirPixels get() = carrier.pixels
+    private val reservoirBitmap get() = carrier.bitmap
+    private var pickupDistance: Float
+        get() = carrier.pickupDistance
+        set(value) { carrier.pickupDistance = value }
     private var pickupPixels = IntArray(0)
-    private var pickupDistance = Float.POSITIVE_INFINITY
     private var tipCoveragePixels = IntArray(0)
     private val sourcePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val coveragePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -126,8 +137,12 @@ class RasterTileBlendSession private constructor(
         radiusPixels: Float,
         strength: Float,
         hardness: Float,
+        /** Which copy of a mirrored stroke this segment belongs to; each copy carries its own paint. */
+        copy: Int = 0,
     ): Rect? {
         check(!completed) { "Raster tile blend session is complete" }
+        while (carriers.size <= copy) carriers += Carrier()
+        carrier = carriers[copy.coerceAtLeast(0)]
         if (radiusPixels <= .25f) return null
         val radius = radiusPixels.coerceIn(.5f, minOf(width, height).toFloat())
         val deltaX = currentX - previousX
@@ -446,7 +461,7 @@ class RasterTileBlendSession private constructor(
         edits.close()
         transportBitmap?.recycle()
         coverageBitmap?.recycle()
-        reservoirBitmap.recycle()
+        carriers.forEach { it.bitmap.recycle() }
         pickupPixels = IntArray(0)
         tipCoveragePixels = IntArray(0)
         blurFilters.clear()

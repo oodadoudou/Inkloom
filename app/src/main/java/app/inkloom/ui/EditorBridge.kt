@@ -57,6 +57,8 @@ internal class EditorShellCommands(
     val exportPdf: () -> Unit = {},
     val exportBundle: () -> Unit = {},
     val exportPages: () -> Unit = {},
+    /** CSP's File > New from clipboard. */
+    val newFromClipboard: () -> Unit = {},
     /** Document, page and layer id. */
     val toggleLayerLock: (String, String, String) -> Unit = { _, _, _ -> },
     val toggleLayerAlphaLock: (String, String, String) -> Unit = { _, _, _ -> },
