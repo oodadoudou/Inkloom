@@ -197,6 +197,23 @@ object CspShortcutResolver {
         command(CommandCatalog.MOVE_LAYER_TOOL, KeyEvent.KEYCODE_K),
     )
 
+    /** CSP's U: Figure, then Frame border, then Ruler on each press. Until version 6 U only picked Figure. */
+    val figureKey: ShortcutBinding = command(CommandCatalog.FIGURE_CYCLE_TOOL, KeyEvent.KEYCODE_U)
+
+    /** CSP's B: Brush, then Airbrush, then Decoration on each press. Until version 6 B only picked the Brush group. */
+    val brushKey: ShortcutBinding = command(CommandCatalog.BRUSH_CYCLE_TOOL, KeyEvent.KEYCODE_B)
+
+    /** CSP's [ and ]: the smaller and the larger brush size. Until version 6 they were the other way round. */
+    val sizeDownKey: ShortcutBinding = ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))
+    val sizeUpKey: ShortcutBinding = ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))
+
+    /** CSP default keys that joined in version 6: D Select layer, 0 refer multiple, Ctrl+B layer colour. */
+    val cspExactKeyDefaults: List<ShortcutBinding> = listOf(
+        command(CommandCatalog.SELECT_LAYER_TOOL, KeyEvent.KEYCODE_D),
+        command(CommandCatalog.REFER_MULTIPLE, KeyEvent.KEYCODE_0),
+        command(CommandCatalog.LAYER_COLOR, KeyEvent.KEYCODE_B, ctrl = true),
+    )
+
     val defaultBindings: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
@@ -234,7 +251,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PAGE_BACK, ShortcutChord(KeyEvent.KEYCODE_DPAD_LEFT, alt = true)),
         ShortcutBinding(ShortcutAction.PAGE_FORWARD, ShortcutChord(KeyEvent.KEYCODE_DPAD_RIGHT, alt = true)),
         ShortcutBinding(ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutChord(KeyEvent.KEYCODE_P)),
-        ShortcutBinding(ShortcutAction.BRUSH_GROUP, ShortcutChord(KeyEvent.KEYCODE_B)),
+        brushKey,
         ShortcutBinding(ShortcutAction.TOGGLE_ERASER, ShortcutChord(KeyEvent.KEYCODE_E)),
         ShortcutBinding(ShortcutAction.BLEND_TOOL, ShortcutChord(KeyEvent.KEYCODE_J)),
         ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M)),
@@ -249,10 +266,10 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_LEFT, ShortcutChord(KeyEvent.KEYCODE_MINUS)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_RIGHT, ShortcutChord(KeyEvent.KEYCODE_6, shift = true)),
         ShortcutBinding(ShortcutAction.EYEDROPPER_TOOL, ShortcutChord(KeyEvent.KEYCODE_I)),
-        ShortcutBinding(ShortcutAction.SHAPE_TOOL, ShortcutChord(KeyEvent.KEYCODE_U)),
+        figureKey,
         ShortcutBinding(ShortcutAction.TEXT_TOOL, ShortcutChord(KeyEvent.KEYCODE_T)),
-        ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET)),
-        ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET)),
+        sizeDownKey,
+        sizeUpKey,
         ShortcutBinding(ShortcutAction.PREVIOUS_BRUSH, ShortcutChord(KeyEvent.KEYCODE_COMMA)),
         ShortcutBinding(ShortcutAction.NEXT_BRUSH, ShortcutChord(KeyEvent.KEYCODE_PERIOD)),
         ShortcutBinding(ShortcutAction.FIT_PAGE, ShortcutChord(KeyEvent.KEYCODE_AT, ctrl = true)),
@@ -260,7 +277,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PREVIOUS_CEL, ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)),
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
-    ) + commandKeyDefaults + viewToolKeyDefaults
+    ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

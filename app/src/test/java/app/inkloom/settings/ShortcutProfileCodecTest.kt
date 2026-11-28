@@ -48,7 +48,7 @@ class ShortcutProfileCodecTest {
     }
 
     @Test fun `version one profiles remain compatible with automatic group targeting`() {
-        val legacy = """{"format":"inkloom-shortcuts","version":1,"bindings":[{"action":"BRUSH_GROUP","keyCode":30,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
+        val legacy = """{"format":"inkloom-shortcuts","version":1,"bindings":[{"action":"BRUSH_GROUP","keyCode":142,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
 
         val decoded = ShortcutProfileCodec.decodeProfile(legacy.toByteArray()).getOrThrow()
 
@@ -59,7 +59,7 @@ class ShortcutProfileCodecTest {
     }
 
     @Test fun `a binding for an action that no longer exists is dropped instead of rejecting the profile`() {
-        val profile = """{"format":"inkloom-shortcuts","version":1,"bindings":[{"action":"RETIRED_ACTION","keyCode":31,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"},{"action":"BRUSH_GROUP","keyCode":30,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
+        val profile = """{"format":"inkloom-shortcuts","version":1,"bindings":[{"action":"RETIRED_ACTION","keyCode":31,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"},{"action":"BRUSH_GROUP","keyCode":142,"ctrl":false,"alt":false,"shift":false,"scanCode":0,"matchMode":"KEY_CODE","trigger":"PRESS"}]}"""
 
         val actions = ShortcutProfileCodec.decode(profile.toByteArray()).getOrThrow().map { it.action }
         assertEquals(ShortcutAction.BRUSH_GROUP, actions.first())

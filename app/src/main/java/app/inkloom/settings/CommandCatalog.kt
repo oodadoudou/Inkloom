@@ -77,6 +77,11 @@ object CommandCatalog {
     const val FILL_OR_GRADIENT_TOOL = "tool.fillGradient"
     const val CORRECT_LINE_TOOL = "tool.correctLine"
     const val MOVE_LAYER_TOOL = "tool.moveLayer"
+    const val SELECT_LAYER_TOOL = "tool.selectLayer"
+    const val FIGURE_CYCLE_TOOL = "tool.figureFrameRuler"
+    const val BRUSH_CYCLE_TOOL = "tool.brushAirbrushDecoration"
+    const val REFER_MULTIPLE = "fill.referMultiple"
+    const val LAYER_COLOR = "layer.color"
     private const val MASK_PREFIX = "layer.mask."
     private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
@@ -140,6 +145,11 @@ object CommandCatalog {
         CommandSpec(FILL_OR_GRADIENT_TOOL, ShortcutCategory.TOOLS, "Fill / Gradient", "填充／渐变"),
         CommandSpec(CORRECT_LINE_TOOL, ShortcutCategory.TOOLS, "Correct line", "线修正"),
         CommandSpec(MOVE_LAYER_TOOL, ShortcutCategory.TOOLS, "Move layer", "移动图层"),
+        CommandSpec(SELECT_LAYER_TOOL, ShortcutCategory.TOOLS, "Select layer", "选择图层"),
+        CommandSpec(FIGURE_CYCLE_TOOL, ShortcutCategory.TOOLS, "Figure / Frame border / Ruler", "图形／分格边框／尺子"),
+        CommandSpec(BRUSH_CYCLE_TOOL, ShortcutCategory.TOOLS, "Brush / Airbrush / Decoration", "毛笔／喷枪／装饰"),
+        CommandSpec(REFER_MULTIPLE, ShortcutCategory.EDITING, "Refer multiple", "多图层参照"),
+        CommandSpec(LAYER_COLOR, ShortcutCategory.LAYERS, "Layer color", "图层颜色"),
         CommandSpec(TRANSPARENT_COLOR, ShortcutCategory.EDITING, "Transparent color", "透明色"),
         CommandSpec(RESELECT, ShortcutCategory.EDITING, "Reselect", "重新选择"),
         CommandSpec(EXPAND_SELECTION, ShortcutCategory.EDITING, "Expand / shrink selection", "扩大／缩小选区"),

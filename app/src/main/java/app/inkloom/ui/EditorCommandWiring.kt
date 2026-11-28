@@ -17,6 +17,7 @@ import app.inkloom.document.canClipToBelow
 import app.inkloom.engine.v5.surface.MaskComposeMode
 import app.inkloom.engine.v5.tools.SelectionTransformMode
 import app.inkloom.model.EditorTool
+import app.inkloom.settings.BrushToolKind
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.SelectionShape
 import app.inkloom.settings.ViewToolKind
@@ -60,13 +61,22 @@ internal class EditorCommandWiring(
     private val quickMask: () -> Unit,
     private val transparentColor: () -> Unit,
     private val orientCanvas: (CanvasOrientationChange) -> Unit,
-    bridge: EditorBridge? = null,
-    currentColor: () -> Int = { 0 },
+    private val bridge: EditorBridge? = null,
+    private val currentColor: () -> Int = { 0 },
     setColor: (Int) -> Unit = {},
     brushes: () -> List<app.inkloom.model.ImportedBrush> = { emptyList() },
     selectBrush: (app.inkloom.model.ImportedBrush) -> Unit = {},
+    /** The layers a drag on the canvas picked, topmost first. */
+    pickLayers: (List<String>) -> Unit = {},
+    private val toggleLayerPick: () -> Unit = {},
+    private val currentBrushKind: () -> BrushToolKind? = { null },
+    private val pickBrushKind: (BrushToolKind) -> Unit = {},
 ) : EditorCommandTarget {
     init {
+        canvas()?.let { view ->
+            view.onLayersPicked = pickLayers
+            view.onSelectionBrushSizeAdjusted = { size -> bridge?.changeSettings { it.copy(selectionBrushSize = size) } }
+        }
         PerformedCommands.report = host::performed
         host.settled = ::settled
         // The palettes that run commands (Quick Access) find the host on the bridge, with the drawing colour and brushes.
@@ -119,6 +129,24 @@ internal class EditorCommandWiring(
             CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.chooseTool(if (editor.tool() == EditorTool.FILL) EditorTool.GRADIENT else EditorTool.FILL)
             CommandCatalog.CORRECT_LINE_TOOL -> editor.chooseTool(EditorTool.CORRECT_LINE)
             CommandCatalog.MOVE_LAYER_TOOL -> ViewToolSelection.pick(ViewToolKind.MOVE_LAYER)
+            CommandCatalog.SELECT_LAYER_TOOL -> toggleLayerPick()
+            // CSP's U and B: the next tool of the key's group on each press.
+            CommandCatalog.FIGURE_CYCLE_TOOL -> when (editor.tool()) {
+                EditorTool.SHAPE -> editor.chooseTool(EditorTool.FRAME)
+                EditorTool.FRAME -> editor.chooseTool(EditorTool.RULER)
+                else -> editor.shortcut(app.inkloom.settings.ShortcutAction.SHAPE_TOOL)
+            }
+            CommandCatalog.BRUSH_CYCLE_TOOL -> pickBrushKind(when (currentBrushKind()) {
+                BrushToolKind.BRUSH -> BrushToolKind.AIRBRUSH
+                BrushToolKind.AIRBRUSH -> BrushToolKind.DECORATION
+                else -> BrushToolKind.BRUSH
+            })
+            CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { it.copy(referenceTarget = CanvasModifierMap.toggledReference(it.referenceTarget)) }
+            // CSP's "Switch using layer color": on with the drawing colours, as the layer property's own dialog starts.
+            CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
+                appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.LayerColorReplacement(
+                    currentColor().toUInt().toLong(), (view?.secondaryInkColor ?: -1).toUInt().toLong()))
+            }
             else -> {
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
@@ -154,6 +182,10 @@ internal class EditorCommandWiring(
             CommandCatalog.FILL_OR_GRADIENT_TOOL -> editor.tool() == EditorTool.FILL || editor.tool() == EditorTool.GRADIENT
             CommandCatalog.CORRECT_LINE_TOOL -> editor.tool() == EditorTool.CORRECT_LINE
             CommandCatalog.MOVE_LAYER_TOOL -> ViewToolSelection.current == ViewToolKind.MOVE_LAYER
+            CommandCatalog.SELECT_LAYER_TOOL -> canvas()?.layerPickMode == true
+            CommandCatalog.FIGURE_CYCLE_TOOL -> editor.tool() == EditorTool.SHAPE || editor.tool() == EditorTool.FRAME || editor.tool() == EditorTool.RULER
+            CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
+            CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
             else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true
         }
     }

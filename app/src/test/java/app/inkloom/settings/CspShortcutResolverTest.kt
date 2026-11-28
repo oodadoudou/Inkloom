@@ -9,17 +9,17 @@ import org.junit.Test
 class CspShortcutResolverTest {
     @Test fun mapsCspToolGroupsAndBrushAdjustments() {
         assertEquals(ShortcutAction.PEN_OR_PENCIL_GROUP, resolve(KeyEvent.KEYCODE_P))
-        assertEquals(ShortcutAction.BRUSH_GROUP, resolve(KeyEvent.KEYCODE_B))
+        assertEquals("B cycles Brush, Airbrush and Decoration", CspShortcutResolver.brushKey, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_B)))
         assertEquals(ShortcutAction.TOGGLE_ERASER, resolve(KeyEvent.KEYCODE_E))
-        assertEquals(ShortcutAction.SHAPE_TOOL, resolve(KeyEvent.KEYCODE_U))
+        assertEquals("U cycles Figure, Frame border and Ruler", CspShortcutResolver.figureKey, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_U)))
         assertEquals(ShortcutAction.TEXT_TOOL, resolve(KeyEvent.KEYCODE_T))
         assertEquals(ShortcutAction.HAND_TOOL, resolve(KeyEvent.KEYCODE_H))
         assertEquals(ShortcutAction.HAND_TOOL, resolve(KeyEvent.KEYCODE_SPACE))
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_R))
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_SPACE, shift = true))
         assertEquals(ShortcutAction.EYEDROPPER_TOOL, resolve(KeyEvent.KEYCODE_I))
-        assertEquals(ShortcutAction.BRUSH_SIZE_DECREASE, resolve(KeyEvent.KEYCODE_RIGHT_BRACKET))
-        assertEquals(ShortcutAction.BRUSH_SIZE_INCREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET))
+        assertEquals("[ is the smaller brush, as in CSP's manual", ShortcutAction.BRUSH_SIZE_DECREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET))
+        assertEquals(ShortcutAction.BRUSH_SIZE_INCREASE, resolve(KeyEvent.KEYCODE_RIGHT_BRACKET))
         assertEquals(ShortcutAction.OPACITY_DECREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl = true))
         assertEquals(ShortcutAction.OPACITY_INCREASE, resolve(KeyEvent.KEYCODE_RIGHT_BRACKET, ctrl = true))
     }
@@ -101,27 +101,27 @@ class CspShortcutResolverTest {
 
     @Test fun deviceSpecificBindingOverridesTheGlobalChordOnlyOnItsOwnDevice() {
         val bindings = CspShortcutResolver.defaultBindings + ShortcutBinding(
-            ShortcutAction.TOGGLE_ERASER,
-            ShortcutChord(KeyEvent.KEYCODE_B),
+            ShortcutAction.BLEND_TOOL,
+            ShortcutChord(KeyEvent.KEYCODE_E),
             deviceDescriptor = "toolbox-1",
         )
 
-        assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_B), bindings, "toolbox-1"))
-        assertEquals(ShortcutAction.BRUSH_GROUP, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_B), bindings, "keyboard-2"))
+        assertEquals(ShortcutAction.BLEND_TOOL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_E), bindings, "toolbox-1"))
+        assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_E), bindings, "keyboard-2"))
     }
 
     @Test fun recordingADeviceBindingKeepsTheGlobalCspBindingForTheSameAction() {
         val updated = CspShortcutResolver.replace(
             CspShortcutResolver.defaultBindings,
-            ShortcutAction.BRUSH_GROUP,
+            ShortcutAction.TOGGLE_ERASER,
             ShortcutChord(KeyEvent.KEYCODE_F3, scanCode = 61, matchMode = ShortcutMatchMode.SCAN_CODE),
             deviceDescriptor = "toolbox-1",
             deviceName = "Toolbox",
         )
 
-        assertEquals(ShortcutAction.BRUSH_GROUP, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_B), updated, "keyboard-2"))
-        assertEquals(ShortcutAction.BRUSH_GROUP, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_UNKNOWN, scanCode = 61), updated, "toolbox-1"))
-        assertEquals(2, updated.count { it.action == ShortcutAction.BRUSH_GROUP })
+        assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_E), updated, "keyboard-2"))
+        assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_UNKNOWN, scanCode = 61), updated, "toolbox-1"))
+        assertEquals(2, updated.count { it.action == ShortcutAction.TOGGLE_ERASER })
     }
 
     @Test fun everyShortcutActionHasOneEditorCategory() {

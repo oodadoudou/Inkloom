@@ -9,7 +9,7 @@ class BlendToolShortcutTest {
 
     @Test fun clipStudioPaintsToolKeysAreTheDefaults() {
         assertEquals(ShortcutAction.PEN_OR_PENCIL_GROUP, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_P)))
-        assertEquals(ShortcutAction.BRUSH_GROUP, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_B)))
+        assertEquals(CspShortcutResolver.brushKey, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_B)))
         assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_E)))
         assertEquals(ShortcutAction.BLEND_TOOL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_J)))
         assertEquals(ShortcutCategory.TOOLS, ShortcutAction.BLEND_TOOL.category())

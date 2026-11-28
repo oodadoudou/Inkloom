@@ -62,6 +62,11 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.FILL_OR_GRADIENT_TOOL -> InkloomIcons.Gradient
     CommandCatalog.CORRECT_LINE_TOOL -> InkloomIcons.CorrectLine
     CommandCatalog.MOVE_LAYER_TOOL -> InkloomIcons.MoveLayer
+    CommandCatalog.SELECT_LAYER_TOOL -> InkloomIcons.Layers
+    CommandCatalog.FIGURE_CYCLE_TOOL -> InkloomIcons.Shape
+    CommandCatalog.BRUSH_CYCLE_TOOL -> InkloomIcons.Brush
+    CommandCatalog.REFER_MULTIPLE -> InkloomIcons.Layers
+    CommandCatalog.LAYER_COLOR -> InkloomIcons.Colors
     CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
     CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand

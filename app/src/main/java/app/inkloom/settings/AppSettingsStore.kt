@@ -317,6 +317,7 @@ class AppSettingsStore(context: Context) {
         // 3: J for the Blend tool, where it is free.
         // 4: CSP's command keys (X, C, W, G, Y, Ctrl+T, Ctrl+G and the rest), where they are free; O picks Object.
         // 5: / for Zoom and K for Move layer, where they are free.
+        // 6: exactly CSP's: [ smaller and ] larger, U and B cycle their tools, D, 0 and Ctrl+B where they are free.
         const val SHORTCUT_DEFAULTS_VERSION = LegacyShortcutImport.DEFAULTS_VERSION
     }
 

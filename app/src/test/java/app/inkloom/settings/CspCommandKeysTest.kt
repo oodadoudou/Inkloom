@@ -64,7 +64,9 @@ class CspCommandKeysTest {
         val custom = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.HAND_TOOL } + mine
         assertEquals("not a former default list", custom, LegacyShortcutImport.migrateLegacyDefaults(custom))
         val migrated = LegacyShortcutImport.withCommandKeys(custom)
-        assertTrue("nothing the profile had is lost, bar O", migrated.containsAll(custom.filterNot { it.chord.keyCode == KeyEvent.KEYCODE_O }))
+        // O, [ and ], U and B were still the old defaults, so they become CSP's; everything else is kept as it was.
+        val madeCsps = setOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_U, KeyEvent.KEYCODE_B)
+        assertTrue("nothing else the profile had is lost", migrated.containsAll(custom.filterNot { it.chord.keyCode in madeCsps && !it.chord.ctrl && !it.chord.alt }))
         assertEquals("X stays the user's", ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_X, bindings = migrated))
         assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C, bindings = migrated))
         assertEquals(CommandCatalog.GROUP_LAYERS, key(KeyEvent.KEYCODE_G, ctrl = true, bindings = migrated))
@@ -148,5 +150,54 @@ class ViewToolKeysTest {
         assertEquals("removed keys stay removed", null, key(KeyEvent.KEYCODE_H, imported))
         val unversioned = old.replace(Regex("\"defaults\"\\s*:\\s*3\\s*,"), "")
         assertEquals(imported, ShortcutProfileCodec.decode(unversioned.encodeToByteArray()).getOrThrow())
+    }
+}
+
+/** The keys made exactly CSP's: [ and ], U and B cycling, D, 0 and Ctrl+B. */
+class CspExactKeysTest {
+    private fun key(code: Int, ctrl: Boolean = false, bindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings) =
+        CspShortcutResolver.resolveBinding(ShortcutChord(code, ctrl = ctrl), bindings)?.let(CommandShortcuts::commandOf)
+
+    @Test fun `a fresh install has CSP's bracket, cycling and layer keys`() {
+        assertEquals(ShortcutAction.BRUSH_SIZE_DECREASE.name, key(KeyEvent.KEYCODE_LEFT_BRACKET))
+        assertEquals(ShortcutAction.BRUSH_SIZE_INCREASE.name, key(KeyEvent.KEYCODE_RIGHT_BRACKET))
+        assertEquals("opacity keeps Ctrl+[ and Ctrl+]", ShortcutAction.OPACITY_DECREASE.name, key(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl = true))
+        assertEquals(CommandCatalog.FIGURE_CYCLE_TOOL, key(KeyEvent.KEYCODE_U))
+        assertEquals(CommandCatalog.BRUSH_CYCLE_TOOL, key(KeyEvent.KEYCODE_B))
+        assertEquals(ShortcutAction.PEN_OR_PENCIL_GROUP.name, key(KeyEvent.KEYCODE_P))
+        assertEquals(CommandCatalog.SELECT_LAYER_TOOL, key(KeyEvent.KEYCODE_D))
+        assertEquals(CommandCatalog.REFER_MULTIPLE, key(KeyEvent.KEYCODE_0))
+        assertEquals(CommandCatalog.LAYER_COLOR, key(KeyEvent.KEYCODE_B, ctrl = true))
+        assertEquals("Ctrl+D and Ctrl+0 are still theirs", ShortcutAction.DESELECT.name, key(KeyEvent.KEYCODE_D, ctrl = true))
+        assertEquals(ShortcutAction.FIT_PAGE.name, key(KeyEvent.KEYCODE_0, ctrl = true))
+    }
+
+    @Test fun `the defaults from before become today's`() {
+        val former = LegacyShortcutImport.defaultsBeforeCspExactKeys
+        assertEquals("] was the smaller brush then", ShortcutAction.BRUSH_SIZE_DECREASE.name, key(KeyEvent.KEYCODE_RIGHT_BRACKET, bindings = former))
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrated(former))
+        assertEquals(CspShortcutResolver.defaultBindings, LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeViewToolKeys))
+    }
+
+    @Test fun `a customised profile's untouched brackets swap and brackets the user set stay`() {
+        val custom = LegacyShortcutImport.defaultsBeforeCspExactKeys.filterNot { it.action == ShortcutAction.HAND_TOOL }
+        val migrated = LegacyShortcutImport.migrated(custom)
+        assertEquals(ShortcutAction.BRUSH_SIZE_DECREASE.name, key(KeyEvent.KEYCODE_LEFT_BRACKET, bindings = migrated))
+        assertEquals(ShortcutAction.BRUSH_SIZE_INCREASE.name, key(KeyEvent.KEYCODE_RIGHT_BRACKET, bindings = migrated))
+        assertEquals(CommandCatalog.FIGURE_CYCLE_TOOL, key(KeyEvent.KEYCODE_U, bindings = migrated))
+        assertEquals(CommandCatalog.SELECT_LAYER_TOOL, key(KeyEvent.KEYCODE_D, bindings = migrated))
+        assertEquals("running it again changes nothing", migrated, LegacyShortcutImport.migrated(migrated))
+
+        // The user moved "smaller" to F5: ] is free of it, [ still means larger. Their pair is their choice.
+        val rebound = CommandShortcuts.bind(custom, ShortcutAction.BRUSH_SIZE_DECREASE.name, ShortcutChord(KeyEvent.KEYCODE_F5))
+        val kept = LegacyShortcutImport.migrated(rebound)
+        assertEquals(ShortcutAction.BRUSH_SIZE_DECREASE.name, key(KeyEvent.KEYCODE_F5, bindings = kept))
+        assertEquals("[ stays larger, as they left it", ShortcutAction.BRUSH_SIZE_INCREASE.name, key(KeyEvent.KEYCODE_LEFT_BRACKET, bindings = kept))
+
+        // U given to another command, and D already taken: both stay the user's.
+        val own = CommandShortcuts.bind(CommandShortcuts.bind(custom, ShortcutAction.UNDO.name, ShortcutChord(KeyEvent.KEYCODE_U)), ShortcutAction.REDO.name, ShortcutChord(KeyEvent.KEYCODE_D))
+        val ownKept = LegacyShortcutImport.migrated(own)
+        assertEquals(ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_U, bindings = ownKept))
+        assertEquals(ShortcutAction.REDO.name, key(KeyEvent.KEYCODE_D, bindings = ownKept))
     }
 }
