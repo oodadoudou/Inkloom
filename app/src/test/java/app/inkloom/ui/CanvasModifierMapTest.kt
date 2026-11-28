@@ -17,6 +17,8 @@ import app.inkloom.ui.ModifierAction.EYEDROPPER
 import app.inkloom.ui.ModifierAction.FLIP_LIQUIFY
 import app.inkloom.ui.ModifierAction.INTERSECT_SELECTION
 import app.inkloom.ui.ModifierAction.MOVE_LAYER
+import app.inkloom.ui.ModifierAction.MOVE_LAYER_COPY
+import app.inkloom.ui.ModifierAction.OBJECT
 import app.inkloom.ui.ModifierAction.NONE
 import app.inkloom.ui.ModifierAction.REMOVE_FROM_SELECTION
 import app.inkloom.ui.ModifierAction.SELECT_LAYER
@@ -39,22 +41,25 @@ class CanvasModifierMapTest {
     private fun row(family: ToolFamily) = listOf(ctrl, alt, shift, ctrl + alt, shift + alt, ctrl + shift).map { CanvasModifierMap.action(family, it) }
 
     @Test fun brushesEraserAndBlend() {
-        val expected = listOf(MOVE_LAYER, EYEDROPPER, STRAIGHT_LINE, BRUSH_SIZE, NONE, SELECT_LAYER)
+        // Ctrl is the Object tool for one contact, as in CSP; Move layer is the K tool and Ctrl on the selection tools.
+        val expected = listOf(OBJECT, EYEDROPPER, STRAIGHT_LINE, BRUSH_SIZE, NONE, SELECT_LAYER)
         assertEquals(expected, row(ToolFamily.BRUSH))
         assertEquals(expected, row(ToolFamily.BLEND))
     }
 
     @Test fun fillGradientFigureAndLiquify() {
-        assertEquals(listOf(MOVE_LAYER, EYEDROPPER, TOGGLE_MULTIPLE_REFERRING, NONE, NONE, SELECT_LAYER), row(ToolFamily.FILL))
-        assertEquals(listOf(MOVE_LAYER, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.GRADIENT))
-        assertEquals(listOf(MOVE_LAYER, EYEDROPPER, ModifierAction.CONSTRAIN_FIGURE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FIGURE))
-        assertEquals(listOf(MOVE_LAYER, FLIP_LIQUIFY, NONE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.LIQUIFY))
+        assertEquals(listOf(OBJECT, EYEDROPPER, TOGGLE_MULTIPLE_REFERRING, NONE, NONE, SELECT_LAYER), row(ToolFamily.FILL))
+        assertEquals("Paint unfilled area has a brush size", listOf(OBJECT, EYEDROPPER, TOGGLE_MULTIPLE_REFERRING, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FILL_PEN))
+        assertEquals(listOf(OBJECT, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.GRADIENT))
+        assertEquals(listOf(OBJECT, EYEDROPPER, ModifierAction.CONSTRAIN_FIGURE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FIGURE))
+        assertEquals(listOf(OBJECT, FLIP_LIQUIFY, STRAIGHT_LINE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.LIQUIFY))
     }
 
     @Test fun selectionToolsAddRemoveAndIntersect() {
         val expected = listOf(MOVE_LAYER, REMOVE_FROM_SELECTION, ADD_TO_SELECTION, NONE, INTERSECT_SELECTION, SELECT_LAYER)
         assertEquals(expected, row(ToolFamily.SELECTION_AREA))
         assertEquals(expected, row(ToolFamily.AUTO_SELECT))
+        assertEquals("the selection pen also has a brush size", expected.toMutableList().also { it[3] = BRUSH_SIZE }, row(ToolFamily.SELECTION_PEN))
         assertEquals(listOf(NONE, EYEDROPPER, ADD_TO_PICK, NONE, NONE, SELECT_LAYER), row(ToolFamily.OBJECT))
         assertEquals(SelectionMode.ADD, CanvasModifierMap.selectionMode(ADD_TO_SELECTION))
         assertEquals(SelectionMode.SUBTRACT, CanvasModifierMap.selectionMode(REMOVE_FROM_SELECTION))
@@ -63,9 +68,10 @@ class CanvasModifierMapTest {
     }
 
     @Test fun rulerFrameCorrectLineAndToolsWithoutARow() {
-        listOf(ToolFamily.RULER, ToolFamily.FRAME, ToolFamily.CORRECT_LINE).forEach { family ->
-            assertEquals(family.name, listOf(MOVE_LAYER, NONE, NONE, NONE, NONE, SELECT_LAYER), row(family))
-        }
+        assertEquals(listOf(OBJECT, NONE, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.RULER))
+        assertEquals(listOf(OBJECT, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.FRAME))
+        assertEquals(listOf(OBJECT, NONE, NONE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.CORRECT_LINE))
+        assertEquals("Move layer: Alt keeps the original; Shift fixes the direction during the drag", listOf(NONE, MOVE_LAYER_COPY, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.MOVE_LAYER))
         assertEquals(listOf(NONE, NONE, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.OTHER))
         assertEquals("no modifier", NONE, CanvasModifierMap.action(ToolFamily.BRUSH, CanvasModifiers.NONE))
         assertEquals("all three", NONE, CanvasModifierMap.action(ToolFamily.BRUSH, ctrl + alt + shift))
@@ -81,6 +87,11 @@ class CanvasModifierMapTest {
         assertEquals(ToolFamily.AUTO_SELECT, family(EditorTool.SELECT, SelectionShape.MAGIC_WAND))
         assertEquals(ToolFamily.OBJECT, family(EditorTool.SELECT, SelectionShape.OBJECT))
         assertEquals(ToolFamily.OTHER, family(EditorTool.EYEDROPPER))
+        assertEquals(ToolFamily.SELECTION_PEN, family(EditorTool.SELECT, SelectionShape.BRUSH))
+        assertEquals(ToolFamily.FILL_PEN, CanvasModifierMap.family(EditorTool.FILL, SelectionShape.FREEFORM, fillPen = true))
+        assertEquals("the pen's size key means nothing to the bucket", ToolFamily.FILL, CanvasModifierMap.family(EditorTool.FILL, SelectionShape.FREEFORM))
+        assertEquals("with Move layer picked, its rows win over the drawing tool under it", ToolFamily.MOVE_LAYER,
+            CanvasModifierMap.family(EditorTool.PEN, SelectionShape.FREEFORM, moveLayerTool = true))
     }
 
     @Test fun onlyTheEyedropperReplacesTheToolOfAContact() {

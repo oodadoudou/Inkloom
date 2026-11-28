@@ -683,6 +683,25 @@ class InkCanvasView(context: Context) : View(context) {
     /** The move in progress takes the whole layer and leaves the (empty) selection alone. */
     private var rasterTransformWholeLayer = false
     private var layerSelectDown: Pair<Float, Float>? = null
+    private var layerSelectCurrent: Pair<Float, Float>? = null
+    /** The layers a Ctrl+Shift drag selected, topmost first: the first becomes the editing layer, the rest join the selection. */
+    internal var onLayersPicked: (List<String>) -> Unit = { ids -> onLayerPickCandidates(ids.take(1)) }
+    /** The move in progress leaves the original in place (Move layer with Alt). */
+    private var layerMoveCopies = false
+    /** The move in progress began as the Object tool's contact: a tap selects, a drag moves. */
+    private var objectContact = false
+    private enum class SizeDragTarget { BRUSH, ERASER, SELECTION_PEN }
+    private var sizeDragTarget = SizeDragTarget.BRUSH
+    /** The selection pen's size after a Ctrl+Alt drag changed it, to keep with the settings. */
+    internal var onSelectionBrushSizeAdjusted: (Float) -> Unit = {}
+    private val layerSelectPaint by lazy {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f * resources.displayMetrics.density
+            color = Color.argb(230, 72, 72, 70)
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(6f * resources.displayMetrics.density, 4f * resources.displayMetrics.density), 0f)
+        }
+    }
     private var selectionModeOverride: SelectionMode? = null
     private var referenceTargetOverride: ReferenceTarget? = null
     private var liquifyFlipped = false
@@ -2991,6 +3010,9 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_UP -> {
                     updateLayerMove(drag, inputPoint.first, inputPoint.second, shiftHeld(event))
                     finishLayerMove(apply = android.os.Build.VERSION.SDK_INT < 33 || event.flags and MotionEvent.FLAG_CANCELED == 0)
+                    // The Object tool's tap on a vector line selects the line.
+                    if (objectContact && !drag.moving && vectorContent() != null)
+                        pickVectorLine(inputPoint.first / width.coerceAtLeast(1), inputPoint.second / height.coerceAtLeast(1), adding = false)
                 }
                 else -> finishLayerMove(apply = false)
             }
@@ -2998,15 +3020,20 @@ class InkCanvasView(context: Context) : View(context) {
         }
         layerSelectDown?.let { (downX, downY) ->
             when (effectiveAction) {
-                MotionEvent.ACTION_MOVE -> Unit
+                MotionEvent.ACTION_MOVE -> { layerSelectCurrent = inputPoint.first to inputPoint.second; invalidate() }
                 MotionEvent.ACTION_UP -> {
                     layerSelectDown = null
+                    layerSelectCurrent = null
                     endContact()
+                    val w = width.coerceAtLeast(1).toFloat(); val h = height.coerceAtLeast(1).toFloat()
                     if (hypot(inputPoint.first - downX, inputPoint.second - downY) <= navigationTouchSlop)
-                        layerCandidatesAt(inputPoint.first / width.coerceAtLeast(1), inputPoint.second / height.coerceAtLeast(1))
-                            .firstOrNull()?.let { onLayerPickCandidates(listOf(it)) }
+                        layerCandidatesAt(inputPoint.first / w, inputPoint.second / h).firstOrNull()?.let { onLayerPickCandidates(listOf(it)) }
+                    // A drag selects every layer with content in the dragged area, the topmost as the editing layer.
+                    else layersWithContentIn(minOf(downX, inputPoint.first) / w, minOf(downY, inputPoint.second) / h,
+                        maxOf(downX, inputPoint.first) / w, maxOf(downY, inputPoint.second) / h).takeIf { it.isNotEmpty() }?.let(onLayersPicked)
+                    invalidate()
                 }
-                else -> { layerSelectDown = null; endContact() }
+                else -> { layerSelectDown = null; layerSelectCurrent = null; endContact(); invalidate() }
             }
             return true
         }
@@ -3287,11 +3314,26 @@ class InkCanvasView(context: Context) : View(context) {
                 gestureEraserSize = documentEraserSize()
                 when (contactModifierAction) {
                     ModifierAction.BRUSH_SIZE -> {
-                        beginBrushSizeDrag(inputPoint.first, inputPoint.second, if (activeTool == EditorTool.ERASER) eraserWidth else baseWidth)
+                        sizeDragTarget = when (activeTool) {
+                            EditorTool.ERASER -> SizeDragTarget.ERASER
+                            EditorTool.SELECT -> SizeDragTarget.SELECTION_PEN
+                            else -> SizeDragTarget.BRUSH
+                        }
+                        beginBrushSizeDrag(inputPoint.first, inputPoint.second, when (sizeDragTarget) {
+                            SizeDragTarget.ERASER -> eraserWidth
+                            SizeDragTarget.SELECTION_PEN -> selectionBrushSize
+                            SizeDragTarget.BRUSH -> baseWidth
+                        })
                         return true
                     }
-                    ModifierAction.MOVE_LAYER -> {
+                    ModifierAction.MOVE_LAYER, ModifierAction.MOVE_LAYER_COPY -> {
+                        layerMoveCopies = contactModifierAction == ModifierAction.MOVE_LAYER_COPY
+                        objectContact = false
                         layerMoveDrag = LayerMoveDrag(inputPoint.first, inputPoint.second, navigationTouchSlop)
+                        return true
+                    }
+                    ModifierAction.OBJECT -> {
+                        beginObjectContact(inputPoint.first, inputPoint.second, normalizedX, normalizedY)
                         return true
                     }
                     ModifierAction.SELECT_LAYER -> {
@@ -3404,6 +3446,11 @@ class InkCanvasView(context: Context) : View(context) {
                     gradientStart = ShapePoint(normalizedX, normalizedY)
                     gradientEnd = gradientStart
                     invalidate()
+                    return true
+                }
+                if ((activeTool == EditorTool.SMUDGE || activeTool == EditorTool.LIQUIFY) && rasterToolShiftLine(normalizedX, normalizedY)) {
+                    activeTool = null
+                    parent?.requestDisallowInterceptTouchEvent(false)
                     return true
                 }
                 if (activeTool == EditorTool.SMUDGE) {
@@ -3621,12 +3668,14 @@ class InkCanvasView(context: Context) : View(context) {
                     appendRasterToolEvent(event, pointerIndex, terminal = true)
                     flushSmudgeFrame()
                     commitSmudgeGesture()
+                    lastPaintEnd = PaintEnd(activeLayerId, normalizedX, normalizedY)
                     v5PaintFinishedWithDamageInvalidation = true
                     parent?.requestDisallowInterceptTouchEvent(false)
                 } else if (activeTool == EditorTool.LIQUIFY) {
                     appendRasterToolEvent(event, pointerIndex, terminal = true)
                     flushLiquifyFrame()
                     finishLiquifyGesture()
+                    lastPaintEnd = PaintEnd(activeLayerId, normalizedX, normalizedY)
                     v5PaintFinishedWithDamageInvalidation = true
                     parent?.requestDisallowInterceptTouchEvent(false)
                 } else if (activeTool == EditorTool.EYEDROPPER) {
@@ -3722,16 +3771,19 @@ class InkCanvasView(context: Context) : View(context) {
         brushSizeDragCurrentSize = BrushSizeDrag.resolve(brushSizeDragStartSize, x - brushSizeDragStartX)
         brushSizeDragPreviewX = x
         brushSizeDragPreviewY = y
-        if (activeTool == EditorTool.ERASER) eraserWidth = brushSizeDragCurrentSize else baseWidth = brushSizeDragCurrentSize
-        onBrushSizeAdjusted(brushSizeDragCurrentSize)
+        applySizeDrag(brushSizeDragCurrentSize)
         invalidate()
     }
 
+    /** Gives the dragged size to what the drag is sizing: the brush, the eraser or the selection pen. */
+    private fun applySizeDrag(size: Float) = when (sizeDragTarget) {
+        SizeDragTarget.ERASER -> { eraserWidth = size; onBrushSizeAdjusted(size) }
+        SizeDragTarget.SELECTION_PEN -> { selectionBrushSize = size.coerceIn(4f, 300f); onSelectionBrushSizeAdjusted(selectionBrushSize) }
+        SizeDragTarget.BRUSH -> { baseWidth = size; onBrushSizeAdjusted(size) }
+    }
+
     private fun finishBrushSizeDrag(cancelled: Boolean) {
-        if (cancelled) {
-            if (activeTool == EditorTool.ERASER) eraserWidth = brushSizeDragStartSize else baseWidth = brushSizeDragStartSize
-            onBrushSizeAdjusted(brushSizeDragStartSize)
-        }
+        if (cancelled) applySizeDrag(brushSizeDragStartSize)
         brushSizeDragActive = false
         activeTool = null
         activeInputWasStylus = false
@@ -4131,6 +4183,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun cancelActiveGestureForNavigation() {
         layerMoveDrag = null
         layerSelectDown = null
+        layerSelectCurrent = null
         referenceTargetOverride = null
         contactModifierAction = ModifierAction.NONE
         cancelLayerMaskGesture()
@@ -6567,6 +6620,10 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun drawSelectionHandles(canvas: Canvas) {
         selectionCanvasTransform?.draw(canvas, width, height, viewportScale)
+        // The area a Ctrl+Shift drag is selecting layers in.
+        layerSelectDown?.let { (downX, downY) -> layerSelectCurrent?.let { (x, y) ->
+            canvas.drawRect(minOf(downX, x), minOf(downY, y), maxOf(downX, x), maxOf(downY, y), layerSelectPaint)
+        } }
     }
 
     private fun drawSymmetryGuides(canvas: Canvas) {
@@ -6625,7 +6682,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Space never reaches a tool: it turns the contact into view navigation first. */
     private fun modifierAction(event: MotionEvent, toolType: Int): ModifierAction =
-        CanvasModifierMap.action(CanvasModifierMap.family(baseTool(event, toolType), selectionShape), modifiers(event).copy(space = false))
+        CanvasModifierMap.action(CanvasModifierMap.family(baseTool(event, toolType), selectionShape, fillPen = fillSubTool == FillSubTool.LEFTOVER_PEN,
+            moveLayerTool = ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER), modifiers(event).copy(space = false))
 
     private fun resolveTool(event: MotionEvent, toolType: Int): EditorTool =
         CanvasModifierMap.toolFor(baseTool(event, toolType), modifierAction(event, toolType))
@@ -6687,7 +6745,71 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionColorFill(true)
         if (selectionCanvasTransform != null) return false
         layerMoveOffset = 0 to 0
-        return beginRasterSelectionTransform(wholeLayer = !hasSelection())
+        if (!beginRasterSelectionTransform(wholeLayer = !hasSelection())) return false
+        // CSP's Keep original image: what moves is a copy, and the pixels it left stay.
+        if (layerMoveCopies) rasterSelectionTransformSessions.values.forEach { it.keepOriginal = true }
+        return true
+    }
+
+    /**
+     * CSP's Object tool for one contact (Ctrl on the drawing tools): the topmost layer with
+     * content under the pen becomes the editing layer, and from there a drag moves it as Move
+     * layer does. Over an empty spot the contact does nothing.
+     */
+    private fun beginObjectContact(x: Float, y: Float, normalizedX: Float, normalizedY: Float) {
+        val target = layerCandidatesAt(normalizedX, normalizedY).firstOrNull()
+        if (target == null) {
+            endContact()
+            pageContactRejected = true
+            return
+        }
+        if (target != activeLayerId) {
+            // Changing the editing layer ends whatever gesture the old one had; the app's own selection follows.
+            activeLayerId = target
+            onLayerPickCandidates(listOf(target))
+        }
+        layerMoveCopies = false
+        objectContact = true
+        layerMoveDrag = LayerMoveDrag(x, y, navigationTouchSlop)
+    }
+
+    /** The visible layers with content inside the given part of the page (fractions), topmost first. */
+    internal fun layersWithContentIn(left: Float, top: Float, right: Float, bottom: Float): List<String> = layerOrder.asReversed().filter { layerId ->
+        if ((layerOpacities[layerId] ?: 1f) <= 0f) return@filter false
+        fun inside(l: Float, t: Float, r: Float, b: Float) = l < right && r > left && t < bottom && b > top
+        val raster = rasterLayerTileSurfaces[layerId]?.snapshot()?.let { snapshot ->
+            app.inkloom.engine.v5.tools.selectionContentBounds(snapshot)?.let { b ->
+                inside(b.left.toFloat() / snapshot.logicalWidth, b.top.toFloat() / snapshot.logicalHeight,
+                    b.right.toFloat() / snapshot.logicalWidth, b.bottom.toFloat() / snapshot.logicalHeight)
+            }
+        } == true
+        val elements = layerElementBitmaps[layerId]
+        raster || listOfNotNull(elements?.base, elements?.additions).filterNot(Bitmap::isRecycled).any { bitmap ->
+            NativeRasterOps.alphaBounds(bitmap)?.let { b ->
+                inside(b.left.toFloat() / bitmap.width, b.top.toFloat() / bitmap.height, b.right.toFloat() / bitmap.width, b.bottom.toFloat() / bitmap.height)
+            } == true
+        }
+    }
+
+    /** CSP's Shift+click with Blend or Liquify: the tool runs along a straight line from where its last stroke on this layer ended. */
+    private fun rasterToolShiftLine(x: Float, y: Float): Boolean {
+        val lineTool = activeTool
+        if (contactModifierAction != ModifierAction.STRAIGHT_LINE || (lineTool != EditorTool.SMUDGE && lineTool != EditorTool.LIQUIFY)) return false
+        val start = lastPaintEnd?.takeIf { it.layerId == activeLayerId } ?: return false
+        val smudge = lineTool == EditorTool.SMUDGE
+        if (smudge && cloneStamp.enabled) return false
+        if (!(if (smudge) beginSmudgeGesture(start.x, start.y) else beginLiquifyGesture(start.x, start.y, 1f))) return false
+        // A point every few pixels, as a steady hand would leave.
+        val steps = (hypot((x - start.x) * width, (y - start.y) * height) / SHIFT_LINE_STEP_PX).toInt().coerceIn(1, 4000)
+        for (step in 1..steps) {
+            val t = step / steps.toFloat()
+            val px = start.x + (x - start.x) * t; val py = start.y + (y - start.y) * t
+            if (smudge) scheduleSmudge(px, py, 1f) else scheduleLiquify(px, py, 1f)
+        }
+        if (smudge) { flushSmudgeFrame(); commitSmudgeGesture() } else { flushLiquifyFrame(); finishLiquifyGesture() }
+        lastPaintEnd = PaintEnd(activeLayerId, x, y)
+        invalidate()
+        return true
     }
 
     private fun layerMoveTransform(offset: Pair<Int, Int>) =
@@ -9611,6 +9733,7 @@ class InkCanvasView(context: Context) : View(context) {
         const val SYMMETRY_TOUCH_RADIUS_DP = 30f
         const val SYMMETRY_HANDLE_DISTANCE_DP = 72f
         const val GUIDE_TOUCH_RADIUS_DP = 14f
+        const val SHIFT_LINE_STEP_PX = 4f
         const val GUIDE_SNAP_TOLERANCE_DP = 12f
         const val GUIDE_CAPTURE_MOVEMENT_DP = 3f
         const val PERSPECTIVE_TOUCH_RADIUS_DP = 28f

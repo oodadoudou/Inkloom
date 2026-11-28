@@ -18,9 +18,15 @@ internal enum class ToolFamily {
     FRAME,
     RULER,
     CORRECT_LINE,
-    /** Rectangle, ellipse, lasso, polyline, shrink and selection pen. */
+    /** Paint unfilled area: the fill tool's pen. */
+    FILL_PEN,
+    /** Rectangle, ellipse, lasso, polyline and shrink. */
     SELECTION_AREA,
+    /** Selection pen: a selection tool with a brush size. */
+    SELECTION_PEN,
     AUTO_SELECT,
+    /** The Move layer tool (K). */
+    MOVE_LAYER,
     /** The Object sub tool: picks vector lines. */
     OBJECT,
     /** Tools with no row of their own (eyedropper, laser): the common settings apply. */
@@ -31,9 +37,16 @@ internal enum class ToolFamily {
 internal enum class ModifierAction {
     NONE,
     EYEDROPPER,
-    /** CSP's Object on Ctrl: a drag moves the layer being edited, or its selected part. */
+    /**
+     * CSP's Object tool for one contact: the topmost layer with content under the pen becomes the
+     * editing layer; a tap on a vector line selects the line, a drag moves the layer.
+     */
+    OBJECT,
+    /** Move layer: a drag moves the editing layer, or its selected part with the selection. */
     MOVE_LAYER,
-    /** A tap selects the topmost layer with content under it. */
+    /** Move layer keeping the original: a drag moves a copy. */
+    MOVE_LAYER_COPY,
+    /** A tap selects the topmost layer with content under it; a drag selects every layer with content in the dragged area. */
     SELECT_LAYER,
     BRUSH_SIZE,
     /** A straight brush line from where the last stroke ended. */
@@ -77,11 +90,18 @@ internal object CanvasModifierMap {
 
     private val brush = mapOf(
         ALT to ModifierAction.EYEDROPPER,
-        CTRL to ModifierAction.MOVE_LAYER,
+        CTRL to ModifierAction.OBJECT,
         CTRL + ALT to ModifierAction.BRUSH_SIZE,
         SHIFT to ModifierAction.STRAIGHT_LINE,
     )
 
+    private val fill = mapOf(
+        CTRL to ModifierAction.OBJECT,
+        ALT to ModifierAction.EYEDROPPER,
+        SHIFT to ModifierAction.TOGGLE_MULTIPLE_REFERRING,
+    )
+
+    /** Ctrl on the selection tools is CSP's "Interlock selection and image": the selected part moves with its selection. */
     private val selection = mapOf(
         CTRL to ModifierAction.MOVE_LAYER,
         ALT to ModifierAction.REMOVE_FROM_SELECTION,
@@ -94,27 +114,28 @@ internal object CanvasModifierMap {
         ToolFamily.BRUSH to brush,
         ToolFamily.BLEND to brush,
         ToolFamily.LIQUIFY to mapOf(
-            CTRL to ModifierAction.MOVE_LAYER,
+            CTRL to ModifierAction.OBJECT,
             ALT to ModifierAction.FLIP_LIQUIFY,
             CTRL + ALT to ModifierAction.BRUSH_SIZE,
+            SHIFT to ModifierAction.STRAIGHT_LINE,
         ),
-        ToolFamily.FILL to mapOf(
-            CTRL to ModifierAction.MOVE_LAYER,
-            ALT to ModifierAction.EYEDROPPER,
-            SHIFT to ModifierAction.TOGGLE_MULTIPLE_REFERRING,
-        ),
-        ToolFamily.GRADIENT to mapOf(CTRL to ModifierAction.MOVE_LAYER, ALT to ModifierAction.EYEDROPPER),
+        ToolFamily.FILL to fill,
+        ToolFamily.FILL_PEN to fill + (CTRL + ALT to ModifierAction.BRUSH_SIZE),
+        ToolFamily.GRADIENT to mapOf(CTRL to ModifierAction.OBJECT, ALT to ModifierAction.EYEDROPPER),
         ToolFamily.FIGURE to mapOf(
             ALT to ModifierAction.EYEDROPPER,
-            CTRL to ModifierAction.MOVE_LAYER,
+            CTRL to ModifierAction.OBJECT,
             CTRL + ALT to ModifierAction.BRUSH_SIZE,
             SHIFT to ModifierAction.CONSTRAIN_FIGURE,
         ),
-        ToolFamily.FRAME to mapOf(CTRL to ModifierAction.MOVE_LAYER),
-        ToolFamily.RULER to mapOf(CTRL to ModifierAction.MOVE_LAYER),
-        ToolFamily.CORRECT_LINE to mapOf(CTRL to ModifierAction.MOVE_LAYER),
+        ToolFamily.FRAME to mapOf(ALT to ModifierAction.EYEDROPPER, CTRL to ModifierAction.OBJECT),
+        ToolFamily.RULER to mapOf(CTRL to ModifierAction.OBJECT),
+        ToolFamily.CORRECT_LINE to mapOf(CTRL to ModifierAction.OBJECT, CTRL + ALT to ModifierAction.BRUSH_SIZE),
         ToolFamily.SELECTION_AREA to selection,
+        ToolFamily.SELECTION_PEN to selection + (CTRL + ALT to ModifierAction.BRUSH_SIZE),
         ToolFamily.AUTO_SELECT to selection,
+        // Shift keeps the move on one axis while dragging; it is read during the drag, not here.
+        ToolFamily.MOVE_LAYER to mapOf(ALT to ModifierAction.MOVE_LAYER_COPY),
         ToolFamily.OBJECT to mapOf(SHIFT to ModifierAction.ADD_TO_PICK, ALT to ModifierAction.EYEDROPPER),
         ToolFamily.OTHER to emptyMap(),
     )
@@ -122,7 +143,15 @@ internal object CanvasModifierMap {
     fun action(family: ToolFamily, modifiers: CanvasModifiers): ModifierAction =
         tools[family]?.get(modifiers) ?: common[modifiers] ?: ModifierAction.NONE
 
-    fun family(tool: EditorTool, selectionShape: SelectionShape): ToolFamily = when (tool) {
+    /** [fillPen]: the fill tool is on Paint unfilled area. [moveLayerTool]: the Move layer tool is picked, whatever the drawing tool under it. */
+    fun family(tool: EditorTool, selectionShape: SelectionShape, fillPen: Boolean = false, moveLayerTool: Boolean = false): ToolFamily = when {
+        moveLayerTool -> ToolFamily.MOVE_LAYER
+        tool == EditorTool.FILL && fillPen -> ToolFamily.FILL_PEN
+        tool == EditorTool.SELECT && selectionShape == SelectionShape.BRUSH -> ToolFamily.SELECTION_PEN
+        else -> family(tool, selectionShape)
+    }
+
+    private fun family(tool: EditorTool, selectionShape: SelectionShape): ToolFamily = when (tool) {
         EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER -> ToolFamily.BRUSH
         EditorTool.SMUDGE -> ToolFamily.BLEND
         EditorTool.LIQUIFY -> ToolFamily.LIQUIFY

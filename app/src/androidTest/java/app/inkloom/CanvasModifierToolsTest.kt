@@ -21,16 +21,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's default modifier keys beyond Alt and Shift on the pen: Ctrl moves, Ctrl+Shift picks a layer, Shift adds to a selection. */
+/** CSP's default modifier keys beyond Alt and Shift on the pen: Ctrl is the Object tool, Ctrl+Shift picks layers, Shift adds to a selection. */
 @RunWith(AndroidJUnit4::class)
 class CanvasModifierToolsTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
-    @Test fun ctrlDragMovesTheLayerAsOneUndoStepAndThePenStays() {
+    @Test fun ctrlDragOnALayersContentMovesItAsOneUndoStepAndThePenStays() {
         val surface = block(40)
         val view = canvas(mapOf("ink" to surface))
         key(view, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT)
-        drag(view, 0L, 60f to 120f, 160f to 120f, KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON)
+        drag(view, 0L, 45f to 45f, 145f to 45f, KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON)
         key(view, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT)
         settle(view)
         assertEquals("the block left its place", 0, alpha(surface, 45, 45))
@@ -56,11 +56,14 @@ class CanvasModifierToolsTest {
         tap(view, 0L, 100f, 100f, KeyEvent.META_CTRL_ON)
         settle(view)
         assertEquals("a tap is not a move", untouched, surface.revision)
-        send(view, 1_000L, MotionEvent.ACTION_DOWN, 60f, 120f, KeyEvent.META_CTRL_ON)
-        send(view, 1_020L, MotionEvent.ACTION_MOVE, 110f, 120f, KeyEvent.META_CTRL_ON)
+        drag(view, 500L, 100f to 100f, 180f to 100f, KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON)
+        settle(view)
+        assertEquals("a drag that starts where nothing is drawn moves nothing", untouched, surface.revision)
+        send(view, 1_000L, MotionEvent.ACTION_DOWN, 45f, 45f, KeyEvent.META_CTRL_ON)
+        send(view, 1_020L, MotionEvent.ACTION_MOVE, 95f, 45f, KeyEvent.META_CTRL_ON)
         key(view, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT)
-        send(view, 1_040L, MotionEvent.ACTION_MOVE, 160f, 120f, 0)
-        send(view, 1_060L, MotionEvent.ACTION_UP, 160f, 120f, 0)
+        send(view, 1_040L, MotionEvent.ACTION_MOVE, 145f, 45f, 0)
+        send(view, 1_060L, MotionEvent.ACTION_UP, 145f, 45f, 0)
         settle(view)
         assertEquals(0, alpha(surface, 45, 45))
         assertTrue("the move ran to the pen-up", alpha(surface, 145, 45) > 0)
@@ -68,6 +71,42 @@ class CanvasModifierToolsTest {
         settle(view)
         assertTrue("the next contact draws", inked(surface, 20, 180))
         assertTrue("and moves nothing", alpha(surface, 145, 45) > 0)
+    }
+
+    @Test fun ctrlDragOnAnotherLayersContentMakesItTheEditingLayerAndMovesIt() {
+        val lower = block(40)
+        val upper = block(140)
+        val picked = mutableListOf<List<String>>()
+        val view = canvas(mapOf("lower" to lower, "upper" to upper)) {
+            activeLayerId = "upper"
+            onLayerPickCandidates = { picked += it }
+        }
+        val untouched = upper.revision
+        key(view, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT)
+        drag(view, 0L, 45f to 45f, 45f to 145f, KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_ON)
+        key(view, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT)
+        settle(view)
+        assertEquals("the layer under the pen became the editing layer", listOf(listOf("lower")), picked)
+        instrumentation.runOnMainSync { assertEquals("lower", view.activeLayerId) }
+        assertEquals(0, alpha(lower, 45, 45))
+        assertTrue("and moved 100 px down", alpha(lower, 45, 145) > 0)
+        assertEquals("the layer that was being edited is untouched", untouched, upper.revision)
+    }
+
+    @Test fun ctrlShiftDragSelectsEveryLayerWithContentInTheArea() {
+        val lower = block(40)
+        val upper = block(140)
+        val picked = mutableListOf<List<String>>()
+        val view = canvas(mapOf("lower" to lower, "upper" to upper)) { onLayersPicked = { picked += it } }
+        key(view, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT)
+        key(view, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT)
+        val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON
+        drag(view, 0L, 20f to 20f, 180f to 180f, meta, meta)
+        drag(view, 1_000L, 120f to 120f, 180f to 180f, meta, meta)
+        drag(view, 2_000L, 60f to 60f, 120f to 120f, meta, meta)
+        settle(view)
+        assertEquals("both layers, topmost first; then the one layer in the smaller area; nothing for an empty area",
+            listOf(listOf("upper", "lower"), listOf("upper")), picked)
     }
 
     @Test fun ctrlShiftTapPicksTheTopLayerWithContentUnderThePointer() {
@@ -165,6 +204,7 @@ class CanvasModifierToolsTest {
                 layout(0, 0, 200, 200)
                 tool = EditorTool.PEN
                 activeLayerId = surfaces.keys.first(); pagePaperColor = Color.WHITE
+                layerOrder = surfaces.keys.toList()
                 setRasterLayerSurfaces(surfaces)
                 onRasterLayerCommitted = { }
                 applyBrushConfiguration(EditorTool.PEN, AppSettings(fingerDrawing = true), null, 8f, 1f, Color.BLACK, EraserPreset.NORMAL_FREE)
