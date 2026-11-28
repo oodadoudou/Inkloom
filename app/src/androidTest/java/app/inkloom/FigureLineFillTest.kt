@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 /** CSP's Line/Fill on the real canvas: a rectangle drawn as line and fill lands, and leaves, as one step. */
 @RunWith(AndroidJUnit4::class)
 class FigureLineFillTest {
-    @Test fun rectangleDrawnAsLineAndFillIsFilledInTheMainColourAndUndoesInOneStep() {
+    @Test fun rectangleDrawnAsLineAndFillIsFilledInTheSubColourAndUndoesInOneStep() {
         val surface = PixelTileSurface(400, 400)
         lateinit var view: InkCanvasView
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -31,6 +31,7 @@ class FigureLineFillTest {
                 setRasterLayerSurfaces(mapOf("paint" to surface))
                 // Installing the test brush selects the pen, so the tool is chosen after it.
                 installV5TestInk(size = 20f, color = Color.BLUE)
+                secondaryInkColor = Color.GREEN
                 tool = EditorTool.SHAPE
                 shapeFigure = FigureKind.RECTANGLE
                 figureTool.options = FigureOptions(lineFill = FigureLineFill.BOTH)
@@ -40,7 +41,9 @@ class FigureLineFillTest {
             view.stylus(MotionEvent.ACTION_UP, 280f, 280f, 70L)
         }
         settle(view)
-        assertEquals(Color.BLUE, surface.pixelAt(190, 190) or 0xff000000.toInt())
+        // CSP's Line/Fill: the line in the main colour, the fill in the sub colour.
+        assertEquals(Color.GREEN, surface.pixelAt(190, 190) or 0xff000000.toInt())
+        assertEquals(Color.BLUE, surface.pixelAt(100, 190) or 0xff000000.toInt())
         assertNotEquals(0, Color.alpha(surface.pixelAt(190, 190)))
         assertNotEquals(0, Color.alpha(surface.pixelAt(100, 190)))
         assertEquals(0, Color.alpha(surface.pixelAt(320, 320)))
