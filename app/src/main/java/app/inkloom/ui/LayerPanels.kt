@@ -396,13 +396,10 @@ private fun PaintingLayerPanel(
     onBulkLayers: (LayerBulkAction) -> Unit = {},
 ) {
     var renameLayer by remember { mutableStateOf<InkLayer?>(null) }
-    var colorLayer by remember { mutableStateOf<InkLayer?>(null) }
     var effectsLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionGradients by remember { mutableStateOf(true) }
     var expressionThreshold by remember { mutableFloatStateOf(128f) }
-    var colorDark by remember { mutableIntStateOf(brushColor) }
-    var colorLight by remember { mutableIntStateOf(secondaryBrushColor) }
     var renameValue by remember { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var layerSearch by remember { mutableStateOf(app.inkloom.document.LayerSearch()) }
@@ -605,6 +602,13 @@ private fun PaintingLayerPanel(
                         if (layer.reference) Icon(InkloomIcons.Bulb, tr("Reference layer", "参考图层"), Modifier.size(15.dp), tint = MutedInk)
                         if (layer.draft) Icon(InkloomIcons.Pen, tr("Draft layer", "草稿图层"), Modifier.size(15.dp), tint = MutedInk)
                         if (layer.drawingAssist) Icon(InkloomIcons.MagicWand, tr("Drawing Assist", "绘图辅助"), Modifier.size(15.dp), tint = MutedInk)
+                        layer.colorReplacement?.let { color ->
+                            val layerColorDescription = "${tr("Layer color", "图层颜色")} ${layer.name}"
+                            IconButton({ onLayerColor(layer.id, null) }, Modifier.size(26.dp)) {
+                                Box(Modifier.size(13.dp).background(Color(color.darkArgb.toInt()), RoundedCornerShape(3.dp))
+                                    .semantics { contentDescription = layerColorDescription })
+                            }
+                        }
                         if (layer.vector != null) Icon(InkloomIcons.Gesture, tr("Vector layer", "矢量图层"), Modifier.size(15.dp), tint = MutedInk)
                         if (layer.rulers?.isEmpty == false) Box {
                             var rulerIconMenu by remember { mutableStateOf(false) }
@@ -706,15 +710,9 @@ private fun PaintingLayerPanel(
                                 if (layer.isPaintSurfaceLayer() || layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(tr("Select contents", "选取内容")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; contentsMenu = true })
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Mask", "蒙版")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; maskMenu = true })
                                 StudioMenuItem(text = { Text(tr("Palette color", "图层颜色标签")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; paletteColorMenu = true })
-                                if (layer.isPaintSurfaceLayer()) StudioMenuItem(
-                                    text = { Text(tr("Layer color replacement", "图层着色")) },
-                                    onClick = {
-                                        menu = false
-                                        colorDark = layer.colorReplacement?.darkArgb?.toInt() ?: brushColor
-                                        colorLight = layer.colorReplacement?.lightArgb?.toInt() ?: secondaryBrushColor
-                                        colorLayer = layer
-                                    },
-                                )
+                                if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(tr("Layer color", "图层颜色")) },
+                                    trailingIcon = { if (layer.colorReplacement != null) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
+                                    onClick = { menu = false; onLayerColor(layer.id, if (layer.colorReplacement != null) null else CSP_LAYER_COLOR) })
                                 if (layer.canHavePropertyEffects()) StudioMenuItem(text = { Text(tr("Layer property…", "图层属性…")) },
                                     enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; effectsLayer = layer })
                                 StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameLayer = layer; renameValue = layer.name })
@@ -774,32 +772,12 @@ private fun PaintingLayerPanel(
         confirmButton = { TextButton(onClick = { onRename(layer.id, renameValue); renameLayer = null }) { Text(tr("Save", "保存")) } },
         dismissButton = { TextButton(onClick = { renameLayer = null }) { Text(tr("Cancel", "取消")) } },
     ) }
-    colorLayer?.let { layer -> StudioDialog(
-        onDismissRequest = { colorLayer = null },
-        title = { Text(tr("Layer color replacement", "图层着色")) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Dark / primary", "暗部／主色"), Modifier.weight(1f))
-                BrushColorPicker(colorDark, { colorDark = it or 0xff000000.toInt() }, square = true)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Light / secondary", "亮部／副色"), Modifier.weight(1f))
-                BrushColorPicker(colorLight, { colorLight = it or 0xff000000.toInt() }, square = true)
-            }
-        } },
-        confirmButton = { TextButton(onClick = {
-            onLayerColor(layer.id, app.inkloom.document.LayerColorReplacement(colorDark.toUInt().toLong(), colorLight.toUInt().toLong()))
-            colorLayer = null
-        }) { Text(tr("Apply", "应用")) } },
-        dismissButton = { Row {
-            if (layer.colorReplacement != null) TextButton(onClick = { onLayerColor(layer.id, null); colorLayer = null }) {
-                Text(tr("Reset", "重置"))
-            }
-            TextButton(onClick = { colorLayer = null }) { Text(tr("Cancel", "取消")) }
-        } },
-    ) }
-    effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, onDismiss = { effectsLayer = null }, allowTexture = layer.isPaintSurfaceLayer()) {
-        onLayerEffects(layer.id, it); effectsLayer = null
+    effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, layer.colorReplacement.takeIf { layer.isPaintSurfaceLayer() },
+        brushColor, secondaryBrushColor, onDismiss = { effectsLayer = null }, allowTexture = layer.isPaintSurfaceLayer(),
+        allowLayerColor = layer.isPaintSurfaceLayer()) { effects, color ->
+        if (effects != layer.propertyEffects) onLayerEffects(layer.id, effects)
+        if (layer.isPaintSurfaceLayer() && color != layer.colorReplacement) onLayerColor(layer.id, color)
+        effectsLayer = null
     } }
     expressionLayer?.let { layer -> StudioDialog(
         onDismissRequest = { expressionLayer = null },

@@ -96,6 +96,8 @@ class ClipWriter(private val template: File, private val directory: File) {
             if (layers.any { it.draft }) db.ensureColumn("Layer", "OutputAttribute")
             if (layers.any { it.reference }) db.ensureColumn("Layer", "ReferLayer")
             if (layers.any { it.adjustment != null }) db.ensureColumn("Layer", "FilterLayerInfo", "BLOB DEFAULT NULL")
+            if (layers.any { it.layerColor != null }) listOf("DrawColorSubRed", "DrawColorSubGreen", "DrawColorSubBlue").forEach { db.ensureColumn("Layer", it) }
+            if (layers.any { it.effects != null }) EFFECT_COLUMNS.forEach { (column, declaration) -> db.ensureColumn("Layer", column, declaration) }
             if (layers.any { it.text != null }) TEXT_COLUMNS.forEach { (column, declaration) -> db.ensureColumn("Layer", column, declaration) }
             // Pixels first: chunks are spooled while each layer's rows are collected.
             val rows = mutableListOf<Pair<String, Map<String, Any?>>>()
@@ -151,9 +153,18 @@ class ClipWriter(private val template: File, private val directory: File) {
                 "LayerFirstChildIndex" to firstChild,
                 "LayerLayerMaskMipmap" to (mask?.first ?: 0L),
                 "LayerLayerMaskThumbnail" to (mask?.second ?: 0L),
-            ) + palette(layer) + (if (layer.reference) mapOf("ReferLayer" to 1L) else emptyMap()) +
+            ) + palette(layer) + effects(layer) + (if (layer.reference) mapOf("ReferLayer" to 1L) else emptyMap()) +
                 // CSP PRO 1.5 stores a draft as OutputAttribute 1 and leaves DraftLayer empty.
                 (if (layer.draft) mapOf("OutputAttribute" to 1L) else emptyMap())
+        }
+
+        /** Layer property effects and layer colour as CSP stores them (sample fx, CSP PRO 1.5). */
+        private fun effects(layer: ClipLayerPlan): Map<String, Any?> {
+            val effects = layer.effects?.let { blob -> EFFECT_COLUMNS.dropLast(2).associate { it.first to EFFECT_TYPE as Any? } +
+                mapOf("LayerEffectAttached" to 1L, "LayerEffectInfo" to blob) }.orEmpty()
+            val color = layer.layerColor?.let { mapOf<String, Any?>("DrawColorEnable" to 1L) + color("DrawColorMain", it.darkArgb) +
+                color("DrawColorSub", it.lightArgb) }.orEmpty()
+            return effects + color
         }
 
         private fun palette(layer: ClipLayerPlan): Map<String, Any?> {
@@ -316,6 +327,12 @@ class ClipWriter(private val template: File, private val directory: File) {
             "TextLayerStringArray" to "NULL DEFAULT NULL", "TextLayerAttributesArray" to "NULL DEFAULT NULL",
             "TextLayerAddAttributesV01" to "BLOB DEFAULT NULL", "TextLayerAttributesVersion" to "INTEGER DEFAULT NULL",
             "TextLayerVersion" to "NULL DEFAULT NULL", "TextLayerNameAutoChangeEnabled" to "INTEGER DEFAULT NULL")
+
+        /** Added by CSP, in this order, when a layer first gets an effect; the six render types are 10 on such a layer. */
+        private val EFFECT_COLUMNS = listOf("EffectLayerRenderType", "EffectRenderType", "EffectReferAreaType", "EffectSetUpdateRectType",
+            "EffectOffscreenFixType", "EffectOffscreenMoveType", "LayerEffectAttached").map { it to "INTEGER DEFAULT NULL" } +
+            ("LayerEffectInfo" to "BLOB DEFAULT NULL")
+        private const val EFFECT_TYPE = 10L
 
         /** A mask that shows everything. */
         private val SHOWN_MASK = ClipAlphaSource { _, rows, width, out -> out.fill(-1, 0, rows * width) }

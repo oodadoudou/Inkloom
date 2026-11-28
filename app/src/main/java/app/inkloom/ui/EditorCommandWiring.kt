@@ -145,10 +145,9 @@ internal class EditorCommandWiring(
                 else -> BrushToolKind.BRUSH
             })
             CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { it.copy(referenceTarget = CanvasModifierMap.toggledReference(it.referenceTarget)) }
-            // CSP's "Switch using layer color": on with the drawing colours, as the layer property's own dialog starts.
+            // CSP's "Switch using layer color": on with CSP's layer colour, as the Layer property button; selected layers follow.
             CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
-                appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.LayerColorReplacement(
-                    currentColor().toUInt().toLong(), (view?.secondaryInkColor ?: -1).toUInt().toLong()))
+                appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.CSP_LAYER_COLOR)
             }
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id)?.let { (brush, preset) -> saveBrushInPlace(brush, preset) }
             else -> {

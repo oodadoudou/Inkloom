@@ -45,7 +45,9 @@ data class ClipLayerRow(
     val filterInfo: ByteArray?,
     val threeD: Boolean,
     val imageMaterial: Boolean,
-    val effects: Boolean,
+    /** `LayerEffectInfo`, read by [ClipLayerEffects]. */
+    val effectInfo: ByteArray?,
+    val effectAttached: Boolean,
     val animationFolder: Boolean,
     val frameBorder: Boolean,
 )
@@ -83,7 +85,7 @@ data class ClipProject(
             "DrawColorSubRed", "DrawColorSubGreen", "DrawColorSubBlue", "LayerUsePaletteColor",
             "LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue", "LayerColorTypeIndex", "DraftLayer", "OutputAttribute", "ReferLayer",
             "TextLayerString", "TextLayerAttributes", "TextLayerStringArray", "GradationFillInfo", "FilterLayerInfo", "FirstLayerObject",
-            "ResizableImageInfo", "LayerEffectInfo", "AnimationFolder", "ComicFrameLineMipmap",
+            "ResizableImageInfo", "LayerEffectInfo", "LayerEffectAttached", "AnimationFolder", "ComicFrameLineMipmap",
         )
 
         fun read(tables: ClipTables): ClipProject {
@@ -171,7 +173,8 @@ data class ClipProject(
             filterInfo = row.blob("FilterLayerInfo"),
             threeD = row.has("FirstLayerObject"),
             imageMaterial = row.has("ResizableImageInfo"),
-            effects = row.has("LayerEffectInfo"),
+            effectInfo = row.blob("LayerEffectInfo"),
+            effectAttached = row.long("LayerEffectAttached") != 0L,
             animationFolder = row.long("AnimationFolder") != 0L,
             frameBorder = row.has("ComicFrameLineMipmap") && row.long("ComicFrameLineMipmap") != 0L,
         )

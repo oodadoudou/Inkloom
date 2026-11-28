@@ -1351,6 +1351,7 @@ private fun EditorScreen(
     val selectedPage = appearanceEditor.preview?.apply(storedPage) ?: storedPage
     var secondaryLayers by remember(document.id, storedPage.id) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(storedPage.layers.map(InkLayer::id)) { secondaryLayers = secondaryLayers.intersect(storedPage.layers.mapTo(hashSetOf(), InkLayer::id)) }
+    SideEffect { appearanceEditor.selection = secondaryLayers }
     // A factory brush edited in place is hidden; its record stands in for it.
     val availableBrushes = remember(brushes) { (BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) + brushes).distinctBy(ImportedBrush::id) }
     val persistedBrush = availableBrushes.firstOrNull {

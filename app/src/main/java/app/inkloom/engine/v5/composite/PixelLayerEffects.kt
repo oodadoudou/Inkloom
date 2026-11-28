@@ -5,6 +5,7 @@ import app.inkloom.document.LayerExpressionColor
 import app.inkloom.document.LayerExpressionMode
 import app.inkloom.document.LayerPropertyEffects
 import app.inkloom.document.LayerToneEffect
+import app.inkloom.document.ToneDensitySource
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -21,6 +22,8 @@ data class PixelLayerEffects(
     val expression: LayerExpressionColor? = null,
     val scale: Float = 1f,
     val dpi: Float = 300f,
+    /** Display decrease color: applied after the expression colour, before tone and border. */
+    val decrease: LayerExpressionColor? = null,
 ) {
     private val safeScale get() = if (scale.isFinite() && scale > 0f) scale else 1f
 
@@ -37,17 +40,24 @@ data class PixelLayerEffects(
         null -> 0f
     }.let { if (it.isFinite()) it.coerceIn(0f, LayerPropertyEffects.MAX_BORDER_PX) * safeScale else 0f }
 
+    /** Watercolor edge blur width in projection pixels. */
+    val blurPx: Float get() = (border as? LayerBorderEffect.Watercolor)?.blurPx?.takeIf(Float::isFinite)
+        ?.coerceIn(0f, LayerPropertyEffects.MAX_BORDER_PX)?.times(safeScale) ?: 0f
+
     /** How far a pixel's result reads neighbouring pixels. */
-    val haloPx: Int get() = if (border == null) 0 else ceil(borderPx).toInt() + 1
+    val haloPx: Int get() = if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt()
 
     /** An edge paints outside the layer's own pixels; every other effect stays inside them. */
     val grows: Boolean get() = border is LayerBorderEffect.Edge && borderPx > 0f
 
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null
 
     companion object {
+        /** CSP's Edge is full out to its width + 0.5 px and fades out over the next pixel. */
+        const val EDGE_REACH = 1.5f
+
         fun of(effects: LayerPropertyEffects, dpi: Float, scale: Float): PixelLayerEffects? =
-            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi)
+            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease)
     }
 }
 
@@ -58,6 +68,7 @@ object LayerEffectPixels {
         require(pixels.size >= width * height)
         var result = pixels.copyOf(width * height)
         effects.expression?.let { expression -> result = IntArray(result.size) { expression(result[it], expression) } }
+        effects.decrease?.let { decrease -> result = IntArray(result.size) { expression(result[it], decrease) } }
         effects.tone?.let { tone ->
             val radians = tone.angleDegrees * PI.toFloat() / 180f
             val c = cos(radians); val s = sin(radians)
@@ -68,9 +79,9 @@ object LayerEffectPixels {
             }
         }
         when (val border = effects.border) {
-            is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt())
+            is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt(), border.antiAlias)
             is LayerBorderEffect.Watercolor -> result = watercolor(result, width, height, effects.borderPx,
-                border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f))
+                border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f), effects.blurPx)
             null -> Unit
         }
         return result
@@ -95,10 +106,15 @@ object LayerEffectPixels {
                 val value = (gray * alpha + .5f).toInt().coerceIn(0, alpha)
                 (alpha shl 24) or (value shl 16) or (value shl 8) or value
             }
-            LayerExpressionMode.MONOCHROME -> when {
+            LayerExpressionMode.MONOCHROME -> if (expression.reflectOpacity) when {
                 alpha < monochromeAlphaCutoff(expression) -> 0
                 gray < expression.threshold.coerceIn(0f, 1f) -> 0xFF000000.toInt()
                 expression.showWhite -> -1
+                else -> 0
+            } else when {
+                // Colours split first; each pixel keeps its own opacity.
+                gray < expression.threshold.coerceIn(0f, 1f) -> alpha shl 24
+                expression.showWhite -> (alpha shl 24) or (alpha shl 16) or (alpha shl 8) or alpha
                 else -> 0
             }
         }
@@ -110,39 +126,74 @@ object LayerEffectPixels {
         return kotlin.math.round(fraction * 255f).toInt().coerceIn(1, 255)
     }
 
-    /** Darker pixels get larger black dots; dot alpha follows the pixel's alpha. */
+    /**
+     * CSP's darkness for tone dots, measured against CSP's own export: the BT.601 weights fall on
+     * the channels in the order blue, red, green (csp-format V6 §6).
+     */
+    fun toneDarkness(argb: Int): Float {
+        val alpha = argb ushr 24 and 255
+        if (alpha == 0) return 0f
+        val red = (argb ushr 16 and 255) / alpha.toFloat()
+        val green = (argb ushr 8 and 255) / alpha.toFloat()
+        val blue = (argb and 255) / alpha.toFloat()
+        return (1f - (.114f * red + .299f * green + .587f * blue)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Darker pixels get larger black dots. Image colour puts them on white; image brightness leaves the
+     * gaps clear. With reflect opacity the pixel's alpha shrinks the dots, which stay opaque; without it
+     * the dots keep their size and take the pixel's alpha.
+     */
     fun tone(argb: Int, x: Float, y: Float, pitch: Float, cos: Float, sin: Float, tone: LayerToneEffect): Int {
         val alpha = argb ushr 24 and 255
         if (alpha == 0) return 0
-        val coverage = PixelTone.coverage(x, y, 1f - luminance(argb), pitch, cos, sin, tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)
-        val dotAlpha = (coverage * alpha + .5f).toInt().coerceIn(0, 255)
-        return dotAlpha shl 24
+        val darkness = toneDarkness(argb)
+        val density = tone.posterize?.density(darkness) ?: darkness
+        fun cover(value: Float) = PixelTone.coverage(x, y, value, pitch, cos, sin, tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)
+        val a = alpha / 255f
+        val (drawn, black) = if (tone.reflectOpacity) cover(a) to cover(density * a) else a to cover(density) * a
+        val black255 = (black.coerceAtMost(drawn) * 255f + .5f).toInt().coerceIn(0, 255)
+        return when (tone.density) {
+            ToneDensitySource.IMAGE_BRIGHTNESS -> black255 shl 24
+            ToneDensitySource.IMAGE_COLOR -> {
+                val total = (drawn * 255f + .5f).toInt().coerceIn(black255, 255)
+                val white = total - black255
+                (total shl 24) or (white shl 16) or (white shl 8) or white
+            }
+        }
     }
 
-    /** The layer drawn over an outline of [color] reaching [widthPx] beyond its half-opaque pixels. */
-    fun edge(pixels: IntArray, width: Int, height: Int, widthPx: Float, color: Int): IntArray {
+    /**
+     * CSP's Edge: an outline of [color] full out to [widthPx] + 0.5 px from the layer's pixel centres,
+     * fading to nothing over the next pixel (hard at the middle of that pixel without [antiAlias]).
+     * The layer stays on top and the outline only fills the alpha up to its own: alpha = max(layer, edge).
+     */
+    fun edge(pixels: IntArray, width: Int, height: Int, widthPx: Float, color: Int, antiAlias: Boolean = true): IntArray {
         if (widthPx <= 0f) return pixels.copyOf()
         val distance = squaredDistanceToSeeds(BooleanArray(width * height) { (pixels[it] ushr 24 and 255) >= SEED_ALPHA }, width, height)
         val colorAlpha = color ushr 24 and 255
         return IntArray(width * height) { index ->
-            // Centre-to-centre distance: a pixel [widthPx] away still lies fully inside the outline.
-            val coverage = (widthPx + 1f - sqrt(distance[index])).coerceIn(0f, 1f)
+            val soft = (widthPx + PixelLayerEffects.EDGE_REACH - sqrt(distance[index])).coerceIn(0f, 1f)
+            val coverage = if (antiAlias) soft else if (soft >= .5f) 1f else 0f
             val edgeAlpha = (coverage * colorAlpha + .5f).toInt()
-            val under = if (edgeAlpha == 0) 0 else premultiply(color, edgeAlpha)
-            sourceOver(under, pixels[index])
+            val source = pixels[index]
+            val sourceAlpha = source ushr 24 and 255
+            val added = edgeAlpha - sourceAlpha
+            if (added <= 0) return@IntArray source
+            fun channel(shift: Int) = ((source ushr shift and 255) + ((color ushr shift and 255) * added + 127) / 255).coerceAtMost(edgeAlpha)
+            (edgeAlpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
         }
     }
 
-    /** Darkens the inner rim, [rangePx] wide, and lowers the inside to [opacity]. */
-    fun watercolor(pixels: IntArray, width: Int, height: Int, rangePx: Float, opacity: Float, darkness: Float): IntArray {
+    /** Darkens the inner rim, [rangePx] wide, and lowers the inside to [opacity]; [blurPx] spreads the rim's falloff. */
+    fun watercolor(pixels: IntArray, width: Int, height: Int, rangePx: Float, opacity: Float, darkness: Float, blurPx: Float = 0f): IntArray {
         if (rangePx <= 0f) return pixels.copyOf()
         val distance = squaredDistanceToSeeds(BooleanArray(width * height) { (pixels[it] ushr 24 and 255) < SEED_ALPHA }, width, height)
         return IntArray(width * height) { index ->
             val argb = pixels[index]
             val alpha = argb ushr 24 and 255
             if (alpha == 0) return@IntArray 0
-            val linear = (1f - (sqrt(distance[index]) - 1f) / rangePx).coerceIn(0f, 1f)
-            val rim = linear * linear
+            val rim = rimAt(sqrt(distance[index]), rangePx, blurPx)
             val keep = opacity + (1f - opacity) * rim
             val shade = 1f - darkness * rim
             fun channel(shift: Int) = ((argb ushr shift and 255) * shade * keep + .5f).toInt()
@@ -150,6 +201,15 @@ object LayerEffectPixels {
             (newAlpha shl 24) or (channel(16).coerceAtMost(newAlpha) shl 16) or
                 (channel(8).coerceAtMost(newAlpha) shl 8) or channel(0).coerceAtMost(newAlpha)
         }
+    }
+
+    private fun rimAt(distance: Float, rangePx: Float, blurPx: Float): Float {
+        fun rim(d: Float): Float { val linear = (1f - (d - 1f) / rangePx).coerceIn(0f, 1f); return linear * linear }
+        if (blurPx <= 0f) return rim(distance)
+        // A box blur of the rim profile across the blur width, along the distance to the outside.
+        var sum = 0f
+        for (i in 0 until BLUR_SAMPLES) sum += rim(distance + blurPx * ((i + .5f) / BLUR_SAMPLES - .5f))
+        return sum / BLUR_SAMPLES
     }
 
     /**
@@ -198,19 +258,6 @@ object LayerEffectPixels {
         }
     }
 
-    private fun premultiply(color: Int, alpha: Int): Int {
-        fun channel(shift: Int) = ((color ushr shift and 255) * alpha + 127) / 255
-        return (alpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-    }
-
-    private fun sourceOver(destination: Int, source: Int): Int {
-        val sourceAlpha = source ushr 24 and 255
-        if (sourceAlpha == 255 || destination == 0) return source
-        if (sourceAlpha == 0) return destination
-        val inverse = 255 - sourceAlpha
-        fun channel(shift: Int) = ((source ushr shift and 255) + ((destination ushr shift and 255) * inverse + 127) / 255).coerceAtMost(255)
-        return (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-    }
-
     private const val SEED_ALPHA = 128
+    private const val BLUR_SAMPLES = 9
 }

@@ -280,6 +280,8 @@ data class InkLayer(
     val toneEffect: LayerToneEffect? = null,
     /** Layer property: shown in gray or black and white. */
     val expressionColor: LayerExpressionColor? = null,
+    /** Layer property "Display decrease color": a gray or black-and-white view that never changes the layer. */
+    val decreaseColor: LayerExpressionColor? = null,
     /** Layer property: a texture over the layers below instead of drawing itself. */
     val textureOverlay: LayerTextureOverlay? = null,
     /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */

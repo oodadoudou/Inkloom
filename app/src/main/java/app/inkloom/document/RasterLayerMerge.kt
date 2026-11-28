@@ -176,6 +176,7 @@ object RasterLayerMerge {
             borderEffect = null,
             toneEffect = null,
             expressionColor = null,
+            decreaseColor = null,
             textureOverlay = null,
         )
         return PlanningResult(Plan(

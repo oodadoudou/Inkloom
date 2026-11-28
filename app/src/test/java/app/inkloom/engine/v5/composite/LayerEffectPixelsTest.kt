@@ -73,24 +73,29 @@ class LayerEffectPixelsTest {
         assertEquals(black, result[20 * 40 + 20])
         assertEquals(red, result[20 * 40 + 12])
         assertEquals(red, result[20 * 40 + 11])
-        assertEquals(0, result[20 * 40 + 10])
+        // CSP's measured profile: full to width + 0.5, half at width + 1, nothing from width + 1.5.
+        assertEquals(128, result[20 * 40 + 10] ushr 24)
+        assertEquals(0, result[20 * 40 + 9])
         assertEquals(0, result[0])
         assertEquals(black, source[20 * 40 + 20])
         assertEquals(0, source[20 * 40 + 12])
         val diagonal = result[(15 - 3) * 40 + (15 - 3)]
         assertEquals("premultiplied red", diagonal ushr 24, diagonal ushr 16 and 255)
         assertEquals(0, diagonal and 0xFFFF)
-        assertTrue("4.24 px from the corner is partly outside a 4 px edge", (diagonal ushr 24) in 150..230)
+        assertEquals("4.24 px from the corner is inside a 4 px edge", 255, diagonal ushr 24)
+        val farther = result[(15 - 4) * 40 + (15 - 4)]
+        assertTrue("5.66 px from the corner is outside", farther == 0)
     }
 
     @Test fun edgeIsScaledToTheProjection() {
         val effects = PixelLayerEffects(border = LayerBorderEffect.Edge(4f, 0xFFFF0000), scale = .5f)
         assertEquals(2f, effects.borderPx, 1e-4f)
-        assertEquals(3, effects.haloPx)
+        assertEquals(4, effects.haloPx)
         assertTrue(effects.grows)
         val result = LayerEffectPixels.apply(square(40, 15, 25), 40, 40, 0, 0, effects)
         assertEquals(red, result[20 * 40 + 13])
-        assertEquals(0, result[20 * 40 + 12])
+        assertEquals(128, result[20 * 40 + 12] ushr 24)
+        assertEquals(0, result[20 * 40 + 11])
         assertEquals(LayerPropertyEffects.MAX_BORDER_PX, PixelLayerEffects(border = LayerBorderEffect.Edge(1000f)).borderPx, 1e-4f)
     }
 

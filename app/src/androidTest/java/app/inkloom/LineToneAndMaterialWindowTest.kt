@@ -74,10 +74,11 @@ class LineToneAndMaterialWindowTest {
 
     @Test fun textureOverlayAndMonochromeSettingsAreLayerProperties() {
         var applied: LayerPropertyEffects? = null
-        compose.setContent { LayerPropertyDialog(LayerPropertyEffects(), onDismiss = {}) { applied = it } }
+        compose.setContent { LayerPropertyDialog(LayerPropertyEffects(), null, 0, 0, onDismiss = {}) { effects, _ -> applied = effects } }
         compose.onNodeWithText("Texture overlay").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Strength").assertExists()
-        compose.onNodeWithText("Mono").performScrollTo().performClick()
+        // The first Mono is Expression color; Display decrease color has its own below.
+        compose.onAllNodesWithText("Mono")[0].performScrollTo().performClick()
         compose.onNodeWithText("White").performScrollTo().performClick()
         compose.onNodeWithText("Apply").performClick()
         compose.waitForIdle()
@@ -87,7 +88,7 @@ class LineToneAndMaterialWindowTest {
     }
 
     @Test fun foldersGetNoTextureOverlay() {
-        compose.setContent { LayerPropertyDialog(LayerPropertyEffects(), onDismiss = {}, allowTexture = false) {} }
+        compose.setContent { LayerPropertyDialog(LayerPropertyEffects(), null, 0, 0, onDismiss = {}, allowTexture = false) { _, _ -> } }
         compose.onNodeWithText("Texture overlay").assertDoesNotExist()
     }
 

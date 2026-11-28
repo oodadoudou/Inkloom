@@ -18,6 +18,8 @@ import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerPaletteColorEdit
 import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.LayerColorReplacementEdit
+import app.inkloom.document.LayerSelectionEdit
+import app.inkloom.document.isPaintSurfaceLayer
 import app.inkloom.document.LayerSoloVisibilityEdit
 import app.inkloom.document.canClipToBelow
 import app.inkloom.document.propertyEffects
@@ -46,6 +48,8 @@ internal class LayerAppearanceEditor(
 ) {
     var preview by mutableStateOf<LayerAppearanceEdit?>(null)
         private set
+    /** The other selected layers: opacity, blending mode and layer colour go to them too, as in CSP. */
+    var selection: Set<String> = emptySet()
     private var owner: InkCanvasView? = null
     private var publication: Job? = null
     private var finishing = false
@@ -61,9 +65,15 @@ internal class LayerAppearanceEditor(
         when (action) {
             is LayerOpacityAction.Preview -> {
                 if (!action.value.isFinite()) { cancel(); rejected(); return }
-                if (preview == null && !begin(layerId) { LayerOpacityEdit(layerId, it.opacity, it.opacity) }) return
-                val current = preview as? LayerOpacityEdit ?: return
-                if (current.layerId == layerId) preview = current.copy(after = action.value.coerceIn(0f, 1f))
+                if (preview == null && !begin(layerId) { layer -> several(layerId) { LayerOpacityEdit(it.id, it.opacity, it.opacity) }
+                        ?: LayerOpacityEdit(layerId, layer.opacity, layer.opacity) }) return
+                val value = action.value.coerceIn(0f, 1f)
+                when (val current = preview) {
+                    is LayerOpacityEdit -> if (current.layerId == layerId) preview = current.copy(after = value)
+                    is LayerSelectionEdit -> if (current.layerId == layerId)
+                        preview = current.copy(edits = current.edits.map { (it as LayerOpacityEdit).copy(after = value) })
+                    else -> Unit
+                }
             }
             LayerOpacityAction.Cancel -> if (preview?.layerId == layerId) cancel()
             LayerOpacityAction.Commit -> if (preview?.layerId == layerId) commit()
@@ -72,7 +82,8 @@ internal class LayerAppearanceEditor(
 
     fun setBlendMode(layerId: String, mode: LayerBlendMode) {
         if (closed || finishing || preview != null) { rejected(); return }
-        if (begin(layerId) { LayerBlendEdit(layerId, it.blendMode, mode, it.passThrough) }) { commit(); PerformedCommands.report(CommandCatalog.blendId(mode)) }
+        if (begin(layerId) { layer -> several(layerId) { LayerBlendEdit(it.id, it.blendMode, mode, it.passThrough) }
+                ?: LayerBlendEdit(layerId, layer.blendMode, mode, layer.passThrough) }) { commit(); PerformedCommands.report(CommandCatalog.blendId(mode)) }
         // A discrete choice owns no subsequent pointer-up to clear this flag.
         rejectedGesture = false
     }
@@ -107,15 +118,16 @@ internal class LayerAppearanceEditor(
 
     fun setPaletteColor(layerId: String, color: LayerPaletteColor) {
         if (closed || finishing || preview != null) { rejected(); return }
-        if (begin(layerId, allowBackground = true, allowLocked = true) {
-                LayerPaletteColorEdit(layerId, it.paletteColor, color)
+        if (begin(layerId, allowBackground = true, allowLocked = true) { layer ->
+                several(layerId) { LayerPaletteColorEdit(it.id, it.paletteColor, color) } ?: LayerPaletteColorEdit(layerId, layer.paletteColor, color)
             }) commit()
         rejectedGesture = false
     }
 
     fun setColorReplacement(layerId: String, replacement: LayerColorReplacement?) {
         if (closed || finishing || preview != null) { rejected(); return }
-        if (begin(layerId) { LayerColorReplacementEdit(layerId, it.colorReplacement, replacement) }) commit()
+        if (begin(layerId) { layer -> several(layerId, { it.isPaintSurfaceLayer() }) { LayerColorReplacementEdit(it.id, it.colorReplacement, replacement) }
+                ?: LayerColorReplacementEdit(layerId, layer.colorReplacement, replacement) }) commit()
         rejectedGesture = false
     }
 
@@ -179,6 +191,14 @@ internal class LayerAppearanceEditor(
         canvas()?.finishSelectionTransform(apply = true)
         if (begin(primaryId) { edit }) commit()
         rejectedGesture = false
+    }
+
+    /** One edit per selected layer when other layers are selected with [layerId]; null for the active layer alone. */
+    private fun several(layerId: String, takes: (app.inkloom.document.InkLayer) -> Boolean = { true },
+                        edit: (app.inkloom.document.InkLayer) -> LayerAppearanceEdit): LayerAppearanceEdit? {
+        if ((selection - layerId).isEmpty()) return null
+        val targets = LayerSelectionEdit.targets(page(), layerId, selection).filter(takes)
+        return if (targets.size < 2) null else LayerSelectionEdit(layerId, targets.map(edit))
     }
 
     private fun begin(

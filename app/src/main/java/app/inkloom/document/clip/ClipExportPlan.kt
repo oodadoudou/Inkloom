@@ -4,11 +4,13 @@ import app.inkloom.document.InkLayer
 import app.inkloom.document.InkPage
 import app.inkloom.document.LayerAdjustment
 import app.inkloom.document.LayerBlendMode
+import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.LayerPaletteColor
 import app.inkloom.document.LayerRole
 import app.inkloom.document.PageBackground
 import app.inkloom.document.PageCropTransform
 import app.inkloom.document.PageElement
+import app.inkloom.document.canHavePropertyEffects
 
 /** One CSP layer to write; siblings run bottom to top, as in Inkloom and CSP. */
 data class ClipLayerPlan(
@@ -33,6 +35,11 @@ data class ClipLayerPlan(
     val adjustment: LayerAdjustment? = null,
     /** Set for a layer holding one text CSP can model: written as a CSP text layer, which CSP lays out. */
     val text: ClipTextPlan? = null,
+    /** `LayerEffectInfo` ([ClipLayerEffects]): the border, and the tone when [effectTone], are CSP effects, not pixels. */
+    val effects: ByteArray? = null,
+    val effectTone: Boolean = false,
+    /** CSP's layer colour (`DrawColor*`), not drawn into the pixels. */
+    val layerColor: LayerColorReplacement? = null,
     val children: List<ClipLayerPlan> = emptyList(),
 )
 
@@ -66,9 +73,9 @@ data class ClipPagePlan(
  *
  * A layer holding nothing but one text CSP can model becomes a CSP text layer ([ClipText]).
  * Everything else CSP would model as its own layer kind is flattened to plain raster layers:
- * vector strokes, other text and page objects, fill/gradient/tone generators, 3D figures, images,
- * layer colour, expression colour and border/tone property effects are rendered into the layer's
- * pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
+ * vector strokes, other text and page objects, fill/gradient/tone generators, 3D figures, images
+ * and expression colour are rendered into the layer's pixels. Layer colour, Edge, Watercolor edge
+ * and Tone stay CSP layer properties ([ClipLayerEffects]); a tone CSP cannot model stays in the pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
  * the folder's mask) and their line layer, with the "outside frame" layers placed just above
  * them, as Inkloom composites them. Animation
  * folders become plain folders. Adjustment layers become CSP correction layers of the same kind
@@ -88,9 +95,11 @@ object ClipExportPlanner {
         val paperVisible = includeBackground && background?.visible != false
         val children = page.layers.groupBy { it.parentId }
         val texts = texts(page, width, height, dpi)
+        val canvasPerPage = width / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
         fun nodes(parent: String?): List<ClipLayerPlan> = children[parent].orEmpty()
             .filter { it.role != LayerRole.BACKGROUND }
             .flatMap { node(it, ::nodes) }
+            .map { plan -> properties(plan, dpi, canvasPerPage) }
             .map { plan -> texts[plan.source.id]?.let { plan.copy(text = it) } ?: plan }
         val tree = nodes(null)
         // Patterns, PDF pages and images under the page are drawn into a raster layer above the paper.
@@ -124,8 +133,17 @@ object ClipExportPlanner {
     /** A plain layer whose look is its page objects alone: no pixels, lines, generators or effects. */
     private fun onlyElements(layer: InkLayer): Boolean = layer.role !in setOf(LayerRole.FOLDER, LayerRole.ADJUSTMENT, LayerRole.BACKGROUND) &&
         layer.rasterTileSurface == null && layer.vector == null && layer.generator == null && layer.figure == null &&
-        layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null &&
+        layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null && layer.decreaseColor == null &&
         layer.textureOverlay == null && layer.frame == null
+
+    /** Border, tone and layer colour as CSP layer properties where CSP can model them. */
+    private fun properties(plan: ClipLayerPlan, dpi: Float, canvasPerPage: Float): ClipLayerPlan {
+        val layer = plan.source
+        if (plan.adjustment != null || !layer.canHavePropertyEffects()) return plan
+        val tone = layer.toneEffect?.takeIf(ClipLayerEffects::writable)
+        val effects = if (layer.borderEffect != null || tone != null) ClipLayerEffects.encode(layer.borderEffect, tone, dpi, canvasPerPage) else null
+        return plan.copy(effects = effects, effectTone = tone != null, layerColor = if (plan.folder) null else layer.colorReplacement)
+    }
 
     private fun node(layer: InkLayer, nodes: (String?) -> List<ClipLayerPlan>): List<ClipLayerPlan> {
         val folder = layer.role == LayerRole.FOLDER

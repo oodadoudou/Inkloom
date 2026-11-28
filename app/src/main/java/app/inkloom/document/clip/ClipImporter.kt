@@ -13,6 +13,7 @@ import app.inkloom.document.MaskTileSurfaceRef
 import app.inkloom.document.PageBackground
 import app.inkloom.document.PageElement
 import app.inkloom.document.RasterTileSurfaceRef
+import app.inkloom.document.canHavePropertyEffects
 import app.inkloom.document.defaultInkLayers
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelTileSurface
@@ -150,7 +151,6 @@ class ClipImporter(
         } else if (described != null) {
             note("${row.name}: $described layer has no stored pixels; imported empty")
         }
-        if (row.effects) note("${row.name}: layer property effects not imported")
         val ref = surface?.let(saveRaster)
         val expression = when (row.colorTypeIndex) {
             1 -> LayerExpressionColor(LayerExpressionMode.GRAY)
@@ -164,7 +164,16 @@ class ClipImporter(
     }
 
     /** Attributes shared by every kind: opacity, visibility, clipping, locks, flags, tag and mask. */
-    private fun common(row: ClipLayerRow, layer: InkLayer, blend: LayerBlendMode): InkLayer = layer.copy(
+    private fun common(row: ClipLayerRow, layer: InkLayer, blend: LayerBlendMode): InkLayer {
+        // Edge, Watercolor edge and Tone stay live layer properties; the rest is noted.
+        val effects = ClipLayerEffects.read(row.effectInfo, row.effectAttached)
+        effects?.kept?.forEach { note("${row.name}: $it") }
+        val result = attributes(row, layer, blend)
+        if (effects != null && (effects.border != null || effects.tone != null) && !result.canHavePropertyEffects()) note("${row.name}: layer effects not imported")
+        return if (result.canHavePropertyEffects()) result.copy(borderEffect = effects?.border, toneEffect = effects?.tone) else result
+    }
+
+    private fun attributes(row: ClipLayerRow, layer: InkLayer, blend: LayerBlendMode): InkLayer = layer.copy(
         visible = (row.visibility and 1L) != 0L,
         opacity = (row.opacity.coerceIn(0L, 256L) / 256f),
         blendMode = blend,
@@ -201,7 +210,6 @@ class ClipImporter(
         val read = ClipText.read(row.textString, row.textAttributes, row.textGroups, row.offsetX, row.offsetY,
             canvas.width, canvas.height, canvas.dpi, layerId)
         if (read is ClipText.Read.Kept) { note("${row.name}: text kept as an image (${read.reason})"); return false }
-        if (row.effects) note("${row.name}: layer property effects not imported")
         elements += (read as ClipText.Read.Text).text
         layers += common(row, InkLayer(id = layerId, name = row.name.ifBlank { "Text" }, parentId = parentId), blend(row))
         return true

@@ -44,8 +44,7 @@ class LayerColorWindowTest {
         val layerId = requireNotNull(model.currentPage()).layers.first { it.isPaintSurfaceLayer() }.id
         assertNull(requireNotNull(model.currentPage()).layers.first { it.id == layerId }.colorReplacement)
         compose.onAllNodesWithContentDescription("Layer actions")[0].performClick()
-        compose.onNodeWithText("Layer color replacement").performClick()
-        compose.onNodeWithText("Apply").performClick()
+        compose.onNodeWithText("Layer color").performClick()
         compose.waitUntil(10_000) { model.currentPage()?.layers?.firstOrNull { it.id == layerId }?.colorReplacement != null }
         assertNotNull(requireNotNull(model.currentPage()).layers.first { it.id == layerId }.colorReplacement)
         compose.onAllNodesWithContentDescription("Undo")[0].performClick()

@@ -38,9 +38,13 @@ internal class ClipPageExport(private val context: Context, private val assets: 
                                private val options: PageRasterExportOptions) : ClipExportSource {
         override fun pixels(layer: ClipLayerPlan): ClipArgbSource {
             if (layer.source.role == LayerRole.BACKGROUND) return background(width, height) ?: ClipArgbSource { _, rows, w, out -> out.fill(0, 0, rows * w) }
-            // Rendered alone at full opacity; layer colour, expression colour and property effects stay in the pixels.
+            // Rendered alone at full opacity; expression colour and what CSP cannot model stay in the pixels,
+            // while the effects and layer colour the plan writes as CSP properties are left out.
             val isolated = layer.source.copy(parentId = null, visible = true, opacity = 1f, blendMode = LayerBlendMode.NORMAL,
-                clippedToBelow = false, mask = null, alphaLock = false, draft = false)
+                clippedToBelow = false, mask = null, alphaLock = false, draft = false,
+                borderEffect = if (layer.effects != null) null else layer.source.borderEffect,
+                toneEffect = if (layer.effectTone) null else layer.source.toneEffect,
+                colorReplacement = if (layer.layerColor != null) null else layer.source.colorReplacement)
             return argb(assets.renderPageCompositeSurface(page.copy(layers = listOf(isolated)), width, height))
         }
 
