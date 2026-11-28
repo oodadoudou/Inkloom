@@ -35,6 +35,8 @@ data class WetPaintDefinition(
     val tips: List<BrushTipMask> = emptyList(),
     val grain: BrushTipMask? = null,
     val grainDensity: Float = 0f,
+    /** CSP's Texture mode for [grain] (CspTextureComposite); the native depositor knows Multiply only. */
+    val grainMode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
     val grainScalePercent: Float = 100f,
     val grainMovement: Float = 0f,
     val grainZoom: Float = 0f,
@@ -309,7 +311,8 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && !fineTip) {
+                    if (selection == null && !fineTip && (definition.grain == null ||
+                            definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
                         val grainLevelData = definition.grain?.nativeLevel(0)
                         val nativeResult = if (tipLevelData == null && grainLevelData == null) NativeRasterOps.depositRoundWet(
@@ -404,8 +407,9 @@ class WetPaintOp(
                                 repeat(rotatedX / grainWavelength + grainPhaseX),
                                 repeat(rotatedY / grainWavelength + grainPhaseY),
                             )
-                            coverage *= 1f - definition.grainDensity +
-                                sampled * definition.grainDensity
+                            coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
+                                coverage * (1f - definition.grainDensity + sampled * definition.grainDensity)
+                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, definition.grainDensity, definition.grainMode)
                         }
                         if (coverage <= 0f) continue
                         selection?.let { mask ->

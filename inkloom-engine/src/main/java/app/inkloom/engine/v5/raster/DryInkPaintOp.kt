@@ -27,6 +27,8 @@ data class DryInkDefinition(
     val opacityPressureMinimum: Float = 1f,
     val flowPressureMinimum: Float = 1f,
     val hardness: Float = 1f,
+    /** CSP's Anti-aliasing (CspAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
+    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val pencilGrain: Float = 0f,
     val grainSeed: Int = 0,
@@ -273,12 +275,21 @@ class DryInkPaintOp(
             val centerY = start.point.y + dy * t
             val radius = startRadius + (endRadius - startRadius) * t
             val distance = sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
-            val edge = maxOf(1f, radius * (1f - definition.hardness) * .85f)
+            val edge = maxOf(edgeRamp, radius * (1f - definition.hardness) * .85f)
             return SegmentFootprint(
-                coverage = ((radius + .5f - distance) / edge).coerceIn(0f, 1f),
+                // No anti-aliasing: a pixel is in when its centre is.
+                coverage = if (edge <= 0f) (if (distance <= radius) 1f else 0f)
+                    else ((radius + minOf(.5f, edge * .5f) - distance) / edge).coerceIn(0f, 1f),
                 pressure = start.pressure + (end.pressure - start.pressure) * t,
                 opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
             )
+        }
+
+        private val edgeRamp = when (app.inkloom.document.CspAntiAlias.normalize(definition.antiAlias)) {
+            app.inkloom.document.CspAntiAlias.NONE -> 0f
+            app.inkloom.document.CspAntiAlias.WEAK -> .5f
+            app.inkloom.document.CspAntiAlias.STRONG -> 2f
+            else -> 1f
         }
 
         private fun grain(x: Int, y: Int): Float {

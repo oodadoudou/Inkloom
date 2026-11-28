@@ -88,6 +88,17 @@ data class StampBrushDefinition(
     val particlesPerPlotJitter: Float = 0f,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val tipOrder: app.inkloom.brushpresetv5.TipOrder = app.inkloom.brushpresetv5.TipOrder.RANDOM,
+    /** CSP's Anti-aliasing (CspAntiAlias): how the tip's edge pixels are kept. */
+    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's Texture mode (CspTextureComposite) for [grain]. */
+    val grainMode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    /** CSP's Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
+    val grainPerPlot: Boolean = true,
+    /** CSP's tip flips. */
+    val flipHorizontal: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
+    val flipVertical: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
+    /** CSP's Blend brush tips with Darken: overlapping dabs keep the darker, not build up. */
+    val darkenTips: Boolean = false,
     /** Lay tips end to end along the stroke, turned to follow it (CSP ribbon). */
     val ribbon: Boolean = false,
     /** Per-dab colour variation: hue in degrees either way, saturation and value as fractions either way. */
@@ -142,6 +153,11 @@ data class StampBrushDefinition(
         require(subColorJitter.isFinite() && subColorJitter in 0f..1f)
         require(kind in setOf(PaintOpKind.PENCIL, PaintOpKind.DRY_BRUSH, PaintOpKind.ERASER, PaintOpKind.AIRBRUSH, PaintOpKind.DECORATION))
     }
+
+    /** The native depositors know only Middle anti-aliasing, Multiply texture by each plot, no flips and build-up. */
+    val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
+        (grain == null || grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY && grainPerPlot) &&
+        flipHorizontal == app.inkloom.brushpresetv5.TipFlip.OFF && flipVertical == app.inkloom.brushpresetv5.TipFlip.OFF && !darkenTips
 }
 
 /**
@@ -421,6 +437,8 @@ class StampPaintOp(
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
                 sequence = dabSequence,
                 colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle) else definition.colorArgb,
+                flipX = flips(definition.flipHorizontal, dabSequence, particle * 17 + 13, definition.renderSeed),
+                flipY = flips(definition.flipVertical, dabSequence, particle * 17 + 14, definition.renderSeed),
             )
                 .also { streamState.dabSequence++ }
         }
@@ -481,7 +499,7 @@ class StampPaintOp(
                                 tileTop + localDirty.bottom,
                             )
                         )
-                        if (selection == null && definition.paperGrain == null &&
+                        if (selection == null && definition.paperGrain == null && definition.nativeCoverage &&
                             definition.transferMode == DabTransferMode.UNIFORM_GLAZE &&
                             definition.blend != DryBlend.DESTINATION_OUT
                         ) {
@@ -511,10 +529,12 @@ class StampPaintOp(
                             }
                             if (coverage <= 0f) continue
                             val index = (y - tileTop) * stride + x - tileLeft
+                            val cap = strokeTextureCap(definition, stream, x, y)
                             pixels[index] = when (definition.blend) {
-                                DryBlend.SOURCE_OVER -> if (definition.transferMode.usesMaximumTransfer()) {
-                                    maximumTransfer(pixels[index], dab.colorArgb, coverage)
-                                } else sourceOver(pixels[index], dab.colorArgb, coverage)
+                                DryBlend.SOURCE_OVER -> if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) {
+                                    maximumTransfer(pixels[index], dab.colorArgb, coverage * cap)
+                                } else if (cap < 1f) cappedSourceOver(pixels[index], dab.colorArgb, coverage, cap)
+                                else sourceOver(pixels[index], dab.colorArgb, coverage)
                                 DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage)
                                 DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], dab.colorArgb, coverage)
                             }
@@ -575,7 +595,7 @@ class StampPaintOp(
                             tileTop + localDirty.bottom,
                         ),
                     )
-                    if (definition.paperGrain == null) {
+                    if (definition.paperGrain == null && definition.nativeCoverage) {
                         val tip = dab.nativeTip
                         val grain = stream.nativeGrain
                         if (NativeRasterOps.accumulateStampCoverage(
@@ -661,25 +681,55 @@ class StampPaintOp(
             x: Int,
             y: Int,
         ): Float {
-            var coverage = dab.coverageAt(x + .5f, y + .5f) * dab.depositedAlpha
+            val shape = dab.coverageAt(x + .5f, y + .5f)
+            var coverage = (if (definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM) shape
+                else app.inkloom.document.CspAntiAlias.shapeCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
             if (coverage <= 0f) return 0f
             definition.paperGrain?.let { paper ->
                 coverage *= paper.coverageAt(x + .5f, y + .5f, dab.paperAttenuation)
             }
-            definition.grain?.let { grain ->
-                val movement = definition.grainMovement
-                val grainX = x + .5f - dab.centerX * (1f - movement)
-                val grainY = y + .5f - dab.centerY * (1f - movement)
-                val rotatedX = stream.grainCosine * grainX + stream.grainSine * grainY
-                val rotatedY = -stream.grainSine * grainX + stream.grainCosine * grainY
-                fun repeat(value: Float): Float = value - kotlin.math.floor(value)
-                val sampled = grain.coverageAt(
-                    repeat(rotatedX / stream.grainWavelength + stream.grainPhaseX),
-                    repeat(rotatedY / stream.grainWavelength + stream.grainPhaseY),
-                )
-                coverage *= 1f - definition.grainDensity + sampled * definition.grainDensity
+            if (definition.grain != null && definition.grainPerPlot) {
+                val sampled = grainAt(definition, stream, x, y, dab.centerX, dab.centerY)
+                coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
+                    coverage * (1f - definition.grainDensity + sampled * definition.grainDensity)
+                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, definition.grainDensity, definition.grainMode)
             }
             return coverage.coerceIn(0f, 1f)
+        }
+
+        /** The texture at (x, y): in the document with Movement 1, following the dab with Movement 0. */
+        private fun grainAt(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int, centerX: Float, centerY: Float): Float {
+            val grain = requireNotNull(definition.grain)
+            val movement = definition.grainMovement
+            val grainX = x + .5f - centerX * (1f - movement)
+            val grainY = y + .5f - centerY * (1f - movement)
+            val rotatedX = stream.grainCosine * grainX + stream.grainSine * grainY
+            val rotatedY = -stream.grainSine * grainX + stream.grainCosine * grainY
+            fun repeat(value: Float): Float = value - kotlin.math.floor(value)
+            return grain.coverageAt(
+                repeat(rotatedX / stream.grainWavelength + stream.grainPhaseX),
+                repeat(rotatedY / stream.grainWavelength + stream.grainPhaseY),
+            )
+        }
+
+        /**
+         * Apply by each plot off: the texture is laid on the stroke once, as the most alpha the
+         * stroke may reach at (x, y). The texture then sits in the document, as Movement 1.
+         */
+        private fun strokeTextureCap(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int): Float {
+            if (definition.grain == null || definition.grainPerPlot || definition.grainDensity <= 0f) return 1f
+            val sampled = grainAt(definition, stream, x, y, 0f, 0f)
+            return app.inkloom.document.CspTextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode).coerceIn(0f, 1f)
+        }
+
+        /** Source-over that only fills the stroke toward [cap] of the source's alpha. */
+        private fun cappedSourceOver(destination: Int, sourceColor: Int, alpha: Float, cap: Float): Int {
+            val limit = (((sourceColor ushr 24) and 0xff) * cap).toInt().coerceIn(0, 255)
+            val current = (destination ushr 24) and 0xff
+            if (current >= limit) return destination
+            val target = (current + (limit - current) * alpha.coerceIn(0f, 1f)).toInt().coerceIn(current, limit)
+            if (target == current) return destination
+            return sourcePixel(sourceColor and 0x00ffffff or (255 shl 24), target / 255f)
         }
 
         private fun requireActiveOrFinished() = check(state == State.ACTIVE || state == State.FINISHED)
@@ -734,6 +784,8 @@ class StampPaintOp(
         val paperAttenuation: Float,
         val sequence: Long,
         val colorArgb: Int,
+        val flipX: Boolean = false,
+        val flipY: Boolean = false,
     ) {
         val cosine = cos(angleRadians)
         val sine = sin(angleRadians)
@@ -754,8 +806,8 @@ class StampPaintOp(
         fun coverageAt(x: Float, y: Float): Float {
             val dx = x - centerX
             val dy = y - centerY
-            val localX = cosine * dx + sine * dy
-            val localY = -sine * dx + cosine * dy
+            val localX = (cosine * dx + sine * dy).let { if (flipX) -it else it }
+            val localY = (-sine * dx + cosine * dy).let { if (flipY) -it else it }
             return tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel)
         }
     }
@@ -859,6 +911,13 @@ class StampPaintOp(
             value = (value xor (value ushr 27)) * -7723592293110705685L
             value = value xor (value ushr 31)
             return ((value and Long.MAX_VALUE) % count).toInt()
+        }
+
+        /** Whether a dab's tip is mirrored on one axis: never, always, or at random per dab. */
+        private fun flips(mode: app.inkloom.brushpresetv5.TipFlip, sequence: Long, channel: Int, seed: Int): Boolean = when (mode) {
+            app.inkloom.brushpresetv5.TipFlip.OFF -> false
+            app.inkloom.brushpresetv5.TipFlip.ON -> true
+            app.inkloom.brushpresetv5.TipFlip.RANDOM -> randomUnit(sequence, channel, seed) < .5f
         }
 
         private fun randomUnit(sequence: Long, channel: Int, seed: Int): Float {

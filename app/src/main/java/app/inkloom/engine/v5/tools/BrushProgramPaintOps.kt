@@ -46,6 +46,8 @@ data class BrushPaintRequest(
     val selection: MaskTileSurfaceSnapshot? = null,
     val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
     val widthFromSamples: Boolean = false,
+    /** CSP's Anti-aliasing for the brush (CspAntiAlias). */
+    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
 ) {
     val erase: Boolean get() = blend == DryBlend.DESTINATION_OUT
     val inkColor: Int get() = if (erase) Color.TRANSPARENT else colorArgb
@@ -195,6 +197,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
             grainOffsetJitter = program.textureGrain?.offsetJitter == true,
+            grainMode = program.textureGrain?.mode ?: app.inkloom.document.CspTextureComposite.MULTIPLY,
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.005f, 4f) ?: .16f,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),
             rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
@@ -233,6 +236,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             opacityPressureMinimum = if (program.pressure.depositionEnabled) program.pressure.depositionMinimum.coerceIn(0f, 1f) else 1f,
             flowPressureMinimum = if (program.pressure.flowEnabled) program.pressure.flowMinimum.coerceIn(0f, 1f) else 1f,
             hardness = program.tip.hardness.coerceIn(0f, 1f),
+            antiAlias = request.antiAlias,
             pencilGrain = pencilGrain,
             grainSeed = program.renderSeed,
             sizePressure = responses.size,

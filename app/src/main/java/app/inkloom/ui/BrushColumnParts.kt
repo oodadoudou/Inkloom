@@ -121,3 +121,19 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
         }
     }
 }
+
+/** CSP's texture mode names. */
+internal fun textureModeLabel(mode: Int, language: app.inkloom.settings.UiLanguage): String {
+    val zh = language == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
+    return when (mode) {
+        app.inkloom.document.CspTextureComposite.NORMAL -> if (zh) "标准" else "Normal"
+        app.inkloom.document.CspTextureComposite.MULTIPLY -> if (zh) "正片叠底" else "Multiply"
+        app.inkloom.document.CspTextureComposite.SUBTRACT -> if (zh) "减去" else "Subtract"
+        app.inkloom.document.CspTextureComposite.COMPARE -> if (zh) "比较" else "Compare"
+        app.inkloom.document.CspTextureComposite.OUTLINE -> if (zh) "轮廓" else "Outline"
+        app.inkloom.document.CspTextureComposite.OVERLAY -> if (zh) "叠加" else "Overlay"
+        app.inkloom.document.CspTextureComposite.COLOR_DODGE -> if (zh) "颜色减淡" else "Color dodge"
+        app.inkloom.document.CspTextureComposite.HARD_MIX -> if (zh) "实色混合" else "Hard mix"
+        else -> if (zh) "高度" else "Height"
+    }
+}

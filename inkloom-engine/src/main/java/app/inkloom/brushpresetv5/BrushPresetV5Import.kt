@@ -117,7 +117,28 @@ object BrushPresetV5Import {
 
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
-    fun repairCspTipSequence(source: ImportedBrush): ImportedBrush {
+    fun repairCspTipSequence(source: ImportedBrush): ImportedBrush = repairCspTextureAndTips(repairCspTipOrder(source))
+
+    /**
+     * Brushes imported before texture mode, Apply by each plot, tip flips and Darken were kept get
+     * them from their .sut values once; the marker stops later edits from being put back.
+     */
+    private fun repairCspTextureAndTips(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        if (preset.engineOptions.values[TEXTURE_REPAIR_KEY] != null) return source
+        val repaired = preset.copy(
+            textureGrain = preset.textureGrain?.copy(mode = textureMode(source.grainCompositeMode), perPlot = source.grainApplyPerPlot),
+            tipTexture = preset.tipTexture?.takeIf { !it.procedural }?.copy(flipHorizontal = tipFlip(source.tipFlipHorizontalMode),
+                flipVertical = tipFlip(source.tipFlipVerticalMode), darken = source.blendTipsWithDarken) ?: preset.tipTexture,
+            engineOptions = preset.engineOptions.copy(values = preset.engineOptions.values + (TEXTURE_REPAIR_KEY to "1")),
+        )
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
+    }
+
+    private const val TEXTURE_REPAIR_KEY = "csp.textureAndTips"
+
+    private fun repairCspTipOrder(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT || (!source.ribbon && source.tipSequenceMode == 0)) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
         val stamp = preset.stamp ?: return source
@@ -125,6 +146,17 @@ object BrushPresetV5Import {
         if (stamp.ribbon == source.ribbon && stamp.tipOrder == order) return source
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(stamp = stamp.copy(ribbon = source.ribbon, tipOrder = order))))
     }
+
+    /** CSP's tip flip codes: 0 off, 1 flip, 2 random; 3 (on reversed strokes) flips every dab. */
+    private fun tipFlip(code: Int): TipFlip = when (code) {
+        0 -> TipFlip.OFF
+        2 -> TipFlip.RANDOM
+        else -> TipFlip.ON
+    }
+
+    /** A .sut texture mode as CspTextureComposite's codes; codes it does not document keep Multiply, as before. */
+    private fun textureMode(code: Int): Int =
+        if (app.inkloom.document.CspTextureComposite.isDocumented(code)) code else app.inkloom.document.CspTextureComposite.MULTIPLY
 
     fun requirePreset(record: ImportedBrush): BrushPresetV5 =
         BrushPresetV5Codec.decodeOrNull(record.v5PresetJson)
@@ -195,6 +227,8 @@ object BrushPresetV5Import {
             ),
             renderSeed = source.renderSeed ?: (source.renderBrushId ?: source.id).hashCode(),
             output = if (source.toolBinding.role == BrushToolRole.ERASE) BrushOutput.ERASE else BrushOutput.PAINT,
+            // A .sut converted now already has its texture mode and tip flips; nothing to repair later.
+            engineOptions = if (source.format == BrushFormat.SUT) EngineOptions(mapOf(TEXTURE_REPAIR_KEY to "1")) else EngineOptions(),
             tip = TipSettings(source.defaultSize, source.thickness, source.rotationDegrees, source.hardness),
             deposition = DepositionSettings(source.defaultOpacity, source.flow),
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
@@ -249,6 +283,8 @@ object BrushPresetV5Import {
                     reversed = source.grainReversed,
                     emphasized = source.grainEmphasized,
                     offsetJitter = source.grainOffsetJitter,
+                    mode = textureMode(source.grainCompositeMode),
+                    perPlot = source.grainApplyPerPlot,
                 )
             },
             tipTexture = when {
@@ -258,6 +294,9 @@ object BrushPresetV5Import {
                     assetPaths = source.tipPreviewPaths.ifEmpty { listOfNotNull(source.tipPreviewPath) },
                     toothStrength = source.hardness,
                     alphaThreshold = source.alphaThreshold.takeIf { source.alphaThresholdEnabled },
+                    flipHorizontal = tipFlip(source.tipFlipHorizontalMode),
+                    flipVertical = tipFlip(source.tipFlipVerticalMode),
+                    darken = source.blendTipsWithDarken,
                 )
                 family == BrushFamily.PENCIL -> TipTextureSettings(
                     procedural = true,

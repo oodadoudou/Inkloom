@@ -193,6 +193,10 @@ data class TextureGrainSettings(
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
     val offsetJitter: Boolean = false,
+    /** CSP's Texture mode, as CspTextureComposite's codes; Multiply by default. */
+    val mode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    /** CSP's Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
+    val perPlot: Boolean = true,
 )
 
 @Serializable
@@ -209,7 +213,16 @@ data class TipTextureSettings(
     val toothStrength: Float = .8f,
     /** Null disables thresholding; otherwise source alpha is binarized at this normalized cutoff. */
     val alphaThreshold: Float? = null,
+    /** CSP's Flip horizontal and Flip vertical for the tip. */
+    val flipHorizontal: TipFlip = TipFlip.OFF,
+    val flipVertical: TipFlip = TipFlip.OFF,
+    /** CSP's Blend brush tips with Darken: overlapping dabs keep the darker one. */
+    val darken: Boolean = false,
 )
+
+/** A tip flip: never, on every dab, or on random dabs. */
+@Serializable
+enum class TipFlip { OFF, ON, RANDOM }
 
 @Serializable
 enum class ProceduralTipKind {

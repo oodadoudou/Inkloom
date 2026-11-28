@@ -188,5 +188,6 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
     "stampTransfer" -> DabTransferMode.entries.map { it.localizedLabel(language) }
     "tipOrder" -> TipOrder.entries.map { it.localizedLabel(language) }
     "blendMode" -> BrushBlendMode.entries.map { it.localizedLabel(language) }
+    "textureMode" -> app.inkloom.brushpresetv5.BrushMaterialOptions.TEXTURE_MODES.map { textureModeLabel(it, language) }
     else -> DualCompositeMode.entries.map { it.localizedLabel(language) }
 }

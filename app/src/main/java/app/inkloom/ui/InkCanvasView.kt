@@ -7775,7 +7775,7 @@ class InkCanvasView(context: Context) : View(context) {
                     else -> DryBlend.SOURCE_OVER
                 }
                 val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
-                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms)) ?: return null
+                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode)) ?: return null
                 return V5PaintConfiguration(paint.paintOp, paint.maximumRadius, "preset-v5:${paint.backend}:${program.identity.id}",
                     program.strokeShaping.smoothing.coerceIn(0f, 1f), executionIdentity)
             }

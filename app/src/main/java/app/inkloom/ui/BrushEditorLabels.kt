@@ -60,6 +60,8 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
     "textureReverseEnabled" -> "反转纹理"
     "textureEmphasizeEnabled" -> "强调纹理"
     "textureOffsetJitterEnabled" -> "偏移抖动"
+    "textureMode" -> "纹理模式"
+    "texturePerPlotEnabled" -> "逐点应用"
     "wetDilution" -> "稀释"
     "wetCharge" -> "蓄色"
     "wetAttack" -> "着色"

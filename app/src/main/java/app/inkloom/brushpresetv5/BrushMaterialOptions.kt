@@ -2,6 +2,9 @@ package app.inkloom.brushpresetv5
 
 /** Only offers material controls for material blocks that the source preset actually owns. */
 internal object BrushMaterialOptions {
+    /** CSP's texture modes in its own order (CspTextureComposite codes). */
+    val TEXTURE_MODES: List<Int> = app.inkloom.document.CspTextureComposite.documentedModes
+
     private fun grain(id: String, label: String, range: ClosedFloatingPointRange<Float>,
         get: (TextureGrainSettings) -> Float, set: (TextureGrainSettings, Float) -> TextureGrainSettings) =
         BrushOptionDescriptor(id, label, BrushOptionGroup.PAPER, range, range.start, null,
@@ -25,6 +28,10 @@ internal object BrushMaterialOptions {
         grain("textureReverseEnabled", "Invert texture", 0f..1f, { if (it.reversed) 1f else 0f }, { p, v -> p.copy(reversed = v >= .5f) }),
         grain("textureEmphasizeEnabled", "Emphasize texture", 0f..1f, { if (it.emphasized) 1f else 0f }, { p, v -> p.copy(emphasized = v >= .5f) }),
         grain("textureOffsetJitterEnabled", "Offset jitter", 0f..1f, { if (it.offsetJitter) 1f else 0f }, { p, v -> p.copy(offsetJitter = v >= .5f) }),
+        grain("textureMode", "Texture mode", 0f..(TEXTURE_MODES.size - 1).toFloat(),
+            { TEXTURE_MODES.indexOf(it.mode).coerceAtLeast(0).toFloat() },
+            { p, v -> p.copy(mode = TEXTURE_MODES[v.toInt().coerceIn(TEXTURE_MODES.indices)]) }),
+        grain("texturePerPlotEnabled", "Apply by each plot", 0f..1f, { if (it.perPlot) 1f else 0f }, { p, v -> p.copy(perPlot = v >= .5f) }),
     )
     val wet = listOf(
         wet("wetDilution", "Dilution", { it.dilution }, { p, v -> p.copy(dilution = v) }),
