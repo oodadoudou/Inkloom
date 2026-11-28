@@ -171,6 +171,8 @@ class StampPaintOp(
     secondaryDefinitions: List<StampBrushDefinition> = emptyList(),
     private val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
     dualComposite: DualBrushCompositeDefinition? = null,
+    /** Anti-overflow: decides each pixel by the dab's centre. */
+    private val clip: DabClip? = null,
 ) : PaintOp {
     private val streamDefinitions = listOf(definition) + secondaryDefinitions
     private val dualComposite = dualComposite ?: secondaryDefinitions.singleOrNull()?.let {
@@ -499,7 +501,7 @@ class StampPaintOp(
                                 tileTop + localDirty.bottom,
                             )
                         )
-                        if (selection == null && definition.paperGrain == null && definition.nativeCoverage &&
+                        if (selection == null && clip == null && definition.paperGrain == null && definition.nativeCoverage &&
                             definition.transferMode == DabTransferMode.UNIFORM_GLAZE &&
                             definition.blend != DryBlend.DESTINATION_OUT
                         ) {
@@ -519,6 +521,7 @@ class StampPaintOp(
                         }
                         for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
                             var coverage = transferredCoverage(coverageAt(dab, definition, stream, x, y), definition.transferMode)
+                            clip?.let { coverage *= it.alphaAt(x, y, dab.centerX, dab.centerY) }
                             if (coverage <= 0f) continue
                             selection?.let { mask ->
                                 val selectionX = ((x + .5f) * mask.logicalWidth / document.logicalWidth)
@@ -595,7 +598,7 @@ class StampPaintOp(
                             tileTop + localDirty.bottom,
                         ),
                     )
-                    if (definition.paperGrain == null && definition.nativeCoverage) {
+                    if (definition.paperGrain == null && definition.nativeCoverage && clip == null) {
                         val tip = dab.nativeTip
                         val grain = stream.nativeGrain
                         if (NativeRasterOps.accumulateStampCoverage(
@@ -611,7 +614,8 @@ class StampPaintOp(
                         )) return@dabLoop
                     }
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
-                        val incoming = (coverageAt(dab, definition, stream, x, y) * 255f + .5f).toInt().coerceIn(0, 255)
+                        val incoming = (coverageAt(dab, definition, stream, x, y) * (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f) * 255f + .5f)
+                            .toInt().coerceIn(0, 255)
                         if (incoming == 0) continue
                         val index = (y - tileTop) * document.tileSize + x - tileLeft
                         val existing = alpha[index].toInt() and 0xff

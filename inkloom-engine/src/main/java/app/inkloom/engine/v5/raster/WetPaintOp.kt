@@ -102,6 +102,8 @@ class WetPaintOp(
     private val definition: WetPaintDefinition,
     private val selection: MaskTileSurfaceSnapshot? = null,
     private val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
+    /** Anti-overflow: decides each pixel by the dab's centre. */
+    private val clip: DabClip? = null,
 ) : PaintOp {
     private val grainCosine = cos(definition.grainRotationRadians)
     private val grainSine = sin(definition.grainRotationRadians)
@@ -311,7 +313,7 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && !fineTip && (definition.grain == null ||
+                    if (selection == null && clip == null && !fineTip && (definition.grain == null ||
                             definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
                         val grainLevelData = definition.grain?.nativeLevel(0)
@@ -417,6 +419,7 @@ class WetPaintOp(
                             val sy = ((y + .5f) * selectionScaleY).toInt().coerceIn(0, mask.logicalHeight - 1)
                             coverage *= mask.alphaAt(sx, sy) / 255f
                         }
+                        clip?.let { coverage *= it.alphaAt(x, y, sample.point.x, sample.point.y) }
                         if (coverage <= 0f) continue
                         val deposition = StampPaintOp.transferredCoverage(
                             baseDeposition * coverage,

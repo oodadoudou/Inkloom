@@ -39,7 +39,7 @@ class ReferenceLayerBrushTest {
         assertEquals(Color.GREEN, layers.getValue("b").pixelAt(200, 200))
     }
 
-    @Test fun antiOverflowStrokeStartedInsideTheLineArtLeavesNoPaintOutsideIt() {
+    @Test fun antiOverflowStrokeAcrossTheLineArtPaintsBothSidesButNeverTheLine() {
         // A black 8 px square outline from 100 to 300 on the reference layer.
         val lines = PixelTileSurface(400, 400).also { surface ->
             surface.beginWrite("line art").use { write ->
@@ -56,8 +56,9 @@ class ReferenceLayerBrushTest {
             tool = EditorTool.PEN
         }
         stroke(view, 200f to 200f, 390f to 200f)
-        assertNotEquals(0, Color.alpha(paint.pixelAt(250, 200)))
-        for (x in 100 until 400) if (x !in 108 until 292) assertEquals("paint at x=$x", 0, Color.alpha(paint.pixelAt(x, 200)))
+        assertNotEquals("inside", 0, Color.alpha(paint.pixelAt(250, 200)))
+        assertNotEquals("outside, where the brush centre went", 0, Color.alpha(paint.pixelAt(360, 200)))
+        for (x in 292 until 300) assertEquals("paint on the line at x=$x", 0, Color.alpha(paint.pixelAt(x, 200)))
     }
 
     private fun view(surfaces: Map<String, PixelTileSurface>): InkCanvasView {

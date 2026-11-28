@@ -48,6 +48,8 @@ data class BrushPaintRequest(
     val widthFromSamples: Boolean = false,
     /** CSP's Anti-aliasing for the brush (CspAntiAlias). */
     val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's Anti-overflow, decided by each dab's centre. */
+    val clip: app.inkloom.engine.v5.raster.DabClip? = null,
 ) {
     val erase: Boolean get() = blend == DryBlend.DESTINATION_OUT
     val inkColor: Int get() = if (erase) Color.TRANSPARENT else colorArgb
@@ -159,7 +161,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             repeatStationarySamples = stampProgram?.continuousPlot == true,
             blend = request.blend,
         )
-        return BrushPaint(StampPaintOp(request.surface, stamp, request.selection, sampleTransforms = request.sampleTransforms),
+        return BrushPaint(StampPaintOp(request.surface, stamp, request.selection, sampleTransforms = request.sampleTransforms, clip = request.clip),
             maximumRadius(program, diameter, request.surface.logicalWidth.toFloat()), "airbrush")
     }
 
@@ -218,7 +220,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             opacityPressure = responses.opacity,
             flowPressure = responses.flow,
         )
-        return BrushPaint(WetPaintOp(request.surface, wet, request.selection, request.sampleTransforms),
+        return BrushPaint(WetPaintOp(request.surface, wet, request.selection, request.sampleTransforms, request.clip),
             maximumRadius(program, request.diameterPixels, request.surface.logicalWidth.toFloat()), "wet")
     }
 
@@ -245,7 +247,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             flowPressure = responses.flow,
             blend = request.blend,
         )
-        return BrushPaint(DryInkPaintOp(request.surface, dry, request.selection, request.sampleTransforms),
+        return BrushPaint(DryInkPaintOp(request.surface, dry, request.selection, request.sampleTransforms, request.clip),
             maximumRadius(program, request.diameterPixels, request.surface.logicalWidth.toFloat()), "dry")
     }
 

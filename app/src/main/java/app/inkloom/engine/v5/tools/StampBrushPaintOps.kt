@@ -104,7 +104,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
         )
         val secondary = program.dual?.let { dual -> listOf(dual(request, dual, responses) ?: return null) }.orEmpty()
         val paintOp = StampPaintOp(request.surface, stamp, request.selection, secondary, request.sampleTransforms,
-            program.dual?.let { DualBrushCompositeDefinition(compositeMode(it.compositeMode)) })
+            program.dual?.let { DualBrushCompositeDefinition(compositeMode(it.compositeMode)) }, request.clip)
         return BrushPaint(paintOp, ops.maximumRadius(program, diameter, surfaceWidth), "stamp")
     }
 

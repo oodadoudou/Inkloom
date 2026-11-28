@@ -7640,13 +7640,11 @@ class InkCanvasView(context: Context) : View(context) {
 
     private data class ReferenceBarrierKey(val width: Int, val height: Int, val vectorPath: Boolean, val layers: List<Any?>)
     private var referenceBarrier: Pair<ReferenceBarrierKey, app.inkloom.engine.v5.raster.ReferenceLineBarrier>? = null
-    private var antiOverflowClipCache: Triple<app.inkloom.engine.v5.raster.ReferenceLineBarrier.Area, MaskTileSurfaceSnapshot?, MaskTileSurfaceSnapshot>? = null
-
     /**
-     * The brush's Anti-overflow as a clip mask: the closed area of the reference layers' lines under
-     * the pen, met with [selection]. Null when the brush has it off or no reference layer is shown.
+     * The brush's Anti-overflow, as CSP: each dab paints only the closed area of the reference
+     * layers' lines under its centre. Null when the brush has it off or no reference layer is shown.
      */
-    private fun antiOverflowClip(surface: PixelTileSurface, start: Pair<Float, Float>, selection: MaskTileSurfaceSnapshot?): MaskTileSurfaceSnapshot? {
+    private fun antiOverflowClip(surface: PixelTileSurface, start: Pair<Float, Float>): app.inkloom.engine.v5.raster.DabClip? {
         val settings = compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT }?.preset?.antiOverflow?.takeIf { it.enabled } ?: return null
         val barrier = referenceLineBarrier(surface.logicalWidth, surface.logicalHeight, settings.vectorPath) ?: return null
         val options = app.inkloom.engine.v5.raster.ReferenceLineBarrier.Options(
@@ -7658,10 +7656,9 @@ class InkCanvasView(context: Context) : View(context) {
                 app.inkloom.brushpresetv5.AntiOverflowScaling.DARKEST -> app.inkloom.engine.v5.raster.ReferenceLineBarrier.Scaling.DARKEST
             },
         )
-        val area = barrier.area((start.first * surface.logicalWidth).toInt(), (start.second * surface.logicalHeight).toInt(), options) ?: return null
-        antiOverflowClipCache?.takeIf { it.first === area && it.second === selection }?.let { return it.third }
-        return app.inkloom.engine.v5.raster.AntiOverflowPaintOp.clip(area, surface.logicalWidth, surface.logicalHeight, selection)
-            .also { antiOverflowClipCache = Triple(area, selection, it) }
+        // The area under the pen is found now, so the first dab does not wait for it.
+        barrier.area((start.first * surface.logicalWidth).toInt(), (start.second * surface.logicalHeight).toInt(), options)
+        return barrier.clip(options)
     }
 
     /** The shown reference layers other than the editing one, as line strength; kept until one changes. */
@@ -7739,10 +7736,8 @@ class InkCanvasView(context: Context) : View(context) {
         val diameter = requestedDiameter ?: if (active == EditorTool.ERASER) gestureEraserSize else gestureBrushSize
         val diameterPixels = (diameter.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth)
             .coerceAtLeast(.1f)
-        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }.let { selected ->
-            if (maskCoverage || active == EditorTool.ERASER || strokeStart == null) selected
-            else antiOverflowClip(surface, strokeStart, selected) ?: selected
-        }
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
+        val antiOverflow = if (maskCoverage || active == EditorTool.ERASER || strokeStart == null) null else antiOverflowClip(surface, strokeStart)
         val sampleTransforms = v5SampleTransforms(surface)
         if (!maskCoverage && targetSurface == null && vectorContent() != null) return vectorPaintConfiguration(surface,
             if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms)
@@ -7775,7 +7770,7 @@ class InkCanvasView(context: Context) : View(context) {
                     else -> DryBlend.SOURCE_OVER
                 }
                 val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
-                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode)) ?: return null
+                    inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode, clip = antiOverflow)) ?: return null
                 return V5PaintConfiguration(paint.paintOp, paint.maximumRadius, "preset-v5:${paint.backend}:${program.identity.id}",
                     program.strokeShaping.smoothing.coerceIn(0f, 1f), executionIdentity)
             }

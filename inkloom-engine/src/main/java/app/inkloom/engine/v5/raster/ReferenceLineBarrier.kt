@@ -8,10 +8,10 @@ import kotlin.math.abs
  * "Do not cross lines of reference layer").
  *
  * [ink] holds one byte per document pixel: how strongly the reference reads as line there, 0 for
- * empty or white, 255 for solid black. A stroke may paint only the closed area under its first
- * contact: the 4-connected pixels whose ink is within Color margin of the start pixel's. Area
- * scaling then grows or shrinks that area. The last area found is kept, so later strokes that start
- * inside it cost nothing.
+ * empty or white, 255 for solid black. Each dab may paint only the closed area under its centre:
+ * the 4-connected pixels whose ink is within Color margin of the centre pixel's. Area scaling then
+ * grows or shrinks that area. Areas found are kept, so a stroke that comes back to one, and later
+ * strokes in it, cost nothing.
  */
 class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: ByteArray) {
     init {
@@ -47,18 +47,43 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
                 inside[(y - bounds.top) * bounds.width + x - bounds.left]
     }
 
-    private var lastCore: Core? = null
-    private var lastArea: Pair<Options, Area>? = null
+    private class Found(val core: Core, val options: Options, val area: Area)
+    private val found = ArrayDeque<Found>()
 
-    /** The area a stroke starting at ([x], [y]) may paint; null when the point is off the page. */
+    /** The area a dab centred at ([x], [y]) may paint; null when the point is off the page. */
     @Synchronized
     fun area(x: Int, y: Int, options: Options): Area? {
         if (x !in 0 until width || y !in 0 until height) return null
         val tolerance = (options.colorMargin * 255f + .5f).toInt()
-        val cached = lastCore?.takeIf { it.tolerance == tolerance && it.contains(x, y) && it.seedInk == inkAt(x, y) }
-        if (cached != null) lastArea?.takeIf { it.first == options }?.let { return it.second }
-        val core = cached ?: flood(x, y, tolerance).also { lastCore = it }
-        return scaled(core, options).also { lastArea = options to it }
+        val seed = inkAt(x, y)
+        val hit = found.firstOrNull { it.core.tolerance == tolerance && it.core.seedInk == seed && it.core.contains(x, y) }
+        if (hit != null && hit.options == options) return hit.area
+        val core = hit?.core ?: flood(x, y, tolerance)
+        val area = scaled(core, options)
+        found.addFirst(Found(core, options, area))
+        while (found.size > MAX_FOUND) found.removeLast()
+        return area
+    }
+
+    /** The area under a dab's centre; none when the centre is on a line, so a line is never painted over. */
+    private fun areaUnlessLine(x: Int, y: Int, options: Options): Area? {
+        if (x !in 0 until width || y !in 0 until height) return null
+        if (inkAt(x, y) > (options.colorMargin * 255f + .5f).toInt()) return null
+        return area(x, y, options)
+    }
+
+    /** CSP's rule as a [DabClip]: each pixel is painted only when it lies in the area of the dab's centre. */
+    fun clip(options: Options): DabClip = object : DabClip {
+        @Volatile private var last: Area? = null
+        @Volatile private var lastCentre = -1L
+
+        override fun alphaAt(x: Int, y: Int, centreX: Float, centreY: Float): Float {
+            val cx = centreX.toInt()
+            val cy = centreY.toInt()
+            val key = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
+            val area = if (key == lastCentre) last else areaUnlessLine(cx, cy, options).also { last = it; lastCentre = key }
+            return (area?.alphaAt(x, y) ?: 0) / 255f
+        }
     }
 
     private fun inkAt(x: Int, y: Int) = ink[y * width + x].toInt() and 0xff
@@ -197,6 +222,8 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
 
     companion object {
         const val MAX_SCALING = 64
+        /** Areas kept between dabs and strokes. */
+        private const val MAX_FOUND = 16
 
         /** Line strength of one unpremultiplied ARGB reference pixel: darkness times alpha. */
         fun inkOf(argb: Int): Int {

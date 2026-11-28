@@ -54,7 +54,8 @@ data class PublishedPaintDelta(
     val dirtyBounds: PixelRect?,
 )
 
-private data class SegmentFootprint(val coverage: Float, val pressure: Float, val opacityScale: Float)
+private data class SegmentFootprint(val coverage: Float, val pressure: Float, val opacityScale: Float,
+                                    val centreX: Float = 0f, val centreY: Float = 0f)
 
 /**
  * Incremental dry ink/pencil/eraser PaintOp. Each batch rasterizes only new segments into one
@@ -65,6 +66,8 @@ class DryInkPaintOp(
     private val definition: DryInkDefinition,
     private val selection: MaskTileSurfaceSnapshot? = null,
     private val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
+    /** Anti-overflow: decides each pixel by the nearest centre on the stroke. */
+    private val clip: DabClip? = null,
 ) : PaintOp {
     init {
         require(sampleTransforms.isNotEmpty())
@@ -238,6 +241,7 @@ class DryInkPaintOp(
                                 .toInt().coerceIn(0, mask.logicalHeight - 1)
                             coverage *= mask.alphaAt(selectionX, selectionY) / 255f
                         }
+                        clip?.let { coverage *= it.alphaAt(x, y, footprint.centreX, footprint.centreY) }
                         if (coverage <= 0f) continue
                         if (definition.pencilGrain > 0f) coverage *= grain(x, y)
                         val index = (y - tileTop) * stride + x - tileLeft
@@ -282,6 +286,8 @@ class DryInkPaintOp(
                     else ((radius + minOf(.5f, edge * .5f) - distance) / edge).coerceIn(0f, 1f),
                 pressure = start.pressure + (end.pressure - start.pressure) * t,
                 opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
+                centreX = centerX,
+                centreY = centerY,
             )
         }
 

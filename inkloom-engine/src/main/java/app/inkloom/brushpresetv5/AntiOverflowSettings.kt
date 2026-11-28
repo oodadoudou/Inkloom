@@ -9,7 +9,7 @@ data class AntiOverflowSettings(
     val enabled: Boolean = false,
     /** Fill up to vector path: a vector reference layer's line stops paint at its centre. */
     val vectorPath: Boolean = false,
-    /** 0..1: how far a colour may differ from where the stroke starts and still be the same area. */
+    /** 0..1: how far a colour may differ from under the brush centre and still be the same area. */
     val colorMargin: Float = .1f,
     val areaScaling: Boolean = false,
     /** Pixels the area grows by (negative shrinks), with [areaScaling] on. */

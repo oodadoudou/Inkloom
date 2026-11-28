@@ -3,14 +3,13 @@ package app.inkloom.engine.v5.raster
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.stroke.PaintBatch
 import app.inkloom.engine.v5.stroke.StrokeSample
-import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import org.junit.Test
 
 /**
  * Prints what Anti-overflow costs on a 4096 px square page: the flood at stroke start (a 256 px
  * panel and the whole empty page), a later stroke in the same area, and one long stroke painted with
- * and without the clip. Numbers only; nothing here is asserted.
+ * and without the per-dab clip. Numbers only; nothing here is asserted.
  */
 class ReferenceLineBarrierBenchmarkTest {
     private val size = 4096
@@ -29,7 +28,8 @@ class ReferenceLineBarrierBenchmarkTest {
         time("later stroke in the same panel") { barrier.area(450, 470, options) }
         val empty = ByteArray(size * size)
         time("empty page flood (16.8 Mpx)") { ReferenceLineBarrier(size, size, empty).area(10, 10, ReferenceLineBarrier.Options()) }
-        val clip = time("panel clip mask") { AntiOverflowPaintOp.clip(requireNotNull(panel), size, size, null) }
+        requireNotNull(panel)
+        val clip = ReferenceLineBarrier(size, size, ink).clip(options)
 
         repeat(3) { stroke(null); stroke(clip) }
         time("long stroke, no clip") { stroke(null) }
@@ -37,9 +37,9 @@ class ReferenceLineBarrierBenchmarkTest {
     }
 
     /** 400 samples across the panel with a 60 px brush. */
-    private fun stroke(clip: MaskTileSurfaceSnapshot?) {
+    private fun stroke(clip: DabClip?) {
         val layer = PixelTileSurface(size, size, 256)
-        val session = DryInkPaintOp(layer, DryInkDefinition(60f, 0xff3050a0.toInt(), minimumPressureScale = 1f), clip)
+        val session = DryInkPaintOp(layer, DryInkDefinition(60f, 0xff3050a0.toInt(), minimumPressureScale = 1f), clip = clip)
             .begin(PaintOpContext(1L, 0L, "bench")) as PublishablePaintOpSession
         for (index in 0 until 400) {
             val x = 280f + (index % 100) * 2f
