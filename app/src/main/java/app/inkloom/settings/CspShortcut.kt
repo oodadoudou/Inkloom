@@ -214,6 +214,14 @@ object CspShortcutResolver {
         command(CommandCatalog.LAYER_COLOR, KeyEvent.KEYCODE_B, ctrl = true),
     )
 
+    /** CSP's Ctrl+Shift+O / P and K / L for brush and particle density, defaults since version 7. */
+    val densityKeyDefaults: List<ShortcutBinding> = listOf(
+        command(CommandCatalog.BRUSH_DENSITY_DOWN, KeyEvent.KEYCODE_O, ctrl = true, shift = true),
+        command(CommandCatalog.BRUSH_DENSITY_UP, KeyEvent.KEYCODE_P, ctrl = true, shift = true),
+        command(CommandCatalog.PARTICLE_DENSITY_DOWN, KeyEvent.KEYCODE_K, ctrl = true, shift = true),
+        command(CommandCatalog.PARTICLE_DENSITY_UP, KeyEvent.KEYCODE_L, ctrl = true, shift = true),
+    )
+
     val defaultBindings: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
@@ -277,7 +285,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PREVIOUS_CEL, ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)),
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
-    ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults
+    ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults + densityKeyDefaults
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

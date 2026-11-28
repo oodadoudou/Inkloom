@@ -71,6 +71,9 @@ internal class EditorCommandWiring(
     private val toggleLayerPick: () -> Unit = {},
     private val currentBrushKind: () -> BrushToolKind? = { null },
     private val pickBrushKind: (BrushToolKind) -> Unit = {},
+    private val activeBrush: () -> app.inkloom.model.ImportedBrush? = { null },
+    /** Saves an edit of the active brush as its Tool property bars do. */
+    private val saveBrushInPlace: (app.inkloom.model.ImportedBrush, app.inkloom.brushpresetv5.BrushPresetV5) -> Unit = { _, _ -> },
 ) : EditorCommandTarget {
     init {
         canvas()?.let { view ->
@@ -147,6 +150,7 @@ internal class EditorCommandWiring(
                 appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.LayerColorReplacement(
                     currentColor().toUInt().toLong(), (view?.secondaryInkColor ?: -1).toUInt().toLong()))
             }
+            in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id)?.let { (brush, preset) -> saveBrushInPlace(brush, preset) }
             else -> {
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
@@ -163,6 +167,7 @@ internal class EditorCommandWiring(
             CommandCatalog.EXPAND_SELECTION, CommandCatalog.FEATHER_SELECTION, CommandCatalog.CLEAR_OUTSIDE,
             CommandCatalog.FREE_TRANSFORM -> canvas()?.hasActiveSelection() == true
             CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> editor.canFlipCanvas()
+            in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id) != null
             else -> true
         }
     }
@@ -188,6 +193,13 @@ internal class EditorCommandWiring(
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
             else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true
         }
+    }
+
+    /** The active brush and its preset after [id]'s density step, or null when it has nothing that step changes. */
+    private fun densityStep(id: String): Pair<app.inkloom.model.ImportedBrush, app.inkloom.brushpresetv5.BrushPresetV5>? {
+        val brush = activeBrush()?.takeIf { it.toolBinding.role == app.inkloom.model.BrushToolRole.PAINT } ?: return null
+        val preset = brush.v5PresetJson?.let(app.inkloom.brushpresetv5.BrushPresetV5Codec::decodeOrNull) ?: return null
+        return app.inkloom.brushpresetv5.BrushDensityCommands.stepped(id, preset)?.let { brush to it }
     }
 
     private fun merge(operation: RasterLayerMergeOperation) {

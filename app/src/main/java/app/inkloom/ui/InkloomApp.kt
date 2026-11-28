@@ -1941,6 +1941,11 @@ private fun EditorScreen(
         activeBrush = live
         syncCanvasInput()
     }
+    fun saveBrushInPlace(source: ImportedBrush, preset: app.inkloom.brushpresetv5.BrushPresetV5) {
+        runCatching { brushInPlaceEditor.edit(brushes, source, preset) }.onSuccess { showBrushInPlace(source, it) }
+            .onFailure { previewBrushDynamics(source); Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
+    }
+
     fun saveBrushDynamics(saved: ImportedBrush) {
         if (brushes.any { it.id == saved.id }) onUpdateBrush(saved) else {
             onReplaceBrushes(brushes + saved)
@@ -3041,10 +3046,7 @@ private fun EditorScreen(
                 brushDynamics = rememberActiveBrushDynamics(activeBrush,
                     modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
                     onLive = ::previewBrushDynamics, onCommit = ::saveBrushDynamics,
-                    onCommitInPlace = { source, preset ->
-                        runCatching { brushInPlaceEditor.edit(brushes, source, preset) }.onSuccess { showBrushInPlace(source, it) }
-                            .onFailure { previewBrushDynamics(source); Toast.makeText(context, it.message ?: "Brush could not be saved", Toast.LENGTH_LONG).show() }
-                    }),
+                    onCommitInPlace = ::saveBrushInPlace),
                 tool = tool, brushSize = brushSize, brushOpacity = brushOpacity,
                 settings = settings, onBrushSize = ::changeCurrentBrushSize,
                 onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
@@ -4315,7 +4317,8 @@ private fun EditorScreen(
                             selectBrush = { activateWorkspaceBrush(it, persistSelection = true) },
                             pickLayers = { ids -> selectLayerTarget(ids.first()); secondaryLayers = ids.drop(1).toSet() },
                             toggleLayerPick = { layerPickMode = !layerPickMode; layerPickCandidates = emptyList(); layerPickPreviewId = null },
-                            currentBrushKind = { BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds) }, pickBrushKind = ::pickBrushKind),
+                            currentBrushKind = { BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds) }, pickBrushKind = ::pickBrushKind,
+                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))

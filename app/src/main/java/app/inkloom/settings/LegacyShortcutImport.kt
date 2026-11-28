@@ -5,7 +5,7 @@ import android.view.KeyEvent
 /** Historical defaults are recognized once at the settings import boundary. */
 object LegacyShortcutImport {
     /** The version of the defaults a stored or exported list was last brought up to; see [migrated]. */
-    const val DEFAULTS_VERSION = 6
+    const val DEFAULTS_VERSION = 7
 
     private val formerSizeDown = ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))
     private val formerSizeUp = ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))
@@ -17,7 +17,7 @@ object LegacyShortcutImport {
      * and [ larger, U only picked Figure, B only the Brush group, and D, 0 and Ctrl+B were free.
      */
     internal val defaultsBeforeCspExactKeys: List<ShortcutBinding> by lazy {
-        CspShortcutResolver.defaultBindings.filterNot { it in CspShortcutResolver.cspExactKeyDefaults }.map { binding ->
+        CspShortcutResolver.defaultBindings.filterNot { it in CspShortcutResolver.cspExactKeyDefaults || it in CspShortcutResolver.densityKeyDefaults }.map { binding ->
             when (binding) {
                 CspShortcutResolver.sizeDownKey -> formerSizeDown
                 CspShortcutResolver.sizeUpKey -> formerSizeUp
@@ -198,7 +198,8 @@ object LegacyShortcutImport {
                 else -> binding
             }
         }
-        return (CspShortcutResolver.commandKeyDefaults + CspShortcutResolver.viewToolKeyDefaults + CspShortcutResolver.cspExactKeyDefaults).fold(exact) { list, default ->
+        return (CspShortcutResolver.commandKeyDefaults + CspShortcutResolver.viewToolKeyDefaults + CspShortcutResolver.cspExactKeyDefaults +
+            CspShortcutResolver.densityKeyDefaults).fold(exact) { list, default ->
             val taken = list.any { it.deviceDescriptor == null && CspShortcutResolver.sameInput(it.chord, default.chord) }
             if (taken) list else list + default
         }

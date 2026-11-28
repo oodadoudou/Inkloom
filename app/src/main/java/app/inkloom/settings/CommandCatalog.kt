@@ -82,6 +82,10 @@ object CommandCatalog {
     const val BRUSH_CYCLE_TOOL = "tool.brushAirbrushDecoration"
     const val REFER_MULTIPLE = "fill.referMultiple"
     const val LAYER_COLOR = "layer.color"
+    const val BRUSH_DENSITY_DOWN = "brush.densityDown"
+    const val BRUSH_DENSITY_UP = "brush.densityUp"
+    const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
+    const val PARTICLE_DENSITY_UP = "brush.particleDensityUp"
     private const val MASK_PREFIX = "layer.mask."
     private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
@@ -178,6 +182,10 @@ object CommandCatalog {
         CommandSpec(SELECTION_FROM_LAYER, ShortcutCategory.LAYERS, "Selection from layer", "根据图层创建选区"),
         CommandSpec(LAYER_OPACITY_DOWN, ShortcutCategory.LAYERS, "Layer opacity −10%", "图层不透明度 −10%"),
         CommandSpec(LAYER_OPACITY_UP, ShortcutCategory.LAYERS, "Layer opacity +10%", "图层不透明度 +10%"),
+        CommandSpec(BRUSH_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce brush density", "降低笔刷浓度"),
+        CommandSpec(BRUSH_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase brush density", "提高笔刷浓度"),
+        CommandSpec(PARTICLE_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce particle density", "降低粒子密度"),
+        CommandSpec(PARTICLE_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase particle density", "提高粒子密度"),
     )
 
     /** One command per layer mask command and per blending mode; the editor names them. */

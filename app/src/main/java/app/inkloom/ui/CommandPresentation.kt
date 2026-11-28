@@ -71,6 +71,8 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
     CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand
     CommandCatalog.FEATHER_SELECTION, CommandCatalog.LAYER_OPACITY_DOWN, CommandCatalog.LAYER_OPACITY_UP -> InkloomIcons.Drop
+    CommandCatalog.BRUSH_DENSITY_DOWN, CommandCatalog.PARTICLE_DENSITY_DOWN -> InkloomIcons.Minus
+    CommandCatalog.BRUSH_DENSITY_UP, CommandCatalog.PARTICLE_DENSITY_UP -> InkloomIcons.Plus
     CommandCatalog.COLOR_RANGE -> InkloomIcons.Eyedropper
     CommandCatalog.QUICK_MASK -> InkloomIcons.Mask
     CommandCatalog.CLEAR_OUTSIDE -> InkloomIcons.Trim
