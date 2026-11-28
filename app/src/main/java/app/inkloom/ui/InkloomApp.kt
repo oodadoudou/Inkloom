@@ -962,6 +962,13 @@ fun InkloomApp(initialIntent: Intent?) {
             onDeleteCover = viewModel::deleteNotebookCover,
             onChangeCover = viewModel::changeNotebookCover,
             onImport = { documentPicker.launch(arrayOf("application/pdf", "image/*", "application/zip", "application/x-aseprite", "application/octet-stream")) },
+            onNewFromClipboard = {
+                val uri = clipboardImage(context)
+                if (uri == null) Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show()
+                else runCatching { viewModel.importImage(uri, settings.language.text("Clipboard", "剪贴板") + ".png") }
+                    .onSuccess { destination = AppDestination.EDITOR }
+                    .onFailure { Toast.makeText(context, it.message ?: "Could not read the clipboard image", Toast.LENGTH_LONG).show() }
+            },
             onFavorite = viewModel::toggleFavorite,
             onArchive = viewModel::toggleArchive,
             onTags = viewModel::setDocumentTags,

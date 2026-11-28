@@ -65,7 +65,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit) {
+internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
+    /** CSP's File > New from clipboard: the image on the clipboard as a new canvas of its size. */
+    onNewFromClipboard: () -> Unit = {}) {
     val folderContext=LocalContext.current
     val activeFolders=remember(folders){folders.filter{it.trashedAt==null}}
     var compactFoldersOpen by remember{mutableStateOf(false)}
@@ -212,10 +214,14 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 }
                 if(compact) {
                     IconButton(onClick=onImport){Icon(InkloomIcons.Download,tr("Import","导入"))}
+                    IconButton(onClick=onNewFromClipboard){Icon(InkloomIcons.Clipboard,tr("New from clipboard","从剪贴板新建"))}
                     IconButton(onClick={newNoteCreateFailed=false;newNoteOpen=true}){Icon(InkloomIcons.Plus,tr("New Note","新建笔记"))}
                 } else {
                     Spacer(Modifier.width(4.dp))
                     OutlinedButton(onClick = onImport, shape = RoundedCornerShape(8.dp)) { Icon(InkloomIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(tr("Import", "导入")) }
+                    HoverTooltip(tr("New from clipboard", "从剪贴板新建")) {
+                        IconButton(onClick = onNewFromClipboard) { Icon(InkloomIcons.Clipboard, tr("New from clipboard", "从剪贴板新建")) }
+                    }
                     Spacer(Modifier.width(10.dp))
                     Button(onClick = { newNoteCreateFailed = false; newNoteOpen = true }, shape = RoundedCornerShape(8.dp)) {
                         Icon(InkloomIcons.Plus, null); Spacer(Modifier.width(8.dp)); Text(tr("New Note", "新建笔记"))
@@ -792,5 +798,13 @@ internal fun NotebookCover(document: InkDocument, modifier: Modifier = Modifier)
                 CoverStyle.CUSTOM_IMAGE -> Unit
             }
         }
+    }
+}
+
+/** The first image the clipboard holds, as a content address; null when it holds none. */
+internal fun clipboardImage(context: android.content.Context): Uri? {
+    val clip = context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip ?: return null
+    return (0 until clip.itemCount).firstNotNullOfOrNull { index ->
+        clip.getItemAt(index).uri?.takeIf { uri -> context.contentResolver.getType(uri).orEmpty().startsWith("image/") }
     }
 }

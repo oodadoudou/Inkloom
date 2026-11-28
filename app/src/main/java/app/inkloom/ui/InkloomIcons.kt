@@ -100,6 +100,7 @@ internal object InkloomIcons {
     val History by lazy { icon("History", "M12 4a8 8 0 1 0 8 8", "M12 8v4l3 2", "M20 4v4h-4") }
     val Pages by lazy { icon("Pages", "M7 3.5h10v17H7Z", "M4 6.5v11", "M20 6.5v11") }
     val Plus by lazy { icon("Plus", "M12 5v14", "M5 12h14") }
+    val Clipboard by lazy { icon("Clipboard", "M9 4.5h6v3H9Z", "M15 6h3v14.5H6V6h3") }
     val ContourLines by lazy { icon("ContourLines", "M12 3a9 8 0 1 0 0 16a9 8 0 1 0 0-16Z", "M12 7a5 4.5 0 1 0 0 9a5 4.5 0 1 0 0-9Z", "M12 10.5h.01") }
     val Crop by lazy { icon("Crop", "M6 2.5V18h15.5", "M2.5 6H18v15.5") }
     val Tone by lazy { icon("Tone", "M5.5 5.5h.01", "M12 5.5h.01", "M18.5 5.5h.01", "M8.75 9.5h.01", "M15.25 9.5h.01",
