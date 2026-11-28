@@ -118,7 +118,8 @@ class BrushDynamicsPopupWindowTest {
         compose.onNodeWithText("Pressure").performClick()
         compose.waitForIdle()
         assertEquals(!pencil.dynamics.pressure.depositionEnabled, preset.dynamics.pressure.depositionEnabled)
-        compose.onNodeWithText("Tilt").assertDoesNotExist()
+        // CSP's opacity dynamics also take Tilt, Speed and Random.
+        compose.onNodeWithText("Tilt").assertExists()
         tapOutsideThePopup()
         compose.waitUntil(5_000) { compose.onAllNodes(popup).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Flow dynamics").performClick()
