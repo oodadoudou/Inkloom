@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -58,9 +57,12 @@ internal data class CanvasInformation(
 internal fun InformationPanel(modifier: Modifier = Modifier) {
     val bridge = LocalEditorBridge.current ?: return
     var information by remember { mutableStateOf(CanvasInformation()) }
-    // Read once a frame while the palette is open; the canvas does nothing for it otherwise.
+    // Polled while the palette is open; waiting on every frame kept the screen redrawing at full rate.
     LaunchedEffect(bridge) {
-        while (true) withFrameNanos { bridge.canvas?.information()?.let { if (it != information) information = it } }
+        while (true) {
+            bridge.canvas?.information()?.let { if (it != information) information = it }
+            kotlinx.coroutines.delay(INFORMATION_POLL_MS)
+        }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         InformationRow("X", information.pointerX?.toString(), "Y", information.pointerY?.toString())
@@ -80,3 +82,5 @@ private fun InformationRow(first: String, firstValue: String?, second: String?, 
         }
     }
 }
+
+private const val INFORMATION_POLL_MS = 50L
