@@ -37,6 +37,8 @@ data class WetPaintDefinition(
     val grainDensity: Float = 0f,
     /** CSP's Texture mode for [grain] (CspTextureComposite); the native depositor knows Multiply only. */
     val grainMode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    /** CSP's At least 1 pixel. */
+    val atLeastOnePixel: Boolean = false,
     val grainScalePercent: Float = 100f,
     val grainMovement: Float = 0f,
     val grainZoom: Float = 0f,
@@ -220,8 +222,8 @@ class WetPaintOp(
         }
 
         private fun deposit(sample: StrokeSample, track: WetTrack, directionRadians: Float): PixelRect? {
-            val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
-                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale
+            val diameter = (definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
+                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             if (diameter <= 0f) return null
             val picked = sampleColour(sample.point.x, sample.point.y, diameter * .5f)
             if (!track.reservoirInitialized) {

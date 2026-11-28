@@ -91,6 +91,19 @@ object BrushOptionDescriptors {
             get = { it.spacing?.value ?: .12f },
             set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(value = v)) },
         ),
+        // CSP's Gap: Fixed uses the spacing above; Wide, Normal and Narrow set it themselves.
+        BrushOptionDescriptor(
+            id = "gapKind", label = "Gap", group = BrushOptionGroup.SPACING,
+            valueRange = 0f..3f, defaultValue = 0f, capability = BrushCapability.STAMP_SPACING,
+            get = { (it.spacing?.gap ?: app.inkloom.document.CspBrushGap.FIXED).toFloat() },
+            set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(gap = app.inkloom.document.CspBrushGap.normalize(v.toInt()))) },
+        ),
+        BrushOptionDescriptor(
+            id = "adjustDensityByGapEnabled", label = "Adjust density by gap", group = BrushOptionGroup.SPACING,
+            valueRange = 0f..1f, defaultValue = 0f, capability = BrushCapability.STAMP_SPACING,
+            get = { if (it.spacing?.adjustDensityByGap == true) 1f else 0f },
+            set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(adjustDensityByGap = v >= .5f)) },
+        ),
     )
 
     private val PRESSURE = listOf(

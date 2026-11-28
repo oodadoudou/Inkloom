@@ -359,10 +359,12 @@ class SutBrushParser(private val assetDirectory: File) {
      */
     fun withReferenceSettings(brush: ImportedBrush, source: File): ImportedBrush = runCatching {
         val preset = app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson) ?: return brush
+        var targets: List<Triple<Int, Boolean, Float>> = emptyList()
         val values = SQLiteDatabase.openDatabase(source.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             val columns = db.rawQuery("PRAGMA table_info(Variant)", null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) } }
-            val wanted = SutReferenceDecoder.COLUMNS.filter(columns::contains)
+            val wanted = (SutReferenceDecoder.COLUMNS + SutReferenceDecoder.STROKE_COLUMNS).filter(columns::contains)
             if (wanted.isEmpty()) return brush
+            targets = SutStartingEndingTargetDecoder.decode(db.blob("BrushInOutTarget", columns)).map { Triple(it.parameterId, it.enabled, it.minimumPercent) }
             db.rawQuery("SELECT ${wanted.joinToString { "v.$it" }} FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor ->
                 if (!cursor.moveToFirst()) return brush
                 wanted.associateWith { name -> cursor.number(name) }
@@ -370,9 +372,10 @@ class SutBrushParser(private val assetDirectory: File) {
         }
         val antiOverflow = SutReferenceDecoder.antiOverflow { name, default -> values.float(name, default) }
         val erase = SutReferenceDecoder.erase { name, default -> values.float(name, default) }
-        if (antiOverflow == preset.antiOverflow && erase == preset.erase) return brush
+        val next = SutReferenceDecoder.strokeExtras(preset.copy(antiOverflow = antiOverflow, erase = erase), { name, default -> values.float(name, default) }, targets)
+        if (next == preset) return brush
         brush.copy(
-            v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(preset.copy(antiOverflow = antiOverflow, erase = erase)),
+            v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(next),
             report = (brush.report + listOfNotNull(
                 antiOverflow?.let { "CSP Anti-overflow mapped: reference lines ${if (it.enabled) "on" else "off"}, vector path ${if (it.vectorPath) "on" else "off"}, color margin ${(it.colorMargin * 100).toInt()}%${if (it.areaScaling) ", area scaling ${it.areaScalingPixels} px ${it.scalingMode.name.lowercase()}" else ""}" },
                 erase?.let { "CSP Erase mapped: all layers ${if (it.allLayers) "on" else "off"}${it.vector?.let { mode -> ", vector eraser ${mode.name.lowercase()}" }.orEmpty()}" },
@@ -459,7 +462,7 @@ class SutBrushParser(private val assetDirectory: File) {
     private fun SutEffector.sourceSummary(): String = buildList { if (tiltEnabled) add("tilt"); if (velocityEnabled) add("velocity"); if (randomEnabled) add("random") }.joinToString("+")
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
-        const val CURRENT_VERSION = 35
+        const val CURRENT_VERSION = 36
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024
     }
 }

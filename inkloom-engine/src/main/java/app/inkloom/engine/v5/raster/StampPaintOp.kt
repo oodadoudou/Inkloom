@@ -68,6 +68,8 @@ data class StampBrushDefinition(
     /** Spray: pen pressure for each particle's size and for how many particles a plot lays. */
     val particleSizePressure: PressureResponse = PressureResponse.CONSTANT,
     val particleDensityPressure: PressureResponse = PressureResponse.CONSTANT,
+    /** CSP's At least 1 pixel: no dab is laid thinner than one pixel. */
+    val atLeastOnePixel: Boolean = false,
     val sizeTilt: TiltResponse = TiltResponse.CONSTANT,
     val opacityPressure: PressureResponse = PressureResponse.CONSTANT,
     val flowPressure: PressureResponse = PressureResponse.CONSTANT,
@@ -379,9 +381,9 @@ class StampPaintOp(
         ): ResolvedDab {
             val definition = stream.definition
             val dabSequence = streamState.dabSequence
-            val size = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
+            val size = (definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
                 definition.particleSizePressure.evaluate(sample.pressure) *
-                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale
+                definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             val tipIndex = if (definition.ribbon) {
                 if (streamState.ribbonBand == 0) streamState.ribbonTip = tipIndex(definition.tipOrder, streamState.ribbonTipOrdinal,
                     stream.transactionId, definition.renderSeed, definition.tips.size)
@@ -397,7 +399,7 @@ class StampPaintOp(
                 definition.verticalRoundnessJitter
             val radiusX = ((if (aspect >= 1f) size * .5f else size * aspect * .5f) * horizontalRoundness).coerceAtLeast(.05f)
             val radiusY = (if (aspect <= 1f) size * .5f else size / aspect * .5f)
-                .times(definition.roundness * verticalRoundness).coerceAtLeast(.05f)
+                .times(definition.roundness * verticalRoundness * sample.thicknessScale).coerceAtLeast(.05f)
             // A ribbon runs the tip's vertical axis along the stroke, as CSP does: each band is its share of the
             // tip's height, and the next band starts where this one ends.
             if (bands != null) {
@@ -950,12 +952,14 @@ class StampPaintOp(
             orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
             sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
             opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
+            thicknessScale = start.thicknessScale + (end.thicknessScale - start.thicknessScale) * t,
         )
 
         private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
             left.point == right.point && left.pressure == right.pressure &&
                 left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
-                left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale
+                left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale &&
+                left.thicknessScale == right.thicknessScale
 
         private fun sourceOver(destination: Int, sourceColor: Int, alpha: Float): Int {
             val sourceAlpha = (((sourceColor ushr 24) and 0xff) * alpha).toInt().coerceIn(0, 255)

@@ -46,7 +46,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             // The master opacity initialized from the preset; multiplying the preset value again
             // would square the authored opacity and make pigment appear only after repeated dabs.
             opacity = request.opacity.coerceIn(0f, 1f),
-            flow = program.deposition.flow.coerceIn(0f, 1f),
+            flow = BrushProgramPaintOps.gapAdjustedFlow(program),
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.01f, 2f) ?: .12f,
             tips = tips,
             paperGrain = program.grainSampler?.let { paper ->
@@ -70,6 +70,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             darkenTips = program.preset.tipTexture?.darken == true,
             sizePressure = responses.size,
             sizeTilt = responses.sizeTilt,
+            atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
             particleSizePressure = sprayProgram?.takeIf { it.particleSizePressureEnabled }
                 ?.let { app.inkloom.engine.v5.material.PressureResponse(true, it.particleSizePressureMinimum.coerceIn(0f, 1f)) }
                 ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT,

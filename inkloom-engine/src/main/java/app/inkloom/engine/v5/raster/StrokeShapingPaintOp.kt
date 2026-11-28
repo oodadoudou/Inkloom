@@ -77,7 +77,7 @@ class StrokeShapingPaintOp(
             val total = StrokeShaper.pathLength(samples)
             val mark = tail?.let { marks.lastOrNull { distances[it.sampleIndex - 1] <= total - program.taperEndLength } }
             when {
-                program.replaysWholeStroke || program.taperEndLength > 0f && mark == null ||
+                program.replaysWholeStroke || program.repaintsTail && mark == null ||
                     program.hasTaper && total < StrokeShaper.DOT_LENGTH -> repaintWholeStroke()
                 mark != null -> {
                     requireNotNull(tail).restore(mark.checkpoint)

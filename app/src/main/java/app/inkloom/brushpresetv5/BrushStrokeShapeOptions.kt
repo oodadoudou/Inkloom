@@ -46,6 +46,35 @@ internal object BrushStrokeShapeOptions {
             { s, v -> s.copy(taperEndEnabled = v >= .5f, taperEndLength = visibleLength(s, s.taperEndLength)) }),
     )
 
+    /** CSP's How to specify: Length, Percentage or Fade. */
+    private val taperMode = stroke("taperMode", "How to specify", "指定方法", 0f..2f, 0f,
+        { when (it.taperMode) { TaperLengthMode.LENGTH -> 0f; TaperLengthMode.FRACTION -> 1f; TaperLengthMode.FADE -> 2f } },
+        { s, v ->
+            val mode = when (v.toInt()) { 1 -> TaperLengthMode.FRACTION; 2 -> TaperLengthMode.FADE; else -> TaperLengthMode.LENGTH }
+            val pixels = mode != TaperLengthMode.FRACTION
+            fun fit(length: Float) = if (pixels && length < PIXEL_LENGTH.start) DEFAULT_TAPER_PIXELS else if (!pixels) length.coerceIn(SHARE_LENGTH) else length
+            s.copy(taperMode = mode, taperStartLength = fit(s.taperStartLength), taperEndLength = fit(s.taperEndLength))
+        })
+
+    private fun target(id: String, en: String, zh: String, get: (TaperTargets) -> Float, set: (TaperTargets, Float) -> TaperTargets) =
+        stroke(id, en, zh, 0f..1f, 0f, { get(it.taperTargets) }, { s, v -> s.copy(taperTargets = set(s.taperTargets, v)) })
+
+    /** CSP's Starting and ending targets, each with its minimum while on; brush size keeps Tip size. */
+    private val targets = listOf(
+        target("taperSizeEnabled", "Brush size", "画笔尺寸", { if (it.size) 1f else 0f }, { t, v -> t.copy(size = v >= .5f) }),
+        target("taperOpacityEnabled", "Opacity", "不透明度", { if (it.opacity) 1f else 0f }, { t, v -> t.copy(opacity = v >= .5f) }),
+        target("taperOpacityMinimum", "Opacity minimum", "不透明度最小值", { it.opacityMinimum }, { t, v -> t.copy(opacityMinimum = v) }),
+        target("taperDensityEnabled", "Brush density", "画笔浓度", { if (it.density) 1f else 0f }, { t, v -> t.copy(density = v >= .5f) }),
+        target("taperDensityMinimum", "Density minimum", "浓度最小值", { it.densityMinimum }, { t, v -> t.copy(densityMinimum = v) }),
+        target("taperThicknessEnabled", "Thickness", "厚度", { if (it.thickness) 1f else 0f }, { t, v -> t.copy(thickness = v >= .5f) }),
+        target("taperThicknessMinimum", "Thickness minimum", "厚度最小值", { it.thicknessMinimum }, { t, v -> t.copy(thicknessMinimum = v) }),
+        stroke("taperBySpeedEnabled", "By speed", "根据速度", 0f..1f, 0f, { if (it.taperBySpeed) 1f else 0f }, { s, v -> s.copy(taperBySpeed = v >= .5f) }),
+    )
+
+    /** CSP's Brush size > At least 1 pixel. */
+    private val atLeastOnePixel = stroke("atLeastOnePixelEnabled", "At least 1 pixel", "至少 1 像素", 0f..1f, 0f,
+        { if (it.atLeastOnePixel) 1f else 0f }, { s, v -> s.copy(atLeastOnePixel = v >= .5f) })
+
     private val taperShape = listOf(
         stroke("taperTip", "Tip size", "笔尖大小", 0f..1f, 0f,
             { it.taperStartMinimum }, { s, v -> s.copy(taperStartMinimum = v, taperEndMinimum = v) }),
@@ -72,15 +101,17 @@ internal object BrushStrokeShapeOptions {
             { it.opacityMinimum }, { m, v -> m.copy(opacityMinimum = v) }),
     )
 
-    val all: List<BrushOptionDescriptor> = listOf(bySpeed) + switches + lengths(SHARE_LENGTH) + taperShape + correction + speed
+    val all: List<BrushOptionDescriptor> = listOf(bySpeed) + switches + lengths(SHARE_LENGTH) + taperShape + correction + speed +
+        listOf(taperMode, atLeastOnePixel) + targets
 
     /** Lengths read in reference pixels or as a share of the stroke, matching the preset's taper mode. */
     fun forPreset(preset: BrushPresetV5): List<BrushOptionDescriptor> {
         val stroke = preset.stroke ?: StrokeSettings()
         val taperOn = stroke.taperStartEnabled || stroke.taperEndEnabled
-        val range = if (stroke.taperMode == TaperLengthMode.LENGTH) PIXEL_LENGTH else SHARE_LENGTH
+        val range = if (stroke.taperMode != TaperLengthMode.FRACTION) PIXEL_LENGTH else SHARE_LENGTH
+        val fade = stroke.taperMode == TaperLengthMode.FADE
         val lengthOptions = lengths(range).filter {
-            (it.id == "taperStartLength" && stroke.taperStartEnabled) || (it.id == "taperEndLength" && stroke.taperEndEnabled)
+            (it.id == "taperStartLength" && stroke.taperStartEnabled && !fade) || (it.id == "taperEndLength" && stroke.taperEndEnabled)
         }
         val velocity = preset.dynamics.velocity ?: VelocityMappings()
         val hidden = buildSet {
@@ -88,8 +119,15 @@ internal object BrushStrokeShapeOptions {
             if (stroke.smoothing <= 0f) add("smoothingBySpeedEnabled")
             if (!velocity.enabled) add("speedSizeMinimum")
             if (!velocity.opacityEnabled) add("speedOpacityMinimum")
+            // Fade has no starting (CSP).
+            if (fade) add("taperStartEnabled")
+            if (!stroke.taperTargets.opacity) add("taperOpacityMinimum")
+            if (!stroke.taperTargets.density) add("taperDensityMinimum")
+            if (!stroke.taperTargets.thickness) add("taperThicknessMinimum")
+            if (!stroke.taperTargets.size) add("taperTip")
         }
-        return (listOf(bySpeed) + switches + lengthOptions + (if (taperOn) taperShape else emptyList()) + correction + speed)
+        val taperRows = if (taperOn) listOf(taperMode) + taperShape + targets else emptyList()
+        return (listOf(bySpeed) + switches + lengthOptions + taperRows + correction + speed + atLeastOnePixel)
             .filterNot { it.id in hidden }
     }
 }

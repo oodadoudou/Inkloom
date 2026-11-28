@@ -12,6 +12,8 @@ import app.inkloom.settings.text
 internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String {
     if (id.startsWith("dualTexture")) return language.text(label, "第二颗粒 · " + copy(id=id.removePrefix("dual").replaceFirstChar(Char::lowercaseChar)).localizedLabel(language))
     return language.text(label, when (id) {
+    "gapKind" -> "间隔"
+    "adjustDensityByGapEnabled" -> "根据间隔调整浓度"
     "dualSize" -> "第二笔尖大小比例"
     "dualHardness" -> "第二笔尖硬度"
     "dualAspect" -> "第二笔尖宽高比"

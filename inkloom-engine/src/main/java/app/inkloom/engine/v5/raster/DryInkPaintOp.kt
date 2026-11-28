@@ -29,6 +29,8 @@ data class DryInkDefinition(
     val hardness: Float = 1f,
     /** CSP's Anti-aliasing (CspAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
     val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's At least 1 pixel: the line never gets thinner than one pixel. */
+    val atLeastOnePixel: Boolean = false,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val pencilGrain: Float = 0f,
     val grainSeed: Int = 0,
@@ -197,8 +199,9 @@ class DryInkPaintOp(
         }
 
         private fun rasterizeSegment(start: StrokeSample, end: StrokeSample): PixelRect? {
-            val startRadius = radius(start.pressure, start.tiltRadians) * start.sizeScale
-            val endRadius = radius(end.pressure, end.tiltRadians) * end.sizeScale
+            val floor = if (definition.atLeastOnePixel) .5f else 0f
+            val startRadius = (radius(start.pressure, start.tiltRadians) * start.sizeScale).coerceAtLeast(floor)
+            val endRadius = (radius(end.pressure, end.tiltRadians) * end.sizeScale).coerceAtLeast(floor)
             val padding = maxOf(startRadius, endRadius) + 1.5f
             val bounds = PixelRect(
                 floor(minOf(start.point.x, end.point.x) - padding).toInt().coerceIn(0, document.logicalWidth),

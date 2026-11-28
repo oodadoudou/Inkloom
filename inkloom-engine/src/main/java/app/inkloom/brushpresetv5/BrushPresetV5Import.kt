@@ -236,7 +236,8 @@ object BrushPresetV5Import {
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
                 source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot
             ) {
-                SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing))
+                SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing),
+                    gap = if (source.format == BrushFormat.SUT) CspBrushGap.normalize(source.spacingMode) else CspBrushGap.FIXED)
             } else null,
             dynamics = DynamicsSettings(
                 pressure = PressureMappings(

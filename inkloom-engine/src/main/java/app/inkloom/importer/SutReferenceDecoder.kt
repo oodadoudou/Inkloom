@@ -51,5 +51,45 @@ object SutReferenceDecoder {
         return if (!allLayers && vector == null) null else EraseSettings(allLayers, vector)
     }
 
+    /** Starting and ending, Gap and Brush size columns read beside the anti-overflow ones. */
+    val STROKE_COLUMNS = listOf("BrushInOutBySpeed", "BrushAtLeast1Pixel", "BrushAdjustFlowByInterval", "BrushUseIn", "BrushUseOut")
+
+    /** Starting and ending target ids in .sut's BrushInOutTarget; only size is certain, the others are read from CSP's parameter order. */
+    const val TARGET_SIZE = 1001
+    const val TARGET_OPACITY = 112
+    const val TARGET_DENSITY = 1021
+    const val TARGET_THICKNESS = 1051
+
+    /**
+     * [preset] with the .sut's Starting and ending targets ([targets]: id, on, minimum 0..1) and by
+     * speed, At least 1 pixel and Adjust brush density by gap. Ends switched on in the file taper
+     * whichever targets are on, not brush size alone.
+     */
+    fun strokeExtras(preset: app.inkloom.brushpresetv5.BrushPresetV5, value: (String, Float) -> Float,
+                     targets: List<Triple<Int, Boolean, Float>>): app.inkloom.brushpresetv5.BrushPresetV5 {
+        fun target(id: Int) = targets.firstOrNull { it.first == id }?.takeIf { it.second }
+        val size = target(TARGET_SIZE)
+        val opacity = target(TARGET_OPACITY)
+        val density = target(TARGET_DENSITY)
+        val thickness = target(TARGET_THICKNESS)
+        val anyTarget = listOf(size, opacity, density, thickness).any { it != null }
+        val stroke = preset.stroke ?: app.inkloom.brushpresetv5.StrokeSettings()
+        val fade = stroke.taperMode == app.inkloom.brushpresetv5.TaperLengthMode.FADE
+        val nextStroke = stroke.copy(
+            taperTargets = app.inkloom.brushpresetv5.TaperTargets(
+                size = size != null || !anyTarget,
+                opacity = opacity != null, opacityMinimum = opacity?.third ?: 0f,
+                density = density != null, densityMinimum = density?.third ?: 0f,
+                thickness = thickness != null, thicknessMinimum = thickness?.third ?: 0f,
+            ),
+            taperStartEnabled = if (targets.isEmpty()) stroke.taperStartEnabled else anyTarget && !fade && value("BrushUseIn", 0f) > 0f,
+            taperEndEnabled = if (targets.isEmpty()) stroke.taperEndEnabled else anyTarget && value("BrushUseOut", 0f) > 0f,
+            taperBySpeed = value("BrushInOutBySpeed", 0f) > 0f,
+            atLeastOnePixel = value("BrushAtLeast1Pixel", 0f) > 0f,
+        )
+        val spacing = preset.spacing?.copy(adjustDensityByGap = value("BrushAdjustFlowByInterval", 0f) > 0f)
+        return preset.copy(stroke = nextStroke, spacing = spacing ?: preset.spacing)
+    }
+
     private const val PIXELS_PER_MILLIMETER = 3.7795275f
 }

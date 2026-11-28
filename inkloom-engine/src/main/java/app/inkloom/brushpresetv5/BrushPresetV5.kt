@@ -104,6 +104,10 @@ data class SpacingSettings(
     val mode: SpacingMode = SpacingMode.RELATIVE,
     /** Fraction of diameter (RELATIVE) or absolute value (FIXED). */
     val value: Float = .12f,
+    /** CSP's Gap: Fixed, Wide, Normal or Narrow (CspBrushGap codes); the last three set the spacing themselves. */
+    val gap: Int = app.inkloom.document.CspBrushGap.FIXED,
+    /** CSP's Adjust brush density by gap: tighter spacing lays thinner dabs, so the stroke keeps its density. */
+    val adjustDensityByGap: Boolean = false,
 )
 
 @Serializable
@@ -283,6 +287,27 @@ data class StrokeSettings(
     val postCorrectionSharpAngles: Boolean = false,
     /** Stabilization eases off as the pen speeds up. */
     val smoothingBySpeed: Boolean = false,
+    /** CSP's Starting and ending targets besides brush size, each with its own minimum. */
+    val taperTargets: TaperTargets = TaperTargets(),
+    /** CSP's Starting and ending by speed: slow strokes start and end less sharply. */
+    val taperBySpeed: Boolean = false,
+    /** CSP's At least 1 pixel: a dab never gets thinner than one pixel, so a tapered line does not vanish. */
+    val atLeastOnePixel: Boolean = false,
+)
+
+/**
+ * What Starting and ending shapes (CSP's targets). Brush size uses the start and end minimums of
+ * [StrokeSettings]; the others take one minimum each, for both ends, as CSP stores them.
+ */
+@Serializable
+data class TaperTargets(
+    val size: Boolean = true,
+    val opacity: Boolean = false,
+    val opacityMinimum: Float = 0f,
+    val density: Boolean = false,
+    val densityMinimum: Float = 0f,
+    val thickness: Boolean = false,
+    val thicknessMinimum: Float = 0f,
 )
 
 /** How a taper length is measured. */
@@ -292,6 +317,8 @@ enum class TaperLengthMode {
     LENGTH,
     /** A share of the finished stroke; both ends are drawn at pen-up. */
     FRACTION,
+    /** CSP's Fade: from the start of the stroke the targets move toward their minimum over the end length, then hold. */
+    FADE,
 }
 
 @Serializable

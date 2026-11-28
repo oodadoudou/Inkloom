@@ -36,6 +36,13 @@ data class StrokeShapingProgram(
     val tiltFlowMinimum: Float? = null,
     /** CSP's Speed for density. */
     val speedFlow: PressureResponse = PressureResponse.CONSTANT,
+    /** Starting and ending targets: brush size, and the minimum of each other target (null is off). */
+    val taperSize: Boolean = true,
+    val taperOpacityMinimum: Float? = null,
+    val taperDensityMinimum: Float? = null,
+    val taperThicknessMinimum: Float? = null,
+    /** Starting and ending by speed. */
+    val taperBySpeed: Boolean = false,
 ) {
     init {
         require(taperStartLength.isFinite() && taperStartLength >= 0f)
@@ -56,8 +63,8 @@ data class StrokeShapingProgram(
     val replaysWholeStroke: Boolean get() =
         postCorrection > 0f || (taperMode == TaperLengthMode.FRACTION && hasTaper)
 
-    /** A pixel-length end taper repaints only the tail at pen-up. */
-    val repaintsTail: Boolean get() = !replaysWholeStroke && taperEndLength > 0f
+    /** A pixel-length end taper repaints only the tail at pen-up; Fade is known from the start. */
+    val repaintsTail: Boolean get() = !replaysWholeStroke && taperEndLength > 0f && taperMode != TaperLengthMode.FADE
 
     val isActive: Boolean get() = hasTaper || hasMotion || postCorrection > 0f
 
@@ -75,10 +82,12 @@ data class StrokeShapingProgram(
             fun response(value: CompiledBrushProgramV5.CompiledResponse) =
                 if (value.enabled) PressureResponse(true, value.minimum, value.curve.map { it.x to it.y })
                 else PressureResponse.CONSTANT
-            val lengthScale = if (shaping.taperMode == TaperLengthMode.LENGTH) documentPixelsPerReferencePixel.coerceAtLeast(0f) else 1f
+            val lengthScale = if (shaping.taperMode != TaperLengthMode.FRACTION) documentPixelsPerReferencePixel.coerceAtLeast(0f) else 1f
+            val targets = program.preset.stroke?.taperTargets ?: app.inkloom.brushpresetv5.TaperTargets()
             return StrokeShapingProgram(
                 taperMode = shaping.taperMode,
-                taperStartLength = (shaping.taperStartLength * lengthScale).takeIf { shaping.taperStartEnabled } ?: 0f,
+                // Fade has no starting.
+                taperStartLength = (shaping.taperStartLength * lengthScale).takeIf { shaping.taperStartEnabled && shaping.taperMode != TaperLengthMode.FADE } ?: 0f,
                 taperEndLength = (shaping.taperEndLength * lengthScale).takeIf { shaping.taperEndEnabled } ?: 0f,
                 taperStartMinimum = shaping.taperStartMinimum.coerceIn(0f, 1f),
                 taperEndMinimum = shaping.taperEndMinimum.coerceIn(0f, 1f),
@@ -97,6 +106,11 @@ data class StrokeShapingProgram(
                 randomSeed = program.renderSeed,
                 tiltOpacityMinimum = program.preset.dynamics.tilt.takeIf { it.opacityEnabled }?.opacityMinimum?.coerceIn(0f, 1f),
                 tiltFlowMinimum = program.preset.dynamics.tilt.takeIf { it.flowEnabled }?.flowMinimum?.coerceIn(0f, 1f),
+                taperSize = targets.size,
+                taperOpacityMinimum = targets.opacityMinimum.coerceIn(0f, 1f).takeIf { targets.opacity },
+                taperDensityMinimum = targets.densityMinimum.coerceIn(0f, 1f).takeIf { targets.density },
+                taperThicknessMinimum = targets.thicknessMinimum.coerceIn(0f, 1f).takeIf { targets.thickness },
+                taperBySpeed = program.preset.stroke?.taperBySpeed == true,
                 speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }
                     ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), emptyList()) } ?: PressureResponse.CONSTANT,
             ).takeIf(StrokeShapingProgram::isActive)

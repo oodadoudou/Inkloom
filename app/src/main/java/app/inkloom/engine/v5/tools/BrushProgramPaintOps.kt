@@ -141,7 +141,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             spacingReferencePixels = diameter,
             colorArgb = request.inkColor,
             opacity = request.opacity.coerceIn(0f, 1f),
-            flow = program.deposition.flow.coerceIn(0f, 1f),
+            flow = gapAdjustedFlow(program),
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.01f, 2f) ?: .12f,
             tips = listOf(BrushTipMask.solidCircle(96, program.tip.hardness.coerceIn(0f, 1f))),
             sizePressure = responses.size,
@@ -183,7 +183,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             diameterPixels = request.diameterPixels,
             colorArgb = request.colorArgb,
             opacity = request.opacity.coerceIn(0f, 1f),
-            flow = program.deposition.flow.coerceIn(0f, 1f),
+            flow = gapAdjustedFlow(program),
             hardness = program.tip.hardness.coerceIn(0f, 1f),
             dilution = authored.dilution.coerceIn(0f, 1f),
             charge = authored.charge.coerceIn(0f, 1f),
@@ -200,6 +200,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             grainPhaseY = grainOffset.y,
             grainOffsetJitter = program.textureGrain?.offsetJitter == true,
             grainMode = program.textureGrain?.mode ?: app.inkloom.document.CspTextureComposite.MULTIPLY,
+            atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.005f, 4f) ?: .16f,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),
             rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
@@ -239,6 +240,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             flowPressureMinimum = if (program.pressure.flowEnabled) program.pressure.flowMinimum.coerceIn(0f, 1f) else 1f,
             hardness = program.tip.hardness.coerceIn(0f, 1f),
             antiAlias = request.antiAlias,
+            atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
             pencilGrain = pencilGrain,
             grainSeed = program.renderSeed,
             sizePressure = responses.size,
@@ -252,6 +254,19 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
     }
 
     companion object {
+        /**
+         * CSP's Adjust brush density by gap: dabs closer than Normal's spacing lay less each, so the
+         * built-up stroke keeps about the density it has at Normal.
+         */
+        fun gapAdjustedFlow(program: CompiledBrushProgramV5): Float {
+            val flow = program.deposition.flow.coerceIn(0f, 1f)
+            val spacing = program.spacingPolicy?.value ?: return flow
+            if (program.preset.spacing?.adjustDensityByGap != true || spacing >= NORMAL_GAP) return flow
+            return (1f - Math.pow((1f - flow).toDouble(), (spacing / NORMAL_GAP).toDouble()).toFloat()).coerceIn(0f, flow)
+        }
+
+        private val NORMAL_GAP = app.inkloom.document.CspBrushGap.ratio(app.inkloom.document.CspBrushGap.NORMAL, 0f)
+
         private val STAMP_BACKENDS = setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP)
 
         /** The one tip request for a program: warm-up, strokes and the hover cursor share a cache entry. */

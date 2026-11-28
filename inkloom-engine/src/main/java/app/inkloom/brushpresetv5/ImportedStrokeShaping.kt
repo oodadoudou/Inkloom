@@ -16,7 +16,11 @@ internal object ImportedStrokeShaping {
     fun apply(source: ImportedBrush, base: StrokeSettings): StrokeSettings {
         // Native and factory brushes author these in the editor; only CSP and Procreate carry them in.
         if (source.format != BrushFormat.SUT && source.format != BrushFormat.PROCREATE) return base
-        val mode = if (source.taperMode == BrushTaperMode.DISTANCE) TaperLengthMode.LENGTH else TaperLengthMode.FRACTION
+        val mode = when (source.taperMode) {
+            BrushTaperMode.DISTANCE -> TaperLengthMode.LENGTH
+            BrushTaperMode.FADE -> TaperLengthMode.FADE
+            else -> TaperLengthMode.FRACTION
+        }
         val opacity = taperOpacity(source)
         fun length(value: Float, unit: Int): Float = when {
             mode == TaperLengthMode.FRACTION -> value.coerceIn(0f, 1f)
@@ -25,7 +29,7 @@ internal object ImportedStrokeShaping {
         }.coerceAtLeast(0f)
         fun meaningful(enabled: Boolean, value: Float, minimum: Float) =
             enabled && value > MEANINGFUL && (minimum < 1f - MEANINGFUL || opacity > MEANINGFUL)
-        // CSP "Fade" only shapes the end; it reads as a share of the stroke.
+        // CSP "Fade" only shapes the end, measured from the start of the stroke.
         val startEnabled = source.taperMode != BrushTaperMode.FADE &&
             meaningful(source.taperStartEnabled, source.taperStartLength, source.taperStartMinimum)
         val endEnabled = meaningful(source.taperEndEnabled, source.taperEndLength, source.taperEndMinimum)

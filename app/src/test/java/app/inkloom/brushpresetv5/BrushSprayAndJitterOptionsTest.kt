@@ -72,7 +72,7 @@ class BrushSprayAndJitterOptionsTest {
         }
         val options = BrushOptionDescriptors.productionPanels(full).flatMap { it.second }
             .filter { it.group in setOf(BrushOptionGroup.SPRAY, BrushOptionGroup.COLOR_JITTER) || it.id in setOf("stampRibbonEnabled", "tipOrder") }
-        assertEquals(16, options.size)
+        assertEquals(19, options.size)
         options.forEach { option ->
             listOf(option.valueRange.start, option.valueRange.endInclusive).forEach { probe ->
                 val result = BrushExecutionCapabilityResolver.resolve(CompiledBrushProgramV5.compile(option.apply(full, probe)))

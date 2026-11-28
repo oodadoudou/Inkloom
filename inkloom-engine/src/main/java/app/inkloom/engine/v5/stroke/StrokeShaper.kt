@@ -41,8 +41,9 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         val inputs = sampleInputs(sample)
         val size = taperSize(distance) * motionSize * inputs.first
         val opacity = taperOpacity(distance) * motionOpacity * inputs.second
-        return if (size == sample.sizeScale && opacity == sample.opacityScale) sample
-        else sample.copy(sizeScale = size, opacityScale = opacity)
+        val thickness = taperThickness(distance)
+        return if (size == sample.sizeScale && opacity == sample.opacityScale && thickness == sample.thicknessScale) sample
+        else sample.copy(sizeScale = size, opacityScale = opacity, thicknessScale = thickness)
     }
 
     /**
@@ -70,6 +71,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
                     between.copy(
                         sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
                         opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t) * inputs.second,
+                        thicknessScale = taperThickness(at),
                     )
                 }
             }
@@ -79,23 +81,42 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private fun taperChanges(from: Float, to: Float): Boolean =
         taperSize(from) != 1f || taperSize(to) != 1f || taperOpacity(from) != 1f || taperOpacity(to) != 1f
 
-    private fun taperProgress(at: Float, length: Float, remaining: Boolean): Float = when {
+    private fun taperProgress(at: Float, length: Float, remaining: Boolean): Float = bySpeed(when {
         length <= 0f -> 1f
         !remaining -> ease(at / length)
+        // Fade: from the start toward the minimum over the end length, then held there.
+        program.taperMode == TaperLengthMode.FADE -> ease((length - at) / length)
         totalLength.isFinite() -> ease((totalLength - at) / length)
         else -> 1f
+    })
+
+    /** Starting and ending by speed: the slower the pen, the less the ends are shaped. */
+    private fun bySpeed(progress: Float): Float {
+        if (!program.taperBySpeed || !speedKnown) return progress
+        val fast = (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)
+        return 1f - (1f - progress) * fast
     }
+
+    /** The shared progress of both ends: 0 at a tip, 1 in the body. */
+    private fun taperBody(at: Float): Float =
+        minOf(taperProgress(at, startLength, remaining = false), taperProgress(at, endLength, remaining = true))
+
+    private fun taperThickness(at: Float): Float = program.taperThicknessMinimum?.takeIf { tapers() }?.let { ramp(it, taperBody(at)) } ?: 1f
 
     // A tap has no length to taper over; it stays a full dot.
     private fun tapers(): Boolean = program.hasTaper && !(totalLength < DOT_LENGTH)
 
-    private fun taperSize(at: Float): Float = if (!tapers()) 1f else minOf(
+    private fun taperSize(at: Float): Float = if (!tapers() || !program.taperSize) 1f else minOf(
         ramp(program.taperStartMinimum, taperProgress(at, startLength, remaining = false)),
         ramp(program.taperEndMinimum, taperProgress(at, endLength, remaining = true)),
     )
 
-    private fun taperOpacity(at: Float): Float = if (!tapers()) 1f else 1f - program.taperOpacity * (1f - minOf(
-        taperProgress(at, startLength, remaining = false), taperProgress(at, endLength, remaining = true)))
+    private fun taperOpacity(at: Float): Float {
+        if (!tapers()) return 1f
+        val body = taperBody(at)
+        return (1f - program.taperOpacity * (1f - body)) *
+            (program.taperOpacityMinimum?.let { ramp(it, body) } ?: 1f) * (program.taperDensityMinimum?.let { ramp(it, body) } ?: 1f)
+    }
 
     /**
      * The size and opacity factors this sample's own inputs give: CSP's Random (per sample, from its
@@ -165,7 +186,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
 
     private fun taperLength(length: Float): Float = when {
         length <= 0f -> 0f
-        program.taperMode == TaperLengthMode.LENGTH -> length
+        program.taperMode != TaperLengthMode.FRACTION -> length
         totalLength.isFinite() -> length.coerceAtMost(1f) * totalLength
         else -> 0f
     }

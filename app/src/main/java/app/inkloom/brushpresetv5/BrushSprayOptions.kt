@@ -37,7 +37,24 @@ internal object BrushSprayOptions {
         0f..TipOrder.entries.lastIndex.toFloat(), 0f,
         { it.tipOrder.ordinal.toFloat() }, { s, v -> s.copy(tipOrder = TipOrder.entries[v.toInt().coerceIn(TipOrder.entries.indices)]) })
 
-    val all = listOf(sprayEnabled) + sprayValues + listOf(ribbon, tipOrder)
+    /** CSP's Continuous spraying: the brush keeps laying while the pen stays still. */
+    val continuousPlot = stampOption("continuousPlotEnabled", "Continuous spraying", "连续喷洒", BrushOptionGroup.SPRAY, 0f..1f, 0f,
+        { if (it.continuousPlot) 1f else 0f }, { s, v -> s.copy(continuousPlot = v >= .5f) })
+
+    /** CSP's Direction of particle: its angle, and None, Direction of line or Random. */
+    private val particleDirection = listOf(
+        spray("sprayParticleRotation", "Direction of particle", "粒子方向", -180f..180f, 0f,
+            { it.particleRotationDegrees }, { s, v -> s.copy(particleRotationDegrees = v) }),
+        spray("particleDirection", "Particle direction by", "粒子方向依据", 0f..2f, 0f,
+            { when { it.followStrokeDirection -> 1f; it.randomRotationDegrees >= 180f -> 2f; else -> 0f } },
+            { s, v -> when (v.toInt()) {
+                1 -> s.copy(followStrokeDirection = true, followStylusOrientation = false, randomRotationDegrees = 0f)
+                2 -> s.copy(followStrokeDirection = false, followStylusOrientation = false, randomRotationDegrees = 180f)
+                else -> s.copy(followStrokeDirection = false, followStylusOrientation = false, randomRotationDegrees = 0f)
+            } }),
+    )
+
+    val all = listOf(sprayEnabled) + sprayValues + listOf(ribbon, tipOrder, continuousPlot) + particleDirection
 
     /** Stamp brushes only; spray values once spray is on, the order once there is more than one tip. */
     fun forPreset(preset: BrushPresetV5): List<BrushOptionDescriptor> {
@@ -45,8 +62,8 @@ internal object BrushSprayOptions {
         if (backend != RenderBackend.ASSET_STAMP && backend != RenderBackend.PROCEDURAL_STAMP) return emptyList()
         val tips = preset.tipTexture?.assetPaths?.size ?: 0
         return listOf(sprayEnabled) +
-            (if (preset.stamp?.spray != null) sprayValues else emptyList()) +
-            ribbon +
+            (if (preset.stamp?.spray != null) sprayValues + particleDirection else emptyList()) +
+            continuousPlot + ribbon +
             (if (tips > 1) listOf(tipOrder) else emptyList())
     }
 }

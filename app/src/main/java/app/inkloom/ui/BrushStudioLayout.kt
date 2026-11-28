@@ -73,7 +73,7 @@ internal object BrushStudioLayout {
         else -> BrushStudioRowKind.BAR
     }
 
-    private val choiceIds = setOf("dualComposite", "stampTransfer", "blendMode", "tipOrder", "textureMode")
+    private val choiceIds = setOf("dualComposite", "stampTransfer", "blendMode", "tipOrder", "textureMode", "taperMode", "gapKind", "particleDirection")
 
     /** A row's value as printed in its bar: unit ranges as percent, angles in degrees. */
     fun format(option: BrushOptionDescriptor, value: Float): String {

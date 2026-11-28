@@ -16,6 +16,8 @@ data class StrokeSample(
     val sizeScale: Float = 1f,
     /** Opacity factor from taper and speed or direction dynamics. */
     val opacityScale: Float = 1f,
+    /** Thickness factor from Starting and ending (CSP's Thickness target); 1 leaves the tip's aspect. */
+    val thicknessScale: Float = 1f,
 )
 
 /** Append-only product. [samples] contains only samples not emitted by an earlier batch. */
