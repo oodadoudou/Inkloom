@@ -66,6 +66,12 @@ internal enum class ModifierAction {
     ROTATE_VIEW,
     ZOOM_IN,
     ZOOM_OUT,
+    /** Control point with Alt: deletes the point touched. */
+    DELETE_CONTROL_POINT,
+    /** Control point with Shift: adds a point where the line is touched. */
+    ADD_CONTROL_POINT,
+    /** Control point with Shift and Alt: turns the touched point into a corner, or back. */
+    SWITCH_CORNER,
 }
 
 /**
@@ -130,7 +136,8 @@ internal object CanvasModifierMap {
         ),
         ToolFamily.FRAME to mapOf(ALT to ModifierAction.EYEDROPPER, CTRL to ModifierAction.OBJECT),
         ToolFamily.RULER to mapOf(CTRL to ModifierAction.OBJECT),
-        ToolFamily.CORRECT_LINE to mapOf(CTRL to ModifierAction.OBJECT, CTRL + ALT to ModifierAction.BRUSH_SIZE),
+        ToolFamily.CORRECT_LINE to mapOf(CTRL to ModifierAction.OBJECT, CTRL + ALT to ModifierAction.BRUSH_SIZE,
+            ALT to ModifierAction.DELETE_CONTROL_POINT, SHIFT to ModifierAction.ADD_CONTROL_POINT, SHIFT + ALT to ModifierAction.SWITCH_CORNER),
         ToolFamily.SELECTION_AREA to selection,
         ToolFamily.SELECTION_PEN to selection + (CTRL + ALT to ModifierAction.BRUSH_SIZE),
         ToolFamily.AUTO_SELECT to selection,

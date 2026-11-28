@@ -1254,6 +1254,7 @@ class InkCanvasView(context: Context) : View(context) {
     var liquifyMomentum: Float = 0f
         set(value) { field = value.coerceIn(0f, 1f) }
     var correctLineMode: CorrectLineMode = CorrectLineMode.SMOOTH
+    var vectorEditOptions = app.inkloom.settings.VectorEditOptions()
     var correctLineAmount: Float = .55f
         set(value) { field = value.coerceIn(0f, 1f) }
     var pageModelWidth: Float = 1600f
@@ -3390,9 +3391,10 @@ class InkCanvasView(context: Context) : View(context) {
                     if (v5LassoSession == null && polylineSelection.corners.isEmpty())
                         selectionModeOverride = CanvasModifierMap.selectionMode(contactModifierAction)
                     if (selectionShape == SelectionShape.OBJECT) {
-                        pickVectorLine(normalizedX, normalizedY, adding = contactModifierAction == ModifierAction.ADD_TO_PICK)
-                        activeTool = null
-                        parent?.requestDisallowInterceptTouchEvent(false)
+                        if (!beginObjectContact(normalizedX, normalizedY, adding = contactModifierAction == ModifierAction.ADD_TO_PICK)) {
+                            activeTool = null
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                        }
                         return true
                     }
                     if (selectionShape == SelectionShape.MAGIC_WAND || selectionShape == SelectionShape.SMART_BORDER) {
@@ -3555,6 +3557,11 @@ class InkCanvasView(context: Context) : View(context) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
                 }
                 else if (activeTool == EditorTool.SELECT) {
+                    if (vectorLinePicker.dragging) {
+                        vectorObjectPoint(normalizedX, normalizedY)?.let { (x, y) -> vectorLinePicker.move(x, y) }
+                        invalidate()
+                        return true
+                    }
                     if (automaticSelectionDraft != null) {
                         updateAutomaticSelection(event.getX(pointerIndex))
                         return true
@@ -3689,7 +3696,8 @@ class InkCanvasView(context: Context) : View(context) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
                     endEyedropperContact(picked = true)
                 } else if (activeTool == EditorTool.SELECT) {
-                    if (selectionShape == SelectionShape.SMART_BORDER || selectionShape == SelectionShape.MAGIC_WAND) {
+                    if (vectorLinePicker.dragging) finishObjectContact(normalizedX, normalizedY)
+                    else if (selectionShape == SelectionShape.SMART_BORDER || selectionShape == SelectionShape.MAGIC_WAND) {
                         updateAutomaticSelection(event.getX(pointerIndex))
                         finishAutomaticSelection(true)
                     } else if (selectionShape == SelectionShape.FREEFORM) {
@@ -4195,6 +4203,7 @@ class InkCanvasView(context: Context) : View(context) {
         contactModifierAction = ModifierAction.NONE
         cancelLayerMaskGesture()
         vectorCorrection = null
+        vectorLinePicker.cancelContact()
         stopContinuousPlot()
         if (activeTool == EditorTool.ERASER && v5StrokeController.isActive) {
             EraserLifecycleTrace.record(
@@ -7603,6 +7612,35 @@ class InkCanvasView(context: Context) : View(context) {
         invalidate()
     }
 
+    /** A fraction of the page view as frame pixels of the active vector layer, or null when it is not one. */
+    private fun vectorObjectPoint(x: Float, y: Float): Pair<Float, Float>? {
+        val surface = rasterTileSurfaceFor(activeLayerId)?.takeIf { vectorContent() != null } ?: return null
+        val frame = vectorFrame(surface)
+        return x * frame.width to y * frame.height
+    }
+
+    /** CSP's Object tool contact on a vector layer: a tap picks, a drag moves points or lines or picks by area. False when not a vector layer. */
+    private fun beginObjectContact(x: Float, y: Float, adding: Boolean): Boolean {
+        val content = vectorContent()
+        val surface = rasterTileSurfaceFor(activeLayerId)
+        if (content == null || surface == null) { pickVectorLine(x, y, adding); return false }
+        val frame = vectorFrame(surface)
+        vectorLinePicker.begin(activeLayerId, content, frame, x * frame.width, y * frame.height, screenSlop(VECTOR_CORRECTION_SLOP_DP * .6f, surface), adding)
+        return true
+    }
+
+    /** Ends the Object contact: a drag that moved lines or points is one undoable vector edit. */
+    private fun finishObjectContact(x: Float, y: Float) {
+        val content = vectorContent()
+        val point = vectorObjectPoint(x, y)
+        val surface = rasterTileSurfaceFor(activeLayerId)
+        if (content == null || point == null || surface == null) { vectorLinePicker.cancelContact(); invalidate(); return }
+        val edited = vectorLinePicker.end(content, vectorFrame(surface), point.first, point.second)
+        if (edited != null) editVectorLayer { _, _ -> edited }
+        parent?.requestDisallowInterceptTouchEvent(false)
+        invalidate()
+    }
+
     /** The lines the Object tool picked on the active layer. */
     internal fun pickedVectorLineIds(): Set<String> = vectorLinePicker.current(activeLayerId, vectorContent())
 
@@ -7633,8 +7671,16 @@ class InkCanvasView(context: Context) : View(context) {
         val reach = VECTOR_CORRECTION_SLOP_DP * resources.displayMetrics.density /
             viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
         val response = compiledBrushProgramV5?.pressure
+        // Control point with Alt, Shift or Shift+Alt deletes, adds or switches a corner, as CSP's modifier keys.
+        val operation = when (contactModifierAction) {
+            ModifierAction.DELETE_CONTROL_POINT -> app.inkloom.settings.ControlPointOperation.DELETE
+            ModifierAction.ADD_CONTROL_POINT -> app.inkloom.settings.ControlPointOperation.ADD
+            ModifierAction.SWITCH_CORNER -> app.inkloom.settings.ControlPointOperation.SWITCH_CORNER
+            else -> vectorEditOptions.controlPoint
+        }
         vectorCorrection = VectorCorrectionContact(activeLayerId, correctLineMode, frame, content, diameter * .5f, reach,
-            correctLineAmount, diameter, if (response?.widthEnabled == true) response.widthMinimum.coerceIn(0f, 1f) else 1f)
+            correctLineAmount, diameter, if (response?.widthEnabled == true) response.widthMinimum.coerceIn(0f, 1f) else 1f,
+            vectorEditOptions.copy(controlPoint = operation))
             .also { it.add(x, y, pressure) }
         invalidate()
         return true

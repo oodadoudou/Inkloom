@@ -244,6 +244,8 @@ data class AppSettings(
     val eyedropperIncludePaper: Boolean = true,
     val correctLineMode: CorrectLineMode = CorrectLineMode.SMOOTH,
     val correctLineAmount: Float = .55f,
+    /** Control point, Adjust line width and Pinch vector line settings ([VectorEditOptions]). */
+    val vectorEditOptions: String = "",
     val rulerToolMode: RulerToolMode = RulerToolMode.STRAIGHT,
     val rulerPolygonSides: Int = 6,
     /** The shape tool's output in notebooks and in canvas or pixel files: page objects or brush strokes. */
@@ -511,6 +513,7 @@ class AppSettingsStore(context: Context) {
             eyedropperIncludePaper = preferences.getBoolean("eyedropperIncludePaper", true),
             correctLineMode = enumValue(preferences.getString("correctLineMode", null), CorrectLineMode.SMOOTH),
             correctLineAmount = preferences.getFloat("correctLineAmount", .55f).coerceIn(0f, 1f),
+            vectorEditOptions = preferences.getString("vectorEditOptions", null).orEmpty(),
             rulerToolMode = enumValue(preferences.getString("rulerToolMode", null), RulerToolMode.STRAIGHT),
             rulerPolygonSides = preferences.getInt("rulerPolygonSides", 6).coerceIn(3, 32),
             notebookShapeOutput = enumValue(preferences.getString("notebookShapeOutput", null), app.inkloom.document.ShapeOutput.OBJECT),
@@ -731,6 +734,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("eyedropperIncludePaper", persisted.eyedropperIncludePaper)
             .putString("correctLineMode", persisted.correctLineMode.name)
             .putFloat("correctLineAmount", persisted.correctLineAmount.coerceIn(0f, 1f))
+            .putString("vectorEditOptions", persisted.vectorEditOptions)
             .putString("rulerToolMode", persisted.rulerToolMode.name)
             .putInt("rulerPolygonSides", persisted.rulerPolygonSides.coerceIn(3, 32))
             .putString("notebookShapeOutput", persisted.notebookShapeOutput.name)

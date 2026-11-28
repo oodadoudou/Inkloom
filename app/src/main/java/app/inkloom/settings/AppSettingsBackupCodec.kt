@@ -118,7 +118,7 @@ object AppSettingsBackupCodec {
         put("penSize", penSize); put("penOpacity", penOpacity); put("highlighterSize", highlighterSize); put("highlighterOpacity", highlighterOpacity)
         put("eraserSize", eraserSize); put("eraserPreset", eraserPreset.name)
         put("selectionShape", selectionShape.name); put("selectionBrushSize", selectionBrushSize); put("selectionThreshold", selectionThreshold); put("selectionContiguous", selectionContiguous); put("selectionCloseGapLevel", selectionCloseGapLevel); put("lassoMultipleInput", lassoMultipleInput); put("selectionMode", selectionMode.name); put("selectionFilter", selectionFilter.name); put("referenceTarget", referenceTarget.name); put("excludeDraftLayersFromReference", excludeDraftLayersFromReference); put("excludeLockedLayersFromReference", excludeLockedLayersFromReference); put("excludeActiveLayerFromReference", excludeActiveLayerFromReference); put("excludePaperFromReference", excludePaperFromReference); put("excludeImportedBackgroundFromReference", excludeImportedBackgroundFromReference); put("excludeTextFromReference", excludeTextFromReference); put("eyedropperReferenceTarget", eyedropperReferenceTarget.name); put("eyedropperIncludePaper", eyedropperIncludePaper)
-        put("correctLineMode", correctLineMode.name); put("correctLineAmount", correctLineAmount)
+        put("correctLineMode", correctLineMode.name); put("correctLineAmount", correctLineAmount); put("vectorEditOptions", vectorEditOptions)
         put("toolRulerSnapping", toolRulerSnapping); put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("snapToRulers", snapToRulers)
         put("notebookShapeOutput", notebookShapeOutput.name); put("pictureShapeOutput", pictureShapeOutput.name)
         put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides); put("figureOptions", FigureOptionsCodec.encode(figureOptions))
@@ -237,7 +237,7 @@ object AppSettingsBackupCodec {
             frameToolMode = enum("frameToolMode", defaults.frameToolMode), frameDivision = enum("frameDivision", defaults.frameDivision),
             frameHorizontalGutter = float("frameHorizontalGutter", defaults.frameHorizontalGutter).coerceIn(0f, 500f),
             frameVerticalGutter = float("frameVerticalGutter", defaults.frameVerticalGutter).coerceIn(0f, 500f),
-            correctLineMode = enum("correctLineMode", defaults.correctLineMode), correctLineAmount = float("correctLineAmount", defaults.correctLineAmount).coerceIn(0f, 1f),
+            correctLineMode = enum("correctLineMode", defaults.correctLineMode), correctLineAmount = float("correctLineAmount", defaults.correctLineAmount).coerceIn(0f, 1f), vectorEditOptions = text("vectorEditOptions"),
             rasterFilterPresets = RasterFilterPresetsCodec.decode(get("rasterFilterPresets")?.toString()),
             quickPaletteCommands = runCatching { get("quickPaletteCommands")?.jsonArray?.map { it.jsonPrimitive.content } }.getOrNull()
                 ?.let(QuickPaletteCommands::normalize) ?: defaults.quickPaletteCommands,

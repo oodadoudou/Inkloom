@@ -27,6 +27,13 @@ data class VectorStroke(
     val minimumPressureScale: Float = 1f,
     val hardness: Float = 1f,
     val brush: VectorStrokeBrush? = null,
+    /**
+     * The control points a user placed or kept with Correct line > Control point, as fractions of the
+     * line's length (the ends are always control points); null derives them from the line's shape.
+     */
+    val controls: List<Float>? = null,
+    /** Which of [controls] are corners, by the same fractions. */
+    val corners: List<Float>? = null,
 ) {
     init {
         require(points.size >= 3 && points.size % 3 == 0) { "A vector line needs at least one point" }

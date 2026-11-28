@@ -61,6 +61,42 @@ object VectorLinePick {
     fun deleted(content: VectorLayerContent, ids: Set<String>) =
         if (content.strokes.none { it.id in ids }) content else content.copy(strokes = content.strokes.filterNot { it.id in ids })
 
+    fun opaque(content: VectorLayerContent, ids: Set<String>, opacity: Float) = edited(content, ids) { it.copy(opacity = opacity.coerceIn(0f, 1f)) }
+
+    /** The picked lines' common opacity, or null when they differ or none is picked. */
+    fun opacity(content: VectorLayerContent, ids: Set<String>): Float? =
+        content.strokes.filter { it.id in ids }.map { it.opacity }.distinct().singleOrNull()
+
+    /** Ids of the lines with any part inside the pixel rectangle [left], [top], [right], [bottom]. */
+    fun inRectangle(content: VectorLayerContent, frame: VectorFrame, left: Float, top: Float, right: Float, bottom: Float): Set<String> {
+        val l = minOf(left, right); val r = maxOf(left, right); val t = minOf(top, bottom); val b = maxOf(top, bottom)
+        fun inside(x: Float, y: Float) = x in l..r && y in t..b
+        return content.strokes.filterTo(linkedSetOf()) { stroke ->
+            val line = PixelLine(stroke, frame)
+            (0 until line.count).any { inside(line.x[it], line.y[it]) } || (0 until line.count - 1).any { i ->
+                val edges = listOf(floatArrayOf(l, t, r, t), floatArrayOf(r, t, r, b), floatArrayOf(r, b, l, b), floatArrayOf(l, b, l, t))
+                edges.any { e -> VectorEditMath.crossing(line.x[i], line.y[i], line.x[i + 1], line.y[i + 1], e[0], e[1], e[2], e[3]) != null }
+            }
+        }.mapTo(linkedSetOf()) { it.id }
+    }
+
+    /** The lines [ids] moved by ([dx], [dy]) pixels. */
+    fun translated(content: VectorLayerContent, frame: VectorFrame, ids: Set<String>, dx: Float, dy: Float): VectorLayerContent =
+        if (dx == 0f && dy == 0f) content else edited(content, ids) { stroke ->
+            stroke.copy(points = (0 until stroke.pointCount).flatMap { i ->
+                listOf(frame.pageX(frame.pixelX(stroke.x(i)) + dx), frame.pageY(frame.pixelY(stroke.y(i)) + dy), stroke.pressure(i))
+            })
+        }
+
+    /** A control point of the lines [ids] dragged along [path], as Correct line's Control point moves it. */
+    fun movedPoint(content: VectorLayerContent, frame: VectorFrame, ids: Set<String>, path: VectorGesturePath, reach: Float): VectorLayerContent {
+        val picked = VectorLayerContent(content.strokes.filter { it.id in ids })
+        val moved = VectorLineShape.moveControlPoint(picked, frame, path, reach)
+        if (moved === picked) return content
+        val byId = moved.strokes.associateBy { it.id }
+        return content.copy(strokes = content.strokes.map { byId[it.id] ?: it })
+    }
+
     /** Control point positions (pixel x, y pairs) of the picked lines, for handles. */
     fun handles(content: VectorLayerContent, frame: VectorFrame, ids: Set<String>): List<Pair<Float, Float>> =
         content.strokes.filter { it.id in ids }.flatMap { stroke ->

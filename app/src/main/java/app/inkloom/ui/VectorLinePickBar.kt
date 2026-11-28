@@ -45,8 +45,8 @@ internal fun InkCanvasView.editPickedVectorLines(edit: (VectorLayerContent, Set<
 }
 
 /**
- * The Object tool's bar for picked vector lines: the drawing colour, the width, the current
- * brush, delete and deselect. Shown while lines are picked.
+ * The Object tool's bar for picked vector lines: the drawing colour, the width, the opacity, the
+ * current brush, delete and deselect. Shown while lines are picked.
  */
 @Composable
 internal fun VectorLinePickBar(view: InkCanvasView, drawingColor: Int, modifier: Modifier = Modifier) {
@@ -58,6 +58,8 @@ internal fun VectorLinePickBar(view: InkCanvasView, drawingColor: Int, modifier:
     if (picked.isEmpty()) return
     val diameter = remember(picked) { view.vectorContent()?.strokes?.firstOrNull { it.id in picked }?.diameter ?: 1f }
     var size by remember(picked, diameter) { mutableFloatStateOf(view.brushSizeForVectorDiameter(diameter).coerceIn(ContextBarSizes)) }
+    val lineOpacity = remember(picked) { view.vectorContent()?.let { VectorLinePick.opacity(it, picked) } ?: 1f }
+    var opacity by remember(picked, lineOpacity) { mutableFloatStateOf(lineOpacity * 100f) }
     val colorDescription = tr("Use drawing color", "使用描绘色")
     Surface(modifier, shape = RoundedCornerShape(12.dp), color = Chrome, border = BorderStroke(1.dp, OutlineSoft), shadowElevation = 6.dp) {
         Row(Modifier.height(52.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -68,6 +70,9 @@ internal fun VectorLinePickBar(view: InkCanvasView, drawingColor: Int, modifier:
                 format = { (if (it < 10f) "%.1f".format(it) else it.toInt().toString()) + " px" },
                 onChangeFinished = { view.editPickedVectorLines { content, ids -> VectorLinePick.resized(content, ids, view.vectorDiameterForBrushSize(size)) } },
                 height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+            ValueBar(tr("Opacity", "不透明度"), opacity, 0f..100f, { opacity = it }, Modifier.width(140.dp),
+                format = { "${it.toInt()}%" }, height = 36.dp,
+                onChangeFinished = { view.editPickedVectorLines { content, ids -> VectorLinePick.opaque(content, ids, opacity / 100f) } })
             ProcreateTopButton(InkloomIcons.Brush, tr("Use current brush", "使用当前笔刷"), onClick = {
                 view.editPickedVectorLines { content, ids -> VectorLinePick.restyled(content, ids, view.currentVectorPenStyle()) }
             })

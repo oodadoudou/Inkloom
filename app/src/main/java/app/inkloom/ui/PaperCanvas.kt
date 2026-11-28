@@ -942,6 +942,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     gradientStartFromCenter = settings.gradientStartFromCenter
     gradientContourPaint = settings.gradientContourPaint
     correctLineMode = settings.correctLineMode
+    vectorEditOptions = app.inkloom.settings.VectorEditOptions.decode(settings.vectorEditOptions)
     correctLineAmount = settings.correctLineAmount
     baseWidth = brushSize
     brushSizeSyncViewScale = activeBrush?.sizeSyncViewScale ?: false

@@ -30,8 +30,9 @@ object VectorLineShape {
         return stroke.copy(points = (0 until line.count).filter { keep[it] }.flatMap { listOf(stroke.x(it), stroke.y(it), stroke.pressure(it)) })
     }
 
-    /** Whole-line RDP indices at [tolerance] pixels; always includes both ends. */
+    /** The line's control points: the ones it keeps, else whole-line RDP indices at [tolerance] pixels; both ends always. */
     fun controlPoints(stroke: VectorStroke, frame: VectorFrame, tolerance: Float = CONTROL_POINT_TOLERANCE): IntArray {
+        VectorControlPoints.explicitIndices(stroke, frame)?.let { return it }
         val line = PixelLine(stroke, frame)
         if (line.count < 3) return IntArray(line.count) { it }
         val keep = BooleanArray(line.count) { true }
@@ -121,5 +122,48 @@ object VectorLineShape {
             listOf(frame.pageX(line.x[i] + dx * w), frame.pageY(line.y[i] + dy * w), stroke.pressure(i))
         })
         return content.copy(strokes = content.strokes.mapIndexed { index, it -> if (index == strokeIndex) moved else it })
+    }
+
+    /**
+     * CSP's Pinch vector line: the line nearest the gesture's start, within [reach], is pulled by its
+     * touched spot along the drag. Points along the line within [range] (a fraction of its length)
+     * follow, less the farther they are; [level] from 0 to 1 makes the pull narrower and sharper.
+     * With [fixEnd] the line's ends stay where they are.
+     */
+    fun pinch(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float, level: Float, range: Float, fixEnd: Boolean): VectorLayerContent {
+        val px = path.x(0); val py = path.y(0)
+        var best = -1; var bestDistance = reach
+        content.strokes.forEachIndexed { index, stroke ->
+            val d = PixelLine(stroke, frame).distance(px, py)
+            if (d <= bestDistance) { bestDistance = d; best = index }
+        }
+        if (best < 0) return content
+        val dx = path.x(path.count - 1) - px; val dy = path.y(path.count - 1) - py
+        if (dx == 0f && dy == 0f) return content
+        val stroke = content.strokes[best]
+        val line = VectorWidths.densified(PixelLine(stroke, frame), 2f)
+        if (line.count < 2) return content
+        val touched = line.nearestIndex(px, py)
+        val total = line.arc[line.count - 1].coerceAtLeast(1e-3f)
+        val span = (range.coerceIn(.05f, 1f) * total).coerceAtLeast(1f)
+        val sharpness = .5f + level.coerceIn(0f, 1f) * 2.5f
+        fun weight(i: Int): Float {
+            val along = abs(line.arc[i] - line.arc[touched]) / span
+            if (along >= 1f) return 0f
+            val s = 1f - along
+            var w = Math.pow((s * s * (3f - 2f * s)).toDouble(), sharpness.toDouble()).toFloat()
+            if (fixEnd) {
+                // The pull fades to nothing at the nearer end, so both ends stay put.
+                val toEnd = if (i <= touched) line.arc[i] / line.arc[touched].coerceAtLeast(1e-3f)
+                    else (total - line.arc[i]) / (total - line.arc[touched]).coerceAtLeast(1e-3f)
+                w *= toEnd.coerceIn(0f, 1f)
+            }
+            return w
+        }
+        val moved = line.stroke.copy(points = (0 until line.count).flatMap { i ->
+            val w = weight(i)
+            listOf(frame.pageX(line.x[i] + dx * w), frame.pageY(line.y[i] + dy * w), line.stroke.pressure(i))
+        })
+        return content.copy(strokes = content.strokes.mapIndexed { index, it -> if (index == best) moved else it })
     }
 }

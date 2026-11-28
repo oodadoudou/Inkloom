@@ -14,6 +14,7 @@ data class VectorCorrectionGesture(
     val amount: Float,
     val penDiameter: Float,
     val penMinimumScale: Float,
+    val options: app.inkloom.settings.VectorEditOptions = app.inkloom.settings.VectorEditOptions(),
 )
 
 /** Applies each Correct line mode to a vector layer's lines as a pure edit. */
@@ -28,7 +29,9 @@ object VectorCorrection {
         val path = gesture.path
         val reach = maxOf(gesture.brushRadius, gesture.reach)
         val edited = when (mode) {
-            CorrectLineMode.CONTROL_POINTS -> return VectorLineShape.moveControlPoint(content, frame, path, gesture.reach)
+            CorrectLineMode.CONTROL_POINTS -> return controlPoint(content, frame, gesture)
+            CorrectLineMode.PINCH -> return VectorLineShape.pinch(content, frame, path, gesture.reach, gesture.amount,
+                gesture.options.pinchRange, gesture.options.pinchFixEnd)
             CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach)
             CorrectLineMode.REDRAW_LINE -> return VectorLineJoin.redraw(content, frame, path, gesture.reach)
             CorrectLineMode.SMOOTH -> content.strokes.map { VectorLineShape.smooth(it, frame, path, reach, gesture.amount) }
@@ -36,12 +39,26 @@ object VectorCorrection {
                 VectorLineShape.simplify(it, frame, path, reach, simplifyTolerance(gesture.amount))
             }
             CorrectLineMode.ADJUST_WIDTH -> content.strokes.map {
-                VectorLineWidthEdit.adjust(it, frame, path, reach, VectorLineWidthEdit.factor(gesture.amount))
+                VectorLineWidthEdit.process(it, frame, path, reach, gesture.options.widthProcess, gesture.amount, gesture.penDiameter, gesture.options.wholeLine)
             }
             CorrectLineMode.REDRAW_WIDTH -> content.strokes.map {
                 VectorLineWidthEdit.redraw(it, frame, path, reach, gesture.penDiameter, gesture.penMinimumScale)
             }
         }
         return if (edited.indices.all { edited[it] === content.strokes[it] }) content else content.copy(strokes = edited)
+    }
+
+    /** Control point: the touch's operation (Move drags; the others act where the touch starts). */
+    private fun controlPoint(content: VectorLayerContent, frame: VectorFrame, gesture: VectorCorrectionGesture): VectorLayerContent {
+        val path = gesture.path
+        val x = path.x(0); val y = path.y(0)
+        return when (gesture.options.controlPoint) {
+            app.inkloom.settings.ControlPointOperation.MOVE -> VectorLineShape.moveControlPoint(content, frame, path, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.ADD -> VectorControlPoints.add(content, frame, x, y, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.DELETE -> VectorControlPoints.delete(content, frame, x, y, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.SWITCH_CORNER -> VectorControlPoints.switchCorner(content, frame, x, y, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.WIDTH -> VectorControlPoints.width(content, frame, path, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.SPLIT -> VectorControlPoints.split(content, frame, x, y, gesture.reach)
+        }
     }
 }

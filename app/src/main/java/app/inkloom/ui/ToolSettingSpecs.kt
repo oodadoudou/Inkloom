@@ -87,8 +87,7 @@ private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<To
     EditorTool.RULER -> rulerSettings(input)
     EditorTool.GRADIENT -> input.gradient?.let { gradientToolSettings(input, it) }.orEmpty()
     EditorTool.EYEDROPPER -> eyedropperSettings(input)
-    EditorTool.CORRECT_LINE -> listOf(percentSetting(Ids.CORRECT_STRENGTH, input.language.text("Correction strength", "修正强度"),
-        input.settings.correctLineAmount, 0f..1f) { input.change { copy(correctLineAmount = it.coerceIn(0f, 1f)) } })
+    EditorTool.CORRECT_LINE -> correctLineSettings(input)
     EditorTool.FRAME -> frameSettings(input)
     EditorTool.SHAPE -> shapeSettings(input)
     EditorTool.LIQUIFY -> listOf(sizeSetting(input)) + liquifySettings(input)

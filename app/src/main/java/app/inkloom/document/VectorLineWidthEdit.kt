@@ -47,4 +47,38 @@ object VectorLineWidthEdit {
         }
         return if (changed) VectorWidths.withWidths(line, widths) else stroke
     }
+
+    /** Largest change Thicken and Narrow make in one pass, in pixels, at full strength. */
+    private const val MAXIMUM_STEP_PIXELS = 10f
+
+    /**
+     * CSP's Adjust line width: [process] the widths of [stroke] under [path] (within [radius] pixels,
+     * fading to the brush edge), or of the whole line it touches when [wholeLine]. [amount] (0..1) is
+     * how much; Fix width sets the width to [fixedWidth] pixels. Returns [stroke] itself when nothing changes.
+     */
+    fun process(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, radius: Float,
+                process: app.inkloom.settings.LineWidthProcess, amount: Float, fixedWidth: Float, wholeLine: Boolean): VectorStroke {
+        if (radius <= 0f || !path.touches(PixelLine(stroke, frame), radius)) return stroke
+        val line = VectorWidths.densified(PixelLine(stroke, frame), max(1f, radius / 3f))
+        val strength = amount.coerceIn(0f, 1f)
+        val step = .5f + strength * (MAXIMUM_STEP_PIXELS - .5f)
+        val scale = 1f + strength
+        var changed = false
+        val widths = FloatArray(line.count) { i ->
+            val d = path.distance(line.x[i], line.y[i])
+            val w = if (wholeLine) 1f else if (d > radius) 0f else 1f - (d / radius).let { it * it }
+            if (w <= 0f) line.width[i] else {
+                changed = true
+                val width = line.width[i]
+                when (process) {
+                    app.inkloom.settings.LineWidthProcess.THICKEN -> width + step * w
+                    app.inkloom.settings.LineWidthProcess.NARROW -> (width - step * w).coerceAtLeast(.1f)
+                    app.inkloom.settings.LineWidthProcess.SCALE_UP -> width * scale.pow(w)
+                    app.inkloom.settings.LineWidthProcess.SCALE_DOWN -> width / scale.pow(w)
+                    app.inkloom.settings.LineWidthProcess.FIX -> width + (fixedWidth - width) * w
+                }
+            }
+        }
+        return if (changed) VectorWidths.withWidths(line, widths) else stroke
+    }
 }

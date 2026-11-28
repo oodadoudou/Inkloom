@@ -28,6 +28,7 @@ internal class VectorCorrectionContact(
     private val amount: Float,
     private val penDiameter: Float,
     private val penMinimumScale: Float,
+    private val options: app.inkloom.settings.VectorEditOptions = app.inkloom.settings.VectorEditOptions(),
 ) {
     private val points = ArrayList<Float>()
     private var preview: List<VectorStroke>? = null
@@ -43,7 +44,7 @@ internal class VectorCorrectionContact(
     /** The corrected lines of [content]; [content] itself when nothing changes. */
     fun applyTo(content: VectorLayerContent, frame: VectorFrame): VectorLayerContent =
         if (points.isEmpty()) content else VectorCorrection.apply(content, frame, mode,
-            VectorCorrectionGesture(VectorGesturePath(points.toList()), brushRadius, reach, amount, penDiameter, penMinimumScale))
+            VectorCorrectionGesture(VectorGesturePath(points.toList()), brushRadius, reach, amount, penDiameter, penMinimumScale, options))
 
     /** Draws the path and the lines it would change, in page view coordinates. */
     fun draw(canvas: Canvas, viewWidth: Int, viewHeight: Int, strokeWidth: Float) {

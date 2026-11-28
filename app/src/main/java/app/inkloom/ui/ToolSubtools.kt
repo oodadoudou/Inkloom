@@ -225,6 +225,7 @@ internal fun correctLineModeLabel(mode: CorrectLineMode, language: UiLanguage): 
     CorrectLineMode.CONNECT -> language.text("Connect", "连接")
     CorrectLineMode.CONTROL_POINTS -> language.text("Control points", "控制点")
     CorrectLineMode.REDRAW_LINE -> language.text("Redraw line", "重绘线条")
+    CorrectLineMode.PINCH -> language.text("Pinch vector line", "收束矢量线")
 }
 
 private fun correctLineIcon(mode: CorrectLineMode): ImageVector = when (mode) {
@@ -235,6 +236,7 @@ private fun correctLineIcon(mode: CorrectLineMode): ImageVector = when (mode) {
     CorrectLineMode.CONNECT -> InkloomIcons.Link
     CorrectLineMode.CONTROL_POINTS -> InkloomIcons.Dot
     CorrectLineMode.REDRAW_LINE -> InkloomIcons.Pen
+    CorrectLineMode.PINCH -> InkloomIcons.Gesture
 }
 
 internal fun rulerToolModeLabel(mode: RulerToolMode, language: UiLanguage): String = when (mode) {
