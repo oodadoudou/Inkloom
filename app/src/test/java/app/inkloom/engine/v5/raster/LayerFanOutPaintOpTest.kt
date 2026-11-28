@@ -34,6 +34,26 @@ class LayerFanOutPaintOpTest {
         layers.forEachIndexed { index, surface -> assertEquals(before[index], surface.pixelAt(64, 32)) }
     }
 
+    @Test fun `the other layers show their erase while the stroke is drawn, and their own pixels after`() {
+        val layers = List(2) { PixelTileSurface(128, 64, 64) }
+        layers.forEach { surface -> stroke(DryInkPaintOp(surface, DryInkDefinition(30f, 0xff000000.toInt(), minimumPressureScale = 1f)), 1L, surface.revision)
+            .publish().record.close() }
+        fun eraser(surface: PixelTileSurface) = DryInkPaintOp(surface, DryInkDefinition(20f, 0, minimumPressureScale = 1f, blend = DryBlend.DESTINATION_OUT))
+        val fanOut = LayerFanOutPaintOp(eraser(layers[0]), listOf(LayerFanOutPaintOp.Layer("b", layers[1], eraser(layers[1]))))
+        val session = fanOut.begin(PaintOpContext(9L, layers[0].revision, "test")) as PublishablePaintOpSession
+        session.apply(PaintBatch(9L, 0L, listOf(StrokeSample(0L, DocumentPoint(64f, 20f), 0L, 1f, 0f, 0f),
+            StrokeSample(1L, DocumentPoint(64f, 44f), 8_000_000L, 1f, 0f, 0f)), null, false))
+        val live = requireNotNull(fanOut.presentation("b")) { "the other layer has no live erase" }
+        assertEquals(app.inkloom.engine.v5.runtime.ActiveStrokePresentationBlend.DESTINATION_OUT, live.blend)
+        assertNotEquals("the live erase covers the stroke", 0, live.delta.pixelAt(64, 32) ushr 24)
+        assertNotEquals("the layer itself waits for pen-up", 0, layers[1].pixelAt(64, 32))
+        session.finish(PaintBatch.empty(9L, 1L, true))
+        session.publish().record.close()
+        fanOut.takeOthers().forEach { it.second.record.close() }
+        assertEquals(null, fanOut.presentation("b"))
+        assertEquals(0, layers[1].pixelAt(64, 32))
+    }
+
     /** A horizontal stroke through the middle for paint, a vertical one for erasers. */
     private fun stroke(op: PaintOp, id: Long, revision: Long): PublishablePaintOpSession {
         val session = op.begin(PaintOpContext(id, revision, "test")) as PublishablePaintOpSession

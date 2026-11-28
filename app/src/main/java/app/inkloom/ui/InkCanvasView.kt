@@ -1785,6 +1785,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun activeV5PaintPresentation(layerId: String): ActiveStrokePresentation? =
         runCatching { v5StrokeController.activePresentation(layerId) }.getOrNull()
+            // Erase on all layers: the other layers are shown live too.
+            ?: if (layerId == activeLayerId) null else activeOtherLayers?.presentation(layerId)
 
     /** Toggles direct grayscale mask editing. The layer pixels remain untouched. */
     fun toggleLayerMaskEditing(layerId: String): Boolean {
@@ -6967,6 +6969,7 @@ class InkCanvasView(context: Context) : View(context) {
         val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
         /** Erase on all layers: the same stroke on every other editable layer. */
         val otherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null,
+        val otherVectorLayers: OtherVectorLayers? = null,
     )
 
     /** What a held shape needs to be edited after its stroke lands. */
@@ -7332,6 +7335,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var vectorPageCrop = app.inkloom.document.PageCrop()
     private var activeVectorGesture: VectorGesture? = null
     private var activeOtherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null
+    private var activeOtherVectorLayers: OtherVectorLayers? = null
     var vectorEraseMode = app.inkloom.document.VectorEraseMode.TOUCHED_AREA
     var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
     /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
@@ -7479,13 +7483,25 @@ class InkCanvasView(context: Context) : View(context) {
         edit: (app.inkloom.document.VectorLayerContent, app.inkloom.document.VectorFrame) -> app.inkloom.document.VectorLayerContent,
     ): Boolean {
         if (selectionLayerTransferPending || hasActivePaintContact()) return false
-        if (layerContentRejection(layerId, allowVector = true) != null) return false
-        val before = vectorContent(layerId) ?: return false
-        val surface = rasterTileSurfaceFor(layerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
         v5StrokeController.awaitIdle()
+        val change = vectorLayerChange(layerId, edit) ?: return false
+        recordExternalEdit(undo = change.undo, redo = change.redo, dispose = change.dispose, step = HistoryStep.VECTOR)
+        return true
+    }
+
+    /** A vector layer's lines changed and shown; the caller records [undo] and [redo] as or within one step. */
+    private class VectorLayerChange(val undo: () -> Unit, val redo: () -> Unit, val dispose: () -> Unit)
+
+    private fun vectorLayerChange(
+        layerId: String,
+        edit: (app.inkloom.document.VectorLayerContent, app.inkloom.document.VectorFrame) -> app.inkloom.document.VectorLayerContent,
+    ): VectorLayerChange? {
+        if (layerContentRejection(layerId, allowVector = true) != null) return null
+        val before = vectorContent(layerId) ?: return null
+        val surface = rasterTileSurfaceFor(layerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return null
         val frame = vectorFrame(surface)
         val after = edit(before, frame)
-        if (after == before) return false
+        if (after == before) return null
         fun identities(strokes: List<app.inkloom.document.VectorStroke>) =
             java.util.Collections.newSetFromMap(java.util.IdentityHashMap<app.inkloom.document.VectorStroke, Boolean>()).apply { addAll(strokes) }
         val old = identities(before.strokes); val new = identities(after.strokes)
@@ -7502,12 +7518,11 @@ class InkCanvasView(context: Context) : View(context) {
             changedRegion?.let { invalidateV5Damage(surface, it) }
         }
         publish(after)
-        recordExternalEdit(
+        return VectorLayerChange(
             undo = { record?.let { surface.apply(it, PixelTileSurface.HistoryDirection.UNDO) }; publish(before) },
             redo = { record?.let { surface.apply(it, PixelTileSurface.HistoryDirection.REDO) }; publish(after) },
-            dispose = { record?.close() }, step = HistoryStep.VECTOR,
+            dispose = { record?.close() },
         )
-        return true
     }
 
     private var vectorCorrection: VectorCorrectionContact? = null
@@ -7706,10 +7721,21 @@ class InkCanvasView(context: Context) : View(context) {
             target?.let { v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, null, it) }
                 ?.let { app.inkloom.engine.v5.raster.LayerFanOutPaintOp.Layer(id, target, it.paintOp) }
         }
-        if (others.isEmpty()) return configuration
-        val fanOut = app.inkloom.engine.v5.raster.LayerFanOutPaintOp(configuration.paintOp, others)
-        return configuration.copy(paintOp = fanOut, otherLayers = fanOut)
+        // CSP erases vector layers too: their lines are cut along the stroke when it lands.
+        val vectorLayers = layerOrder.distinct().filter { id ->
+            id != activeLayerId && vectorContent(id) != null && layerContentRejection(id, allowVector = true) == null
+        }
+        if (others.isEmpty() && vectorLayers.isEmpty()) return configuration
+        val recorder = vectorLayers.takeIf { it.isNotEmpty() }?.let { app.inkloom.engine.v5.raster.RecordingPaintOp(configuration.paintOp) }
+        val fanOut = app.inkloom.engine.v5.raster.LayerFanOutPaintOp(recorder ?: configuration.paintOp, others)
+        val surface = rasterTileSurfaceFor(activeLayerId)
+        val radius = (requestedDiameter ?: gestureEraserSize).coerceIn(.01f, 800f) / REFERENCE_WIDTH * (surface?.logicalWidth ?: 1) * .5f
+        return configuration.copy(paintOp = fanOut, otherLayers = fanOut,
+            otherVectorLayers = recorder?.let { OtherVectorLayers(vectorLayers, it, radius) })
     }
+
+    /** Erase on all layers' vector layers: which ones, the stroke's samples, and the eraser's radius in pixels. */
+    private class OtherVectorLayers(val layerIds: List<String>, val recorder: app.inkloom.engine.v5.raster.RecordingPaintOp, val radius: Float)
 
     private fun v5UnshapedPaintConfiguration(
         requestedTool: EditorTool?,
@@ -7890,6 +7916,7 @@ class InkCanvasView(context: Context) : View(context) {
         activeV5Execution = configuration.executionIdentity?.let { it to configuration.paintOp.javaClass.name }
         activeVectorGesture = configuration.vector
         activeOtherLayers = configuration.otherLayers
+        activeOtherVectorLayers = configuration.otherVectorLayers
         if (activeTool == EditorTool.ERASER) {
             EraserLifecycleTrace.record(
                 EraserLifecycleTrace.Event(
@@ -8039,8 +8066,9 @@ class InkCanvasView(context: Context) : View(context) {
         activeV5Execution = null
         val finishingVector = activeVectorGesture?.takeIf { it.layerId == layerId }
         activeVectorGesture = null
+        // Kept until the next stroke: the other layers show their live erase until it is published.
         val finishingOtherLayers = activeOtherLayers
-        activeOtherLayers = null
+        val finishingVectorLayers = activeOtherVectorLayers
         val accepted = v5StrokeController.finish(sample) { published ->
             val others = finishingOtherLayers?.takeOthers().orEmpty()
             v5MainHandler.post {
@@ -8054,6 +8082,7 @@ class InkCanvasView(context: Context) : View(context) {
                     finishingVector,
                     shapeSeed,
                     others,
+                    otherVectorLayers = finishingVectorLayers,
                 )
             }
         }
@@ -8088,10 +8117,12 @@ class InkCanvasView(context: Context) : View(context) {
         others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>> = emptyList(),
         /** An edit already on the layer that this stroke lands with as one undo step (a figure's fill). */
         underneath: RasterLayerEdit? = null,
+        otherVectorLayers: OtherVectorLayers? = null,
     ) {
         try {
-            if (others.isNotEmpty() || underneath != null) {
-                acceptLayerEdits(layerId, surface, published, strokeId, others, underneath, if (wasEraser) HistoryStep.ERASE else HistoryStep.STROKE)
+            if (others.isNotEmpty() || underneath != null || otherVectorLayers != null) {
+                acceptLayerEdits(layerId, surface, published, strokeId, others, underneath, if (wasEraser) HistoryStep.ERASE else HistoryStep.STROKE,
+                    otherVectorLayers)
                 return
             }
             v5DryPublishedGeneration = published.snapshot.revision
@@ -8169,7 +8200,7 @@ class InkCanvasView(context: Context) : View(context) {
      */
     private fun acceptLayerEdits(layerId: String, surface: PixelTileSurface, published: app.inkloom.engine.v5.raster.PublishedPaintDelta,
                                  strokeId: String, others: List<Pair<String, app.inkloom.engine.v5.raster.PublishedPaintDelta>>,
-                                 underneath: RasterLayerEdit?, step: HistoryStep) {
+                                 underneath: RasterLayerEdit?, step: HistoryStep, otherVectorLayers: OtherVectorLayers? = null) {
         val edits = ArrayList<RasterLayerEdit>(others.size + 2)
         underneath?.let(edits::add)
         try {
@@ -8190,7 +8221,13 @@ class InkCanvasView(context: Context) : View(context) {
             deferredEraserReleaseStrokeId = null
             flushDeferredStylusButtonReleases(strokeId)
         }
-        if (edits.isEmpty()) {
+        val vectorChanges = otherVectorLayers?.let { targets ->
+            val points = targets.recorder.samples().flatMap { listOf(it.point.x, it.point.y) }
+            targets.layerIds.mapNotNull { id -> vectorLayerChange(id) { content, frame ->
+                app.inkloom.document.VectorGeometry.erase(content, points, targets.radius, brushVectorEraseMode(), frame)
+            } }
+        }.orEmpty()
+        if (edits.isEmpty() && vectorChanges.isEmpty()) {
             onPaintCapabilityRejected("UNSUPPORTED_WITH_EXPLICIT_REASON: EMPTY_RENDER_RESULT")
             return
         }
@@ -8206,9 +8243,9 @@ class InkCanvasView(context: Context) : View(context) {
                 show(edit, edit.surface.snapshot())
             }
         recordExternalEdit(
-            undo = { replay(PixelTileSurface.HistoryDirection.UNDO) },
-            redo = { replay(PixelTileSurface.HistoryDirection.REDO) },
-            dispose = { edits.forEach { it.record.close() } },
+            undo = { vectorChanges.asReversed().forEach { it.undo() }; replay(PixelTileSurface.HistoryDirection.UNDO) },
+            redo = { replay(PixelTileSurface.HistoryDirection.REDO); vectorChanges.forEach { it.redo() } },
+            dispose = { edits.forEach { it.record.close() }; vectorChanges.forEach { it.dispose() } },
             step = step,
         )
     }
