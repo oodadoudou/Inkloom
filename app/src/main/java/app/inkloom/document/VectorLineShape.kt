@@ -128,7 +128,8 @@ object VectorLineShape {
      * CSP's Pinch vector line: the line nearest the gesture's start, within [reach], is pulled by its
      * touched spot along the drag. Points along the line within [range] (a fraction of its length)
      * follow, less the farther they are; [level] from 0 to 1 makes the pull narrower and sharper.
-     * With [fixEnd] the line's ends stay where they are.
+     * With [fixEnd] the line's ends stay where they are. Pen pressure drives the Pinch level, as
+     * CSP's pressure on it: the drag's mean pressure scales [level] (a device without pressure gives 1).
      */
     fun pinch(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float, level: Float, range: Float, fixEnd: Boolean): VectorLayerContent {
         val px = path.x(0); val py = path.y(0)
@@ -146,7 +147,8 @@ object VectorLineShape {
         val touched = line.nearestIndex(px, py)
         val total = line.arc[line.count - 1].coerceAtLeast(1e-3f)
         val span = (range.coerceIn(.05f, 1f) * total).coerceAtLeast(1f)
-        val sharpness = .5f + level.coerceIn(0f, 1f) * 2.5f
+        val pressure = (0 until path.count).map(path::pressure).average().toFloat().takeIf { it > 0f } ?: 1f
+        val sharpness = .5f + (level * pressure.coerceIn(0f, 1f)).coerceIn(0f, 1f) * 2.5f
         fun weight(i: Int): Float {
             val along = abs(line.arc[i] - line.arc[touched]) / span
             if (along >= 1f) return 0f

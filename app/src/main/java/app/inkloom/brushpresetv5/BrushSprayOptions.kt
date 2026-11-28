@@ -45,13 +45,26 @@ internal object BrushSprayOptions {
     private val particleDirection = listOf(
         spray("sprayParticleRotation", "Direction of particle", "粒子方向", -180f..180f, 0f,
             { it.particleRotationDegrees }, { s, v -> s.copy(particleRotationDegrees = v) }),
-        spray("particleDirection", "Particle direction by", "粒子方向依据", 0f..2f, 0f,
-            { when { it.followStrokeDirection -> 1f; it.randomRotationDegrees >= 180f -> 2f; else -> 0f } },
-            { s, v -> when (v.toInt()) {
-                1 -> s.copy(followStrokeDirection = true, followStylusOrientation = false, randomRotationDegrees = 0f)
-                2 -> s.copy(followStrokeDirection = false, followStylusOrientation = false, randomRotationDegrees = 180f)
-                else -> s.copy(followStrokeDirection = false, followStylusOrientation = false, randomRotationDegrees = 0f)
-            } }),
+        // CSP's order: None, Direction of line, Direction of whole spray, Spray toward center, Random.
+        spray("particleDirection", "Particle direction by", "粒子方向依据", 0f..4f, 0f,
+            { when {
+                it.followStrokeDirection -> 1f
+                it.particlesShareDirection -> 2f
+                it.particlesTowardCenter -> 3f
+                it.randomRotationDegrees >= 180f -> 4f
+                else -> 0f
+            } },
+            { s, v ->
+                val plain = s.copy(followStrokeDirection = false, followStylusOrientation = false, randomRotationDegrees = 0f,
+                    particlesTowardCenter = false, particlesShareDirection = false)
+                when (v.toInt()) {
+                    1 -> plain.copy(followStrokeDirection = true)
+                    2 -> plain.copy(particlesShareDirection = true, randomRotationDegrees = 180f)
+                    3 -> plain.copy(particlesTowardCenter = true)
+                    4 -> plain.copy(randomRotationDegrees = 180f)
+                    else -> plain
+                }
+            }),
     )
 
     val all = listOf(sprayEnabled) + sprayValues + listOf(ribbon, tipOrder, continuousPlot) + particleDirection

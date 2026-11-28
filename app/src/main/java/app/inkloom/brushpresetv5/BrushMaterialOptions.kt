@@ -39,12 +39,44 @@ internal object BrushMaterialOptions {
         wet("wetAttack", "Attack", { it.attack }, { p, v -> p.copy(attack = v) }),
         wet("wetPull", "Pull", { it.pull }, { p, v -> p.copy(pull = v) }),
     )
-    val all = grain + wet
+    private fun csp(id: String, label: String, range: ClosedFloatingPointRange<Float>, get: (WetMixSettings) -> Float,
+        set: (WetMixSettings, Float) -> WetMixSettings) =
+        BrushOptionDescriptor(id, label, BrushOptionGroup.WET_MIX, range, range.start, null,
+            get = { get(requireNotNull(it.wetMix)) },
+            set = { preset, value -> preset.copy(wetMix = set(requireNotNull(preset.wetMix), value)) })
+
+    private fun flag(value: Float) = value >= .5f
+    private fun Boolean.value() = if (this) 1f else 0f
+
+    /** CSP's Ink > Color mixing, for brushes that mix as CSP does. */
+    val colorMixing = listOf(
+        csp("colorMixMode", "Color mixing", 0f..2f, { (it.cspMode ?: 0).toFloat() }, { p, v -> p.copy(cspMode = v.toInt().coerceIn(0, 2)) }),
+        csp("paintAmount", "Amount of paint", 0f..1f, { it.amountOfPaint }, { p, v -> p.copy(amountOfPaint = v) }),
+        csp("paintDensity", "Density of paint", 0f..1f, { it.densityOfPaint }, { p, v -> p.copy(densityOfPaint = v) }),
+        csp("colorStretch", "Color stretch", 0f..1f, { it.colorStretch }, { p, v -> p.copy(colorStretch = v) }),
+        csp("blurAutomaticEnabled", "Automatic blur", 0f..1f, { it.blurAutomatic.value() }, { p, v -> p.copy(blurAutomatic = flag(v)) }),
+        csp("blurIntensity", "Intensity of blur", 0f..100f, { it.blurPixels }, { p, v -> p.copy(blurPixels = v) }),
+        csp("mixingMode", "Mixing mode", 0f..1f, { it.perceptual.value() }, { p, v -> p.copy(perceptual = flag(v)) }),
+    )
+
+    /** The Color mixing rows a CSP brush shows: Density only outside Smear, blur only in Running color. */
+    private fun colorMixingFor(wet: WetMixSettings): List<BrushOptionDescriptor> = colorMixing.filter { option ->
+        when (option.id) {
+            "paintDensity" -> wet.cspMode != app.inkloom.document.CspColorMixMode.SMEAR
+            "blurAutomaticEnabled" -> wet.cspMode == app.inkloom.document.CspColorMixMode.RUNNING_COLOR
+            "blurIntensity" -> wet.cspMode == app.inkloom.document.CspColorMixMode.RUNNING_COLOR && !wet.blurAutomatic
+            else -> true
+        }
+    }
+
+    val all = grain + wet + colorMixing
 
     fun forPreset(preset: BrushPresetV5): List<BrushOptionDescriptor> {
         val backend = CompiledBrushProgramV5.compile(preset).backend
         val hasGrainConsumer = backend in setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP, RenderBackend.WET_PAINT)
         return (if (preset.textureGrain != null && hasGrainConsumer) grain else emptyList()) +
-            (if (preset.wetMix != null && backend == RenderBackend.WET_PAINT && preset.dual == null) wet else emptyList())
+            (preset.wetMix?.takeIf { backend == RenderBackend.WET_PAINT && preset.dual == null }?.let { mix ->
+                if (mix.cspMode != null) colorMixingFor(mix) else wet
+            } ?: emptyList())
     }
 }

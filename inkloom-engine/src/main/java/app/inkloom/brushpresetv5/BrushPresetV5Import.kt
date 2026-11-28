@@ -118,7 +118,38 @@ object BrushPresetV5Import {
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairCspTipSequence(source: ImportedBrush): ImportedBrush =
-        ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(source)))
+        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(source))))
+
+    /** CSP's Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
+    fun cspWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
+        dilution = 0f, charge = 1f, attack = 1f, pull = 0f,
+        cspMode = app.inkloom.document.CspColorMixMode.normalize(source.cspColorMixMode),
+        amountOfPaint = source.colorMix.coerceIn(0f, 1f),
+        densityOfPaint = source.paintMix.coerceIn(0f, 1f),
+        colorStretch = source.colorStretch.coerceIn(0f, 1f),
+        perceptual = source.cspPigmentMixingMode == app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL,
+        brightnessCorrection = app.inkloom.document.CspBrightnessCorrection.normalize(source.cspBrightnessCorrection),
+        blurAutomatic = source.colorMixBlurAutomatic,
+        blurPixels = source.colorMixBlur.coerceIn(0f, 400f),
+        amountPressureMinimum = source.colorMixPressureMinimum.coerceIn(0f, 1f).takeIf { source.colorMixPressureEnabled },
+        densityPressureMinimum = source.paintMixPressureMinimum.coerceIn(0f, 1f).takeIf { source.paintMixPressureEnabled },
+    )
+
+    /**
+     * .sut mixing brushes imported when their mixing ran as Procreate's four values get CSP's own
+     * Color mixing once; the marker keeps later Brush Studio edits.
+     */
+    private fun repairCspColorMixing(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT || !source.watercolor) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        val wet = preset.wetMix ?: return source
+        if (preset.engineOptions.values[COLOR_MIX_REPAIR_KEY] != null || wet.cspMode != null) return source
+        val repaired = preset.copy(wetMix = cspWetMix(source),
+            engineOptions = preset.engineOptions.copy(values = preset.engineOptions.values + (COLOR_MIX_REPAIR_KEY to "1")))
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
+    }
+
+    private const val COLOR_MIX_REPAIR_KEY = "csp.colorMix"
 
     /**
      * Brushes imported before texture mode, Apply by each plot, tip flips and Darken were kept get
@@ -379,7 +410,7 @@ object BrushPresetV5Import {
                         authored.attack.takeIf { value -> value > .0001f } ?: .7f,
                         authored.pull,
                     )
-                } else WetMixSettings(
+                } else if (source.format == BrushFormat.SUT) cspWetMix(it) else WetMixSettings(
                     dilution = it.colorMix,
                     charge = it.paintMix.coerceAtLeast(.15f),
                     attack = .7f,

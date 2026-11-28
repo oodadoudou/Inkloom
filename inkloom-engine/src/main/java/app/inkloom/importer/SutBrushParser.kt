@@ -69,10 +69,9 @@ class SutBrushParser(private val assetDirectory: File) {
             val runningBlur = values.float("BrushBlur").coerceIn(0f, 400f)
             val runningBlurAutomatic = values.float("BrushBlurLinkSize") > 0f
             // BrushUseWaterColor2 is a second-generation enable bit, not a mode selector.
-            val colorMixEnabled = values.float("BrushUseWaterColor") > 0f ||
-                values.float("BrushUseWaterColor2") > 0f || values.float("BrushWaterColor") > 0f
+            val colorMixEnabled = values.float("BrushUseWaterColor") > 0f || values.float("BrushUseWaterColor2") > 0f
             val colorMixMode = CspColorMixMode.inferFromSut(
-                colorMixEnabled, colorMixAmount, paintDensity, stretch, runningBlur, runningBlurAutomatic,
+                colorMixEnabled, colorMixAmount, paintDensity, values.float("BrushWaterColor") > 0f,
             )
             val watercolor = colorMixMode != null
             val dual = values.float("UseDualBrush") > 0f
@@ -462,7 +461,7 @@ class SutBrushParser(private val assetDirectory: File) {
     private fun SutEffector.sourceSummary(): String = buildList { if (tiltEnabled) add("tilt"); if (velocityEnabled) add("velocity"); if (randomEnabled) add("random") }.joinToString("+")
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
-        const val CURRENT_VERSION = 36
+        const val CURRENT_VERSION = 37
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024
     }
 }

@@ -113,6 +113,13 @@ class VectorControlPointsTest {
         assertEquals("outside the effect range the line stays", 50f, pixels(narrow).first { abs(it.first - 40f) < 3f }.second, .01f)
     }
 
+    @Test fun pressingHarderMakesThePinchSharper() {
+        val straight = content(dense(20f, 50f, 180f, 50f))
+        fun pulledAt(pressure: Float) = pixels(VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f, pressure = pressure), 6f, 1f, 1f,
+            fixEnd = false).strokes.single()).first { abs(it.first - 60f) < 1.5f }.second - 50f
+        assertTrue("a light press pulls the line wider: ${pulledAt(.2f)} vs ${pulledAt(1f)}", pulledAt(.2f) > pulledAt(1f) + 1f)
+    }
+
     @Test fun adjustLineWidthThickensNarrowsAndFixesTheTouchedPartOrTheWholeLine() {
         val stroke = dense(20f, 50f, 180f, 50f, diameter = 2f)
         val under = path(95f, 50f, 105f, 50f)

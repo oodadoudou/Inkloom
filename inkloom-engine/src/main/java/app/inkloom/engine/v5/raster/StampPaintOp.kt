@@ -106,6 +106,9 @@ data class StampBrushDefinition(
     val darkenTips: Boolean = false,
     /** Lay tips end to end along the stroke, turned to follow it (CSP ribbon). */
     val ribbon: Boolean = false,
+    /** CSP's Spray toward center and Direction of whole spray. */
+    val particlesTowardCenter: Boolean = false,
+    val particlesShareRotation: Boolean = false,
     /** Per-dab colour variation: hue in degrees either way, saturation and value as fractions either way. */
     val hueJitterDegrees: Float = 0f,
     val saturationJitter: Float = 0f,
@@ -417,13 +420,14 @@ class StampPaintOp(
                 .5f / (1f + -definition.scatterBias * 3f)
             }
             val scatterDistance = scatterUnit.pow(scatterExponent) * definition.scatterRadiusPixels
-            val randomRotation = (randomUnit(dabSequence, particle * 2 + 2, definition.renderSeed) * 2f - 1f) *
-                definition.randomRotationRadians
+            val randomRotation = (randomUnit(dabSequence, if (definition.particlesShareRotation) 2 else particle * 2 + 2,
+                definition.renderSeed) * 2f - 1f) * definition.randomRotationRadians
             val strokeRotation = streamState.strokeRotationRadians ?: (
                 (randomUnit(context.transactionId, 89, definition.renderSeed) * 2f - 1f) * definition.strokeRotationJitterRadians
                 ).also { streamState.strokeRotationRadians = it }
             val angle = definition.rotationRadians + randomRotation + when {
                 definition.ribbon -> directionRadians + (Math.PI / 2).toFloat()
+                definition.particlesTowardCenter -> scatterAngle + Math.PI.toFloat()
                 definition.followStylusOrientation -> sample.orientationRadians
                 definition.followStrokeDirection -> directionRadians
                 else -> directionRadians * definition.directionRotationFactor

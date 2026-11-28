@@ -191,6 +191,9 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
     "textureMode" -> app.inkloom.brushpresetv5.BrushMaterialOptions.TEXTURE_MODES.map { textureModeLabel(it, language) }
     "taperMode" -> listOf(language.text("Length", "长度"), language.text("Percentage", "百分比"), language.text("Fade", "淡出"))
     "gapKind" -> listOf(language.text("Fixed", "固定"), language.text("Wide", "宽"), language.text("Normal", "普通"), language.text("Narrow", "窄"))
-    "particleDirection" -> listOf(language.text("None", "无"), language.text("Direction of line", "线的方向"), language.text("Random", "随机"))
+    "particleDirection" -> listOf(language.text("None", "无"), language.text("Direction of line", "线的方向"),
+        language.text("Direction of whole spray", "喷洒整体方向"), language.text("Spray toward center", "朝向中心"), language.text("Random", "随机"))
+    "colorMixMode" -> listOf(language.text("Blend", "混合"), language.text("Running color", "运色"), language.text("Smear", "涂抹"))
+    "mixingMode" -> listOf(language.text("Standard", "标准"), language.text("Perceptual", "感知"))
     else -> DualCompositeMode.entries.map { it.localizedLabel(language) }
 }

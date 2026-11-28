@@ -36,8 +36,9 @@ class BrushPresetV5FoundationTest {
         val wet = BrushPresetV5Import.convertOrReject(source.copy(watercolor = true))
         val wetPreset = BrushPresetV5Import.requirePreset(wet)
         assertEquals(BrushFamily.WET_PAINT, wetPreset.identity.family)
-        assertEquals(.5f, wetPreset.wetMix?.charge ?: 0f, 0f)
-        assertEquals(.3f, wetPreset.wetMix?.pull ?: 0f, 0f)
+        assertEquals(app.inkloom.document.CspColorMixMode.BLEND, wetPreset.wetMix?.cspMode)
+        assertEquals(.3f, wetPreset.wetMix?.amountOfPaint ?: 0f, 0f)
+        assertEquals(.5f, wetPreset.wetMix?.densityOfPaint ?: 0f, 0f)
         assertEquals(null, wetPreset.dual)
     }
 

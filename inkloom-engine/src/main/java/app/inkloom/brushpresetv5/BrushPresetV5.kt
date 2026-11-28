@@ -418,6 +418,10 @@ data class SpraySettings(
     val followStrokeDirection: Boolean = false,
     val followStylusOrientation: Boolean = false,
     val randomRotationDegrees: Float = 0f,
+    /** CSP's Direction of particle: Spray toward center points each particle at the spray's centre. */
+    val particlesTowardCenter: Boolean = false,
+    /** CSP's Direction of whole spray: every particle of a plot turns by the same random angle. */
+    val particlesShareDirection: Boolean = false,
     /** Pen pressure for particle size and particle density (CSP's dynamics on the spray settings). */
     val particleSizePressureEnabled: Boolean = false,
     val particleSizePressureMinimum: Float = 0f,
@@ -431,6 +435,20 @@ data class WetMixSettings(
     val charge: Float = 0f,
     val attack: Float = 0f,
     val pull: Float = 0f,
+    /** CSP's Color mixing (CspColorMixMode); null runs the Procreate four values above instead. */
+    val cspMode: Int? = null,
+    val amountOfPaint: Float = 1f,
+    val densityOfPaint: Float = 1f,
+    val colorStretch: Float = 0f,
+    val perceptual: Boolean = false,
+    /** Perceptual mixing's Brightness correction, 1..5 (CspBrightnessCorrection). */
+    val brightnessCorrection: Int = 3,
+    /** Running color's Intensity of blur: Automatic, or [blurPixels]. */
+    val blurAutomatic: Boolean = true,
+    val blurPixels: Float = 5f,
+    /** Pen pressure's minimum for Amount and Density of paint; null when pressure doesn't drive them. */
+    val amountPressureMinimum: Float? = null,
+    val densityPressureMinimum: Float? = null,
 )
 
 @Serializable

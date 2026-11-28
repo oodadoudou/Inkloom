@@ -1,5 +1,8 @@
 package app.inkloom.engine.v5.raster
 
+import app.inkloom.document.CspColorMixMode
+import app.inkloom.document.CspColorMixing
+import app.inkloom.document.MixColor
 import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.material.PressureResponse
 import app.inkloom.engine.v5.material.TiltResponse
@@ -66,6 +69,8 @@ data class WetPaintDefinition(
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val transferMode: DabTransferMode = DabTransferMode.UNIFORM_GLAZE,
     val flow: Float = 1f,
+    /** CSP's Color mixing; when its mode is set it decides the paint colour instead of [dilution], [charge] and [pull]. */
+    val cspMix: app.inkloom.brushpresetv5.WetMixSettings? = null,
 ) {
     init {
         require(diameterPixels.isFinite() && diameterPixels in .1f..4096f)
@@ -225,17 +230,24 @@ class WetPaintOp(
             val diameter = (definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
                 definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             if (diameter <= 0f) return null
-            val picked = sampleColour(sample.point.x, sample.point.y, diameter * .5f)
-            if (!track.reservoirInitialized) {
+            val csp = definition.cspMix?.takeIf { it.cspMode != null }
+            // CSP's mixing reads the layer as it was before this stroke, so a stroke never re-mixes its own fresh paint.
+            val picked = sampleColour(sample.point.x, sample.point.y, if (csp?.cspMode == CspColorMixMode.RUNNING_COLOR)
+                CspColorMixing.runningPickupOffset(diameter * .5f, csp.blurAutomatic, csp.blurPixels) else diameter * .5f * .22f,
+                backdrop = csp != null)
+            if (csp != null) track.reservoir = cspPaint(csp, sample, track, picked, diameter)
+            else if (!track.reservoirInitialized) {
                 if (picked.a > .001f) track.reservoir = picked
                 track.reservoirInitialized = true
             } else if (picked.a > .001f) {
                 val pickup = definition.pull * (1f - definition.dilution * .5f)
                 track.reservoir = track.reservoir.mix(picked, pickup)
             }
-            val fresh = PremultipliedColor.fromStraight(definition.colorArgb)
-            val freshRatio = definition.charge * (1f - definition.dilution)
-            track.reservoir = track.reservoir.mix(fresh, freshRatio)
+            if (csp == null) {
+                val fresh = PremultipliedColor.fromStraight(definition.colorArgb)
+                val freshRatio = definition.charge * (1f - definition.dilution)
+                track.reservoir = track.reservoir.mix(fresh, freshRatio)
+            }
             var dirty: PixelRect? = null
             val count = jitteredStampCount(definition.particlesPerPlot, definition.particlesPerPlotJitter,
                 randomUnit(track.dabSequence, 71, definition.renderSeed))
@@ -246,6 +258,26 @@ class WetPaintOp(
             }
             track.dabSequence++
             return dirty
+        }
+
+        /** CSP's Color mixing for one dab: the paint the brush lays down, from what it carries and what lies under it. */
+        private fun cspPaint(csp: app.inkloom.brushpresetv5.WetMixSettings, sample: StrokeSample, track: WetTrack,
+                             picked: PremultipliedColor, diameter: Float): PremultipliedColor {
+            track.lastDab?.let { track.travelled += hypot(sample.point.x - it.x, sample.point.y - it.y) }
+            track.lastDab = sample.point
+            val under = picked.straight()
+            val canvas = if (csp.cspMode == CspColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
+                else CspColorMixing.carry(track.carried, under, CspColorMixing.carriedPickup(definition.spacingRatio))
+            track.reservoirInitialized = true
+            track.carried = canvas
+            val canvasWeight = CspColorMixing.stretchCanvasWeight(track.travelled, diameter, csp.colorStretch)
+            val amount = 1f - (1f - csp.amountOfPaint * CspColorMixing.pressureScale(csp.amountPressureMinimum, sample.pressure)) * canvasWeight
+            val density = 1f - (1f - csp.densityOfPaint * CspColorMixing.pressureScale(csp.densityPressureMinimum, sample.pressure)) * canvasWeight
+            val paint = MixColor.fromArgb(definition.colorArgb).copy(a = 1f)
+            val rgb = CspColorMixing.mixRgb(canvas, paint, amount, csp.perceptual, csp.brightnessCorrection)
+            val alpha = if (csp.cspMode == CspColorMixMode.SMEAR) CspColorMixing.smearAlpha(canvas.a, amount)
+                else CspColorMixing.mixAlpha(canvas.a, density)
+            return PremultipliedColor(alpha, rgb.r * alpha, rgb.g * alpha, rgb.b * alpha)
         }
 
         private fun rasterizeDeposit(
@@ -447,8 +479,9 @@ class WetPaintOp(
             return bounds.takeIf { wrotePixel }
         }
 
-        private fun sampleColour(cx: Float, cy: Float, radius: Float): PremultipliedColor {
-            val offset = maxOf(1, (radius * .22f).toInt())
+        /** The colour under the brush: the centre and four points [reach] pixels out. */
+        private fun sampleColour(cx: Float, cy: Float, reach: Float, backdrop: Boolean = false): PremultipliedColor {
+            val offset = maxOf(1, reach.toInt())
             val positions = arrayOf(
                 cx.toInt() to cy.toInt(),
                 (cx.toInt() - offset) to cy.toInt(),
@@ -460,7 +493,7 @@ class WetPaintOp(
             var count = 0
             positions.forEach { (x, y) ->
                 if (x !in 0 until document.logicalWidth || y !in 0 until document.logicalHeight) return@forEach
-                val value = delta.compositedPixelAt(x, y)
+                val value = if (backdrop) document.pixelAt(x, y) else delta.compositedPixelAt(x, y)
                 if ((value ushr 24) != 0) {
                     total += PremultipliedColor.fromPremultiplied(value)
                     count++
@@ -483,6 +516,10 @@ class WetPaintOp(
             var distanceToNextDab = 0f
             var reservoir = PremultipliedColor.fromStraight(definition.colorArgb)
             var reservoirInitialized = false
+            /** CSP's Color mixing: the colours the brush has passed over, the distance drawn and the last dab. */
+            var carried = MixColor.CLEAR
+            var travelled = 0f
+            var lastDab: app.inkloom.engine.v5.coordinates.DocumentPoint? = null
             var dabSequence = 0L
             val strokeRotation = (randomUnit(context.transactionId, 89, definition.renderSeed) * 2f - 1f) *
                 definition.strokeRotationJitterRadians
@@ -512,6 +549,8 @@ class WetPaintOp(
 private data class PremultipliedColor(val a: Float, val r: Float, val g: Float, val b: Float) {
     operator fun plus(other: PremultipliedColor) = PremultipliedColor(a + other.a, r + other.r, g + other.g, b + other.b)
     operator fun div(value: Float) = PremultipliedColor(a / value, r / value, g / value, b / value)
+
+    fun straight(): MixColor = if (a <= 1e-6f) MixColor.CLEAR else MixColor(r / a, g / a, b / a, a)
 
     fun mix(other: PremultipliedColor, amount: Float): PremultipliedColor {
         val t = amount.coerceIn(0f, 1f)
