@@ -29,8 +29,9 @@ class FigureLineFillTest {
                 layout(0, 0, 400, 400)
                 activeLayerId = "paint"
                 setRasterLayerSurfaces(mapOf("paint" to surface))
-                tool = EditorTool.SHAPE
+                // Installing the test brush selects the pen, so the tool is chosen after it.
                 installV5TestInk(size = 20f, color = Color.BLUE)
+                tool = EditorTool.SHAPE
                 shapeFigure = FigureKind.RECTANGLE
                 figureTool.options = FigureOptions(lineFill = FigureLineFill.BOTH)
             }

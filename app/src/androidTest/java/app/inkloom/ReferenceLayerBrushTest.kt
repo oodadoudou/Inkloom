@@ -25,8 +25,9 @@ class ReferenceLayerBrushTest {
         val layers = linkedMapOf("a" to filled(Color.RED), "b" to filled(Color.GREEN), "locked" to filled(Color.BLUE))
         val view = view(layers).apply {
             setProtectedLayerIds(setOf("locked"))
-            tool = EditorTool.ERASER
+            // Installing the test brush selects the pen, so the tool is chosen after it.
             installV5TestInk(size = 60f, output = BrushOutput.ERASE, erase = EraseSettings(allLayers = true))
+            tool = EditorTool.ERASER
         }
         stroke(view, 40f to 200f, 360f to 200f)
         assertEquals(0, Color.alpha(layers.getValue("a").pixelAt(200, 200)))
@@ -51,8 +52,8 @@ class ReferenceLayerBrushTest {
         val paint = PixelTileSurface(400, 400)
         val view = view(linkedMapOf("paint" to paint, "lines" to lines)).apply {
             referenceLayerIds = setOf("lines")
-            tool = EditorTool.PEN
             installV5TestInk(size = 40f, color = Color.RED, antiOverflow = AntiOverflowSettings(enabled = true))
+            tool = EditorTool.PEN
         }
         stroke(view, 200f to 200f, 390f to 200f)
         assertNotEquals(0, Color.alpha(paint.pixelAt(250, 200)))
