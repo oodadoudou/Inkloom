@@ -1,7 +1,7 @@
 package app.inkloom.settings
 
-/** CSP's Control point Process. Adjust opacity is left out: Inkloom's vector lines have one opacity, not one per point. */
-enum class ControlPointOperation { MOVE, ADD, DELETE, SWITCH_CORNER, WIDTH, SPLIT }
+/** CSP's Control point Process. */
+enum class ControlPointOperation { MOVE, ADD, DELETE, SWITCH_CORNER, WIDTH, OPACITY, SPLIT }
 
 /** CSP's Adjust line width Process. */
 enum class LineWidthProcess { THICKEN, NARROW, SCALE_UP, SCALE_DOWN, FIX }

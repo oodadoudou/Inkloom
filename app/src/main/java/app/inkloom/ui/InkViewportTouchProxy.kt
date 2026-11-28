@@ -263,14 +263,8 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
         hoverPaint.color = Color.BLACK
         canvas.drawOval(hoverX - radiusX, hoverY - radiusY, hoverX + radiusX, hoverY + radiusY, hoverPaint)
         canvas.restoreToCount(checkpoint)
-        if (minOf(hoverWidth, hoverHeight) < SMALL_CURSOR_MARK_THRESHOLD_PX) {
-            hoverPaint.style = Paint.Style.FILL
-            hoverPaint.color = Color.WHITE
-            canvas.drawCircle(hoverX, hoverY, 3f, hoverPaint)
-            hoverPaint.color = Color.BLACK
-            canvas.drawCircle(hoverX, hoverY, 1.5f, hoverPaint)
-            hoverPaint.style = Paint.Style.STROKE
-        }
+        ToolCursorGlyph.drawSmallMark(canvas, hoverPaint, hoverX, hoverY, hoverWidth, hoverHeight, hoverRotationDegrees, 1f,
+            resources.displayMetrics.density)
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
@@ -465,7 +459,6 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
         val CONTACT_DOWN_ACTIONS = setOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN)
         val CONTACT_CURSOR_ACTIONS = setOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE,
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP)
-        const val SMALL_CURSOR_MARK_THRESHOLD_PX = 8f
         const val EYEDROPPER_RING_RADIUS_DP = 52f
         const val EYEDROPPER_RING_THICKNESS_DP = 16f
     }

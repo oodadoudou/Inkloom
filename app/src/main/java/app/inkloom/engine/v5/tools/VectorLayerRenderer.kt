@@ -28,8 +28,13 @@ object VectorLayerRenderer {
         hardness = stroke.hardness,
     )
 
-    fun samples(stroke: VectorStroke, frame: VectorFrame): List<StrokeSample> = List(stroke.pointCount) { i ->
-        StrokeSample(i.toLong(), DocumentPoint(frame.pixelX(stroke.x(i)), frame.pixelY(stroke.y(i))), i * 1_000_000L, stroke.pressure(i), 0f, 0f)
+    fun samples(stroke: VectorStroke, frame: VectorFrame): List<StrokeSample> {
+        // Control point's Adjust opacity changes the line's opacity along it, point by point.
+        val opacity = app.inkloom.document.VectorLineOpacity.perPoint(stroke, frame)
+        return List(stroke.pointCount) { i ->
+            StrokeSample(i.toLong(), DocumentPoint(frame.pixelX(stroke.x(i)), frame.pixelY(stroke.y(i))), i * 1_000_000L, stroke.pressure(i), 0f, 0f,
+                opacityScale = opacity?.get(i) ?: 1f)
+        }
     }
 
     /**

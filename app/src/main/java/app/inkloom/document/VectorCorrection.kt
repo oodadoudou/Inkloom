@@ -58,6 +58,7 @@ object VectorCorrection {
             app.inkloom.settings.ControlPointOperation.DELETE -> VectorControlPoints.delete(content, frame, x, y, gesture.reach)
             app.inkloom.settings.ControlPointOperation.SWITCH_CORNER -> VectorControlPoints.switchCorner(content, frame, x, y, gesture.reach)
             app.inkloom.settings.ControlPointOperation.WIDTH -> VectorControlPoints.width(content, frame, path, gesture.reach)
+            app.inkloom.settings.ControlPointOperation.OPACITY -> VectorControlPoints.opacity(content, frame, path, gesture.reach)
             app.inkloom.settings.ControlPointOperation.SPLIT -> VectorControlPoints.split(content, frame, x, y, gesture.reach)
         }
     }

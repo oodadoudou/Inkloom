@@ -123,6 +123,7 @@ internal fun SettingsDialog(
                 item { SettingSwitch(tr("Show floating toolbar", "显示浮动工具栏"), settings.showToolbar) { onChange(settings.copy(showToolbar = it)) } }
                 if (settings.toolbarDock == ToolbarDock.FREE) item { SettingSwitch(tr("Vertical toolbar", "垂直工具栏"), settings.verticalToolbar) { onChange(settings.copy(verticalToolbar = it)) } }
                 item { OutlinedButton(onClick = { onChange(settings.copy(toolbarDock = ToolbarDock.FREE, toolbarOffsetXDp = 16f, toolbarOffsetYDp = 16f)) }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Target, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset toolbar position", "重置工具栏位置")) } }
+                canvasPreferenceItems(settings, onChange)
 
                 }
                 if (settingsTab == 1) {
@@ -214,6 +215,7 @@ internal fun SettingsDialog(
                         app.inkloom.engine.v5.history.EngineTransactionJournal.MINIMUM_CAPACITY.toFloat()..app.inkloom.engine.v5.history.EngineTransactionJournal.MAXIMUM_CAPACITY.toFloat(),
                         onValue = { onChange(settings.copy(undoSteps = Math.round(it))) }, onFinished = {}, format = { Math.round(it).toString() }, step = 1f)
                 }
+                undoIntervalItem(settings, onChange)
                 item { Text(tr("DATA & BACKUP", "数据与备份"), color = MutedInk, fontSize = 12.sp) }
                 item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Upload, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
                 item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.History, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }
@@ -239,6 +241,16 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
     var quickSlotsOpen by remember { mutableStateOf(false) }
     val language = LocalUiLanguage.current
     val commands = CommandCatalog.all(settings.autoActions)
+    // A key another command already has: CSP asks before moving it.
+    var pendingBinding by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingConflict by remember { mutableStateOf<Pair<String, String>?>(null) }
+    pendingConflict?.let { (key, other) ->
+        StudioDialog(onDismissRequest = { pendingConflict = null; pendingBinding = null },
+            title = { Text(tr("Shortcut in use", "快捷键已被使用")) },
+            text = { Text(tr("$key is the shortcut for $other. Use it here instead?", "$key 已是「$other」的快捷键。改用于此处吗？")) },
+            confirmButton = { TextButton(onClick = { pendingBinding?.invoke(); pendingConflict = null; pendingBinding = null }) { Text(tr("Replace", "替换")) } },
+            dismissButton = { TextButton(onClick = { pendingConflict = null; pendingBinding = null }) { Text(tr("Cancel", "取消")) } })
+    }
     val groupedActions = ShortcutCategory.entries.mapNotNull { category ->
         if (selectedCategory != null && selectedCategory != category) return@mapNotNull null
         val matches = commands.filter { spec ->
@@ -280,7 +292,13 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             val effectiveMode = if (captureMode == ShortcutMatchMode.SCAN_CODE && native.scanCode > 0) ShortcutMatchMode.SCAN_CODE else ShortcutMatchMode.KEY_CODE
                             val chord = ShortcutChord(native.keyCode, native.isCtrlPressed, native.isAltPressed, native.isShiftPressed, native.scanCode, effectiveMode)
                             val device = native.device.takeIf { deviceSpecific }
-                            onChange(settings.copy(shortcutBindings = CommandShortcuts.bind(settings.shortcutBindings, commandId, chord, captureTrigger, device?.descriptor, device?.name)))
+                            val bind = { onChange(settings.copy(shortcutBindings = CommandShortcuts.bind(settings.shortcutBindings, commandId, chord, captureTrigger, device?.descriptor, device?.name))) }
+                            val conflict = CommandShortcuts.conflict(settings.shortcutBindings, commandId, chord, device?.descriptor)
+                            val other = conflict?.let { CommandCatalog.find(CommandShortcuts.commandOf(it), settings.autoActions) }
+                            if (conflict == null) bind() else {
+                                pendingBinding = bind
+                                pendingConflict = CspShortcutResolver.display(chord) to (other?.let { commandLabel(it, settings, language) } ?: CommandShortcuts.commandOf(conflict))
+                            }
                             listeningFor = null
                             true
                         },

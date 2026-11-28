@@ -25,6 +25,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                     ControlPointOperation.DELETE -> language.text("Delete control point", "删除控制点")
                     ControlPointOperation.SWITCH_CORNER -> language.text("Switch corner", "切换边角")
                     ControlPointOperation.WIDTH -> language.text("Adjust line width", "调整线宽")
+                    ControlPointOperation.OPACITY -> language.text("Adjust opacity", "调整不透明度")
                     ControlPointOperation.SPLIT -> language.text("Cut line", "切断线条")
                 }
             }, operations.indexOf(options.controlPoint)) { index -> change { copy(controlPoint = operations[index]) } })

@@ -927,6 +927,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     eyedropperReferenceTarget = settings.eyedropperReferenceTarget
     eyedropperIncludePaper = settings.eyedropperIncludePaper
     fillSensitivity = settings.fillSensitivity
+    canvasPreferences = settings.canvasPreferences
     fillSubTool = settings.fillSubTool
     fillCloseGapPixels = settings.fillCloseGapPixels
     fillAreaScalingPixels = settings.fillAreaScalingPixels

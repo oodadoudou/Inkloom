@@ -18,6 +18,8 @@ import app.inkloom.document.VectorLinePick
 internal class VectorLinePicker {
     private var layerId: String? = null
     private var ids: Set<String> = emptySet()
+    /** Handle size in dp (Preferences > Tool > Handle size); 6 is the size the handles had. */
+    var handleDp = 6f
     /** Told the picked ids whenever they change. */
     var onChanged: (Set<String>) -> Unit = {}
 
@@ -117,7 +119,7 @@ internal class VectorLinePicker {
             }
             canvas.drawPath(path, linePaint)
         }
-        val half = 3.5f * scale
+        val half = 3.5f * scale * handleDp / 6f
         handleOutline.strokeWidth = 1.2f * scale
         VectorLinePick.handles(content, frame, picked).forEach { (x, y) ->
             canvas.drawRect(x * sx - half, y * sy - half, x * sx + half, y * sy + half, handleFill)

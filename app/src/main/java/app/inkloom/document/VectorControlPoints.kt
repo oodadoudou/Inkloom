@@ -110,8 +110,10 @@ object VectorControlPoints {
         val stroke = content.strokes[strokeIndex]
         if (point <= 0 || point >= stroke.pointCount - 1) return content
         val base = Edited.of(stroke, frame, controlIndices(stroke, frame))
-        val first = base.trimmed(0, point).build(stroke, frame)
-        val second = base.trimmed(point, base.xs.size - 1).build(stroke.copy(id = java.util.UUID.randomUUID().toString()), frame)
+        val cut = fraction(PixelLine(stroke, frame), point)
+        val first = base.trimmed(0, point).build(stroke.copy(opacityStops = VectorLineOpacity.part(stroke.opacityStops, 0f, cut)), frame)
+        val second = base.trimmed(point, base.xs.size - 1).build(stroke.copy(id = java.util.UUID.randomUUID().toString(),
+            opacityStops = VectorLineOpacity.part(stroke.opacityStops, cut, 1f)), frame)
         return content.copy(strokes = content.strokes.flatMapIndexed { i, it -> if (i == strokeIndex) listOf(first, second) else listOf(it) })
     }
 
@@ -131,6 +133,36 @@ object VectorControlPoints {
         val widths = FloatArray(line.count) { i -> line.width[i] * factor.toDouble().let { Math.pow(it, falloff(line, controls, at, i).toDouble()) }.toFloat() }
         return replaced(content, strokeIndex, VectorWidths.withWidths(line, widths))
     }
+
+    /**
+     * Control point's Adjust opacity: the opacity at the control point nearest the gesture's start
+     * rises as the pen moves right and falls as it moves left, changing evenly to the points beside it.
+     */
+    fun opacity(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float): VectorLayerContent {
+        val (strokeIndex, point) = VectorLineShape.nearestControlPoint(content, frame, path.x(0), path.y(0), reach) ?: return content
+        val dx = path.x(path.count - 1) - path.x(0)
+        if (dx == 0f) return content
+        val stroke = content.strokes[strokeIndex]
+        val line = PixelLine(stroke, frame)
+        val controls = controlIndices(stroke, frame)
+        val at = controls.indexOf(point)
+        val fraction = fraction(line, point)
+        val before = controls.getOrNull(at - 1)?.let { fraction(line, it) }
+        val after = controls.getOrNull(at + 1)?.let { fraction(line, it) }
+        val current = VectorLineOpacity.at(stroke.opacityStops, fraction)
+        val target = (current + dx / OPACITY_PIXELS_PER_FULL).coerceIn(0f, 1f)
+        // The points beside keep the opacity they have; between them the new value takes over.
+        val kept = stroke.opacityStops.orEmpty().chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
+            .filter { (f, _) -> (before != null && f < before) || (after != null && f > after) }
+        val stops = (kept + listOfNotNull(
+            before?.let { it to VectorLineOpacity.at(stroke.opacityStops, it) },
+            fraction to target,
+            after?.let { it to VectorLineOpacity.at(stroke.opacityStops, it) },
+        )).distinctBy { it.first }.sortedBy { it.first }
+        return replaced(content, strokeIndex, stroke.copy(opacityStops = stops.flatMap { listOf(it.first, it.second) }))
+    }
+
+    private const val OPACITY_PIXELS_PER_FULL = 200f
 
     /** How strongly point [i] follows control point number [at]: 1 there, easing to 0 at the control points beside it. */
     internal fun falloff(line: PixelLine, controls: IntArray, at: Int, i: Int): Float {

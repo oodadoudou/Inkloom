@@ -50,6 +50,10 @@ internal class ToolCursorGlyph {
         moveTo(5f, 9f); lineTo(2f, 12f); lineTo(5f, 15f); moveTo(19f, 9f); lineTo(22f, 12f); lineTo(19f, 15f)
     }
     fun draw(canvas: Canvas, code: Int, x: Float, y: Float, density: Float): Boolean {
+        when (code) {
+            NONE -> return true
+            SIGHT, DOT -> { drawMark(canvas, code, x, y, density); return true }
+        }
         val path = when (code) {
             1 -> pipette; 2 -> bucket; 3 -> gradient
             4 -> magnifier; 5 -> hand; 6 -> rotate; 7 -> moveLayer
@@ -73,14 +77,86 @@ internal class ToolCursorGlyph {
         canvas.restoreToCount(save)
         return true
     }
+    /** CSP's Sight (a cross with an open centre) and Single pixel dot. */
+    private fun drawMark(canvas: Canvas, code: Int, x: Float, y: Float, density: Float) {
+        val save = canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(density, density)
+        repeat(2) { pass ->
+            val outer = pass == 0
+            paint.color = if (outer) Color.WHITE else Color.BLACK
+            paint.strokeWidth = if (outer) 3.2f else 1.2f
+            if (code == SIGHT) {
+                canvas.drawLine(-9f, 0f, -2.5f, 0f, paint); canvas.drawLine(2.5f, 0f, 9f, 0f, paint)
+                canvas.drawLine(0f, -9f, 0f, -2.5f, paint); canvas.drawLine(0f, 2.5f, 0f, 9f, paint)
+            } else canvas.drawPoint(0f, 0f, paint)
+        }
+        canvas.restoreToCount(save)
+    }
+
     companion object {
-        /** The glyph for [tool], or for the view tool picked over it (Zoom, Hand, Rotate, Move layer). */
+        const val SIGHT = 8
+        const val DOT = 9
+        const val NONE = 10
+
+        /** The Preferences > Cursor settings both cursor renderers follow; the editor sets them. */
+        @Volatile var preferences: app.inkloom.settings.CanvasPreferences = app.inkloom.settings.CanvasPreferences()
+
+        /** CSP's cursor tool type of [tool]. Pen, pencil, brush, airbrush and decoration are one Inkloom tool, so one type. */
+        fun cursorType(tool: EditorTool): app.inkloom.settings.CursorToolType = when (tool) {
+            EditorTool.PEN, EditorTool.HIGHLIGHTER -> app.inkloom.settings.CursorToolType.PEN
+            EditorTool.SMUDGE, EditorTool.LIQUIFY -> app.inkloom.settings.CursorToolType.BRUSH
+            EditorTool.ERASER -> app.inkloom.settings.CursorToolType.ERASER
+            EditorTool.FILL -> app.inkloom.settings.CursorToolType.FILL
+            EditorTool.EYEDROPPER, EditorTool.LASER -> app.inkloom.settings.CursorToolType.VIEW
+            EditorTool.CORRECT_LINE -> app.inkloom.settings.CursorToolType.CORRECT_LINE
+            else -> app.inkloom.settings.CursorToolType.FIGURE
+        }
+
+        /** The glyph for [tool], or for the view tool picked over it (Zoom, Hand, Rotate, Move layer), by the cursor shape chosen for its type. */
         fun code(tool: EditorTool, view: app.inkloom.settings.ViewToolKind? = ViewToolSelection.current): Int = when (view) {
             app.inkloom.settings.ViewToolKind.ZOOM -> 4
             app.inkloom.settings.ViewToolKind.HAND -> 5
             app.inkloom.settings.ViewToolKind.ROTATE -> 6
             app.inkloom.settings.ViewToolKind.MOVE_LAYER -> 7
-            null -> toolCode(tool)
+            null -> when (preferences.cursor(cursorType(tool))) {
+                app.inkloom.settings.CursorShape.TOOL -> toolCode(tool)
+                app.inkloom.settings.CursorShape.BRUSH_SIZE -> 0
+                app.inkloom.settings.CursorShape.SIGHT -> SIGHT
+                app.inkloom.settings.CursorShape.DOT -> DOT
+                app.inkloom.settings.CursorShape.NONE -> NONE
+            }
+        }
+
+        /**
+         * CSP's Additional display when the brush-size cursor is small: a dot at the centre, or a
+         * line along the tip's direction, when the outline is [widthPx] x [heightPx] screen pixels
+         * and smaller than the chosen size. [scale] turns screen pixels into the canvas's units.
+         */
+        fun drawSmallMark(canvas: Canvas, paint: Paint, x: Float, y: Float, widthPx: Float, heightPx: Float, rotationDegrees: Float,
+                          scale: Float, density: Float) {
+            val prefs = preferences
+            if (prefs.smallCursor == app.inkloom.settings.SmallCursorDisplay.NONE) return
+            if (minOf(widthPx, heightPx) >= prefs.smallCursorBelowDp * density) return
+            val style = paint.style
+            if (prefs.smallCursor == app.inkloom.settings.SmallCursorDisplay.LINE) {
+                val save = canvas.save()
+                canvas.rotate(rotationDegrees, x, y)
+                paint.style = Paint.Style.STROKE
+                repeat(2) { pass ->
+                    paint.color = if (pass == 0) Color.WHITE else Color.BLACK
+                    paint.strokeWidth = (if (pass == 0) 3.5f else 1.5f) * scale
+                    canvas.drawLine(x - 7f * scale, y, x + 7f * scale, y, paint)
+                }
+                canvas.restoreToCount(save)
+            } else {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawCircle(x, y, 3f * scale, paint)
+                paint.color = Color.BLACK
+                canvas.drawCircle(x, y, 1.5f * scale, paint)
+            }
+            paint.style = style
         }
 
         private fun toolCode(tool: EditorTool): Int = when (tool) {

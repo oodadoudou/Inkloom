@@ -34,6 +34,12 @@ data class VectorStroke(
     val controls: List<Float>? = null,
     /** Which of [controls] are corners, by the same fractions. */
     val corners: List<Float>? = null,
+    /**
+     * Opacity along the line (Control point's Adjust opacity) as fraction, opacity pairs: between
+     * two stops it changes evenly, before the first and after the last it keeps theirs. Null is
+     * fully opaque all along; [opacity] still applies on top.
+     */
+    val opacityStops: List<Float>? = null,
 ) {
     init {
         require(points.size >= 3 && points.size % 3 == 0) { "A vector line needs at least one point" }

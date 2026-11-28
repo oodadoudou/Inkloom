@@ -3516,10 +3516,10 @@ private fun EditorScreen(
                             ShortcutAction.MERGE_LAYER_DOWN -> canvasView?.requestLayerMerge(activeLayerId)
                             ShortcutAction.SELECT_LAYER_ABOVE -> LayerShortcutSelection.adjacentEditable(selectedPage.layers, activeLayerId, 1)?.let { activeLayerId = it }
                             ShortcutAction.SELECT_LAYER_BELOW -> LayerShortcutSelection.adjacentEditable(selectedPage.layers, activeLayerId, -1)?.let { activeLayerId = it }
-                            ShortcutAction.ZOOM_OUT -> { val next = ViewportTransform.zoomAround(ViewportState(zoom, panX, panY, viewRotation), .9f, 0f, 0f, geometry = currentViewportGeometry()); zoom = next.scale; panX = next.panX; panY = next.panY }
-                            ShortcutAction.ZOOM_IN -> { val next = ViewportTransform.zoomAround(ViewportState(zoom, panX, panY, viewRotation), 1.1f, 0f, 0f, geometry = currentViewportGeometry()); zoom = next.scale; panX = next.panX; panY = next.panY }
-                            ShortcutAction.ROTATE_VIEW_LEFT -> rotateViewByShortcut(-5f)
-                            ShortcutAction.ROTATE_VIEW_RIGHT -> rotateViewByShortcut(5f)
+                            ShortcutAction.ZOOM_OUT, ShortcutAction.ZOOM_IN -> applyViewport(CanvasViewSteps.zoomed(ViewportState(zoom, panX, panY, viewRotation),
+                                settings.canvasPreferences, canvasView, action == ShortcutAction.ZOOM_IN, currentViewportGeometry()))
+                            ShortcutAction.ROTATE_VIEW_LEFT, ShortcutAction.ROTATE_VIEW_RIGHT -> rotateViewByShortcut(
+                                CanvasViewSteps.rotation(settings.canvasPreferences, action == ShortcutAction.ROTATE_VIEW_RIGHT))
                             ShortcutAction.FIT_PAGE -> fitPage()
                             ShortcutAction.ACTUAL_SIZE -> actualSize()
                             ShortcutAction.FIT_WIDTH -> fitWidth()

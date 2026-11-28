@@ -1,0 +1,78 @@
+package app.inkloom.settings
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** CSP's Preferences > Cursor tool types: each has its own cursor shape. */
+@Serializable
+enum class CursorToolType { BRUSH, PEN, ERASER, FIGURE, FILL, VIEW, CORRECT_LINE }
+
+/**
+ * CSP's cursor shapes. [TOOL] is Inkloom's tool glyph (CSP's standard cursor); [BRUSH_SIZE] the
+ * brush's outline; [SIGHT] a cross; [DOT] a single pixel dot; [NONE] nothing.
+ */
+@Serializable
+enum class CursorShape { TOOL, BRUSH_SIZE, SIGHT, DOT, NONE }
+
+/** CSP's "Additional display when brush-size cursor is small". */
+@Serializable
+enum class SmallCursorDisplay { NONE, DOT, LINE }
+
+/**
+ * CSP's Preferences that Inkloom keeps as one setting: Canvas (Scale list, Angle step), Cursor,
+ * Tool (Handle size) and Performance (Undo interval between actions). The manual gives no default
+ * values; where Inkloom already had a value it stays the default.
+ */
+@Serializable
+data class CanvasPreferences(
+    /** Display scales in percent of the image's pixels that View > Zoom in and Zoom out step through. */
+    val scaleList: List<Float> = DEFAULT_SCALES,
+    /** Degrees View > Rotate left and Rotate right turn the canvas. */
+    val angleStep: Float = 5f,
+    val cursors: Map<CursorToolType, CursorShape> = emptyMap(),
+    val smallCursor: SmallCursorDisplay = SmallCursorDisplay.DOT,
+    /** Below this outline diameter on screen, in dp, the small-cursor display shows. */
+    val smallCursorBelowDp: Float = 4f,
+    /** Control point handle size in dp (vector lines, rulers, figures, frames). */
+    val handleSizeDp: Float = 6f,
+    /** Seconds without any operation after which the same tool's next operation is a new undo step; 0 keeps every operation apart. */
+    val undoIntervalSeconds: Float = 0f,
+    /** Move layer's Keep original image: a move leaves the original and moves a copy. */
+    val moveLayerKeepOriginal: Boolean = false,
+) {
+    fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
+
+    fun encode(): String = json.encodeToString(serializer(), this)
+
+    /** The next scale in [scaleList] above (or below) [currentPercent]; the end of the list stays. */
+    fun nextScale(currentPercent: Float, zoomIn: Boolean): Float {
+        val steps = scaleList.filter { it.isFinite() && it > 0f }.sorted().ifEmpty { DEFAULT_SCALES }
+        val epsilon = currentPercent * .001f
+        return if (zoomIn) steps.firstOrNull { it > currentPercent + epsilon } ?: steps.last()
+        else steps.lastOrNull { it < currentPercent - epsilon } ?: steps.first()
+    }
+
+    companion object {
+        /** Common display scales (percent), the list Inkloom starts from. */
+        val DEFAULT_SCALES = listOf(6.25f, 8.33f, 12.5f, 16.67f, 25f, 33.33f, 50f, 66.67f, 100f, 150f, 200f, 300f, 400f, 600f, 800f, 1200f, 1600f, 3200f)
+
+        /** Inkloom's own cursors so far: the brush outline for drawing tools, a glyph for the rest. */
+        fun defaultCursor(type: CursorToolType): CursorShape = when (type) {
+            CursorToolType.BRUSH, CursorToolType.PEN, CursorToolType.ERASER, CursorToolType.CORRECT_LINE -> CursorShape.BRUSH_SIZE
+            CursorToolType.FIGURE, CursorToolType.FILL, CursorToolType.VIEW -> CursorShape.TOOL
+        }
+
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+        fun decode(raw: String?): CanvasPreferences =
+            raw?.takeIf { it.isNotBlank() }?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }?.sanitized() ?: CanvasPreferences()
+
+        private fun CanvasPreferences.sanitized() = copy(
+            scaleList = scaleList.filter { it.isFinite() && it in 1f..6400f }.distinct().sorted().ifEmpty { DEFAULT_SCALES },
+            angleStep = angleStep.takeIf(Float::isFinite)?.coerceIn(1f, 180f) ?: 5f,
+            smallCursorBelowDp = smallCursorBelowDp.takeIf(Float::isFinite)?.coerceIn(1f, 64f) ?: 4f,
+            handleSizeDp = handleSizeDp.takeIf(Float::isFinite)?.coerceIn(3f, 24f) ?: 6f,
+            undoIntervalSeconds = undoIntervalSeconds.takeIf(Float::isFinite)?.coerceIn(0f, 10f) ?: 0f,
+        )
+    }
+}

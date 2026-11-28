@@ -26,6 +26,8 @@ internal class SelectionCanvasTransform(
     var pose = original
         private set
     var mode = SelectionTransformMode.FREEFORM
+    /** Handle radius in dp (Preferences > Tool > Handle size). */
+    var handleDp = 6f
     var pivotEditing = false
     var snapping = false
     var magnetics = false
@@ -255,8 +257,8 @@ internal class SelectionCanvasTransform(
             }
             lattice.forEachIndexed { index, p ->
                 if (mode == SelectionTransformMode.PUPPET && index !in puppetPins) return@forEachIndexed
-                paint.style=Paint.Style.FILL; paint.color=Color.WHITE; canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,6*density/zoom,paint)
-                paint.style=Paint.Style.STROKE; paint.color=Color.rgb(57,103,85); canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,6*density/zoom,paint)
+                paint.style=Paint.Style.FILL; paint.color=Color.WHITE; canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,handleDp*density/zoom,paint)
+                paint.style=Paint.Style.STROKE; paint.color=Color.rgb(57,103,85); canvas.drawCircle(p.first*w/rasterWidth,p.second*h/rasterHeight,handleDp*density/zoom,paint)
             }
             return
         }
@@ -276,9 +278,9 @@ internal class SelectionCanvasTransform(
         }
         points.forEach { (_, point) ->
             paint.style = Paint.Style.FILL; paint.color = Color.WHITE
-            canvas.drawCircle(point.first, point.second, 6f * scale, paint)
+            canvas.drawCircle(point.first, point.second, handleDp * scale, paint)
             paint.style = Paint.Style.STROKE; paint.color = Color.rgb(57, 103, 85)
-            canvas.drawCircle(point.first, point.second, 6f * scale, paint)
+            canvas.drawCircle(point.first, point.second, handleDp * scale, paint)
         }
         val px = pivotX * w / rasterWidth; val py = pivotY * h / rasterHeight
         paint.color = Color.rgb(238, 170, 30); paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f * scale

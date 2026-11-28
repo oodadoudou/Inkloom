@@ -82,6 +82,27 @@ class VectorControlPointsTest {
         assertEquals("the ends keep their width", width(three.strokes.single(), 0), width(wider, 0), .05f)
     }
 
+    @Test fun adjustOpacityFadesTheLineAtAControlPointAndCutLineKeepsIt() {
+        val three = VectorControlPoints.add(content(dense(20f, 50f, 180f, 50f)), frame, 100f, 50f, 4f)
+        val faded = VectorControlPoints.opacity(three, frame, path(100f, 50f, 0f, 50f), 6f)
+        val stroke = faded.strokes.single()
+        val samples = app.inkloom.engine.v5.tools.VectorLayerRenderer.samples(stroke, frame)
+        val middle = pixels(stroke).indexOfFirst { abs(it.first - 100f) < 3f }
+        assertTrue("the middle fades: ${samples[middle].opacityScale}", samples[middle].opacityScale < .6f)
+        assertEquals("the ends stay opaque", 1f, samples.first().opacityScale, .01f)
+        assertEquals(1f, samples.last().opacityScale, .01f)
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val restored = json.decodeFromString(VectorLayerContent.serializer(), json.encodeToString(VectorLayerContent.serializer(), faded)).strokes.single()
+        assertEquals("saved with the line", stroke.opacityStops, restored.opacityStops)
+        val cut = VectorControlPoints.split(faded, frame, 100f, 50f, 4f).strokes
+        val leftEnd = app.inkloom.engine.v5.tools.VectorLayerRenderer.samples(cut[0], frame).last().opacityScale
+        val rightStart = app.inkloom.engine.v5.tools.VectorLayerRenderer.samples(cut[1], frame).first().opacityScale
+        assertEquals("both halves keep the faded point", samples[middle].opacityScale, leftEnd, .05f)
+        assertEquals(samples[middle].opacityScale, rightStart, .05f)
+        assertEquals("an old line without opacity draws opaque", 1f,
+            app.inkloom.engine.v5.tools.VectorLayerRenderer.samples(three.strokes.single(), frame)[middle].opacityScale, 0f)
+    }
+
     @Test fun pinchPullsTheTouchedSpotAndFixEndKeepsTheEnds() {
         val straight = content(dense(20f, 50f, 180f, 50f))
         val fixed = VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f), 6f, .5f, 1f, fixEnd = true).strokes.single()

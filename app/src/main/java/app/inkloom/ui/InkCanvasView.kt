@@ -797,6 +797,20 @@ class InkCanvasView(context: Context) : View(context) {
     private val brushSizePreviewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
     private val hoverCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val toolCursorGlyph = ToolCursorGlyph()
+    /** CSP's Preferences kept as one setting: cursor shapes, handle size and the undo interval take effect here. */
+    var canvasPreferences: String = ""
+        set(value) {
+            if (value == field) return
+            field = value
+            val preferences = app.inkloom.settings.CanvasPreferences.decode(value)
+            ToolCursorGlyph.preferences = preferences
+            editHistory.mergeWithinNanos = (preferences.undoIntervalSeconds * 1_000_000_000L).toLong()
+            handleSizeDp = preferences.handleSizeDp
+            selectionCanvasTransform?.handleDp = preferences.handleSizeDp
+            vectorLinePicker.handleDp = preferences.handleSizeDp
+            notifyHoverCursorStyleChanged()
+        }
+    private var handleSizeDp = 6f
     private var hoverToolCode = 0
     private var hoverCursorVisible = false
     private var hoverCursorX = 0f
@@ -3308,7 +3322,7 @@ class InkCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 activeTool = resolveTool(event, eventToolType)
-                contactModifierAction = MoveLayerDrag.contactAction(modifierAction(event, eventToolType), ViewToolSelection.current)
+                contactModifierAction = MoveLayerDrag.contactAction(modifierAction(event, eventToolType), ViewToolSelection.current, ToolCursorGlyph.preferences.moveLayerKeepOriginal)
                 activeInputWasStylus = isStylus
                 if (activeTool in PAINT_TOOLS) {
                     currentStrokeId = java.util.UUID.randomUUID().toString()
@@ -4074,16 +4088,9 @@ class InkCanvasView(context: Context) : View(context) {
     private fun v5CursorFollowsStroke(program: CompiledBrushProgramV5): Boolean =
         program.stamp?.followStrokeDirection == true || program.stamp?.spray?.followStrokeDirection == true
 
-    private fun drawSmallCursorOrigin(canvas: Canvas, screenWidth: Float, screenHeight: Float, zoom: Float) {
-        if (minOf(screenWidth, screenHeight) >= SMALL_CURSOR_MARK_THRESHOLD_PX) return
-        hoverCursorPaint.style = Paint.Style.FILL
-        hoverCursorPaint.color = Color.WHITE
-        hoverCursorPaint.alpha = 245
-        canvas.drawCircle(hoverCursorX, hoverCursorY, 3f / zoom, hoverCursorPaint)
-        hoverCursorPaint.color = Color.BLACK
-        canvas.drawCircle(hoverCursorX, hoverCursorY, 1.5f / zoom, hoverCursorPaint)
-        hoverCursorPaint.style = Paint.Style.STROKE
-    }
+    private fun drawSmallCursorOrigin(canvas: Canvas, screenWidth: Float, screenHeight: Float, zoom: Float) =
+        ToolCursorGlyph.drawSmallMark(canvas, hoverCursorPaint, hoverCursorX, hoverCursorY, screenWidth, screenHeight,
+            hoverCursorPageRotation(), 1f / zoom, resources.displayMetrics.density)
 
     fun notifyHoverCursorStyleChanged() {
         if (hoverCursorVisible) invalidateInternalHoverCursor()
@@ -8570,7 +8577,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Adds a host-owned page mutation to the same chronological stream as ink edits. */
     fun recordExternalEdit(undo: () -> Unit, redo: () -> Unit, dispose: () -> Unit = {}, step: HistoryStep = HistoryStep.EDIT) {
-        editHistory.record(EngineTransaction(undo, redo, dispose, step))
+        editHistory.record(EngineTransaction(undo, redo, dispose, step), key = tool)
         notifyHistory()
     }
 
@@ -9377,6 +9384,7 @@ class InkCanvasView(context: Context) : View(context) {
             onSelectionTransformChanged(selectionTransformUiState)
         }, rejected = { onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "请勿交叉或重合变换角点" else "Keep the four transform corners convex and apart") },
             pivotChanged = { onSelectionTransformChanged(selectionTransformUiState); invalidate() })
+        selectionCanvasTransform?.handleDp = handleSizeDp
         selectionCanvasTransform?.contentTargets = layerOrder.filter { it != activeLayerId }.flatMap { layerId ->
             var bounds: RectF? = null
             fun include(rect: RectF) { bounds?.union(rect) ?: run { bounds=rect } }
@@ -9863,7 +9871,6 @@ class InkCanvasView(context: Context) : View(context) {
         const val REFERENCE_WIDTH = 1600f
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
-        private const val SMALL_CURSOR_MARK_THRESHOLD_PX = 8f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
         /** How far enclose-and-fill spreads under neighbouring lines when area scaling is 0. */
         const val ENCLOSE_UNDER_LINE_MODEL_PIXELS = 2f

@@ -4,6 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EngineTransactionJournalTest {
+    @Test fun undoIntervalJoinsTheSameToolsQuickStepsAndKeepsOthersApart() {
+        val history = EngineTransactionJournal().apply { mergeWithinNanos = 1_000_000_000L }
+        var strokes = 0
+        fun stroke(tool: String, at: Long) { strokes++; history.record(EngineTransaction(undo = { strokes-- }, redo = { strokes++ }), tool, at) }
+        stroke("pen", 0L); stroke("pen", 500_000_000L)
+        stroke("pen", 3_000_000_000L)
+        stroke("eraser", 3_100_000_000L)
+        history.takeUndo()!!.undo(); assertEquals("another tool is its own step", 3, strokes)
+        history.takeUndo()!!.undo(); assertEquals("a late stroke is its own step", 2, strokes)
+        history.takeUndo()!!.undo(); assertEquals("the two quick strokes undo together", 0, strokes)
+        history.takeRedo()!!.redo(); assertEquals(2, strokes)
+    }
+
     @Test fun externalFillIsOneUndoAndOneRedoAction() {
         val history = EngineTransactionJournal()
         var fills = 1

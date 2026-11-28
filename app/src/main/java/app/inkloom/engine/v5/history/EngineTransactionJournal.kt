@@ -36,8 +36,31 @@ class EngineTransactionJournal(capacity: Int = DEFAULT_CAPACITY) {
             released.forEach(::release)
         }
 
+    /**
+     * CSP's Undo interval between actions, in nanoseconds: the same tool's next step within this
+     * long of the last joins it as one undo step. 0 keeps every step apart.
+     */
+    var mergeWithinNanos: Long = 0L
+    private var lastKey: Any? = null
+    private var lastRecordedAt = Long.MIN_VALUE
+
+    /** Records [edit]; [key] names the tool that made it, [nowNanos] when. */
     @Synchronized
-    fun record(edit: EngineTransaction) {
+    fun record(edit: EngineTransaction, key: Any? = null, nowNanos: Long = System.nanoTime()) {
+        val previous = undo.lastOrNull()
+        val joins = mergeWithinNanos > 0L && previous != null && redo.isEmpty() && key != null && key == lastKey &&
+            previous.step == edit.step && nowNanos - lastRecordedAt in 0..mergeWithinNanos
+        lastKey = key; lastRecordedAt = nowNanos
+        if (joins && previous != null) {
+            undo.removeLast()
+            undo.addLast(EngineTransaction(
+                undo = { edit.undo(); previous.undo() },
+                redo = { previous.redo(); edit.redo() },
+                dispose = { previous.dispose(); edit.dispose() },
+                step = edit.step,
+            ))
+            return
+        }
         undo.addLast(edit)
         val released = trimmed() + redo
         redo.clear()

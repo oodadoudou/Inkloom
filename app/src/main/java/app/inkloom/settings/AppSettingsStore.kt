@@ -257,6 +257,8 @@ data class AppSettings(
     val figureOptions: FigureOptions = FigureOptions(),
     /** CSP's Snap to ruler: strokes starting near a ruler follow it. */
     val snapToRulers: Boolean = true,
+    /** CSP's Preferences > Canvas, Cursor, Tool and Performance settings ([CanvasPreferences]). */
+    val canvasPreferences: String = "",
     /** Each tool's Enable snapping, and Fill's and Auto select's Snap to symmetry ruler ([ToolRulerSnapping]). */
     val toolRulerSnapping: String = "",
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
@@ -522,6 +524,7 @@ class AppSettingsStore(context: Context) {
             figurePolygonSides = preferences.getInt("figurePolygonSides", 5).coerceIn(3, 32),
             figureOptions = FigureOptionsCodec.decode(preferences.getString("figureOptions", null)),
             snapToRulers = preferences.getBoolean("snapToRulers", true),
+            canvasPreferences = preferences.getString("canvasPreferences", null).orEmpty(),
             toolRulerSnapping = preferences.getString("toolRulerSnapping", null).orEmpty(),
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
@@ -743,6 +746,7 @@ class AppSettingsStore(context: Context) {
             .putInt("figurePolygonSides", persisted.figurePolygonSides.coerceIn(3, 32))
             .putString("figureOptions", FigureOptionsCodec.encode(persisted.figureOptions))
             .putBoolean("snapToRulers", persisted.snapToRulers)
+            .putString("canvasPreferences", persisted.canvasPreferences)
             .putString("toolRulerSnapping", persisted.toolRulerSnapping)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)

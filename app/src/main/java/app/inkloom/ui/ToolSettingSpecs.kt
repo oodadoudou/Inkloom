@@ -67,7 +67,17 @@ internal class ToolSettingsInput(
 }
 
 /** Every setting [tool] offers now, for its current sub tool, in palette order. */
-internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
+internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> =
+    if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
+    else toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
+
+/** Move layer's Tool property, as CSP's: Keep original image. */
+private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val preferences = app.inkloom.settings.CanvasPreferences.decode(input.settings.canvasPreferences)
+    return listOf(switchSetting("moveLayer.keepOriginal", input.language.text("Keep original image", "保留原图"), preferences.moveLayerKeepOriginal) { on ->
+        input.change { copy(canvasPreferences = preferences.copy(moveLayerKeepOriginal = on).encode()) }
+    })
+}
 
 /** CSP's Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
 private fun rulerSnapSetting(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> {
