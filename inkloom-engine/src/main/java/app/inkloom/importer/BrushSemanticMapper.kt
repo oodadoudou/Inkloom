@@ -172,7 +172,7 @@ object BrushSemanticMapper {
         if (hasColorDynamics(brush, colorJitterExecuted)) preserved("$prefix.colorDynamics",
             if (colorJitterExecuted) "Pressure, tilt and velocity color effectors are retained but not executed by V5."
             else "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
-        if (hasAdvancedMainDynamics(brush)) preserved("$prefix.advancedDynamics", "Spacing, thickness, velocity, random and non-graphite tilt dynamics are retained but not executed by V5.")
+        if (hasAdvancedMainDynamics(brush)) preserved("$prefix.advancedDynamics", "Spacing and thickness dynamics are retained but not executed by V5.")
         if (brush.motionFiltering > 0f) executed("$prefix.motionFiltering", "StrokeSettings.motionFiltering", SemanticFidelity.APPROXIMATE, "Independent causal motion filtering with expression; not the proprietary FFT algorithm.")
         if (brush.streamLinePressure != 0f || brush.tiltGradation != 0f ||
             brush.tiltBleed != 0f || brush.tiltSizeCompression
@@ -206,7 +206,7 @@ object BrushSemanticMapper {
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
         if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mix mode, dynamics, stretch, pigment, brightness and blur controls remain source-only.")
         if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum/dynamic depth, stroke rotation, composite, filtering and per-plot grain behavior remain source-only.")
-        if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "Pressure/tilt/velocity/random spray size and density programs remain source-only.")
+        if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "Tilt, speed and random spray size and density programs remain source-only.")
         // Ribbon and the tip order now execute; per-tip flips and darken compositing do not yet.
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken
         ) preserved("$prefix.tipSequence", "Per-tip flip and darken-composite semantics remain source-only.")
@@ -249,10 +249,9 @@ object BrushSemanticMapper {
             dynamic(brush.colorJitterSubColorMixDynamics)
 
     private fun hasAdvancedMainDynamics(brush: ImportedBrush): Boolean =
+        // Size, opacity and density run pressure, tilt, speed and Random; spacing and thickness dynamics do not yet.
         brush.spacingPressureEnabled || brush.thicknessPressureEnabled ||
-            withoutSpeed(brush.sizeSecondaryDynamics) || withoutSpeed(brush.opacitySecondaryDynamics) ||
-            secondary(brush.flowSecondaryDynamics) || secondary(brush.spacingSecondaryDynamics) ||
-            secondary(brush.thicknessSecondaryDynamics)
+            secondary(brush.spacingSecondaryDynamics) || secondary(brush.thicknessSecondaryDynamics)
 
     private fun hasAdvancedColorMix(brush: ImportedBrush): Boolean =
         brush.colorMixPressureEnabled || brush.paintMixPressureEnabled || brush.colorStretch != 0f ||
@@ -267,8 +266,8 @@ object BrushSemanticMapper {
             !brush.dualGrainApplyPerPlot || brush.dualGrainFilteringMode != 0
 
     private fun hasAdvancedSpray(brush: ImportedBrush): Boolean =
-        brush.sprayParticleSizePressureEnabled || brush.sprayDensityPressureEnabled ||
-            secondary(brush.sprayParticleSizeSecondaryDynamics) || secondary(brush.sprayDensitySecondaryDynamics) ||
+        // Particle size and density follow pressure; their tilt, speed and Random do not yet.
+        secondary(brush.sprayParticleSizeSecondaryDynamics) || secondary(brush.sprayDensitySecondaryDynamics) ||
             dynamic(brush.dualSprayParticleSizeDynamics) || dynamic(brush.dualSprayDensityDynamics)
 
     private fun hasAdvancedDual(brush: ImportedBrush): Boolean =
@@ -282,8 +281,6 @@ object BrushSemanticMapper {
 
     private fun dynamic(value: BrushParameterDynamics): Boolean = value.pressureEnabled || secondary(value.secondary)
     private fun secondary(value: BrushSecondaryDynamics): Boolean = value.tiltEnabled || value.velocityEnabled || value.randomEnabled
-    /** Size and opacity speed response executes; their tilt and random inputs do not. */
-    private fun withoutSpeed(value: BrushSecondaryDynamics): Boolean = value.tiltEnabled || value.randomEnabled
     private fun colorDynamic(value: BrushColorDynamics): Boolean =
         value.pressureEnabled || value.tiltEnabled || value.velocityEnabled || value.randomEnabled
 }

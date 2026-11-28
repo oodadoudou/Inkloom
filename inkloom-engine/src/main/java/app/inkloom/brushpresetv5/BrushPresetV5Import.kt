@@ -117,7 +117,8 @@ object BrushPresetV5Import {
 
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
-    fun repairCspTipSequence(source: ImportedBrush): ImportedBrush = repairCspTextureAndTips(repairCspTipOrder(source))
+    fun repairCspTipSequence(source: ImportedBrush): ImportedBrush =
+        ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(source)))
 
     /**
      * Brushes imported before texture mode, Apply by each plot, tip flips and Darken were kept get
@@ -228,7 +229,8 @@ object BrushPresetV5Import {
             renderSeed = source.renderSeed ?: (source.renderBrushId ?: source.id).hashCode(),
             output = if (source.toolBinding.role == BrushToolRole.ERASE) BrushOutput.ERASE else BrushOutput.PAINT,
             // A .sut converted now already has its texture mode and tip flips; nothing to repair later.
-            engineOptions = if (source.format == BrushFormat.SUT) EngineOptions(mapOf(TEXTURE_REPAIR_KEY to "1")) else EngineOptions(),
+            engineOptions = if (source.format == BrushFormat.SUT) EngineOptions(mapOf(TEXTURE_REPAIR_KEY to "1",
+                ImportedStrokeShaping.DYNAMICS_REPAIR_KEY to "1")) else EngineOptions(),
             tip = TipSettings(source.defaultSize, source.thickness, source.rotationDegrees, source.hardness),
             deposition = DepositionSettings(source.defaultOpacity, source.flow),
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
@@ -249,6 +251,7 @@ object BrushPresetV5Import {
                     source.flowPressureCurve,
                 ),
                 velocity = ImportedStrokeShaping.velocity(source),
+                random = ImportedStrokeShaping.random(source),
                 tilt = TiltMappings(
                     source.sizeSecondaryDynamics.tiltEnabled || source.graphiteTiltWidth > .0001f,
                     if (source.sizeSecondaryDynamics.tiltEnabled && source.format == BrushFormat.PROCREATE) {
@@ -263,6 +266,10 @@ object BrushPresetV5Import {
                     source.graphiteTiltGrain > .0001f,
                     source.graphiteTiltGrainStart,
                     source.graphiteTiltGrain,
+                    opacityEnabled = source.opacitySecondaryDynamics.tiltEnabled,
+                    opacityMinimum = source.opacitySecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
+                    flowEnabled = source.flowSecondaryDynamics.tiltEnabled,
+                    flowMinimum = source.flowSecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
                 ),
             ),
             paperGrain = source.takeIf { family == BrushFamily.PENCIL && it.proceduralPaperGrainEnabled }?.let {
@@ -348,6 +355,10 @@ object BrushPresetV5Import {
                             followStrokeDirection = spray.sprayParticleFollowStrokeDirection,
                             followStylusOrientation = spray.sprayParticleFollowStylusOrientation,
                             randomRotationDegrees = kotlin.math.abs(spray.sprayParticleRandomRotationDegrees),
+                            particleSizePressureEnabled = spray.sprayParticleSizePressureEnabled,
+                            particleSizePressureMinimum = spray.sprayParticleSizePressureMinimum.coerceIn(0f, 1f),
+                            densityPressureEnabled = spray.sprayDensityPressureEnabled,
+                            densityPressureMinimum = spray.sprayDensityPressureMinimum.coerceIn(0f, 1f),
                         )
                     },
                 )

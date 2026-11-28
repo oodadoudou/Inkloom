@@ -65,6 +65,9 @@ data class StampBrushDefinition(
     val grainPhaseY: Float = 0f,
     val grainOffsetJitter: Boolean = false,
     val sizePressure: PressureResponse = PressureResponse.CONSTANT,
+    /** Spray: pen pressure for each particle's size and for how many particles a plot lays. */
+    val particleSizePressure: PressureResponse = PressureResponse.CONSTANT,
+    val particleDensityPressure: PressureResponse = PressureResponse.CONSTANT,
     val sizeTilt: TiltResponse = TiltResponse.CONSTANT,
     val opacityPressure: PressureResponse = PressureResponse.CONSTANT,
     val flowPressure: PressureResponse = PressureResponse.CONSTANT,
@@ -358,8 +361,10 @@ class StampPaintOp(
             streamState: StreamState,
         ) {
             val definition = stream.definition
-            val count = jitteredStampCount(definition.particlesPerPlot, definition.particlesPerPlotJitter,
+            val authored = jitteredStampCount(definition.particlesPerPlot, definition.particlesPerPlotJitter,
                 randomUnit(streamState.dabSequence, 71, definition.renderSeed))
+            val count = if (!definition.particleDensityPressure.enabled) authored
+                else kotlin.math.round(authored * definition.particleDensityPressure.evaluate(sample.pressure)).toInt().coerceIn(1, 32)
             repeat(count) { particle ->
                 output += resolveDab(sample, directionRadians, particle, stream, streamState)
             }
@@ -375,6 +380,7 @@ class StampPaintOp(
             val definition = stream.definition
             val dabSequence = streamState.dabSequence
             val size = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
+                definition.particleSizePressure.evaluate(sample.pressure) *
                 definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale
             val tipIndex = if (definition.ribbon) {
                 if (streamState.ribbonBand == 0) streamState.ribbonTip = tipIndex(definition.tipOrder, streamState.ribbonTipOrdinal,

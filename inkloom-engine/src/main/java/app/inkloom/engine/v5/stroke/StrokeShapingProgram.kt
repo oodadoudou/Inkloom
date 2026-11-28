@@ -26,6 +26,16 @@ data class StrokeShapingProgram(
     val directionOpacity: PressureResponse = PressureResponse.CONSTANT,
     val postCorrection: Float = 0f,
     val postCorrectionSharpAngles: Boolean = false,
+    /** CSP's Random for size, opacity and density: the minimum each sample may fall to; null is off. */
+    val randomSizeMinimum: Float? = null,
+    val randomOpacityMinimum: Float? = null,
+    val randomFlowMinimum: Float? = null,
+    val randomSeed: Int = 0,
+    /** CSP's Tilt for opacity and density: the value while upright; null is off. */
+    val tiltOpacityMinimum: Float? = null,
+    val tiltFlowMinimum: Float? = null,
+    /** CSP's Speed for density. */
+    val speedFlow: PressureResponse = PressureResponse.CONSTANT,
 ) {
     init {
         require(taperStartLength.isFinite() && taperStartLength >= 0f)
@@ -38,7 +48,9 @@ data class StrokeShapingProgram(
     }
 
     val hasTaper: Boolean get() = taperStartLength > 0f || taperEndLength > 0f
-    val hasMotion: Boolean get() = speedSize.enabled || speedOpacity.enabled || directionSize.enabled || directionOpacity.enabled
+    val hasMotion: Boolean get() = speedSize.enabled || speedOpacity.enabled || directionSize.enabled || directionOpacity.enabled ||
+        speedFlow.enabled || randomSizeMinimum != null || randomOpacityMinimum != null || randomFlowMinimum != null ||
+        tiltOpacityMinimum != null || tiltFlowMinimum != null
 
     /** Post correction and stroke-share tapers can only be drawn once the whole stroke is known. */
     val replaysWholeStroke: Boolean get() =
@@ -79,6 +91,14 @@ data class StrokeShapingProgram(
                 directionOpacity = response(motion.directionOpacity),
                 postCorrection = shaping.postCorrection.coerceIn(0f, 1f),
                 postCorrectionSharpAngles = shaping.postCorrectionSharpAngles,
+                randomSizeMinimum = program.preset.dynamics.random?.takeIf { it.sizeEnabled }?.sizeMinimum?.coerceIn(0f, 1f),
+                randomOpacityMinimum = program.preset.dynamics.random?.takeIf { it.opacityEnabled }?.opacityMinimum?.coerceIn(0f, 1f),
+                randomFlowMinimum = program.preset.dynamics.random?.takeIf { it.flowEnabled }?.flowMinimum?.coerceIn(0f, 1f),
+                randomSeed = program.renderSeed,
+                tiltOpacityMinimum = program.preset.dynamics.tilt.takeIf { it.opacityEnabled }?.opacityMinimum?.coerceIn(0f, 1f),
+                tiltFlowMinimum = program.preset.dynamics.tilt.takeIf { it.flowEnabled }?.flowMinimum?.coerceIn(0f, 1f),
+                speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }
+                    ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), emptyList()) } ?: PressureResponse.CONSTANT,
             ).takeIf(StrokeShapingProgram::isActive)
         }
     }

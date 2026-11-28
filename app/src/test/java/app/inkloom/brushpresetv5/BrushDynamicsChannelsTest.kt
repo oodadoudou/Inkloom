@@ -48,11 +48,11 @@ class BrushDynamicsChannelsTest {
         assertEquals(pencil.dynamics.pressure.widthEnabled, size.pressure)
         assertEquals(pencil.dynamics.pressure.widthMinimum, size.minimum, 0f)
         assertEquals(pencil.dynamics.pressure.widthCurve, size.curve)
-        assertEquals("tiltWidthEnabled" in offered, size.tilt != null)
+        assertEquals("tiltWidthEnabled" in offered, size.inputs.any { it.ids.input == DynamicsInput.TILT })
         val noInputs = requireNotNull(BrushDynamicsChannels.forPreset("size", pencil, setOf("pressureSizeEnabled")))
-        assertNull(noInputs.tilt)
-        assertNull(noInputs.velocity)
-        assertNull("flow has no tilt or speed", BrushDynamicsChannels.forPreset("flow", pencil, everyId)?.tilt)
+        assertTrue(noInputs.inputs.isEmpty())
+        assertEquals("every value takes tilt, speed and random, as CSP", listOf(DynamicsInput.TILT, DynamicsInput.SPEED, DynamicsInput.RANDOM),
+            BrushDynamicsChannels.forPreset("flow", pencil, everyId)!!.inputs.map { it.ids.input })
     }
 
     @Test fun editsChangeOnlyTheirField() {
@@ -80,19 +80,21 @@ class BrushDynamicsChannelsTest {
         assertEquals(PressureCurveShape.LINEAR, BrushDynamicsChannels.forPreset("size", back, everyId)?.shape)
     }
 
-    @Test fun tiltAndSpeedSwitchesAndTheActiveState() {
+    @Test fun inputSwitchesMinimumsAndTheActiveState() {
         val size = BrushDynamicsChannels.channel("size")!!
-        val none = BrushDynamicsChannels.withPressure(pencil, size, false).let {
-            BrushDynamicsChannels.withTilt(BrushDynamicsChannels.withVelocity(it, size, false), size, false)
-        }
+        fun input(channel: BrushDynamicsChannel, kind: DynamicsInput) = channel.inputs.first { it.input == kind }
+        val none = size.inputs.fold(BrushDynamicsChannels.withPressure(pencil, size, false)) { p, ids -> BrushDynamicsChannels.withInput(p, ids, false) }
         assertFalse(BrushDynamicsChannels.forPreset("size", none, everyId)!!.active)
-        val speed = BrushDynamicsChannels.withVelocity(none, size, true)
+        val speed = BrushDynamicsChannels.withInput(none, input(size, DynamicsInput.SPEED), true)
         assertTrue(speed.dynamics.velocity!!.enabled)
         assertTrue(BrushDynamicsChannels.forPreset("size", speed, everyId)!!.active)
-        assertTrue(BrushDynamicsChannels.withTilt(none, size, true).dynamics.tilt.widthEnabled)
+        assertTrue(BrushDynamicsChannels.withInput(none, input(size, DynamicsInput.TILT), true).dynamics.tilt.widthEnabled)
         val flow = BrushDynamicsChannels.channel("flow")!!
-        assertEquals("a channel without tilt ignores it", pencil, BrushDynamicsChannels.withTilt(pencil, flow, true))
+        val random = BrushDynamicsChannels.withInputMinimum(BrushDynamicsChannels.withInput(pencil, input(flow, DynamicsInput.RANDOM), true),
+            input(flow, DynamicsInput.RANDOM), .3f)
+        assertEquals(RandomMappings(flowEnabled = true, flowMinimum = .3f), random.dynamics.random)
     }
+
 
     @Test fun curvesOfFamiliesWithoutPressureAreNeverWritten() {
         val decoration = pencil.copy(identity = pencil.identity.copy(family = BrushFamily.DECORATION))

@@ -70,6 +70,12 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             darkenTips = program.preset.tipTexture?.darken == true,
             sizePressure = responses.size,
             sizeTilt = responses.sizeTilt,
+            particleSizePressure = sprayProgram?.takeIf { it.particleSizePressureEnabled }
+                ?.let { app.inkloom.engine.v5.material.PressureResponse(true, it.particleSizePressureMinimum.coerceIn(0f, 1f)) }
+                ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT,
+            particleDensityPressure = sprayProgram?.takeIf { it.densityPressureEnabled }
+                ?.let { app.inkloom.engine.v5.material.PressureResponse(true, it.densityPressureMinimum.coerceIn(0f, 1f)) }
+                ?: app.inkloom.engine.v5.material.PressureResponse.CONSTANT,
             opacityPressure = responses.opacity,
             flowPressure = responses.flow,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),

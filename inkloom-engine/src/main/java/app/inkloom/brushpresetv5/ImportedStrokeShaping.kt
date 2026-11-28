@@ -47,7 +47,8 @@ internal object ImportedStrokeShaping {
     fun velocity(source: ImportedBrush): VelocityMappings? {
         val size = source.sizeSecondaryDynamics
         val opacity = source.opacitySecondaryDynamics
-        if (!size.velocityEnabled && !opacity.velocityEnabled) return null
+        val flow = source.flowSecondaryDynamics
+        if (!size.velocityEnabled && !opacity.velocityEnabled && !flow.velocityEnabled) return null
         return VelocityMappings(
             enabled = size.velocityEnabled,
             minimum = size.velocityMinimum.coerceIn(0f, 1f),
@@ -56,8 +57,57 @@ internal object ImportedStrokeShaping {
             opacityEnabled = opacity.velocityEnabled,
             opacityMinimum = opacity.velocityMinimum.coerceIn(0f, 1f),
             opacityCurve = opacity.velocityCurve,
+            flowEnabled = flow.velocityEnabled,
+            flowMinimum = flow.velocityMinimum.coerceIn(0f, 1f),
         )
     }
+
+    /** CSP's Random input for size, opacity and density, from the source effectors; null when none uses it. */
+    fun random(source: ImportedBrush): RandomMappings? {
+        val size = source.sizeSecondaryDynamics
+        val opacity = source.opacitySecondaryDynamics
+        val flow = source.flowSecondaryDynamics
+        if (!size.randomEnabled && !opacity.randomEnabled && !flow.randomEnabled) return null
+        return RandomMappings(size.randomEnabled, size.randomMinimum.coerceIn(0f, 1f), opacity.randomEnabled,
+            opacity.randomMinimum.coerceIn(0f, 1f), flow.randomEnabled, flow.randomMinimum.coerceIn(0f, 1f))
+    }
+
+    /**
+     * Brushes imported before Random, tilt-driven opacity and density, speed-driven density and spray
+     * pressure were kept get them from their source once; the marker keeps later edits.
+     */
+    fun repairDynamics(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        if (preset.engineOptions.values[DYNAMICS_REPAIR_KEY] != null) return source
+        val repaired = withSourceDynamics(preset, source).let {
+            it.copy(engineOptions = it.engineOptions.copy(values = it.engineOptions.values + (DYNAMICS_REPAIR_KEY to "1")))
+        }
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
+    }
+
+    /** [preset] with the source's Random, tilt and speed inputs and spray pressure. */
+    fun withSourceDynamics(preset: BrushPresetV5, source: ImportedBrush): BrushPresetV5 {
+        val opacity = source.opacitySecondaryDynamics
+        val flow = source.flowSecondaryDynamics
+        val dynamics = preset.dynamics.copy(
+            random = random(source),
+            tilt = preset.dynamics.tilt.copy(opacityEnabled = opacity.tiltEnabled, opacityMinimum = opacity.tiltMinimum.coerceIn(0f, 1f),
+                flowEnabled = flow.tiltEnabled, flowMinimum = flow.tiltMinimum.coerceIn(0f, 1f)),
+            velocity = velocity(source) ?: preset.dynamics.velocity,
+        )
+        val stamp = preset.stamp?.let { stamp ->
+            stamp.copy(spray = stamp.spray?.copy(
+                particleSizePressureEnabled = source.sprayParticleSizePressureEnabled,
+                particleSizePressureMinimum = source.sprayParticleSizePressureMinimum.coerceIn(0f, 1f),
+                densityPressureEnabled = source.sprayDensityPressureEnabled,
+                densityPressureMinimum = source.sprayDensityPressureMinimum.coerceIn(0f, 1f),
+            ))
+        }
+        return preset.copy(dynamics = dynamics, stamp = stamp)
+    }
+
+    const val DYNAMICS_REPAIR_KEY = "csp.dynamics" 
 
     /** Brushes imported before taper executed were stored with it off; switch it on once from the source fields. */
     fun repair(source: ImportedBrush): ImportedBrush {

@@ -115,6 +115,19 @@ data class DynamicsSettings(
     val tilt: TiltMappings,
     val velocity: VelocityMappings? = null,
     val direction: DirectionMappings? = null,
+    /** CSP's Random input for size, opacity and density. */
+    val random: RandomMappings? = null,
+)
+
+/** Random (CSP's dynamics input): each sample takes a value between the minimum and full. */
+@Serializable
+data class RandomMappings(
+    val sizeEnabled: Boolean = false,
+    val sizeMinimum: Float = 0f,
+    val opacityEnabled: Boolean = false,
+    val opacityMinimum: Float = 0f,
+    val flowEnabled: Boolean = false,
+    val flowMinimum: Float = 0f,
 )
 
 /** Pressure -> width, pressure -> deposition (opacity) and pressure -> flow are distinct channels. */
@@ -146,6 +159,11 @@ data class TiltMappings(
     val grainStart: Float = 0f,
     /** Max grain-density multiplier at full tilt (0..2). */
     val grainMaximum: Float = 0f,
+    /** Tilt (CSP's dynamics input) for opacity and density: the minimum while upright, full when laid flat. */
+    val opacityEnabled: Boolean = false,
+    val opacityMinimum: Float = 0f,
+    val flowEnabled: Boolean = false,
+    val flowMinimum: Float = 0f,
 )
 
 /** Pen speed -> size ([enabled], [minimum], [curve]) and -> opacity. [scale] multiplies the normalized speed. */
@@ -158,6 +176,9 @@ data class VelocityMappings(
     val opacityEnabled: Boolean = false,
     val opacityMinimum: Float = 0f,
     val opacityCurve: List<BrushCurvePoint> = emptyList(),
+    /** Speed for density (flow). */
+    val flowEnabled: Boolean = false,
+    val flowMinimum: Float = 0f,
 )
 
 /** Stroke direction (0 = left to right, 1 = half a turn) -> size and -> opacity. */
@@ -370,6 +391,11 @@ data class SpraySettings(
     val followStrokeDirection: Boolean = false,
     val followStylusOrientation: Boolean = false,
     val randomRotationDegrees: Float = 0f,
+    /** Pen pressure for particle size and particle density (CSP's dynamics on the spray settings). */
+    val particleSizePressureEnabled: Boolean = false,
+    val particleSizePressureMinimum: Float = 0f,
+    val densityPressureEnabled: Boolean = false,
+    val densityPressureMinimum: Float = 0f,
 )
 
 @Serializable

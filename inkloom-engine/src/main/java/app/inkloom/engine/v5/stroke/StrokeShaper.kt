@@ -38,8 +38,9 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     fun next(sample: StrokeSample): StrokeSample {
         advance(sample)
         updateMotion()
-        val size = taperSize(distance) * motionSize
-        val opacity = taperOpacity(distance) * motionOpacity
+        val inputs = sampleInputs(sample)
+        val size = taperSize(distance) * motionSize * inputs.first
+        val opacity = taperOpacity(distance) * motionOpacity * inputs.second
         return if (size == sample.sizeScale && opacity == sample.opacityScale) sample
         else sample.copy(sizeScale = size, opacityScale = opacity)
     }
@@ -64,10 +65,13 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
             if (index == count - 1) shaped else {
                 val t = (index + 1f) / count
                 val at = fromDistance + length * t
-                between(from, sample, t).copy(
-                    sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t),
-                    opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t),
-                )
+                between(from, sample, t).let { between ->
+                    val inputs = sampleInputs(between)
+                    between.copy(
+                        sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
+                        opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t) * inputs.second,
+                    )
+                }
             }
         }
     }
@@ -93,13 +97,36 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     private fun taperOpacity(at: Float): Float = if (!tapers()) 1f else 1f - program.taperOpacity * (1f - minOf(
         taperProgress(at, startLength, remaining = false), taperProgress(at, endLength, remaining = true)))
 
+    /**
+     * The size and opacity factors this sample's own inputs give: CSP's Random (per sample, from its
+     * sequence, so a repaint draws the same) and Tilt for opacity and density. Density (flow)
+     * multiplies deposition as opacity does.
+     */
+    private fun sampleInputs(sample: StrokeSample): Pair<Float, Float> {
+        fun random(channel: Int, minimum: Float?): Float = minimum?.let { it + (1f - it) * unit(sample.inputSequence, channel) } ?: 1f
+        val tilt = (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+        fun tilted(minimum: Float?) = minimum?.let { it + (1f - it) * tilt } ?: 1f
+        val size = random(1, program.randomSizeMinimum)
+        val opacity = random(2, program.randomOpacityMinimum) * random(3, program.randomFlowMinimum) *
+            tilted(program.tiltOpacityMinimum) * tilted(program.tiltFlowMinimum)
+        return size to opacity
+    }
+
+    private fun unit(sequence: Long, channel: Int): Float {
+        var value = sequence xor program.randomSeed.toLong().shl(32) xor (channel.toLong() * -7046029254386353131L)
+        value = (value xor (value ushr 30)) * -4658895280553007687L
+        value = (value xor (value ushr 27)) * -7723592293110705685L
+        value = value xor (value ushr 31)
+        return ((value ushr 40) and 0xffffff).toFloat() / 0xffffff
+    }
+
     private fun updateMotion() {
         motionSize = 1f
         motionOpacity = 1f
         if (speedKnown) {
             val input = (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f)
             motionSize *= program.speedSize.evaluate(input)
-            motionOpacity *= program.speedOpacity.evaluate(input)
+            motionOpacity *= program.speedOpacity.evaluate(input) * program.speedFlow.evaluate(input)
         }
         if (directionKnown) {
             motionSize *= program.directionSize.evaluate(direction)
