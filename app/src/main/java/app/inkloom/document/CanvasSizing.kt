@@ -67,4 +67,35 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     /** PSD and PSB: 16 bits per channel instead of 8. */
     val deepColor: Boolean = false,
     /** Batch export: each two-page spread is written as its two pages. */
-    val splitSpreads: Boolean = false)
+    val splitSpreads: Boolean = false,
+    /** Resolution written into TIFF and BMP; null keeps the page's. */
+    val dpi: Float? = null)
+
+/** How the export size is given, as CSP's Output size: a scale of the page, pixels, or a resolution. */
+@Serializable enum class ExportSizeMode { SCALE, PIXELS, DPI }
+
+/** Export pixel sizes from the page's size and resolution (CSP's Output size). */
+object ExportSizing {
+    const val MAX_SIDE = 8192
+    val scaleRange = 1f..1000f
+    val dpiRange = 1f..2400f
+
+    /**
+     * The output size for a page of [pageWidth] × [pageHeight] px at [pageDpi]: [scale] percent,
+     * [width] × [height] px, or the page's print size at [dpi]; null when out of range.
+     */
+    fun pixels(mode: ExportSizeMode, pageWidth: Float, pageHeight: Float, pageDpi: Float,
+               scale: Float = 100f, width: Int = 0, height: Int = 0, dpi: Float = pageDpi): Pair<Int, Int>? {
+        val factor = when (mode) {
+            ExportSizeMode.SCALE -> scale.takeIf { it.isFinite() && it in scaleRange }?.div(100f)
+            ExportSizeMode.DPI -> dpi.takeIf { it.isFinite() && it in dpiRange && pageDpi > 0f }?.div(pageDpi)
+            ExportSizeMode.PIXELS -> null
+        }
+        val (w, h) = if (factor != null) (pageWidth * factor).roundToInt() to (pageHeight * factor).roundToInt()
+            else if (mode == ExportSizeMode.PIXELS) width to height else return null
+        return (w to h).takeIf { w in 1..MAX_SIDE && h in 1..MAX_SIDE }
+    }
+
+    /** The other side for [side] px, keeping the page's proportions. */
+    fun matching(side: Int, from: Float, to: Float): Int = if (from <= 0f) side else (side * to / from).roundToInt().coerceAtLeast(1)
+}

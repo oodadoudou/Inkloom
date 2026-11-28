@@ -2649,9 +2649,9 @@ private fun EditorScreen(
                     }
                 }
             }
-            if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language,
+            if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange,
                 onDismiss = { overlays.pageExportOpen = false }, onExport = { options -> overlays.pageExportOpen = false; onExportPage(options) })
-            if (overlays.pageShareOpen) PageRasterExportDialog(storedPage, settings.language, sharing = true,
+            if (overlays.pageShareOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, sharing = true,
                 onDismiss = { overlays.pageShareOpen = false }, onExport = { options -> overlays.pageShareOpen = false; onSharePage(options) })
             if(overlays.colorManagementOpen) ColorManagementDialog(storedPage,settings.language,modes.canvasSizeBusy,
                 onDismiss={overlays.colorManagementOpen=false},onApply={ next ->

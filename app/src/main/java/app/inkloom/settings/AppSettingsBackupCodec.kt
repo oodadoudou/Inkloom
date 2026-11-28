@@ -81,6 +81,7 @@ object AppSettingsBackupCodec {
         put("gradientPresets", json.parseToJsonElement(GradientPresetLibraryCodec.encode(gradientPresets).toString(Charsets.UTF_8)))
         put("liquifyStrengthScale", liquifyStrengthScale); put("liquifyDistortion", liquifyDistortion); put("liquifyMomentum", liquifyMomentum); put("cloneAligned", cloneAligned)
         put("toolPropertyPins", ToolPropertyPins.encode(toolPropertyPins)); put("textTool", TextToolSettings.encode(textTool))
+        put("exportPresets", ExportPresets.encode(exportPresets))
         put("brushGridLayout", brushGridLayout); put("brushCategoryWidthDp",brushCategoryWidthDp);
         put("brushPopupWidthDp", brushPopupWidthDp); put("brushPopupHeightDp", brushPopupHeightDp); put("brushPopupSplit", brushPopupSplit)
         put("layerPanelDualList", layerPanelDualList); put("layerPanelSplitFraction", layerPanelSplitFraction); put("layerRowDensity", layerRowDensity.name)
@@ -148,6 +149,7 @@ object AppSettingsBackupCodec {
             cloneAligned = boolean("cloneAligned", defaults.cloneAligned),
             toolPropertyPins = ToolPropertyPins.decode(text("toolPropertyPins")),
             textTool = TextToolSettings.decode(text("textTool")),
+            exportPresets = ExportPresets.decode(text("exportPresets")),
             uiGrayTheme = UiGrayTheme.decode(text("uiGrayTheme")),
             interfaceScale = InterfaceScale.stored(float("interfaceScale", defaults.interfaceScale)),
             language = enum("language", defaults.language), fingerDrawing = boolean("fingerDrawing", defaults.fingerDrawing),

@@ -29,6 +29,10 @@ internal class RasterFormatService(private val context: Context, private val ass
         const val STACK_MAX_PIXELS = 67_108_864L
         /** Layered formats that keep draft layers as drafts instead of following the export option. */
         val DRAFT_KEEPING_FORMATS = setOf(RasterFileFormat.LAYERED_PNG, RasterFileFormat.CLIP)
+        /** Formats with no transparency: the paper is always drawn. */
+        val OPAQUE_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.BMP)
+        /** Formats with a quality setting, whose file size the export dialog shows. */
+        val QUALITY_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.WEBP)
     }
     private val oraModes = mapOf(LayerBlendMode.NORMAL to "svg:src-over", LayerBlendMode.MULTIPLY to "svg:multiply",
         LayerBlendMode.SCREEN to "svg:screen", LayerBlendMode.ADD to "svg:plus", LayerBlendMode.OVERLAY to "svg:overlay",
@@ -90,7 +94,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         val temporary = File.createTempFile("raster-composite-", ".png", context.cacheDir)
         try {
             assets.exportPagePng(page, Uri.fromFile(temporary), options.copy(format = RasterFileFormat.PNG,
-                includeBackground = options.includeBackground || options.format == RasterFileFormat.JPEG))
+                includeBackground = options.includeBackground || options.format in OPAQUE_FORMATS))
             context.contentResolver.openOutputStream(uri)?.use { output -> when(options.format) {
                 RasterFileFormat.JPEG -> {
                     require(width.toLong()*height <= 16_777_216L) { "JPEG currently supports up to 16 megapixels; use PNG/TIFF for larger pages" }
@@ -98,10 +102,23 @@ internal class RasterFormatService(private val context: Context, private val ass
                     try { check(bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.coerceIn(1,100), output)) } finally { bitmap.recycle() }
                 }
                 RasterFileFormat.TIFF -> withPngRows(temporary) { row ->
-                    TiffRasterCodec.write(output, width, height, page.dpi, ExportChannels.of(options.colorMode, options.includeBackground), row) }
+                    TiffRasterCodec.write(output, width, height, options.dpi ?: page.dpi, ExportChannels.of(options.colorMode, options.includeBackground), row) }
+                RasterFileFormat.WEBP -> {
+                    require(width.toLong()*height <= 16_777_216L) { "WebP currently supports up to 16 megapixels; use PNG/TIFF for larger pages" }
+                    val bitmap = BitmapFactory.decodeFile(temporary.path) ?: error("Could not decode export composite")
+                    try { FlatImageWriters.writeWebp(bitmap, options.quality, output) } finally { bitmap.recycle() }
+                }
+                RasterFileFormat.BMP -> withPngRows(temporary) { row -> FlatImageWriters.writeBmp(output, width, height, options.dpi ?: page.dpi, row) }
+                RasterFileFormat.TARGA -> withPngRows(temporary) { row -> FlatImageWriters.writeTarga(output, width, height, !options.includeBackground, row) }
                 else -> error("Unsupported export format")
             } } ?: error("Could not open export destination")
         } finally { temporary.delete() }
+    }
+
+    /** The size in bytes [page] exports to with [options], written to a scratch file and measured. */
+    fun exportedSize(page: InkPage, options: PageRasterExportOptions): Long {
+        val file = File.createTempFile("export-size-", ".${options.format.extension}", context.cacheDir)
+        try { export(page, Uri.fromFile(file), options); return file.length() } finally { file.delete() }
     }
 
     fun import(uri: Uri, name: String): InkDocument {

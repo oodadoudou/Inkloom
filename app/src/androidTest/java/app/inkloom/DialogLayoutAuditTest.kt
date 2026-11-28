@@ -90,7 +90,8 @@ class DialogLayoutAuditTest {
         }
         audit(null, null, "取消") { ColorManagementDialog(page, UiLanguage.SIMPLIFIED_CHINESE, false, {}, {}) }
         audit("导出页面", "导出", "取消") {
-            PageRasterExportDialog(page.copy(layers = listOf(InkLayer("sketch", "Sketch", draft = true))), UiLanguage.SIMPLIFIED_CHINESE, {}, {})
+            PageRasterExportDialog(page.copy(layers = listOf(InkLayer("sketch", "Sketch", draft = true))), UiLanguage.SIMPLIFIED_CHINESE,
+                app.inkloom.settings.AppSettings(), {}, {}, {})
         }
         compose.onNodeWithText("包含草稿图层").assertIsDisplayed()
         audit(null, null, "取消") {

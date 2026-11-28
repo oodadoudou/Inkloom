@@ -64,6 +64,8 @@ data class AppSettings(
     val toolPropertyPins: ToolPropertyPins = ToolPropertyPins(),
     /** What the next text placed with the Text tool starts with. */
     val textTool: TextToolSettings = TextToolSettings(),
+    /** Page export: the last settings and named presets. */
+    val exportPresets: ExportPresets = ExportPresets(),
     val brushCategoryWidthDp: Float = 120f,
     /** The brush pop-up beside the tool rail: its size and the list's share of it. */
     val brushPopupWidthDp: Float = BrushPopupSettings.DEFAULT_WIDTH_DP,
@@ -375,6 +377,7 @@ class AppSettingsStore(context: Context) {
             cloneAligned = preferences.getBoolean("cloneAligned", true),
             toolPropertyPins = ToolPropertyPins.decode(preferences.getString("toolPropertyPins", null)),
             textTool = TextToolSettings.decode(preferences.getString("textTool", null)),
+            exportPresets = ExportPresets.decode(preferences.getString("exportPresets", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
             brushPopupWidthDp = popupSize.first,
@@ -595,6 +598,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("cloneAligned", persisted.cloneAligned)
             .putString("toolPropertyPins", ToolPropertyPins.encode(persisted.toolPropertyPins))
             .putString("textTool", TextToolSettings.encode(persisted.textTool))
+            .putString("exportPresets", ExportPresets.encode(persisted.exportPresets))
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))

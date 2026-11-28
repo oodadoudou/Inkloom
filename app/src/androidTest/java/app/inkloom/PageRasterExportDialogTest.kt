@@ -24,7 +24,7 @@ class PageRasterExportDialogTest {
         var exported: PageRasterExportOptions? = null
         val page = InkPage(width = 64f, height = 64f, layers = listOf(InkLayer("sketch", "Sketch", draft = true)))
         compose.runOnUiThread {
-            compose.activity.setContent { MaterialTheme { PageRasterExportDialog(page, UiLanguage.ENGLISH, {}, { exported = it }) } }
+            compose.activity.setContent { MaterialTheme { PageRasterExportDialog(page, UiLanguage.ENGLISH, app.inkloom.settings.AppSettings(), {}, {}, { exported = it }) } }
         }
         compose.onNodeWithText("Include draft layers").performClick()
         compose.onNodeWithText("PNG").performClick(); compose.onNodeWithText("PSD").performClick()
