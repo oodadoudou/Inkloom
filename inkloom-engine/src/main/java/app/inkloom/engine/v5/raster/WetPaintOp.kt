@@ -71,6 +71,10 @@ data class WetPaintDefinition(
     val flow: Float = 1f,
     /** CSP's Color mixing; when its mode is set it decides the paint colour instead of [dilution], [charge] and [pull]. */
     val cspMix: app.inkloom.brushpresetv5.WetMixSettings? = null,
+    /** CSP's Anti-aliasing (CspAntiAlias); the native depositors know Middle only. */
+    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    val thicknessVertical: Boolean = true,
 ) {
     init {
         require(diameterPixels.isFinite() && diameterPixels in .1f..4096f)
@@ -293,10 +297,12 @@ class WetPaintOp(
             val tipAspect = tip?.let { it.width.toFloat() / it.height } ?: 1f
             val horizontal = 1f - randomUnit(track.dabSequence, particle * 13 + 7, definition.renderSeed) * definition.horizontalRoundnessJitter
             val vertical = 1f - randomUnit(track.dabSequence, particle * 13 + 8, definition.renderSeed) * definition.verticalRoundnessJitter
-            val radiusX = ((if (tipAspect >= 1f) diameter * .5f else diameter * tipAspect * .5f) * horizontal)
-                .coerceAtLeast(.05f)
+            val thickness = definition.roundness * sample.thicknessScale
+            val radiusX = ((if (tipAspect >= 1f) diameter * .5f else diameter * tipAspect * .5f) * horizontal *
+                (if (definition.thicknessVertical) 1f else thickness)).coerceAtLeast(.05f)
             val radiusY = (if (tipAspect <= 1f) diameter * .5f else diameter / tipAspect * .5f)
-                .times(definition.roundness * vertical).coerceAtLeast(.05f)
+                .times(vertical * (if (definition.thicknessVertical) thickness else 1f)).coerceAtLeast(.05f)
+            val grainDensity = (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f)
             val randomRotation = (randomUnit(track.dabSequence, particle, definition.renderSeed) * 2f - 1f) *
                 definition.randomRotationRadians
             val angle = definition.rotationRadians + randomRotation + when {
@@ -347,7 +353,8 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && clip == null && !fineTip && (definition.grain == null ||
+                    if (selection == null && clip == null && !fineTip && definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
+                        (definition.grain == null ||
                             definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
                         val grainLevelData = definition.grain?.nativeLevel(0)
@@ -396,7 +403,7 @@ class WetPaintOp(
                             grain = grainLevelData?.coverage,
                             grainWidth = grainLevelData?.width ?: 0,
                             grainHeight = grainLevelData?.height ?: 0,
-                            grainDensity = definition.grainDensity,
+                            grainDensity = grainDensity,
                             grainCosine = grainCosine,
                             grainSine = grainSine,
                             grainWavelength = grainWavelength,
@@ -432,6 +439,8 @@ class WetPaintOp(
                                 (outerRadius - sqrt(distanceSquared)) * inverseEdge
                             }
                         }
+                        if (definition.antiAlias != app.inkloom.document.CspAntiAlias.MEDIUM)
+                            coverage = app.inkloom.document.CspAntiAlias.shapeCoverage(coverage, definition.antiAlias)
                         if (coverage <= 0f) continue
                         definition.grain?.let { grain ->
                             val grainX = x + .5f - sample.point.x * (1f - definition.grainMovement)
@@ -444,8 +453,8 @@ class WetPaintOp(
                                 repeat(rotatedY / grainWavelength + grainPhaseY),
                             )
                             coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
-                                coverage * (1f - definition.grainDensity + sampled * definition.grainDensity)
-                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, definition.grainDensity, definition.grainMode)
+                                coverage * (1f - grainDensity + sampled * grainDensity)
+                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, grainDensity, definition.grainMode)
                         }
                         if (coverage <= 0f) continue
                         selection?.let { mask ->
@@ -506,7 +515,7 @@ class WetPaintOp(
             val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) * sample.sizeScale
             // A fixed quarter-pixel floor can exceed the entire low-pressure tip diameter.
             val minimum = minOf(.25f, (diameter * .25f).coerceAtLeast(.05f))
-            return (diameter * definition.spacingRatio).coerceAtLeast(minimum)
+            return (diameter * definition.spacingRatio * sample.channels.gap).coerceAtLeast(minimum)
         }
 
         private fun requireActiveOrFinished() = check(state == State.ACTIVE || state == State.FINISHED)
@@ -629,7 +638,8 @@ private data class PremultipliedColor(val a: Float, val r: Float, val g: Float, 
 private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
     left.point == right.point && left.pressure == right.pressure &&
         left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
-        left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale
+        left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale &&
+        left.thicknessScale == right.thicknessScale && left.channels == right.channels
 
 private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): StrokeSample {
     val t = amount.coerceIn(0f, 1f)
@@ -645,5 +655,7 @@ private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): 
         orientationRadians = start.orientationRadians + (end.orientationRadians - start.orientationRadians) * t,
         sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
         opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
+        thicknessScale = start.thicknessScale + (end.thicknessScale - start.thicknessScale) * t,
+        channels = start.channels.lerp(end.channels, t),
     )
 }

@@ -3854,11 +3854,14 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawBitmap(mask, null, backgroundDestination, fillPreviewPaint)
     }
 
+    /** CSP's Specify by size on screen: the brush's own setting in Brush Studio, else its record's. */
+    private val sizeOnScreen: Boolean get() = compiledBrushProgramV5?.preset?.tip?.sizeOnScreen ?: brushSizeSyncViewScale
+
     private fun documentBrushSize(authoredSize: Float = baseWidth): Float =
-        CspScreenBrushSize.documentSize(authoredSize, viewportScale, brushSizeSyncViewScale)
+        CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
     private fun documentEraserSize(authoredSize: Float = eraserWidth): Float =
-        CspScreenBrushSize.documentSize(authoredSize, viewportScale, brushSizeSyncViewScale)
+        CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
     private fun drawBrushSizePreview(canvas: Canvas) {
         if (!brushSizeDragActive) return

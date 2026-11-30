@@ -303,7 +303,8 @@ object BrushOptionDescriptors {
         } else emptyList()
         return (footprintOptions + forFamily(preset.identity.family) + BrushMaterialOptions.forPreset(preset) + DualBrushEditorOptions.forPreset(preset) + BrushAdvancedOptions.forPreset(preset) +
             BrushStrokeShapeOptions.forPreset(preset) + BrushInkOptions.forPreset(preset) + BrushSprayOptions.forPreset(preset) +
-            BrushColorJitterOptions.forPreset(preset) + BrushDynamicsInputOptions.forPreset(preset)).distinctBy { it.id }
+            BrushColorJitterOptions.forPreset(preset) + BrushDynamicsInputOptions.forPreset(preset) + BrushValueDynamicsOptions.forPreset(preset) +
+            BrushTipRows.forPreset(preset)).distinctBy { it.id }
             .groupBy { it.group }.mapNotNull { (group, options) ->
             val executable = options.filter { option -> option.hasExecutableEdit(preset) }
             if (executable.isEmpty()) null else group to executable
@@ -325,7 +326,8 @@ object BrushOptionDescriptors {
     }
 
     fun byId(id: String): BrushOptionDescriptor? = ALL[id] ?: (BrushMaterialOptions.all + DualBrushEditorOptions.all + BrushAdvancedOptions.all + BrushStrokeShapeOptions.all + BrushInkOptions.all +
-        BrushSprayOptions.all + BrushColorJitterOptions.all + BrushDynamicsInputOptions.all).firstOrNull { it.id == id }
+        BrushSprayOptions.all + BrushColorJitterOptions.all + BrushDynamicsInputOptions.all + BrushValueDynamicsOptions.all +
+        BrushTipRows.all).firstOrNull { it.id == id }
 
     fun option(id: String): BrushOptionDescriptor = requireNotNull(byId(id)) { "Unknown option: $id" }
 }

@@ -16,9 +16,34 @@ data class StrokeSample(
     val sizeScale: Float = 1f,
     /** Opacity factor from taper and speed or direction dynamics. */
     val opacityScale: Float = 1f,
-    /** Thickness factor from Starting and ending (CSP's Thickness target); 1 leaves the tip's aspect. */
+    /** Thickness factor from Starting and ending (CSP's Thickness target) and Thickness dynamics; 1 leaves the tip's aspect. */
     val thicknessScale: Float = 1f,
+    /** Factors from CSP's dynamics on gap, texture density, spray particles and colour jitter. */
+    val channels: ChannelScales = ChannelScales.NONE,
 )
+
+/** Per-sample factors from CSP's dynamics on values other than size, opacity and thickness; 1 leaves each as the brush set it. */
+data class ChannelScales(
+    val gap: Float = 1f,
+    val textureDensity: Float = 1f,
+    val particleSize: Float = 1f,
+    val particleDensity: Float = 1f,
+    val hue: Float = 1f,
+    val saturation: Float = 1f,
+    val value: Float = 1f,
+    val subColor: Float = 1f,
+) {
+    fun lerp(to: ChannelScales, t: Float): ChannelScales = if (this == to) this else ChannelScales(
+        gap + (to.gap - gap) * t, textureDensity + (to.textureDensity - textureDensity) * t,
+        particleSize + (to.particleSize - particleSize) * t, particleDensity + (to.particleDensity - particleDensity) * t,
+        hue + (to.hue - hue) * t, saturation + (to.saturation - saturation) * t, value + (to.value - value) * t,
+        subColor + (to.subColor - subColor) * t,
+    )
+
+    companion object {
+        val NONE = ChannelScales()
+    }
+}
 
 /** Append-only product. [samples] contains only samples not emitted by an earlier batch. */
 data class PaintBatch(

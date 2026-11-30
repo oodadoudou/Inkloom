@@ -79,6 +79,8 @@ internal fun BrushOptionDescriptor.localizedLabel(language: UiLanguage): String 
         ?: app.inkloom.brushpresetv5.BrushStrokeShapeOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushInkOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushSprayOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushValueDynamicsOptions.chinese[id]
+        ?: app.inkloom.brushpresetv5.BrushTipRows.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushColorJitterOptions.chinese[id]
         ?: app.inkloom.brushpresetv5.BrushDynamicsInputOptions.chinese[id]
         ?: error("Missing brush editor translation: $id")
@@ -106,8 +108,11 @@ internal fun BrushOptionGroup.localizedLabel(language: UiLanguage): String = whe
 internal fun app.inkloom.brushpresetv5.TipOrder.localizedLabel(language: UiLanguage): String = when (this) {
     app.inkloom.brushpresetv5.TipOrder.RANDOM -> language.text("Random", "随机")
     app.inkloom.brushpresetv5.TipOrder.REPEAT -> language.text("Repeat", "重复")
-    app.inkloom.brushpresetv5.TipOrder.PING_PONG -> language.text("Back and forth", "往返")
+    app.inkloom.brushpresetv5.TipOrder.PING_PONG -> language.text("Reverse", "往返")
     app.inkloom.brushpresetv5.TipOrder.PER_STROKE -> language.text("Each stroke", "每笔")
+    app.inkloom.brushpresetv5.TipOrder.DO_NOT_REPEAT -> language.text("Do not repeat", "不重复")
+    app.inkloom.brushpresetv5.TipOrder.ONCE -> language.text("One time only", "仅一次")
+    app.inkloom.brushpresetv5.TipOrder.RANDOM_CYCLE -> language.text("One random cycle", "随机一轮")
 }
 
 internal fun BrushFamily.localizedLabel(language: UiLanguage): String = language.text(label, when (this) {

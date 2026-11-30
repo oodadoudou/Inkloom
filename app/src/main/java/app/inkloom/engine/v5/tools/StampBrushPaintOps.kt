@@ -83,6 +83,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             rotationRadians = Math.toRadians((program.tip.rotationDegrees + (sprayProgram?.particleRotationDegrees ?: 0f)).toDouble()).toFloat(),
             followStrokeDirection = stampProgram?.followStrokeDirection == true || sprayProgram?.followStrokeDirection == true,
             particlesTowardCenter = sprayProgram?.particlesTowardCenter == true,
+            thicknessVertical = program.preset.tip.thicknessVertical,
             particlesShareRotation = sprayProgram?.particlesShareDirection == true,
             followStylusOrientation = stampProgram?.followStylusOrientation == true || sprayProgram?.followStylusOrientation == true,
             renderSeed = program.renderSeed,

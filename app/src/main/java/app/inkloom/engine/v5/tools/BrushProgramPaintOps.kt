@@ -192,6 +192,8 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             attack = authored.attack.coerceIn(0f, 1f),
             pull = authored.pull.coerceIn(0f, 1f),
             cspMix = authored.takeIf { it.cspMode != null },
+            antiAlias = request.antiAlias,
+            thicknessVertical = program.preset.tip.thicknessVertical,
             tips = wetTips,
             grain = grain,
             grainDensity = program.textureGrain?.density ?: 0f,

@@ -91,5 +91,30 @@ object SutReferenceDecoder {
         return preset.copy(stroke = nextStroke, spacing = spacing ?: preset.spacing)
     }
 
+    /** The .sut effector columns whose dynamics [valueDynamics] reads, in its order. */
+    val VALUE_EFFECTORS = listOf("BrushThicknessEffector", "BrushIntervalEffector", "TextureDensityEffector", "BrushSpraySizeEffector",
+        "BrushSprayDensityEffector", "BrushHueChangeEffector", "BrushSaturationChangeEffector", "BrushValueChangeEffector", "BrushSubColorEffector")
+
+    /** One value's CSP dynamics from its effector; null when no input is on. Colour jitter has no Random input. */
+    fun inputDynamics(effector: SutEffector?, random: Boolean = true): app.inkloom.brushpresetv5.InputDynamics? = effector?.let {
+        app.inkloom.brushpresetv5.InputDynamics(
+            pressureEnabled = it.pressureEnabled, pressureMinimum = it.pressureMinimum.coerceIn(0f, 1f),
+            tiltEnabled = it.tiltEnabled, tiltMinimum = it.tiltMinimum.coerceIn(0f, 1f),
+            speedEnabled = it.velocityEnabled, speedMinimum = it.velocityMinimum.coerceIn(0f, 1f),
+            randomEnabled = random && it.randomEnabled, randomMinimum = it.randomMinimum.coerceIn(0f, 1f),
+        )
+    }?.takeIf { it.active }
+
+    /** [preset] with the dynamics of thickness, gap, texture density, spray particles and colour jitter from [effectors] (by [VALUE_EFFECTORS]). */
+    fun valueDynamics(preset: app.inkloom.brushpresetv5.BrushPresetV5, effectors: Map<String, SutEffector?>): app.inkloom.brushpresetv5.BrushPresetV5 {
+        fun of(column: String, random: Boolean = true) = inputDynamics(effectors[column], random)
+        return preset.copy(dynamics = preset.dynamics.copy(
+            thickness = of("BrushThicknessEffector"), gap = of("BrushIntervalEffector"), textureDensity = of("TextureDensityEffector"),
+            particleSize = of("BrushSpraySizeEffector"), particleDensity = of("BrushSprayDensityEffector"),
+            hueJitter = of("BrushHueChangeEffector", random = false), saturationJitter = of("BrushSaturationChangeEffector", random = false),
+            valueJitter = of("BrushValueChangeEffector", random = false), subColorJitter = of("BrushSubColorEffector", random = false),
+        ))
+    }
+
     private const val PIXELS_PER_MILLIMETER = 3.7795275f
 }

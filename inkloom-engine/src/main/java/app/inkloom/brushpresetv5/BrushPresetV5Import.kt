@@ -179,10 +179,11 @@ object BrushPresetV5Import {
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(stamp = stamp.copy(ribbon = source.ribbon, tipOrder = order))))
     }
 
-    /** CSP's tip flip codes: 0 off, 1 flip, 2 random; 3 (on reversed strokes) flips every dab. */
+    /** CSP's tip flip codes: 0 off, 1 flip, 2 random, 3 on reversed strokes. */
     private fun tipFlip(code: Int): TipFlip = when (code) {
         0 -> TipFlip.OFF
         2 -> TipFlip.RANDOM
+        3 -> TipFlip.REVERSED
         else -> TipFlip.ON
     }
 
@@ -262,7 +263,9 @@ object BrushPresetV5Import {
             // A .sut converted now already has its texture mode and tip flips; nothing to repair later.
             engineOptions = if (source.format == BrushFormat.SUT) EngineOptions(mapOf(TEXTURE_REPAIR_KEY to "1",
                 ImportedStrokeShaping.DYNAMICS_REPAIR_KEY to "1")) else EngineOptions(),
-            tip = TipSettings(source.defaultSize, source.thickness, source.rotationDegrees, source.hardness),
+            tip = TipSettings(source.defaultSize, source.thickness, source.rotationDegrees, source.hardness,
+                thicknessVertical = source.format != BrushFormat.SUT || source.thicknessVertical,
+                sizeOnScreen = source.sizeSyncViewScale.takeIf { source.format == BrushFormat.SUT }),
             deposition = DepositionSettings(source.defaultOpacity, source.flow),
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
                 source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot

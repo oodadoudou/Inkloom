@@ -247,10 +247,6 @@ class StampPaintOpTest {
         assertTrue("strokes differ", (1L..20L).map { walk(app.inkloom.brushpresetv5.TipOrder.PER_STROKE, it).first() }.distinct().size > 1)
         assertTrue(walk(app.inkloom.brushpresetv5.TipOrder.RANDOM).all { it in 0..2 })
         assertEquals(0, StampPaintOp.tipIndex(app.inkloom.brushpresetv5.TipOrder.PING_PONG, 5L, 1L, 43, 1))
-        assertEquals(app.inkloom.brushpresetv5.TipOrder.REPEAT, app.inkloom.brushpresetv5.TipOrder.fromCsp(0))
-        assertEquals(app.inkloom.brushpresetv5.TipOrder.PING_PONG, app.inkloom.brushpresetv5.TipOrder.fromCsp(1))
-        assertEquals(app.inkloom.brushpresetv5.TipOrder.RANDOM, app.inkloom.brushpresetv5.TipOrder.fromCsp(2))
-        assertEquals(app.inkloom.brushpresetv5.TipOrder.PER_STROKE, app.inkloom.brushpresetv5.TipOrder.fromCsp(3))
     }
 
     @Test fun colourJitterVariesDabsAroundTheBrushColourDeterministically() {

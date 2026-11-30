@@ -41,9 +41,11 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         val inputs = sampleInputs(sample)
         val size = taperSize(distance) * motionSize * inputs.first
         val opacity = taperOpacity(distance) * motionOpacity * inputs.second
-        val thickness = taperThickness(distance)
-        return if (size == sample.sizeScale && opacity == sample.opacityScale && thickness == sample.thicknessScale) sample
-        else sample.copy(sizeScale = size, opacityScale = opacity, thicknessScale = thickness)
+        val thickness = taperThickness(distance) * channel(program.channels.thickness, sample, 10)
+        val channels = channelScales(sample)
+        return if (size == sample.sizeScale && opacity == sample.opacityScale && thickness == sample.thicknessScale &&
+            channels == sample.channels) sample
+        else sample.copy(sizeScale = size, opacityScale = opacity, thicknessScale = thickness, channels = channels)
     }
 
     /**
@@ -71,7 +73,8 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
                     between.copy(
                         sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
                         opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t) * inputs.second,
-                        thicknessScale = taperThickness(at),
+                        thicknessScale = taperThickness(at) * channel(program.channels.thickness, between, 10),
+                        channels = channelScales(between),
                     )
                 }
             }
@@ -131,6 +134,30 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         val opacity = random(2, program.randomOpacityMinimum) * random(3, program.randomFlowMinimum) *
             tilted(program.tiltOpacityMinimum) * tilted(program.tiltFlowMinimum)
         return size to opacity
+    }
+
+    /**
+     * One value's factor from its CSP dynamics: each input on moves it between its minimum and full,
+     * pressure and tilt (upright is the minimum) as the pen reads them, speed as it is so far (full
+     * until known), Random per sample from its sequence.
+     */
+    private fun channel(dynamics: app.inkloom.brushpresetv5.InputDynamics?, sample: StrokeSample, salt: Int): Float {
+        if (dynamics == null) return 1f
+        var factor = 1f
+        if (dynamics.pressureEnabled) factor *= ramp(dynamics.pressureMinimum.coerceIn(0f, 1f), sample.pressure.coerceIn(0f, 1f))
+        if (dynamics.tiltEnabled) factor *= ramp(dynamics.tiltMinimum.coerceIn(0f, 1f), (sample.tiltRadians / (PI.toFloat() / 2f)).coerceIn(0f, 1f))
+        if (dynamics.speedEnabled && speedKnown) factor *= ramp(dynamics.speedMinimum.coerceIn(0f, 1f),
+            (speed / program.fullSpeedPixelsPerMs * program.speedScale).coerceIn(0f, 1f))
+        if (dynamics.randomEnabled) factor *= ramp(dynamics.randomMinimum.coerceIn(0f, 1f), unit(sample.inputSequence, salt))
+        return factor
+    }
+
+    private fun channelScales(sample: StrokeSample): ChannelScales {
+        val c = program.channels
+        if (!c.active) return ChannelScales.NONE
+        return ChannelScales(channel(c.gap, sample, 11), channel(c.textureDensity, sample, 12), channel(c.particleSize, sample, 13),
+            channel(c.particleDensity, sample, 14), channel(c.hue, sample, 15), channel(c.saturation, sample, 16),
+            channel(c.value, sample, 17), channel(c.subColor, sample, 18))
     }
 
     private fun unit(sequence: Long, channel: Int): Float {

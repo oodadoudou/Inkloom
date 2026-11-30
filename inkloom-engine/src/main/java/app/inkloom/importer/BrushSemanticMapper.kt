@@ -169,10 +169,15 @@ object BrushSemanticMapper {
         val colorJitterExecuted = app.inkloom.brushpresetv5.ImportedColorJitter.of(brush) != null
         if (colorJitterExecuted) executed("$prefix.colorJitter", "StampSettings.colorJitter", SemanticFidelity.APPROXIMATE,
             "Hue, saturation, value and sub colour vary at random per tip and once per stroke; source random sequence is not reproduced.")
-        if (hasColorDynamics(brush, colorJitterExecuted)) preserved("$prefix.colorDynamics",
-            if (colorJitterExecuted) "Pressure, tilt and velocity color effectors are retained but not executed by V5."
-            else "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
-        if (hasAdvancedMainDynamics(brush)) preserved("$prefix.advancedDynamics", "Spacing and thickness dynamics are retained but not executed by V5.")
+        if (hasColorDynamics(brush, colorJitterExecuted)) {
+            if (colorJitterExecuted && brush.format == BrushFormat.SUT) executed("$prefix.colorDynamics",
+                "DynamicsSettings.hue/saturation/value/subColorJitter", SemanticFidelity.APPROXIMATE,
+                "Pen pressure, tilt and speed scale each part of the jitter between its minimum and full; pressure curves are not used.")
+            else preserved("$prefix.colorDynamics", if (colorJitterExecuted) "Pressure, tilt and velocity color effectors are retained but not executed by V5."
+                else "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
+        }
+        if (hasAdvancedMainDynamics(brush)) executed("$prefix.advancedDynamics", "DynamicsSettings.gap/thickness", SemanticFidelity.APPROXIMATE,
+            "Gap and thickness follow pressure, tilt, speed and Random between their minimum and full; Gap's only while it is Fixed, as CSP. Pressure curves are not used.")
         if (brush.motionFiltering > 0f) executed("$prefix.motionFiltering", "StrokeSettings.motionFiltering", SemanticFidelity.APPROXIMATE, "Independent causal motion filtering with expression; not the proprietary FFT algorithm.")
         if (brush.streamLinePressure != 0f || brush.tiltGradation != 0f ||
             brush.tiltBleed != 0f || brush.tiltSizeCompression
@@ -185,7 +190,7 @@ object BrushSemanticMapper {
             preserved("$prefix.blur", "Brush-tip blur and its dynamics are retained but not executed by V5.")
         }
         if (brush.alphaThresholdEnabled) executed("$prefix.alphaThreshold", "TipTextureSettings.alphaThreshold")
-        if (brush.antiAliasMode != CspAntiAlias.MEDIUM) preserved("$prefix.antiAlias", "Source anti-alias mode is retained; V5 owns its tip sampling policy.")
+        if (brush.antiAliasMode != CspAntiAlias.MEDIUM) executed("$prefix.antiAlias", "BrushPaintRequest.antiAlias")
         if (brush.format == BrushFormat.PROCREATE && brush.procreateRenderingMode != ProcreateRenderingMode.UNIFORM_GLAZE) {
             executed(
                 "PROCREATE.renderingMode",
@@ -205,11 +210,10 @@ object BrushSemanticMapper {
             brush.procreateTaper.pressureResponse != 0f
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
         if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics and Blending quality remain source-only.")
-        if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum/dynamic depth, stroke rotation, composite, filtering and per-plot grain behavior remain source-only.")
-        if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "Tilt, speed and random spray size and density programs remain source-only.")
-        // Ribbon and the tip order now execute; per-tip flips and darken compositing do not yet.
+        if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum depth, stroke rotation and filtering of the texture remain source-only.")
+        if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "The dual brush's spray size and density dynamics remain source-only.")
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken
-        ) preserved("$prefix.tipSequence", "Per-tip flip and darken-composite semantics remain source-only.")
+        ) executed("$prefix.tipSequence", "TipTextureSettings.flipHorizontal/flipVertical/darken")
         if (brush.waterEdgeEnabled) executed("$prefix.waterEdge", "BrushPresetV5.watercolorEdge", SemanticFidelity.APPROXIMATE,
             "The edge mask is the stroke alpha minus its box-blurred alpha; CSP's private kernel is not published.")
 
@@ -258,17 +262,16 @@ object BrushSemanticMapper {
             brush.colorMixBlur != 0f || dynamic(brush.colorMixBlurDynamics) ||
             secondary(brush.colorMixSecondaryDynamics) || secondary(brush.paintMixSecondaryDynamics)
 
+    // Texture mode, Apply by each plot and the main texture's density dynamics run.
     private fun hasAdvancedGrain(brush: ImportedBrush): Boolean =
-        brush.grainDensityMinimum != 0f || dynamic(brush.grainDensityDynamics) || brush.grainStrokeRotation != 0f ||
-            brush.grainCompositeMode != CspTextureComposite.MULTIPLY || !brush.grainApplyPerPlot || brush.grainFilteringMode != 0 ||
+        brush.grainDensityMinimum != 0f || brush.grainStrokeRotation != 0f || brush.grainFilteringMode != 0 ||
             brush.dualGrainDensityMinimum != 0f || dynamic(brush.dualGrainDensityDynamics) ||
             brush.dualGrainStrokeRotation != 0f || brush.dualGrainCompositeMode != CspTextureComposite.MULTIPLY ||
             !brush.dualGrainApplyPerPlot || brush.dualGrainFilteringMode != 0
 
     private fun hasAdvancedSpray(brush: ImportedBrush): Boolean =
-        // Particle size and density follow pressure; their tilt, speed and Random do not yet.
-        secondary(brush.sprayParticleSizeSecondaryDynamics) || secondary(brush.sprayDensitySecondaryDynamics) ||
-            dynamic(brush.dualSprayParticleSizeDynamics) || dynamic(brush.dualSprayDensityDynamics)
+        // The main spray's pressure, tilt, speed and Random run; the dual brush's spray dynamics do not yet.
+        dynamic(brush.dualSprayParticleSizeDynamics) || dynamic(brush.dualSprayDensityDynamics)
 
     private fun hasAdvancedDual(brush: ImportedBrush): Boolean =
         dynamic(brush.dualSizeDynamics) || dynamic(brush.dualSpacingDynamics) || dynamic(brush.dualFlowDynamics) ||

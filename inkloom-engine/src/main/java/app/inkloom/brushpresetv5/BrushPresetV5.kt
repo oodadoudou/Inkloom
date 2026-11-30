@@ -86,6 +86,10 @@ data class TipSettings(
     val rotationDegrees: Float = 0f,
     /** 0 (soft) .. 1 (hard) edge. */
     val hardness: Float = 1f,
+    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    val thicknessVertical: Boolean = true,
+    /** CSP's Specify by size on screen; null keeps the brush record's own setting. */
+    val sizeOnScreen: Boolean? = null,
 )
 
 @Serializable
@@ -121,7 +125,33 @@ data class DynamicsSettings(
     val direction: DirectionMappings? = null,
     /** CSP's Random input for size, opacity and density. */
     val random: RandomMappings? = null,
+    /** CSP's dynamics on Thickness, Gap (Fixed only), Texture density and Color jitter; null is none. */
+    val thickness: InputDynamics? = null,
+    val gap: InputDynamics? = null,
+    val textureDensity: InputDynamics? = null,
+    /** Spray particle size and density: Tilt, Speed and Random (their pressure is in [SpraySettings]). */
+    val particleSize: InputDynamics? = null,
+    val particleDensity: InputDynamics? = null,
+    val hueJitter: InputDynamics? = null,
+    val saturationJitter: InputDynamics? = null,
+    val valueJitter: InputDynamics? = null,
+    val subColorJitter: InputDynamics? = null,
 )
+
+/** One value's CSP dynamics: each input on or off, and the value's minimum under it. */
+@Serializable
+data class InputDynamics(
+    val pressureEnabled: Boolean = false,
+    val pressureMinimum: Float = 0f,
+    val tiltEnabled: Boolean = false,
+    val tiltMinimum: Float = 0f,
+    val speedEnabled: Boolean = false,
+    val speedMinimum: Float = 0f,
+    val randomEnabled: Boolean = false,
+    val randomMinimum: Float = 0f,
+) {
+    val active: Boolean get() = pressureEnabled || tiltEnabled || speedEnabled || randomEnabled
+}
 
 /** Random (CSP's dynamics input): each sample takes a value between the minimum and full. */
 @Serializable
@@ -247,7 +277,11 @@ data class TipTextureSettings(
 
 /** A tip flip: never, on every dab, or on random dabs. */
 @Serializable
-enum class TipFlip { OFF, ON, RANDOM }
+enum class TipFlip {
+    OFF, ON, RANDOM,
+    /** CSP's Flip on reversed strokes: with Reverse, the tips on their way back are flipped. */
+    REVERSED,
+}
 
 @Serializable
 enum class ProceduralTipKind {
@@ -381,14 +415,22 @@ enum class TipOrder {
     /** 1, 2, 3, 2, 1, 2… */
     PING_PONG,
     /** One tip, chosen per stroke. */
-    PER_STROKE;
+    PER_STROKE,
+    /** CSP's Do not repeat: 1, 2, 3, then the last tip on. */
+    DO_NOT_REPEAT,
+    /** CSP's One time only: 1, 2, 3, then nothing more is drawn. */
+    ONCE,
+    /** CSP's One random cycle: every tip once in random order, then nothing more. */
+    RANDOM_CYCLE;
 
     companion object {
-        /** CSP's brush tip order (BrushPatternOrderType), listed in its UI as repeat, turn back, random, each stroke. */
+        /** CSP's Repeat method (BrushPatternOrderType) in its manual's order: Repeat, Reverse, Do not repeat, Random, One time only, One random cycle. */
         fun fromCsp(value: Int): TipOrder = when (value) {
             0 -> REPEAT
             1 -> PING_PONG
-            3 -> PER_STROKE
+            2 -> DO_NOT_REPEAT
+            4 -> ONCE
+            5 -> RANDOM_CYCLE
             else -> RANDOM
         }
     }

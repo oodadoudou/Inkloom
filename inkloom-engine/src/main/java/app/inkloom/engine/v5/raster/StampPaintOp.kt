@@ -106,6 +106,8 @@ data class StampBrushDefinition(
     val darkenTips: Boolean = false,
     /** Lay tips end to end along the stroke, turned to follow it (CSP ribbon). */
     val ribbon: Boolean = false,
+    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    val thicknessVertical: Boolean = true,
     /** CSP's Spray toward center and Direction of whole spray. */
     val particlesTowardCenter: Boolean = false,
     val particlesShareRotation: Boolean = false,
@@ -368,8 +370,9 @@ class StampPaintOp(
             val definition = stream.definition
             val authored = jitteredStampCount(definition.particlesPerPlot, definition.particlesPerPlotJitter,
                 randomUnit(streamState.dabSequence, 71, definition.renderSeed))
-            val count = if (!definition.particleDensityPressure.enabled) authored
-                else kotlin.math.round(authored * definition.particleDensityPressure.evaluate(sample.pressure)).toInt().coerceIn(1, 32)
+            val densityScale = (if (definition.particleDensityPressure.enabled) definition.particleDensityPressure.evaluate(sample.pressure) else 1f) *
+                sample.channels.particleDensity
+            val count = if (densityScale == 1f) authored else kotlin.math.round(authored * densityScale).toInt().coerceIn(1, 32)
             repeat(count) { particle ->
                 output += resolveDab(sample, directionRadians, particle, stream, streamState)
             }
@@ -385,24 +388,28 @@ class StampPaintOp(
             val definition = stream.definition
             val dabSequence = streamState.dabSequence
             val size = (definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
-                definition.particleSizePressure.evaluate(sample.pressure) *
+                definition.particleSizePressure.evaluate(sample.pressure) * sample.channels.particleSize *
                 definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             val tipIndex = if (definition.ribbon) {
                 if (streamState.ribbonBand == 0) streamState.ribbonTip = tipIndex(definition.tipOrder, streamState.ribbonTipOrdinal,
                     stream.transactionId, definition.renderSeed, definition.tips.size)
                 streamState.ribbonTip
             } else tipIndex(definition.tipOrder, dabSequence, stream.transactionId, definition.renderSeed, definition.tips.size)
-            val fullTip = definition.tips[tipIndex]
-            val bands = if (definition.ribbon) definition.ribbonBands[tipIndex] else null
+            // One time only and One random cycle draw nothing once every tip has been used.
+            val exhausted = tipIndex < 0
+            val fullTip = definition.tips[tipIndex.coerceAtLeast(0)]
+            val bands = if (definition.ribbon) definition.ribbonBands[tipIndex.coerceAtLeast(0)] else null
             val tip = bands?.get(streamState.ribbonBand) ?: fullTip
             val aspect = fullTip.width.toFloat() / fullTip.height
             val horizontalRoundness = 1f - randomUnit(dabSequence, particle * 13 + 7, definition.renderSeed) *
                 definition.horizontalRoundnessJitter
             val verticalRoundness = 1f - randomUnit(dabSequence, particle * 13 + 8, definition.renderSeed) *
                 definition.verticalRoundnessJitter
-            val radiusX = ((if (aspect >= 1f) size * .5f else size * aspect * .5f) * horizontalRoundness).coerceAtLeast(.05f)
+            val thickness = definition.roundness * sample.thicknessScale
+            val radiusX = ((if (aspect >= 1f) size * .5f else size * aspect * .5f) * horizontalRoundness *
+                (if (definition.thicknessVertical) 1f else thickness)).coerceAtLeast(.05f)
             val radiusY = (if (aspect <= 1f) size * .5f else size / aspect * .5f)
-                .times(definition.roundness * verticalRoundness * sample.thicknessScale).coerceAtLeast(.05f)
+                .times(verticalRoundness * (if (definition.thicknessVertical) thickness else 1f)).coerceAtLeast(.05f)
             // A ribbon runs the tip's vertical axis along the stroke, as CSP does: each band is its share of the
             // tip's height, and the next band starts where this one ends.
             if (bands != null) {
@@ -444,15 +451,19 @@ class StampPaintOp(
                 radiusX = radiusX,
                 radiusY = dabRadiusY,
                 angleRadians = angle,
-                depositedAlpha = definition.opacity * definition.flow *
+                depositedAlpha = if (exhausted) 0f else definition.opacity * definition.flow *
                     definition.opacityPressure.evaluate(sample.pressure) *
                     definition.flowPressure.evaluate(sample.pressure) * sample.opacityScale,
+                grainDensity = (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f),
                 tip = tip,
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
                 sequence = dabSequence,
-                colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle) else definition.colorArgb,
-                flipX = flips(definition.flipHorizontal, dabSequence, particle * 17 + 13, definition.renderSeed),
-                flipY = flips(definition.flipVertical, dabSequence, particle * 17 + 14, definition.renderSeed),
+                colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle, sample.channels)
+                    else definition.colorArgb,
+                flipX = flips(definition.flipHorizontal, dabSequence, particle * 17 + 13, definition.renderSeed,
+                    returning(definition.tipOrder, dabSequence, definition.tips.size)),
+                flipY = flips(definition.flipVertical, dabSequence, particle * 17 + 14, definition.renderSeed,
+                    returning(definition.tipOrder, dabSequence, definition.tips.size)),
             )
                 .also { streamState.dabSequence++ }
         }
@@ -463,7 +474,7 @@ class StampPaintOp(
 
         private fun spacingFor(sample: StrokeSample, definition: StampBrushDefinition): Float =
             (definition.spacingReferencePixels * definition.sizePressure.evaluate(sample.pressure) * sample.sizeScale *
-                definition.spacingRatio).coerceAtLeast(.25f)
+                definition.spacingRatio * sample.channels.gap).coerceAtLeast(.25f)
 
         private fun rasterize(dabs: List<ResolvedDab>, stream: StreamRuntime): PixelRect? {
             if (dabs.isEmpty()) return null
@@ -526,7 +537,7 @@ class StampPaintOp(
                                 dab.cosine, dab.sine, dab.depositedAlpha,
                                 tip.coverage, tip.width, tip.height,
                                 grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
-                                definition.grainDensity, stream.grainCosine, stream.grainSine,
+                                dab.grainDensity, stream.grainCosine, stream.grainSine,
                                 stream.grainWavelength, definition.grainMovement,
                                 stream.grainPhaseX, stream.grainPhaseY, dab.colorArgb,
                             )) continue
@@ -620,7 +631,7 @@ class StampPaintOp(
                             dab.cosine, dab.sine, dab.depositedAlpha,
                             tip.coverage, tip.width, tip.height,
                             grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
-                            definition.grainDensity, stream.grainCosine, stream.grainSine,
+                            dab.grainDensity, stream.grainCosine, stream.grainSine,
                             stream.grainWavelength, definition.grainMovement,
                             stream.grainPhaseX, stream.grainPhaseY,
                         )) return@dabLoop
@@ -707,8 +718,8 @@ class StampPaintOp(
             if (definition.grain != null && definition.grainPerPlot) {
                 val sampled = grainAt(definition, stream, x, y, dab.centerX, dab.centerY)
                 coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
-                    coverage * (1f - definition.grainDensity + sampled * definition.grainDensity)
-                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, definition.grainDensity, definition.grainMode)
+                    coverage * (1f - dab.grainDensity + sampled * dab.grainDensity)
+                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, dab.grainDensity, definition.grainMode)
             }
             return coverage.coerceIn(0f, 1f)
         }
@@ -802,6 +813,8 @@ class StampPaintOp(
         val colorArgb: Int,
         val flipX: Boolean = false,
         val flipY: Boolean = false,
+        /** Texture density for this dab, after Texture density's dynamics. */
+        val grainDensity: Float = 0f,
     ) {
         val cosine = cos(angleRadians)
         val sine = sin(angleRadians)
@@ -902,13 +915,27 @@ class StampPaintOp(
                 transactionId, definition.renderSeed, DabColorJitter.STROKE_SALT)
 
         /** One dab's colour: [strokeColor] moved by the per-dab jitter. */
-        fun dabColor(definition: StampBrushDefinition, strokeColor: Int, key: Long): Int =
-            DabColorJitter.shift(strokeColor, definition.subColorArgb, definition.dabColorJitter, key, definition.renderSeed)
+        fun dabColor(definition: StampBrushDefinition, strokeColor: Int, key: Long,
+                     channels: app.inkloom.engine.v5.stroke.ChannelScales = app.inkloom.engine.v5.stroke.ChannelScales.NONE): Int {
+            val authored = definition.dabColorJitter
+            // Color jitter's dynamics scale each part of the jitter.
+            val amounts = if (channels == app.inkloom.engine.v5.stroke.ChannelScales.NONE) authored else ColorJitterAmounts(
+                (authored.hueDegrees * channels.hue).coerceIn(0f, 180f), (authored.saturation * channels.saturation).coerceIn(0f, 1f),
+                (authored.value * channels.value).coerceIn(0f, 1f), (authored.subColor * channels.subColor).coerceIn(0f, 1f))
+            return DabColorJitter.shift(strokeColor, definition.subColorArgb, amounts, key, definition.renderSeed)
+        }
 
-        /** The tip the [sequence]th dab of stroke [transactionId] uses among [count] tips. */
+        /** The tip the [sequence]th dab of stroke [transactionId] uses among [count] tips; -1 once One time only or One random cycle is used up. */
         fun tipIndex(order: app.inkloom.brushpresetv5.TipOrder, sequence: Long, transactionId: Long, seed: Int, count: Int): Int {
+            if (order == app.inkloom.brushpresetv5.TipOrder.ONCE || order == app.inkloom.brushpresetv5.TipOrder.RANDOM_CYCLE) {
+                if (sequence >= count) return -1
+                if (count <= 1) return 0
+            }
             if (count <= 1) return 0
             return when (order) {
+                app.inkloom.brushpresetv5.TipOrder.DO_NOT_REPEAT -> sequence.coerceAtMost(count - 1L).toInt()
+                app.inkloom.brushpresetv5.TipOrder.ONCE -> sequence.toInt()
+                app.inkloom.brushpresetv5.TipOrder.RANDOM_CYCLE -> randomCycle(count, transactionId, seed)[sequence.toInt()]
                 app.inkloom.brushpresetv5.TipOrder.RANDOM -> deterministicTipIndex(sequence, seed, count)
                 app.inkloom.brushpresetv5.TipOrder.REPEAT -> (sequence % count).toInt()
                 app.inkloom.brushpresetv5.TipOrder.PING_PONG -> {
@@ -929,11 +956,28 @@ class StampPaintOp(
             return ((value and Long.MAX_VALUE) % count).toInt()
         }
 
-        /** Whether a dab's tip is mirrored on one axis: never, always, or at random per dab. */
-        private fun flips(mode: app.inkloom.brushpresetv5.TipFlip, sequence: Long, channel: Int, seed: Int): Boolean = when (mode) {
+        /** Every tip index once, shuffled per stroke. */
+        private fun randomCycle(count: Int, transactionId: Long, seed: Int): IntArray {
+            val order = IntArray(count) { it }
+            for (i in count - 1 downTo 1) {
+                val j = (randomUnit(transactionId, 400 + i, seed) * (i + 1)).toInt().coerceAtMost(i)
+                val swap = order[i]; order[i] = order[j]; order[j] = swap
+            }
+            return order
+        }
+
+        /** Whether the [sequence]th dab is on Reverse's way back through the tips. */
+        fun returning(order: app.inkloom.brushpresetv5.TipOrder, sequence: Long, count: Int): Boolean {
+            if (order != app.inkloom.brushpresetv5.TipOrder.PING_PONG || count <= 1) return false
+            return sequence % (2L * (count - 1)) >= count
+        }
+
+        /** Whether a dab's tip is mirrored on one axis: never, always, at random per dab, or on Reverse's way back. */
+        private fun flips(mode: app.inkloom.brushpresetv5.TipFlip, sequence: Long, channel: Int, seed: Int, returning: Boolean): Boolean = when (mode) {
             app.inkloom.brushpresetv5.TipFlip.OFF -> false
             app.inkloom.brushpresetv5.TipFlip.ON -> true
             app.inkloom.brushpresetv5.TipFlip.RANDOM -> randomUnit(sequence, channel, seed) < .5f
+            app.inkloom.brushpresetv5.TipFlip.REVERSED -> returning
         }
 
         private fun randomUnit(sequence: Long, channel: Int, seed: Int): Float {
@@ -957,13 +1001,14 @@ class StampPaintOp(
             sizeScale = start.sizeScale + (end.sizeScale - start.sizeScale) * t,
             opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
             thicknessScale = start.thicknessScale + (end.thicknessScale - start.thicknessScale) * t,
+            channels = start.channels.lerp(end.channels, t),
         )
 
         private fun sameSample(left: StrokeSample, right: StrokeSample): Boolean =
             left.point == right.point && left.pressure == right.pressure &&
                 left.tiltRadians == right.tiltRadians && left.orientationRadians == right.orientationRadians &&
                 left.sizeScale == right.sizeScale && left.opacityScale == right.opacityScale &&
-                left.thicknessScale == right.thicknessScale
+                left.thicknessScale == right.thicknessScale && left.channels == right.channels
 
         private fun sourceOver(destination: Int, sourceColor: Int, alpha: Float): Int {
             val sourceAlpha = (((sourceColor ushr 24) and 0xff) * alpha).toInt().coerceIn(0, 255)

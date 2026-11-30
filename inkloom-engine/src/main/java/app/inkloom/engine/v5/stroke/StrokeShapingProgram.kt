@@ -43,6 +43,8 @@ data class StrokeShapingProgram(
     val taperThicknessMinimum: Float? = null,
     /** Starting and ending by speed. */
     val taperBySpeed: Boolean = false,
+    /** CSP's dynamics on thickness, gap, texture density, spray particles and colour jitter. */
+    val channels: ChannelInputs = ChannelInputs(),
 ) {
     init {
         require(taperStartLength.isFinite() && taperStartLength >= 0f)
@@ -57,7 +59,7 @@ data class StrokeShapingProgram(
     val hasTaper: Boolean get() = taperStartLength > 0f || taperEndLength > 0f
     val hasMotion: Boolean get() = speedSize.enabled || speedOpacity.enabled || directionSize.enabled || directionOpacity.enabled ||
         speedFlow.enabled || randomSizeMinimum != null || randomOpacityMinimum != null || randomFlowMinimum != null ||
-        tiltOpacityMinimum != null || tiltFlowMinimum != null
+        tiltOpacityMinimum != null || tiltFlowMinimum != null || channels.active
 
     /** Post correction and stroke-share tapers can only be drawn once the whole stroke is known. */
     val replaysWholeStroke: Boolean get() =
@@ -67,6 +69,35 @@ data class StrokeShapingProgram(
     val repaintsTail: Boolean get() = !replaysWholeStroke && taperEndLength > 0f && taperMode != TaperLengthMode.FADE
 
     val isActive: Boolean get() = hasTaper || hasMotion || postCorrection > 0f
+
+    /** The value dynamics a brush has beyond size, opacity and density; each null is none. */
+    data class ChannelInputs(
+        val thickness: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val gap: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val textureDensity: app.inkloom.brushpresetv5.InputDynamics? = null,
+        /** Spray particles: Tilt, Speed and Random only; their pen pressure is the paint op's. */
+        val particleSize: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val particleDensity: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val hue: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val saturation: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val value: app.inkloom.brushpresetv5.InputDynamics? = null,
+        val subColor: app.inkloom.brushpresetv5.InputDynamics? = null,
+    ) {
+        val active: Boolean get() = listOf(thickness, gap, textureDensity, particleSize, particleDensity, hue, saturation, value, subColor)
+            .any { it?.active == true }
+
+        companion object {
+            fun from(preset: app.inkloom.brushpresetv5.BrushPresetV5): ChannelInputs {
+                val d = preset.dynamics
+                fun on(value: app.inkloom.brushpresetv5.InputDynamics?) = value?.takeIf { it.active }
+                // CSP: Gap's dynamics act only while Gap is Fixed.
+                val fixedGap = preset.spacing?.gap?.let { it == app.inkloom.document.CspBrushGap.FIXED } ?: true
+                return ChannelInputs(on(d.thickness), on(d.gap)?.takeIf { fixedGap }, on(d.textureDensity),
+                    on(d.particleSize?.copy(pressureEnabled = false)), on(d.particleDensity?.copy(pressureEnabled = false)),
+                    on(d.hueJitter), on(d.saturationJitter), on(d.valueJitter), on(d.subColorJitter))
+            }
+        }
+    }
 
     companion object {
         /** Reference-page pixels per millisecond that count as full pen speed. */
@@ -111,6 +142,7 @@ data class StrokeShapingProgram(
                 taperDensityMinimum = targets.densityMinimum.coerceIn(0f, 1f).takeIf { targets.density },
                 taperThicknessMinimum = targets.thicknessMinimum.coerceIn(0f, 1f).takeIf { targets.thickness },
                 taperBySpeed = program.preset.stroke?.taperBySpeed == true,
+                channels = ChannelInputs.from(program.preset),
                 speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }
                     ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), emptyList()) } ?: PressureResponse.CONSTANT,
             ).takeIf(StrokeShapingProgram::isActive)
