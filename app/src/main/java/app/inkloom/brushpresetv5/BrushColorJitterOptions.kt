@@ -39,6 +39,7 @@ internal object BrushColorJitterOptions {
         jitter("colorJitterStrokeSaturation", "Stroke saturation", "每笔饱和度", UNIT, { it.strokeSaturation }, { s, v -> s.copy(strokeSaturation = v) }),
         jitter("colorJitterStrokeValue", "Stroke brightness", "每笔明度", UNIT, { it.strokeValue }, { s, v -> s.copy(strokeValue = v) }),
         jitter("colorJitterStrokeSubColor", "Stroke sub color", "每笔副色", UNIT, { it.strokeSubColorMix }, { s, v -> s.copy(strokeSubColorMix = v) }),
+        jitter("colorJitterTarget", "Change target", "变更对象", 0f..2f, { it.target.toFloat() }, { s, v -> s.copy(target = v.toInt()) }),
     )
 
     val all = listOf(enabled) + values

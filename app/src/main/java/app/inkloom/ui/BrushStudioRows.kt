@@ -195,6 +195,8 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
         language.text("Direction of whole spray", "喷洒整体方向"), language.text("Spray toward center", "朝向中心"), language.text("Random", "随机"))
     "tipFlipHorizontal", "tipFlipVertical" -> listOf(language.text("Off", "关"), language.text("Flip", "翻转"), language.text("Random", "随机"),
         language.text("Flip on reversed strokes", "反向笔画时翻转"))
+    "colorJitterTarget" -> listOf(language.text("Main color and sub color", "主色和辅助色"), language.text("Main color", "主色"),
+        language.text("Sub color", "辅助色"))
     "thicknessDirection" -> listOf(language.text("Horizontal", "水平"), language.text("Vertical", "垂直"))
     "colorMixMode" -> listOf(language.text("Blend", "混合"), language.text("Running color", "运色"), language.text("Smear", "涂抹"))
     "mixingMode" -> listOf(language.text("Standard", "标准"), language.text("Perceptual", "感知"))

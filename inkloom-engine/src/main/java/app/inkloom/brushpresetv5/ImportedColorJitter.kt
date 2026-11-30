@@ -26,8 +26,9 @@ internal object ImportedColorJitter {
             strokeSaturation = if (stroke) fraction(source.colorJitterStrokeSaturation) else 0f,
             strokeValue = if (stroke) fraction(source.colorJitterStrokeValue) else 0f,
             strokeSubColorMix = if (stroke) source.colorJitterStrokeSubColorMix.coerceIn(0f, 1f) else 0f,
+            target = source.colorJitterTarget.coerceIn(0, 2),
         )
-        return settings.takeUnless { it == ColorJitterSettings() }
+        return settings.takeUnless { it.copy(target = 0) == ColorJitterSettings() }
     }
 
     /** CSP brushes imported before colour jitter executed: copy it into the stored preset once. */

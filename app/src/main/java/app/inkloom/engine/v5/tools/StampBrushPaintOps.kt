@@ -111,6 +111,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             subColorArgb = request.subColorArgb,
             subColorJitter = stampProgram?.colorJitter?.subColorMix ?: 0f,
             strokeColorJitter = stampProgram?.colorJitter?.perStroke() ?: ColorJitterAmounts.NONE,
+            colorJitterTarget = stampProgram?.colorJitter?.target ?: 0,
         )
         val secondary = program.dual?.let { dual -> listOf(dual(request, dual, responses) ?: return null) }.orEmpty()
         val paintOp = StampPaintOp(request.surface, stamp, request.selection, secondary, request.sampleTransforms,

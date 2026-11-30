@@ -108,6 +108,8 @@ data class StampBrushDefinition(
     val ribbon: Boolean = false,
     /** CSP's Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
+    /** CSP's Color jitter Change target (DabColorJitter.TARGET_*). */
+    val colorJitterTarget: Int = DabColorJitter.TARGET_BOTH,
     /** CSP's Spray toward center and Direction of whole spray. */
     val particlesTowardCenter: Boolean = false,
     val particlesShareRotation: Boolean = false,
@@ -912,7 +914,7 @@ class StampPaintOp(
         /** The colour a whole stroke [transactionId] starts from: the brush colour moved once by the per-stroke jitter. */
         fun strokeColor(definition: StampBrushDefinition, transactionId: Long): Int =
             DabColorJitter.shift(definition.colorArgb, definition.subColorArgb, definition.strokeColorJitter,
-                transactionId, definition.renderSeed, DabColorJitter.STROKE_SALT)
+                transactionId, definition.renderSeed, DabColorJitter.STROKE_SALT, definition.colorJitterTarget)
 
         /** One dab's colour: [strokeColor] moved by the per-dab jitter. */
         fun dabColor(definition: StampBrushDefinition, strokeColor: Int, key: Long,
@@ -922,7 +924,7 @@ class StampPaintOp(
             val amounts = if (channels == app.inkloom.engine.v5.stroke.ChannelScales.NONE) authored else ColorJitterAmounts(
                 (authored.hueDegrees * channels.hue).coerceIn(0f, 180f), (authored.saturation * channels.saturation).coerceIn(0f, 1f),
                 (authored.value * channels.value).coerceIn(0f, 1f), (authored.subColor * channels.subColor).coerceIn(0f, 1f))
-            return DabColorJitter.shift(strokeColor, definition.subColorArgb, amounts, key, definition.renderSeed)
+            return DabColorJitter.shift(strokeColor, definition.subColorArgb, amounts, key, definition.renderSeed, target = definition.colorJitterTarget)
         }
 
         /** The tip the [sequence]th dab of stroke [transactionId] uses among [count] tips; -1 once One time only or One random cycle is used up. */

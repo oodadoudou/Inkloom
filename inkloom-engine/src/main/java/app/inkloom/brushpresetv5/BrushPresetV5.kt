@@ -394,6 +394,8 @@ data class ColorJitterSettings(
     val strokeSaturation: Float = 0f,
     val strokeValue: Float = 0f,
     val strokeSubColorMix: Float = 0f,
+    /** CSP's Change target: 0 main and sub colour, 1 main colour, 2 sub colour. */
+    val target: Int = 0,
 ) {
     init {
         require(hue(hueDegrees) && hue(strokeHueDegrees)) { "hue jitter must be 0..180" }
