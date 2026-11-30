@@ -6,6 +6,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
+@kotlinx.serialization.Serializable
 enum class SpecialRulerMode {
     NONE,
     PARALLEL,
@@ -20,7 +21,7 @@ enum class SpecialRulerMode {
     RADIAL_CURVE,
 }
 
-enum class SpecialRulerHandle { CENTER, ROTATION, CURVE_START, CURVE_MIDDLE, CURVE_END }
+enum class SpecialRulerHandle { CENTER, ROTATION, SCALE, CURVE_START, CURVE_MIDDLE, CURVE_END }
 
 data class SpecialRulerPoint(val x: Float, val y: Float)
 
@@ -175,6 +176,8 @@ object SpecialRulers {
             }
             SpecialRulerHandle.CURVE_START, SpecialRulerHandle.CURVE_MIDDLE, SpecialRulerHandle.CURVE_END ->
                 SpecialCurveRulers.moveCurveHandle(state.normalized(), handle, x / width, y / height)
+            // Scaling needs the page's pixel size; SpecialRulerTransforms does it.
+            SpecialRulerHandle.SCALE -> state.normalized()
         }
     }
 

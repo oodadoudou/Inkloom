@@ -265,6 +265,7 @@ internal fun rulerToolModeLabel(mode: RulerToolMode, language: UiLanguage): Stri
     RulerToolMode.POLYGON -> language.text("Polygon ruler", "多边形尺规")
     RulerToolMode.PEN -> language.text("Ruler pen", "尺规笔")
     RulerToolMode.GUIDE -> language.text("Guide", "参考线")
+    RulerToolMode.PERSPECTIVE -> language.text("Perspective ruler", "透视尺规")
 }
 
 private fun rulerModeIcon(mode: RulerToolMode): ImageVector = when (mode) {
@@ -277,6 +278,7 @@ private fun rulerModeIcon(mode: RulerToolMode): ImageVector = when (mode) {
     RulerToolMode.POLYGON -> InkloomIcons.Triangle
     RulerToolMode.PEN -> InkloomIcons.Pen
     RulerToolMode.GUIDE -> InkloomIcons.GridLines
+    RulerToolMode.PERSPECTIVE -> InkloomIcons.Cube
 }
 
 internal fun balloonToolLabel(tool: app.inkloom.settings.BalloonTool, language: UiLanguage): String = when (tool) {

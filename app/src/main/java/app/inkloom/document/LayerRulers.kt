@@ -41,9 +41,13 @@ sealed interface RulerShape {
     data class Guide(override val id: String = UUID.randomUUID().toString(), val vertical: Boolean, val position: Float) : RulerShape
 }
 
+/** CSP's perspective grid planes: XY and YZ stand upright, XZ lies on the ground. */
+@Serializable
+enum class PerspectiveGridPlane { XY, YZ, XZ }
+
 /**
  * A layer's perspective ruler: one to three vanishing points (x, y pairs, page fractions, possibly
- * off the page), each with its own snap switch and fixed flag, and an optional ground grid. A
+ * off the page), each with its own snap switch, fixed flag and guides, and optional grid planes. A
  * [fisheye] above zero bends its guide lines round the lens centre ([centerX], [centerY]).
  */
 @Serializable
@@ -56,12 +60,31 @@ data class PerspectiveRuler(
     val fisheye: Float = 0f,
     val centerX: Float = .5f,
     val centerY: Float = .5f,
+    /** Each vanishing point's guides: the far end of each guide line (x, y pairs); the line runs to the point. */
+    val guides: List<List<Float>> = emptyList(),
+    /** Infinitized vanishing points: their x, y is then the direction their parallel guides run. */
+    val infinite: List<Boolean> = emptyList(),
+    /** Fix eye level: a vanishing point on the eye level slides along it. */
+    val fixEyeLevel: Boolean = false,
+    val gridPlanes: Set<PerspectiveGridPlane> = emptySet(),
+    /** Grid size: the gap between grid lines, as a fraction of the page width. */
+    val gridSize: Float = DEFAULT_GRID_SIZE,
+    /** Only vanishing points that have a guide snap. */
+    val snapOnlyWithGuides: Boolean = false,
 ) {
     init {
         require(vanishingPoints.size in 2..6 && vanishingPoints.size % 2 == 0) { "A perspective ruler has one to three vanishing points" }
         require(snap.size == count && fixed.size == count)
     }
     val isFisheye: Boolean get() = fisheye > 0f
+    fun isInfinite(index: Int): Boolean = infinite.getOrElse(index) { false }
+    fun guidesOf(index: Int): List<Float> = guides.getOrNull(index).orEmpty()
+
+    /** The grid planes shown; documents from before grid planes kept one ground grid switch. */
+    val planes: Set<PerspectiveGridPlane> get() = if (gridPlanes.isEmpty() && grid) setOf(PerspectiveGridPlane.XZ) else gridPlanes
+
+    /** Whether vanishing point [index] snaps strokes. */
+    fun snaps(index: Int): Boolean = snap[index] && (!snapOnlyWithGuides || guidesOf(index).isNotEmpty())
 
     fun withFisheye(strength: Float): PerspectiveRuler = copy(fisheye = strength.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f)
 
@@ -73,25 +96,32 @@ data class PerspectiveRuler(
 
     /** As the canvas snapping guide: snapping vanishing points only. */
     fun asGuide(): PerspectiveGuideState {
-        val active = (0 until count).filter { snap[it] }
+        val active = (0 until count).filter(::snaps)
         val mode = when (active.size) { 0 -> PerspectiveGuideMode.NONE; 1 -> PerspectiveGuideMode.ONE_POINT; 2 -> PerspectiveGuideMode.TWO_POINT; else -> PerspectiveGuideMode.THREE_POINT }
         val points = active.map { PerspectiveGuidePoint(x(it), y(it)) }
-        return PerspectiveGuideState(mode = mode, points = points + PerspectiveGuideState.defaultPoints(mode).drop(points.size))
+        return PerspectiveGuideState(mode = mode, points = points + PerspectiveGuideState.defaultPoints(mode).drop(points.size),
+            infinite = active.map(::isInfinite))
     }
 
+    /** Vanishing point [index] dragged to (x, y); with Fix eye level a point on the eye level slides along it. */
     fun moved(index: Int, x: Float, y: Float): PerspectiveRuler {
-        if (index !in 0 until count || fixed[index]) return this
-        return copy(vanishingPoints = vanishingPoints.toMutableList().apply { this[index * 2] = x; this[index * 2 + 1] = y })
+        if (index !in 0 until count || fixed[index] || isInfinite(index)) return this
+        val (nx, ny) = if (fixEyeLevel) PerspectiveRulerEdits.onEyeLevel(this, index, x, y) else x to y
+        return copy(vanishingPoints = vanishingPoints.toMutableList().apply { this[index * 2] = nx; this[index * 2 + 1] = ny })
     }
 
     companion object {
         const val DEFAULT_FISHEYE = .5f
+        /** The manual gives no default Grid size; a twentieth of the page width. */
+        const val DEFAULT_GRID_SIZE = .05f
 
         /** CSP's Create perspective ruler: vanishing points placed for 1, 2 or 3-point perspective. */
         fun create(points: Int): PerspectiveRuler = when (points) {
-            1 -> PerspectiveRuler(listOf(.5f, .42f))
-            2 -> PerspectiveRuler(listOf(-.15f, .42f, 1.15f, .42f))
-            3 -> PerspectiveRuler(listOf(-.15f, .45f, 1.15f, .45f, .5f, -.6f))
+            // As in CSP, each vanishing point starts with two guides.
+            1 -> PerspectiveRuler(listOf(.5f, .42f), guides = listOf(listOf(.15f, .85f, .85f, .85f)))
+            2 -> PerspectiveRuler(listOf(-.15f, .42f, 1.15f, .42f), guides = listOf(listOf(.35f, .25f, .35f, .7f), listOf(.65f, .25f, .65f, .7f)))
+            3 -> PerspectiveRuler(listOf(-.15f, .45f, 1.15f, .45f, .5f, -.6f),
+                guides = listOf(listOf(.35f, .3f, .35f, .7f), listOf(.65f, .3f, .65f, .7f), listOf(.3f, .9f, .7f, .9f)))
             else -> throw IllegalArgumentException("Perspective rulers have 1 to 3 vanishing points")
         }
 
@@ -110,6 +140,8 @@ data class PerspectiveRuler(
 data class LayerRulers(
     val shapes: List<RulerShape> = emptyList(),
     val perspective: PerspectiveRuler? = null,
+    /** CSP's special rulers on this layer; at most one of all shown special rulers snaps. */
+    val specials: List<SpecialRuler> = emptyList(),
     val visible: Boolean = true,
     val range: RulerRange = RulerRange.EDITING_TARGET,
     /** Moving the whole layer moves its rulers. */
@@ -117,7 +149,7 @@ data class LayerRulers(
     /** Moving the rulers moves the layer's guides too. */
     val linkGuides: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = shapes.isEmpty() && perspective == null
+    val isEmpty: Boolean get() = shapes.isEmpty() && perspective == null && specials.isEmpty()
 }
 
 /** A ruler resolved for snapping, with the layer that owns it. */
@@ -127,6 +159,10 @@ object RulerScope {
     /** Rulers whose owner is visible, shows them, and whose display range covers [activeLayerId]. */
     fun applicable(layers: List<InkLayer>, activeLayerId: String): List<ApplicableRuler> =
         owners(layers, activeLayerId).flatMap { owner -> owner.rulers!!.shapes.map { ApplicableRuler(owner.id, it) } }
+
+    /** Special rulers applying to [activeLayerId], with their owners, the active layer's first. */
+    fun specials(layers: List<InkLayer>, activeLayerId: String): List<Pair<String, SpecialRuler>> =
+        owners(layers, activeLayerId).flatMap { owner -> owner.rulers!!.specials.map { owner.id to it } }
 
     /** The perspective ruler applying to [activeLayerId], nearest owner first. */
     fun perspective(layers: List<InkLayer>, activeLayerId: String): PerspectiveRuler? =
@@ -193,8 +229,14 @@ object RulerGeometry {
             },
             perspective = rulers.perspective?.let {
                 val (cx, cy) = transform(it.centerX, it.centerY)
-                it.copy(vanishingPoints = pairs(it.vanishingPoints), centerX = cx, centerY = cy)
+                val (ox, oy) = transform(0f, 0f)
+                // An infinitized point is a direction: only the transform's turn and stretch apply.
+                val points = (0 until it.count).flatMap { i ->
+                    if (it.isInfinite(i)) transform(it.x(i), it.y(i)).let { (x, y) -> listOf(x - ox, y - oy) } else transform(it.x(i), it.y(i)).toList()
+                }
+                it.copy(vanishingPoints = points, centerX = cx, centerY = cy, guides = it.guides.map(::pairs))
             },
+            specials = rulers.specials.map { special -> special.mapped(transform) },
         )
     }
 

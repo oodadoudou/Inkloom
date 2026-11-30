@@ -7,8 +7,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.document.PerspectiveGuides
 import app.inkloom.engine.v5.surface.PixelTileSurface
-import app.inkloom.document.PerspectiveGuideMode
-import app.inkloom.document.PerspectiveGuideState
 import app.inkloom.model.EditorTool
 import app.inkloom.ui.InkCanvasView
 import org.junit.Assert.assertEquals
@@ -21,8 +19,9 @@ class InkCanvasPerspectiveGuideTest {
     @Test fun drawingAssistLocksStylusStrokeToOnePerspectiveDirection() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val surface = PixelTileSurface(1_000, 1_000)
-            val guide = PerspectiveGuideState.defaultFor(PerspectiveGuideMode.ONE_POINT).copy(editing = false)
-            val view = canvas(surface).apply { perspectiveGuideState = guide }
+            val ruler = app.inkloom.document.PerspectiveRuler(listOf(.5f, .42f))
+            val guide = ruler.asGuide()
+            val view = canvas(surface).apply { setRulers(emptyList(), emptyMap(), app.inkloom.document.PageCrop(), ruler) }
 
             view.send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_DOWN, 200f, 800f, 10L)
             view.send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_MOVE, 250f, 735f, 20L)
@@ -33,25 +32,6 @@ class InkCanvasPerspectiveGuideTest {
             val projected = constraint.apply(.7f, .9f)
             assertTrue(Color.alpha(surface.pixelAt((projected.x * 1_000).toInt(), (projected.y * 1_000).toInt())) > 0)
             assertEquals(0, Color.alpha(surface.pixelAt(700, 900)))
-        }
-    }
-
-    @Test fun stylusCanMoveAnEditableVanishingPointWithoutLeavingInk() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val surface = PixelTileSurface(1_000, 1_000)
-            val changes = mutableListOf<PerspectiveGuideState>()
-            val view = canvas(surface).apply {
-                perspectiveGuideState = PerspectiveGuideState.defaultFor(PerspectiveGuideMode.ONE_POINT).copy(editing = true)
-                onPerspectiveGuideChanged = changes::add
-            }
-
-            view.send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_DOWN, 500f, 420f, 100L)
-            view.send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_MOVE, 620f, 360f, 120L)
-            view.send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_UP, 620f, 360f, 140L)
-
-            assertEquals(0, surface.snapshot().tileCount)
-            assertEquals(.62f, changes.last().points[0].x, .001f)
-            assertEquals(.36f, changes.last().points[0].y, .001f)
         }
     }
 

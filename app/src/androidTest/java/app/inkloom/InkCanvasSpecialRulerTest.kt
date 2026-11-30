@@ -7,7 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.document.SpecialRulerMode
-import app.inkloom.document.SpecialRulerState
+import app.inkloom.document.LayerRulers
+import app.inkloom.document.PageCrop
+import app.inkloom.document.RulerToolMode
+import app.inkloom.document.SpecialRuler
 import app.inkloom.model.EditorTool
 import app.inkloom.ui.InkCanvasView
 import org.junit.Assert.assertEquals
@@ -21,7 +24,7 @@ class InkCanvasSpecialRulerTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val surface = PixelTileSurface(1_000, 1_000)
             val view = canvas(surface).apply {
-                specialRulerState = SpecialRulerState(SpecialRulerMode.PARALLEL, editing = false, angleDegrees = 0f)
+                special(SpecialRuler(mode = SpecialRulerMode.PARALLEL, angleDegrees = 0f))
             }
 
             view.sendStylus(MotionEvent.ACTION_DOWN, 100f, 330f, 10L, .3f)
@@ -38,7 +41,7 @@ class InkCanvasSpecialRulerTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val surface = PixelTileSurface(1_000, 1_000)
             val view = canvas(surface).apply {
-                specialRulerState = SpecialRulerState(SpecialRulerMode.PARALLEL_CURVE, editing = false)
+                special(SpecialRuler.create(SpecialRulerMode.PARALLEL_CURVE))
             }
 
             // The default curve peaks at (500, 440); a stroke starting at (500, 300) follows it 140 px higher.
@@ -54,10 +57,11 @@ class InkCanvasSpecialRulerTest {
     @Test fun stylusMovesRulerHandleWithoutCommittingInk() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val surface = PixelTileSurface(1_000, 1_000)
-            val changes = mutableListOf<SpecialRulerState>()
+            val changes = mutableListOf<LayerRulers?>()
             val view = canvas(surface).apply {
-                specialRulerState = SpecialRulerState.defaultFor(SpecialRulerMode.RADIAL)
-                onSpecialRulerChanged = changes::add
+                special(SpecialRuler(id = "radial", mode = SpecialRulerMode.RADIAL))
+                tool = EditorTool.RULER; rulerTool.mode = RulerToolMode.EDIT
+                onSaveLayerRulers = { _, rulers -> changes += rulers }
             }
 
             view.sendStylus(MotionEvent.ACTION_DOWN, 500f, 500f, 100L)
@@ -65,14 +69,19 @@ class InkCanvasSpecialRulerTest {
             view.sendStylus(MotionEvent.ACTION_UP, 650f, 350f, 140L)
 
             assertEquals(0, surface.snapshot().tileCount)
-            assertEquals(.65f, changes.last().centerX, .001f)
-            assertEquals(.35f, changes.last().centerY, .001f)
+            assertEquals(.65f, changes.last()!!.specials.single().centerX, .001f)
+            assertEquals(.35f, changes.last()!!.specials.single().centerY, .001f)
         }
     }
 
     @Test fun twoFingerNavigationCancelsAnInProgressRulerEdit() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val view = canvas().apply { specialRulerState = SpecialRulerState.defaultFor(SpecialRulerMode.ISOMETRIC) }
+            val saved = mutableListOf<LayerRulers?>()
+            val view = canvas().apply {
+                special(SpecialRuler.create(SpecialRulerMode.ISOMETRIC))
+                tool = EditorTool.RULER; rulerTool.mode = RulerToolMode.EDIT
+                onSaveLayerRulers = { _, rulers -> saved += rulers }
+            }
             var scale = 1f
             view.onViewportScale = { factor, _, _ -> scale *= factor }
 
@@ -83,10 +92,15 @@ class InkCanvasSpecialRulerTest {
             view.send(60L, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), finger(0, 500f, 600f), finger(1, 900f, 600f))
             view.send(80L, MotionEvent.ACTION_UP, finger(0, 500f, 600f))
 
-            assertEquals(.5f, view.specialRulerState.centerX, .001f)
-            assertEquals(.5f, view.specialRulerState.centerY, .001f)
+            assertTrue("the ruler stays where it was", saved.isEmpty())
             assertTrue(scale > 1.5f)
         }
+    }
+
+    /** [ruler] on the painted layer, as the only special ruler, snapping. */
+    private fun InkCanvasView.special(ruler: SpecialRuler) {
+        val rulers = LayerRulers(specials = listOf(ruler))
+        setRulers(emptyList(), mapOf("paint" to rulers), PageCrop(), null, listOf("paint" to ruler))
     }
 
     private fun canvas(surface: PixelTileSurface = PixelTileSurface(1_000, 1_000)) = InkCanvasView(InstrumentationRegistry.getInstrumentation().targetContext).apply {

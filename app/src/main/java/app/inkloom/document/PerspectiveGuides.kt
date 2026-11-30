@@ -17,6 +17,8 @@ data class PerspectiveGuideState(
     val assisted: Boolean = true,
     val editing: Boolean = false,
     val points: List<PerspectiveGuidePoint> = defaultPoints(PerspectiveGuideMode.ONE_POINT),
+    /** Which [points] are infinitized: their x, y is a direction, and guides run parallel to it. */
+    val infinite: List<Boolean> = emptyList(),
 ) {
     fun normalized(): PerspectiveGuideState {
         val defaults = defaultPoints(mode)
@@ -113,8 +115,9 @@ object PerspectiveGuides {
         val moveLength = hypot(moveX.toDouble(), moveY.toDouble()).toFloat()
         if (!moveLength.isFinite() || moveLength < minimumMovementPixels.coerceAtLeast(0f)) return null
         val candidates = buildList {
-            normalized.activePoints().forEach { point ->
-                add((point.x - startX) * pageWidth to (point.y - startY) * pageHeight)
+            normalized.activePoints().forEachIndexed { index, point ->
+                if (normalized.infinite.getOrElse(index) { false }) add(point.x * pageWidth to point.y * pageHeight)
+                else add((point.x - startX) * pageWidth to (point.y - startY) * pageHeight)
             }
             when (normalized.mode) {
                 PerspectiveGuideMode.ONE_POINT -> { add(1f to 0f); add(0f to 1f) }

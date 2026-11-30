@@ -87,7 +87,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<String>) -> Unit, onLayerPickPreview: (String?) -> Unit, onApplyLayerInsertion: (String, String, app.inkloom.document.LayerInsertionEdit, Boolean) -> Boolean, onApplyLayerTreeEdit: (String, String, LayerTreeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerMerge: (String, String, RasterLayerMergeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerFilter: (String, String, RasterLayerFilterEdit, Boolean, InkPage?) -> Boolean, onApplySelectionLayerTransfer: (String, String, String, RasterTileSurfaceRef?, String, InkLayer?) -> Unit, onSelectionTransferLayerChosen: (String) -> Unit, modifier: Modifier, tool: EditorTool, onView: (InkCanvasView) -> Unit, page: InkPage, documentId: String, onSetLayerRasterTileSurface: (String, String, String, RasterTileSurfaceRef?, Int, app.inkloom.document.LayerElementEdit?, app.inkloom.document.VectorLayerContent?) -> Unit, onSetLayerRulers: (String, String, String, app.inkloom.document.LayerRulers?) -> Unit, onElement: (String, String, PageElement) -> Unit, selectedElementId: String?, onSelectElement: (String?) -> Unit, onBeginQuickShapeEdit: () -> Unit, assets: DocumentAssetService, selectionRuntime: DocumentSelectionRuntime, settings: AppSettings, viewportState: ViewportState, onZoom: (Float, Float, Float) -> Unit, onPinch: (Float, Float, Float, Float, Float) -> Unit, onPan: (Float, Float) -> Unit, onRotate: (Float) -> Unit, onRotateAround: (Float, Float, Float) -> Unit, onUndoGesture: () -> Unit, onRedoGesture: () -> Unit, onCanvasContact: () -> Unit, onBackKey: () -> Boolean, onColorDropCommitted: (Int) -> Unit, activeBrush: ImportedBrush?, borrowPaintTipForEraser: Boolean, borrowPaintTipForSmudge: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, secondaryBrushColor: Int, colorPreview: DrawingColorPreview, shapeKind: ShapeKind, activeLayerId: String, transformLayerIds: Set<String>, eraserPreset: EraserPreset, forceNavigation: Boolean, rotateNavigation: Boolean, searchBounds: PdfTextBounds?, onPdfGotoLink: (PdfGotoLink) -> Unit, onPageSwipe: (Boolean) -> Unit, onInputDiagnostic: (String, Float, Float, Int) -> Unit, onColorSampled: (Int) -> Unit, onBrushSizeAdjusted: (Float) -> Unit, onKeyInputDiagnostic: (KeyInputDiagnostic) -> Unit, onMotionInputDiagnostic: (MotionInputDiagnostic) -> Unit, onShortcutAction: (ShortcutActivation) -> Unit, onSymmetryGuideChange: (SymmetryGuideState) -> Unit, onRulerGuideChange: (RulerGuideState) -> Unit, onCanvasGuideChange: (CanvasGuideState) -> Unit, onPerspectiveGuideChange: (PerspectiveGuideState) -> Unit, onSpecialRulerChange: (SpecialRulerState) -> Unit, onSelectionActiveChanged: (Boolean) -> Unit, comicGuides: app.inkloom.document.ComicPageFrames? = null, cameraFrame: FloatArray? = null,
+internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<String>) -> Unit, onLayerPickPreview: (String?) -> Unit, onApplyLayerInsertion: (String, String, app.inkloom.document.LayerInsertionEdit, Boolean) -> Boolean, onApplyLayerTreeEdit: (String, String, LayerTreeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerMerge: (String, String, RasterLayerMergeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerFilter: (String, String, RasterLayerFilterEdit, Boolean, InkPage?) -> Boolean, onApplySelectionLayerTransfer: (String, String, String, RasterTileSurfaceRef?, String, InkLayer?) -> Unit, onSelectionTransferLayerChosen: (String) -> Unit, modifier: Modifier, tool: EditorTool, onView: (InkCanvasView) -> Unit, page: InkPage, documentId: String, onSetLayerRasterTileSurface: (String, String, String, RasterTileSurfaceRef?, Int, app.inkloom.document.LayerElementEdit?, app.inkloom.document.VectorLayerContent?) -> Unit, onSetLayerRulers: (String, String, String, app.inkloom.document.LayerRulers?) -> Unit, onElement: (String, String, PageElement) -> Unit, selectedElementId: String?, onSelectElement: (String?) -> Unit, onBeginQuickShapeEdit: () -> Unit, assets: DocumentAssetService, selectionRuntime: DocumentSelectionRuntime, settings: AppSettings, viewportState: ViewportState, onZoom: (Float, Float, Float) -> Unit, onPinch: (Float, Float, Float, Float, Float) -> Unit, onPan: (Float, Float) -> Unit, onRotate: (Float) -> Unit, onRotateAround: (Float, Float, Float) -> Unit, onUndoGesture: () -> Unit, onRedoGesture: () -> Unit, onCanvasContact: () -> Unit, onBackKey: () -> Boolean, onColorDropCommitted: (Int) -> Unit, activeBrush: ImportedBrush?, borrowPaintTipForEraser: Boolean, borrowPaintTipForSmudge: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, secondaryBrushColor: Int, colorPreview: DrawingColorPreview, shapeKind: ShapeKind, activeLayerId: String, transformLayerIds: Set<String>, eraserPreset: EraserPreset, forceNavigation: Boolean, rotateNavigation: Boolean, searchBounds: PdfTextBounds?, onPdfGotoLink: (PdfGotoLink) -> Unit, onPageSwipe: (Boolean) -> Unit, onInputDiagnostic: (String, Float, Float, Int) -> Unit, onColorSampled: (Int) -> Unit, onBrushSizeAdjusted: (Float) -> Unit, onKeyInputDiagnostic: (KeyInputDiagnostic) -> Unit, onMotionInputDiagnostic: (MotionInputDiagnostic) -> Unit, onShortcutAction: (ShortcutActivation) -> Unit, onSymmetryGuideChange: (SymmetryGuideState) -> Unit, onRulerGuideChange: (RulerGuideState) -> Unit, onCanvasGuideChange: (CanvasGuideState) -> Unit, onAppWideRulersMoved: () -> Unit, onSelectionActiveChanged: (Boolean) -> Unit, comicGuides: app.inkloom.document.ComicPageFrames? = null, cameraFrame: FloatArray? = null,
                          shapeFigure: app.inkloom.document.FigureKind? = null) {
     val editorBridge = LocalEditorBridge.current
     val renderedPage = remember(page) { PageCropTransform.project(page) }
@@ -450,32 +450,10 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         ?: RulerGuideState(settings.rulerCenterX, settings.rulerCenterY, settings.rulerAngleDegrees, settings.rulerSnapDegrees)).normalized()
     val canvasGuide = (activeLayerGuide?.let { CanvasGuideState(it.gridSnapEnabled, it.gridSpacing, it.alignmentGuidesEnabled, it.verticalGuideX, it.horizontalGuideY) }
         ?: CanvasGuideState(settings.gridSnapEnabled, settings.gridSpacing, settings.alignmentGuidesEnabled, settings.verticalGuideX, settings.horizontalGuideY)).normalized()
-    val perspectiveGuide = PerspectiveGuideState(
-        mode = activeLayerGuide?.let { enumOrDefault(it.perspectiveMode, settings.perspectiveGuideMode) } ?: settings.perspectiveGuideMode,
-        assisted = activeLayerGuide?.perspectiveAssisted ?: settings.perspectiveGuideAssisted,
-        editing = activeLayerGuide?.perspectiveEditing ?: settings.perspectiveGuideEditing,
-        points = listOf(
-            PerspectiveGuidePoint(activeLayerGuide?.perspectivePoint1X ?: settings.perspectivePoint1X, activeLayerGuide?.perspectivePoint1Y ?: settings.perspectivePoint1Y),
-            PerspectiveGuidePoint(activeLayerGuide?.perspectivePoint2X ?: settings.perspectivePoint2X, activeLayerGuide?.perspectivePoint2Y ?: settings.perspectivePoint2Y),
-            PerspectiveGuidePoint(activeLayerGuide?.perspectivePoint3X ?: settings.perspectivePoint3X, activeLayerGuide?.perspectivePoint3Y ?: settings.perspectivePoint3Y),
-        ),
-    ).normalized()
-    val specialRuler = SpecialRulerState(
-        mode = activeLayerGuide?.let { enumOrDefault(it.specialRulerMode, settings.specialRulerMode) } ?: settings.specialRulerMode,
-        assisted = activeLayerGuide?.specialRulerAssisted ?: settings.specialRulerAssisted,
-        editing = activeLayerGuide?.specialRulerEditing ?: settings.specialRulerEditing,
-        centerX = activeLayerGuide?.specialRulerCenterX ?: settings.specialRulerCenterX,
-        centerY = activeLayerGuide?.specialRulerCenterY ?: settings.specialRulerCenterY,
-        angleDegrees = activeLayerGuide?.specialRulerAngleDegrees ?: settings.specialRulerAngleDegrees,
-        spacing = activeLayerGuide?.specialRulerSpacing ?: settings.specialRulerSpacing,
-        curve = app.inkloom.document.SpecialCurveRulers.unflatten(activeLayerGuide?.specialRulerCurve ?: settings.specialRulerCurve),
-    ).normalized()
     // Existing documents keep their historical page-wide assist behavior until at least one
     // paint layer explicitly opts in. From that point, assistance follows the layer badges.
     val hasLayerDrawingAssist = page.layers.any { it.drawingAssist }
     val activeDrawingAssist = !hasLayerDrawingAssist || page.layers.firstOrNull { it.id == activeLayerId }?.drawingAssist == true
-    val effectivePerspectiveGuide = perspectiveGuide.copy(assisted = perspectiveGuide.assisted && activeDrawingAssist)
-    val effectiveSpecialRuler = specialRuler.copy(assisted = specialRuler.assisted && activeDrawingAssist)
     val gradientDefinition = GradientDefinition(
         kind = settings.gradientKind,
         edgeMode = settings.gradientEdgeMode,
@@ -581,10 +559,6 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.rulerAssisted = activeDrawingAssist
                 view.canvasGuideState = canvasGuide
                 view.onCanvasGuideChanged = onCanvasGuideChange
-                view.perspectiveGuideState = effectivePerspectiveGuide
-                view.onPerspectiveGuideChanged = onPerspectiveGuideChange
-                view.specialRulerState = effectiveSpecialRuler
-                view.onSpecialRulerChanged = onSpecialRulerChange
                 view.gradientDefinition = gradientDefinition
                 view.gradientAngleSnapEnabled = settings.gradientAngleSnapEnabled
                 view.gradientAngleSnapDegrees = settings.gradientAngleSnapDegrees
@@ -620,6 +594,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.vectorMagnet = settings.vectorMagnetOptions
                 view.fillVectorCenterLines = settings.fillVectorCenterLines
                 bindCanvasRulers(view, page, activeLayerId, settings) { layerId, rulers -> onSetLayerRulers(documentId, page.id, layerId, rulers) }
+                moveAppWideRulers(view, settings, onAppWideRulersMoved)
                 view.setProtectedLayerIds(lockedLayerIds)
                 view.setColorManagement(page.colorManagement)
                 view.setPageBackground(background, PageCropTransform.project(page).backgroundFrame?.let {
@@ -731,10 +706,6 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.rulerAssisted = activeDrawingAssist
                 view.canvasGuideState = canvasGuide
                 view.onCanvasGuideChanged = onCanvasGuideChange
-                view.perspectiveGuideState = effectivePerspectiveGuide
-                view.onPerspectiveGuideChanged = onPerspectiveGuideChange
-                view.specialRulerState = effectiveSpecialRuler
-                view.onSpecialRulerChanged = onSpecialRulerChange
                 view.gradientDefinition = gradientDefinition
                 view.gradientAngleSnapEnabled = settings.gradientAngleSnapEnabled
                 view.gradientAngleSnapDegrees = settings.gradientAngleSnapDegrees

@@ -167,6 +167,11 @@ private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {
         language.text("Finish", "完成") to { input.onRulerCommand(RulerCommand.FINISH) },
         language.text("Cancel", "取消") to { input.onRulerCommand(RulerCommand.CANCEL) },
     ))
+    if (s.rulerToolMode == RulerToolMode.PERSPECTIVE) {
+        val processes = app.inkloom.document.PerspectiveProcess.entries
+        result += choiceSetting("ruler.perspectiveProcess", language.text("Content of process", "处理内容"), processes.map { perspectiveProcessLabel(it, language) },
+            processes.indexOf(s.perspectiveProcess)) { input.change { copy(perspectiveProcess = processes[it]) } }
+    }
     if (s.rulerToolMode == RulerToolMode.EDIT) result += commandSetting("ruler.delete", listOf(
         language.text("Delete ruler", "删除尺规") to { input.onRulerCommand(RulerCommand.DELETE) }))
     return result
@@ -258,3 +263,12 @@ private fun CommandChip(label: String, onClick: () -> Unit, modifier: Modifier) 
 
 /** A size or edge in page units, as typed. */
 internal fun pageUnitLabel(value: Float): String = String.format(Locale.ROOT, if (value < 10f) "%.1f" else "%.0f", value)
+
+internal fun perspectiveProcessLabel(process: app.inkloom.document.PerspectiveProcess, language: app.inkloom.settings.UiLanguage): String = when (process) {
+    app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT -> language.text("Add vanishing point", "添加消失点")
+    app.inkloom.document.PerspectiveProcess.DELETE_VANISHING_POINT -> language.text("Delete vanishing point", "删除消失点")
+    app.inkloom.document.PerspectiveProcess.ADD_GUIDE -> language.text("Add guide", "添加引导线")
+    app.inkloom.document.PerspectiveProcess.DELETE_GUIDE -> language.text("Delete guide", "删除引导线")
+    app.inkloom.document.PerspectiveProcess.FIX_VANISHING_POINT -> language.text("Fix vanishing point", "固定消失点")
+    app.inkloom.document.PerspectiveProcess.INFINITIZE -> language.text("Infinitize", "无限远化")
+}

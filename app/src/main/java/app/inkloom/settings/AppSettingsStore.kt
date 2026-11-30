@@ -249,6 +249,8 @@ data class AppSettings(
     val vectorEditOptions: String = "",
     val rulerToolMode: RulerToolMode = RulerToolMode.STRAIGHT,
     val rulerPolygonSides: Int = 6,
+    /** The Perspective ruler sub tool's Content of process. */
+    val perspectiveProcess: app.inkloom.document.PerspectiveProcess = app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT,
     /** The shape tool's output in notebooks and in canvas or pixel files: page objects or brush strokes. */
     val notebookShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.OBJECT,
     val pictureShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.BRUSH,
@@ -520,6 +522,7 @@ class AppSettingsStore(context: Context) {
             vectorEditOptions = preferences.getString("vectorEditOptions", null).orEmpty(),
             rulerToolMode = enumValue(preferences.getString("rulerToolMode", null), RulerToolMode.STRAIGHT),
             rulerPolygonSides = preferences.getInt("rulerPolygonSides", 6).coerceIn(3, 32),
+            perspectiveProcess = enumValue(preferences.getString("perspectiveProcess", null), app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT),
             notebookShapeOutput = enumValue(preferences.getString("notebookShapeOutput", null), app.inkloom.document.ShapeOutput.OBJECT),
             pictureShapeOutput = enumValue(preferences.getString("pictureShapeOutput", null), app.inkloom.document.ShapeOutput.BRUSH),
             figureKind = enumValue(preferences.getString("figureKind", null), app.inkloom.document.FigureKind.LINE),
@@ -743,6 +746,7 @@ class AppSettingsStore(context: Context) {
             .putString("vectorEditOptions", persisted.vectorEditOptions)
             .putString("rulerToolMode", persisted.rulerToolMode.name)
             .putInt("rulerPolygonSides", persisted.rulerPolygonSides.coerceIn(3, 32))
+            .putString("perspectiveProcess", persisted.perspectiveProcess.name)
             .putString("notebookShapeOutput", persisted.notebookShapeOutput.name)
             .putString("pictureShapeOutput", persisted.pictureShapeOutput.name)
             .putString("figureKind", persisted.figureKind.name)

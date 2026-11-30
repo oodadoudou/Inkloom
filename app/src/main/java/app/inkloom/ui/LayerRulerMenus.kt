@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 /** CSP's Layer > Ruler/Frame commands, for one layer. */
 internal enum class LayerRulerAction {
     TOGGLE_SHOW, RANGE_EDITING_TARGET, RANGE_SAME_FOLDER, RANGE_ALL_LAYERS, TOGGLE_LINK_LAYER, TOGGLE_LINK_GUIDES,
-    SELECTION, DRAW_ALONG, FROM_VECTOR, CREATE_PERSPECTIVE, PERSPECTIVE_SETTINGS, DELETE,
+    SELECTION, DRAW_ALONG, FROM_VECTOR, CREATE_PERSPECTIVE, PERSPECTIVE_SETTINGS, SPECIAL_SETTINGS, DELETE,
 }
 
 /** The ruler commands available for [layer], as menu items. */
@@ -50,6 +50,7 @@ internal fun LayerRulerMenuItems(layer: InkLayer, language: UiLanguage, onAction
             enabled = rulers.shapes.any { it is RulerShape.Path && it.closed })
         item(tr("Draw along ruler…", "沿尺规描绘…"), LayerRulerAction.DRAW_ALONG)
         if (rulers.perspective != null) item(tr("Perspective ruler settings…", "透视尺规设置…"), LayerRulerAction.PERSPECTIVE_SETTINGS)
+        if (rulers.specials.isNotEmpty()) item(tr("Special rulers…", "特殊尺规…"), LayerRulerAction.SPECIAL_SETTINGS)
         item(tr("Delete ruler", "删除尺规"), LayerRulerAction.DELETE)
     }
     if (layer.vector?.strokes?.isNotEmpty() == true) item(tr("Ruler from vector", "从矢量创建尺规"), LayerRulerAction.FROM_VECTOR)
@@ -74,7 +75,8 @@ internal fun performLayerRulerAction(view: InkCanvasView, layer: InkLayer, actio
             change { it.copy(shapes = it.shapes + RulerGeometry.fromVector(content, pageWidth, pageHeight), visible = true) }
         }
         LayerRulerAction.DELETE -> view.editLayerRulers(layer.id) { null }
-        LayerRulerAction.DRAW_ALONG, LayerRulerAction.CREATE_PERSPECTIVE, LayerRulerAction.PERSPECTIVE_SETTINGS -> return action
+        LayerRulerAction.DRAW_ALONG, LayerRulerAction.CREATE_PERSPECTIVE, LayerRulerAction.PERSPECTIVE_SETTINGS,
+        LayerRulerAction.SPECIAL_SETTINGS -> return action
     }
     return null
 }
@@ -133,12 +135,32 @@ internal fun LayerRulerDialog(action: LayerRulerAction, layer: InkLayer, view: I
                     PropertyBar(tr("Distortion", "扭曲"), distortion, 0f..1f, { distortion = it },
                         { update { it.withFisheye(distortion) } }, { "${(it * 100).roundToInt()}%" })
                     if (perspective.isFisheye) StudioButton(tr("Center lens", "镜头居中"), { update { it.movedCenter(.5f, .5f) } })
-                    StudioSection(tr("Display", "显示"))
-                    StudioCheckRow(tr("Grid", "网格"), perspective.grid, { on -> update { it.copy(grid = on) } })
+                    StudioSection(tr("Eye level", "视平线"))
+                    StudioCheckRow(tr("Fix eye level", "固定视平线"), perspective.fixEyeLevel, { on -> update { it.copy(fixEyeLevel = on) } })
+                    StudioButton(tr("Horizontalize eye level", "视平线水平化"), {
+                        update { app.inkloom.document.PerspectiveRulerEdits.horizontalized(it, view.pageModelWidth, view.pageModelHeight) }
+                    }, enabled = perspective.count >= 2)
+                    StudioSection(tr("Snap", "吸附"))
+                    StudioCheckRow(tr("Only vanishing points with guides", "仅有引导线的消失点"), perspective.snapOnlyWithGuides,
+                        { on -> update { it.copy(snapOnlyWithGuides = on) } })
+                    StudioSection(tr("Grid", "网格"))
+                    app.inkloom.document.PerspectiveGridPlane.entries.forEach { plane ->
+                        StudioCheckRow(when (plane) {
+                            app.inkloom.document.PerspectiveGridPlane.XY -> tr("XY plane", "XY 平面")
+                            app.inkloom.document.PerspectiveGridPlane.YZ -> tr("YZ plane", "YZ 平面")
+                            app.inkloom.document.PerspectiveGridPlane.XZ -> tr("XZ plane", "XZ 平面")
+                        }, plane in perspective.planes, { on ->
+                            update { it.copy(grid = false, gridPlanes = if (on) it.planes + plane else it.planes - plane) }
+                        })
+                    }
+                    var gridSize by remember(perspective.gridSize) { mutableFloatStateOf(perspective.gridSize * view.pageModelWidth) }
+                    PropertyBar(tr("Grid size", "网格大小"), gridSize, 4f..400f, { gridSize = it },
+                        { update { it.copy(gridSize = gridSize / view.pageModelWidth.coerceAtLeast(1f)) } }, { "${it.roundToInt()} px" })
                     StudioButton(tr("Delete perspective ruler", "删除透视尺规"), { update { null }; onDismiss() })
                 }
             }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
         }
+        LayerRulerAction.SPECIAL_SETTINGS -> SpecialRulersDialog(layer, view, language, onDismiss)
         else -> onDismiss()
     }
 }

@@ -153,6 +153,7 @@ internal class EditorCommandWiring(
             })
             CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { it.copy(referenceTarget = CanvasModifierMap.toggledReference(it.referenceTarget)) }
             // CSP's "Switch using layer color": on with CSP's layer colour, as the Layer property button; selected layers follow.
+            CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> canvas()?.toggleSpecialRulerSnap()
             CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
                 appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.CSP_LAYER_COLOR)
             }

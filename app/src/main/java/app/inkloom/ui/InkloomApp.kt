@@ -2504,103 +2504,7 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) },
                         )
                         HorizontalDivider()
-                        Text(tr("Perspective guide", "透视辅助线"), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MutedInk, fontSize = 11.sp)
-                        PerspectiveGuideMode.entries.forEach { mode ->
-                            val label = when (mode) {
-                                PerspectiveGuideMode.NONE -> tr("Off", "关闭")
-                                PerspectiveGuideMode.ONE_POINT -> tr("One-point perspective", "一点透视")
-                                PerspectiveGuideMode.TWO_POINT -> tr("Two-point perspective", "两点透视")
-                                PerspectiveGuideMode.THREE_POINT -> tr("Three-point perspective", "三点透视")
-                            }
-                            StudioMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { Icon(InkloomIcons.Cube, null) },
-                                trailingIcon = { if (settings.perspectiveGuideMode == mode) Icon(InkloomIcons.Check, null) },
-                                onClick = {
-                                    overlays.workspaceMenu = false
-                                    val guide = PerspectiveGuideState.defaultFor(mode)
-                                    val points = guide.points
-                                    onSettingsChange(settings.copy(
-                                        perspectiveGuideMode = mode,
-                                        perspectiveGuideEditing = mode != PerspectiveGuideMode.NONE,
-                                        specialRulerMode = if (mode == PerspectiveGuideMode.NONE) settings.specialRulerMode else SpecialRulerMode.NONE,
-                                        specialRulerEditing = if (mode == PerspectiveGuideMode.NONE) settings.specialRulerEditing else false,
-                                        perspectivePoint1X = points[0].x,
-                                        perspectivePoint1Y = points[0].y,
-                                        perspectivePoint2X = points[1].x,
-                                        perspectivePoint2Y = points[1].y,
-                                        perspectivePoint3X = points[2].x,
-                                        perspectivePoint3Y = points[2].y,
-                                    ))
-                                },
-                            )
-                        }
-                        if (settings.perspectiveGuideMode != PerspectiveGuideMode.NONE) {
-                            StudioMenuItem(
-                                text = { Text(tr("Drawing Assist", "绘图辅助")) },
-                                trailingIcon = { if (settings.perspectiveGuideAssisted) Icon(InkloomIcons.Check, null) },
-                                onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(perspectiveGuideAssisted = !settings.perspectiveGuideAssisted)) },
-                            )
-                            StudioMenuItem(
-                                text = { Text(tr("Edit vanishing points", "编辑消失点")) },
-                                trailingIcon = { if (settings.perspectiveGuideEditing) Icon(InkloomIcons.Check, null) },
-                                onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(perspectiveGuideEditing = !settings.perspectiveGuideEditing)) },
-                            )
-                        }
-                        HorizontalDivider()
-                        Text(tr("Special ruler", "特殊尺"), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MutedInk, fontSize = 11.sp)
-                        SpecialRulerMode.entries.forEach { mode ->
-                            val label = when (mode) {
-                                SpecialRulerMode.NONE -> tr("Off", "关闭")
-                                SpecialRulerMode.PARALLEL -> tr("Parallel ruler", "平行线尺")
-                                SpecialRulerMode.RADIAL -> tr("Radial ruler", "放射线尺")
-                                SpecialRulerMode.CONCENTRIC -> tr("Concentric ruler", "同心圆尺")
-                                SpecialRulerMode.ISOMETRIC -> tr("Isometric guide", "等距辅助线")
-                                SpecialRulerMode.PARALLEL_CURVE -> tr("Parallel curve", "平行曲线尺")
-                                SpecialRulerMode.MULTIPLE_CURVE -> tr("Multiple curve", "多重曲线尺")
-                                SpecialRulerMode.RADIAL_CURVE -> tr("Radial curve", "放射曲线尺")
-                            }
-                            StudioMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { Icon(when (mode) { SpecialRulerMode.CONCENTRIC -> InkloomIcons.Circle; in app.inkloom.document.SpecialCurveRulers.CURVE_MODES -> InkloomIcons.CurveRuler; else -> InkloomIcons.Timeline }, null) },
-                                trailingIcon = { if (settings.specialRulerMode == mode) Icon(InkloomIcons.Check, null) },
-                                onClick = {
-                                    overlays.workspaceMenu = false
-                                    onSettingsChange(settings.copy(
-                                        specialRulerMode = mode,
-                                        specialRulerEditing = mode != SpecialRulerMode.NONE,
-                                        specialRulerCenterX = .5f,
-                                        specialRulerCenterY = .5f,
-                                        specialRulerAngleDegrees = 0f,
-                                        specialRulerCurve = emptyList(),
-                                        perspectiveGuideMode = if (mode == SpecialRulerMode.NONE) settings.perspectiveGuideMode else PerspectiveGuideMode.NONE,
-                                        perspectiveGuideEditing = if (mode == SpecialRulerMode.NONE) settings.perspectiveGuideEditing else false,
-                                    ))
-                                },
-                            )
-                        }
-                        if (settings.specialRulerMode != SpecialRulerMode.NONE) {
-                            StudioMenuItem(
-                                text = { Text(tr("Drawing Assist", "绘图辅助")) },
-                                trailingIcon = { if (settings.specialRulerAssisted) Icon(InkloomIcons.Check, null) },
-                                onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(specialRulerAssisted = !settings.specialRulerAssisted)) },
-                            )
-                            StudioMenuItem(
-                                text = { Text(tr("Edit ruler", "编辑尺子")) },
-                                trailingIcon = { if (settings.specialRulerEditing) Icon(InkloomIcons.Check, null) },
-                                onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(specialRulerEditing = !settings.specialRulerEditing)) },
-                            )
-                            StudioMenuItem(
-                                text = {
-                                    Column(Modifier.width(230.dp)) {
-                                        Text(tr("Guide spacing · ${settings.specialRulerSpacing.toInt()}", "辅助线间距 · ${settings.specialRulerSpacing.toInt()}"), fontSize = 11.sp)
-                                        BrushParameterSlider(settings.specialRulerSpacing, { onSettingsChange(settings.copy(specialRulerSpacing = it)) }, valueRange = 16f..240f)
-                                    }
-                                },
-                                onClick = {},
-                            )
-                        }
-                        HorizontalDivider()
+                        SpecialRulerMenuItems(settings.language) { mode -> overlays.workspaceMenu = false; canvasView?.addSpecialRuler(mode) }
 
                     }
                     4 -> {
@@ -3604,32 +3508,8 @@ private fun EditorScreen(
                             horizontalGuideY = guide.horizontalGuideY,
                         ) }) onSettingsChange(settings.copy(gridSnapEnabled = guide.gridSnapEnabled, gridSpacing = guide.gridSpacing, alignmentGuidesEnabled = guide.alignmentGuidesEnabled, verticalGuideX = guide.verticalGuideX, horizontalGuideY = guide.horizontalGuideY))
                     },
-                    onPerspectiveGuideChange = { guide ->
-                        val points = guide.normalized().points
-                        if (!updateActiveLayerDrawingGuide { it.copy(
-                            perspectiveMode = guide.mode.name,
-                            perspectiveAssisted = guide.assisted,
-                            perspectiveEditing = guide.editing,
-                            perspectivePoint1X = points[0].x,
-                            perspectivePoint1Y = points[0].y,
-                            perspectivePoint2X = points[1].x,
-                            perspectivePoint2Y = points[1].y,
-                            perspectivePoint3X = points[2].x,
-                            perspectivePoint3Y = points[2].y,
-                        ) }) onSettingsChange(settings.copy(perspectiveGuideMode = guide.mode, perspectiveGuideAssisted = guide.assisted, perspectiveGuideEditing = guide.editing, perspectivePoint1X = points[0].x, perspectivePoint1Y = points[0].y, perspectivePoint2X = points[1].x, perspectivePoint2Y = points[1].y, perspectivePoint3X = points[2].x, perspectivePoint3Y = points[2].y))
-                    },
-                    onSpecialRulerChange = { ruler ->
-                        if (!updateActiveLayerDrawingGuide { it.copy(
-                            specialRulerMode = ruler.mode.name,
-                            specialRulerAssisted = ruler.assisted,
-                            specialRulerEditing = ruler.editing,
-                            specialRulerCenterX = ruler.centerX,
-                            specialRulerCenterY = ruler.centerY,
-                            specialRulerAngleDegrees = ruler.angleDegrees,
-                            specialRulerSpacing = ruler.spacing,
-                            specialRulerCurve = app.inkloom.document.SpecialCurveRulers.flatten(ruler.curve),
-                        ) }) onSettingsChange(settings.copy(specialRulerCurve = app.inkloom.document.SpecialCurveRulers.flatten(ruler.curve), specialRulerMode = ruler.mode, specialRulerAssisted = ruler.assisted, specialRulerEditing = ruler.editing, specialRulerCenterX = ruler.centerX, specialRulerCenterY = ruler.centerY, specialRulerAngleDegrees = ruler.angleDegrees, specialRulerSpacing = ruler.spacing))
-                    },
+                    onAppWideRulersMoved = { onSettingsChange(settings.copy(specialRulerMode = SpecialRulerMode.NONE, specialRulerEditing = false,
+                        perspectiveGuideMode = PerspectiveGuideMode.NONE, perspectiveGuideEditing = false)) },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
                     comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
                     cameraFrame = animationCameraFrame,

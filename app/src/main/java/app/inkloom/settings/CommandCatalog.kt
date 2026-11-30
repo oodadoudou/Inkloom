@@ -82,6 +82,7 @@ object CommandCatalog {
     const val BRUSH_CYCLE_TOOL = "tool.brushAirbrushDecoration"
     const val REFER_MULTIPLE = "fill.referMultiple"
     const val LAYER_COLOR = "layer.color"
+    const val TOGGLE_SPECIAL_RULER_SNAP = "view.toggleSpecialRulerSnap"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -190,6 +191,7 @@ object CommandCatalog {
         CommandSpec(LAYER_OPACITY_UP, ShortcutCategory.LAYERS, "Layer opacity +10%", "图层不透明度 +10%"),
         CommandSpec(BRUSH_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce brush density", "降低笔刷浓度"),
         CommandSpec(BRUSH_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase brush density", "提高笔刷浓度"),
+        CommandSpec(TOGGLE_SPECIAL_RULER_SNAP, ShortcutCategory.CANVAS, "Toggle special ruler snapping", "切换特殊尺规吸附"),
         CommandSpec(PARTICLE_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce particle density", "降低粒子密度"),
         CommandSpec(PARTICLE_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase particle density", "提高粒子密度"),
     )

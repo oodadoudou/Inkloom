@@ -115,7 +115,8 @@ internal object DocumentCheckpointCodec {
         require(checkpoint.checksum == crc.hex() || checkpoint.checksum == storedPayloadCrc(storedBytes())) {
             "Document checkpoint failed integrity verification"
         }
-        return checkpoint.document
+        // The single special ruler and perspective guide of older documents become layer rulers.
+        return app.inkloom.document.LegacyRulerMigration.document(checkpoint.document)
     }
 
     /** CRC of the bytes between the envelope's `"document":` and its closing `,"checksum":"`. */

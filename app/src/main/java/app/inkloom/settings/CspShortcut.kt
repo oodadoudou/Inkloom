@@ -227,6 +227,9 @@ object CspShortcutResolver {
         command(CommandCatalog.PARTICLE_DENSITY_UP, KeyEvent.KEYCODE_L, ctrl = true, shift = true),
     )
 
+    /** CSP's Ctrl+4 for Toggle special ruler snapping, a default since version 8. */
+    val rulerKeyDefaults: List<ShortcutBinding> = listOf(command(CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP, KeyEvent.KEYCODE_4, ctrl = true))
+
     val defaultBindings: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
@@ -290,7 +293,7 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.PREVIOUS_CEL, ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)),
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
-    ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults + densityKeyDefaults
+    ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults + densityKeyDefaults + rulerKeyDefaults
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

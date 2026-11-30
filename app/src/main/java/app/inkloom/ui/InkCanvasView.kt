@@ -178,7 +178,6 @@ import app.inkloom.document.PerspectiveGuideState
 import app.inkloom.document.PerspectiveGuides
 import app.inkloom.document.PerspectiveConstraint
 import app.inkloom.document.SpecialRulerConstraint
-import app.inkloom.document.SpecialRulerHandle
 import app.inkloom.document.SpecialRulerMode
 import app.inkloom.document.SpecialRulerState
 import app.inkloom.document.SpecialRulers
@@ -756,11 +755,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var v5GestureStartNormalized: Pair<Float, Float>? = null
     private val perspectiveGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(55, 116, 220); alpha = 140; style = Paint.Style.STROKE; strokeWidth = 1.5f }
     private val perspectiveHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 250; style = Paint.Style.FILL }
-    private var perspectiveGuideGesturePoint: Int? = null
-    private var perspectiveGuideGestureStart: PerspectiveGuideState? = null
     private var activePerspectiveSnapConstraint: PerspectiveConstraint? = null
-    private var specialRulerGestureHandle: SpecialRulerHandle? = null
-    private var specialRulerGestureStart: SpecialRulerState? = null
     private var activeSpecialRulerConstraint: SpecialRulerConstraint? = null
     private val continuousPlotRunnable = object : Runnable {
         override fun run() {
@@ -1186,24 +1181,8 @@ class InkCanvasView(context: Context) : View(context) {
     var canvasGuideState: CanvasGuideState = CanvasGuideState()
         set(value) { val next = value.normalized(); if (field == next) return; field = next; if (!field.alignmentGuidesEnabled) canvasGuideGestureMode = null; invalidate() }
     var onCanvasGuideChanged: (CanvasGuideState) -> Unit = {}
-    var perspectiveGuideState: PerspectiveGuideState = PerspectiveGuideState()
-        set(value) {
-            val next = value.normalized()
-            if (field == next) return
-            field = next
-            if (!field.editing || field.mode == PerspectiveGuideMode.NONE) perspectiveGuideGesturePoint = null
-            invalidate()
-        }
-    var onPerspectiveGuideChanged: (PerspectiveGuideState) -> Unit = {}
-    var specialRulerState: SpecialRulerState = SpecialRulerState()
-        set(value) {
-            val next = value.normalized()
-            if (field == next) return
-            field = next
-            if (!field.editing || field.mode == SpecialRulerMode.NONE) specialRulerGestureHandle = null
-            invalidate()
-        }
-    var onSpecialRulerChanged: (SpecialRulerState) -> Unit = {}
+    /** Special rulers on the layers covering the active layer; set with [setRulers]. */
+    private val specialRulers = LayerSpecialRulerCanvas(resources.displayMetrics.density)
     var globalMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings()
     var rasterToolMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings()
     private fun brushMotionFiltering() = compiledBrushProgramV5?.preset?.stroke?.motionFiltering ?: app.inkloom.brushpresetv5.MotionFilteringSettings()
@@ -2189,8 +2168,8 @@ class InkCanvasView(context: Context) : View(context) {
             }
         }
         drawAlignmentGuides(canvas)
-        drawSpecialRulerGuide(canvas)
-        drawPerspectiveGuide(canvas)
+        specialRulers.editing = editingSpecialRulers()
+        specialRulers.draw(canvas, width.toFloat(), height.toFloat(), width / pageModelWidth.coerceAtLeast(1f), rulerScale())
         drawRulerGuide(canvas)
         rulerTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale(), applicableRulers, activeLayerId, tool == EditorTool.RULER, layerPerspective)
         if (tool == EditorTool.FRAME) { if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
@@ -3071,7 +3050,6 @@ class InkCanvasView(context: Context) : View(context) {
         if (!viewportGestureActive && handleGradientGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
         if (!viewportGestureActive && handleSymmetryGuideGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
         if (!viewportGestureActive && handleSpecialRulerGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
-        if (!viewportGestureActive && handlePerspectiveGuideGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
         if (!viewportGestureActive && handleCanvasGuideGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
         if (!viewportGestureActive && handleRulerGesture(event, inputPoint.first, inputPoint.second, isStylus, elapsedSinceStylus)) return true
         val buttonForcesNavigation = isStylus && (stylusButtonAction == StylusButtonAction.HAND || stylusHandNavigationContact)
@@ -4175,12 +4153,7 @@ class InkCanvasView(context: Context) : View(context) {
         canvasGuideGestureStart?.let { canvasGuideState = it }
         canvasGuideGestureMode = null
         canvasGuideGestureStart = null
-        perspectiveGuideGestureStart?.let { perspectiveGuideState = it }
-        perspectiveGuideGesturePoint = null
-        perspectiveGuideGestureStart = null
-        specialRulerGestureStart?.let { specialRulerState = it }
-        specialRulerGestureHandle = null
-        specialRulerGestureStart = null
+        specialRulers.cancel()
         if (gradientGestureHandle >= 0) {
             gradientGestureStart?.let { editableGradient = it }
             gradientGestureHandle = -1
@@ -4356,192 +4329,36 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawCircle(radius * 1.6f, y, radius, alignmentGuidePaint)
     }
 
-    private fun handlePerspectiveGuideGesture(event: MotionEvent, canvasX: Float, canvasY: Float, isStylus: Boolean, elapsedSinceStylus: Long): Boolean {
-        val state = perspectiveGuideState
-        if (!state.editing || state.mode == PerspectiveGuideMode.NONE) return false
-        val existing = perspectiveGuideGesturePoint
-        if (existing == null) {
-            if (forceNavigation || event.actionMasked != MotionEvent.ACTION_DOWN || event.pointerCount != 1 ||
-                (!isStylus && elapsedSinceStylus <= StylusInputClassifier.RECENT_STYLUS_WINDOW_MS) ||
-                (!isStylus && event.getTouchMajor(event.actionIndex) >= StylusInputClassifier.PALM_TOUCH_MAJOR_PX)
-            ) return false
-            val hit = PerspectiveGuides.hitPoint(state, canvasX, canvasY, width.toFloat(), height.toFloat(), PERSPECTIVE_TOUCH_RADIUS_DP * resources.displayMetrics.density) ?: return false
-            perspectiveGuideGesturePoint = hit
-            perspectiveGuideGestureStart = state
-            parent?.requestDisallowInterceptTouchEvent(true)
-            return true
-        }
-        when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1 && width > 0 && height > 0) {
-                perspectiveGuideState = perspectiveGuideState.movePoint(existing, canvasX / width, canvasY / height)
-            }
-            MotionEvent.ACTION_UP -> {
-                onPerspectiveGuideChanged(perspectiveGuideState)
-                perspectiveGuideGesturePoint = null
-                perspectiveGuideGestureStart = null
-                parent?.requestDisallowInterceptTouchEvent(false)
-                performClick()
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                perspectiveGuideGestureStart?.let { perspectiveGuideState = it }
-                perspectiveGuideGesturePoint = null
-                perspectiveGuideGestureStart = null
-                parent?.requestDisallowInterceptTouchEvent(false)
-            }
-        }
-        invalidate()
-        return true
-    }
+    /** The ruler tool's Edit moves, turns and scales the active layer's special rulers. */
+    private fun editingSpecialRulers() = tool == EditorTool.RULER && rulerTool.mode == app.inkloom.document.RulerToolMode.EDIT
 
     private fun handleSpecialRulerGesture(event: MotionEvent, canvasX: Float, canvasY: Float, isStylus: Boolean, elapsedSinceStylus: Long): Boolean {
-        val state = specialRulerState
-        if (!state.editing || state.mode == SpecialRulerMode.NONE) return false
-        val existing = specialRulerGestureHandle
-        if (existing == null) {
+        val unit = width / pageModelWidth.coerceAtLeast(1f)
+        specialRulers.editing = editingSpecialRulers()
+        if (!specialRulers.isDragging) {
             if (forceNavigation || event.actionMasked != MotionEvent.ACTION_DOWN || event.pointerCount != 1 ||
                 (!isStylus && elapsedSinceStylus <= StylusInputClassifier.RECENT_STYLUS_WINDOW_MS) ||
                 (!isStylus && event.getTouchMajor(event.actionIndex) >= StylusInputClassifier.PALM_TOUCH_MAJOR_PX)
             ) return false
-            val density = resources.displayMetrics.density
-            val hit = SpecialRulers.hitHandle(
-                state,
-                canvasX,
-                canvasY,
-                width.toFloat(),
-                height.toFloat(),
-                PERSPECTIVE_TOUCH_RADIUS_DP * density,
-                SPECIAL_RULER_ROTATION_HANDLE_DP * density,
-            ) ?: return false
-            specialRulerGestureHandle = hit
-            specialRulerGestureStart = state
+            if (!specialRulers.down(canvasX, canvasY, width.toFloat(), height.toFloat(), unit, rulerScale())) return false
             parent?.requestDisallowInterceptTouchEvent(true)
+            invalidate()
             return true
         }
         when (event.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) {
-                specialRulerState = SpecialRulers.moveHandle(specialRulerState, existing, canvasX, canvasY, width.toFloat(), height.toFloat())
-            }
+            MotionEvent.ACTION_MOVE -> if (event.pointerCount == 1) specialRulers.move(canvasX, canvasY, width.toFloat(), height.toFloat(), unit)
             MotionEvent.ACTION_UP -> {
-                onSpecialRulerChanged(specialRulerState)
-                specialRulerGestureHandle = null
-                specialRulerGestureStart = null
+                specialRulers.up()?.let { moved ->
+                    val saved = RulerCrop.unproject(app.inkloom.document.LayerRulers(specials = listOf(moved)), rulerPageCrop).specials.single()
+                    editLayerRulers(activeLayerId) { current -> current?.copy(specials = current.specials.map { if (it.id == saved.id) saved else it }) }
+                }
                 parent?.requestDisallowInterceptTouchEvent(false)
                 performClick()
             }
-            MotionEvent.ACTION_CANCEL -> {
-                specialRulerGestureStart?.let { specialRulerState = it }
-                specialRulerGestureHandle = null
-                specialRulerGestureStart = null
-                parent?.requestDisallowInterceptTouchEvent(false)
-            }
+            MotionEvent.ACTION_CANCEL -> { specialRulers.cancel(); parent?.requestDisallowInterceptTouchEvent(false) }
         }
         invalidate()
         return true
-    }
-
-    private fun drawSpecialRulerGuide(canvas: Canvas) {
-        val state = specialRulerState.normalized()
-        if (state.mode == SpecialRulerMode.NONE || width <= 0 || height <= 0) return
-        val centerX = state.centerX * width
-        val centerY = state.centerY * height
-        val spacingPx = (state.spacing / pageModelWidth.coerceAtLeast(1f) * width).coerceAtLeast(8f)
-        if (state.mode in app.inkloom.document.SpecialCurveRulers.CURVE_MODES) {
-            drawSpecialCurveRuler(canvas, state, width.toFloat(), height.toFloat(), spacingPx, perspectiveGuidePaint, perspectiveHandlePaint, 8f * resources.displayMetrics.density)
-            return
-        }
-        when (state.mode) {
-            SpecialRulerMode.NONE, SpecialRulerMode.PARALLEL_CURVE, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.RADIAL_CURVE -> Unit
-            SpecialRulerMode.PARALLEL -> drawParallelGuideFamily(canvas, centerX, centerY, state.angleDegrees, spacingPx)
-            SpecialRulerMode.RADIAL -> {
-                val reach = hypot(width.toDouble(), height.toDouble()).toFloat() * 1.6f
-                repeat(24) { index ->
-                    val radians = Math.toRadians(index * 15.0)
-                    canvas.drawLine(
-                        centerX - cos(radians).toFloat() * reach,
-                        centerY - sin(radians).toFloat() * reach,
-                        centerX + cos(radians).toFloat() * reach,
-                        centerY + sin(radians).toFloat() * reach,
-                        perspectiveGuidePaint,
-                    )
-                }
-            }
-            SpecialRulerMode.CONCENTRIC -> {
-                val reach = hypot(maxOf(centerX, width - centerX).toDouble(), maxOf(centerY, height - centerY).toDouble()).toFloat()
-                var radius = spacingPx
-                while (radius <= reach * 1.2f) {
-                    canvas.drawCircle(centerX, centerY, radius, perspectiveGuidePaint)
-                    radius += spacingPx
-                }
-            }
-            SpecialRulerMode.ISOMETRIC -> {
-                drawParallelGuideFamily(canvas, centerX, centerY, state.angleDegrees + 30f, spacingPx)
-                drawParallelGuideFamily(canvas, centerX, centerY, state.angleDegrees + 90f, spacingPx)
-                drawParallelGuideFamily(canvas, centerX, centerY, state.angleDegrees + 150f, spacingPx)
-            }
-        }
-        if (state.editing) {
-            val density = resources.displayMetrics.density
-            val radius = 8f * density
-            canvas.drawCircle(centerX, centerY, radius, perspectiveHandlePaint)
-            canvas.drawCircle(centerX, centerY, radius, perspectiveGuidePaint)
-            if (state.mode != SpecialRulerMode.RADIAL && state.mode != SpecialRulerMode.CONCENTRIC) {
-                val rotation = SpecialRulers.rotationHandle(state, width.toFloat(), height.toFloat(), SPECIAL_RULER_ROTATION_HANDLE_DP * density)
-                canvas.drawLine(centerX, centerY, rotation.x, rotation.y, perspectiveGuidePaint)
-                canvas.drawCircle(rotation.x, rotation.y, radius, perspectiveHandlePaint)
-                canvas.drawCircle(rotation.x, rotation.y, radius, perspectiveGuidePaint)
-            }
-        }
-    }
-
-    private fun drawParallelGuideFamily(canvas: Canvas, centerX: Float, centerY: Float, angleDegrees: Float, spacingPx: Float) {
-        val reach = hypot(width.toDouble(), height.toDouble()).toFloat() * 1.5f
-        val checkpoint = canvas.save()
-        canvas.rotate(angleDegrees, centerX, centerY)
-        var offset = -reach
-        while (offset <= reach) {
-            canvas.drawLine(centerX - reach, centerY + offset, centerX + reach, centerY + offset, perspectiveGuidePaint)
-            offset += spacingPx
-        }
-        canvas.restoreToCount(checkpoint)
-    }
-
-    private fun drawPerspectiveGuide(canvas: Canvas) {
-        val state = perspectiveGuideState.normalized()
-        if (state.mode == PerspectiveGuideMode.NONE || width <= 0 || height <= 0) return
-        val targets = listOf(
-            0f to 0f,
-            width.toFloat() to 0f,
-            0f to height.toFloat(),
-            width.toFloat() to height.toFloat(),
-            width / 2f to 0f,
-            width / 2f to height.toFloat(),
-        )
-        val points = state.activePoints()
-        points.forEach { point ->
-            val x = point.x * width
-            val y = point.y * height
-            targets.forEach { target -> canvas.drawLine(x, y, target.first, target.second, perspectiveGuidePaint) }
-        }
-        if (points.size >= 2) {
-            canvas.drawLine(points[0].x * width, points[0].y * height, points[1].x * width, points[1].y * height, perspectiveGuidePaint)
-        }
-        if (state.editing) {
-            val radius = 8f * resources.displayMetrics.density
-            points.forEachIndexed { index, point ->
-                val x = point.x * width
-                val y = point.y * height
-                canvas.drawCircle(x, y, radius, perspectiveHandlePaint)
-                perspectiveGuidePaint.style = Paint.Style.STROKE
-                perspectiveGuidePaint.strokeWidth = 2f * resources.displayMetrics.density
-                canvas.drawCircle(x, y, radius, perspectiveGuidePaint)
-                perspectiveGuidePaint.style = Paint.Style.FILL
-                perspectiveGuidePaint.textSize = 10f * resources.displayMetrics.scaledDensity
-                perspectiveGuidePaint.textAlign = Paint.Align.CENTER
-                canvas.drawText((index + 1).toString(), x, y + perspectiveGuidePaint.textSize * .35f, perspectiveGuidePaint)
-                perspectiveGuidePaint.style = Paint.Style.STROKE
-                perspectiveGuidePaint.strokeWidth = 1.5f
-            }
-        }
     }
 
     private fun snapCanvasPoint(x: Float, y: Float) = CanvasGuides.snapPoint(
@@ -7123,7 +6940,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** The perspective ruler covering the active layer; it replaces the page-wide perspective guide. */
     private var layerPerspective: app.inkloom.document.PerspectiveRuler? = null
     private fun effectivePerspectiveGuide(): PerspectiveGuideState =
-        layerPerspective?.asGuide()?.let { if (snapToRulers) it else it.copy(assisted = false) } ?: perspectiveGuideState
+        layerPerspective?.asGuide()?.let { if (snapToRulers) it else it.copy(assisted = false) } ?: PerspectiveGuideState()
     private var activeShapeRulerSnap: app.inkloom.document.RulerSnapSession? = null
     private var rulerSnapDecided = false
     var snapToRulers = true
@@ -7151,9 +6968,12 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Rulers covering the active layer (visible-page fractions), and every layer's saved rulers. */
     fun setRulers(applicable: List<app.inkloom.document.ApplicableRuler>, layers: Map<String, app.inkloom.document.LayerRulers>,
-                  crop: app.inkloom.document.PageCrop, perspective: app.inkloom.document.PerspectiveRuler? = null) {
+                  crop: app.inkloom.document.PageCrop, perspective: app.inkloom.document.PerspectiveRuler? = null,
+                  specials: List<Pair<String, app.inkloom.document.SpecialRuler>> = emptyList()) {
         applicableRulers = applicable
         layerPerspective = perspective
+        specialRulers.rulers = specials
+        specialRulers.activeLayerId = activeLayerId
         documentRulers = layers
         rulerPageCrop = crop
         if (activeTool != EditorTool.RULER) rulerTool.rulers = layers[activeLayerId]?.let { RulerCrop.project(it, crop) }
@@ -7178,6 +6998,32 @@ class InkCanvasView(context: Context) : View(context) {
         val (before, after) = changeLayerRulers(layerId, change) ?: return false
         recordExternalEdit(undo = { changeLayerRulers(layerId) { before } }, redo = { changeLayerRulers(layerId) { after } }, step = HistoryStep.RULER)
         return true
+    }
+
+    /** The app-wide rulers of earlier versions have been moved onto a layer ([moveAppWideRulers]). */
+    internal var appWideRulersMoved = false
+
+    /** Adds a special ruler of [mode] to the active layer; it becomes the one that snaps. */
+    internal fun addSpecialRuler(mode: SpecialRulerMode): Boolean {
+        val ruler = app.inkloom.document.SpecialRuler.create(mode)
+        val own = (documentRulers[activeLayerId] ?: app.inkloom.document.LayerRulers()).let { it.copy(specials = it.specials + ruler, visible = true) }
+        val changed = app.inkloom.document.SpecialRulerSnap.only(documentRulers + (activeLayerId to own), ruler.id).filter { (id, next) -> documentRulers[id] != next }
+        changed.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+        return changed.isNotEmpty()
+    }
+
+    /** A special ruler's Snap switch: turning it on turns every other special ruler's off. */
+    internal fun setSpecialRulerSnap(id: String, on: Boolean) {
+        val next = if (on) app.inkloom.document.SpecialRulerSnap.only(documentRulers, id)
+            else documentRulers.mapValues { (_, r) -> r.copy(specials = r.specials.map { if (it.id == id) it.copy(snap = false) else it }) }
+        next.filter { (layerId, rulers) -> documentRulers[layerId] != rulers }.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+    }
+
+    /** CSP's Toggle special ruler snapping: the snap moves on to the next special ruler shown. */
+    internal fun toggleSpecialRulerSnap(): Boolean {
+        val changed = app.inkloom.document.SpecialRulerSnap.next(specialRulers.rulers, documentRulers)
+        changed.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+        return changed.isNotEmpty()
     }
 
     /** CSP's Selection from ruler: the closed rulers of [layerId] become the selection, as one undo step. */
@@ -8466,7 +8312,7 @@ class InkCanvasView(context: Context) : View(context) {
             activeSpecialRulerConstraint == null && start != null
         ) {
             activeSpecialRulerConstraint = SpecialRulers.constraintAt(
-                specialRulerState,
+                specialRulers.snapping(snapToRulers),
                 start.first,
                 start.second,
                 x,
@@ -9933,7 +9779,6 @@ class InkCanvasView(context: Context) : View(context) {
         const val GUIDE_SNAP_TOLERANCE_DP = 12f
         const val GUIDE_CAPTURE_MOVEMENT_DP = 3f
         const val PERSPECTIVE_TOUCH_RADIUS_DP = 28f
-        const val SPECIAL_RULER_ROTATION_HANDLE_DP = 72f
         // Tool sets read on every input event; built once instead of per event.
         val PAINT_TOOLS = setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER)
         val INK_TOOLS = setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER)

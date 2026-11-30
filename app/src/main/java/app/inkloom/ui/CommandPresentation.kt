@@ -68,6 +68,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.BRUSH_CYCLE_TOOL -> InkloomIcons.Brush
     CommandCatalog.REFER_MULTIPLE -> InkloomIcons.Layers
     CommandCatalog.LAYER_COLOR -> InkloomIcons.Colors
+    CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> InkloomIcons.Ruler
     CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
     CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand

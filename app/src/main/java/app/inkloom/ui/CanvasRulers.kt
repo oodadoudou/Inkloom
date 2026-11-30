@@ -38,6 +38,9 @@ internal object RulerCrop {
 internal class RulerToolController(private val density: Float) {
     var mode = RulerToolMode.STRAIGHT
     var polygonSides = 6
+    var perspectiveProcess = app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT
+    /** Add vanishing point: the first of the two guides, waiting for the second (x1, y1, x2, y2 page fractions). */
+    private var pendingGuide: FloatArray? = null
     /** The active layer's rulers in visible-page fractions. */
     var rulers: LayerRulers? = null
     var selectedId: String? = null
@@ -121,6 +124,7 @@ internal class RulerToolController(private val density: Float) {
                 if (!tap && simplified.size >= 4) add(RulerShape.Path(points = simplified.mapIndexed { i, v -> v / if (i % 2 == 0) width else height },
                     kind = RulerPathKind.PEN))
             }
+            RulerToolMode.PERSPECTIVE -> perspectiveUp(x, y, width, height, scale, tap)
             RulerToolMode.GUIDE -> if (!tap) {
                 // As with CSP's guide tool, the drag direction decides the guide's direction.
                 val vertical = abs(y - dragStartY) > abs(x - dragStartX)
@@ -153,7 +157,39 @@ internal class RulerToolController(private val density: Float) {
     /** Ends a curve or polyline that is being placed point by point. */
     fun finishDraft(width: Float, height: Float): Boolean = finish(width, height, closed = false)
 
-    fun cancelDraft() { draft.clear(); onChanged() }
+    fun cancelDraft() { draft.clear(); pendingGuide = null; onChanged() }
+
+    /** The Perspective ruler sub tool: drags draw guides, taps pick a vanishing point or guide. */
+    private fun perspectiveUp(x: Float, y: Float, width: Float, height: Float, scale: Float, tap: Boolean) {
+        val current = rulers ?: LayerRulers()
+        val perspective = current.perspective
+        val line = floatArrayOf(dragStartX / width, dragStartY / height, x / width, y / height)
+        val next: app.inkloom.document.PerspectiveRuler? = when (perspectiveProcess) {
+            app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT -> {
+                if (tap) return
+                val first = pendingGuide ?: run { pendingGuide = line; return }
+                pendingGuide = null
+                app.inkloom.document.PerspectiveRulerEdits.addVanishingPoint(perspective, first, line, width, height)
+            }
+            app.inkloom.document.PerspectiveProcess.ADD_GUIDE -> if (tap || perspective == null) return
+                else app.inkloom.document.PerspectiveRulerEdits.addGuide(perspective, line[0], line[1], line[2], line[3], width, height)
+            else -> {
+                if (!tap || perspective == null) return
+                val hit = app.inkloom.document.PerspectiveRulerEdits.hit(perspective, x, y, width, height, HANDLE_DP * density / scale) ?: return
+                when (perspectiveProcess) {
+                    app.inkloom.document.PerspectiveProcess.DELETE_VANISHING_POINT -> app.inkloom.document.PerspectiveRulerEdits.deleteVanishingPoint(perspective, hit.point)
+                    app.inkloom.document.PerspectiveProcess.DELETE_GUIDE -> if (hit.guide < 0) return
+                        else app.inkloom.document.PerspectiveRulerEdits.deleteGuide(perspective, hit.point, hit.guide)
+                    app.inkloom.document.PerspectiveProcess.FIX_VANISHING_POINT -> app.inkloom.document.PerspectiveRulerEdits.toggleFixed(perspective, hit.point)
+                    else -> app.inkloom.document.PerspectiveRulerEdits.infinitize(perspective, hit.point, width, height)
+                }
+            }
+        }
+        if (next == perspective) return
+        val updated = current.copy(perspective = next, visible = true)
+        rulers = updated
+        onCommit(updated)
+    }
 
     fun deleteSelected(): Boolean {
         val id = selectedId ?: return false
@@ -168,7 +204,8 @@ internal class RulerToolController(private val density: Float) {
         val stroke = 1.5f * density / scale
         paint.strokeWidth = stroke
         val ownPerspective = rulers?.takeIf { toolActive && it.visible }?.perspective
-        (ownPerspective ?: perspective)?.let { drawPerspective(canvas, it, width, height, scale, editable = ownPerspective != null && mode == RulerToolMode.EDIT) }
+        (ownPerspective ?: perspective)?.let { drawPerspective(canvas, it, width, height, scale,
+            editable = ownPerspective != null && (mode == RulerToolMode.EDIT || mode == RulerToolMode.PERSPECTIVE)) }
         paint.strokeWidth = stroke
         others.filter { it.ownerId != activeLayerId || !toolActive }.forEach { ruler ->
             paint.color = if (ruler.ownerId == activeLayerId) RULER_COLOR else OTHER_LAYER_COLOR
@@ -191,6 +228,11 @@ internal class RulerToolController(private val density: Float) {
             drawShape(canvas, shape, width, height)
             paint.pathEffect = null
         }
+        if (mode == RulerToolMode.PERSPECTIVE) pendingGuide?.let { g ->
+            paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
+            canvas.drawLine(g[0] * width, g[1] * height, g[2] * width, g[3] * height, paint)
+            paint.pathEffect = null
+        }
         if (mode == RulerToolMode.CURVE || mode == RulerToolMode.POLYLINE) for (i in 0 until draft.size / 2)
             canvas.drawCircle(draft[i * 2], draft[i * 2 + 1], 3.5f * density / scale, handleFill)
     }
@@ -210,13 +252,31 @@ internal class RulerToolController(private val density: Float) {
             val dx = tx - x; val dy = ty - y; val length = hypot(dx, dy).coerceAtLeast(1e-3f)
             canvas.drawLine(x, y, x + dx / length * reach, y + dy / length * reach, paint)
         }
-        val points = (0 until ruler.count).map { ruler.x(it) * width to ruler.y(it) * height }
+        val finite = (0 until ruler.count).filterNot(ruler::isInfinite)
         // Eye level: through the first two points, or level through a single point.
-        if (points.size >= 2) { ray(points[0].first, points[0].second, points[1].first, points[1].second); ray(points[1].first, points[1].second, points[0].first, points[0].second) }
-        else { canvas.drawLine(-reach, points[0].second, reach, points[0].second, paint) }
+        if (finite.size >= 2 && finite[0] == 0 && finite[1] == 1) {
+            val (ax, ay) = ruler.x(0) * width to ruler.y(0) * height; val (bx, by) = ruler.x(1) * width to ruler.y(1) * height
+            ray(ax, ay, bx, by); ray(bx, by, ax, ay)
+        } else finite.firstOrNull()?.let { canvas.drawLine(-reach, ruler.y(it) * height, reach, ruler.y(it) * height, paint) }
+        // Each point's guides, as CSP draws them.
+        for (i in 0 until ruler.count) for (g in 0 until ruler.guidesOf(i).size / 2) {
+            val line = app.inkloom.document.PerspectiveRulerEdits.guideLine(ruler, i, g, width, height)
+            canvas.drawLine(line[0], line[1], line[2], line[3], paint)
+        }
         paint.alpha = 110
-        points.forEachIndexed { index, (x, y) ->
-            if (!ruler.snap[index]) return@forEachIndexed
+        for (index in 0 until ruler.count) {
+            if (!ruler.snaps(index)) continue
+            if (ruler.isInfinite(index)) {
+                // Parallel lines across the page in the point's direction.
+                val dx = ruler.x(index) * width; val dy = ruler.y(index) * height; val length = hypot(dx, dy).coerceAtLeast(1e-6f)
+                val nx = -dy / length; val ny = dx / length
+                for (k in -12..12) {
+                    val ox = width / 2f + nx * k * hypot(width, height) / 24f; val oy = height / 2f + ny * k * hypot(width, height) / 24f
+                    canvas.drawLine(ox - dx / length * reach, oy - dy / length * reach, ox + dx / length * reach, oy + dy / length * reach, paint)
+                }
+                continue
+            }
+            val x = ruler.x(index) * width; val y = ruler.y(index) * height
             // Guides fan out from the point across the page.
             for (k in 0..8) {
                 val t = k / 8f
@@ -224,9 +284,9 @@ internal class RulerToolController(private val density: Float) {
                 ray(x, y, if (x < width / 2) width else 0f, t * height)
             }
         }
-        if (ruler.grid && points.isNotEmpty()) {
-            // Ground grid: lines from each of the first two points through evenly spaced marks on the bottom edge.
-            points.take(2).forEach { (x, y) -> for (k in -10..20) ray(x, y, k / 10f * width, height * 1.5f) }
+        ruler.planes.forEach { plane ->
+            val lines = app.inkloom.document.PerspectiveRulerEdits.gridLines(ruler, plane, width, height)
+            for (k in 0 until lines.size / 4) canvas.drawLine(lines[k * 4], lines[k * 4 + 1], lines[k * 4 + 2], lines[k * 4 + 3], paint)
         }
         paint.alpha = 255
         drawVanishingPoints(canvas, ruler, width, height, scale, editable)
@@ -235,6 +295,7 @@ internal class RulerToolController(private val density: Float) {
     private fun drawVanishingPoints(canvas: Canvas, ruler: app.inkloom.document.PerspectiveRuler, width: Float, height: Float, scale: Float, editable: Boolean) {
         val points = (0 until ruler.count).map { ruler.x(it) * width to ruler.y(it) * height }
         points.forEachIndexed { index, (x, y) ->
+            if (ruler.isInfinite(index)) return@forEachIndexed
             val r = (if (editable) 6f else 4f) * density / scale
             if (ruler.snap[index]) canvas.drawCircle(x, y, r, handleFill)
             canvas.drawCircle(x, y, r, paint)
@@ -267,6 +328,9 @@ internal class RulerToolController(private val density: Float) {
         } else null
         RulerToolMode.CURVE, RulerToolMode.POLYLINE -> if (draft.size >= 4) RulerShape.Path(points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height },
             kind = if (mode == RulerToolMode.CURVE) RulerPathKind.CURVE else RulerPathKind.POLYLINE) else null
+        RulerToolMode.PERSPECTIVE -> if (dragging && hypot(dragX - dragStartX, dragY - dragStartY) > 1f &&
+            perspectiveProcess in setOf(app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT, app.inkloom.document.PerspectiveProcess.ADD_GUIDE))
+            RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height) else null
         RulerToolMode.EDIT -> null
     }
 
@@ -349,12 +413,34 @@ internal fun bindCanvasRulers(view: InkCanvasView, page: app.inkloom.document.In
     }.orEmpty()
     view.setRulers(app.inkloom.document.RulerScope.applicable(projected, activeLayerId) + frameRulers,
         page.layers.mapNotNull { layer -> layer.rulers?.let { layer.id to it } }.toMap(), page.crop,
-        app.inkloom.document.RulerScope.perspective(projected, activeLayerId))
+        app.inkloom.document.RulerScope.perspective(projected, activeLayerId), app.inkloom.document.RulerScope.specials(projected, activeLayerId))
     view.snapToRulers = settings.snapToRulers
     view.toolRulerSnapping = settings.toolRulerSnapping
     if (view.rulerTool.mode != settings.rulerToolMode) { view.rulerTool.cancelDraft(); view.rulerTool.mode = settings.rulerToolMode }
     view.rulerTool.polygonSides = settings.rulerPolygonSides
+    view.rulerTool.perspectiveProcess = settings.perspectiveProcess
     view.onSaveLayerRulers = save
     view.alignToTextPixels = settings.alignToTextPixels
     view.alignToVectorPaths = settings.alignToVectorPaths
+}
+
+/**
+ * The app-wide special ruler and perspective guide of earlier versions move onto the active layer
+ * once, as layer rulers; [onMoved] then clears them from the settings.
+ */
+internal fun moveAppWideRulers(view: InkCanvasView, settings: app.inkloom.settings.AppSettings, onMoved: () -> Unit) {
+    if (settings.specialRulerMode == app.inkloom.document.SpecialRulerMode.NONE &&
+        settings.perspectiveGuideMode == app.inkloom.document.PerspectiveGuideMode.NONE) return
+    if (view.activeLayerId.isEmpty()) return
+    val special = app.inkloom.document.SpecialRulerState(settings.specialRulerMode, settings.specialRulerAssisted, false, settings.specialRulerCenterX,
+        settings.specialRulerCenterY, settings.specialRulerAngleDegrees, settings.specialRulerSpacing,
+        app.inkloom.document.SpecialCurveRulers.unflatten(settings.specialRulerCurve))
+    val perspective = app.inkloom.document.PerspectiveGuideState(settings.perspectiveGuideMode, settings.perspectiveGuideAssisted, false, listOf(
+        app.inkloom.document.PerspectiveGuidePoint(settings.perspectivePoint1X, settings.perspectivePoint1Y),
+        app.inkloom.document.PerspectiveGuidePoint(settings.perspectivePoint2X, settings.perspectivePoint2Y),
+        app.inkloom.document.PerspectiveGuidePoint(settings.perspectivePoint3X, settings.perspectivePoint3Y)))
+    if (view.appWideRulersMoved) return
+    view.appWideRulersMoved = true
+    view.editLayerRulers(view.activeLayerId) { app.inkloom.document.LegacyRulerMigration.moved(it, special, perspective) }
+    onMoved()
 }
