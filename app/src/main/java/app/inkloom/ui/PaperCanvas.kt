@@ -1211,7 +1211,7 @@ internal fun ObjectElementView(
                 }
             }
             is PageElement.Balloon -> Canvas(Modifier.fillMaxSize()) {
-                drawIntoCanvas { BalloonRenderer.draw(it.nativeCanvas, element, 0f, 0f, size.width, size.height, size.width / element.width.coerceAtLeast(1f)) }
+                drawIntoCanvas { BalloonRenderer.draw(it.nativeCanvas, element, 0f, 0f, size.width, size.height, size.width / element.width.coerceAtLeast(1f), page) }
             }
             is PageElement.Link -> Card(Modifier.fillMaxSize(), colors = CardDefaults.cardColors(containerColor = Color(0xFFE7E7E7), contentColor = Color(0xFF111111))) {
                 Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

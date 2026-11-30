@@ -50,6 +50,7 @@ internal fun balloonIcon(shape: BalloonShape): ImageVector = when (shape) {
     BalloonShape.RECTANGLE -> InkloomIcons.BalloonRectangle
     BalloonShape.CLOUD -> InkloomIcons.BalloonCloud
     BalloonShape.FLASH -> InkloomIcons.BalloonFlash
+    BalloonShape.CUSTOM -> InkloomIcons.Pen
 }
 
 @Composable
@@ -59,6 +60,7 @@ internal fun balloonName(shape: BalloonShape): String = when (shape) {
     BalloonShape.RECTANGLE -> tr("Rectangle balloon", "矩形对白框")
     BalloonShape.CLOUD -> tr("Thought balloon", "云形对白框")
     BalloonShape.FLASH -> tr("Flash balloon", "爆炸对白框")
+    BalloonShape.CUSTOM -> tr("Drawn balloon", "手绘对白框")
 }
 
 /** Plain text or one of the balloon shapes, as icon toggles; [allowNone] adds the plain text choice. */
@@ -66,7 +68,7 @@ internal fun balloonName(shape: BalloonShape): String = when (shape) {
 internal fun BalloonShapePicker(selected: BalloonShape?, allowNone: Boolean, onSelect: (BalloonShape?) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (allowNone) ShapeToggle(InkloomIcons.Text, tr("Text", "文字"), selected == null) { onSelect(null) }
-        BalloonShape.entries.forEach { shape ->
+        BalloonShape.entries.filter { it != BalloonShape.CUSTOM }.forEach { shape ->
             ShapeToggle(balloonIcon(shape), balloonName(shape), selected == shape) { onSelect(shape) }
         }
     }

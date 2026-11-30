@@ -2192,7 +2192,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawPerspectiveGuide(canvas)
         drawRulerGuide(canvas)
         rulerTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale(), applicableRulers, activeLayerId, tool == EditorTool.RULER, layerPerspective)
-        if (tool == EditorTool.FRAME) frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale())
+        if (tool == EditorTool.FRAME) { if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
         drawShapeHandles(canvas)
         if (tool == EditorTool.SMUDGE) cloneStamp.drawOverlay(canvas, width.toFloat(), height.toFloat(), viewportScale, cloneOverlayPaint)
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
@@ -3374,7 +3374,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
+                    if (balloonTool.active) balloonTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
+                    else frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     return true
                 }
                 if (activeTool == EditorTool.RULER) {
@@ -3521,7 +3522,10 @@ class InkCanvasView(context: Context) : View(context) {
                     rulerTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
                     return true
                 }
-                if (activeTool == EditorTool.FRAME) { frameTool.move(inputPoint.first, inputPoint.second); return true }
+                if (activeTool == EditorTool.FRAME) {
+                    if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second)
+                    return true
+                }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
                     figureContact(MotionEvent.ACTION_MOVE, normalizedX, normalizedY, event.eventTime, figureConstrained(event))
                     return true
@@ -3623,7 +3627,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    if (contactCanceled) frameTool.cancel()
+                    if (balloonTool.active) { if (contactCanceled) balloonTool.cancel() else balloonTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale()) }
+                    else if (contactCanceled) frameTool.cancel()
                     else frameTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     endContact()
                     return true
@@ -7373,6 +7378,14 @@ class InkCanvasView(context: Context) : View(context) {
         onRejected = {
             onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
                 "请先选择漫画分格文件夹或其中的图层" else "Select a frame border folder or a layer inside it first.")
+        }
+    }
+    /** The Comic tool's balloon sub tools; while one is chosen it takes the Comic tool's input. */
+    internal val balloonTool = BalloonToolController(resources.displayMetrics.density).apply {
+        onChanged = { invalidate() }
+        onRejected = {
+            onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
+                "请从对白框内部拖出尾巴" else "Drag a tail out from inside a balloon.")
         }
     }
     /** The host turns frame tool gestures into undoable page edits. */

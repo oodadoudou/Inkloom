@@ -41,6 +41,8 @@ data class TextToolSettings(
     /** Auto TateChuYoko letters, 0 (none) to 4. */
     val tateChuYoko: Int = DEFAULT_TATE_CHU_YOKO,
     val howToAdd: TextAddMode = TextAddMode.NEW,
+    /** CSP's Circular text sub tool with Circular arrangement on: new text goes round this circle. */
+    val circle: app.inkloom.document.TextCircle? = null,
 ) {
     /** These settings within their ranges. */
     fun normalized(): TextToolSettings = copy(
@@ -51,6 +53,7 @@ data class TextToolSettings(
         horizontalRatio = horizontalRatio.takeIf(Float::isFinite)?.coerceIn(ratioRange) ?: 1f,
         verticalRatio = verticalRatio.takeIf(Float::isFinite)?.coerceIn(ratioRange) ?: 1f,
         tateChuYoko = tateChuYoko.coerceIn(0, MAX_TATE_CHU_YOKO),
+        circle = circle?.normalized(),
     )
 
     /** [text] set in these settings. */
@@ -59,7 +62,11 @@ data class TextToolSettings(
             underline = settings.underline, alignment = settings.alignment, vertical = settings.vertical,
             edgeWidth = settings.edge, colorArgb = colorArgb, lineSpacing = settings.lineSpacing, letterSpacing = settings.letterSpacing,
             horizontalRatio = settings.horizontalRatio, verticalRatio = settings.verticalRatio, backgroundArgb = settings.background,
-            tateChuYoko = settings.tateChuYoko)
+            tateChuYoko = settings.tateChuYoko, circle = settings.circle).let { set ->
+            // A circular text's box holds the whole circle.
+            settings.circle?.let { circle -> val side = app.inkloom.document.CircularTextLayout.boxSize(circle, settings.size)
+                set.copy(width = side, height = side, wrap = false, autoFit = false, vertical = false) } ?: set
+        }
     }
 
     /** [text] with only what changed from [old] to these settings, as CSP applies a tool change to the selected text. */
@@ -84,6 +91,8 @@ data class TextToolSettings(
         on({ it.verticalRatio }) { copy(verticalRatio = it) }
         on({ it.background }) { copy(backgroundArgb = it) }
         on({ it.tateChuYoko }) { copy(tateChuYoko = it) }
+        // Switching between Text and Circular text never reshapes the selected text; the circle's settings change a circular one.
+        if (new.circle != null && before.circle != null && text.circle != null && new.circle != before.circle) result = result.copy(circle = new.circle)
         return result
     }
 

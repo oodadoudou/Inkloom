@@ -60,6 +60,16 @@ class ClipTextImportTest {
         assertTrue(text.height >= 328f)
     }
 
+    /** csp_text_circular: "ABCDEF" made with CSP's Circular text sub tool (radius 100, clockwise). */
+    @Test fun circularTextKeepsCspsImageInsteadOfReadingAsStraightText() {
+        val result = read("csp_text_circular.clip")
+        assertTrue("no straight text in its place", result.page.elements.isEmpty())
+        val layer = result.page.layers.single { it.name == "ABCDEF" }
+        val pixels = rasters.getValue(requireNotNull(layer.rasterTileSurface).manifestAssetPath).snapshot()
+        assertTrue((0 until 1000 step 4).any { x -> (0 until 1000 step 4).any { y -> pixels.pixelAt(x, y) ushr 24 != 0 } })
+        assertTrue(result.notes.any { "circular text" in it })
+    }
+
     @Test fun textWithCharacterSpacingKeepsCspsImage() {
         val result = read("csp_text_vertical_set.clip")
         assertTrue(result.page.elements.isEmpty())

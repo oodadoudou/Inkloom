@@ -98,7 +98,7 @@ private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<To
     EditorTool.GRADIENT -> input.gradient?.let { gradientToolSettings(input, it) }.orEmpty()
     EditorTool.EYEDROPPER -> eyedropperSettings(input)
     EditorTool.CORRECT_LINE -> correctLineSettings(input)
-    EditorTool.FRAME -> frameSettings(input)
+    EditorTool.FRAME -> if (input.settings.balloonTool.tool != null) balloonSettings(input) else frameSettings(input)
     EditorTool.SHAPE -> shapeSettings(input)
     EditorTool.LIQUIFY -> listOf(sizeSetting(input)) + liquifySettings(input)
     EditorTool.HIGHLIGHTER, EditorTool.SMUDGE -> listOf(sizeSetting(input), opacitySetting(input)) + cloneSettings(input)

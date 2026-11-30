@@ -1421,7 +1421,7 @@ class DocumentAssetService(private val context: Context) {
             paint.alpha = (element.opacity.coerceIn(0f, 1f) * 255).toInt()
             when (element) {
                 is PageElement.Text -> TextElementRenderer.draw(canvas, element, left, top, right - left, bottom - top, width / page.width, context.filesDir)
-                is PageElement.Balloon -> BalloonRenderer.draw(canvas, element, left, top, right - left, bottom - top, width / page.width)
+                is PageElement.Balloon -> BalloonRenderer.draw(canvas, element, left, top, right - left, bottom - top, width / page.width, page)
                 is PageElement.Sticky -> {
                     paint.style = Paint.Style.FILL
                     paint.color = element.colorArgb.toInt()

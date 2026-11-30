@@ -3,17 +3,19 @@ package app.inkloom.document
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Region
+import android.os.Build
 
-/** Draws a balloon's merged outline: the fill, then one line around body and tails together. */
+/**
+ * Draws a balloon's merged outline: the fill, then one line around body and tails together. With
+ * [page], balloons overlapping it on the same layer combine as in CSP: its line is left out inside
+ * them, so the balloons read as one.
+ */
 object BalloonRenderer {
-    fun draw(canvas: Canvas, balloon: PageElement.Balloon, left: Float, top: Float, width: Float, height: Float, scale: Float) {
-        val outline = BalloonGeometry.outline(balloon, width, height)
-        if (outline.size < 3) return
-        val path = Path().apply {
-            moveTo(left + outline[0].x, top + outline[0].y)
-            for (index in 1 until outline.size) lineTo(left + outline[index].x, top + outline[index].y)
-            close()
-        }
+    fun draw(canvas: Canvas, balloon: PageElement.Balloon, left: Float, top: Float, width: Float, height: Float, scale: Float, page: InkPage? = null) {
+        val outlines = BalloonGeometry.outlines(balloon, width, height).filter { it.size >= 3 }
+        if (outlines.isEmpty()) return
+        val path = path(outlines, left, top, 1f, 1f)
         val alpha = balloon.opacity.coerceIn(0f, 1f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
         paint.style = Paint.Style.FILL
@@ -25,6 +27,22 @@ object BalloonRenderer {
         paint.strokeWidth = balloon.lineWidth * scale
         paint.color = balloon.lineArgb.toInt()
         paint.alpha = (paint.alpha * alpha).toInt()
+        val others = page?.let { BalloonGeometry.neighbours(it, balloon) }.orEmpty().filter { it.size >= 3 }
+        if (others.isEmpty()) { canvas.drawPath(path, paint); return }
+        canvas.save()
+        val inside = path(others, left, top, width / balloon.width.coerceAtLeast(1f), height / balloon.height.coerceAtLeast(1f))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) canvas.clipOutPath(inside)
+        else @Suppress("DEPRECATION") canvas.clipPath(inside, Region.Op.DIFFERENCE)
         canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+
+    private fun path(outlines: List<List<ShapeVertex>>, left: Float, top: Float, sx: Float, sy: Float) = Path().apply {
+        fillType = Path.FillType.WINDING
+        outlines.forEach { outline ->
+            moveTo(left + outline[0].x * sx, top + outline[0].y * sy)
+            for (index in 1 until outline.size) lineTo(left + outline[index].x * sx, top + outline[index].y * sy)
+            close()
+        }
     }
 }

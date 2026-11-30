@@ -103,9 +103,25 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
         EditorTool.RULER -> RulerToolMode.entries.map { mode ->
             ToolSubtool(mode.name, rulerModeIcon(mode), rulerToolModeLabel(mode, language), settings.rulerToolMode == mode) { actions.onRulerMode(mode) }
         }
+        // CSP's Comic tool: the frame border sub tools, then the Balloon group.
         EditorTool.FRAME -> FrameToolMode.entries.map { mode ->
-            ToolSubtool(mode.name, frameModeIcon(mode), frameToolModeLabel(mode, language), settings.frameToolMode == mode) { change { copy(frameToolMode = mode) } }
+            ToolSubtool(mode.name, frameModeIcon(mode), frameToolModeLabel(mode, language), settings.frameToolMode == mode && settings.balloonTool.tool == null) {
+                change { copy(frameToolMode = mode, balloonTool = balloonTool.copy(tool = null)) }
+            }
+        } + app.inkloom.settings.BalloonTool.entries.map { balloon ->
+            ToolSubtool("BALLOON_${balloon.name}", balloonToolIcon(balloon), balloonToolLabel(balloon, language), settings.balloonTool.tool == balloon) {
+                change { copy(balloonTool = balloonTool.copy(tool = balloon)) }
+            }
         }
+        // CSP's Text tool: Text, and Circular text (Circular arrangement on, centred alignment).
+        EditorTool.TEXT -> listOf(
+            ToolSubtool("TEXT", InkloomIcons.Text, language.text("Text", "文字"), settings.textTool.circle == null) {
+                change { copy(textTool = textTool.copy(circle = null)) }
+            },
+            ToolSubtool("CIRCULAR_TEXT", InkloomIcons.Circle, language.text("Circular text", "圆形文字"), settings.textTool.circle != null) {
+                change { copy(textTool = textTool.copy(circle = textTool.circle ?: app.inkloom.document.TextCircle(), alignment = app.inkloom.document.InkTextAlignment.CENTER)) }
+            },
+        )
         EditorTool.EYEDROPPER -> ReferenceTarget.entries.map { target ->
             ToolSubtool(target.name, eyedropperIcon(target), eyedropperLabel(target, language), settings.eyedropperReferenceTarget == target) {
                 change { copy(eyedropperReferenceTarget = target) }
@@ -261,6 +277,20 @@ private fun rulerModeIcon(mode: RulerToolMode): ImageVector = when (mode) {
     RulerToolMode.POLYGON -> InkloomIcons.Triangle
     RulerToolMode.PEN -> InkloomIcons.Pen
     RulerToolMode.GUIDE -> InkloomIcons.GridLines
+}
+
+internal fun balloonToolLabel(tool: app.inkloom.settings.BalloonTool, language: UiLanguage): String = when (tool) {
+    app.inkloom.settings.BalloonTool.ELLIPSE -> language.text("Ellipse balloon", "椭圆对白框")
+    app.inkloom.settings.BalloonTool.CURVE -> language.text("Curve balloon", "曲线对白框")
+    app.inkloom.settings.BalloonTool.PEN -> language.text("Balloon pen", "对白框笔")
+    app.inkloom.settings.BalloonTool.TAIL -> language.text("Balloon tail", "对白框尾巴")
+}
+
+private fun balloonToolIcon(tool: app.inkloom.settings.BalloonTool): ImageVector = when (tool) {
+    app.inkloom.settings.BalloonTool.ELLIPSE -> InkloomIcons.BalloonEllipse
+    app.inkloom.settings.BalloonTool.CURVE -> InkloomIcons.BalloonCloud
+    app.inkloom.settings.BalloonTool.PEN -> InkloomIcons.Pen
+    app.inkloom.settings.BalloonTool.TAIL -> InkloomIcons.BalloonRounded
 }
 
 internal fun frameToolModeLabel(mode: FrameToolMode, language: UiLanguage): String = when (mode) {

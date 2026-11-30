@@ -35,6 +35,7 @@ object TextElementRenderer {
     fun draw(canvas: Canvas, text: PageElement.Text, left: Float, top: Float, width: Float, height: Float,
              scale: Float, fontsRoot: File) {
         val paint = paint(text, fontsRoot)
+        text.circle?.let { circle -> drawCircular(canvas, text, circle, paint, left + width / 2f, top + height / 2f, scale); return }
         val layout = TextLayoutEngine.layout(TextElementLayout.spec(text, scale, width, height), PaintTextMeasure(paint))
         val alpha = text.opacity.coerceIn(0f, 1f)
         canvas.save()
@@ -56,6 +57,32 @@ object TextElementRenderer {
         paint.alpha = (paint.alpha * alpha).toInt()
         layout.runs.forEach { drawRun(canvas, paint, it, text.underline && !text.vertical) }
         canvas.restore()
+    }
+
+    /** CSP's Circular text: each letter on the circle round ([cx], [cy]), edge first, then the letters. */
+    private fun drawCircular(canvas: Canvas, text: PageElement.Text, circle: TextCircle, paint: Paint, cx: Float, cy: Float, scale: Float) {
+        paint.textSize = text.textSize * scale
+        val glyphs = CircularTextLayout.place(text.text, circle, scale, text.alignment) { paint.measureText(it) }
+        val alpha = text.opacity.coerceIn(0f, 1f)
+        fun pass() = glyphs.forEach { glyph ->
+            canvas.save()
+            canvas.translate(cx + glyph.x, cy + glyph.y)
+            canvas.rotate(glyph.degrees)
+            canvas.drawText(glyph.text, -glyph.advance / 2f, 0f, paint)
+            canvas.restore()
+        }
+        if (text.edgeWidth > 0f) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeWidth = text.edgeWidth * scale * 2f
+            paint.color = text.edgeArgb.toInt()
+            paint.alpha = (paint.alpha * alpha).toInt()
+            pass()
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = text.colorArgb.toInt()
+        paint.alpha = (paint.alpha * alpha).toInt()
+        pass()
     }
 
     private fun drawRun(canvas: Canvas, paint: Paint, run: PlacedRun, underline: Boolean) {

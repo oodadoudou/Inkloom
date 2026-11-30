@@ -633,6 +633,11 @@ fun InkloomApp(initialIntent: Intent?) {
                 val page = viewModel.currentPage()
                 if (document != null && page != null) viewModel.addElement(document.id, page.id, element)
             },
+            putElement = { element ->
+                val document = viewModel.currentDocument()
+                val page = viewModel.currentPage()
+                if (document != null && page != null) viewModel.addElement(document.id, page.id, element)
+            },
         )
     }
     fun animationPicked(uri: android.net.Uri?, format: app.inkloom.document.AnimationExportFormat) {

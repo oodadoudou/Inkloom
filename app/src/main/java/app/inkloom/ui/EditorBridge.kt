@@ -15,6 +15,8 @@ internal class EditorBridge(
     /** Page width and height in page units, for sizing a text object. */
     val pageSize: () -> Pair<Float, Float>?,
     val insertText: (PageElement.Text) -> Unit,
+    /** Stores an object on the current page (a balloon drawn with the Comic tool), with the text it holds. */
+    val putElement: (PageElement) -> Unit = {},
     /** The story editor, timelapse and webtoon export, opened for a file from the editor's menus. */
     val documentTools: DocumentTools = DocumentTools(),
 ) {

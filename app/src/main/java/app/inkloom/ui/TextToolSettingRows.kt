@@ -47,7 +47,22 @@ internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
         input.change { copy(textTool = next.normalized()) }
     }
     val alignments = InkTextAlignment.entries
-    return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change)
+    return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change) + circleRows(text, language, ::change)
+}
+
+/** CSP's Circular arrangement: radius, direction and even spacing, for the Circular text sub tool. */
+private fun circleRows(text: TextToolSettings, language: UiLanguage, change: (TextToolSettings) -> Unit): List<ToolSetting> {
+    val circle = text.circle ?: return emptyList()
+    fun set(next: app.inkloom.document.TextCircle) = change(text.copy(circle = next.normalized()))
+    return listOf(
+        barSetting("text.circleRadius", language.text("Radius", "圆的半径"), ToolSettingValue(circle.radius, 1f..1000f,
+            { pageUnitLabel(it) }, { set(circle.copy(radius = it.roundToInt().toFloat())) })),
+        choiceSetting("text.circleDirection", language.text("Direction", "配置方向"),
+            listOf(language.text("Clockwise", "顺时针"), language.text("Counterclockwise", "逆时针")), if (circle.clockwise) 0 else 1) {
+            set(circle.copy(clockwise = it == 0))
+        },
+        switchSetting("text.circleEven", language.text("Even spacing", "均匀配置"), circle.even) { set(circle.copy(even = it)) },
+    )
 }
 
 private fun baseRows(input: ToolSettingsInput, text: TextToolSettings, language: UiLanguage, alignments: List<InkTextAlignment>,

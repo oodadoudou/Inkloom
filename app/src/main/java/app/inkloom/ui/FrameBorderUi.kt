@@ -57,6 +57,7 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
             edit(folderId, division) { border -> framesAfter(border, request, settings, page.width, page.height) }
         }
     }
+    BalloonToolBinding(view, page, activeLayerId, settings, drawingColor)
     val target = folder
     when (action) {
         null -> Unit

@@ -11,9 +11,20 @@ import kotlin.math.sqrt
 /** Balloon outlines in box pixels: body and tails joined into one outline, with no line where a tail meets the body. */
 object BalloonGeometry {
     fun outline(balloon: PageElement.Balloon, width: Float, height: Float): List<ShapeVertex> {
-        val body = body(balloon.shape, width, height)
-        val tails = balloon.tails.mapNotNull { tail(it, width, height) }
+        val body = bodyOf(balloon, width, height)
+        val tails = balloon.tails.filterNot { it.rounded }.mapNotNull { tail(it, width, height) }
         return tails.fold(body) { outline, tail -> PolygonUnion.union(outline, tail) }
+    }
+
+    /** Every outline the balloon draws: [outline], then the ovals of its rounded tails, each on its own. */
+    fun outlines(balloon: PageElement.Balloon, width: Float, height: Float): List<List<ShapeVertex>> =
+        listOf(outline(balloon, width, height)) + balloon.tails.filter { it.rounded }.flatMap { roundedTail(it, width, height) }
+
+    /** The body outline of [balloon]: its own drawn outline for [BalloonShape.CUSTOM], else its shape's. */
+    fun bodyOf(balloon: PageElement.Balloon, width: Float, height: Float): List<ShapeVertex> {
+        if (balloon.shape != BalloonShape.CUSTOM || balloon.outline.size < 3) return body(balloon.shape, width, height)
+        val points = balloon.outline.map { ShapeVertex(it.x * width, it.y * height) }
+        return if (balloon.smooth) spline(points, closed = true) else points
     }
 
     /** The body outline, clockwise from the right. */
@@ -26,7 +37,7 @@ object BalloonGeometry {
             ShapeVertex((cx + cx * f * cos(t)).toFloat(), (cy + cy * f * sin(t)).toFloat())
         }
         return when (shape) {
-            BalloonShape.ELLIPSE -> oval(segments) { 1.0 }
+            BalloonShape.ELLIPSE, BalloonShape.CUSTOM -> oval(segments) { 1.0 }
             BalloonShape.RECTANGLE -> listOf(ShapeVertex(width, 0f), ShapeVertex(width, height), ShapeVertex(0f, height), ShapeVertex(0f, 0f))
             BalloonShape.ROUNDED -> rounded(width, height, min(width, height) * .22f)
             BalloonShape.CLOUD -> {
@@ -63,6 +74,7 @@ object BalloonGeometry {
     /** A pointed tail from the centre to its tip, or null when the tip is at the centre. */
     fun tail(tail: BalloonTail, width: Float, height: Float): List<ShapeVertex>? {
         val cx = width / 2f; val cy = height / 2f
+        if (tail.points.isNotEmpty()) return pathTail(tail, width, height)
         val tx = tail.tipX * width; val ty = tail.tipY * height
         val length = hypot(tx - cx, ty - cy)
         if (length < 1f) return null
@@ -76,6 +88,122 @@ object BalloonGeometry {
         val offset = tail.bend.coerceIn(-.6f, .6f) * length
         fun control(a: ShapeVertex, b: ShapeVertex) = ShapeVertex((a.x + b.x) / 2f + nx * offset, (a.y + b.y) / 2f + ny * offset)
         return quad(b1, control(b1, tip), tip) + quad(tip, control(tip, b2), b2).drop(1)
+    }
+
+    /** The tail's centre line in box pixels: from the centre through its points to the tip, a spline when curved. */
+    fun tailPath(tail: BalloonTail, width: Float, height: Float): List<ShapeVertex> {
+        val points = listOf(ShapeVertex(width / 2f, height / 2f)) + tail.points.map { ShapeVertex(it.x * width, it.y * height) } +
+            ShapeVertex(tail.tipX * width, tail.tipY * height)
+        return if (tail.curved && points.size > 2) spline(points, closed = false) else points
+    }
+
+    /** A polyline or spline tail: a wedge along its centre line, narrowing from the base width to a point. */
+    private fun pathTail(tail: BalloonTail, width: Float, height: Float): List<ShapeVertex>? {
+        val line = tailPath(tail, width, height)
+        val lengths = line.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }
+        val total = lengths.sum()
+        if (total < 1f) return null
+        val half = tail.baseWidth.coerceIn(.02f, 1f) * min(width, height) / 2f
+        var travelled = 0f
+        val left = ArrayList<ShapeVertex>(); val right = ArrayList<ShapeVertex>()
+        line.forEachIndexed { index, point ->
+            if (index > 0) travelled += lengths[index - 1]
+            val previous = line[(index - 1).coerceAtLeast(0)]; val next = line[(index + 1).coerceAtMost(line.lastIndex)]
+            val dx = next.x - previous.x; val dy = next.y - previous.y
+            val length = hypot(dx, dy).coerceAtLeast(1e-3f)
+            val w = half * (1f - travelled / total)
+            left += ShapeVertex(point.x - dy / length * w, point.y + dx / length * w)
+            right += ShapeVertex(point.x + dy / length * w, point.y - dx / length * w)
+        }
+        return left + right.asReversed().drop(1)
+    }
+
+    /** CSP's Rounded tail: ovals along the centre line, from near the body to the tip, each smaller than the last. */
+    fun roundedTail(tail: BalloonTail, width: Float, height: Float): List<List<ShapeVertex>> {
+        val line = tailPath(tail, width, height)
+        val lengths = line.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }
+        val total = lengths.sum()
+        if (total < 1f) return emptyList()
+        val base = tail.baseWidth.coerceIn(.02f, 1f) * min(width, height) / 2f
+        // The first oval starts outside the body: about where an ellipse body ends along the line.
+        return (0 until ROUNDED_OVALS).map { index ->
+            val t = .45f + .55f * index / (ROUNDED_OVALS - 1f)
+            val at = pointAlong(line, lengths, t * total)
+            val radius = base * (1f - .6f * index / (ROUNDED_OVALS - 1f)) / 2f
+            (0 until OVAL_STEPS).map { step ->
+                val a = 2.0 * PI * step / OVAL_STEPS
+                ShapeVertex(at.x + (radius * cos(a)).toFloat(), at.y + (radius * .8f * sin(a)).toFloat())
+            }
+        }
+    }
+
+    private fun pointAlong(line: List<ShapeVertex>, lengths: List<Float>, distance: Float): ShapeVertex {
+        var left = distance
+        lengths.forEachIndexed { index, length ->
+            if (left <= length && length > 0f) {
+                val t = left / length; val a = line[index]; val b = line[index + 1]
+                return ShapeVertex(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+            }
+            left -= length
+        }
+        return line.last()
+    }
+
+    /** A Catmull-Rom curve through [points]: CSP's spline, sampled. */
+    fun spline(points: List<ShapeVertex>, closed: Boolean): List<ShapeVertex> {
+        if (points.size < 3) return points
+        val n = points.size
+        fun at(i: Int) = if (closed) points[(i % n + n) % n] else points[i.coerceIn(0, n - 1)]
+        val segments = if (closed) n else n - 1
+        val out = ArrayList<ShapeVertex>(segments * SPLINE_STEPS + 1)
+        for (segment in 0 until segments) {
+            val p0 = at(segment - 1); val p1 = at(segment); val p2 = at(segment + 1); val p3 = at(segment + 2)
+            for (step in 0 until SPLINE_STEPS) {
+                val t = step / SPLINE_STEPS.toFloat(); val t2 = t * t; val t3 = t2 * t
+                fun c(a: Float, b: Float, c: Float, d: Float) = .5f * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                out += ShapeVertex(c(p0.x, p1.x, p2.x, p3.x), c(p0.y, p1.y, p2.y, p3.y))
+            }
+        }
+        if (!closed) out += points.last()
+        return out
+    }
+
+    /**
+     * CSP combines balloons on one balloon layer: the outlines of the other balloons of [balloon]'s
+     * layer that overlap it, in [balloon]'s box pixels (page units), so its line can leave out their insides.
+     */
+    fun neighbours(page: InkPage, balloon: PageElement.Balloon): List<List<ShapeVertex>> {
+        val mine = bounds(page, balloon)
+        return page.elements.filterIsInstance<PageElement.Balloon>().filter { other ->
+            other.id != balloon.id && other.layerId == balloon.layerId && other.deformation == null && bounds(page, other).let { b ->
+                b[0] < mine[2] && b[2] > mine[0] && b[1] < mine[3] && b[3] > mine[1]
+            }
+        }.flatMap { other ->
+            outlines(other, other.width, other.height).map { outline -> outline.map { toBox(balloon, onPage(other, it, page), page) } }
+        }
+    }
+
+    /** A point of [balloon]'s box (page units) on the page, after its rotation. */
+    fun onPage(balloon: PageElement.Balloon, point: ShapeVertex, page: InkPage): ShapeVertex {
+        val cx = balloon.x * page.width + balloon.width / 2f; val cy = balloon.y * page.height + balloon.height / 2f
+        val a = Math.toRadians(balloon.rotationDegrees.toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        val dx = point.x - balloon.width / 2f; val dy = point.y - balloon.height / 2f
+        return ShapeVertex(cx + dx * c - dy * s, cy + dx * s + dy * c)
+    }
+
+    /** A page point in [balloon]'s box (page units), before its rotation. */
+    fun toBox(balloon: PageElement.Balloon, point: ShapeVertex, page: InkPage): ShapeVertex {
+        val cx = balloon.x * page.width + balloon.width / 2f; val cy = balloon.y * page.height + balloon.height / 2f
+        val a = Math.toRadians(balloon.rotationDegrees.toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        val dx = point.x - cx; val dy = point.y - cy
+        return ShapeVertex(balloon.width / 2f + dx * c + dy * s, balloon.height / 2f - dx * s + dy * c)
+    }
+
+    /** Page bounds (left, top, right, bottom) of everything [balloon] draws. */
+    fun bounds(page: InkPage, balloon: PageElement.Balloon): FloatArray {
+        val points = outlines(balloon, balloon.width, balloon.height).flatten().map { onPage(balloon, it, page) }
+        if (points.isEmpty()) return floatArrayOf(0f, 0f, 0f, 0f)
+        return floatArrayOf(points.minOf { it.x }, points.minOf { it.y }, points.maxOf { it.x }, points.maxOf { it.y })
     }
 
     private fun quad(a: ShapeVertex, c: ShapeVertex, b: ShapeVertex): List<ShapeVertex> = (0..TAIL_STEPS).map { step ->
@@ -111,6 +239,7 @@ object BalloonGeometry {
             BalloonShape.ROUNDED, BalloonShape.RECTANGLE -> .84f
             BalloonShape.CLOUD -> .62f
             BalloonShape.FLASH -> .5f
+            BalloonShape.CUSTOM -> .62f
         }
         return floatArrayOf((1f - share) / 2f, (1f - share) / 2f, share, share)
     }
@@ -118,4 +247,7 @@ object BalloonGeometry {
     private const val SEGMENT_PIXELS = 4.0
     private const val CORNER_STEPS = 10
     private const val TAIL_STEPS = 16
+    private const val SPLINE_STEPS = 12
+    private const val ROUNDED_OVALS = 3
+    private const val OVAL_STEPS = 24
 }

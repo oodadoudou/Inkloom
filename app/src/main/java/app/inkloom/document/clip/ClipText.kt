@@ -39,6 +39,8 @@ object ClipText {
     const val AUTO_ACROSS = 38
     const val LENGTH = 39
     const val BOUNDS = 42
+    /** 1 on CSP's Circular text (CSP PRO 1.5 sample circle). */
+    const val CIRCULAR = 66
     const val FONT_LIST = 47
     const val BACKGROUND = 54
     const val EDGE = 56
@@ -115,6 +117,8 @@ object ClipText {
             val range = list.singleOrNull() ?: return MIXED
             return if (range.start == 0 && range.length == units) range.payload else MIXED
         }
+        // CSP's Circular text (attribute 66 = 1; 70/71 the arc in degrees, 72 a radius): its storage is not settled, so CSP's image stays.
+        records[CIRCULAR]?.let { if (it.size >= 4 && le(it).int != 0) return Read.Kept("circular text") }
         UNSET.forEach { id -> if (!(ranges(records[id]) ?: return Read.Kept("text setting $id")).isEmpty()) return Read.Kept("text setting $id") }
         FIXED.forEach { (id, hex) ->
             val payload = whole(id)
@@ -182,7 +186,7 @@ object ClipText {
      * in the default font (or the CSP font it came with), with no ruby, edge, wrapping, list,
      * letter spacing or balloon centring, and Auto TateChuYoko at CSP's 2 letters.
      */
-    fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.rotationDegrees == 0f && text.deformation == null &&
+    fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.circle == null && text.rotationDegrees == 0f && text.deformation == null &&
         text.opacity >= 1f && text.ruby.isEmpty() && !text.wrap && !text.centered && text.listStyle == app.inkloom.document.TextListStyle.NONE &&
         text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == CSP_ACROSS && text.fontFamily == null &&
         text.lineSpacing in LINE_SPACE_RANGE && text.horizontalRatio in RATIO_RANGE && text.verticalRatio in RATIO_RANGE

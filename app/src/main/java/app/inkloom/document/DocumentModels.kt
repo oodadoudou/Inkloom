@@ -553,7 +553,8 @@ sealed interface PageElement {
         val verticalRatio: Float = 1f,
         /** CSP's background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
         /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2,
-        /** The font another app set this text in (a Clip Studio text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null) : PageElement
+        /** The font another app set this text in (a Clip Studio text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null,
+        /** CSP's Circular text: set along this circle round the box centre; null is ordinary text. */ val circle: TextCircle? = null) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(
@@ -589,7 +590,10 @@ sealed interface PageElement {
         val lineArgb: Long = 0xFF111111,
         /** Outline width in page units; 0 draws no line. */ val lineWidth: Float = 4f,
         val tails: List<BalloonTail> = emptyList(),
-        /** The [Text] kept inside this balloon. */ val textId: String? = null) : PageElement
+        /** The [Text] kept inside this balloon. */ val textId: String? = null,
+        /** [BalloonShape.CUSTOM] only: the drawn outline in box fractions, closed; [smooth] passes a curve through it. */
+        val outline: List<ShapeVertex> = emptyList(),
+        val smooth: Boolean = false) : PageElement
 
     @Serializable @SerialName("link")
     data class Link(
@@ -609,11 +613,20 @@ sealed interface PageElement {
 }
 
 @Serializable
-enum class BalloonShape { ELLIPSE, ROUNDED, RECTANGLE, CLOUD, FLASH }
+enum class BalloonShape {
+    ELLIPSE, ROUNDED, RECTANGLE, CLOUD, FLASH,
+    /** Drawn with CSP's Curve balloon or Balloon pen: the balloon's own outline. */
+    CUSTOM,
+}
 
-/** A pointed tail from the balloon's centre to ([tipX], [tipY]) in box fractions; [bend] curves it sideways. */
+/**
+ * A tail from the balloon's centre to ([tipX], [tipY]) in box fractions. With no [points] it is
+ * straight, or curved sideways by [bend]; [points] are CSP's polyline or spline control points on
+ * the way (a spline when [curved]). [rounded] is CSP's Rounded tail: a trail of shrinking ovals.
+ */
 @Serializable
-data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = false, val bend: Float = .3f, val baseWidth: Float = .22f)
+data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = false, val bend: Float = .3f, val baseWidth: Float = .22f,
+    val points: List<ShapeVertex> = emptyList(), val rounded: Boolean = false)
 
 /** Ruby text over the characters [start] until [end] of a text object. */
 @Serializable

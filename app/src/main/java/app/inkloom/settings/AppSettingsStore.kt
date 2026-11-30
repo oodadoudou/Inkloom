@@ -66,6 +66,7 @@ data class AppSettings(
     val textTool: TextToolSettings = TextToolSettings(),
     /** Page export: the last settings and named presets. */
     val exportPresets: ExportPresets = ExportPresets(),
+    val balloonTool: BalloonToolSettings = BalloonToolSettings(),
     val brushCategoryWidthDp: Float = 120f,
     /** The brush pop-up beside the tool rail: its size and the list's share of it. */
     val brushPopupWidthDp: Float = BrushPopupSettings.DEFAULT_WIDTH_DP,
@@ -385,6 +386,7 @@ class AppSettingsStore(context: Context) {
             toolPropertyPins = ToolPropertyPins.decode(preferences.getString("toolPropertyPins", null)),
             textTool = TextToolSettings.decode(preferences.getString("textTool", null)),
             exportPresets = ExportPresets.decode(preferences.getString("exportPresets", null)),
+            balloonTool = BalloonToolSettings.decode(preferences.getString("balloonTool", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
             brushPopupWidthDp = popupSize.first,
@@ -609,6 +611,7 @@ class AppSettingsStore(context: Context) {
             .putString("toolPropertyPins", ToolPropertyPins.encode(persisted.toolPropertyPins))
             .putString("textTool", TextToolSettings.encode(persisted.textTool))
             .putString("exportPresets", ExportPresets.encode(persisted.exportPresets))
+            .putString("balloonTool", BalloonToolSettings.encode(persisted.balloonTool))
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))
