@@ -7,8 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +42,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -60,8 +69,8 @@ import kotlin.math.roundToInt
 
 /**
  * CSP's Sub view: reference pictures beside the canvas, kept by the app and never part of a
- * notebook. Step through them, pan and pinch to look closer, flip, and pick the drawing colour
- * from them with the eyedropper.
+ * notebook. Step through them, look closer, turn and flip them, and pick the drawing colour from
+ * them; a picture on the clipboard can be brought in.
  */
 @Composable
 internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
@@ -102,6 +111,22 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
                 Icon(InkloomIcons.ChevronRight, tr("Next image", "下一张"))
             }
             IconButton({ importer.launch(arrayOf("image/*")) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Image, tr("Import images", "导入图片")) }
+            IconButton({
+                // CSP's Import from clipboard: the picture on the clipboard joins the list.
+                val manager = context.getSystemService(android.content.ClipboardManager::class.java)
+                val uri = manager?.primaryClip?.takeIf { manager.primaryClipDescription?.hasMimeType("image/*") == true }?.getItemAt(0)?.uri
+                if (uri == null) message = tr("The clipboard has no image.", "剪贴板中没有图片。")
+                else scope.launch {
+                    val added = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val extension = context.contentResolver.getType(uri)?.substringAfter('/') ?: "png"
+                            context.contentResolver.openInputStream(uri)!!.use { store.add(tr("Clipboard", "剪贴板"), extension, it) }
+                        }.isSuccess
+                    }
+                    if (added) { images = store.list(); index = images.lastIndex }
+                    message = if (added) null else tr("The clipboard image could not be added.", "无法添加剪贴板中的图片。")
+                }
+            }, Modifier.size(32.dp)) { Icon(InkloomIcons.Clipboard, tr("Import from clipboard", "从剪贴板导入")) }
             IconButton({ image?.let { images = store.remove(it.id); index = index.coerceAtMost((images.size - 1).coerceAtLeast(0)) } },
                 Modifier.size(32.dp), enabled = image != null) { Icon(InkloomIcons.Trash, tr("Remove image", "移除图片")) }
         }
@@ -124,38 +149,50 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
     var zoom by remember(image.id) { mutableFloatStateOf(1f) }
     var pan by remember(image.id) { mutableStateOf(Offset.Zero) }
     var flipped by remember(image.id) { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
+    var flippedVertically by remember(image.id) { mutableStateOf(false) }
+    var rotation by remember(image.id) { mutableFloatStateOf(0f) }
+    // CSP's "Switch to eyedropper automatically": on, the pen over the picture picks; off, it pans.
+    var picking by rememberSaveable { mutableStateOf(true) }
     var picked by remember { mutableStateOf<Int?>(null) }
     val current by rememberUpdatedState(bitmap)
+    val pickColor by rememberUpdatedState(onPickColor)
+    val pick: (Offset, IntSize) -> Unit = pick@{ at, size ->
+        val source = current ?: return@pick
+        val (px, py) = SubViewGeometry.imagePoint(at.x, at.y, size.width.toFloat(), size.height.toFloat(), source.width, source.height,
+            zoom, pan.x, pan.y, rotation, flipped, flippedVertically) ?: return@pick
+        val color = source[px, py]
+        if (color ushr 24 == 0) return@pick
+        picked = color or (0xFF shl 24)
+        pickColor(color or (0xFF shl 24))
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(app.inkloom.ui.theme.Workspace)
             .semantics { contentDescription = tr("Sub view image", "子视图图片"); stateDescription = if (picking) tr("Eyedropper", "取色") else "" }
-            .pointerInput(image.id) {
-                detectTransformGestures { _, move, scale, _ -> zoom = (zoom * scale).coerceIn(.1f, 32f); pan += move }
-            }
-            .pointerInput(image.id) {
-                detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero }, onTap = { tap ->
-                    val source = current ?: return@detectTapGestures
-                    if (!picking) return@detectTapGestures
-                    val fit = minOf(size.width / source.width.toFloat(), size.height / source.height.toFloat()) * zoom
-                    // Undo the view: pan from the centre, the flip, then the fitted scale.
-                    var x = (tap.x - size.width / 2f - pan.x) / fit
-                    val y = (tap.y - size.height / 2f - pan.y) / fit
-                    if (flipped) x = -x
-                    val px = (x + source.width / 2f).roundToInt(); val py = (y + source.height / 2f).roundToInt()
-                    if (px !in 0 until source.width || py !in 0 until source.height) return@detectTapGestures
-                    val color = source[px, py]
-                    if (color ushr 24 == 0) return@detectTapGestures
-                    picked = color or (0xFF shl 24)
-                    onPickColor(color or (0xFF shl 24))
-                })
+            // Over the picture the pen shows what it will do: pick, or move the picture.
+            .pointerHoverIcon(if (picking) PointerIcon.Crosshair else PointerIcon.Hand)
+            .pointerInput(image.id, picking) {
+                // One pointer picks (eyedropper on) or pans; two pinch and pan whichever it is.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (picking) pick(down.position, size)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            zoom = (zoom * event.calculateZoom()).coerceIn(.1f, 32f)
+                            pan += event.calculatePan()
+                        } else pressed.firstOrNull()?.let { change -> if (picking) pick(change.position, size) else pan += change.positionChange() }
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
             }) {
             bitmap?.let { source ->
                 Canvas(Modifier.fillMaxSize()) {
                     val fit = minOf(size.width / source.width, size.height / source.height)
                     withTransform({
                         translate(size.width / 2f + pan.x, size.height / 2f + pan.y)
-                        scale(if (flipped) -fit * zoom else fit * zoom, fit * zoom, Offset.Zero)
+                        rotate(rotation, Offset.Zero)
+                        scale(if (flipped) -fit * zoom else fit * zoom, if (flippedVertically) -fit * zoom else fit * zoom, Offset.Zero)
                     }) {
                         drawImage(source.asImageBitmap(), dstOffset = IntOffset(-source.width / 2, -source.height / 2), dstSize = IntSize(source.width, source.height))
                     }
@@ -163,17 +200,59 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
             }
             if (failed) StudioNote(tr("This image could not be opened.", "无法打开此图片。"), Modifier.align(Alignment.Center))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ picking = !picking }, Modifier.size(34.dp)) {
-                Icon(InkloomIcons.Eyedropper, tr("Obtain color", "获取颜色"), tint = if (picking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            val on = MaterialTheme.colorScheme.primary
+            val off = MaterialTheme.colorScheme.onSurface
+            IconButton({ picking = !picking }, Modifier.size(32.dp)) {
+                Icon(InkloomIcons.Eyedropper, tr("Switch to eyedropper automatically", "自动切换为吸管"), tint = if (picking) on else off)
             }
-            picked?.let { Box(Modifier.size(18.dp).background(Color(it))) }
-            StudioButton(tr("Fit", "适合"), { zoom = 1f; pan = Offset.Zero })
-            IconButton({ flipped = !flipped }, Modifier.size(34.dp)) {
-                Icon(InkloomIcons.Flip, tr("Flip horizontally", "左右翻转"), tint = if (flipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            picked?.let { Box(Modifier.size(16.dp).background(Color(it))) }
+            IconButton({ zoom = 1f; pan = Offset.Zero }, Modifier.size(32.dp)) { Icon(InkloomIcons.Target, tr("Fit", "适合")) }
+            IconButton({ rotation = SubViewGeometry.turned(rotation, -1) }, Modifier.size(32.dp)) {
+                Icon(InkloomIcons.Rotate, tr("Rotate left", "向左旋转"), Modifier.graphicsLayer(scaleX = -1f))
             }
-            Text("${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+            IconButton({ rotation = SubViewGeometry.turned(rotation, 1) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Rotate, tr("Rotate right", "向右旋转")) }
+            IconButton({ rotation = 0f }, Modifier.size(32.dp), enabled = rotation != 0f) { Icon(InkloomIcons.Reset, tr("Reset rotation", "重置旋转")) }
+            IconButton({ flipped = !flipped }, Modifier.size(32.dp)) {
+                Icon(InkloomIcons.Flip, tr("Flip horizontally", "左右翻转"), tint = if (flipped) on else off)
+            }
+            IconButton({ flippedVertically = !flippedVertically }, Modifier.size(32.dp)) {
+                Icon(InkloomIcons.FlipVertical, tr("Flip vertically", "上下翻转"), tint = if (flippedVertically) on else off)
+            }
+            Text("${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
+    }
+}
+
+/**
+ * The Sub view's picture as shown: fitted to the view, zoomed and panned from its centre, flipped
+ * either way, then turned. CSP turns it in 5° steps.
+ */
+internal object SubViewGeometry {
+    const val ROTATION_STEP = 5f
+
+    /** [degrees] after [steps] turns (negative to the left), kept within -180..180. */
+    fun turned(degrees: Float, steps: Int): Float = ((degrees + steps * ROTATION_STEP) % 360f + 540f) % 360f - 180f
+
+    /** The picture's pixel under the view point ([x], [y]), or null when the point is off the picture. */
+    fun imagePoint(x: Float, y: Float, viewWidth: Float, viewHeight: Float, imageWidth: Int, imageHeight: Int,
+                   zoom: Float, panX: Float, panY: Float, rotation: Float, flipped: Boolean, flippedVertically: Boolean): Pair<Int, Int>? {
+        if (imageWidth <= 0 || imageHeight <= 0 || viewWidth <= 0f || viewHeight <= 0f) return null
+        val scale = minOf(viewWidth / imageWidth, viewHeight / imageHeight) * zoom
+        if (!(scale > 0f)) return null
+        // Undo the view in reverse: the pan from the centre, the turn, the fitted scale, then the flips.
+        val dx = x - viewWidth / 2f - panX
+        val dy = y - viewHeight / 2f - panY
+        val radians = Math.toRadians(-rotation.toDouble())
+        val cos = kotlin.math.cos(radians).toFloat()
+        val sin = kotlin.math.sin(radians).toFloat()
+        var px = (dx * cos - dy * sin) / scale
+        var py = (dx * sin + dy * cos) / scale
+        if (flipped) px = -px
+        if (flippedVertically) py = -py
+        val column = kotlin.math.floor(px + imageWidth / 2f).toInt()
+        val row = kotlin.math.floor(py + imageHeight / 2f).toInt()
+        return if (column in 0 until imageWidth && row in 0 until imageHeight) column to row else null
     }
 }
 

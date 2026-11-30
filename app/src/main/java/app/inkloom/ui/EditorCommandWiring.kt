@@ -21,6 +21,7 @@ import app.inkloom.settings.BrushToolKind
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.SelectionShape
 import app.inkloom.settings.ViewToolKind
+import app.inkloom.settings.WorkspaceCarry
 
 /**
  * Where the palettes' own code says which command it just did, so an auto action being recorded
@@ -71,6 +72,8 @@ internal class EditorCommandWiring(
     private val toggleLayerPick: () -> Unit = {},
     private val currentBrushKind: () -> BrushToolKind? = { null },
     private val pickBrushKind: (BrushToolKind) -> Unit = {},
+    /** The editor's palettes, for the pop-up palettes at the pen and reloading the workspace. */
+    private val panels: EditorPanelState? = null,
     private val activeBrush: () -> app.inkloom.model.ImportedBrush? = { null },
     /** Saves an edit of the active brush as its Tool property bars do. */
     private val saveBrushInPlace: (app.inkloom.model.ImportedBrush, app.inkloom.brushpresetv5.BrushPresetV5) -> Unit = { _, _ -> },
@@ -154,7 +157,12 @@ internal class EditorCommandWiring(
                 appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.CSP_LAYER_COLOR)
             }
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id)?.let { (brush, preset) -> saveBrushInPlace(brush, preset) }
+            // CSP's Reload workspace: the workspace in use as saved, its tool rail with it.
+            CommandCatalog.RELOAD_WORKSPACE -> panels?.reload()?.let { saved -> bridge?.changeSettings { WorkspaceCarry.apply(it, saved, shortcuts = false, commandBar = false) } }
+            CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> panels?.importSettingsOpen = true
             else -> {
+                // A pop-up palette opens at the pen, wherever it was last seen over the canvas.
+                CommandCatalog.popupPanel(id)?.let { panel -> panels?.popUpAtPen(panel, view?.pointerInWindow()?.let { (x, y) -> androidx.compose.ui.geometry.Offset(x, y) }) }
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
             }
@@ -170,6 +178,7 @@ internal class EditorCommandWiring(
             CommandCatalog.EXPAND_SELECTION, CommandCatalog.FEATHER_SELECTION, CommandCatalog.CLEAR_OUTSIDE,
             CommandCatalog.FREE_TRANSFORM -> canvas()?.hasActiveSelection() == true
             CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> editor.canFlipCanvas()
+            CommandCatalog.RELOAD_WORKSPACE -> panels?.let { WorkspaceCarry.reloadTarget(it.currentWorkspace, it.namedLayouts) } != null
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id) != null
             else -> true
         }
@@ -194,7 +203,7 @@ internal class EditorCommandWiring(
             CommandCatalog.FIGURE_CYCLE_TOOL -> editor.tool() == EditorTool.SHAPE || editor.tool() == EditorTool.FRAME || editor.tool() == EditorTool.RULER
             CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
-            else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true
+            else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first } ?: (CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true)
         }
     }
 

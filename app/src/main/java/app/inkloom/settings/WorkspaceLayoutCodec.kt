@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Portable panel geometry and named layouts. Shortcut profiles are exported separately. */
+/** Portable panel geometry and named layouts; a named layout brings the shortcuts and command bar it was saved with. */
 @Serializable
 data class WorkspaceLayoutDocument(
     val format: String,
@@ -19,7 +19,7 @@ object WorkspaceLayoutCodec {
     const val FORMAT = "inkloom-workspace-layout"
     const val FILE_EXTENSION = "inkloom-layout.json"
     const val MIME_TYPE = "application/json"
-    const val MAX_FILE_BYTES = 1024 * 1024
+    const val MAX_FILE_BYTES = 4 * 1024 * 1024
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
     fun encode(workspace: PanelWorkspaceBackup, toolRail: ToolRailLayout): ByteArray {

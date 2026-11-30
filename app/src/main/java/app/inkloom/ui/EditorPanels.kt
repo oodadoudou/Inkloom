@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -64,14 +66,68 @@ internal class EditorPanelState(context: Context) {
         namedLayouts = restored.namedLayouts
     }
 
-    fun saveNamedLayout(name: String, settings: AppSettings) =
-        updateNamedLayouts(namedLayouts.save(name, layout, ToolRailLayout.capture(settings)))
-    fun renameNamedLayout(oldName: String, newName: String) = updateNamedLayouts(namedLayouts.rename(oldName, newName))
+    private val workspacePreferences = context.getSharedPreferences("inkloom_workspace", Context.MODE_PRIVATE)
+    /** The workspace in use: the one last saved or switched to. Reload goes back to it as saved. */
+    var currentWorkspace by mutableStateOf(workspacePreferences.getString("current", null))
+        private set
+    private fun use(workspace: String) {
+        currentWorkspace = workspace
+        workspacePreferences.edit().putString("current", workspace).apply()
+    }
+    /** CSP's Workspace import settings: what a switch applies of the shortcuts and command bar a workspace carries. */
+    var importSettings by mutableStateOf(WorkspaceImportSettings(workspacePreferences.getBoolean("importShortcuts", true),
+        workspacePreferences.getBoolean("importCommandBar", true), workspacePreferences.getBoolean("importAsk", true)))
+        private set
+    fun updateImportSettings(next: WorkspaceImportSettings) {
+        importSettings = next
+        workspacePreferences.edit().putBoolean("importShortcuts", next.shortcuts).putBoolean("importCommandBar", next.commandBar)
+            .putBoolean("importAsk", next.ask).apply()
+    }
+    /** A workspace just switched to that carries shortcuts or a command bar, until they are applied or declined. */
+    var pendingImport by mutableStateOf<NamedPanelLayout?>(null)
+    /** The import settings opened by themselves, from their command. */
+    var importSettingsOpen by mutableStateOf(false)
+
+    /** Saves the layout with the tool rail, shortcuts and command bar of [settings]; it becomes the workspace in use. */
+    fun saveNamedLayout(name: String, settings: AppSettings) {
+        updateNamedLayouts(namedLayouts.save(name, layout, ToolRailLayout.capture(settings), settings))
+        namedLayouts.entries.firstOrNull { it.name.equals(name.trim().take(40), ignoreCase = true) }?.let { use(it.name) }
+    }
+    fun renameNamedLayout(oldName: String, newName: String) {
+        updateNamedLayouts(namedLayouts.rename(oldName, newName))
+        if (currentWorkspace == oldName) namedLayouts.entries.firstOrNull { it.name == newName.trim().take(40) }?.let { use(it.name) }
+    }
     fun deleteNamedLayout(name: String) = updateNamedLayouts(namedLayouts.delete(name))
     fun restoreNamedLayout(name: String): NamedPanelLayout? {
         val saved = namedLayouts.entries.firstOrNull { it.name == name } ?: return null
         commit(saved.layout)
+        use(saved.name)
+        if (saved.carriesSettings) pendingImport = saved
         return saved
+    }
+    /** Switches to a built-in workspace; the caller applies its tool rail. */
+    fun applyBuiltIn(workspace: BuiltInWorkspace): NamedPanelLayout {
+        val saved = BuiltInWorkspaces.snapshot(workspace)
+        commit(saved.layout)
+        use(WorkspaceCarry.builtInKey(workspace))
+        return saved
+    }
+    /** CSP's Reload workspace: the workspace in use as it was saved. The caller applies its tool rail. */
+    fun reload(): NamedPanelLayout? {
+        val saved = WorkspaceCarry.reloadTarget(currentWorkspace, namedLayouts) ?: return null
+        popup = null; penPopup = null; expandedDock = null
+        commit(saved.layout)
+        if (saved.carriesSettings) pendingImport = saved
+        return saved
+    }
+
+    /** A palette shown at the pen by its pop-up shortcut (CSP's pop-up palettes): the palette and the pen's place in the window, px. */
+    var penPopup by mutableStateOf<Pair<EditorPanel, Offset?>?>(null)
+    /** Shows [panel] at [penInWindow], or closes it when it is the one showing. */
+    fun popUpAtPen(panel: EditorPanel, penInWindow: Offset?) {
+        if (penPopup?.first == panel) { penPopup = null; return }
+        popup = null
+        penPopup = panel to penInWindow
     }
     fun commit(next: EditorPanelLayout) {
         layout = store.updateLayout(next).layout
@@ -158,6 +214,7 @@ internal class EditorPanelState(context: Context) {
         }
     }
     fun closeTopPanel(onClose: (EditorPanel) -> Unit): Boolean {
+        if (penPopup != null) { penPopup = null; return true }
         if (popup != null) { popup = null; return true }
         if (expandedDock != null) { expandedDock = null; return true }
         val slots = EditorPanelLayouts.slots(layout, 1000f, 800f).filterNot(PanelSlot::collapsed)
@@ -426,12 +483,13 @@ internal fun EditorPanels(
                             }
                         }
                     } else Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                        bodies.getValue(active).invoke()
+                        // While its pop-up shows at the pen the palette is there, not here: one body, never two.
+                        if (state.penPopup?.first != active) bodies.getValue(active).invoke()
                     }
                 }
             }
         }
-        val popup = state.popup?.takeIf { it in layout.open && EditorPanelLayouts.inCollapsedDock(layout, it) }
+        val popup = state.popup?.takeIf { it in layout.open && EditorPanelLayouts.inCollapsedDock(layout, it) && state.penPopup?.first != it }
         slots.forEach { slot -> val column = slot.column ?: return@forEach
             key("dock-${column.id}") {
                 if (column.display == DockDisplay.NORMAL) column.header?.let { header ->
@@ -456,6 +514,16 @@ internal fun EditorPanels(
                 }
             }
         }
+        state.penPopup?.takeIf { drag?.panel != it.first }?.let { (panel, pen) ->
+            // The size the palette has where it lives, else a usual palette's.
+            val home = slots.firstOrNull { !it.collapsed && (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }?.rect
+            val rect = PenPopupPlacement.rect(pen?.let { (it.x - state.windowOrigin.x) / density }, pen?.let { (it.y - state.windowOrigin.y) / density },
+                home?.width ?: 300f, home?.height ?: 420f, w, h)
+            key("pen-popup") {
+                PalettePopup(panel, title(panel), icon(panel), language, geometry(rect), { state.penPopup = null }) { bodies.getValue(panel).invoke() }
+            }
+        }
+        WorkspaceImportHost(state)
         drag?.let { d ->
             val source=EditorPanelLayouts.node(d.original,d.sourceId) as? PanelNode.Tabs
             val visibleSource = currentSlots.firstOrNull { it.node.id == d.sourceId }?.node as? PanelNode.Tabs
@@ -572,3 +640,61 @@ private val DropShape = androidx.compose.foundation.shape.RoundedCornerShape(8.d
 
 /** Panel bodies omit their former window chrome when rendered in the shared workspace host. */
 internal val LocalEditorPanelHosted=staticCompositionLocalOf { false }
+
+
+/** Where a pop-up palette opens: beside the pen, on the side with room, inside the workspace. All in dp. */
+internal object PenPopupPlacement {
+    private const val GAP = 12f
+    private const val MARGIN = 8f
+
+    /** A pen never seen (null) opens the palette in the middle. */
+    fun rect(penX: Float?, penY: Float?, width: Float, height: Float, windowWidth: Float, windowHeight: Float): PanelRect {
+        val w = width.coerceIn(minOf(260f, windowWidth - 2 * MARGIN), (windowWidth - 2 * MARGIN).coerceAtLeast(1f))
+        val h = height.coerceIn(minOf(320f, windowHeight - 2 * MARGIN), (windowHeight - 2 * MARGIN).coerceAtLeast(1f))
+        if (penX == null || penY == null) return PanelRect((windowWidth - w) / 2f, (windowHeight - h) / 2f, w, h)
+        // Right of and below the pen when it fits, so the hand does not cover it; else the other side.
+        val x = if (penX + GAP + w <= windowWidth - MARGIN) penX + GAP else penX - GAP - w
+        val y = if (penY + GAP + h <= windowHeight - MARGIN) penY + GAP else penY - GAP - h
+        return PanelRect(x.coerceIn(MARGIN, (windowWidth - w - MARGIN).coerceAtLeast(MARGIN)), y.coerceIn(MARGIN, (windowHeight - h - MARGIN).coerceAtLeast(MARGIN)), w, h)
+    }
+}
+
+/**
+ * CSP's Workspace import settings. After a switch to a workspace that carries shortcuts or a
+ * command bar it asks which to apply, unless asking is turned off; then the chosen ones apply.
+ */
+@Composable
+private fun WorkspaceImportHost(state: EditorPanelState) {
+    val bridge = LocalEditorBridge.current
+    val saved = state.pendingImport
+    val choices = state.importSettings
+    fun apply(with: WorkspaceImportSettings) {
+        saved?.let { workspace -> bridge?.changeSettings { WorkspaceCarry.apply(it, workspace, with.shortcuts, with.commandBar) } }
+        state.pendingImport = null
+        state.importSettingsOpen = false
+    }
+    if (saved != null && !choices.ask) { LaunchedEffect(saved) { apply(choices) }; return }
+    if (saved == null && !state.importSettingsOpen) return
+    var draft by remember(saved, state.importSettingsOpen) { mutableStateOf(choices) }
+    StudioDialog(
+        onDismissRequest = { state.pendingImport = null; state.importSettingsOpen = false },
+        title = { Text(tr("Import settings", "导入设置")) },
+        text = {
+            Column {
+                if (saved == null || saved.shortcuts != null) WorkspaceImportCheck(tr("Shortcut settings", "快捷键设置"), draft.shortcuts) { draft = draft.copy(shortcuts = !draft.shortcuts) }
+                if (saved == null || saved.commandBar != null) WorkspaceImportCheck(tr("Command bar layout", "命令栏布局"), draft.commandBar) { draft = draft.copy(commandBar = !draft.commandBar) }
+                WorkspaceImportCheck(tr("Always check when loading workspace", "载入工作区时始终确认"), draft.ask) { draft = draft.copy(ask = !draft.ask) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { state.updateImportSettings(draft); apply(draft) }) { Text(tr("OK", "确定")) } },
+        dismissButton = { TextButton(onClick = { state.pendingImport = null; state.importSettingsOpen = false }) { Text(tr("Cancel", "取消")) } },
+    )
+}
+
+@Composable
+private fun WorkspaceImportCheck(label: String, on: Boolean, toggle: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = toggle).padding(horizontal = 4.dp, vertical = 8.dp),
+    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Icon(if (on) InkloomIcons.CheckBox else InkloomIcons.Square, null, Modifier.size(18.dp), tint = Ink)
+    Text(label, Modifier.padding(start = 10.dp), color = Ink, fontSize = 14.sp)
+}

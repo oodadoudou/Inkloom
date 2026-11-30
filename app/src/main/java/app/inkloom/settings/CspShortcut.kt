@@ -80,7 +80,12 @@ enum class ShortcutAction {
     COMMAND,
 }
 
-enum class ShortcutCategory { QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMENTS, EDITING, CANVAS, PAGES, LAYERS, ANIMATION, PANELS, FILE, FILTERS, AUTO_ACTIONS }
+enum class ShortcutCategory {
+    QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMENTS, EDITING, CANVAS, PAGES, LAYERS, ANIMATION, PANELS,
+    /** CSP's "Pop-up palettes": a palette shown for now at the pen. */
+    POPUP_PALETTES,
+    FILE, FILTERS, AUTO_ACTIONS,
+}
 
 fun ShortcutAction.category(): ShortcutCategory = when (this) {
     ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP,

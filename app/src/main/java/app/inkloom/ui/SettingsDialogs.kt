@@ -674,6 +674,7 @@ internal fun shortcutCategoryLabel(category: ShortcutCategory, language: UiLangu
     ShortcutCategory.LAYERS -> language.text("Layers", "图层")
     ShortcutCategory.ANIMATION -> language.text("Animation", "动画")
     ShortcutCategory.PANELS -> language.text("Panels", "面板")
+    ShortcutCategory.POPUP_PALETTES -> language.text("Pop-up palettes", "弹出面板")
     ShortcutCategory.FILE -> language.text("File", "文件")
     ShortcutCategory.FILTERS -> language.text("Filters", "滤镜")
     ShortcutCategory.AUTO_ACTIONS -> language.text("Auto actions", "自动动作")

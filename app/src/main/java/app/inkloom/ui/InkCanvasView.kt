@@ -2061,6 +2061,7 @@ class InkCanvasView(context: Context) : View(context) {
         val pointerIndex = event.stylusPointerIndex()
         if (pointerIndex < 0) return super.onHoverEvent(event)
         canvasPoint(event, pointerIndex).let { (x, y) -> informationX = x; informationY = y }
+        windowPoint(event.rawX, event.rawY).let { (x, y) -> pointerWindowX = x; pointerWindowY = y }
         informationPointerShown = event.actionMasked != MotionEvent.ACTION_HOVER_EXIT
         if (layerPickMode) {
             val next = if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) null
@@ -2991,6 +2992,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val inputPoint = canvasPoint(event, pointerIndex)
         informationX = inputPoint.first; informationY = inputPoint.second; informationPointerShown = true
+        windowPoint(event.rawX, event.rawY).let { (x, y) -> pointerWindowX = x; pointerWindowY = y }
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
             imageCanvasTransform?.touch(event, inputPoint.first, inputPoint.second, width, height, viewportScale) == true) {
             invalidate()
@@ -6886,6 +6888,11 @@ class InkCanvasView(context: Context) : View(context) {
     private var informationX = 0f
     private var informationY = 0f
     private var informationPointerShown = false
+    private var pointerWindowX = Float.NaN
+    private var pointerWindowY = Float.NaN
+
+    /** Where the pen or finger was last seen over the canvas, in window pixels; null before any. Pop-up palettes open there. */
+    internal fun pointerInWindow(): Pair<Float, Float>? = if (pointerWindowX.isNaN()) null else pointerWindowX to pointerWindowY
     private var informationSelectionRevision = -1L
     private var informationSelection: FloatArray? = null
 

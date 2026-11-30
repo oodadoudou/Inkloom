@@ -17,7 +17,8 @@ internal fun commandLabel(spec: CommandSpec, settings: AppSettings, language: Ui
     spec.action != null -> shortcutActionDisplayLabel(spec.action, settings, language)
     spec.filterKind != null -> filterNames[language]?.getOrNull(spec.filterKind) ?: spec.id
     spec.english.isNotEmpty() -> language.text(spec.english, spec.chinese)
-    else -> CommandCatalog.blendMode(spec.id)?.let { language.text("Blending mode: ", "混合模式：") + LayerBlendModeDisplayName.of(it, language) }
+    else -> CommandCatalog.popupPanel(spec.id)?.let { editorPanelTitle(it, language) }
+        ?: CommandCatalog.blendMode(spec.id)?.let { language.text("Blending mode: ", "混合模式：") + LayerBlendModeDisplayName.of(it, language) }
         ?: CommandCatalog.maskCommand(spec.id)?.let { maskCommandLabel(it, language) } ?: spec.id
 }
 
@@ -88,8 +89,11 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.DELETE_LAYER -> InkloomIcons.Trash
     CommandCatalog.MERGE_SELECTED, CommandCatalog.MERGE_VISIBLE, CommandCatalog.MERGE_VISIBLE_COPY, CommandCatalog.FLATTEN,
     CommandCatalog.TRANSFER_TO_LOWER -> InkloomIcons.Merge
+    CommandCatalog.RELOAD_WORKSPACE -> InkloomIcons.Reset
+    CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> InkloomIcons.Workspace
     else -> when {
         spec.autoActionId != null -> InkloomIcons.Actions
+        CommandCatalog.popupPanel(spec.id) != null -> editorPanelIcon(CommandCatalog.popupPanel(spec.id)!!)
         CommandCatalog.maskCommand(spec.id) != null -> InkloomIcons.Mask
         CommandCatalog.blendMode(spec.id) != null -> InkloomIcons.Layers
         else -> InkloomIcons.Filter

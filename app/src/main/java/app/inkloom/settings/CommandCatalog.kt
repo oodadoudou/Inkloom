@@ -86,6 +86,9 @@ object CommandCatalog {
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
     const val PARTICLE_DENSITY_UP = "brush.particleDensityUp"
+    const val RELOAD_WORKSPACE = "workspace.reload"
+    const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
+    private const val POPUP_PREFIX = "popup."
     private const val MASK_PREFIX = "layer.mask."
     private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
@@ -94,6 +97,9 @@ object CommandCatalog {
     fun filterId(kind: Int): String = "$FILTER_PREFIX$kind"
     /** The Edit > Tonal correction command of [kind]. */
     fun tonalId(kind: LayerAdjustmentKind): String = filterId(RasterFilterPreset.FIRST_TONAL_KIND + RasterFilterPreset.TONAL_KINDS.indexOf(kind))
+    fun popupId(panel: EditorPanel): String = "$POPUP_PREFIX${panel.name}"
+    fun popupPanel(id: String): EditorPanel? =
+        id.takeIf { it.startsWith(POPUP_PREFIX) }?.let { name -> EditorPanel.entries.firstOrNull { it.name == name.removePrefix(POPUP_PREFIX) } }
     fun maskId(command: LayerMaskCommand): String = "$MASK_PREFIX${command.name}"
     fun blendId(mode: LayerBlendMode): String = "$BLEND_PREFIX${mode.name}"
     fun maskCommand(id: String): LayerMaskCommand? =
@@ -193,8 +199,16 @@ object CommandCatalog {
         .map { CommandSpec(maskId(it), ShortcutCategory.LAYERS) }
     val blendCommands: List<CommandSpec> = LayerBlendMode.entries.map { CommandSpec(blendId(it), ShortcutCategory.LAYERS) }
 
+    /** CSP's pop-up palettes: one command per palette, shown at the pen until a tap outside. The editor names them. */
+    val popupCommands: List<CommandSpec> = EditorPanel.entries.map { CommandSpec(popupId(it), ShortcutCategory.POPUP_PALETTES) }
+
+    val workspaceCommands: List<CommandSpec> = listOf(
+        CommandSpec(RELOAD_WORKSPACE, ShortcutCategory.PANELS, "Reload workspace", "重新载入工作区"),
+        CommandSpec(WORKSPACE_IMPORT_SETTINGS, ShortcutCategory.PANELS, "Workspace import settings", "工作区导入设置"),
+    )
+
     /** Every command the editor runs on its palettes' own handlers. */
-    val targetCommands: List<CommandSpec> = editorCommands + maskCommands + blendCommands
+    val targetCommands: List<CommandSpec> = editorCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
     private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands

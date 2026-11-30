@@ -42,17 +42,67 @@ data class ToolRailLayout(
     }
 }
 
+/**
+ * A saved workspace. As in CSP it holds the palette layout and can carry the shortcut settings
+ * and the command bar (Quick Access) as they were when it was saved; layouts saved before that
+ * carry neither. [shortcutDefaults] is the default-keys version [shortcuts] were at.
+ */
 @Serializable
 data class NamedPanelLayout(val name: String, val layout: EditorPanelLayout,
-                            val toolRail: ToolRailLayout? = null)
+                            val toolRail: ToolRailLayout? = null,
+                            val shortcuts: String? = null,
+                            val shortcutDefaults: Int = 0,
+                            val commandBar: String? = null) {
+    val carriesSettings: Boolean get() = shortcuts != null || commandBar != null
+}
+
+/** CSP's "Workspace import settings": which carried settings a switch applies, and whether to ask each time. */
+data class WorkspaceImportSettings(val shortcuts: Boolean = true, val commandBar: Boolean = true, val ask: Boolean = true)
+
+/** What a workspace carries beside its layout, and going back to the workspace in use. */
+object WorkspaceCarry {
+    private const val BUILT_IN_PREFIX = "builtin:"
+    const val MAX_CARRIED_LENGTH = 256 * 1024
+
+    /** [saved] with the shortcut settings and the command bar of [settings]. */
+    fun capture(saved: NamedPanelLayout, settings: AppSettings): NamedPanelLayout = saved.copy(
+        shortcuts = ShortcutBindingCodec.encode(settings.shortcutBindings),
+        shortcutDefaults = LegacyShortcutImport.DEFAULTS_VERSION,
+        commandBar = QuickAccessCodec.encode(settings.quickAccess))
+
+    /**
+     * [settings] after switching to [saved]: its tool rail always, its shortcuts and command bar
+     * where asked for and carried. Shortcuts saved under older defaults gain the keys added since.
+     */
+    fun apply(settings: AppSettings, saved: NamedPanelLayout, shortcuts: Boolean, commandBar: Boolean): AppSettings {
+        val railed = saved.toolRail?.applyTo(settings) ?: settings
+        val keyed = saved.shortcuts?.takeIf { shortcuts }?.let { text ->
+            val bindings = ShortcutBindingCodec.decode(text)
+            railed.copy(shortcutBindings = if (saved.shortcutDefaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings) else bindings)
+        } ?: railed
+        return saved.commandBar?.takeIf { commandBar }?.let { keyed.copy(quickAccess = QuickAccessCodec.decode(it)) } ?: keyed
+    }
+
+    /** The name kept for a built-in workspace in use. */
+    fun builtInKey(workspace: BuiltInWorkspace): String = BUILT_IN_PREFIX + workspace.name
+
+    /** The workspace [current] names as it was saved (a built-in one as shipped), for Reload; null when it is gone or none is in use. */
+    fun reloadTarget(current: String?, named: NamedPanelLayouts): NamedPanelLayout? = when {
+        current == null -> null
+        current.startsWith(BUILT_IN_PREFIX) -> BuiltInWorkspace.entries.firstOrNull { it.name == current.removePrefix(BUILT_IN_PREFIX) }?.let(BuiltInWorkspaces::snapshot)
+        else -> named.entries.firstOrNull { it.name == current }
+    }
+}
 
 @Serializable
 data class NamedPanelLayouts(val entries: List<NamedPanelLayout> = emptyList()) {
-    fun save(name: String, layout: EditorPanelLayout, toolRail: ToolRailLayout? = null): NamedPanelLayouts {
+    /** Saves under [name], replacing a layout of that name; [settings] gives the shortcuts and command bar it carries. */
+    fun save(name: String, layout: EditorPanelLayout, toolRail: ToolRailLayout? = null, settings: AppSettings? = null): NamedPanelLayouts {
         val normalized = name.trim().take(40)
         if (normalized.isEmpty() || !EditorPanelLayouts.isValid(layout)) return this
         val withoutOld = entries.filterNot { it.name.equals(normalized, ignoreCase = true) }
-        return copy(entries = (withoutOld + NamedPanelLayout(normalized, layout, toolRail)).takeLast(20))
+        val saved = NamedPanelLayout(normalized, layout, toolRail).let { if (settings != null) WorkspaceCarry.capture(it, settings) else it }
+        return copy(entries = (withoutOld + saved).takeLast(20))
     }
 
     fun rename(oldName: String, newName: String): NamedPanelLayouts {
@@ -97,6 +147,7 @@ data class PanelWorkspaceBackup(
         }
         namedLayouts.entries.forEach {
             require(it.name.isNotBlank() && it.name.length <= 40 && EditorPanelLayouts.isValid(it.layout)) { "Invalid named panel layout" }
+            require((it.shortcuts?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH && (it.commandBar?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH) { "Workspace settings are too large" }
             it.toolRail?.let { rail ->
                 require(rail.xDp.isFinite() && rail.yDp.isFinite() && ToolbarDock.entries.any { dock -> dock.name == rail.dock }) { "Invalid toolbar layout" }
                 require(ToolPaletteLayout.decode(rail.paletteLayout).filterIsInstance<ToolPaletteEntry.Tool>().size == app.inkloom.model.EditorTool.entries.size) { "Invalid tool palette layout" }

@@ -2111,9 +2111,7 @@ private fun EditorScreen(
     }
     fun applyBuiltInWorkspace(workspace: BuiltInWorkspace) {
         overlays.workspaceMenu = false
-        val saved = BuiltInWorkspaces.snapshot(workspace)
-        panelState.commit(saved.layout)
-        syncRestoredPanelSettings(saved)
+        syncRestoredPanelSettings(panelState.applyBuiltIn(workspace))
     }
     val allChangesSavedMessage = tr("All changes are saved.", "所有更改均已保存。")
     val inkOnlyClipboardMessage = tr("Clipboard actions currently apply to ink selections.", "剪贴板操作目前仅适用于墨迹选区。")
@@ -2637,6 +2635,9 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutExportPicker.launch("Inkloom-workspace.${WorkspaceLayoutCodec.FILE_EXTENSION}") })
                         StudioMenuItem(text = { Text(tr("Import workspace layout…", "导入工作区布局…")) },
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream")) })
+                        if (panelState.currentWorkspace != null) StudioMenuItem(text = { Text(tr("Reload workspace", "重新载入工作区")) },
+                            leadingIcon = { Icon(InkloomIcons.Reset, null) },
+                            onClick = { overlays.workspaceMenu = false; panelState.reload()?.let(::syncRestoredPanelSettings) })
                         panelState.namedLayouts.entries.forEach { saved ->
                             StudioMenuItem(text = { Text(saved.name) },
                                 leadingIcon = { Icon(InkloomIcons.Workspace, null) }, onClick = {
@@ -4324,7 +4325,7 @@ private fun EditorScreen(
                             pickLayers = { ids -> selectLayerTarget(ids.first()); secondaryLayers = ids.drop(1).toSet() },
                             toggleLayerPick = { layerPickMode = !layerPickMode; layerPickCandidates = emptyList(); layerPickPreviewId = null },
                             currentBrushKind = { BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds) }, pickBrushKind = ::pickBrushKind,
-                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace),
+                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace, panels = panelState),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
