@@ -53,6 +53,10 @@ data class AnimationPreferences(
         opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor, subColorArgb = lightTableSubColor)
 }
 
+/** What CSP's Move layer tool moves. */
+@Serializable
+enum class MoveLayerTarget { LAYER, TONE, GRID }
+
 /** CSP's "Additional display when brush-size cursor is small". */
 @Serializable
 enum class SmallCursorDisplay { NONE, DOT, LINE }
@@ -79,6 +83,13 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** Move layer's target: the layers, the editing layer's tone dots, or the grid. */
+    val moveLayerTarget: MoveLayerTarget = MoveLayerTarget.LAYER,
+    /** Move layer's Move the object under the pen: the topmost layer drawn where the pen comes down is the one moved. */
+    val moveLayerUnderPen: Boolean = false,
+    /** Eyedropper's Average color: the mean colour over a square [eyedropperRange] image pixels wide. */
+    val eyedropperAverage: Boolean = false,
+    val eyedropperRange: Int = 5,
     /** Touch gestures: two fingers moving together pan the canvas. */
     val twoFingerSwipe: Boolean = true,
     /** Touch gestures: two fingers spreading or closing zoom the canvas. */

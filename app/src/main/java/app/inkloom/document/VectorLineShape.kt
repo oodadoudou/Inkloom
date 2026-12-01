@@ -15,19 +15,80 @@ object VectorLineShape {
      * stray less than [tolerance] pixels from the simplified line, in position or width, are
      * dropped. Returns [stroke] itself when nothing is dropped.
      */
-    fun simplify(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, reach: Float, tolerance: Float): VectorStroke {
+    /**
+     * CSP's Simplify vector line under the gesture. Without [smoothCorner] the line's corners stay as
+     * they are; with [convertCurve] the simplified stretch becomes a smooth curve through the points kept.
+     */
+    fun simplify(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, reach: Float, tolerance: Float,
+                 smoothCorner: Boolean = true, convertCurve: Boolean = false): VectorStroke {
         val line = PixelLine(stroke, frame)
         if (line.count < 3 || !path.boundsNear(line, reach)) return stroke
         val keep = BooleanArray(line.count) { true }
+        val corners = if (smoothCorner) BooleanArray(line.count) else corners(line, CORNER_SPAN)
+        fun simplifyRun(first: Int, last: Int) {
+            var from = first
+            for (i in first + 1 until last) if (corners[i]) { rdp(line, from, i, tolerance, keep); from = i }
+            rdp(line, from, last, tolerance, keep)
+        }
         var start = -1
         for (i in 0..line.count) {
             val under = i < line.count && path.distance(line.x[i], line.y[i]) <= reach
             if (under) { if (start < 0) start = i; continue }
-            if (start >= 0) rdp(line, max(0, start - 1), minOf(line.count - 1, i), tolerance, keep)
+            if (start >= 0) simplifyRun(max(0, start - 1), minOf(line.count - 1, i))
             start = -1
         }
         if (keep.all { it }) return stroke
+        if (convertCurve) return stroke.copy(points = curved(stroke, keep, corners))
         return stroke.copy(points = (0 until line.count).filter { keep[it] }.flatMap { listOf(stroke.x(it), stroke.y(it), stroke.pressure(it)) })
+    }
+
+    /** Whether [stroke] is shorter than [length] pixels and the gesture touches it (Delete short lines). */
+    fun shortUnder(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, reach: Float, length: Float): Boolean {
+        val line = PixelLine(stroke, frame)
+        if (line.count == 0 || line.arc[line.count - 1] >= length || !path.boundsNear(line, reach)) return false
+        return (0 until line.count).any { path.distance(line.x[it], line.y[it]) <= reach }
+    }
+
+    /** How far either side of a point its turn is measured, in pixels. */
+    private const val CORNER_SPAN = 3f
+
+    /** Points where the line turns by more than 50° over [span] pixels either side. */
+    private fun corners(line: PixelLine, span: Float): BooleanArray {
+        val out = BooleanArray(line.count)
+        val arc = line.arc
+        for (i in 1 until line.count - 1) {
+            var a = i - 1; while (a > 0 && arc[i] - arc[a] < span) a--
+            var b = i + 1; while (b < line.count - 1 && arc[b] - arc[i] < span) b++
+            val ux = line.x[i] - line.x[a]; val uy = line.y[i] - line.y[a]
+            val vx = line.x[b] - line.x[i]; val vy = line.y[b] - line.y[i]
+            val lu = kotlin.math.hypot(ux, uy); val lv = kotlin.math.hypot(vx, vy)
+            if (lu < 1e-3f || lv < 1e-3f) continue
+            out[i] = (ux * vx + uy * vy) / (lu * lv) < kotlin.math.cos(Math.toRadians(50.0)).toFloat()
+        }
+        return out
+    }
+
+    /** Every point kept; each dropped one moved onto a Catmull-Rom curve through the kept points (corners stay sharp). */
+    private fun curved(stroke: VectorStroke, keep: BooleanArray, corners: BooleanArray): List<Float> {
+        val kept = keep.indices.filter { keep[it] }
+        val out = ArrayList<Float>(stroke.pointCount * 3)
+        fun dist(i: Int, j: Int) = kotlin.math.hypot(stroke.x(j) - stroke.x(i), stroke.y(j) - stroke.y(i))
+        for (k in 0 until kept.size - 1) {
+            val p1 = kept[k]; val p2 = kept[k + 1]
+            val p0 = if (k > 0 && !corners[p1]) kept[k - 1] else p1
+            val p3 = if (k + 2 < kept.size && !corners[p2]) kept[k + 2] else p2
+            out += listOf(stroke.x(p1), stroke.y(p1), stroke.pressure(p1))
+            var total = 0f; for (i in p1 until p2) total += dist(i, i + 1)
+            var run = 0f
+            for (i in p1 + 1 until p2) {
+                run += dist(i - 1, i)
+                val t = if (total <= 1e-6f) 0f else run / total
+                fun cr(a: Float, b: Float, c: Float, d: Float) = .5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * t * t + (3f * b - a - 3f * c + d) * t * t * t)
+                out += listOf(cr(stroke.x(p0), stroke.x(p1), stroke.x(p2), stroke.x(p3)), cr(stroke.y(p0), stroke.y(p1), stroke.y(p2), stroke.y(p3)), stroke.pressure(i))
+            }
+        }
+        kept.last().let { out += listOf(stroke.x(it), stroke.y(it), stroke.pressure(it)) }
+        return out
     }
 
     /** The line's control points: the ones it keeps, else whole-line RDP indices at [tolerance] pixels; both ends always. */

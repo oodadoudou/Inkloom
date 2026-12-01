@@ -61,6 +61,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
     val bytes = exportedBytes(page, options()?.takeIf { format in RasterFormatService.QUALITY_FORMATS })
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ExportPreviewImage(page, options(), size, tr("Preview", "预览"))
             ExportPresetRow(settings, current, presetName, language, { presetName = it }, { current = it }, onSettingsChange)
             StudioDropdownField(format.label, formatMenu, { formatMenu = it }, label = tr("Format", "格式")) {
                 formats.forEach { next -> StudioMenuItem(text = { Text(next.label) }, onClick = { current = current.copy(format = next.name); formatMenu = false }) }

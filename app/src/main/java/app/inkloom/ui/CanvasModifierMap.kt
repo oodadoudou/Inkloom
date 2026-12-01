@@ -29,6 +29,8 @@ internal enum class ToolFamily {
     MOVE_LAYER,
     /** The Object sub tool: picks vector lines. */
     OBJECT,
+    /** The Text tool: Alt picks a colour while placing text. */
+    TEXT,
     /** Tools with no row of their own (eyedropper, laser): the common settings apply. */
     OTHER,
 }
@@ -134,7 +136,8 @@ internal object CanvasModifierMap {
             CTRL + ALT to ModifierAction.BRUSH_SIZE,
             SHIFT to ModifierAction.CONSTRAIN_FIGURE,
         ),
-        ToolFamily.FRAME to mapOf(ALT to ModifierAction.EYEDROPPER, CTRL to ModifierAction.OBJECT),
+        ToolFamily.FRAME to mapOf(ALT to ModifierAction.EYEDROPPER, CTRL to ModifierAction.OBJECT, CTRL + ALT to ModifierAction.BRUSH_SIZE),
+        ToolFamily.TEXT to mapOf(ALT to ModifierAction.EYEDROPPER),
         ToolFamily.RULER to mapOf(CTRL to ModifierAction.OBJECT),
         ToolFamily.CORRECT_LINE to mapOf(CTRL to ModifierAction.OBJECT, CTRL + ALT to ModifierAction.BRUSH_SIZE,
             ALT to ModifierAction.DELETE_CONTROL_POINT, SHIFT to ModifierAction.ADD_CONTROL_POINT, SHIFT + ALT to ModifierAction.SWITCH_CORNER),
@@ -173,7 +176,8 @@ internal object CanvasModifierMap {
             SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER -> ToolFamily.AUTO_SELECT
             else -> ToolFamily.SELECTION_AREA
         }
-        EditorTool.EYEDROPPER, EditorTool.LASER, EditorTool.TEXT, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE -> ToolFamily.OTHER
+        EditorTool.TEXT -> ToolFamily.TEXT
+        EditorTool.EYEDROPPER, EditorTool.LASER, EditorTool.NOTE, EditorTool.LINK, EditorTool.IMAGE -> ToolFamily.OTHER
     }
 
     /** The tool a contact uses in place of [tool]: only the eyedropper replaces a whole tool. */

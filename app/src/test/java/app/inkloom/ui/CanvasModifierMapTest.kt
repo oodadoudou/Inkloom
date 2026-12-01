@@ -69,7 +69,8 @@ class CanvasModifierMapTest {
 
     @Test fun rulerFrameCorrectLineAndToolsWithoutARow() {
         assertEquals(listOf(OBJECT, NONE, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.RULER))
-        assertEquals(listOf(OBJECT, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.FRAME))
+        assertEquals("Frame border: Ctrl+Alt drags the line width", listOf(OBJECT, EYEDROPPER, NONE, BRUSH_SIZE, NONE, SELECT_LAYER), row(ToolFamily.FRAME))
+        assertEquals("Text: Alt picks a colour while placing text", listOf(NONE, EYEDROPPER, NONE, NONE, NONE, SELECT_LAYER), row(ToolFamily.TEXT))
         assertEquals("Correct line: Alt, Shift and Shift+Alt delete, add and switch corner control points",
             listOf(OBJECT, ModifierAction.DELETE_CONTROL_POINT, ModifierAction.ADD_CONTROL_POINT, BRUSH_SIZE, ModifierAction.SWITCH_CORNER, SELECT_LAYER),
             row(ToolFamily.CORRECT_LINE))

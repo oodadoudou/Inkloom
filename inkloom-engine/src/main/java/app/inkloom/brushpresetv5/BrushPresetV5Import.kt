@@ -81,13 +81,22 @@ object BrushPresetV5Import {
         }
         audited.v5PresetJson?.let { encoded ->
             require(BrushPresetV5Codec.decodeOrNull(encoded) != null) { "Invalid Brush Preset Format V5 payload" }
-            return ImportedColorJitter.repair(ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(audited)))))
+            return ImportedColorJitter.repair(ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(withCurrentCapabilities(audited))))))
         }
         val auditedSource = audited.copy(
             report = (audited.report + BrushSemanticMapper.compatibilityReport(audited)).distinct(),
         )
         return writePreset(auditedSource, ImportedInkComposite.apply(audited, fromDecodedSource(audited)), audited.format)
     }
+
+    /**
+     * The import report's capability lines as the mapper sees the brush now: a brush imported before
+     * anti-aliasing, texture mode, per plot, spray pressure or tip flips ran no longer calls them source-only.
+     */
+    fun withCurrentCapabilities(brush: ImportedBrush): ImportedBrush = brush.copy(report =
+        (brush.report.filterNot { it.startsWith(CAPABILITY_PREFIX) } + BrushSemanticMapper.compatibilityReport(brush)).distinct())
+
+    private const val CAPABILITY_PREFIX = "SEMANTIC_CAPABILITY:"
 
     /** Creates a first-party V5 preset at catalog construction, not through legacy migration. */
     fun createFactoryRecord(source: ImportedBrush): ImportedBrush {

@@ -51,6 +51,12 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
             percentSetting("correct.range", language.text("Effect range", "效果范围"), options.pinchRange, .05f..1f) { value -> change { copy(pinchRange = value) } },
             switchSetting("correct.fixEnd", language.text("Fix end", "固定端点"), options.pinchFixEnd) { on -> change { copy(pinchFixEnd = on) } },
         )
+        CorrectLineMode.SIMPLIFY -> listOf(
+            strength,
+            switchSetting("correct.smoothCorner", language.text("Smooth corner", "平滑边角"), options.simplifySmoothCorner) { on -> change { copy(simplifySmoothCorner = on) } },
+            switchSetting("correct.convertCurve", language.text("Convert curve", "转换为曲线"), options.simplifyConvertCurve) { on -> change { copy(simplifyConvertCurve = on) } },
+            switchSetting("correct.deleteShort", language.text("Delete short lines", "删除短线"), options.simplifyDeleteShort) { on -> change { copy(simplifyDeleteShort = on) } },
+        )
         else -> listOf(strength)
     }
 }

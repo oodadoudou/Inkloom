@@ -653,6 +653,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.cameraFieldGuides = fieldGuides
                 view.animationFrames = page.animationProject.takeIf { page.layers.any { it.animation != null } }?.let { it.outputFrame to it.titleSafe }
                 // The Object tool's frame sets the key at the current frame: the layer's, or the 2D camera's.
+                view.onFrameLineWidthAdjusted = { folderId, lineWidth -> editorBridge?.commandHost?.animation?.pageEdit { current ->
+                    current.copy(layers = current.layers.map { if (it.id == folderId) it.copy(frame = it.frame?.copy(lineWidth = lineWidth)) else it }) } }
+                view.onMoveTone = { layerId, dx, dy -> editorBridge?.commandHost?.animation?.pageEdit { app.inkloom.document.MoveLayerTargets.moveTone(it, layerId, dx, dy) } }
                 view.onKeyframeChanged = { target ->
                     editorBridge?.commandHost?.animation?.pageEdit { current ->
                         when (target) {

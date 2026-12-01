@@ -35,8 +35,10 @@ object VectorCorrection {
             CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach)
             CorrectLineMode.REDRAW_LINE -> return VectorLineJoin.redraw(content, frame, path, gesture.reach)
             CorrectLineMode.SMOOTH -> content.strokes.map { VectorLineShape.smooth(it, frame, path, reach, gesture.amount) }
-            CorrectLineMode.SIMPLIFY -> content.strokes.map {
-                VectorLineShape.simplify(it, frame, path, reach, simplifyTolerance(gesture.amount))
+            CorrectLineMode.SIMPLIFY -> content.strokes.mapNotNull {
+                if (gesture.options.simplifyDeleteShort && VectorLineShape.shortUnder(it, frame, path, reach, gesture.brushRadius * 2f)) null
+                else VectorLineShape.simplify(it, frame, path, reach, simplifyTolerance(gesture.amount),
+                    gesture.options.simplifySmoothCorner, gesture.options.simplifyConvertCurve)
             }
             CorrectLineMode.ADJUST_WIDTH -> content.strokes.map {
                 VectorLineWidthEdit.process(it, frame, path, reach, gesture.options.widthProcess, gesture.amount, gesture.penDiameter, gesture.options.wholeLine)
@@ -45,7 +47,7 @@ object VectorCorrection {
                 VectorLineWidthEdit.redraw(it, frame, path, reach, gesture.penDiameter, gesture.penMinimumScale)
             }
         }
-        return if (edited.indices.all { edited[it] === content.strokes[it] }) content else content.copy(strokes = edited)
+        return if (edited.size == content.strokes.size && edited.indices.all { edited[it] === content.strokes[it] }) content else content.copy(strokes = edited)
     }
 
     /** Control point: the touch's operation (Move drags; the others act where the touch starts). */

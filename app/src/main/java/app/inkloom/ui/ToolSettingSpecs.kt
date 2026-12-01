@@ -74,9 +74,19 @@ internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<Tool
 /** Move layer's Tool property, as CSP's: Keep original image. */
 private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
     val preferences = app.inkloom.settings.CanvasPreferences.decode(input.settings.canvasPreferences)
-    return listOf(switchSetting("moveLayer.keepOriginal", input.language.text("Keep original image", "保留原图"), preferences.moveLayerKeepOriginal) { on ->
-        input.change { copy(canvasPreferences = preferences.copy(moveLayerKeepOriginal = on).encode()) }
-    })
+    val language = input.language
+    fun change(next: app.inkloom.settings.CanvasPreferences) = input.change { copy(canvasPreferences = next.encode()) }
+    val targets = app.inkloom.settings.MoveLayerTarget.entries
+    val result = mutableListOf(choiceSetting("moveLayer.target", language.text("Target", "移动对象"),
+        listOf(language.text("Layer", "图层"), language.text("Tone", "网点"), language.text("Grid", "网格")),
+        targets.indexOf(preferences.moveLayerTarget)) { change(preferences.copy(moveLayerTarget = targets[it])) })
+    if (preferences.moveLayerTarget == app.inkloom.settings.MoveLayerTarget.LAYER) {
+        result += switchSetting("moveLayer.underPen", language.text("Move the object under the pen", "移动笔下的对象"), preferences.moveLayerUnderPen) { on ->
+            change(preferences.copy(moveLayerUnderPen = on)) }
+        result += switchSetting("moveLayer.keepOriginal", language.text("Keep original image", "保留原图"), preferences.moveLayerKeepOriginal) { on ->
+            change(preferences.copy(moveLayerKeepOriginal = on)) }
+    }
+    return result
 }
 
 /** CSP's Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
@@ -151,10 +161,18 @@ private fun referenceSettings(input: ToolSettingsInput): List<ToolSetting> {
 
 private fun eyedropperSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
-    if (s.eyedropperReferenceTarget != ReferenceTarget.ALL_VISIBLE) return emptyList()
-    return listOf(switchSetting(Ids.EYEDROPPER_PAPER, input.language.text("Include paper", "包含纸张"), s.eyedropperIncludePaper) {
+    val preferences = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences)
+    fun change(next: app.inkloom.settings.CanvasPreferences) = input.change { copy(canvasPreferences = next.encode()) }
+    val result = mutableListOf<ToolSetting>()
+    if (s.eyedropperReferenceTarget == ReferenceTarget.ALL_VISIBLE) result += switchSetting(Ids.EYEDROPPER_PAPER, input.language.text("Include paper", "包含纸张"), s.eyedropperIncludePaper) {
         input.change { copy(eyedropperIncludePaper = it) }
-    })
+    }
+    // CSP's Average color with its range in image pixels.
+    result += switchSetting("eyedropper.average", input.language.text("Average color", "平均色"), preferences.eyedropperAverage) { on ->
+        change(preferences.copy(eyedropperAverage = on)) }
+    if (preferences.eyedropperAverage) result += barSetting("eyedropper.range", input.language.text("Range", "范围"),
+        ToolSettingValue(preferences.eyedropperRange.toFloat(), 2f..50f, { "${it.roundToInt()} px" }, { change(preferences.copy(eyedropperRange = it.roundToInt())) }))
+    return result
 }
 
 private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {

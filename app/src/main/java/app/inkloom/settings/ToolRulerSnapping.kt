@@ -14,6 +14,8 @@ enum class RulerSnapTool(val cspDefault: Boolean) {
     BRUSH(true),
     ERASER(false),
     BLEND(true),
+    /** Liquify, as CSP's Enable snapping on its Tool property. */
+    LIQUIFY(true),
     /** Direct draw figures and lines, and the figure tool's lasso fill. */
     FIGURE(true),
     /** The selection pen. */
@@ -44,6 +46,7 @@ object ToolRulerSnapping {
         EditorTool.PEN, EditorTool.HIGHLIGHTER -> RulerSnapTool.BRUSH
         EditorTool.ERASER -> RulerSnapTool.ERASER
         EditorTool.SMUDGE -> RulerSnapTool.BLEND
+        EditorTool.LIQUIFY -> RulerSnapTool.LIQUIFY
         EditorTool.SHAPE -> RulerSnapTool.FIGURE
         EditorTool.FILL -> if (fillSubTool == FillSubTool.BUCKET || fillSubTool == FillSubTool.LASSO_FILL) RulerSnapTool.FILL_SYMMETRY else null
         EditorTool.SELECT -> when (selectionShape) {

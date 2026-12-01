@@ -3548,7 +3548,7 @@ private fun EditorScreen(
                             alignmentGuidesEnabled = guide.alignmentGuidesEnabled,
                             verticalGuideX = guide.verticalGuideX,
                             horizontalGuideY = guide.horizontalGuideY,
-                        ) }) onSettingsChange(settings.copy(gridSnapEnabled = guide.gridSnapEnabled, gridSpacing = guide.gridSpacing, alignmentGuidesEnabled = guide.alignmentGuidesEnabled, verticalGuideX = guide.verticalGuideX, horizontalGuideY = guide.horizontalGuideY))
+                        ) }) onSettingsChange(settings.copy(gridSnapEnabled = guide.gridSnapEnabled, gridSpacing = guide.gridSpacing, alignmentGuidesEnabled = guide.alignmentGuidesEnabled, verticalGuideX = guide.verticalGuideX, horizontalGuideY = guide.horizontalGuideY, viewSnap = app.inkloom.settings.ViewSnapCodec.encode(settings.viewSnapSettings.copy(originX = guide.gridOriginX, originY = guide.gridOriginY))))
                     },
                     onAppWideRulersMoved = { onSettingsChange(settings.copy(specialRulerMode = SpecialRulerMode.NONE, specialRulerEditing = false,
                         perspectiveGuideMode = PerspectiveGuideMode.NONE, perspectiveGuideEditing = false)) },

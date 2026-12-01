@@ -17,9 +17,16 @@ data class VectorEditOptions(
     val wholeLine: Boolean = false,
     val pinchFixEnd: Boolean = true,
     val pinchRange: Float = .5f,
+    /** Simplify vector line's Smooth corner: corners simplify too; off keeps them. */
+    val simplifySmoothCorner: Boolean = true,
+    /** Simplify vector line's Convert curve: what is simplified becomes a smooth curve through the points kept. */
+    val simplifyConvertCurve: Boolean = false,
+    /** Simplify vector line's Delete short lines: lines shorter than the tool's size go. */
+    val simplifyDeleteShort: Boolean = false,
 ) {
     fun encode(): String = "point=${controlPoint.name},width=${widthProcess.name},whole=${if (wholeLine) 1 else 0}," +
-        "fixEnd=${if (pinchFixEnd) 1 else 0},range=$pinchRange"
+        "fixEnd=${if (pinchFixEnd) 1 else 0},range=$pinchRange,corner=${if (simplifySmoothCorner) 1 else 0}," +
+        "curve=${if (simplifyConvertCurve) 1 else 0},short=${if (simplifyDeleteShort) 1 else 0}"
 
     companion object {
         fun decode(raw: String?): VectorEditOptions {
@@ -31,6 +38,9 @@ data class VectorEditOptions(
                 wholeLine = values["whole"]?.let { it == "1" } ?: defaults.wholeLine,
                 pinchFixEnd = values["fixEnd"]?.let { it == "1" } ?: defaults.pinchFixEnd,
                 pinchRange = values["range"]?.toFloatOrNull()?.takeIf(Float::isFinite)?.coerceIn(.05f, 1f) ?: defaults.pinchRange,
+                simplifySmoothCorner = values["corner"]?.let { it == "1" } ?: defaults.simplifySmoothCorner,
+                simplifyConvertCurve = values["curve"]?.let { it == "1" } ?: defaults.simplifyConvertCurve,
+                simplifyDeleteShort = values["short"]?.let { it == "1" } ?: defaults.simplifyDeleteShort,
             )
         }
     }
