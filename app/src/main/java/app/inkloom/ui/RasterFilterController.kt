@@ -70,10 +70,13 @@ internal class RasterFilterController(
     private var session: Session? = null
     private var starting: Job? = null
     private var pendingEffect: RasterImageFilter.Effect? = null
+    private var pendingArea: android.graphics.RectF? = null
     private var finishing = false
 
-    fun preview(view: InkCanvasView, layerIds: Set<String>, effect: RasterImageFilter.Effect) {
+    /** [area]: page fractions the filter is limited to in place of the selection (Remove dust's dragged area). */
+    fun preview(view: InkCanvasView, layerIds: Set<String>, effect: RasterImageFilter.Effect, area: android.graphics.RectF? = null) {
         if (finishing) return
+        if (session == null && starting == null) pendingArea = area
         if (layerIds.any(view::isEditingLayerMask)) {
             reject("Select layer content before using color filters", "请先选中图层内容，再使用颜色滤镜")
             return
@@ -111,7 +114,9 @@ internal class RasterFilterController(
                             assets.renderRasterLayerSurface(page, layer.id, CanvasRasterResolution.forPage(page))
                         })
                     }
-                    val selection = view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty }
+                    val area = pendingArea.also { pendingArea = null }
+                    val selection = area?.let { rect -> targets.firstOrNull()?.snapshot?.let { areaMask(rect, it.logicalWidth, it.logicalHeight) } }
+                        ?: view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty }
                     session = Session(layerIds, targets, selection)
                 }
                 session?.let { renderPreview(view, it, checkNotNull(pendingEffect)) }
@@ -269,5 +274,18 @@ internal class RasterFilterController(
 
     private fun reject(english: String, chinese: String) {
         Toast.makeText(context, language.text(english, chinese), Toast.LENGTH_LONG).show()
+    }
+
+    /** A mask selecting the page-fraction rectangle [area] of a [width] × [height] layer. */
+    private fun areaMask(area: android.graphics.RectF, width: Int, height: Int): MaskTileSurfaceSnapshot {
+        val mask = app.inkloom.engine.v5.surface.MaskTileSurface(width, height)
+        val left = (area.left * width).toInt().coerceIn(0, width); val right = kotlin.math.ceil(area.right * width).toInt().coerceIn(left, width)
+        val top = (area.top * height).toInt().coerceIn(0, height); val bottom = kotlin.math.ceil(area.bottom * height).toInt().coerceIn(top, height)
+        if (right > left && bottom > top) mask.beginWrite("remove dust area").use { write ->
+            val rect = app.inkloom.engine.v5.surface.PixelRect(left, top, right, bottom)
+            write.replaceAlpha(rect, ByteArray(rect.width * rect.height) { -1 })
+            write.commit().close()
+        }
+        return mask.snapshot()
     }
 }

@@ -346,6 +346,13 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         }
         view.onRasterFilterPreviewRequested = { effect -> filterController.preview(view, view.selectionTransformLayerIds + view.activeLayerId, effect) }
         view.onRasterFilterFinished = { apply -> filterController.finish(view, apply) }
+        // Correct line > Remove dust: the dragged area of the editing layer, by the sub tool's size and mode.
+        view.onRemoveDust = { layerId, area ->
+            val options = view.vectorEditOptions
+            filterController.preview(view, setOf(layerId),
+                app.inkloom.engine.v5.tools.RasterImageFilter.Effect.RemoveDust(options.dustSize, options.dustMode, view.inkColor), area)
+            filterController.finish(view, true)
+        }
         view.onLayerTreeRequested = { action, targetId, selectedIds ->
             LayerTreeController(context, documentId, page.id, assets, rasterSurfaceRuntime, rasterCommitMutex,
                 latestRasterAssets, pendingRasterSaves, gradientCommitScope, { currentMergePage },

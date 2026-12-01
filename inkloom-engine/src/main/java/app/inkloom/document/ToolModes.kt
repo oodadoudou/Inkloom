@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 enum class RulerToolMode { EDIT, STRAIGHT, CURVE, POLYLINE, RECTANGLE, ELLIPSE, POLYGON, PEN, GUIDE, PERSPECTIVE }
 
 /** CSP's Correct line sub tools for vector lines. */
-enum class CorrectLineMode { SMOOTH, SIMPLIFY, ADJUST_WIDTH, REDRAW_WIDTH, CONNECT, CONTROL_POINTS, REDRAW_LINE, PINCH }
+enum class CorrectLineMode { SMOOTH, SIMPLIFY, ADJUST_WIDTH, REDRAW_WIDTH, CONNECT, CONTROL_POINTS, REDRAW_LINE, PINCH, REMOVE_DUST }
 
 /** Native V5 raster deformation modes. */
 @Serializable

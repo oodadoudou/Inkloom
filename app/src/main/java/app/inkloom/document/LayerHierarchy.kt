@@ -10,8 +10,9 @@ object LayerHierarchy {
     fun effectiveReference(layers: List<InkLayer>, layer: InkLayer): Boolean =
         layer.reference || ancestors(layers, layer).any(InkLayer::reference)
 
+    /** Draft, or a selection layer (CSP never outputs those): left out of exports. */
     fun effectiveDraft(layers: List<InkLayer>, layer: InkLayer): Boolean =
-        layer.draft || ancestors(layers, layer).any(InkLayer::draft)
+        layer.draft || layer.selectionLayer || ancestors(layers, layer).any(InkLayer::draft)
 
     fun depth(layers: List<InkLayer>, layer: InkLayer): Int = ancestors(layers, layer).size
 

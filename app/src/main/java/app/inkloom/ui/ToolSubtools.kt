@@ -242,6 +242,7 @@ internal fun correctLineModeLabel(mode: CorrectLineMode, language: UiLanguage): 
     CorrectLineMode.CONTROL_POINTS -> language.text("Control points", "控制点")
     CorrectLineMode.REDRAW_LINE -> language.text("Redraw line", "重绘线条")
     CorrectLineMode.PINCH -> language.text("Pinch vector line", "收束矢量线")
+    CorrectLineMode.REMOVE_DUST -> language.text("Remove dust", "消除尘埃")
 }
 
 private fun correctLineIcon(mode: CorrectLineMode): ImageVector = when (mode) {
@@ -253,6 +254,7 @@ private fun correctLineIcon(mode: CorrectLineMode): ImageVector = when (mode) {
     CorrectLineMode.CONTROL_POINTS -> InkloomIcons.Dot
     CorrectLineMode.REDRAW_LINE -> InkloomIcons.Pen
     CorrectLineMode.PINCH -> InkloomIcons.Gesture
+    CorrectLineMode.REMOVE_DUST -> InkloomIcons.Eraser
 }
 
 internal fun rulerToolModeLabel(mode: RulerToolMode, language: UiLanguage): String = when (mode) {

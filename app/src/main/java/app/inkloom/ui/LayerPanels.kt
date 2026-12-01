@@ -687,6 +687,11 @@ private fun PaintingLayerPanel(
                                         enabled = mode == app.inkloom.engine.v5.surface.MaskComposeMode.REPLACE || hasSelection,
                                         onClick = { contentsMenu = false; onSelectContents(layer.id, mode) })
                                 }
+                                val commands = LocalEditorBridge.current?.commandHost
+                                StudioMenuItem(text = { Text(tr("Convert to selection layer", "转换为选区图层")) }, enabled = hasSelection && commands != null,
+                                    onClick = { contentsMenu = false; commands?.registry?.run(app.inkloom.settings.CommandCatalog.TO_SELECTION_LAYER) })
+                                if (layer.selectionLayer) StudioMenuItem(text = { Text(tr("Convert selection layer to selection", "将选区图层转换为选区")) },
+                                    onClick = { contentsMenu = false; onSelectContents(layer.id, app.inkloom.engine.v5.surface.MaskComposeMode.REPLACE) })
                             }
                             DropdownMenu(menu, { menu = false }) {
                                 StudioMenuItem(text = { Text(if (layer.locked) tr("Unlock", "解锁") else tr("Lock", "锁定")) }, onClick = { menu = false; onLock(layer.id) })

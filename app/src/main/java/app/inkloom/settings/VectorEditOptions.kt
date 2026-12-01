@@ -23,10 +23,13 @@ data class VectorEditOptions(
     val simplifyConvertCurve: Boolean = false,
     /** Simplify vector line's Delete short lines: lines shorter than the tool's size go. */
     val simplifyDeleteShort: Boolean = false,
+    /** Remove dust: the largest speck (px) taken as dust, and how it is replaced. */
+    val dustSize: Int = 5,
+    val dustMode: app.inkloom.engine.v5.tools.DustMode = app.inkloom.engine.v5.tools.DustMode.TRANSPARENCY,
 ) {
     fun encode(): String = "point=${controlPoint.name},width=${widthProcess.name},whole=${if (wholeLine) 1 else 0}," +
         "fixEnd=${if (pinchFixEnd) 1 else 0},range=$pinchRange,corner=${if (simplifySmoothCorner) 1 else 0}," +
-        "curve=${if (simplifyConvertCurve) 1 else 0},short=${if (simplifyDeleteShort) 1 else 0}"
+        "curve=${if (simplifyConvertCurve) 1 else 0},short=${if (simplifyDeleteShort) 1 else 0},dust=$dustSize,dustMode=${dustMode.name}"
 
     companion object {
         fun decode(raw: String?): VectorEditOptions {
@@ -41,6 +44,8 @@ data class VectorEditOptions(
                 simplifySmoothCorner = values["corner"]?.let { it == "1" } ?: defaults.simplifySmoothCorner,
                 simplifyConvertCurve = values["curve"]?.let { it == "1" } ?: defaults.simplifyConvertCurve,
                 simplifyDeleteShort = values["short"]?.let { it == "1" } ?: defaults.simplifyDeleteShort,
+                dustSize = values["dust"]?.toIntOrNull()?.coerceIn(1, app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE) ?: defaults.dustSize,
+                dustMode = app.inkloom.engine.v5.tools.DustMode.entries.firstOrNull { it.name == values["dustMode"] } ?: defaults.dustMode,
             )
         }
     }

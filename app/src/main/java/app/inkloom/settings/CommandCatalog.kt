@@ -59,6 +59,8 @@ object CommandCatalog {
     const val FLATTEN = "layer.flatten"
     const val TRANSFER_TO_LOWER = "layer.transferDown"
     const val SELECTION_FROM_LAYER = "layer.selectContents"
+    const val TO_SELECTION_LAYER = "selection.toSelectionLayer"
+    const val SELECTION_LAYER_TO_SELECTION = "layer.selectionLayerToSelection"
     const val LAYER_OPACITY_DOWN = "layer.opacityDown"
     const val LAYER_OPACITY_UP = "layer.opacityUp"
     const val EXPAND_SELECTION = "selection.expand"
@@ -377,6 +379,8 @@ object CommandCatalog {
         CommandSpec(ADVANCED_FILL, ShortcutCategory.EDITING, "Advanced fill", "高级填充"),
         CommandSpec(SELECTION_BORDER, ShortcutCategory.CANVAS, "Selection border", "选择范围边界线"),
         CommandSpec(SELECTION_LAUNCHER, ShortcutCategory.CANVAS, "Selection launcher", "选择范围启动器"),
+        CommandSpec(TO_SELECTION_LAYER, ShortcutCategory.LAYERS, "Convert to selection layer", "转换为选区图层"),
+        CommandSpec(SELECTION_LAYER_TO_SELECTION, ShortcutCategory.LAYERS, "Convert selection layer to selection", "将选区图层转换为选区"),
     )
 
     /**

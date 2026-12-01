@@ -25,6 +25,11 @@ object DraftLayerOutput {
     }
 
     /** Explicitly included drafts are written and composited as ordinary layers. */
-    fun asOrdinaryLayers(page: InkPage): InkPage =
-        if (page.layers.none(InkLayer::draft)) page else page.copy(layers = page.layers.map { if (it.draft) it.copy(draft = false) else it })
+    fun asOrdinaryLayers(page: InkPage): InkPage {
+        // Selection layers are never output, drafts included or not.
+        val selections = page.layers.filter(InkLayer::selectionLayer).mapTo(hashSetOf(), InkLayer::id)
+        val kept = if (selections.isEmpty()) page else page.copy(layers = page.layers.filterNot { it.id in selections },
+            elements = page.elements.filterNot { it.layerId in selections })
+        return if (kept.layers.none(InkLayer::draft)) kept else kept.copy(layers = kept.layers.map { if (it.draft) it.copy(draft = false) else it })
+    }
 }

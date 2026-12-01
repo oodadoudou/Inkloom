@@ -46,6 +46,17 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 switchSetting("correct.whole", language.text("Process whole line", "处理整条线"), options.wholeLine) { on -> change { copy(wholeLine = on) } },
             )
         }
+        // CSP's Remove dust sub tool: drag over an area; specks up to Dust size there are replaced by the Mode.
+        CorrectLineMode.REMOVE_DUST -> {
+            val modes = app.inkloom.engine.v5.tools.DustMode.entries
+            listOf(
+                choiceSetting("correct.dustMode", language.text("Mode", "模式"), modes.map { dustModeLabel(it, language) }, modes.indexOf(options.dustMode)) { index ->
+                    change { copy(dustMode = modes[index]) }
+                },
+                pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
+                    1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
+            )
+        }
         CorrectLineMode.PINCH -> listOf(
             strength,
             percentSetting("correct.range", language.text("Effect range", "效果范围"), options.pinchRange, .05f..1f) { value -> change { copy(pinchRange = value) } },
@@ -59,4 +70,12 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
         )
         else -> listOf(strength)
     }
+}
+
+/** CSP's Remove dust modes, as the filter names them. */
+internal fun dustModeLabel(mode: app.inkloom.engine.v5.tools.DustMode, language: app.inkloom.settings.UiLanguage): String = when (mode) {
+    app.inkloom.engine.v5.tools.DustMode.TRANSPARENCY -> language.text("Remove dust from transparency", "从透明中消除尘埃")
+    app.inkloom.engine.v5.tools.DustMode.WHITE_BACKGROUND -> language.text("Remove dust from white background", "从白色背景中消除尘埃")
+    app.inkloom.engine.v5.tools.DustMode.SURROUNDING -> language.text("Fill transparent gaps with surrounding color", "用周围颜色填充透明间隙")
+    app.inkloom.engine.v5.tools.DustMode.FOREGROUND -> language.text("Fill transparent gaps with foreground color", "用描绘色填充透明间隙")
 }

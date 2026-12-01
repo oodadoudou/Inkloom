@@ -12,6 +12,9 @@ internal class SelectionCommandHandlers(
     val objectTool: () -> Unit,
     /** Tells the user why a command did nothing, in English and Chinese. */
     val say: (String, String) -> Unit,
+    /** CSP's Convert to selection layer, and Convert selection layer to selection. */
+    val toSelectionLayer: () -> Unit = {},
+    val fromSelectionLayer: () -> Unit = {},
 )
 
 /** One command per entry of [CommandCatalog.selectionCommands]; the View switches light while on. */
@@ -23,6 +26,8 @@ internal fun selectionCommands(handlers: SelectionCommandHandlers?): List<Editor
             CommandCatalog.ADVANCED_FILL -> openSelectionDialog(h) { SelectionDialogState.advancedFill = true }
             CommandCatalog.SELECT_OVERLAPPING_VECTORS -> pickVectors(h, containedOnly = false)
             CommandCatalog.SELECT_VECTORS_IN_AREA -> pickVectors(h, containedOnly = true)
+            CommandCatalog.TO_SELECTION_LAYER -> if (h.canvas()?.hasActiveSelection() == true) h.toSelectionLayer() else h.say("Make a selection first.", "请先创建选择范围。")
+            CommandCatalog.SELECTION_LAYER_TO_SELECTION -> h.fromSelectionLayer()
             else -> toggledViewSnap(spec.id, h.settings())?.let(h.change)
         }
     }

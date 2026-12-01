@@ -260,6 +260,8 @@ data class InkLayer(
     val clippedToBelow: Boolean = false,
     val reference: Boolean = false,
     val draft: Boolean = false,
+    /** CSP's selection layer: a saved selection painted as a layer; its opacity is the selection. Never exported. */
+    val selectionLayer: Boolean = false,
     /** When any page layer opts in, guides constrain only layers carrying this flag. */
     val drawingAssist: Boolean = false,
     /** Layer-owned ruler geometry. Null preserves the legacy page-wide guide settings. */

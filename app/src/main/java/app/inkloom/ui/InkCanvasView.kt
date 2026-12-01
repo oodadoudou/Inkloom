@@ -2304,6 +2304,10 @@ class InkCanvasView(context: Context) : View(context) {
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
         drawFillPreview(canvas)
         vectorCorrection?.draw(canvas, width, height, 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
+        dustArea?.let { area ->
+            dustAreaPaint.strokeWidth = 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+            canvas.drawRect(minOf(area[0], area[2]) * width, minOf(area[1], area[3]) * height, maxOf(area[0], area[2]) * width, maxOf(area[1], area[3]) * height, dustAreaPaint)
+        }
         if (tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
             vectorLinePicker.draw(canvas, activeLayerId, vectorContent(), vectorFrame(surface), width, height,
                 resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
@@ -3683,6 +3687,18 @@ class InkCanvasView(context: Context) : View(context) {
                     invalidate()
                     return true
                 }
+                if (activeTool == EditorTool.CORRECT_LINE && correctLineMode == CorrectLineMode.REMOVE_DUST) {
+                    // CSP's Remove dust works on raster layers: the dragged area is cleaned at pen-up.
+                    if (vectorContent() == null && rasterTileSurfaceFor(activeLayerId) != null) {
+                        dustArea = floatArrayOf(normalizedX, normalizedY, normalizedX, normalizedY)
+                        invalidate()
+                        return true
+                    }
+                    onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "消除尘埃用于栅格图层" else "Remove dust works on raster layers.")
+                    activeTool = null
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    return true
+                }
                 if (activeTool == EditorTool.CORRECT_LINE) {
                     if (beginVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))) return true
                     onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "线条修正用于矢量图层" else "Correct line works on vector layers.")
@@ -3720,6 +3736,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (vectorCorrection != null) { appendVectorCorrection(event, pointerIndex); return true }
+                dustArea?.let { area -> area[2] = normalizedX; area[3] = normalizedY; invalidate(); return true }
                 if (appendV5PaintGesture(event, pointerIndex)) return true
                 if (activeTool == EditorTool.FILL) {
                     if (fillSubTool == FillSubTool.BUCKET) extendFillGesture(normalizedX, normalizedY)
@@ -3845,6 +3862,7 @@ class InkCanvasView(context: Context) : View(context) {
                     if (activeTool == EditorTool.SMUDGE) cancelSmudgeGesture()
                     if (activeTool == EditorTool.LIQUIFY) cancelLiquifyGesture()
                     if (vectorCorrection != null) { vectorCorrection = null; invalidate() }
+                    if (dustArea != null) { dustArea = null; invalidate() }
                     if ((activeTool == EditorTool.SMUDGE || activeTool == EditorTool.LIQUIFY)) {
                         v5PaintFinishedWithDamageInvalidation = true
                     }
@@ -3856,6 +3874,8 @@ class InkCanvasView(context: Context) : View(context) {
                         v5LassoSession?.let { syncLassoPreview(it.preview()) }
                     } else if (selectionShape == SelectionShape.POLYLINE) polylineSelection = polylineSelection.withoutHover()
                     else clearLassoInput()
+                } else if (dustArea != null) {
+                    finishDustArea(normalizedX, normalizedY)
                 } else if (vectorCorrection != null) {
                     finishVectorCorrection(normalizedX, normalizedY, event.getPressure(pointerIndex))
                 } else if (finishV5PaintGesture(event, pointerIndex, normalizedX, normalizedY)) {
@@ -4454,6 +4474,7 @@ class InkCanvasView(context: Context) : View(context) {
         contactModifierAction = ModifierAction.NONE
         cancelLayerMaskGesture()
         vectorCorrection = null
+        dustArea = null
         vectorLinePicker.cancelContact()
         stopContinuousPlot()
         if (activeTool == EditorTool.ERASER && v5StrokeController.isActive) {
@@ -7951,6 +7972,20 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private var vectorCorrection: VectorCorrectionContact? = null
+    /** Remove dust's dragged area while the pen is down: x0, y0, x1, y1 as page fractions. */
+    private var dustArea: FloatArray? = null
+    private val dustAreaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(64, 120, 220) }
+    /** Remove dust on [layerId] inside a page-fraction rectangle (left, top, right, bottom). */
+    internal var onRemoveDust: (layerId: String, area: android.graphics.RectF) -> Unit = { _, _ -> }
+
+    private fun finishDustArea(x: Float, y: Float) {
+        val area = dustArea ?: return
+        dustArea = null
+        val rect = android.graphics.RectF(minOf(area[0], x), minOf(area[1], y), maxOf(area[0], x), maxOf(area[1], y))
+        if (rect.width() > 0f && rect.height() > 0f) onRemoveDust(activeLayerId, rect)
+        parent?.requestDisallowInterceptTouchEvent(false)
+        invalidate()
+    }
 
     /** CSP's Object tool: picks the vector line under a tap on the active vector layer (fractions of the page view). */
     private fun pickVectorLine(x: Float, y: Float, adding: Boolean) {
@@ -9667,10 +9702,15 @@ class InkCanvasView(context: Context) : View(context) {
 
     fun fillSelection(): Boolean {
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.FILL_SELECTION)
+        return fillSelectionWith(inkColor, inkOpacity)
+    }
+
+    /** Fills the selection on the editing layer with [color] at [opacity]; false without a selection. */
+    fun fillSelectionWith(color: Int, opacity: Float = 1f): Boolean {
         finishSelectionTransform(apply = true)
         val mask = selectionMaskForRasterTools() ?: return false
         val callback = onSparseFillCommitted ?: return false
-        callback(mask, inkColor.toUInt().toLong(), inkOpacity, 0)
+        callback(mask, color.toUInt().toLong(), opacity, 0)
         return true
     }
 

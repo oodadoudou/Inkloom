@@ -2101,6 +2101,34 @@ private fun EditorScreen(
         canvasView?.selectLayerContents(contentIds, mode)
         setLayersPanelOpen(false)
     }
+    /**
+     * CSP's Convert to selection layer: a new layer above the editing one holds the selection,
+     * painted opaque in green at half layer opacity; the selection stays.
+     */
+    fun convertToSelectionLayer() {
+        val view = canvasView ?: return
+        if (!view.hasActiveSelection()) return
+        val before = activeLayerId
+        val names = selectedPage.layers.mapTo(hashSetOf()) { it.name }
+        val name = generateSequence(1) { it + 1 }.map { settings.language.text("Selection $it", "选区 $it") }.first { it !in names }
+        view.pendingLayerStyle = { it.copy(name = name, selectionLayer = true, opacity = SELECTION_LAYER_OPACITY, expressionColor = null) }
+        createLayer(folder = false)
+        appearanceScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { while (activeLayerId == before) kotlinx.coroutines.delay(16) } ?: return@launch
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { while (view.selectionLayerTransferPending) kotlinx.coroutines.delay(16) }
+            view.fillSelectionWith(SELECTION_LAYER_COLOR)
+        }
+    }
+
+    /** CSP's Convert selection layer to selection: the editing selection layer's painted area becomes the selection; the layer stays. */
+    fun convertSelectionLayerToSelection() {
+        val layer = selectedPage.layers.firstOrNull { it.id == activeLayerId }
+        if (layer?.selectionLayer != true) {
+            Toast.makeText(context, settings.language.text("Choose a selection layer.", "请选择选区图层。"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        selectLayerContents(layer.id, app.inkloom.engine.v5.surface.MaskComposeMode.REPLACE)
+    }
     var openPanelsBeforeShortcut by remember { mutableStateOf(emptySet<EditorPanel>()) }
     var toolbarBeforeShortcut by remember { mutableStateOf(settings.showToolbar) }
     /**
@@ -4239,7 +4267,8 @@ private fun EditorScreen(
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
                         fileSave = { SaveAsState.duplicate = it },
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
-                            { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }) { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
+                            { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }, { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
+                            toSelectionLayer = ::convertToSelectionLayer, fromSelectionLayer = ::convertSelectionLayerToSelection),
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
                             appearanceEditor, maskEditor,
                             toggleLock = { bridge?.shell?.toggleLayerLock?.invoke(document.id, selectedPage.id, it) },
@@ -4958,3 +4987,7 @@ private fun layeredArtworkName(name: String, type: String): String = when {
     type in LAYERED_ARTWORK_TYPES -> "$name.psd"
     else -> "$name.zip"
 }
+
+/** A selection layer's paint and layer opacity: its painted area is the selection, shown see-through. */
+private const val SELECTION_LAYER_COLOR = 0xFF4CAF7D.toInt()
+private const val SELECTION_LAYER_OPACITY = .5f
