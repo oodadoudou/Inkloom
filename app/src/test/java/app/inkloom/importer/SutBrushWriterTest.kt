@@ -47,4 +47,48 @@ class SutBrushWriterTest {
         assertEquals(3f, back.waterEdgeBlur, .001f)
         directory.deleteRecursively()
     }
+
+    @Test fun curvesTaperAndTipImagesComeBack() {
+        val directory = Files.createTempDirectory("sut-full").toFile()
+        val tip = File(directory, "tip.png").apply { writeBytes(png(0xFF000000.toInt())) }
+        val texture = File(directory, "texture.png").apply { writeBytes(png(0xFF808080.toInt())) }
+        val curve = listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(.5f, .2f), app.inkloom.document.BrushCurvePoint(1f, 1f))
+        val brush = ImportedBrush(name = "Inked", format = BrushFormat.SUT, compatibility = Compatibility.HIGH, sizeBytes = 0L, report = emptyList(),
+            sizePressureEnabled = true, sizePressureMinimum = .25f, sizePressureCurve = curve,
+            sizeSecondaryDynamics = app.inkloom.document.BrushSecondaryDynamics(tiltEnabled = true, tiltMinimum = .4f),
+            opacityPressureEnabled = true, opacityPressureMinimum = .1f,
+            taperMode = app.inkloom.document.BrushTaperMode.PERCENTAGE, taperStartEnabled = true, taperStartLength = .3f, taperStartMinimum = .2f,
+            taperEndEnabled = true, taperEndLength = .4f, taperEndMinimum = .2f,
+            tipPreviewPaths = listOf(tip.path), grainPreviewPath = texture.path, grainDensity = .5f)
+        val file = File(directory, "Inked.sut")
+        SutBrushWriter.write(brush, file)
+        val fallback = ImportedBrush(name = "x", format = BrushFormat.SUT, compatibility = Compatibility.BASIC, sizeBytes = file.length(), report = emptyList())
+        val back = SutBrushParser(File(directory, "assets")).enrich(file, "hash", fallback)
+        assertTrue(back.sizePressureEnabled); assertEquals(.25f, back.sizePressureMinimum, .01f)
+        assertEquals(curve, back.sizePressureCurve)
+        assertTrue(back.sizeSecondaryDynamics.tiltEnabled); assertEquals(.4f, back.sizeSecondaryDynamics.tiltMinimum, .01f)
+        assertTrue(back.opacityPressureEnabled)
+        assertTrue(back.taperStartEnabled && back.taperEndEnabled)
+        assertEquals(.3f, back.taperStartLength, .001f); assertEquals(.4f, back.taperEndLength, .001f)
+        assertEquals(.2f, back.taperStartMinimum, .01f)
+        assertEquals(1, back.tipPreviewPaths.size)
+        assertTrue(back.grainPreviewPath != null)
+        assertEquals(.5f, back.grainDensity, .01f)
+        directory.deleteRecursively()
+    }
+
+    @Test fun brushStudioSettingsAreWhatIsExported() {
+        val factory = app.inkloom.model.SystemBrushCatalog.brushes.first { it.id == "system-g-pen" }
+        val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(factory)
+        val edited = preset.copy(tip = preset.tip.copy(size = 42f), deposition = preset.deposition.copy(opacity = .5f))
+        val brush = factory.copy(v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(edited))
+        val values = SutBrushWriter.variant(SutBrushWriter.studioSettings(brush))
+        assertEquals(42.0, values.getValue("BrushSize"), .01)
+        assertEquals(50.0, values.getValue("Opacity"), .01)
+    }
+
+    private fun png(color: Int): ByteArray {
+        val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+        return java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
 }

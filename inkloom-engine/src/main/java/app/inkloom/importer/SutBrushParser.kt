@@ -406,7 +406,14 @@ class SutBrushParser(private val assetDirectory: File) {
         }
     }
 
-    private fun SQLiteDatabase.readMaterialBlob(rowId: Long): ByteArray? = runCatching {
+    private fun SQLiteDatabase.readMaterialBlob(rowId: Long): ByteArray? = readMaterialBlobStreamed(rowId) ?: runCatching {
+        // Without a blob file descriptor, a small material (under 1 MB) still fits the cursor window.
+        rawQuery("SELECT FileData FROM MaterialFile WHERE rowid=? AND length(FileData) < 1048576", arrayOf(rowId.toString())).use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null
+        }
+    }.getOrNull()
+
+    private fun SQLiteDatabase.readMaterialBlobStreamed(rowId: Long): ByteArray? = runCatching {
         compileStatement("SELECT FileData FROM MaterialFile WHERE rowid=?").use { statement ->
             statement.bindLong(1, rowId)
             statement.simpleQueryForBlobFileDescriptor()?.use { descriptor ->
