@@ -29,10 +29,10 @@ class ComicMarksTest {
         assertTrue(marks.any { it.toList() == listOf(5f, 0f, 5f, 5f) })
     }
 
-    @Test fun `every mark has its own switch on the canvas`() {
-        assertNull(ComicPageLayout.guides(document, page, ComicMarks.NONE))
-        val onlyInner = ComicPageLayout.guides(document, page, ComicMarks.NONE.copy(innerBorder = true))!!
-        assertEquals(ComicMarks.NONE.copy(innerBorder = true), onlyInner.shown)
+    @Test fun `View Crop marks off hides every page mark, on shows them all`() {
+        val off = app.inkloom.settings.ViewSnapSettings(cropMarksInnerBorder = false)
+        assertNull(ComicPageLayout.guides(document, page, off.comicMarks))
+        assertEquals(ComicMarks(), ComicPageLayout.guides(document, page, app.inkloom.settings.ViewSnapSettings().comicMarks)!!.shown)
     }
 
     @Test fun `exports draw the marks only when asked`() {

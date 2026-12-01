@@ -117,9 +117,7 @@ object CommandCatalog {
     const val ADVANCED_FILL = "edit.advancedFill"
     // CSP's View menu comic page marks and border snapping (their own block; comicViewCommands lists them).
     const val CROP_MARKS = "view.cropMarks"
-    const val BLEED = "view.bleed"
-    const val INNER_BORDER = "view.innerBorder"
-    const val SAFETY_MARGIN = "view.safetyMargin"
+    const val CROP_MARK_SETTINGS = "view.cropMarkSettings"
     const val SNAP_TO_BORDERS = "view.snapToBorders"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
@@ -322,12 +320,13 @@ object CommandCatalog {
         CommandSpec(SELECTION_LAUNCHER, ShortcutCategory.CANVAS, "Selection launcher", "选择范围启动器"),
     )
 
-    /** CSP's View menu switches for comic page marks and snapping frames to the borders; [app.inkloom.ui.viewSnapCommands] runs them. */
+    /**
+     * CSP's View menu items for comic page marks and snapping frames to the borders: one switch shows
+     * the crop marks, bleed, inner border and safety margin together; [app.inkloom.ui.viewSnapCommands] runs them.
+     */
     val comicViewCommands: List<CommandSpec> = listOf(
-        CommandSpec(CROP_MARKS, ShortcutCategory.CANVAS, "Crop marks", "裁切标记"),
-        CommandSpec(BLEED, ShortcutCategory.CANVAS, "Bleed", "出血"),
-        CommandSpec(INNER_BORDER, ShortcutCategory.CANVAS, "Inner border", "基本边框"),
-        CommandSpec(SAFETY_MARGIN, ShortcutCategory.CANVAS, "Safety margin", "安全边距"),
+        CommandSpec(CROP_MARKS, ShortcutCategory.CANVAS, "Crop marks/Inner border", "裁切线/基本边框"),
+        CommandSpec(CROP_MARK_SETTINGS, ShortcutCategory.CANVAS, "Crop marks/Inner border settings", "裁切线/基本边框设置"),
         CommandSpec(SNAP_TO_BORDERS, ShortcutCategory.CANVAS, "Snap to canvas edge/inner border", "吸附到画布边缘/基本边框"),
     )
 

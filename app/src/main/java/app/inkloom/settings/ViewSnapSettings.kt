@@ -24,11 +24,14 @@ data class ViewSnapSettings(
     val selectionBorder: Boolean = true,
     /** View > Selection launcher. */
     val selectionLauncher: Boolean = true,
-    /** View > Crop marks, Bleed, Inner border and Safety margin on comic pages. */
-    val comicMarks: ComicMarks = ComicMarks(),
+    /** View > Crop marks/Inner border: the crop marks, bleed, inner border and safety margin of comic pages, together. */
+    val cropMarksInnerBorder: Boolean = true,
     /** View > Snap > Snap to canvas edge/inner border: frames being drawn snap to them. */
     val snapToBorders: Boolean = true,
 ) {
+    /** The comic page marks the canvas shows. */
+    val comicMarks: ComicMarks get() = if (cropMarksInnerBorder) ComicMarks() else ComicMarks.NONE
+
     companion object {
         const val DEFAULT_DIVISIONS = 4
     }
@@ -56,7 +59,7 @@ object ViewSnapCodec {
             originY = number("oy", 0f),
             selectionBorder = flag("selb", defaults.selectionBorder),
             selectionLauncher = flag("launcher", defaults.selectionLauncher),
-            comicMarks = ComicMarks(flag("crop", true), flag("bleed", true), flag("inner", true), flag("safety", true)),
+            cropMarksInnerBorder = flag("crop", defaults.cropMarksInnerBorder),
             snapToBorders = flag("borders", defaults.snapToBorders),
         )
     }
@@ -66,8 +69,7 @@ object ViewSnapCodec {
         "div" to settings.gridDivisions.toString(), "origin" to settings.gridOrigin.name,
         "ox" to settings.originX.toString(), "oy" to settings.originY.toString(),
         "selb" to settings.selectionBorder.bit(), "launcher" to settings.selectionLauncher.bit(),
-        "crop" to settings.comicMarks.cropMarks.bit(), "bleed" to settings.comicMarks.bleed.bit(),
-        "inner" to settings.comicMarks.innerBorder.bit(), "safety" to settings.comicMarks.safetyMargin.bit(),
+        "crop" to settings.cropMarksInnerBorder.bit(),
         "borders" to settings.snapToBorders.bit(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 

@@ -2489,7 +2489,7 @@ private fun EditorScreen(
                             trailingIcon = { Text(when { selectedPage.pixelAspect >= 2f -> "2:1"; selectedPage.pixelAspect <= .5f -> "1:2"; else -> "1:1" }, fontSize = 12.sp, color = MutedInk) },
                             onClick = { applyPlainPageEdit { page -> page.copy(pixelAspect = when { page.pixelAspect >= 2f -> .5f; page.pixelAspect <= .5f -> 1f; else -> 2f }) } },
                         )
-                        ViewSnapMenuItems(settings, onSettingsChange, settings.language) { overlays.workspaceMenu = false }
+                        ViewSnapMenuItems(settings, onSettingsChange, settings.language, onPageSetup = { overlays.pageSetupOpen = true }) { overlays.workspaceMenu = false }
                         StudioMenuItem(
                             text = { Text(tr(if (settings.alignmentGuidesEnabled) "Hide alignment guides" else "Show alignment guides", if (settings.alignmentGuidesEnabled) "隐藏对齐参考线" else "显示对齐参考线")) },
                             leadingIcon = { Icon(InkloomIcons.AlignCenter, null) },
@@ -4170,7 +4170,7 @@ private fun EditorScreen(
                         playAutoAction = { commandHost.play(it) },
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
-                        viewSnap = ViewSnapHandlers({ settings }, onSettingsChange) { ViewSnapState.gridSettingsOpen = true },
+                        viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }) { ViewSnapState.gridSettingsOpen = true },
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }) { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
