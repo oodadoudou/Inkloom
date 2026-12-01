@@ -30,19 +30,6 @@ internal class MaterialRegistration(
     val onTone: Pair<String, (String) -> Unit>? = null,
     /** The selection's pixels as a tiling image material. */
     val onSelection: ((String) -> Unit)? = null,
-    /** Palette contents that register as materials. */
-    val palettes: MaterialPaletteRegistration? = null,
-)
-
-/** CSP's Register … as material from the Tool, Gradient, Color Set and Auto Action palettes: what can be chosen, and registering it. */
-internal class MaterialPaletteRegistration(
-    val brushes: List<Pair<String, String>>,
-    val colorSets: List<Pair<String, String>>,
-    val autoActionSets: List<Pair<String, String>>,
-    val onBrush: (id: String, name: String) -> Unit,
-    val onGradients: (name: String) -> Unit,
-    val onColorSet: (id: String, name: String) -> Unit,
-    val onAutoActions: (id: String, name: String) -> Unit,
 )
 
 /**
@@ -67,12 +54,6 @@ internal fun MaterialsDialog(shelf: MaterialShelf, language: UiLanguage, busy: B
                 register.onObjects?.let { StudioButton(tr("Balloons and text", "对白框和文字"), named(tr("Balloon", "对白框"), it), enabled = !busy) }
                 register.onTone?.let { (label, action) -> StudioButton(label, named(label, action), enabled = !busy) }
                 register.onSelection?.let { StudioButton(tr("Selection", "选区"), named(tr("Pattern", "图案"), it), enabled = !busy) }
-                register.palettes?.let { palettes ->
-                    PaletteChoice(tr("Sub tool", "辅助工具"), palettes.brushes, !busy) { (id, label) -> palettes.onBrush(id, name.trim().ifBlank { label }); name = "" }
-                    StudioButton(tr("Gradient set", "渐变组"), named(tr("Gradient set", "渐变组"), palettes.onGradients), enabled = !busy)
-                    PaletteChoice(tr("Color set", "颜色组"), palettes.colorSets, !busy) { (id, label) -> palettes.onColorSet(id, name.trim().ifBlank { label }); name = "" }
-                    PaletteChoice(tr("Auto action set", "自动动作组"), palettes.autoActionSets, !busy) { (id, label) -> palettes.onAutoActions(id, name.trim().ifBlank { label }); name = "" }
-                }
             }
             message?.let { StudioNote(it) }
             MaterialLibraryPane(shelf, ::tr, actions, bodyModifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 340.dp))
@@ -80,14 +61,3 @@ internal fun MaterialsDialog(shelf: MaterialShelf, language: UiLanguage, busy: B
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
 }
 
-/** A register button that first asks which of [choices] (id, name) to register. */
-@Composable
-private fun PaletteChoice(label: String, choices: List<Pair<String, String>>, enabled: Boolean, onChoose: (Pair<String, String>) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Box {
-        StudioButton(label, { open = true }, enabled = enabled && choices.isNotEmpty())
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
-            choices.forEach { choice -> StudioMenuItem(text = { Text(choice.second) }, onClick = { open = false; onChoose(choice) }) }
-        }
-    }
-}

@@ -98,6 +98,7 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
     val declared = settings.autoActionSets
     val sets = AutoActions.sets(declared, actions, language.text("Default", "默认"))
     val current = sets.firstOrNull { it.id == set } ?: sets.first()
+    val registerMaterial = rememberPaletteMaterialRegistration()
     val shown = AutoActions.inSet(actions, current.id)
     fun update(next: List<AutoAction>) = onChange(next, declared)
     var expanded by remember { mutableStateOf<String?>(null) }
@@ -146,6 +147,8 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
                         StudioMenuItem(text = { Text(tr("Export set", "导出集")) }, enabled = shown.isNotEmpty(),
                             onClick = { menu = false; exporter.launch("${current.name}.${AutoActionSetFile.FILE_EXTENSION}") })
                         StudioMenuItem(text = { Text(tr("Import set", "导入集")) }, onClick = { menu = false; importer.launch(arrayOf(AutoActionSetFile.MIME_TYPE, "*/*")) })
+                        registerMaterial?.let { register -> StudioMenuItem(text = { Text(tr("Register set as material", "将集登记为素材")) }, enabled = shown.isNotEmpty(),
+                            onClick = { menu = false; register { library, hooks -> MaterialPayloads.registerAutoActions(library, hooks, current, current.name) } }) }
                     }
                 }
             }

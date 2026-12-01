@@ -1,6 +1,10 @@
 package app.inkloom.ui
 
 import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import app.inkloom.settings.text
 import android.net.Uri
 import app.inkloom.document.Material
 import app.inkloom.document.MaterialKind
@@ -95,5 +99,22 @@ internal object MaterialPayloads {
             }
             else -> error("This material is placed on the page")
         }
+    }
+}
+
+/**
+ * Registering palette contents as a material from that palette's own menu (CSP's "Register … as
+ * material"), with a message either way; null where the material library is not available.
+ */
+@Composable
+internal fun rememberPaletteMaterialRegistration(): ((register: (MaterialLibraryController, MaterialPayloadHooks) -> Material) -> Unit)? {
+    val host = LocalMaterialHost.current ?: return null
+    val hooks = host.payloads ?: return null
+    val context = LocalContext.current
+    val language = LocalUiLanguage.current
+    return { register ->
+        runCatching { register(host.controller, hooks) }
+            .onSuccess { Toast.makeText(context, language.text("Registered \"${it.name}\" as a material", "已将“${it.name}”登记为素材"), Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, it.message ?: language.text("Could not register the material", "无法登记素材"), Toast.LENGTH_SHORT).show() }
     }
 }

@@ -78,6 +78,8 @@ internal fun MaterialDetails(material: Material, tree: List<String>, tr: (String
                     MaterialPaste.ADJUST_AFTER_PASTING -> tr("Adjust after pasting", "粘贴后调整")
                     MaterialPaste.EXPAND_IN_FULL -> tr("Expand in full", "完全展开")
                     MaterialPaste.FIT_TO_SCALE -> tr("Fit to scale", "按比例适配")
+                    MaterialPaste.ADJUST_TO_DESTINATION -> tr("Adjust according to destination", "根据粘贴目标调整")
+                    MaterialPaste.FIT_TO_TEXT -> tr("Fit to text", "适配文字")
                 }
             }, pastes.indexOf(material.paste), { actions.onUpdate(latest.copy(paste = pastes[it])) })
             PropertySwitch(tr("Tiling", "平铺"), material.tiling, { actions.onUpdate(latest.copy(tiling = it)) })

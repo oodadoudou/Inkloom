@@ -100,6 +100,8 @@ internal fun BrushRowMenu(
     onClear: (() -> Unit)?,
     onEdit: (() -> Unit)? = null,
     onDuplicate: (() -> Unit)? = null,
+    /** CSP's Register tool as material. */
+    onRegister: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(10.dp)) {
         onEdit?.let { edit -> StudioMenuItem(text = { Text(tr("Edit", "编辑")) },
@@ -115,6 +117,8 @@ internal fun BrushRowMenu(
             leadingIcon = { Icon(InkloomIcons.Folder, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); move() }) }
         StudioMenuItem(text = { Text(tr("Export", "导出")) },
             leadingIcon = { Icon(InkloomIcons.Upload, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); onExport() })
+        onRegister?.let { register -> StudioMenuItem(text = { Text(tr("Register tool as material", "将工具登记为素材")) },
+            leadingIcon = { Icon(InkloomIcons.Image, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); register() }) }
         if (onClear != null && clearText != null) {
             HorizontalDivider(color = OutlineSoft)
             StudioMenuItem(text = { Text(clearText, color = MaterialTheme.colorScheme.error) },

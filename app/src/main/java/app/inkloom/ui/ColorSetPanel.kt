@@ -88,6 +88,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     }
     var chooser by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val registerMaterial = rememberPaletteMaterialRegistration()
     var starterPicker by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
@@ -227,6 +228,8 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                             onClick = { edit { it.setAutoRegister(set.id, !set.autoRegister) }; menu = false })
                         StudioMenuItem(text = { Text(tr("Export .cls", "导出 .cls")) }, onClick = { export("cls") })
                         StudioMenuItem(text = { Text(tr("Export .aco", "导出 .aco")) }, onClick = { export("aco") })
+                        registerMaterial?.let { register -> StudioMenuItem(text = { Text(tr("Register color set as material", "将色板登记为素材")) },
+                            onClick = { menu = false; register { library, _ -> MaterialPayloads.registerColorSet(library, set, set.name) } }) }
                         StudioMenuItem(text = { Text(tr("Rename color set", "重命名色板")) }, onClick = { startName("rename", set.name) })
                         StudioMenuItem(text = { Text(tr("Duplicate color set", "复制色板")) }, onClick = { edit { it.duplicateSet(set.id, "${set.name} ${tr("copy", "副本")}".take(120)) }; menu = false })
                         StudioMenuItem(text = { Text(tr("Delete color set", "删除色板")) }, onClick = { deletion = true; menu = false })

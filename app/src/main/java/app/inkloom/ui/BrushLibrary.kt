@@ -140,6 +140,7 @@ private fun ProcreateBrushLibrary(
     headerAction: (@Composable () -> Unit)?,
     kinds: BrushLibraryKinds?,
 ) {
+    val registerMaterial = rememberPaletteMaterialRegistration()
     val kind = kinds?.current
     val groupKinds = kinds?.assignments.orEmpty()
     // A factory brush edited in place is hidden while its record stands in its slot.
@@ -505,7 +506,8 @@ private fun ProcreateBrushLibrary(
                 BrushRowMenu(expanded = menuBrush?.id == brush.id, onDismiss = { menuBrush = null }, pinned = marks.pinned,
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
                     onExport = { onExportBrush(brush) }, clearText = if (BrushInPlaceEdit.isInPlaceRecord(brush) && !recentView) resetText else clearText,
-                    onClear = clearAction(brush), onEdit = { onOpenStudio(brush) }, onDuplicate = { duplicate(brush) })
+                    onClear = clearAction(brush), onEdit = { onOpenStudio(brush) }, onDuplicate = { duplicate(brush) },
+                    onRegister = registerMaterial?.let { register -> { register { library, hooks -> MaterialPayloads.registerBrush(library, hooks, brush, brush.name) } } })
             }
         }
     }

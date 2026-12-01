@@ -125,6 +125,7 @@ private fun GradientPresetRow(settings: AppSettings, gradient: GradientSettingsI
     val stops = shownStops(settings, gradient.brushColor)
     val builtIns = BuiltInGradients.all(gradient.brushColor, gradient.secondaryColor)
     val mine = settings.gradientPresets.presets
+    val registerMaterial = rememberPaletteMaterialRegistration()
     val selected = mine.firstOrNull { it.id == selectedId }
     fun current() = GradientDefinition(settings.gradientKind, settings.gradientEdgeMode, settings.gradientReverse, settings.gradientDither,
         settings.gradientEllipseRatio, stops)
@@ -172,6 +173,10 @@ private fun GradientPresetRow(settings: AppSettings, gradient: GradientSettingsI
             DropdownMenu(actions, { actions = false }, shape = RoundedCornerShape(10.dp)) {
                 StudioMenuItem(text = { Text(language.text("Save as preset…", "存为预设…")) }, modifier = Modifier.testTag("gradient-preset-save"),
                     onClick = { actions = false; name = ""; naming = "save" })
+                if (mine.isNotEmpty()) registerMaterial?.let { register ->
+                    StudioMenuItem(text = { Text(language.text("Register gradient set as material", "将渐变组登记为素材")) },
+                        onClick = { actions = false; register { library, hooks -> MaterialPayloads.registerGradients(library, hooks, language.text("Gradient set", "渐变组")) } })
+                }
                 if (selected != null) {
                     StudioMenuItem(text = { Text(language.text("Update preset", "更新预设")) }, onClick = { actions = false; edit { settings.gradientPresets.replace(selected.id, current()) } })
                     StudioMenuItem(text = { Text(language.text("Rename…", "重命名…")) }, onClick = { actions = false; name = selected.name; naming = "rename" })

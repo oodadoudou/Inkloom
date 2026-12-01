@@ -159,7 +159,7 @@ internal class MaterialLibraryController(private val context: Context, private v
     private fun publish(materials: List<Material>) { mutableShelf.value = mutableShelf.value.copy(materials = materials) }
 
     private companion object {
-        const val PAYLOAD_DIRECTORY = "material-payloads"
+        const val PAYLOAD_DIRECTORY = MaterialPackage.PAYLOAD_DIRECTORY
     }
 }
 

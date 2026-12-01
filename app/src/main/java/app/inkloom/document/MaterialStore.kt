@@ -22,7 +22,7 @@ enum class MaterialKind {
 
 /** CSP's Material property > Scale up/down: how an image material is sized when pasted. */
 @Serializable
-enum class MaterialPaste { ADJUST_AFTER_PASTING, EXPAND_IN_FULL, FIT_TO_SCALE }
+enum class MaterialPaste { ADJUST_AFTER_PASTING, EXPAND_IN_FULL, FIT_TO_SCALE, ADJUST_TO_DESTINATION, FIT_TO_TEXT }
 
 /**
  * One registered material. An image keeps its picture as a managed asset; a template keeps a

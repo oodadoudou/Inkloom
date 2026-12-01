@@ -37,7 +37,32 @@ object MaterialPlacement {
         return when (material.paste) {
             MaterialPaste.ADJUST_AFTER_PASTING -> minOf(1f, areaWidth * .5f / w)
             MaterialPaste.EXPAND_IN_FULL -> maxOf(areaWidth / w, areaHeight / h)
-            MaterialPaste.FIT_TO_SCALE -> minOf(areaWidth / w, areaHeight / h)
+            MaterialPaste.FIT_TO_SCALE, MaterialPaste.ADJUST_TO_DESTINATION -> minOf(areaWidth / w, areaHeight / h)
+            // The area is the text's box: the picture takes the text's height.
+            MaterialPaste.FIT_TO_TEXT -> areaHeight / h
+        }
+    }
+
+    /**
+     * Where [material] pastes at [at] on [page], as (centre x, centre y, width, height) in visible-page
+     * pixels: the whole page; the frame under [at] (Adjust according to destination); or the text
+     * under [at] (Fit to text). Without such a frame or text it falls back to Adjust after pasting.
+     */
+    fun pasteArea(page: InkPage, material: Material, at: PagePoint): Pair<Material, FloatArray> {
+        val w = PageCropTransform.visibleWidth(page); val h = PageCropTransform.visibleHeight(page)
+        val whole = floatArrayOf(w / 2f, h / 2f, w, h)
+        fun box(left: Float, top: Float, right: Float, bottom: Float) = floatArrayOf((left + right) / 2f * w, (top + bottom) / 2f * h, (right - left) * w, (bottom - top) * h)
+        return when (material.paste) {
+            MaterialPaste.ADJUST_TO_DESTINATION -> page.layers.mapNotNull { it.frame }.flatMap { it.frames }
+                .firstOrNull { FrameGeometry.contains(it, at.x, at.y) }?.let { frame ->
+                    val xs = (0 until frame.count).map(frame::x); val ys = (0 until frame.count).map(frame::y)
+                    material to box(xs.min(), ys.min(), xs.max(), ys.max())
+                } ?: (material.copy(paste = MaterialPaste.ADJUST_AFTER_PASTING) to whole)
+            MaterialPaste.FIT_TO_TEXT -> page.elements.filterIsInstance<PageElement.Text>().lastOrNull { text ->
+                    at.x in text.x..text.x + text.width / w && at.y in text.y..text.y + text.height / h
+                }?.let { text -> material to box(text.x, text.y, text.x + text.width / w, text.y + text.height / h) }
+                ?: (material.copy(paste = MaterialPaste.ADJUST_AFTER_PASTING) to whole)
+            else -> material to whole
         }
     }
 
@@ -49,10 +74,13 @@ object MaterialPlacement {
         val path = requireNotNull(material.imageAssetPath) { "This material has no picture" }
         val visibleWidth = PageCropTransform.visibleWidth(page)
         val visibleHeight = PageCropTransform.visibleHeight(page)
-        val scale = pasteScale(material, visibleWidth, visibleHeight)
+        val (sized, area) = pasteArea(page, material, at)
+        val scale = pasteScale(sized, if (sized.paste == MaterialPaste.ADJUST_AFTER_PASTING) visibleWidth else area[2], area[3])
         val width = (material.imageWidth.coerceAtLeast(1) * scale).coerceAtLeast(16f)
         val height = width * material.imageHeight.coerceAtLeast(1) / material.imageWidth.coerceAtLeast(1)
-        @Suppress("NAME_SHADOWING") val at = if (material.paste == MaterialPaste.ADJUST_AFTER_PASTING) at else PagePoint.CENTER
+        // Adjusted pictures land where they were dropped; the others in the middle of their area.
+        @Suppress("NAME_SHADOWING") val at = if (sized.paste == MaterialPaste.ADJUST_AFTER_PASTING) at
+            else PagePoint(area[0] / visibleWidth, area[1] / visibleHeight)
         val layer = InkLayer(name = material.name)
         val image = PageElement.Image(x = at.x - width / 2f / visibleWidth, y = at.y - height / 2f / visibleHeight,
             width = width, height = height, assetPath = path, layerId = layer.id)
