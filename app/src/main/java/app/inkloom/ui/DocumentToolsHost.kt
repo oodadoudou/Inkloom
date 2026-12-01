@@ -27,6 +27,8 @@ internal class DocumentTools {
     var webtoonDocumentId by mutableStateOf<String?>(null)
     var epubDocumentId by mutableStateOf<String?>(null)
     var backupsOpen by mutableStateOf(false)
+    /** Canvas properties' work settings: expression colour, default frequency and timelapse for a file. */
+    var applyWork: (String, app.inkloom.document.LayerExpressionMode?, Float, Boolean) -> Unit = { _, _, _, _ -> }
 }
 
 /**

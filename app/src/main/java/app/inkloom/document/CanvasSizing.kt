@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 
 @Serializable data class PageBackgroundFrame(val left: Float, val top: Float, val width: Float, val height: Float)
 
-@Serializable enum class CanvasUnit { PIXELS, MILLIMETERS, CENTIMETERS, INCHES }
+@Serializable enum class CanvasUnit { PIXELS, MILLIMETERS, CENTIMETERS, INCHES, POINTS }
 @Serializable enum class CanvasAnchor { TOP_LEFT, TOP, TOP_RIGHT, LEFT, CENTER, RIGHT, BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT }
 @Serializable enum class CanvasResizeMode { RESAMPLE, CANVAS }
 
@@ -34,6 +34,7 @@ object CanvasSizing {
         CanvasUnit.MILLIMETERS -> value * dpi / 25.4f
         CanvasUnit.CENTIMETERS -> value * dpi / 2.54f
         CanvasUnit.INCHES -> value * dpi
+        CanvasUnit.POINTS -> value * dpi / 72f
     }
     fun fromPixels(value: Float, unit: CanvasUnit, dpi: Float): Float = value / toPixels(1f, unit, dpi)
     fun anchorOffset(anchor: CanvasAnchor, oldWidth: Float, oldHeight: Float, width: Float, height: Float): Pair<Float, Float> {

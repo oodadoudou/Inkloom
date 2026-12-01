@@ -28,7 +28,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import app.inkloom.document.CanvasSizing
+import app.inkloom.document.CanvasUnit
 import app.inkloom.document.DocumentKind
+import app.inkloom.settings.CanvasPreset
+import kotlin.math.roundToInt
 import app.inkloom.document.DocumentKinds
 import app.inkloom.document.InkDocument
 import app.inkloom.document.PaperColorCatalog
@@ -49,15 +55,29 @@ internal fun documentKindLabel(kind: DocumentKind): String = when (kind) {
 internal fun documentSizeLabel(document: InkDocument): String =
     if (document.kind.isPicture) document.pages.first().let { "${it.width.toInt()} × ${it.height.toInt()}" } else pageCount(document.pages.size)
 
-/** The size chosen for a new picture, or null when the custom size is out of range. */
-internal fun pictureSize(kind: DocumentKind, key: String, width: String, height: String): Pair<Int, Int>? {
+/**
+ * The size chosen for a new picture in pixels, or null when the custom size is out of range. A
+ * custom size is typed in [unit], converted at [dpi].
+ */
+internal fun pictureSize(kind: DocumentKind, key: String, width: String, height: String,
+    unit: CanvasUnit = CanvasUnit.PIXELS, dpi: Int = DocumentKinds.defaultDpi(kind)): Pair<Int, Int>? {
     val preset = (if (kind == DocumentKind.PIXEL) DocumentKinds.pixelPresets else DocumentKinds.canvasPresets).firstOrNull { it.key == key }
     if (preset != null) return preset.width to preset.height
-    val w = width.trim().toIntOrNull() ?: return null
-    val h = height.trim().toIntOrNull() ?: return null
+    val typed = if (kind == DocumentKind.PIXEL) CanvasUnit.PIXELS else unit
+    fun side(text: String) = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+        ?.let { CanvasSizing.toPixels(it, typed, dpi.toFloat()).roundToInt() }
+    val w = side(width) ?: return null
+    val h = side(height) ?: return null
     val range = DocumentKinds.sides(kind)
     return (w to h).takeIf { w in range && h in range }
 }
+
+/** The size key of a saved preset. */
+internal fun savedSizeKey(name: String) = "saved:$name"
+
+/** A side as the size fields show it: whole numbers plain, others to two places. */
+internal fun sideText(value: Float): String =
+    if (value % 1f == 0f) value.toInt().toString() else String.format(java.util.Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
 internal const val CUSTOM_SIZE_KEY = "custom"
 
@@ -95,31 +115,75 @@ internal fun PictureCreateFields(
     dpi: String = "", onDpi: (String) -> Unit = {},
     /** False when the size comes from elsewhere (a comic page setup). */
     showSize: Boolean = true,
+    unit: CanvasUnit = CanvasUnit.PIXELS, onUnit: (CanvasUnit) -> Unit = {},
+    saved: List<CanvasPreset> = emptyList(), onRegister: ((String) -> Unit)? = null, onDeleteSaved: (String) -> Unit = {},
 ) {
     val presets = if (kind == DocumentKind.PIXEL) DocumentKinds.pixelPresets else DocumentKinds.canvasPresets
     val preset = presets.firstOrNull { it.key == sizeKey }
+    val savedPreset = saved.firstOrNull { savedSizeKey(it.name) == sizeKey }
+    val shownUnit = if (kind == DocumentKind.PIXEL) CanvasUnit.PIXELS else unit
+    val density = (pictureDpi(kind, dpi) ?: DocumentKinds.defaultDpi(kind)).toFloat()
+    var registering by remember { mutableStateOf(false) }
+    if (registering && onRegister != null) RegisterPresetDialog({ registering = false }) { onRegister(it); registering = false }
     if (showSize) {
-        val names = presets.map { sizePresetName(it) } + tr("Custom", "自定义")
-        PropertyChoice(tr("Size", "尺寸"), names, preset?.let(presets::indexOf) ?: presets.size, { index ->
-            if (index == presets.size) preset?.let { onWidth(it.width.toString()); onHeight(it.height.toString()) }
-            onSizeKey(presets.getOrNull(index)?.key ?: CUSTOM_SIZE_KEY)
-        })
+        val shownSaved = if (kind == DocumentKind.PIXEL) emptyList() else saved
+        val names = presets.map { sizePresetName(it) } + shownSaved.map { it.name } + tr("Custom", "自定义")
+        val selected = preset?.let(presets::indexOf) ?: savedPreset?.let { presets.size + shownSaved.indexOf(it) } ?: names.lastIndex
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PropertyChoice(tr("Size", "尺寸"), names, selected, { index ->
+                val chosenSaved = shownSaved.getOrNull(index - presets.size)
+                when {
+                    index < presets.size -> onSizeKey(presets[index].key)
+                    chosenSaved != null -> {
+                        onUnit(chosenSaved.unit); onWidth(sideText(chosenSaved.width)); onHeight(sideText(chosenSaved.height))
+                        onDpi(chosenSaved.dpi.toString()); onSizeKey(savedSizeKey(chosenSaved.name))
+                    }
+                    else -> {
+                        preset?.let { onWidth(sideText(CanvasSizing.fromPixels(it.width.toFloat(), shownUnit, density)))
+                            onHeight(sideText(CanvasSizing.fromPixels(it.height.toFloat(), shownUnit, density))) }
+                        onSizeKey(CUSTOM_SIZE_KEY)
+                    }
+                }
+            }, Modifier.weight(1f))
+            if (savedPreset != null) IconButton({ onDeleteSaved(savedPreset.name); onSizeKey(CUSTOM_SIZE_KEY) }) {
+                Icon(InkloomIcons.Trash, tr("Delete preset", "删除预设"))
+            } else if (onRegister != null && kind != DocumentKind.PIXEL) IconButton({ registering = true },
+                enabled = pictureSize(kind, sizeKey, width, height, shownUnit, density.toInt()) != null) {
+                Icon(InkloomIcons.Plus, tr("Register to preset", "登录到预设"))
+            }
+        }
         // Typing a side makes the size custom, starting from the preset's other side.
         fun custom(change: () -> Unit) {
-            if (preset != null) { onWidth(preset.width.toString()); onHeight(preset.height.toString()); onSizeKey(CUSTOM_SIZE_KEY) }
+            if (preset != null) {
+                onWidth(sideText(CanvasSizing.fromPixels(preset.width.toFloat(), shownUnit, density)))
+                onHeight(sideText(CanvasSizing.fromPixels(preset.height.toFloat(), shownUnit, density)))
+            }
+            onSizeKey(CUSTOM_SIZE_KEY)
             change()
         }
-        val shownWidth = preset?.width?.toString() ?: width
-        val shownHeight = preset?.height?.toString() ?: height
+        val shownWidth = preset?.let { sideText(CanvasSizing.fromPixels(it.width.toFloat(), shownUnit, density)) } ?: width
+        val shownHeight = preset?.let { sideText(CanvasSizing.fromPixels(it.height.toFloat(), shownUnit, density)) } ?: height
+        val whole = shownUnit == CanvasUnit.PIXELS
+        fun typed(value: String) = value.filter { it.isDigit() || (!whole && it == '.') }.take(8)
+        val suffix = canvasUnitName(shownUnit)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StudioOutlinedTextField(shownWidth, { value -> custom { onWidth(value.filter(Char::isDigit).take(5)) } }, label = { Text(tr("Width (px)", "宽 (px)")) },
-                singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            StudioOutlinedTextField(shownWidth, { value -> custom { onWidth(typed(value)) } }, label = { Text(tr("Width ($suffix)", "宽 ($suffix)")) },
+                singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Text("×", color = MutedInk)
-            StudioOutlinedTextField(shownHeight, { value -> custom { onHeight(value.filter(Char::isDigit).take(5)) } }, label = { Text(tr("Height (px)", "高 (px)")) },
-                singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            StudioOutlinedTextField(shownHeight, { value -> custom { onHeight(typed(value)) } }, label = { Text(tr("Height ($suffix)", "高 ($suffix)")) },
+                singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
+        if (kind != DocumentKind.PIXEL) PropertyChoice(tr("Unit", "单位"), CanvasUnit.entries.map { canvasUnitName(it) }, shownUnit.ordinal, { index ->
+            val next = CanvasUnit.entries[index]
+            if (preset == null) {
+                fun converted(text: String) = text.toFloatOrNull()?.let { sideText(CanvasSizing.fromPixels(CanvasSizing.toPixels(it, shownUnit, density), next, density)) } ?: text
+                onWidth(converted(width)); onHeight(converted(height))
+                if (savedPreset != null) onSizeKey(CUSTOM_SIZE_KEY)
+            }
+            onUnit(next)
+        })
         val range = DocumentKinds.sides(kind)
-        if (pictureSize(kind, sizeKey, width, height) == null) Text(tr("${range.first}–${range.last} px a side", "每边 ${range.first}–${range.last} px"), color = Ink, fontSize = 12.sp)
+        if (pictureSize(kind, sizeKey, width, height, shownUnit, density.toInt()) == null) Text(tr("${range.first}–${range.last} px a side", "每边 ${range.first}–${range.last} px"), color = Ink, fontSize = 12.sp)
     }
     if (kind != DocumentKind.PIXEL) {
         StudioOutlinedTextField(dpi.ifEmpty { DocumentKinds.defaultDpi(kind).toString() }, { onDpi(it.filter(Char::isDigit).take(4)) },

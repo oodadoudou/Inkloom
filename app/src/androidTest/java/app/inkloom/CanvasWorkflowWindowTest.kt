@@ -64,7 +64,7 @@ class CanvasWorkflowWindowTest {
         val view = canvas()
         compose.onNodeWithContentDescription("Actions").performClick()
         compose.onNodeWithContentDescription("Actions Canvas").performClick()
-        compose.onNodeWithText("Canvas & resolution").performScrollTo().performClick()
+        compose.onNodeWithText("Canvas properties…").performScrollTo().performClick()
         compose.onNodeWithText("Width").performTextReplacement("1800")
         compose.onNodeWithText("Height").performTextReplacement("2400")
         compose.onNodeWithText("Apply").performClick()

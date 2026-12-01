@@ -1101,6 +1101,17 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     fun setTimelapse(documentId: String, recording: Boolean) = update(documentId) { it.copy(timelapse = recording) }
 
+    /** File > New's settings on a just-made file: expression colour, frequency, template, profile, timelapse, animation. */
+    fun startWork(documentId: String, options: app.inkloom.document.NewWorkOptions, names: app.inkloom.document.AnimationNames) = update(documentId) {
+        app.inkloom.document.WorkSettings.applied(it, options, names).copy(updatedAt = System.currentTimeMillis())
+    }
+
+    /** Canvas properties' work settings: basic expression colour, default frequency and timelapse. */
+    fun setWorkSettings(documentId: String, expression: app.inkloom.document.LayerExpressionMode?, frequency: Float, timelapse: Boolean) = update(documentId) {
+        it.copy(expression = expression, toneFrequency = frequency.coerceIn(app.inkloom.document.WorkSettings.FREQUENCY_RANGE), timelapse = timelapse,
+            updatedAt = System.currentTimeMillis())
+    }
+
     /** Every page of a notebook as webtoon slices [sliceHeight] pixels tall, in one zip, in the background. */
     fun exportWebtoon(documentId: String, uri: Uri, options: app.inkloom.document.WebtoonExportOptions, onComplete: (Result<Unit>) -> Unit) =
         exportInBackground(documentId, onComplete) { document ->

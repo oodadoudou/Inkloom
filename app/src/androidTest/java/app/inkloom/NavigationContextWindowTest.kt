@@ -148,7 +148,7 @@ class NavigationContextWindowTest {
         compose.onNodeWithText("Notebook settings").assertDoesNotExist()
         compose.onNodeWithText("Export shortcuts…").assertDoesNotExist()
         compose.onNodeWithContentDescription("Actions Canvas").performClick()
-        compose.onNodeWithText("Canvas & resolution").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Canvas properties…").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Search this notebook").assertDoesNotExist()
         compose.onNodeWithContentDescription("Actions Views").performClick()
         compose.onNodeWithText("Views…").assertIsDisplayed()

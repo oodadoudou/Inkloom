@@ -622,7 +622,7 @@ fun InkloomApp(initialIntent: Intent?) {
     var bookPreview by remember { mutableStateOf<Pair<InkDocument, Int?>?>(null) }
     // Animation export: the folder and width chosen in the timeline, until the file is picked.
     var pendingAnimationExport by remember { mutableStateOf<Pair<String, app.inkloom.document.AnimationExportOptions>?>(null) }
-    val documentTools = remember { DocumentTools() }
+    val documentTools = remember { DocumentTools().apply { applyWork = viewModel::setWorkSettings } }
     val editorBridge = remember(viewModel) {
         EditorBridge(
             documentTools = documentTools,
@@ -955,7 +955,17 @@ fun InkloomApp(initialIntent: Intent?) {
             }
         }
     } else when (destination) {
-        AppDestination.LIBRARY -> librarySavedState.SaveableStateProvider("library") { LibraryScreen(
+        AppDestination.LIBRARY -> librarySavedState.SaveableStateProvider("library") {
+            val shelf by viewModel.materialShelf.collectAsState()
+            val workNames = app.inkloom.document.AnimationNames(tr("Animation", "动画"), tr("Cel", "赛璐"))
+            fun startWork(documentId: String, picture: Boolean) {
+                val template = NewWorkStart.templateId?.let { viewModel.materialLibrary.find(it)?.page }
+                viewModel.startWork(documentId, NewWorkStart.options(template, picture), workNames)
+            }
+            LibraryScreen(
+            canvasPresets = app.inkloom.settings.CanvasPresetCodec.decode(settings.canvasPresets),
+            onCanvasPresets = { updateSettings(settings.copy(canvasPresets = app.inkloom.settings.CanvasPresetCodec.encode(it))) },
+            templateMaterials = shelf.materials.filter { it.kind == app.inkloom.document.MaterialKind.TEMPLATE && it.page != null },
             documents = libraryState.documents,
             folders = libraryState.folders,
             pageTemplates = pageTemplates,
@@ -967,6 +977,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 runCatching {
                     val created = if (coverId == null) viewModel.createNote(title, style, templateId, paperColor)
                     else viewModel.createNoteUsingCover(title, coverId, templateId, paperColor)
+                    startWork(created.id, picture = false)
                     comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
                     if (templateId == app.inkloom.document.PageTemplateCatalog.WEBTOON_ID && WebtoonStart.pageSettings)
                         viewModel.divideWebtoon(created.id, WebtoonStart.pages, WebtoonStart.pageHeight)
@@ -978,6 +989,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onNewPicture = { title, kind, width, height, paperColor, comic, dpi ->
                 runCatching {
                     val created = viewModel.createPicture(title, kind, width, height, paperColor, dpi)
+                    startWork(created.id, picture = true)
                     comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
                     destination = AppDestination.EDITOR
                 }.onFailure {
@@ -1571,7 +1583,7 @@ private fun EditorScreen(
         view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, before.id, edit, true) }, redo = { onApplyPageGeometry(document.id, before.id, edit, false) }, step = HistoryStep.PAGE)
         return true
     }
-    fun createGeneratedLayer(kind: GeneratedLayerKind) { generatedLayerEditor = defaultGenerator(kind, brushColor, backgroundColor) to null }
+    fun createGeneratedLayer(kind: GeneratedLayerKind) { generatedLayerEditor = defaultGenerator(kind, brushColor, backgroundColor, document.toneFrequency) to null }
     fun editGeneratedLayer(layerId: String) {
         val layer = selectedPage.layers.firstOrNull { it.id == layerId }
         layer?.generator?.let { generatedLayerEditor = it to layerId }
@@ -1594,6 +1606,9 @@ private fun EditorScreen(
     }
     fun exitCanvasNavigation() { ViewToolSelection.clear(); modes.handToolHeld = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
     SideEffect { canvasView?.zoomNavigation = modes.zoomNavigation }
+    // CSP's Basic expression color: new layers of a gray or monochrome work show in it.
+    SideEffect { canvasView?.basicExpression = document.expression }
+    val canvasTemplates = LocalMaterialHost.current?.shelf?.materials.orEmpty().filter { it.kind == app.inkloom.document.MaterialKind.TEMPLATE && it.page != null }
     var commandSection by rememberSaveable { mutableIntStateOf(0) }
     val overlays = remember { EditorOverlays() }
     var panelLayoutName by remember { mutableStateOf("") }
@@ -2400,7 +2415,7 @@ private fun EditorScreen(
                             })
                         HorizontalDivider()
                         StudioMenuItem(text = { Text(tr("Color management", "色彩管理")) }, onClick = { overlays.workspaceMenu=false;overlays.colorManagementOpen=true })
-                        StudioMenuItem(text = { Text(tr("Canvas & resolution", "画布与分辨率")) }, onClick = { overlays.workspaceMenu = false; overlays.canvasSizeOpen = true })
+                        StudioMenuItem(text = { Text(tr("Canvas properties…", "画布属性…")) }, onClick = { overlays.workspaceMenu = false; overlays.canvasSizeOpen = true })
                         StudioMenuItem(text = { Text(tr("Rotate or flip canvas…", "旋转／翻转画布…")) }, onClick = { overlays.workspaceMenu = false; overlays.canvasOrientationOpen = true })
                         StudioMenuItem(text = { Text(tr("Fit canvas to selection", "画布适配选区")) }, onClick = {
                             overlays.workspaceMenu = false; fitCanvasToSelection(canvasView, context, settings.language, appearanceScope, { currentAppearancePage }, maskAssets,
@@ -2776,9 +2791,20 @@ private fun EditorScreen(
             if (overlays.pageSetupOpen) ComicPageSetupDialog(document.comic, storedPage, settings.language,
                 onDismiss = { overlays.pageSetupOpen = false }) { setup -> onSetComicSetup(document.id, setup); overlays.pageSetupOpen = false }
             if (overlays.canvasSizeOpen) CanvasSizeDialog(storedPage, settings.language, modes.canvasSizeBusy,
-                onDismiss = { overlays.canvasSizeOpen = false }, onApply = { request ->
+                onDismiss = { overlays.canvasSizeOpen = false },
+                work = CanvasWork(document.expression, document.toneFrequency, document.timelapse),
+                templates = canvasTemplates,
+                marks = CanvasMarks(document.comic != null, onPageSetup = { overlays.canvasSizeOpen = false; overlays.pageSetupOpen = true },
+                    onDelete = { onSetComicSetup(document.id, null) }).takeIf { document.kind != app.inkloom.document.DocumentKind.PIXEL },
+                onApply = { request, work ->
+                    if (work.expression != document.expression || work.frequency != document.toneFrequency || work.timelapse != document.timelapse)
+                        documentTools?.applyWork?.invoke(document.id, work.expression, work.frequency, work.timelapse)
+                    val template = work.templateId?.let { id -> canvasTemplates.firstOrNull { it.id == id }?.page }
+                    val templated = template?.let { t -> app.inkloom.document.WorkSettings.withTemplate(currentAppearancePage, t) }
+                        ?.takeIf { expected -> applyPlainPageEdit { expected } }
                     val view = canvasView
-                    if (view != null && !view.selectionLayerTransferPending) {
+                    if (request == null) overlays.canvasSizeOpen = false
+                    else if (view != null && !view.selectionLayerTransferPending) {
                         view.finishSelectionTransform(apply = true)
                         view.selectionLayerTransferPending = true; modes.canvasSizeBusy = true
                         appearanceScope.launch {
@@ -2786,6 +2812,9 @@ private fun EditorScreen(
                             var published = false
                             try {
                                 kotlinx.coroutines.withTimeout(15_000) { while (view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(8) }
+                                // A template just added must be in the page before it is resized.
+                                templated?.let { expected -> kotlinx.coroutines.withTimeoutOrNull(2_000) {
+                                    while (currentAppearancePage.layers.lastOrNull()?.id != expected.layers.lastOrNull()?.id) kotlinx.coroutines.delay(8) } }
                                 val before = currentAppearancePage
                                 prepared = withContext(Dispatchers.IO) {
                                     if (!request.superResolution) maskAssets.prepareCanvasSize(before, request)

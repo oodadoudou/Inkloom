@@ -32,11 +32,12 @@ import kotlin.math.sin
 /** CSP Layer > New layer > Fill, Gradient and Tone, and Filter > Render > Saturated or Speed lines. */
 internal enum class GeneratedLayerKind { FILL, GRADIENT, TONE, EFFECT_LINES }
 
-internal fun defaultGenerator(kind: GeneratedLayerKind, drawing: Int, background: Int): LayerGenerator = when (kind) {
+/** A new generated layer's settings; a tone uses the work's default frequency ([frequency] lpi). */
+internal fun defaultGenerator(kind: GeneratedLayerKind, drawing: Int, background: Int, frequency: Float = 60f): LayerGenerator = when (kind) {
     GeneratedLayerKind.FILL -> LayerGenerator.Fill(drawing.toLong() and 0xFFFFFFFFL)
     GeneratedLayerKind.GRADIENT -> LayerGenerator.Gradient(GradientDefinition(stops = listOf(
         GradientColorStop(0f, drawing.toLong() and 0xFFFFFFFFL), GradientColorStop(1f, background.toLong() and 0xFFFFFFFFL))))
-    GeneratedLayerKind.TONE -> LayerGenerator.Tone(colorArgb = drawing.toLong() and 0xFFFFFFFFL)
+    GeneratedLayerKind.TONE -> LayerGenerator.Tone(linesPerInch = frequency, colorArgb = drawing.toLong() and 0xFFFFFFFFL)
     GeneratedLayerKind.EFFECT_LINES -> LayerGenerator.EffectLines(colorArgb = drawing.toLong() and 0xFFFFFFFFL)
 }
 

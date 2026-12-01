@@ -120,7 +120,7 @@ object AppSettingsBackupCodec {
         put("eraserSize", eraserSize); put("eraserPreset", eraserPreset.name)
         put("selectionShape", selectionShape.name); put("selectionBrushSize", selectionBrushSize); put("selectionThreshold", selectionThreshold); put("selectionContiguous", selectionContiguous); put("selectionCloseGapLevel", selectionCloseGapLevel); put("lassoMultipleInput", lassoMultipleInput); put("selectionMode", selectionMode.name); put("selectionFilter", selectionFilter.name); put("referenceTarget", referenceTarget.name); put("excludeDraftLayersFromReference", excludeDraftLayersFromReference); put("excludeLockedLayersFromReference", excludeLockedLayersFromReference); put("excludeActiveLayerFromReference", excludeActiveLayerFromReference); put("excludePaperFromReference", excludePaperFromReference); put("excludeImportedBackgroundFromReference", excludeImportedBackgroundFromReference); put("excludeTextFromReference", excludeTextFromReference); put("eyedropperReferenceTarget", eyedropperReferenceTarget.name); put("eyedropperIncludePaper", eyedropperIncludePaper)
         put("correctLineMode", correctLineMode.name); put("correctLineAmount", correctLineAmount); put("vectorEditOptions", vectorEditOptions)
-        put("toolRulerSnapping", toolRulerSnapping); put("canvasPreferences", canvasPreferences); put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("perspectiveProcess", perspectiveProcess.name); put("snapToRulers", snapToRulers); put("viewSnap", viewSnap)
+        put("toolRulerSnapping", toolRulerSnapping); put("canvasPreferences", canvasPreferences); put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("perspectiveProcess", perspectiveProcess.name); put("snapToRulers", snapToRulers); put("viewSnap", viewSnap); put("canvasPresets", canvasPresets)
         put("notebookShapeOutput", notebookShapeOutput.name); put("pictureShapeOutput", pictureShapeOutput.name)
         put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides); put("figureOptions", FigureOptionsCodec.encode(figureOptions))
         put("alignToTextPixels", alignToTextPixels); put("alignToVectorPaths", alignToVectorPaths)
@@ -234,6 +234,7 @@ object AppSettingsBackupCodec {
             snapToRulers = boolean("snapToRulers", defaults.snapToRulers),
             toolRulerSnapping = text("toolRulerSnapping"),
             viewSnap = text("viewSnap"),
+            canvasPresets = text("canvasPresets"),
             canvasPreferences = text("canvasPreferences"),
             notebookShapeOutput = enum("notebookShapeOutput", defaults.notebookShapeOutput), pictureShapeOutput = enum("pictureShapeOutput", defaults.pictureShapeOutput),
             figureKind = enum("figureKind", defaults.figureKind), figurePolygonSides = int("figurePolygonSides", defaults.figurePolygonSides).coerceIn(3, 32),

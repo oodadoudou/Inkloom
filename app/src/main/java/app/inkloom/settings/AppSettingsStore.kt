@@ -266,6 +266,8 @@ data class AppSettings(
     val toolRulerSnapping: String = "",
     /** CSP's View menu snap and grid switches and Grid/Ruler bar settings ([ViewSnapCodec]). */
     val viewSnap: String = "",
+    /** File > New's saved size presets ([CanvasPresetCodec]). */
+    val canvasPresets: String = "",
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
     val alignToTextPixels: Boolean = true,
     val alignToVectorPaths: Boolean = true,
@@ -537,6 +539,7 @@ class AppSettingsStore(context: Context) {
             canvasPreferences = preferences.getString("canvasPreferences", null).orEmpty(),
             toolRulerSnapping = preferences.getString("toolRulerSnapping", null).orEmpty(),
             viewSnap = preferences.getString("viewSnap", null).orEmpty(),
+            canvasPresets = preferences.getString("canvasPresets", null).orEmpty(),
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
             frameToolMode = enumValue(preferences.getString("frameToolMode", null), app.inkloom.document.FrameToolMode.DIVIDE),
@@ -763,6 +766,7 @@ class AppSettingsStore(context: Context) {
             .putString("canvasPreferences", persisted.canvasPreferences)
             .putString("toolRulerSnapping", persisted.toolRulerSnapping)
             .putString("viewSnap", persisted.viewSnap)
+            .putString("canvasPresets", persisted.canvasPresets)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)
             .putString("frameToolMode", persisted.frameToolMode.name)

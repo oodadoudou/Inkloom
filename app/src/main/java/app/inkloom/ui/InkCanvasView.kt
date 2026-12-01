@@ -8829,6 +8829,8 @@ class InkCanvasView(context: Context) : View(context) {
     var onLayerCreationRequested: ((String, Boolean) -> Unit)? = null
     /** Applied to the next layer a creation request makes (CSP's New layer and Convert layer dialogs), then cleared. */
     var pendingLayerStyle: ((app.inkloom.document.InkLayer) -> app.inkloom.document.InkLayer)? = null
+    /** The work's basic expression colour, taken by new layers made without the New layer dialog. */
+    var basicExpression: app.inkloom.document.LayerExpressionMode? = null
     var onVectorLayerCreationRequested: ((String) -> Unit)? = null
     /** A new raster layer above the target that already carries [LayerRulers], as one undo step. */
     var onRulerLayerCreationRequested: ((String, app.inkloom.document.LayerRulers) -> Unit)? = null

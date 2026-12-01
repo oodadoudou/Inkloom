@@ -56,7 +56,7 @@ internal fun LayerDialogsHost(page: InkPage, canvas: InkCanvasView?, language: U
         val prefix = when (kind) { NewLayerKind.RASTER -> "Layer"; NewLayerKind.VECTOR -> "Vector"; NewLayerKind.FOLDER -> "Folder" }
         val names = page.layers.mapTo(hashSetOf()) { it.name }
         val suggested = generateSequence(1) { it + 1 }.map { "$prefix $it" }.first { it !in names }
-        NewLayerDialog(kind, suggested, language, onDismiss = { LayerDialogState.newLayer = null }) { style ->
+        NewLayerDialog(kind, suggested, canvas?.basicExpression, language, onDismiss = { LayerDialogState.newLayer = null }) { style ->
             LayerDialogState.newLayer = null
             canvas?.pendingLayerStyle = style::applied
             create()
@@ -89,10 +89,11 @@ private fun StyleFields(name: String, onName: (String) -> Unit, expression: Laye
 
 /** CSP's New layer dialog: name, expression colour (not for folders) and blending mode. */
 @Composable
-private fun NewLayerDialog(kind: NewLayerKind, suggested: String, language: UiLanguage, onDismiss: () -> Unit, onCreate: (LayerStyle) -> Unit) {
+private fun NewLayerDialog(kind: NewLayerKind, suggested: String, basic: LayerExpressionMode?, language: UiLanguage, onDismiss: () -> Unit, onCreate: (LayerStyle) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var name by remember { mutableStateOf(suggested) }
-    var expression by remember { mutableStateOf<LayerExpressionMode?>(null) }
+    // CSP: a new layer starts in the work's basic expression colour.
+    var expression by remember { mutableStateOf(basic) }
     var blend by remember { mutableStateOf(LayerBlendMode.NORMAL) }
     val title = when (kind) {
         NewLayerKind.RASTER -> tr("New raster layer", "新建栅格图层")

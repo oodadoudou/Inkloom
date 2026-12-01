@@ -31,6 +31,10 @@ data class InkDocument(
     val webtoon: Boolean = false,
     /** Timelapse recording is on: committed edits are captured as small frames. */
     val timelapse: Boolean = false,
+    /** CSP's Basic expression color: new layers show in gray or monochrome; null is colour. */
+    val expression: LayerExpressionMode? = null,
+    /** CSP's Default frequency (lines per inch) for tones made in a gray or monochrome work. */
+    val toneFrequency: Float = WorkSettings.DEFAULT_FREQUENCY,
 )
 
 /**
