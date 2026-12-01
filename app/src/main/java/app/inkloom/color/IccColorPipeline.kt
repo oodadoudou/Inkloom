@@ -15,6 +15,11 @@ internal class IccColorPipeline(private val settings: PageColorManagement, previ
         intent=settings.intent.code, cmyk=cmykProfile!=null, gamutCheck=preview && settings.softProof && settings.gamutWarning)
     } catch (failure: Throwable) { assign?.close(); throw failure }
     private var scratch = FloatArray(0)
+    // A CMYK preview with tone curves goes through the inks: to CMYK, the curves, then back to RGB.
+    private val proofCmyk = if (preview && settings.softProof && cmykProfile == null) settings.proofProfile
+        ?.takeIf { settings.cmykCurves?.size == 4 }?.let(::profile)?.takeIf { NativeColorManagement.profileKind(it) == 2 } else null
+    private val inkCurves = proofCmyk?.let { requireNotNull(settings.cmykCurves).map { points -> CmykToneCurves.table(points) } }
+    private val toInks = proofCmyk?.let { IccTransform(destination = it, destinationBuiltin = 1, intent = settings.intent.code, cmyk = true) }
     fun convert(linearStraight: FloatArray, rgb: FloatArray? = null, cmyk: ByteArray? = null) {
         var input=linearStraight
         assign?.let { transform ->
@@ -22,11 +27,25 @@ internal class IccColorPipeline(private val settings: PageColorManagement, previ
             for(i in input.indices) scratch[i]=if(i%4==3) input[i] else encode(input[i])
             transform.rgb(scratch,scratch); input=scratch
         }
-        if(cmyk!=null) output.cmyk(input,cmyk) else output.rgb(input,requireNotNull(rgb))
+        if(cmyk!=null) output.cmyk(input,cmyk)
+        else if(toInks!=null && proofCmyk!=null && inkCurves!=null && rgb!=null) previewThroughInks(input, rgb, toInks, proofCmyk, inkCurves)
+        else output.rgb(input,requireNotNull(rgb))
     }
-    override fun close() { assign?.close(); output.close() }
+
+    private fun previewThroughInks(input: FloatArray, rgb: FloatArray, toInks: IccTransform, profile: ByteArray, curves: List<IntArray>) {
+        val inks = ByteArray(input.size)
+        toInks.cmyk(input, inks)
+        for (i in inks.indices) inks[i] = curves[i % 4][inks[i].toInt() and 255].toByte()
+        val shown = NativeColorManagement.cmykToRgb(profile, settings.intent.code, inks)
+        for (p in 0 until input.size / 4) {
+            for (c in 0 until 3) rgb[p * 4 + c] = decode((shown[p * 3 + c].toInt() and 255) / 255f)
+            rgb[p * 4 + 3] = input[p * 4 + 3]
+        }
+    }
+    override fun close() { assign?.close(); output.close(); toInks?.close() }
     companion object {
         fun profile(path:String):ByteArray { val file=File(path); require(file.length() in 128..16*1024*1024); return file.readBytes() }
+        private fun decode(value:Float):Float = if(value<=.04045f) value/12.92f else ((value+.055f)/1.055f).pow(2.4f)
         private fun encode(value:Float):Float { val sign=if(value<0) -1 else 1; val c=kotlin.math.abs(value); return sign*if(c<=.0031308f) c*12.92f else 1.055f*c.pow(1f/2.4f)-.055f }
     }
 }

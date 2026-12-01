@@ -102,16 +102,20 @@ internal fun CspColorPanel(
     }
     val updateLatest by rememberUpdatedState<(ColorPickerDraft) -> Unit>(::update)
     val publishLatest by rememberUpdatedState<(ColorPickerDraft) -> Unit>(::publish)
-    val hueColor = Color(AndroidColor.HSVToColor(floatArrayOf(draft.hue, 1f, 1f)))
-    val spectrum = remember {
+    // CSP: under a CMYK colour profile preview the wheel shows colours as they print.
+    val proof = app.inkloom.color.ColorPreviewProof.active
+    fun shown(color: Int) = Color(proof?.proof(color) ?: color)
+    val hueColor = shown(AndroidColor.HSVToColor(floatArrayOf(draft.hue, 1f, 1f)))
+    val spectrum = remember(proof) {
         ColorPickerInteractionTrace.hueRingAllocation()
-        Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+        if (proof == null) Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+        else Brush.sweepGradient((0..24).map { shown(AndroidColor.HSVToColor(floatArrayOf(it * 15f, 1f, 1f))) })
     }
-    val saturation = remember(hueColor) {
+    val saturation = remember(hueColor, proof) {
         ColorPickerInteractionTrace.saturationGradientAllocation()
-        Brush.horizontalGradient(listOf(Color.White, hueColor))
+        Brush.horizontalGradient(listOf(shown(AndroidColor.WHITE), hueColor))
     }
-    val darkness = remember { Brush.verticalGradient(listOf(Color.Transparent, Color.Black)) }
+    val darkness = remember(proof) { Brush.verticalGradient(listOf(Color.Transparent, shown(AndroidColor.BLACK))) }
     val vertexPaint = remember { Paint().apply { this.color = Color.White } }
     val ringLabel = tr("Hue ring", "色相环")
     val fieldLabel = tr("Saturation and brightness field", "饱和度和明度区域")
@@ -165,7 +169,7 @@ internal fun CspColorPanel(
                     val marker: Offset
                     if (triangleMode) {
                         val points = listOf(Offset.Zero, Offset(size.width, size.height / 2f), Offset(0f, size.height))
-                        drawContext.canvas.drawVertices(Vertices(VertexMode.Triangles, points, textureCoordinates = points, colors = listOf(Color.White, hueColor, Color.Black), indices = listOf(0, 1, 2)), BlendMode.Modulate, vertexPaint)
+                        drawContext.canvas.drawVertices(Vertices(VertexMode.Triangles, points, textureCoordinates = points, colors = listOf(shown(AndroidColor.WHITE), hueColor, shown(AndroidColor.BLACK)), indices = listOf(0, 1, 2)), BlendMode.Modulate, vertexPaint)
                         val outline = Path().apply { moveTo(0f, 0f); lineTo(size.width, size.height / 2f); lineTo(0f, size.height); close() }
                         drawPath(outline, Color(0xff222222), style = Stroke(.8.dp.toPx()))
                         val p = ColorTriangle(size.width, size.height).position(draft.saturation, draft.value)

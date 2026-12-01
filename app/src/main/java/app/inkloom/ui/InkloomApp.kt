@@ -1623,6 +1623,8 @@ private fun EditorScreen(
     }
     fun exitCanvasNavigation() { ViewToolSelection.clear(); modes.handToolHeld = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
     SideEffect { canvasView?.zoomNavigation = modes.zoomNavigation }
+    // CSP: the colour palettes follow a CMYK colour profile preview.
+    SideEffect { app.inkloom.color.ColorPreviewProof.set(storedPage.colorManagement) }
     // CSP's Modifier Key Settings as the user set them.
     val modifierKeys = remember(settings.modifierKeySettings) { ModifierKeySettings.decode(settings.modifierKeySettings) }
     SideEffect { CanvasModifierMap.custom = modifierKeys }

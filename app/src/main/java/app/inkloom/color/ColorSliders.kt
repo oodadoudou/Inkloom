@@ -16,7 +16,16 @@ data class ColorChannel(val name: String, val range: ClosedFloatingPointRange<Fl
  * The values a slider set shows for a colour, and the colour a set of values makes. Values are in
  * slider units: 0..255 for RGB, degrees and percent for HSV, percent for CMYK, L*a*b* for Lab.
  */
+/** How the CMYK sliders turn colours into inks and back: plain arithmetic, or a CMYK profile under preview. */
+interface CmykConversion {
+    fun toCmyk(argb: Int): Cmyk
+    fun fromCmyk(cmyk: Cmyk, alpha: Int): Int
+}
+
 object ColorSliders {
+    /** CSP: under View > Color profile > Preview with a CMYK profile, the CMYK sliders follow it; null is plain CMYK. */
+    @Volatile var cmykConversion: CmykConversion? = null
+
     private val RGB = listOf(ColorChannel("R", 0f..255f), ColorChannel("G", 0f..255f), ColorChannel("B", 0f..255f))
     private val HSV = listOf(ColorChannel("H", 0f..360f), ColorChannel("S", 0f..100f), ColorChannel("V", 0f..100f))
     private val CMYK = listOf(ColorChannel("C", 0f..100f), ColorChannel("M", 0f..100f), ColorChannel("Y", 0f..100f), ColorChannel("K", 0f..100f))
@@ -35,7 +44,7 @@ object ColorSliders {
     fun values(mode: ColorSliderMode, argb: Int): List<Float> = when (mode) {
         ColorSliderMode.RGB -> listOf(ColorSpaces.red(argb), ColorSpaces.green(argb), ColorSpaces.blue(argb)).map(Int::toFloat)
         ColorSliderMode.HSV -> ColorSpaces.toHsv(argb).let { listOf(it.hue, it.saturation * 100f, it.value * 100f) }
-        ColorSliderMode.CMYK -> ColorSpaces.toCmyk(argb).let { listOf(it.cyan, it.magenta, it.yellow, it.black).map { v -> v * 100f } }
+        ColorSliderMode.CMYK -> (cmykConversion?.toCmyk(argb) ?: ColorSpaces.toCmyk(argb)).let { listOf(it.cyan, it.magenta, it.yellow, it.black).map { v -> v * 100f } }
         ColorSliderMode.LAB -> ColorSpaces.toLab(argb).let { listOf(it.lightness, it.a, it.b) }
     }
 
@@ -44,7 +53,8 @@ object ColorSliders {
         return when (mode) {
             ColorSliderMode.RGB -> ColorSpaces.argb(alpha, v[0].roundToInt(), v[1].roundToInt(), v[2].roundToInt())
             ColorSliderMode.HSV -> ColorSpaces.fromHsv(Hsv(v[0], v[1] / 100f, v[2] / 100f), alpha)
-            ColorSliderMode.CMYK -> ColorSpaces.fromCmyk(Cmyk(v[0] / 100f, v[1] / 100f, v[2] / 100f, v[3] / 100f), alpha)
+            ColorSliderMode.CMYK -> Cmyk(v[0] / 100f, v[1] / 100f, v[2] / 100f, v[3] / 100f).let { inks ->
+                cmykConversion?.fromCmyk(inks, alpha) ?: ColorSpaces.fromCmyk(inks, alpha) }
             ColorSliderMode.LAB -> ColorSpaces.fromLab(Lab(v[0], v[1], v[2]), alpha)
         }
     }
