@@ -495,7 +495,8 @@ private fun PaintingLayerPanel(
             val switchColumns = LayerSwitchColumns(
                 rows = { drag.rows.filterValues { it.top < drag.viewport.bottom && it.bottom > drag.viewport.top } },
                 layers = { page.layers }, onVisibility = onVisibility, onSolo = onSolo,
-                onSelect = { onSecondarySelection(emptySet()); onSelect(it) },
+                // A press on a picked layer keeps the pick, as a right click does in CSP's palette.
+                onSelect = { if (it != activeLayerId && it !in selectedLayerIds) { onSecondarySelection(emptySet()); onSelect(it) } },
                 selectionStroke = {
                     var picked = selectedLayerIds
                     LayerSwitchStroke({ it in picked }) { id, on ->

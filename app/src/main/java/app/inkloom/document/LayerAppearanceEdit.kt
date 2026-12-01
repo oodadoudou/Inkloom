@@ -21,28 +21,34 @@ object LayerSoloStructure {
                     layer.copy(visible = before.soloVisibilityBefore[layer.id] ?: layer.visible)
                 },
                 soloLayerId = null,
+                soloKeptLayerIds = emptySet(),
                 soloVisibilityBefore = emptyMap(),
             )
         }
         val original = after.layers.associate { layer ->
             layer.id to (before.soloVisibilityBefore[layer.id] ?: beforeNodes[layer.id]?.visible ?: layer.visible)
         }
-        val solo = after.layers.first { it.id == soloId }
-        val visibleIds = buildSet {
-            add(soloId)
-            LayerHierarchy.ancestors(after.layers, solo).forEach { add(it.id) }
-            if (solo.role == LayerRole.FOLDER) after.layers.filter { layer ->
-                LayerHierarchy.ancestors(after.layers, layer).any { it.id == soloId }
+        val kept = before.soloKeptLayerIds.ifEmpty { setOf(soloId) }.filterTo(hashSetOf()) { it in remainingIds }
+        return after.copy(layers = view(after.layers, kept, original), soloVisibilityBefore = original)
+    }
+
+    /**
+     * [layers] as the solo view keeping [kept] shows them: each kept layer, its folders and, for a
+     * kept folder, its contents; the background stays. A layer hidden before the solo stays hidden
+     * unless it is kept or holds a kept layer.
+     */
+    internal fun view(layers: List<InkLayer>, kept: Set<String>, original: Map<String, Boolean>): List<InkLayer> {
+        val targets = layers.filter { it.id in kept }
+        val forced = targets.flatMapTo(hashSetOf()) { target -> LayerHierarchy.ancestors(layers, target).map { it.id } + target.id }
+        val folders = targets.filter { it.role == LayerRole.FOLDER }.mapTo(hashSetOf(), InkLayer::id)
+        val show = buildSet {
+            addAll(forced)
+            if (folders.isNotEmpty()) layers.filter { layer ->
+                LayerHierarchy.ancestors(layers, layer).any { it.id in folders }
             }.forEach { add(it.id) }
-            after.layers.filter { it.role == LayerRole.BACKGROUND }.forEach { add(it.id) }
+            layers.filter { it.role == LayerRole.BACKGROUND }.forEach { add(it.id) }
         }
-        val forced = (LayerHierarchy.ancestors(after.layers, solo).map { it.id } + soloId).toSet()
-        return after.copy(
-            layers = after.layers.map { layer ->
-                layer.copy(visible = layer.id in visibleIds && (layer.id in forced || original[layer.id] != false))
-            },
-            soloVisibilityBefore = original,
-        )
+        return layers.map { layer -> layer.copy(visible = layer.id in show && (layer.id in forced || original[layer.id] != false)) }
     }
 }
 
@@ -55,6 +61,8 @@ data class LayerSoloVisibilityEdit(
     val afterSoloLayerId: String?,
     val beforeRestore: Map<String, Boolean>,
     val afterRestore: Map<String, Boolean>,
+    val beforeKept: Set<String> = emptySet(),
+    val afterKept: Set<String> = emptySet(),
 ) : LayerAppearanceEdit {
     override val isNoOp: Boolean get() = before == after && beforeSoloLayerId == afterSoloLayerId
 
@@ -63,36 +71,36 @@ data class LayerSoloVisibilityEdit(
         val replacement = if (undo) before else after
         if (page.soloLayerId != if (undo) afterSoloLayerId else beforeSoloLayerId) return null
         if (page.soloVisibilityBefore != if (undo) afterRestore else beforeRestore) return null
+        if (page.soloKeptLayerIds != if (undo) afterKept else beforeKept) return null
         if (page.layers.any { expected[it.id]?.let { visible -> visible != it.visible } == true }) return null
         return page.copy(
             layers = page.layers.map { layer -> replacement[layer.id]?.let { layer.copy(visible = it) } ?: layer },
             soloLayerId = if (undo) beforeSoloLayerId else afterSoloLayerId,
+            soloKeptLayerIds = if (undo) beforeKept else afterKept,
             soloVisibilityBefore = if (undo) beforeRestore else afterRestore,
         )
     }
 
     companion object {
-        fun create(page: InkPage, layerId: String): LayerSoloVisibilityEdit? {
-            val target = page.layers.firstOrNull { it.id == layerId } ?: return null
+        /**
+         * CSP's Hide all except selected layers, pressed on [layerId]'s eye: every layer but [layerId]
+         * and the [selected] ones hides; pressing it again on a layer the view keeps restores.
+         */
+        fun create(page: InkPage, layerId: String, selected: Set<String> = emptySet()): LayerSoloVisibilityEdit? {
+            if (page.layers.none { it.id == layerId }) return null
             val before = page.layers.associate { it.id to it.visible }
-            if (page.soloLayerId == layerId) {
+            val keptNow = page.soloKeptLayerIds.ifEmpty { setOfNotNull(page.soloLayerId) }
+            if (page.soloLayerId != null && layerId in keptNow) {
                 return LayerSoloVisibilityEdit(layerId, before,
                     before.mapValues { (id, current) -> page.soloVisibilityBefore[id] ?: current },
-                    layerId, null, page.soloVisibilityBefore, emptyMap())
+                    page.soloLayerId, null, page.soloVisibilityBefore, emptyMap(), page.soloKeptLayerIds, emptySet())
             }
             val original = if (page.soloLayerId == null) before else page.soloVisibilityBefore
-            val forced = (LayerHierarchy.ancestors(page.layers, target).map { it.id } + target.id).toSet()
-            val show = buildSet {
-                add(target.id)
-                LayerHierarchy.ancestors(page.layers, target).forEach { add(it.id) }
-                if (target.role == LayerRole.FOLDER) page.layers.filter {
-                    LayerHierarchy.ancestors(page.layers, it).any { ancestor -> ancestor.id == target.id }
-                }.forEach { add(it.id) }
-                page.layers.filter { it.role == LayerRole.BACKGROUND }.forEach { add(it.id) }
-            }
-            val after = before.mapValues { (id, _) -> id in show && (id in forced || original[id] != false) }
+            val existing = page.layers.mapTo(hashSetOf(), InkLayer::id)
+            val kept = (selected + layerId).filterTo(linkedSetOf()) { it in existing }
+            val after = LayerSoloStructure.view(page.layers, kept, original).associate { it.id to it.visible }
             return LayerSoloVisibilityEdit(layerId, before, after, page.soloLayerId, layerId,
-                page.soloVisibilityBefore, original)
+                page.soloVisibilityBefore, original, page.soloKeptLayerIds, kept.takeIf { it.size > 1 } ?: emptySet())
         }
     }
 }

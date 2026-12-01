@@ -73,4 +73,22 @@ class LayerSoloVisibilityEditTest {
         val restored = requireNotNull(LayerSoloVisibilityEdit.create(moved, "folder")).apply(moved)!!
         assertTrue(restored.layers.first { it.id == "child" }.visible)
     }
+
+    @Test fun hideAllExceptSelectedKeepsEverySelectedLayerAndRestoresFromAnyOfThem() {
+        val folder = InkLayer(id = "folder", name = "Folder", role = LayerRole.FOLDER)
+        val inside = InkLayer(id = "inside", name = "Inside", parentId = folder.id)
+        val page = InkPage(layers = listOf(InkLayer(id = "a", name = "A"), InkLayer(id = "b", name = "B"),
+            InkLayer(id = "c", name = "C", visible = false), folder, inside, InkLayer(id = "d", name = "D")))
+        val solo = requireNotNull(LayerSoloVisibilityEdit.create(page, "a", setOf("a", "c", "inside")))
+        val isolated = requireNotNull(solo.apply(page))
+        assertEquals(mapOf("a" to true, "b" to false, "c" to true, "folder" to true, "inside" to true, "d" to false),
+            isolated.layers.associate { it.id to it.visible })
+        val added = LayerSoloStructure.reconcile(isolated, isolated.copy(layers = isolated.layers + InkLayer(id = "new", name = "New")))
+        assertEquals(listOf("a", "c", "folder", "inside"), added.layers.filter { it.visible }.map { it.id })
+        val restored = requireNotNull(LayerSoloVisibilityEdit.create(added, "inside")).apply(added)!!
+        assertEquals(mapOf("a" to true, "b" to true, "c" to false, "folder" to true, "inside" to true, "d" to true, "new" to true),
+            restored.layers.associate { it.id to it.visible })
+        assertNull(restored.soloLayerId)
+        assertEquals(added, requireNotNull(LayerSoloVisibilityEdit.create(added, "inside")).apply(restored, true))
+    }
 }

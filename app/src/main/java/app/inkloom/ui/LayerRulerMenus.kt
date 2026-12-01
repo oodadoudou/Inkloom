@@ -39,6 +39,7 @@ internal fun LayerRulerAction.availableOn(layer: InkLayer): Boolean {
         LayerRulerAction.FROM_VECTOR -> layer.vector?.strokes?.isNotEmpty() == true
         LayerRulerAction.CREATE_PERSPECTIVE -> rulers?.perspective == null
         LayerRulerAction.PERSPECTIVE_SETTINGS -> rulers?.perspective != null
+        LayerRulerAction.SPECIAL_SETTINGS -> rulers?.specials?.isNotEmpty() == true
         LayerRulerAction.SELECTION -> rulers?.shapes?.any { it is RulerShape.Path && it.closed } == true
         else -> rulers != null
     }

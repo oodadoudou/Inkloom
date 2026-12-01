@@ -134,7 +134,7 @@ internal class LayerSwitchColumns(
     val selectionStroke: () -> LayerSwitchStroke,
 )
 
-/** The eye: tap shows or hides, Alt + tap shows only this layer, a stroke sets every eye it crosses, a long press opens CSP's visibility menu. */
+/** The eye: tap shows or hides, Alt + tap hides all but the selected layers, a stroke sets every eye it crosses, a long press opens CSP's visibility menu. */
 @Composable
 internal fun LayerEyeColumn(layer: InkLayer, columns: LayerSwitchColumns) {
     var menu by remember { mutableStateOf(false) }

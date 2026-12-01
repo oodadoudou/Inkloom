@@ -93,6 +93,8 @@ data class InkPage(
     /** Visibility before the current solo preview; keyed by layer ID so reorder is harmless. */
     val soloVisibilityBefore: Map<String, Boolean> = emptyMap(),
     val soloLayerId: String? = null,
+    /** Every layer the solo view keeps showing (CSP's Hide all except selected); empty keeps [soloLayerId] alone. */
+    val soloKeptLayerIds: Set<String> = emptySet(),
     val handwritingIndexFingerprint: String = "",
     val imageOcrFingerprint: String = "",
     /** Saved looks of the layers, switched between like CSP's layer comps. */

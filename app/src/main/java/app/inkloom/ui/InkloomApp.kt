@@ -4316,7 +4316,7 @@ private fun EditorScreen(
                 onRasterize = { commandHost.layerMenu.rasterize(it) },
                 onRename = { layerId, name -> onRenameLayer(document.id, selectedPage.id, layerId, name) },
                 onVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },
-                onSolo = appearanceEditor::toggleSolo,
+                onSolo = { appearanceEditor.toggleSolo(it, secondaryLayers + activeLayerId) },
                 layerPickMode = layerPickMode,
                 onLayerPickMode = { layerPickMode = it; layerPickCandidates = emptyList(); layerPickPreviewId = null },
                 onLock = { onToggleLayerLock(document.id, selectedPage.id, it) },

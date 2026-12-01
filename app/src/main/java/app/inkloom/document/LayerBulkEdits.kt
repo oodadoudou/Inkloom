@@ -33,7 +33,7 @@ object LayerBulkEdits {
         val hidden = drafts.mapTo(hashSetOf(), InkLayer::id)
         val after = before.mapValues { (id, visible) -> if (id in hidden) false else visible }
         return LayerSoloVisibilityEdit(drafts.first().id, before, after, page.soloLayerId, page.soloLayerId,
-            page.soloVisibilityBefore, page.soloVisibilityBefore)
+            page.soloVisibilityBefore, page.soloVisibilityBefore, page.soloKeptLayerIds, page.soloKeptLayerIds)
     }
 
     /** A layer the Delete command could remove: an unlocked user layer whose contents are all user layers. */

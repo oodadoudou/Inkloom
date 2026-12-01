@@ -137,9 +137,10 @@ internal class LayerAppearanceEditor(
         rejectedGesture = false
     }
 
-    fun toggleSolo(layerId: String) {
+    /** CSP's Hide all except selected layers on [layerId]'s eye; [selected] are the layers picked in the palette. */
+    fun toggleSolo(layerId: String, selected: Set<String> = emptySet()) {
         if (closed || finishing || preview != null) { rejected(); return }
-        val edit = LayerSoloVisibilityEdit.create(page(), layerId) ?: run { rejected(); return }
+        val edit = LayerSoloVisibilityEdit.create(page(), layerId, selected) ?: run { rejected(); return }
         if (begin(layerId, allowBackground = true, allowLocked = true) { edit }) commit()
         rejectedGesture = false
     }

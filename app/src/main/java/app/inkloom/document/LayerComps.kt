@@ -36,6 +36,7 @@ object LayerComps {
     fun apply(page: InkPage, comp: LayerComp): InkPage = page.copy(
         layers = page.layers.map { layer -> comp.states[layer.id]?.let { applied(page, layer, it) } ?: layer },
         soloLayerId = null,
+        soloKeptLayerIds = emptySet(),
         soloVisibilityBefore = emptyMap(),
     )
 
@@ -59,6 +60,7 @@ data class LayerCompApplyEdit(
     val after: Map<String, LayerCompState>,
     val beforeSoloLayerId: String?,
     val beforeSoloRestore: Map<String, Boolean>,
+    val beforeSoloKept: Set<String> = emptySet(),
 ) : LayerAppearanceEdit {
     override val isNoOp: Boolean get() = before == after && beforeSoloLayerId == null
 
@@ -73,6 +75,7 @@ data class LayerCompApplyEdit(
                 layer.copy(visible = it.visible, opacity = it.opacity, blendMode = it.blendMode, passThrough = it.passThrough)
             } ?: layer },
             soloLayerId = if (undo) beforeSoloLayerId else null,
+            soloKeptLayerIds = if (undo) beforeSoloKept else emptySet(),
             soloVisibilityBefore = if (undo) beforeSoloRestore else emptyMap(),
         )
     }
@@ -86,7 +89,7 @@ data class LayerCompApplyEdit(
             return LayerCompApplyEdit(target.id,
                 changed.associate { (old, _) -> old.id to LayerComps.stateOf(old) },
                 changed.associate { (_, new) -> new.id to LayerComps.stateOf(new) },
-                page.soloLayerId, page.soloVisibilityBefore)
+                page.soloLayerId, page.soloVisibilityBefore, page.soloKeptLayerIds)
         }
     }
 }

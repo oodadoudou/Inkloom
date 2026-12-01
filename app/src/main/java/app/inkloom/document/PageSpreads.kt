@@ -135,7 +135,7 @@ object PageSpreads {
             layers = left.layers + layers, elements = left.elements + elements,
             tags = (left.tags + right.tags).distinct(), bookmarked = left.bookmarked || right.bookmarked,
             savedSelections = left.savedSelections + right.savedSelections.map { it.copy(id = nextId()) },
-            backgroundFrame = null, backgroundSourceCrop = null, soloLayerId = null, soloVisibilityBefore = emptyMap())
+            backgroundFrame = null, backgroundSourceCrop = null, soloLayerId = null, soloKeptLayerIds = emptySet(), soloVisibilityBefore = emptyMap())
     }
 
     /**
