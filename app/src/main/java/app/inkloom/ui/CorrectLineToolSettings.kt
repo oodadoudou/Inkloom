@@ -57,6 +57,14 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                     1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
             )
         }
+        // CSP's Select dust sub tool: drag over an area; dust or gaps there become the selection.
+        CorrectLineMode.SELECT_DUST -> listOf(
+            choiceSetting("correct.dustSelect", language.text("Mode", "模式"), listOf(language.text("Select dust on transparency", "选择透明中的尘埃"),
+                language.text("Select dust on white background", "选择白色背景中的尘埃"), language.text("Select transparent gaps", "选择透明间隙")),
+                options.dustSelect) { index -> change { copy(dustSelect = index) } },
+            pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
+                1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
+        )
         CorrectLineMode.PINCH -> listOf(
             strength,
             percentSetting("correct.range", language.text("Effect range", "效果范围"), options.pinchRange, .05f..1f) { value -> change { copy(pinchRange = value) } },

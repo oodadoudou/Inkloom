@@ -45,6 +45,24 @@ internal object RasterDustFilter {
      * closes a hole.
      */
     fun clean(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, fill: FloatArray? = null) {
+        search(rgba, width, height, size, ink) { members, found, wanted ->
+            if (fill == null) fillWithSurroundings(rgba, width, height, members, found, wanted)
+            else for (i in 0 until found) fill.copyInto(rgba, members[i] * 4)
+        }
+    }
+
+    /**
+     * CSP's Select dust: the pixels of every small area of ink ([ink]; on transparency or white)
+     * or of transparent gaps, as a mask, without changing anything.
+     */
+    fun dustMask(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean): BooleanArray {
+        val mask = BooleanArray(width * height)
+        search(rgba, width, height, size, ink) { members, found, _ -> for (i in 0 until found) mask[members[i]] = true }
+        return mask
+    }
+
+    private inline fun search(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean,
+        onArea: (IntArray, Int, BooleanArray) -> Unit) {
         val count = width * height
         val wanted = BooleanArray(count) { isPaper(rgba, it) != ink }
         val seen = BooleanArray(count)
@@ -69,8 +87,7 @@ internal object RasterDustFilter {
                 }
             }
             if (edge || maxX - minX + 1 > size || maxY - minY + 1 > size) continue
-            if (fill == null) fillWithSurroundings(rgba, width, height, members, found, wanted)
-            else for (i in 0 until found) fill.copyInto(rgba, members[i] * 4)
+            onArea(members, found, wanted)
         }
     }
 

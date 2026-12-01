@@ -3738,7 +3738,7 @@ class InkCanvasView(context: Context) : View(context) {
                     invalidate()
                     return true
                 }
-                if (activeTool == EditorTool.CORRECT_LINE && correctLineMode == CorrectLineMode.REMOVE_DUST) {
+                if (activeTool == EditorTool.CORRECT_LINE && (correctLineMode == CorrectLineMode.REMOVE_DUST || correctLineMode == CorrectLineMode.SELECT_DUST)) {
                     // CSP's Remove dust works on raster layers: the dragged area is cleaned at pen-up.
                     if (vectorContent() == null && rasterTileSurfaceFor(activeLayerId) != null) {
                         dustArea = floatArrayOf(normalizedX, normalizedY, normalizedX, normalizedY)
@@ -8041,11 +8041,40 @@ class InkCanvasView(context: Context) : View(context) {
     /** Remove dust on [layerId] inside a page-fraction rectangle (left, top, right, bottom). */
     internal var onRemoveDust: (layerId: String, area: android.graphics.RectF) -> Unit = { _, _ -> }
 
+    /** CSP's Select dust: the dust (or gaps) in a page-fraction area of [layerId] becomes the selection, as one undo step. */
+    private fun selectDust(layerId: String, area: android.graphics.RectF) {
+        val state = documentSelectionState ?: return
+        val source = rasterTileSurfaceFor(layerId)?.snapshot() ?: return
+        v5StrokeController.awaitIdle()
+        val left = (area.left * source.logicalWidth).toInt().coerceIn(0, source.logicalWidth)
+        val top = (area.top * source.logicalHeight).toInt().coerceIn(0, source.logicalHeight)
+        val right = kotlin.math.ceil(area.right * source.logicalWidth).toInt().coerceIn(left, source.logicalWidth)
+        val bottom = kotlin.math.ceil(area.bottom * source.logicalHeight).toInt().coerceIn(top, source.logicalHeight)
+        if (right <= left || bottom <= top) return
+        val w = right - left; val h = bottom - top
+        val rgba = app.inkloom.engine.v5.tools.RasterEffectFilter.region(source, left, top, w, h).rgba
+        val gaps = vectorEditOptions.dustSelect == 2
+        val dust = app.inkloom.engine.v5.tools.RasterDustFilter.dustMask(rgba, w, h, vectorEditOptions.dustSize, ink = !gaps)
+        val mask = MaskTileSurface(state.logicalWidth, state.logicalHeight)
+        val sx = state.logicalWidth.toFloat() / source.logicalWidth; val sy = state.logicalHeight.toFloat() / source.logicalHeight
+        mask.beginWrite("select dust").use { write ->
+            for (y in 0 until h) for (x in 0 until w) if (dust[y * w + x]) {
+                val x0 = ((left + x) * sx).toInt(); val x1 = maxOf(x0 + 1, ((left + x + 1) * sx).toInt())
+                val y0 = ((top + y) * sy).toInt(); val y1 = maxOf(y0 + 1, ((top + y + 1) * sy).toInt())
+                for (my in y0 until minOf(y1, state.logicalHeight)) for (mx in x0 until minOf(x1, state.logicalWidth)) write.setAlpha(mx, my, 255)
+            }
+            write.commit().close()
+        }
+        loadSavedSelection(mask.snapshot())
+    }
+
     private fun finishDustArea(x: Float, y: Float) {
         val area = dustArea ?: return
         dustArea = null
         val rect = android.graphics.RectF(minOf(area[0], x), minOf(area[1], y), maxOf(area[0], x), maxOf(area[1], y))
-        if (rect.width() > 0f && rect.height() > 0f) onRemoveDust(activeLayerId, rect)
+        if (rect.width() > 0f && rect.height() > 0f) {
+            if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, rect) else onRemoveDust(activeLayerId, rect)
+        }
         parent?.requestDisallowInterceptTouchEvent(false)
         invalidate()
     }

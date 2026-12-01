@@ -26,10 +26,12 @@ data class VectorEditOptions(
     /** Remove dust: the largest speck (px) taken as dust, and how it is replaced. */
     val dustSize: Int = 5,
     val dustMode: app.inkloom.engine.v5.tools.DustMode = app.inkloom.engine.v5.tools.DustMode.TRANSPARENCY,
+    /** Select dust: 0 dust on transparency, 1 dust on white background, 2 transparent gaps. */
+    val dustSelect: Int = 0,
 ) {
     fun encode(): String = "point=${controlPoint.name},width=${widthProcess.name},whole=${if (wholeLine) 1 else 0}," +
         "fixEnd=${if (pinchFixEnd) 1 else 0},range=$pinchRange,corner=${if (simplifySmoothCorner) 1 else 0}," +
-        "curve=${if (simplifyConvertCurve) 1 else 0},short=${if (simplifyDeleteShort) 1 else 0},dust=$dustSize,dustMode=${dustMode.name}"
+        "curve=${if (simplifyConvertCurve) 1 else 0},short=${if (simplifyDeleteShort) 1 else 0},dust=$dustSize,dustMode=${dustMode.name},dustSelect=$dustSelect"
 
     companion object {
         fun decode(raw: String?): VectorEditOptions {
@@ -46,6 +48,7 @@ data class VectorEditOptions(
                 simplifyDeleteShort = values["short"]?.let { it == "1" } ?: defaults.simplifyDeleteShort,
                 dustSize = values["dust"]?.toIntOrNull()?.coerceIn(1, app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE) ?: defaults.dustSize,
                 dustMode = app.inkloom.engine.v5.tools.DustMode.entries.firstOrNull { it.name == values["dustMode"] } ?: defaults.dustMode,
+                dustSelect = values["dustSelect"]?.toIntOrNull()?.coerceIn(0, 2) ?: defaults.dustSelect,
             )
         }
     }

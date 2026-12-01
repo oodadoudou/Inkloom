@@ -725,6 +725,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                                 CorrectLineMode.REDRAW_LINE -> tr("Redraw vector line", "重绘矢量线")
                                 CorrectLineMode.PINCH -> tr("Pinch vector line", "收束矢量线")
                                 CorrectLineMode.REMOVE_DUST -> tr("Remove dust", "消除尘埃")
+                                CorrectLineMode.SELECT_DUST -> tr("Select dust", "选择尘埃")
                             }
                             StudioFilterChip(
                                 selected = correctLineMode == mode,
@@ -742,6 +743,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                                             CorrectLineMode.REDRAW_LINE -> tr("Redraw line", "重绘线条")
                                             CorrectLineMode.PINCH -> tr("Pinch", "收束")
                                             CorrectLineMode.REMOVE_DUST -> tr("Remove dust", "消除尘埃")
+                                            CorrectLineMode.SELECT_DUST -> tr("Select dust", "选择尘埃")
                                         },
                                         fontSize = 10.sp,
                                     )

@@ -31,7 +31,7 @@ object VectorCorrection {
         val edited = when (mode) {
             CorrectLineMode.CONTROL_POINTS -> return controlPoint(content, frame, gesture)
             // Remove dust works on raster layers only.
-            CorrectLineMode.REMOVE_DUST -> return content
+            CorrectLineMode.REMOVE_DUST, CorrectLineMode.SELECT_DUST -> return content
             CorrectLineMode.PINCH -> return VectorLineShape.pinch(content, frame, path, gesture.reach, gesture.amount,
                 gesture.options.pinchRange, gesture.options.pinchFixEnd)
             CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach)
