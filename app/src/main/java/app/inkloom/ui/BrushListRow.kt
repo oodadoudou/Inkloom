@@ -55,6 +55,7 @@ internal fun BrushListRow(brush: ImportedBrush, size: String?, marks: BrushRowMa
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BrushTipPreview(brush, Modifier.size(previewWidth, 28.dp))
+            SubToolIconBadge(brush)
             Text(brush.name, Modifier.weight(1f), color = Ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (marks.pinned) Icon(InkloomIcons.Pin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(14.dp), tint = MutedInk)
             if (marks.batchSelected) Icon(InkloomIcons.CheckCircle, null, Modifier.size(16.dp), tint = Ink)
@@ -71,7 +72,8 @@ internal fun BrushGridCard(brush: ImportedBrush, marks: BrushRowMarks, modifier:
         modifier.fillMaxWidth().height(104.dp).clip(shape).background(fill(marks))
             .border(1.dp, if (marks.selected || marks.batchSelected) Accent else OutlineSoft, shape).padding(7.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            SubToolIconBadge(brush)
             Text(brush.name, Modifier.weight(1f), color = Ink, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (marks.pinned) Icon(InkloomIcons.Pin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(14.dp), tint = MutedInk)
             if (marks.batchSelected) Icon(InkloomIcons.CheckCircle, null, Modifier.size(16.dp), tint = Ink)
@@ -102,10 +104,16 @@ internal fun BrushRowMenu(
     onDuplicate: (() -> Unit)? = null,
     /** CSP's Register tool as material. */
     onRegister: (() -> Unit)? = null,
+    /** Export sub tool as a CSP .sut file. */
+    onExportSut: (() -> Unit)? = null,
+    /** CSP's Sub tool settings: icon and colour. */
+    onSubToolSettings: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(10.dp)) {
         onEdit?.let { edit -> StudioMenuItem(text = { Text(tr("Edit", "编辑")) },
             leadingIcon = { Icon(InkloomIcons.Wrench, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); edit() }) }
+        onSubToolSettings?.let { open -> StudioMenuItem(text = { Text(tr("Sub tool settings…", "辅助工具设置…")) },
+            leadingIcon = { Icon(InkloomIcons.Brush, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); open() }) }
         onDuplicate?.let { copy -> StudioMenuItem(text = { Text(tr("Duplicate", "复制")) },
             leadingIcon = { Icon(InkloomIcons.Copy, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); copy() }) }
         StudioMenuItem(text = { Text(if (pinned) tr("Unpin", "取消置顶") else tr("Pin", "置顶")) },
@@ -117,6 +125,8 @@ internal fun BrushRowMenu(
             leadingIcon = { Icon(InkloomIcons.Folder, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); move() }) }
         StudioMenuItem(text = { Text(tr("Export", "导出")) },
             leadingIcon = { Icon(InkloomIcons.Upload, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); onExport() })
+        onExportSut?.let { export -> StudioMenuItem(text = { Text(tr("Export sub tool (.sut)", "导出辅助工具 (.sut)")) },
+            leadingIcon = { Icon(InkloomIcons.Upload, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); export() }) }
         onRegister?.let { register -> StudioMenuItem(text = { Text(tr("Register tool as material", "将工具登记为素材")) },
             leadingIcon = { Icon(InkloomIcons.Image, null, Modifier.size(18.dp)) }, onClick = { onDismiss(); register() }) }
         if (onClear != null && clearText != null) {
@@ -126,4 +136,12 @@ internal fun BrushRowMenu(
                 onClick = { onDismiss(); onClear() })
         }
     }
+}
+
+/** The sub tool waiting for its .sut file to be picked. */
+internal object BrushSutExport {
+    private val state = androidx.compose.runtime.mutableStateOf<app.inkloom.model.ImportedBrush?>(null)
+    var pending: app.inkloom.model.ImportedBrush?
+        get() = state.value
+        set(value) { state.value = value }
 }

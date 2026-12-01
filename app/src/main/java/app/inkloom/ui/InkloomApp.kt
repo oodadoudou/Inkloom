@@ -783,6 +783,21 @@ fun InkloomApp(initialIntent: Intent?) {
         pendingBrushExport = null
         if (uri != null && brush != null) repository.export(brush, uri).onFailure { importError = it.message }
     }
+    // Export sub tool as CSP's .sut: written to a cache file, then copied to the picked file.
+    val sutExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val brush = BrushSutExport.pending
+        BrushSutExport.pending = null
+        if (uri != null && brush != null) runCatching {
+            val temporary = java.io.File.createTempFile("export", ".sut", context.cacheDir)
+            try {
+                app.inkloom.importer.SutBrushWriter.write(brush, temporary)
+                context.contentResolver.openOutputStream(uri)?.use { out -> temporary.inputStream().use { it.copyTo(out) } } ?: error("Could not write the file")
+            } finally { temporary.delete() }
+        }.onFailure { importError = it.message }
+    }
+    LaunchedEffect(BrushSutExport.pending) {
+        BrushSutExport.pending?.let { brush -> sutExportPicker.launch("${brush.name.replace(Regex("[\\/:*?\"<>|]"), "_").ifBlank { "Sub tool" }}.sut") }
+    }
     val pageImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)

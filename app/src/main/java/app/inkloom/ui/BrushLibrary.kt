@@ -507,9 +507,13 @@ private fun ProcreateBrushLibrary(
                     onPin = { togglePin(brush) }, onFind = findAction(brush), onMove = { moveBrush = brush },
                     onExport = { onExportBrush(brush) }, clearText = if (BrushInPlaceEdit.isInPlaceRecord(brush) && !recentView) resetText else clearText,
                     onClear = clearAction(brush), onEdit = { onOpenStudio(brush) }, onDuplicate = { duplicate(brush) },
-                    onRegister = registerMaterial?.let { register -> { register { library, hooks -> MaterialPayloads.registerBrush(library, hooks, brush, brush.name) } } })
+                    onRegister = registerMaterial?.let { register -> { register { library, hooks -> MaterialPayloads.registerBrush(library, hooks, brush, brush.name) } } },
+                    onExportSut = { BrushSutExport.pending = brush }, onSubToolSettings = { SubToolSettingsState.brush = brush })
             }
         }
+    }
+    SubToolSettingsState.brush?.let { editing ->
+        SubToolSettingsDialog(editing) { SubToolSettingsState.brush = null }
     }
     @Composable fun PresetList(listModifier: Modifier) {
         val viewport = listModifier.onGloballyPositioned { presetViewport[0] = it.boundsInWindow() }.semantics { contentDescription = brushListDescription }

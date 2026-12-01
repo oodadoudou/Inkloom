@@ -137,6 +137,7 @@ internal fun LazyListScope.studioRows(
     if (group == BrushOptionGroup.BASIC && size != null) item(key = "canvasSize") {
         BrushStudioSizeRow(size.size, size.value, language, size.onValue)
     }
+    if (group == BrushOptionGroup.TIP) item(key = "shapePresets") { BrushShapePresetRow(preset, language, edit::set) }
     if (BrushStudioLayout.hasSources(group)) item(key = "sources") {
         if (preset.identity.family == BrushFamily.AIRBRUSH && group == BrushOptionGroup.SOURCES)
             Text(language.text("Airbrush image sources are not supported.", "喷枪暂不支持图片来源。"), fontSize = 13.sp)
