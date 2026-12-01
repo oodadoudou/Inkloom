@@ -31,11 +31,13 @@ internal class PrintPdfWriter(output: OutputStream) {
      * [channels] picks an RGB image, 8-bit DeviceGray, or 1-bit DeviceGray for black-and-white print.
      */
     fun page(widthPoints: Int, heightPoints: Int, pixelWidth: Int, pixelHeight: Int, text: List<TextRun>,
-             channels: ExportChannels = ExportChannels.RGBA, rows: (Int, IntArray) -> Unit) {
+             channels: ExportChannels = ExportChannels.RGBA, jpegQuality: Int? = null, rows: (Int, IntArray) -> Unit) {
         check(!finished)
         require(widthPoints in 1..PrintResolution.MAX_POINTS && heightPoints in 1..PrintResolution.MAX_POINTS)
         require(pixelWidth in 1..PrintResolution.MAX_SIDE && pixelHeight in 1..PrintResolution.MAX_SIDE)
-        val image = writeImage(pixelWidth, pixelHeight, channels, rows)
+        // CSP's JPEG compression: colour and grey pictures as JPEG; black and white stays lossless.
+        val image = if (jpegQuality != null && channels != ExportChannels.BILEVEL) writeJpeg(pixelWidth, pixelHeight, channels, jpegQuality, rows)
+            else writeImage(pixelWidth, pixelHeight, channels, rows)
         val fonts = SearchableText.fonts(text)
         val fontIds = fonts.map { writeFont(it) }
         val content = deflate(contentStream(widthPoints, heightPoints, text, fonts))
@@ -48,11 +50,13 @@ internal class PrintPdfWriter(output: OutputStream) {
     }
 
     /** Writes the page tree, cross-reference table and trailer. [output] stays open. */
-    fun finish() {
+    fun finish(layout: PdfPageLayout = PdfPageLayout.SINGLE_PAGE, rightToLeft: Boolean = false) {
         check(!finished); finished = true
         require(pageIds.isNotEmpty()) { "Nothing to export" }
         obj(2) { "<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] /Count ${pageIds.size} >>".ascii() }
-        obj(1) { "<< /Type /Catalog /Pages 2 0 R >>".ascii() }
+        // A right-bound book reads right to left, so its two-up pages pair from the right.
+        val direction = if (rightToLeft) " /ViewerPreferences << /Direction /R2L >>" else ""
+        obj(1) { "<< /Type /Catalog /Pages 2 0 R /PageLayout /${layout.name_}$direction >>".ascii() }
         val xref = out.count
         val size = nextId
         val table = StringBuilder("xref\n0 $size\n0000000000 65535 f \n")
@@ -89,6 +93,32 @@ internal class PrintPdfWriter(output: OutputStream) {
         // The compressed size is known only afterwards, so it is an indirect object.
         obj(lengthId) { "$length".ascii() }
         return imageId
+    }
+
+    /** The picture as one JPEG (DCTDecode) at [quality]; its rows are drawn over white first. */
+    private fun writeJpeg(width: Int, height: Int, channels: ExportChannels, quality: Int, rows: (Int, IntArray) -> Unit): Int {
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        val bytes = try {
+            val argb = IntArray(width)
+            for (y in 0 until height) {
+                rows(y, argb)
+                for (x in 0 until width) {
+                    val c = argb[x]; val a = c ushr 24
+                    fun over(v: Int) = (v * a + 255 * (255 - a)) / 255
+                    var r = over(c shr 16 and 0xff); var g = over(c shr 8 and 0xff); var b = over(c and 0xff)
+                    if (channels != ExportChannels.RGBA) { val l = (r * 299 + g * 587 + b * 114) / 1000; r = l; g = l; b = l }
+                    argb[x] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
+                }
+                bitmap.setPixels(argb, 0, width, 0, y, width, 1)
+            }
+            ByteArrayOutputStream().also { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), it)) }.toByteArray()
+        } finally { bitmap.recycle() }
+        return obj {
+            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /DeviceRGB " +
+                "/BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.size} >>\nstream\n").ascii()
+            write(bytes)
+            "\nendstream".ascii()
+        }
     }
 
     /** One row over white paper: RGB, grey, or 1 bit where 1 is white (DeviceGray). */

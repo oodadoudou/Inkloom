@@ -370,8 +370,8 @@ class DocumentAssetService(private val context: Context) {
     /** Every page as a print raster at [PdfExportOptions.dpi], one page in memory at a time. */
     fun exportPdf(document: InkDocument, output: OutputStream, options: PdfExportOptions = PdfExportOptions()) {
         val pdf = PrintPdfWriter(output)
-        // Comic page numbers go on the exported copy only.
-        document.pages.map { ComicPageNumbers.stamped(document, it) }.forEachIndexed { index, page ->
+        // Comic page numbers, story information and marks go on the exported copy only, as the options ask.
+        PageOutput.pages(document, options.output, options.marks).forEachIndexed { index, page ->
             val size = PrintResolution.of(PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page), page.dpi, options.dpi, page.pixelArt)
             try {
                 app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
@@ -379,7 +379,7 @@ class DocumentAssetService(private val context: Context) {
                         val converted = FloatArray(size.width * 4)
                         val dpi = size.width * 72f / size.widthPoints
                         pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page),
-                            ExportChannels.of(options.colorMode, opaque = true)) { y, pixels ->
+                            ExportChannels.of(options.colorMode, opaque = true), options.compression.jpegQuality) { y, pixels ->
                             pipeline.convert(row(y), converted)
                             for (x in pixels.indices) {
                                 fun b(i: Int) = (converted[x * 4 + i].coerceIn(0f, 1f) * 255 + .5f).toInt()
@@ -393,7 +393,7 @@ class DocumentAssetService(private val context: Context) {
                 throw IllegalStateException("Not enough memory for page ${index + 1} at ${options.dpi} dpi; choose a lower resolution", failure)
             }
         }
-        pdf.finish()
+        pdf.finish(options.layout, document.comic?.binding == ComicBinding.RIGHT)
     }
 
     /** The page's indexed text over its visible area, for the PDF's invisible text layer. */

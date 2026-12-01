@@ -45,7 +45,7 @@ class ExportOptionsDialogTest {
 
     @Test fun pdfDialogOffersMonochromeWithTone() {
         var exported: PdfExportOptions? = null
-        compose.runOnUiThread { compose.activity.setContent { MaterialTheme { PdfExportDialog(UiLanguage.ENGLISH, {}, { exported = it }) } } }
+        compose.runOnUiThread { compose.activity.setContent { MaterialTheme { PdfExportDialog(UiLanguage.ENGLISH, {}, onExport = { exported = it }) } } }
         compose.onNodeWithText("Monochrome").performClick()
         compose.onNodeWithContentDescription("Tone").performClick()
         compose.onNodeWithText("85 lpi").performClick()

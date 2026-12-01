@@ -1169,10 +1169,11 @@ fun InkloomApp(initialIntent: Intent?) {
     bookPreview?.let { (document, page) -> BookPreviewDialog(document, page, viewModel.assets, settings.language) { bookPreview = null } }
     DocumentToolsHost(documentTools, viewModel, libraryState.documents, settings) { exportFinished(it) }
     printExportDialog?.let { (document, output) ->
-        if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }) { options ->
+        val hasCovers = document.pages.any { it.cover != null }
+        if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }, comic = document.comic != null, hasCovers = hasCovers) { options ->
             printExportDialog = null; pendingPdfExport = options; pendingExportDocumentId = document.id
             exportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pdf"))
-        } else PageBatchExportDialog(settings.language, { printExportDialog = null }, hasSpreads = document.pages.any { it.spread }, comic = document.comic != null) { options ->
+        } else PageBatchExportDialog(settings.language, { printExportDialog = null }, hasSpreads = document.pages.any { it.spread }, comic = document.comic != null, hasCovers = hasCovers) { options ->
             printExportDialog = null; pendingPagesExport = options; pendingExportDocumentId = document.id
             pagesExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pages.zip"))
         }
@@ -2590,6 +2591,7 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export all pages", "导出全部页面")) }, onClick = { overlays.workspaceMenu = false; onExportPages() })
+                        if (!pictureFile) StudioMenuItem(text = { Text(tr("Batch process…", "批处理…")) }, onClick = { overlays.workspaceMenu = false; BatchProcessState.open = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export webtoon…", "导出条漫…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.webtoonDocumentId = document.id })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export EPUB…", "导出 EPUB…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.epubDocumentId = document.id })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
@@ -4255,6 +4257,15 @@ private fun EditorScreen(
                     OnScreenAreaOverlay(settings.viewSnapSettings.onScreenWidth, settings.viewSnapSettings.onScreenHeight, Modifier.matchParentSize().zIndex(2f))
                 if (settings.viewSnapSettings.playbackFps) PlaybackFps(commandHost.animationPlay.playing, commandHost.animationPlay.frame,
                     Modifier.align(Alignment.TopStart).zIndex(3f))
+                if (BatchProcessState.open) BatchProcessDialog(document, settings, settings.language, { BatchProcessState.open = false }) { request ->
+                    BatchProcessState.open = false
+                    BatchProcessState.running = request.copy(returnTo = selectedPage.id)
+                }
+                BatchProcessRunner(BatchProcessState.running, commandHost, ::jumpToPage,
+                    shows = { pageId -> canvasView?.isBoundToSelectionPage(document.id, pageId) == true && selectedPage.id == pageId }) {
+                    BatchProcessState.running = null
+                    Toast.makeText(context, settings.language.text("Batch process finished", "批处理完成"), Toast.LENGTH_SHORT).show()
+                }
                 LayerDialogsHost(selectedPage, canvasView, settings.language) { request ->
                     val view = canvasView ?: return@LayerDialogsHost
                     if (request.vector) {

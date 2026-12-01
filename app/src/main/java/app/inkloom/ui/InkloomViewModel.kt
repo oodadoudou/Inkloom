@@ -1110,9 +1110,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
 
     /** The story editor's changes: edited text objects rewritten, new lines added as text objects. */
-    fun applyStoryEdits(documentId: String, edits: StoryEdits) {
+    fun applyStoryEdits(documentId: String, edits: StoryEdits, style: ((app.inkloom.document.PageElement.Text) -> app.inkloom.document.PageElement.Text)? = null) {
         val document = store.get(documentId) ?: return
-        StoryText.upserts(document, edits).forEach { (pageId, text) -> addElement(documentId, pageId, text) }
+        StoryText.upserts(document, edits, style).forEach { (pageId, text) -> addElement(documentId, pageId, text) }
     }
 
     /** Restores an automatic backup as a new file in the library and opens it. */

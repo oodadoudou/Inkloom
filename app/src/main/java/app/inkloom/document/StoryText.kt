@@ -4,7 +4,9 @@ package app.inkloom.document
 data class StoryPage(val index: Int, val page: InkPage, val number: String, val lines: List<PageElement.Text>)
 
 /** Story editor changes: new text by text object id, and lines added under pages by page index. */
-data class StoryEdits(val texts: Map<String, String> = emptyMap(), val added: Map<Int, List<String>> = emptyMap())
+data class StoryEdits(val texts: Map<String, String> = emptyMap(), val added: Map<Int, List<String>> = emptyMap(),
+    /** CSP's Apply Tool Settings to text: the text objects that take the Text tool's settings. */
+    val styled: Set<String> = emptySet())
 
 /**
  * CSP's Story editor: every page's text objects listed in reading order. Text is read in rows from
@@ -70,11 +72,14 @@ object StoryText {
     }
 
     /** The text objects to write for [edits], each with its page id; unchanged and blank new lines are skipped. */
-    fun upserts(document: InkDocument, edits: StoryEdits): List<Pair<String, PageElement.Text>> {
+    fun upserts(document: InkDocument, edits: StoryEdits, style: ((PageElement.Text) -> PageElement.Text)? = null): List<Pair<String, PageElement.Text>> {
         val changed = document.pages.flatMap { page ->
             page.elements.filterIsInstance<PageElement.Text>().mapNotNull { text ->
-                val next = edits.texts[text.id]?.takeIf { it != text.text } ?: return@mapNotNull null
-                page.id to text.copy(text = next, ruby = RubySpans.reconcile(text.text, next, text.ruby))
+                val next = edits.texts[text.id]?.takeIf { it != text.text }
+                val restyle = style != null && text.id in edits.styled
+                if (next == null && !restyle) return@mapNotNull null
+                val written = if (next == null) text else text.copy(text = next, ruby = RubySpans.reconcile(text.text, next, text.ruby))
+                page.id to if (restyle) requireNotNull(style)(written) else written
             }
         }
         val added = edits.added.toSortedMap().flatMap { (index, lines) ->

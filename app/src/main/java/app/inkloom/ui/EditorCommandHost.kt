@@ -106,6 +106,9 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
     /** Plays an auto action from step [from], passing over its switched-off steps. */
     fun play(autoActionId: String, from: Int = 0): Int = player.play(autoActionId, from)
 
+    /** An auto action is playing (Batch process waits for it before the next page). */
+    val autoActionPlaying: Boolean get() = player.isPlaying
+
     fun startRecording() { recording = emptyList(); recordedSettings = emptyMap() }
 
     /** Ends recording and returns the steps. */
