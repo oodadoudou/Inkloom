@@ -52,16 +52,23 @@ object CelMotionKeys {
 }
 
 @Composable
-internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: String?, tr: (String, String) -> String,
+internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: String?, play: AnimationPlayState, tr: (String, String) -> String,
                                      onEdit: TimelineEdit, onClose: () -> Unit) {
     val cels = page.layers.filter { it.parentId == folderId }.map { it.id }
-    val shown = page.layers.firstOrNull { it.id == folderId }?.animation?.current
-    val original = remember { picked?.takeIf { it in cels } ?: shown }
+    val original = remember { picked?.takeIf { it in cels } ?: page.layers.firstOrNull { it.id == folderId }?.animation?.current }
+    // The cels show on screen only while checking, so keys add no undo steps; the page changes once, when it ends.
+    val shown = play.keyPreview?.second ?: original
     var keepLast by rememberSaveable { mutableStateOf(true) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    fun show(cel: String?) { if (cel != null) onEdit { AnimationEdits.show(it, folderId, cel) } }
-    fun close() { if (!keepLast) show(original); onClose() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { play.keyPreview = null } }
+    fun show(cel: String?) { if (cel != null) play.keyPreview = folderId to cel }
+    fun close() {
+        val last = play.keyPreview?.second
+        play.keyPreview = null
+        if (keepLast && last != null && last != original) onEdit { AnimationEdits.show(it, folderId, last) }
+        onClose()
+    }
     StudioDialog(onDismissRequest = ::close, title = { Text(tr("Check cel motion by key input", "通过按键确认赛璐动作")) }, text = {
         Column(Modifier.fillMaxWidth().focusRequester(focus).focusable().onPreviewKeyEvent { event ->
             when (event.type) {

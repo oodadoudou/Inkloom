@@ -101,6 +101,7 @@ internal class EditorCommandWiring(
         host.selectBrush = selectBrush
         bridge?.commandHost = host
         host.layerMenu = layerMenu
+        host.animation = animation
     }
 
     private val animationIds = CommandCatalog.animationCommands.mapTo(hashSetOf()) { it.id }

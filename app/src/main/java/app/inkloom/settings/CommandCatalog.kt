@@ -102,6 +102,9 @@ object CommandCatalog {
     const val ANIMATION_LIGHT_TABLE_REGISTER = "animation.lightTableRegister"
     const val ANIMATION_LIGHT_TABLE_CLEAR = "animation.lightTableClear"
     const val ANIMATION_CHECK_CEL_MOTION = "animation.checkCelMotion"
+    const val ANIMATION_LIGHT_TABLE_TOOL = "animation.lightTableTool"
+    const val ANIMATION_LOCK_CEL = "animation.lockCel"
+    const val ANIMATION_REGISTER_ONION = "animation.registerOnionSkin"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -302,6 +305,9 @@ object CommandCatalog {
         CommandSpec(ANIMATION_LIGHT_TABLE_REGISTER, ShortcutCategory.ANIMATION, "Register selected layer", "登记所选图层"),
         CommandSpec(ANIMATION_LIGHT_TABLE_CLEAR, ShortcutCategory.ANIMATION, "Deregister all images from light table", "从透写台取消登记所有图像"),
         CommandSpec(ANIMATION_CHECK_CEL_MOTION, ShortcutCategory.ANIMATION, "Check cel motion by key input", "通过按键确认赛璐动作"),
+        CommandSpec(ANIMATION_LIGHT_TABLE_TOOL, ShortcutCategory.ANIMATION, "Enable/disable light table tool", "启用/禁用透写台工具"),
+        CommandSpec(ANIMATION_LOCK_CEL, ShortcutCategory.ANIMATION, "Lock current animation cel as editing target", "将当前动画赛璐锁定为编辑对象"),
+        CommandSpec(ANIMATION_REGISTER_ONION, ShortcutCategory.ANIMATION, "Register onion skin images", "登记洋葱皮图像"),
     )
 
     /** One command per correction layer kind; the editor names them. */

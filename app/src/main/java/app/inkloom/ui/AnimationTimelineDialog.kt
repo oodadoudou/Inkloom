@@ -238,11 +238,11 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 OnionSkinSettings(skin, ::tr) { next -> onion { next } }
             }
             // CSP's light table: chosen drawings stay faintly under every cel.
-            AnimationLightTableSection(page, folderId, animation, selectedLayerId, ::tr, onEdit)
+            AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit)
             // CSP's Timeline tracks: a row of frames per animation folder.
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
-            if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, ::tr, onEdit) { play.keyCheck = null }
+            if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit) { play.keyCheck = null }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
             LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit) { frame = it }

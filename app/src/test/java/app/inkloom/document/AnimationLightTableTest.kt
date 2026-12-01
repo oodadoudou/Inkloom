@@ -109,4 +109,38 @@ class AnimationLightTableTest {
         assertNull(CelMotionKeys.celFor(Key.Nine, cels, "a"))
         assertTrue(CelMotionKeys.returnsOnRelease(Key.DirectionUp))
     }
+
+    @Test fun lightTableLayersSitJustBelowTheCelBeingDrawn() {
+        val table = LightTable(general = listOf(LightTableLayer(id = "g", layerId = "c0")))
+        assertEquals(listOf("c2"), AnimationLightTable.shown(layers(table)).map { it.anchorId })
+    }
+
+    @Test fun aLockedCelKeepsItsLightTableWhateverCelShows() {
+        val table = LightTable(perCel = mapOf("c2" to listOf(LightTableLayer(id = "own", layerId = "c3"))), lockedCel = "c2")
+        val moved = layers(table).map { if (it.id == "f") it.copy(animation = it.animation!!.copy(current = "c1")) else it }
+        assertEquals(listOf("c3"), shownIds(moved))
+        val page = InkPage(id = "p", title = "P", width = 100f, height = 100f, layers = layers(LightTable()))
+        assertEquals("c2", AnimationLightTable.toggleLock(page, "f").layers.first { it.id == "f" }.animation!!.lightTable.lockedCel)
+    }
+
+    @Test fun registeringOnionSkinImagesKeepsTheirColourAndStopsTheOnionSkin() {
+        val page = InkPage(id = "p", title = "P", width = 100f, height = 100f,
+            layers = layers(LightTable(), skin = OnionSkin(before = 1, after = 1, colorMode = AnimationColorMode.HALF_COLOR)))
+        val registered = AnimationLightTable.registerOnionSkin(page, "f")
+        val animation = registered.layers.first { it.id == "f" }.animation!!
+        val own = animation.lightTable.perCel.getValue("c2")
+        assertEquals(listOf("c1", "c3"), own.mapNotNull { it.layerId }.sorted())
+        assertEquals(AnimationOnionSkin.PREVIOUS_ARGB, own.first { it.layerId == "c1" }.colorArgb)
+        assertTrue(own.all { it.colorMode == AnimationColorMode.HALF_COLOR && it.opacity == LightTable.DEFAULT_OPACITY })
+        assertTrue(AnimationOnionSkin.cels(registered.layers).isEmpty())
+    }
+
+    @Test fun theLightTableToolsFrameFindsPointsInsideATurnedLayer() {
+        val frame = app.inkloom.ui.LightTableFrame(cx = 50f, cy = 50f, halfWidth = 40f, halfHeight = 10f, rotation = 90f)
+        // Turned a quarter, the long side runs down the page.
+        assertTrue(frame.contains(50f, 85f))
+        assertTrue(!frame.contains(85f, 50f))
+        val (x, y) = frame.point(40f, 0f)
+        assertEquals(50f, x, .01f); assertEquals(90f, y, .01f)
+    }
 }

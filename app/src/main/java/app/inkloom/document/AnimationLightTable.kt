@@ -44,6 +44,8 @@ data class LightTable(
     val perCel: Map<String, List<LightTableLayer>> = emptyMap(),
     val showCelSpecific: Boolean = true,
     val showGeneral: Boolean = true,
+    /** CSP's Lock current animation cel as editing target: this cel's light table shows whichever cel is shown. */
+    val lockedCel: String? = null,
 ) {
     /** The general light table, with older files' pins as its first layers. */
     val generalLayers: List<LightTableLayer>
@@ -68,8 +70,11 @@ data class LightTable(
     }
 }
 
-/** A light table layer to show, with the animation folder it belongs to. */
-data class ShownLightTableLayer(val folderId: String, val layer: LightTableLayer)
+/**
+ * A light table layer to show, with the animation folder it belongs to and the layer it shows just
+ * below in the stack: the cel being drawn, or the folder when no cel is shown.
+ */
+data class ShownLightTableLayer(val folderId: String, val layer: LightTableLayer, val anchorId: String = folderId)
 
 object AnimationLightTable {
     /**
@@ -84,27 +89,33 @@ object AnimationLightTable {
             val table = animation.lightTable
             if (!table.shown || !LayerHierarchy.effectiveVisible(layers, folder)) return@forEach
             val cels = animation.cels.mapTo(hashSetOf()) { it.layerId }
-            val listed = (if (table.showCelSpecific) animation.current?.let { table.perCel[it] }.orEmpty() else emptyList()) +
+            val target = targetCel(animation)
+            // At the cel being drawn's place in the stack, or the folder's when no cel shows.
+            val anchor = animation.current ?: folder.id
+            val listed = (if (table.showCelSpecific) target?.let { table.perCel[it] }.orEmpty() else emptyList()) +
                 (if (table.showGeneral) table.generalLayers else emptyList())
             listed.forEach { entry ->
                 val id = entry.layerId
-                if (id == null) { if (entry.fileUri != null) add(ShownLightTableLayer(folder.id, entry)); return@forEach }
+                if (id == null) { if (entry.fileUri != null) add(ShownLightTableLayer(folder.id, entry, anchor)); return@forEach }
                 if (id == animation.current) return@forEach
                 val layer = layers.firstOrNull { it.id == id } ?: return@forEach
                 if (!pinnable(layer) || LayerHierarchy.effectiveVisible(layers, layer)) return@forEach
                 val parent = layer.parentId?.let { p -> layers.firstOrNull { it.id == p } }
                 // A cel is hidden by the timeline, so its own visibility does not count; another layer must sit in a shown folder.
                 if (id !in cels && parent != null && !LayerHierarchy.effectiveVisible(layers, parent)) return@forEach
-                add(ShownLightTableLayer(folder.id, entry))
+                add(ShownLightTableLayer(folder.id, entry, anchor))
             }
         }
     }
+
+    /** The cel whose light table shows: the locked cel, else the one being drawn. */
+    fun targetCel(animation: AnimationFolder): String? = animation.lightTable.lockedCel ?: animation.current
 
     /** The layers on the light table of the cel being drawn and on the general one; they do not show as onion skin. */
     fun registeredLayers(animation: AnimationFolder): Set<String> {
         val table = animation.lightTable
         if (!table.shown) return emptySet()
-        val listed = (if (table.showCelSpecific) animation.current?.let { table.perCel[it] }.orEmpty() else emptyList()) +
+        val listed = (if (table.showCelSpecific) targetCel(animation)?.let { table.perCel[it] }.orEmpty() else emptyList()) +
             (if (table.showGeneral) table.generalLayers else emptyList())
         return listed.mapNotNullTo(hashSetOf()) { it.layerId }
     }
@@ -125,6 +136,35 @@ object AnimationLightTable {
     /** CSP's Select and register file: the image at [uri] on the cel-specific light table of [celId], or the general one. */
     fun registerFile(page: InkPage, folderId: String, celId: String?, uri: String, name: String): InkPage =
         edit(page, folderId, celId) { it + LightTableLayer(fileUri = uri, name = name) }
+
+    /**
+     * CSP's Register onion skin images: the cels onion skin shows now go on the cel's own light table,
+     * keeping their onion skin colour but not its opacity. Onion skin then stops showing them.
+     */
+    fun registerOnionSkin(page: InkPage, folderId: String): InkPage {
+        val folder = page.layers.firstOrNull { it.id == folderId } ?: return page
+        val animation = folder.animation ?: return page
+        val skin = animation.onionSkin ?: return page
+        val cel = targetCel(animation) ?: return page
+        val onion = AnimationOnionSkin.cels(page.layers).filterKeys { id ->
+            page.layers.firstOrNull { it.id == id }?.parentId == folderId
+        }
+        if (onion.isEmpty()) return page
+        val index = animation.cels.indexOfFirst { it.layerId == animation.current }
+        return edit(page, folderId, cel) { list ->
+            list + onion.keys.filter { id -> list.none { it.layerId == id } }.map { id ->
+                val before = animation.cels.indexOfFirst { it.layerId == id } < index
+                LightTableLayer(layerId = id, name = page.layers.first { it.id == id }.name, colorMode = skin.colorMode,
+                    colorArgb = if (before) skin.previousArgb else skin.nextArgb)
+            }
+        }
+    }
+
+    /** CSP's Lock current animation cel as editing target, on or off. */
+    fun toggleLock(page: InkPage, folderId: String): InkPage = update(page, folderId) { table ->
+        val current = page.layers.firstOrNull { it.id == folderId }?.animation?.current
+        table.copy(lockedCel = if (table.lockedCel != null) null else current)
+    }
 
     /** CSP's Deregister selected image from light table; the layer or file it shows stays. */
     fun deregister(page: InkPage, folderId: String, entryId: String): InkPage = update(page, folderId) { table ->

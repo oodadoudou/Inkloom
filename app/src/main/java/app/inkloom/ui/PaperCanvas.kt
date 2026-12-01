@@ -90,6 +90,10 @@ import kotlinx.coroutines.withContext
 internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<String>) -> Unit, onLayerPickPreview: (String?) -> Unit, onApplyLayerInsertion: (String, String, app.inkloom.document.LayerInsertionEdit, Boolean) -> Boolean, onApplyLayerTreeEdit: (String, String, LayerTreeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerMerge: (String, String, RasterLayerMergeEdit, Boolean, InkPage?) -> Boolean, onApplyRasterLayerFilter: (String, String, RasterLayerFilterEdit, Boolean, InkPage?) -> Boolean, onApplySelectionLayerTransfer: (String, String, String, RasterTileSurfaceRef?, String, InkLayer?) -> Unit, onSelectionTransferLayerChosen: (String) -> Unit, modifier: Modifier, tool: EditorTool, onView: (InkCanvasView) -> Unit, page: InkPage, documentId: String, onSetLayerRasterTileSurface: (String, String, String, RasterTileSurfaceRef?, Int, app.inkloom.document.LayerElementEdit?, app.inkloom.document.VectorLayerContent?) -> Unit, onSetLayerRulers: (String, String, String, app.inkloom.document.LayerRulers?) -> Unit, onElement: (String, String, PageElement) -> Unit, selectedElementId: String?, onSelectElement: (String?) -> Unit, onBeginQuickShapeEdit: () -> Unit, assets: DocumentAssetService, selectionRuntime: DocumentSelectionRuntime, settings: AppSettings, viewportState: ViewportState, onZoom: (Float, Float, Float) -> Unit, onPinch: (Float, Float, Float, Float, Float) -> Unit, onPan: (Float, Float) -> Unit, onRotate: (Float) -> Unit, onRotateAround: (Float, Float, Float) -> Unit, onUndoGesture: () -> Unit, onRedoGesture: () -> Unit, onCanvasContact: () -> Unit, onBackKey: () -> Boolean, onColorDropCommitted: (Int) -> Unit, activeBrush: ImportedBrush?, borrowPaintTipForEraser: Boolean, borrowPaintTipForSmudge: Boolean, brushSize: Float, brushOpacity: Float, brushColor: Int, secondaryBrushColor: Int, colorPreview: DrawingColorPreview, shapeKind: ShapeKind, activeLayerId: String, transformLayerIds: Set<String>, eraserPreset: EraserPreset, forceNavigation: Boolean, rotateNavigation: Boolean, searchBounds: PdfTextBounds?, onPdfGotoLink: (PdfGotoLink) -> Unit, onPageSwipe: (Boolean) -> Unit, onInputDiagnostic: (String, Float, Float, Int) -> Unit, onColorSampled: (Int) -> Unit, onBrushSizeAdjusted: (Float) -> Unit, onKeyInputDiagnostic: (KeyInputDiagnostic) -> Unit, onMotionInputDiagnostic: (MotionInputDiagnostic) -> Unit, onShortcutAction: (ShortcutActivation) -> Unit, onSymmetryGuideChange: (SymmetryGuideState) -> Unit, onRulerGuideChange: (RulerGuideState) -> Unit, onCanvasGuideChange: (CanvasGuideState) -> Unit, onAppWideRulersMoved: () -> Unit, onSelectionActiveChanged: (Boolean) -> Unit, comicGuides: app.inkloom.document.ComicPageFrames? = null, cameraFrame: FloatArray? = null,
                          shapeFigure: app.inkloom.document.FigureKind? = null) {
     val editorBridge = LocalEditorBridge.current
+    val animationPlay = editorBridge?.commandHost?.animationPlay
+    // Check cel motion by key input shows cels on screen only; the page itself changes when the check ends.
+    @Suppress("NAME_SHADOWING")
+    val page = animationPlay?.keyPreview?.let { (folderId, celId) -> app.inkloom.document.AnimationEdits.show(page, folderId, celId) } ?: page
     val renderedPage = remember(page) { PageCropTransform.project(page) }
     val rasterRenderWidth = remember(renderedPage.width, renderedPage.height, page.pixelArt) {
         CanvasRasterResolution.forDimensions(renderedPage.width, renderedPage.height, page.pixelArt)
@@ -624,6 +628,15 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.layerOrder = page.layers.filter { it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && LayerHierarchy.effectiveVisible(page.layers, it) }.map(InkLayer::id)
                 view.onionSkin = onionSkin
                 view.lightTableImages = lightTable
+                // The Light table tool acts on the light table layer the timeline's light table picked, or one picked on the canvas.
+                view.lightTableToolOn = animationPlay?.lightTableTool == true
+                view.lightTableSelected = animationPlay?.lightTableEntry
+                view.onLightTableSelected = { animationPlay?.lightTableEntry = it.entry.id }
+                view.onLightTableChanged = { image ->
+                    editorBridge?.commandHost?.animation?.pageEdit { current ->
+                        app.inkloom.document.AnimationLightTable.change(current, image.folderId, image.entry.id) { image.entry }
+                    }
+                }
                 view.displayLayerOrder = if (onionSkin.isEmpty()) emptyList() else page.layers.filter {
                     it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && (it.id in onionSkin || LayerHierarchy.effectiveVisible(page.layers, it))
                 }.map(InkLayer::id)

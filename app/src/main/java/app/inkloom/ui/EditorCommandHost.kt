@@ -61,6 +61,8 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
     var layerMenu: LayerMenuActions = LayerMenuActions.NONE
     /** Whether the timeline plays; the Animation commands and the timeline dialog share it. */
     val animationPlay = AnimationPlayState()
+    /** The Animation commands, for the canvas's Light table tool; the editor's command wiring sets them. */
+    var animation: AnimationCommands = AnimationCommands.NONE
 
     /** The steps recorded so far, or null when not recording. */
     var recording by mutableStateOf<List<String>?>(null)

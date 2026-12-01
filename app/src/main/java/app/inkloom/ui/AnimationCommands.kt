@@ -22,6 +22,11 @@ internal class AnimationPlayState {
     var frame by mutableStateOf<Int?>(null)
     /** The animation folder whose cels Check cel motion by key input shows, while its dialog is open. */
     var keyCheck by mutableStateOf<String?>(null)
+    /** The cel the key check shows on screen (folder, cel), without changing the page. */
+    var keyPreview by mutableStateOf<Pair<String, String>?>(null)
+    /** CSP's Light table tool is on, and the light table layer it acts on. */
+    var lightTableTool by mutableStateOf(false)
+    var lightTableEntry by mutableStateOf<String?>(null)
 
     /** Stops and hands over the frame playback reached, if it has not been taken yet. */
     fun stop(): Int? {
@@ -71,6 +76,9 @@ internal class AnimationCommands(
             } }
             CommandCatalog.ANIMATION_LIGHT_TABLE_CLEAR -> edit { page -> AnimationLightTable.deregisterAll(page, folder, currentCel(page, folder)) }
             CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> { play.keyCheck = folder; openTimeline(folder) }
+            CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool = !play.lightTableTool
+            CommandCatalog.ANIMATION_LOCK_CEL -> edit { AnimationLightTable.toggleLock(it, folder) }
+            CommandCatalog.ANIMATION_REGISTER_ONION -> edit { AnimationLightTable.registerOnionSkin(it, folder) }
             else -> return false
         }
         // The timeline's own buttons record as auto action steps too; a step the registry runs is not recorded twice.
@@ -84,7 +92,11 @@ internal class AnimationCommands(
         edit { page -> change(reached?.let { AnimationFrames.goTo(page, it) } ?: page) }
     }
 
-    private fun currentCel(page: InkPage, folder: String): String? = page.layers.firstOrNull { it.id == folder }?.animation?.current
+    private fun currentCel(page: InkPage, folder: String): String? =
+        page.layers.firstOrNull { it.id == folder }?.animation?.let(AnimationLightTable::targetCel)
+
+    /** A page edit as the commands make it: one undo step. */
+    fun pageEdit(change: (InkPage) -> InkPage?): Boolean = edit(change)
 
     fun enabled(id: String): Boolean = folderId() != null
 
@@ -92,6 +104,8 @@ internal class AnimationCommands(
         CommandCatalog.ANIMATION_PLAY_STOP -> play.playing
         CommandCatalog.ANIMATION_LOOP_PLAY -> page().transport.loop
         CommandCatalog.ANIMATION_ONION_SKIN -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.onionSkin } != null
+        CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool
+        CommandCatalog.ANIMATION_LOCK_CEL -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.lightTable?.lockedCel } != null
         CommandCatalog.ANIMATION_LIGHT_TABLE -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.lightTable?.shown } == true
         else -> false
     }

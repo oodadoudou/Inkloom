@@ -1038,9 +1038,27 @@ class InkCanvasView(context: Context) : View(context) {
      */
     var onionSkin: Map<String, app.inkloom.document.OnionSkinCel> = emptyMap()
         set(value) { if (field != value) { field = value; resetStrokeTiles(); invalidate() } }
-    /** CSP's light table layers, drawn under the drawings on screen only. */
+    /** CSP's light table layers, each drawn just below the cel being drawn, on screen only. */
     internal var lightTableImages: List<LightTableImage> = emptyList()
         set(value) { if (field != value) { field = value; invalidate() } }
+    /** CSP's Light table tool: on, the light table layer it acts on, and where its picks and changes go. */
+    internal var lightTableToolOn = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+    internal var lightTableSelected: String? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    internal var onLightTableSelected: (LightTableImage) -> Unit = {}
+    internal var onLightTableChanged: (LightTableImage) -> Unit = {}
+    private val lightTableTool = LightTableTool()
+    /** Whether this pass draws the light table (the live canvas, not a reference or export pass). */
+    private var drawingLightTable = false
+
+    /** The light table layers that show just below [layerId]; the one the tool is dragging shows on top instead. */
+    private fun drawLightTableBelow(canvas: Canvas, layerId: String) {
+        if (!drawingLightTable) return
+        val draft = lightTableTool.draft?.entry?.id
+        val below = lightTableImages.filter { it.anchorId == layerId && it.entry.id != draft }
+        if (below.isNotEmpty()) LightTableOverlay.draw(canvas, below, width, height, pageModelWidth)
+    }
     /** [layerOrder] with the onion-skin cels in their document positions. */
     var displayLayerOrder: List<String> = emptyList()
         set(value) { if (field != value) { field = value; if (onionSkin.isNotEmpty()) invalidate() } }
@@ -2124,9 +2142,11 @@ class InkCanvasView(context: Context) : View(context) {
                 }
         }
         if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
-        if (includeInteractionOverlays && referencedLayerIds == null) LightTableOverlay.draw(canvas, lightTableImages, width, height, pageModelWidth)
+        drawingLightTable = includeInteractionOverlays && referencedLayerIds == null && lightTableImages.isNotEmpty()
         drawV5LayerComposition(canvas, includeElements = true, layerFilter = referencedLayerIds, includeBackdrop = includePageBackground, applyColorManagement = applyColorManagement,
             onion = if (includeInteractionOverlays && referencedLayerIds == null) onionSkin else emptyMap())
+        drawingLightTable = false
+        if (includeInteractionOverlays && referencedLayerIds == null && lightTableToolOn) drawLightTableTool(canvas)
         if (includeInteractionOverlays && colorPreview!=null) drawSnapGrid(canvas)
         if (includeInteractionOverlays) drawLayerMaskOverlay(canvas)
         if (includeInteractionOverlays) selectionCanvasTransform?.let { draft ->
@@ -2473,6 +2493,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         drawNode = draw@{ node, lower ->
             val layer = node.layer
+            drawLightTableBelow(canvas, layer.id)
             if (!layer.visible && layer.id !in onion) return@draw
             if (layer.role != app.inkloom.document.LayerRole.FOLDER) {
                 if (layer.id in availableLayerIds && drawable(layer.id)) drawLeaf(layer.id, lower)
@@ -2496,6 +2517,7 @@ class InkCanvasView(context: Context) : View(context) {
         else {
             var previous: LayerCompositingNode? = null
             orderedLayerIds.forEach { id ->
+                drawLightTableBelow(canvas, id)
                 if (drawable(id)) drawLeaf(id, previous)
                 if (id !in clippedLayers) previous = LayerCompositingNode(app.inkloom.document.InkLayer(id = id, name = id))
             }
@@ -2528,6 +2550,8 @@ class InkCanvasView(context: Context) : View(context) {
         val hasEffects = boundDocumentLayers?.any(app.inkloom.document.InkLayer::hasPropertyEffects) == true
         val customBlend = layerBlendModes.values.any { it.requiresPixelCompositor } || hasEffects
         if (hasElements && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
+        // A light table shows at its cel's place in the stack, which the canvas path draws layer by layer.
+        if (drawingLightTable && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
         if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && preview==null && !reference))) return false
         if (layerMasks.any { (layerId, mask) ->
                 layerId in rasterLayerTileSurfaces && mask.enabled && layerMaskSurfaces[layerId] == null
@@ -2641,6 +2665,9 @@ class InkCanvasView(context: Context) : View(context) {
         val update = cache.update(nodes)
         lastRasterProjectionRecomposedTileCount = update.recomposedTileCount
         v5RasterProjectionDrawCount++
+        // Pages that need pixel compositing (adjustments, Through folders, pixel blend modes) show it under the whole drawing.
+        if (drawingLightTable) lightTableImages.filter { it.entry.id != lightTableTool.draft?.entry?.id }
+            .takeIf { it.isNotEmpty() }?.let { LightTableOverlay.draw(canvas, it, width, height, pageModelWidth) }
         try { rasterTileRenderer.draw(
             canvas,
             preview?.update(update.snapshot,if(includeBackdrop) colorBackdropPixels?.let { pixels ->
@@ -2998,6 +3025,11 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val inputPoint = canvasPoint(event, pointerIndex)
         informationX = inputPoint.first; informationY = inputPoint.second; informationPointerShown = true
+        if (lightTableToolOn && !forceNavigation && event.pointerCount == 1 && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
+                lightTableImages, lightTableSelected, width, height, pageModelWidth, lightTableHandleSize(), onLightTableSelected, onLightTableChanged)) {
+            invalidate()
+            return true
+        }
         windowPoint(event.rawX, event.rawY).let { (x, y) -> pointerWindowX = x; pointerWindowY = y }
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
             imageCanvasTransform?.touch(event, inputPoint.first, inputPoint.second, width, height, viewportScale) == true) {
@@ -4160,6 +4192,17 @@ class InkCanvasView(context: Context) : View(context) {
             }
         }
         return true
+    }
+
+    /** A Light table tool handle's size on the page, so it stays the preference's size on screen at any zoom. */
+    private fun lightTableHandleSize(): Float = handleSizeDp * resources.displayMetrics.density / viewportScale.coerceAtLeast(.05f)
+
+    /** The light table layer the tool acts on, as it looks now, with its frame and handles, over the drawing. */
+    private fun drawLightTableTool(canvas: Canvas) {
+        val draft = lightTableTool.draft
+        draft?.let { LightTableOverlay.draw(canvas, listOf(it), width, height, pageModelWidth) }
+        val shown = draft ?: lightTableImages.firstOrNull { it.entry.id == lightTableSelected } ?: return
+        LightTableOverlay.drawHandles(canvas, LightTableOverlay.frame(shown, width, height, pageModelWidth), lightTableHandleSize())
     }
 
     private fun canvasPoint(event: MotionEvent, pointerIndex: Int = event.actionIndex.coerceIn(0, event.pointerCount - 1)): Pair<Float, Float> {
