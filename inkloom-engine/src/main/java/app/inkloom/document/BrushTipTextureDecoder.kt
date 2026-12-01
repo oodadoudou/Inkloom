@@ -36,6 +36,8 @@ object BrushTipTextureDecoder {
         alphaThresholdEnabled: Boolean = false,
         alphaThreshold: Float = 0f,
         preserveRgb: Boolean = false,
+        /** A CSP grey tip: RGB carries the source's grey level where it had authored alpha, black otherwise. */
+        greyLevels: Boolean = false,
     ): Bitmap? = runCatching {
         val source = decodeSampled(tipPath, MAX_RENDER_TEXTURE_DIMENSION) ?: return null
         val grain = grainPath?.takeIf { grainDensity > 0f }?.let {
@@ -125,7 +127,10 @@ object BrushTipTextureDecoder {
                 val alpha = if (alphaThresholdEnabled) {
                     if (sourceAlpha > alphaThreshold.coerceIn(0f, 1f) * 255f) 255 else 0
                 } else sourceAlpha
-                pixels[index] = if (preserveRgb) {
+                pixels[index] = if (greyLevels) {
+                    val grey = if (sourceHasTransparency) luminance.coerceIn(0, 255) else 0
+                    Color.argb(alpha, grey, grey, grey)
+                } else if (preserveRgb) {
                     Color.argb(alpha, Color.red(pixel), Color.green(pixel), Color.blue(pixel))
                 } else {
                     Color.argb(alpha, 255, 255, 255)

@@ -273,6 +273,8 @@ data class TipTextureSettings(
     val flipVertical: TipFlip = TipFlip.OFF,
     /** CSP's Blend brush tips with Darken: overlapping dabs keep the darker one. */
     val darken: Boolean = false,
+    /** A CSP grey tip image: its black paints the main colour, its white the sub colour, greys in between. */
+    val subColorFromWhite: Boolean = false,
 )
 
 /** A tip flip: never, on every dab, or on random dabs. */

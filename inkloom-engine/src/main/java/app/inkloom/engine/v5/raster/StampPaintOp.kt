@@ -169,7 +169,8 @@ data class StampBrushDefinition(
     /** The native depositors know only Middle anti-aliasing, Multiply texture by each plot, no flips and build-up. */
     val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
         (grain == null || grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY && grainPerPlot) &&
-        flipHorizontal == app.inkloom.brushpresetv5.TipFlip.OFF && flipVertical == app.inkloom.brushpresetv5.TipFlip.OFF && !darkenTips
+        flipHorizontal == app.inkloom.brushpresetv5.TipFlip.OFF && flipVertical == app.inkloom.brushpresetv5.TipFlip.OFF && !darkenTips &&
+        tips.none { it.subShare != null }
 }
 
 /**
@@ -462,6 +463,7 @@ class StampPaintOp(
                 sequence = dabSequence,
                 colorArgb = if (definition.jittersColor) dabColor(definition, stream.strokeColor, dabSequence * 31 + particle, sample.channels)
                     else definition.colorArgb,
+                subColorArgb = definition.subColorArgb,
                 flipX = flips(definition.flipHorizontal, dabSequence, particle * 17 + 13, definition.renderSeed,
                     returning(definition.tipOrder, dabSequence, definition.tips.size)),
                 flipY = flips(definition.flipVertical, dabSequence, particle * 17 + 14, definition.renderSeed,
@@ -558,13 +560,14 @@ class StampPaintOp(
                             if (coverage <= 0f) continue
                             val index = (y - tileTop) * stride + x - tileLeft
                             val cap = strokeTextureCap(definition, stream, x, y)
+                            val color = dab.colorAt(x + .5f, y + .5f)
                             pixels[index] = when (definition.blend) {
                                 DryBlend.SOURCE_OVER -> if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) {
-                                    maximumTransfer(pixels[index], dab.colorArgb, coverage * cap)
-                                } else if (cap < 1f) cappedSourceOver(pixels[index], dab.colorArgb, coverage, cap)
-                                else sourceOver(pixels[index], dab.colorArgb, coverage)
+                                    maximumTransfer(pixels[index], color, coverage * cap)
+                                } else if (cap < 1f) cappedSourceOver(pixels[index], color, coverage, cap)
+                                else sourceOver(pixels[index], color, coverage)
                                 DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage)
-                                DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], dab.colorArgb, coverage)
+                                DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], color, coverage)
                             }
                         }
                     }
@@ -815,6 +818,8 @@ class StampPaintOp(
         val colorArgb: Int,
         val flipX: Boolean = false,
         val flipY: Boolean = false,
+        /** The sub colour a CSP grey tip's white paints. */
+        val subColorArgb: Int = 0,
         /** Texture density for this dab, after Texture density's dynamics. */
         val grainDensity: Float = 0f,
     ) {
@@ -840,6 +845,17 @@ class StampPaintOp(
             val localX = (cosine * dx + sine * dy).let { if (flipX) -it else it }
             val localY = (-sine * dx + cosine * dy).let { if (flipY) -it else it }
             return tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel)
+        }
+
+        /** The colour at (x, y): a CSP grey tip mixes toward the sub colour as its grey lightens. */
+        fun colorAt(x: Float, y: Float): Int {
+            if (tip.subShare == null) return colorArgb
+            val dx = x - centerX
+            val dy = y - centerY
+            val localX = (cosine * dx + sine * dy).let { if (flipX) -it else it }
+            val localY = (-sine * dx + cosine * dy).let { if (flipY) -it else it }
+            val share = tip.subShareAtPixel(localX, localY, radiusX, radiusY, tipLevel)
+            return if (share <= 0f) colorArgb else DabColorJitter.mix(colorArgb, subColorArgb, share)
         }
     }
 

@@ -5,6 +5,8 @@ class BrushTipMask(
     val width: Int,
     val height: Int,
     alpha: ByteArray,
+    /** A CSP grey tip's sub colour share per pixel (0 main colour, 255 sub colour); null paints the main colour only. */
+    val subShare: BrushTipMask? = null,
 ) {
     private val coverage = alpha.copyOf()
     private val mipLevels: List<MaskLevel>
@@ -20,7 +22,7 @@ class BrushTipMask(
         require(count in 1..height && index in 0 until count) { "band $index of $count out of range for height $height" }
         val top = index * height / count
         val bottom = (index + 1) * height / count
-        return BrushTipMask(width, bottom - top, coverage.copyOfRange(top * width, bottom * width))
+        return BrushTipMask(width, bottom - top, coverage.copyOfRange(top * width, bottom * width), subShare?.band(index, count))
     }
 
     val byteSize: Long get() = mipLevels.sumOf { it.coverage.size.toLong() }
@@ -72,6 +74,12 @@ class BrushTipMask(
         val area = overlap(localX, radiusX) * overlap(localY, radiusY)
         if (area <= 0f) return 0f
         return coverageAtLevel(u.coerceIn(0f, 1f), v.coerceIn(0f, 1f), level) * area
+    }
+
+    /** The sub colour's share at the pixel [coverageAtPixel] samples; 0 without a share mask. */
+    fun subShareAtPixel(localX: Float, localY: Float, radiusX: Float, radiusY: Float, level: Int): Float {
+        val share = subShare ?: return 0f
+        return share.coverageAtLevel(((localX / radiusX + 1f) * .5f).coerceIn(0f, 1f), ((localY / radiusY + 1f) * .5f).coerceIn(0f, 1f), level)
     }
 
     /** Zero-copy immutable view used only while a bounded native raster call is active. */

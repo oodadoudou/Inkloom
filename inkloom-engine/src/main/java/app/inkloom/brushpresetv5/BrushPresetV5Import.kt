@@ -339,6 +339,7 @@ object BrushPresetV5Import {
                     flipHorizontal = tipFlip(source.tipFlipHorizontalMode),
                     flipVertical = tipFlip(source.tipFlipVerticalMode),
                     darken = source.blendTipsWithDarken,
+                    subColorFromWhite = source.format == BrushFormat.SUT,
                 )
                 family == BrushFamily.PENCIL -> TipTextureSettings(
                     procedural = true,

@@ -24,6 +24,8 @@ data class BrushTipMaskRequest(
     val antiAliasMode: Int = CspAntiAlias.MEDIUM,
     val alphaThresholdEnabled: Boolean = false,
     val alphaThreshold: Float = 0f,
+    /** A CSP grey tip: keep its grey levels as the sub colour's share. */
+    val subColorFromWhite: Boolean = false,
 )
 
 /** Import-time description of a repeating paper/grain texture. Shape and grain are intentionally
@@ -55,14 +57,19 @@ object AndroidBrushTipMaskDecoder {
             antiAliasMode = request.antiAliasMode,
             alphaThresholdEnabled = request.alphaThresholdEnabled,
             alphaThreshold = request.alphaThreshold,
+            greyLevels = request.subColorFromWhite,
         ) ?: return null
         return try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            // A grey tip with any lighter mark gets the sub colour's share there; an all-black tip keeps the plain mask.
+            val share = if (request.subColorFromWhite && pixels.any { it ushr 24 != 0 && (it ushr 16 and 0xff) != 0 })
+                BrushTipMask(bitmap.width, bitmap.height, ByteArray(pixels.size) { index -> (pixels[index] ushr 16 and 0xff).toByte() }) else null
             BrushTipMask(
                 bitmap.width,
                 bitmap.height,
                 ByteArray(pixels.size) { index -> (pixels[index] ushr 24).toByte() },
+                subShare = share,
             )
         } finally {
             bitmap.recycle()

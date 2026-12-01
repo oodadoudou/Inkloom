@@ -280,6 +280,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             program.tip.hardness.coerceIn(0f, 1f),
             alphaThresholdEnabled = program.tip.tipTexture?.alphaThreshold != null,
             alphaThreshold = program.tip.tipTexture?.alphaThreshold ?: 0f,
+            subColorFromWhite = program.preset.tipTexture?.subColorFromWhite == true,
         )
     }
 }
