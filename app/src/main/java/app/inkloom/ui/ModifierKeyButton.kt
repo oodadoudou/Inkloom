@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.inkloom.settings.ModifierKeyAssignment
 import app.inkloom.ui.theme.Accent
 import app.inkloom.ui.theme.Ink
@@ -89,6 +90,29 @@ internal fun ModifierKeyButton(
     onAssign: (ModifierKeyAssignment) -> Unit,
     onBounds: (RectF?) -> Unit,
     modifier: Modifier = Modifier,
+    /** The floating key itself; off leaves only the edge keyboard. */
+    floating: Boolean = true,
+) {
+    // CSP's Edge keyboard, beside (or instead of) the floating key.
+    val preferences = LocalCanvasPreferences.current
+    if (preferences.edgeKeyboard) EdgeKeyboard(key, preferences, Modifier.zIndex(2f))
+    if (floating) FloatingModifierKey(key, state, assignment, x, y, areaWidthPx, areaHeightPx, onPlace, onAssign, onBounds, modifier)
+    else DisposableEffect(Unit) { onBounds(null); onDispose { } }
+}
+
+@Composable
+private fun FloatingModifierKey(
+    key: VirtualModifierKey,
+    state: VirtualModifierState,
+    assignment: ModifierKeyAssignment,
+    x: Float,
+    y: Float,
+    areaWidthPx: Float,
+    areaHeightPx: Float,
+    onPlace: (Float, Float) -> Unit,
+    onAssign: (ModifierKeyAssignment) -> Unit,
+    onBounds: (RectF?) -> Unit,
+    modifier: Modifier,
 ) {
     val density = LocalDensity.current
     val margin = with(density) { MODIFIER_KEY_MARGIN.toPx() }

@@ -23,8 +23,10 @@ internal val OpenSourceNotices = listOf(
 )
 
 /** Settings > About: version, what stays on the device, and open-source notices. */
-internal fun LazyListScope.aboutItems(language: UiLanguage) {
+internal fun LazyListScope.aboutItems(language: UiLanguage, onShortcutList: () -> Unit = {}, onResetAll: () -> Unit = {}) {
     item { Text("Inkloom ${BuildConfig.VERSION_NAME}", color = Ink, fontSize = 15.sp) }
+    item { StudioButton(language.text("Shortcut list", "快捷键列表"), onShortcutList) }
+    item { StudioButton(language.text("Reset all settings", "重置所有设置"), onResetAll) }
     item { Text(language.text("PRIVACY", "隐私"), color = MutedInk, fontSize = 12.sp) }
     item {
         Text(language.text(

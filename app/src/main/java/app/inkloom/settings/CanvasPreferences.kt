@@ -83,6 +83,11 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** CSP's Edge keyboard: modifier and touch keys slid out from the screen edge. */
+    val edgeKeyboard: Boolean = false,
+    val edgeKeyboardRight: Boolean = false,
+    /** The edge keyboard's touch keys, as command ids, top to bottom. */
+    val edgeTouchKeys: List<String> = DEFAULT_EDGE_TOUCH_KEYS,
     /** Move layer's target: the layers, the editing layer's tone dots, or the grid. */
     val moveLayerTarget: MoveLayerTarget = MoveLayerTarget.LAYER,
     /** Move layer's Move the object under the pen: the topmost layer drawn where the pen comes down is the one moved. */
@@ -123,6 +128,8 @@ data class CanvasPreferences(
     }
 
     companion object {
+        /** Undo, Redo, Deselect, Copy and Paste, as the edge keyboard starts. */
+        val DEFAULT_EDGE_TOUCH_KEYS = listOf("UNDO", "REDO", "DESELECT", "COPY_SELECTION", "PASTE_SELECTION")
         const val CHECKER_LIGHT = 0xFFE2E2E2L
         const val CHECKER_DARK = 0xFFAAAAAAL
 

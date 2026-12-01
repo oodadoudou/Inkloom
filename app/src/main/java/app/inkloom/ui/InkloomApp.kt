@@ -1374,7 +1374,7 @@ private fun EditorScreen(
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
     // Register material > Selection reads the open editor's selection.
     DisposableEffect(Unit) { MaterialSelectionSource.picture = { canvasView?.selectedPicture() }; onDispose { MaterialSelectionSource.picture = null } }
-    val modifierKeyHost = rememberModifierKeyHost(canvasView, settings.modifierKey, settings.modifierKeyAssignment)
+    val modifierKeyHost = rememberModifierKeyHost(canvasView, settings.modifierKey || edgeKeyboardOn(settings), settings.modifierKeyAssignment)
     var historyList by remember { mutableStateOf(app.inkloom.engine.v5.history.HistoryList.EMPTY) }
     // The quick palette: its centre in window px while open, and the slice under the held finger.
     var quickPaletteCenter by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
@@ -3713,8 +3713,8 @@ private fun EditorScreen(
                             )
                         }
                 }
-                if (settings.modifierKey) ModifierKeyButton(
-                    key = modifierKeyHost.key,
+                if (settings.modifierKey || edgeKeyboardOn(settings)) ModifierKeyButton(
+                    key = modifierKeyHost.key, floating = settings.modifierKey,
                     state = modifierKeyHost.state,
                     assignment = settings.modifierKeyAssignment,
                     x = settings.modifierKeyX,

@@ -79,6 +79,8 @@ internal fun SettingsDialog(
 ) {
     var settingsTab by rememberSaveable { mutableIntStateOf(0) }
     var shortcutEditorOpen by remember { mutableStateOf(false) }
+    var shortcutListOpen by remember { mutableStateOf(false) }
+    var resetAllOpen by remember { mutableStateOf(false) }
     var quickPaletteOpen by remember { mutableStateOf(false) }
     StudioDialog(
         onDismissRequest = onDismiss,
@@ -205,12 +207,13 @@ internal fun SettingsDialog(
                         }
                     }
                 }
+                edgeKeyboardItems(settings, onChange)
                 item { Text(tr("TOOLBOX & KEYBOARD", "TOOLBOX 与键盘"), color = MutedInk, fontSize = 12.sp) }
                 item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
                 item { OutlinedButton(onClick = { quickPaletteOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Wheel, null); Spacer(Modifier.width(8.dp)); Text(tr("Quick palette", "快捷轮盘")) } }
 
                 }
-                if (settingsTab == 5) aboutItems(settings.language)
+                if (settingsTab == 5) aboutItems(settings.language, { shortcutListOpen = true }, { resetAllOpen = true })
                 if (settingsTab == 4) {
                 item {
                     PropertyBar(tr("Undo steps", "撤销步数"), settings.undoSteps.toFloat(),
@@ -230,6 +233,8 @@ internal fun SettingsDialog(
     )
     if (shortcutEditorOpen) ShortcutEditorDialog(settings, brushes, brushGroups, onChange, onExportShortcuts, onImportShortcuts, onDismiss = { shortcutEditorOpen = false })
     if (quickPaletteOpen) QuickPaletteEditorDialog(settings, onChange, onDismiss = { quickPaletteOpen = false })
+    if (shortcutListOpen) ShortcutListDialog(settings) { shortcutListOpen = false }
+    if (resetAllOpen) ResetAllSettingsDialog(settings, onChange) { resetAllOpen = false }
 }
 
 @Composable

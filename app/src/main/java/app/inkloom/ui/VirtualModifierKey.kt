@@ -23,14 +23,17 @@ internal class VirtualModifierKey(private val clock: () -> Long = SystemClock::u
 
     private val spaceDown get() = state.active && assignment.space
 
+    /** The edge keyboard's keys, read with this one: the canvas sees every held key at once. */
+    var companions: List<VirtualModifierKey> = emptyList()
+
     val modifiers: CanvasModifiers
-        get() = if (state.active) CanvasModifiers.of(assignment) else CanvasModifiers.NONE
+        get() = companions.fold(if (state.active) CanvasModifiers.of(assignment) else CanvasModifiers.NONE) { all, key -> all + key.modifiers }
 
     fun press() = update(state.press())
     fun release(tap: Boolean) = update(state.release(clock(), tap))
     fun cancelHold() = update(state.cancelHold())
-    fun contactStarted() = update(state.contactStarted())
-    fun contactEnded() = update(state.contactEnded())
+    fun contactStarted() { companions.forEach { it.contactStarted() }; update(state.contactStarted()) }
+    fun contactEnded() { companions.forEach { it.contactEnded() }; update(state.contactEnded()) }
     fun reset() = update(VirtualModifierState())
 
     private fun update(next: VirtualModifierState) {
