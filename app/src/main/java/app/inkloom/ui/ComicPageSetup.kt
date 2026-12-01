@@ -29,11 +29,14 @@ import app.inkloom.settings.text
 
 /** The new-file dialog's compact comic section: on or off, finish size, resolution, binding and page numbers. */
 @Composable
-internal fun ComicCreateSection(value: ComicStart?, onChange: (ComicStart?) -> Unit) {
+internal fun ComicCreateSection(value: ComicStart?, expression: app.inkloom.document.LayerExpressionMode?, onChange: (ComicStart?) -> Unit) {
+    // CSP: 600 or 1200 dpi for a monochrome work, 350 or 600 for colour or gray.
+    val dpis = app.inkloom.document.WorkSettings.comicDpis(expression)
     StudioCheckRow(tr("Comic", "漫画"), value != null, { on ->
-        onChange(if (on) ComicStart(ComicPresets.all.first().setup, ComicPresets.dpis.first().toFloat()) else null)
+        onChange(if (on) ComicStart(ComicPresets.all.first().setup, dpis.first().toFloat()) else null)
     })
     if (value == null) return
+    androidx.compose.runtime.LaunchedEffect(dpis) { if (value.dpi.toInt() !in dpis) onChange(value.copy(dpi = dpis.first().toFloat())) }
     val preset = ComicPresets.matching(value.setup)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ComicPresets.all.forEach { option ->
@@ -43,8 +46,8 @@ internal fun ComicCreateSection(value: ComicStart?, onChange: (ComicStart?) -> U
             }, label = { Text(option.label) })
         }
     }
-    StudioSegmented(ComicPresets.dpis.map { "$it dpi" }, ComicPresets.dpis.indexOf(value.dpi.toInt()), { index ->
-        onChange(value.copy(dpi = ComicPresets.dpis[index].toFloat()))
+    StudioSegmented(dpis.map { "$it dpi" }, dpis.indexOf(value.dpi.toInt()), { index ->
+        onChange(value.copy(dpi = dpis[index].toFloat()))
     })
     StudioSegmented(listOf(tr("Left binding", "左侧装订"), tr("Right binding", "右侧装订")), value.setup.binding.ordinal, { index ->
         val binding = ComicBinding.entries[index]

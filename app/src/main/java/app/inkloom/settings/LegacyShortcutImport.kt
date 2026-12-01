@@ -5,7 +5,7 @@ import android.view.KeyEvent
 /** Historical defaults are recognized once at the settings import boundary. */
 object LegacyShortcutImport {
     /** The version of the defaults a stored or exported list was last brought up to; see [migrated]. */
-    const val DEFAULTS_VERSION = 9
+    const val DEFAULTS_VERSION = 10
 
     private val formerSizeDown = ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))
     private val formerSizeUp = ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))

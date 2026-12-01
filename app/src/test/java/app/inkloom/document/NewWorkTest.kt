@@ -49,6 +49,13 @@ class NewWorkTest {
         assertEquals(added.last().id, result.elements.single().layerId)
     }
 
+    @Test fun newWorkFromATemplateKeepsTheChosenSize() {
+        val template = InkPage(width = 300f, height = 300f, layers = defaultInkLayers() + InkLayer(id = "frame", name = "Frame"))
+        val page = WorkSettings.applied(picture(), NewWorkOptions(template = template)).pages.single()
+        assertEquals(1000f to 800f, page.width to page.height)
+        assertTrue(page.layers.any { it.name == "Frame" })
+    }
+
     @Test fun sizesTypedInPrintUnitsBecomePixelsAtTheResolution() {
         assertEquals(2894 to 4093, pictureSize(DocumentKind.CANVAS, "custom", "210", "297", CanvasUnit.MILLIMETERS, 350))
         assertEquals(300 to 600, pictureSize(DocumentKind.CANVAS, "custom", "72", "144", CanvasUnit.POINTS, 300))

@@ -414,7 +414,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     NewWorkStart.animationUse = chosen == app.inkloom.document.WorkUse.ANIMATION
                     if (chosen != app.inkloom.document.WorkUse.WEBTOON && newNoteTemplateId == webtoonId) newNoteTemplateId = PageTemplateCatalog.blank.id
                     newComic = if (chosen == app.inkloom.document.WorkUse.COMIC)
-                        newComic ?: app.inkloom.document.ComicStart(app.inkloom.document.ComicPresets.all.first().setup, app.inkloom.document.ComicPresets.dpis.first().toFloat())
+                        newComic ?: app.inkloom.document.ComicStart(app.inkloom.document.ComicPresets.all.first().setup, app.inkloom.document.WorkSettings.comicDpis(NewWorkStart.expression).first().toFloat())
                         else null
                     when (chosen) {
                         app.inkloom.document.WorkUse.WEBTOON -> { switchKind(app.inkloom.document.DocumentKind.NOTEBOOK); customNoteTemplatesSelected = false; newNoteTemplateId = webtoonId }
@@ -425,10 +425,10 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 StudioOutlinedTextField(newNoteTitle, { newNoteTitle = it.take(120); newNoteCreateFailed = false }, label = { Text(tr("Title", "标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finishName() }))
-                if (newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic) { finishName(); newComic = it }
+                if (newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic, NewWorkStart.expression) { finishName(); newComic = it }
                 if (newKind.isPicture) PictureCreateFields(newKind, newSizeKey, { finishName(); newSizeKey = it }, newWidth, { newWidth = it },
                     newHeight, { newHeight = it }, newNotePaperColor, { newNotePaperColor = it }, newDpi, { newDpi = it },
-                    showSize = (newComic == null || newKind == app.inkloom.document.DocumentKind.PIXEL) && NewWorkStart.templateId == null,
+                    showSize = newComic == null || newKind == app.inkloom.document.DocumentKind.PIXEL,
                     unit = NewWorkStart.unit, onUnit = { NewWorkStart.unit = it },
                     saved = canvasPresets, onRegister = { name ->
                         val (w, h) = pictureSize(newKind, newSizeKey, newWidth, newHeight, NewWorkStart.unit,

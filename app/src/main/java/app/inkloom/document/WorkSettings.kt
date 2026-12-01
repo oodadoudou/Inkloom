@@ -21,7 +21,7 @@ data class AnimatedIllustration(val cels: Int = 8, val frameRate: Int = 8, val f
 data class NewWorkOptions(
     val expression: LayerExpressionMode? = null,
     val frequency: Float = WorkSettings.DEFAULT_FREQUENCY,
-    /** A template material's page: its layers start the work. */
+    /** A template material's page: its layers are added to the work at the chosen size. */
     val template: InkPage? = null,
     /** CSP's Color profile: the working RGB profile; null leaves the default. */
     val colorProfile: RgbOutputSpace? = null,
@@ -46,9 +46,8 @@ object WorkSettings {
     /** A just-made [document] with the New dialog's [options]. */
     fun applied(document: InkDocument, options: NewWorkOptions, names: AnimationNames = AnimationNames()): InkDocument {
         val first = document.pages.first()
-        val started = options.template?.let { template ->
-            MaterialStore.pageFromTemplate(template, first.title).copy(pixelArt = first.pixelArt)
-        } ?: first
+        // CSP puts the template's layers into the size chosen in the dialog.
+        val started = options.template?.let { withTemplate(first, it) } ?: first
         val profiled = options.colorProfile?.let { started.copy(colorManagement = started.colorManagement.copy(outputSpace = it)) } ?: started
         val expressed = if (options.expression == null) profiled else profiled.copy(layers = profiled.layers.map { expressed(it, options.expression) })
         val animated = options.animation?.let { animatedIllustration(expressed, it, names) } ?: expressed

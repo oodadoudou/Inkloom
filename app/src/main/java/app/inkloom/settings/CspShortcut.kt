@@ -185,6 +185,10 @@ object CspShortcutResolver {
         command(CommandCatalog.FILL_OR_GRADIENT_TOOL, KeyEvent.KEYCODE_G),
         command(CommandCatalog.CORRECT_LINE_TOOL, KeyEvent.KEYCODE_Y),
         command(CommandCatalog.SWAP_COLORS, KeyEvent.KEYCODE_X),
+        // CSP's File > Save as: Shift+Alt+S, Ctrl+Shift+S and Ctrl+Alt+S (version 10). Save duplicate has none.
+        command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, alt = true, shift = true),
+        command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, ctrl = true, shift = true),
+        command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, ctrl = true, alt = true),
         command(CommandCatalog.TRANSPARENT_COLOR, KeyEvent.KEYCODE_C),
         command(CommandCatalog.CLEAR_OUTSIDE, KeyEvent.KEYCODE_FORWARD_DEL, shift = true),
         command(CommandCatalog.CLEAR_OUTSIDE, KeyEvent.KEYCODE_DEL, shift = true),
