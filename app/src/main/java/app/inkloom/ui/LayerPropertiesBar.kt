@@ -45,6 +45,22 @@ internal fun LayerPropertiesBar(
     onOpacity: (LayerOpacityAction) -> Unit,
     onMode: (LayerBlendMode) -> Unit,
     onThrough: () -> Unit,
+    toggles: LayerPropertyToggles,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        LayerBlendOpacityRow(layer, editable, language, onOpacity, onMode, onThrough)
+        LayerPropertyToggleRow(layer, editable, language, toggles)
+    }
+}
+
+@Composable
+private fun LayerBlendOpacityRow(
+    layer: InkLayer?,
+    editable: Boolean,
+    language: UiLanguage,
+    onOpacity: (LayerOpacityAction) -> Unit,
+    onMode: (LayerBlendMode) -> Unit,
+    onThrough: () -> Unit,
 ) {
     var modesOpen by remember(layer?.id) { mutableStateOf(false) }
     var numberOpen by remember(layer?.id) { mutableStateOf(false) }

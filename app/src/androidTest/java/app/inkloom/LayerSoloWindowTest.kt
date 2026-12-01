@@ -34,7 +34,7 @@ class LayerSoloWindowTest {
     } }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(clean).around(compose)
 
-    @Test fun longPressEyeSolosRestoresAndUndoesThroughTheWindow() {
+    @Test fun eyeMenuHideAllExceptSelectedSolosRestoresAndUndoesThroughTheWindow() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         compose.onNodeWithContentDescription("Layers").performClick()
@@ -43,8 +43,12 @@ class LayerSoloWindowTest {
             model = androidx.lifecycle.ViewModelProvider(compose.activity)[InkloomViewModel::class.java]
         }
         val before = requireNotNull(model.currentPage()).layers.associate { it.id to it.visible }
-        val eye = { compose.onAllNodesWithContentDescription("Toggle visibility; long press to solo")[0] }
-        eye().performTouchInput { longClick() }
+        val eye = { compose.onAllNodesWithContentDescription("Show or hide layer")[0] }
+        fun hideAllExcept() {
+            eye().performTouchInput { longClick() }
+            compose.onNodeWithText("Hide all except selected layers").performClick()
+        }
+        hideAllExcept()
         compose.waitUntil(10_000) { model.currentPage()?.soloLayerId != null }
         val solo = requireNotNull(model.currentPage())
         assertNotNull(solo.soloLayerId)
@@ -52,9 +56,9 @@ class LayerSoloWindowTest {
         compose.onAllNodesWithContentDescription("Undo")[0].performClick()
         compose.waitUntil(10_000) { model.currentPage()?.soloLayerId == null }
         assertEquals(before, requireNotNull(model.currentPage()).layers.associate { it.id to it.visible })
-        eye().performTouchInput { longClick() }
+        hideAllExcept()
         compose.waitUntil(10_000) { model.currentPage()?.soloLayerId != null }
-        eye().performTouchInput { longClick() }
+        hideAllExcept()
         compose.waitUntil(10_000) { model.currentPage()?.soloLayerId == null }
         assertEquals(before, requireNotNull(model.currentPage()).layers.associate { it.id to it.visible })
     }

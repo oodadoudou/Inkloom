@@ -31,7 +31,6 @@ import app.inkloom.document.LayerHierarchy
 import app.inkloom.document.LayerMaskCommand
 import app.inkloom.document.LayerRole
 import app.inkloom.document.RasterLayerMergeOperation
-import app.inkloom.document.canClipToBelow
 import app.inkloom.document.isPaintSurfaceLayer
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.LayerRowDensity
@@ -49,8 +48,6 @@ internal class LayerCommands(
     val onFrameFolder: () -> Unit,
     val onFigure: () -> Unit,
     val onAnimation: () -> Unit,
-    val onClip: () -> Unit,
-    val onLock: () -> Unit,
     val onAlphaLock: () -> Unit,
     val onReference: () -> Unit,
     val onDraft: () -> Unit,
@@ -72,8 +69,8 @@ internal class LayerCommands(
 private enum class LayerMenuPage { MAIN, ADJUSTMENT, NEW, MASK, MERGE, DISPLAY }
 
 /**
- * CSP's Layer command bar as one compact row: new layer, new folder, new special layer, clip,
- * lock, mask, merge down and delete, then "…" for everything else. [commandsShown] false keeps only "…".
+ * CSP's Layer command bar as one compact row: new layer, new folder, new special layer, mask,
+ * merge down and delete, then "…" for everything else; clip and the locks are on the property bar. [commandsShown] false keeps only "…".
  */
 @Composable
 internal fun LayerCommandRow(
@@ -92,8 +89,6 @@ internal fun LayerCommandRow(
             LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false, commands.onAdd)
             LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false, commands.onFolder)
             NewSpecialLayerButton(commands)
-            LayerCommandIcon(InkloomIcons.Cut, tr("Toggle clipping", "切换剪贴"), editable && layer?.canClipToBelow() == true, layer?.clippedToBelow == true, commands.onClip)
-            LayerCommandIcon(InkloomIcons.Lock, tr("Toggle layer lock", "切换图层锁定"), layer != null && layer.role != LayerRole.BACKGROUND, layer?.locked == true, commands.onLock)
             LayerMaskButton(layer, editable, commands)
             LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, commands.onMergeDown)
             LayerCommandIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"),

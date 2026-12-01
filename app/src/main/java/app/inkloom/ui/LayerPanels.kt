@@ -395,12 +395,11 @@ private fun PaintingLayerPanel(
     modifier: Modifier,
     onBulkLayers: (LayerBulkAction) -> Unit = {},
 ) {
-    var renameLayer by remember { mutableStateOf<InkLayer?>(null) }
+    var inlineRename by remember { mutableStateOf<String?>(null) }
     var effectsLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionLayer by remember { mutableStateOf<InkLayer?>(null) }
     var expressionGradients by remember { mutableStateOf(true) }
     var expressionThreshold by remember { mutableFloatStateOf(128f) }
-    var renameValue by remember { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var layerSearch by remember { mutableStateOf(app.inkloom.document.LayerSearch()) }
     val selectedLayerIds = secondarySelection
@@ -439,12 +438,16 @@ private fun PaintingLayerPanel(
                     !LayerHierarchy.effectiveLocked(page.layers, propertyLayer),
                 language = LocalUiLanguage.current,
                 onOpacity = { onOpacity(activeLayerId, it) },
-                onMode = { onBlendMode(activeLayerId, it) }, onThrough = { onThrough(activeLayerId) })
+                onMode = { onBlendMode(activeLayerId, it) }, onThrough = { onThrough(activeLayerId) },
+                toggles = LayerPropertyToggles(onClip = { onToggleClippedToBelow(activeLayerId) },
+                    onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) },
+                    onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
+                    onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else CSP_LAYER_COLOR) } }))
             // One compact command row (CSP's Layer command bar); "…" holds the rest, and stays when the row is hidden.
             val commands: @Composable (Boolean) -> Unit = { shown -> LayerCommandRow(propertyLayer, page.layers, settings, onSettingsChange, LayerCommands(
                 onAdd = onAdd, onFolder = onAddFolder, onAdjustment = onAddAdjustment, onGenerated = onAddGenerated, onVector = onAddVector,
                 onFrameFolder = { onFrameAction(null, FrameAction.CREATE) }, onFigure = onAddFigure, onAnimation = onAddAnimation,
-                onClip = { onToggleClippedToBelow(activeLayerId) }, onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
+                onAlphaLock = { onToggleAlphaLock(activeLayerId) },
                 onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) }, onMask = { onMaskCommand(activeLayerId, it) },
                 onDuplicate = { onDuplicate(activeLayerId) }, onMergeDown = { onMergeDown(activeLayerId) }, onDelete = { onDelete(activeLayerId) },
                 onMerge = { operation -> onMerge(RasterLayerMergeRequest(operation, activeLayerId, selectedLayerIds + activeLayerId)) },
@@ -489,6 +492,20 @@ private fun PaintingLayerPanel(
             }))
             RevealSelectedItem(listState, page.id to filteredLayers.map(InkLayer::id), activeLayerId,
                 filteredLayers.indexOfFirst { it.id == activeLayerId }, enabled = drag.origin == null)
+            val switchColumns = LayerSwitchColumns(
+                rows = { drag.rows.filterValues { it.top < drag.viewport.bottom && it.bottom > drag.viewport.top } },
+                layers = { page.layers }, onVisibility = onVisibility, onSolo = onSolo,
+                onSelect = { onSecondarySelection(emptySet()); onSelect(it) },
+                selectionStroke = {
+                    var picked = selectedLayerIds
+                    LayerSwitchStroke({ it in picked }) { id, on ->
+                        if (id != activeLayerId && page.layers.any { it.id == id && it.role != LayerRole.BACKGROUND }) {
+                            picked = if (on) picked + id else picked - id
+                            onSecondarySelection(picked)
+                        }
+                    }
+                },
+            )
             LazyColumn(listModifier.onGloballyPositioned { drag.viewport = it.boundsInRoot() }.layerPanelDrag(drag).semantics { contentDescription = description }, state = listState, contentPadding = PaddingValues(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 items(filteredLayers, key = { it.id }) { layer ->
                     var menu by remember { mutableStateOf(false) }
@@ -531,24 +548,12 @@ private fun PaintingLayerPanel(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.width(4.dp).fillMaxHeight().background(layerPaletteColor(layer.paletteColor)))
-                        val visibilityDescription = tr("Toggle visibility; long press to solo", "点击切换可见性，长按独显")
-                        Box(Modifier.width(30.dp).fillMaxHeight().background(Paper).combinedClickable(
-                            onClick = { onVisibility(layer.id) }, onLongClick = { onSolo(layer.id) },
-                            onLongClickLabel = tr("Solo layer or restore visibility", "独显图层或恢复可见性"),
-                        ).semantics { contentDescription = visibilityDescription }, contentAlignment = Alignment.Center) {
-                            Icon(if (layer.visible) InkloomIcons.Eye else InkloomIcons.EyeOff,
-                                null, Modifier.size(18.dp), tint = MutedInk)
-                        }
-                        val secondaryDescription = "${tr("Secondary selection", "图层多选")} ${layer.name}"
-                        IconButton(onClick = {
-                            if (layer.id != activeLayerId && layer.role != LayerRole.BACKGROUND)
-                                onSecondarySelection(app.inkloom.document.LayerSecondarySelection.toggle(activeLayerId, selectedLayerIds, layer.id))
-                        }, modifier = Modifier.width(28.dp).fillMaxHeight().background(Paper).semantics {
-                            contentDescription = secondaryDescription
-                        }, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND) {
-                            Icon(if (layer.id == activeLayerId || layer.id in selectedLayerIds) InkloomIcons.CheckBox else InkloomIcons.Square,
-                                null, Modifier.size(18.dp), tint = if (selected) Ink else MutedInk)
-                        }
+                        LayerEyeColumn(layer, switchColumns)
+                        LayerSelectColumn(layer, checked = selected, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND,
+                            onToggle = {
+                                if (layer.id != activeLayerId && layer.role != LayerRole.BACKGROUND)
+                                    onSecondarySelection(app.inkloom.document.LayerSecondarySelection.toggle(activeLayerId, selectedLayerIds, layer.id))
+                            }, columns = switchColumns)
                         Spacer(Modifier.width((4 + depth * 16).dp))
                         if (settings.layerShowThumbnails) {
                             val thumbnailDescription = when (layer.role) {
@@ -588,14 +593,17 @@ private fun PaintingLayerPanel(
                         }
                         Spacer(Modifier.width(7.dp))
                         val reorderDescription = "${tr("Reorder layer", "拖动排序图层")} ${layer.name}"
-                        Column(Modifier.weight(1f).semantics { contentDescription = reorderDescription }) {
+                        Column(Modifier.weight(1f).semantics { contentDescription = reorderDescription }.layerNameDoubleTap { inlineRename = layer.id }) {
                             if (settings.layerShowDetails && layer.role != LayerRole.BACKGROUND) Text(
                                 "${(layer.opacity * 100).roundToInt()}%  ${LayerBlendModeDisplayName.of(layer, LocalUiLanguage.current)}",
                                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 fontSize = 10.sp, color = MutedInk,
                             )
                             val shownName = LayerDisplayName.of(layer.name, LocalUiLanguage.current)
-                            Text(if (drag.origin == layer.id) "↕ $shownName" else shownName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
+                            if (inlineRename == layer.id) LayerNameField(layer.name) { name ->
+                                inlineRename = null
+                                name?.let { onRename(layer.id, it) }
+                            } else Text(if (drag.origin == layer.id) "↕ $shownName" else shownName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
 
                         }
                         if (layer.locked) Icon(InkloomIcons.Lock, tr("Locked", "已锁定"), Modifier.size(15.dp), tint = MutedInk)
@@ -715,7 +723,7 @@ private fun PaintingLayerPanel(
                                     onClick = { menu = false; onLayerColor(layer.id, if (layer.colorReplacement != null) null else CSP_LAYER_COLOR) })
                                 if (layer.canHavePropertyEffects()) StudioMenuItem(text = { Text(tr("Layer property…", "图层属性…")) },
                                     enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; effectsLayer = layer })
-                                StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameLayer = layer; renameValue = layer.name })
+                                StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; inlineRename = layer.id })
                                 if (layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(if (layer.collapsed) tr("Expand folder", "展开文件夹") else tr("Collapse folder", "折叠文件夹")) }, onClick = { menu = false; onToggleFolderCollapsed(layer.id) })
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Group layer", "编组图层")) }, onClick = { menu = false; onGroupSelected(layer.id, setOf(layer.id)) })
                                 if (layer.role == LayerRole.FOLDER) StudioMenuItem(text = { Text(tr("Ungroup layer folder", "解除图层分组")) }, onClick = { menu = false; onUngroup(layer.id) })
@@ -765,13 +773,6 @@ private fun PaintingLayerPanel(
             }
         }
     }
-    renameLayer?.let { layer -> StudioDialog(
-        onDismissRequest = { renameLayer = null },
-        title = { Text(tr("Rename layer", "重命名图层")) },
-        text = { StudioOutlinedTextField(renameValue, { renameValue = it }, label = { Text(tr("Layer name", "图层名称")) }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onRename(layer.id, renameValue); renameLayer = null }) { Text(tr("Save", "保存")) } },
-        dismissButton = { TextButton(onClick = { renameLayer = null }) { Text(tr("Cancel", "取消")) } },
-    ) }
     effectsLayer?.let { layer -> LayerPropertyDialog(layer.propertyEffects, layer.colorReplacement.takeIf { layer.isPaintSurfaceLayer() },
         brushColor, secondaryBrushColor, onDismiss = { effectsLayer = null }, allowTexture = layer.isPaintSurfaceLayer(),
         allowLayerColor = layer.isPaintSurfaceLayer()) { effects, color ->
