@@ -341,7 +341,18 @@ sealed interface LayerGenerator {
     @Serializable @SerialName("effectLines")
     data class EffectLines(val kind: EffectLineKind = EffectLineKind.FOCUS, val centerX: Float = .5f, val centerY: Float = .5f,
         val innerWidth: Float = .5f, val innerHeight: Float = .35f, val angleDegrees: Float = 0f, val count: Int = 120,
-        val lengthJitter: Float = .3f, val thickness: Float = 8f, val colorArgb: Long = 0xFF000000, val seed: Int = 1) : LayerGenerator
+        val lengthJitter: Float = .3f, val thickness: Float = 8f, val colorArgb: Long = 0xFF000000, val seed: Int = 1,
+        /** CSP's Drawing interval: Disarray of the gap between lines (0..1). */
+        val gapDisarray: Float = .8f,
+        /** CSP's Grouping: lines per group (0 is off), its Disarray (0..1), and the Gap between groups in lines. */
+        val grouping: Int = 0, val groupingDisarray: Float = 0f, val groupGap: Int = 2,
+        /** CSP's Drawing position: Extend lines to the page edge; otherwise each line is [length] of the way out, placed by [reference]. */
+        val extendLines: Boolean = true, val length: Float = .6f, val reference: EffectLineReference = EffectLineReference.INNER,
+        /** CSP's Uneven reference position: how many lines start further out, and by how much (0..1). */
+        val unevenCount: Int = 0, val unevenHeight: Float = .3f,
+        /** CSP's Fill center: the inside of the reference ellipse filled with [fillArgb] at [fillOpacity]. */
+        val fillCenter: Boolean = false, val fillArgb: Long = 0xFFFFFFFF, val fillOpacity: Float = 1f,
+    ) : LayerGenerator
     /**
      * CSP image material layer: a placed picture kept as its file, so scaling and rotating never
      * lose detail. Its centre is a page fraction, [scale] is page pixels per image pixel, and with
@@ -362,6 +373,10 @@ sealed interface LayerGenerator {
 /** Focus lines close in on the centre, speed lines run parallel, flash lines burst out of the ellipse. */
 @Serializable
 enum class EffectLineKind { FOCUS, SPEED, FLASH }
+
+/** CSP's Reference position: which part of each line sits on the reference line (inner side, middle or outer side). */
+@Serializable
+enum class EffectLineReference { INNER, MIDDLE, OUTER }
 
 @Serializable
 enum class ToneDotShape { CIRCLE, SQUARE, DIAMOND, LINE, CROSS, ELLIPSE, STAR, HEART, FLOWER, NOISE }

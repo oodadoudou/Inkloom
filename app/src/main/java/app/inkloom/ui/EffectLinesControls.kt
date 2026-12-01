@@ -2,6 +2,8 @@ package app.inkloom.ui
 
 import androidx.compose.runtime.Composable
 import app.inkloom.document.EffectLineKind
+import app.inkloom.document.EffectLineReference
+import app.inkloom.document.EffectLineSubTools
 import app.inkloom.document.EffectLines
 import app.inkloom.document.LayerGenerator
 import app.inkloom.settings.UiLanguage
@@ -14,6 +16,10 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
     fun tr(en: String, zh: String) = language.text(en, zh)
     StudioSegmented(listOf(tr("Focus", "集中线"), tr("Speed", "速度线"), tr("Flash", "闪光")),
         EffectLineKind.entries.indexOf(current.kind), { onChange(current.copy(kind = EffectLineKind.entries[it])) }, label = tr("Kind", "类型"))
+    // CSP's sub tools: each sets the lines' interval, length and look; the place and colour stay.
+    val subTools = EffectLineSubTools.forKind(current.kind)
+    PropertyChoice(tr("Sub tool", "辅助工具"), listOf(tr("Custom", "自定义")) + subTools.map { tr(it.english, it.chinese) },
+        subTools.indexOfFirst { it.matches(current) } + 1, { index -> subTools.getOrNull(index - 1)?.let { onChange(it.applied(current)) } })
     StudioSliderRow(tr("Count", "数量"), current.count.toFloat(), 4f..EffectLines.MAX_COUNT.toFloat() / 2f,
         { onChange(current.copy(count = it.roundToInt())) })
     StudioSliderRow(tr("Thickness", "粗细"), current.thickness, 1f..60f, { onChange(current.copy(thickness = it)) }, unit = "px")
@@ -25,6 +31,33 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
         StudioSliderRow(tr("Center Y", "中心 Y"), current.centerY * 100f, 0f..100f, { onChange(current.copy(centerY = it / 100f)) }, unit = "%")
         StudioSliderRow(tr("Inner width", "内圈宽"), current.innerWidth * 100f, 0f..150f, { onChange(current.copy(innerWidth = it / 100f)) }, unit = "%")
         StudioSliderRow(tr("Inner height", "内圈高"), current.innerHeight * 100f, 0f..150f, { onChange(current.copy(innerHeight = it / 100f)) }, unit = "%")
+    }
+    // CSP's Drawing interval.
+    StudioSliderRow(tr("Gap disarray", "间隔随机"), current.gapDisarray * 100f, 0f..100f, { onChange(current.copy(gapDisarray = it / 100f)) }, unit = "%")
+    StudioCheckRow(tr("Grouping", "分组"), current.grouping > 0, { on -> onChange(current.copy(grouping = if (on) 5 else 0)) })
+    if (current.grouping > 0) {
+        StudioSliderRow(tr("Lines per group", "每组线数"), current.grouping.toFloat(), 1f..50f, { onChange(current.copy(grouping = it.roundToInt())) })
+        StudioSliderRow(tr("Group disarray", "分组随机"), current.groupingDisarray * 100f, 0f..100f, { onChange(current.copy(groupingDisarray = it / 100f)) }, unit = "%")
+        StudioSliderRow(tr("Gap", "间隔"), current.groupGap.toFloat(), 0f..50f, { onChange(current.copy(groupGap = it.roundToInt())) })
+    }
+    // CSP's Drawing position (focus lines; speed lines run across the page).
+    if (current.kind == EffectLineKind.FOCUS) {
+        StudioCheckRow(tr("Extend lines", "延长线条"), current.extendLines, { onChange(current.copy(extendLines = it)) })
+        if (!current.extendLines) {
+            StudioSliderRow(tr("Length", "长度"), current.length * 100f, 2f..100f, { onChange(current.copy(length = it / 100f)) }, unit = "%")
+            PropertyChoice(tr("Reference position", "基准位置"), listOf(tr("Inner side", "内侧"), tr("Middle point", "中点"), tr("Outer side", "外侧")),
+                current.reference.ordinal, { onChange(current.copy(reference = EffectLineReference.entries[it])) })
+        }
+    }
+    if (current.kind != EffectLineKind.SPEED) {
+        StudioCheckRow(tr("Uneven reference position", "基准位置不均"), current.unevenCount > 0, { on -> onChange(current.copy(unevenCount = if (on) 12 else 0)) })
+        if (current.unevenCount > 0) {
+            StudioSliderRow(tr("Number", "数量"), current.unevenCount.toFloat(), 1f..200f, { onChange(current.copy(unevenCount = it.roundToInt())) })
+            StudioSliderRow(tr("Height", "高度"), current.unevenHeight * 100f, 0f..100f, { onChange(current.copy(unevenHeight = it / 100f)) }, unit = "%")
+        }
+        StudioCheckRow(tr("Fill center", "填充中心"), current.fillCenter, { onChange(current.copy(fillCenter = it)) })
+        if (current.fillCenter) StudioSliderRow(tr("Fill opacity", "填充不透明度"), current.fillOpacity * 100f, 0f..100f,
+            { onChange(current.copy(fillOpacity = it / 100f)) }, unit = "%")
     }
     StudioSliderRow(tr("Seed", "随机种子"), current.seed.toFloat(), 0f..999f, { onChange(current.copy(seed = it.roundToInt())) })
 }

@@ -79,4 +79,26 @@ class EffectLinesTest {
         val restored = DocumentCheckpointCodec.decode(DocumentCheckpointCodec.encode(document))
         assertEquals(lines, restored.pages.single().layers.last().generator)
     }
+
+    @Test fun groupingLeavesGapsBetweenBundlesOfLines() {
+        val plain = LayerGenerator.EffectLines(EffectLineKind.FOCUS, count = 60)
+        val grouped = plain.copy(grouping = 5, groupGap = 3)
+        assertTrue(EffectLines.segments(grouped, w, h).size in 30..45)
+        assertEquals(60, EffectLines.segments(plain, w, h).size)
+    }
+
+    @Test fun fillCenterPaintsInsideTheReferenceEllipseUnderTheLines() {
+        val lines = LayerGenerator.EffectLines(EffectLineKind.FOCUS, count = 40, fillCenter = true, fillArgb = 0xFFFF0000, fillOpacity = 1f)
+        val snapshot = GeneratedLayerRenderer.render(lines, w, h, 300f, PixelTileFormat.PREMULTIPLIED_SRGB_8888).snapshot()
+        val centre = snapshot.pixelAt(w / 2, h / 2)
+        assertEquals(0xFFFF0000.toInt(), centre)
+    }
+
+    @Test fun aSubToolKeepsWhereTheLinesAre() {
+        val placed = LayerGenerator.EffectLines(EffectLineKind.FOCUS, centerX = .3f, centerY = .7f, colorArgb = 0xFF336699)
+        val dense = EffectLineSubTools.forKind(EffectLineKind.FOCUS).first { it.key == "dense" }.applied(placed)
+        assertEquals(.3f to .7f, dense.centerX to dense.centerY)
+        assertEquals(0xFF336699, dense.colorArgb)
+        assertTrue(EffectLineSubTools.forKind(EffectLineKind.FOCUS).first { it.key == "dense" }.matches(dense))
+    }
 }

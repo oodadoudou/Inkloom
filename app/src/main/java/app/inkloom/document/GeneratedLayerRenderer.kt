@@ -93,10 +93,19 @@ internal object GeneratedLayerRenderer {
         val coverage = EffectLines.coverage(generator, width, height)
         val color = generator.colorArgb.toInt() and 0xFFFFFF
         val baseAlpha = (generator.colorArgb ushr 24 and 255).toInt()
+        // Fill center sits under the lines (focus and flash only).
+        val fill = generator.takeIf { it.fillCenter && it.kind != EffectLineKind.SPEED }
+        val fillAlpha = ((generator.fillArgb ushr 24 and 255) * generator.fillOpacity.coerceIn(0f, 1f)).toInt()
+        val fillColor = generator.fillArgb.toInt() and 0xFFFFFF
         return { x, y ->
             val index = y.toInt().coerceIn(0, height - 1) * width + x.toInt().coerceIn(0, width - 1)
             val alpha = ((coverage[index].toInt() and 255) * baseAlpha + 127) / 255
-            if (alpha == 0) 0 else (alpha shl 24) or color
+            val under = if (fill != null && fillAlpha > 0 && EffectLines.insideCenter(fill, width, height, x + .5f, y + .5f)) fillAlpha else 0
+            when {
+                under == 0 -> if (alpha == 0) 0 else (alpha shl 24) or color
+                alpha == 0 -> (under shl 24) or fillColor
+                else -> overArgb(color, alpha, fillColor, under)
+            }
         }
     }
 
@@ -117,5 +126,14 @@ internal object GeneratedLayerRenderer {
             val alpha = (coverage * baseAlpha).roundToInt()
             if (alpha == 0) 0 else (alpha shl 24) or color
         }
+    }
+
+    /** Straight-alpha [top] over [bottom]. */
+    private fun overArgb(top: Int, topAlpha: Int, bottom: Int, bottomAlpha: Int): Int {
+        val ta = topAlpha / 255f; val ba = bottomAlpha / 255f
+        val outA = ta + ba * (1f - ta)
+        if (outA <= 0f) return 0
+        fun channel(shift: Int) = (((top shr shift and 255) * ta + (bottom shr shift and 255) * ba * (1f - ta)) / outA).toInt().coerceIn(0, 255)
+        return ((outA * 255f).toInt().coerceIn(0, 255) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 }

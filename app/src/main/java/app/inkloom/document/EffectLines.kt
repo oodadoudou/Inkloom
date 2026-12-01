@@ -27,9 +27,20 @@ object EffectLines {
         val thickness = lines.thickness.coerceIn(.5f, 400f)
         return when (lines.kind) {
             EffectLineKind.FOCUS -> radial(lines, width, height, count, random) { angle, inner, outer ->
-                val end = inner + (outer - inner) * jitter * random.nextFloat() * .6f
                 val w = thickness * (.6f + .4f * random.nextFloat())
-                along(lines, width, height, angle, outer, w, end, 0f)
+                if (lines.extendLines) {
+                    val end = inner + (outer - inner) * jitter * random.nextFloat() * .6f
+                    along(lines, width, height, angle, outer, w, end, 0f)
+                } else {
+                    // Each line is Length of the way out, shortened by Disarray, placed on the reference line by Reference position.
+                    val span = (outer - inner) * lines.length.coerceIn(.02f, 1f) * (1f - jitter * random.nextFloat() * .8f)
+                    val (from, to) = when (lines.reference) {
+                        EffectLineReference.INNER -> inner + span to inner
+                        EffectLineReference.MIDDLE -> inner + span / 2f to inner - span / 2f
+                        EffectLineReference.OUTER -> inner to inner - span
+                    }
+                    along(lines, width, height, angle, from, w, to.coerceAtLeast(0f), 0f)
+                }
             }
             EffectLineKind.FLASH -> radial(lines, width, height, count, random) { angle, inner, _ ->
                 val reach = hypot(width.toFloat(), height.toFloat()) * .25f * (1f - jitter * random.nextFloat())
@@ -49,10 +60,43 @@ object EffectLines {
         val a = (lines.innerWidth.coerceIn(0f, 4f) * width / 2f)
         val b = (lines.innerHeight.coerceIn(0f, 4f) * height / 2f)
         val step = (2.0 * PI / count).toFloat()
-        return List(count) { index ->
-            val angle = index * step + random.nextFloat() * step * .8f
-            line(angle, ellipseRadius(a, b, angle), outer)
+        val kept = grouped(lines, count, random)
+        val uneven = unevenLines(lines, count, random)
+        return (0 until count).filter { it in kept }.map { index ->
+            val angle = index * step + random.nextFloat() * step * lines.gapDisarray.coerceIn(0f, 1f)
+            val base = ellipseRadius(a, b, angle)
+            // Uneven reference position: some lines start further out.
+            val inner = if (index in uneven) base + (outer - base) * lines.unevenHeight.coerceIn(0f, 1f) * (.5f + .5f * random.nextFloat()) else base
+            line(angle, inner, outer)
         }
+    }
+
+    /** CSP's Grouping: the line indices drawn, in groups of [LayerGenerator.EffectLines.grouping] with gaps between. */
+    fun grouped(lines: LayerGenerator.EffectLines, count: Int, random: Random): Set<Int> {
+        if (lines.grouping <= 0) return (0 until count).toSet()
+        val kept = HashSet<Int>()
+        var index = 0
+        while (index < count) {
+            val size = (lines.grouping * (1f - lines.groupingDisarray.coerceIn(0f, 1f) * random.nextFloat())).roundToInt().coerceAtLeast(1)
+            repeat(size) { if (index < count) kept += index++ }
+            index += lines.groupGap.coerceAtLeast(0)
+        }
+        return kept
+    }
+
+    private fun unevenLines(lines: LayerGenerator.EffectLines, count: Int, random: Random): Set<Int> {
+        val n = lines.unevenCount.coerceIn(0, count)
+        if (n == 0) return emptySet()
+        return (0 until count).shuffled(random).take(n).toSet()
+    }
+
+    /** Whether page pixel ([x], [y]) is inside the reference ellipse (Fill center). */
+    fun insideCenter(lines: LayerGenerator.EffectLines, width: Int, height: Int, x: Float, y: Float): Boolean {
+        val a = lines.innerWidth.coerceIn(0f, 4f) * width / 2f
+        val b = lines.innerHeight.coerceIn(0f, 4f) * height / 2f
+        if (a <= 0f || b <= 0f) return false
+        val dx = (x - lines.centerX * width) / a; val dy = (y - lines.centerY * height) / b
+        return dx * dx + dy * dy <= 1f
     }
 
     /** Distance from the centre to an axis-aligned ellipse with semi-axes [a], [b] at [angle]. */
@@ -80,7 +124,8 @@ object EffectLines {
         val acrossMin = corners.minOf { (x, y) -> x * nx + y * ny }; val acrossMax = corners.maxOf { (x, y) -> x * nx + y * ny }
         val alongMin = corners.minOf { (x, y) -> x * ux + y * uy }; val alongMax = corners.maxOf { (x, y) -> x * ux + y * uy }
         val span = alongMax - alongMin
-        return (0 until count).flatMap {
+        val kept = grouped(lines, count, random)
+        return (0 until count).filter { it in kept }.flatMap {
             val across = acrossMin + (acrossMax - acrossMin) * random.nextFloat()
             val length = span * (1f - jitter * random.nextFloat() * .8f)
             val start = alongMin + (span - length) * random.nextFloat()

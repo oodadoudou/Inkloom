@@ -116,6 +116,8 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
                 is LayerGenerator.EffectLines -> {
                     EffectLinesControls(current, language) { value = it }
                     colorRow(tr("Color", "颜色"), current.colorArgb) { value = current.copy(colorArgb = it) }
+                    if (current.fillCenter && current.kind != app.inkloom.document.EffectLineKind.SPEED)
+                        colorRow(tr("Fill color", "填充色"), current.fillArgb) { value = current.copy(fillArgb = it) }
                 }
                 is LayerGenerator.ImageMaterial -> ImageMaterialControls(current) { value = it }
             }
