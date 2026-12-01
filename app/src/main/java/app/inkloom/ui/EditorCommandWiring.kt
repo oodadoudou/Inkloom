@@ -80,6 +80,8 @@ internal class EditorCommandWiring(
     /** The Layer menu items the layer palette's menus run; the palette finds them on [host]. */
     private val layerMenu: LayerMenuActions = LayerMenuActions.NONE,
     private val toggleVisibility: (String) -> Unit = {},
+    /** CSP's Animation menu: playback and frame moves on the animation folder being drawn in. */
+    private val animation: AnimationCommands = AnimationCommands.NONE,
 ) : EditorCommandTarget {
     init {
         canvas()?.let { view ->
@@ -100,6 +102,8 @@ internal class EditorCommandWiring(
         bridge?.commandHost = host
         host.layerMenu = layerMenu
     }
+
+    private val animationIds = CommandCatalog.animationCommands.mapTo(hashSetOf()) { it.id }
 
     private fun layer(): InkLayer? = activeLayerId().let { id -> page().layers.firstOrNull { it.id == id } }
 
@@ -170,6 +174,7 @@ internal class EditorCommandWiring(
                 LayerMenuActions.generatedKind(id)?.let(layerMenu::newGenerated)
             CommandCatalog.RASTERIZE -> layerMenu.rasterize(layerId)
             CommandCatalog.SHOW_LAYER -> toggleVisibility(layerId)
+            in animationIds -> animation.run(id)
             else -> {
                 // A pop-up palette opens at the pen, wherever it was last seen over the canvas.
                 CommandCatalog.popupPanel(id)?.let { panel -> panels?.popUpAtPen(panel, view?.pointerInWindow()?.let { (x, y) -> androidx.compose.ui.geometry.Offset(x, y) }) }
@@ -196,6 +201,7 @@ internal class EditorCommandWiring(
             CommandCatalog.RASTERIZE -> layer != null && LayerMenuActions.canRasterize(layer) &&
                 !app.inkloom.document.LayerHierarchy.effectiveLocked(page().layers, layer)
             CommandCatalog.SHOW_LAYER -> layer != null
+            in animationIds -> animation.enabled(id)
             else -> LayerMenuActions.rulerAction(id)?.let { layer != null && it.availableOn(layer) }
                 ?: LayerMenuActions.frameAction(id)?.let { layer != null && LayerMenuActions.frameAvailable(page(), layer, it) }
                 ?: true
@@ -222,6 +228,7 @@ internal class EditorCommandWiring(
             CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
             CommandCatalog.SHOW_LAYER -> layer?.visible == true
+            in animationIds -> animation.selected(id)
             else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first }
                 ?: CommandCatalog.blendMode(id)?.let { it == layer?.blendMode }
                 ?: LayerMenuActions.rulerAction(id)?.let { layer != null && it.checkedOn(layer) }

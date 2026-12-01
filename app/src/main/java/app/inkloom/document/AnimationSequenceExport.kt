@@ -15,7 +15,7 @@ object AnimationSequenceExport {
     fun frameCels(page: InkPage, folderId: String): List<String> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
         val existing = page.layers.mapTo(hashSetOf()) { it.id }
-        return folder.played.filter { it.layerId in existing }.flatMap { cel -> List(cel.frames) { cel.layerId } }
+        return folder.played.filter { it.isEmpty || it.layerId in existing }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
     /** The file name of frame [index] (from 0) of [count]: frame_0001.png, with more digits past 9999 frames. */

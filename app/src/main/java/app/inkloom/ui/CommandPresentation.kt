@@ -110,6 +110,13 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.NEW_TONE_LAYER -> InkloomIcons.Tone
     CommandCatalog.RASTERIZE -> InkloomIcons.Image
     CommandCatalog.SHOW_LAYER -> InkloomIcons.Eye
+    CommandCatalog.ANIMATION_PLAY_STOP -> InkloomIcons.Play
+    CommandCatalog.ANIMATION_GO_TO_START -> InkloomIcons.SkipStart
+    CommandCatalog.ANIMATION_GO_TO_END -> InkloomIcons.SkipEnd
+    CommandCatalog.ANIMATION_PREVIOUS_FRAME -> InkloomIcons.FramePrevious
+    CommandCatalog.ANIMATION_NEXT_FRAME -> InkloomIcons.FrameNext
+    CommandCatalog.ANIMATION_LOOP_PLAY -> InkloomIcons.Loop
+    CommandCatalog.ANIMATION_RENAME_TIMELINE_ORDER, CommandCatalog.ANIMATION_RENAME_LAYER_ORDER -> InkloomIcons.Sort
     else -> when {
         spec.autoActionId != null -> InkloomIcons.Actions
         CommandCatalog.popupPanel(spec.id) != null -> editorPanelIcon(CommandCatalog.popupPanel(spec.id)!!)

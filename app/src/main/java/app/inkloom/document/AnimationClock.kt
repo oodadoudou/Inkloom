@@ -26,10 +26,10 @@ object AnimationClock {
     private fun clipFolders(page: InkPage, clip: String): List<InkLayer> =
         if (clip == WHOLE_PAGE) folders(page) else listOfNotNull(page.layers.firstOrNull { it.id == clip && it.animation != null })
 
-    /** The folder's cels in play order, without cels whose layer is gone. */
+    /** The folder's cels in play order, without cels whose layer is gone; frames with no cel stay, showing nothing. */
     fun playable(page: InkPage, folder: AnimationFolder): List<AnimationCel> {
         val ids = page.layers.mapTo(hashSetOf()) { it.id }
-        return folder.played.filter { it.layerId in ids }
+        return folder.played.filter { it.isEmpty || it.layerId in ids }
     }
 
     /** The cel showing at [frame] of [cels] played in a loop. */

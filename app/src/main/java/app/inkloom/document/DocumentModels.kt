@@ -101,6 +101,8 @@ data class InkPage(
     val layerComps: List<LayerComp> = emptyList(),
     /** The page clock for playing every animation folder together; null follows the animation. */
     val timeline: PageTimeline? = null,
+    /** CSP's Timeline palette: the current frame, the start and end frame handles, and Loop play. */
+    val transport: AnimationTransport = AnimationTransport(),
     /** The 2D camera that frames every exported frame; null for none. */
     val camera: CameraTrack? = null,
     /** A two-page spread: both facing pages in one, counted as two page numbers. */

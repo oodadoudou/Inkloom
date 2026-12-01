@@ -6,9 +6,12 @@ data class LayerInsertionEdit(
     val previousTargetId: String,
     val belowSiblingId: String?,
     val expandedParentId: String?,
+    /** CSP's Add cel to frame when adding layer: what the new layer does to its animation folder's timeline. */
+    val adoption: AnimationAdoption? = null,
 ) {
     fun apply(page: InkPage, undo: Boolean = false): InkPage? {
         if (undo) {
+            val page = adoption?.apply(page, undo = true) ?: page
             val current = page.layers.firstOrNull { it.id == layer.id } ?: return null
             // The host verifies the live raster is empty after awaiting paint publication.
             // Object and child ownership must also be empty before removing the node.
@@ -25,9 +28,10 @@ data class LayerInsertionEdit(
         val below = belowSiblingId?.let { id -> page.layers.firstOrNull { it.id == id && it.parentId == layer.parentId } ?: return null }
         val position = if (below != null) page.layers.indexOf(below) + 1
             else if (parent != null) page.layers.indexOf(parent) + 1 else 0
-        return page.copy(layers = page.layers.map {
+        val inserted = page.copy(layers = page.layers.map {
             if (it.id == expandedParentId) it.copy(collapsed = false) else it
         }.toMutableList().apply { add(position, layer) })
+        return adoption?.apply(inserted, undo = false) ?: inserted
     }
 
     companion object {
@@ -54,7 +58,8 @@ data class LayerInsertionEdit(
             val created = InkLayer(id = id, name = "$prefix $suffix", role = role, parentId = parentId,
                 adjustment = adjustment, vector = if (vector) VectorLayerContent() else null)
             val below = if (target.role == LayerRole.FOLDER) page.layers.lastOrNull { it.parentId == target.id }?.id else target.id
-            return LayerInsertionEdit(created, targetId, below, parent?.takeIf { it.collapsed }?.id)
+            val edit = LayerInsertionEdit(created, targetId, below, parent?.takeIf { it.collapsed }?.id)
+            return edit.apply(page)?.let { inserted -> edit.copy(adoption = AnimationAdoption.of(inserted, created.id)) } ?: edit
         }
     }
 }

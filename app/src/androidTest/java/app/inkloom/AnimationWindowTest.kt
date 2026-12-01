@@ -55,9 +55,7 @@ class AnimationWindowTest {
         assertFalse("the other cel is hidden", layer(first).visible)
         assertTrue(layer(second).visible)
 
-        compose.onAllNodes(hasText("+") and hasAnyAncestor(isDialog()))[1].performClick()
-        compose.waitUntil(5_000) { folders().single().animation!!.cels[1].frames == 2 }
-        inDialog(layer(first).name).performTouchInput { click(centerLeft + androidx.compose.ui.geometry.Offset(24f, 0f)) }
+        iconInDialog(layer(first).name).performClick()
         compose.waitUntil(5_000) { folders().single().animation!!.current == first }
         assertTrue(layer(first).visible); assertFalse(layer(second).visible)
         compose.waitUntil(5_000) { view.activeLayerId == first }
@@ -71,9 +69,6 @@ class AnimationWindowTest {
         inDialog("Onion skin").performScrollTo().performClick()
         compose.waitUntil(5_000) { folders().single().animation!!.onionSkin == null && view.onionSkin.isEmpty() }
 
-        inDialog("Play").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Animation preview").fetchSemanticsNodes().isNotEmpty() }
-        inDialog("Stop").performClick()
         inDialog("Done").performClick()
 
         // Turning onion skin on and off were two steps; the third undo brings back the second cel.
@@ -95,7 +90,7 @@ class AnimationWindowTest {
         inDialog("Place").performClick()
         compose.waitUntil(10_000) { folders().size == 2 }
         val placed = folders().first { it.id != folder.id }
-        assertEquals(listOf(1, 2), placed.animation!!.cels.map { it.frames })
+        assertEquals(listOf(1, 1), placed.animation!!.cels.map { it.frames })
         val placedCels = model().currentPage()!!.layers.filter { it.parentId == placed.id }.map { it.id }
         assertEquals(placedCels.toSet(), placed.animation!!.cels.map { it.layerId }.toSet())
     }
@@ -123,13 +118,17 @@ class AnimationWindowTest {
         compose.waitUntil(5_000) { folders().single().animation!!.current == first }
 
         // Pinning the second cel shows it on the light table, untinted, while the first is drawn.
-        compose.onAllNodes(hasContentDescription("Pin to light table") and hasAnyAncestor(isDialog()))[1].performScrollTo().performClick()
+        iconInDialog(layer(second).name).performScrollTo().performTouchInput { longClick() }
+        inDialog("Pin to light table").performClick()
         compose.waitUntil(5_000) { folders().single().animation!!.lightTable.layerIds == listOf(second) }
         compose.waitUntil(5_000) { view.onionSkin.keys == setOf(second) }
         assertEquals(null, view.onionSkin.getValue(second).tint)
         inDialog("Light table").performScrollTo().performClick()
         compose.waitUntil(5_000) { !folders().single().animation!!.lightTable.shown && view.onionSkin.isEmpty() }
 
+        iconInDialog("Play/Stop").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Animation preview").fetchSemanticsNodes().isNotEmpty() }
+        iconInDialog("Play/Stop").performClick()
         inDialog("PNG sequence").performScrollTo().assertIsDisplayed()
         inDialog("Done").performClick()
     }

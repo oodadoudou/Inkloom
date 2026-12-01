@@ -3,10 +3,19 @@ package app.inkloom.document
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
-/** One cel on the timeline: a layer of the animation folder shown for [frames] frames. */
+/**
+ * One entry on the timeline: a layer of the animation folder shown for [frames] frames, or, with
+ * [EMPTY] for its layer, frames where the track shows nothing (CSP's frames with no cel).
+ */
 @Serializable
 data class AnimationCel(val layerId: String, val frames: Int = 1) {
     init { require(frames in 1..240) { "A cel lasts 1 to 240 frames" } }
+    val isEmpty: Boolean get() = layerId == EMPTY
+
+    companion object {
+        /** The layer of frames with no cel. */
+        const val EMPTY = ""
+    }
 }
 
 /**
@@ -119,21 +128,29 @@ object AnimationEdits {
         val target = page.layers.firstOrNull { it.id == targetId }
         val parentId = target?.let { if (it.role == LayerRole.FOLDER && it.animation == null) it.id else it.parentId }
         val folder = InkLayer(name = nextName(page, names.folder), role = LayerRole.FOLDER, parentId = parentId)
-        val cel = InkLayer(name = "${names.cel} 1", parentId = folder.id)
+        val cel = InkLayer(name = AnimationCelNames.FIRST, parentId = folder.id)
         val position = target?.let { t -> page.layers.indexOfLast { it.id == t.id || isInside(page.layers, it, t.id) } + 1 } ?: page.layers.size
         val layers = page.layers.toMutableList().apply { addAll(position.coerceIn(0, size), listOf(folder.copy(animation = AnimationFolder(cels = listOf(AnimationCel(cel.id)), current = cel.id)), cel)) }
         return page.copy(layers = layers) to cel.id
     }
 
-    /** A new cel after the current one, shown straight away. */
-    fun addCel(page: InkPage, folderId: String, names: AnimationNames): Pair<InkPage, String>? {
+    /**
+     * CSP's New animation cel: a layer named after the cel before it (1, 2, 1a), assigned at the
+     * current frame, or the next frame when the current one has a cel; that frame is then shown.
+     */
+    fun addCel(page: InkPage, folderId: String, @Suppress("UNUSED_PARAMETER") names: AnimationNames): Pair<InkPage, String>? {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return null
-        val cel = InkLayer(name = "${names.cel} ${folder.cels.size + 1}", parentId = folderId)
-        val after = folder.current?.let { current -> folder.cels.indexOfFirst { it.layerId == current } } ?: (folder.cels.size - 1)
-        val cels = folder.cels.toMutableList().apply { add(after + 1, AnimationCel(cel.id)) }
+        val frame = AnimationFrames.current(page)
+        val occupied = AnimationFrames.entryAt(folder, frame)?.let { !folder.cels[it].isEmpty } == true
+        val target = if (occupied) frame + 1 else frame
+        val before = (target - 1 downTo 0).firstNotNullOfOrNull { f -> AnimationFrames.celAt(folder, f).takeUnless { it.isEmpty() } }
+        val existing = page.layers.filter { it.parentId == folderId }.mapTo(hashSetOf()) { it.name }
+        val after = page.layers.firstOrNull { it.id == before }?.name
+        val cel = InkLayer(name = AnimationCelNames.next(existing, after), parentId = folderId)
         val lastChild = page.layers.indexOfLast { isInside(page.layers, it, folderId) }.let { if (it < 0) page.layers.indexOfFirst { l -> l.id == folderId } else it }
         val layers = page.layers.toMutableList().apply { add(lastChild + 1, cel) }
-        return show(page.copy(layers = layers.map { if (it.id == folderId) it.copy(animation = folder.copy(cels = cels)) else it }), folderId, cel.id) to cel.id
+        val assigned = AnimationTrack.assign(page.copy(layers = layers), folderId, target, cel.id)
+        return AnimationFrames.goTo(assigned, target) to cel.id
     }
 
     /**
@@ -151,17 +168,25 @@ object AnimationEdits {
         return show(page.copy(layers = layers.map { if (it.id == folderId) it.copy(animation = folder.copy(cels = cels)) else it }), folderId, made.first().id)
     }
 
-    /** Shows [celId] and hides the folder's other cels, as CSP does for the current frame. */
+    /**
+     * Shows [celId] and hides the folder's other cels, as CSP does for the current frame; with
+     * [AnimationCel.EMPTY] the track shows nothing. The current frame moves to the cel's first frame
+     * when it showed something else in this track.
+     */
     fun show(page: InkPage, folderId: String, celId: String): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
         val celIds = folder.cels.mapTo(hashSetOf()) { it.layerId }
+        val shown = celId.takeUnless { it == AnimationCel.EMPTY }
+        val frame = page.transport.frame
+        val moved = if (shown == null || frame == null || AnimationFrames.celAt(folder, frame) == shown) frame
+            else folder.cels.indexOfFirst { it.layerId == shown }.takeIf { it >= 0 }?.let { AnimationFrames.startOf(folder, it) } ?: frame
         return page.copy(layers = page.layers.map { layer ->
             when {
-                layer.id == folderId -> layer.copy(animation = folder.copy(current = celId))
-                layer.id in celIds -> layer.copy(visible = layer.id == celId)
+                layer.id == folderId -> layer.copy(animation = folder.copy(current = shown))
+                layer.id in celIds -> layer.copy(visible = layer.id == shown)
                 else -> layer
             }
-        })
+        }, transport = if (moved == frame) page.transport else page.transport.copy(frame = moved))
     }
 
     /** The cel shown at [frame] (0-based) of the timeline. */
@@ -239,7 +264,7 @@ object AnimationEdits {
         return page.copy(layers = page.layers + layers, elements = page.elements + elements)
     }
 
-    private fun isInside(layers: List<InkLayer>, layer: InkLayer, folderId: String): Boolean {
+    internal fun isInside(layers: List<InkLayer>, layer: InkLayer, folderId: String): Boolean {
         var parent = layer.parentId
         while (parent != null) { if (parent == folderId) return true; parent = layers.firstOrNull { it.id == parent }?.parentId }
         return false

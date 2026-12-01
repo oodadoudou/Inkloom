@@ -89,6 +89,14 @@ object CommandCatalog {
     const val NEW_TONE_LAYER = "layer.newTone"
     const val RASTERIZE = "layer.rasterize"
     const val SHOW_LAYER = "layer.show"
+    const val ANIMATION_PLAY_STOP = "animation.playStop"
+    const val ANIMATION_GO_TO_START = "animation.goToStart"
+    const val ANIMATION_GO_TO_END = "animation.goToEnd"
+    const val ANIMATION_PREVIOUS_FRAME = "animation.previousFrame"
+    const val ANIMATION_NEXT_FRAME = "animation.nextFrame"
+    const val ANIMATION_LOOP_PLAY = "animation.loopPlay"
+    const val ANIMATION_RENAME_TIMELINE_ORDER = "animation.renameTimelineOrder"
+    const val ANIMATION_RENAME_LAYER_ORDER = "animation.renameLayerOrder"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -260,6 +268,18 @@ object CommandCatalog {
         CommandSpec(frameId("TOGGLE_OUTSIDE"), ShortcutCategory.LAYERS, "Show outside frame", "显示到分格外"),
     )
 
+    /** CSP's Animation menu: playback, frame moves and Edit track's renames. CSP gives them no default keys. */
+    val animationCommands: List<CommandSpec> = listOf(
+        CommandSpec(ANIMATION_PLAY_STOP, ShortcutCategory.ANIMATION, "Play/Stop", "播放/停止"),
+        CommandSpec(ANIMATION_GO_TO_START, ShortcutCategory.ANIMATION, "Go to start", "移到开头"),
+        CommandSpec(ANIMATION_GO_TO_END, ShortcutCategory.ANIMATION, "Go to end", "移到末尾"),
+        CommandSpec(ANIMATION_PREVIOUS_FRAME, ShortcutCategory.ANIMATION, "Go to previous frame", "移到上一帧"),
+        CommandSpec(ANIMATION_NEXT_FRAME, ShortcutCategory.ANIMATION, "Go to next frame", "移到下一帧"),
+        CommandSpec(ANIMATION_LOOP_PLAY, ShortcutCategory.ANIMATION, "Loop play", "循环播放"),
+        CommandSpec(ANIMATION_RENAME_TIMELINE_ORDER, ShortcutCategory.ANIMATION, "Rename in timeline order", "按时间轴顺序重命名"),
+        CommandSpec(ANIMATION_RENAME_LAYER_ORDER, ShortcutCategory.ANIMATION, "Rename in layer order", "按图层顺序重命名"),
+    )
+
     /** One command per correction layer kind; the editor names them. */
     val correctionCommands: List<CommandSpec> = LayerAdjustmentKind.entries.map { CommandSpec(correctionLayerId(it), ShortcutCategory.LAYERS) }
 
@@ -297,7 +317,7 @@ object CommandCatalog {
     )
 
     /** Every command the editor runs on its palettes' own handlers. */
-    val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
+    val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
     private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands

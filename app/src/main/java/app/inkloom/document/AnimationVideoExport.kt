@@ -32,7 +32,7 @@ object AnimationVideoExport {
     /** The cel shown at each animation frame, in order. */
     fun frameCels(page: InkPage, folderId: String): List<String> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
-        return folder.played.filter { cel -> page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
+        return folder.played.filter { cel -> cel.isEmpty || page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
     /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4 on the page clock. */

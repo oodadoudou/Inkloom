@@ -27,7 +27,7 @@ object AnimationExport {
     fun frames(page: InkPage, folderId: String, all: Boolean = false): List<Frame> {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return emptyList()
         var carry = 0.0
-        return (if (all) folder.cels else folder.played).filter { cel -> page.layers.any { it.id == cel.layerId } }.map { cel ->
+        return (if (all) folder.cels else folder.played).filter { cel -> cel.isEmpty || page.layers.any { it.id == cel.layerId } }.map { cel ->
             val exact = cel.frames * 100.0 / folder.frameRate + carry
             val delay = exact.roundToInt().coerceAtLeast(2)
             carry = exact - delay

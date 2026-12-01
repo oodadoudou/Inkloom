@@ -37,12 +37,13 @@ class AnimationCelNavigationTest {
         assertEquals("c", AnimationCelNavigation.run(page(listOf("a", "b", "c"), "a"), "a", CelCommand.PREVIOUS, AnimationNames())!!.second)
     }
 
-    @Test fun newCelGoesAfterTheShownOneAndIsShown() {
-        val (next, made) = AnimationCelNavigation.run(page(listOf("a", "b"), "a"), "a", CelCommand.NEW, AnimationNames(cel = "Cel"))!!
+    @Test fun newCelTakesTheNextFrameAfterTheShownOneAndIsShown() {
+        val (next, made) = AnimationCelNavigation.run(page(listOf("a", "b"), "a"), "a", CelCommand.NEW, AnimationNames())!!
         val animation = next.layers.first { it.id == "f" }.animation!!
-        assertEquals(listOf("a", made, "b"), animation.cels.map { it.layerId })
+        // As CSP: the current frame has a cel, so the new cel is assigned at the next frame.
+        assertEquals(listOf("a", made), animation.cels.map { it.layerId })
         assertEquals(made, animation.current)
-        assertEquals("Cel 3", next.layers.first { it.id == made }.name)
+        assertFalse(next.layers.first { it.id == "b" }.visible)
     }
 
     @Test fun theFolderComesFromTheActiveLayerThenTheOpenTimelineThenTheOnlyFolder() {

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.AnimationCelNavigation
@@ -31,6 +32,7 @@ import app.inkloom.document.CelCommand
 import app.inkloom.document.InkPage
 import app.inkloom.document.LightTable
 import app.inkloom.document.OnionSkin
+import app.inkloom.settings.CommandCatalog
 
 /** A page edit from the timeline, applied at once as one undo step. */
 internal typealias TimelineEdit = ((InkPage) -> InkPage?) -> Unit
@@ -52,6 +54,20 @@ internal fun AnimationCelButtons(animation: AnimationFolder, tr: (String, String
     TimelineIconButton(InkloomIcons.ChevronLeft, tr("Previous cel", "上一个赛璐"), several) { onCommand(CelCommand.PREVIOUS) }
     TimelineIconButton(InkloomIcons.ChevronRight, tr("Next cel", "下一个赛璐"), several) { onCommand(CelCommand.NEXT) }
     TimelineIconButton(InkloomIcons.Plus, tr("New cel", "新建赛璐"), true) { onCommand(CelCommand.NEW) }
+}
+
+/** CSP's Timeline transport: Go to start, previous frame, Play/Stop, next frame, Go to end and Loop play. */
+@Composable
+internal fun AnimationTransportButtons(playing: Boolean, loop: Boolean, tr: (String, String) -> String, enabled: Boolean, onCommand: (String) -> Unit) {
+    TimelineIconButton(InkloomIcons.SkipStart, tr("Go to start", "移到开头"), enabled) { onCommand(CommandCatalog.ANIMATION_GO_TO_START) }
+    TimelineIconButton(InkloomIcons.FramePrevious, tr("Go to previous frame", "移到上一帧"), enabled) { onCommand(CommandCatalog.ANIMATION_PREVIOUS_FRAME) }
+    TimelineIconButton(if (playing) InkloomIcons.Stop else InkloomIcons.Play, tr("Play/Stop", "播放/停止"), enabled) { onCommand(CommandCatalog.ANIMATION_PLAY_STOP) }
+    TimelineIconButton(InkloomIcons.FrameNext, tr("Go to next frame", "移到下一帧"), enabled) { onCommand(CommandCatalog.ANIMATION_NEXT_FRAME) }
+    TimelineIconButton(InkloomIcons.SkipEnd, tr("Go to end", "移到末尾"), enabled) { onCommand(CommandCatalog.ANIMATION_GO_TO_END) }
+    val colors = MaterialTheme.colorScheme
+    IconButton({ onCommand(CommandCatalog.ANIMATION_LOOP_PLAY) }, Modifier.size(32.dp).semantics { selected = loop }) {
+        Icon(InkloomIcons.Loop, tr("Loop play", "循环播放"), Modifier.size(18.dp), tint = if (loop) colors.primary else colors.onSurfaceVariant)
+    }
 }
 
 /** The onion skin's previous and next tint colours. */
@@ -98,16 +114,6 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
             StudioFilterChip(true, { change { it.toggled(layer.id) } }, label = { Text(layer.name) },
                 trailingIcon = { Icon(InkloomIcons.Close, tr("Unpin", "取消固定"), Modifier.size(14.dp)) })
         }
-    }
-}
-
-/** Pins or unpins one cel on the light table; filled while pinned. */
-@Composable
-internal fun LightTablePinButton(pinned: Boolean, tr: (String, String) -> String, onToggle: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    IconButton(onToggle, Modifier.size(32.dp)) {
-        Icon(InkloomIcons.Pin, if (pinned) tr("Unpin from light table", "从透写台取消固定") else tr("Pin to light table", "固定到透写台"),
-            Modifier.size(16.dp), tint = if (pinned) colors.primary else colors.onSurfaceVariant)
     }
 }
 

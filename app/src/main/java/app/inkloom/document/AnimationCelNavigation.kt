@@ -9,12 +9,16 @@ object AnimationCelNavigation {
      * (one drawing in several places) counts once, so stepping always reaches every drawing.
      */
     fun step(folder: AnimationFolder, by: Int): String? {
-        val drawings = folder.cels.map { it.layerId }.distinct()
+        val drawings = folder.cels.filterNot { it.isEmpty }.map { it.layerId }.distinct()
         if (drawings.isEmpty()) return null
         val index = drawings.indexOf(folder.current)
         if (index < 0) return drawings.first()
         return drawings[(index + by).mod(drawings.size)]
     }
+
+    /** The animation folder a command acts on: [layerId]'s, else [fallbackFolderId]'s, else the page's only one. */
+    fun target(layers: List<InkLayer>, layerId: String?, fallbackFolderId: String?): InkLayer? =
+        folderOf(layers, layerId) ?: folderOf(layers, fallbackFolderId) ?: layers.filter { it.animation != null }.singleOrNull()
 
     /** The animation folder [layerId] is, or lies in. */
     fun folderOf(layers: List<InkLayer>, layerId: String?): InkLayer? {
@@ -32,8 +36,7 @@ object AnimationCelNavigation {
      * or nothing changes.
      */
     fun run(page: InkPage, layerId: String?, command: CelCommand, names: AnimationNames, fallbackFolderId: String? = null): Pair<InkPage, String>? {
-        val folder = folderOf(page.layers, layerId) ?: folderOf(page.layers, fallbackFolderId)
-            ?: page.layers.filter { it.animation != null }.singleOrNull() ?: return null
+        val folder = target(page.layers, layerId, fallbackFolderId) ?: return null
         val animation = folder.animation ?: return null
         return when (command) {
             CelCommand.NEW -> AnimationEdits.addCel(page, folder.id, names)

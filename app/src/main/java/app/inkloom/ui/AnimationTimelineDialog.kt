@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.AnimationClock
 import app.inkloom.document.AnimationEdits
+import app.inkloom.document.AnimationFrames
 import app.inkloom.document.CameraFraming
 import app.inkloom.document.PageCropTransform
 import app.inkloom.document.PageTimeline
@@ -66,7 +66,9 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                                      /** The camera frame's corners in fractions of the page at the playhead, or null; shown on the canvas. */
                                      onCameraFrame: (FloatArray?) -> Unit = {},
                                      /** Opens the page's timesheet in place of the timeline. */
-                                     onTimesheet: (() -> Unit)? = null) {
+                                     onTimesheet: (() -> Unit)? = null,
+                                     /** Play/Stop, shared with the Animation commands. */
+                                     play: AnimationPlayState = remember { AnimationPlayState() }) {
     val export = LocalAnimationExport.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val sheetPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -82,8 +84,12 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     val folder = page.layers.firstOrNull { it.id == folderId }
     val animation = folder?.animation ?: run { onDismiss(); return }
     val names = AnimationNames(tr("Animation", "动画"), tr("Cel", "赛璐"))
-    var playing by remember { mutableStateOf(false) }
-    var frame by remember { mutableIntStateOf(0) }
+    val playing = play.playing
+    // The current frame: the page's, or the one playback shows.
+    val pageFrame = AnimationFrames.current(page)
+    var frame by remember { mutableIntStateOf(pageFrame) }
+    LaunchedEffect(pageFrame) { if (!play.playing) frame = pageFrame }
+    var assigning by remember { mutableStateOf<Pair<String, Int>?>(null) }
     // One folder, or every animation folder on the page clock.
     var wholePage by remember { mutableStateOf(false) }
     val clip = if (wholePage) AnimationClock.WHOLE_PAGE else folderId
@@ -96,11 +102,15 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             CameraFraming.frameCorners(it.at(frame), PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
         })
     }
-    DisposableEffect(Unit) { onDispose { onCameraFrame(null) } }
+    val latestPage by rememberUpdatedState(page)
+    val latestEdit by rememberUpdatedState(onEdit)
+    // Stopping shows the frame playback reached on the canvas, as CSP does.
+    fun stopped() { play.stop()?.let { at -> latestEdit { AnimationFrames.goTo(it, at) } } }
+    DisposableEffect(Unit) { onDispose { onCameraFrame(null); stopped() } }
     val frames by produceState<Map<String, Bitmap>>(emptyMap(), page, playing, staged) {
         if (!playing || staged) return@produceState
         value = withContext(Dispatchers.IO) {
-            animation.cels.associate { cel ->
+            animation.cels.filterNot { it.isEmpty }.distinctBy { it.layerId }.associate { cel ->
                 // Pixel art previews at its own size and is enlarged without smoothing below.
                 val width = if (page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1) else 320
                 val surface = assets.renderRasterLayerSurface(page, cel.layerId, width).snapshot()
@@ -108,11 +118,22 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
         }
     }
+    // CSP's playback: from the current frame through the end frame, back to the start frame with Loop play.
     LaunchedEffect(playing, if (staged) rate else animation.frameRate, staged, length) {
-        while (playing) {
+        if (!playing) { stopped(); return@LaunchedEffect }
+        fun next(at: Int): Int? = if (staged) (at + 1).takeIf { it < length } ?: 0.takeIf { latestPage.transport.loop }
+            else AnimationFrames.nextPlayed(latestPage, at)
+        var at = frame.takeIf { staged || it < AnimationFrames.end(latestPage) && it >= AnimationFrames.start(latestPage) }
+            ?: if (staged) 0 else AnimationFrames.start(latestPage)
+        frame = at
+        play.frame = at
+        while (true) {
             delay(1000L / (if (staged) rate else animation.frameRate))
-            frame = (frame + 1) % (if (staged) length else animation.playedFrames).coerceAtLeast(1)
+            at = next(at) ?: break
+            frame = at
+            play.frame = at
         }
+        play.playing = false
     }
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Animation timeline — ${folder.name}", "动画时间轴 — ${folder.name}")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -120,13 +141,15 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             if (staged) AnimationFramePreview(page, clip, frame.coerceIn(0, (length - 1).coerceAtLeast(0)), assets, tr("Animation preview", "动画预览"))
             else if (playing) Box(Modifier.fillMaxWidth().height(220.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline)
                 .semantics { contentDescription = tr("Animation preview", "动画预览") }, contentAlignment = Alignment.Center) {
-                AnimationEdits.celAt(animation, frame)?.let { cel -> frames[cel.layerId]?.let {
+                frames[AnimationFrames.celAt(animation, frame)]?.let {
                     Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit,
                         filterQuality = if (page.pixelArt) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low)
-                } }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                StudioButton(if (playing) tr("Stop", "停止") else tr("Play", "播放"), { playing = !playing }, enabled = length > 0)
+                AnimationTransportButtons(play.playing, page.transport.loop, ::tr, enabled = length > 0) { id ->
+                    AnimationCommands({ latestPage }, { folderId }, { change -> latestEdit(change); true }, {}, play).run(id)
+                }
                 AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
                 onTimesheet?.let { StudioButton(tr("Timesheet", "摄影表"), it) }
                 val total = if (staged) length else animation.totalFrames
@@ -134,7 +157,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 StudioNote(tr("$total frames · $seconds s", "$total 帧 · $seconds 秒"))
             }
             // The playhead, numbered from 1; keyframes are set here.
-            if (length > 1) StudioSliderRow(tr("Frame", "帧"), frame + 1f, 1f..length.toFloat(), { frame = it.toInt() - 1 }, decimals = 0)
+            if (staged && length > 1) StudioSliderRow(tr("Frame", "帧"), frame + 1f, 1f..length.toFloat(), { frame = it.toInt() - 1 }, decimals = 0)
             // Pixel art: loops made from the shown cel, and frames cut from a sprite sheet.
             if (page.pixelArt) {
                 StudioSection(tr("Motion", "动作"))
@@ -216,31 +239,9 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             // CSP's light table: chosen drawings stay faintly under every cel.
             AnimationLightTableSection(page, folderId, animation, ::tr, onEdit)
-            StudioSection(tr("Cels", "赛璐"))
-            animation.cels.forEachIndexed { index, cel ->
-                val layer = page.layers.firstOrNull { it.id == cel.layerId } ?: return@forEachIndexed
-                val current = cel.layerId == animation.current
-                val linked = animation.cels.count { it.layerId == cel.layerId } > 1
-                Row(Modifier.fillMaxWidth().background(if (current) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
-                    .clickable { onEdit { AnimationEdits.show(it, folderId, cel.layerId) }; onSelectCel(cel.layerId) }.padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // A linked cel: the same drawing in more than one place.
-                    if (linked) androidx.compose.material3.Icon(InkloomIcons.Link, tr("Linked cel", "链接赛璐"), Modifier.size(16.dp))
-                    Text(layer.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    StudioButton("−", { onEdit { AnimationEdits.setFramesAt(it, folderId, index, cel.frames - 1) } }, enabled = cel.frames > 1)
-                    Text("${cel.frames}", Modifier.width(28.dp), style = MaterialTheme.typography.bodySmall)
-                    StudioButton("+", { onEdit { AnimationEdits.setFramesAt(it, folderId, index, cel.frames + 1) } })
-                    StudioButton("↑", { onEdit { AnimationEdits.moveAt(it, folderId, index, -1) } })
-                    StudioButton("↓", { onEdit { AnimationEdits.moveAt(it, folderId, index, 1) } })
-                    androidx.compose.material3.IconButton({ onEdit { AnimationEdits.linkAt(it, folderId, index) } }, Modifier.size(32.dp)) {
-                        androidx.compose.material3.Icon(InkloomIcons.Copy, tr("Linked copy", "链接副本"), Modifier.size(16.dp))
-                    }
-                    LightTablePinButton(cel.layerId in animation.lightTable.layerIds, ::tr) {
-                        onEdit { app.inkloom.document.AnimationLightTable.toggle(it, folderId, cel.layerId) }
-                    }
-                    StudioButton("×", { onEdit { AnimationEdits.removeAt(it, folderId, index) } })
-                }
-            }
+            // CSP's Timeline tracks: a row of frames per animation folder.
+            AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
+            assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
             LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit) { frame = it }

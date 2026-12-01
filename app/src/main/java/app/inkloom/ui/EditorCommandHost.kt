@@ -59,6 +59,8 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
     var selectBrush: (app.inkloom.model.ImportedBrush) -> Unit = {}
     /** The Layer menu items, for the layer palette's menus; the editor's command wiring sets them. */
     var layerMenu: LayerMenuActions = LayerMenuActions.NONE
+    /** Whether the timeline plays; the Animation commands and the timeline dialog share it. */
+    val animationPlay = AnimationPlayState()
 
     /** The steps recorded so far, or null when not recording. */
     var recording by mutableStateOf<List<String>?>(null)

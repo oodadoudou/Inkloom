@@ -117,6 +117,14 @@ internal object InkloomIcons {
     val Lock by lazy { icon("Lock", "M7.5 11V8a4.5 4.5 0 0 1 9 0v3", "M5.5 11h13v9.5h-13Z") }
     val ChevronUp by lazy { icon("ChevronUp", "M6 15l6-6 6 6") }
     val ChevronLeft by lazy { icon("ChevronLeft", "M15 6l-6 6 6 6") }
+    // CSP's Timeline transport: go to start / end, previous / next frame, play, stop, loop play.
+    val Play by lazy { solid("Play", "M8 5.5v13l10-6.5Z") }
+    val Stop by lazy { solid("Stop", "M7 7h10v10H7Z") }
+    val SkipStart by lazy { icon("SkipStart", "M6.5 6v12", "M18 6.5l-8.5 5.5 8.5 5.5Z") }
+    val SkipEnd by lazy { icon("SkipEnd", "M17.5 6v12", "M6 6.5l8.5 5.5-8.5 5.5Z") }
+    val FramePrevious by lazy { icon("FramePrevious", "M16.5 6v12", "M13 6.5l-7 5.5 7 5.5Z") }
+    val FrameNext by lazy { icon("FrameNext", "M7.5 6v12", "M11 6.5l7 5.5-7 5.5Z") }
+    val Loop by lazy { icon("Loop", "M17 3.5l3 3-3 3", "M4 12v-1.5a4 4 0 0 1 4-4h12", "M7 20.5l-3-3 3-3", "M20 12v1.5a4 4 0 0 1-4 4H4") }
     val ChevronRight by lazy { icon("ChevronRight", "M9 6l6 6-6 6") }
     val DoubleLeft by lazy { icon("DoubleLeft", "M12 6l-6 6 6 6", "M18 6l-6 6 6 6") }
     val DoubleRight by lazy { icon("DoubleRight", "M6 6l6 6-6 6", "M12 6l6 6-6 6") }

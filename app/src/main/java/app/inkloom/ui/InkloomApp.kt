@@ -2082,9 +2082,7 @@ private fun EditorScreen(
     fun runCelCommand(command: app.inkloom.document.CelCommand) {
         val names = app.inkloom.document.AnimationNames(settings.language.text("Animation", "动画"), settings.language.text("Cel", "赛璐"))
         var shown: String? = null
-        val applied = applyPlainPageEdit { page ->
-            app.inkloom.document.AnimationCelNavigation.run(page, activeLayerId, command, names, animationFolderId)?.also { shown = it.second }?.first
-        }
+        val applied = applyPlainPageEdit { page -> app.inkloom.document.AnimationCelNavigation.run(page, activeLayerId, command, names, animationFolderId)?.also { shown = it.second }?.first }
         if (applied) shown?.let(::selectLayerTarget)
         else if (selectedPage.layers.none { it.animation != null }) Toast.makeText(context, settings.language.text("No animation folder", "没有动画文件夹"), Toast.LENGTH_SHORT).show()
     }
@@ -2651,7 +2649,7 @@ private fun EditorScreen(
             animationFolderId?.let { folderId ->
                 AnimationTimelineDialog(selectedPage, folderId, maskAssets, settings.language, onEdit = { change -> applyPlainPageEdit(change) },
                     onSelectCel = ::selectLayerTarget, onDismiss = { animationFolderId = null }, selectedLayerId = activeLayerId,
-                    onCameraFrame = { animationCameraFrame = it }, onTimesheet = { timesheetFolderId = folderId; animationFolderId = null }, runPrepared = { prepare ->
+                    onCameraFrame = { animationCameraFrame = it }, onTimesheet = { timesheetFolderId = folderId; animationFolderId = null }, play = commandHost.animationPlay, runPrepared = { prepare ->
                         canvasView?.let { view ->
                             applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
                                 { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
@@ -4207,7 +4205,8 @@ private fun EditorScreen(
                                 },
                                 frameAction = { layerId, action -> layerId?.let(::selectLayerTarget); frameAction = action },
                             ),
-                            toggleVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) }),
+                            toggleVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },
+                            animation = AnimationCommands({ selectedPage }, { app.inkloom.document.AnimationCelNavigation.target(selectedPage.layers, activeLayerId, animationFolderId)?.id }, ::applyPlainPageEdit, { animationFolderId = it }, commandHost.animationPlay)),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))

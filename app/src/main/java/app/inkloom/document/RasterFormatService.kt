@@ -229,8 +229,9 @@ internal class RasterFormatService(private val context: Context, private val ass
         val (names, frames) = if (folder != null) {
             listOf(folder.name.ifBlank { "Frames" }) to AnimationExport.frames(page, folder.id, all = true).map { frame ->
                 // Each frame is its cel alone, on a transparent canvas.
-                val cel = frame.page.layers.first { it.id == frame.celId }
-                app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(straight(assets.renderIsolatedLayer(frame.page, cel, w, h))))
+                // A frame with no cel is an empty Aseprite cel.
+                val cel = frame.page.layers.firstOrNull { it.id == frame.celId }
+                app.inkloom.pixel.AsepriteWriter.Frame(frame.delayCentiseconds * 10, listOf(cel?.let { straight(assets.renderIsolatedLayer(frame.page, it, w, h)) }))
             }
         } else {
             val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
