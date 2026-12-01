@@ -379,7 +379,8 @@ class DocumentAssetService(private val context: Context) {
                         val converted = FloatArray(size.width * 4)
                         val dpi = size.width * 72f / size.widthPoints
                         pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page),
-                            ExportChannels.of(options.colorMode, opaque = true), options.compression.jpegQuality) { y, pixels ->
+                            ExportChannels.of(options.colorMode, opaque = true), options.compression.jpegQuality,
+                            app.inkloom.color.OutputProfiles.rgb(page.colorManagement)) { y, pixels ->
                             pipeline.convert(row(y), converted)
                             for (x in pixels.indices) {
                                 fun b(i: Int) = (converted[x * 4 + i].coerceIn(0f, 1f) * 255 + .5f).toInt()
@@ -467,8 +468,7 @@ class DocumentAssetService(private val context: Context) {
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
         val width=options.width ?: PagePngExportSize.from(page).width
         val height=options.height ?: PagePngExportSize.from(page).height
-        val profile=page.colorManagement.outputProfile?.let(app.inkloom.color.IccColorPipeline::profile)
-            ?: if(page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.DISPLAY_P3) app.inkloom.color.NativeColorManagement.builtinProfile(2) else null
+        val profile=app.inkloom.color.OutputProfiles.rgb(page.colorManagement)
         app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 withPageLinearRows(page,width,height,options.includeBackground) { row ->

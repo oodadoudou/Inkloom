@@ -29,15 +29,18 @@ internal class PrintPdfWriter(output: OutputStream) {
      * Adds a [widthPoints] × [heightPoints] page whose picture is [pixelWidth] × [pixelHeight];
      * [rows] fills straight ARGB for image row y, top first. Transparency prints over white.
      * [channels] picks an RGB image, 8-bit DeviceGray, or 1-bit DeviceGray for black-and-white print.
+     * [rgbProfile] is the ICC profile the RGB pixels are in (an output profile or Display P3); the
+     * image is then ICCBased on it, so a viewer shows the colours they were converted to. Null is sRGB.
      */
     fun page(widthPoints: Int, heightPoints: Int, pixelWidth: Int, pixelHeight: Int, text: List<TextRun>,
-             channels: ExportChannels = ExportChannels.RGBA, jpegQuality: Int? = null, rows: (Int, IntArray) -> Unit) {
+             channels: ExportChannels = ExportChannels.RGBA, jpegQuality: Int? = null, rgbProfile: ByteArray? = null, rows: (Int, IntArray) -> Unit) {
         check(!finished)
         require(widthPoints in 1..PrintResolution.MAX_POINTS && heightPoints in 1..PrintResolution.MAX_POINTS)
         require(pixelWidth in 1..PrintResolution.MAX_SIDE && pixelHeight in 1..PrintResolution.MAX_SIDE)
         // CSP's JPEG compression: colour and grey pictures as JPEG; black and white stays lossless.
-        val image = if (jpegQuality != null && channels != ExportChannels.BILEVEL) writeJpeg(pixelWidth, pixelHeight, channels, jpegQuality, rows)
-            else writeImage(pixelWidth, pixelHeight, channels, rows)
+        val colorSpace = if (channels == ExportChannels.RGBA) rgbColorSpace(rgbProfile) else "/DeviceGray"
+        val image = if (jpegQuality != null && channels != ExportChannels.BILEVEL) writeJpeg(pixelWidth, pixelHeight, channels, jpegQuality, colorSpace, rows)
+            else writeImage(pixelWidth, pixelHeight, channels, colorSpace, rows)
         val fonts = SearchableText.fonts(text)
         val fontIds = fonts.map { writeFont(it) }
         val content = deflate(contentStream(widthPoints, heightPoints, text, fonts))
@@ -66,13 +69,28 @@ internal class PrintPdfWriter(output: OutputStream) {
         out.flush()
     }
 
-    private fun writeImage(width: Int, height: Int, channels: ExportChannels, rows: (Int, IntArray) -> Unit): Int {
+    /** Each distinct RGB profile is written once and shared by the pages that use it. */
+    private val profileIds = mutableMapOf<Int, Pair<ByteArray, Int>>()
+
+    /** /DeviceRGB, or an ICCBased colour space on [profile]. */
+    private fun rgbColorSpace(profile: ByteArray?): String {
+        profile ?: return "/DeviceRGB"
+        val known = profileIds[profile.contentHashCode()]?.takeIf { it.first.contentEquals(profile) }?.second
+        val id = known ?: run {
+            val packed = deflate(profile)
+            obj { "<< /N 3 /Alternate /DeviceRGB /Length ${packed.size} /Filter /FlateDecode >>\nstream\n".ascii(); write(packed); "\nendstream".ascii() }
+                .also { profileIds[profile.contentHashCode()] = profile to it }
+        }
+        return "[/ICCBased $id 0 R]"
+    }
+
+    private fun writeImage(width: Int, height: Int, channels: ExportChannels, colorSpace: String, rows: (Int, IntArray) -> Unit): Int {
         val lengthId = nextId++
         var length = 0L
         val gray = channels != ExportChannels.RGBA
         val bits = if (channels == ExportChannels.BILEVEL) 1 else 8
         val imageId = obj {
-            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /${if (gray) "DeviceGray" else "DeviceRGB"} " +
+            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace $colorSpace " +
                 "/BitsPerComponent $bits /Filter /FlateDecode /Length $lengthId 0 R >>\nstream\n").ascii()
             val start = out.count
             val deflater = Deflater(6)
@@ -96,7 +114,7 @@ internal class PrintPdfWriter(output: OutputStream) {
     }
 
     /** The picture as one JPEG (DCTDecode) at [quality]; its rows are drawn over white first. */
-    private fun writeJpeg(width: Int, height: Int, channels: ExportChannels, quality: Int, rows: (Int, IntArray) -> Unit): Int {
+    private fun writeJpeg(width: Int, height: Int, channels: ExportChannels, quality: Int, colorSpace: String, rows: (Int, IntArray) -> Unit): Int {
         val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
         val bytes = try {
             val argb = IntArray(width)
@@ -114,7 +132,8 @@ internal class PrintPdfWriter(output: OutputStream) {
             ByteArrayOutputStream().also { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), it)) }.toByteArray()
         } finally { bitmap.recycle() }
         return obj {
-            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace /DeviceRGB " +
+            // A grey JPEG is written as RGB, so it stays DeviceRGB.
+            ("<< /Type /XObject /Subtype /Image /Width $width /Height $height /ColorSpace ${if (colorSpace == "/DeviceGray") "/DeviceRGB" else colorSpace} " +
                 "/BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.size} >>\nstream\n").ascii()
             write(bytes)
             "\nendstream".ascii()
