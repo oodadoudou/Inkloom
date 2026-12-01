@@ -28,6 +28,13 @@ data class ViewSnapSettings(
     val cropMarksInnerBorder: Boolean = true,
     /** View > Snap > Snap to canvas edge/inner border: frames being drawn snap to them. */
     val snapToBorders: Boolean = true,
+    /** View > Fit to navigator: the page is fitted again whenever the canvas window changes size. */
+    val fitToNavigator: Boolean = false,
+    /** View > Scroll bar, Show vector path, Show tone area and Show playback fps. */
+    val scrollBar: Boolean = false,
+    val vectorPaths: Boolean = false,
+    val toneArea: Boolean = false,
+    val playbackFps: Boolean = false,
 ) {
     /** The comic page marks the canvas shows. */
     val comicMarks: ComicMarks get() = if (cropMarksInnerBorder) ComicMarks() else ComicMarks.NONE
@@ -61,6 +68,11 @@ object ViewSnapCodec {
             selectionLauncher = flag("launcher", defaults.selectionLauncher),
             cropMarksInnerBorder = flag("crop", defaults.cropMarksInnerBorder),
             snapToBorders = flag("borders", defaults.snapToBorders),
+            fitToNavigator = flag("fitnav", defaults.fitToNavigator),
+            scrollBar = flag("scroll", defaults.scrollBar),
+            vectorPaths = flag("vpath", defaults.vectorPaths),
+            toneArea = flag("tonearea", defaults.toneArea),
+            playbackFps = flag("fps", defaults.playbackFps),
         )
     }
 
@@ -71,6 +83,8 @@ object ViewSnapCodec {
         "selb" to settings.selectionBorder.bit(), "launcher" to settings.selectionLauncher.bit(),
         "crop" to settings.cropMarksInnerBorder.bit(),
         "borders" to settings.snapToBorders.bit(),
+        "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
+        "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

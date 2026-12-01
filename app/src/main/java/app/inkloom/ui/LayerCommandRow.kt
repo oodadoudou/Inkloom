@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,13 +88,16 @@ internal fun LayerCommandRow(
     Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (commandsShown) Arrangement.SpaceBetween else Arrangement.End) {
         if (commandsShown) {
-            LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false, commands.onAdd)
-            LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false, commands.onFolder)
+            // As CSP: Alt with the button opens the New layer dialog first.
+            LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false,
+                onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.RASTER, commands.onAdd) }, onClick = commands.onAdd)
+            LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false,
+                onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.FOLDER, commands.onFolder) }, onClick = commands.onFolder)
             NewSpecialLayerButton(commands)
             LayerMaskButton(layer, editable, commands)
-            LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, commands.onMergeDown)
+            LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onClick = commands.onMergeDown)
             LayerCommandIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"),
-                editable && layer?.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT), false, commands.onDelete)
+                editable && layer?.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT), false, onClick = commands.onDelete)
         }
         LayerMenuButton(layer, editable, content, settings, onSettingsChange, commands)
     }
@@ -133,7 +138,9 @@ private fun NewSpecialLayerButton(commands: LayerCommands) {
 
 @Composable
 private fun NewLayerItems(commands: LayerCommands, close: () -> Unit) {
-    StudioMenuItem(text = { Text(tr("Vector layer", "矢量图层")) }, onClick = { close(); commands.onVector() })
+    StudioMenuItem(text = { Text(tr("Raster layer…", "栅格图层…")) }, onClick = { close(); LayerDialogState.openNewLayer(NewLayerKind.RASTER, commands.onAdd) })
+    StudioMenuItem(text = { Text(tr("Vector layer…", "矢量图层…")) }, onClick = { close(); LayerDialogState.openNewLayer(NewLayerKind.VECTOR, commands.onVector) })
+    StudioMenuItem(text = { Text(tr("Layer folder…", "图层文件夹…")) }, onClick = { close(); LayerDialogState.openNewLayer(NewLayerKind.FOLDER, commands.onFolder) })
     listOf(GeneratedLayerKind.FILL to tr("Fill layer", "填充图层"), GeneratedLayerKind.GRADIENT to tr("Gradient layer", "渐变图层"),
         GeneratedLayerKind.TONE to tr("Tone layer", "网点图层"), GeneratedLayerKind.EFFECT_LINES to tr("Effect lines", "效果线")).forEach { (kind, label) ->
         StudioMenuItem(text = { Text(label) }, onClick = { close(); commands.onGenerated(kind) })
@@ -246,8 +253,19 @@ private fun MenuCheck(label: String, checked: Boolean, enabled: Boolean, onClick
         trailingIcon = { if (checked) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) }, onClick = onClick)
 
 @Composable
-private fun LayerCommandIcon(icon: ImageVector, description: String, enabled: Boolean, selected: Boolean, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent), enabled = enabled) {
+private fun LayerCommandIcon(icon: ImageVector, description: String, enabled: Boolean, selected: Boolean,
+    onAltClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    // A tap with Alt (Option) held, seen as the press arrives, takes the dialog route.
+    var alt by remember { mutableStateOf(false) }
+    val watchAlt = if (onAltClick == null) Modifier else Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) alt = event.keyboardModifiers.isAltPressed
+            }
+        }
+    }
+    IconButton({ if (alt && onAltClick != null) onAltClick() else onClick() }, watchAlt.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent), enabled = enabled) {
         Icon(icon, description, Modifier.size(20.dp), tint = if (!enabled) MutedInk.copy(alpha = .35f) else if (selected) Ink else MutedInk)
     }
 }

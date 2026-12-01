@@ -1728,6 +1728,20 @@ private fun EditorScreen(
         applyViewport(ViewportTransform.fitWidth(ViewportState(zoom, panX, panY, viewRotation), viewportWidthPx, view.width.toFloat(), currentViewportGeometry()))
     }
     fun resetViewRotation() { applyViewport(ViewportTransform.resetRotation(ViewportState(zoom, panX, panY, viewRotation), currentViewportGeometry())); exitCanvasNavigation() }
+    /** View > 200% (and 100% at 1): the page at [multiple] of its pixels; Print size: at its printed size on this screen. */
+    fun zoomToPixels(modelWidth: Float) {
+        val view = canvasView ?: return
+        if (view.width <= 0) return
+        applyViewport(ViewportTransform.actualSize(ViewportState(zoom, panX, panY, viewRotation), modelWidth, view.width.toFloat(), currentViewportGeometry()))
+    }
+    val viewDisplay = ViewDisplayActions(
+        printSize = { zoomToPixels(PageCropTransform.visibleWidth(selectedPage) / selectedPage.dpi.coerceAtLeast(1f) * context.resources.displayMetrics.xdpi) },
+        zoom200 = { zoomToPixels(PageCropTransform.visibleWidth(selectedPage) * 2f) },
+        // Reset display: rotation and flips back to normal, and the page fitted.
+        resetDisplay = { viewMirrored = false; viewFlippedVertically = false; fitPage() })
+    // View > Fit to navigator: the page fits again whenever the canvas window changes size.
+    val fitToNavigator = settings.viewSnapSettings.fitToNavigator
+    LaunchedEffect(viewportWidthPx, viewportHeightPx, fitToNavigator) { if (fitToNavigator) fitPage() }
     fun rotateViewByShortcut(degrees: Float) {
         applyViewport(ViewportTransform.rotateBy(ViewportState(zoom, panX, panY, viewRotation), degrees, currentViewportGeometry()))
         exitCanvasNavigation()
@@ -2501,7 +2515,7 @@ private fun EditorScreen(
                             trailingIcon = { Text(when { selectedPage.pixelAspect >= 2f -> "2:1"; selectedPage.pixelAspect <= .5f -> "1:2"; else -> "1:1" }, fontSize = 12.sp, color = MutedInk) },
                             onClick = { applyPlainPageEdit { page -> page.copy(pixelAspect = when { page.pixelAspect >= 2f -> .5f; page.pixelAspect <= .5f -> 1f; else -> 2f }) } },
                         )
-                        ViewSnapMenuItems(settings, onSettingsChange, settings.language, onPageSetup = { overlays.pageSetupOpen = true }) { overlays.workspaceMenu = false }
+                        ViewSnapMenuItems(settings, onSettingsChange, settings.language, onPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { overlays.workspaceMenu = false }
                         StudioMenuItem(
                             text = { Text(tr(if (settings.alignmentGuidesEnabled) "Hide alignment guides" else "Show alignment guides", if (settings.alignmentGuidesEnabled) "隐藏对齐参考线" else "显示对齐参考线")) },
                             leadingIcon = { Icon(InkloomIcons.AlignCenter, null) },
@@ -4182,7 +4196,7 @@ private fun EditorScreen(
                         playAutoAction = { commandHost.play(it) },
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
-                        viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }) { ViewSnapState.gridSettingsOpen = true },
+                        viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }) { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
@@ -4226,6 +4240,28 @@ private fun EditorScreen(
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
                 SelectionDialogLayer(settings, onSettingsChange, canvasView, brushColor, Modifier.matchParentSize().zIndex(2f))
+                if (settings.viewSnapSettings.scrollBar) CanvasScrollBars(zoom, panX, panY, { dx, dy ->
+                    canvasView?.let { view ->
+                        val next = ViewportTransform.panByScreen(view.viewportState(), dx, dy, geometry = currentViewportGeometry())
+                        applyViewport(next)
+                        view.apply { viewportPanX = next.panX; viewportPanY = next.panY }
+                    }
+                }, Modifier.matchParentSize().zIndex(2f))
+                if (settings.viewSnapSettings.playbackFps) PlaybackFps(commandHost.animationPlay.playing, commandHost.animationPlay.frame,
+                    Modifier.align(Alignment.TopStart).zIndex(3f))
+                LayerDialogsHost(selectedPage, canvasView, settings.language) { request ->
+                    val view = canvasView ?: return@LayerDialogsHost
+                    if (request.vector) {
+                        val shown = selectedPage.layers.firstOrNull { it.id == request.layerId }?.visible == true
+                        vectorConversion.convert(view, request.layerId, { if (shown) onToggleLayerVisibility(document.id, selectedPage.id, request.layerId) },
+                            request.vectorSettings, request.style, request.keepOriginal) {
+                            view.requestLayerTree(app.inkloom.document.LayerTreeAction.DELETE, request.layerId)
+                        }
+                    } else applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
+                        app.inkloom.document.PreparedPageGeometry(app.inkloom.document.PageGeometryEdit(page,
+                            app.inkloom.document.LayerConvert.toRaster(page, request.layerId, request.style, request.keepOriginal))) {}
+                    }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
+                }
                 // The Object tool on an image material layer: handles for its size, angle and tile offset.
                 val materialLayer = selectedPage.layers.firstOrNull { it.id == activeLayerId }?.generator as? app.inkloom.document.LayerGenerator.ImageMaterial
                 if (materialLayer != null && tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT) canvasView?.let { view ->
@@ -4328,14 +4364,9 @@ private fun EditorScreen(
                     fileObjectSaver.launch("${selectedPage.layers.firstOrNull { it.id == layerId }?.name ?: "Layer"}.png")
                 },
                 onLineTone = { layerId -> selectLayerTarget(layerId); lineToneLayerId = layerId },
-                onConvertLayer = { layerId ->
-                    selectLayerTarget(layerId)
-                    rasterFilterInitialKind = app.inkloom.settings.RasterFilterPreset.CONVERT_LAYER_KIND; rasterFilterDialogOpen = true
-                },
-                onConvertToVector = { layerId -> canvasView?.let { view ->
-                    val shown = selectedPage.layers.firstOrNull { it.id == layerId }?.visible == true
-                    vectorConversion.convert(view, layerId) { if (shown) onToggleLayerVisibility(document.id, selectedPage.id, layerId) }
-                } },
+                // CSP's Convert layer: one dialog for the new type, its look and Keep original layer.
+                onConvertLayer = { layerId -> selectLayerTarget(layerId); LayerDialogState.convert = layerId to false },
+                onConvertToVector = { layerId -> selectLayerTarget(layerId); LayerDialogState.convert = layerId to true },
                 onRasterize = { commandHost.layerMenu.rasterize(it) },
                 onRename = { layerId, name -> onRenameLayer(document.id, selectedPage.id, layerId, name) },
                 onVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },

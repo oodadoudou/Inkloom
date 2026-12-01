@@ -40,15 +40,25 @@ internal class VectorTraceSource(private val snapshot: PixelTileSurfaceSnapshot,
 internal class VectorLayerConversion(private val scope: CoroutineScope, private val context: Context, private val language: () -> UiLanguage) {
     private var running: Job? = null
 
-    fun convert(view: InkCanvasView, sourceId: String, hideSource: () -> Unit) {
+    /**
+     * Traces [sourceId] into a new vector layer above it with [settings] (lines no wider than the
+     * maximum line width) and [style]; afterwards [hideSource] runs when the original is kept,
+     * [removeSource] when it is not (CSP's Keep original layer).
+     */
+    fun convert(view: InkCanvasView, sourceId: String, hideSource: () -> Unit, settings: VectorConversionSettings = VectorConversionSettings(),
+                style: app.inkloom.document.LayerStyle? = null, keepOriginal: Boolean = true, removeSource: () -> Unit = {}) {
         if (running?.isActive == true) return
         val create = view.onVectorLayerCreationRequested
         val source = view.vectorTraceSource(sourceId, MAXIMUM_DIMENSION)
         if (create == null || source == null) { toast("This layer cannot be converted", "此图层无法转换"); return }
         running = scope.launch {
-            val traced = withContext(Dispatchers.Default) { RasterCenterlineTrace.trace(source.pixels(), source.frame) { !isActive } }
+            val traced = withContext(Dispatchers.Default) {
+                val lines = RasterCenterlineTrace.trace(source.pixels(), source.frame, settings.trace()) { !isActive }
+                lines.copy(strokes = lines.strokes.map { it.copy(diameter = it.diameter.coerceAtMost(settings.maximumLineWidth)) })
+            }
             if (traced.strokes.isEmpty()) { toast("No lines found", "没有找到线条"); return@launch }
             val before = view.activeLayerId
+            view.pendingLayerStyle = style?.let { it::applied }
             create(sourceId)
             val filled = withTimeoutOrNull(CREATION_TIMEOUT_MS) {
                 while (true) {
@@ -59,7 +69,8 @@ internal class VectorLayerConversion(private val scope: CoroutineScope, private 
                 }
                 true
             } == true
-            if (filled) hideSource() else toast("Could not create the vector layer", "无法新建矢量图层")
+            if (!filled) toast("Could not create the vector layer", "无法新建矢量图层")
+            else if (keepOriginal) hideSource() else removeSource()
         }
     }
 

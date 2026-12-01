@@ -2196,6 +2196,8 @@ class InkCanvasView(context: Context) : View(context) {
             vectorLinePicker.draw(canvas, activeLayerId, vectorContent(), vectorFrame(surface), width, height,
                 resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
         }
+        drawToneAreas(canvas)
+        drawVectorPaths(canvas)
         drawGapMarks(canvas)
         drawGradientPreview(canvas)
         drawGradientHandles(canvas)
@@ -5174,6 +5176,52 @@ class InkCanvasView(context: Context) : View(context) {
         vectorLinePicker.set(activeLayerId, ids)
         invalidate()
         return ids.size
+    }
+
+    /** View > Show vector path: every shown vector layer's lines drawn as their centre paths. */
+    var showVectorPaths: Boolean = false
+        set(value) { if (field == value) return; field = value; invalidate() }
+
+    /** View > Show tone area: tone layers' areas filled with a flat colour over the page. */
+    var showToneArea: Boolean = false
+        set(value) { if (field == value) return; field = value; toneAreaMasks.clear(); invalidate() }
+
+    private val viewPathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2F80ED.toInt() }
+    private val toneAreaPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = android.graphics.PorterDuffColorFilter(TONE_AREA_COLOR, android.graphics.PorterDuff.Mode.SRC_IN)
+    }
+    private val toneAreaMasks = HashMap<MaskTileSurfaceSnapshot, SparseAlphaMask?>()
+
+    private fun shownLayers(): List<app.inkloom.document.InkLayer> = boundDocumentLayers.orEmpty().let { layers ->
+        layers.filter { app.inkloom.document.LayerHierarchy.effectiveVisible(layers, it) }
+    }
+
+    private fun drawVectorPaths(canvas: Canvas) {
+        if (!showVectorPaths) return
+        viewPathPaint.strokeWidth = resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        shownLayers().forEach { layer ->
+            val content = vectorContent(layer.id) ?: return@forEach
+            val frame = vectorFrame(rasterTileSurfaceFor(layer.id) ?: return@forEach)
+            val sx = width / frame.width.toFloat(); val sy = height / frame.height.toFloat()
+            content.strokes.forEach { stroke ->
+                val path = Path()
+                for (i in 0 until stroke.pointCount) {
+                    val x = frame.pixelX(stroke.x(i)) * sx; val y = frame.pixelY(stroke.y(i)) * sy
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                canvas.drawPath(path, viewPathPaint)
+            }
+        }
+    }
+
+    private fun drawToneAreas(canvas: Canvas) {
+        if (!showToneArea) return
+        val rect = android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
+        shownLayers().filter { it.generator is app.inkloom.document.LayerGenerator.Tone }.forEach { layer ->
+            val snapshot = layerMaskSurfaces[layer.id]?.takeIf { layerMasks[layer.id]?.enabled == true }
+            if (snapshot == null) { canvas.drawRect(rect, Paint().apply { color = TONE_AREA_COLOR }); return@forEach }
+            toneAreaMasks.getOrPut(snapshot) { SparseAlphaMask.fromSnapshot(snapshot) }?.draw(canvas, rect, toneAreaPaint)
+        }
     }
 
     /** View > Selection border: whether the selection's marching ants show. */
@@ -8655,6 +8703,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     var onLayerCreationRequested: ((String, Boolean) -> Unit)? = null
+    /** Applied to the next layer a creation request makes (CSP's New layer and Convert layer dialogs), then cleared. */
+    var pendingLayerStyle: ((app.inkloom.document.InkLayer) -> app.inkloom.document.InkLayer)? = null
     var onVectorLayerCreationRequested: ((String) -> Unit)? = null
     /** A new raster layer above the target that already carries [LayerRulers], as one undo step. */
     var onRulerLayerCreationRequested: ((String, app.inkloom.document.LayerRulers) -> Unit)? = null
@@ -9954,6 +10004,8 @@ class InkCanvasView(context: Context) : View(context) {
             Thread(runnable, "Inkloom-Brush-Fingerprint").apply { isDaemon = true }
         }
         const val REFERENCE_WIDTH = 1600f
+        /** View > Show tone area's colour: a translucent blue. */
+        const val TONE_AREA_COLOR = 0x664F7FD8
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f

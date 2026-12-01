@@ -77,6 +77,13 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.SHOW_GRID -> InkloomIcons.GridLines
     CommandCatalog.RULER_BAR -> InkloomIcons.RulerBar
     CommandCatalog.GRID_SETTINGS -> InkloomIcons.Sliders
+    CommandCatalog.FIT_TO_NAVIGATOR -> InkloomIcons.Target
+    CommandCatalog.PRINT_SIZE, CommandCatalog.ZOOM_200 -> InkloomIcons.Square
+    CommandCatalog.RESET_DISPLAY -> InkloomIcons.Rotate
+    CommandCatalog.SCROLL_BAR -> InkloomIcons.MoreVertical
+    CommandCatalog.SHOW_VECTOR_PATHS -> InkloomIcons.Pen
+    CommandCatalog.SHOW_TONE_AREA -> InkloomIcons.Tone
+    CommandCatalog.SHOW_PLAYBACK_FPS -> InkloomIcons.Film
     CommandCatalog.CROP_MARKS -> InkloomIcons.Frame
     CommandCatalog.CROP_MARK_SETTINGS -> InkloomIcons.Book
     CommandCatalog.SNAP_TO_BORDERS -> InkloomIcons.SnapRuler

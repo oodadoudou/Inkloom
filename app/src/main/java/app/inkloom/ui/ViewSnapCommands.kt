@@ -11,6 +11,8 @@ internal class ViewSnapHandlers(
     val change: (AppSettings) -> Unit,
     /** View > Crop marks/Inner border settings: the comic page setup. */
     val openPageSetup: () -> Unit = {},
+    /** View > Print size, 200% and Reset display. */
+    val display: ViewDisplayActions? = null,
     val openGridSettings: () -> Unit,
 )
 
@@ -27,6 +29,11 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SELECTION_LAUNCHER -> settings.withViewSnap { it.copy(selectionLauncher = !it.selectionLauncher) }
     CommandCatalog.CROP_MARKS -> settings.withViewSnap { it.copy(cropMarksInnerBorder = !it.cropMarksInnerBorder) }
     CommandCatalog.SNAP_TO_BORDERS -> settings.withViewSnap { it.copy(snapToBorders = !it.snapToBorders) }
+    CommandCatalog.FIT_TO_NAVIGATOR -> settings.withViewSnap { it.copy(fitToNavigator = !it.fitToNavigator) }
+    CommandCatalog.SCROLL_BAR -> settings.withViewSnap { it.copy(scrollBar = !it.scrollBar) }
+    CommandCatalog.SHOW_VECTOR_PATHS -> settings.withViewSnap { it.copy(vectorPaths = !it.vectorPaths) }
+    CommandCatalog.SHOW_TONE_AREA -> settings.withViewSnap { it.copy(toneArea = !it.toneArea) }
+    CommandCatalog.SHOW_PLAYBACK_FPS -> settings.withViewSnap { it.copy(playbackFps = !it.playbackFps) }
     else -> null
 }
 
@@ -41,6 +48,11 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SELECTION_LAUNCHER -> settings.viewSnapSettings.selectionLauncher
     CommandCatalog.CROP_MARKS -> settings.viewSnapSettings.cropMarksInnerBorder
     CommandCatalog.SNAP_TO_BORDERS -> settings.viewSnapSettings.snapToBorders
+    CommandCatalog.FIT_TO_NAVIGATOR -> settings.viewSnapSettings.fitToNavigator
+    CommandCatalog.SCROLL_BAR -> settings.viewSnapSettings.scrollBar
+    CommandCatalog.SHOW_VECTOR_PATHS -> settings.viewSnapSettings.vectorPaths
+    CommandCatalog.SHOW_TONE_AREA -> settings.viewSnapSettings.toneArea
+    CommandCatalog.SHOW_PLAYBACK_FPS -> settings.viewSnapSettings.playbackFps
     else -> false
 }
 
@@ -51,7 +63,7 @@ internal fun viewSnapCommands(handlers: ViewSnapHandlers?): List<EditorCommand> 
         when (spec.id) {
             CommandCatalog.GRID_SETTINGS -> h.openGridSettings()
             CommandCatalog.CROP_MARK_SETTINGS -> h.openPageSetup()
-            else -> toggledViewSnap(spec.id, h.settings())?.let(h.change)
+            else -> if (h.display?.run(spec.id) != true) toggledViewSnap(spec.id, h.settings())?.let(h.change)
         }
     }
 }
@@ -83,4 +95,14 @@ internal fun viewToggleReleased(action: app.inkloom.settings.ShortcutAction, set
     app.inkloom.settings.ShortcutAction.TOGGLE_GRID_SNAP -> settings.withViewSnap { it.copy(showGrid = modes.gridBeforeShortcut) }
     app.inkloom.settings.ShortcutAction.TOGGLE_ALIGNMENT_GUIDES -> settings.copy(alignmentGuidesEnabled = modes.guidesBeforeShortcut)
     else -> null
+}
+
+/** View menu commands that change the display at once: Print size, 200% and Reset display; [run] says whether [id] was one. */
+internal class ViewDisplayActions(val printSize: () -> Unit, val zoom200: () -> Unit, val resetDisplay: () -> Unit, val fitToNavigator: () -> Unit = {}) {
+    fun run(id: String): Boolean = when (id) {
+        CommandCatalog.PRINT_SIZE -> { printSize(); true }
+        CommandCatalog.ZOOM_200 -> { zoom200(); true }
+        CommandCatalog.RESET_DISPLAY -> { resetDisplay(); true }
+        else -> false
+    }
 }

@@ -108,6 +108,14 @@ object CommandCatalog {
     const val SHOW_GRID = "view.grid"
     const val RULER_BAR = "view.rulerBar"
     const val GRID_SETTINGS = "view.gridSettings"
+    const val FIT_TO_NAVIGATOR = "view.fitToNavigator"
+    const val PRINT_SIZE = "view.printSize"
+    const val ZOOM_200 = "view.zoom200"
+    const val RESET_DISPLAY = "view.resetDisplay"
+    const val SCROLL_BAR = "view.scrollBar"
+    const val SHOW_VECTOR_PATHS = "view.vectorPaths"
+    const val SHOW_TONE_AREA = "view.toneArea"
+    const val SHOW_PLAYBACK_FPS = "view.playbackFps"
     // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
     const val SHRINK_SELECTION = "selection.shrink"
     const val SELECT_OVERLAPPING_VECTORS = "selection.overlappingVectors"
@@ -308,6 +316,14 @@ object CommandCatalog {
         CommandSpec(SHOW_GRID, ShortcutCategory.CANVAS, "Grid", "网格"),
         CommandSpec(RULER_BAR, ShortcutCategory.CANVAS, "Ruler bar", "标尺栏"),
         CommandSpec(GRID_SETTINGS, ShortcutCategory.CANVAS, "Grid/Ruler bar settings", "网格/标尺栏设置"),
+        CommandSpec(FIT_TO_NAVIGATOR, ShortcutCategory.CANVAS, "Fit to navigator", "适应导航器"),
+        CommandSpec(PRINT_SIZE, ShortcutCategory.CANVAS, "Print size", "打印尺寸"),
+        CommandSpec(ZOOM_200, ShortcutCategory.CANVAS, "200%", "200%"),
+        CommandSpec(RESET_DISPLAY, ShortcutCategory.CANVAS, "Reset display", "重置显示"),
+        CommandSpec(SCROLL_BAR, ShortcutCategory.CANVAS, "Scroll bar", "滚动条"),
+        CommandSpec(SHOW_VECTOR_PATHS, ShortcutCategory.CANVAS, "Show vector path", "显示矢量路径"),
+        CommandSpec(SHOW_TONE_AREA, ShortcutCategory.CANVAS, "Show tone area", "显示网点区域"),
+        CommandSpec(SHOW_PLAYBACK_FPS, ShortcutCategory.CANVAS, "Show playback fps", "显示播放帧率"),
     )
 
     /** CSP's selection commands of the Select, Edit and View menus; [app.inkloom.ui.selectionCommands] runs them. */

@@ -29,6 +29,8 @@ internal class LayerCreationEditor(
         view.finishSelectionTransform(apply = true)
         // Like Photoshop and Clip Studio Paint, an active selection becomes the new correction's mask.
         val selection = if (adjustment != null && assets != null) view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty } else null
+        // CSP's New layer and Convert layer dialogs name the layer and set its blending mode and expression colour.
+        val style = view.pendingLayerStyle.also { view.pendingLayerStyle = null }
         view.selectionLayerTransferPending = true
         scope.launch {
             var mask: PreparedLayerMaskEdit? = null
@@ -47,6 +49,7 @@ internal class LayerCreationEditor(
                     }
                     val edit = (mask?.let { unmasked.copy(layer = unmasked.layer.copy(mask = it.edit.after)) } ?: unmasked)
                         .let { if (rulers == null) it else it.copy(layer = it.layer.copy(rulers = rulers)) }
+                        .let { if (style == null) it else it.copy(layer = style(it.layer)) }
                     val createdPage = checkNotNull(edit.apply(page()))
                     check(apply(edit, false))
                     mask?.let { prepared ->

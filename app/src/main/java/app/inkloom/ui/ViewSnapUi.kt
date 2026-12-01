@@ -25,7 +25,7 @@ internal object ViewSnapState {
 /** The View menu's snap, grid, ruler bar and selection switches and the grid settings, as menu items that close [close]. */
 @Composable
 internal fun ViewSnapMenuItems(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, language: UiLanguage,
-    onPageSetup: () -> Unit = {}, close: () -> Unit) {
+    onPageSetup: () -> Unit = {}, display: ViewDisplayActions? = null, close: () -> Unit) {
     val selectionSwitches = setOf(CommandCatalog.SELECTION_BORDER, CommandCatalog.SELECTION_LAUNCHER)
     (CommandCatalog.viewCommands + CommandCatalog.comicViewCommands + CommandCatalog.selectionCommands.filter { it.id in selectionSwitches }).forEach { spec ->
         val on = viewSnapOn(spec.id, settings)
@@ -38,7 +38,7 @@ internal fun ViewSnapMenuItems(settings: AppSettings, onSettingsChange: (AppSett
                 when (spec.id) {
                     CommandCatalog.GRID_SETTINGS -> ViewSnapState.gridSettingsOpen = true
                     CommandCatalog.CROP_MARK_SETTINGS -> onPageSetup()
-                    else -> toggledViewSnap(spec.id, settings)?.let(onSettingsChange)
+                    else -> if (display?.run(spec.id) != true) toggledViewSnap(spec.id, settings)?.let(onSettingsChange)
                 }
             },
         )
