@@ -17,6 +17,7 @@ import app.inkloom.ui.theme.MutedInk
  */
 internal class ComicGuidePainter {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC333333.toInt() }
     private var dash = 0f
     private var dashEffect: DashPathEffect? = null
 
@@ -35,6 +36,17 @@ internal class ComicGuidePainter {
             drawRect(canvas, frames.trim, width, height)
             ComicPageLayout.cropMarks(frames).forEach { (x1, y1, x2, y2) -> canvas.drawLine(x1 * width, y1 * height, x2 * width, y2 * height, paint) }
             frames.fold?.let { x -> canvas.drawLine(x * width, frames.trim.top * height, x * width, frames.trim.bottom * height, paint) }
+            frames.spine?.toList()?.forEach { x -> canvas.drawLine(x * width, frames.bleed.top * height, x * width, frames.bleed.bottom * height, paint) }
+        }
+        // The folio and story information, as they will print.
+        frames.labels.forEach { label ->
+            text.textSize = (label.size * height).coerceAtLeast(1f)
+            text.textAlign = when (label.align) {
+                app.inkloom.document.PageNumberAlign.LEFT -> Paint.Align.LEFT
+                app.inkloom.document.PageNumberAlign.CENTER -> Paint.Align.CENTER
+                app.inkloom.document.PageNumberAlign.RIGHT -> Paint.Align.RIGHT
+            }
+            canvas.drawText(label.text, label.x * width, label.centerY * height + text.textSize * .35f, text)
         }
         if (shown.innerBorder) {
             paint.color = withAlpha(INNER_BORDER, 200)

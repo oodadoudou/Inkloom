@@ -456,9 +456,37 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         app.inkloom.document.ComicPageLayout.started(document, setup, dpi).copy(updatedAt = System.currentTimeMillis())
     }
 
-    /** Sets or removes a file's comic page setup; pages keep their size. */
-    fun setComicSetup(documentId: String, setup: app.inkloom.document.ComicSetup?) = update(documentId) { document ->
-        if (document.comic == setup) document else document.copy(comic = setup, updatedAt = System.currentTimeMillis())
+    /**
+     * Sets or removes a file's comic page setup (CSP's Change page settings). Cover pages are added
+     * or become body pages as it asks; when the finish size, bleed or spine changes, every page's
+     * canvas changes to the new size around its middle, in the background.
+     */
+    fun setComicSetup(documentId: String, setup: app.inkloom.document.ComicSetup?) {
+        var resize = false
+        update(documentId) { document ->
+            if (document.comic == setup) return@update document
+            resize = app.inkloom.document.ComicCovers.resizes(document.comic, setup)
+            val dpi = document.pages.firstOrNull { it.cover == null }?.dpi ?: 350f
+            val template = mutablePageTemplates.value.defaultFor(documentId)
+            val pages = app.inkloom.document.ComicCovers.applied(document, setup, dpi) { title, _ -> PageTemplateOperations.newPage(template, title) }
+            document.copy(comic = setup, pages = pages, updatedAt = System.currentTimeMillis())
+        }
+        if (resize && setup != null) resizeComicPages(documentId, setup)
+    }
+
+    private fun resizeComicPages(documentId: String, setup: app.inkloom.document.ComicSetup) {
+        val document = store.get(documentId) ?: return
+        viewModelScope.launch {
+            document.pages.forEach { page ->
+                val (width, height) = app.inkloom.document.ComicPageLayout.targetSize(document, setup, page)
+                if (page.width == width.toFloat() && page.height == height.toFloat()) return@forEach
+                runCatching { withContext(Dispatchers.Default) {
+                    assets.prepareCanvasSize(page, app.inkloom.document.CanvasSizeRequest(width.toFloat(), height.toFloat(), page.dpi))
+                } }.onSuccess { prepared ->
+                    prepared.use { updatePage(documentId, page.id) { current -> if (current == page) it.edit.after else current } }
+                }
+            }
+        }
     }
 
     /**
@@ -563,6 +591,18 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val page = app.inkloom.document.ComicPageLayout.newPage(document, PageTemplateOperations.newPage(template, "Page ${document.pages.size + 1}"))
         showNewPage(documentId, page.id)
         document.copy(pages = document.pages + page, updatedAt = System.currentTimeMillis())
+    }
+
+    /** CSP's Replace page: the first page of the file at [uri] takes [pageId]'s place, keeping its name and cover role. */
+    fun replacePage(documentId: String, pageId: String, uri: Uri) {
+        viewModelScope.launch {
+            val imported = runCatching { withContext(Dispatchers.IO) { assets.importAdditionalPages(uri, "Page").firstOrNull() } }.getOrNull() ?: return@launch
+            update(documentId) { document ->
+                val old = document.pages.firstOrNull { it.id == pageId } ?: return@update document
+                document.copy(pages = document.pages.map { if (it.id == pageId) imported.copy(id = old.id, title = old.title, cover = old.cover,
+                    customNumber = old.customNumber) else it }, updatedAt = System.currentTimeMillis())
+            }
+        }
     }
 
     /** CSP's webtoon Page settings at creation: the new strip as [count] pages [height] px tall. */

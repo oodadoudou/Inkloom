@@ -124,6 +124,18 @@ internal fun PageRail(
     val pagePointerCoordinates = remember(document.id) { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
     val transferTargets = documents.filter { it.id != document.id && it.trashedAt == null }
     var addTemplateOpen by remember(document.id) { mutableStateOf(false) }
+    var addPagesOpen by remember(document.id) { mutableStateOf(false) }
+    var pageManagerOpen by remember(document.id) { mutableStateOf(false) }
+    var replacingPageId by remember(document.id) { mutableStateOf<String?>(null) }
+    val pageViewModel: InkloomViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val language = LocalUiLanguage.current
+    // CSP's Replace page: the chosen file's first page takes the page's place.
+    val replacePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val pageId = replacingPageId; replacingPageId = null
+        if (uri != null && pageId != null) pageViewModel.replacePage(document.id, pageId, uri)
+    }
+    if (pageManagerOpen) PageManagerDialog(document, selectedPageId, assets, language, onSelect, { pageManagerOpen = false })
+    if (addPagesOpen) AddPagesDialog(language, { addPagesOpen = false }) { count -> repeat(count) { onInsertNextTo(document.id, selectedPageId, true) } }
     var batchTemplateOpen by remember(document.id) { mutableStateOf(false) }
     var batchTransferOpen by remember(document.id) { mutableStateOf(false) }
     var managingPages by remember(document.id) { mutableStateOf(false) }
@@ -176,6 +188,7 @@ internal fun PageRail(
                     Icon(InkloomIcons.Book, null, Modifier.size(18.dp), tint = if (spreadView) Ink else MutedInk)
                 }
             }
+            IconButton({ pageManagerOpen = true }, Modifier.size(32.dp)) { Icon(InkloomIcons.Grid, tr("Page manager", "页面管理"), Modifier.size(18.dp), tint = MutedInk) }
             Spacer(Modifier.weight(1f))
             var addMenu by remember { mutableStateOf(false) }
             val addPageDescription = tr("Add page", "添加页面")
@@ -192,6 +205,8 @@ internal fun PageRail(
                     onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, false) })
                 StudioMenuItem(text = { Text(tr("From template…", "从模板添加…")) }, leadingIcon = { Icon(InkloomIcons.Document, null) },
                     onClick = { addMenu = false; addTemplateOpen = true })
+                StudioMenuItem(text = { Text(tr("Add page (Advanced)…", "添加页面（详细）…")) }, leadingIcon = { Icon(InkloomIcons.Plus, null) },
+                    onClick = { addMenu = false; addPagesOpen = true })
                 StudioMenuItem(text = { Text(tr("Add PDF or image pages", "追加 PDF／图片页面")) }, leadingIcon = { Icon(InkloomIcons.OpenFile, null) },
                     onClick = { addMenu = false; onAppendFiles() })
             }
@@ -375,6 +390,9 @@ internal fun PageRail(
                             StudioMenuItem(text = { Text(tr("Combine into spread", "合并为跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Combine(page.id, next)) })
                         }
                         StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; renameOpen = true })
+                        StudioMenuItem(text = { Text(tr("Replace page…", "替换页面…")) }, onClick = {
+                            menu = false; replacingPageId = page.id; replacePicker.launch(arrayOf("image/*", "application/pdf"))
+                        })
                         StudioMenuItem(text = { Text(tr("Number and tags", "页码与标签")) }, onClick = { menu = false; metadataOpen = true })
                         StudioMenuItem(text = { Text(tr("Move up", "上移")) }, enabled = document.pages.first().id != page.id, onClick = { menu = false; onMove(document.id, page.id, -1) })
                         StudioMenuItem(text = { Text(tr("Move down", "下移")) }, enabled = document.pages.last().id != page.id, onClick = { menu = false; onMove(document.id, page.id, 1) })

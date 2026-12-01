@@ -20,6 +20,8 @@ internal data class ComicSetupDraft(
     val showGuides: Boolean,
     /** The inner border: width, height and its offset from the page centre. */
     val innerWidth: String = "", val innerHeight: String = "", val innerX: String = "0", val innerY: String = "0",
+    val story: app.inkloom.document.StoryInformation = app.inkloom.document.StoryInformation(),
+    val cover: app.inkloom.document.ComicCover? = null,
 ) {
     /** The setup these fields describe, or null while a number is missing or unreadable. */
     fun toSetup(base: ComicSetup): ComicSetup? {
@@ -35,6 +37,8 @@ internal data class ComicSetupDraft(
             numbers = numbers.copy(startAt = startAt.trim().toIntOrNull() ?: return null, fontSize = mm(fontSize) ?: return null),
             showGuides = showGuides,
             innerBorder = null,
+            story = story,
+            cover = cover,
         )
         // Left as the default, the inner border keeps following the margins.
         return setup.copy(innerBorder = typed.takeUnless { it == setup.innerBorderOrDefault })
@@ -60,6 +64,7 @@ internal data class ComicSetupDraft(
             setup.showGuides,
             format(setup.innerBorderOrDefault.width), format(setup.innerBorderOrDefault.height),
             format(setup.innerBorderOrDefault.offsetX), format(setup.innerBorderOrDefault.offsetY),
+            setup.story, setup.cover,
         )
 
         /**

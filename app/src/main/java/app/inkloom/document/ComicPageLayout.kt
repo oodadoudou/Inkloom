@@ -15,7 +15,11 @@ data class ComicRect(val left: Float, val top: Float, val right: Float, val bott
  */
 data class ComicPageFrames(val bleed: ComicRect, val trim: ComicRect, val safe: ComicRect, val leftPage: Boolean,
                            val secondSafe: ComicRect? = null, val fold: Float? = null,
-                           val inner: ComicRect? = null, val secondInner: ComicRect? = null, val shown: ComicMarks = ComicMarks())
+                           val inner: ComicRect? = null, val secondInner: ComicRect? = null, val shown: ComicMarks = ComicMarks(),
+                           /** A spread cover page: the spine's left and right edges. */
+                           val spine: Pair<Float, Float>? = null,
+                           /** Folio and story information as they print, for the canvas to show. */
+                           val labels: List<PageNumberMark> = emptyList())
 
 /** How a page number's text is anchored at its x. */
 enum class PageNumberAlign { LEFT, CENTER, RIGHT }
@@ -67,7 +71,24 @@ object ComicPageLayout {
             inner = ComicRect(innerLeft, innerTop, innerLeft + innerWidth, innerTop + innerHeight))
     }
 
-    fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames =
+    fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames = when {
+        page.cover == CoverPage.SPREAD -> coverSpreadFrames(setup, page)
+        page.cover != null -> frames(setup, page.width, page.height, page.dpi, leftPage = page.cover == CoverPage.BACK || page.cover == CoverPage.INSIDE_FRONT)
+        else -> bodyFrames(setup, page, index)
+    }
+
+    /** A spread cover page: back cover, spine and front cover across one trim, the spine marked. */
+    private fun coverSpreadFrames(setup: ComicSetup, page: InkPage): ComicPageFrames {
+        val bleed = mmToPx(setup.bleed, page.dpi)
+        val trim = ComicRect(bleed, bleed, page.width - bleed, page.height - bleed)
+        val centre = page.width / 2f
+        val half = (trim.width - 2f * mmToPx(setup.trimWidth, page.dpi)) / 2f
+        val inset = ComicRect(trim.left + mmToPx(setup.safe.outer, page.dpi), trim.top + mmToPx(setup.safe.top, page.dpi),
+            trim.right - mmToPx(setup.safe.outer, page.dpi), trim.bottom - mmToPx(setup.safe.bottom, page.dpi))
+        return ComicPageFrames(ComicRect(0f, 0f, page.width, page.height), trim, inset, leftPage = true, spine = (centre - half) to (centre + half))
+    }
+
+    private fun bodyFrames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames =
         if (!page.spread) frames(setup, page.width, page.height, page.dpi, index) else spreadFrames(setup, page).let { (left, right) ->
             ComicPageFrames(union(left.bleed, right.bleed), union(left.trim, right.trim), left.safe, leftPage = true,
                 secondSafe = right.safe, fold = (left.trim.right + right.trim.left) / 2f, inner = left.inner, secondInner = right.inner)
@@ -97,9 +118,46 @@ object ComicPageLayout {
 
     private fun union(a: ComicRect, b: ComicRect) = ComicRect(minOf(a.left, b.left), minOf(a.top, b.top), maxOf(a.right, b.right), maxOf(a.bottom, b.bottom))
 
-    /** The page's number text: its own custom number, else its place counted from the start number. */
+    /** The page's number text: its own custom number, else its place counted from the start number, in the folio's format. */
     fun numberText(setup: ComicSetup, index: Int, customNumber: String?): String =
-        customNumber?.trim()?.takeIf { it.isNotEmpty() } ?: (setup.numbers.startAt + index).toString()
+        setup.numbers.prefix + (customNumber?.trim()?.takeIf { it.isNotEmpty() } ?: (setup.numbers.startAt + index).toString()) + setup.numbers.suffix
+
+    /** Where page [index] of [document] counts among the body pages (covers are not numbered); null for a cover page. */
+    fun bodySlot(document: InkDocument, index: Int): Int? {
+        val page = document.pages.getOrNull(index) ?: return null
+        if (page.cover != null) return null
+        return PageSpreads.slotIndex(document.pages.take(index).filter { it.cover == null }, index - document.pages.take(index).count { it.cover != null })
+    }
+
+    /** The page size of a spread cover page: back and front cover with the spine between, and the bleed around. */
+    fun coverSpreadSize(setup: ComicSetup, dpi: Float, bodyPages: Int): Pair<Int, Int> {
+        val spine = setup.cover?.spine(bodyPages) ?: 0f
+        return mmToPx(2 * setup.trimWidth + spine + 2 * setup.bleed, dpi).roundToInt() to mmToPx(setup.trimHeight + 2 * setup.bleed, dpi).roundToInt()
+    }
+
+    /** The size [page] takes under [setup] in [document]: a spread cover with its spine, a spread body page, or a page. */
+    fun targetSize(document: InkDocument, setup: ComicSetup, page: InkPage): Pair<Int, Int> {
+        val (width, height) = pageSize(setup, page.dpi)
+        return when {
+            page.cover == CoverPage.SPREAD -> coverSpreadSize(setup, page.dpi, document.pages.count { it.cover == null })
+            page.spread -> mmToPx(2 * setup.trimWidth + 2 * setup.bleed, page.dpi).roundToInt() to height
+            else -> width to height
+        }
+    }
+
+    /** CSP's Story information line for page [index]: in the bleed above the trim, from its left edge. */
+    fun storyMark(setup: ComicSetup, frames: ComicPageFrames, dpi: Float, pageText: String): PageNumberMark? {
+        if (!setup.story.show) return null
+        val text = setup.story.text(pageText).takeIf { it.isNotBlank() } ?: return null
+        val room = (frames.trim.top - frames.bleed.top).coerceAtLeast(ptToPx(4f, dpi))
+        return PageNumberMark(text, frames.trim.left, (frames.bleed.top + frames.trim.top) / 2f, PageNumberAlign.LEFT,
+            minOf(ptToPx(STORY_POINTS, dpi), room * .8f))
+    }
+
+    private const val STORY_POINTS = 7f
+    /** Blind folio: small numbers, this far inside the trim from the gutter and the bottom. */
+    private const val BLIND_POINTS = 6f
+    private const val BLIND_INSET_MM = 3f
 
     /**
      * Where the page number goes: in the margin between trim and safe area (inside) or in the bleed
@@ -109,6 +167,13 @@ object ComicPageLayout {
         val numbers = setup.numbers
         if (!numbers.show) return null
         val (trim, safe, bleed) = Triple(frames.trim, frames.safe, frames.bleed)
+        if (numbers.blind) {
+            // Low in the gutter: on a left page the gutter is the trim's right edge.
+            val inset = mmToPx(BLIND_INSET_MM, dpi)
+            val x = if (frames.leftPage) trim.right - inset else trim.left + inset
+            return PageNumberMark(numberText(setup, index, customNumber), x, trim.bottom - inset,
+                if (frames.leftPage) PageNumberAlign.RIGHT else PageNumberAlign.LEFT, ptToPx(BLIND_POINTS, dpi))
+        }
         val centerY = when (numbers.place) {
             PageNumberPlace.INSIDE -> if (numbers.edge == PageNumberEdge.TOP) (trim.top + safe.top) / 2f else (safe.bottom + trim.bottom) / 2f
             PageNumberPlace.OUTSIDE -> if (numbers.edge == PageNumberEdge.TOP) (bleed.top + trim.top) / 2f else (trim.bottom + bleed.bottom) / 2f
@@ -127,7 +192,12 @@ object ComicPageLayout {
         if (!marks.any) return null
         val setup = document.comic?.takeIf { it.showGuides && document.kind != DocumentKind.PIXEL } ?: return null
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return null
-        val frames = frames(setup, page, PageSpreads.slotIndex(document.pages, index))
+        val slot = bodySlot(document, index)
+        val frames = frames(setup, page, slot ?: 0)
+        // The folio and story information as they will print; covers carry neither.
+        val labels = if (slot == null) emptyList() else pageNumbers(setup, page, slot).let { numbers ->
+            numbers + listOfNotNull(storyMark(setup, frames, page.dpi, numbers.firstOrNull()?.text ?: numberText(setup, slot, page.customNumber)))
+        }
         val crop = PageCropTransform.normalized(page.crop)
         val left = crop.left * page.width
         val top = crop.top * page.height
@@ -136,7 +206,9 @@ object ComicPageLayout {
         fun visible(rect: ComicRect) = ComicRect((rect.left - left) / width, (rect.top - top) / height, (rect.right - left) / width, (rect.bottom - top) / height)
         return ComicPageFrames(visible(frames.bleed), visible(frames.trim), visible(frames.safe), frames.leftPage,
             frames.secondSafe?.let(::visible), frames.fold?.let { (it - left) / width },
-            frames.inner?.let(::visible), frames.secondInner?.let(::visible), marks)
+            frames.inner?.let(::visible), frames.secondInner?.let(::visible), marks,
+            frames.spine?.let { (a, b) -> (a - left) / width to (b - left) / width },
+            labels.map { it.copy(x = (it.x - left) / width, centerY = (it.centerY - top) / height, size = it.size / height) })
     }
 
     /**

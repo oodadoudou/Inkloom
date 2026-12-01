@@ -109,8 +109,8 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     var cover by rememberSaveable { mutableStateOf(true) }
     var firstOnLeft by rememberSaveable { mutableStateOf(bookFirstLeft) }
     val spreads = document.pages.map { it.spread }
-    // The book's cover pages: none until books have them (CSP's cover page and inside covers), so the covers stay plain.
-    val coverPages = BookCoverPages()
+    // The book's cover pages (CSP's cover page and inside covers); covers it has no page for stay plain.
+    val coverPages = app.inkloom.document.ComicCovers.bookCovers(document.pages)
     var coverType by rememberSaveable { mutableStateOf(BookCoverType.SOFT) }
     var coverFinish by rememberSaveable { mutableStateOf(BookFinish.COATED) }
     var paper by rememberSaveable { mutableStateOf(BookPaper.BOOK) }

@@ -58,6 +58,10 @@ enum class CoverStyle {
     CUSTOM_IMAGE,
 }
 
+/** CSP's cover pages: the front cover (a spread is back cover and front cover with the spine), the inside covers and the back cover. */
+@Serializable
+enum class CoverPage { FRONT, SPREAD, INSIDE_FRONT, INSIDE_BACK, BACK }
+
 @Serializable
 data class InkPage(
     val id: String = UUID.randomUUID().toString(),
@@ -107,6 +111,8 @@ data class InkPage(
     val camera: CameraTrack? = null,
     /** A two-page spread: both facing pages in one, counted as two page numbers. */
     val spread: Boolean = false,
+    /** CSP's cover pages: which cover this page is; null is a body page. */
+    val cover: CoverPage? = null,
 )
 
 @Serializable

@@ -1,0 +1,59 @@
+package app.inkloom.document
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+class ComicCoversTest {
+    // 1 mm is 1 px at 25.4 dpi.
+    private val setup = ComicSetup(100f, 200f, 5f, ComicMargins(10f, 20f, 15f, 5f))
+    private fun page(n: Int) = InkPage(id = "p$n", title = "Page $n", width = 110f, height = 210f, dpi = 25.4f)
+    private val book = InkDocument(title = "Book", pages = List(4) { page(it + 1) }, comic = setup)
+    private fun blank(title: String, role: CoverPage) = InkPage(id = role.name, title = title)
+
+    @Test fun `a spread cover adds the cover with its spine and the inside covers around the body`() {
+        val withCover = setup.copy(cover = ComicCover(CoverLayout.SPREAD, specifySpine = true, spineWidth = 8f))
+        val pages = ComicCovers.applied(book.copy(comic = withCover), withCover, 25.4f, ::blank)
+        assertEquals(listOf(CoverPage.SPREAD, CoverPage.INSIDE_FRONT, null, null, null, null, CoverPage.INSIDE_BACK), pages.map { it.cover })
+        // Back cover, spine and front cover, with the bleed round them.
+        assertEquals(2 * 100f + 8f + 2 * 5f, pages.first().width)
+        assertEquals(true, pages.first().spread)
+        val covers = ComicCovers.bookCovers(pages)
+        assertEquals(BookCoverPages(cover = 0, insideFront = 1, insideBack = 6), covers)
+    }
+
+    @Test fun `separate covers put the back cover last, and turning covers off makes them body pages`() {
+        val separate = setup.copy(cover = ComicCover(CoverLayout.SEPARATE))
+        val pages = ComicCovers.applied(book.copy(comic = separate), separate, 25.4f, ::blank)
+        assertEquals(CoverPage.FRONT, pages.first().cover)
+        assertEquals(CoverPage.BACK, pages.last().cover)
+        val off = ComicCovers.applied(book.copy(pages = pages), setup, 25.4f, ::blank)
+        assertEquals(8, off.size)
+        assertEquals(true, off.all { it.cover == null })
+    }
+
+    @Test fun `covers carry no folio and the body pages count from the first body page`() {
+        val pages = listOf(page(0).copy(id = "front", cover = CoverPage.FRONT)) + book.pages
+        val document = book.copy(pages = pages)
+        assertNull(ComicPageLayout.bodySlot(document, 0))
+        assertEquals(0, ComicPageLayout.bodySlot(document, 1))
+        assertSame(pages.first(), ComicPageNumbers.stamped(document, pages.first()))
+        val numbered = setup.copy(numbers = PageNumbering(prefix = "- ", suffix = " -"))
+        assertEquals("- 3 -", ComicPageLayout.numberText(numbered, 2, null))
+    }
+
+    @Test fun `a blind folio sits low in the gutter`() {
+        val blind = setup.copy(numbers = PageNumbering(blind = true))
+        val frames = ComicPageLayout.frames(blind, 110f, 210f, 25.4f, leftPage = true)
+        val mark = ComicPageLayout.pageNumber(blind, frames, 25.4f, 0, null)!!
+        // A left page's gutter is its right trim edge.
+        assertEquals(frames.trim.right - 3f, mark.x, 1e-3f)
+        assertEquals(frames.trim.bottom - 3f, mark.centerY, 1e-3f)
+    }
+
+    @Test fun `story information prints the filled fields and the page number`() {
+        val story = StoryInformation(show = true, storyName = "Moon", episode = "3", author = "A. Writer")
+        assertEquals("Moon  3  A. Writer  12", story.text("12"))
+    }
+}

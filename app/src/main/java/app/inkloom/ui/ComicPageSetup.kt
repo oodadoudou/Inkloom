@@ -126,6 +126,8 @@ internal fun ComicPageSetupDialog(current: ComicSetup?, page: app.inkloom.docume
                 label = tr("First page", "首页"))
             StudioCheckRow(tr("Page numbers", "页码"), draft.numbers.show, { draft = draft.copy(numbers = draft.numbers.copy(show = it)) })
             if (draft.numbers.show) ComicNumberFields(draft, language) { draft = it }
+            ComicStoryFields(draft.story, language) { draft = draft.copy(story = it) }
+            ComicCoverFields(draft.cover, language) { draft = draft.copy(cover = it) }
             StudioCheckRow(tr("Guides", "参考线"), draft.showGuides, { draft = draft.copy(showGuides = it) })
             val message = if (setup == null) tr("Enter numbers in every field", "请在每一栏填写数字") else problem?.let { comicProblemText(it, language) }
             if (message != null) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -137,10 +139,52 @@ internal fun ComicPageSetupDialog(current: ComicSetup?, page: app.inkloom.docume
         })
 }
 
+/** CSP's Story information: story name, number of stories, subtitle, author and the page number. */
+@Composable
+private fun ComicStoryFields(story: app.inkloom.document.StoryInformation, language: UiLanguage, onChange: (app.inkloom.document.StoryInformation) -> Unit) {
+    fun tr(en: String, zh: String) = language.text(en, zh)
+    StudioCheckRow(tr("Story information", "作品信息"), story.show, { onChange(story.copy(show = it)) })
+    if (!story.show) return
+    @Composable fun field(label: String, value: String, change: (String) -> app.inkloom.document.StoryInformation) =
+        StudioOutlinedTextField(value, { onChange(change(it.take(80))) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) })
+    field(tr("Story name", "作品名"), story.storyName) { story.copy(storyName = it) }
+    field(tr("Number of stories", "话数"), story.episode) { story.copy(episode = it) }
+    field(tr("Subtitle", "副标题"), story.subtitle) { story.copy(subtitle = it) }
+    field(tr("Author", "作者名"), story.author) { story.copy(author = it) }
+    StudioCheckRow(tr("Page number", "页码"), story.pageNumber, { onChange(story.copy(pageNumber = it)) })
+}
+
+/** CSP's Cover page: the layout and the spine width. */
+@Composable
+private fun ComicCoverFields(cover: app.inkloom.document.ComicCover?, language: UiLanguage, onChange: (app.inkloom.document.ComicCover?) -> Unit) {
+    fun tr(en: String, zh: String) = language.text(en, zh)
+    StudioCheckRow(tr("Cover page", "封面"), cover != null, { onChange(if (it) app.inkloom.document.ComicCover() else null) })
+    if (cover == null) return
+    StudioSegmented(listOf(tr("Spread", "跨页"), tr("Separate", "分开")), cover.layout.ordinal,
+        { onChange(cover.copy(layout = app.inkloom.document.CoverLayout.entries[it])) }, label = tr("Cover page layout", "封面布局"))
+    StudioCheckRow(tr("Specify spine width", "指定书脊宽度"), cover.specifySpine, { onChange(cover.copy(specifySpine = it)) })
+    if (cover.specifySpine) MmField(tr("Spine width", "书脊宽度"), ComicSetupDraft.format(cover.spineWidth), Modifier.fillMaxWidth()) { typed ->
+        typed.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..app.inkloom.document.ComicCover.MAX_SPINE }
+            ?.let { onChange(cover.copy(spineWidth = it)) }
+    }
+}
+
 @Composable
 private fun ComicNumberFields(draft: ComicSetupDraft, language: UiLanguage, onChange: (ComicSetupDraft) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val numbers = draft.numbers
+    // CSP's folio Format: text before and after the number; Blind folio hides it low in the gutter.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StudioOutlinedTextField(numbers.prefix, { onChange(draft.copy(numbers = numbers.copy(prefix = it.take(12)))) }, Modifier.weight(1f),
+            singleLine = true, label = { Text(tr("Before", "前")) })
+        StudioOutlinedTextField(numbers.suffix, { onChange(draft.copy(numbers = numbers.copy(suffix = it.take(12)))) }, Modifier.weight(1f),
+            singleLine = true, label = { Text(tr("After", "后")) })
+    }
+    StudioCheckRow(tr("Blind folio", "隐藏页码"), numbers.blind, { onChange(draft.copy(numbers = numbers.copy(blind = it))) })
+    if (numbers.blind) return
+    val fonts = listOf<String?>(null) + app.inkloom.document.TextFonts.systemFamilies.map { app.inkloom.document.TextFonts.SYSTEM + it }
+    PropertyChoice(tr("Font", "字体"), fonts.map { it?.removePrefix(app.inkloom.document.TextFonts.SYSTEM) ?: tr("Default", "默认") },
+        fonts.indexOf(numbers.fontFamily).coerceAtLeast(0), { onChange(draft.copy(numbers = numbers.copy(fontFamily = fonts[it]))) })
     StudioSegmented(listOf(tr("Top", "上"), tr("Bottom", "下")), numbers.edge.ordinal,
         { onChange(draft.copy(numbers = numbers.copy(edge = app.inkloom.document.PageNumberEdge.entries[it]))) }, label = tr("Position", "位置"))
     StudioSegmented(listOf(tr("Outer", "外侧"), tr("Center", "居中"), tr("Inner", "内侧")), numbers.side.ordinal,

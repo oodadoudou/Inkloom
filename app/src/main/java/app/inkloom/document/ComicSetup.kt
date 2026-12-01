@@ -52,7 +52,50 @@ data class PageNumbering(
     val place: PageNumberPlace = PageNumberPlace.INSIDE,
     val startAt: Int = 1,
     val fontSize: Float = 9f,
+    /** CSP's folio Format: text before and after the number. */
+    val prefix: String = "",
+    val suffix: String = "",
+    /** The folio's font (`system:` or `font:` as text objects take it); null is the default font. */
+    val fontFamily: String? = null,
+    /** CSP's Blind folio: small hidden numbers low in the gutter instead; font and size do not apply. */
+    val blind: Boolean = false,
 )
+
+/** CSP's Story information, printed outside the bleed's print area at the top of each page. */
+@Serializable
+data class StoryInformation(
+    val show: Boolean = false,
+    val storyName: String = "",
+    /** Number of stories: the episode. */
+    val episode: String = "",
+    val subtitle: String = "",
+    val author: String = "",
+    /** The page number with the story information. */
+    val pageNumber: Boolean = true,
+) {
+    /** The line as it prints: the filled fields in order, then the page number. */
+    fun text(page: String): String = (listOf(storyName, episode, subtitle, author).map(String::trim).filter(String::isNotEmpty) +
+        listOfNotNull(page.takeIf { pageNumber })).joinToString("  ")
+}
+
+/** CSP's cover page layout: front and back as one spread with the spine, or as separate pages. */
+@Serializable
+enum class CoverLayout { SPREAD, SEPARATE }
+
+/**
+ * CSP's Cover page: the layout, and the spine width in millimetres when [specifySpine]; otherwise it is
+ * estimated from the number of body pages.
+ */
+@Serializable
+data class ComicCover(val layout: CoverLayout = CoverLayout.SPREAD, val specifySpine: Boolean = false, val spineWidth: Float = 5f) {
+    /** The spine width for [bodyPages] pages: as set, or a leaf of book paper (0.1 mm) per two pages. */
+    fun spine(bodyPages: Int): Float = if (specifySpine) spineWidth.coerceIn(0f, MAX_SPINE) else (bodyPages / 2f * LEAF_MM).coerceIn(0f, MAX_SPINE)
+
+    companion object {
+        const val LEAF_MM = .1f
+        const val MAX_SPINE = 200f
+    }
+}
 
 /**
  * A comic or book page setup (CSP's New > Comic): finish (trim) size, bleed and safe area in
@@ -72,6 +115,9 @@ data class ComicSetup(
     val showGuides: Boolean = true,
     /** The inner border; null is one the size of the safe area, centred. */
     val innerBorder: ComicInnerBorder? = null,
+    val story: StoryInformation = StoryInformation(),
+    /** Cover pages; null is none. */
+    val cover: ComicCover? = null,
 ) {
     /** The inner border as set, or the safe area's size centred on the page. */
     val innerBorderOrDefault: ComicInnerBorder

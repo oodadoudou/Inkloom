@@ -19,16 +19,19 @@ object ComicPageNumbers {
         if (document.kind == DocumentKind.PIXEL || !setup.numbers.show) return page
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return page
         // A spread counts as two pages and carries both numbers.
-        val marks = ComicPageLayout.pageNumbers(setup, page, PageSpreads.slotIndex(document.pages, index))
+        // Covers carry no folio.
+        val slot = ComicPageLayout.bodySlot(document, index) ?: return page
+        val marks = ComicPageLayout.pageNumbers(setup, page, slot)
         if (marks.isEmpty()) return page
         return page.copy(
             layers = page.layers.filter { it.id != LAYER_ID } + InkLayer(id = LAYER_ID, name = "Page number", role = LayerRole.INK, locked = true),
-            elements = page.elements.filter { it.layerId != LAYER_ID } + marks.mapIndexed { i, mark -> element(mark, page, i) },
+            elements = page.elements.filter { it.layerId != LAYER_ID } + marks.mapIndexed { i, mark ->
+                element(mark, page, i, setup.numbers.fontFamily.takeUnless { setup.numbers.blind }) },
         )
     }
 
     /** The text object for [mark]: a box anchored at the mark's x, its baseline set so the digits centre on the mark. */
-    fun element(mark: PageNumberMark, page: InkPage, ordinal: Int = 0): PageElement.Text {
+    fun element(mark: PageNumberMark, page: InkPage, ordinal: Int = 0, fontFamily: String? = null): PageElement.Text {
         val width = mark.size * BOX_WIDTH_EMS
         val height = mark.size * BOX_HEIGHT_EMS
         val left = when (mark.align) {
@@ -47,6 +50,7 @@ object ComicPageNumbers {
             layerId = LAYER_ID,
             text = mark.text,
             colorArgb = 0xFF000000,
+            fontFamily = fontFamily,
             textSize = mark.size,
             alignment = when (mark.align) {
                 PageNumberAlign.LEFT -> InkTextAlignment.START
@@ -54,6 +58,23 @@ object ComicPageNumbers {
                 PageNumberAlign.RIGHT -> InkTextAlignment.END
             },
             lineSpacing = 1f,
+        )
+    }
+
+    const val STORY_LAYER_ID = "comic-story-information"
+
+    /** [page] with CSP's Story information line added on a layer of its own; unchanged when there is none. */
+    fun stampedStory(document: InkDocument, page: InkPage): InkPage {
+        val setup = document.comic ?: return page
+        if (document.kind == DocumentKind.PIXEL || !setup.story.show) return page
+        val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return page
+        val slot = ComicPageLayout.bodySlot(document, index) ?: return page
+        val frames = ComicPageLayout.frames(setup, page, slot)
+        val mark = ComicPageLayout.storyMark(setup, frames, page.dpi, ComicPageLayout.numberText(setup, slot, page.customNumber)) ?: return page
+        val text = element(mark, page).copy(id = "$STORY_LAYER_ID-${page.id}", layerId = STORY_LAYER_ID, width = page.width)
+        return page.copy(
+            layers = page.layers.filter { it.id != STORY_LAYER_ID } + InkLayer(id = STORY_LAYER_ID, name = "Story information", role = LayerRole.INK, locked = true),
+            elements = page.elements.filter { it.layerId != STORY_LAYER_ID } + text,
         )
     }
 }

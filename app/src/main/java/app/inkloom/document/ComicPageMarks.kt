@@ -22,7 +22,7 @@ object ComicPageMarks {
         val setup = document.comic ?: return page
         if (document.kind == DocumentKind.PIXEL) return page
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return page
-        val frames = ComicPageLayout.frames(setup, page, PageSpreads.slotIndex(document.pages, index))
+        val frames = ComicPageLayout.frames(setup, page, ComicPageLayout.bodySlot(document, index) ?: 0)
         val line = max(1f, ComicPageLayout.mmToPx(LINE_MM, page.dpi))
         val shapes = buildList {
             if (marks.cropMarks) ComicPageLayout.cropMarks(frames).forEach { (x1, y1, x2, y2) -> add(bar(page, x1, y1, x2, y2, line, CROP_COLOR)) }
