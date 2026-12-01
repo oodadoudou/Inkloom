@@ -1060,6 +1060,9 @@ class InkCanvasView(context: Context) : View(context) {
     internal var cameraPath: FloatArray? = null
         set(value) { if (!value.contentEquals(field)) { field = value; invalidate() } }
     internal var onKeyframeChanged: (KeyframeTarget) -> Unit = {}
+    /** CSP's field guides: camera frames (corner fractions), first to last, drawn fading. */
+    internal var cameraFieldGuides: List<FloatArray> = emptyList()
+        set(value) { if (field.size != value.size || field.zip(value).any { (a, b) -> !a.contentEquals(b) }) { field = value; invalidate() } }
     /** CSP's output frame and title-safe area, shown on an animation page. */
     internal var animationFrames: Pair<app.inkloom.document.PageArea, app.inkloom.document.PageArea?>? = null
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -1074,14 +1077,30 @@ class InkCanvasView(context: Context) : View(context) {
         if (layer.cameraFolder || app.inkloom.document.LayerHierarchy.ancestors(layers, layer).any { it.cameraFolder })
             return KeyframeTarget.Camera(cameraTrack?.at(keyFrame) ?: app.inkloom.document.CameraPose.IDENTITY)
         val motion = layer.motion?.takeIf { it.enabled && it.keys.isNotEmpty() } ?: return null
-        return KeyframeTarget.Layer(layer.id, motion.at(keyFrame))
+        return KeyframeTarget.Layer(layer.id, motion.at(keyFrame), keyframeContent(layer.id))
+    }
+
+    /** The layer's drawn pixels on screen (left, top, right, bottom) for the keyframe frame, kept per surface revision. */
+    private var keyframeContentCache: Triple<String, Long, FloatArray?>? = null
+    private fun keyframeContent(layerId: String): FloatArray? {
+        val surface = rasterTileSurfaceFor(layerId) ?: return null
+        val revision = surface.revision
+        keyframeContentCache?.takeIf { it.first == layerId && it.second == revision }?.let { return it.third }
+        val sx = width / surface.logicalWidth.coerceAtLeast(1).toFloat(); val sy = height / surface.logicalHeight.coerceAtLeast(1).toFloat()
+        val box = app.inkloom.engine.v5.tools.selectionContentBounds(surface.snapshot())
+            ?.let { floatArrayOf(it.left * sx, it.top * sy, it.right * sx, it.bottom * sy) }
+        keyframeContentCache = Triple(layerId, revision, box)
+        return box
     }
 
     /** Each moved layer's map on the page on screen, with the Object tool's drag shown as it goes. */
+    private fun displayPoses(): Map<String, app.inkloom.document.LayerPose> {
+        val dragged = keyframeTool.preview as? KeyframeTarget.Layer
+        return if (dragged == null) keyedPoses else keyedPoses + (dragged.layerId to dragged.pose)
+    }
     private fun displayTransforms(): Map<String, android.graphics.Matrix> {
         val layers = boundDocumentLayers ?: return emptyMap()
-        val dragged = keyframeTool.preview as? KeyframeTarget.Layer
-        val poses = if (dragged == null) keyedPoses else keyedPoses + (dragged.layerId to dragged.pose)
+        val poses = displayPoses()
         if (poses.isEmpty()) return emptyMap()
         val unit = width / pageModelWidth.coerceAtLeast(1f)
         return app.inkloom.document.LayerMotionEdits.transforms(layers, poses, unit, width / 2f, height / 2f).mapValues { (_, it) ->
@@ -1090,6 +1109,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
     /** Whether this pass draws the light table (the live canvas, not a reference or export pass). */
     private var drawingLightTable = false
+    private val projectionMotion = ProjectionMotion()
 
     /** The light table layers that show just below [layerId]; the one the tool is dragging shows on top instead. */
     private fun drawLightTableBelow(canvas: Canvas, layerId: String) {
@@ -2672,7 +2692,7 @@ class InkCanvasView(context: Context) : View(context) {
             retainedContentProjectionCache
         } else null
         contentCache?.beginFrame()
-        val inputs = try { orderedIds.associateWith { layerId ->
+        val inputs = (try { orderedIds.associateWith { layerId ->
             val active = activeV5PaintPresentation(layerId)
             val raw = rasterLayerTileSurfaces[layerId]?.let { surface -> PixelLayerProjectionInput(
                 layerId, active?.backdrop ?: liveRasterPreviewSnapshot(layerId) ?: surface.snapshot(),
@@ -2693,7 +2713,18 @@ class InkCanvasView(context: Context) : View(context) {
                 mask = layerMasks[layerId]?.takeIf(LayerMask::enabled)?.let { mask ->
                     layerMaskSurfaces[layerId]?.let(mask::expressed) },
                 clipToBaseBelow = layerId in clippedLayers, visible = layerFilter == null || layerId in layerFilter)
-        } } finally { contentCache?.endFrame() }
+        } } finally { contentCache?.endFrame() }).let { raw ->
+                // Keyed layers where their keys put them (CSP draws them moved on every kind of page).
+                val moves = if (drawTransforms.isEmpty()) emptyMap() else boundDocumentLayers?.let { layers ->
+                    app.inkloom.document.LayerMotionEdits.transforms(layers, displayPoses(), geometry.width / pageModelWidth.coerceAtLeast(1f),
+                        geometry.width / 2f, geometry.height / 2f) }.orEmpty()
+                projectionMotion.retain(moves.keys)
+                if (moves.isEmpty()) raw else raw.mapValues { (id, input) -> moves[id]?.let { m ->
+                    input.copy(pixels = projectionMotion.moved(id, input.pixels, m), activeDelta = null) } ?: input }
+            }
+        val lightTables = if (!drawingLightTable) emptyMap() else projectionMotion.lightTable(
+            lightTableImages.filter { it.entry.id != lightTableTool.draft?.entry?.id }, geometry.width, geometry.height, geometry.tileSize,
+            geometry.pixelFormat, width, height, pageModelWidth)
         val nodes = boundDocumentLayers?.let { layers -> LayerCompositingTree.project<PixelProjectionNode>(layers,
             paint = { layer -> if (layer.role == app.inkloom.document.LayerRole.ADJUSTMENT && layer.adjustment != null)
                 PixelProjectionNode.Adjustment(layer.id, layer.adjustment,
@@ -2713,11 +2744,11 @@ class InkCanvasView(context: Context) : View(context) {
                 layer.id in clippedLayers, visible = layer.visible, passThrough = layer.passThrough,
                 effects = layerEffects(layer, geometry.width)) }) }
             ?: inputs.values.map(PixelProjectionNode::Paint)
-        val update = cache.update(nodes)
+        val update = cache.update(ProjectionMotion.withLightTables(nodes, lightTables.orEmpty()))
         lastRasterProjectionRecomposedTileCount = update.recomposedTileCount
         v5RasterProjectionDrawCount++
-        // Pages that need pixel compositing (adjustments, Through folders, pixel blend modes) show it under the whole drawing.
-        if (drawingLightTable) lightTableImages.filter { it.entry.id != lightTableTool.draft?.entry?.id }
+        // A light table the compositor can't take (high-precision pages) shows under the whole drawing.
+        if (drawingLightTable && lightTables == null) lightTableImages.filter { it.entry.id != lightTableTool.draft?.entry?.id }
             .takeIf { it.isNotEmpty() }?.let { LightTableOverlay.draw(canvas, it, width, height, pageModelWidth) }
         try { rasterTileRenderer.draw(
             canvas,
@@ -4262,6 +4293,17 @@ class InkCanvasView(context: Context) : View(context) {
             path.moveTo(points[0] * width, points[1] * height)
             for (i in 1 until points.size / 2) path.lineTo(points[2 * i] * width, points[2 * i + 1] * height)
             canvas.drawPath(path, paint)
+        }
+        if (cameraFieldGuides.isNotEmpty()) {
+            val look = ActiveCanvasPreferences.value.animation
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = look.cameraPathColor.toInt(); strokeWidth = lightTableHandleSize() / 8f }
+            val path = android.graphics.Path()
+            cameraFieldGuides.forEachIndexed { i, c ->
+                paint.alpha = (255 * look.cameraPathOpacity.coerceIn(0f, 1f) * (1f - .7f * i / (cameraFieldGuides.size - 1).coerceAtLeast(1))).toInt()
+                path.reset(); path.moveTo(c[0] * width, c[1] * height)
+                for (k in 1 until 4) path.lineTo(c[2 * k] * width, c[2 * k + 1] * height)
+                path.close(); canvas.drawPath(path, paint)
+            }
         }
         // CSP's output frame and title-safe area of an animation page.
         animationFrames?.let { (output, safe) ->

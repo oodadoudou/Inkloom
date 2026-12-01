@@ -74,10 +74,10 @@ enum class AnimationColorMode {
     MONOCHROME;
 
     /** The display transform for [argb] in this mode; null keeps the colours. */
-    fun tint(argb: Long): LayerColorReplacement? = when (this) {
+    fun tint(argb: Long, subArgb: Long = 0xFFFFFFFFL): LayerColorReplacement? = when (this) {
         COLOR -> null
-        HALF_COLOR -> AnimationOnionSkin.tint(argb).copy(strength = .5f)
-        MONOCHROME -> AnimationOnionSkin.tint(argb)
+        HALF_COLOR -> AnimationOnionSkin.tint(argb).copy(lightArgb = subArgb or 0xff000000L, strength = .5f)
+        MONOCHROME -> AnimationOnionSkin.tint(argb).copy(lightArgb = subArgb or 0xff000000L)
     }
 }
 

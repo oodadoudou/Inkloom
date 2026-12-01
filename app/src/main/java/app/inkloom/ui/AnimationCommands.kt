@@ -22,11 +22,17 @@ internal class AnimationPlayState {
     var frame by mutableStateOf<Int?>(null)
     /** The animation folder whose cels Check cel motion by key input shows, while its dialog is open. */
     var keyCheck by mutableStateOf<String?>(null)
+    /** Go to specified frame's dialog is open. */
+    var goToFrame by mutableStateOf(false)
     /** The cel the key check shows on screen (folder, cel), without changing the page. */
     var keyPreview by mutableStateOf<Pair<String, String>?>(null)
     /** CSP's Light table tool is on, and the light table layer it acts on. */
     var lightTableTool by mutableStateOf(false)
     var lightTableEntry by mutableStateOf<String?>(null)
+    /** CSP's Edit layers with active keyframes: this layer shows unmoved, the others half see-through. */
+    var editingKeyedLayer by mutableStateOf<String?>(null)
+    /** A keyframe copied or cut on the timeline, for Paste. */
+    var copiedKey by mutableStateOf<app.inkloom.document.MotionKey?>(null)
 
     /** Stops and hands over the frame playback reached, if it has not been taken yet. */
     fun stop(): Int? {
@@ -79,6 +85,11 @@ internal class AnimationCommands(
             CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool = !play.lightTableTool
             CommandCatalog.ANIMATION_LOCK_CEL -> edit { AnimationLightTable.toggleLock(it, folder) }
             CommandCatalog.ANIMATION_REGISTER_ONION -> edit { AnimationLightTable.registerOnionSkin(it, folder) }
+            CommandCatalog.ANIMATION_PREVIOUS_KEYFRAME, CommandCatalog.ANIMATION_NEXT_KEYFRAME -> activeLayer()?.let { layer -> frame { page ->
+                AnimationKeyCommands.keyframeStep(page, layer, if (id == CommandCatalog.ANIMATION_NEXT_KEYFRAME) 1 else -1)?.let { AnimationFrames.goTo(page, it) } ?: page
+            } }
+            CommandCatalog.ANIMATION_GO_TO_FRAME -> { play.goToFrame = true; openTimeline(folder) }
+            CommandCatalog.ANIMATION_EDIT_KEYED_LAYER -> play.editingKeyedLayer = if (play.editingKeyedLayer == null) activeLayer() else null
             CommandCatalog.ANIMATION_ENABLE_KEYFRAMES, CommandCatalog.ANIMATION_ADD_KEYFRAME, CommandCatalog.ANIMATION_DELETE_KEYFRAME,
             CommandCatalog.ANIMATION_KEY_HOLD, CommandCatalog.ANIMATION_KEY_LINEAR, CommandCatalog.ANIMATION_KEY_SMOOTH ->
                 activeLayer()?.let { layer -> edit { page -> AnimationKeyCommands.run(page, layer, id) } }
@@ -120,6 +131,17 @@ internal class AnimationCommands(
 
 /** CSP's Animation › Edit track keyframe items, on the selected layer at the current frame. */
 internal object AnimationKeyCommands {
+    /** CSP's Previous / Next keyframe: the layer's key before or after the current frame, or null. */
+    fun keyframeStep(page: InkPage, layerId: String, by: Int): Int? {
+        val frames = page.layers.firstOrNull { it.id == layerId }?.motion?.keys?.map { it.frame }?.sorted() ?: return null
+        val now = AnimationFrames.current(page)
+        return if (by > 0) frames.firstOrNull { it > now } else frames.lastOrNull { it < now }
+    }
+
+    /** CSP's Paste: [key] at [frame] on [layerId], replacing a key there; Cut is Copy then Delete. */
+    fun paste(page: InkPage, layerId: String, frame: Int, key: app.inkloom.document.MotionKey): InkPage =
+        app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.with(key.copy(frame = frame)) }
+
     fun run(page: InkPage, layerId: String, id: String): InkPage {
         val frame = AnimationFrames.current(page)
         val motion = page.layers.firstOrNull { it.id == layerId }?.motion

@@ -29,11 +29,16 @@ object AnimationTrack {
     }
 
     /** Drags the block at [index] to start at [frame]; with [copy] (CSP's Alt + drag, or Copy and Paste) the original stays. */
-    fun move(page: InkPage, folderId: String, index: Int, frame: Int, copy: Boolean = false): InkPage = edit(page, folderId) { slots, next ->
-        val span = span(this, index) ?: return@edit
-        val layerId = slots[span.first].layerId
-        if (!copy) span.forEach { slots[it] = Slot.EMPTY }
-        write(slots, frame, span.count(), Slot(layerId, next()))
+    fun move(page: InkPage, folderId: String, index: Int, frame: Int, copy: Boolean = false, labels: Boolean = false): InkPage {
+        val from = page.layers.firstOrNull { it.id == folderId }?.animation?.let { span(it, index) }
+        val moved = edit(page, folderId) { slots, next ->
+            val span = span(this, index) ?: return@edit
+            val layerId = slots[span.first].layerId
+            if (!copy) span.forEach { slots[it] = Slot.EMPTY }
+            write(slots, frame, span.count(), Slot(layerId, next()))
+        }
+        // CSP's Link clip operations with track labels: the block's labels go with it.
+        return if (labels && !copy && from != null && moved !== page) AnimationLabels.moveTrackLabels(moved, folderId, from, frame - from.first) else moved
     }
 
     /** Puts a copied block of [layerId], [frames] long, at [frame]. */

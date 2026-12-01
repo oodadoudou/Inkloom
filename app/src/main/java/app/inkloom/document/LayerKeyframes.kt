@@ -8,10 +8,19 @@ enum class KeyEase { LINEAR, EASE, HOLD }
 
 /** Keyframe sampling shared by layer motion and the camera. */
 object Keyframes {
-    /** 0..1 progress shaped by [ease]. */
-    fun ease(t: Float, ease: KeyEase): Float {
+    /** 0..1 progress shaped by [ease], or by the graph editor's Bezier [curve] (x1, y1, x2, y2) when the key has one. */
+    fun ease(t: Float, ease: KeyEase, curve: List<Float>? = null): Float {
         val x = t.coerceIn(0f, 1f)
+        if (ease != KeyEase.HOLD && curve != null && curve.size == 4) return bezier(x, curve[0], curve[1], curve[2], curve[3])
         return when (ease) { KeyEase.LINEAR -> x; KeyEase.EASE -> x * x * (3f - 2f * x); KeyEase.HOLD -> 0f }
+    }
+
+    /** A cubic Bezier from (0, 0) to (1, 1) through handles ([x1], [y1]) and ([x2], [y2]): the value where it reaches [x]. */
+    fun bezier(x: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+        fun at(s: Float, a: Float, b: Float) = 3f * (1 - s) * (1 - s) * s * a + 3f * (1 - s) * s * s * b + s * s * s
+        var low = 0f; var high = 1f
+        repeat(24) { val mid = (low + high) / 2f; if (at(mid, x1.coerceIn(0f, 1f), x2.coerceIn(0f, 1f)) < x) low = mid else high = mid }
+        return at((low + high) / 2f, y1, y2)
     }
 
     fun mix(from: Float, to: Float, t: Float) = from + (to - from) * t
@@ -20,14 +29,15 @@ object Keyframes {
      * The value at [frame] from [keys] sorted by frame: held before the first and after the last key,
      * and between two keys mixed by the earlier key's ease. Null without keys.
      */
-    fun <K, V> sample(keys: List<K>, frame: Int, frameOf: (K) -> Int, easeOf: (K) -> KeyEase, value: (K) -> V, mix: (V, V, Float) -> V): V? {
+    fun <K, V> sample(keys: List<K>, frame: Int, frameOf: (K) -> Int, easeOf: (K) -> KeyEase, value: (K) -> V,
+                      curveOf: (K) -> List<Float>? = { null }, mix: (V, V, Float) -> V): V? {
         if (keys.isEmpty()) return null
         val next = keys.indexOfFirst { frameOf(it) > frame }
         if (next == 0) return value(keys.first())
         if (next < 0) return value(keys.last())
         val from = keys[next - 1]; val to = keys[next]
         val span = (frameOf(to) - frameOf(from)).coerceAtLeast(1)
-        return mix(value(from), value(to), ease((frame - frameOf(from)).toFloat() / span, easeOf(from)))
+        return mix(value(from), value(to), ease((frame - frameOf(from)).toFloat() / span, easeOf(from), curveOf(from)))
     }
 
     /** [keys] with [key] put in frame order, replacing a key on the same frame. */
@@ -64,7 +74,9 @@ data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f
 /** One keyframe of a layer: its pose from [frame] (0-based), and how it moves on to the next key. */
 @Serializable
 data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f,
-    val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR, val pivotX: Float = .5f, val pivotY: Float = .5f) {
+    val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR, val pivotX: Float = .5f, val pivotY: Float = .5f,
+    /** The graph editor's Bezier handles on the way to the next key (x1, y1, x2, y2); null follows [ease]. */
+    val curve: List<Float>? = null) {
     val pose: LayerPose get() = LayerPose(x, y, scale, rotation, opacity, pivotX, pivotY)
 
     companion object {
@@ -82,11 +94,11 @@ data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val s
 data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boolean = true) {
     private val sorted: List<MotionKey> get() = keys.sortedBy { it.frame }
 
-    fun at(frame: Int): LayerPose = if (!enabled) LayerPose.IDENTITY else Keyframes.sample(sorted, frame, { it.frame }, { it.ease }, { it.pose }) { a, b, t ->
+    fun at(frame: Int): LayerPose = if (!enabled) LayerPose.IDENTITY else Keyframes.sample(sorted, frame, { it.frame }, { it.ease }, { it.pose }, curveOf = { it.curve }, mix = { a, b, t ->
         LayerPose(Keyframes.mix(a.x, b.x, t), Keyframes.mix(a.y, b.y, t), Keyframes.mix(a.scale, b.scale, t),
             Keyframes.mix(a.rotation, b.rotation, t), Keyframes.mix(a.opacity, b.opacity, t).coerceIn(0f, 1f),
             Keyframes.mix(a.pivotX, b.pivotX, t), Keyframes.mix(a.pivotY, b.pivotY, t))
-    } ?: LayerPose.IDENTITY
+    }) ?: LayerPose.IDENTITY
 
     fun keyAt(frame: Int): MotionKey? = keys.firstOrNull { it.frame == frame }
     fun with(key: MotionKey) = copy(keys = Keyframes.with(keys, key) { it.frame })

@@ -27,8 +27,10 @@ data class LayerTreeEdit(
         val destination = if (undo) beforeLayers else afterLayers
         if (page.layers.map { it.id to it.parentId } != source.map { it.id to it.parentId }) return null
         val current = page.layers.associateBy(InkLayer::id)
+        // A folder's track changes with the edit when cels left it (Remove cel when deleting/moving layer).
+        val tracks = AnimationCelCleanup.changedTracks(source, destination)
         val layers = destination.map { desired ->
-            current[desired.id]?.copy(parentId = desired.parentId) ?: desired
+            current[desired.id]?.let { layer -> tracks[desired.id]?.let { layer.copy(parentId = desired.parentId, animation = it) } ?: layer.copy(parentId = desired.parentId) } ?: desired
         }
         if (LayerGroupPolicy.rejection(layers) != null) return null
         val sourceElements = if (undo) afterElements else beforeElements
@@ -46,7 +48,9 @@ data class LayerTreeEdit(
         fun create(page: InkPage, action: LayerTreeAction, targetId: String,
             selectedIds: Set<String> = setOf(targetId), nextId: () -> String = { UUID.randomUUID().toString() },
             /** How a duplicate is named, and whether a new folder blends Through (CSP's Layer/Frame preferences). */
-            copyName: LayerCopyName = LayerCopyName.COPY, throughFolders: Boolean = false): LayerTreeEdit {
+            copyName: LayerCopyName = LayerCopyName.COPY, throughFolders: Boolean = false,
+            /** CSP's Remove cel when deleting/moving layer. */
+            removeCels: Boolean = true): LayerTreeEdit {
             fun reject(reason: LayerTreeRejection): Nothing = throw LayerTreeRejected(reason)
             val original = page.layers
             val target = original.firstOrNull { it.id == targetId } ?: reject(LayerTreeRejection.MISSING)
@@ -125,6 +129,7 @@ data class LayerTreeEdit(
                 }
             }
             if (LayerGroupPolicy.rejection(afterLayers) != null) reject(LayerTreeRejection.CLIPPING)
+            if (removeCels && action == LayerTreeAction.DELETE) afterLayers = AnimationCelCleanup.removeLeft(original, afterLayers)
             return LayerTreeEdit(original, afterLayers, page.elements, afterElements, targetId, nextSelection)
         }
 

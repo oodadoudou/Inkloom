@@ -24,6 +24,8 @@ data class LightTableLayer(
     val opacity: Float = LightTable.DEFAULT_OPACITY,
     val colorMode: AnimationColorMode = AnimationColorMode.COLOR,
     val colorArgb: Long = CSP_LAYER_COLOR.darkArgb,
+    /** CSP's sub colour: what the light parts become in Monochrome and Half color. */
+    val subColorArgb: Long = 0xFFFFFFFFL,
 ) {
     /** Back where it was registered: no move, turn, scale or flip. */
     fun reset(): LightTableLayer = copy(x = 0f, y = 0f, rotation = 0f, scale = 1f, flipHorizontal = false, flipVertical = false)

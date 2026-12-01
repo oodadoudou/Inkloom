@@ -183,7 +183,8 @@ internal class LayerAppearanceEditor(
 
     fun move(primaryId: String, selected: Set<String>, drop: app.inkloom.document.LayerDrop) {
         if (closed || finishing || preview != null) { rejected(); return }
-        val edit = try { app.inkloom.document.LayerOrderEdit.create(page(), primaryId, selected, drop) }
+        val edit = try { app.inkloom.document.LayerOrderEdit.create(page(), primaryId, selected, drop,
+            removeCels = ActiveCanvasPreferences.value.animation.removeCelWhenDeletingLayer) }
         catch (failure: app.inkloom.document.LayerMoveRejected) {
             if (failure.reason == app.inkloom.document.LayerMoveRejection.THROUGH_CLIPPING) throughRejected() else rejected()
             return

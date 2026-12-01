@@ -63,19 +63,19 @@ object Timesheet {
     }
 
     /** One more frame of whatever shows at [frame] (the last cel, past the end). */
-    fun insertFrame(page: InkPage, folderId: String, frame: Int): InkPage = edit(page, folderId) { runs ->
+    fun insertFrame(page: InkPage, folderId: String, frame: Int, labels: Boolean = false): InkPage = edit(page, folderId) { runs ->
         if (runs.isEmpty()) return@edit runs
         val index = if (frame >= runs.sumOf { it.frames }) runs.lastIndex else locate(runs, frame.coerceAtLeast(0)).first
         runs.mapIndexed { i, run -> if (i == index) run.copy(frames = run.frames + 1) else run }
-    }
+    }.let { if (labels && it !== page) AnimationLabels.shiftTrackLabels(it, folderId, frame + 1, 1) else it }
 
     /** Removes the frame [frame]; a cel with no frames left goes off the timeline. */
-    fun deleteFrame(page: InkPage, folderId: String, frame: Int): InkPage = edit(page, folderId) { runs ->
+    fun deleteFrame(page: InkPage, folderId: String, frame: Int, labels: Boolean = false): InkPage = edit(page, folderId) { runs ->
         if (frame < 0 || frame >= runs.sumOf { it.frames }) return@edit runs
         val index = locate(runs, frame).first
         if (runs[index].frames > 1) runs.mapIndexed { i, run -> if (i == index) run.copy(frames = run.frames - 1) else run }
         else runs.filterIndexed { i, _ -> i != index }
-    }
+    }.let { if (labels && it !== page) AnimationLabels.shiftTrackLabels(it, folderId, frame + 1, -1) else it }
 
     /** The track rewritten from [cells], as an imported sheet gives them; the first cell always starts a cel. */
     fun setColumn(page: InkPage, folderId: String, cells: List<SheetCell>): InkPage = edit(page, folderId) {

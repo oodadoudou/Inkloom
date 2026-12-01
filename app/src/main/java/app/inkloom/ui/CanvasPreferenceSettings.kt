@@ -160,6 +160,9 @@ internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onCha
     fun change(next: app.inkloom.settings.AnimationPreferences) = onChange(settings.copy(canvasPreferences = preferences.copy(animation = next).encode()))
     item { Text(tr("ANIMATION", "动画"), color = MutedInk, fontSize = 12.sp) }
     item { SettingSwitch(tr("Add cel to frame when adding layer", "添加图层时在帧中添加赛璐"), animation.addCelWhenAddingLayer) { change(animation.copy(addCelWhenAddingLayer = it)) } }
+    item { SettingSwitch(tr("Remove cel when deleting/moving layer", "删除/移动图层时移除赛璐"), animation.removeCelWhenDeletingLayer) { change(animation.copy(removeCelWhenDeletingLayer = it)) } }
+    item { SettingSwitch(tr("Automatically extend clip length", "自动延长片段长度"), animation.autoExtendClip) { change(animation.copy(autoExtendClip = it)) } }
+    item { SettingSwitch(tr("Link clip operations with track labels", "片段操作与轨道标签联动"), animation.linkTrackLabels) { change(animation.copy(linkTrackLabels = it)) } }
     item {
         PropertyBar(tr("Light table opacity", "透写台不透明度"), animation.lightTableOpacity * 100f, 5f..100f,
             { change(animation.copy(lightTableOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
@@ -173,6 +176,12 @@ internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onCha
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Light table layer color", "透写台图层颜色"), Modifier.weight(1f), fontSize = 13.sp)
             BrushColorPicker(animation.lightTableColor.toInt(), { change(animation.copy(lightTableColor = it.toLong() and 0xffffffffL)) }, square = true)
+        }
+    }
+    item {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Light table sub color", "透写台辅助色"), Modifier.weight(1f), fontSize = 13.sp)
+            BrushColorPicker(animation.lightTableSubColor.toInt(), { change(animation.copy(lightTableSubColor = it.toLong() and 0xffffffffL)) }, square = true)
         }
     }
     item {

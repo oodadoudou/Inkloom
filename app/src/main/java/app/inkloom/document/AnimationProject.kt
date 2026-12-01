@@ -43,7 +43,14 @@ data class TimelineLabel(val frame: Int, val text: String)
 
 /** A CSP track label on one animation folder's track: from [frame] for [length] frames (1 is a frame label). */
 @Serializable
-data class TrackLabel(val frame: Int, val text: String, val length: Int = 1)
+data class TrackLabel(val frame: Int, val text: String, val length: Int = 1, val kind: TrackLabelKind = TrackLabelKind.TEXT) {
+    /** What the track shows: the text, or the inbetween mark. */
+    val shown: String get() = when (kind) { TrackLabelKind.TEXT -> text; TrackLabelKind.INBETWEEN_OPEN -> "○"; TrackLabelKind.INBETWEEN_FILLED -> "●" }
+}
+
+/** CSP's track label kinds: text, or an inbetween mark (open ○ or filled ●) on a frame. */
+@Serializable
+enum class TrackLabelKind { TEXT, INBETWEEN_OPEN, INBETWEEN_FILLED }
 
 /** One of the page's timelines (CSP's Manage timeline): its name and, for each animation folder, its cels. */
 @Serializable
@@ -139,6 +146,42 @@ object AnimationLabels {
             folder.copy(labels = (folder.labels.filterNot { it.frame == frame } + TrackLabel(frame, text.trim(), length.coerceAtLeast(1))).sortedBy { it.frame })
         }
 
+    /** Track labels from [from] on move [by] frames (inserted or deleted frames); a label on a deleted frame goes. */
+    fun shiftTrackLabels(page: InkPage, folderId: String, from: Int, by: Int): InkPage = AnimationEdits.update(page, folderId) { folder ->
+        folder.copy(labels = folder.labels.mapNotNull { label ->
+            when {
+                label.frame < from + minOf(by, 0) -> label
+                by < 0 && label.frame < from -> null
+                else -> label.copy(frame = label.frame + by)
+            }
+        })
+    }
+
+    /** Track labels on [frames] move [by] frames with their block; labels where the block lands give way. */
+    fun moveTrackLabels(page: InkPage, folderId: String, frames: IntRange, by: Int): InkPage = AnimationEdits.update(page, folderId) { folder ->
+        val (moving, staying) = folder.labels.partition { it.frame in frames }
+        val landed = IntRange(frames.first + by, frames.last + by)
+        folder.copy(labels = (staying.filterNot { it.frame in landed } + moving.map { it.copy(frame = it.frame + by) }).sortedBy { it.frame })
+    }
+
+    /** CSP's inbetween track label: the mark [kind] on [frame], in place of any label there. */
+    fun createInbetween(page: InkPage, folderId: String, frame: Int, kind: TrackLabelKind): InkPage =
+        AnimationEdits.update(page, folderId) { folder ->
+            folder.copy(labels = (folder.labels.filterNot { frame in it.frame until it.frame + it.length } + TrackLabel(frame, "", 1, kind)).sortedBy { it.frame })
+        }
+
     fun deleteTrackLabel(page: InkPage, folderId: String, frame: Int): InkPage =
         AnimationEdits.update(page, folderId) { folder -> folder.copy(labels = folder.labels.filterNot { frame in it.frame until it.frame + it.length }) }
+}
+
+/** CSP's Automatically extend clip length. */
+object AnimationClipLength {
+    /** [after] with its timeline's end moved out to its cels when [on] and the edit took them past it. */
+    fun extended(before: InkPage, after: InkPage, on: Boolean): InkPage {
+        val timeline = after.timeline ?: return after
+        if (!on) return after
+        val reach = (AnimationClock.folders(after).maxOfOrNull { it.animation?.totalFrames ?: 0 } ?: 0)
+        val was = AnimationClock.folders(before).maxOfOrNull { it.animation?.totalFrames ?: 0 } ?: 0
+        return if (reach > timeline.frames && reach > was) after.copy(timeline = timeline.copy(frames = reach.coerceAtMost(AnimationClock.MAX_FRAMES))) else after
+    }
 }

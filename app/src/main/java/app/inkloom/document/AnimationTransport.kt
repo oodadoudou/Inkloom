@@ -12,13 +12,20 @@ data class AnimationTransport(val frame: Int? = null, val start: Int = 0, val en
     /** CSP's Playback settings › Render 2D camera: playback shows the camera's framing. */
     val renderCamera: Boolean = true,
     /** CSP's Show camera path: the camera's centre over every frame, drawn on the canvas. */
-    val showCameraPath: Boolean = false)
+    val showCameraPath: Boolean = false,
+    /** CSP's field guide: the camera frame drawn at its keyframes or at every frame. */
+    val fieldGuide: CameraFieldGuide = CameraFieldGuide.OFF)
+
+/** Where the camera's field guides show. */
+@kotlinx.serialization.Serializable
+enum class CameraFieldGuide { OFF, KEYFRAMES, ALL_FRAMES }
 
 /** Frames of the page's timeline: every animation folder is a track over the same frames. */
 object AnimationFrames {
     /** The last frame any track reaches, from 0. */
     fun lastFrame(page: InkPage): Int =
-        ((AnimationClock.folders(page).maxOfOrNull { it.animation?.totalFrames ?: 0 } ?: 0) - 1).coerceAtLeast(0)
+        (maxOf(AnimationClock.folders(page).maxOfOrNull { it.animation?.totalFrames ?: 0 } ?: 0,
+            AnimationClock.length(page, AnimationClock.WHOLE_PAGE)) - 1).coerceAtLeast(0)
 
     fun start(page: InkPage): Int = page.transport.start.coerceIn(0, lastFrame(page))
 

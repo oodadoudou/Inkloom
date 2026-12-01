@@ -137,7 +137,11 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.ANIMATION_LOCK_CEL -> InkloomIcons.Lock
     CommandCatalog.ANIMATION_REGISTER_ONION -> InkloomIcons.Layers
     CommandCatalog.ANIMATION_ENABLE_KEYFRAMES, CommandCatalog.ANIMATION_ADD_KEYFRAME, CommandCatalog.ANIMATION_DELETE_KEYFRAME,
-    CommandCatalog.ANIMATION_KEY_HOLD, CommandCatalog.ANIMATION_KEY_LINEAR, CommandCatalog.ANIMATION_KEY_SMOOTH -> InkloomIcons.Timeline
+    CommandCatalog.ANIMATION_KEY_HOLD, CommandCatalog.ANIMATION_KEY_LINEAR, CommandCatalog.ANIMATION_KEY_SMOOTH,
+    CommandCatalog.ANIMATION_EDIT_KEYED_LAYER -> InkloomIcons.Timeline
+    CommandCatalog.ANIMATION_PREVIOUS_KEYFRAME -> InkloomIcons.FramePrevious
+    CommandCatalog.ANIMATION_NEXT_KEYFRAME -> InkloomIcons.FrameNext
+    CommandCatalog.ANIMATION_GO_TO_FRAME -> InkloomIcons.Target
     else -> when {
         spec.autoActionId != null -> InkloomIcons.Actions
         CommandCatalog.popupPanel(spec.id) != null -> editorPanelIcon(CommandCatalog.popupPanel(spec.id)!!)

@@ -150,3 +150,11 @@ internal fun createTimelineLabel(onEdit: TimelineEdit, frame: Int, text: String,
     onEdit { page -> AnimationLabels.createTimelineLabel(page, frame, text) ?: null.also { refused = true } }
     if (refused) taken()
 }
+
+/**
+ * Timeline edits with CSP's Automatically extend clip length: when an edit puts cels past the page
+ * timeline's end, the end moves out to them.
+ */
+internal fun animationEdit(onEdit: TimelineEdit): TimelineEdit = { change ->
+    onEdit { page -> change(page)?.let { next -> app.inkloom.document.AnimationClipLength.extended(page, next, ActiveCanvasPreferences.value.animation.autoExtendClip) } }
+}

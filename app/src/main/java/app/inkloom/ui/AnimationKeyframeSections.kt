@@ -33,7 +33,7 @@ import app.inkloom.document.PageCropTransform
  */
 @Composable
 internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame: Int, tr: (String, String) -> String,
-                                  onEdit: TimelineEdit, onFrame: (Int) -> Unit) {
+                                  onEdit: TimelineEdit, play: AnimationPlayState = AnimationPlayState(), onFrame: (Int) -> Unit) {
     if (targets.isEmpty()) return
     StudioSection(tr("Keyframes", "关键帧"))
     var chosen by remember(targets.map { it.id }) { mutableIntStateOf(targets.lastIndex) }
@@ -46,7 +46,20 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
             else LayerMotionEdits.update(current, target.id) { it.copy(enabled = on) } }
     })
     if (motion?.enabled != true) return
+    // CSP's Edit layers with active keyframes: draw on the layer unmoved, the others half see-through.
+    StudioCheckRow(tr("Edit layers with active keyframes", "编辑启用了关键帧的图层"), play.editingKeyedLayer == target.id, { on ->
+        play.editingKeyedLayer = if (on) target.id else null })
     val key = motion.keyAt(frame)
+    // CSP's Copy, Cut and Paste of a keyframe (the one at the playhead), Paste at the playhead.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ play.copiedKey = key }, Modifier.size(32.dp), enabled = key != null) { Icon(InkloomIcons.Copy, tr("Copy keyframe", "复制关键帧"), Modifier.size(18.dp)) }
+        IconButton({ play.copiedKey = key; onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } }, Modifier.size(32.dp), enabled = key != null) {
+            Icon(InkloomIcons.Cut, tr("Cut keyframe", "剪切关键帧"), Modifier.size(18.dp))
+        }
+        IconButton({ play.copiedKey?.let { copied -> onEdit { AnimationKeyCommands.paste(it, target.id, frame, copied) } } }, Modifier.size(32.dp), enabled = play.copiedKey != null) {
+            Icon(InkloomIcons.Clipboard, tr("Paste keyframe", "粘贴关键帧"), Modifier.size(18.dp))
+        }
+    }
     KeyframeRow(motion.keys.map { it.frame }, frame, key != null, tr, onFrame,
         onAdd = { onEdit { LayerMotionEdits.setPose(it, target.id, frame, motion.at(frame)) } },
         onRemove = { onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } })
@@ -71,7 +84,10 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
         Triple(tr("Opacity", "不透明度"), { it.opacity }, { k, v -> k.copy(opacity = v.coerceIn(0f, 1f)) }))
     StudioSegmented(properties.map { it.first }, graphed, { graphed = it }, label = tr("Graph editor", "图表编辑器"))
     val (name, read, write) = properties[graphed]
-    KeyframeGraph(name, AnimationClock.length(page, AnimationClock.WHOLE_PAGE), motion.keys.map { it.frame to read(it.pose) }, { read(motion.at(it)) }) { from, to, value ->
+    KeyframeGraph(name, AnimationClock.length(page, AnimationClock.WHOLE_PAGE), motion.keys.map { it.frame to read(it.pose) }, { read(motion.at(it)) },
+        curves = motion.keys.associate { it.frame to (it.curve ?: KeyframeGraphCurves.default(it.ease)) },
+        onCurve = { at, curve -> onEdit { current -> LayerMotionEdits.update(current, target.id) { m ->
+            m.keyAt(at)?.let { k -> m.with(k.copy(curve = curve, ease = if (k.ease == KeyEase.HOLD) KeyEase.EASE else k.ease)) } ?: m } } }) { from, to, value ->
         onEdit { current -> LayerMotionEdits.update(current, target.id) { m ->
             val moved = m.keys.first { it.frame == from }
             m.without(from).with(write(moved, value).copy(frame = to))
@@ -92,6 +108,8 @@ internal fun CameraKeyframeSection(page: InkPage, frame: Int, tr: (String, Strin
     } })
     StudioCheckRow(tr("Render 2D camera", "渲染 2D 摄像机"), page.transport.renderCamera, { on -> onEdit { it.copy(transport = it.transport.copy(renderCamera = on)) } })
     StudioCheckRow(tr("Show camera path", "显示摄像机路径"), page.transport.showCameraPath, { on -> onEdit { it.copy(transport = it.transport.copy(showCameraPath = on)) } })
+    StudioSegmented(listOf(tr("Off", "关"), tr("Keyframes", "关键帧"), tr("All frames", "所有帧")), page.transport.fieldGuide.ordinal,
+        { i -> onEdit { it.copy(transport = it.transport.copy(fieldGuide = app.inkloom.document.CameraFieldGuide.entries[i])) } }, label = tr("Field guide", "安全框"))
     StudioCheckRow(tr("Camera", "摄像机"), track != null, { on ->
         onEdit { current -> if (on) CameraFraming.setPose(current, frame, CameraPose.IDENTITY) else current.copy(camera = null) }
     })

@@ -111,6 +111,10 @@ object CommandCatalog {
     const val ANIMATION_KEY_HOLD = "animation.keyHold"
     const val ANIMATION_KEY_LINEAR = "animation.keyLinear"
     const val ANIMATION_KEY_SMOOTH = "animation.keySmooth"
+    const val ANIMATION_PREVIOUS_KEYFRAME = "animation.previousKeyframe"
+    const val ANIMATION_NEXT_KEYFRAME = "animation.nextKeyframe"
+    const val ANIMATION_GO_TO_FRAME = "animation.goToFrame"
+    const val ANIMATION_EDIT_KEYED_LAYER = "animation.editKeyedLayer"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -323,6 +327,10 @@ object CommandCatalog {
         CommandSpec(ANIMATION_KEY_HOLD, ShortcutCategory.ANIMATION, "Switch keyframe to hold interpolation", "将关键帧切换为保持插值"),
         CommandSpec(ANIMATION_KEY_LINEAR, ShortcutCategory.ANIMATION, "Switch keyframe to linear interpolation", "将关键帧切换为线性插值"),
         CommandSpec(ANIMATION_KEY_SMOOTH, ShortcutCategory.ANIMATION, "Switch keyframe to smooth interpolation", "将关键帧切换为平滑插值"),
+        CommandSpec(ANIMATION_PREVIOUS_KEYFRAME, ShortcutCategory.ANIMATION, "Previous keyframe", "上一个关键帧"),
+        CommandSpec(ANIMATION_NEXT_KEYFRAME, ShortcutCategory.ANIMATION, "Next keyframe", "下一个关键帧"),
+        CommandSpec(ANIMATION_GO_TO_FRAME, ShortcutCategory.ANIMATION, "Go to specified frame", "转到指定帧"),
+        CommandSpec(ANIMATION_EDIT_KEYED_LAYER, ShortcutCategory.ANIMATION, "Edit layers with active keyframes", "编辑启用了关键帧的图层"),
     )
 
     /** One command per correction layer kind; the editor names them. */

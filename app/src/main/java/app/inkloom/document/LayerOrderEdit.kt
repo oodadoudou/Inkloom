@@ -10,12 +10,17 @@ data class LayerOrderEdit(
     override val layerId: String,
     val before: List<Pair<String, String?>>,
     val after: List<Pair<String, String?>>,
+    /** Folders whose tracks the move changed (Remove cel when deleting/moving layer), before and after. */
+    val tracksBefore: Map<String, AnimationFolder> = emptyMap(),
+    val tracksAfter: Map<String, AnimationFolder> = emptyMap(),
 ) : LayerAppearanceEdit {
     override val isNoOp get() = before == after
     override fun apply(page: InkPage, undo: Boolean): InkPage? {
         if (page.layers.map { it.id to it.parentId } != if (undo) after else before) return null
         val current = page.layers.associateBy(InkLayer::id)
-        val next = (if (undo) before else after).map { (id, parent) -> current.getValue(id).copy(parentId = parent) }
+        val tracks = if (undo) tracksBefore else tracksAfter
+        val next = (if (undo) before else after).map { (id, parent) ->
+            current.getValue(id).let { layer -> tracks[id]?.let { layer.copy(parentId = parent, animation = it) } ?: layer.copy(parentId = parent) } }
         if (LayerGroupPolicy.rejection(next) != null) return null
         return page.copy(layers = next)
     }
@@ -37,7 +42,7 @@ data class LayerOrderEdit(
             }
         }
 
-        fun create(page: InkPage, primaryId: String, selected: Set<String>, drop: LayerDrop): LayerOrderEdit {
+        fun create(page: InkPage, primaryId: String, selected: Set<String>, drop: LayerDrop, removeCels: Boolean = false): LayerOrderEdit {
             fun reject(reason: LayerMoveRejection): Nothing = throw LayerMoveRejected(reason)
             val layers = page.layers
             val byId = layers.associateBy(InkLayer::id)
@@ -72,7 +77,10 @@ data class LayerOrderEdit(
                 LayerGroupRejection.INVALID_TARGET -> reject(LayerMoveRejection.MISSING_TARGET)
                 null -> Unit
             }
-            return LayerOrderEdit(primaryId, layers.map { it.id to it.parentId }, remaining.map { it.id to it.parentId })
+            val cleaned = if (removeCels) AnimationCelCleanup.removeLeft(layers, remaining) else remaining
+            val after = AnimationCelCleanup.changedTracks(layers, cleaned)
+            return LayerOrderEdit(primaryId, layers.map { it.id to it.parentId }, remaining.map { it.id to it.parentId },
+                after.keys.associateWith { id -> layers.first { it.id == id }.animation!! }, after)
         }
     }
 }

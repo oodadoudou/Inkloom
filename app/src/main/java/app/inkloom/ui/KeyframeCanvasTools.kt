@@ -54,10 +54,15 @@ internal class FrameHandleDrag {
  * page pixels; the camera: its frame on the page, zooming in as it shrinks.
  */
 internal object KeyframeCanvasMath {
-    /** Where a layer posed by [pose] lies on a page drawn [width] × [height], [unit] screen units per page pixel. */
-    fun layerFrame(pose: LayerPose, width: Int, height: Int, unit: Float): LightTableFrame {
-        val center = pose.matrix(unit, width / 2f, height / 2f).let { it.mapX(width / 2f, height / 2f) to it.mapY(width / 2f, height / 2f) }
-        return LightTableFrame(center.first, center.second, width / 2f * pose.scale, height / 2f * pose.scale, pose.rotation)
+    /**
+     * Where a layer posed by [pose] lies on a page drawn [width] × [height], [unit] screen units per page pixel:
+     * CSP frames the layer's content ([content] as left, top, right, bottom on screen), else the whole page.
+     */
+    fun layerFrame(pose: LayerPose, width: Int, height: Int, unit: Float, content: FloatArray? = null): LightTableFrame {
+        val box = content?.takeIf { it.size == 4 && it[2] > it[0] && it[3] > it[1] } ?: floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())
+        val mx = (box[0] + box[2]) / 2f; val my = (box[1] + box[3]) / 2f
+        val center = pose.matrix(unit, width / 2f, height / 2f).let { it.mapX(mx, my) to it.mapY(mx, my) }
+        return LightTableFrame(center.first, center.second, (box[2] - box[0]) / 2f * pose.scale, (box[3] - box[1]) / 2f * pose.scale, pose.rotation)
     }
 
     fun posed(pose: LayerPose, change: FrameHandleDrag.Change, unit: Float): LayerPose = pose.copy(
@@ -76,7 +81,10 @@ internal object KeyframeCanvasMath {
 
 /** What the Object tool's keyframe frame acts on: a layer's pose or the camera's. */
 internal sealed interface KeyframeTarget {
-    data class Layer(val layerId: String, val pose: LayerPose) : KeyframeTarget
+    data class Layer(val layerId: String, val pose: LayerPose, val content: FloatArray? = null) : KeyframeTarget {
+        override fun equals(other: Any?) = other is Layer && other.layerId == layerId && other.pose == pose && other.content.contentEquals(content)
+        override fun hashCode() = layerId.hashCode() * 31 + pose.hashCode()
+    }
     data class Camera(val pose: CameraPose) : KeyframeTarget
 }
 
@@ -87,7 +95,7 @@ internal class KeyframeCanvasTool {
         private set
 
     fun frame(target: KeyframeTarget, width: Int, height: Int, unit: Float): LightTableFrame = when (target) {
-        is KeyframeTarget.Layer -> KeyframeCanvasMath.layerFrame(target.pose, width, height, unit)
+        is KeyframeTarget.Layer -> KeyframeCanvasMath.layerFrame(target.pose, width, height, unit, target.content)
         is KeyframeTarget.Camera -> KeyframeCanvasMath.cameraFrame(target.pose, width, height)
     }
 

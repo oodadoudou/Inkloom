@@ -113,7 +113,7 @@ internal object LightTableOverlay {
             matrix.postRotate(entry.rotation)
             matrix.postTranslate(frame.cx, frame.cy)
             paint.alpha = (entry.opacity.coerceIn(0f, 1f) * 255f).toInt()
-            paint.colorFilter = entry.colorMode.tint(entry.colorArgb)?.toColorFilter()
+            paint.colorFilter = entry.colorMode.tint(entry.colorArgb, entry.subColorArgb)?.toColorFilter()
             canvas.drawBitmap(bitmap, matrix, paint)
         }
     }

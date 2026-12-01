@@ -39,10 +39,18 @@ data class AnimationPreferences(
     val lightTableColor: Long = 0xFF3E8CECL,
     val cameraPathColor: Long = 0xFF2F62E0L,
     val cameraPathOpacity: Float = 1f,
+    /** CSP's Remove cel when deleting/moving layer. */
+    val removeCelWhenDeletingLayer: Boolean = true,
+    /** CSP's Automatically extend clip length: a cel set past the end frame moves the end out to it. */
+    val autoExtendClip: Boolean = true,
+    /** CSP's Link clip operations with track labels: inserting or deleting frames carries the labels along. */
+    val linkTrackLabels: Boolean = true,
+    /** The light table layer's sub colour, which the light parts of a Monochrome or Half color drawing take. */
+    val lightTableSubColor: Long = 0xFFFFFFFFL,
 ) {
     /** How a newly registered light table layer looks. */
     fun lightTableLayer(): app.inkloom.document.LightTableLayer = app.inkloom.document.LightTableLayer(
-        opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor)
+        opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor, subColorArgb = lightTableSubColor)
 }
 
 /** CSP's "Additional display when brush-size cursor is small". */

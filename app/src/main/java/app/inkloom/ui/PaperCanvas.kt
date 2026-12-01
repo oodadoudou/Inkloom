@@ -439,6 +439,14 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
             FloatArray(frames * 2) { i -> track.at(i / 2).let { if (i % 2 == 0) it.centerX else it.centerY } }
         }
     }
+    // CSP's field guides: the camera frame at its keyframes or at every frame, as corner fractions.
+    val fieldGuides = remember(page.camera, page.transport.fieldGuide, page.layers, page.width, page.height) {
+        page.camera?.takeIf { page.transport.fieldGuide != app.inkloom.document.CameraFieldGuide.OFF && it.keys.isNotEmpty() }?.let { track ->
+            val frames = if (page.transport.fieldGuide == app.inkloom.document.CameraFieldGuide.KEYFRAMES) track.keys.map { it.frame }.sorted()
+                else (0 until app.inkloom.document.AnimationClock.length(page, app.inkloom.document.AnimationClock.WHOLE_PAGE).coerceAtLeast(track.keys.maxOf { it.frame } + 1)).toList()
+            frames.map { app.inkloom.document.CameraFraming.frameCorners(track.at(it), page.width.toFloat(), page.height.toFloat()) }
+        }.orEmpty()
+    }
     val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
         page.layers.mapNotNull { layer ->
             val elementIds = page.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
@@ -624,7 +632,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.setRasterLayerSurfaces(filterController.presentationSurfaces(rasterLayerSurfaces))
                 view.activeLayerId = activeLayerId
                 view.selectionTransformLayerIds = transformLayerIds
-                view.layerOpacities = layerOpacities
+                // CSP's Edit layers with active keyframes: the other layers show half see-through.
+                view.layerOpacities = animationPlay?.editingKeyedLayer?.let { editing -> layerOpacities.mapValues { (id, o) -> if (id == editing) o else o * .5f } } ?: layerOpacities
                 view.layerBlendModes = layerBlendModes
                 view.layerColorReplacements = page.layers.mapNotNull { layer ->
                     layer.colorReplacement?.let { layer.id to it }
@@ -637,10 +646,11 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.layerOrder = page.layers.filter { it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && LayerHierarchy.effectiveVisible(page.layers, it) }.map(InkLayer::id)
                 view.onionSkin = onionSkin
                 view.lightTableImages = lightTable
-                view.keyedPoses = keyedPoses
+                view.keyedPoses = animationPlay?.editingKeyedLayer?.let { keyedPoses - it } ?: keyedPoses
                 view.keyFrame = keyFrame
                 view.cameraTrack = page.camera
                 view.cameraPath = cameraPath
+                view.cameraFieldGuides = fieldGuides
                 view.animationFrames = page.animationProject.takeIf { page.layers.any { it.animation != null } }?.let { it.outputFrame to it.titleSafe }
                 // The Object tool's frame sets the key at the current frame: the layer's, or the 2D camera's.
                 view.onKeyframeChanged = { target ->

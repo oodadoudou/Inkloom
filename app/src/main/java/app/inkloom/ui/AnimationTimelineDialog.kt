@@ -69,6 +69,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                                      onTimesheet: (() -> Unit)? = null,
                                      /** Play/Stop, shared with the Animation commands. */
                                      play: AnimationPlayState = remember { AnimationPlayState() }) {
+    @Suppress("NAME_SHADOWING") val onEdit = animationEdit(onEdit)
     val export = LocalAnimationExport.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val sheetPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -246,7 +247,8 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit) { play.keyCheck = null }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
-            LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit) { frame = it }
+            LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit, play) { frame = it }
+            if (play.goToFrame) GoToFrameDialog(length, ::tr, { play.goToFrame = false }) { at -> onEdit { AnimationFrames.goTo(it, at) } }
             CameraKeyframeSection(page, frame, ::tr, onEdit) { frame = it }
             // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.
             StudioSection(tr("Export", "导出"))

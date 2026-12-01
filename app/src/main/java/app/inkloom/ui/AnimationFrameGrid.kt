@@ -203,7 +203,7 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
         }
         // CSP's track labels, at the top of the track over the frames they cover.
         animation.labels.forEach { label ->
-            Text(label.text, Modifier.offset(x = FrameWidth * label.frame).width(FrameWidth * label.length).padding(start = 2.dp)
+            Text(label.shown, Modifier.offset(x = FrameWidth * label.frame).width(FrameWidth * label.length).padding(start = 2.dp)
                 .background(colors.tertiaryContainer.copy(alpha = .8f), RoundedCornerShape(4.dp)), fontSize = 8.sp, maxLines = 1)
         }
         val at = menuFrame
@@ -239,7 +239,7 @@ private fun CelBlock(folderId: String, block: AnimationTrack.Block, name: String
                 horizontalDrag(slop.id) { change -> shift += change.positionChange().x; change.consume() }
                 val target = (block.start + (shift / framePx).roundToInt()).coerceAtLeast(0)
                 shift = 0f
-                if (target != block.start) onEdit { AnimationTrack.move(it, folderId, block.index, target, copy) }
+                if (target != block.start) onEdit { AnimationTrack.move(it, folderId, block.index, target, copy, ActiveCanvasPreferences.value.animation.linkTrackLabels) }
             }
         }) {
         Text(name, Modifier.align(Alignment.CenterStart).padding(horizontal = 4.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Clip)
@@ -307,6 +307,8 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
         }
         // The menu stays until the label dialog closes, so it is not closed first.
         StudioMenuItem(text = { Text(tr("Create track label…", "创建轨道标签…")) }, onClick = { trackLabel = frame })
+        item("Inbetween ○", "中割 ○") { onEdit { app.inkloom.document.AnimationLabels.createInbetween(it, folder.id, frame, app.inkloom.document.TrackLabelKind.INBETWEEN_OPEN) } }
+        item("Inbetween ●", "中割 ●") { onEdit { app.inkloom.document.AnimationLabels.createInbetween(it, folder.id, frame, app.inkloom.document.TrackLabelKind.INBETWEEN_FILLED) } }
         if (animation.labels.any { frame in it.frame until it.frame + it.length }) item("Delete track label", "删除轨道标签") {
             onEdit { app.inkloom.document.AnimationLabels.deleteTrackLabel(it, folder.id, frame) }
         }

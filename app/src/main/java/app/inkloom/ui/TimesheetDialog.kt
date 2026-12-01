@@ -64,6 +64,7 @@ private const val MAX_CSV_BYTES = 4 * 1024 * 1024
 @Composable
 internal fun TimesheetDialog(page: InkPage, language: UiLanguage, onEdit: ((InkPage) -> InkPage?) -> Unit, onDismiss: () -> Unit,
     initialFolderId: String? = null) {
+    @Suppress("NAME_SHADOWING") val onEdit = animationEdit(onEdit)
     fun tr(en: String, zh: String) = language.text(en, zh)
     val context = LocalContext.current
     val folders = Timesheet.tracks(page)
@@ -131,8 +132,8 @@ private fun SheetEditor(page: InkPage, track: SheetTrack, selection: SheetSelect
                 number.toIntOrNull()?.let { drawings.getOrNull(it - 1) }?.let { assign(it.id) }
             }
             SheetIcon(InkloomIcons.Link, tr("Hold", "保持"), enabled = cell?.key == true && frame > 0) { edit { Timesheet.hold(it, folderId, frame) } }
-            SheetIcon(InkloomIcons.Plus, tr("Insert frame", "插入帧"), enabled = track.cells.isNotEmpty()) { edit { Timesheet.insertFrame(it, folderId, frame) } }
-            SheetIcon(InkloomIcons.Minus, tr("Delete frame", "删除帧"), enabled = cell != null) { edit { Timesheet.deleteFrame(it, folderId, frame) } }
+            SheetIcon(InkloomIcons.Plus, tr("Insert frame", "插入帧"), enabled = track.cells.isNotEmpty()) { edit { Timesheet.insertFrame(it, folderId, frame, ActiveCanvasPreferences.value.animation.linkTrackLabels) } }
+            SheetIcon(InkloomIcons.Minus, tr("Delete frame", "删除帧"), enabled = cell != null) { edit { Timesheet.deleteFrame(it, folderId, frame, ActiveCanvasPreferences.value.animation.linkTrackLabels) } }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             drawings.forEachIndexed { index, drawing ->

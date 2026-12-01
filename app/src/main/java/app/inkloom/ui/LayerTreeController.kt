@@ -43,7 +43,8 @@ internal class LayerTreeController(
                     })
                     val preferences = ActiveCanvasPreferences.value
                     val transaction = LayerTreeEdit.create(effective, action, targetId, selectedIds,
-                        copyName = preferences.copyName, throughFolders = preferences.throughNewFolders)
+                        copyName = preferences.copyName, throughFolders = preferences.throughNewFolders,
+                        removeCels = preferences.animation.removeCelWhenDeletingLayer)
                     val changed = checkNotNull(transaction.apply(effective, false))
                     val historyPaths = (transaction.beforeLayers + transaction.afterLayers).flatMap { layer ->
                         listOfNotNull(layer.rasterTileSurface?.manifestAssetPath, layer.mask?.surface?.assetPath, layer.generator?.assetPath)
