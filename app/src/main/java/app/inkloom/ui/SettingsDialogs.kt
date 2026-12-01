@@ -222,6 +222,7 @@ internal fun SettingsDialog(
                         onValue = { onChange(settings.copy(undoSteps = Math.round(it))) }, onFinished = {}, format = { Math.round(it).toString() }, step = 1f)
                 }
                 undoIntervalItem(settings, onChange)
+                colorConversionItems(settings, onChange)
                 item { Text(tr("DATA & BACKUP", "数据与备份"), color = MutedInk, fontSize = 12.sp) }
                 item { Button(onClick = onExportBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Upload, null); Spacer(Modifier.width(8.dp)); Text(tr("Export full library backup", "导出完整资料库备份")) } }
                 item { OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.History, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore library backup", "恢复资料库备份")) } }

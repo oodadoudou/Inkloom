@@ -381,6 +381,8 @@ fun InkloomApp(initialIntent: Intent?) {
     var settings by remember { mutableStateOf(settingsStore.load()) }
     val panelState = rememberEditorPanelState()
     fun updateSettings(value: AppSettings) { settings = settingsStore.save(value) }
+    // Preferences > Color conversion, where exports and file opening read it.
+    SideEffect { applyColorDefaults(settings) }
     LaunchedEffect(Unit) {
         if(app.inkloom.settings.EditorWorkspaceStore(context).takeRecoveryNotice()) Toast.makeText(context,
             settings.language.text("The workspace was recovered. The damaged layout was preserved for recovery.","工作区已恢复；损坏的布局数据已保留以供恢复。"),Toast.LENGTH_LONG).show()

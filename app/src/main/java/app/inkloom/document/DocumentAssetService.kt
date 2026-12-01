@@ -374,19 +374,22 @@ class DocumentAssetService(private val context: Context) {
         PageOutput.pages(document, options.output, options.marks).forEachIndexed { index, page ->
             val size = PrintResolution.of(PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page), page.dpi, options.dpi, page.pixelArt)
             try {
-                app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
+                // Auto detect follows each page's layers; CMYK is not a PDF choice.
+                val mode = when (options.colorMode) { ExportColorMode.AUTO -> ExportColorMode.auto(page); ExportColorMode.CMYK -> ExportColorMode.COLOR; else -> options.colorMode }
+                val colors = app.inkloom.color.OutputProfiles.withDefaults(page.colorManagement)
+                app.inkloom.color.IccColorPipeline(colors).use { pipeline ->
                     withPageLinearRows(page, size.width, size.height, true) { row ->
                         val converted = FloatArray(size.width * 4)
                         val dpi = size.width * 72f / size.widthPoints
                         pdf.page(size.widthPoints, size.heightPoints, size.width, size.height, searchableText(page),
-                            ExportChannels.of(options.colorMode, opaque = true), options.compression.jpegQuality,
-                            app.inkloom.color.OutputProfiles.rgb(page.colorManagement)) { y, pixels ->
+                            ExportChannels.of(mode, opaque = true), options.compression.jpegQuality,
+                            app.inkloom.color.OutputProfiles.rgb(colors)) { y, pixels ->
                             pipeline.convert(row(y), converted)
                             for (x in pixels.indices) {
                                 fun b(i: Int) = (converted[x * 4 + i].coerceIn(0f, 1f) * 255 + .5f).toInt()
                                 pixels[x] = (b(3) shl 24) or (b(0) shl 16) or (b(1) shl 8) or b(2)
                             }
-                            ExportColorConversion.applyTo(pixels, y, options.colorMode, options.monochrome, dpi)
+                            ExportColorConversion.applyTo(pixels, y, mode, options.monochrome, dpi)
                         }
                     }
                 }
@@ -468,8 +471,9 @@ class DocumentAssetService(private val context: Context) {
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
         val width=options.width ?: PagePngExportSize.from(page).width
         val height=options.height ?: PagePngExportSize.from(page).height
-        val profile=app.inkloom.color.OutputProfiles.rgb(page.colorManagement)?.takeIf { options.embedProfile }
-        app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
+        val colors=app.inkloom.color.OutputProfiles.withDefaults(page.colorManagement)
+        val profile=app.inkloom.color.OutputProfiles.rgb(colors)?.takeIf { options.embedProfile }
+        app.inkloom.color.IccColorPipeline(colors).use { pipeline ->
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 withPageLinearRows(page,width,height,options.includeBackground) { row ->
                     val converted=FloatArray(width*4)

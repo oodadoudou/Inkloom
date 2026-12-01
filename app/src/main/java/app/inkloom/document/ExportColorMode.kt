@@ -6,7 +6,33 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 /** The colour of an export: as drawn, grey, or 1-bit black and white for manga print. */
-enum class ExportColorMode { COLOR, GRAYSCALE, MONOCHROME }
+enum class ExportColorMode {
+    COLOR, GRAYSCALE, MONOCHROME,
+    /** CSP's Auto detect appropriate color depth: the layers' expression colours decide. */
+    AUTO,
+    /** CSP's CMYK Color: JPEG, TIFF, PSD and PSB through the CMYK profile. */
+    CMYK;
+
+    companion object {
+        /** The formats CSP writes CMYK in. */
+        val CMYK_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
+
+        /**
+         * CSP's Auto detect: monochrome when every shown drawing layer is monochrome, gray when
+         * none is in colour, otherwise colour.
+         */
+        fun auto(page: InkPage): ExportColorMode {
+            val drawn = page.layers.filter { it.visible && it.isPaintSurfaceLayer() }
+            if (drawn.isEmpty()) return COLOR
+            val modes = drawn.map { it.expressionColor?.mode }
+            return when {
+                modes.all { it == LayerExpressionMode.MONOCHROME } -> MONOCHROME
+                modes.none { it == null } -> GRAYSCALE
+                else -> COLOR
+            }
+        }
+    }
+}
 
 /**
  * How monochrome output turns shades into black and white, as CSP's export colour settings: ink
@@ -33,7 +59,7 @@ enum class ExportChannels {
     companion object {
         /** Grey and 1-bit files drop alpha when the paper is included, as print output is opaque. */
         fun of(mode: ExportColorMode, opaque: Boolean): ExportChannels = when (mode) {
-            ExportColorMode.COLOR -> RGBA
+            ExportColorMode.COLOR, ExportColorMode.AUTO, ExportColorMode.CMYK -> RGBA
             ExportColorMode.GRAYSCALE -> if (opaque) GRAY else GRAY_ALPHA
             ExportColorMode.MONOCHROME -> if (opaque) BILEVEL else GRAY_ALPHA
         }
@@ -53,7 +79,7 @@ object ExportColorConversion {
 
     /** One straight ARGB pixel in [mode]. Monochrome is pure black or white, opaque or fully transparent. */
     fun convert(argb: Int, mode: ExportColorMode, threshold: Int = THRESHOLD): Int = when (mode) {
-        ExportColorMode.COLOR -> argb
+        ExportColorMode.COLOR, ExportColorMode.AUTO, ExportColorMode.CMYK -> argb
         ExportColorMode.GRAYSCALE -> { val l = luma(argb); (argb and 0xff000000.toInt()) or (l shl 16) or (l shl 8) or l }
         ExportColorMode.MONOCHROME -> when {
             argb ushr 24 < THRESHOLD -> 0

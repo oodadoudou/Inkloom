@@ -46,8 +46,14 @@ internal class RasterFormatService(private val context: Context, private val ass
         val layers: List<InkLayer>, val files: Map<String, String>, val masks: Map<String, String>)
 
     fun export(source: InkPage, uri: Uri, requested: PageRasterExportOptions) {
-        // Grey and black-and-white output applies to flat images and Photoshop files only.
-        val options = if(requested.format in COLOR_MODE_FORMATS) requested else requested.copy(colorMode = ExportColorMode.COLOR)
+        // Grey and black-and-white output applies to flat images and Photoshop files only; CMYK to JPEG, TIFF, PSD and PSB.
+        val chosen = when {
+            requested.format !in COLOR_MODE_FORMATS -> ExportColorMode.COLOR
+            requested.colorMode == ExportColorMode.AUTO -> ExportColorMode.auto(source)
+            requested.colorMode == ExportColorMode.CMYK && requested.format !in ExportColorMode.CMYK_FORMATS -> ExportColorMode.COLOR
+            else -> requested.colorMode
+        }
+        val options = requested.copy(colorMode = chosen)
         // Inkloom's own layered package and Clip Studio files keep drafts as drafts; other outputs follow the option.
         val page = when {
             options.format in DRAFT_KEEPING_FORMATS -> source
@@ -72,22 +78,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                 throw IllegalStateException("Not enough memory for $width × $height px layers; use PNG or TIFF, or a smaller size", failure)
             }; return
         }
-        if(options.format==RasterFileFormat.CMYK_TIFF) {
-            val profile=page.colorManagement.cmykProfile?.let(app.inkloom.color.IccColorPipeline::profile)
-                ?: error("Select a CMYK printer profile in Color management before CMYK export")
-            require(app.inkloom.color.NativeColorManagement.profileKind(profile)==2) { "CMYK output requires a CMYK ICC profile" }
-            app.inkloom.color.IccColorPipeline(page.colorManagement,cmykProfile=profile).use { pipeline ->
-                assets.withPageLinearRows(page,width,height,true) { row ->
-                    context.contentResolver.openOutputStream(uri)?.use { output ->
-                        TiffRasterCodec.writeCmyk(output,width,height,page.dpi,profile) { y,bytes ->
-                            val pixels=row(y)
-                            for(x in 0 until width) { val a=pixels[x*4+3];for(c in 0..2)pixels[x*4+c]=pixels[x*4+c]*a+1-a;pixels[x*4+3]=1f }
-                            pipeline.convert(pixels,cmyk=bytes)
-                        }
-                    } ?: error("Could not open export destination")
-                }
-            }; return
-        }
+        if(options.format==RasterFileFormat.CMYK_TIFF || options.colorMode==ExportColorMode.CMYK) { exportCmyk(page, uri, options, width, height); return }
         // The composite is converted to the output profile; JPEG and TIFF carry it, other formats hold the converted colours.
         val profile = app.inkloom.color.OutputProfiles.rgb(page.colorManagement)?.takeIf { options.embedProfile }
         val temporary = File.createTempFile("raster-composite-", ".png", context.cacheDir)
@@ -117,6 +108,35 @@ internal class RasterFormatService(private val context: Context, private val ass
                 else -> error("Unsupported export format")
             } } ?: error("Could not open export destination")
         } finally { temporary.delete() }
+    }
+
+    /**
+     * CSP's CMYK Color: the page over white through the page's CMYK profile (or Preferences'),
+     * written as a CMYK TIFF, JPEG or a flat PSD/PSB with the profile embedded.
+     */
+    private fun exportCmyk(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
+        val profile=(page.colorManagement.cmykProfile?.let(app.inkloom.color.IccColorPipeline::profile) ?: app.inkloom.color.ColorDefaults.cmykBytes())
+            ?: error("Select a CMYK profile in Color management or in Preferences before CMYK export")
+        require(app.inkloom.color.NativeColorManagement.profileKind(profile)==2) { "CMYK output requires a CMYK ICC profile" }
+        val embedded = profile.takeIf { options.embedProfile }
+        val dpi = options.dpi ?: page.dpi
+        app.inkloom.color.IccColorPipeline(page.colorManagement,cmykProfile=profile).use { pipeline ->
+            assets.withPageLinearRows(page,width,height,true) { row ->
+                fun inks(y: Int, bytes: ByteArray) {
+                    val pixels=row(y)
+                    for(x in 0 until width) { val a=pixels[x*4+3];for(c in 0..2)pixels[x*4+c]=pixels[x*4+c]*a+1-a;pixels[x*4+3]=1f }
+                    pipeline.convert(pixels,cmyk=bytes)
+                }
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    when (options.format) {
+                        RasterFileFormat.JPEG -> CmykJpegWriter.write(output, width, height, options.quality, dpi, embedded, ::inks)
+                        RasterFileFormat.PSD, RasterFileFormat.PSB ->
+                            PsdCmykWriter.write(output, width, height, options.format == RasterFileFormat.PSB, dpi, embedded, context.cacheDir, ::inks)
+                        else -> TiffRasterCodec.writeCmyk(output, width, height, dpi, profile, ::inks)
+                    }
+                } ?: error("Could not open export destination")
+            }
+        }
     }
 
     /** The size in bytes [page] exports to with [options], written to a scratch file and measured. */

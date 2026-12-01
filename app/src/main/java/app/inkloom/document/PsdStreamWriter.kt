@@ -196,3 +196,39 @@ internal object PsdIccProfile {
         }
     }.toByteArray()
 }
+
+/**
+ * A flat CMYK Photoshop file: one merged image, C, M, Y and K planes stored as Photoshop keeps
+ * them (255 is no ink), raw, with the printer profile as resource 1039.
+ */
+internal object PsdCmykWriter {
+    /** [rows] fills four ink bytes a pixel (0 none, 255 full) for row y. */
+    fun write(output: java.io.OutputStream, width: Int, height: Int, large: Boolean, dpi: Float?, profile: ByteArray?,
+        directory: File?, rows: (Int, ByteArray) -> Unit) {
+        val format = PsdFormat(large, 8, PsdColorMode.CMYK)
+        require(width in 1..format.maxSide && height in 1..format.maxSide)
+        val out = DataOutputStream(BufferedOutputStream(output, PsdPlanes.BUFFER))
+        PsdStreamWriter.writeHeader(out, format, width, height, 4, dpi, profile)
+        format.writeLength(out, 0)
+        out.writeShort(0)
+        // Planes are written one after another, so each is spooled while the rows are read once.
+        val spools = List(3) { File.createTempFile("psd-cmyk-", ".bin", directory) }
+        try {
+            val streams = spools.map { DataOutputStream(BufferedOutputStream(FileOutputStream(it), PsdPlanes.BUFFER)) }
+            val inks = ByteArray(width * 4); val plane = ByteArray(width)
+            streams.use { _ ->
+                for (y in 0 until height) {
+                    rows(y, inks)
+                    for (c in 0 until 4) {
+                        for (x in 0 until width) plane[x] = (255 - (inks[x * 4 + c].toInt() and 255)).toByte()
+                        if (c == 0) out.write(plane) else streams[c - 1].write(plane)
+                    }
+                }
+            }
+            spools.forEach { file -> file.inputStream().use { it.copyTo(out) } }
+            out.flush()
+        } finally { spools.forEach(File::delete) }
+    }
+
+    private inline fun <T> List<java.io.Closeable>.use(block: (List<java.io.Closeable>) -> T): T = try { block(this) } finally { forEach { it.close() } }
+}

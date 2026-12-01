@@ -43,7 +43,8 @@ data class PsdFormat(val large: Boolean = false, val depth: Int = 8, val mode: P
         fun of(format: RasterFileFormat, color: ExportColorMode, deep: Boolean): PsdFormat {
             require(format == RasterFileFormat.PSD || format == RasterFileFormat.PSB)
             val mode = when (color) {
-                ExportColorMode.COLOR -> PsdColorMode.RGB
+                ExportColorMode.COLOR, ExportColorMode.AUTO -> PsdColorMode.RGB
+                ExportColorMode.CMYK -> PsdColorMode.CMYK
                 ExportColorMode.GRAYSCALE -> PsdColorMode.GRAYSCALE
                 ExportColorMode.MONOCHROME -> PsdColorMode.BITMAP
             }

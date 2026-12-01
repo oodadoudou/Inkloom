@@ -270,6 +270,10 @@ data class AppSettings(
     val canvasPresets: String = "",
     /** CSP's Modifier Key Settings as the user changed them ([app.inkloom.ui.ModifierKeySettings]). */
     val modifierKeySettings: String = "",
+    /** CSP's Preferences > Color conversion: the RGB and CMYK profiles (asset paths, empty for none) and the rendering intent. */
+    val colorRgbProfile: String = "",
+    val colorCmykProfile: String = "",
+    val colorIntent: String = "RELATIVE",
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
     val alignToTextPixels: Boolean = true,
     val alignToVectorPaths: Boolean = true,
@@ -543,6 +547,9 @@ class AppSettingsStore(context: Context) {
             viewSnap = preferences.getString("viewSnap", null).orEmpty(),
             canvasPresets = preferences.getString("canvasPresets", null).orEmpty(),
             modifierKeySettings = preferences.getString("modifierKeySettings", null).orEmpty(),
+            colorRgbProfile = preferences.getString("colorRgbProfile", null).orEmpty(),
+            colorCmykProfile = preferences.getString("colorCmykProfile", null).orEmpty(),
+            colorIntent = preferences.getString("colorIntent", null) ?: "RELATIVE",
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
             frameToolMode = enumValue(preferences.getString("frameToolMode", null), app.inkloom.document.FrameToolMode.DIVIDE),
@@ -771,6 +778,9 @@ class AppSettingsStore(context: Context) {
             .putString("viewSnap", persisted.viewSnap)
             .putString("canvasPresets", persisted.canvasPresets)
             .putString("modifierKeySettings", persisted.modifierKeySettings)
+            .putString("colorRgbProfile", persisted.colorRgbProfile)
+            .putString("colorCmykProfile", persisted.colorCmykProfile)
+            .putString("colorIntent", persisted.colorIntent)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)
             .putString("frameToolMode", persisted.frameToolMode.name)

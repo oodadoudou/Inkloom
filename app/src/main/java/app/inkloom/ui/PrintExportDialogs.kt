@@ -28,10 +28,29 @@ import kotlin.math.roundToInt
 
 /** Color, grayscale or black-and-white output, as one segmented row. */
 @Composable
-internal fun ExportColorModeRow(mode: ExportColorMode, language: UiLanguage, onMode: (ExportColorMode) -> Unit) {
+internal fun ExportColorModeRow(mode: ExportColorMode, mono: MonochromeOptions, language: UiLanguage, cmyk: Boolean,
+    onMode: (ExportColorMode) -> Unit, onMono: (MonochromeOptions) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
-    StudioSegmented(listOf(tr("Color", "彩色"), tr("Grayscale", "灰度"), tr("Monochrome", "黑白")), mode.ordinal,
-        { onMode(ExportColorMode.entries[it]) }, label = tr("Output", "输出"))
+    // CSP's Expression color: Duotone is Monochrome by threshold or as tone dots.
+    val labels = listOf(tr("Auto detect appropriate color depth", "自动判断合适的颜色深度"), tr("Duotone (Threshold)", "黑白 (阈值)"),
+        tr("Duotone (Toning)", "黑白 (网点化)"), tr("Gray", "灰度"), tr("RGB Color", "RGB 彩色")) + listOfNotNull(tr("CMYK Color", "CMYK 彩色").takeIf { cmyk })
+    val selected = when (mode) {
+        ExportColorMode.AUTO -> 0
+        ExportColorMode.MONOCHROME -> if (mono.toneLines == null) 1 else 2
+        ExportColorMode.GRAYSCALE -> 3
+        ExportColorMode.COLOR -> 4
+        ExportColorMode.CMYK -> if (cmyk) 5 else 4
+    }
+    PropertyChoice(tr("Expression color", "表现色"), labels, selected, { index ->
+        when (index) {
+            0 -> onMode(ExportColorMode.AUTO)
+            1 -> { onMode(ExportColorMode.MONOCHROME); onMono(mono.copy(toneLines = null)) }
+            2 -> { onMode(ExportColorMode.MONOCHROME); onMono(mono.copy(toneLines = mono.toneLines ?: MonochromeOptions.TONE_CHOICES.filterNotNull().first())) }
+            3 -> onMode(ExportColorMode.GRAYSCALE)
+            4 -> onMode(ExportColorMode.COLOR)
+            else -> onMode(ExportColorMode.CMYK)
+        }
+    })
 }
 
 /** Monochrome: halftone screen for shades, or a threshold when the tone is off. */
@@ -52,11 +71,11 @@ internal fun ExportColorSection(format: RasterFileFormat?, mode: ExportColorMode
                                 onMode: (ExportColorMode) -> Unit, onMono: (MonochromeOptions) -> Unit, onDeep: (Boolean) -> Unit,
                                 embed: Boolean? = null, onEmbed: (Boolean) -> Unit = {}) {
     if (format != null && format !in RasterFormatService.COLOR_MODE_FORMATS) return
-    ExportColorModeRow(mode, language, onMode)
+    ExportColorModeRow(mode, mono, language, format in ExportColorMode.CMYK_FORMATS, onMode, onMono)
     if (mode == ExportColorMode.MONOCHROME) MonochromeRows(mono, language, onMono)
-    else if (format in RasterFormatService.PSD_FORMATS) PropertySwitch(language.text("16-bit", "16 位"), deep, onDeep)
-    // CSP: Embed ICC profile is offered for colour output.
-    if (embed != null && mode == ExportColorMode.COLOR) PropertySwitch(language.text("Embed ICC profile", "嵌入 ICC 配置文件"), embed, onEmbed)
+    else if (format in RasterFormatService.PSD_FORMATS && mode != ExportColorMode.CMYK) PropertySwitch(language.text("16-bit", "16 位"), deep, onDeep)
+    // CSP: Embed ICC profile is offered for RGB and CMYK output.
+    if (embed != null && (mode == ExportColorMode.COLOR || mode == ExportColorMode.CMYK)) PropertySwitch(language.text("Embed ICC profile", "嵌入 ICC 配置文件"), embed, onEmbed)
 }
 
 /** PDF resolution and output colour before the file is chosen. */
