@@ -53,11 +53,13 @@ internal class EditorCommandHandlers(
     val target: EditorCommandTarget? = null,
     /** Null leaves the View menu snap, grid and ruler bar commands registered but unavailable. */
     val viewSnap: ViewSnapHandlers? = null,
+    /** Null leaves the Select, Edit and View menu selection commands registered but unavailable. */
+    val selection: SelectionCommandHandlers? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 

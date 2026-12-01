@@ -2300,6 +2300,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun drawCommittedSelectionBoundary(canvas: Canvas) {
+        if (!showSelectionBorder) return
         val boundary = selectionBoundaryMask ?: return
         val content = selectionBoundaryPageBounds ?: return
         val previewCheckpoint = canvas.save()
@@ -5094,6 +5095,153 @@ class InkCanvasView(context: Context) : View(context) {
         } finally {
             source.recycle()
         }
+    }
+
+    /**
+     * CSP's Select > Select color gamut: the colour at ([pageX], [pageY]) (fractions of the page
+     * view) on the referred layers, and every pixel within [errorMargin] (0..1) of it, made the
+     * selection, added to it or taken from it by [mode]. A null [reference] refers to the editing
+     * layer alone (Refer multiple off). One undoable step.
+     */
+    fun selectColorGamutAt(pageX: Float, pageY: Float, errorMargin: Float, reference: ReferenceTarget?, mode: SelectionMode): Boolean {
+        commitSelectionContour()
+        finishAutomaticSelection(false)
+        finishSelectionTransform(apply = true)
+        val sampleWidth = width.coerceIn(1, 1024)
+        val sampleHeight = (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
+        val previous = referenceTargetOverride
+        referenceTargetOverride = reference ?: ReferenceTarget.ACTIVE_LAYER
+        val source = try {
+            renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = reference != null, centerLines = false)
+        } finally { referenceTargetOverride = previous }
+        return try {
+            val x = (pageX.coerceIn(0f, 1f) * sampleWidth).toInt().coerceIn(0, sampleWidth - 1)
+            val y = (pageY.coerceIn(0f, 1f) * sampleHeight).toInt().coerceIn(0, sampleHeight - 1)
+            val gamut = SparseAlphaMask.fromColorRange(source, source.getPixel(x, y), errorMargin, true, pageModelWidth, pageModelHeight)
+            if (gamut == null && mode != SelectionMode.REPLACE) return false
+            val selectionState = documentSelectionState
+            val beforeAlpha = selectionState?.snapshot()
+            composeSelectionAlpha(gamut, mode)
+            if (mode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
+            recordSelectionHistory(selectionState, beforeAlpha)
+            invalidate()
+            true
+        } finally {
+            source.recycle()
+        }
+    }
+
+    /** The selection as it is now, to put back with [restoreSelection]. */
+    internal fun selectionSnapshot(): MaskTileSurfaceSnapshot? = documentSelectionState?.snapshot()
+
+    /** Puts back the selection [before] was taken of, as one undoable step. */
+    internal fun restoreSelection(before: MaskTileSurfaceSnapshot?) {
+        val state = documentSelectionState
+        val now = state?.snapshot()
+        replaceSelectionAlphaMask(before?.let(SparseAlphaMask::fromSnapshot), resetFeather = false)
+        recordSelectionHistory(state, now)
+        invalidate()
+    }
+
+    /**
+     * CSP's Select > Select overlapping vectors ([containedOnly] false) and Select vectors within
+     * area (true): the active vector layer's lines the selection touches, or holds whole, picked for
+     * the Object tool. Returns how many, or null when the layer is not a vector layer.
+     */
+    internal fun pickVectorsInSelection(containedOnly: Boolean): Int? {
+        val ids = selectedVectorIds(containedOnly) ?: return null
+        vectorLinePicker.set(activeLayerId, ids)
+        invalidate()
+        return ids.size
+    }
+
+    /** View > Selection border: whether the selection's marching ants show. */
+    var showSelectionBorder: Boolean = true
+        set(value) { if (field == value) return; field = value; invalidate() }
+
+    /**
+     * CSP's Edit > Advanced fill on the selection, with the Fill tool's reference, close gap and
+     * area scaling: with [closedAreaOnly] the areas the referred lines close off inside the
+     * selection, otherwise the whole selection. Fills in [colorArgb] at [opacity]; a null colour
+     * erases (Transparent color). One undoable step; false without a selection.
+     */
+    fun advancedFill(colorArgb: Int?, opacity: Float, closedAreaOnly: Boolean): Boolean {
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.ADVANCED_FILL)
+        finishSelectionTransform(apply = true)
+        if (rejectLayerContentEdit()) return false
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return false
+        v5StrokeController.awaitIdle()
+        if (!closedAreaOnly) {
+            if (colorArgb == null) { (onSparseEraseCommitted ?: return false)(selection); return true }
+            (onSparseFillCommitted ?: return false)(selection, colorArgb.toUInt().toLong(), opacity.coerceIn(0f, 1f), 0)
+            return true
+        }
+        val safeWidth = width.coerceAtLeast(1)
+        val safeHeight = height.coerceAtLeast(1)
+        val sampleScale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(safeWidth, safeHeight).toFloat())
+        val sampleWidth = (safeWidth * sampleScale).toInt().coerceAtLeast(1)
+        val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
+        val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
+        val closeGap = (fillCloseGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
+        val underLine = ((if (fillGrowPixels != 0f || pixelArt) fillGrowPixels else ENCLOSE_UNDER_LINE_MODEL_PIXELS) *
+            modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
+        val bounds = selection.nonZeroBounds() ?: return false
+        val margin = closeGap + underLine + 2
+        val left = (bounds.left * sampleWidth / selection.logicalWidth - margin).coerceIn(0, sampleWidth - 1)
+        val top = (bounds.top * sampleHeight / selection.logicalHeight - margin).coerceIn(0, sampleHeight - 1)
+        val right = (ceil(bounds.right * sampleWidth / selection.logicalWidth.toFloat()).toInt() + margin).coerceIn(left + 1, sampleWidth)
+        val bottom = (ceil(bounds.bottom * sampleHeight / selection.logicalHeight.toFloat()).toInt() + margin).coerceIn(top + 1, sampleHeight)
+        val cropWidth = right - left
+        val cropHeight = bottom - top
+        val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
+        val reference = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned,
+            excludeLayerIds = if (colorArgb == null) setOf(activeLayerId) else emptySet())
+        val pixels = IntArray(cropWidth * cropHeight)
+        try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
+        val inside = Bitmap.createBitmap(IntArray(cropWidth * cropHeight) { Color.WHITE }, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val enclosure = try {
+            RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(inside, Rect(left, top, right, bottom))
+            IntArray(cropWidth * cropHeight).also { inside.getPixels(it, 0, cropWidth, 0, 0, cropWidth, cropHeight) }
+                .let { argb -> ByteArray(argb.size) { (argb[it] ushr 24).toByte() } }
+        } finally { inside.recycle() }
+        val coverage = EncloseFill.compute(pixels, cropWidth, cropHeight, enclosure, EncloseFill.Options(
+            lineRule = if (scanned) EncloseFill.LineRule.INK else EncloseFill.LineRule.ALPHA,
+            closeGapPixels = closeGap, underLinePixels = underLine))
+        val mask = Bitmap.createBitmap(IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT },
+            cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val savedColor = inkColor; val savedOpacity = inkOpacity
+        return try {
+            RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(mask, Rect(left, top, right, bottom))
+            val filled = NativeRasterOps.alphaBounds(mask) ?: return false
+            val cropped = Bitmap.createBitmap(mask, filled.left, filled.top, filled.width(), filled.height())
+            try {
+                colorArgb?.let { inkColor = it }
+                inkOpacity = opacity.coerceIn(0f, 1f)
+                publishBoundedFillMask(cropped, (left + filled.left) / sampleWidth.toFloat(), (top + filled.top) / sampleHeight.toFloat(),
+                    filled.width() / sampleWidth.toFloat(), filled.height() / sampleHeight.toFloat(), filterBitmap = false, erase = colorArgb == null)
+            } finally {
+                if (cropped !== mask) cropped.recycle()
+            }
+        } finally {
+            inkColor = savedColor; inkOpacity = savedOpacity
+            mask.recycle()
+        }
+    }
+
+    /**
+     * Pastes vector [lines] (page units) on the active vector layer, moved by [dx], [dy] page
+     * fractions, as one undoable step, and picks them for the Object tool. False off a vector layer.
+     */
+    internal fun pasteVectorLines(lines: List<app.inkloom.document.VectorStroke>, dx: Float, dy: Float): Boolean {
+        if (vectorContent() == null || lines.isEmpty()) return false
+        var pasted: Set<String> = emptySet()
+        val changed = editVectorLayer { content, _ ->
+            val (next, ids) = app.inkloom.document.VectorLineClipboard.pasted(content, lines, dx, dy)
+            pasted = ids
+            next
+        }
+        if (changed) { vectorLinePicker.set(activeLayerId, pasted); invalidate() }
+        return changed
     }
 
     private fun selectWithLasso(polygon: List<StrokePoint>) {
@@ -9593,9 +9741,11 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    fun expandSelection(pixels: Float): Boolean = modifySelectionContours(pixels.coerceAtLeast(0f))
+    /** CSP's Select > Expand selected area by [pixels] page pixels, with [rounded] or sharp corners. */
+    fun expandSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(pixels.coerceAtLeast(0f), rounded)
 
-    fun shrinkSelection(pixels: Float): Boolean = modifySelectionContours(-pixels.coerceAtLeast(0f))
+    /** CSP's Select > Shrink selected area by [pixels] page pixels, with [rounded] or sharp corners. */
+    fun shrinkSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(-pixels.coerceAtLeast(0f), rounded)
 
     fun borderSelection(widthPixels: Float): Boolean {
         finishSelectionTransform(apply = true)
@@ -9635,13 +9785,16 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun modifySelectionContours(pixels: Float): Boolean {
+    private fun modifySelectionContours(pixels: Float, rounded: Boolean): Boolean {
         finishSelectionTransform(apply = true)
         val selectionState = documentSelectionState
         val beforeAlpha = selectionState?.snapshot()
         val base = currentSelectionAlphaMask() ?: return false
-        val radius = ceil(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt().coerceAtLeast(1)
-        val changed = base.morphed(radius, dilate = pixels > 0f) ?: return false
+        if (!pixels.isFinite() || pixels == 0f) return false
+        val radius = kotlin.math.round(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt()
+            .coerceIn(1, maxOf(base.width, base.height))
+        val shape = if (rounded) NativeRasterOps.MORPH_ROUND else NativeRasterOps.MORPH_SQUARE
+        val changed = base.morphed(radius, dilate = pixels > 0f, shape = shape) ?: return false
         selectionFeatherBase = null
         replaceSelectionAlphaMask(changed, resetFeather = false)
         recordSelectionHistory(selectionState, beforeAlpha)

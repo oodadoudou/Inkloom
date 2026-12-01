@@ -63,7 +63,7 @@ private fun originLabel(origin: GridOrigin): String = when (origin) {
 
 /** A bordered number field; only values inside [range] are taken. */
 @Composable
-private fun GridNumberField(
+internal fun GridNumberField(
     label: String, value: Float, unit: String, range: ClosedFloatingPointRange<Float>,
     whole: Boolean = false, signed: Boolean = false, onValue: (Float) -> Unit,
 ) {

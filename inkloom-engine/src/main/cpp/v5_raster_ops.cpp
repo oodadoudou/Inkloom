@@ -819,7 +819,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeBoundaryAlpha(
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeMorphAlpha(
-    JNIEnv* env, jobject, jobject source_bitmap, jobject destination_bitmap, jint radius_value, jboolean dilate) {
+    JNIEnv* env, jobject, jobject source_bitmap, jobject destination_bitmap, jint radius_value, jboolean dilate, jint shape) {
     LockedBitmap source(env, source_bitmap);
     LockedBitmap destination(env, destination_bitmap);
     if (!compatible_rgba(source, destination)) return JNI_FALSE;
@@ -833,8 +833,16 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeMorphAlpha(
     }
     std::vector<std::uint8_t> output;
     std::vector<int> distance;
-    const bool non_empty = morph_mask(input, width, height, std::max(0, static_cast<int>(radius_value)),
-                                      dilate == JNI_TRUE, output, distance);
+    const int radius = std::max(0, static_cast<int>(radius_value));
+    // Shape -1 is the old four-neighbour growth; 0 grows round corners and 1 square ones (CSP's
+    // Expansion type), as area scaling does.
+    bool non_empty;
+    if (shape < 0 || radius == 0) {
+        non_empty = morph_mask(input, width, height, radius, dilate == JNI_TRUE, output, distance);
+    } else {
+        scaled_fill_mask(input, width, height, dilate == JNI_TRUE ? radius : -radius, shape == 1 ? 1 : 0, output, distance);
+        non_empty = std::any_of(output.begin(), output.end(), [](std::uint8_t value) { return value != 0; });
+    }
     write_white_mask(destination, output);
     return non_empty ? JNI_TRUE : JNI_FALSE;
 }

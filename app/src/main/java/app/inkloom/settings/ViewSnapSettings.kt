@@ -5,7 +5,8 @@ import app.inkloom.document.GridOrigin
 
 /**
  * CSP's View menu switches and Grid/Ruler bar settings that are not fields of their own: Snap to
- * special ruler, Grid (shown), Ruler bar, and the grid's divisions and origin. Snap to ruler is
+ * special ruler, Grid (shown), Ruler bar, the grid's divisions and origin, Selection border and
+ * Selection launcher. Snap to ruler is
  * [AppSettings.snapToRulers], Snap to grid [AppSettings.gridSnapEnabled] and the gap
  * [AppSettings.gridSpacing]. Stored together as [AppSettings.viewSnap].
  */
@@ -18,6 +19,10 @@ data class ViewSnapSettings(
     /** The origin moved by this many page pixels. */
     val originX: Float = 0f,
     val originY: Float = 0f,
+    /** View > Selection border: the selection's marching ants. */
+    val selectionBorder: Boolean = true,
+    /** View > Selection launcher. */
+    val selectionLauncher: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DIVISIONS = 4
@@ -44,6 +49,8 @@ object ViewSnapCodec {
             gridOrigin = GridOrigin.entries.firstOrNull { it.name == values["origin"] } ?: defaults.gridOrigin,
             originX = number("ox", 0f),
             originY = number("oy", 0f),
+            selectionBorder = flag("selb", defaults.selectionBorder),
+            selectionLauncher = flag("launcher", defaults.selectionLauncher),
         )
     }
 
@@ -51,6 +58,7 @@ object ViewSnapCodec {
         "special" to settings.snapToSpecialRuler.bit(), "grid" to settings.showGrid.bit(), "bar" to settings.rulerBar.bit(),
         "div" to settings.gridDivisions.toString(), "origin" to settings.gridOrigin.name,
         "ox" to settings.originX.toString(), "oy" to settings.originY.toString(),
+        "selb" to settings.selectionBorder.bit(), "launcher" to settings.selectionLauncher.bit(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

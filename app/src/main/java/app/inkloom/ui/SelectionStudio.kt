@@ -68,8 +68,9 @@ import kotlin.math.roundToInt
 internal class SelectionLauncherActions(
     val onClear: () -> Unit,
     val onInvert: () -> Unit,
-    val onExpand: (Float) -> Unit,
-    val onShrink: (Float) -> Unit,
+    /** Width in page pixels and whether the corners are rounded. */
+    val onExpand: (Float, Boolean) -> Unit,
+    val onShrink: (Float, Boolean) -> Unit,
     val onBorder: (Float) -> Unit,
     val onFeather: (Float) -> Unit,
     val onBeginFeather: () -> Boolean,
@@ -85,7 +86,6 @@ internal class SelectionLauncherActions(
     val onClipboardCopy: () -> Unit,
     val onPaste: () -> Unit,
     val onPasteAtView: () -> Unit,
-    val onColorRange: (Float, Boolean) -> Boolean,
     val onSaveLoad: () -> Unit,
     val onQuickMask: () -> Unit,
     val onColorFill: () -> Unit,
@@ -121,7 +121,6 @@ internal fun SelectionStudioPanel(
     actions: SelectionLauncherActions,
     colorFill: Boolean,
     quickMask: Boolean,
-    colorRangeTarget: Int,
     featherPixels: Float,
     strokeColor: Int,
     strokeOpacity: Float,
@@ -133,16 +132,12 @@ internal fun SelectionStudioPanel(
     layout: SelectionLauncherLayoutInput? = null,
 ) {
     var strokeOpen by remember { mutableStateOf(false) }
-    var colorRangeOpen by remember { mutableStateOf(false) }
     var convertOpen by remember { mutableStateOf(false) }
     val handwriting = LocalEditorBridge.current
     if (convertOpen && handwriting != null) HandwritingToTextDialog(handwriting, LocalUiLanguage.current) { convertOpen = false }
     if (strokeOpen) SelectionStrokeDialog(strokeColor, strokeOpacity, LocalUiLanguage.current,
         onApply = { width, placement, color, opacity -> if (actions.onStroke(width, placement, color, opacity)) strokeOpen = false },
         onDismiss = { strokeOpen = false })
-    if (colorRangeOpen) ColorRangeDialog(colorRangeTarget, actions.onColorRange) { colorRangeOpen = false }
-    // The Color range command opens the same dialog as the menu item.
-    if (SelectionLauncherRequests.pending == SelectionLauncherPopup.COLOR_RANGE) SideEffect { SelectionLauncherRequests.take(); colorRangeOpen = true }
     val studioDescription = tr("Selection studio", "选区面板")
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current.density
@@ -176,7 +171,7 @@ internal fun SelectionStudioPanel(
                 }
                 if (hasSelection) SelectionDivider()
                 SelectionMoreMenu(hasSelection, quickMask, colorFill, handwriting != null, actions,
-                    onStroke = { strokeOpen = true }, onConvert = { convertOpen = true }, onColorRange = { colorRangeOpen = true })
+                    onStroke = { strokeOpen = true }, onConvert = { convertOpen = true }, onColorRange = { SelectionDialogState.colorGamut = true })
                 if (selectionTool) {
                     SelectionBarButton(InkloomIcons.Check, tr("Exit selection tool", "退出选区工具"), actions.onDone)
                     SelectionBarButton(InkloomIcons.Close, tr("Deselect and exit", "取消选区并退出"), actions.onDeselect)
@@ -200,7 +195,6 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
         SelectionLauncherRequests.take()
         if (requested == SelectionLauncherPopup.MODIFY) modifyMenu = true else featherMenu = actions.onBeginFeather()
     }
-    var amount by rememberSaveable { mutableFloatStateOf(8f) }
     // A feather preview still open when the bar goes away (tool change, transform) is cancelled.
     val finishFeather by rememberUpdatedState(actions.onFinishFeather)
     val featherPreviewing by rememberUpdatedState(featherMenu)
@@ -278,11 +272,12 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
     if (modifyMenu) Box {
         DropdownMenu(modifyMenu, { modifyMenu = false }, shape = RoundedCornerShape(10.dp)) {
             Column(Modifier.width(260.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
-                PropertyBar(tr("Amount", "调整量"), amount, 1f..128f, { amount = it }, {}, { "${it.roundToInt()} px" },
-                    modifier = Modifier.semantics { contentDescription = "Selection modify amount" })
+                ModifySelectionFields()
+                val amount = SelectionDialogState.modifyWidth
+                val rounded = SelectionDialogState.modifyRounded
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { actions.onShrink(amount) }) { Text(tr("Shrink", "缩小")) }
-                    TextButton(onClick = { actions.onExpand(amount) }) { Text(tr("Expand", "扩大")) }
+                    TextButton(onClick = { actions.onShrink(amount, rounded) }) { Text(tr("Shrink", "缩小")) }
+                    TextButton(onClick = { actions.onExpand(amount, rounded) }) { Text(tr("Expand", "扩大")) }
                     TextButton(onClick = { actions.onBorder(amount); modifyMenu = false }) { Text(tr("Border", "边界")) }
                 }
             }
@@ -335,7 +330,7 @@ private fun SelectionMoreMenu(hasSelection: Boolean, quickMask: Boolean, colorFi
                 HorizontalDivider()
             }
             StudioMenuItem(text = { Text(tr("Select all", "全部选择")) }, onClick = { run(actions.onSelectAll) })
-            StudioMenuItem(text = { Text(tr("Color range…", "色域选择…")) }, onClick = { run(onColorRange) })
+            StudioMenuItem(text = { Text(tr("Select color gamut…", "色域选择…")) }, onClick = { run(onColorRange) })
             StudioMenuItem(text = { Text(tr("Paste", "粘贴")) }, onClick = { run(actions.onPaste) })
             StudioMenuItem(text = { Text(tr("Paste to shown position", "粘贴至显示位置")) }, onClick = { run(actions.onPasteAtView) })
             StudioMenuItem(text = { Text(tr("Save & Load", "保存与载入")) }, onClick = { run(actions.onSaveLoad) })
@@ -345,24 +340,6 @@ private fun SelectionMoreMenu(hasSelection: Boolean, quickMask: Boolean, colorFi
                 onClick = { run(actions.onColorFill) })
         }
     }
-}
-
-/** Selects every pixel near the main colour: tolerance and whether transparency counts. */
-@Composable
-private fun ColorRangeDialog(target: Int, onSelect: (Float, Boolean) -> Boolean, onDismiss: () -> Unit) {
-    var tolerance by rememberSaveable { mutableFloatStateOf(.18f) }
-    var alpha by rememberSaveable { mutableStateOf(false) }
-    StudioDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Color range", "色域选择")) },
-        text = { Column(Modifier.dialogContentWidth(320.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(target)))
-            PropertyBar(tr("Tolerance", "容差"), tolerance, 0f..1f, { tolerance = it }, {}, { "${(it * 100).roundToInt()}%" })
-            PropertySwitch(tr("Include transparency", "包含透明度差异"), alpha, { alpha = it })
-        } },
-        confirmButton = { TextButton(onClick = { if (onSelect(tolerance, alpha)) onDismiss() }) { Text(tr("Select", "选择")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } },
-    )
 }
 
 @Composable

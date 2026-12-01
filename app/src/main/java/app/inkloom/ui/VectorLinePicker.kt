@@ -91,6 +91,14 @@ internal class VectorLinePicker {
         return ids.filterTo(linkedSetOf()) { it in present }
     }
 
+    /** Picks exactly [picked] on [layer] (Select > Select overlapping vectors, a paste). */
+    fun set(layer: String, picked: Set<String>) {
+        contact = null
+        val changed = layer != layerId || picked != ids
+        layerId = layer; ids = picked
+        if (changed) onChanged(picked)
+    }
+
     fun clear() {
         if (ids.isEmpty()) return
         ids = emptySet(); layerId = null

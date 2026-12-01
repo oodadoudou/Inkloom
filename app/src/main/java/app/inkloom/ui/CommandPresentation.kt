@@ -80,6 +80,10 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
     CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand
+    CommandCatalog.SHRINK_SELECTION -> InkloomIcons.ShrinkSelect
+    CommandCatalog.SELECT_OVERLAPPING_VECTORS, CommandCatalog.SELECT_VECTORS_IN_AREA, CommandCatalog.SELECTION_BORDER -> InkloomIcons.SelectArea
+    CommandCatalog.SELECTION_LAUNCHER -> InkloomIcons.More
+    CommandCatalog.ADVANCED_FILL -> InkloomIcons.Fill
     CommandCatalog.FEATHER_SELECTION, CommandCatalog.LAYER_OPACITY_DOWN, CommandCatalog.LAYER_OPACITY_UP -> InkloomIcons.Drop
     CommandCatalog.BRUSH_DENSITY_DOWN, CommandCatalog.PARTICLE_DENSITY_DOWN -> InkloomIcons.Minus
     CommandCatalog.BRUSH_DENSITY_UP, CommandCatalog.PARTICLE_DENSITY_UP -> InkloomIcons.Plus

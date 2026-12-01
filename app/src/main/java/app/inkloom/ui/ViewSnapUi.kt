@@ -22,10 +22,11 @@ internal object ViewSnapState {
     var gridSettingsOpen by mutableStateOf(false)
 }
 
-/** The View menu's snap, grid and ruler bar switches and the grid settings, as menu items that close [close]. */
+/** The View menu's snap, grid, ruler bar and selection switches and the grid settings, as menu items that close [close]. */
 @Composable
 internal fun ViewSnapMenuItems(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, language: UiLanguage, close: () -> Unit) {
-    CommandCatalog.viewCommands.forEach { spec ->
+    val selectionSwitches = setOf(CommandCatalog.SELECTION_BORDER, CommandCatalog.SELECTION_LAUNCHER)
+    (CommandCatalog.viewCommands + CommandCatalog.selectionCommands.filter { it.id in selectionSwitches }).forEach { spec ->
         val on = viewSnapOn(spec.id, settings)
         StudioMenuItem(
             text = { Text(language.text(spec.english, spec.chinese)) },

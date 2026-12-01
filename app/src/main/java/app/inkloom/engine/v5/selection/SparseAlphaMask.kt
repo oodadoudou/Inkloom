@@ -69,7 +69,7 @@ internal class SparseAlphaMask private constructor(
     }
 
     /** Binary morphology is restricted to occupied tile islands plus the requested source halo. */
-    fun morphed(radius: Int, dilate: Boolean): SparseAlphaMask? {
+    fun morphed(radius: Int, dilate: Boolean, shape: Int = -1): SparseAlphaMask? {
         if (radius <= 0) return copy()
         val source = surface.snapshot()
         if (source.isEmpty) return null
@@ -85,7 +85,7 @@ internal class SparseAlphaMask private constructor(
                 val input = bitmapFrom(source, region)
                 val output = Bitmap.createBitmap(region.width, region.height, Bitmap.Config.ARGB_8888)
                 try {
-                    NativeRasterOps.morphAlpha(input, output, radius, dilate)
+                    NativeRasterOps.morphAlpha(input, output, radius, dilate, shape)
                     composeAlpha(region, bitmapAlpha(output), mode = MaskComposeMode.REPLACE)
                 } finally {
                     input.recycle()

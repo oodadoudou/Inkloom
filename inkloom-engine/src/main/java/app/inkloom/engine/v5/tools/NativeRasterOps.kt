@@ -283,8 +283,11 @@ object NativeRasterOps {
 
     fun boundaryAlpha(source: Bitmap, destination: Bitmap): Boolean = nativeBoundaryAlpha(source, destination)
 
-    fun morphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean): Boolean =
-        nativeMorphAlpha(source, destination, radius, dilate)
+    /** [shape] -1 grows by four neighbours, [MORPH_ROUND] with round corners, [MORPH_SQUARE] with square ones. */
+    fun morphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean, shape: Int = -1): Boolean =
+        nativeMorphAlpha(source, destination, radius, dilate, shape)
+    const val MORPH_ROUND = 0
+    const val MORPH_SQUARE = 1
 
     fun applySelectionAlpha(
         target: Bitmap,
@@ -335,7 +338,7 @@ object NativeRasterOps {
     private external fun nativeIsAlphaEmpty(source: Bitmap): Boolean
     private external fun nativeNonEmptyAlphaTiles(source: Bitmap, tileSize: Int): IntArray
     private external fun nativeBoundaryAlpha(source: Bitmap, destination: Bitmap): Boolean
-    private external fun nativeMorphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean): Boolean
+    private external fun nativeMorphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean, shape: Int): Boolean
     private external fun nativeApplySelectionAlpha(
         target: Bitmap,
         selection: Bitmap,

@@ -100,6 +100,7 @@ import app.inkloom.settings.ColorSetLibrary
 import app.inkloom.settings.FloatingToolbarPlacement
 import app.inkloom.settings.FloatingToolbarPosition
 import app.inkloom.settings.CommandCatalog
+import app.inkloom.settings.viewSnapSettings
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
 import app.inkloom.settings.BrushMasterSettingsStore
@@ -2114,10 +2115,8 @@ private fun EditorScreen(
         syncRestoredPanelSettings(panelState.applyBuiltIn(workspace))
     }
     val allChangesSavedMessage = tr("All changes are saved.", "所有更改均已保存。")
-    val inkOnlyClipboardMessage = tr("Clipboard actions currently apply to ink selections.", "剪贴板操作目前仅适用于墨迹选区。")
-    val selectBeforeCutMessage = tr("Select ink before cutting.", "请先选择墨迹再剪切。")
-    val selectBeforeCopyMessage = tr("Select ink before copying.", "请先选择墨迹再复制。")
-    val noInkClipboardMessage = tr("The clipboard does not contain Inkloom ink.", "剪贴板中没有 Inkloom 墨迹。")
+    fun clipboard() = EditorClipboard(context, settings.language, canvasView, selectedPage, activeLayerId, selectedElementId,
+        { selectedElementId = null }, { onElement(document.id, selectedPage.id, it) }, { onRemoveElement(document.id, selectedPage.id, it) })
     val colorsDescription = tr("Colors", "颜色")
     val switchNoteDescription = tr("Switch notebook", "切换笔记")
     // While the panel rail's grip is dragged: how far, in px, and the width of the body it moves across.
@@ -3406,10 +3405,10 @@ private fun EditorScreen(
                             ShortcutAction.OPACITY_INCREASE -> updateBrushOpacity(.05f)
                             ShortcutAction.PREVIOUS_BRUSH -> ShortcutBrushSelection.adjacent(brushes, activeBrush?.id, -1)?.let(::selectImportedBrush)
                             ShortcutAction.NEXT_BRUSH -> ShortcutBrushSelection.adjacent(brushes, activeBrush?.id, 1)?.let(::selectImportedBrush)
-                            ShortcutAction.CUT_SELECTION -> if (selectedElementId != null) Toast.makeText(context, inkOnlyClipboardMessage, Toast.LENGTH_SHORT).show() else if (canvasView?.cutSelectionToClipboard() != true) Toast.makeText(context, selectBeforeCutMessage, Toast.LENGTH_SHORT).show()
-                            ShortcutAction.COPY_SELECTION -> if (selectedElementId != null) Toast.makeText(context, inkOnlyClipboardMessage, Toast.LENGTH_SHORT).show() else if (canvasView?.copySelectionToClipboard() != true) Toast.makeText(context, selectBeforeCopyMessage, Toast.LENGTH_SHORT).show()
-                            ShortcutAction.PASTE_SELECTION_AT_VIEW -> { selectedElementId = null; if (canvasView?.pasteSelectionFromClipboard(atViewCenter = true) != true) Toast.makeText(context, noInkClipboardMessage, Toast.LENGTH_SHORT).show() }
-                            ShortcutAction.PASTE_SELECTION -> { selectedElementId = null; if (canvasView?.pasteSelectionFromClipboard() != true) Toast.makeText(context, noInkClipboardMessage, Toast.LENGTH_SHORT).show() }
+                            ShortcutAction.CUT_SELECTION -> clipboard().copy(cut = true)
+                            ShortcutAction.COPY_SELECTION -> clipboard().copy(cut = false)
+                            ShortcutAction.PASTE_SELECTION_AT_VIEW -> clipboard().paste(atViewCenter = true)
+                            ShortcutAction.PASTE_SELECTION -> clipboard().paste(atViewCenter = false)
                             ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { onRemoveElement(document.id, selectedPage.id, it); selectedElementId = null } ?: canvasView?.deleteSelection()
                             ShortcutAction.SELECT_ALL -> { selectedElementId = null; tool = EditorTool.SELECT; canvasView?.selectAllEditableStrokes() }
                             ShortcutAction.DESELECT -> finishSelectionTool(deselect = true)
@@ -3994,13 +3993,14 @@ private fun EditorScreen(
                     confirmButton = { TextButton(onClick = { layerPickCandidates = emptyList() }) { Text(tr("Cancel", "取消")) } },
                 )
                 // CSP's selection launcher stays with the selection whatever the tool; the selection tool also keeps its menu and exit.
-                if ((tool == EditorTool.SELECT || selectionActive) && imageCanvasTransform == null && selectionTransformState == null) SelectionStudioPanel(
-                    hasSelection = selectionActive, selectionTool = tool == EditorTool.SELECT,
+                val launcherShown = settings.viewSnapSettings.selectionLauncher
+                if ((tool == EditorTool.SELECT || (selectionActive && launcherShown)) && imageCanvasTransform == null && selectionTransformState == null) SelectionStudioPanel(
+                    hasSelection = selectionActive && launcherShown, selectionTool = tool == EditorTool.SELECT,
                     actions = SelectionLauncherActions(
                         onClear = { canvasView?.clearSelection() },
                         onInvert = { selectedElementId = null; canvasView?.invertSelection() },
-                        onExpand = { canvasView?.expandSelection(it) },
-                        onShrink = { canvasView?.shrinkSelection(it) },
+                        onExpand = { width, rounded -> canvasView?.expandSelection(width, rounded) },
+                        onShrink = { width, rounded -> canvasView?.shrinkSelection(width, rounded) },
                         onBorder = { canvasView?.borderSelection(it) },
                         onFeather = { value -> if (canvasView?.featherSelection(value) == true) selectionFeather = value },
                         onBeginFeather = {
@@ -4019,10 +4019,9 @@ private fun EditorScreen(
                         onTransform = { canvasView?.enterFreeTransform() },
                         onStroke = { width, placement, color, opacity -> canvasView?.strokeSelection(width, placement, color, opacity) == true },
                         onSelectAll = { canvasView?.selectAllEditableStrokes() },
-                        onClipboardCopy = { canvasView?.copySelectionToClipboard() },
-                        onPaste = { canvasView?.pasteSelectionFromClipboard() },
-                        onPasteAtView = { canvasView?.pasteSelectionFromClipboard(atViewCenter = true) },
-                        onColorRange = { tolerance, includeAlpha -> canvasView?.selectColorRange(brushColor, tolerance, includeAlpha) == true },
+                        onClipboardCopy = { clipboard().copy(cut = false) },
+                        onPaste = { clipboard().paste(atViewCenter = false) },
+                        onPasteAtView = { clipboard().paste(atViewCenter = true) },
                         onSaveLoad = { savedSelectionsOpen = true },
                         onQuickMask = ::toggleQuickMask,
                         onColorFill = { if (canvasView?.setSelectionColorFill(!selectionColorFill) == true) selectionColorFill = !selectionColorFill },
@@ -4034,7 +4033,7 @@ private fun EditorScreen(
                     ),
                     layout = SelectionLauncherLayoutInput(settings, onSettingsChange, commandHost.registry),
                     colorFill = selectionColorFill, quickMask = quickMaskActive,
-                    colorRangeTarget = brushColor, featherPixels = selectionFeather,
+                    featherPixels = selectionFeather,
                     strokeColor = brushColor, strokeOpacity = brushOpacity,
                     positionX = settings.selectionStudioXDp,
                     positionY = settings.selectionStudioYDp,
@@ -4172,6 +4171,8 @@ private fun EditorScreen(
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange) { ViewSnapState.gridSettingsOpen = true },
+                        selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
+                            { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }) { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
                             appearanceEditor, maskEditor,
                             toggleLock = { bridge?.shell?.toggleLayerLock?.invoke(document.id, selectedPage.id, it) },
@@ -4211,6 +4212,7 @@ private fun EditorScreen(
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
+                SelectionDialogLayer(settings, onSettingsChange, canvasView, brushColor, Modifier.matchParentSize().zIndex(2f))
                 // The quick palette, opened by a finger held on the canvas.
                 val paletteItems = quickPaletteItems(settings.quickPaletteCommands, commandHost.registry, settings)
                 BoxWithConstraints(Modifier.matchParentSize()) {

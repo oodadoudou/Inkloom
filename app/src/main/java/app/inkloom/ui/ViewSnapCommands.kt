@@ -21,6 +21,8 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SNAP_TO_GRID -> settings.withViewSnap { it }.copy(gridSnapEnabled = !settings.gridSnapEnabled)
     CommandCatalog.SHOW_GRID -> settings.withViewSnap { it.copy(showGrid = !it.showGrid) }
     CommandCatalog.RULER_BAR -> settings.withViewSnap { it.copy(rulerBar = !it.rulerBar) }
+    CommandCatalog.SELECTION_BORDER -> settings.withViewSnap { it.copy(selectionBorder = !it.selectionBorder) }
+    CommandCatalog.SELECTION_LAUNCHER -> settings.withViewSnap { it.copy(selectionLauncher = !it.selectionLauncher) }
     else -> null
 }
 
@@ -31,6 +33,8 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SNAP_TO_GRID -> settings.gridSnapEnabled
     CommandCatalog.SHOW_GRID -> settings.viewSnapSettings.showGrid
     CommandCatalog.RULER_BAR -> settings.viewSnapSettings.rulerBar
+    CommandCatalog.SELECTION_BORDER -> settings.viewSnapSettings.selectionBorder
+    CommandCatalog.SELECTION_LAUNCHER -> settings.viewSnapSettings.selectionLauncher
     else -> false
 }
 

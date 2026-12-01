@@ -155,9 +155,6 @@ class DialogLayoutAuditTest {
         // Dialogs without their own scroll container that the static scan flagged.
         compose.onNode(androidx.compose.ui.test.hasContentDescription("形状")).performScrollTo().performClick()
         check("绘制形状", "绘制", "取消"); close("取消")
-        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("选择"))[0].performClick(); compose.waitForIdle()
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("选区操作")).performClick(); compose.waitForIdle()
-        open("色域选择…"); check("色域选择", "选择", "取消"); close("取消")
     }
 
     @Test fun brushMoveAndBatchDialogsRemainReachableWithKeyboard() {

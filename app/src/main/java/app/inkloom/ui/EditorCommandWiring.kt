@@ -33,7 +33,7 @@ internal object PerformedCommands {
 }
 
 /** A popup of the selection launcher that a command asks for; the launcher opens it and clears the request. */
-internal enum class SelectionLauncherPopup { MODIFY, FEATHER, COLOR_RANGE }
+internal enum class SelectionLauncherPopup { MODIFY, FEATHER }
 
 internal object SelectionLauncherRequests {
     var pending by mutableStateOf<SelectionLauncherPopup?>(null)
@@ -128,9 +128,9 @@ internal class EditorCommandWiring(
             CommandCatalog.LAYER_OPACITY_DOWN -> stepOpacity(-OPACITY_STEP)
             CommandCatalog.LAYER_OPACITY_UP -> stepOpacity(OPACITY_STEP)
             CommandCatalog.RESELECT -> { selectionTool(editor); view?.reselect() }
-            CommandCatalog.EXPAND_SELECTION -> SelectionLauncherRequests.pending = SelectionLauncherPopup.MODIFY
+            CommandCatalog.EXPAND_SELECTION -> editor.selection?.let { openSelectionDialog(it) { SelectionDialogState.modify = SelectionModify.EXPAND } }
             CommandCatalog.FEATHER_SELECTION -> SelectionLauncherRequests.pending = SelectionLauncherPopup.FEATHER
-            CommandCatalog.COLOR_RANGE -> { selectionTool(editor); SelectionLauncherRequests.pending = SelectionLauncherPopup.COLOR_RANGE }
+            CommandCatalog.COLOR_RANGE -> SelectionDialogState.colorGamut = true
             CommandCatalog.QUICK_MASK -> quickMask()
             CommandCatalog.CLEAR_OUTSIDE -> view?.deleteOutsideSelection()
             CommandCatalog.FREE_TRANSFORM -> if (view?.enterFreeTransform() == true) view.setSelectionTransformMode(SelectionTransformMode.DISTORT)

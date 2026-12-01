@@ -415,7 +415,10 @@ internal fun bindCanvasRulers(view: InkCanvasView, page: app.inkloom.document.In
         page.layers.mapNotNull { layer -> layer.rulers?.let { layer.id to it } }.toMap(), page.crop,
         app.inkloom.document.RulerScope.perspective(projected, activeLayerId), app.inkloom.document.RulerScope.specials(projected, activeLayerId))
     view.snapToRulers = settings.snapToRulers
-    view.snapToSpecialRulers = app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap).snapToSpecialRuler
+    app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap).let { snap ->
+        view.snapToSpecialRulers = snap.snapToSpecialRuler
+        view.showSelectionBorder = snap.selectionBorder
+    }
     view.toolRulerSnapping = settings.toolRulerSnapping
     if (view.rulerTool.mode != settings.rulerToolMode) { view.rulerTool.cancelDraft(); view.rulerTool.mode = settings.rulerToolMode }
     view.rulerTool.polygonSides = settings.rulerPolygonSides

@@ -100,6 +100,13 @@ object CommandCatalog {
     const val SHOW_GRID = "view.grid"
     const val RULER_BAR = "view.rulerBar"
     const val GRID_SETTINGS = "view.gridSettings"
+    // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
+    const val SHRINK_SELECTION = "selection.shrink"
+    const val SELECT_OVERLAPPING_VECTORS = "selection.overlappingVectors"
+    const val SELECT_VECTORS_IN_AREA = "selection.vectorsInArea"
+    const val SELECTION_BORDER = "view.selectionBorder"
+    const val SELECTION_LAUNCHER = "view.selectionLauncher"
+    const val ADVANCED_FILL = "edit.advancedFill"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -190,9 +197,9 @@ object CommandCatalog {
         CommandSpec(LAYER_COLOR, ShortcutCategory.LAYERS, "Layer color", "图层颜色"),
         CommandSpec(TRANSPARENT_COLOR, ShortcutCategory.EDITING, "Transparent color", "透明色"),
         CommandSpec(RESELECT, ShortcutCategory.EDITING, "Reselect", "重新选择"),
-        CommandSpec(EXPAND_SELECTION, ShortcutCategory.EDITING, "Expand / shrink selection", "扩大／缩小选区"),
+        CommandSpec(EXPAND_SELECTION, ShortcutCategory.EDITING, "Expand selected area", "扩大选择范围"),
         CommandSpec(FEATHER_SELECTION, ShortcutCategory.EDITING, "Feather selection", "羽化选区"),
-        CommandSpec(COLOR_RANGE, ShortcutCategory.EDITING, "Color range", "色域选择"),
+        CommandSpec(COLOR_RANGE, ShortcutCategory.EDITING, "Select color gamut", "色域选择"),
         CommandSpec(QUICK_MASK, ShortcutCategory.EDITING, "Quick mask", "快速蒙版"),
         CommandSpec(CLEAR_OUTSIDE, ShortcutCategory.EDITING, "Clear outside selection", "删除选区外内容"),
         CommandSpec(FREE_TRANSFORM, ShortcutCategory.EDITING, "Free transform", "自由变换"),
@@ -279,11 +286,21 @@ object CommandCatalog {
         CommandSpec(GRID_SETTINGS, ShortcutCategory.CANVAS, "Grid/Ruler bar settings", "网格/标尺栏设置"),
     )
 
+    /** CSP's selection commands of the Select, Edit and View menus; [app.inkloom.ui.selectionCommands] runs them. */
+    val selectionCommands: List<CommandSpec> = listOf(
+        CommandSpec(SHRINK_SELECTION, ShortcutCategory.EDITING, "Shrink selected area", "缩小选择范围"),
+        CommandSpec(SELECT_OVERLAPPING_VECTORS, ShortcutCategory.EDITING, "Select overlapping vectors", "选择重叠的矢量"),
+        CommandSpec(SELECT_VECTORS_IN_AREA, ShortcutCategory.EDITING, "Select vectors within area", "选择范围内的矢量"),
+        CommandSpec(ADVANCED_FILL, ShortcutCategory.EDITING, "Advanced fill", "高级填充"),
+        CommandSpec(SELECTION_BORDER, ShortcutCategory.CANVAS, "Selection border", "选择范围边界线"),
+        CommandSpec(SELECTION_LAUNCHER, ShortcutCategory.CANVAS, "Selection launcher", "选择范围启动器"),
+    )
+
     /** Every command the editor runs on its palettes' own handlers. */
     val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =
