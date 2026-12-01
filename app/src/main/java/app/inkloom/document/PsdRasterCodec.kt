@@ -32,7 +32,12 @@ object PsdRasterCodec {
     fun labelIndex(color: LayerPaletteColor): Int = LABELS.indexOf(color).coerceAtLeast(0)
 
     /** [layers] in PSD file order, bottom to top: a group is its divider, its children, then its folder record. */
-    data class Image(val width: Int, val height: Int, val layers: List<Layer>, val dpi: Float = 72f)
+    /**
+     * A decoded file. [profile] is its ICC profile (resource 1039); a CMYK file also has its
+     * merged inks in [cmyk] (C, M, Y, K a pixel, 0 none to 255 full) for converting through it.
+     */
+    data class Image(val width: Int, val height: Int, val layers: List<Layer>, val dpi: Float = 72f,
+        val profile: ByteArray? = null, val cmyk: ByteArray? = null)
 
     /** Writes [layers] from their pixel arrays, PackBits-compressed, in [format]; [row] fills the merged image. */
     fun write(output: OutputStream, width: Int, height: Int, layers: List<Layer>, format: PsdFormat = PsdFormat(), row: (Int, IntArray) -> Unit) {

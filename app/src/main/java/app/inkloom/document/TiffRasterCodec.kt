@@ -5,7 +5,13 @@ import java.util.zip.InflaterInputStream
 
 /** TIFF 6.0 chunky 8-bit RGB/RGBA, 8-bit grey (with alpha) and 1-bit bilevel: raw, PackBits and Deflate, multiple IFDs on read. */
 object TiffRasterCodec {
-    data class Image(val width: Int, val height: Int, val dpi: Float, val pixels: IntArray)
+    /**
+     * A decoded image. [profile] is its embedded ICC profile; a CMYK image also has its inks in
+     * [cmyk] (C, M, Y, K a pixel, 0 none to 255 full), and [pixels] is then a plain conversion
+     * until it is converted through its profile.
+     */
+    data class Image(val width: Int, val height: Int, val dpi: Float, val pixels: IntArray,
+        val profile: ByteArray? = null, val cmyk: ByteArray? = null)
 
     /**
      * One uncompressed strip, big endian, in [channels]: RGBA or grey with straight alpha
@@ -89,8 +95,13 @@ object TiffRasterCodec {
             require(result.size < 512 && seen.add(ifd) && ifd in 8 until input.length()) { "Invalid TIFF directory" }
             input.seek(ifd); val entries = short(); require(entries <= 4096)
             val tags = mutableMapOf<Int, LongArray>()
+            var profile: ByteArray? = null
             repeat(entries) {
                 val id = short(); val type = short(); val count = long(); val valuePos = input.filePointer; val offset = long(); val next = input.filePointer
+                // The embedded ICC profile (InterColorProfile), kept with the image.
+                if (id == 34675 && type == 7 && count in 128L..16L * 1024 * 1024 && offset + count <= input.length()) {
+                    input.seek(offset); profile = ByteArray(count.toInt()).also(input::readFully); input.seek(next); return@repeat
+                }
                 require(count <= 1_048_576)
                 if (type in listOf(1, 3, 4, 5)) {
                     val size = when(type) { 1 -> 1; 3 -> 2; 4 -> 4; else -> 8 }
@@ -106,8 +117,10 @@ object TiffRasterCodec {
             val bits = tags[258]?.firstOrNull()?.toInt() ?: 1
             val rgb = photometric == 2 && channels in 3..4 && tags[258]?.all { it == 8L } == true
             val grey = photometric in 0..1 && ((channels in 1..2 && tags[258]?.all { it == 8L } == true) || (channels == 1 && bits == 1))
-            require((rgb || grey) && first(284, 1) == 1 && first(274, 1) == 1 && first(317, 1) == 1) {
-                "TIFF requires chunky 8-bit RGB/RGBA or grey, or 1-bit bilevel, top-left orientation and no predictor" }
+            // Separated (CMYK) with 8-bit inks, as CSP and Photoshop write it; an extra channel is alpha.
+            val separated = photometric == 5 && channels in 4..5 && tags[258]?.all { it == 8L } == true && first(332, 1) == 1
+            require((rgb || grey || separated) && first(284, 1) == 1 && first(274, 1) == 1 && first(317, 1) == 1) {
+                "TIFF requires chunky 8-bit RGB/RGBA, CMYK or grey, or 1-bit bilevel, top-left orientation and no predictor" }
             val compression = first(259, 1); require(compression in listOf(1, 8, 32946, 32773)) { "TIFF compression $compression is unsupported (raw, Deflate or PackBits required)" }
             val offsets = requireNotNull(tags[273]) { "Tiled TIFF is unsupported" }; val counts = requireNotNull(tags[279]); require(offsets.size == counts.size)
             val rows = first(278, h).coerceAtMost(h); require(rows > 0)
@@ -115,6 +128,7 @@ object TiffRasterCodec {
             val rowBytes = if (bilevel) (w + 7) / 8 else w * channels
             val premultiplied = first(338, 2) == 1
             val pixels = IntArray(w*h); var y = 0
+            val inks = if (separated) ByteArray(w * h * 4) else null
             offsets.forEachIndexed { index, position ->
                 val stripRows = minOf(rows, h-y); val expected = stripRows*rowBytes
                 require(expected >= 0 && counts[index] in 0..(expected.toLong()*2+65536))
@@ -129,6 +143,12 @@ object TiffRasterCodec {
                     pixels[(y+r)*w+x] = when {
                         bilevel -> if ((data[r*rowBytes + x/8].toInt() and (0x80 ushr (x % 8)) != 0) == (photometric == 0)) 0xff000000.toInt() else -1
                         grey -> pixel(data, r*rowBytes + x*channels, channels, photometric == 0, premultiplied)
+                        separated -> {
+                            val i = r*rowBytes + x*channels
+                            System.arraycopy(data, i, requireNotNull(inks), ((y+r)*w+x)*4, 4)
+                            val a = if (channels == 5) data[i+4].toInt() and 255 else 255
+                            (a shl 24) or (CmykInks.plainRgb(data, i) and 0xFFFFFF)
+                        }
                         else -> pixel(data, r*rowBytes + x*channels, channels, premultiplied)
                     }
                 }
@@ -136,7 +156,7 @@ object TiffRasterCodec {
             }
             require(y == h)
             val density = tags[282]?.let { if(it.size >= 2 && it[1] != 0L) it[0].toFloat()/it[1] else 72f } ?: 72f
-            result += Image(w, h, density * if(first(296, 2) == 3) 2.54f else 1f, pixels)
+            result += Image(w, h, density * if(first(296, 2) == 3) 2.54f else 1f, pixels, profile, inks)
         }
         require(result.isNotEmpty()) { "TIFF has no image directories" }; result
     }
@@ -161,5 +181,24 @@ object TiffRasterCodec {
             n >= 0 -> { val count = n+1; require(i+count <= input.size && p+count <= size); input.copyInto(out, p, i, i+count); p+=count; i+=count }
             n >= -127 -> { val count = 1-n; require(i < input.size && p+count <= size); out.fill(input[i++], p, p+count); p+=count }
         } }; require(p == size); return out
+    }
+}
+
+/** CMYK inks as RGB without a profile, and through one, for opening CMYK files. */
+object CmykInks {
+    /** Opaque RGB from C, M, Y, K at [i] (0 none, 255 full): each ink and black darken the paper. */
+    fun plainRgb(inks: ByteArray, i: Int): Int {
+        val k = 255 - (inks[i + 3].toInt() and 255)
+        fun channel(ink: Int) = (255 - (inks[i + ink].toInt() and 255)) * k / 255
+        return (0xFF shl 24) or (channel(0) shl 16) or (channel(1) shl 8) or channel(2)
+    }
+
+    /** [pixels] with their colour from [inks] through [convert] (CMYK bytes to RGB bytes), keeping each alpha. */
+    fun converted(pixels: IntArray, inks: ByteArray, convert: (ByteArray) -> ByteArray): IntArray {
+        val rgb = convert(inks)
+        require(rgb.size == pixels.size * 3)
+        return IntArray(pixels.size) { p ->
+            (pixels[p] and -0x1000000) or ((rgb[p * 3].toInt() and 255) shl 16) or ((rgb[p * 3 + 1].toInt() and 255) shl 8) or (rgb[p * 3 + 2].toInt() and 255)
+        }
     }
 }

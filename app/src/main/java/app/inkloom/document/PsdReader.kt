@@ -12,6 +12,8 @@ internal class PsdReader(private val input: RandomAccessFile) {
     private data class Channel(val id: Int, val length: Long)
     private data class Record(val layer: PsdRasterCodec.Layer, val channels: List<Channel>)
     private lateinit var format: PsdFormat
+    /** The file's ICC profile (resource 1039), when it has one. */
+    private var profile: ByteArray? = null
     private var width = 0
     private var height = 0
 
@@ -23,16 +25,23 @@ internal class PsdReader(private val input: RandomAccessFile) {
         val depth = input.readUnsignedShort(); val modeCode = input.readUnsignedShort()
         val mode = PsdColorMode.entries.firstOrNull { it.code == modeCode }
         require(mode != null && (if (mode == PsdColorMode.BITMAP) depth == 1 else depth == 8 || depth == 16)) {
-            "PSD requires RGB, grayscale or bitmap at 1, 8 or 16 bits" }
+            "PSD requires RGB, CMYK, grayscale or bitmap at 1, 8 or 16 bits" }
         require(width in 1..8192 && height in 1..8192) { "Photoshop files over 8192 px a side cannot be opened" }
         require(channels in mode.colorChannels..56) { "Invalid PSD channel count" }
         format = PsdFormat(version == 2, depth, mode)
         skip(size4())
         val dpi = readResolution(size4())
         val sectionLength = length(); val sectionEnd = input.filePointer + sectionLength
+        // A CMYK file opens from its merged image, converted to RGB through its profile by the caller.
+        if (mode == PsdColorMode.CMYK) {
+            input.seek(sectionEnd)
+            val inks = ByteArray(width * height * 4)
+            val merged = readMerged(channels, inks)
+            return PsdRasterCodec.Image(width, height, listOf(merged), dpi, profile, inks)
+        }
         val records = if (sectionLength > 0) readLayerSection(sectionEnd) else emptyList()
-        if (records.isEmpty()) { input.seek(sectionEnd); return PsdRasterCodec.Image(width, height, listOf(readMerged(channels)), dpi) }
-        return PsdRasterCodec.Image(width, height, records.map(Record::layer), dpi)
+        if (records.isEmpty()) { input.seek(sectionEnd); return PsdRasterCodec.Image(width, height, listOf(readMerged(channels)), dpi, profile) }
+        return PsdRasterCodec.Image(width, height, records.map(Record::layer), dpi, profile)
     }
 
     private fun readLayerSection(sectionEnd: Long): List<Record> {
@@ -163,7 +172,8 @@ internal class PsdReader(private val input: RandomAccessFile) {
     }
 
     /** The merged image as one layer, for files saved without layers (and every bitmap file). */
-    private fun readMerged(channels: Int): PsdRasterCodec.Layer {
+    /** [inks], for a CMYK file: the merged C, M, Y, K as ink (PSD stores 255 as no ink). */
+    private fun readMerged(channels: Int, inks: ByteArray? = null): PsdRasterCodec.Layer {
         val compression = input.readUnsignedShort(); require(compression in 0..1) { "Unsupported PSD image compression $compression" }
         val counts = if (compression == 1) IntArray(height * channels) { rowCount() } else null
         val pixels = IntArray(width * height) { -0x1000000 }
@@ -172,8 +182,10 @@ internal class PsdReader(private val input: RandomAccessFile) {
         for (c in 0 until used) for (y in 0 until height) {
             if (counts == null) input.readFully(bytes) else PsdRasterCodec.decodePackBits(ByteArray(counts[c * height + y]).also(input::readFully), bytes)
             toSamples(bytes, samples, width)
-            store(pixels, y * width, samples, width, if (c == format.mode.colorChannels) -1 else c)
+            if (inks != null && c < 4) for (x in 0 until width) inks[(y * width + x) * 4 + c] = (255 - (samples[x].toInt() and 255)).toByte()
+            else store(pixels, y * width, samples, width, if (c == format.mode.colorChannels) -1 else c)
         }
+        if (inks != null) for (p in pixels.indices) pixels[p] = (pixels[p] and -0x1000000) or (CmykInks.plainRgb(inks, p * 4) and 0xFFFFFF)
         return PsdRasterCodec.Layer("Composite", width = width, height = height, pixels = pixels)
     }
 
@@ -184,6 +196,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
             val id = input.readUnsignedShort(); val nameLength = input.readUnsignedByte(); input.skipBytes(nameLength + (nameLength + 1) % 2)
             val size = size4(); val next = input.filePointer + size + size % 2
             if (id == PsdResolution.ID && size >= 16) input.readInt().takeIf { it > 0 }?.let { dpi = it / 65536f }
+            if (id == PsdIccProfile.ID && size in 128L..16L * 1024 * 1024) profile = ByteArray(size.toInt()).also(input::readFully)
             input.seek(next)
         }
         input.seek(end); return dpi

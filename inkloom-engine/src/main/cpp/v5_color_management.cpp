@@ -60,3 +60,23 @@ extern "C" JNIEXPORT void JNICALL Java_app_inkloom_color_NativeColorManagement_a
     else {std::vector<float> target(static_cast<size_t>(size)); cmsDoTransform(transform->value,source.data(),target.data(),static_cast<cmsUInt32Number>(size/4)); env->SetFloatArrayRegion(output,0,size,target.data());}
 }
 extern "C" JNIEXPORT void JNICALL Java_app_inkloom_color_NativeColorManagement_close(JNIEnv*,jobject,jlong handle){delete reinterpret_cast<Transform*>(handle);}
+
+/** CMYK ink bytes (0 = no ink, 255 = full ink; C, M, Y, K per pixel) through [profile] to sRGB bytes (R, G, B per pixel). */
+extern "C" JNIEXPORT jbyteArray JNICALL Java_app_inkloom_color_NativeColorManagement_cmykToRgb(JNIEnv* env,jobject,jbyteArray profile,jint intent,jbyteArray cmyk) {
+    if(intent<0 || intent>3){fail(env,"Invalid color rendering intent");return nullptr;}
+    if(!profile || !cmyk){fail(env,"CMYK conversion needs a profile and pixels");return nullptr;}
+    Profile src(open(env,profile,0)); Profile dst(builtin(0));
+    if(!src.value || !dst.value || cmsGetColorSpace(src.value)!=cmsSigCmykData){fail(env,"Not a CMYK ICC profile");return nullptr;}
+    const auto size=env->GetArrayLength(cmyk);
+    if(size%4!=0 || size>64*1024*1024){fail(env,"Invalid CMYK pixel buffer");return nullptr;}
+    cmsHTRANSFORM transform=cmsCreateTransform(src.value,TYPE_CMYK_8,dst.value,TYPE_RGB_8,intent,cmsFLAGS_BLACKPOINTCOMPENSATION);
+    if(!transform){fail(env,"Cannot create CMYK transform");return nullptr;}
+    std::vector<unsigned char> input(static_cast<size_t>(size)); env->GetByteArrayRegion(cmyk,0,size,reinterpret_cast<jbyte*>(input.data()));
+    const auto pixels=static_cast<cmsUInt32Number>(size/4);
+    std::vector<unsigned char> output(static_cast<size_t>(pixels)*3);
+    cmsDoTransform(transform,input.data(),output.data(),pixels);
+    cmsDeleteTransform(transform);
+    auto result=env->NewByteArray(static_cast<jsize>(output.size()));
+    env->SetByteArrayRegion(result,0,static_cast<jsize>(output.size()),reinterpret_cast<jbyte*>(output.data()));
+    return result;
+}

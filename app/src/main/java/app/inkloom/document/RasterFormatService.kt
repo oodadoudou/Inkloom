@@ -139,11 +139,19 @@ internal class RasterFormatService(private val context: Context, private val ass
             val format = if (app.inkloom.document.clip.ClipContainer.isClip(temporary)) "clip" else extension
             val pages = when(format) {
                 "tif", "tiff" -> TiffRasterCodec.read(temporary).map { image ->
-                    val ref = save(surface(image.width, image.height, image.pixels))
+                    // CMYK opens as RGB through its profile (or the default CMYK profile), as CSP converts on opening.
+                    val pixels = image.cmyk?.let { inks -> app.inkloom.color.ColorDefaults.cmykToRgb(inks, image.profile)
+                        ?.let { CmykInks.converted(image.pixels, inks) { _ -> it } } } ?: image.pixels
+                    val ref = save(surface(image.width, image.height, pixels))
                     InkPage(width=image.width.toFloat(), height=image.height.toFloat(), dpi=image.dpi,
-                        layers=listOf(InkLayer(name="Image", rasterTileSurface=ref)))
+                        layers=listOf(InkLayer(name="Image", rasterTileSurface=ref)),
+                        colorManagement=keptProfile(image.profile.takeIf { image.cmyk == null }))
                 }
-                "psd", "psb" -> listOf(importPsd(PsdRasterCodec.read(temporary), ::save, masks))
+                "psd", "psb" -> listOf(PsdRasterCodec.read(temporary).let { read ->
+                    val image = read.cmyk?.let { inks -> app.inkloom.color.ColorDefaults.cmykToRgb(inks, read.profile)?.let { rgb ->
+                        read.copy(layers = read.layers.map { layer -> layer.copy(pixels = CmykInks.converted(layer.pixels, inks) { _ -> rgb }) }) } } ?: read
+                    importPsd(image, ::save, masks).copy(colorManagement = keptProfile(read.profile.takeIf { read.cmyk == null }))
+                })
                 "clip" -> listOf(importClip(temporary, ::save, masks))
                 "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)
                     else importStack(temporary, ::save, masks))
@@ -393,6 +401,18 @@ internal class RasterFormatService(private val context: Context, private val ass
     }
 
     /** A PSD's group tree, bottom to top, as page layers: each folder after its children, as Inkloom stores them. */
+    /** An imported RGB file's profile, saved as an asset and assigned to the page (CSP keeps it). */
+    private fun keptProfile(profile: ByteArray?): app.inkloom.color.PageColorManagement {
+        profile ?: return app.inkloom.color.PageColorManagement()
+        val kind = runCatching { app.inkloom.color.NativeColorManagement.profileKind(profile) }.getOrDefault(0)
+        if (kind != 1) return app.inkloom.color.PageColorManagement()
+        val file = File.createTempFile("imported-profile-", ".icc", context.cacheDir)
+        return try {
+            file.writeBytes(profile)
+            app.inkloom.color.PageColorManagement(assignedProfile = assets.importColorProfile(Uri.fromFile(file), rgbOnly = true))
+        } finally { file.delete() }
+    }
+
     private fun importPsd(image: PsdRasterCodec.Image, save:(PixelTileSurface)->RasterTileSurfaceRef, reservations:MutableList<String>): InkPage {
         val layers=mutableListOf<InkLayer>()
         fun emit(nodes: List<PsdLayerOrder.Node>, parent: String?) { nodes.forEach { node ->

@@ -37,7 +37,7 @@ class RasterFileCodecTest {
         val file=File.createTempFile("invalid-psd", ".psd")
         try {
             file.outputStream().use { PsdRasterCodec.write(it,2,2,listOf(PsdRasterCodec.Layer("x",width=1,height=1,pixels=intArrayOf(-1)))) { _,row -> row.fill(-1) } }
-            RandomAccessFile(file,"rw").use { it.seek(24); it.writeShort(4) }
+            RandomAccessFile(file,"rw").use { it.seek(24); it.writeShort(9) } // Lab, which Inkloom does not open
             assertTrue(runCatching { PsdRasterCodec.read(file) }.isFailure)
             RandomAccessFile(file,"rw").use { it.setLength(30) }
             assertTrue(runCatching { PsdRasterCodec.read(file) }.isFailure)

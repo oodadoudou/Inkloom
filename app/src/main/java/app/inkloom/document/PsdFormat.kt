@@ -3,7 +3,7 @@ package app.inkloom.document
 import java.io.DataOutputStream
 
 /** Photoshop colour modes Inkloom writes, with their header numbers and colour channel counts. */
-enum class PsdColorMode(val code: Int, val colorChannels: Int) { BITMAP(0, 1), GRAYSCALE(1, 1), RGB(3, 3) }
+enum class PsdColorMode(val code: Int, val colorChannels: Int) { BITMAP(0, 1), GRAYSCALE(1, 1), RGB(3, 3), CMYK(4, 4) }
 
 /**
  * A Photoshop file layout: PSD (version 1) or PSB (version 2, the large document format), [depth]
