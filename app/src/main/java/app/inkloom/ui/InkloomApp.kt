@@ -1157,7 +1157,7 @@ fun InkloomApp(initialIntent: Intent?) {
         if (output == NotebookOutput.EXPORT_PDF) PdfExportDialog(settings.language, { printExportDialog = null }) { options ->
             printExportDialog = null; pendingPdfExport = options; pendingExportDocumentId = document.id
             exportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pdf"))
-        } else PageBatchExportDialog(settings.language, { printExportDialog = null }, hasSpreads = document.pages.any { it.spread }) { options ->
+        } else PageBatchExportDialog(settings.language, { printExportDialog = null }, hasSpreads = document.pages.any { it.spread }, comic = document.comic != null) { options ->
             printExportDialog = null; pendingPagesExport = options; pendingExportDocumentId = document.id
             pagesExportPicker.launch(app.inkloom.document.ShareFileName.of(document.title, "pages.zip"))
         }
@@ -2565,9 +2565,9 @@ private fun EditorScreen(
                     }
                 }
             }
-            if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange,
+            if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, comic = document.comic != null,
                 onDismiss = { overlays.pageExportOpen = false }, onExport = { options -> overlays.pageExportOpen = false; onExportPage(options) })
-            if (overlays.pageShareOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, sharing = true,
+            if (overlays.pageShareOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, sharing = true, comic = document.comic != null,
                 onDismiss = { overlays.pageShareOpen = false }, onExport = { options -> overlays.pageShareOpen = false; onSharePage(options) })
             if(overlays.colorManagementOpen) ColorManagementDialog(storedPage,settings.language,modes.canvasSizeBusy,
                 onDismiss={overlays.colorManagementOpen=false},onApply={ next ->
@@ -2681,7 +2681,8 @@ private fun EditorScreen(
                     runEdit = { prepare, onApplied ->
                         applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
                             { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) { onApplied(currentAppearancePage) }
-                    }, selectLayer = ::selectLayerTarget)
+                    }, selectLayer = ::selectLayerTarget, selectedLayerIds = secondaryLayers,
+                    snapLines = frameSnapLines(app.inkloom.document.ComicPageLayout.guides(document, selectedPage), settings.viewSnapSettings.snapToBorders))
             }
             rulerDialog?.let { (action, layerId) ->
                 val view = canvasView; val layer = selectedPage.layers.firstOrNull { it.id == layerId }
@@ -3485,7 +3486,7 @@ private fun EditorScreen(
                     onAppWideRulersMoved = { onSettingsChange(settings.copy(specialRulerMode = SpecialRulerMode.NONE, specialRulerEditing = false,
                         perspectiveGuideMode = PerspectiveGuideMode.NONE, perspectiveGuideEditing = false)) },
                     onSelectionActiveChanged = { selectionActive = it; selectionFeather = canvasView?.selectionFeatherPixels ?: 0f },
-                    comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage),
+                    comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage, settings.viewSnapSettings.comicMarks),
                     cameraFrame = animationCameraFrame,
                     shapeFigure = settings.brushFigure(document.kind.isPicture),
                 )

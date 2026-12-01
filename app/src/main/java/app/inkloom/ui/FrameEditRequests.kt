@@ -9,6 +9,16 @@ import app.inkloom.settings.AppSettings
 import app.inkloom.settings.text
 import kotlin.math.abs
 
+/**
+ * The lines frames being drawn snap to (View > Snap > Snap to canvas edge/inner border): the page
+ * edges, the trim and the inner borders, as vertical and horizontal page fractions.
+ */
+internal fun frameSnapLines(guides: app.inkloom.document.ComicPageFrames?, enabled: Boolean): Pair<List<Float>, List<Float>> {
+    if (!enabled) return emptyList<Float>() to emptyList()
+    val rects = listOfNotNull(guides?.trim, guides?.inner, guides?.secondInner)
+    return (listOf(0f, 1f) + rects.flatMap { listOf(it.left, it.right) }) to (listOf(0f, 1f) + rects.flatMap { listOf(it.top, it.bottom) })
+}
+
 /** How far, in page units, frames across a gutter follow a dragged corner or edge. */
 internal fun frameFollowDistance(settings: AppSettings): Float = maxOf(settings.frameHorizontalGutter, settings.frameVerticalGutter) * 1.5f + 2f
 
@@ -46,6 +56,7 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
         is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight))
         is FrameEditRequest.AddPolygon -> added(FrameShapes.polygon(request.points, pageWidth, pageHeight))
         is FrameEditRequest.Move -> border.copy(frames = FrameCornerEdit.moved(border.frames, request.handle, request.dx, request.dy,
-            frameFollowDistance(settings), pageWidth, pageHeight))
+            frameFollowDistance(settings), pageWidth, pageHeight, settings.frameGutterKeep))
+        is FrameEditRequest.ExtendToEdge -> border.copy(frames = FrameCornerEdit.extendedToEdge(border.frames, request.frameId, request.index, pageWidth, pageHeight))
     }
 }

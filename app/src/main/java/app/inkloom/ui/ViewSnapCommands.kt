@@ -23,6 +23,11 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.RULER_BAR -> settings.withViewSnap { it.copy(rulerBar = !it.rulerBar) }
     CommandCatalog.SELECTION_BORDER -> settings.withViewSnap { it.copy(selectionBorder = !it.selectionBorder) }
     CommandCatalog.SELECTION_LAUNCHER -> settings.withViewSnap { it.copy(selectionLauncher = !it.selectionLauncher) }
+    CommandCatalog.CROP_MARKS -> settings.withViewSnap { it.copy(comicMarks = it.comicMarks.copy(cropMarks = !it.comicMarks.cropMarks)) }
+    CommandCatalog.BLEED -> settings.withViewSnap { it.copy(comicMarks = it.comicMarks.copy(bleed = !it.comicMarks.bleed)) }
+    CommandCatalog.INNER_BORDER -> settings.withViewSnap { it.copy(comicMarks = it.comicMarks.copy(innerBorder = !it.comicMarks.innerBorder)) }
+    CommandCatalog.SAFETY_MARGIN -> settings.withViewSnap { it.copy(comicMarks = it.comicMarks.copy(safetyMargin = !it.comicMarks.safetyMargin)) }
+    CommandCatalog.SNAP_TO_BORDERS -> settings.withViewSnap { it.copy(snapToBorders = !it.snapToBorders) }
     else -> null
 }
 
@@ -35,11 +40,16 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.RULER_BAR -> settings.viewSnapSettings.rulerBar
     CommandCatalog.SELECTION_BORDER -> settings.viewSnapSettings.selectionBorder
     CommandCatalog.SELECTION_LAUNCHER -> settings.viewSnapSettings.selectionLauncher
+    CommandCatalog.CROP_MARKS -> settings.viewSnapSettings.comicMarks.cropMarks
+    CommandCatalog.BLEED -> settings.viewSnapSettings.comicMarks.bleed
+    CommandCatalog.INNER_BORDER -> settings.viewSnapSettings.comicMarks.innerBorder
+    CommandCatalog.SAFETY_MARGIN -> settings.viewSnapSettings.comicMarks.safetyMargin
+    CommandCatalog.SNAP_TO_BORDERS -> settings.viewSnapSettings.snapToBorders
     else -> false
 }
 
 /** One command per entry of [CommandCatalog.viewCommands]; each switch lights while it is on. */
-internal fun viewSnapCommands(handlers: ViewSnapHandlers?): List<EditorCommand> = CommandCatalog.viewCommands.map { spec ->
+internal fun viewSnapCommands(handlers: ViewSnapHandlers?): List<EditorCommand> = (CommandCatalog.viewCommands + CommandCatalog.comicViewCommands).map { spec ->
     EditorCommand(spec.id, enabled = { handlers != null }, selected = { handlers?.let { viewSnapOn(spec.id, it.settings()) } == true }) {
         val h = handlers ?: return@EditorCommand
         if (spec.id == CommandCatalog.GRID_SETTINGS) h.openGridSettings() else toggledViewSnap(spec.id, h.settings())?.let(h.change)

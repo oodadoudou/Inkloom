@@ -69,7 +69,9 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     /** Batch export: each two-page spread is written as its two pages. */
     val splitSpreads: Boolean = false,
     /** Resolution written into TIFF and BMP; null keeps the page's. */
-    val dpi: Float? = null)
+    val dpi: Float? = null,
+    /** Comic pages: the crop marks, inner border and safety margin drawn into the image. */
+    val comicMarks: ComicMarks = ComicMarks.NONE)
 
 /** How the export size is given, as CSP's Output size: a scale of the page, pixels, or a resolution. */
 @Serializable enum class ExportSizeMode { SCALE, PIXELS, DPI }

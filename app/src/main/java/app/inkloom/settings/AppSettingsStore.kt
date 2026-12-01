@@ -271,6 +271,8 @@ data class AppSettings(
     val alignToVectorPaths: Boolean = true,
     val frameToolMode: app.inkloom.document.FrameToolMode = app.inkloom.document.FrameToolMode.DIVIDE,
     val frameDivision: app.inkloom.document.FrameDivision = app.inkloom.document.FrameDivision.BORDER_ONLY,
+    /** CSP's Keep gutters aligned: which frames follow a dragged frame side or corner. */
+    val frameGutterKeep: app.inkloom.document.FrameGutterKeep = app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT,
     /** Gutters between divided frames, in page units: left–right and top–bottom. */
     val frameHorizontalGutter: Float = 40f,
     val frameVerticalGutter: Float = 60f,
@@ -539,6 +541,7 @@ class AppSettingsStore(context: Context) {
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
             frameToolMode = enumValue(preferences.getString("frameToolMode", null), app.inkloom.document.FrameToolMode.DIVIDE),
             frameDivision = enumValue(preferences.getString("frameDivision", null), app.inkloom.document.FrameDivision.BORDER_ONLY),
+            frameGutterKeep = enumValue(preferences.getString("frameGutterKeep", null), app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT),
             frameHorizontalGutter = preferences.getFloat("frameHorizontalGutter", 40f).coerceIn(0f, 500f),
             frameVerticalGutter = preferences.getFloat("frameVerticalGutter", 60f).coerceIn(0f, 500f),
             shortcutBindings = ShortcutBindingCodec.decode(preferences.getString("shortcutBindings", null)),
@@ -764,6 +767,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)
             .putString("frameToolMode", persisted.frameToolMode.name)
             .putString("frameDivision", persisted.frameDivision.name)
+            .putString("frameGutterKeep", persisted.frameGutterKeep.name)
             .putFloat("frameHorizontalGutter", persisted.frameHorizontalGutter.coerceIn(0f, 500f))
             .putFloat("frameVerticalGutter", persisted.frameVerticalGutter.coerceIn(0f, 500f))
             .putString("shortcutBindings", ShortcutBindingCodec.encode(persisted.shortcutBindings))

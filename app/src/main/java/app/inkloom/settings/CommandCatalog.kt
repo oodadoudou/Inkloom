@@ -115,6 +115,12 @@ object CommandCatalog {
     const val SELECTION_BORDER = "view.selectionBorder"
     const val SELECTION_LAUNCHER = "view.selectionLauncher"
     const val ADVANCED_FILL = "edit.advancedFill"
+    // CSP's View menu comic page marks and border snapping (their own block; comicViewCommands lists them).
+    const val CROP_MARKS = "view.cropMarks"
+    const val BLEED = "view.bleed"
+    const val INNER_BORDER = "view.innerBorder"
+    const val SAFETY_MARGIN = "view.safetyMargin"
+    const val SNAP_TO_BORDERS = "view.snapToBorders"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -316,11 +322,20 @@ object CommandCatalog {
         CommandSpec(SELECTION_LAUNCHER, ShortcutCategory.CANVAS, "Selection launcher", "选择范围启动器"),
     )
 
+    /** CSP's View menu switches for comic page marks and snapping frames to the borders; [app.inkloom.ui.viewSnapCommands] runs them. */
+    val comicViewCommands: List<CommandSpec> = listOf(
+        CommandSpec(CROP_MARKS, ShortcutCategory.CANVAS, "Crop marks", "裁切标记"),
+        CommandSpec(BLEED, ShortcutCategory.CANVAS, "Bleed", "出血"),
+        CommandSpec(INNER_BORDER, ShortcutCategory.CANVAS, "Inner border", "基本边框"),
+        CommandSpec(SAFETY_MARGIN, ShortcutCategory.CANVAS, "Safety margin", "安全边距"),
+        CommandSpec(SNAP_TO_BORDERS, ShortcutCategory.CANVAS, "Snap to canvas edge/inner border", "吸附到画布边缘/基本边框"),
+    )
+
     /** Every command the editor runs on its palettes' own handlers. */
     val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =

@@ -18,6 +18,8 @@ import app.inkloom.document.DocumentAssetService
 import app.inkloom.document.FrameBorder
 import app.inkloom.document.FrameBorderEdits
 import app.inkloom.document.FrameDivision
+import app.inkloom.document.FrameFolderCombine
+import app.inkloom.document.FrameFolderCombining
 import app.inkloom.document.FrameGeometry
 import app.inkloom.document.FrameNames
 import app.inkloom.document.FrameShapes
@@ -38,7 +40,8 @@ internal enum class FrameAction { CREATE, DIVIDE_EQUALLY, COMBINE, DELETE_SELECT
 @Composable
 internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: String, settings: AppSettings, assets: DocumentAssetService,
                              drawingColor: Int, action: FrameAction?, onActionDone: () -> Unit,
-                             runEdit: ((InkPage) -> PreparedPageGeometry, (InkPage) -> Unit) -> Unit, selectLayer: (String) -> Unit) {
+                             runEdit: ((InkPage) -> PreparedPageGeometry, (InkPage) -> Unit) -> Unit, selectLayer: (String) -> Unit,
+                             selectedLayerIds: Set<String> = emptySet(), snapLines: Pair<List<Float>, List<Float>> = emptyList<Float>() to emptyList()) {
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
     val context = LocalContext.current
     val names = FrameNames(tr("Frame", "分格"), tr("Layer 1", "图层 1"), tr("Frame border", "分格框线"))
@@ -52,6 +55,9 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
         view.frameTool.pageWidth = page.width
         view.frameTool.pageHeight = page.height
         view.frameTool.follow = frameFollowDistance(settings)
+        view.frameTool.keep = settings.frameGutterKeep
+        view.frameTool.snapXs = snapLines.first
+        view.frameTool.snapYs = snapLines.second
         view.onFrameEdit = { folderId, request ->
             val division = if (request is FrameEditRequest.Divide || request is FrameEditRequest.Cut) settings.frameDivision else FrameDivision.BORDER_ONLY
             edit(folderId, division) { border -> framesAfter(border, request, settings, page.width, page.height) }
@@ -59,7 +65,26 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
     }
     BalloonToolBinding(view, page, activeLayerId, settings, drawingColor)
     val target = folder
-    when (action) {
+    // Two or more frame border folders chosen in the layer palette combine as folders.
+    val combinedFolders = (selectedLayerIds + activeLayerId).filter { id -> page.layers.any { it.id == id && it.frame != null } }
+    if (action == FrameAction.COMBINE && combinedFolders.size >= 2) {
+            var how by remember { mutableStateOf(FrameFolderCombine.BORDER) }
+            StudioDialog(onDismissRequest = onActionDone, title = { Text(tr("Combine frames", "合并分格")) }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FrameFolderCombine.entries.forEach { option ->
+                        StudioFilterChip(how == option, { how = option }, label = { Text(when (option) {
+                            FrameFolderCombine.BORDER -> tr("Combine border", "合并框线")
+                            FrameFolderCombine.FOLDER_ONLY -> tr("Combine only folder", "仅合并文件夹")
+                            FrameFolderCombine.COMMON_FOLDER -> tr("Create common folder", "创建共同文件夹")
+                        }) })
+                    }
+                }
+            }, confirmButton = { TextButton({
+                runEdit({ current -> FrameFolderCombining.combine(assets, current, combinedFolders, how, names, tr("Folder", "文件夹"),
+                    maxOf(settings.frameHorizontalGutter, settings.frameVerticalGutter)) }) {}
+                onActionDone()
+            }) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onActionDone) { Text(tr("Cancel", "取消")) } })
+    } else when (action) {
         null -> Unit
         FrameAction.CREATE -> {
             var lineWidth by remember { mutableFloatStateOf(6f) }

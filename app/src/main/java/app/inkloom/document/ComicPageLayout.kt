@@ -9,11 +9,13 @@ data class ComicRect(val left: Float, val top: Float, val right: Float, val bott
 }
 
 /**
- * Where one page's bleed edge, trim line and safe area fall, in page pixels. A spread has a safe
- * area on each half ([safe] left, [secondSafe] right) and a [fold] down the middle.
+ * Where one page's bleed edge, trim line, safe area (safety margin) and inner border fall, in page
+ * pixels. A spread has a safe area and inner border on each half ([safe], [inner] left; [secondSafe],
+ * [secondInner] right) and a [fold] down the middle. [shown] says which marks the canvas draws.
  */
 data class ComicPageFrames(val bleed: ComicRect, val trim: ComicRect, val safe: ComicRect, val leftPage: Boolean,
-                           val secondSafe: ComicRect? = null, val fold: Float? = null)
+                           val secondSafe: ComicRect? = null, val fold: Float? = null,
+                           val inner: ComicRect? = null, val secondInner: ComicRect? = null, val shown: ComicMarks = ComicMarks())
 
 /** How a page number's text is anchored at its x. */
 enum class PageNumberAlign { LEFT, CENTER, RIGHT }
@@ -57,13 +59,18 @@ object ComicPageLayout {
             trim.right - if (leftPage) inner else outer,
             trim.bottom - mmToPx(setup.safe.bottom, dpi),
         )
-        return ComicPageFrames(ComicRect(trim.left - bleed, trim.top - bleed, trim.right + bleed, trim.bottom + bleed), trim, safe, leftPage)
+        val border = setup.innerBorderOrDefault
+        val innerWidth = mmToPx(border.width, dpi); val innerHeight = mmToPx(border.height, dpi)
+        val innerLeft = (width - innerWidth) / 2f + mmToPx(border.offsetX, dpi)
+        val innerTop = (height - innerHeight) / 2f + mmToPx(border.offsetY, dpi)
+        return ComicPageFrames(ComicRect(trim.left - bleed, trim.top - bleed, trim.right + bleed, trim.bottom + bleed), trim, safe, leftPage,
+            inner = ComicRect(innerLeft, innerTop, innerLeft + innerWidth, innerTop + innerHeight))
     }
 
     fun frames(setup: ComicSetup, page: InkPage, index: Int): ComicPageFrames =
         if (!page.spread) frames(setup, page.width, page.height, page.dpi, index) else spreadFrames(setup, page).let { (left, right) ->
             ComicPageFrames(union(left.bleed, right.bleed), union(left.trim, right.trim), left.safe, leftPage = true,
-                secondSafe = right.safe, fold = (left.trim.right + right.trim.left) / 2f)
+                secondSafe = right.safe, fold = (left.trim.right + right.trim.left) / 2f, inner = left.inner, secondInner = right.inner)
         }
 
     /** A spread's left and right halves, each a page with the trim and safe area of one page. */
@@ -73,7 +80,8 @@ object ComicPageLayout {
         val right = frames(setup, half, page.height, page.dpi, leftPage = false)
         val shift = page.width - half
         fun ComicRect.shifted() = ComicRect(this.left + shift, this.top, this.right + shift, this.bottom)
-        return left to ComicPageFrames(right.bleed.shifted(), right.trim.shifted(), right.safe.shifted(), leftPage = false)
+        return left to ComicPageFrames(right.bleed.shifted(), right.trim.shifted(), right.safe.shifted(), leftPage = false,
+            inner = right.inner?.shifted())
     }
 
     /**
@@ -114,8 +122,9 @@ object ComicPageLayout {
         return PageNumberMark(numberText(setup, index, customNumber), x, centerY, align, ptToPx(numbers.fontSize, dpi))
     }
 
-    /** Guides for the canvas, in fractions of the page's visible (cropped) area; null when hidden. */
-    fun guides(document: InkDocument, page: InkPage): ComicPageFrames? {
+    /** Guides for the canvas, in fractions of the page's visible (cropped) area, showing [marks]; null when hidden. */
+    fun guides(document: InkDocument, page: InkPage, marks: ComicMarks = ComicMarks()): ComicPageFrames? {
+        if (!marks.any) return null
         val setup = document.comic?.takeIf { it.showGuides && document.kind != DocumentKind.PIXEL } ?: return null
         val index = document.pages.indexOfFirst { it.id == page.id }.takeIf { it >= 0 } ?: return null
         val frames = frames(setup, page, PageSpreads.slotIndex(document.pages, index))
@@ -126,7 +135,21 @@ object ComicPageLayout {
         val height = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
         fun visible(rect: ComicRect) = ComicRect((rect.left - left) / width, (rect.top - top) / height, (rect.right - left) / width, (rect.bottom - top) / height)
         return ComicPageFrames(visible(frames.bleed), visible(frames.trim), visible(frames.safe), frames.leftPage,
-            frames.secondSafe?.let(::visible), frames.fold?.let { (it - left) / width })
+            frames.secondSafe?.let(::visible), frames.fold?.let { (it - left) / width },
+            frames.inner?.let(::visible), frames.secondInner?.let(::visible), marks)
+    }
+
+    /**
+     * Crop marks (CSP's trim marks) as line segments x1, y1, x2, y2 in the same units as [frames]:
+     * at each trim corner, a line along the trim edge out through the bleed to the bleed edge.
+     */
+    fun cropMarks(frames: ComicPageFrames): List<FloatArray> {
+        val trim = frames.trim; val bleed = frames.bleed
+        return listOf(trim.left to trim.top, trim.right to trim.top, trim.left to trim.bottom, trim.right to trim.bottom).flatMap { (x, y) ->
+            val outX = if (x == trim.left) bleed.left else bleed.right
+            val outY = if (y == trim.top) bleed.top else bleed.bottom
+            listOf(floatArrayOf(outX, y, x, y), floatArrayOf(x, outY, x, y))
+        }
     }
 
     /** [page] resized to the comic page size of [setup] at [dpi]; meant for new, empty pages. */

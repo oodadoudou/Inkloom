@@ -8,6 +8,8 @@ import android.graphics.Path
 import app.inkloom.document.ComicFrame
 import app.inkloom.document.FrameCornerEdit
 import app.inkloom.document.FrameGeometry
+import app.inkloom.document.FrameGutterKeep
+import app.inkloom.document.PageSide
 import app.inkloom.document.FrameHandle
 import app.inkloom.document.FrameShapes
 import app.inkloom.document.FrameToolMode
@@ -29,6 +31,8 @@ sealed interface FrameEditRequest {
     data class Cut(val points: List<Pair<Float, Float>>) : FrameEditRequest
     /** Move a corner or an edge; neighbouring frames follow. */
     data class Move(val handle: FrameHandle, val dx: Float, val dy: Float) : FrameEditRequest
+    /** CSP's side triangle: move side [index] of frame [frameId] out to the page edge. */
+    data class ExtendToEdge(val frameId: String, val index: Int) : FrameEditRequest
 }
 
 /** The frame border folder that the active layer is, or lies in. */
@@ -53,6 +57,13 @@ internal class FrameToolController(private val density: Float) {
     var pageWidth = 1f
     var pageHeight = 1f
     var follow = 0f
+    var keep = FrameGutterKeep.HORIZONTAL_ADJACENT
+    /**
+     * View > Snap > Snap to canvas edge/inner border: frames being drawn snap to these vertical
+     * ([snapXs]) and horizontal ([snapYs]) lines, page fractions; empty when the switch is off.
+     */
+    var snapXs: List<Float> = emptyList()
+    var snapYs: List<Float> = emptyList()
     val selected = linkedSetOf<String>()
     var onRequest: (String, FrameEditRequest) -> Unit = { _, _ -> }
     var onChanged: () -> Unit = {}
@@ -65,30 +76,37 @@ internal class FrameToolController(private val density: Float) {
     private var dragging = false
     private var viewScale = 1f
     private var handle: FrameHandle? = null
+    /** The side triangle the contact began on: frame id and side index. */
+    private var triangle: Pair<String, Int>? = null
     private val stroke = ArrayList<Pair<Float, Float>>()
     /** Corners of the polyline frame being placed, view pixels. */
     private val polyline = ArrayList<Pair<Float, Float>>()
 
-    fun down(x: Float, y: Float, width: Float, height: Float, scale: Float) {
+    fun down(rawX: Float, rawY: Float, width: Float, height: Float, scale: Float) {
         if (folderId == null) { onRejected(); return }
-        startX = x; startY = y; currentX = x; currentY = y; viewScale = scale
-        handle = if (mode != FrameToolMode.EDIT) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
+        viewScale = scale
+        val (x, y) = snapped(rawX, rawY, width, height)
+        startX = x; startY = y; currentX = x; currentY = y
+        triangle = if (mode != FrameToolMode.EDIT) null else triangleAt(rawX, rawY, width, height, scale)
+        handle = if (mode != FrameToolMode.EDIT || triangle != null) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
             CORNER_DP * density / scale * pageWidth / width, EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight)
-        dragging = mode != FrameToolMode.EDIT || handle != null
+        dragging = mode != FrameToolMode.EDIT || handle != null || triangle != null
         stroke.clear(); stroke += x to y
         onChanged()
     }
 
-    fun move(x: Float, y: Float) {
+    fun move(rawX: Float, rawY: Float, width: Float = 0f, height: Float = 0f) {
         if (!dragging) return
+        val (x, y) = if (width > 0f && height > 0f) snapped(rawX, rawY, width, height) else rawX to rawY
         currentX = x; currentY = y
         val last = stroke.last()
         if (hypot(x - last.first, y - last.second) >= STEP_DP * density / viewScale) stroke += x to y
         onChanged()
     }
 
-    fun up(x: Float, y: Float, width: Float, height: Float, scale: Float) {
+    fun up(rawX: Float, rawY: Float, width: Float, height: Float, scale: Float) {
         if (!dragging) return
+        val (x, y) = snapped(rawX, rawY, width, height)
         dragging = false; currentX = x; currentY = y
         val folder = folderId ?: return
         // A tap never travels: a closed freehand frame ends where it began but is not a tap.
@@ -113,15 +131,42 @@ internal class FrameToolController(private val density: Float) {
                 if (mode == FrameToolMode.CUT) onRequest(folder, FrameEditRequest.Cut(fractions(line)))
                 else if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
             }
-            FrameToolMode.EDIT -> handle?.takeIf { !tap }?.let { onRequest(folder, FrameEditRequest.Move(it, (x - startX) / width, (y - startY) / height)) }
+            FrameToolMode.EDIT -> triangle?.takeIf { tap }?.let { (id, index) -> onRequest(folder, FrameEditRequest.ExtendToEdge(id, index)) }
+                ?: handle?.takeIf { !tap }?.let { onRequest(folder, FrameEditRequest.Move(it, (x - startX) / width, (y - startY) / height)) }
             FrameToolMode.SELECT -> if (tap) FrameGeometry.frameAt(frames, x / width, y / height)?.let { index ->
                 val id = frames[index].id
                 if (!selected.remove(id)) selected += id
             }
         }
-        handle = null; stroke.clear()
+        handle = null; triangle = null; stroke.clear()
         onChanged()
     }
+
+    /** ([x], [y]) moved onto the nearest snap line within reach on each axis, for drawing new frames. */
+    private fun snapped(x: Float, y: Float, width: Float, height: Float): Pair<Float, Float> {
+        if (mode !in SNAPPING_MODES) return x to y
+        val reach = SNAP_DP * density / viewScale
+        fun nearest(value: Float, lines: List<Float>, size: Float) =
+            lines.map { it * size }.minByOrNull { abs(it - value) }?.takeIf { abs(it - value) <= reach } ?: value
+        return nearest(x, snapXs, width) to nearest(y, snapYs, height)
+    }
+
+    /** The side triangles of every frame, view pixels: frame id, side index and the triangle's centre. */
+    private fun triangles(width: Float, height: Float, scale: Float): List<Triple<String, Int, Pair<Float, Float>>> {
+        val offset = TRIANGLE_OFFSET_DP * density / scale
+        return frames.flatMap { frame -> (0 until frame.count).mapNotNull { i ->
+            val side = FrameCornerEdit.outwardSide(frame, i, pageWidth, pageHeight) ?: return@mapNotNull null
+            val next = (i + 1) % frame.count
+            val mx = (frame.x(i) + frame.x(next)) / 2f * width; val my = (frame.y(i) + frame.y(next)) / 2f * height
+            val (dx, dy) = when (side) { PageSide.LEFT -> -1f to 0f; PageSide.RIGHT -> 1f to 0f; PageSide.TOP -> 0f to -1f; PageSide.BOTTOM -> 0f to 1f }
+            // Inside the frame, just off the side, so it never sits on a neighbour across the gutter.
+            Triple(frame.id, i, (mx - dx * offset) to (my - dy * offset))
+        } }
+    }
+
+    private fun triangleAt(x: Float, y: Float, width: Float, height: Float, scale: Float): Pair<String, Int>? =
+        triangles(width, height, scale).firstOrNull { (_, _, c) -> hypot(c.first - x, c.second - y) <= TRIANGLE_DP * density / scale }
+            ?.let { (id, index, _) -> id to index }
 
     /** A polyline frame closes on a tap at its first corner, or a second tap on its last one. */
     private fun placeCorner(folder: String, x: Float, y: Float, scale: Float, fractions: (List<Pair<Float, Float>>) -> List<Pair<Float, Float>>) {
@@ -137,13 +182,13 @@ internal class FrameToolController(private val density: Float) {
         }
     }
 
-    fun cancel() { dragging = false; handle = null; stroke.clear(); onChanged() }
+    fun cancel() { dragging = false; handle = null; triangle = null; stroke.clear(); onChanged() }
 
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float) {
         if (folderId == null) return
         paint.strokeWidth = 1.5f * density / scale
         val shown = handle?.takeIf { dragging }?.let { FrameCornerEdit.moved(frames, it, (currentX - startX) / width, (currentY - startY) / height,
-            follow, pageWidth, pageHeight) } ?: frames
+            follow, pageWidth, pageHeight, keep) } ?: frames
         shown.forEach { frame ->
             path.reset(); path.moveTo(frame.x(0) * width, frame.y(0) * height)
             for (i in 1 until frame.count) path.lineTo(frame.x(i) * width, frame.y(i) * height)
@@ -153,6 +198,7 @@ internal class FrameToolController(private val density: Float) {
             if (mode == FrameToolMode.EDIT) for (i in 0 until frame.count) dot(canvas, frame.x(i) * width, frame.y(i) * height, scale)
         }
         drawPolyline(canvas, scale)
+        if (mode == FrameToolMode.EDIT && !(dragging && handle != null)) drawTriangles(canvas, width, height, scale)
         if (!dragging) return
         paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
         when (mode) {
@@ -170,6 +216,24 @@ internal class FrameToolController(private val density: Float) {
             FrameToolMode.EDIT, FrameToolMode.SELECT -> Unit
         }
         paint.pathEffect = null
+    }
+
+    /** CSP's side triangles: each points at the page edge its side would move to. */
+    private fun drawTriangles(canvas: Canvas, width: Float, height: Float, scale: Float) {
+        val r = TRIANGLE_SIZE_DP * density / scale
+        triangles(width, height, scale).forEach { (id, index, c) ->
+            val frame = frames.first { it.id == id }
+            val (dx, dy) = when (FrameCornerEdit.outwardSide(frame, index, pageWidth, pageHeight)) {
+                PageSide.LEFT -> -1f to 0f; PageSide.RIGHT -> 1f to 0f; PageSide.TOP -> 0f to -1f; else -> 0f to 1f
+            }
+            path.reset()
+            path.moveTo(c.first + dx * r, c.second + dy * r)
+            path.lineTo(c.first - dx * r * .6f - dy * r, c.second - dy * r * .6f + dx * r)
+            path.lineTo(c.first - dx * r * .6f + dy * r, c.second - dy * r * .6f - dx * r)
+            path.close()
+            canvas.drawPath(path, handleFill)
+            canvas.drawPath(path, paint)
+        }
     }
 
     private fun drawPolyline(canvas: Canvas, scale: Float) {
@@ -200,5 +264,10 @@ internal class FrameToolController(private val density: Float) {
         const val EDGE_DP = 10f
         const val STEP_DP = 1.5f
         const val SIMPLIFY_DP = 1.2f
+        const val SNAP_DP = 10f
+        const val TRIANGLE_OFFSET_DP = 14f
+        const val TRIANGLE_SIZE_DP = 6f
+        const val TRIANGLE_DP = 14f
+        val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
     }
 }

@@ -55,6 +55,14 @@ internal fun ComicCreateSection(value: ComicStart?, onChange: (ComicStart?) -> U
     })
 }
 
+/** CSP's export Output image choices for comic pages: crop marks, inner border and safety margin. */
+@Composable
+internal fun ComicExportMarkRows(marks: app.inkloom.document.ComicMarks, onChange: (app.inkloom.document.ComicMarks) -> Unit) {
+    StudioCheckRow(tr("Crop marks", "裁切标记"), marks.cropMarks, { onChange(marks.copy(cropMarks = it)) })
+    StudioCheckRow(tr("Inner border", "基本边框"), marks.innerBorder, { onChange(marks.copy(innerBorder = it)) })
+    StudioCheckRow(tr("Safety margin", "安全边距"), marks.safetyMargin, { onChange(marks.copy(safetyMargin = it)) })
+}
+
 /** The Guides menu's comic items: the guide toggle (once a setup exists) and Page setup. */
 @Composable
 internal fun ComicGuideMenuItems(setup: ComicSetup?, onToggleGuides: (ComicSetup) -> Unit, onPageSetup: () -> Unit) {
@@ -100,6 +108,15 @@ internal fun ComicPageSetupDialog(current: ComicSetup?, page: app.inkloom.docume
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MmField(tr("Inner margin", "内边距"), draft.inner, Modifier.weight(1f)) { draft = draft.copy(inner = it) }
                 MmField(tr("Outer margin", "外边距"), draft.outer, Modifier.weight(1f)) { draft = draft.copy(outer = it) }
+            }
+            Text(tr("Inner border", "基本边框"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MmField(tr("Width", "宽度"), draft.innerWidth, Modifier.weight(1f)) { draft = draft.copy(innerWidth = it) }
+                MmField(tr("Height", "高度"), draft.innerHeight, Modifier.weight(1f)) { draft = draft.copy(innerHeight = it) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MmField("X", draft.innerX, Modifier.weight(1f)) { draft = draft.copy(innerX = it) }
+                MmField("Y", draft.innerY, Modifier.weight(1f)) { draft = draft.copy(innerY = it) }
             }
             StudioSegmented(listOf(tr("Left", "左"), tr("Right", "右")), draft.binding.ordinal, { index ->
                 val binding = ComicBinding.entries[index]
@@ -148,6 +165,7 @@ private fun comicProblemText(problem: app.inkloom.document.ComicSetupProblem, la
     app.inkloom.document.ComicSetupProblem.TRIM -> language.text("Size must be 20–1000 mm", "尺寸须为 20–1000 mm")
     app.inkloom.document.ComicSetupProblem.BLEED -> language.text("Bleed must be 0–20 mm", "出血须为 0–20 mm")
     app.inkloom.document.ComicSetupProblem.MARGINS -> language.text("Margins must leave a safe area", "边距须留出安全区")
+    app.inkloom.document.ComicSetupProblem.INNER_BORDER -> language.text("The inner border must fit the page", "基本边框须在页面之内")
     app.inkloom.document.ComicSetupProblem.START -> language.text("Start must be 0–9999", "起始页码须为 0–9999")
     app.inkloom.document.ComicSetupProblem.FONT -> language.text("Size must be 4–72 pt", "字号须为 4–72 pt")
 }

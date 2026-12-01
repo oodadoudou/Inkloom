@@ -124,7 +124,7 @@ object AppSettingsBackupCodec {
         put("notebookShapeOutput", notebookShapeOutput.name); put("pictureShapeOutput", pictureShapeOutput.name)
         put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides); put("figureOptions", FigureOptionsCodec.encode(figureOptions))
         put("alignToTextPixels", alignToTextPixels); put("alignToVectorPaths", alignToVectorPaths)
-        put("frameToolMode", frameToolMode.name); put("frameDivision", frameDivision.name)
+        put("frameToolMode", frameToolMode.name); put("frameDivision", frameDivision.name); put("frameGutterKeep", frameGutterKeep.name)
         put("frameHorizontalGutter", frameHorizontalGutter); put("frameVerticalGutter", frameVerticalGutter)
         put("rasterFilterPresets",json.parseToJsonElement(RasterFilterPresetsCodec.encode(rasterFilterPresets)))
         put("quickPaletteCommands", buildJsonArray { QuickPaletteCommands.normalize(quickPaletteCommands).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
@@ -240,6 +240,7 @@ object AppSettingsBackupCodec {
             figureOptions = FigureOptionsCodec.decode(text("figureOptions")),
             alignToTextPixels = boolean("alignToTextPixels", defaults.alignToTextPixels), alignToVectorPaths = boolean("alignToVectorPaths", defaults.alignToVectorPaths),
             frameToolMode = enum("frameToolMode", defaults.frameToolMode), frameDivision = enum("frameDivision", defaults.frameDivision),
+            frameGutterKeep = enum("frameGutterKeep", defaults.frameGutterKeep),
             frameHorizontalGutter = float("frameHorizontalGutter", defaults.frameHorizontalGutter).coerceIn(0f, 500f),
             frameVerticalGutter = float("frameVerticalGutter", defaults.frameVerticalGutter).coerceIn(0f, 500f),
             correctLineMode = enum("correctLineMode", defaults.correctLineMode), correctLineAmount = float("correctLineAmount", defaults.correctLineAmount).coerceIn(0f, 1f), vectorEditOptions = text("vectorEditOptions"),

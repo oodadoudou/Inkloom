@@ -5,11 +5,16 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import androidx.compose.ui.graphics.toArgb
 import app.inkloom.document.ComicPageFrames
+import app.inkloom.document.ComicPageLayout
 import app.inkloom.document.ComicRect
 import app.inkloom.ui.theme.Accent
 import app.inkloom.ui.theme.MutedInk
 
-/** Draws comic guides as hairlines: the trim line solid in the accent, bleed edge muted, safe area dashed. */
+/**
+ * Draws a comic page's marks as hairlines, each when its View switch is on: crop marks (the trim
+ * line and its corner marks through the bleed), the bleed edge muted, the inner border solid and
+ * the safety margin dashed.
+ */
 internal class ComicGuidePainter {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var dash = 0f
@@ -18,20 +23,30 @@ internal class ComicGuidePainter {
     /** [frames] are fractions of a page drawn [width] × [height]; [hairline] is one screen pixel-ish in canvas units. */
     fun draw(canvas: Canvas, frames: ComicPageFrames?, width: Float, height: Float, hairline: Float) {
         if (frames == null || width <= 0f || height <= 0f) return
+        val shown = frames.shown
         paint.strokeWidth = hairline
         paint.pathEffect = null
-        paint.color = withAlpha(MutedInk.toArgb(), 170)
-        drawRect(canvas, frames.bleed, width, height)
-        paint.color = withAlpha(Accent.toArgb(), 220)
-        drawRect(canvas, frames.trim, width, height)
-        paint.color = withAlpha(Accent.toArgb(), 150)
-        paint.pathEffect = dashes(hairline * 6f)
-        drawRect(canvas, frames.safe, width, height)
-        frames.secondSafe?.let { drawRect(canvas, it, width, height) }
-        paint.pathEffect = null
-        frames.fold?.let { x ->
+        if (shown.bleed) {
+            paint.color = withAlpha(MutedInk.toArgb(), 170)
+            drawRect(canvas, frames.bleed, width, height)
+        }
+        if (shown.cropMarks) {
             paint.color = withAlpha(Accent.toArgb(), 220)
-            canvas.drawLine(x * width, frames.trim.top * height, x * width, frames.trim.bottom * height, paint)
+            drawRect(canvas, frames.trim, width, height)
+            ComicPageLayout.cropMarks(frames).forEach { (x1, y1, x2, y2) -> canvas.drawLine(x1 * width, y1 * height, x2 * width, y2 * height, paint) }
+            frames.fold?.let { x -> canvas.drawLine(x * width, frames.trim.top * height, x * width, frames.trim.bottom * height, paint) }
+        }
+        if (shown.innerBorder) {
+            paint.color = withAlpha(INNER_BORDER, 200)
+            frames.inner?.let { drawRect(canvas, it, width, height) }
+            frames.secondInner?.let { drawRect(canvas, it, width, height) }
+        }
+        if (shown.safetyMargin) {
+            paint.color = withAlpha(Accent.toArgb(), 150)
+            paint.pathEffect = dashes(hairline * 6f)
+            drawRect(canvas, frames.safe, width, height)
+            frames.secondSafe?.let { drawRect(canvas, it, width, height) }
+            paint.pathEffect = null
         }
     }
 
@@ -44,4 +59,9 @@ internal class ComicGuidePainter {
         canvas.drawRect(rect.left * width, rect.top * height, rect.right * width, rect.bottom * height, paint)
 
     private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
+
+    private companion object {
+        /** Navy, as CSP shows its page marks. */
+        const val INNER_BORDER = 0xFF2B3F7A.toInt()
+    }
 }

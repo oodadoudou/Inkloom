@@ -22,6 +22,27 @@ enum class PageNumberPlace { INSIDE, OUTSIDE }
 @Serializable
 data class ComicMargins(val top: Float, val bottom: Float, val inner: Float, val outer: Float)
 
+/**
+ * CSP's inner border: a [width] × [height] mm box centred on the page, moved right by [offsetX] and
+ * down by [offsetY] mm.
+ */
+@Serializable
+data class ComicInnerBorder(val width: Float, val height: Float, val offsetX: Float = 0f, val offsetY: Float = 0f)
+
+/** Which comic page marks show (each a View switch) or go into an export. */
+data class ComicMarks(
+    val cropMarks: Boolean = true,
+    val bleed: Boolean = true,
+    val innerBorder: Boolean = true,
+    val safetyMargin: Boolean = true,
+) {
+    val any: Boolean get() = cropMarks || bleed || innerBorder || safetyMargin
+
+    companion object {
+        val NONE = ComicMarks(false, false, false, false)
+    }
+}
+
 /** Page number (nombre) settings; [fontSize] is in points. */
 @Serializable
 data class PageNumbering(
@@ -49,13 +70,21 @@ data class ComicSetup(
     val numbers: PageNumbering = PageNumbering(),
     /** Trim, bleed and safe-area guides show on the canvas. */
     val showGuides: Boolean = true,
+    /** The inner border; null is one the size of the safe area, centred. */
+    val innerBorder: ComicInnerBorder? = null,
 ) {
+    /** The inner border as set, or the safe area's size centred on the page. */
+    val innerBorderOrDefault: ComicInnerBorder
+        get() = innerBorder ?: ComicInnerBorder(trimWidth - safe.inner - safe.outer, trimHeight - safe.top - safe.bottom)
+
     /** Why this setup cannot be used, or null when it is valid. */
     fun problem(): ComicSetupProblem? = when {
         trimWidth !in TRIM_RANGE || trimHeight !in TRIM_RANGE -> ComicSetupProblem.TRIM
         bleed !in BLEED_RANGE -> ComicSetupProblem.BLEED
         listOf(safe.top, safe.bottom, safe.inner, safe.outer).any { it < 0f || !it.isFinite() } ||
             safe.inner + safe.outer >= trimWidth || safe.top + safe.bottom >= trimHeight -> ComicSetupProblem.MARGINS
+        innerBorder != null && (innerBorder.width !in 1f..trimWidth + 2 * bleed || innerBorder.height !in 1f..trimHeight + 2 * bleed ||
+            !innerBorder.offsetX.isFinite() || !innerBorder.offsetY.isFinite()) -> ComicSetupProblem.INNER_BORDER
         numbers.startAt !in START_RANGE -> ComicSetupProblem.START
         numbers.fontSize !in FONT_RANGE -> ComicSetupProblem.FONT
         else -> null
@@ -73,7 +102,7 @@ data class ComicSetup(
 data class ComicStart(val setup: ComicSetup, val dpi: Float)
 
 /** What is wrong with a [ComicSetup]; the dialog names the field. */
-enum class ComicSetupProblem { TRIM, BLEED, MARGINS, START, FONT }
+enum class ComicSetupProblem { TRIM, BLEED, MARGINS, INNER_BORDER, START, FONT }
 
 /** Common finish sizes with print-shop bleed and margins. */
 object ComicPresets {

@@ -30,7 +30,7 @@ import java.util.Locale
  */
 @Composable
 internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, settings: AppSettings, onSettingsChange: (AppSettings) -> Unit,
-    onDismiss: () -> Unit, onExport: (PageRasterExportOptions) -> Unit, sharing: Boolean = false) {
+    onDismiss: () -> Unit, onExport: (PageRasterExportOptions) -> Unit, sharing: Boolean = false, comic: Boolean = false) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val pageWidth = PageCropTransform.visibleWidth(page); val pageHeight = PageCropTransform.visibleHeight(page)
     val presets = settings.exportPresets
@@ -40,6 +40,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
     var tileSize by remember { mutableStateOf(16) }
     var mono by remember { mutableStateOf(MonochromeOptions()) }
     var deep by remember { mutableStateOf(false) }
+    var marks by remember { mutableStateOf(ComicMarks.NONE) }
     var pixelWidth by remember { mutableStateOf((pageWidth.toInt() * if (page.pixelArt && page.pixelAspect >= 2f) 2 else 1)) }
     var pixelHeight by remember { mutableStateOf((pageHeight.toInt() * if (page.pixelArt && page.pixelAspect <= .5f) 2 else 1)) }
     val formats = RasterFileFormat.entries.filter { page.pixelArt || (it != RasterFileFormat.ASEPRITE && it != RasterFileFormat.TILED) }
@@ -54,7 +55,8 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
             includeDraftLayers = current.includeDrafts && format !in RasterFormatService.DRAFT_KEEPING_FORMATS, tileSize = tileSize,
             colorMode = if (format in RasterFormatService.COLOR_MODE_FORMATS) colorMode else ExportColorMode.COLOR, monochrome = mono,
             deepColor = deep && format in RasterFormatService.PSD_FORMATS,
-            dpi = if (!page.pixelArt && current.sizeMode == ExportSizeMode.DPI) current.dpi.takeIf { it > 0f } else null)
+            dpi = if (!page.pixelArt && current.sizeMode == ExportSizeMode.DPI) current.dpi.takeIf { it > 0f } else null,
+            comicMarks = if (comic) marks else ComicMarks.NONE)
     }
     val bytes = exportedBytes(page, options()?.takeIf { format in RasterFormatService.QUALITY_FORMATS })
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
@@ -79,6 +81,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
             ExportColorSection(format, colorMode, mono, deep, language, { current = current.copy(colorMode = it.name) }, { mono = it }, { deep = it })
             Row { StudioCheckbox(current.includeBackground, { current = current.copy(includeBackground = it) }, enabled = format !in RasterFormatService.OPAQUE_FORMATS)
                 Text(tr("Include paper", "包含纸张背景")) }
+            if (comic) ComicExportMarkRows(marks) { marks = it }
             // Layered PNG keeps draft layers with their flags; other formats ask.
             if (page.layers.any { it.draft } && format !in RasterFormatService.DRAFT_KEEPING_FORMATS) {
                 Row(Modifier.toggleable(current.includeDrafts, role = Role.Checkbox) { current = current.copy(includeDrafts = it) }, verticalAlignment = Alignment.CenterVertically) {

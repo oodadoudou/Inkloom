@@ -71,7 +71,8 @@ internal fun PdfExportDialog(language: UiLanguage, onDismiss: () -> Unit, onExpo
 
 /** Every page as images in one zip: format, output colour, paper, and whether spreads split in two. */
 @Composable
-internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, hasSpreads: Boolean = false, onExport: (PageRasterExportOptions) -> Unit) {
+internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, hasSpreads: Boolean = false, comic: Boolean = false,
+    onExport: (PageRasterExportOptions) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var format by remember { mutableStateOf(RasterFileFormat.PNG) }
     var splitSpreads by remember { mutableStateOf(true) }
@@ -79,6 +80,7 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
     var mono by remember { mutableStateOf(MonochromeOptions()) }
     var deep by remember { mutableStateOf(false) }
     var background by remember { mutableStateOf(true) }
+    var marks by remember { mutableStateOf(app.inkloom.document.ComicMarks.NONE) }
     val formats = PageBatchExport.FORMATS
     val colored = format in RasterFormatService.COLOR_MODE_FORMATS
     StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Export pages", "导出全部页面")) }, text = {
@@ -88,11 +90,13 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
             StudioCheckRow(tr("Include paper", "包含纸张背景"), background || format == RasterFileFormat.JPEG, { background = it },
                 enabled = format != RasterFileFormat.JPEG)
             if (hasSpreads) StudioCheckRow(tr("Split spreads", "拆分跨页"), splitSpreads, { splitSpreads = it })
+            if (comic) ComicExportMarkRows(marks) { marks = it }
         }
     }, confirmButton = { TextButton({
         onExport(PageRasterExportOptions(includeBackground = background, format = format,
             colorMode = if (colored) colorMode else ExportColorMode.COLOR, monochrome = mono,
-            deepColor = deep && format in RasterFormatService.PSD_FORMATS, splitSpreads = hasSpreads && splitSpreads))
+            deepColor = deep && format in RasterFormatService.PSD_FORMATS, splitSpreads = hasSpreads && splitSpreads,
+            comicMarks = if (comic) marks else app.inkloom.document.ComicMarks.NONE))
     }) { Text(tr("Export", "导出")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }

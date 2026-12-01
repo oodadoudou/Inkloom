@@ -3505,7 +3505,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second)
+                    if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
                     return true
                 }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {

@@ -26,7 +26,7 @@ internal object ViewSnapState {
 @Composable
 internal fun ViewSnapMenuItems(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, language: UiLanguage, close: () -> Unit) {
     val selectionSwitches = setOf(CommandCatalog.SELECTION_BORDER, CommandCatalog.SELECTION_LAUNCHER)
-    (CommandCatalog.viewCommands + CommandCatalog.selectionCommands.filter { it.id in selectionSwitches }).forEach { spec ->
+    (CommandCatalog.viewCommands + CommandCatalog.comicViewCommands + CommandCatalog.selectionCommands.filter { it.id in selectionSwitches }).forEach { spec ->
         val on = viewSnapOn(spec.id, settings)
         StudioMenuItem(
             text = { Text(language.text(spec.english, spec.chinese)) },

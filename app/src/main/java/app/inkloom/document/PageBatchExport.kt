@@ -17,7 +17,7 @@ internal class PageBatchExport(private val directory: File, private val exportPa
         // Each page keeps its own size; pixel art stays at its native pixels.
         val pageOptions = options.copy(width = null, height = null)
         // Page numbers go on first, so a split spread keeps the number of each half.
-        val pages = document.pages.map { ComicPageNumbers.stamped(document, it) }
+        val pages = document.pages.map { ComicPageMarks.stamped(document, ComicPageNumbers.stamped(document, it), options.comicMarks) }
             .flatMap { if (options.splitSpreads) PageSpreads.exportPages(document, it) else listOf(it) }
         ZipOutputStream(output.buffered()).use { zip ->
             // PNG and JPEG are already compressed; TIFF is raw and shrinks well.

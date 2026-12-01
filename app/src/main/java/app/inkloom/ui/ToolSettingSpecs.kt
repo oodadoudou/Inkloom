@@ -193,6 +193,13 @@ private fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
                 FrameDivision.FOLDERS_DUPLICATE -> language.text("Folders with copies", "复制图层")
             }
         }, divisions.indexOf(s.frameDivision)) { input.change { copy(frameDivision = divisions[it]) } },
+        choiceSetting("frame.keepGutters", language.text("Keep gutters aligned", "保持间隔对齐"), app.inkloom.document.FrameGutterKeep.entries.map {
+            when (it) {
+                app.inkloom.document.FrameGutterKeep.NONE -> language.text("None", "无")
+                app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT -> language.text("Horizontal & adjacent", "水平与相邻")
+                app.inkloom.document.FrameGutterKeep.ALL -> language.text("All", "全部")
+            }
+        }, s.frameGutterKeep.ordinal) { input.change { copy(frameGutterKeep = app.inkloom.document.FrameGutterKeep.entries[it]) } },
         commandSetting("frame.commands", listOf(
             language.text("New…", "新建…") to { input.onFrameAction(FrameAction.CREATE) },
             language.text("Divide…", "等分…") to { input.onFrameAction(FrameAction.DIVIDE_EQUALLY) },

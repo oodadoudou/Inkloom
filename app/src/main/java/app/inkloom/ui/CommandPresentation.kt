@@ -77,6 +77,8 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.SHOW_GRID -> InkloomIcons.GridLines
     CommandCatalog.RULER_BAR -> InkloomIcons.RulerBar
     CommandCatalog.GRID_SETTINGS -> InkloomIcons.Sliders
+    CommandCatalog.CROP_MARKS, CommandCatalog.BLEED, CommandCatalog.INNER_BORDER, CommandCatalog.SAFETY_MARGIN -> InkloomIcons.Frame
+    CommandCatalog.SNAP_TO_BORDERS -> InkloomIcons.SnapRuler
     CommandCatalog.TRANSPARENT_COLOR -> InkloomIcons.GridDense
     CommandCatalog.RESELECT, CommandCatalog.SELECTION_FROM_LAYER -> InkloomIcons.SelectArea
     CommandCatalog.EXPAND_SELECTION -> InkloomIcons.Expand

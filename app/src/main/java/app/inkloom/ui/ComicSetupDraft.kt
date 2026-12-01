@@ -1,6 +1,7 @@
 package app.inkloom.ui
 
 import app.inkloom.document.ComicBinding
+import app.inkloom.document.ComicInnerBorder
 import app.inkloom.document.ComicMargins
 import app.inkloom.document.ComicPageLayout
 import app.inkloom.document.ComicPresets
@@ -17,11 +18,14 @@ internal data class ComicSetupDraft(
     val binding: ComicBinding, val firstPageLeft: Boolean,
     val numbers: PageNumbering, val startAt: String, val fontSize: String,
     val showGuides: Boolean,
+    /** The inner border: width, height and its offset from the page centre. */
+    val innerWidth: String = "", val innerHeight: String = "", val innerX: String = "0", val innerY: String = "0",
 ) {
     /** The setup these fields describe, or null while a number is missing or unreadable. */
     fun toSetup(base: ComicSetup): ComicSetup? {
         fun mm(text: String) = text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() }
-        return base.copy(
+        val typed = ComicInnerBorder(mm(innerWidth) ?: return null, mm(innerHeight) ?: return null, mm(innerX) ?: return null, mm(innerY) ?: return null)
+        val setup = base.copy(
             trimWidth = mm(trimWidth) ?: return null,
             trimHeight = mm(trimHeight) ?: return null,
             bleed = mm(bleed) ?: return null,
@@ -30,13 +34,18 @@ internal data class ComicSetupDraft(
             firstPageLeft = firstPageLeft,
             numbers = numbers.copy(startAt = startAt.trim().toIntOrNull() ?: return null, fontSize = mm(fontSize) ?: return null),
             showGuides = showGuides,
+            innerBorder = null,
         )
+        // Left as the default, the inner border keeps following the margins.
+        return setup.copy(innerBorder = typed.takeUnless { it == setup.innerBorderOrDefault })
     }
 
     /** These fields with a preset's size, bleed and margins; binding and page numbers stay. */
     fun withPreset(preset: ComicSetup): ComicSetupDraft = copy(
         trimWidth = format(preset.trimWidth), trimHeight = format(preset.trimHeight), bleed = format(preset.bleed),
         top = format(preset.safe.top), bottom = format(preset.safe.bottom), inner = format(preset.safe.inner), outer = format(preset.safe.outer),
+        innerWidth = format(preset.innerBorderOrDefault.width), innerHeight = format(preset.innerBorderOrDefault.height),
+        innerX = format(preset.innerBorderOrDefault.offsetX), innerY = format(preset.innerBorderOrDefault.offsetY),
     )
 
     companion object {
@@ -49,6 +58,8 @@ internal data class ComicSetupDraft(
             format(setup.safe.top), format(setup.safe.bottom), format(setup.safe.inner), format(setup.safe.outer),
             setup.binding, setup.firstPageLeft, setup.numbers, setup.numbers.startAt.toString(), format(setup.numbers.fontSize),
             setup.showGuides,
+            format(setup.innerBorderOrDefault.width), format(setup.innerBorderOrDefault.height),
+            format(setup.innerBorderOrDefault.offsetX), format(setup.innerBorderOrDefault.offsetY),
         )
 
         /**
