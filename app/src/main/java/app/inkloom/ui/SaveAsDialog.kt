@@ -52,5 +52,11 @@ internal fun SaveAsDialog(duplicate: Boolean, language: UiLanguage, onDismiss: (
 
 /** CSP's File > Save as and Save duplicate as commands; [open] opens the dialog (true for the duplicate). */
 internal fun fileCommands(open: ((Boolean) -> Unit)?): List<EditorCommand> = CommandCatalog.fileCommands.map { spec ->
-    EditorCommand(spec.id, enabled = { open != null }) { open?.invoke(spec.id == CommandCatalog.SAVE_DUPLICATE) }
+    EditorCommand(spec.id, enabled = { open != null }) {
+        when (spec.id) {
+            CommandCatalog.IMPORT_SVG -> VectorSvgState.importRequests++
+            CommandCatalog.EXPORT_SVG -> VectorSvgState.exportRequests++
+            else -> open?.invoke(spec.id == CommandCatalog.SAVE_DUPLICATE)
+        }
+    }
 }

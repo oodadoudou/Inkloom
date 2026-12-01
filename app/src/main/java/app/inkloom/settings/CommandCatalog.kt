@@ -152,6 +152,8 @@ object CommandCatalog {
     // CSP's File > Save as and Save duplicate (their own block; fileCommands lists them).
     const val SAVE_AS = "file.saveAs"
     const val SAVE_DUPLICATE = "file.saveDuplicate"
+    const val IMPORT_SVG = "file.importSvg"
+    const val EXPORT_SVG = "file.exportSvg"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -397,6 +399,8 @@ object CommandCatalog {
     val fileCommands: List<CommandSpec> = listOf(
         CommandSpec(SAVE_AS, ShortcutCategory.FILE, "Save as", "另存为"),
         CommandSpec(SAVE_DUPLICATE, ShortcutCategory.FILE, "Save duplicate", "保存副本"),
+        CommandSpec(IMPORT_SVG, ShortcutCategory.FILE, "Import vector (SVG)", "导入矢量 (SVG)"),
+        CommandSpec(EXPORT_SVG, ShortcutCategory.FILE, "Export vector layer as SVG", "将矢量图层导出为 SVG"),
     )
 
     /** Every command the editor runs on its palettes' own handlers. */

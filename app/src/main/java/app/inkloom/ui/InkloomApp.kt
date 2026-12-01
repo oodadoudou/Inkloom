@@ -2639,12 +2639,15 @@ private fun EditorScreen(
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export EPUB…", "导出 EPUB…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.epubDocumentId = document.id })
                         StudioMenuItem(text = { Text(tr("Save as…", "另存为…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = false })
                         StudioMenuItem(text = { Text(tr("Save duplicate…", "保存副本…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = true })
+                        StudioMenuItem(text = { Text(tr("Import vector (SVG)…", "导入矢量 (SVG)…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.importRequests++ })
+                        StudioMenuItem(text = { Text(tr("Export vector layer as SVG…", "将矢量图层导出为 SVG…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.exportRequests++ })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
                 }
             }
             if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, comic = document.comic != null,
                 onDismiss = { overlays.pageExportOpen = false }, onExport = { options -> overlays.pageExportOpen = false; onExportPage(options) })
+            VectorSvgHost(canvasView, storedPage.width, storedPage.height, document.title, settings.language)
             SaveAsState.duplicate?.let { duplicate ->
                 SaveAsDialog(duplicate, settings.language, { SaveAsState.duplicate = null }, onBundle = onExportBundle, onFormat = onExportPage)
             }
