@@ -104,7 +104,7 @@ class CompiledBrushProgramV5 private constructor(
         val taperEndMinimum: Float = 0f,
         val taperOpacity: Float = 0f,
         val postCorrectionSharpAngles: Boolean = false,
-        val smoothingBySpeed: Boolean = false,
+        val smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
     )
 
     /** One speed or direction response; disabled channels evaluate to 1. */
@@ -251,7 +251,9 @@ class CompiledBrushProgramV5 private constructor(
                     taperEndMinimum = preset.stroke?.taperEndMinimum ?: 0f,
                     taperOpacity = preset.stroke?.taperOpacity ?: 0f,
                     postCorrectionSharpAngles = preset.stroke?.postCorrectionSharpAngles ?: false,
-                    smoothingBySpeed = preset.stroke?.smoothingBySpeed ?: false,
+                    // CSP: Increase stabilization when drawing slowly has no effect at Stabilization 30 or more.
+                    smoothingBySpeed = preset.stroke?.takeIf { it.smoothingBySpeed }?.let { stroke ->
+                        stroke.smoothingSpeedMode.takeUnless { it == SpeedStabilizationMode.MORE_WHEN_SLOW && stroke.smoothing >= .3f } },
                 ),
                 motion = compileMotion(preset.dynamics),
                 stamp = preset.stamp,

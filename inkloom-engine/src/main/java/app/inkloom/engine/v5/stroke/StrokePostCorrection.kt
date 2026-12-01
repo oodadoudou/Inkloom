@@ -16,7 +16,8 @@ object StrokePostCorrection {
     const val MAXIMUM_SIGMA_PIXELS = 14f
     private const val SHARP_ANGLE_RADIANS = 1.15f
 
-    fun apply(samples: List<StrokeSample>, amount: Float, keepSharpAngles: Boolean): List<StrokeSample> {
+    /** [widthScale] widens or narrows the correction (Adjust by speed and by scale). */
+    fun apply(samples: List<StrokeSample>, amount: Float, keepSharpAngles: Boolean, widthScale: Float = 1f): List<StrokeSample> {
         if (samples.size < 3 || amount <= 0f) return samples
         val count = samples.size
         val arc = FloatArray(count)
@@ -25,7 +26,7 @@ object StrokePostCorrection {
             val b = samples[index].point
             arc[index] = arc[index - 1] + hypot(b.x - a.x, b.y - a.y)
         }
-        val sigma = MAXIMUM_SIGMA_PIXELS * amount.coerceIn(0f, 1f)
+        val sigma = MAXIMUM_SIGMA_PIXELS * amount.coerceIn(0f, 1f) * widthScale.takeIf { it.isFinite() && it > 0f }.let { it ?: 1f }
         if (sigma < .25f || arc[count - 1] <= 0f) return samples
         val fixed = BooleanArray(count)
         fixed[0] = true

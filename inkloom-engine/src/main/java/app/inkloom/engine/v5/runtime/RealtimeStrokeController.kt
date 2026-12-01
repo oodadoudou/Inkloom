@@ -61,7 +61,7 @@ class RealtimeStrokeController {
         globalSmoothing: Float = 0f,
     globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
     brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
-        smoothingBySpeed: Boolean = false,
+        smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
         composite: StrokeComposite = StrokeComposite.NORMAL,
     ): PaintResult {
         check(active == null) { "A V5 paint gesture is already active" }

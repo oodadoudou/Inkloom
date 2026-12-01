@@ -42,6 +42,8 @@ data class WatercolorEdgeSettings(
     val darkness: Float = 0f,
     val blur: Float = 0f,
     val vivid: Boolean = false,
+    /** CSP's Process after brush stroke: the edge appears once the stroke ends; Blurring width needs it. */
+    val afterStroke: Boolean = false,
 ) {
     init {
         require(range.isFinite() && range in 0f..MAX_DISTANCE && blur.isFinite() && blur in 0f..MAX_DISTANCE)

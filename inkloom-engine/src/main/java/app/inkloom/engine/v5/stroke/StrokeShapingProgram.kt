@@ -26,6 +26,10 @@ data class StrokeShapingProgram(
     val directionOpacity: PressureResponse = PressureResponse.CONSTANT,
     val postCorrection: Float = 0f,
     val postCorrectionSharpAngles: Boolean = false,
+    /** CSP's Post correction > Adjust by speed. */
+    val postCorrectionBySpeed: Boolean = false,
+    /** CSP's Post correction > Adjust by scale: the correction's width in document pixels per screen pixel; 1 when off. */
+    val postCorrectionScale: Float = 1f,
     /** CSP's Random for size, opacity and density: the minimum each sample may fall to; null is off. */
     val randomSizeMinimum: Float? = null,
     val randomOpacityMinimum: Float? = null,
@@ -102,12 +106,32 @@ data class StrokeShapingProgram(
     companion object {
         /** Reference-page pixels per millisecond that count as full pen speed. */
         const val FULL_SPEED_REFERENCE_PIXELS_PER_MS = 3f
+        const val MINIMUM_CORRECTION_SCALE = .25f
+        const val MAXIMUM_CORRECTION_SCALE = 4f
+
+        /**
+         * Post correction's width for [samples]: by speed, a stroke at full speed is corrected half
+         * again as much and a slow one half as much; by scale, it follows the screen.
+         */
+        fun correctionScale(program: StrokeShapingProgram, samples: List<StrokeSample>): Float {
+            var scale = program.postCorrectionScale
+            if (program.postCorrectionBySpeed && samples.size > 1) {
+                val elapsedMs = (samples.last().eventTimeNanos - samples.first().eventTimeNanos) / 1_000_000f
+                if (elapsedMs > 0f) {
+                    val speed = StrokeShaper.pathLength(samples) / elapsedMs / program.fullSpeedPixelsPerMs
+                    scale *= (.5f + speed).coerceIn(.5f, 1.5f)
+                }
+            }
+            return scale
+        }
 
         /**
          * Null when the brush shapes nothing, so its strokes keep the plain paint path.
          * [documentPixelsPerReferencePixel] converts pixel taper lengths the way tip size is converted.
          */
-        fun from(program: CompiledBrushProgramV5, documentPixelsPerReferencePixel: Float = 1f): StrokeShapingProgram? {
+        fun from(program: CompiledBrushProgramV5, documentPixelsPerReferencePixel: Float = 1f,
+            /** Screen pixels per document pixel while drawing. */
+            viewScale: Float = 1f): StrokeShapingProgram? {
             val shaping = program.strokeShaping
             val motion = program.motion
             fun response(value: CompiledBrushProgramV5.CompiledResponse) =
@@ -131,6 +155,9 @@ data class StrokeShapingProgram(
                 directionOpacity = response(motion.directionOpacity),
                 postCorrection = shaping.postCorrection.coerceIn(0f, 1f),
                 postCorrectionSharpAngles = shaping.postCorrectionSharpAngles,
+                postCorrectionBySpeed = program.preset.stroke?.postCorrectionBySpeed == true,
+                postCorrectionScale = if (program.preset.stroke?.postCorrectionByScale == true && viewScale.isFinite() && viewScale > 0f)
+                    (1f / viewScale).coerceIn(MINIMUM_CORRECTION_SCALE, MAXIMUM_CORRECTION_SCALE) else 1f,
                 randomSizeMinimum = program.preset.dynamics.random?.takeIf { it.sizeEnabled }?.sizeMinimum?.coerceIn(0f, 1f),
                 randomOpacityMinimum = program.preset.dynamics.random?.takeIf { it.opacityEnabled }?.opacityMinimum?.coerceIn(0f, 1f),
                 randomFlowMinimum = program.preset.dynamics.random?.takeIf { it.flowEnabled }?.flowMinimum?.coerceIn(0f, 1f),

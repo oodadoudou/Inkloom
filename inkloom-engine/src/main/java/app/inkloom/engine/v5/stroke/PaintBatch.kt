@@ -85,7 +85,7 @@ class CausalStrokeSession(
     globalSmoothing: Float = 0f,
     globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
     brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
-    smoothingBySpeed: Boolean = false,
+    smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
 ) : StrokeSession {
     init {
         require(transactionId > 0L)

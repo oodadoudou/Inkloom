@@ -108,7 +108,8 @@ class StrokeShapingPaintOp(
             paint = startInner(context)
             innerOrdinal = 0L
             val path = if (program.postCorrection > 0f) {
-                StrokePostCorrection.apply(samples, program.postCorrection, program.postCorrectionSharpAngles)
+                StrokePostCorrection.apply(samples, program.postCorrection, program.postCorrectionSharpAngles,
+                    StrokeShapingProgram.correctionScale(program, samples))
             } else samples
             repaintFrom(0, path, StrokeShaper.pathLength(path))
         }
@@ -169,7 +170,8 @@ class StrokeShapingPaintOp(
             paintOp: PaintOp,
             program: app.inkloom.brushpresetv5.CompiledBrushProgramV5,
             documentPixelsPerReferencePixel: Float,
-        ): PaintOp = StrokeShapingProgram.from(program, documentPixelsPerReferencePixel)
+            viewScale: Float = 1f,
+        ): PaintOp = StrokeShapingProgram.from(program, documentPixelsPerReferencePixel, viewScale)
             ?.let { StrokeShapingPaintOp(paintOp, it) } ?: paintOp
     }
 }

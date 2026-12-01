@@ -158,7 +158,7 @@ internal fun WorkspaceToolPropertiesPanel(
                     brushDynamics?.let { BrushFlowProperty(it, dynamicsPopup) }
                 }
                 BrushDynamicsPopupHost(dynamicsPopup, brushDynamics)
-                if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings)
+                if (tool == EditorTool.PEN && vectorLayer) VectorMagnetProperties(settings, onSettings, subTool = brushSettings != null)
             } else if (brushLike) {
                 val dynamics = brushDynamics.takeIf { tool != EditorTool.LIQUIFY }
                 ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes, modifier = dynamics.hook("size", dynamicsPopup))

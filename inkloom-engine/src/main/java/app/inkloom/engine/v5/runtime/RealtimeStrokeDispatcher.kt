@@ -45,7 +45,7 @@ class RealtimeStrokeDispatcher(
             val globalSmoothing: Float = 0f,
             val globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
             val brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
-            val smoothingBySpeed: Boolean = false,
+            val smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
             val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
         ) : Command
 
@@ -84,7 +84,7 @@ class RealtimeStrokeDispatcher(
         globalSmoothing: Float = 0f,
         globalMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
         brushMotion: app.inkloom.brushpresetv5.MotionFilteringSettings = app.inkloom.brushpresetv5.MotionFilteringSettings(),
-        smoothingBySpeed: Boolean = false,
+        smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
         composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
     ): Boolean {
         check(!closed) { "Stroke dispatcher is closed" }

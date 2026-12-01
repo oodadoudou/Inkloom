@@ -329,7 +329,22 @@ data class StrokeSettings(
     val taperBySpeed: Boolean = false,
     /** CSP's At least 1 pixel: a dab never gets thinner than one pixel, so a tapered line does not vanish. */
     val atLeastOnePixel: Boolean = false,
+    /** CSP's Stabilization mode while Adjust by speed is on. */
+    val smoothingSpeedMode: SpeedStabilizationMode = SpeedStabilizationMode.LESS_WHEN_FAST,
+    /** CSP's Post correction > Adjust by speed: faster strokes are corrected more. */
+    val postCorrectionBySpeed: Boolean = false,
+    /** CSP's Post correction > Adjust by scale: the correction follows the screen, so it is wider in the canvas when zoomed out. */
+    val postCorrectionByScale: Boolean = false,
+    /** CSP's Enable snapping for this sub tool: strokes follow rulers, special rulers and guides. */
+    val snapping: Boolean = true,
+    /** CSP's Vector magnet for this sub tool, and how far it reaches (0..1). */
+    val vectorMagnet: Boolean = false,
+    val vectorMagnetStrength: Float = .5f,
 )
+
+/** CSP's Stabilization mode: more stabilization when drawing slowly, or less when drawing quickly. */
+@Serializable
+enum class SpeedStabilizationMode { MORE_WHEN_SLOW, LESS_WHEN_FAST }
 
 /**
  * What Starting and ending shapes (CSP's targets). Brush size uses the start and end minimums of

@@ -70,6 +70,8 @@ internal object ImportedInkComposite {
             opacity = source.waterEdgeOpacity.coerceIn(0f, 1f),
             darkness = source.waterEdgeDarkness.coerceIn(0f, 1f),
             blur = distance(source.waterEdgeBlur, source.waterEdgeBlurUnit),
+            // Blurring width exists only with Process after brush stroke.
+            afterStroke = source.waterEdgeBlur > 0f,
         )
     }
 

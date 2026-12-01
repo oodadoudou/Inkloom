@@ -465,13 +465,13 @@ class PixelLayerProjectionCache(
                     input.activeDeltaBlend,
                 )
             }
-        } else if (composite.edge == null) delta.readRgba8Tile(key) { source ->
+        } else if (composite.liveEdge == null) delta.readRgba8Tile(key) { source ->
             source.indices.forEach { index ->
                 activeRgba8Scratch[index] = activeComposite.resolve(activeRgba8Scratch[index], source[index],
                     input.activeDeltaBlend, composite)
             }
         } else {
-            val source = activeComposite.edgedTile(delta, requireNotNull(composite.edge), key)
+            val source = activeComposite.edgedTile(delta, requireNotNull(composite.liveEdge), key)
             for (index in 0 until required) {
                 activeRgba8Scratch[index] = activeComposite.resolve(activeRgba8Scratch[index], source[index],
                     input.activeDeltaBlend, composite)
@@ -667,7 +667,7 @@ class PixelLayerProjectionCache(
                 activeDeltaGeneration = deltaGeneration,
                 activeDeltaBlend = input.activeDeltaBlend,
                 activeDeltaComposite = input.activeDeltaComposite,
-                activeDeltaNeighbourhood = ActiveDeltaComposite.neighbourhood(input.activeDelta, input.activeDeltaComposite.edge, key),
+                activeDeltaNeighbourhood = ActiveDeltaComposite.neighbourhood(input.activeDelta, input.activeDeltaComposite.liveEdge, key),
                 isClippingBase = input.isClippingBase,
                 visible = input.visible,
                 opacityBits = opacity.toRawBits(),

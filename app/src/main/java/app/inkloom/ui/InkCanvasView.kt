@@ -7301,7 +7301,7 @@ class InkCanvasView(context: Context) : View(context) {
         val smoothing: Float = 0f,
         val executionIdentity: BrushExecutionIdentity? = null,
         val vector: VectorGesture? = null,
-        val smoothingBySpeed: Boolean = false,
+        val smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
         val composite: app.inkloom.engine.v5.surface.StrokeComposite = app.inkloom.engine.v5.surface.StrokeComposite.NORMAL,
         /** Erase on all layers: the same stroke on every other editable layer. */
         val otherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null,
@@ -7410,9 +7410,17 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Whether [tool] with its sub tool follows rulers, special and perspective rulers and the symmetrical ruler. */
     private fun followsRulers(tool: EditorTool? = activeTool ?: this.tool): Boolean {
+        // A pen or eraser sub tool keeps its own Enable snapping (CSP).
+        if (tool == this.tool && (tool == EditorTool.PEN || tool == EditorTool.ERASER))
+            compiledBrushProgramV5?.preset?.stroke?.let { return it.snapping }
         val target = app.inkloom.settings.ToolRulerSnapping.target(tool ?: return false, selectionShape, fillSubTool) ?: return false
         return app.inkloom.settings.ToolRulerSnapping.enabled(toolRulerSnapping, target)
     }
+
+    /** The pen sub tool's own Vector magnet; without a sub tool, the app-wide one. */
+    private fun subToolMagnet(program: CompiledBrushProgramV5?): app.inkloom.settings.VectorMagnetOptions =
+        program?.preset?.stroke?.let { app.inkloom.settings.VectorMagnetOptions(it.vectorMagnet, it.vectorMagnetStrength.coerceIn(0f, 1f), vectorMagnet.wholeLine) }
+            ?: vectorMagnet
 
     /** The symmetrical ruler's copies in a [width] by [height] pixel space, the identity first; only it when [tool] does not follow. */
     private fun symmetryCopies(width: Float, height: Float, tool: EditorTool? = activeTool ?: this.tool): List<PaintSampleTransform> =
@@ -7792,7 +7800,7 @@ class InkCanvasView(context: Context) : View(context) {
             if (pen == null) "vector-eraser" else brush?.let { "vector-brush:${it.backend}" } ?: "vector-pen",
             program?.strokeShaping?.smoothing?.coerceIn(0f, 1f) ?: 0f,
             vector = VectorGesture(activeLayerId, recorder, pen, definition.diameterPixels * .5f, transforms, frame,
-                if (pen != null && vectorMagnet.enabled) screenSlop(app.inkloom.document.VectorMagnet.reachDp(vectorMagnet.strength), surface) else 0f,
+                subToolMagnet(program).let { magnet -> if (pen != null && magnet.enabled) screenSlop(app.inkloom.document.VectorMagnet.reachDp(magnet.strength), surface) else 0f },
                 vectorMagnet.wholeLine))
     }
 
@@ -8103,7 +8111,7 @@ class InkCanvasView(context: Context) : View(context) {
         // Taper, speed and direction dynamics and post correction wrap the brush's own PaintOp.
         return configuration.copy(
             paintOp = app.inkloom.engine.v5.raster.StrokeShapingPaintOp.shapeIfNeeded(
-                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH),
+                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH, viewportScale),
             smoothingBySpeed = program.strokeShaping.smoothingBySpeed,
             composite = program.strokeComposite(surface.logicalWidth / REFERENCE_WIDTH,
                 plain = maskCoverageSurface != null || requestedTool == EditorTool.ERASER),

@@ -112,19 +112,50 @@ class StrokeShaperTest {
 
     @Test fun adjustBySpeedLetsFastStrokesKeepUpWithThePen() {
         fun lag(bySpeed: Boolean): Float {
-            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = bySpeed)
+            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = app.inkloom.brushpresetv5.SpeedStabilizationMode.LESS_WHEN_FAST.takeIf { bySpeed })
             var output = DocumentPoint(0f, 0f)
             for (i in 0..30) output = stabilizer.apply(DocumentPoint(i * 40f, 0f), i * 8_000_000L)
             return 30 * 40f - output.x
         }
         fun slowLag(bySpeed: Boolean): Float {
-            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = bySpeed)
+            val stabilizer = StrokeCoordinateStabilizer(0f, 1f, brushBySpeed = app.inkloom.brushpresetv5.SpeedStabilizationMode.LESS_WHEN_FAST.takeIf { bySpeed })
             var output = DocumentPoint(0f, 0f)
             for (i in 0..30) output = stabilizer.apply(DocumentPoint(i * .5f, 0f), i * 8_000_000L)
             return 30 * .5f - output.x
         }
         assertTrue(lag(true) < lag(false) * .1f)
         assertTrue("a slow pen keeps most of its stabilization", slowLag(true) > slowLag(false) * .8f)
+    }
+
+    @Test fun increaseWhenSlowHoldsASlowPenBackMore() {
+        fun slowLag(mode: app.inkloom.brushpresetv5.SpeedStabilizationMode?): Float {
+            val stabilizer = StrokeCoordinateStabilizer(0f, .2f, brushBySpeed = mode)
+            var output = DocumentPoint(0f, 0f)
+            for (i in 0..30) output = stabilizer.apply(DocumentPoint(i * .5f, 0f), i * 8_000_000L)
+            return 30 * .5f - output.x
+        }
+        assertTrue(slowLag(app.inkloom.brushpresetv5.SpeedStabilizationMode.MORE_WHEN_SLOW) > slowLag(null) * 1.5f)
+    }
+
+    @Test fun postCorrectionByScaleSmoothsMoreWhenZoomedOut() {
+        val zigzag = (0 until 60).map { i -> sample(i, 20f + i * 2f, 20f + if (i % 2 == 0) 0f else 3f) }
+        fun wobble(points: List<StrokeSample>) = points.subList(10, 50).zipWithNext { a, b -> kotlin.math.abs(a.point.y - b.point.y) }.average()
+        val normal = StrokePostCorrection.apply(zigzag, .08f, keepSharpAngles = false)
+        val program = StrokeShapingProgram(postCorrection = .08f, postCorrectionScale = 1f / .5f)
+        val zoomedOut = StrokePostCorrection.apply(zigzag, .08f, false, StrokeShapingProgram.correctionScale(program, zigzag))
+        assertTrue(wobble(zoomedOut) < wobble(normal))
+    }
+
+    @Test fun postCorrectionBySpeedCorrectsAQuickStrokeMore() {
+        val program = StrokeShapingProgram(postCorrection = .5f, postCorrectionBySpeed = true)
+        fun stroke(msPerSample: Long) = (0 until 20).map { i -> StrokeSample(i.toLong(), DocumentPoint(i * 4f, 0f), i * msPerSample * 1_000_000L, 1f, 0f, 0f) }
+        assertTrue(StrokeShapingProgram.correctionScale(program, stroke(1)) > StrokeShapingProgram.correctionScale(program, stroke(50)))
+    }
+
+    @Test fun anEdgeProcessedAfterTheStrokeIsNotShownWhileDrawing() {
+        val settings = app.inkloom.brushpresetv5.WatercolorEdgeSettings(range = 5f, afterStroke = true)
+        val composite = app.inkloom.engine.v5.surface.StrokeComposite(edge = app.inkloom.engine.v5.surface.WatercolorEdge.of(settings, 1f))
+        assertTrue(composite.edge != null && composite.liveEdge == null)
     }
 
     private fun line(count: Int, step: Float, vertical: Boolean = false) = (0 until count).map { i ->

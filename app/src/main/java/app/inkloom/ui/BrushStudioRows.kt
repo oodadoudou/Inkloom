@@ -189,6 +189,8 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
     "tipOrder" -> TipOrder.entries.map { it.localizedLabel(language) }
     "blendMode" -> BrushBlendMode.entries.map { it.localizedLabel(language) }
     "textureMode" -> app.inkloom.brushpresetv5.BrushMaterialOptions.TEXTURE_MODES.map { textureModeLabel(it, language) }
+    "smoothingSpeedMode" -> listOf(language.text("Increase stabilization when drawing slowly", "慢速描绘时增加防抖"),
+        language.text("Reduce stabilization when drawing quickly", "快速描绘时减少防抖"))
     "taperMode" -> listOf(language.text("Length", "长度"), language.text("Percentage", "百分比"), language.text("Fade", "淡出"))
     "gapKind" -> listOf(language.text("Fixed", "固定"), language.text("Wide", "宽"), language.text("Normal", "普通"), language.text("Narrow", "窄"))
     "particleDirection" -> listOf(language.text("None", "无"), language.text("Direction of line", "线的方向"),

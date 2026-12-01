@@ -9,8 +9,8 @@ import app.inkloom.brushpresetv5.MotionFilteringSettings
 class StrokeCoordinateStabilizer(global: Float, brush: Float,
     globalMotion: MotionFilteringSettings = MotionFilteringSettings(),
     brushMotion: MotionFilteringSettings = MotionFilteringSettings(),
-    /** The brush's own stabilization eases off as the pen speeds up (CSP "Adjust by speed"). */
-    brushBySpeed: Boolean = false) {
+    /** CSP's Adjust by speed for the brush's own stabilization, by its Stabilization mode; null is off. */
+    brushBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null) {
     init {
         require(global.isFinite() && global in 0f..1f)
         require(brush.isFinite() && brush in 0f..1f)
@@ -56,7 +56,7 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
         }
     }
 
-    private class CoordinateFilter(amount: Float, private val bySpeed: Boolean = false) {
+    private class CoordinateFilter(amount: Float, private val bySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null) {
         private val response = (1f - amount * .85f).coerceIn(.15f, 1f)
         private val maximumLagPixels = .5f + amount * 3.5f
         private var previous: DocumentPoint? = null
@@ -67,11 +67,20 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
 
         fun apply(point: DocumentPoint, timeNanos: Long = 0L): DocumentPoint {
             val prior = previous
-            val ease = if (bySpeed && prior != null) speedEase(point, timeNanos) else 0f
+            val fast = if (bySpeed != null && prior != null) speedEase(point, timeNanos) else 0f
             rawX = point.x; rawY = point.y; rawTime = timeNanos
             val filtered = if (prior == null) point else {
-                val alpha = response + (1f - response) * ease
-                val maximumLag = maximumLagPixels * (1f - ease)
+                val (alpha, maximumLag) = when (bySpeed) {
+                    // Less when fast: the line catches up with a quick pen.
+                    app.inkloom.brushpresetv5.SpeedStabilizationMode.LESS_WHEN_FAST ->
+                        (response + (1f - response) * fast) to maximumLagPixels * (1f - fast)
+                    // More when slow: a slow pen is held back more than the setting alone.
+                    app.inkloom.brushpresetv5.SpeedStabilizationMode.MORE_WHEN_SLOW -> {
+                        val slow = 1f - fast
+                        (response * (1f - SLOW_BOOST * slow)).coerceAtLeast(MINIMUM_RESPONSE) to maximumLagPixels * (1f + 2f * slow)
+                    }
+                    null -> response to maximumLagPixels
+                }
                 val x = prior.x + (point.x - prior.x) * alpha
                 val y = prior.y + (point.y - prior.y) * alpha
                 val dx = x - point.x; val dy = y - point.y
@@ -99,5 +108,7 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
 
     private companion object {
         const val FAST_PIXELS_PER_MS = 3f
+        const val SLOW_BOOST = .6f
+        const val MINIMUM_RESPONSE = .05f
     }
 }

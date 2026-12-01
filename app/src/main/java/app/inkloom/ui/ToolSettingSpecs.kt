@@ -91,6 +91,8 @@ private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
 
 /** CSP's Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
 private fun rulerSnapSetting(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> {
+    // Pen and eraser sub tools keep Enable snapping in their own settings.
+    if (tool == EditorTool.PEN || tool == EditorTool.ERASER) return emptyList()
     val s = input.settings
     val target = app.inkloom.settings.ToolRulerSnapping.target(tool, s.selectionShape, s.fillSubTool) ?: return emptyList()
     val symmetryOnly = target == app.inkloom.settings.RulerSnapTool.FILL_SYMMETRY || target == app.inkloom.settings.RulerSnapTool.AUTO_SELECT_SYMMETRY

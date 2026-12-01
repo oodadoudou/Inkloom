@@ -88,7 +88,7 @@ class PixelLayerEffectCache(
         }
         input.activeDelta?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }?.let { delta ->
             val composite = input.activeDeltaComposite
-            val stroke = composite.edge?.let { activeComposite.edgedRegion(delta, it, region) } ?: delta.copyPremultipliedPixels(region)
+            val stroke = composite.liveEdge?.let { activeComposite.edgedRegion(delta, it, region) } ?: delta.copyPremultipliedPixels(region)
             val base = pixels
             pixels = IntArray(base.size) { activeComposite.resolve(base[it], stroke[it], input.activeDeltaBlend, composite) }
         }

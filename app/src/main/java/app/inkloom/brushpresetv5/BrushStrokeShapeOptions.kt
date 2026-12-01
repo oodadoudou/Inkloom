@@ -85,11 +85,30 @@ internal object BrushStrokeShapeOptions {
     private val bySpeed = stroke("smoothingBySpeedEnabled", "Adjust by speed", "根据速度调整", 0f..1f, 0f,
         { if (it.smoothingBySpeed) 1f else 0f }, { s, v -> s.copy(smoothingBySpeed = v >= .5f) })
 
+    /** CSP's Stabilization mode, shown while Adjust by speed is on. */
+    private val speedMode = stroke("smoothingSpeedMode", "Stabilization mode", "防抖模式", 0f..1f, 1f,
+        { it.smoothingSpeedMode.ordinal.toFloat() },
+        { s, v -> s.copy(smoothingSpeedMode = SpeedStabilizationMode.entries[v.toInt().coerceIn(SpeedStabilizationMode.entries.indices)]) })
+
     private val correction = listOf(
         stroke("postCorrection", "Post correction", "后期修正", 0f..1f, 0f,
             { it.postCorrection }, { s, v -> s.copy(postCorrection = v) }),
+        stroke("postCorrectionBySpeedEnabled", "Adjust by speed", "根据速度调整", 0f..1f, 0f,
+            { if (it.postCorrectionBySpeed) 1f else 0f }, { s, v -> s.copy(postCorrectionBySpeed = v >= .5f) }),
+        stroke("postCorrectionByScaleEnabled", "Adjust by scale", "根据显示倍率调整", 0f..1f, 0f,
+            { if (it.postCorrectionByScale) 1f else 0f }, { s, v -> s.copy(postCorrectionByScale = v >= .5f) }),
         stroke("postCorrectionSharpEnabled", "Keep corners", "保留尖角", 0f..1f, 0f,
             { if (it.postCorrectionSharpAngles) 1f else 0f }, { s, v -> s.copy(postCorrectionSharpAngles = v >= .5f) }),
+    )
+
+    /** CSP's Enable snapping and Vector magnet, kept by each sub tool. */
+    private val snapping = listOf(
+        stroke("snappingEnabled", "Enable snapping", "启用吸附", 0f..1f, 1f,
+            { if (it.snapping) 1f else 0f }, { s, v -> s.copy(snapping = v >= .5f) }),
+        stroke("vectorMagnetEnabled", "Vector magnet", "矢量吸附", 0f..1f, 0f,
+            { if (it.vectorMagnet) 1f else 0f }, { s, v -> s.copy(vectorMagnet = v >= .5f) }),
+        stroke("vectorMagnetStrength", "Magnet strength", "吸附强度", 0f..1f, .5f,
+            { it.vectorMagnetStrength }, { s, v -> s.copy(vectorMagnetStrength = v.coerceIn(0f, 1f)) }),
     )
 
     private val speed = listOf(
@@ -101,7 +120,7 @@ internal object BrushStrokeShapeOptions {
             { it.opacityMinimum }, { m, v -> m.copy(opacityMinimum = v) }),
     )
 
-    val all: List<BrushOptionDescriptor> = listOf(bySpeed) + switches + lengths(SHARE_LENGTH) + taperShape + correction + speed +
+    val all: List<BrushOptionDescriptor> = listOf(bySpeed, speedMode) + snapping + switches + lengths(SHARE_LENGTH) + taperShape + correction + speed +
         listOf(taperMode, atLeastOnePixel) + targets
 
     /** Lengths read in reference pixels or as a share of the stroke, matching the preset's taper mode. */
@@ -115,8 +134,10 @@ internal object BrushStrokeShapeOptions {
         }
         val velocity = preset.dynamics.velocity ?: VelocityMappings()
         val hidden = buildSet {
-            if (stroke.postCorrection <= 0f) add("postCorrectionSharpEnabled")
+            if (stroke.postCorrection <= 0f) addAll(listOf("postCorrectionSharpEnabled", "postCorrectionBySpeedEnabled", "postCorrectionByScaleEnabled"))
             if (stroke.smoothing <= 0f) add("smoothingBySpeedEnabled")
+            if (stroke.smoothing <= 0f || !stroke.smoothingBySpeed) add("smoothingSpeedMode")
+            if (!stroke.vectorMagnet) add("vectorMagnetStrength")
             if (!velocity.enabled) add("speedSizeMinimum")
             if (!velocity.opacityEnabled) add("speedOpacityMinimum")
             // Fade has no starting (CSP).
@@ -127,7 +148,7 @@ internal object BrushStrokeShapeOptions {
             if (!stroke.taperTargets.size) add("taperTip")
         }
         val taperRows = if (taperOn) listOf(taperMode) + taperShape + targets else emptyList()
-        return (listOf(bySpeed) + switches + lengthOptions + taperRows + correction + speed + atLeastOnePixel)
+        return (listOf(bySpeed, speedMode) + switches + lengthOptions + taperRows + correction + speed + atLeastOnePixel + snapping)
             .filterNot { it.id in hidden }
     }
 }

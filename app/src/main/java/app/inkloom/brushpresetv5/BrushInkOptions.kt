@@ -33,16 +33,23 @@ internal object BrushInkOptions {
         edge("waterEdgeRange", "Range", "范围", DISTANCE, 3f, { it.range }, { s, v -> s.copy(range = v) }),
         edge("waterEdgeOpacity", "Opacity", "透明度影响", 0f..1f, .2f, { it.opacity }, { s, v -> s.copy(opacity = v) }),
         edge("waterEdgeDarkness", "Darkness", "明度影响", 0f..1f, 0f, { it.darkness }, { s, v -> s.copy(darkness = v) }),
-        edge("waterEdgeBlur", "Blur", "模糊", DISTANCE, 0f, { it.blur }, { s, v -> s.copy(blur = v) }),
+        edge("waterEdgeAfterStrokeEnabled", "Process after brush stroke", "笔画后处理", 0f..1f, 0f,
+            { if (it.afterStroke || it.blur > 0f) 1f else 0f }, { s, v -> if (v >= .5f) s.copy(afterStroke = true) else s.copy(afterStroke = false, blur = 0f) }),
+        edge("waterEdgeBlur", "Blurring width", "模糊宽度", DISTANCE, 0f, { it.blur }, { s, v -> s.copy(blur = v) }),
         edge("waterEdgeVividEnabled", "Vivid", "鲜艳", 0f..1f, 0f, { if (it.vivid) 1f else 0f }, { s, v -> s.copy(vivid = v >= .5f) }),
     )
 
     val all = listOf(blendMode, edgeEnabled) + edgeValues
 
     /** Erasers have neither; edge values appear once the edge is on. */
-    fun forPreset(preset: BrushPresetV5): List<BrushOptionDescriptor> = when {
+    fun forPreset(preset: BrushPresetV5): List<BrushOptionDescriptor> {
+        val edge = preset.watercolorEdge
+        return when {
         preset.output == BrushOutput.ERASE -> emptyList()
-        preset.watercolorEdge == null -> listOf(blendMode, edgeEnabled)
-        else -> all
+        edge == null -> listOf(blendMode, edgeEnabled)
+        // CSP: Blurring width is there only with Process after brush stroke.
+        edge.afterStroke || edge.blur > 0f -> all
+        else -> all.filterNot { it.id == "waterEdgeBlur" }
+        }
     }
 }
