@@ -468,7 +468,7 @@ class DocumentAssetService(private val context: Context) {
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
         val width=options.width ?: PagePngExportSize.from(page).width
         val height=options.height ?: PagePngExportSize.from(page).height
-        val profile=app.inkloom.color.OutputProfiles.rgb(page.colorManagement)
+        val profile=app.inkloom.color.OutputProfiles.rgb(page.colorManagement)?.takeIf { options.embedProfile }
         app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
             context.contentResolver.openOutputStream(uri)?.use { output ->
                 withPageLinearRows(page,width,height,options.includeBackground) { row ->

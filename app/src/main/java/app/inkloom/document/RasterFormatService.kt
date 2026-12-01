@@ -31,6 +31,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         val DRAFT_KEEPING_FORMATS = setOf(RasterFileFormat.LAYERED_PNG, RasterFileFormat.CLIP)
         /** Formats with no transparency: the paper is always drawn. */
         val OPAQUE_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.BMP)
+        /** Formats that carry an ICC profile (CSP's Embed ICC profile). */
+        val PROFILE_FORMATS = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
         /** Formats with a quality setting, whose file size the export dialog shows. */
         val QUALITY_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.WEBP)
     }
@@ -59,14 +61,12 @@ internal class RasterFormatService(private val context: Context, private val ass
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
         if(options.format == RasterFileFormat.CLIP) {
-            require(page.colorManagement.assignedProfile==null && page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) { "Profile-assigned artwork requires a native Inkloom bundle or flattened PNG export" }
             require(width.toLong()*height <= STACK_MAX_PIXELS) { "Layered export supports up to 64 megapixels; use PNG or TIFF for larger pages" }
             try { ClipPageExport(context, assets).export(page, uri, options, width, height) } catch(failure: OutOfMemoryError) {
                 throw IllegalStateException("Not enough memory for $width × $height px layers; use PNG or TIFF, or a smaller size", failure)
             }; return
         }
         if(options.format in PSD_FORMATS + setOf(RasterFileFormat.OPEN_RASTER, RasterFileFormat.LAYERED_PNG)) {
-            require(page.colorManagement.assignedProfile==null && page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) { "Profile-assigned artwork requires a native Inkloom bundle or flattened PNG export" }
             try { exportStack(page, uri, options, width, height) } catch(failure: OutOfMemoryError) {
                 // One layer at a time still has to fit; the unwound layer is free again by now.
                 throw IllegalStateException("Not enough memory for $width × $height px layers; use PNG or TIFF, or a smaller size", failure)
@@ -88,9 +88,8 @@ internal class RasterFormatService(private val context: Context, private val ass
                 }
             }; return
         }
-        require(page.colorManagement.outputProfile==null && page.colorManagement.outputSpace==app.inkloom.color.RgbOutputSpace.SRGB) {
-            "Use PNG or CMYK TIFF for profile-controlled output; other formats currently require sRGB output"
-        }
+        // The composite is converted to the output profile; JPEG and TIFF carry it, other formats hold the converted colours.
+        val profile = app.inkloom.color.OutputProfiles.rgb(page.colorManagement)?.takeIf { options.embedProfile }
         val temporary = File.createTempFile("raster-composite-", ".png", context.cacheDir)
         try {
             assets.exportPagePng(page, Uri.fromFile(temporary), options.copy(format = RasterFileFormat.PNG,
@@ -99,10 +98,15 @@ internal class RasterFormatService(private val context: Context, private val ass
                 RasterFileFormat.JPEG -> {
                     require(width.toLong()*height <= 16_777_216L) { "JPEG currently supports up to 16 megapixels; use PNG/TIFF for larger pages" }
                     val bitmap = BitmapFactory.decodeFile(temporary.path) ?: error("Could not decode export composite")
-                    try { check(bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.coerceIn(1,100), output)) } finally { bitmap.recycle() }
+                    val jpeg = try { java.io.ByteArrayOutputStream().also { check(bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.coerceIn(1,100), it)) }.toByteArray() }
+                        finally { bitmap.recycle() }
+                    val rgb = options.colorMode == ExportColorMode.COLOR
+                    output.write(if (profile != null && rgb) JpegIcc.embed(jpeg, profile) else jpeg)
                 }
                 RasterFileFormat.TIFF -> withPngRows(temporary) { row ->
-                    TiffRasterCodec.write(output, width, height, options.dpi ?: page.dpi, ExportChannels.of(options.colorMode, options.includeBackground), row) }
+                    val channels = ExportChannels.of(options.colorMode, options.includeBackground)
+                    TiffRasterCodec.write(output, width, height, options.dpi ?: page.dpi, channels,
+                        profile?.takeIf { channels == ExportChannels.RGBA }, row) }
                 RasterFileFormat.WEBP -> {
                     require(width.toLong()*height <= 16_777_216L) { "WebP currently supports up to 16 megapixels; use PNG/TIFF for larger pages" }
                     val bitmap = BitmapFactory.decodeFile(temporary.path) ?: error("Could not decode export composite")

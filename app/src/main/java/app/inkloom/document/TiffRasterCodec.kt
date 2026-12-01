@@ -11,15 +11,20 @@ object TiffRasterCodec {
      * One uncompressed strip, big endian, in [channels]: RGBA or grey with straight alpha
      * (ExtraSamples 2), grey flattened over white (BlackIsZero), or 1 bit (WhiteIsZero, 1 is ink).
      */
-    fun write(output: OutputStream, width: Int, height: Int, dpi: Float, channels: ExportChannels = ExportChannels.RGBA, row: (Int, IntArray) -> Unit) {
+    fun write(output: OutputStream, width: Int, height: Int, dpi: Float, channels: ExportChannels = ExportChannels.RGBA,
+        /** An ICC profile to embed (tag 34675), the profile the RGB pixels are in. */
+        profile: ByteArray? = null, row: (Int, IntArray) -> Unit) {
         require(width in 1..8192 && height in 1..8192 && dpi.isFinite() && dpi > 0)
+        require(profile == null || profile.size in 128..16 * 1024 * 1024)
         val layout = Layout.of(channels, width)
         val out = DataOutputStream(output)
-        val count = if (layout.alpha) 13 else 12
+        val count = (if (layout.alpha) 13 else 12) + if (profile != null) 1 else 0
         val ifdEnd = 8 + 2 + count * 12 + 4
         val bitsOffset = ifdEnd; val bitsBytes = if (layout.samples > 2) layout.samples * 2 else 0
         val resolution = bitsOffset + bitsBytes
-        val pixelsOffset = resolution + 16
+        val profileOffset = resolution + 16
+        val profileBytes = profile?.let { it.size + it.size % 2 } ?: 0
+        val pixelsOffset = profileOffset + profileBytes
         out.writeBytes("MM"); out.writeShort(42); out.writeInt(8); out.writeShort(count)
         fun tag(id: Int, type: Int, n: Int, value: Int) { out.writeShort(id); out.writeShort(type); out.writeInt(n); out.writeInt(value) }
         val bits = when (layout.samples) { 1 -> layout.bits shl 16; 2 -> (8 shl 16) or 8; else -> bitsOffset }
@@ -28,8 +33,10 @@ object TiffRasterCodec {
         tag(277, 3, 1, layout.samples shl 16); tag(278, 4, 1, height); tag(279, 4, 1, layout.rowBytes * height)
         tag(282, 5, 1, resolution); tag(283, 5, 1, resolution + 8); tag(296, 3, 1, 2 shl 16)
         if (layout.alpha) tag(338, 3, 1, 2 shl 16)
+        if (profile != null) tag(34675, 7, profile.size, profileOffset)
         out.writeInt(0)
         repeat(bitsBytes / 2) { out.writeShort(8) }; repeat(2) { out.writeInt((dpi * 1000).toInt()); out.writeInt(1000) }
+        if (profile != null) { out.write(profile); if (profile.size % 2 == 1) out.write(0) }
         val line = IntArray(width); val bytes = ByteArray(layout.rowBytes)
         for (y in 0 until height) { row(y, line); encodeRow(line, bytes, channels); out.write(bytes) }
         out.flush()

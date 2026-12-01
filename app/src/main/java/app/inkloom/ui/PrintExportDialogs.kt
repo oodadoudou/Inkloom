@@ -49,11 +49,14 @@ internal fun MonochromeRows(mono: MonochromeOptions, language: UiLanguage, onMon
 /** Output colour, monochrome settings and, for Photoshop files, 16 bits per channel. */
 @Composable
 internal fun ExportColorSection(format: RasterFileFormat?, mode: ExportColorMode, mono: MonochromeOptions, deep: Boolean, language: UiLanguage,
-                                onMode: (ExportColorMode) -> Unit, onMono: (MonochromeOptions) -> Unit, onDeep: (Boolean) -> Unit) {
+                                onMode: (ExportColorMode) -> Unit, onMono: (MonochromeOptions) -> Unit, onDeep: (Boolean) -> Unit,
+                                embed: Boolean? = null, onEmbed: (Boolean) -> Unit = {}) {
     if (format != null && format !in RasterFormatService.COLOR_MODE_FORMATS) return
     ExportColorModeRow(mode, language, onMode)
     if (mode == ExportColorMode.MONOCHROME) MonochromeRows(mono, language, onMono)
     else if (format in RasterFormatService.PSD_FORMATS) PropertySwitch(language.text("16-bit", "16 位"), deep, onDeep)
+    // CSP: Embed ICC profile is offered for colour output.
+    if (embed != null && mode == ExportColorMode.COLOR) PropertySwitch(language.text("Embed ICC profile", "嵌入 ICC 配置文件"), embed, onEmbed)
 }
 
 /** PDF resolution and output colour before the file is chosen. */

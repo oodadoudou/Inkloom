@@ -12,7 +12,9 @@ import java.io.*
  * Bitmap (1-bit) files have no layers; [PsdBitmapWriter] writes those.
  */
 internal class PsdStreamWriter(private val width: Int, private val height: Int, private val directory: File? = null,
-                               private val format: PsdFormat = PsdFormat(), private val dpi: Float? = null) : Closeable {
+                               private val format: PsdFormat = PsdFormat(), private val dpi: Float? = null,
+                               /** The ICC profile the layer and merged colours are in, written as resource 1039. */
+                               private val profile: ByteArray? = null) : Closeable {
     private data class Entry(val layer: PsdRasterCodec.Layer, val channels: List<Pair<Int, Long>>)
     private val entries = mutableListOf<Entry>()
     private val spool = File.createTempFile("psd-layers-", ".bin", directory)
@@ -76,7 +78,7 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         // 8-bit: layer info length and info, global mask info. 16-bit: empty layer info, global mask info, Lr16 block.
         val section = format.lengthBytes() + (if (deep) 0 else padded) + 4 + (if (deep) 8 + format.lengthBytes() + padded else 0)
         val out = DataOutputStream(BufferedOutputStream(output, PsdPlanes.BUFFER))
-        writeHeader(out, format, width, height, format.mode.colorChannels + 1, dpi)
+        writeHeader(out, format, width, height, format.mode.colorChannels + 1, dpi, profile)
         format.writeLength(out, section)
         if (deep) {
             format.writeLength(out, 0); out.writeInt(0)
@@ -147,11 +149,12 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         fun PsdFormat.lengthBytes(): Long = if (large) 8L else 4L
 
         /** Signature, version, channels, size, depth and mode; empty colour data; the resolution resource. */
-        fun writeHeader(out: DataOutputStream, format: PsdFormat, width: Int, height: Int, channels: Int, dpi: Float?) {
+        fun writeHeader(out: DataOutputStream, format: PsdFormat, width: Int, height: Int, channels: Int, dpi: Float?, profile: ByteArray? = null) {
             out.code("8BPS"); out.writeShort(format.version); out.write(ByteArray(6)); out.writeShort(channels)
             out.writeInt(height); out.writeInt(width); out.writeShort(format.depth); out.writeShort(format.mode.code)
             out.writeInt(0)
-            val resources = dpi?.takeIf { it.isFinite() && it > 0f }?.let(PsdResolution::resource) ?: ByteArray(0)
+            val resources = (dpi?.takeIf { it.isFinite() && it > 0f }?.let(PsdResolution::resource) ?: ByteArray(0)) +
+                (profile?.let(PsdIccProfile::resource) ?: ByteArray(0))
             out.writeInt(resources.size); out.write(resources)
         }
     }
@@ -179,4 +182,17 @@ internal object PsdBitmapWriter {
         target.fill(0)
         for (x in argb.indices) if (ExportColorConversion.isDark(argb[x])) target[x / 8] = (target[x / 8].toInt() or (0x80 ushr (x % 8))).toByte()
     }
+}
+
+/** Photoshop's ICC profile resource (ID 1039): the profile the document's colours are in. */
+internal object PsdIccProfile {
+    const val ID = 0x040F
+
+    fun resource(profile: ByteArray): ByteArray = java.io.ByteArrayOutputStream().also { bytes ->
+        DataOutputStream(bytes).use { out ->
+            out.write("8BIM".toByteArray(Charsets.US_ASCII)); out.writeShort(ID); out.writeShort(0) // empty, padded name
+            out.writeInt(profile.size); out.write(profile)
+            if (profile.size % 2 == 1) out.write(0)
+        }
+    }.toByteArray()
 }

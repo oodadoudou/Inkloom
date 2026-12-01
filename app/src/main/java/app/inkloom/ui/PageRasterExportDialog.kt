@@ -40,6 +40,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
     var tileSize by remember { mutableStateOf(16) }
     var mono by remember { mutableStateOf(MonochromeOptions()) }
     var deep by remember { mutableStateOf(false) }
+    var embed by remember { mutableStateOf(true) }
     var marks by remember { mutableStateOf(ComicMarks.NONE) }
     var pixelWidth by remember { mutableStateOf((pageWidth.toInt() * if (page.pixelArt && page.pixelAspect >= 2f) 2 else 1)) }
     var pixelHeight by remember { mutableStateOf((pageHeight.toInt() * if (page.pixelArt && page.pixelAspect <= .5f) 2 else 1)) }
@@ -56,7 +57,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
             colorMode = if (format in RasterFormatService.COLOR_MODE_FORMATS) colorMode else ExportColorMode.COLOR, monochrome = mono,
             deepColor = deep && format in RasterFormatService.PSD_FORMATS,
             dpi = if (!page.pixelArt && current.sizeMode == ExportSizeMode.DPI) current.dpi.takeIf { it > 0f } else null,
-            comicMarks = if (comic) marks else ComicMarks.NONE)
+            comicMarks = if (comic) marks else ComicMarks.NONE, embedProfile = embed)
     }
     val bytes = exportedBytes(page, options()?.takeIf { format in RasterFormatService.QUALITY_FORMATS })
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
@@ -79,7 +80,8 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
                 Text(tr("Tile", "图块"), fontSize = 12.sp)
                 listOf(8, 16, 32).forEach { tile -> StudioFilterChip(tileSize == tile, { tileSize = tile }, label = { Text("$tile px") }) }
             }
-            ExportColorSection(format, colorMode, mono, deep, language, { current = current.copy(colorMode = it.name) }, { mono = it }, { deep = it })
+            ExportColorSection(format, colorMode, mono, deep, language, { current = current.copy(colorMode = it.name) }, { mono = it }, { deep = it },
+                embed.takeIf { format in RasterFormatService.PROFILE_FORMATS }, { embed = it })
             Row { StudioCheckbox(current.includeBackground, { current = current.copy(includeBackground = it) }, enabled = format !in RasterFormatService.OPAQUE_FORMATS)
                 Text(tr("Include paper", "包含纸张背景")) }
             if (comic) ComicExportMarkRows(marks) { marks = it }

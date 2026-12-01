@@ -64,7 +64,9 @@ internal class PsdPageExport(private val context: Context, private val assets: D
         val selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         require(selected.isNotEmpty())
         val deep = format.depth == 16
-        PsdStreamWriter(width, height, context.cacheDir, format, dpi).use { psd ->
+        // Layers keep their own numbers, which are in the assigned profile (or sRGB); the file says so.
+        val profile = page.colorManagement.assignedProfile?.takeIf { options.embedProfile }?.let(app.inkloom.color.IccColorPipeline::profile)
+        PsdStreamWriter(width, height, context.cacheDir, format, dpi, profile).use { psd ->
             if (options.includeBackground) {
                 val paper = page.copy(layers = page.layers.filter { it.role == LayerRole.BACKGROUND }, elements = emptyList())
                 compositeRows(paper, width, height, true, deep) { rows -> psd.addLayer(fullLayer(PsdLayerOrder.PAPER, width, height), rows, null) }
@@ -117,9 +119,12 @@ internal class PsdPageExport(private val context: Context, private val assets: D
         return { y, row -> for (x in 0 until width) row[x] = alpha.alphaAt(x * alpha.logicalWidth / width, y * alpha.logicalHeight / height).toByte() }
     }
 
-    /** The page's composited rows through its colour pipeline, as 8-bit ARGB or 16-bit samples. */
+    /**
+     * The page's composited rows as 8-bit ARGB or 16-bit samples, in the same numbers as the layers
+     * (the assigned profile's, or sRGB), so the merged image and the layers agree with the file's profile.
+     */
     private fun <T> compositeRows(page: InkPage, width: Int, height: Int, background: Boolean, deep: Boolean, block: (PsdRows) -> T): T =
-        app.inkloom.color.IccColorPipeline(page.colorManagement).use { pipeline ->
+        app.inkloom.color.IccColorPipeline(app.inkloom.color.PageColorManagement(highPrecision = page.colorManagement.highPrecision)).use { pipeline ->
             assets.withPageLinearRows(page, width, height, background) { row ->
                 val converted = FloatArray(width * 4)
                 fun convert(y: Int) = pipeline.convert(row(y), converted)
