@@ -42,7 +42,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import app.inkloom.document.Material
+import app.inkloom.document.MaterialDisplay
 import app.inkloom.document.MaterialFilter
+import app.inkloom.document.MaterialSort
+import androidx.compose.material3.HorizontalDivider
 import app.inkloom.document.MaterialLibrary
 import app.inkloom.document.MaterialShelf
 
@@ -56,6 +59,8 @@ internal class MaterialLibraryActions(
     val onImport: (MaterialImportKind, folder: String) -> Unit,
     val onExportAll: (List<Material>, base: String) -> Unit,
     val onDrop: ((Material, Offset) -> Unit)? = null,
+    val view: MaterialViewSettings = MaterialViewSettings(),
+    val onView: (MaterialViewSettings) -> Unit = {},
 )
 
 private val TagShape = RoundedCornerShape(6.dp)
@@ -75,7 +80,8 @@ internal fun MaterialLibraryPane(shelf: MaterialShelf, tr: (String, String) -> S
     val folder = filter.folder?.takeIf { it in tree }
     val inFolder = shelf.materials.filter { folder == null || MaterialLibrary.inFolder(it, folder) }
     val tags = MaterialLibrary.tagsOf(inFolder)
-    val shown = MaterialLibrary.filter(shelf.materials, filter.copy(folder = folder, tag = filter.tag?.takeIf { tag -> tags.any { it.equals(tag, true) } }))
+    val shown = MaterialLibrary.filter(shelf.materials, filter.copy(folder = folder, tag = filter.tag?.takeIf { tag -> tags.any { it.equals(tag, true) } }),
+        actions.view.sort, actions.view.descending)
     val selected = shelf.materials.firstOrNull { it.id == selectedId }
     val onDrag: ((MaterialDrag?, Boolean) -> Unit)? = actions.onDrop?.let { drop -> { next, dropped ->
         if (dropped && next != null) drop(next.material, next.position)
@@ -86,16 +92,19 @@ internal fun MaterialLibraryPane(shelf: MaterialShelf, tr: (String, String) -> S
         Column(if (fill) Modifier.fillMaxHeight() else Modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val body = if (fill) bodyModifier.weight(1f) else bodyModifier
             SearchRow(filter.query, tr, { filter = filter.copy(query = it) }, { actions.onImport(it, folder.orEmpty()) },
-                onExport = { actions.onExportAll(shown, folder?.let(MaterialLibrary::parent).orEmpty()) }, canExport = shown.isNotEmpty())
+                onExport = { actions.onExportAll(shown, folder?.let(MaterialLibrary::parent).orEmpty()) }, canExport = shown.isNotEmpty(),
+                view = actions.view, onView = actions.onView)
             val folders = @Composable { m: Modifier ->
-                MaterialFolders(tree, folder, compact, tr, { filter = filter.copy(folder = it, tag = null) }, actions.folders, m)
+                MaterialFolders(tree, folder, compact, tr, { filter = filter.copy(folder = it, tag = null, favorites = false) }, actions.folders, m,
+                    favorites = filter.favorites, onFavorites = { filter = filter.copy(folder = null, tag = null, favorites = true) })
             }
             val grid = @Composable { m: Modifier ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (tags.isNotEmpty()) TagFilters(tags, filter.tag) { filter = filter.copy(tag = it) }
                     if (shown.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                         StudioNote(if (shelf.materials.isEmpty()) tr("No materials yet", "还没有素材") else tr("Nothing found", "没有找到"))
-                    } else MaterialGrid(shown, selectedId, { selectedId = it.id }, actions.item.onPlace, Modifier.fillMaxWidth(), onDrag)
+                    } else MaterialGrid(shown, selectedId, { selectedId = it.id }, actions.item.onPlace, Modifier.fillMaxWidth(), onDrag,
+                        display = actions.view.display, onFavorite = actions.item.onFavorite)
                 }
             }
             if (compact) Column(body, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -111,7 +120,7 @@ internal fun MaterialLibraryPane(shelf: MaterialShelf, tr: (String, String) -> S
 
 @Composable
 private fun SearchRow(query: String, tr: (String, String) -> String, onQuery: (String) -> Unit, onImport: (MaterialImportKind) -> Unit,
-    onExport: () -> Unit, canExport: Boolean) {
+    onExport: () -> Unit, canExport: Boolean, view: MaterialViewSettings, onView: (MaterialViewSettings) -> Unit) {
     var importing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Icon(InkloomIcons.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -127,10 +136,37 @@ private fun SearchRow(query: String, tr: (String, String) -> String, onQuery: (S
                 }
             }
         }
+        MaterialViewMenu(view, tr, onView)
         HoverTooltip(tr("Export shown", "导出所显示的")) {
             IconButton(onExport, Modifier.size(32.dp), enabled = canExport) {
                 Icon(InkloomIcons.Archive, tr("Export shown", "导出所显示的"), Modifier.size(18.dp))
             }
+        }
+    }
+}
+
+/** CSP's Material palette menu > View and Sorting. */
+@Composable
+private fun MaterialViewMenu(view: MaterialViewSettings, tr: (String, String) -> String, onView: (MaterialViewSettings) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        HoverTooltip(tr("View", "显示")) {
+            IconButton({ open = true }, Modifier.size(32.dp)) { Icon(InkloomIcons.Sort, tr("View", "显示"), Modifier.size(18.dp)) }
+        }
+        DropdownMenu(open, { open = false }) {
+            fun check(on: Boolean): (@Composable () -> Unit)? = if (on) ({ Icon(InkloomIcons.Check, null) }) else null
+            listOf(MaterialDisplay.DETAILS to tr("Details", "详细"), MaterialDisplay.LARGE to tr("Large thumbnails", "大缩略图"),
+                MaterialDisplay.SMALL to tr("Small thumbnails", "小缩略图")).forEach { (display, label) ->
+                StudioMenuItem(text = { Text(label) }, trailingIcon = check(view.display == display), onClick = { onView(view.copy(display = display)) })
+            }
+            HorizontalDivider()
+            listOf(MaterialSort.NAME to tr("Name", "名称"), MaterialSort.DATE to tr("Date added", "添加日期"),
+                MaterialSort.FREQUENCY to tr("Frequency", "使用频率"), MaterialSort.FOLDER to tr("Folder name", "文件夹名称")).forEach { (sort, label) ->
+                StudioMenuItem(text = { Text(label) }, trailingIcon = check(view.sort == sort), onClick = { onView(view.copy(sort = sort)) })
+            }
+            HorizontalDivider()
+            StudioMenuItem(text = { Text(tr("Sort ascending", "升序")) }, trailingIcon = check(!view.descending), onClick = { onView(view.copy(descending = false)) })
+            StudioMenuItem(text = { Text(tr("Sort descending", "降序")) }, trailingIcon = check(view.descending), onClick = { onView(view.copy(descending = true)) })
         }
     }
 }

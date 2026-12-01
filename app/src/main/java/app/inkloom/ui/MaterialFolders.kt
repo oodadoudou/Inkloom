@@ -56,12 +56,15 @@ private sealed interface FolderDraft {
  */
 @Composable
 internal fun MaterialFolders(tree: List<String>, selected: String?, compact: Boolean, tr: (String, String) -> String,
-    onSelect: (String?) -> Unit, actions: MaterialFolderActions, modifier: Modifier = Modifier) {
+    onSelect: (String?) -> Unit, actions: MaterialFolderActions, modifier: Modifier = Modifier,
+    favorites: Boolean = false, onFavorites: () -> Unit = {}) {
     var draft by remember { mutableStateOf<FolderDraft?>(null) }
     val rows: @Composable () -> Unit = {
-        FolderRow(tr("All", "全部"), 0, selected == null, compact) { onSelect(null) }
+        FolderRow(tr("All", "全部"), 0, selected == null && !favorites, compact) { onSelect(null) }
+        // CSP's Favorite folder: the materials marked with the heart.
+        FolderRow(tr("Favorite", "收藏"), 0, favorites, compact, InkloomIcons.Heart, onFavorites)
         tree.forEach { path ->
-            FolderRow(if (compact) path else MaterialLibrary.name(path), if (compact) 0 else MaterialLibrary.depth(path) - 1, path == selected, compact) { onSelect(path) }
+            FolderRow(if (compact) path else MaterialLibrary.name(path), if (compact) 0 else MaterialLibrary.depth(path) - 1, path == selected && !favorites, compact) { onSelect(path) }
         }
     }
     val tools: @Composable () -> Unit = {
@@ -91,14 +94,14 @@ internal fun MaterialFolders(tree: List<String>, selected: String?, compact: Boo
 }
 
 @Composable
-private fun FolderRow(label: String, indent: Int, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
+private fun FolderRow(label: String, indent: Int, selected: Boolean, compact: Boolean, icon: ImageVector = InkloomIcons.Folder, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTileShape
     val base = if (compact) Modifier.border(1.dp, if (selected) colors.onSurfaceVariant else colors.outline, shape) else Modifier.fillMaxWidth()
     Row(base.clip(shape).background(if (selected) colors.surfaceContainerHighest else Color.Transparent).clickable(onClick = onClick)
         .semantics { this.selected = selected }.height(30.dp).padding(start = 8.dp + 12.dp * indent, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(InkloomIcons.Folder, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
         Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

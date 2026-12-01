@@ -25,24 +25,40 @@ import app.inkloom.settings.text
  */
 internal class MaterialLibraryHost(
     val shelf: MaterialShelf,
-    private val controller: MaterialLibraryController,
+    val controller: MaterialLibraryController,
+    /** The Material palette menu's View and Sorting. */
+    val view: MaterialViewSettings,
     private val startImport: (MaterialImportKind, String) -> Unit,
     private val startExport: (List<Material>, String) -> Unit,
     private val report: (String?) -> Unit,
     /** Adds a page made from a template material after the current page. */
     val addPage: (Material) -> Unit,
+    /** Where sub tool, gradient set, colour set and auto action set materials come from and go back to. */
+    val payloads: MaterialPayloadHooks? = null,
 ) {
     fun find(id: String): Material? = shelf.materials.firstOrNull { it.id == id }
 
+    /**
+     * The library's actions with [onPlace] for page materials. Palette materials (sub tools, gradient
+     * sets, colour sets, auto action sets) go back into their palette instead; every use is counted.
+     */
     fun actions(onPlace: (Material) -> Unit, onDrop: ((Material, Offset) -> Unit)? = null, onPlaceLayer: ((Material) -> Unit)? = null) = MaterialLibraryActions(
-        item = MaterialItemActions(onPlace, controller::update, onExport = { startExport(listOf(it), it.folder) }, onDelete = { controller.delete(it.id) },
-            onPlaceLayer = onPlaceLayer),
+        item = MaterialItemActions({ material ->
+            controller.recordUse(material.id)
+            if (!material.kind.isPayload) onPlace(material)
+            else runCatching { MaterialPayloads.restore(material, requireNotNull(payloads) { "This material cannot be used here" }) }
+                .onSuccess { report(material.name) }.onFailure { report(it.message ?: "The material could not be used") }
+        }, controller::update, onExport = { startExport(listOf(it), it.folder) }, onDelete = { controller.delete(it.id) },
+            onPlaceLayer = onPlaceLayer?.let { place -> { material -> controller.recordUse(material.id); place(material) } },
+            onFavorite = { controller.toggleFavorite(it.id) }),
         folders = MaterialFolderActions(
             onAdd = { parent, name -> report(controller.addFolder(parent, name)) },
             onMove = { from, to -> report(controller.moveFolder(from, to)) },
             onDelete = { report(controller.deleteFolder(it)) },
         ),
-        onImport = startImport, onExportAll = startExport, onDrop = onDrop,
+        onImport = startImport, onExportAll = startExport,
+        onDrop = onDrop?.let { drop -> { material, at -> if (!material.kind.isPayload) { controller.recordUse(material.id); drop(material, at) } } },
+        view = view, onView = controller::setView,
     )
 }
 
@@ -50,9 +66,11 @@ internal class MaterialLibraryHost(
 internal val LocalMaterialHost = staticCompositionLocalOf<MaterialLibraryHost?> { null }
 
 @Composable
-internal fun rememberMaterialHost(controller: MaterialLibraryController, language: UiLanguage, addPage: (Material) -> Unit): MaterialLibraryHost {
+internal fun rememberMaterialHost(controller: MaterialLibraryController, language: UiLanguage, payloads: MaterialPayloadHooks? = null,
+    addPage: (Material) -> Unit): MaterialLibraryHost {
     val context = LocalContext.current
     val shelf by controller.shelf.collectAsState()
+    val view by controller.view.collectAsState()
     var importTarget by remember { mutableStateOf<Pair<MaterialKind, String>?>(null) }
     var packageFolder by remember { mutableStateOf("") }
     var exportRequest by remember { mutableStateOf<Pair<List<Material>, String>?>(null) }
@@ -70,7 +88,7 @@ internal fun rememberMaterialHost(controller: MaterialLibraryController, languag
             report(error ?: language.text("Materials exported.", "素材已导出。"))
         }
     }
-    return MaterialLibraryHost(shelf, controller,
+    return MaterialLibraryHost(shelf, controller, view,
         startImport = { kind, folder ->
             when (kind) {
                 MaterialImportKind.IMAGES, MaterialImportKind.BRUSH_TIPS -> {
@@ -84,5 +102,5 @@ internal fun rememberMaterialHost(controller: MaterialLibraryController, languag
             exportRequest = materials to base
             val name = materials.singleOrNull()?.name ?: base.substringAfterLast('/').ifBlank { "Inkloom" }
             exportPicker.launch(app.inkloom.document.ShareFileName.of(name, MaterialPackage.EXTENSION))
-        }, report = report, addPage = addPage)
+        }, report = report, addPage = addPage, payloads = payloads)
 }

@@ -5,8 +5,17 @@ import java.util.Locale
 /** The materials and the user's folders, edited together by folder commands. */
 data class MaterialShelf(val materials: List<Material>, val folders: List<String>)
 
-/** What the material grid shows: a folder (with its subfolders; null is everything), a tag, and search text. */
-data class MaterialFilter(val folder: String? = null, val tag: String? = null, val query: String = "")
+/**
+ * What the material grid shows: a folder (with its subfolders; null is everything), or the Favorite
+ * folder ([favorites]), a tag, and search text.
+ */
+data class MaterialFilter(val folder: String? = null, val tag: String? = null, val query: String = "", val favorites: Boolean = false)
+
+/** CSP's Material palette menu > Sorting: by name, date added, frequency of use or folder name. */
+enum class MaterialSort { NAME, DATE, FREQUENCY, FOLDER }
+
+/** CSP's Material palette menu > View: details, large thumbnails or small thumbnails. */
+enum class MaterialDisplay { DETAILS, LARGE, SMALL }
 
 /**
  * CSP's material tree, tags and search. Folders are paths such as `Characters/Hair`, stored on each
@@ -69,12 +78,26 @@ object MaterialLibrary {
             material.tags.any { it.lowercase(Locale.ROOT).contains(term) }
     }
 
-    /** The materials [filter] shows, newest first. */
-    fun filter(materials: List<Material>, filter: MaterialFilter): List<Material> = materials.filter { material ->
-        (filter.folder == null || inFolder(material, filter.folder)) &&
-            (filter.tag == null || material.tags.any { it.equals(filter.tag, ignoreCase = true) }) &&
-            matches(material, filter.query)
-    }.sortedByDescending { it.createdAt }
+    /** The materials [filter] shows, in [sort] order ([descending] reverses it); newest first by default. */
+    fun filter(materials: List<Material>, filter: MaterialFilter, sort: MaterialSort = MaterialSort.DATE, descending: Boolean = true): List<Material> =
+        sorted(materials.filter { material ->
+            (!filter.favorites || material.favorite) &&
+            (filter.folder == null || inFolder(material, filter.folder)) &&
+                (filter.tag == null || material.tags.any { it.equals(filter.tag, ignoreCase = true) }) &&
+                matches(material, filter.query)
+        }, sort, descending)
+
+    /** [materials] by [sort], ascending or [descending]; ties go by name. */
+    fun sorted(materials: List<Material>, sort: MaterialSort, descending: Boolean): List<Material> {
+        val byName = compareBy<Material, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        val order: Comparator<Material> = when (sort) {
+            MaterialSort.NAME -> byName
+            MaterialSort.DATE -> compareBy<Material> { it.createdAt }.then(byName)
+            MaterialSort.FREQUENCY -> compareBy<Material> { it.uses }.then(byName)
+            MaterialSort.FOLDER -> compareBy<Material, String>(String.CASE_INSENSITIVE_ORDER) { it.folder }.then(byName)
+        }
+        return materials.sortedWith(if (descending) order.reversed() else order)
+    }
 
     /** The tags used by [materials], most used first, then by name. */
     fun tagsOf(materials: List<Material>): List<String> = materials.flatMap { it.tags }

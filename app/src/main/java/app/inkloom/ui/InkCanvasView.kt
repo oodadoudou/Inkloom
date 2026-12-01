@@ -8784,6 +8784,15 @@ class InkCanvasView(context: Context) : View(context) {
             (copied.sourceLeft + ink.right) / pageWidth, (copied.sourceTop + ink.bottom) / pageHeight), activeLayerId)
     }
 
+    /** The selection's pixels on the active layer, cropped to them, for Register material; null without a selection. */
+    internal fun selectedPicture(): Bitmap? {
+        finishSelectionTransform(apply = true)
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return null
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: return null
+        v5StrokeController.awaitIdle()
+        return RasterSelectionContent.copy(surface.snapshot(), selection)?.let(RasterSelectionContent::toBitmap)
+    }
+
     fun cutSelectionToClipboard(): Boolean {
         if (rejectLayerContentEdit()) return false
         finishSelectionTransform(apply = true)

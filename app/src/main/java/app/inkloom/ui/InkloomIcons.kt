@@ -174,6 +174,8 @@ internal object InkloomIcons {
     val BookmarkAdd by lazy { icon("BookmarkAdd", "M7 4h10v16l-5-3.5L7 20Z", "M12 8v6", "M9 11h6") }
     val BookmarkRemove by lazy { icon("BookmarkRemove", "M7 4h10v16l-5-3.5L7 20Z", "M9 11h6") }
     val Star by lazy { icon("Star", "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z") }
+    val Heart by lazy { icon("Heart", "M12 19.5s-7-4.3-7-9.3A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.2c0 5-7 9.3-7 9.3Z") }
+    val HeartSet by lazy { solid("HeartSet", "M12 19.5s-7-4.3-7-9.3A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.2c0 5-7 9.3-7 9.3Z") }
     val StarSet by lazy { solid("StarSet", "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z") }
     val Tag by lazy { icon("Tag", "M3.5 4.5h8.5l8 8-7.5 7.5-9-9Z", "M8 9h.01") }
     val Pin by lazy { icon("Pin", "M9 4h6", "M10 4v5l-3 4h10l-3-4V4", "M12 13v7") }

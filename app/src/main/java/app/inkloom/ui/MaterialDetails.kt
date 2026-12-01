@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.inkloom.document.Material
 import app.inkloom.document.MaterialKind
 import app.inkloom.document.MaterialLibrary
+import app.inkloom.document.MaterialPaste
 import kotlinx.coroutines.delay
 
 /** What can be done with the selected material. */
@@ -32,6 +33,8 @@ internal class MaterialItemActions(
     val onDelete: (Material) -> Unit,
     /** Places an image material as an image material layer; null where that is not offered. */
     val onPlaceLayer: ((Material) -> Unit)? = null,
+    /** The heart: in or out of the Favorite folder. */
+    val onFavorite: ((Material) -> Unit)? = null,
 )
 
 /** The selected material: its name, folder and tags, and placing, exporting or deleting it. */
@@ -53,7 +56,12 @@ internal fun MaterialDetails(material: Material, tree: List<String>, tr: (String
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             StudioTextField(name, { name = it.take(80) }, tr("Name", "名称"), Modifier.weight(1f))
-            StudioButton(if (material.kind == MaterialKind.TEMPLATE) tr("Add page", "添加页面") else tr("Place", "置入"), { actions.onPlace(latest) })
+            FavoriteMark(material, actions.onFavorite)
+            StudioButton(when {
+                material.kind == MaterialKind.TEMPLATE -> tr("Add page", "添加页面")
+                material.kind.isPayload -> tr("Use", "使用")
+                else -> tr("Place", "置入")
+            }, { actions.onPlace(latest) })
             if (material.kind == MaterialKind.IMAGE) actions.onPlaceLayer?.let { place -> StudioButton(tr("Material layer", "素材图层"), { place(latest) }) }
             DetailIcon(InkloomIcons.Share, tr("Export", "导出")) { actions.onExport(latest) }
             DetailIcon(InkloomIcons.Trash, tr("Delete", "删除")) { actions.onDelete(latest) }
@@ -61,6 +69,18 @@ internal fun MaterialDetails(material: Material, tree: List<String>, tr: (String
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             FolderPicker(material.folder, tree, tr, Modifier.weight(1f)) { folder -> actions.onUpdate(latest.copy(folder = folder)) }
             StudioTextField(tags, { tags = it.take(400) }, tr("Tags", "标签"), Modifier.weight(1f))
+        }
+        // CSP's Material property: Scale up/down sets how an image is pasted; Tiling repeats it.
+        if (material.kind == MaterialKind.IMAGE) {
+            val pastes = MaterialPaste.entries
+            PropertyChoice(tr("Scale up/down", "放大/缩小"), pastes.map {
+                when (it) {
+                    MaterialPaste.ADJUST_AFTER_PASTING -> tr("Adjust after pasting", "粘贴后调整")
+                    MaterialPaste.EXPAND_IN_FULL -> tr("Expand in full", "完全展开")
+                    MaterialPaste.FIT_TO_SCALE -> tr("Fit to scale", "按比例适配")
+                }
+            }, pastes.indexOf(material.paste), { actions.onUpdate(latest.copy(paste = pastes[it])) })
+            PropertySwitch(tr("Tiling", "平铺"), material.tiling, { actions.onUpdate(latest.copy(tiling = it)) })
         }
     }
 }

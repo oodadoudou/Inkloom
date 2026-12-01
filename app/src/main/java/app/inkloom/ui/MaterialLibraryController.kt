@@ -35,6 +35,56 @@ internal class MaterialLibraryController(private val context: Context, private v
 
     fun find(id: String): Material? = materials.firstOrNull { it.id == id }
 
+    private val preferences = context.getSharedPreferences("inkloom_materials", Context.MODE_PRIVATE)
+    private val mutableView = MutableStateFlow(MaterialViewSettings.read(preferences))
+    /** The Material palette menu's View and Sorting choices. */
+    val view: StateFlow<MaterialViewSettings> = mutableView.asStateFlow()
+
+    fun setView(view: MaterialViewSettings) { mutableView.value = view; view.write(preferences) }
+
+    /** The heart: [id] in or out of the Favorite folder. */
+    fun toggleFavorite(id: String) { find(id)?.let { update(it.copy(favorite = !it.favorite)) } }
+
+    /** Counts a placing or bringing back of [id], for Sorting > Frequency. */
+    fun recordUse(id: String) { find(id)?.let { update(it.copy(uses = it.uses + 1)) } }
+
+    /**
+     * A picture as an image material (Edit > Register material > Image from a selection): with
+     * [tiling] it pastes as a repeating pattern.
+     */
+    fun addPicture(bitmap: android.graphics.Bitmap, name: String, folder: String, tiling: Boolean, onDone: (String?) -> Unit) = scope.launch {
+        val result = withContext(Dispatchers.IO) { runCatching {
+            val file = java.io.File(context.cacheDir, "material-${java.util.UUID.randomUUID()}.png")
+            try {
+                file.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) { "The picture could not be saved" } }
+                val image = assets.importPageImage(Uri.fromFile(file))
+                MaterialLibrary.normalized(Material(name = name, kind = MaterialKind.IMAGE, imageAssetPath = image.assetPath,
+                    imageWidth = bitmap.width, imageHeight = bitmap.height, folder = folder, tiling = tiling), "Image")
+            } finally { file.delete() }
+        } }
+        result.onSuccess { add(it) }
+        onDone(result.exceptionOrNull()?.let { it.message ?: "The selection could not be registered" })
+    }
+
+    /** A picture file as an image asset: its path and size in pixels. Blocking; call off the main thread. */
+    fun picture(uri: Uri): Triple<String, Int, Int> {
+        val image = assets.importPageImage(uri)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(image.assetPath, it) }
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "The picture could not be read" }
+        return Triple(image.assetPath, bounds.outWidth, bounds.outHeight)
+    }
+
+    /** A sub tool, gradient set, colour set or auto action set as a material: [bytes] in that palette's file format. */
+    fun addPayload(kind: MaterialKind, name: String, extension: String, bytes: ByteArray, folder: String = ""): Material {
+        require(kind.isPayload) { "Not a palette material" }
+        val directory = java.io.File(context.filesDir, PAYLOAD_DIRECTORY).apply { mkdirs() }
+        val file = java.io.File(directory, "${java.util.UUID.randomUUID()}.$extension")
+        file.writeBytes(bytes)
+        val material = MaterialLibrary.normalized(Material(name = name, kind = kind, payloadPath = file.path, folder = folder), kind.name)
+        add(material)
+        return material
+    }
+
     /** Adds [material]; a page, animation or object material gets a thumbnail drawn in the background. */
     fun add(material: Material, preview: InkPage? = null) {
         publish(store.add(material))
@@ -47,7 +97,11 @@ internal class MaterialLibraryController(private val context: Context, private v
 
     fun addAll(added: List<Material>) { if (added.isNotEmpty()) publish(store.addAll(added)) }
     fun update(material: Material) = publish(store.update(material))
-    fun delete(id: String) { publish(store.delete(id)); onAssetsReleased() }
+    fun delete(id: String) {
+        val payload = find(id)?.payloadPath
+        publish(store.delete(id)); onAssetsReleased()
+        payload?.let { java.io.File(it).takeIf { file -> file.parentFile?.name == PAYLOAD_DIRECTORY }?.delete() }
+    }
 
     fun addFolder(parent: String, name: String): String? = shelfEdit { MaterialLibrary.addFolder(it, parent, name) }
     fun moveFolder(from: String, to: String): String? = shelfEdit { MaterialLibrary.moveFolder(it, from, to) }
@@ -103,4 +157,27 @@ internal class MaterialLibraryController(private val context: Context, private v
     }.exceptionOrNull()?.message
 
     private fun publish(materials: List<Material>) { mutableShelf.value = mutableShelf.value.copy(materials = materials) }
+
+    private companion object {
+        const val PAYLOAD_DIRECTORY = "material-payloads"
+    }
+}
+
+/** The Material palette menu's View (details or thumbnail size) and Sorting (key and direction). */
+internal data class MaterialViewSettings(
+    val display: app.inkloom.document.MaterialDisplay = app.inkloom.document.MaterialDisplay.LARGE,
+    val sort: app.inkloom.document.MaterialSort = app.inkloom.document.MaterialSort.DATE,
+    val descending: Boolean = true,
+) {
+    fun write(preferences: android.content.SharedPreferences) {
+        preferences.edit().putString("display", display.name).putString("sort", sort.name).putBoolean("descending", descending).apply()
+    }
+
+    companion object {
+        fun read(preferences: android.content.SharedPreferences): MaterialViewSettings = MaterialViewSettings(
+            app.inkloom.document.MaterialDisplay.entries.firstOrNull { it.name == preferences.getString("display", null) } ?: app.inkloom.document.MaterialDisplay.LARGE,
+            app.inkloom.document.MaterialSort.entries.firstOrNull { it.name == preferences.getString("sort", null) } ?: app.inkloom.document.MaterialSort.DATE,
+            preferences.getBoolean("descending", true),
+        )
+    }
 }

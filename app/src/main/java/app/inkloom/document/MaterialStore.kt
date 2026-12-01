@@ -9,10 +9,20 @@ import java.util.UUID
 
 /**
  * CSP's material palette: pictures, page templates, animation folders, frame templates, balloons,
- * text, tones (fill, gradient, tone and effect-line layer settings) and brush tips.
+ * text, tones (fill, gradient, tone and effect-line layer settings), brush tips, and the sub tools,
+ * gradient sets, colour sets and auto action sets registered as materials.
  */
 @Serializable
-enum class MaterialKind { IMAGE, TEMPLATE, ANIMATION, FRAMES, BALLOON, TEXT, TONE, BRUSH_TIP }
+enum class MaterialKind {
+    IMAGE, TEMPLATE, ANIMATION, FRAMES, BALLOON, TEXT, TONE, BRUSH_TIP, SUB_TOOL, GRADIENT_SET, COLOR_SET, AUTO_ACTION_SET;
+
+    /** Kinds kept as a file of their own and brought back into their palette rather than placed. */
+    val isPayload: Boolean get() = this == SUB_TOOL || this == GRADIENT_SET || this == COLOR_SET || this == AUTO_ACTION_SET
+}
+
+/** CSP's Material property > Scale up/down: how an image material is sized when pasted. */
+@Serializable
+enum class MaterialPaste { ADJUST_AFTER_PASTING, EXPAND_IN_FULL, FIT_TO_SCALE }
 
 /**
  * One registered material. An image keeps its picture as a managed asset; a template keeps a
@@ -44,6 +54,15 @@ data class Material(
     val generator: LayerGenerator? = null,
     /** A small picture for the material grid, when the material has no image of its own. */
     val thumbnailAssetPath: String? = null,
+    /** Marked with the heart: shown in the Favorite folder. */
+    val favorite: Boolean = false,
+    /** How often it was placed or brought back, for sorting by frequency. */
+    val uses: Int = 0,
+    /** An image material: how it is sized when pasted, and whether it is pasted as a tiling material layer. */
+    val paste: MaterialPaste = MaterialPaste.ADJUST_AFTER_PASTING,
+    val tiling: Boolean = false,
+    /** A sub tool, gradient set, colour set or auto action set: its file, in that palette's own format. */
+    val payloadPath: String? = null,
 ) {
     init {
         val content = when (kind) {
@@ -52,6 +71,8 @@ data class Material(
             MaterialKind.FRAMES -> frames != null && page == null && imageAssetPath == null
             MaterialKind.BALLOON, MaterialKind.TEXT -> elements.isNotEmpty() && page == null && imageAssetPath == null && frames == null
             MaterialKind.TONE -> generator != null && page == null && imageAssetPath == null && frames == null
+            MaterialKind.SUB_TOOL, MaterialKind.GRADIENT_SET, MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET ->
+                payloadPath != null && page == null && imageAssetPath == null && frames == null
         }
         require(content) { "A ${kind.name.lowercase()} material needs its own content" }
     }

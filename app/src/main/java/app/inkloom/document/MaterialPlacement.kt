@@ -27,13 +27,32 @@ object MaterialPlacement {
         return Material(name = name, kind = kind, elements = elements, elementsPageWidth = page.width, elementsPageHeight = page.height)
     }
 
-    /** An image or brush-tip material on a new layer, at most half the page wide, centred on [at]. */
+    /**
+     * Page pixels per image pixel for [material] pasted on an area [areaWidth] × [areaHeight], by its
+     * Scale up/down setting: at most half the area wide (Adjust after pasting, with handles to size
+     * it), covering the whole area (Expand in full) or fitting inside it (Fit to scale).
+     */
+    fun pasteScale(material: Material, areaWidth: Float, areaHeight: Float): Float {
+        val w = material.imageWidth.coerceAtLeast(1).toFloat(); val h = material.imageHeight.coerceAtLeast(1).toFloat()
+        return when (material.paste) {
+            MaterialPaste.ADJUST_AFTER_PASTING -> minOf(1f, areaWidth * .5f / w)
+            MaterialPaste.EXPAND_IN_FULL -> maxOf(areaWidth / w, areaHeight / h)
+            MaterialPaste.FIT_TO_SCALE -> minOf(areaWidth / w, areaHeight / h)
+        }
+    }
+
+    /**
+     * An image or brush-tip material on a new layer, sized by [pasteScale]: adjusted ones centred on
+     * [at], expanded or fitted ones centred on the page.
+     */
     fun image(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER): InkPage {
         val path = requireNotNull(material.imageAssetPath) { "This material has no picture" }
         val visibleWidth = PageCropTransform.visibleWidth(page)
         val visibleHeight = PageCropTransform.visibleHeight(page)
-        val width = minOf(material.imageWidth.toFloat().coerceAtLeast(1f), visibleWidth * .5f).coerceAtLeast(16f)
+        val scale = pasteScale(material, visibleWidth, visibleHeight)
+        val width = (material.imageWidth.coerceAtLeast(1) * scale).coerceAtLeast(16f)
         val height = width * material.imageHeight.coerceAtLeast(1) / material.imageWidth.coerceAtLeast(1)
+        @Suppress("NAME_SHADOWING") val at = if (material.paste == MaterialPaste.ADJUST_AFTER_PASTING) at else PagePoint.CENTER
         val layer = InkLayer(name = material.name)
         val image = PageElement.Image(x = at.x - width / 2f / visibleWidth, y = at.y - height / 2f / visibleHeight,
             width = width, height = height, assetPath = path, layerId = layer.id)

@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import app.inkloom.document.FrameBorder
 import app.inkloom.document.Material
 import app.inkloom.document.MaterialKind
+import app.inkloom.document.MaterialDisplay
+import androidx.compose.foundation.layout.Row
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,11 +66,14 @@ internal data class MaterialDrag(val material: Material, val position: Offset)
  */
 @Composable
 internal fun MaterialGrid(materials: List<Material>, selectedId: String?, onSelect: (Material) -> Unit, onPlace: (Material) -> Unit,
-    modifier: Modifier = Modifier, onDrag: ((MaterialDrag?, dropped: Boolean) -> Unit)? = null) {
-    LazyVerticalGrid(GridCells.Adaptive(76.dp), modifier, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    modifier: Modifier = Modifier, onDrag: ((MaterialDrag?, dropped: Boolean) -> Unit)? = null,
+    display: MaterialDisplay = MaterialDisplay.LARGE, onFavorite: ((Material) -> Unit)? = null) {
+    // CSP's View: one material per row with its details, or large or small thumbnails.
+    val cell = when (display) { MaterialDisplay.DETAILS -> GridCells.Fixed(1); MaterialDisplay.LARGE -> GridCells.Adaptive(96.dp); MaterialDisplay.SMALL -> GridCells.Adaptive(52.dp) }
+    LazyVerticalGrid(cell, modifier, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (display == MaterialDisplay.DETAILS) 2.dp else 6.dp)) {
         items(materials, key = { it.id }) { material ->
-            MaterialTile(material, material.id == selectedId, { onSelect(material) }, { onPlace(material) }, onDrag)
+            MaterialTile(material, material.id == selectedId, { onSelect(material) }, { onPlace(material) }, onDrag, display, onFavorite)
         }
     }
 }
@@ -76,7 +81,7 @@ internal fun MaterialGrid(materials: List<Material>, selectedId: String?, onSele
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MaterialTile(material: Material, selected: Boolean, onSelect: () -> Unit, onPlace: () -> Unit,
-    onDrag: ((MaterialDrag?, Boolean) -> Unit)?) {
+    onDrag: ((MaterialDrag?, Boolean) -> Unit)?, display: MaterialDisplay, onFavorite: ((Material) -> Unit)?) {
     val colors = MaterialTheme.colorScheme
     var origin by remember { mutableStateOf(Offset.Zero) }
     var drag by remember { mutableStateOf<MaterialDrag?>(null) }
@@ -89,14 +94,42 @@ private fun MaterialTile(material: Material, selected: Boolean, onSelect: () -> 
             onDragCancel = { report?.invoke(null, false); drag = null },
         )
     }
-    Column(Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInWindow() }.then(draggable)
+    val base = Modifier.fillMaxWidth().onGloballyPositioned { origin = it.positionInWindow() }.then(draggable)
         .clip(MaterialTileShape).combinedClickable(onClick = onSelect, onDoubleClick = onPlace)
-        .semantics { contentDescription = material.name; this.selected = selected },
-        horizontalAlignment = Alignment.CenterHorizontally) {
+        .semantics { contentDescription = material.name; this.selected = selected }
+    if (display == MaterialDisplay.DETAILS) {
+        Row(base.background(if (selected) colors.surfaceContainerHighest else androidx.compose.ui.graphics.Color.Transparent, MaterialTileShape)
+            .padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(40.dp).background(colors.surfaceContainerLowest, MaterialTileShape).border(1.dp, colors.outline, MaterialTileShape),
+                contentAlignment = Alignment.Center) { MaterialThumbnail(material, Modifier.padding(3.dp).fillMaxSize()) }
+            Column(Modifier.weight(1f)) {
+                Text(material.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(material.folder.takeIf(String::isNotEmpty), material.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" })
+                    .joinToString("  "), fontSize = 10.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            FavoriteMark(material, onFavorite)
+        }
+        return
+    }
+    Column(base, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(colors.surfaceContainerLowest, MaterialTileShape)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.onSurface else colors.outline, MaterialTileShape),
-            contentAlignment = Alignment.Center) { MaterialThumbnail(material, Modifier.padding(6.dp).fillMaxSize()) }
-        Text(material.name, Modifier.padding(top = 2.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            contentAlignment = Alignment.Center) {
+            MaterialThumbnail(material, Modifier.padding(6.dp).fillMaxSize())
+            if (material.favorite) Icon(InkloomIcons.HeartSet, null, Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp), tint = colors.onSurfaceVariant)
+        }
+        if (display == MaterialDisplay.LARGE) Text(material.name, Modifier.padding(top = 2.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The heart: filled when [material] is a favourite; a tap toggles it when [onFavorite] is given. */
+@Composable
+internal fun FavoriteMark(material: Material, onFavorite: ((Material) -> Unit)?) {
+    val label = if (material.favorite) tr("Remove from favorites", "取消收藏") else tr("Add to favorites", "加入收藏")
+    val icon = if (material.favorite) InkloomIcons.HeartSet else InkloomIcons.Heart
+    if (onFavorite == null) { if (material.favorite) Icon(icon, null, Modifier.size(16.dp)); return }
+    HoverTooltip(label) {
+        androidx.compose.material3.IconButton({ onFavorite(material) }, Modifier.size(32.dp)) { Icon(icon, label, Modifier.size(18.dp)) }
     }
 }
 
@@ -132,6 +165,10 @@ internal fun kindIcon(kind: MaterialKind) = when (kind) {
     MaterialKind.TEXT -> InkloomIcons.Text
     MaterialKind.TONE -> InkloomIcons.Dot
     MaterialKind.BRUSH_TIP -> InkloomIcons.Nib
+    MaterialKind.SUB_TOOL -> InkloomIcons.Brush
+    MaterialKind.GRADIENT_SET -> InkloomIcons.Gradient
+    MaterialKind.COLOR_SET -> InkloomIcons.Colors
+    MaterialKind.AUTO_ACTION_SET -> InkloomIcons.Play
 }
 
 /** A frame template drawn as its frame outlines. */

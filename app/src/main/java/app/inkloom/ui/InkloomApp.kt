@@ -790,7 +790,17 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     // Materials: opened from the editor with the layer that "Current layer" registers.
     var materialsLayerId by remember { mutableStateOf<String?>(null) }
-    val materialHost = rememberMaterialHost(viewModel.materialLibrary, settings.language) { material ->
+    val materialPayloads = remember { MaterialPayloadHooks(
+        brushes = { importedBrushes }, exportBrush = { brush, uri -> repository.export(brush, uri) },
+        importBrushes = { uri -> repository.importAll(uri).map { brushes ->
+            importedBrushes = BrushGroupOperations.mergeImports(importedBrushes, brushes)
+            brushStore.save(importedBrushes)
+            brushGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, importedBrushes)
+            brushGroupStore.save(brushGroups)
+        } },
+        settings = { settings }, changeSettings = ::updateSettings,
+        colorSets = app.inkloom.settings.ColorSetLibraryStore(context), cacheDir = context.cacheDir) }
+    val materialHost = rememberMaterialHost(viewModel.materialLibrary, settings.language, materialPayloads) { material ->
         libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }
     }
     val fileObjectPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1330,6 +1340,8 @@ private fun EditorScreen(
     }
     val storedPage = document.pages.firstOrNull { it.id == selectedPageId } ?: document.pages.first()
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
+    // Register material > Selection reads the open editor's selection.
+    DisposableEffect(Unit) { MaterialSelectionSource.picture = { canvasView?.selectedPicture() }; onDispose { MaterialSelectionSource.picture = null } }
     val modifierKeyHost = rememberModifierKeyHost(canvasView, settings.modifierKey, settings.modifierKeyAssignment)
     var historyList by remember { mutableStateOf(app.inkloom.engine.v5.history.HistoryList.EMPTY) }
     // The quick palette: its centre in window px while open, and the slice under the held finger.
@@ -4214,6 +4226,16 @@ private fun EditorScreen(
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
                 SelectionDialogLayer(settings, onSettingsChange, canvasView, brushColor, Modifier.matchParentSize().zIndex(2f))
+                // The Object tool on an image material layer: handles for its size, angle and tile offset.
+                val materialLayer = selectedPage.layers.firstOrNull { it.id == activeLayerId }?.generator as? app.inkloom.document.LayerGenerator.ImageMaterial
+                if (materialLayer != null && tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT) canvasView?.let { view ->
+                    ImageMaterialHandleLayer(materialLayer, selectedPage.width, selectedPage.height, onCommit = { generator ->
+                        val layerId = activeLayerId
+                        applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
+                            app.inkloom.document.GeneratedLayerEdits.update(maskAssets, page, layerId, generator)
+                        }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
+                    }, modifier = Modifier.matchParentSize().zIndex(2f))
+                }
                 // The quick palette, opened by a finger held on the canvas.
                 val paletteItems = quickPaletteItems(settings.quickPaletteCommands, commandHost.registry, settings)
                 BoxWithConstraints(Modifier.matchParentSize()) {
