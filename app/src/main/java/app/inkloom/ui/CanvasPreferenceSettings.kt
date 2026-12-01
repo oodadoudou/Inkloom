@@ -1,6 +1,7 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -12,12 +13,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.settings.AppSettings
+import app.inkloom.document.LayerCopyName
+import app.inkloom.settings.CanvasAutoScroll
 import app.inkloom.settings.CanvasPreferences
+import app.inkloom.settings.FingerSwipe
 import app.inkloom.settings.CursorShape
 import app.inkloom.settings.CursorToolType
 import app.inkloom.settings.SmallCursorDisplay
@@ -27,13 +37,49 @@ import app.inkloom.ui.theme.MutedInk
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** CSP's Preferences > Canvas (Scale list, Angle step), Cursor and Tool (Handle size). */
+/** The preferences the canvas last took in, for code outside composition (layer creation and duplication). */
+internal object ActiveCanvasPreferences {
+    @Volatile var value: CanvasPreferences = CanvasPreferences()
+}
+
+/** The decoded preferences, for palettes, the Navigator and checkerboards; provided at the app root. */
+internal val LocalCanvasPreferences = staticCompositionLocalOf { CanvasPreferences() }
+
+/**
+ * CSP's Disable palette operation with finger or mouse: finger and mouse input never reaches the
+ * palette's contents; the pen still works them.
+ */
+internal fun Modifier.ignoringFingers(enabled: Boolean): Modifier = if (!enabled) this else pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial).changes
+                .filter { it.type == PointerType.Touch || it.type == PointerType.Mouse }
+                .forEach { it.consume() }
+        }
+    }
+}
+
+/** CSP's Preferences > Canvas (Transparent, Scale list, Angle step), Cursor and Tool (Auto-scroll, Handle size). */
 internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val language = settings.language
     fun tr(en: String, zh: String) = language.text(en, zh)
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)
     fun change(next: CanvasPreferences) = onChange(settings.copy(canvasPreferences = next.encode()))
     item { Text(tr("CANVAS", "画布"), color = MutedInk, fontSize = 12.sp) }
+    item {
+        // Transparent: the checkerboard's two colours.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Transparent", "透明部分"), Modifier.weight(1f), fontSize = 13.sp)
+            val first = tr("Color 1", "颜色 1")
+            val second = tr("Color 2", "颜色 2")
+            Box(Modifier.semantics { contentDescription = first }) {
+                BrushColorPicker(preferences.checkerColor1.toInt(), { change(preferences.copy(checkerColor1 = it.toLong() and 0xffffffffL)) }, square = true)
+            }
+            Box(Modifier.semantics { contentDescription = second }) {
+                BrushColorPicker(preferences.checkerColor2.toInt(), { change(preferences.copy(checkerColor2 = it.toLong() and 0xffffffffL)) }, square = true)
+            }
+        }
+    }
     item { ScaleListRow(preferences, language, ::change) }
     item {
         PropertyBar(tr("Angle step", "角度步长"), preferences.angleStep, 1f..90f, { change(preferences.copy(angleStep = it.roundToInt().toFloat())) }, {},
@@ -60,9 +106,50 @@ internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange
     }
     item { Text(tr("TOOL", "工具"), color = MutedInk, fontSize = 12.sp) }
     item {
+        val options = CanvasAutoScroll.entries
+        PropertyChoice(tr("Auto-scroll at edge of canvas", "画布边缘自动滚动"), options.map {
+            when (it) { CanvasAutoScroll.NONE -> tr("None", "无"); CanvasAutoScroll.DRAG -> tr("Drag", "拖动") }
+        }, options.indexOf(preferences.autoScroll), onSelect = { change(preferences.copy(autoScroll = options[it])) })
+    }
+    item {
         PropertyBar(tr("Handle size", "控制点大小"), preferences.handleSizeDp, 3f..20f, { change(preferences.copy(handleSizeDp = it.roundToInt().toFloat())) }, {},
             { "${it.roundToInt()} dp" }, step = 1f)
     }
+}
+
+/** CSP's Preferences > Layer/Frame: Name of copies and Through for new layer folders. */
+internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    fun change(next: CanvasPreferences) = onChange(settings.copy(canvasPreferences = next.encode()))
+    item { Text(tr("LAYER", "图层"), color = MutedInk, fontSize = 12.sp) }
+    item {
+        val options = LayerCopyName.entries
+        PropertyChoice(tr("Name of copies", "副本名称"), options.map {
+            when (it) { LayerCopyName.COPY -> tr("Name Copy", "名称 Copy"); LayerCopyName.NUMBER -> tr("Name 2", "名称 2"); LayerCopyName.NONE -> tr("None", "无") }
+        }, options.indexOf(preferences.copyName), onSelect = { change(preferences.copy(copyName = options[it])) })
+    }
+    item { SettingSwitch(tr("Use Through blending mode for new layer folders", "新建图层文件夹使用穿透混合模式"), preferences.throughNewFolders) {
+        change(preferences.copy(throughNewFolders = it)) } }
+}
+
+/**
+ * CSP's Preferences > Touch gestures: two-finger swipe, pinch and rotation each on or off, what a
+ * one-finger swipe does while drawing with a finger, and palettes that ignore fingers.
+ */
+internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    fun change(next: CanvasPreferences) = onChange(settings.copy(canvasPreferences = next.encode()))
+    if (settings.fingerDrawing) item {
+        StudioSegmented(listOf(tr("Same tool as pen", "与笔相同的工具"), tr("Hand", "抓手")), preferences.fingerSwipe.ordinal,
+            { change(preferences.copy(fingerSwipe = FingerSwipe.entries[it])) }, label = tr("Single swipe", "单指滑动"))
+    }
+    item { SettingSwitch(tr("Two-finger swipe", "双指滑动"), preferences.twoFingerSwipe) { change(preferences.copy(twoFingerSwipe = it)) } }
+    item { SettingSwitch(tr("Two-finger pinch", "双指捏合"), preferences.twoFingerPinch) { change(preferences.copy(twoFingerPinch = it)) } }
+    item { SettingSwitch(tr("Two-finger rotation", "双指旋转"), settings.twoFingerRotation) { onChange(settings.copy(twoFingerRotation = it)) } }
+    item { SettingSwitch(tr("Disable palette operation with finger or mouse", "禁止用手指或鼠标操作面板"), preferences.paletteIgnoresFingers) {
+        change(preferences.copy(paletteIgnoresFingers = it)) } }
 }
 
 /** Performance's Undo interval between actions, beside Undo steps. */

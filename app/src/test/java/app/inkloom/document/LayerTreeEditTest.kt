@@ -18,7 +18,7 @@ class LayerTreeEditTest {
             nextId = ids::removeFirst)
         val copied = edit.apply(page, false)!!
         assertEquals("folder-copy", edit.afterSelection)
-        assertEquals("Art copy", copied.layers.first { it.id == "folder-copy" }.name)
+        assertEquals("Art Copy", copied.layers.first { it.id == "folder-copy" }.name)
         assertEquals("folder-copy", copied.layers.first { it.id == "nested-copy" }.parentId)
         assertEquals("nested-copy", copied.layers.first { it.id == "paint-copy" }.parentId)
         assertEquals("paint-copy", copied.elements.first { it.id == "image-copy" }.layerId)

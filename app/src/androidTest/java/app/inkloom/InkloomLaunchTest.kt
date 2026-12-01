@@ -1070,11 +1070,11 @@ class InkloomLaunchTest {
         composeRule.onAllNodes(hasContentDescription("Layer actions")).onFirst().performClick()
         composeRule.onNodeWithText("Duplicate").performClick()
 
-        composeRule.onNodeWithText("Layer 2 copy").assertIsDisplayed()
+        composeRule.onNodeWithText("Layer 2 Copy").assertIsDisplayed()
         composeRule.onAllNodes(hasContentDescription("Layer actions")).onFirst().performClick()
         composeRule.onNodeWithText("Merge down").performScrollTo().performClick()
 
-        composeRule.waitUntil(15_000) { composeRule.onAllNodes(hasText("Layer 2 copy")).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntil(15_000) { composeRule.onAllNodes(hasText("Layer 2 Copy")).fetchSemanticsNodes().isEmpty() }
         composeRule.onNodeWithText("Layer 2").assertIsDisplayed()
     }
 
@@ -1331,7 +1331,7 @@ class InkloomLaunchTest {
         }
         composeRule.onNodeWithText("Duplicate").assertIsDisplayed()
         composeRule.onNodeWithText("Duplicate").performClick()
-        composeRule.onNodeWithText("Layer 3 copy").assertIsDisplayed()
+        composeRule.onNodeWithText("Layer 3 Copy").assertIsDisplayed()
     }
 
     @Test fun layerBlendDropdownClosesAfterChoiceAndRightSwipeAddsSecondarySelection() {

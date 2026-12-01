@@ -174,14 +174,18 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
 private fun NavigatorZoomRow(target: NavigatorTarget, language: UiLanguage, onScale: (Float) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val low = ln(ViewportTransform.MINIMUM_SCALE); val high = ln(ViewportTransform.MAXIMUM_SCALE)
+    // The buttons step through Preferences > Canvas's Scale list, as View > Zoom in / out do.
+    val preferences = LocalCanvasPreferences.current
+    fun step(zoomIn: Boolean) = target.pixelPercent.takeIf { it.isFinite() && it > 0f }
+        ?.let { current -> target.viewport.scale * preferences.nextScale(current, zoomIn) / current }
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ onScale(target.viewport.scale / 1.25f) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Minus, language.text("Zoom out", "缩小")) }
+        IconButton({ step(false)?.let(onScale) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Minus, language.text("Zoom out", "缩小")) }
         Slider(ln(target.viewport.scale.coerceIn(ViewportTransform.MINIMUM_SCALE, ViewportTransform.MAXIMUM_SCALE)), { onScale(exp(it)) },
             Modifier.weight(1f).height(28.dp).semantics { contentDescription = language.text("Zoom", "缩放") }, valueRange = low..high,
             thumb = { Box(Modifier.size(14.dp).background(colors.onSurface, CircleShape)) },
             track = { state -> SliderDefaults.Track(state, Modifier.height(2.dp),
                 colors = SliderDefaults.colors(activeTrackColor = colors.onSurface, inactiveTrackColor = colors.outline)) })
-        IconButton({ onScale(target.viewport.scale * 1.25f) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Plus, language.text("Zoom in", "放大")) }
+        IconButton({ step(true)?.let(onScale) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Plus, language.text("Zoom in", "放大")) }
         Text("${target.pixelPercent.roundToInt()}%", Modifier.width(48.dp), style = MaterialTheme.typography.bodySmall)
     }
 }

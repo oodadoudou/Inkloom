@@ -124,6 +124,7 @@ internal fun SettingsDialog(
                 if (settings.toolbarDock == ToolbarDock.FREE) item { SettingSwitch(tr("Vertical toolbar", "垂直工具栏"), settings.verticalToolbar) { onChange(settings.copy(verticalToolbar = it)) } }
                 item { OutlinedButton(onClick = { onChange(settings.copy(toolbarDock = ToolbarDock.FREE, toolbarOffsetXDp = 16f, toolbarOffsetYDp = 16f)) }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Target, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset toolbar position", "重置工具栏位置")) } }
                 canvasPreferenceItems(settings, onChange)
+                layerPreferenceItems(settings, onChange)
 
                 }
                 if (settingsTab == 1) {
@@ -139,7 +140,7 @@ internal fun SettingsDialog(
                 item { SettingSwitch(tr("Swipe to turn pages", "滑动翻页"), settings.swipeToTurnPages) { onChange(settings.copy(swipeToTurnPages = it)) } }
                 item { SettingSwitch(tr("Two-finger tap to undo", "双指轻点撤销"), settings.twoFingerDoubleTapUndo) { onChange(settings.copy(twoFingerDoubleTapUndo = it)) } }
                 item { SettingSwitch(tr("Three-finger tap to redo", "三指轻点重做"), settings.threeFingerTapRedo) { onChange(settings.copy(threeFingerTapRedo = it)) } }
-                item { SettingSwitch(tr("Two-finger canvas rotation", "双指旋转画布"), settings.twoFingerRotation) { onChange(settings.copy(twoFingerRotation = it)) } }
+                touchGestureItems(settings, onChange)
                 item { Text(tr("GESTURES FROM PROCREATE", "Procreate 手势"), color = MutedInk, fontSize = 12.sp) }
                 item { SettingSwitch(tr("Touch and hold", "按住画布"), settings.touchHoldEyedropper) { onChange(settings.copy(touchHoldEyedropper = it)) } }
                 if (settings.touchHoldEyedropper) item {

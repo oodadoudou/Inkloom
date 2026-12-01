@@ -14,14 +14,28 @@ enum class CursorToolType { BRUSH, PEN, ERASER, FIGURE, FILL, VIEW, CORRECT_LINE
 @Serializable
 enum class CursorShape { TOOL, BRUSH_SIZE, SIGHT, DOT, NONE }
 
+/** CSP's Preferences > Touch gestures > Single swipe, with Use tools with finger on. */
+@Serializable
+enum class FingerSwipe {
+    /** Use the same tool with finger and pen. */
+    SAME_TOOL,
+    /** Use different tools with finger and pen: the finger is the Hand. */
+    HAND,
+}
+
+/** CSP's Preferences > Tool > Auto-scroll at edge of canvas (Drag with mouse is desktop only). */
+@Serializable
+enum class CanvasAutoScroll { NONE, DRAG }
+
 /** CSP's "Additional display when brush-size cursor is small". */
 @Serializable
 enum class SmallCursorDisplay { NONE, DOT, LINE }
 
 /**
- * CSP's Preferences that Inkloom keeps as one setting: Canvas (Scale list, Angle step), Cursor,
- * Tool (Handle size) and Performance (Undo interval between actions). The manual gives no default
- * values; where Inkloom already had a value it stays the default.
+ * CSP's Preferences that Inkloom keeps as one setting: Canvas (Transparent colours, Scale list,
+ * Angle step), Cursor, Touch gestures, Layer/Frame, Tool (Auto-scroll, Handle size) and Performance
+ * (Undo interval between actions). The manual gives no default values; where Inkloom already had a
+ * value it stays the default.
  */
 @Serializable
 data class CanvasPreferences(
@@ -39,6 +53,23 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** Touch gestures: two fingers moving together pan the canvas. */
+    val twoFingerSwipe: Boolean = true,
+    /** Touch gestures: two fingers spreading or closing zoom the canvas. */
+    val twoFingerPinch: Boolean = true,
+    /** Touch gestures: what a one-finger swipe does while Draw with finger is on. */
+    val fingerSwipe: FingerSwipe = FingerSwipe.SAME_TOOL,
+    /** Touch gestures: Disable palette operation with finger or mouse; floating palettes still move. */
+    val paletteIgnoresFingers: Boolean = false,
+    /** Canvas > Transparent: the checkerboard's two colours (ARGB). */
+    val checkerColor1: Long = CHECKER_LIGHT,
+    val checkerColor2: Long = CHECKER_DARK,
+    /** Layer/Frame > Name of copies. */
+    val copyName: app.inkloom.document.LayerCopyName = app.inkloom.document.LayerCopyName.COPY,
+    /** Layer/Frame > Use Through blending mode for new layer folders. */
+    val throughNewFolders: Boolean = false,
+    /** Tool > Auto-scroll at edge of canvas. */
+    val autoScroll: CanvasAutoScroll = CanvasAutoScroll.NONE,
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 
@@ -53,6 +84,9 @@ data class CanvasPreferences(
     }
 
     companion object {
+        const val CHECKER_LIGHT = 0xFFE2E2E2L
+        const val CHECKER_DARK = 0xFFAAAAAAL
+
         /** Common display scales (percent), the list Inkloom starts from. */
         val DEFAULT_SCALES = listOf(6.25f, 8.33f, 12.5f, 16.67f, 25f, 33.33f, 50f, 66.67f, 100f, 150f, 200f, 300f, 400f, 600f, 800f, 1200f, 1600f, 3200f)
 
@@ -73,6 +107,8 @@ data class CanvasPreferences(
             smallCursorBelowDp = smallCursorBelowDp.takeIf(Float::isFinite)?.coerceIn(1f, 64f) ?: 4f,
             handleSizeDp = handleSizeDp.takeIf(Float::isFinite)?.coerceIn(3f, 24f) ?: 6f,
             undoIntervalSeconds = undoIntervalSeconds.takeIf(Float::isFinite)?.coerceIn(0f, 10f) ?: 0f,
+            checkerColor1 = checkerColor1 or 0xFF000000L and 0xFFFFFFFFL,
+            checkerColor2 = checkerColor2 or 0xFF000000L and 0xFFFFFFFFL,
         )
     }
 }

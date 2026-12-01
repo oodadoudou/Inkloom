@@ -144,14 +144,14 @@ class LayerGroupMaskWindowTest {
         compose.waitUntil(10_000) { layers().first { it.id == childId }.rasterTileSurface != null }
         val painted = pixels(view)
         tap("Layers"); tap("Layer actions Folder 1"); tap("Duplicate")
-        compose.waitUntil(10_000) { layers().any { it.name == "Folder 1 copy" } }
-        val copy = layers().single { it.name == "Folder 1 copy" }
+        compose.waitUntil(10_000) { layers().any { it.name == "Folder 1 Copy" } }
+        val copy = layers().single { it.name == "Folder 1 Copy" }
         val copiedChild = layers().single { it.parentId == copy.id }
         assertTrue(copiedChild.id != childId)
         assertEquals(layers().single { it.id == childId }.rasterTileSurface, copiedChild.rasterTileSurface)
         tap("Undo"); compose.waitUntil(10_000) { layers().none { it.id == copy.id } }
         tap("Redo"); compose.waitUntil(10_000) { layers().any { it.id == copy.id } }
-        tap("Layer actions Folder 1 copy"); tap("Delete")
+        tap("Layer actions Folder 1 Copy"); tap("Delete")
         compose.waitUntil(10_000) { layers().none { it.id == copy.id || it.id == copiedChild.id } }
         tap("Undo"); compose.waitUntil(10_000) { layers().any { it.id == copiedChild.id } }
         tap("Layer actions Folder 1"); tap("Ungroup layer folder")

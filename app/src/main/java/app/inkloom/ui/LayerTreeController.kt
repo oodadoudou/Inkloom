@@ -41,7 +41,9 @@ internal class LayerTreeController(
                         latestAssets[layer.id]?.let { layer.copy(rasterTileSurface = it.first,
                             rasterRotationQuarterTurns = it.second) } ?: layer
                     })
-                    val transaction = LayerTreeEdit.create(effective, action, targetId, selectedIds)
+                    val preferences = ActiveCanvasPreferences.value
+                    val transaction = LayerTreeEdit.create(effective, action, targetId, selectedIds,
+                        copyName = preferences.copyName, throughFolders = preferences.throughNewFolders)
                     val changed = checkNotNull(transaction.apply(effective, false))
                     val historyPaths = (transaction.beforeLayers + transaction.afterLayers).flatMap { layer ->
                         listOfNotNull(layer.rasterTileSurface?.manifestAssetPath, layer.mask?.surface?.assetPath, layer.generator?.assetPath)

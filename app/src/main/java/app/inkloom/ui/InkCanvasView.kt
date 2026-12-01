@@ -800,6 +800,11 @@ class InkCanvasView(context: Context) : View(context) {
             field = value
             val preferences = app.inkloom.settings.CanvasPreferences.decode(value)
             ToolCursorGlyph.preferences = preferences
+            ActiveCanvasPreferences.value = preferences
+            twoFingerSwipeEnabled = preferences.twoFingerSwipe
+            twoFingerPinchEnabled = preferences.twoFingerPinch
+            fingerSwipeIsHand = preferences.fingerSwipe == app.inkloom.settings.FingerSwipe.HAND
+            edgeAutoScroll = preferences.autoScroll == app.inkloom.settings.CanvasAutoScroll.DRAG
             editHistory.mergeWithinNanos = (preferences.undoIntervalSeconds * 1_000_000_000L).toLong()
             handleSizeDp = preferences.handleSizeDp
             selectionCanvasTransform?.handleDp = preferences.handleSizeDp
@@ -807,6 +812,13 @@ class InkCanvasView(context: Context) : View(context) {
             notifyHoverCursorStyleChanged()
         }
     private var handleSizeDp = 6f
+    /** CSP's Touch gestures: two-finger swipe pans and two-finger pinch zooms, each switchable. */
+    private var twoFingerSwipeEnabled = true
+    private var twoFingerPinchEnabled = true
+    /** CSP's Single swipe "Use different tools with finger and pen": a finger is the Hand while the pen draws. */
+    private var fingerSwipeIsHand = false
+    /** CSP's Auto-scroll at edge of canvas: Drag. */
+    private var edgeAutoScroll = false
     private var hoverToolCode = 0
     private var hoverCursorVisible = false
     private var hoverCursorX = 0f
@@ -1157,6 +1169,7 @@ class InkCanvasView(context: Context) : View(context) {
     var eraserPressureSize: Boolean = false
     var eraserTipAssetPath: String? = null
     var fingerDrawingEnabled: Boolean = false
+        get() = field && !fingerSwipeIsHand
     var singleFingerDoubleTapUndo: Boolean = false
         set(value) {
             field = value
@@ -2854,6 +2867,12 @@ class InkCanvasView(context: Context) : View(context) {
         if (masked == MotionEvent.ACTION_DOWN) { modifierContactCounted = false; modifierContactMultiTouch = false }
         if (masked == MotionEvent.ACTION_POINTER_DOWN && !event.hasStylusPointer()) modifierContactMultiTouch = true
         val handled = handleTouchEvent(event)
+        // A drawing or selecting drag at the canvas's edge scrolls the canvas toward it.
+        if (edgeAutoScroll && handled && masked == MotionEvent.ACTION_MOVE && activeTool != null && !viewportGestureActive) {
+            val edge = 24f * resources.displayMetrics.density
+            val (dx, dy) = CanvasEdgeScroll.step(event.x, event.y, width.toFloat(), height.toFloat(), edge, edge / 2f)
+            if (dx != 0f || dy != 0f) onViewportPan(dx, dy)
+        }
         // A latched on-canvas key lasts one drawing contact: any pen contact, or a lone finger that draws.
         if (!modifierContactCounted && (event.hasStylusPointer() || (fingerDrawingEnabled && !modifierContactMultiTouch && handled))) {
             modifierContactCounted = true
@@ -3160,7 +3179,9 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
                     val focus = event.centroid()
                     val span = event.localSpan()
-                    val factor = if (navigationSpan > .01f && span > .01f) (span / navigationSpan).coerceIn(.5f, 2f) else 1f
+                    // Each two-finger gesture can be turned off, as CSP's Touch gestures preferences do.
+                    val factor = if (twoFingerPinchEnabled && navigationSpan > .01f && span > .01f) (span / navigationSpan).coerceIn(.5f, 2f) else 1f
+                    val panTo = if (twoFingerSwipeEnabled) focus else navigationX to navigationY
                     val rotationDelta = if (twoFingerRotationEnabled && event.pointerCount == 2) {
                         twoPointerRotationGesture.update(event.getX(0), event.getY(0), event.getX(1), event.getY(1))
                     } else {
@@ -3176,9 +3197,9 @@ class InkCanvasView(context: Context) : View(context) {
                     if (event.pointerCount == 3) threeFingerTapRedoGesture.move(focus.first, focus.second, transforming)
                     else twoFingerTapUndoGesture.move(event.getX(0), event.getY(0), event.getX(1), event.getY(1), transforming)
                     fingerGestures.pointersMoved(event.pointerCount, event.eventTime, focus.first, focus.second, transforming)
-                    onViewportPinch?.invoke(factor, navigationX, navigationY, focus.first, focus.second) ?: run {
+                    onViewportPinch?.invoke(factor, navigationX, navigationY, panTo.first, panTo.second) ?: run {
                         if (factor != 1f) onViewportScale(factor, navigationX, navigationY)
-                        onViewportPan(focus.first - navigationX, focus.second - navigationY)
+                        onViewportPan(panTo.first - navigationX, panTo.second - navigationY)
                     }
                     navigationX = focus.first; navigationY = focus.second
                     navigationSpan = span

@@ -907,7 +907,8 @@ fun InkloomApp(initialIntent: Intent?) {
         }
     }
 
-    CompositionLocalProvider(LocalUiLanguage provides settings.language, LocalColorStudioState provides colorStudioState) {
+    CompositionLocalProvider(LocalUiLanguage provides settings.language, LocalColorStudioState provides colorStudioState,
+        LocalCanvasPreferences provides remember(settings.canvasPreferences) { app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences) }) {
     // Shown over the Library as well as the editor: most imports start from the Library.
     UpdatePrompt(settings.language)
     importError?.let { message ->

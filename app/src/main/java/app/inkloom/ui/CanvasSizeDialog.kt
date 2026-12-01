@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.*
+import app.inkloom.engine.v5.tools.PixelInterpolation
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
@@ -31,14 +32,16 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
     var unitMenu by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(CanvasResizeMode.CANVAS) }
     var anchor by remember { mutableStateOf(CanvasAnchor.CENTER) }
-    var superResolution by remember { mutableStateOf(false) }
+    // A pixel page resizes with hard edges, so its pixels stay square.
+    var interpolation by remember { mutableStateOf(if (page.pixelArt) PixelInterpolation.HARD else PixelInterpolation.SMOOTH) }
+    var interpolationMenu by remember { mutableStateOf(false) }
     val paperBackground = page.background as? PageBackground.Paper
     var paper by remember { mutableStateOf(paperBackground?.colorArgb) }
     var paperPicker by remember { mutableStateOf(false) }
     if (paperPicker) StandardColorPickerDialog((paper ?: PaperColorCatalog.WHITE).toInt(), language,
         onConfirm = { paper = (it.toLong() and 0xFFFFFFFFL) or 0xFF000000L; paperPicker = false }, onDismiss = { paperPicker = false })
     val request = runCatching { CanvasSizeRequest(width.toFloat(), height.toFloat(), dpi.toFloat(), unit, mode, anchor,
-        paperColorArgb = paper?.takeIf { it != paperBackground?.colorArgb }, superResolution = superResolution).also { it.pixels() } }.getOrNull()
+        paperColorArgb = paper?.takeIf { it != paperBackground?.colorArgb }, interpolation = interpolation).also { it.pixels() } }.getOrNull()
     StudioDialog(onDismissRequest = { if (!busy) onDismiss() }, title = { Text(tr("Canvas & resolution", "画布与分辨率")) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) {
             val unitLabel = when(unit) { CanvasUnit.PIXELS -> "px"; CanvasUnit.MILLIMETERS -> "mm"; CanvasUnit.CENTIMETERS -> "cm"; CanvasUnit.INCHES -> "in" }
@@ -64,7 +67,18 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
                 if (mode == CanvasResizeMode.CANVAS) 0 else 1, { mode = if (it == 0) CanvasResizeMode.CANVAS else CanvasResizeMode.RESAMPLE },
                 label = tr("Change", "方式"))
             if (mode == CanvasResizeMode.RESAMPLE) {
-                StudioCheckRow(tr("Super resolution (enlarging)", "超分辨率（放大）"), superResolution, { superResolution = it })
+                fun name(kind: PixelInterpolation) = when (kind) {
+                    PixelInterpolation.SMOOTH -> tr("Smooth edges", "边缘平滑")
+                    PixelInterpolation.HARD -> tr("Hard edges", "边缘硬")
+                    PixelInterpolation.CLEAR -> tr("Clear edges", "边缘清晰")
+                    PixelInterpolation.HIGH_ACCURACY -> tr("High accuracy", "高精度")
+                    PixelInterpolation.SUPER_RESOLUTION -> tr("Super resolution", "超分辨率")
+                }
+                StudioDropdownField(name(interpolation), interpolationMenu, { interpolationMenu = it }, label = tr("Interpolation", "插值方法")) {
+                    PixelInterpolation.entries.forEach { kind ->
+                        StudioMenuItem(text = { Text(name(kind)) }, onClick = { interpolation = kind; interpolationMenu = false })
+                    }
+                }
             }
             if (mode == CanvasResizeMode.CANVAS) Row(Modifier.padding(vertical = 4.dp)) {
                 Text(tr("Anchor", "锚点"), Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
@@ -100,7 +114,7 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
             }
             request?.pixels()?.let { StudioNote(tr("Result: ${it.first} × ${it.second} px", "结果：${it.first} × ${it.second} px"), Modifier.padding(top = 4.dp)) }
                 ?: StudioNote(tr("32–8192 px per side; DPI 1–2400", "每边 32–8192 px；DPI 1–2400"), Modifier.padding(top = 4.dp))
-            if (busy && superResolution) {
+            if (busy && interpolation == PixelInterpolation.SUPER_RESOLUTION) {
                 val progress by app.inkloom.ml.SuperResolution.progress.collectAsState()
                 LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
             } else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

@@ -638,7 +638,8 @@ class DocumentAssetService(private val context: Context) {
                         original.logicalWidth < width && original.logicalHeight < height }
                     val resized = enlarge?.enlarge(original.snapshot(), width, height) { false }
                         ?: app.inkloom.engine.v5.tools.PixelSurfaceResampling.resample(original.snapshot(), width, height,
-                            sx, sy, offset.first, offset.second)
+                            sx, sy, offset.first, offset.second,
+                            interpolation = if (request.mode == CanvasResizeMode.RESAMPLE) request.interpolation else app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH)
                     saveRasterTileSurface(resized).also(rasterReservations::add)
                 }
                 // Lines and rulers move with the pixels: page fractions → visible page units → the new page.

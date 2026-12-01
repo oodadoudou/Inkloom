@@ -482,7 +482,7 @@ internal fun EditorPanels(
                                 }
                             }
                         }
-                    } else Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                    } else Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().ignoringFingers(LocalCanvasPreferences.current.paletteIgnoresFingers)) {
                         // While its pop-up shows at the pen the palette is there, not here: one body, never two.
                         if (state.penPopup?.first != active) bodies.getValue(active).invoke()
                     }

@@ -36,7 +36,9 @@ data class LayerInsertionEdit(
 
     companion object {
         fun create(page: InkPage, targetId: String, folder: Boolean, id: String = java.util.UUID.randomUUID().toString(),
-            adjustment: LayerAdjustment? = null, vector: Boolean = false): LayerInsertionEdit? {
+            adjustment: LayerAdjustment? = null, vector: Boolean = false,
+            /** CSP's Use Through blending mode for new layer folders. */
+            throughFolder: Boolean = false): LayerInsertionEdit? {
             if ((folder || vector) && adjustment != null || folder && vector) return null
             val target = page.layers.firstOrNull { it.id == targetId } ?: return null
             val parentId = if (target.role == LayerRole.FOLDER) target.id else target.parentId
@@ -56,7 +58,7 @@ data class LayerInsertionEdit(
             var suffix = 1
             while ("$prefix $suffix" in names) suffix++
             val created = InkLayer(id = id, name = "$prefix $suffix", role = role, parentId = parentId,
-                adjustment = adjustment, vector = if (vector) VectorLayerContent() else null)
+                adjustment = adjustment, vector = if (vector) VectorLayerContent() else null, passThrough = folder && throughFolder)
             val below = if (target.role == LayerRole.FOLDER) page.layers.lastOrNull { it.parentId == target.id }?.id else target.id
             val edit = LayerInsertionEdit(created, targetId, below, parent?.takeIf { it.collapsed }?.id)
             return edit.apply(page)?.let { inserted -> edit.copy(adoption = AnimationAdoption.of(inserted, created.id)) } ?: edit

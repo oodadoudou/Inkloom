@@ -14,8 +14,11 @@ data class CanvasSizeRequest(val width: Float, val height: Float, val dpi: Float
     val anchor: CanvasAnchor = CanvasAnchor.CENTER,
     /** New paper colour for a paper background; null keeps the current one. */
     val paperColorArgb: Long? = null,
-    /** Resample mode, enlarging: CSP's Super resolution instead of ordinary interpolation. */
-    val superResolution: Boolean = false) {
+    /** Resample mode: CSP's Change image resolution interpolation method. */
+    val interpolation: app.inkloom.engine.v5.tools.PixelInterpolation = app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH) {
+    /** Enlarging with CSP's Super resolution instead of ordinary interpolation. */
+    val superResolution: Boolean get() = interpolation == app.inkloom.engine.v5.tools.PixelInterpolation.SUPER_RESOLUTION
+
     fun pixels(): Pair<Int, Int> {
         require(dpi.isFinite() && dpi in 1f..2400f && width.isFinite() && height.isFinite())
         val w = CanvasSizing.toPixels(width, unit, dpi).roundToInt()

@@ -202,6 +202,6 @@ internal fun PalettePopup(
                 Icon(InkloomIcons.Close, language.text("Close $title pop-up", "关闭${title}弹出面板"), Modifier.size(16.dp), tint = Ink)
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) { body() }
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().ignoringFingers(LocalCanvasPreferences.current.paletteIgnoresFingers)) { body() }
     }
 }

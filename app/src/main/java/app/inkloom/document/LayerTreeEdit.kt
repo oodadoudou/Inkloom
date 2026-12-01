@@ -3,6 +3,10 @@ package app.inkloom.document
 import java.util.UUID
 
 enum class LayerTreeAction { GROUP_SELECTED, UNGROUP, DUPLICATE, DELETE }
+
+/** CSP's Preferences > Layer/Frame > Name of copies: "Name Copy", "Name 2", or the name unchanged. */
+@kotlinx.serialization.Serializable
+enum class LayerCopyName { COPY, NUMBER, NONE }
 enum class LayerTreeRejection { MISSING, BACKGROUND, LOCKED, MIXED_PARENTS, CLIPPING, PROTECTED_CHILD, INVALID_STRUCTURE }
 class LayerTreeRejected(val reason: LayerTreeRejection) : IllegalArgumentException(reason.name)
 
@@ -40,7 +44,9 @@ data class LayerTreeEdit(
 
     companion object {
         fun create(page: InkPage, action: LayerTreeAction, targetId: String,
-            selectedIds: Set<String> = setOf(targetId), nextId: () -> String = { UUID.randomUUID().toString() }): LayerTreeEdit {
+            selectedIds: Set<String> = setOf(targetId), nextId: () -> String = { UUID.randomUUID().toString() },
+            /** How a duplicate is named, and whether a new folder blends Through (CSP's Layer/Frame preferences). */
+            copyName: LayerCopyName = LayerCopyName.COPY, throughFolders: Boolean = false): LayerTreeEdit {
             fun reject(reason: LayerTreeRejection): Nothing = throw LayerTreeRejected(reason)
             val original = page.layers
             val target = original.firstOrNull { it.id == targetId } ?: reject(LayerTreeRejection.MISSING)
@@ -69,7 +75,8 @@ data class LayerTreeEdit(
                     val names = original.mapTo(hashSetOf(), InkLayer::name)
                     var suffix = 1
                     while ("Folder $suffix" in names) suffix++
-                    val folder = InkLayer(id = folderId, name = "Folder $suffix", role = LayerRole.FOLDER, parentId = roots.first().parentId)
+                    val folder = InkLayer(id = folderId, name = "Folder $suffix", role = LayerRole.FOLDER, parentId = roots.first().parentId,
+                        passThrough = throughFolders)
                     val rootIds = roots.mapTo(hashSetOf(), InkLayer::id)
                     val insertion = roots.maxOf { original.indexOf(it) } + 1
                     afterLayers = original.map { if (it.id in rootIds) it.copy(parentId = folderId) else it }
@@ -92,7 +99,7 @@ data class LayerTreeEdit(
                     if (mapping.values.toSet().size != mapping.size || mapping.values.any { it in ids }) reject(LayerTreeRejection.INVALID_STRUCTURE)
                     val copies = original.filter { it.id in subtree }.map { source ->
                         source.copy(id = mapping.getValue(source.id),
-                            name = if (source.id == targetId) uniqueCopyName(source.name, original.map(InkLayer::name)) else source.name,
+                            name = if (source.id == targetId) copyName(source.name, original.map(InkLayer::name), copyName) else source.name,
                             role = source.role,
                             parentId = source.parentId?.let { mapping[it] ?: it })
                     }
@@ -121,13 +128,15 @@ data class LayerTreeEdit(
             return LayerTreeEdit(original, afterLayers, page.elements, afterElements, targetId, nextSelection)
         }
 
-        private fun uniqueCopyName(name: String, names: List<String>): String {
+        /** The duplicate's name: CSP's " Copy" (then " Copy 2"…), a number after the name (" 2", " 3"…), or the same name. */
+        internal fun copyName(name: String, names: List<String>, style: LayerCopyName): String {
             val used = names.mapTo(hashSetOf()) { it.lowercase() }
-            val base = "$name copy"
-            var candidate = base
-            var suffix = 2
-            while (candidate.lowercase() in used) candidate = "$base ${suffix++}"
-            return candidate
+            return when (style) {
+                LayerCopyName.NONE -> name
+                LayerCopyName.COPY -> (sequenceOf("$name Copy") + generateSequence(2) { it + 1 }.map { "$name Copy $it" })
+                    .first { it.lowercase() !in used }
+                LayerCopyName.NUMBER -> generateSequence(2) { it + 1 }.map { "$name $it" }.first { it.lowercase() !in used }
+            }
         }
 
         private fun copyElement(source: PageElement, layerId: String, id: String): PageElement = when (source) {

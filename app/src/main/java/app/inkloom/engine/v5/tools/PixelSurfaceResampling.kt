@@ -4,6 +4,13 @@ import app.inkloom.engine.v5.surface.*
 import kotlin.math.floor
 import kotlin.math.ceil
 
+/**
+ * CSP's Change image resolution interpolation: Smooth edges (bilinear), Hard edges (nearest
+ * neighbour), Clear edges (bicubic), High accuracy (average colours) and Super resolution, which
+ * enlarges with a model elsewhere and resamples as Smooth edges here.
+ */
+enum class PixelInterpolation { SMOOTH, HARD, CLEAR, HIGH_ACCURACY, SUPER_RESOLUTION }
+
 /** Destination tiles are allocated only where the original sparse content can contribute. */
 object PixelSurfaceResampling {
     fun convert(source: PixelTileSurfaceSnapshot, format: PixelTileFormat): PixelTileSurface {
@@ -59,8 +66,11 @@ object PixelSurfaceResampling {
     }
 
     fun resample(source: PixelTileSurfaceSnapshot, width: Int, height: Int,
-                 scaleX: Float, scaleY: Float, offsetX: Float = 0f, offsetY: Float = 0f, targetTileSize: Int = source.tileSize): PixelTileSurface {
+                 scaleX: Float, scaleY: Float, offsetX: Float = 0f, offsetY: Float = 0f, targetTileSize: Int = source.tileSize,
+                 interpolation: PixelInterpolation = PixelInterpolation.SMOOTH): PixelTileSurface {
         require(width in 1..8192 && height in 1..8192 && scaleX > 0 && scaleY > 0)
+        if (interpolation != PixelInterpolation.SMOOTH && interpolation != PixelInterpolation.SUPER_RESOLUTION)
+            return filtered(source, width, height, scaleX, scaleY, offsetX, offsetY, targetTileSize, interpolation)
         val output = PixelTileSurface(width, height, targetTileSize, pixelFormat = source.pixelFormat)
         val candidates = linkedSetOf<PixelTileKey>()
         val tile = output.tileSize
@@ -101,6 +111,96 @@ object PixelSurfaceResampling {
                             return kotlin.math.round(value).toInt().coerceIn(0, 255)
                         }
                         pixels[y * stride + x] = (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+                    }
+                }
+            }
+            write.commit().close()
+        }
+        return output
+    }
+
+    /** One source pixel along an axis and how much it counts. */
+    private class Tap(val index: Int, val weight: Float)
+
+    /** The source pixels destination pixel [dest] reads along one axis, and their weights. */
+    private fun taps(dest: Int, scale: Float, offset: Float, size: Int, kind: PixelInterpolation): List<Tap> {
+        val taps = when (kind) {
+            PixelInterpolation.HARD -> listOf(Tap(floor((dest + .5f - offset) / scale).toInt(), 1f))
+            PixelInterpolation.CLEAR -> {
+                val at = (dest + .5f - offset) / scale - .5f
+                val first = floor(at).toInt()
+                (-1..2).map { k -> Tap(first + k, cubic(first + k - at)) }
+            }
+            else -> {
+                // The destination pixel's footprint in the source, each source pixel counted by how much of it lies inside.
+                val from = (dest - offset) / scale
+                val to = (dest + 1 - offset) / scale
+                (floor(from).toInt() until ceil(to).toInt()).map { i -> Tap(i, (minOf(to, i + 1f) - maxOf(from, i.toFloat())) / (to - from)) }
+            }
+        }
+        return taps.filter { it.index in 0 until size && it.weight != 0f }
+    }
+
+    /** Catmull-Rom's cubic, the usual bicubic kernel. */
+    private fun cubic(distance: Float): Float {
+        val x = kotlin.math.abs(distance)
+        return when {
+            x <= 1f -> 1.5f * x * x * x - 2.5f * x * x + 1f
+            x < 2f -> -.5f * x * x * x + 2.5f * x * x - 4f * x + 2f
+            else -> 0f
+        }
+    }
+
+    private fun filtered(source: PixelTileSurfaceSnapshot, width: Int, height: Int, scaleX: Float, scaleY: Float,
+                         offsetX: Float, offsetY: Float, targetTileSize: Int, kind: PixelInterpolation): PixelTileSurface {
+        val output = PixelTileSurface(width, height, targetTileSize, pixelFormat = source.pixelFormat)
+        val tile = output.tileSize
+        val sourceTile = source.tileSize
+        // Bicubic reaches two source pixels past its centre.
+        val reachX = if (kind == PixelInterpolation.CLEAR) 2f * scaleX + 1f else 1f
+        val reachY = if (kind == PixelInterpolation.CLEAR) 2f * scaleY + 1f else 1f
+        val candidates = linkedSetOf<PixelTileKey>()
+        source.tileInfo.forEach { info ->
+            val left = floor(info.key.column * sourceTile * scaleX + offsetX - reachX).toInt().coerceIn(0, width)
+            val top = floor(info.key.row * sourceTile * scaleY + offsetY - reachY).toInt().coerceIn(0, height)
+            val right = ceil(minOf(source.logicalWidth, (info.key.column + 1) * sourceTile) * scaleX + offsetX + reachX).toInt().coerceIn(0, width)
+            val bottom = ceil(minOf(source.logicalHeight, (info.key.row + 1) * sourceTile) * scaleY + offsetY + reachY).toInt().coerceIn(0, height)
+            if (right > left && bottom > top) for (y in top / tile..(bottom - 1) / tile) for (x in left / tile..(right - 1) / tile) candidates += PixelTileKey(x, y)
+        }
+        val high = source.pixelFormat.isHighPrecision
+        output.beginWrite("resample canvas").use { write ->
+            candidates.forEach { key ->
+                val tw = minOf(tile, width - key.column * tile); val th = minOf(tile, height - key.row * tile)
+                val columns = Array(tw) { taps(key.column * tile + it, scaleX, offsetX, source.logicalWidth, kind) }
+                val rows = Array(th) { taps(key.row * tile + it, scaleY, offsetY, source.logicalHeight, kind) }
+                // Premultiplied channels, summed with the taps' weights; a bicubic overshoot is clamped back.
+                fun sample(x: Int, y: Int): FloatArray {
+                    val sum = FloatArray(4)
+                    rows[y].forEach { row -> columns[x].forEach { column ->
+                        val w = row.weight * column.weight
+                        if (high) {
+                            val c = source.linearPixelAt(column.index, row.index)
+                            sum[0] += c.red * w; sum[1] += c.green * w; sum[2] += c.blue * w; sum[3] += c.alpha * w
+                        } else {
+                            val p = source.pixelAt(column.index, row.index)
+                            sum[0] += (p ushr 16 and 255) * w; sum[1] += (p ushr 8 and 255) * w; sum[2] += (p and 255) * w; sum[3] += (p ushr 24 and 255) * w
+                        }
+                    } }
+                    val top = if (high) 1f else 255f
+                    sum[3] = sum[3].coerceIn(0f, top)
+                    for (c in 0..2) sum[c] = sum[c].coerceIn(0f, sum[3])
+                    return sum
+                }
+                if (high) write.editTileF16(key, PixelRect(0, 0, tw, th)) { pixels, stride ->
+                    for (y in 0 until th) for (x in 0 until tw) {
+                        val c = sample(x, y)
+                        pixels[y * stride + x] = PackedRgbaF16.packPremultiplied(c[0], c[1], c[2], c[3])
+                    }
+                } else write.editTile(key, PixelRect(0, 0, tw, th)) { pixels, stride ->
+                    for (y in 0 until th) for (x in 0 until tw) {
+                        val c = sample(x, y)
+                        fun byte(v: Float) = kotlin.math.round(v).toInt().coerceIn(0, 255)
+                        pixels[y * stride + x] = (byte(c[3]) shl 24) or (byte(c[0]) shl 16) or (byte(c[1]) shl 8) or byte(c[2])
                     }
                 }
             }
