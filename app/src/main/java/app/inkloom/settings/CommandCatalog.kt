@@ -143,6 +143,9 @@ object CommandCatalog {
     const val CROP_MARKS = "view.cropMarks"
     const val CROP_MARK_SETTINGS = "view.cropMarkSettings"
     const val SNAP_TO_BORDERS = "view.snapToBorders"
+    // CSP's File > Save as and Save duplicate (their own block; fileCommands lists them).
+    const val SAVE_AS = "file.saveAs"
+    const val SAVE_DUPLICATE = "file.saveDuplicate"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -378,11 +381,17 @@ object CommandCatalog {
         CommandSpec(SNAP_TO_BORDERS, ShortcutCategory.CANVAS, "Snap to canvas edge/inner border", "吸附到画布边缘/基本边框"),
     )
 
+    /** CSP's File > Save as and Save duplicate; [app.inkloom.ui.fileCommands] runs them. */
+    val fileCommands: List<CommandSpec> = listOf(
+        CommandSpec(SAVE_AS, ShortcutCategory.FILE, "Save as", "另存为"),
+        CommandSpec(SAVE_DUPLICATE, ShortcutCategory.FILE, "Save duplicate", "保存副本"),
+    )
+
     /** Every command the editor runs on its palettes' own handlers. */
     val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands + fileCommands
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =

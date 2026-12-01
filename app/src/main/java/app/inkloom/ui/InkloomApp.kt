@@ -2594,12 +2594,17 @@ private fun EditorScreen(
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Batch process…", "批处理…")) }, onClick = { overlays.workspaceMenu = false; BatchProcessState.open = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export webtoon…", "导出条漫…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.webtoonDocumentId = document.id })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export EPUB…", "导出 EPUB…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.epubDocumentId = document.id })
+                        StudioMenuItem(text = { Text(tr("Save as…", "另存为…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = false })
+                        StudioMenuItem(text = { Text(tr("Save duplicate…", "保存副本…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = true })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                     }
                 }
             }
             if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, comic = document.comic != null,
                 onDismiss = { overlays.pageExportOpen = false }, onExport = { options -> overlays.pageExportOpen = false; onExportPage(options) })
+            SaveAsState.duplicate?.let { duplicate ->
+                SaveAsDialog(duplicate, settings.language, { SaveAsState.duplicate = null }, onBundle = onExportBundle, onFormat = onExportPage)
+            }
             if (overlays.pageShareOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, sharing = true, comic = document.comic != null,
                 onDismiss = { overlays.pageShareOpen = false }, onExport = { options -> overlays.pageShareOpen = false; onSharePage(options) })
             if(overlays.colorManagementOpen) ColorManagementDialog(storedPage,settings.language,modes.canvasSizeBusy,
@@ -4203,6 +4208,7 @@ private fun EditorScreen(
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
+                        fileSave = { SaveAsState.duplicate = it },
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }) { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
