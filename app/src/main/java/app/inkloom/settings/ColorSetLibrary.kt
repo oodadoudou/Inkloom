@@ -22,7 +22,16 @@ data class NamedColorSet(
 
 /** How the Color Set palette shows its colours (CSP's View). */
 @Serializable
-enum class ColorSetView { SMALL, MEDIUM, LARGE, LIST }
+enum class ColorSetView(val tileDp: Int = 0, val perRow: Int = 0) {
+    SMALL(22), MEDIUM(30), LARGE(44), LIST,
+    // CSP's extra-small and extra-large tiles, and the fixed 8, 16 or 24 per row.
+    EX_SMALL(16), EX_LARGE(60), ROW_8(perRow = 8), ROW_16(perRow = 16), ROW_24(perRow = 24);
+
+    companion object {
+        /** In the order CSP's View menu lists them. */
+        val shown = listOf(EX_SMALL, SMALL, MEDIUM, LARGE, EX_LARGE, ROW_8, ROW_16, ROW_24, LIST)
+    }
+}
 
 /** A swatch is an identity, not a unique color: equal colors may have different names. */
 @Serializable

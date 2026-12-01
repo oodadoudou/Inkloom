@@ -8,10 +8,10 @@ import app.inkloom.brushpresetv5.VectorEraseKind
 /**
  * CSP's Anti-overflow and Erase categories as a .sut Variant row stores them.
  *
- * Column names come from real CSP brushes. The codes of FillExpandType and BrushVectorEraserType
- * follow the order CSP's Tool property lists them in (Round, Rectangle, To darkest pixel; Erase
- * touched area, Erase up to intersection, Whole line); no brush yet has shown a value other than
- * the default, so they are read that way until one does.
+ * Column names come from real CSP brushes. BrushVectorEraserType's codes are settled by CSP's own
+ * default sub tools (EditImageTool.todb): Hard 0 (erase touched area), Vector 1 (up to intersection),
+ * Rough 2 (whole line). FillExpandType follows the order CSP's Tool property lists it in (Round,
+ * Rectangle, To darkest pixel); every brush seen, CSP's defaults included, carries 2.
  */
 object SutReferenceDecoder {
     val COLUMNS = listOf(

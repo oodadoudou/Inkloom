@@ -113,10 +113,20 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
             checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(AutoActionSetFile.encode(current.name, shown)) }
         }.onFailure { Toast.makeText(context, language.text("Could not save the auto action set", "无法保存自动动作集"), Toast.LENGTH_SHORT).show() }
     }
+    // CSP's own .laf set file, besides Inkloom's.
+    val lafExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) runCatching {
+            val bytes = app.inkloom.settings.CspActionFile.encode(app.inkloom.settings.CspActionFile.of(current.name, shown))
+            checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+        }.onFailure { Toast.makeText(context, language.text("Could not save the auto action set", "无法保存自动动作集"), Toast.LENGTH_SHORT).show() }
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
-            val bytes = checkNotNull(context.contentResolver.openInputStream(uri)).use { it.readAtMost(AutoActionSetFile.MAX_FILE_BYTES + 1) }
-            val file = AutoActionSetFile.decode(bytes).getOrThrow()
+            val bytes = checkNotNull(context.contentResolver.openInputStream(uri)).use { it.readAtMost(app.inkloom.settings.CspActionFile.MAX_FILE_BYTES + 1) }
+            val file = if (app.inkloom.settings.CspActionFile.looksLike(bytes)) {
+                require(bytes.size <= app.inkloom.settings.CspActionFile.MAX_FILE_BYTES) { "Too large" }
+                app.inkloom.settings.CspActionFile.actions(app.inkloom.settings.CspActionFile.decode(bytes)).let { (name, list) -> AutoActionSetFile.Content(name, list) }
+            } else AutoActionSetFile.decode(bytes).getOrThrow()
             val id = UUID.randomUUID().toString()
             val name = file.name.ifBlank { AutoActions.nextSetName(sets, language.text("Set", "集")) }
             onChange(AutoActions.withImported(actions, file.actions, id) { UUID.randomUUID().toString() }, AutoActions.withSet(declared, AutoActionSet(id, name)))
@@ -146,6 +156,8 @@ private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String
                         })
                         StudioMenuItem(text = { Text(tr("Export set", "导出集")) }, enabled = shown.isNotEmpty(),
                             onClick = { menu = false; exporter.launch("${current.name}.${AutoActionSetFile.FILE_EXTENSION}") })
+                        StudioMenuItem(text = { Text(tr("Export set (.laf)", "导出集 (.laf)")) }, enabled = shown.isNotEmpty(),
+                            onClick = { menu = false; lafExporter.launch("${current.name}.${app.inkloom.settings.CspActionFile.FILE_EXTENSION}") })
                         StudioMenuItem(text = { Text(tr("Import set", "导入集")) }, onClick = { menu = false; importer.launch(arrayOf(AutoActionSetFile.MIME_TYPE, "*/*")) })
                         registerMaterial?.let { register -> StudioMenuItem(text = { Text(tr("Register set as material", "将集登记为素材")) }, enabled = shown.isNotEmpty(),
                             onClick = { menu = false; register { library, hooks -> MaterialPayloads.registerAutoActions(library, hooks, current, current.name) } }) }

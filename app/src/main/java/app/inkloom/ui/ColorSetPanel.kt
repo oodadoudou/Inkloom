@@ -198,11 +198,16 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             Box {
                 SetAction(InkloomIcons.More, tr("Color set menu", "色板菜单")) { menu = true }
                 ColorPaletteDropdownMenu(menu, { menu = false }) {
-                    ColorSetView.entries.forEach { view ->
+                    ColorSetView.shown.forEach { view ->
                         StudioMenuItem(text = { Text(when (view) {
+                            ColorSetView.EX_SMALL -> tr("Extra small tiles", "极小色块")
                             ColorSetView.SMALL -> tr("Small tiles", "小色块")
                             ColorSetView.MEDIUM -> tr("Medium tiles", "中色块")
                             ColorSetView.LARGE -> tr("Large tiles", "大色块")
+                            ColorSetView.EX_LARGE -> tr("Extra large tiles", "极大色块")
+                            ColorSetView.ROW_8 -> tr("8 per row", "每行 8 个")
+                            ColorSetView.ROW_16 -> tr("16 per row", "每行 16 个")
+                            ColorSetView.ROW_24 -> tr("24 per row", "每行 24 个")
                             ColorSetView.LIST -> tr("List", "列表")
                         }) }, modifier = Modifier.semantics { selected = library.view == view },
                             trailingIcon = { if (library.view == view) Icon(InkloomIcons.Check, null) },
@@ -248,7 +253,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
         if (library.view == ColorSetView.LIST) ColorSetList(set, paletteHeight, language,
             onPick = { tile -> if (set != null) edit { it.selectSwatch(set.id, tile.id) }; onPick(tile.color) },
             onRename = { tile -> if (set != null) { edit { it.selectSwatch(set.id, tile.id) }; startName("tile", tile.name) } })
-        else LazyVerticalGrid(GridCells.Adaptive(when (library.view) { ColorSetView.SMALL -> 22.dp; ColorSetView.LARGE -> 44.dp; else -> 30.dp }),
+        else LazyVerticalGrid(if (library.view.perRow > 0) GridCells.Fixed(library.view.perRow) else GridCells.Adaptive(library.view.tileDp.coerceAtLeast(16).dp),
             Modifier.width(gridWidth).height(paletteHeight), state = gridState, contentPadding = PaddingValues(vertical = 2.dp)) {
             itemsIndexed(set?.swatches.orEmpty(), key = { _, tile -> tile.id }) { index, tile ->
                 DisposableEffect(tile.id) { onDispose { bounds.remove(tile.id) } }

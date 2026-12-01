@@ -94,6 +94,8 @@ data class CanvasPreferences(
     val moveLayerUnderPen: Boolean = false,
     /** Eyedropper's Average color: the mean colour over a square [eyedropperRange] image pixels wide. */
     val eyedropperAverage: Boolean = false,
+    /** The Information palette's unit: px, mm, cm or in. */
+    val informationUnit: String = "px",
     val eyedropperRange: Int = 5,
     /** Touch gestures: two fingers moving together pan the canvas. */
     val twoFingerSwipe: Boolean = true,

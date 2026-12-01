@@ -209,7 +209,9 @@ object SystemBrushCatalog {
             preset.copy(dynamics = preset.dynamics.copy(pressure = preset.dynamics.pressure.copy(
                 widthCurve = curve(0f to 0f, .2f to .32f, .6f to .82f, 1f to 1f))))
         },
-        "system-rough-eraser" to { preset -> chalkStick(preset, tooth = .8f) },
+        // As CSP's own default erasers carry them: Hard erases the touched area of vector lines, Rough whole lines.
+        "system-hard-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA)) },
+        "system-rough-eraser" to { preset -> chalkStick(preset, tooth = .8f).copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE)) },
         "system-vector-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION)) },
         "system-multi-layer-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(allLayers = true)) },
         "system-cream-pencil" to { preset ->

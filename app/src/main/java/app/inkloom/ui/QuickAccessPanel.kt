@@ -68,6 +68,8 @@ import java.util.UUID
 /** Below this height the palette is one row of buttons: docked along the top edge it is CSP's command bar. */
 private val COMMAND_BAR_BELOW = 76.dp
 private val TILE = 38.dp
+/** CSP's small, medium and large tiles. */
+private val QUICK_ACCESS_TILES = listOf(30.dp, TILE, 48.dp)
 
 /**
  * The panels that need nothing from the editor but the bridge: History as before, CSP's Quick
@@ -111,12 +113,14 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
     var pickCommand by remember { mutableStateOf(false) }
     var pickBrush by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
+    var naming by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
     val brushes = host.brushes()
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val bar = maxHeight < COMMAND_BAR_BELOW
         val buttons: @Composable () -> Unit = {
-            QuickAccessButtons(access, settings, host, brushes, language, list = access.list && !bar, wrap = !bar,
+            QuickAccessButtons(access, settings, host, brushes, language, list = access.list && !bar, wrap = !bar, query = if (bar) "" else search,
                 onMove = { from, to -> change(QuickAccessSets.moved(access, from, to)) },
                 onRemove = { change(QuickAccessSets.withoutItem(access, it)) })
         }
@@ -128,6 +132,7 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
                     StudioMenuItem(text = { Text(tr("Brush", "笔刷")) }, onClick = { addMenu = false; pickBrush = true })
                     StudioMenuItem(text = { Text(tr("Drawing color", "绘图色")) }, onClick = { addMenu = false; change(QuickAccessSets.withItem(access, QuickAccessItem.color(host.currentColor()))) })
                     StudioMenuItem(text = { Text(tr("Separator", "分隔线")) }, onClick = { addMenu = false; change(QuickAccessSets.withItem(access, QuickAccessItem.SEPARATOR)) })
+                    StudioMenuItem(text = { Text(tr("Group", "组")) }, onClick = { addMenu = false; naming = "" })
                 }
             }
             Box {
@@ -143,6 +148,11 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
                     StudioMenuItem(text = { Text(tr("Delete set", "删除集")) }, enabled = access.sets.size > 1, onClick = { setMenu = false; change(QuickAccessSets.withoutShown(access)) })
                     if (!bar) StudioMenuItem(text = { Text(if (access.list) tr("Tiles", "图块") else tr("List", "列表")) },
                         onClick = { setMenu = false; change(access.copy(list = !access.list)) })
+                    // CSP's tile sizes.
+                    if (!bar && !access.list) listOf(tr("Small tiles", "小图块"), tr("Medium tiles", "中图块"), tr("Large tiles", "大图块")).forEachIndexed { size, label ->
+                        StudioMenuItem(text = { Text(label) }, trailingIcon = { if (access.tileSize == size) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
+                            onClick = { setMenu = false; change(access.copy(tileSize = size)) })
+                    }
                 }
             }
         }
@@ -154,6 +164,9 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
                 SetTabs(access.sets.map { it.name }, access.sets.indexOfFirst { it.id == access.shown.id }, { change(QuickAccessSets.shown(access, access.sets[it].id)) }, Modifier.weight(1f))
                 controls()
             }
+            // CSP's search bar: only the buttons whose names hold the text show.
+            StudioOutlinedTextField(search, { search = it.take(40) }, Modifier.fillMaxWidth().padding(horizontal = 4.dp), singleLine = true,
+                leadingIcon = { Icon(InkloomIcons.Search, tr("Search", "搜索"), Modifier.size(16.dp)) })
             Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(4.dp)) { buttons() }
         }
     }
@@ -161,6 +174,13 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
         onPick = { id -> if (id != null) change(QuickAccessSets.withItem(access, QuickAccessItem.command(id))); pickCommand = false },
         onDismiss = { pickCommand = false })
     if (pickBrush) BrushPickerDialog(brushes, onPick = { brush -> change(QuickAccessSets.withItem(access, QuickAccessItem.brush(brush.id))); pickBrush = false }, onDismiss = { pickBrush = false })
+    naming?.let { name ->
+        val groupName = tr("Group", "组")
+        StudioDialog(onDismissRequest = { naming = null },
+            confirmButton = { TextButton(onClick = { change(QuickAccessSets.withItem(access, QuickAccessItem.group(name.trim().ifEmpty { groupName }))); naming = null }) { Text(tr("OK", "确定")) } },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(tr("Cancel", "取消")) } },
+            text = { StudioOutlinedTextField(name, { naming = it.take(QuickAccessSets.MAX_NAME_LENGTH) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Group", "组")) }) })
+    }
     renaming?.let { name ->
         StudioDialog(onDismissRequest = { renaming = null },
             confirmButton = { TextButton(onClick = { change(QuickAccessSets.renamed(access, name.trim().ifEmpty { access.shown.name })); renaming = null }) { Text(tr("OK", "确定")) } },
@@ -173,8 +193,11 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun QuickAccessButtons(access: QuickAccess, settings: AppSettings, host: EditorCommandHost, brushes: List<ImportedBrush>, language: UiLanguage,
-    list: Boolean, wrap: Boolean, onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit) {
+    list: Boolean, wrap: Boolean, query: String = "", onMove: (Int, Int) -> Unit, onRemove: (Int) -> Unit) {
     val items = access.shown.items
+    val tileSize = QUICK_ACCESS_TILES[access.tileSize.coerceIn(0, 2)]
+    fun matches(item: QuickAccessItem) = query.isBlank() || (item.kind != QuickAccessItem.Kind.SEPARATOR && item.kind != QuickAccessItem.Kind.GROUP &&
+        face(item, settings, host, brushes, language)?.name?.contains(query.trim(), ignoreCase = true) == true)
     val bounds = remember(access.shown.id) { mutableStateMapOf<Int, Rect>() }
     var dragging by remember { mutableStateOf<Int?>(null) }
     var moved by remember { mutableStateOf(false) }
@@ -195,8 +218,10 @@ private fun QuickAccessButtons(access: QuickAccess, settings: AppSettings, host:
     }
     val content: @Composable () -> Unit = {
         items.forEachIndexed { index, item ->
-            Box(Modifier.onGloballyPositioned { bounds[index] = it.boundsInParent() }) {
-                QuickAccessButton(item, settings, host, brushes, language, list, lifted = dragging == index)
+            if (!matches(item)) return@forEachIndexed
+            Box(Modifier.onGloballyPositioned { bounds[index] = it.boundsInParent() }.then(if (item.kind == QuickAccessItem.Kind.GROUP) Modifier.fillMaxWidth() else Modifier)) {
+                if (item.kind == QuickAccessItem.Kind.GROUP) Text(item.value, Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp), color = MutedInk, fontSize = 11.sp)
+                else QuickAccessButton(item, settings, host, brushes, language, list, lifted = dragging == index, tileSize = tileSize)
                 DropdownMenu(menuFor == index, { menuFor = null }, shape = RoundedCornerShape(10.dp)) {
                     StudioMenuItem(text = { Text(tr("Remove", "移除")) }, onClick = { menuFor = null; onRemove(index) })
                 }
@@ -214,7 +239,7 @@ private fun QuickAccessButtons(access: QuickAccess, settings: AppSettings, host:
 private class QuickAccessFace(val name: String, val icon: androidx.compose.ui.graphics.vector.ImageVector?, val color: Int?, val selected: Boolean, val enabled: Boolean, val run: () -> Unit)
 
 private fun face(item: QuickAccessItem, settings: AppSettings, host: EditorCommandHost, brushes: List<ImportedBrush>, language: UiLanguage): QuickAccessFace? = when (item.kind) {
-    QuickAccessItem.Kind.SEPARATOR -> null
+    QuickAccessItem.Kind.SEPARATOR, QuickAccessItem.Kind.GROUP -> null
     QuickAccessItem.Kind.COMMAND -> {
         val spec = CommandCatalog.find(item.value, settings.autoActions)
         val command = host.registry[item.value]
@@ -231,7 +256,8 @@ private fun face(item: QuickAccessItem, settings: AppSettings, host: EditorComma
 }
 
 @Composable
-private fun QuickAccessButton(item: QuickAccessItem, settings: AppSettings, host: EditorCommandHost, brushes: List<ImportedBrush>, language: UiLanguage, list: Boolean, lifted: Boolean) {
+private fun QuickAccessButton(item: QuickAccessItem, settings: AppSettings, host: EditorCommandHost, brushes: List<ImportedBrush>, language: UiLanguage, list: Boolean, lifted: Boolean,
+                              tileSize: androidx.compose.ui.unit.Dp = TILE) {
     val face = face(item, settings, host, brushes, language)
     if (face == null) {
         if (list) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(OutlineSoft))
@@ -248,7 +274,7 @@ private fun QuickAccessButton(item: QuickAccessItem, settings: AppSettings, host
     if (list) Row(tile.fillMaxWidth().height(34.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         mark()
         Text(face.name, color = if (face.enabled) Ink else MutedInk, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    } else Box(tile.size(TILE), contentAlignment = Alignment.Center) { mark() }
+    } else Box(tile.size(tileSize), contentAlignment = Alignment.Center) { mark() }
 }
 
 /** Picks one brush by name. */

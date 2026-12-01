@@ -7275,7 +7275,8 @@ class InkCanvasView(context: Context) : View(context) {
             }
             informationSelection
         }
-        return CanvasInformation.of(pointer, selection, pageWidth, pageHeight, transform?.pose?.angle)
+        return CanvasInformation.of(pointer, selection, pageWidth, pageHeight, transform?.pose?.angle,
+            pixelsPerInch = pageDpi * pageWidth / pageModelWidth.coerceAtLeast(1f))
     }
 
     /** With Move layer, arrow keys no shortcut claims nudge the layer 1 px, 10 px with Shift, each press one undo step. */

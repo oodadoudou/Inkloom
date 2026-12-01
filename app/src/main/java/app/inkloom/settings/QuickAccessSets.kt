@@ -17,7 +17,8 @@ import kotlinx.serialization.json.put
  * by its id), a drawing colour (ARGB as hex), a brush (its id) or a separator.
  */
 data class QuickAccessItem(val kind: Kind, val value: String = "") {
-    enum class Kind { COMMAND, COLOR, BRUSH, SEPARATOR }
+    /** [GROUP] heads a group of the buttons after it, named [value] (CSP's Quick Access groups). */
+    enum class Kind { COMMAND, COLOR, BRUSH, SEPARATOR, GROUP }
 
     val argb: Int? get() = if (kind == Kind.COLOR) value.toLongOrNull(16)?.toInt() else null
 
@@ -26,6 +27,7 @@ data class QuickAccessItem(val kind: Kind, val value: String = "") {
         fun color(argb: Int) = QuickAccessItem(Kind.COLOR, "%08X".format(argb))
         fun brush(id: String) = QuickAccessItem(Kind.BRUSH, id)
         val SEPARATOR = QuickAccessItem(Kind.SEPARATOR)
+        fun group(name: String) = QuickAccessItem(Kind.GROUP, name)
     }
 }
 
@@ -36,6 +38,8 @@ data class QuickAccess(
     val sets: List<QuickAccessSet> = QuickAccessSets.DEFAULT,
     val current: String = sets.firstOrNull()?.id.orEmpty(),
     val list: Boolean = false,
+    /** CSP's tile sizes: small, medium, large. */
+    val tileSize: Int = 1,
 ) {
     val shown: QuickAccessSet get() = sets.firstOrNull { it.id == current } ?: sets.first()
 }
@@ -60,7 +64,7 @@ object QuickAccessSets {
                 .filter { it.kind == QuickAccessItem.Kind.SEPARATOR || (it.value.isNotEmpty() && (it.kind != QuickAccessItem.Kind.COLOR || it.argb != null)) }
                 .take(MAX_ITEMS))
         }.filter { it.id.isNotEmpty() }.distinctBy(QuickAccessSet::id).take(MAX_SETS).ifEmpty { DEFAULT }
-        return QuickAccess(sets, value.current.takeIf { id -> sets.any { it.id == id } } ?: sets.first().id, value.list)
+        return QuickAccess(sets, value.current.takeIf { id -> sets.any { it.id == id } } ?: sets.first().id, value.list, value.tileSize.coerceIn(0, 2))
     }
 
     private fun QuickAccess.withShown(change: (QuickAccessSet) -> QuickAccessSet): QuickAccess =
@@ -84,7 +88,7 @@ object QuickAccessSets {
 
     /** Adds [item] to the set shown; a button already there is not added twice, separators always are. */
     fun withItem(value: QuickAccess, item: QuickAccessItem): QuickAccess = value.withShown { set ->
-        if (item.kind != QuickAccessItem.Kind.SEPARATOR && item in set.items) set else set.copy(items = set.items + item)
+        if (item.kind != QuickAccessItem.Kind.SEPARATOR && item.kind != QuickAccessItem.Kind.GROUP && item in set.items) set else set.copy(items = set.items + item)
     }
 
     fun withoutItem(value: QuickAccess, index: Int): QuickAccess = value.withShown { set -> set.copy(items = set.items.filterIndexed { at, _ -> at != index }) }
@@ -107,6 +111,7 @@ object QuickAccessCodec {
         buildJsonObject {
             put("current", normal.current)
             put("list", normal.list)
+            put("tile", normal.tileSize)
             put("sets", buildJsonArray {
                 normal.sets.forEach { set ->
                     add(buildJsonObject {
@@ -140,6 +145,7 @@ object QuickAccessCodec {
                     }.orEmpty())
             }.getOrNull()
         }
-        return QuickAccessSets.normalize(QuickAccess(sets, root["current"]?.jsonPrimitive?.content.orEmpty(), root["list"]?.jsonPrimitive?.boolean ?: false))
+        return QuickAccessSets.normalize(QuickAccess(sets, root["current"]?.jsonPrimitive?.content.orEmpty(), root["list"]?.jsonPrimitive?.boolean ?: false,
+            root["tile"]?.jsonPrimitive?.content?.toIntOrNull() ?: 1))
     }
 }
