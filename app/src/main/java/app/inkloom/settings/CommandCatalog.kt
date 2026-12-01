@@ -242,6 +242,7 @@ object CommandCatalog {
         CommandSpec(rulerId("FROM_VECTOR"), ShortcutCategory.LAYERS, "Ruler from vector", "从矢量创建尺规"),
         CommandSpec(rulerId("CREATE_PERSPECTIVE"), ShortcutCategory.LAYERS, "Create perspective ruler", "创建透视尺规"),
         CommandSpec(rulerId("PERSPECTIVE_SETTINGS"), ShortcutCategory.LAYERS, "Perspective ruler settings", "透视尺规设置"),
+        CommandSpec(rulerId("SPECIAL_SETTINGS"), ShortcutCategory.LAYERS, "Special ruler settings", "特殊尺规设置"),
         CommandSpec(rulerId("DELETE"), ShortcutCategory.LAYERS, "Delete ruler", "删除尺规"),
         CommandSpec(frameId("CREATE"), ShortcutCategory.LAYERS, "New frame border folder", "新建分格文件夹"),
         CommandSpec(frameId("DIVIDE_EQUALLY"), ShortcutCategory.LAYERS, "Divide frame border equally", "等分分格"),

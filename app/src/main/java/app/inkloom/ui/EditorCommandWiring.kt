@@ -221,9 +221,9 @@ internal class EditorCommandWiring(
             CommandCatalog.FIGURE_CYCLE_TOOL -> editor.tool() == EditorTool.SHAPE || editor.tool() == EditorTool.FRAME || editor.tool() == EditorTool.RULER
             CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
-            else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first } ?: (CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true)
             CommandCatalog.SHOW_LAYER -> layer?.visible == true
-            else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode }
+            else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first }
+                ?: CommandCatalog.blendMode(id)?.let { it == layer?.blendMode }
                 ?: LayerMenuActions.rulerAction(id)?.let { layer != null && it.checkedOn(layer) }
                 ?: LayerMenuActions.frameAction(id)?.let { it == FrameAction.TOGGLE_OUTSIDE && layer?.outsideFrame == true }
                 ?: false
