@@ -77,7 +77,8 @@ internal object FloatRasterImageFilter {
                         is RasterImageFilter.Effect.Artistic, is RasterImageFilter.Effect.PencilDrawing, is RasterImageFilter.Effect.Film,
                         is RasterImageFilter.Effect.ConvertLayer, is RasterImageFilter.Effect.MatchColor, is RasterImageFilter.Effect.Glow,
                         is RasterImageFilter.Effect.Inflate, is RasterImageFilter.Effect.DropShadow, is RasterImageFilter.Effect.Glitch,
-                        is RasterImageFilter.Effect.PixelArt, is RasterImageFilter.Effect.RemoveDust, is RasterImageFilter.Effect.ExtractLines ->
+                        is RasterImageFilter.Effect.PixelArt, is RasterImageFilter.Effect.RemoveDust, is RasterImageFilter.Effect.ExtractLines,
+                        is RasterImageFilter.Effect.QuickFilter ->
                             error("Fixed blurs, noise and distortions use their own pipeline")
                         is RasterImageFilter.Effect.GaussianBlur,is RasterImageFilter.Effect.UnsharpMask -> {
                             val i=((y-key.row*tile)*w+x-key.column*tile)*4;val p=requireNotNull(blurred)
@@ -131,7 +132,12 @@ internal object FloatRasterImageFilter {
                         is RasterImageFilter.Effect.AdjustLineWidth,is RasterImageFilter.Effect.Denoise -> {
                             val radius=effect.sigma.roundToInt().coerceIn(1,3);val points=ArrayList<LinearRgba>()
                             for(dy in -radius..radius)for(dx in -radius..radius)points+=pixel(x+dx,y+dy)
-                            if(effect is RasterImageFilter.Effect.AdjustLineWidth) (if(effect.grow)points.maxBy{it.alpha} else points.minBy{it.alpha})
+                            if(effect is RasterImageFilter.Effect.AdjustLineWidth) {
+                                val narrowed=if(effect.grow)points.maxBy{it.alpha} else points.minBy{it.alpha}
+                                // At least 1 pixel: a line's middle (its deepest pixel across one axis) stays.
+                                if(!effect.grow && effect.atLeastOnePixel && old.alpha>=.125f && LineWidthRidge.keeps({ px, py -> pixel(x+px,y+py).alpha>=.125f },radius)) old
+                                else narrowed
+                            }
                             else {
                                 fun median(f:(LinearRgba)->Float):Float = points.map(f).sorted()[points.size/2]
                                 LinearRgba(median{it.red},median{it.green},median{it.blue},median{it.alpha})

@@ -1,6 +1,13 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,15 +37,18 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Glow", "辉光"), tr("Inflate", "膨胀"), tr("Drop shadow", "投影"), tr("Glitch", "故障"),
     tr("Outline", "描边"), tr("Sel-out outline", "同色系描边"), tr("Remove lone pixels", "清除孤立像素"), tr("Thicken", "加粗"),
     tr("Thin", "变细"), tr("Clean jaggies", "清理锯齿"), tr("Hand anti-alias", "手工抗锯齿"), tr("Pixel mosaic", "像素马赛克"),
-    tr("Rotate (RotSprite)", "旋转（RotSprite）"), tr("Remove dust", "消除尘埃"), tr("Extract lines", "提取线条"))
+    tr("Rotate (RotSprite)", "旋转（RotSprite）"), tr("Remove dust", "消除尘埃"), tr("Extract lines", "提取线条"),
+    tr("Quick Filters", "快速滤镜"), tr("Ripple", "波纹"))
 
 /** CSP's Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
 internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(
+    tr("QUICK FILTERS", "快速滤镜") to listOf(RasterFilterPreset.QUICK_FILTER_KIND),
+    tr("QUICK EFFECTS", "快速效果") to RasterFilterPreset.QUICK_EFFECT_KINDS,
     if (pixelArt) tr("PIXEL ART", "像素画") to (RasterFilterPreset.FIRST_PIXEL_KIND..RasterFilterPreset.LAST_PIXEL_KIND).toList() else null,
     tr("BLUR", "模糊类") to listOf(16, 17, 18, 0, 6, 7, 8),
     tr("SHARPEN", "锐化类") to listOf(14, 15, 1),
     tr("NOISE & RENDER", "噪点与绘制") to listOf(10, 19, 2, 9, 11),
-    tr("DISTORT", "变形类") to listOf(20, 21, 22, 5, 23, 24, 25, 26, 27, 28),
+    tr("DISTORT", "变形类") to listOf(20, 21, 22, 5, 23, 24, 25, 26, 27, 28, RasterFilterPreset.RIPPLE_KIND),
     tr("LINE ART", "线稿") to listOf(RasterFilterPreset.EXTRACT_LINES_KIND, RasterFilterPreset.REMOVE_DUST_KIND, 3, 4),
     tr("EFFECT", "效果") to (RasterFilterPreset.FIRST_EFFECT_KIND until RasterFilterPreset.CONVERT_LAYER_KIND).toList() +
         (RasterFilterPreset.GLOW_KIND..RasterFilterPreset.GLITCH_KIND),
@@ -226,13 +236,67 @@ internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (Ras
     }
 }
 
-/** Remove dust: the speck size and what counts as dust. */
+/** CSP's Remove dust: Dust size and Mode (the drawing colour for the last mode). */
 @Composable
-internal fun RasterDustControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
+internal fun RasterDustControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String, onPickColor: () -> Unit = {}) {
     Column {
-        StudioSliderRow(tr("Size", "大小"), state.dustSize, 1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),
+        StudioSliderRow(tr("Dust size", "尘埃大小"), state.dustSize, 1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat(),
             { onState(state.copy(dustSize = it.roundToInt().toFloat())) }, unit = "px", decimals = 0)
-        StudioSegmented(listOf(tr("Specks", "杂点"), tr("Holes", "空洞"), tr("Both", "两者")), state.mode.coerceIn(0, 2),
-            { onState(state.copy(mode = it)) }, label = tr("Remove", "去除"))
+        PropertyChoice(tr("Mode", "模式"), listOf(tr("Remove dust from transparency", "从透明中消除尘埃"),
+            tr("Remove dust from white background", "从白色背景中消除尘埃"), tr("Fill transparent gaps with surrounding color", "用周围颜色填充透明间隙"),
+            tr("Fill transparent gaps with foreground color", "用描绘色填充透明间隙")), state.mode.coerceIn(0, 3), { onState(state.copy(mode = it)) })
+        if (state.mode == 3) StudioButton(tr("Drawing color…", "描绘色…"), onPickColor) {
+            androidx.compose.foundation.layout.Box(Modifier.size(14.dp).background(androidx.compose.ui.graphics.Color(state.colorArgb or 0xFF000000.toInt())))
+        }
+    }
+}
+
+/** CSP's Distort > Ripple: Rotation, Number of waves, Area and the centre. */
+@Composable
+internal fun RasterRippleControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
+    Column {
+        StudioSliderRow(tr("Rotation", "旋转"), state.angle, -180f..180f, { onState(state.copy(angle = it.roundToInt().toFloat())) }, unit = "°")
+        StudioSliderRow(tr("Number of waves", "波数"), state.count.toFloat(), 1f..20f, { onState(state.copy(count = it.roundToInt())) })
+        StudioSegmented(listOf(tr("Entire selection", "整个选区"), tr("Specify area", "指定范围")), if (state.radius == 0f) 0 else 1,
+            { onState(state.copy(radius = if (it == 0) 0f else .5f)) }, label = tr("Area", "范围"))
+        if (state.radius > 0f) {
+            StudioSliderRow(tr("Radius", "半径"), state.radius * 100f, 5f..100f, { onState(state.copy(radius = it / 100f)) }, unit = "%")
+            StudioSliderRow(tr("Shape", "形状"), state.shape, -100f..100f, { onState(state.copy(shape = it)) })
+        }
+        StudioSliderRow(tr("Center X", "中心 X"), state.centerX * 100f, 0f..100f, { onState(state.copy(centerX = it / 100f)) }, unit = "%")
+        StudioSliderRow(tr("Center Y", "中心 Y"), state.centerY * 100f, 0f..100f, { onState(state.copy(centerY = it / 100f)) }, unit = "%")
+    }
+}
+
+/** CSP's Quick Filters gallery: each look as a swatch strip, and its Strength. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun QuickFilterGallery(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
+    val names = listOf(tr("Vivid", "鲜艳"), tr("Warm", "暖色"), tr("Cool", "冷色"), tr("Lemonade", "柠檬水"), tr("Cobalt Blue", "钴蓝"),
+        tr("Aquamarine", "海蓝"), tr("Aurora", "极光"), tr("Sepia", "棕褐"), tr("Monotone", "单色调"))
+    val sample = listOf(0xFFE05A47, 0xFFF2C14E, 0xFF5DA271, 0xFF3D7DCA, 0xFF8E6BBF, 0xFF7A7A7A)
+    Column {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            app.inkloom.engine.v5.tools.QuickLook.entries.forEachIndexed { index, look ->
+                val chosen = state.quickLook == index
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                Column(Modifier.width(76.dp).clickable { onState(state.copy(quickLook = index)) }
+                    .border(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, shape)
+                    .padding(4.dp)) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+                        val step = size.width / sample.size
+                        sample.forEachIndexed { i, argb ->
+                            val c = argb.toInt()
+                            val out = app.inkloom.engine.v5.tools.QuickLooks.apply(look, (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
+                            drawRect(androidx.compose.ui.graphics.Color(out[0], out[1], out[2]), topLeft = androidx.compose.ui.geometry.Offset(i * step, 0f),
+                                size = androidx.compose.ui.geometry.Size(step + 1f, size.height))
+                        }
+                    }
+                    Text(names[index], style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+        StudioSliderRow(tr("Strength", "强度"), state.quickStrength, 0f..100f, { onState(state.copy(quickStrength = it.roundToInt().toFloat())) }, unit = "%")
     }
 }

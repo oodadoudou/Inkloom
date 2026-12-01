@@ -48,7 +48,7 @@ class RasterDustFilterTest {
         val source = surface { rect(10, 10, 30, 30, ink); rect(18, 18, 20, 20, 0) }
         val specks = RasterImageFilter.apply(source.snapshot(), RasterImageFilter.Effect.RemoveDust(4))
         assertEquals(0, specks.pixelAt(18, 18))
-        val holes = RasterImageFilter.apply(source.snapshot(), RasterImageFilter.Effect.RemoveDust(4, specks = false, holes = true))
+        val holes = RasterImageFilter.apply(source.snapshot(), RasterImageFilter.Effect.RemoveDust(4, DustMode.SURROUNDING))
         assertEquals(ink, holes.pixelAt(18, 18))
         // The open space around the square is not a hole.
         assertEquals(0, holes.pixelAt(5, 5))
@@ -56,7 +56,7 @@ class RasterDustFilterTest {
 
     @Test fun specksOnWhitePaperTurnWhite() {
         val source = surface { rect(0, 0, 128, 64, white); rect(20, 20, 22, 22, black) }
-        val result = RasterImageFilter.apply(source.snapshot(), RasterImageFilter.Effect.RemoveDust(3))
+        val result = RasterImageFilter.apply(source.snapshot(), RasterImageFilter.Effect.RemoveDust(3, DustMode.WHITE_BACKGROUND))
         assertEquals(white, result.pixelAt(21, 21))
         assertEquals(white, result.pixelAt(60, 60))
     }
@@ -71,13 +71,14 @@ class RasterDustFilterTest {
     }
 
     @Test fun presetKindIsAppendedAndModesMapToEffects() {
-        assertEquals(RasterFilterPreset.LAST_KIND, RasterFilterPreset.EXTRACT_LINES_KIND)
+        assertEquals(RasterFilterPreset.QUICK_FILTER_KIND, RasterFilterPreset.EXTRACT_LINES_KIND + 1)
         assertEquals(RasterFilterPreset.LAST_PIXEL_KIND + 1, RasterFilterPreset.REMOVE_DUST_KIND)
         val kind = RasterFilterPreset.REMOVE_DUST_KIND
-        assertEquals(RasterImageFilter.Effect.RemoveDust(4, specks = true, holes = false), RasterFilterPreset(kind = kind).effect())
-        assertEquals(RasterImageFilter.Effect.RemoveDust(9, specks = false, holes = true), RasterFilterPreset(kind = kind, mode = 1, dustSize = 9f).effect())
-        assertEquals(RasterImageFilter.Effect.RemoveDust(RasterDustFilter.MAX_SIZE, specks = true, holes = true),
-            RasterFilterPreset(kind = kind, mode = 2, dustSize = 999f).effect())
+        assertEquals(DustMode.TRANSPARENCY, (RasterFilterPreset(kind = kind).effect() as RasterImageFilter.Effect.RemoveDust).mode)
+        assertEquals(DustMode.WHITE_BACKGROUND, (RasterFilterPreset(kind = kind, mode = 1, dustSize = 9f).effect() as RasterImageFilter.Effect.RemoveDust).mode)
+        val foreground = RasterFilterPreset(kind = kind, mode = 3, dustSize = 999f).effect() as RasterImageFilter.Effect.RemoveDust
+        assertEquals(DustMode.FOREGROUND, foreground.mode)
+        assertEquals(RasterDustFilter.MAX_SIZE, foreground.size)
         // A preset saved before the dust size existed decodes with the default.
         val old = RasterFilterPresetsCodec.decode("""[{"id":"a","name":"Old","kind":3,"strength":2.0}]""").single()
         assertEquals(4f, old.dustSize)

@@ -31,7 +31,10 @@ internal object RasterImageFilter {
         /** Removes isolated low-alpha specks while preserving connected ink. */
         data class CleanLineArt(override val sigma: Float) : Effect
         /** Grows or shrinks transparent ink edges with a bounded neighborhood. */
-        data class AdjustLineWidth(override val sigma: Float, val grow: Boolean) : Effect
+        /** CSP's Adjust line width: thicken ([grow]) or narrow; narrowing with [atLeastOnePixel] keeps each line's middle pixel. */
+        data class AdjustLineWidth(override val sigma: Float, val grow: Boolean, val atLeastOnePixel: Boolean = false) : Effect
+        /** CSP's Quick Filters: a colour [look] at [strength] (0..1) over the original. */
+        data class QuickFilter(val look: QuickLook, val strength: Float) : Effect { override val sigma = 1f }
         /** A bounded horizontal wave; unlike a mesh transform it does not alter layer structure. */
         data class Wave(override val sigma: Float, val wavelength: Float) : Effect
         data class MotionBlur(override val sigma: Float,val angle: Float=0f) : Effect
@@ -80,8 +83,11 @@ internal object RasterImageFilter {
         data class Glitch(val parameters: GlitchParameters) : Effect { override val sigma = 1f }
         /** A whole-pixel filter for pixel art: [colorArgb] for the outline, [size] for the mosaic. */
         data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2, val angle: Float = 0f) : Effect { override val sigma = 1f }
-        /** CSP Correct line > Remove dust: [specks] of ink and [holes] of paper no bigger than [size] px across. */
-        data class RemoveDust(val size: Int, val specks: Boolean = true, val holes: Boolean = false) : Effect {
+        /**
+         * CSP Correction > Remove dust: specks no bigger than [size] px across made transparent or white,
+         * or transparent gaps that small filled with the surrounding colour or [colorArgb] ([mode]).
+         */
+        data class RemoveDust(val size: Int, val mode: DustMode = DustMode.TRANSPARENCY, val colorArgb: Int = 0xFF000000.toInt()) : Effect {
             override val sigma = 1f
             init { require(size in 1..RasterDustFilter.MAX_SIZE) { "Dust size must be between 1 and ${RasterDustFilter.MAX_SIZE} pixels" } }
         }
@@ -98,6 +104,7 @@ internal object RasterImageFilter {
         if (effect is Effect.ExtractLines) return RasterLineExtraction.apply(source, effect.parameters, selection, cancelled)
         if (effect is Effect.PixelArt) return RasterPixelArtFilter.apply(source, effect, selection)
         if (effect is Effect.RemoveDust) return RasterDustFilter.apply(source, effect, selection, cancelled)
+        if (effect is Effect.QuickFilter) return RasterQuickFilter.apply(source, effect, selection, cancelled)
         if (effect is Effect.ConvertToDrawingColor || effect == Effect.BrightnessToOpacity)
             return RasterColorConversion.apply(source, effect, selection, cancelled)
         if (effect is Effect.Tonal) return RasterTonalCorrection.apply(source, effect.adjustment, selection)
@@ -264,12 +271,17 @@ internal object RasterImageFilter {
                             is Effect.AdjustLineWidth -> {
                                 var selected = original
                                 var selectedAlpha = original ushr 24
+                                val keepMiddle = !effect.grow && effect.atLeastOnePixel && selectedAlpha >= 32 &&
+                                    LineWidthRidge.keeps({ dx, dy ->
+                                        val yy = (y + radius + dy).coerceIn(0, paddedHeight - 1); val xx = (x + radius + dx).coerceIn(0, paddedWidth - 1)
+                                        input[yy * paddedWidth + xx] ushr 24 >= 32
+                                    }, radius)
                                 for (dy in -radius..radius) for (dx in -radius..radius) {
                                     val yy = (y + radius + dy).coerceIn(0, paddedHeight - 1)
                                     val xx = (x + radius + dx).coerceIn(0, paddedWidth - 1)
                                     val candidate = input[yy * paddedWidth + xx]
                                     val alpha = candidate ushr 24
-                                    if ((effect.grow && alpha > selectedAlpha) || (!effect.grow && alpha < selectedAlpha)) {
+                                    if (!keepMiddle && ((effect.grow && alpha > selectedAlpha) || (!effect.grow && alpha < selectedAlpha))) {
                                         selected = candidate
                                         selectedAlpha = alpha
                                     }

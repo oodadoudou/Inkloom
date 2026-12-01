@@ -46,6 +46,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
     val tonePitch:Float=0f,
     // Match color: the reference layer's statistics are read when the filter runs.
     val matchStrength:Float=1f,val keepLuminance:Boolean=false,
+    // Adjust line width's "At least 1 pixel"; Quick Filters' look (QuickLook index) and strength 0..100.
+    val atLeastOnePixel:Boolean=false,val quickLook:Int=0,val quickStrength:Float=100f,
     // Glow, Inflate, Drop shadow (angle and colour shared) and Glitch (seed shared).
     val glowStrength:Float=100f,val glowArea:Float=50f,val glowBlur:Float=30f,
     val inflateShadow:Float=50f,val inflateShine:Float=50f,val inflateHeight:Float=30f,val inflateSmoothness:Float=2f,
@@ -66,7 +68,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         distortion=distortion.bounded(-100f..100f,50f),radius=radius.bounded(0f..1f,0f),shape=shape.bounded(-100f..100f,0f),
         tension=tension.bounded(0f..100f,0f),count=count.coerceIn(1,20),wavelengthMin=lengthMin,wavelengthMax=wavelengthMax.bounded(lengthMin..2000f,120f.coerceAtLeast(lengthMin)),
         amplitudeMin=heightMin,amplitudeMax=amplitudeMax.bounded(heightMin..1000f,20f.coerceAtLeast(heightMin)),
-        horizontalRatio=horizontalRatio.bounded(0f..100f,100f),verticalRatio=verticalRatio.bounded(0f..100f,100f),mode=mode.coerceIn(0,2),
+        horizontalRatio=horizontalRatio.bounded(0f..100f,100f),verticalRatio=verticalRatio.bounded(0f..100f,100f),mode=mode.coerceIn(0,if(kind==REMOVE_DUST_KIND)3 else 2),quickLook=quickLook.coerceIn(0,8),quickStrength=quickStrength.bounded(0f..100f,100f),
         scale=scale.bounded(10f..400f,100f),noiseScale=noiseScale.bounded(2f..2000f,64f),noiseAmplitude=noiseAmplitude.bounded(0f..1f,.5f),
         attenuation=attenuation.bounded(0f..1f,.5f),octaves=octaves.coerceIn(1,8),
         cellSize=cellSize.bounded(2f..200f,24f),randomness=randomness.bounded(0f..100f,70f),normalStrength=normalStrength.bounded(1f..100f,30f),
@@ -96,7 +98,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
     internal fun effect():RasterImageFilter.Effect {val p=normalized();return when(p.kind){
         0->RasterImageFilter.Effect.GaussianBlur(p.strength);1->RasterImageFilter.Effect.UnsharpMask(p.strength,p.amount)
         2->RasterImageFilter.Effect.Denoise(p.strength.coerceAtMost(3f));3->RasterImageFilter.Effect.CleanLineArt(p.strength)
-        4->RasterImageFilter.Effect.AdjustLineWidth(p.strength.coerceAtMost(3f),p.grow);5->RasterImageFilter.Effect.Wave(p.strength,p.wavelength)
+        4->RasterImageFilter.Effect.AdjustLineWidth(p.strength.coerceAtMost(3f),p.grow,p.atLeastOnePixel);5->RasterImageFilter.Effect.Wave(p.strength,p.wavelength)
         6->RasterImageFilter.Effect.MotionBlur(p.strength,p.angle);7->RasterImageFilter.Effect.RadialBlur(p.strength,p.centerX,p.centerY,p.zoom)
         8->RasterImageFilter.Effect.LensBlur(p.strength);9->RasterImageFilter.Effect.Mosaic(p.strength)
         10->RasterImageFilter.Effect.Noise(p.strength,p.seed,p.monochrome);11->RasterImageFilter.Effect.ChromaticAberration(p.strength,p.angle)
@@ -122,7 +124,9 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         GLITCH_KIND->RasterImageFilter.Effect.Glitch(GlitchParameters(p.glitchShift,p.glitchBand,p.glitchDensity,p.glitchSplit,p.seed))
         in FIRST_PIXEL_KIND..LAST_PIXEL_KIND->RasterImageFilter.Effect.PixelArt(app.inkloom.pixel.PixelFilters.Kind.entries[p.kind-FIRST_PIXEL_KIND],
             p.colorArgb or (0xFF shl 24),p.strength.toInt().coerceIn(1,20),p.angle)
-        REMOVE_DUST_KIND->RasterImageFilter.Effect.RemoveDust(p.dustSize.roundToInt(),specks=p.mode!=1,holes=p.mode!=0)
+        REMOVE_DUST_KIND->RasterImageFilter.Effect.RemoveDust(p.dustSize.roundToInt(),app.inkloom.engine.v5.tools.DustMode.entries[p.mode.coerceIn(0,3)],p.colorArgb or (0xFF shl 24))
+        QUICK_FILTER_KIND->RasterImageFilter.Effect.QuickFilter(app.inkloom.engine.v5.tools.QuickLook.entries[p.quickLook.coerceIn(0,app.inkloom.engine.v5.tools.QuickLook.entries.lastIndex)],p.quickStrength/100f)
+        RIPPLE_KIND->RasterImageFilter.Effect.Distort(DistortKind.RIPPLE,p.distortParameters())
         EXTRACT_LINES_KIND->RasterImageFilter.Effect.ExtractLines(p.lineExtraction())
         else->RasterImageFilter.Effect.Distort(DISTORT_KINDS[p.kind-FIRST_DISTORT_KIND],p.distortParameters())
     }}
@@ -155,7 +159,13 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         val REMOVE_DUST_KIND=LAST_PIXEL_KIND+1
         /** CSP Extract lines, listed under Line art. */
         val EXTRACT_LINES_KIND=REMOVE_DUST_KIND+1
-        val LAST_KIND=EXTRACT_LINES_KIND
+        /** CSP's Filter > Quick Filters: one look at a strength. */
+        val QUICK_FILTER_KIND=EXTRACT_LINES_KIND+1
+        /** CSP's Filter > Distort > Ripple. */
+        val RIPPLE_KIND=QUICK_FILTER_KIND+1
+        val LAST_KIND=RIPPLE_KIND
+        /** CSP's Quick Effects gallery: Blur, Sharpness, Artistic, Retro film, Chromatic aberration, Noise and Extract lines. */
+        val QUICK_EFFECT_KINDS=listOf(0,1,FIRST_EFFECT_KIND+3,FIRST_EFFECT_KIND+5,11,10,EXTRACT_LINES_KIND)
     }
 }
 /**
@@ -163,7 +173,8 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
  * different pixels, so presets saved earlier can say their result may differ.
  */
 object RasterFilterAlgorithms {
-    private val versions = emptyMap<Int, Int>()
+    // Remove dust's modes became CSP's four (transparency, white background, surrounding colour, drawing colour).
+    private val versions = mapOf(RasterFilterPreset.REMOVE_DUST_KIND to 2)
     fun current(kind: Int): Int = versions[kind] ?: 1
     /** A preset is stamped with the version that made it when it is saved. */
     fun stamped(preset: RasterFilterPreset): RasterFilterPreset = preset.copy(algorithmVersion = current(preset.kind))

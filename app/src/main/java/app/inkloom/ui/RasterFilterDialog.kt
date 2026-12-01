@@ -67,7 +67,9 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
             }
             HorizontalDivider(Modifier.padding(vertical=6.dp),color=MaterialTheme.colorScheme.outline)
             RasterFilterBasicControls(state,{state=it},::tr) { colorPickerOpen=true }
-            if (state.kind == RasterFilterPreset.REMOVE_DUST_KIND) RasterDustControls(state,{state=it},::tr)
+            if (state.kind == RasterFilterPreset.REMOVE_DUST_KIND) RasterDustControls(state,{state=it},::tr) { colorPickerOpen=true }
+            else if (state.kind == RasterFilterPreset.QUICK_FILTER_KIND) QuickFilterGallery(state,{state=it},::tr)
+            else if (state.kind == RasterFilterPreset.RIPPLE_KIND) RasterRippleControls(state,{state=it},::tr)
             else if (state.kind == RasterFilterPreset.EXTRACT_LINES_KIND) ExtractLinesControls(state,{state=it},::tr) { colorPickerOpen=true }
             else if (state.kind == RasterFilterPreset.MATCH_COLOR_KIND) {
                 StudioDropdownField(referenceLayers.firstOrNull{it.first==referenceId}?.second ?: tr("No other layer","没有其他图层"),referenceMenu,{referenceMenu=it},label=tr("Reference","参考图层")){
@@ -120,7 +122,9 @@ private fun RasterFilterBasicControls(state:RasterFilterPreset,onState:(RasterFi
         Box(Modifier.size(14.dp).background(Color(state.colorArgb or 0xFF000000.toInt())))
     }
     if(state.kind==1)StudioSliderRow(tr("Amount","锐化量"),state.amount,0f..4f,{onState(state.copy(amount=it))},decimals=2)
-    if(state.kind==4)StudioSegmented(listOf(tr("Thicken","加粗"),tr("Thin","变细")),if(state.grow)0 else 1,{onState(state.copy(grow=it==0))},label=tr("Direction","方向"))
+    if(state.kind==4)StudioSegmented(listOf(tr("Thicken","加粗"),tr("Narrow","变细")),if(state.grow)0 else 1,{onState(state.copy(grow=it==0))},label=tr("Process","处理"))
+    // CSP: At least 1 pixel leaves each line's middle pixel when narrowing.
+    if(state.kind==4 && !state.grow)StudioCheckRow(tr("At least 1 pixel","至少保留 1 像素"),state.atLeastOnePixel,{onState(state.copy(atLeastOnePixel=it))})
     if(state.kind==5)StudioSliderRow(tr("Wavelength","波长"),state.wavelength,16f..512f,{onState(state.copy(wavelength=it))},unit="px")
     if(state.kind==6 || state.kind==11)StudioSliderRow(tr("Angle","角度"),state.angle,-180f..180f,{onState(state.copy(angle=it))},unit="°")
     if(state.kind==7){

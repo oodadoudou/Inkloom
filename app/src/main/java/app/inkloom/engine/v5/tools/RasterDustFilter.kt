@@ -14,17 +14,27 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
  * that reaches the region's edge is bigger than dust, so every tile judges an area the same way
  * and tile edges never show.
  */
+/**
+ * CSP's Remove dust modes: specks made transparent (Remove dust from transparency) or white (Remove
+ * dust from white background); transparent gaps filled with the surrounding colour or the drawing colour.
+ */
+enum class DustMode { TRANSPARENCY, WHITE_BACKGROUND, SURROUNDING, FOREGROUND }
+
 internal object RasterDustFilter {
     fun apply(source: PixelTileSurfaceSnapshot, effect: RasterImageFilter.Effect.RemoveDust, selection: MaskTileSurfaceSnapshot?,
               cancelled: () -> Boolean): PixelTileSurface {
-        val passes = (if (effect.specks) 1 else 0) + (if (effect.holes) 1 else 0)
-        // Filling holes after removing specks can see one speck's worth further.
-        val reach = (effect.size + 1) * passes.coerceAtLeast(1) + 1
+        val reach = effect.size + 2
+        val fill = when (effect.mode) {
+            DustMode.TRANSPARENCY -> floatArrayOf(0f, 0f, 0f, 0f)
+            DustMode.WHITE_BACKGROUND -> floatArrayOf(1f, 1f, 1f, 1f)
+            DustMode.SURROUNDING -> null
+            DustMode.FOREGROUND -> effect.colorArgb.let { c -> floatArrayOf((c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f, 1f) }
+        }
+        val ink = effect.mode == DustMode.TRANSPARENCY || effect.mode == DustMode.WHITE_BACKGROUND
         return RasterEffectFilter.render(source, selection, RasterEffectFilter.haloKeys(source, 0), cancelled) { left, top, w, h, out ->
             val rw = w + reach * 2; val rh = h + reach * 2
             val rgba = RasterEffectFilter.region(source, left - reach, top - reach, rw, rh).rgba
-            if (effect.specks) clean(rgba, rw, rh, effect.size, ink = true)
-            if (effect.holes) clean(rgba, rw, rh, effect.size, ink = false)
+            clean(rgba, rw, rh, effect.size, ink = ink, fill = fill)
             for (y in 0 until h) rgba.copyInto(out, y * w * 4, ((y + reach) * rw + reach) * 4, ((y + reach) * rw + reach + w) * 4)
         }
     }
@@ -34,7 +44,7 @@ internal object RasterDustFilter {
      * pixels bordering it. Ink joins on 8 neighbours and paper on 4, so a diagonal line still
      * closes a hole.
      */
-    fun clean(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean) {
+    fun clean(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, fill: FloatArray? = null) {
         val count = width * height
         val wanted = BooleanArray(count) { isPaper(rgba, it) != ink }
         val seen = BooleanArray(count)
@@ -59,7 +69,8 @@ internal object RasterDustFilter {
                 }
             }
             if (edge || maxX - minX + 1 > size || maxY - minY + 1 > size) continue
-            fillWithSurroundings(rgba, width, height, members, found, wanted)
+            if (fill == null) fillWithSurroundings(rgba, width, height, members, found, wanted)
+            else for (i in 0 until found) fill.copyInto(rgba, members[i] * 4)
         }
     }
 

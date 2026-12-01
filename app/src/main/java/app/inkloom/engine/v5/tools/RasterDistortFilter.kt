@@ -7,7 +7,7 @@ import kotlin.math.*
 enum class FixedBlurKind { BLUR, STRONG_BLUR, SMOOTH }
 
 /** CSP Filter > Distort. Each kind reads only the [DistortParameters] its dialog shows. */
-enum class DistortKind { PINCH, CURVED_SURFACE, WAVE, TWIRL, PANORAMA, GEOMETRIC, POLAR, ZIGZAG, FISHEYE }
+enum class DistortKind { PINCH, CURVED_SURFACE, WAVE, TWIRL, PANORAMA, GEOMETRIC, POLAR, ZIGZAG, FISHEYE, RIPPLE }
 
 /** Shapes for [DistortKind.WAVE] and modes for [DistortKind.POLAR] and [DistortKind.CURVED_SURFACE]. */
 object DistortModes {
@@ -264,6 +264,15 @@ internal object RasterDistortFilter {
                 val u = (x - cx) / rx; val v = (y - cy) / ry
                 if (p.mode == DistortModes.SURFACE_CYLINDER) { if (abs(u) >= 1f) x to y else cx + curve(u) * rx to y }
                 else { val r = hypot(u, v); if (r >= 1f || r < 1e-6f) x to y else (curve(r) / r).let { cx + u * it * rx to cy + v * it * ry } }
+            }
+            // CSP's Ripple: rings that turn back and forth [count] times out to the edge, by up to [angle] degrees, fading outwards.
+            DistortKind.RIPPLE -> { x, y ->
+                val u = (x - cx) / rx; val v = (y - cy) / ry; val r = hypot(u, v)
+                if (r >= 1f) x to y else {
+                    val turn = -p.angle * PI.toFloat() / 180f * sin(r * p.count * 2f * PI.toFloat()) * (1f - r)
+                    val dx = x - cx; val dy = y - cy
+                    cx + dx * cos(turn) - dy * sin(turn) to cy + dx * sin(turn) + dy * cos(turn)
+                }
             }
             DistortKind.TWIRL -> { x, y ->
                 val u = (x - cx) / rx; val v = (y - cy) / ry; val r = hypot(u, v)
