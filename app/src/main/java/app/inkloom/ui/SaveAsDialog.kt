@@ -56,6 +56,7 @@ internal fun fileCommands(open: ((Boolean) -> Unit)?): List<EditorCommand> = Com
         when (spec.id) {
             CommandCatalog.IMPORT_SVG -> VectorSvgState.importRequests++
             CommandCatalog.EXPORT_SVG -> VectorSvgState.exportRequests++
+            CommandCatalog.MODIFIER_KEY_SETTINGS -> ModifierKeySettingsState.open = true
             else -> open?.invoke(spec.id == CommandCatalog.SAVE_DUPLICATE)
         }
     }

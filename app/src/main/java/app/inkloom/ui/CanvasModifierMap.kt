@@ -150,8 +150,10 @@ internal object CanvasModifierMap {
         ToolFamily.OTHER to emptyMap(),
     )
 
-    fun action(family: ToolFamily, modifiers: CanvasModifiers): ModifierAction =
-        tools[family]?.get(modifiers) ?: common[modifiers] ?: ModifierAction.NONE
+    /** The user's Modifier Key Settings; their own actions come before the defaults here. */
+    var custom: ModifierKeySettings = ModifierKeySettings()
+
+    fun action(family: ToolFamily, modifiers: CanvasModifiers): ModifierAction = custom.action(family, modifiers)
 
     /** [fillPen]: the fill tool is on Paint unfilled area. [moveLayerTool]: the Move layer tool is picked, whatever the drawing tool under it. */
     fun family(tool: EditorTool, selectionShape: SelectionShape, fillPen: Boolean = false, moveLayerTool: Boolean = false): ToolFamily = when {

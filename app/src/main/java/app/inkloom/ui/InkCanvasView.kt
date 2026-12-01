@@ -2171,7 +2171,7 @@ class InkCanvasView(context: Context) : View(context) {
         val toolType = event.getToolType(pointerIndex)
         val stylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
         if (stylus) dispatchOrDeferStylusButtonTransitions(updateStylusButtonState(event.buttonState))
-        val cursorTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) EditorTool.ERASER else resolveTool(event, toolType)
+        val cursorTool = resolveTool(event, toolType)
         val drawableTool = ToolCursorGlyph.code(cursorTool) != 0 || cursorTool in BRUSH_CURSOR_TOOLS
         hoverToolCode = ToolCursorGlyph.code(cursorTool)
         when (event.actionMasked) {
@@ -4169,7 +4169,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (!isStylus) return
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                val cursorTool = if (event.getToolType(pointerIndex) == MotionEvent.TOOL_TYPE_ERASER) EditorTool.ERASER else resolveTool(event, event.getToolType(pointerIndex))
+                val cursorTool = resolveTool(event, event.getToolType(pointerIndex))
                 hoverToolCode = ToolCursorGlyph.code(cursorTool)
                 if (hoverToolCode == 0 && cursorTool !in BRUSH_CURSOR_TOOLS) return
                 val point = canvasPoint(event, pointerIndex)
@@ -7025,7 +7025,12 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** The tool for a contact before modifiers: the chosen tool, the pen's eraser end, or a pen button's tool. */
     private fun baseTool(event: MotionEvent, toolType: Int): EditorTool {
-        if (toolType == MotionEvent.TOOL_TYPE_ERASER) return EditorTool.ERASER
+        // The tail switch, as Modifier Key Settings sets it.
+        if (toolType == MotionEvent.TOOL_TYPE_ERASER) return when (CanvasModifierMap.custom.tail) {
+            TailSwitchAction.ERASER -> EditorTool.ERASER
+            TailSwitchAction.EYEDROPPER -> EditorTool.EYEDROPPER
+            TailSwitchAction.CURRENT_TOOL -> tool
+        }
         return when (resolveStylusButtonAction(event.buttonState)) {
             StylusButtonAction.ERASER -> EditorTool.ERASER
             StylusButtonAction.LASSO -> EditorTool.SELECT
@@ -7044,11 +7049,13 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** An unbound mouse wheel scrolls the view; Shift scrolls sideways and Ctrl zooms about the pointer. */
     private fun scrollViewByWheel(event: MotionEvent): Boolean {
+        val held = modifiers(event)
         val step = MouseWheelNavigation.step(event.getAxisValue(MotionEvent.AXIS_VSCROLL), event.getAxisValue(MotionEvent.AXIS_HSCROLL),
-            ctrlHeld(event), shiftHeld(event), WHEEL_NOTCH_DP * resources.displayMetrics.density) ?: return false
+            CanvasModifierMap.custom.wheel(CanvasModifiers(shift = held.shift, ctrl = held.ctrl, alt = held.alt)), WHEEL_NOTCH_DP * resources.displayMetrics.density) ?: return false
         when (step) {
             is WheelStep.Zoom -> onViewportScale(step.factor, event.x, event.y)
             is WheelStep.Pan -> onViewportPan(step.dx, step.dy)
+            is WheelStep.Rotate -> onViewportRotateAround?.invoke(step.degrees, event.x, event.y) ?: onViewportRotate(step.degrees)
         }
         return true
     }

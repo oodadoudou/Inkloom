@@ -154,6 +154,7 @@ object CommandCatalog {
     const val SAVE_DUPLICATE = "file.saveDuplicate"
     const val IMPORT_SVG = "file.importSvg"
     const val EXPORT_SVG = "file.exportSvg"
+    const val MODIFIER_KEY_SETTINGS = "file.modifierKeySettings"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -401,6 +402,7 @@ object CommandCatalog {
         CommandSpec(SAVE_DUPLICATE, ShortcutCategory.FILE, "Save duplicate", "保存副本"),
         CommandSpec(IMPORT_SVG, ShortcutCategory.FILE, "Import vector (SVG)", "导入矢量 (SVG)"),
         CommandSpec(EXPORT_SVG, ShortcutCategory.FILE, "Export vector layer as SVG", "将矢量图层导出为 SVG"),
+        CommandSpec(MODIFIER_KEY_SETTINGS, ShortcutCategory.FILE, "Modifier key settings", "修饰键设置"),
     )
 
     /** Every command the editor runs on its palettes' own handlers. */

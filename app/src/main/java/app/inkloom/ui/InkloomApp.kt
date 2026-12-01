@@ -1606,6 +1606,9 @@ private fun EditorScreen(
     }
     fun exitCanvasNavigation() { ViewToolSelection.clear(); modes.handToolHeld = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
     SideEffect { canvasView?.zoomNavigation = modes.zoomNavigation }
+    // CSP's Modifier Key Settings as the user set them.
+    val modifierKeys = remember(settings.modifierKeySettings) { ModifierKeySettings.decode(settings.modifierKeySettings) }
+    SideEffect { CanvasModifierMap.custom = modifierKeys }
     // CSP's Basic expression color: new layers of a gray or monochrome work show in it.
     SideEffect { canvasView?.basicExpression = document.expression }
     val canvasTemplates = LocalMaterialHost.current?.shelf?.materials.orEmpty().filter { it.kind == app.inkloom.document.MaterialKind.TEMPLATE && it.page != null }
@@ -2642,12 +2645,18 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Import vector (SVG)…", "导入矢量 (SVG)…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.importRequests++ })
                         StudioMenuItem(text = { Text(tr("Export vector layer as SVG…", "将矢量图层导出为 SVG…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.exportRequests++ })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
+                        StudioMenuItem(text = { Text(tr("Modifier key settings…", "修饰键设置…")) }, onClick = { overlays.workspaceMenu = false; ModifierKeySettingsState.open = true })
                     }
                 }
             }
             if (overlays.pageExportOpen) PageRasterExportDialog(storedPage, settings.language, settings, onSettingsChange, comic = document.comic != null,
                 onDismiss = { overlays.pageExportOpen = false }, onExport = { options -> overlays.pageExportOpen = false; onExportPage(options) })
             VectorSvgHost(canvasView, storedPage.width, storedPage.height, document.title, settings.language)
+            if (ModifierKeySettingsState.open) ModifierKeySettingsDialog(ModifierKeySettings.decode(settings.modifierKeySettings), settings.language,
+                onDismiss = { ModifierKeySettingsState.open = false }) { chosen ->
+                ModifierKeySettingsState.open = false
+                onSettingsChange(settings.copy(modifierKeySettings = chosen.encode()))
+            }
             SaveAsState.duplicate?.let { duplicate ->
                 SaveAsDialog(duplicate, settings.language, { SaveAsState.duplicate = null }, onBundle = onExportBundle, onFormat = onExportPage)
             }
