@@ -8,7 +8,11 @@ import kotlinx.serialization.Serializable
  * and Loop play, on as before so old pages play as they did.
  */
 @Serializable
-data class AnimationTransport(val frame: Int? = null, val start: Int = 0, val end: Int? = null, val loop: Boolean = true)
+data class AnimationTransport(val frame: Int? = null, val start: Int = 0, val end: Int? = null, val loop: Boolean = true,
+    /** CSP's Playback settings › Render 2D camera: playback shows the camera's framing. */
+    val renderCamera: Boolean = true,
+    /** CSP's Show camera path: the camera's centre over every frame, drawn on the canvas. */
+    val showCameraPath: Boolean = false)
 
 /** Frames of the page's timeline: every animation folder is a track over the same frames. */
 object AnimationFrames {

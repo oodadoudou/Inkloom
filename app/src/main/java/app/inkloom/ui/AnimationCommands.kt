@@ -79,6 +79,9 @@ internal class AnimationCommands(
             CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool = !play.lightTableTool
             CommandCatalog.ANIMATION_LOCK_CEL -> edit { AnimationLightTable.toggleLock(it, folder) }
             CommandCatalog.ANIMATION_REGISTER_ONION -> edit { AnimationLightTable.registerOnionSkin(it, folder) }
+            CommandCatalog.ANIMATION_ENABLE_KEYFRAMES, CommandCatalog.ANIMATION_ADD_KEYFRAME, CommandCatalog.ANIMATION_DELETE_KEYFRAME,
+            CommandCatalog.ANIMATION_KEY_HOLD, CommandCatalog.ANIMATION_KEY_LINEAR, CommandCatalog.ANIMATION_KEY_SMOOTH ->
+                activeLayer()?.let { layer -> edit { page -> AnimationKeyCommands.run(page, layer, id) } }
             else -> return false
         }
         // The timeline's own buttons record as auto action steps too; a step the registry runs is not recorded twice.
@@ -112,5 +115,26 @@ internal class AnimationCommands(
 
     companion object {
         val NONE = AnimationCommands({ InkPage() }, { null }, { false }, {}, AnimationPlayState())
+    }
+}
+
+/** CSP's Animation › Edit track keyframe items, on the selected layer at the current frame. */
+internal object AnimationKeyCommands {
+    fun run(page: InkPage, layerId: String, id: String): InkPage {
+        val frame = AnimationFrames.current(page)
+        val motion = page.layers.firstOrNull { it.id == layerId }?.motion
+        fun ease(ease: app.inkloom.document.KeyEase) = motion?.keyAt(frame)?.let { key ->
+            app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.with(key.copy(ease = ease)) }
+        } ?: page
+        return when (id) {
+            CommandCatalog.ANIMATION_ENABLE_KEYFRAMES -> if (motion == null) app.inkloom.document.LayerMotionEdits.setPose(page, layerId, frame, app.inkloom.document.LayerPose.IDENTITY)
+                else app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.copy(enabled = !it.enabled) }
+            CommandCatalog.ANIMATION_ADD_KEYFRAME -> app.inkloom.document.LayerMotionEdits.setPose(page, layerId, frame, motion?.at(frame) ?: app.inkloom.document.LayerPose.IDENTITY)
+            CommandCatalog.ANIMATION_DELETE_KEYFRAME -> app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.without(frame) }
+            CommandCatalog.ANIMATION_KEY_HOLD -> ease(app.inkloom.document.KeyEase.HOLD)
+            CommandCatalog.ANIMATION_KEY_LINEAR -> ease(app.inkloom.document.KeyEase.LINEAR)
+            CommandCatalog.ANIMATION_KEY_SMOOTH -> ease(app.inkloom.document.KeyEase.EASE)
+            else -> page
+        }
     }
 }

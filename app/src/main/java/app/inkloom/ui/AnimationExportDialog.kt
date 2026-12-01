@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun AnimationExportDialog(format: AnimationExportFormat, pageWidth: Float, pageHeight: Float, pixelArt: Boolean,
-                                   frames: Int, sourceRate: Int, tr: (String, String) -> String,
+                                   frames: Int, sourceRate: Int, tr: (String, String) -> String, hasCamera: Boolean = false,
                                    onDismiss: () -> Unit, onExport: (AnimationExportOptions) -> Unit) {
     val native = pageWidth.roundToInt().coerceAtLeast(1)
     var width by rememberSaveable { mutableStateOf(if (pixelArt) (native * 4).coerceAtMost(2048) else 720) }
@@ -54,8 +54,9 @@ internal fun AnimationExportDialog(format: AnimationExportFormat, pageWidth: Flo
     var startNumber by rememberSaveable { mutableStateOf(1) }
     var webpQualityFirst by rememberSaveable { mutableStateOf(true) }
     var webpQuality by rememberSaveable { mutableStateOf(80) }
+    var applyCamera by rememberSaveable { mutableStateOf(true) }
     val options = AnimationExportOptions(width, start - 1, end - 1, rate.takeIf { it != sourceRate }, if (unlimited) 0 else loops, dithering, transparency,
-        imageFormat, jpegQuality, prefix, suffix, separator, startNumber, webpQualityFirst, webpQuality)
+        imageFormat, jpegQuality, prefix, suffix, separator, startNumber, webpQualityFirst, webpQuality, applyCamera)
     val title = when (format) {
         AnimationExportFormat.PNG_SEQUENCE -> tr("Image sequence", "连续图像")
         AnimationExportFormat.GIF -> tr("Animated GIF", "动画 GIF")
@@ -92,6 +93,7 @@ internal fun AnimationExportDialog(format: AnimationExportFormat, pageWidth: Flo
             number(tr("Start frame", "开始帧"), start, 1..frames.coerceAtLeast(1)) { start = it; end = maxOf(end, it) }
             number(tr("End frame", "结束帧"), end, 1..frames.coerceAtLeast(1)) { end = it; start = minOf(start, it) }
             number(tr("Frame rate", "帧率"), rate, 1..60) { rate = it }
+            if (hasCamera) StudioCheckRow(tr("Apply 2D camera effects", "应用 2D 摄像机效果"), applyCamera, { applyCamera = it })
             if (format == AnimationExportFormat.GIF || format == AnimationExportFormat.WEBP) {
                 StudioCheckRow(tr("Unlimited loops", "无限循环"), unlimited, { unlimited = it })
                 if (!unlimited) number(tr("Number of loops", "循环次数"), loops, 1..999) { loops = it }

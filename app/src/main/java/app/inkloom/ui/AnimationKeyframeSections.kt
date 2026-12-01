@@ -21,6 +21,8 @@ import app.inkloom.document.CameraPose
 import app.inkloom.document.InkLayer
 import app.inkloom.document.InkPage
 import app.inkloom.document.KeyEase
+import app.inkloom.document.MotionKey
+import app.inkloom.document.AnimationClock
 import app.inkloom.document.LayerMotionEdits
 import app.inkloom.document.LayerPose
 import app.inkloom.document.PageCropTransform
@@ -38,11 +40,17 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     val target = targets[chosen.coerceIn(0, targets.lastIndex)]
     if (targets.size > 1) StudioSegmented(targets.map { it.name }, chosen.coerceIn(0, targets.lastIndex), { chosen = it })
     val motion = target.motion
-    val key = motion?.keyAt(frame)
-    KeyframeRow(motion?.keys?.map { it.frame }.orEmpty(), frame, key != null, tr, onFrame,
-        onAdd = { onEdit { LayerMotionEdits.setPose(it, target.id, frame, motion?.at(frame) ?: LayerPose.IDENTITY) } },
+    // CSP's Enable keyframes on this layer: off, the keys are kept and nothing moves.
+    StudioCheckRow(tr("Enable keyframes on this layer", "在此图层启用关键帧"), motion?.enabled == true, { on ->
+        onEdit { current -> if (motion == null) LayerMotionEdits.setPose(current, target.id, frame, LayerPose.IDENTITY)
+            else LayerMotionEdits.update(current, target.id) { it.copy(enabled = on) } }
+    })
+    if (motion?.enabled != true) return
+    val key = motion.keyAt(frame)
+    KeyframeRow(motion.keys.map { it.frame }, frame, key != null, tr, onFrame,
+        onAdd = { onEdit { LayerMotionEdits.setPose(it, target.id, frame, motion.at(frame)) } },
         onRemove = { onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } })
-    val pose = motion?.at(frame) ?: LayerPose.IDENTITY
+    val pose = motion.at(frame)
     fun set(next: LayerPose) = onEdit { LayerMotionEdits.setPose(it, target.id, frame, next) }
     val w = PageCropTransform.visibleWidth(page); val h = PageCropTransform.visibleHeight(page)
     StudioSliderRow("X", pose.x, -w..w, { set(pose.copy(x = it)) }, unit = "px", decimals = 0)
@@ -50,13 +58,40 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     StudioSliderRow(tr("Scale", "缩放"), pose.scale * 100f, 1f..400f, { set(pose.copy(scale = it / 100f)) }, unit = "%", decimals = 0)
     StudioSliderRow(tr("Rotation", "旋转"), pose.rotation, -360f..360f, { set(pose.copy(rotation = it)) }, unit = "°", decimals = 0)
     StudioSliderRow(tr("Opacity", "不透明度"), pose.opacity * 100f, 0f..100f, { set(pose.copy(opacity = it / 100f)) }, unit = "%", decimals = 0)
+    // CSP's centre of rotation, as a share of the page.
+    StudioSliderRow(tr("Center of rotation X", "旋转中心 X"), pose.pivotX * 100f, 0f..100f, { set(pose.copy(pivotX = it / 100f)) }, unit = "%", decimals = 0)
+    StudioSliderRow(tr("Center of rotation Y", "旋转中心 Y"), pose.pivotY * 100f, 0f..100f, { set(pose.copy(pivotY = it / 100f)) }, unit = "%", decimals = 0)
     if (key != null) EaseRow(key.ease, tr) { ease -> onEdit { LayerMotionEdits.update(it, target.id) { m -> m.with(key.copy(ease = ease)) } } }
+    // The Graph Editor: one value at a time, its keys dragged in time and value.
+    var graphed by remember(target.id) { mutableIntStateOf(0) }
+    val properties = listOf<Triple<String, (LayerPose) -> Float, (MotionKey, Float) -> MotionKey>>(
+        Triple("X", { it.x }, { k, v -> k.copy(x = v) }), Triple("Y", { it.y }, { k, v -> k.copy(y = v) }),
+        Triple(tr("Scale", "缩放"), { it.scale }, { k, v -> k.copy(scale = v.coerceIn(LayerPose.MIN_SCALE, LayerPose.MAX_SCALE)) }),
+        Triple(tr("Rotation", "旋转"), { it.rotation }, { k, v -> k.copy(rotation = v) }),
+        Triple(tr("Opacity", "不透明度"), { it.opacity }, { k, v -> k.copy(opacity = v.coerceIn(0f, 1f)) }))
+    StudioSegmented(properties.map { it.first }, graphed, { graphed = it }, label = tr("Graph editor", "图表编辑器"))
+    val (name, read, write) = properties[graphed]
+    KeyframeGraph(name, AnimationClock.length(page, AnimationClock.WHOLE_PAGE), motion.keys.map { it.frame to read(it.pose) }, { read(motion.at(it)) }) { from, to, value ->
+        onEdit { current -> LayerMotionEdits.update(current, target.id) { m ->
+            val moved = m.keys.first { it.frame == from }
+            m.without(from).with(write(moved, value).copy(frame = to))
+        } }
+    }
 }
 
 /** CSP's 2D camera: on or off, its keys, and where it looks at the playhead [frame]. */
 @Composable
 internal fun CameraKeyframeSection(page: InkPage, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit, onFrame: (Int) -> Unit) {
     val track = page.camera
+    // CSP's 2D camera folder: the camera frames what it holds; the Object tool sets its frame on the canvas.
+    StudioButton(tr("New 2D camera folder", "新建 2D 摄像机文件夹"), { onEdit { current ->
+        val names = current.layers.mapTo(hashSetOf()) { it.name }
+        val name = generateSequence(1) { it + 1 }.map { "2D camera folder $it" }.first { it !in names }
+        current.copy(layers = current.layers + app.inkloom.document.InkLayer(name = name, role = app.inkloom.document.LayerRole.FOLDER, cameraFolder = true))
+            .let { if (it.camera == null) CameraFraming.setPose(it, frame, CameraPose.IDENTITY) else it }
+    } })
+    StudioCheckRow(tr("Render 2D camera", "渲染 2D 摄像机"), page.transport.renderCamera, { on -> onEdit { it.copy(transport = it.transport.copy(renderCamera = on)) } })
+    StudioCheckRow(tr("Show camera path", "显示摄像机路径"), page.transport.showCameraPath, { on -> onEdit { it.copy(transport = it.transport.copy(showCameraPath = on)) } })
     StudioCheckRow(tr("Camera", "摄像机"), track != null, { on ->
         onEdit { current -> if (on) CameraFraming.setPose(current, frame, CameraPose.IDENTITY) else current.copy(camera = null) }
     })
@@ -89,6 +124,8 @@ private fun KeyframeRow(frames: List<Int>, frame: Int, keyed: Boolean, tr: (Stri
     }
 }
 
+/** CSP's Keyframe interpolation: Linear, Smooth or Hold. */
 @Composable
 private fun EaseRow(ease: KeyEase, tr: (String, String) -> String, onEase: (KeyEase) -> Unit) =
-    StudioSegmented(listOf(tr("Linear", "线性"), tr("Ease", "缓入缓出")), ease.ordinal, { onEase(KeyEase.entries[it]) })
+    StudioSegmented(listOf(tr("Linear", "线性"), tr("Smooth", "平滑"), tr("Hold", "保持")), ease.ordinal, { onEase(KeyEase.entries[it]) },
+        label = tr("Keyframe interpolation", "关键帧插值"))

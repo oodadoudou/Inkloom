@@ -1049,6 +1049,42 @@ class InkCanvasView(context: Context) : View(context) {
     internal var onLightTableSelected: (LightTableImage) -> Unit = {}
     internal var onLightTableChanged: (LightTableImage) -> Unit = {}
     private val lightTableTool = LightTableTool()
+    /** Keyframed layers' poses at the current frame: the canvas shows each layer where its keys put it. */
+    internal var keyedPoses: Map<String, app.inkloom.document.LayerPose> = emptyMap()
+        set(value) { if (field != value) { field = value; invalidate() } }
+    /** The current frame and the page's 2D camera, for the Object tool's keyframe frame. */
+    internal var keyFrame = 0
+    internal var cameraTrack: app.inkloom.document.CameraTrack? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    /** CSP's Show camera path: the camera's centre over the frames, as x, y page fractions. */
+    internal var cameraPath: FloatArray? = null
+        set(value) { if (!value.contentEquals(field)) { field = value; invalidate() } }
+    internal var onKeyframeChanged: (KeyframeTarget) -> Unit = {}
+    private val keyframeTool = KeyframeCanvasTool()
+    private var drawTransforms: Map<String, android.graphics.Matrix> = emptyMap()
+
+    /** The Object tool's keyframe frame: the camera for a 2D camera folder, else the selected layer when its keyframes are on. */
+    private fun keyframeTarget(): KeyframeTarget? {
+        if (tool != EditorTool.SELECT || selectionShape != SelectionShape.OBJECT) return null
+        val layers = boundDocumentLayers ?: return null
+        val layer = layers.firstOrNull { it.id == activeLayerId } ?: return null
+        if (layer.cameraFolder || app.inkloom.document.LayerHierarchy.ancestors(layers, layer).any { it.cameraFolder })
+            return KeyframeTarget.Camera(cameraTrack?.at(keyFrame) ?: app.inkloom.document.CameraPose.IDENTITY)
+        val motion = layer.motion?.takeIf { it.enabled && it.keys.isNotEmpty() } ?: return null
+        return KeyframeTarget.Layer(layer.id, motion.at(keyFrame))
+    }
+
+    /** Each moved layer's map on the page on screen, with the Object tool's drag shown as it goes. */
+    private fun displayTransforms(): Map<String, android.graphics.Matrix> {
+        val layers = boundDocumentLayers ?: return emptyMap()
+        val dragged = keyframeTool.preview as? KeyframeTarget.Layer
+        val poses = if (dragged == null) keyedPoses else keyedPoses + (dragged.layerId to dragged.pose)
+        if (poses.isEmpty()) return emptyMap()
+        val unit = width / pageModelWidth.coerceAtLeast(1f)
+        return app.inkloom.document.LayerMotionEdits.transforms(layers, poses, unit, width / 2f, height / 2f).mapValues { (_, it) ->
+            android.graphics.Matrix().apply { setValues(floatArrayOf(it.a, it.c, it.e, it.b, it.d, it.f, 0f, 0f, 1f)) }
+        }
+    }
     /** Whether this pass draws the light table (the live canvas, not a reference or export pass). */
     private var drawingLightTable = false
 
@@ -2143,10 +2179,13 @@ class InkCanvasView(context: Context) : View(context) {
         }
         if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
         drawingLightTable = includeInteractionOverlays && referencedLayerIds == null && lightTableImages.isNotEmpty()
+        drawTransforms = if (includeInteractionOverlays && referencedLayerIds == null) displayTransforms() else emptyMap()
         drawV5LayerComposition(canvas, includeElements = true, layerFilter = referencedLayerIds, includeBackdrop = includePageBackground, applyColorManagement = applyColorManagement,
             onion = if (includeInteractionOverlays && referencedLayerIds == null) onionSkin else emptyMap())
         drawingLightTable = false
+        drawTransforms = emptyMap()
         if (includeInteractionOverlays && referencedLayerIds == null && lightTableToolOn) drawLightTableTool(canvas)
+        if (includeInteractionOverlays && referencedLayerIds == null) drawKeyframeTool(canvas)
         if (includeInteractionOverlays && colorPreview!=null) drawSnapGrid(canvas)
         if (includeInteractionOverlays) drawLayerMaskOverlay(canvas)
         if (includeInteractionOverlays) selectionCanvasTransform?.let { draft ->
@@ -2440,9 +2479,17 @@ class InkCanvasView(context: Context) : View(context) {
         val compositionBounds = RectF(canvas.clipBounds)
         if (compositionBounds.isEmpty) return
         lateinit var drawNode: (LayerCompositingNode, LayerCompositingNode?) -> Unit
+        lateinit var drawLeafContent: (String, LayerCompositingNode?) -> Unit
+        // A keyframed layer is drawn where its keys put it at the current frame.
         fun drawLeaf(layerId: String, lowerNode: LayerCompositingNode?) {
-            val opacity = (onion[layerId]?.opacity ?: layerOpacities[layerId] ?: 1f).coerceIn(0f, 1f)
-            if (opacity <= 0f) return
+            val moved = drawTransforms[layerId] ?: return drawLeafContent(layerId, lowerNode)
+            val save = canvas.save()
+            canvas.concat(moved)
+            try { drawLeafContent(layerId, lowerNode) } finally { canvas.restoreToCount(save) }
+        }
+        drawLeafContent = leaf@{ layerId, lowerNode ->
+            val opacity = ((onion[layerId]?.opacity ?: layerOpacities[layerId] ?: 1f) * (keyedPoses[layerId]?.opacity ?: 1f)).coerceIn(0f, 1f)
+            if (opacity <= 0f) return@leaf
             val layerBlendMode = layerBlendModes[layerId] ?: LayerBlendMode.NORMAL
             val colorReplacement = onion[layerId]?.tint ?: layerColorReplacements[layerId]
             val clipped = layerId in clippedLayers
@@ -2454,7 +2501,7 @@ class InkCanvasView(context: Context) : View(context) {
                     // full-canvas saveLayer here made every front-buffer packet pay an offscreen
                     // composition cost even though direct drawing is pixel-identical.
                     drawV5RawLayerContent(canvas, layerId, includeElements)
-                    return
+                    return@leaf
                 }
                 val checkpoint = canvas.saveLayer(compositionBounds, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     alpha = (opacity * 255f).toInt().coerceIn(0, 255)
@@ -2499,7 +2546,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (layer.id in availableLayerIds && drawable(layer.id)) drawLeaf(layer.id, lower)
             } else {
                 val save = canvas.saveLayer(compositionBounds, Paint().apply {
-                    alpha = ((layerOpacities[layer.id] ?: layer.opacity).coerceIn(0f, 1f) * 255f).toInt()
+                    alpha = ((layerOpacities[layer.id] ?: layer.opacity) * (keyedPoses[layer.id]?.opacity ?: 1f)).coerceIn(0f, 1f).let { (it * 255f).toInt() }
                     blendMode = (layerBlendModes[layer.id] ?: layer.blendMode).toBlendMode()
                 })
                 drawSiblings(node.children)
@@ -2550,8 +2597,9 @@ class InkCanvasView(context: Context) : View(context) {
         val hasEffects = boundDocumentLayers?.any(app.inkloom.document.InkLayer::hasPropertyEffects) == true
         val customBlend = layerBlendModes.values.any { it.requiresPixelCompositor } || hasEffects
         if (hasElements && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
-        // A light table shows at its cel's place in the stack, which the canvas path draws layer by layer.
-        if (drawingLightTable && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
+        // A light table shows at its cel's place in the stack, and keyframed layers where their keys put them,
+        // which the canvas path draws layer by layer.
+        if ((drawingLightTable || drawTransforms.isNotEmpty()) && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
         if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && preview==null && !reference))) return false
         if (layerMasks.any { (layerId, mask) ->
                 layerId in rasterLayerTileSurfaces && mask.enabled && layerMaskSurfaces[layerId] == null
@@ -3025,6 +3073,10 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val inputPoint = canvasPoint(event, pointerIndex)
         informationX = inputPoint.first; informationY = inputPoint.second; informationPointerShown = true
+        if (!forceNavigation && event.pointerCount == 1) keyframeTarget()?.let { target ->
+            if (keyframeTool.touch(event, inputPoint.first, inputPoint.second, target, width, height, width / pageModelWidth.coerceAtLeast(1f),
+                    lightTableHandleSize(), onKeyframeChanged)) { invalidate(); return true }
+        }
         if (lightTableToolOn && !forceNavigation && event.pointerCount == 1 && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
                 lightTableImages, lightTableSelected, width, height, pageModelWidth, lightTableHandleSize(), onLightTableSelected, onLightTableChanged)) {
             invalidate()
@@ -4196,6 +4248,19 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** A Light table tool handle's size on the page, so it stays the preference's size on screen at any zoom. */
     private fun lightTableHandleSize(): Float = handleSizeDp * resources.displayMetrics.density / viewportScale.coerceAtLeast(.05f)
+
+    /** The Object tool's keyframe frame with its handles, and the camera's path when shown. */
+    private fun drawKeyframeTool(canvas: Canvas) {
+        cameraPath?.takeIf { it.size >= 4 }?.let { points ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2F62E0.toInt(); strokeWidth = lightTableHandleSize() / 6f }
+            val path = android.graphics.Path()
+            path.moveTo(points[0] * width, points[1] * height)
+            for (i in 1 until points.size / 2) path.lineTo(points[2 * i] * width, points[2 * i + 1] * height)
+            canvas.drawPath(path, paint)
+        }
+        val target = keyframeTool.preview ?: keyframeTarget() ?: return
+        LightTableOverlay.drawHandles(canvas, keyframeTool.frame(target, width, height, width / pageModelWidth.coerceAtLeast(1f)), lightTableHandleSize())
+    }
 
     /** The light table layer the tool acts on, as it looks now, with its frame and handles, over the drawing. */
     private fun drawLightTableTool(canvas: Canvas) {

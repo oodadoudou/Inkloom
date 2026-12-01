@@ -44,7 +44,8 @@ internal fun AnimationFramePreview(page: InkPage, clip: String, frame: Int, asse
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FrameState, Bitmap>?) = size > PREVIEW_CACHE
         }
     }
-    val state = AnimationClock.stateAt(page, clip, frame)
+    // CSP's Render 2D camera off: playback shows the page unframed.
+    val state = AnimationClock.stateAt(page, clip, frame).let { if (page.transport.renderCamera) it else it.copy(camera = null) }
     val shown by produceState<Bitmap?>(null, page, state) {
         value = cache[state] ?: try {
             withContext(Dispatchers.IO) {

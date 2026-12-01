@@ -41,7 +41,7 @@ class LayerKeyframesTest {
     }
 
     @Test fun aPoseTurnsAndScalesAboutThePivotAndMovesInRenderPixels() {
-        val matrix = LayerPose(x = 10f, y = 0f, scale = 2f, rotation = 90f).matrix(unit = .5f, pivotX = 50f, pivotY = 50f)
+        val matrix = LayerPose(x = 10f, y = 0f, scale = 2f, rotation = 90f).matrix(unit = .5f, centerX = 50f, centerY = 50f)
         // The pivot moves by x × unit only.
         assertEquals(55f, matrix.mapX(50f, 50f), 1e-3f); assertEquals(50f, matrix.mapY(50f, 50f), 1e-3f)
         // A point right of the pivot turns a quarter clockwise (down on screen) and doubles its distance.

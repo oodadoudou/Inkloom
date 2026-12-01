@@ -298,6 +298,8 @@ data class InkLayer(
     val textureOverlay: LayerTextureOverlay? = null,
     /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */
     val motion: LayerMotion? = null,
+    /** CSP's 2D camera folder: the page's camera frames only what is inside it. */
+    val cameraFolder: Boolean = false,
 )
 
 /** Where a file object's image comes from, and the state of that file when it was last read. */

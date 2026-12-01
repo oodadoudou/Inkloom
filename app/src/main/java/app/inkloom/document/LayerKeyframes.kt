@@ -2,16 +2,16 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** How a keyframe moves on to the next one: at a steady rate, or easing in and out. */
+/** CSP's Keyframe interpolation: Linear (a steady rate), Smooth (easing in and out) or Hold (unchanged until the next key). */
 @Serializable
-enum class KeyEase { LINEAR, EASE }
+enum class KeyEase { LINEAR, EASE, HOLD }
 
 /** Keyframe sampling shared by layer motion and the camera. */
 object Keyframes {
     /** 0..1 progress shaped by [ease]. */
     fun ease(t: Float, ease: KeyEase): Float {
         val x = t.coerceIn(0f, 1f)
-        return when (ease) { KeyEase.LINEAR -> x; KeyEase.EASE -> x * x * (3f - 2f * x) }
+        return when (ease) { KeyEase.LINEAR -> x; KeyEase.EASE -> x * x * (3f - 2f * x); KeyEase.HOLD -> 0f }
     }
 
     fun mix(from: Float, to: Float, t: Float) = from + (to - from) * t
@@ -35,15 +35,24 @@ object Keyframes {
         (keys.filter { frameOf(it) != frameOf(key) } + key).sortedBy(frameOf)
 }
 
-/** A layer's place, size, turn and opacity at one moment; x and y are page pixels, rotation degrees clockwise. */
-data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f, val opacity: Float = 1f) {
+/**
+ * A layer's place, size, turn and opacity at one moment; x and y are page pixels, rotation degrees
+ * clockwise, about CSP's centre of rotation ([pivotX], [pivotY], fractions of the page; the centre by default).
+ */
+data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f, val opacity: Float = 1f,
+                     val pivotX: Float = .5f, val pivotY: Float = .5f) {
     /** Whether the pixels move at all (opacity alone needs no resampling). */
     val moves: Boolean get() = x != 0f || y != 0f || scale != 1f || rotation % 360f != 0f
 
-    /** The map in render pixels: [unit] render pixels per page pixel, turning and scaling about ([pivotX], [pivotY]). */
-    fun matrix(unit: Float, pivotX: Float, pivotY: Float): Affine2D =
-        Affine2D.translate(pivotX + x * unit, pivotY + y * unit) * Affine2D.rotate(rotation) *
-            Affine2D.scale(scale.coerceIn(MIN_SCALE, MAX_SCALE)) * Affine2D.translate(-pivotX, -pivotY)
+    /**
+     * The map in render pixels: [unit] render pixels per page pixel on a render [centerX] × 2 by [centerY] × 2
+     * pixels, turning and scaling about the centre of rotation.
+     */
+    fun matrix(unit: Float, centerX: Float, centerY: Float): Affine2D {
+        val px = pivotX * 2f * centerX; val py = pivotY * 2f * centerY
+        return Affine2D.translate(px + x * unit, py + y * unit) * Affine2D.rotate(rotation) *
+            Affine2D.scale(scale.coerceIn(MIN_SCALE, MAX_SCALE)) * Affine2D.translate(-px, -py)
+    }
 
     companion object {
         val IDENTITY = LayerPose()
@@ -55,26 +64,28 @@ data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f
 /** One keyframe of a layer: its pose from [frame] (0-based), and how it moves on to the next key. */
 @Serializable
 data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f,
-    val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR) {
-    val pose: LayerPose get() = LayerPose(x, y, scale, rotation, opacity)
+    val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR, val pivotX: Float = .5f, val pivotY: Float = .5f) {
+    val pose: LayerPose get() = LayerPose(x, y, scale, rotation, opacity, pivotX, pivotY)
 
     companion object {
         fun of(frame: Int, pose: LayerPose, ease: KeyEase = KeyEase.LINEAR) =
-            MotionKey(frame, pose.x, pose.y, pose.scale, pose.rotation, pose.opacity, ease)
+            MotionKey(frame, pose.x, pose.y, pose.scale, pose.rotation, pose.opacity, ease, pose.pivotX, pose.pivotY)
     }
 }
 
 /**
- * CSP's layer keyframes: position, scale, rotation and opacity at frame numbers, turning about the
- * page centre. Applied in playback and exports only; the canvas draws the layer as painted.
+ * CSP's layer keyframes: position, scale, rotation, opacity and centre of rotation at frame numbers.
+ * The canvas shows the layer where they put it at the current frame, as playback and exports do.
+ * [enabled] is CSP's Enable keyframes on this layer; off, the keys are kept but nothing moves.
  */
 @Serializable
-data class LayerMotion(val keys: List<MotionKey> = emptyList()) {
+data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boolean = true) {
     private val sorted: List<MotionKey> get() = keys.sortedBy { it.frame }
 
-    fun at(frame: Int): LayerPose = Keyframes.sample(sorted, frame, { it.frame }, { it.ease }, { it.pose }) { a, b, t ->
+    fun at(frame: Int): LayerPose = if (!enabled) LayerPose.IDENTITY else Keyframes.sample(sorted, frame, { it.frame }, { it.ease }, { it.pose }) { a, b, t ->
         LayerPose(Keyframes.mix(a.x, b.x, t), Keyframes.mix(a.y, b.y, t), Keyframes.mix(a.scale, b.scale, t),
-            Keyframes.mix(a.rotation, b.rotation, t), Keyframes.mix(a.opacity, b.opacity, t).coerceIn(0f, 1f))
+            Keyframes.mix(a.rotation, b.rotation, t), Keyframes.mix(a.opacity, b.opacity, t).coerceIn(0f, 1f),
+            Keyframes.mix(a.pivotX, b.pivotX, t), Keyframes.mix(a.pivotY, b.pivotY, t))
     } ?: LayerPose.IDENTITY
 
     fun keyAt(frame: Int): MotionKey? = keys.firstOrNull { it.frame == frame }
@@ -98,11 +109,14 @@ object LayerMotionEdits {
      * Each paint layer's map in render pixels: its own pose after those of the folders around it, so a
      * moving folder carries everything in it. Layers that do not move are left out.
      */
-    fun transforms(page: InkPage, poses: Map<String, LayerPose>, unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> {
+    fun transforms(page: InkPage, poses: Map<String, LayerPose>, unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> =
+        transforms(page.layers, poses, unit, pivotX, pivotY)
+
+    fun transforms(layers: List<InkLayer>, poses: Map<String, LayerPose>, unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> {
         if (poses.values.none { it.moves }) return emptyMap()
-        val byId = page.layers.associateBy { it.id }
+        val byId = layers.associateBy { it.id }
         return buildMap {
-            page.layers.filter { it.role != LayerRole.FOLDER }.forEach { layer ->
+            layers.filter { it.role != LayerRole.FOLDER }.forEach { layer ->
                 var matrix = Affine2D.IDENTITY
                 var current: InkLayer? = layer
                 while (current != null) {

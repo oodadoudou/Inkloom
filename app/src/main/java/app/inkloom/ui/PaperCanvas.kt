@@ -430,6 +430,15 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     // Animation folders with onion skin show their neighbouring cels faintly on screen; their light tables show under the drawings.
     val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
     val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
+    // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
+    val keyFrame = app.inkloom.document.AnimationFrames.current(page)
+    val keyedPoses = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame).poses }
+    val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers) {
+        page.camera?.takeIf { page.transport.showCameraPath && it.keys.isNotEmpty() }?.let { track ->
+            val frames = app.inkloom.document.AnimationClock.length(page, app.inkloom.document.AnimationClock.WHOLE_PAGE).coerceAtLeast(track.keys.maxOf { it.frame } + 1)
+            FloatArray(frames * 2) { i -> track.at(i / 2).let { if (i % 2 == 0) it.centerX else it.centerY } }
+        }
+    }
     val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
         page.layers.mapNotNull { layer ->
             val elementIds = page.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
@@ -628,6 +637,19 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.layerOrder = page.layers.filter { it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && LayerHierarchy.effectiveVisible(page.layers, it) }.map(InkLayer::id)
                 view.onionSkin = onionSkin
                 view.lightTableImages = lightTable
+                view.keyedPoses = keyedPoses
+                view.keyFrame = keyFrame
+                view.cameraTrack = page.camera
+                view.cameraPath = cameraPath
+                // The Object tool's frame sets the key at the current frame: the layer's, or the 2D camera's.
+                view.onKeyframeChanged = { target ->
+                    editorBridge?.commandHost?.animation?.pageEdit { current ->
+                        when (target) {
+                            is KeyframeTarget.Layer -> app.inkloom.document.LayerMotionEdits.setPose(current, target.layerId, keyFrame, target.pose)
+                            is KeyframeTarget.Camera -> app.inkloom.document.CameraFraming.setPose(current, keyFrame, target.pose)
+                        }
+                    }
+                }
                 // The Light table tool acts on the light table layer the timeline's light table picked, or one picked on the canvas.
                 view.lightTableToolOn = animationPlay?.lightTableTool == true
                 view.lightTableSelected = animationPlay?.lightTableEntry

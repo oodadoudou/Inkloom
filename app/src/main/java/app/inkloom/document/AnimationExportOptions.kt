@@ -29,6 +29,8 @@ data class AnimationExportOptions(
     val startNumber: Int = 1,
     val webpLossless: Boolean = true,
     val webpQuality: Int = 80,
+    /** CSP's Apply 2D camera effects: the camera frames each exported image. */
+    val applyCamera: Boolean = true,
 )
 
 /** The images an export writes and how long each one shows. */
@@ -38,7 +40,7 @@ object AnimationExportFrames {
      * as that rate gives over the range's running time, each the frame playing at its moment.
      */
     fun states(page: InkPage, clip: String, options: AnimationExportOptions): Pair<List<FrameState>, Int> {
-        val all = AnimationClock.states(page, clip)
+        val all = AnimationClock.states(page, clip).let { states -> if (options.applyCamera) states else states.map { it.copy(camera = null) } }
         val source = AnimationClock.frameRate(page, clip)
         val rate = (options.frameRate ?: source).coerceIn(1, 60)
         if (all.isEmpty()) return emptyList<FrameState>() to rate

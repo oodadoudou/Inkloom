@@ -14,11 +14,19 @@ object AnimationFrameRenderer {
         val shown = AnimationClock.pageAt(page, state)
         val pageWidth = PageCropTransform.visibleWidth(shown).coerceAtLeast(1f)
         val height = (width * PageCropTransform.visibleHeight(shown) / pageWidth).toInt().coerceAtLeast(1)
-        val transforms = LayerMotionEdits.transforms(shown, state.poses, width / pageWidth, width / 2f, height / 2f)
+        val moved = LayerMotionEdits.transforms(shown, state.poses, width / pageWidth, width / 2f, height / 2f)
+        // In CSP the camera frames what its 2D camera folders hold; a page without one is framed whole.
+        val folders = shown.layers.filter { it.cameraFolder }.map { it.id }.toSet()
+        val camera = state.camera
+        val transforms = if (camera == null || folders.isEmpty()) moved else {
+            val view = CameraFraming.outputFromPage(camera, width.toFloat(), height.toFloat())
+            moved + shown.layers.filter { layer -> layer.role != LayerRole.FOLDER && LayerHierarchy.ancestors(shown.layers, layer).any { it.id in folders } }
+                .associate { layer -> layer.id to (view * (moved[layer.id] ?: Affine2D.IDENTITY)) }
+        }
         // Without the paper the canvas's transparent parts stay transparent (CSP's Export transparency).
         val bitmap = if (transforms.isEmpty() && !transparent) assets.renderPageBitmap(shown, width)
             else assets.renderPageBitmap(shown, width, transforms, includeBackground = !transparent)
-        val camera = state.camera ?: return bitmap
+        if (camera == null || folders.isNotEmpty()) return bitmap
         return try { framed(bitmap, camera, page.pixelArt, if (transparent) android.graphics.Color.TRANSPARENT else paperColor(page)) } finally { bitmap.recycle() }
     }
 

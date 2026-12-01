@@ -264,7 +264,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             exporting?.let { format ->
                 AnimationExportDialog(format, app.inkloom.document.PageCropTransform.visibleWidth(page), app.inkloom.document.PageCropTransform.visibleHeight(page),
-                    page.pixelArt, length, rate, ::tr, { exporting = null }) { options -> export(clip, options, name, format) }
+                    page.pixelArt, length, rate, ::tr, page.camera != null, { exporting = null }) { options -> export(clip, options, name, format) }
             }
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })

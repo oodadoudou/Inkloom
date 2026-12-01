@@ -105,6 +105,12 @@ object CommandCatalog {
     const val ANIMATION_LIGHT_TABLE_TOOL = "animation.lightTableTool"
     const val ANIMATION_LOCK_CEL = "animation.lockCel"
     const val ANIMATION_REGISTER_ONION = "animation.registerOnionSkin"
+    const val ANIMATION_ENABLE_KEYFRAMES = "animation.enableKeyframes"
+    const val ANIMATION_ADD_KEYFRAME = "animation.addKeyframe"
+    const val ANIMATION_DELETE_KEYFRAME = "animation.deleteKeyframe"
+    const val ANIMATION_KEY_HOLD = "animation.keyHold"
+    const val ANIMATION_KEY_LINEAR = "animation.keyLinear"
+    const val ANIMATION_KEY_SMOOTH = "animation.keySmooth"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -308,6 +314,12 @@ object CommandCatalog {
         CommandSpec(ANIMATION_LIGHT_TABLE_TOOL, ShortcutCategory.ANIMATION, "Enable/disable light table tool", "启用/禁用透写台工具"),
         CommandSpec(ANIMATION_LOCK_CEL, ShortcutCategory.ANIMATION, "Lock current animation cel as editing target", "将当前动画赛璐锁定为编辑对象"),
         CommandSpec(ANIMATION_REGISTER_ONION, ShortcutCategory.ANIMATION, "Register onion skin images", "登记洋葱皮图像"),
+        CommandSpec(ANIMATION_ENABLE_KEYFRAMES, ShortcutCategory.ANIMATION, "Enable keyframes on this layer", "在此图层启用关键帧"),
+        CommandSpec(ANIMATION_ADD_KEYFRAME, ShortcutCategory.ANIMATION, "Add keyframe", "添加关键帧"),
+        CommandSpec(ANIMATION_DELETE_KEYFRAME, ShortcutCategory.ANIMATION, "Delete keyframe", "删除关键帧"),
+        CommandSpec(ANIMATION_KEY_HOLD, ShortcutCategory.ANIMATION, "Switch keyframe to hold interpolation", "将关键帧切换为保持插值"),
+        CommandSpec(ANIMATION_KEY_LINEAR, ShortcutCategory.ANIMATION, "Switch keyframe to linear interpolation", "将关键帧切换为线性插值"),
+        CommandSpec(ANIMATION_KEY_SMOOTH, ShortcutCategory.ANIMATION, "Switch keyframe to smooth interpolation", "将关键帧切换为平滑插值"),
     )
 
     /** One command per correction layer kind; the editor names them. */
