@@ -42,7 +42,8 @@ class BookPreviewWindowTest {
         compose.onNodeWithContentDescription("Turn the left page").performClick(); shows("Page 1 of 3")
         compose.onNodeWithContentDescription("Turn the left page").performClick(); shows("Front cover")
         compose.onNodeWithText("Right binding").performClick()
-        // Right-bound books open from the left.
+        // Laid out as a manga: right-bound, page 1 a left-hand page. Right-bound books open from the left.
+        compose.onNodeWithText("First page on the left").performClick()
         compose.onNodeWithContentDescription("Turn the left page").performClick(); shows("Page 1 of 3")
         book().performTouchInput { doubleClick(center) }; shows("Front cover")
         book().performTouchInput { doubleClick(center) }; shows("Page 1 of 3")

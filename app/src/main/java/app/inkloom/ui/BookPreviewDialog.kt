@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.createBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import app.inkloom.document.BookBinding
+import app.inkloom.document.BookCoverPages
+import app.inkloom.document.ComicBinding
+import app.inkloom.document.PageSpreads
+import app.inkloom.document.SpreadHalf
+import kotlinx.coroutines.launch
 import app.inkloom.document.BookCoverType
 import app.inkloom.document.BookFinish
 import app.inkloom.document.BookMaterials
@@ -83,17 +94,23 @@ private const val PAPER = 0xFFFDFCF9.toInt()
 private const val PAGE_EDGE = 0xFFEFEBE3.toInt()
 
 /**
- * The notebook as a bound book in 3D (CSP's 3D preview for binding): tap a page's outer side or use
- * the arrows to turn it, drag to turn the book, pinch to zoom, double-tap to close or open it.
- * Binding side, saddle or side stitch, the cover and where the first page falls can be changed.
+ * The notebook as a bound book in 3D (CSP's 3D preview for binding): it opens bound as the book's
+ * setup says, spreads across both faces of their opening and the book's cover pages outside and
+ * inside. Tap a page's outer side, drag it by its outer edge or use the arrows to turn it; drag
+ * elsewhere to turn the book, pinch to zoom, double-tap to close or open it; the view saves as an image.
  */
 @Composable
 internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets: DocumentAssetService, language: UiLanguage, onDismiss: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
-    var binding by rememberSaveable { mutableStateOf(BookBinding.LEFT) }
+    // The book's own binding side and first page, as its page setup has them.
+    val (bookBinding, bookFirstLeft) = PageSpreads.binding(document)
+    var binding by rememberSaveable { mutableStateOf(if (bookBinding == ComicBinding.RIGHT) BookBinding.RIGHT else BookBinding.LEFT) }
     var stitch by rememberSaveable { mutableStateOf(BookStitch.SIDE) }
     var cover by rememberSaveable { mutableStateOf(true) }
-    var firstOnLeft by rememberSaveable { mutableStateOf(false) }
+    var firstOnLeft by rememberSaveable { mutableStateOf(bookFirstLeft) }
+    val spreads = document.pages.map { it.spread }
+    // The book's cover pages: none until books have them (CSP's cover page and inside covers), so the covers stay plain.
+    val coverPages = BookCoverPages()
     var coverType by rememberSaveable { mutableStateOf(BookCoverType.SOFT) }
     var coverFinish by rememberSaveable { mutableStateOf(BookFinish.COATED) }
     var paper by rememberSaveable { mutableStateOf(BookPaper.BOOK) }
@@ -101,9 +118,11 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     var yaw by rememberSaveable { mutableFloatStateOf(0f) }
     var pitch by rememberSaveable { mutableFloatStateOf(DEFAULT_PITCH) }
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
-    val first = document.pages.first()
-    val aspect = (PageCropTransform.visibleHeight(first) / PageCropTransform.visibleWidth(first).coerceAtLeast(1f)).coerceIn(.3f, 3f)
-    val leaves = remember(document.pages.size, cover, firstOnLeft) { BookLayout.leaves(document.pages.size, cover, firstOnLeft) }
+    // A page's shape: a single page, else half a spread.
+    val sample = document.pages.firstOrNull { !it.spread } ?: document.pages.first()
+    val aspect = (PageCropTransform.visibleHeight(sample) / (PageCropTransform.visibleWidth(sample) / PageSpreads.slots(sample)).coerceAtLeast(1f)).coerceIn(.3f, 3f)
+    fun layout() = BookLayout.leaves(spreads, cover, binding, firstOnLeft, coverPages)
+    val leaves = remember(spreads, cover, firstOnLeft, binding, coverPages) { layout() }
     val geometry = remember(aspect, leaves.size, stitch, coverType, cover) {
         BookGeometry(aspect, leaves.size, stitch, hardCover = cover && coverType == BookCoverType.HARD)
     }
@@ -111,7 +130,9 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     var position by remember { mutableFloatStateOf(target.toFloat()) }
     var lag by remember { mutableFloatStateOf(1f) }
     var lastOpen by remember { mutableIntStateOf(1) }
-    LaunchedEffect(target, leaves) {
+    // Counts releases of a dragged page, so one that falls back settles too.
+    var settle by remember { mutableIntStateOf(0) }
+    LaunchedEffect(target, leaves, settle) {
         // Long jumps skip straight to the last leaf, which then turns.
         if (abs(target - position) > 1f) position = target - sign(target - position)
         if (position == target.toFloat()) return@LaunchedEffect
@@ -121,7 +142,7 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     fun relayout(change: () -> Unit) {
         val page = BookLayout.pagesAt(leaves, target).firstOrNull()
         change()
-        val next = BookLayout.leaves(document.pages.size, cover, firstOnLeft)
+        val next = layout()
         target = if (target == 0 || page == null) 0 else BookLayout.turnedFor(next, page)
         position = target.toFloat()
     }
@@ -134,6 +155,26 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     }
 
     val images = rememberBookImages(document, leaves, target, assets, aspect, paper)
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // The view as it is now, at twice the screen's pixels, as a PNG.
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
+        if (uri == null || viewSize.width <= 0) return@rememberLauncherForActivityResult
+        val scale = minOf(2f, 4096f / maxOf(viewSize.width, viewSize.height))
+        val w = (viewSize.width * scale).roundToInt(); val h = (viewSize.height * scale).roundToInt()
+        val image = createBitmap(w, h)
+        val canvas = android.graphics.Canvas(image).apply { drawColor(app.inkloom.ui.theme.Workspace.toArgb()) }
+        BookPreviewRenderer.draw(canvas, w.toFloat(), h.toFloat(), BookScene(geometry, leaves, binding, position, lag, BookCamera(yaw, pitch), zoom, materials),
+            images::face, PAGE_EDGE, images.coverArgb, images.spine)
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri)?.use { image.compress(Bitmap.CompressFormat.PNG, 100, it) } == true }.getOrDefault(false)
+            }
+            image.recycle()
+            if (!saved) android.widget.Toast.makeText(context, tr("Could not save the image", "无法保存图片"), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     val shown = BookLayout.pagesAt(leaves, target)
     val spread = when {
         target == 0 -> tr("Front cover", "封面")
@@ -148,11 +189,15 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
             Text(spread, Modifier.width(150.dp))
             BookPageField(document.pages.size, language) { page -> target = BookLayout.turnedFor(leaves, page) }
             Spacer(Modifier.weight(1f))
+            IconButton({ saver.launch("${document.title.ifBlank { "Book" }}.png") }, enabled = viewSize.width > 0) {
+                Icon(InkloomIcons.Download, tr("Save view as image", "将视图保存为图片"))
+            }
             TextButton(onDismiss) { Text(tr("Close", "关闭")) }
         }) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StudioSegmented(listOf(tr("Left binding", "左侧装订"), tr("Right binding", "右侧装订")), binding.ordinal, { binding = BookBinding.entries[it] }, Modifier.width(250.dp))
+                    StudioSegmented(listOf(tr("Left binding", "左侧装订"), tr("Right binding", "右侧装订")), binding.ordinal,
+                        { relayout { binding = BookBinding.entries[it] } }, Modifier.width(250.dp))
                     StudioSegmented(listOf(tr("Side stitch", "平订"), tr("Saddle stitch", "骑马订")), stitch.ordinal, { stitch = BookStitch.entries[it] }, Modifier.width(250.dp))
                     StudioCheckRow(tr("Cover", "封面"), cover, { relayout { cover = it } })
                     StudioCheckRow(tr("First page on the left", "首页在左"), firstOnLeft, { relayout { firstOnLeft = it } })
@@ -167,10 +212,14 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
                 }
                 Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().background(app.inkloom.ui.theme.Workspace)
                     .semantics { contentDescription = tr("3D book", "3D 书本"); stateDescription = spread }
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, pan, change, _ ->
-                            yaw = (yaw + pan.x * DRAG_DEGREES) % 360f; pitch = (pitch + pan.y * DRAG_DEGREES).coerceIn(-85f, 85f); zoom = (zoom * change).coerceIn(.4f, 4f)
-                        }
+                    .onSizeChanged { viewSize = it }
+                    .pointerInput(binding, leaves.size) {
+                        bookGestures(binding, { target }, leaves.size,
+                            orbit = { pan, change ->
+                                yaw = (yaw + pan.x * DRAG_DEGREES) % 360f; pitch = (pitch + pan.y * DRAG_DEGREES).coerceIn(-85f, 85f); zoom = (zoom * change).coerceIn(.4f, 4f)
+                            },
+                            drag = { base, direction, progress -> lag = direction.toFloat(); position = base + direction * progress },
+                            release = { landed -> target = landed; settle++ })
                     }
                     .pointerInput(binding, leaves.size) {
                         detectTapGestures(onDoubleTap = { toggleOpen() }, onTap = { tap ->
@@ -199,14 +248,14 @@ private fun BookPageField(pageCount: Int, language: UiLanguage, onPage: (Int) ->
 }
 
 /** Textures for the book's faces: the cover, plain sides, the spine and the pages near the opening, rendered off the main thread. */
-private class BookImages(val coverArgb: Int, val cover: Bitmap, val back: Bitmap, val inside: Bitmap, val blank: Bitmap, val pages: Map<Int, Bitmap>,
+private class BookImages(val coverArgb: Int, val cover: Bitmap, val back: Bitmap, val inside: Bitmap, val blank: Bitmap, val pages: Map<BookFace.Page, Bitmap>,
                          val spine: Bitmap) {
     fun face(face: BookFace): Bitmap = when (face) {
         BookFace.FrontCover -> cover
         BookFace.BackCover -> back
         BookFace.InsideCover -> inside
         BookFace.Blank -> blank
-        is BookFace.Page -> pages[face.index] ?: blank
+        is BookFace.Page -> pages[face] ?: blank
     }
 }
 
@@ -223,18 +272,30 @@ private fun rememberBookImages(document: InkDocument, leaves: List<BookLeaf>, ta
     val cover by produceState(plain.third, document.id, document.title, document.coverImagePath, coverArgb) {
         value = withContext(Dispatchers.IO) { runCatching { renderCover(document, coverArgb, light, width, height) }.getOrDefault(plain.third) }
     }
-    val pages = remember(document.id, paper) { mutableStateMapOf<Int, Bitmap>() }
+    val pages = remember(document.id, paper) { mutableStateMapOf<BookFace.Page, Bitmap>() }
     val spine = remember(document.title, coverArgb, light, width) { renderSpine(document.title, coverArgb, light, width) }
     // Book paper shows a faint fibre; coated paper is smooth.
     val grain = remember(paper) { if (paper == BookPaper.BOOK) paperGrain() else null }
     LaunchedEffect(document, leaves, target, paper) {
-        val wanted = ((target - 3)..(target + 2)).mapNotNull(leaves::getOrNull).flatMap { listOf(it.front, it.back) }
-            .filterIsInstance<BookFace.Page>().map { it.index }.toSet()
+        // The leaves near the opening, and the cover leaves, whose faces may be the book's cover pages.
+        val near = ((target - 3)..(target + 2)).mapNotNull(leaves::getOrNull) + listOfNotNull(leaves.firstOrNull(), leaves.lastOrNull())
+        val wanted = near.flatMap { listOf(it.front, it.back) }.filterIsInstance<BookFace.Page>().toSet()
         pages.keys.filter { it !in wanted }.forEach { pages.remove(it) }
-        wanted.sortedBy { abs(it - (BookLayout.pagesAt(leaves, target).firstOrNull() ?: 0)) }.forEach { index ->
-            if (index in pages) return@forEach
+        val center = BookLayout.pagesAt(leaves, target).firstOrNull() ?: 0
+        wanted.groupBy { it.index }.entries.sortedBy { abs(it.key - center) }.forEach { (index, faces) ->
+            if (faces.all { it in pages }) return@forEach
             val page = document.pages.getOrNull(index) ?: return@forEach
-            withContext(Dispatchers.IO) { runCatching { fitted(assets.renderPageBitmap(page, width), width, height, grain) }.getOrNull() }?.let { pages[index] = it }
+            // A spread renders at twice the width and gives one half to each face.
+            val rendered = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!page.spread) mapOf<SpreadHalf?, Bitmap>(null to fitted(assets.renderPageBitmap(page, width), width, height, grain))
+                    else fitted(assets.renderPageBitmap(page, width * 2), width * 2, height, grain).let { whole ->
+                        mapOf<SpreadHalf?, Bitmap>(SpreadHalf.LEFT to Bitmap.createBitmap(whole, 0, 0, width, height),
+                            SpreadHalf.RIGHT to Bitmap.createBitmap(whole, width, 0, width, height)).also { whole.recycle() }
+                    }
+                }.getOrNull()
+            } ?: return@forEach
+            faces.forEach { face -> rendered[face.half]?.let { pages[face] = it } }
         }
     }
     return BookImages(coverArgb, cover, plain.third, plain.second, plain.first, pages, spine)

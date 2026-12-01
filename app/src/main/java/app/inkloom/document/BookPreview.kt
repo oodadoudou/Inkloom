@@ -63,13 +63,27 @@ object BookLight {
     private fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/** Which half of a two-page spread a face shows, as it lies on screen. */
+enum class SpreadHalf { LEFT, RIGHT }
+
 /** What one side of a leaf shows. */
 sealed interface BookFace {
     data object FrontCover : BookFace
     data object InsideCover : BookFace
     data object BackCover : BookFace
     data object Blank : BookFace
-    data class Page(val index: Int) : BookFace
+    /** A page; a spread page shows one [half] on each face of its opening. */
+    data class Page(val index: Int, val half: SpreadHalf? = null) : BookFace
+}
+
+/**
+ * The book's own cover pages (CSP's cover page and inside covers), by page index: the cover page
+ * (a spread is back cover and front cover side by side; a single page is the front cover alone, the
+ * back cover then being its own page) and the inside front and back covers. The rest is the body.
+ * Inkloom's books have no cover pages yet, so the preview passes none and its covers stay plain.
+ */
+data class BookCoverPages(val cover: Int? = null, val insideFront: Int? = null, val insideBack: Int? = null, val back: Int? = null) {
+    val indices: Set<Int> get() = setOfNotNull(cover, insideFront, insideBack, back)
 }
 
 /** One sheet of the bound book: its [front] shows before it is turned, its [back] after. */
@@ -89,11 +103,46 @@ object BookLayout {
         else listOf(BookLeaf(BookFace.FrontCover, BookFace.InsideCover)) + inner + BookLeaf(BookFace.InsideCover, BookFace.BackCover)
     }
 
-    /** How many leaves are turned when [pageIndex] shows. */
+    /**
+     * The book as its setup binds it: [binding] and [firstPageLeft] as the book's own, each spread
+     * page across both faces of one opening (a blank page first when it would straddle two), and
+     * with [cover] the cover leaves outside the body. [coverPages] go on those leaves; covers the
+     * book has no page for stay plain.
+     */
+    fun leaves(spreads: List<Boolean>, cover: Boolean, binding: BookBinding, firstPageLeft: Boolean,
+               coverPages: BookCoverPages = BookCoverPages()): List<BookLeaf> {
+        // Leaves are laid out left-bound; a right-bound book is drawn as their mirror image.
+        val firstFaceFirst = firstPageLeft != (binding == BookBinding.RIGHT)
+        val halves = if (binding == BookBinding.LEFT) SpreadHalf.LEFT to SpreadHalf.RIGHT else SpreadHalf.RIGHT to SpreadHalf.LEFT
+        val skipped = if (cover) coverPages.indices else emptySet()
+        val faces = buildList {
+            if (firstFaceFirst) add(BookFace.Blank)
+            spreads.forEachIndexed { index, spread ->
+                if (index in skipped) return@forEachIndexed
+                if (!spread) { add(BookFace.Page(index)); return@forEachIndexed }
+                // An opening is faces 2k - 1 and 2k; a spread starts on an odd face.
+                if (size % 2 == 0) add(BookFace.Blank)
+                add(BookFace.Page(index, halves.first)); add(BookFace.Page(index, halves.second))
+            }
+            if (size % 2 == 1) add(BookFace.Blank)
+        }
+        val inner = faces.chunked(2) { BookLeaf(it[0], it[1]) }
+        if (!cover) return inner.ifEmpty { listOf(BookLeaf(BookFace.Blank, BookFace.Blank)) }
+        // A spread cover page is the back cover and the front cover side by side, the front on the open side.
+        val coverSpread = coverPages.cover?.let { spreads.getOrNull(it) } == true
+        val front = coverPages.cover?.let { BookFace.Page(it, if (coverSpread) halves.second else null) } ?: BookFace.FrontCover
+        val back = coverPages.cover?.takeIf { coverSpread }?.let { BookFace.Page(it, halves.first) }
+            ?: coverPages.back?.let { BookFace.Page(it) } ?: BookFace.BackCover
+        val insideFront = coverPages.insideFront?.let { BookFace.Page(it) } ?: BookFace.InsideCover
+        val insideBack = coverPages.insideBack?.let { BookFace.Page(it) } ?: BookFace.InsideCover
+        return listOf(BookLeaf(front, insideFront)) + inner + BookLeaf(insideBack, back)
+    }
+
+    /** How many leaves are turned when [pageIndex] shows (its first face, for a spread). */
     fun turnedFor(leaves: List<BookLeaf>, pageIndex: Int): Int {
         leaves.forEachIndexed { index, leaf ->
-            if (leaf.front == BookFace.Page(pageIndex)) return index
-            if (leaf.back == BookFace.Page(pageIndex)) return index + 1
+            if ((leaf.front as? BookFace.Page)?.index == pageIndex) return index
+            if ((leaf.back as? BookFace.Page)?.index == pageIndex) return index + 1
         }
         return 0
     }
@@ -104,7 +153,7 @@ object BookLayout {
 
     /** Page indices shown at that opening, in reading order. */
     fun pagesAt(leaves: List<BookLeaf>, turned: Int): List<Int> =
-        opening(leaves, turned).toList().filterIsInstance<BookFace.Page>().map { it.index }.sorted()
+        opening(leaves, turned).toList().filterIsInstance<BookFace.Page>().map { it.index }.distinct().sorted()
 }
 
 /**
@@ -193,4 +242,33 @@ class BookCamera(yawDegrees: Float, pitchDegrees: Float, val distance: Float = 3
             return floatArrayOf(v[0] / length, v[1] / length, v[2] / length)
         }
     }
+}
+
+/**
+ * Turning a page by dragging it (beyond CSP, which turns by tapping): a drag that starts on the outer
+ * edge of the right or left page carries that page across the spine. Past halfway it falls over,
+ * else it falls back.
+ */
+object BookPageDrag {
+    /** The outer share of the view on each side where a drag picks up a page. */
+    const val EDGE = .22f
+
+    /** Leaves turned by dragging from [x] in a view [width] wide: +1, -1, or 0 when the drag starts away from an outer edge. */
+    fun direction(binding: BookBinding, x: Float, width: Float): Int {
+        // The right page turns forwards in a left-bound book and backwards in a right-bound one.
+        val forwards = if (binding == BookBinding.LEFT) 1 else -1
+        return when {
+            width <= 0f -> 0
+            x > width * (1f - EDGE) -> forwards
+            x < width * EDGE -> -forwards
+            else -> 0
+        }
+    }
+
+    /** How far the page has turned (0–1) after the finger moved [dx] from its start, with the spine half the view away. */
+    fun progress(dx: Float, fromRight: Boolean, width: Float): Float =
+        ((if (fromRight) -dx else dx) / (width * .5f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+    /** Where the book settles when the page is let go. */
+    fun landed(base: Int, direction: Int, progress: Float): Int = if (progress > .5f) base + direction else base
 }
