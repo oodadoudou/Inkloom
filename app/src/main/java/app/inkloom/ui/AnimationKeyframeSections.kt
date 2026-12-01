@@ -63,6 +63,13 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     KeyframeRow(motion.keys.map { it.frame }, frame, key != null, tr, onFrame,
         onAdd = { onEdit { LayerMotionEdits.setPose(it, target.id, frame, motion.at(frame)) } },
         onRemove = { onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } })
+    // CSP's mask keyframes: an unlinked mask keeps its own keys, shown on their own row.
+    if (target.mask?.linked == false) {
+        androidx.compose.material3.Text(tr("Layer mask", "图层蒙版"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
+        KeyframeRow(motion.maskKeys.map { it.frame }, frame, motion.maskKeyAt(frame) != null, tr, onFrame,
+            onAdd = { onEdit { LayerMotionEdits.setMaskPose(it, target.id, frame, motion.maskAt(frame) ?: LayerPose.IDENTITY) } },
+            onRemove = { onEdit { LayerMotionEdits.update(it, target.id) { m -> m.copy(maskKeys = m.maskKeys.filter { k -> k.frame != frame }) } } })
+    }
     val pose = motion.at(frame)
     fun set(next: LayerPose) = onEdit { LayerMotionEdits.setPose(it, target.id, frame, next) }
     val w = PageCropTransform.visibleWidth(page); val h = PageCropTransform.visibleHeight(page)

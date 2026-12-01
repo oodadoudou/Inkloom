@@ -81,8 +81,9 @@ internal object KeyframeCanvasMath {
 
 /** What the Object tool's keyframe frame acts on: a layer's pose or the camera's. */
 internal sealed interface KeyframeTarget {
-    data class Layer(val layerId: String, val pose: LayerPose, val content: FloatArray? = null) : KeyframeTarget {
-        override fun equals(other: Any?) = other is Layer && other.layerId == layerId && other.pose == pose && other.content.contentEquals(content)
+    /** [mask]: the layer's unlinked mask is what the frame keys (CSP's mask keyframes). */
+    data class Layer(val layerId: String, val pose: LayerPose, val content: FloatArray? = null, val mask: Boolean = false) : KeyframeTarget {
+        override fun equals(other: Any?) = other is Layer && other.layerId == layerId && other.pose == pose && other.mask == mask && other.content.contentEquals(content)
         override fun hashCode() = layerId.hashCode() * 31 + pose.hashCode()
     }
     data class Camera(val pose: CameraPose) : KeyframeTarget

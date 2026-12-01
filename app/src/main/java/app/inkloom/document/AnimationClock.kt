@@ -7,7 +7,9 @@ import kotlinx.serialization.Serializable
 data class PageTimeline(val frameRate: Int = 12, val frames: Int = 24)
 
 /** What one frame of playback shows: each animation folder's cel, each keyframed layer's pose, and the camera. */
-data class FrameState(val cels: Map<String, String> = emptyMap(), val poses: Map<String, LayerPose> = emptyMap(), val camera: CameraPose? = null)
+data class FrameState(val cels: Map<String, String> = emptyMap(), val poses: Map<String, LayerPose> = emptyMap(), val camera: CameraPose? = null,
+    /** Unlinked layer masks' own poses (CSP's mask keyframes). */
+    val maskPoses: Map<String, LayerPose> = emptyMap())
 
 /** [frames] frames in a row that look the same. */
 data class FrameRun(val state: FrameState, val frames: Int)
@@ -72,7 +74,8 @@ object AnimationClock {
             layer.motion?.takeIf { it.keys.isNotEmpty() }?.at(frame)?.takeIf { it != LayerPose.IDENTITY }?.let { layer.id to it }
         }.toMap()
         val camera = page.camera?.takeIf { it.keys.isNotEmpty() }?.at(frame)?.takeIf { it != CameraPose.IDENTITY }
-        return FrameState(cels, poses, camera)
+        val maskPoses = page.layers.mapNotNull { layer -> layer.motion?.maskAt(frame)?.takeIf { it != LayerPose.IDENTITY }?.let { layer.id to it } }.toMap()
+        return FrameState(cels, poses, camera, maskPoses)
     }
 
     fun states(page: InkPage, clip: String): List<FrameState> = List(length(page, clip)) { stateAt(page, clip, it) }

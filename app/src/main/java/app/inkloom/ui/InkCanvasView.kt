@@ -1078,6 +1078,9 @@ class InkCanvasView(context: Context) : View(context) {
     /** Keyframed layers' poses at the current frame: the canvas shows each layer where its keys put it. */
     internal var keyedPoses: Map<String, app.inkloom.document.LayerPose> = emptyMap()
         set(value) { if (field != value) { field = value; invalidate() } }
+    /** Unlinked layer masks' own poses at the current frame (CSP's mask keyframes). */
+    internal var keyedMaskPoses: Map<String, app.inkloom.document.LayerPose> = emptyMap()
+        set(value) { if (field != value) { field = value; invalidate() } }
     /** The current frame and the page's 2D camera, for the Object tool's keyframe frame. */
     internal var keyFrame = 0
     internal var cameraTrack: app.inkloom.document.CameraTrack? = null
@@ -1094,6 +1097,9 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field != value) { field = value; invalidate() } }
     private val keyframeTool = KeyframeCanvasTool()
     private var drawTransforms: Map<String, android.graphics.Matrix> = emptyMap()
+    /** Each moving mask's map relative to its layer's, for the canvas path; and whether this pass shows motion at all. */
+    private var drawMaskTransforms: Map<String, android.graphics.Matrix> = emptyMap()
+    private var drawingMotion = false
 
     /** The Object tool's keyframe frame: the camera for a 2D camera folder, else the selected layer when its keyframes are on. */
     private fun keyframeTarget(): KeyframeTarget? {
@@ -1102,6 +1108,10 @@ class InkCanvasView(context: Context) : View(context) {
         val layer = layers.firstOrNull { it.id == activeLayerId } ?: return null
         if (layer.cameraFolder || app.inkloom.document.LayerHierarchy.ancestors(layers, layer).any { it.cameraFolder })
             return KeyframeTarget.Camera(cameraTrack?.at(keyFrame) ?: app.inkloom.document.CameraPose.IDENTITY)
+        // With the layer's unlinked mask chosen for editing, the frame keys the mask (CSP's mask keyframes).
+        if (editingLayerMaskId == layer.id && layer.mask?.linked == false) layer.motion?.takeIf { it.enabled }?.let { motion ->
+            return KeyframeTarget.Layer(layer.id, motion.maskAt(keyFrame) ?: app.inkloom.document.LayerPose.IDENTITY, mask = true)
+        }
         val motion = layer.motion?.takeIf { it.enabled && it.keys.isNotEmpty() } ?: return null
         return KeyframeTarget.Layer(layer.id, motion.at(keyFrame), keyframeContent(layer.id))
     }
@@ -1121,8 +1131,26 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Each moved layer's map on the page on screen, with the Object tool's drag shown as it goes. */
     private fun displayPoses(): Map<String, app.inkloom.document.LayerPose> {
-        val dragged = keyframeTool.preview as? KeyframeTarget.Layer
+        val dragged = (keyframeTool.preview as? KeyframeTarget.Layer)?.takeIf { !it.mask }
         return if (dragged == null) keyedPoses else keyedPoses + (dragged.layerId to dragged.pose)
+    }
+    private fun displayMaskPoses(): Map<String, app.inkloom.document.LayerPose> {
+        val dragged = (keyframeTool.preview as? KeyframeTarget.Layer)?.takeIf { it.mask }
+        return if (dragged == null) keyedMaskPoses else keyedMaskPoses + (dragged.layerId to dragged.pose)
+    }
+    /** Each moving mask's map in [unit] per page pixel on a [w] × [h] surface. */
+    private fun maskMoves(unit: Float, w: Float, h: Float): Map<String, app.inkloom.document.Affine2D> =
+        boundDocumentLayers?.let { app.inkloom.document.LayerMotionEdits.maskTransforms(it, displayPoses(), displayMaskPoses(), unit, w / 2f, h / 2f) }.orEmpty()
+    private fun displayMaskTransforms(): Map<String, android.graphics.Matrix> {
+        val layers = boundDocumentLayers ?: return emptyMap()
+        val unit = width / pageModelWidth.coerceAtLeast(1f)
+        val masks = maskMoves(unit, width.toFloat(), height.toFloat())
+        if (masks.isEmpty()) return emptyMap()
+        val layerMoves = app.inkloom.document.LayerMotionEdits.transforms(layers, displayPoses(), unit, width / 2f, height / 2f)
+        return masks.mapNotNull { (id, mask) ->
+            val relative = (layerMoves[id] ?: app.inkloom.document.Affine2D.IDENTITY).inverted()?.times(mask) ?: return@mapNotNull null
+            if (relative.isIdentity) null else id to android.graphics.Matrix().apply { setValues(floatArrayOf(relative.a, relative.c, relative.e, relative.b, relative.d, relative.f, 0f, 0f, 1f)) }
+        }.toMap()
     }
     private fun displayTransforms(): Map<String, android.graphics.Matrix> {
         val layers = boundDocumentLayers ?: return emptyMap()
@@ -2229,10 +2257,14 @@ class InkCanvasView(context: Context) : View(context) {
         if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
         drawingLightTable = includeInteractionOverlays && referencedLayerIds == null && lightTableImages.isNotEmpty()
         drawTransforms = if (includeInteractionOverlays && referencedLayerIds == null) displayTransforms() else emptyMap()
+        drawingMotion = includeInteractionOverlays && referencedLayerIds == null
+        drawMaskTransforms = if (drawingMotion) displayMaskTransforms() else emptyMap()
         drawV5LayerComposition(canvas, includeElements = true, layerFilter = referencedLayerIds, includeBackdrop = includePageBackground, applyColorManagement = applyColorManagement,
             onion = if (includeInteractionOverlays && referencedLayerIds == null) onionSkin else emptyMap())
         drawingLightTable = false
         drawTransforms = emptyMap()
+        drawMaskTransforms = emptyMap()
+        drawingMotion = false
         if (includeInteractionOverlays && referencedLayerIds == null && lightTableToolOn) drawLightTableTool(canvas)
         if (includeInteractionOverlays && referencedLayerIds == null) drawKeyframeTool(canvas)
         if (includeInteractionOverlays && colorPreview!=null) drawSnapGrid(canvas)
@@ -2565,6 +2597,7 @@ class InkCanvasView(context: Context) : View(context) {
                 layerMasks[layerId]?.takeIf { it.enabled }?.let {
                     val sparse = layerMaskSurfaces[layerId]?.let(it::expressed) ?: return@let
                     val maskCheckpoint = canvas.saveLayer(compositionBounds, Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = android.graphics.BlendMode.DST_IN })
+                    drawMaskTransforms[layerId]?.let(canvas::concat)
                     MaskTileCanvasRenderer.draw(sparse, canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
                     canvas.restoreToCount(maskCheckpoint)
                 }
@@ -2652,7 +2685,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (hasElements && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
         // A light table shows at its cel's place in the stack, and keyframed layers where their keys put them,
         // which the canvas path draws layer by layer.
-        if ((drawingLightTable || drawTransforms.isNotEmpty()) && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
+        if ((drawingLightTable || drawTransforms.isNotEmpty() || drawMaskTransforms.isNotEmpty()) && !through && !hasAdjustments && !customBlend && preview==null && !reference) return false
         if (rasterLayerTileSurfaces.isEmpty() && (!hasElements || (!through && !hasAdjustments && !customBlend && preview==null && !reference))) return false
         if (layerMasks.any { (layerId, mask) ->
                 layerId in rasterLayerTileSurfaces && mask.enabled && layerMaskSurfaces[layerId] == null
@@ -2749,8 +2782,13 @@ class InkCanvasView(context: Context) : View(context) {
                     app.inkloom.document.LayerMotionEdits.transforms(layers, displayPoses(), geometry.width / pageModelWidth.coerceAtLeast(1f),
                         geometry.width / 2f, geometry.height / 2f) }.orEmpty()
                 projectionMotion.retain(moves.keys)
-                if (moves.isEmpty()) raw else raw.mapValues { (id, input) -> moves[id]?.let { m ->
-                    input.copy(pixels = projectionMotion.moved(id, input.pixels, m), activeDelta = null) } ?: input }
+                // Masks go with their layer while linked, or by their own keys (CSP's mask keyframes).
+                val maskMoves = if (!drawingMotion) emptyMap() else maskMoves(geometry.width / pageModelWidth.coerceAtLeast(1f), geometry.width.toFloat(), geometry.height.toFloat())
+                projectionMotion.retainMasks(maskMoves.keys)
+                if (moves.isEmpty() && maskMoves.isEmpty()) raw else raw.mapValues { (id, input) ->
+                    val moved = moves[id]?.let { m -> input.copy(pixels = projectionMotion.moved(id, input.pixels, m), activeDelta = null) } ?: input
+                    maskMoves[id]?.let { m -> moved.mask?.let { mask -> moved.copy(mask = projectionMotion.movedMask(id, mask, m)) } } ?: moved
+                }
             }
         val lightTables = if (!drawingLightTable) emptyMap() else projectionMotion.lightTable(
             lightTableImages.filter { it.entry.id != lightTableTool.draft?.entry?.id }, geometry.width, geometry.height, geometry.tileSize,

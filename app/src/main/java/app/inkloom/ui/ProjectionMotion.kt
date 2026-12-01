@@ -7,6 +7,7 @@ import app.inkloom.document.LayerMotionRaster
 import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.composite.PixelLayerProjectionInput
 import app.inkloom.engine.v5.composite.PixelProjectionNode
+import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelTileFormat
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 
@@ -32,18 +33,31 @@ internal class ProjectionMotion {
     /** Forgets moved layers no longer keyed. */
     fun retain(ids: Set<String>) { moved.keys.retainAll(ids) }
 
+    private class MovedMask(val source: String, val revision: Long, val matrix: Affine2D, val mask: MaskTileSurfaceSnapshot)
+    private val movedMasks = HashMap<String, MovedMask>()
+
+    /** [mask] carried by [matrix] (surface pixels), kept until the mask or the matrix change. */
+    fun movedMask(layerId: String, mask: MaskTileSurfaceSnapshot, matrix: Affine2D): MaskTileSurfaceSnapshot {
+        movedMasks[layerId]?.takeIf { it.source == mask.surfaceId && it.revision == mask.revision && it.matrix == matrix }?.let { return it.mask }
+        val out = app.inkloom.document.MaskMotionRaster.transform(mask, matrix)
+        movedMasks[layerId] = MovedMask(mask.surfaceId, mask.revision, matrix, out)
+        return out
+    }
+
+    fun retainMasks(ids: Set<String>) { movedMasks.keys.retainAll(ids) }
+
     /**
      * Each anchor's light table layers as a surface of [width] × [height] pixels, drawn as the canvas would
      * on a page [viewWidth] × [viewHeight] on screen; null when the compositor works in another format.
      */
     fun lightTable(images: List<LightTableImage>, width: Int, height: Int, tileSize: Int, format: PixelTileFormat,
                    viewWidth: Int, viewHeight: Int, pageWidth: Float): Map<String, PixelTileSurfaceSnapshot>? {
-        if (format != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
         if (images.isEmpty()) { lightKey = null; light = emptyMap(); return light }
-        val key = listOf(images.map { it.entry to System.identityHashCode(it.bitmap) }, width, height, tileSize, viewWidth, viewHeight, pageWidth)
+        val key = listOf(images.map { it.entry to System.identityHashCode(it.bitmap) }, width, height, tileSize, format, viewWidth, viewHeight, pageWidth)
         if (key == lightKey) return light
         light = images.groupBy { it.anchorId }.mapValues { (_, group) ->
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            // A high-precision page takes the light table in its own format, so it can sit in the stack.
+            val bitmap = Bitmap.createBitmap(width, height, if (format.isHighPrecision) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888)
             try {
                 Canvas(bitmap).apply { scale(width / viewWidth.coerceAtLeast(1).toFloat(), height / viewHeight.coerceAtLeast(1).toFloat()) }
                     .let { LightTableOverlay.draw(it, group, viewWidth, viewHeight, pageWidth) }

@@ -825,11 +825,13 @@ class DocumentAssetService(private val context: Context) {
     }
 
     /** [renderPageBitmap] with layers moved by keyframe maps in render pixels, by layer ID (playback and export only). */
-    fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>, includeBackground: Boolean = true): Bitmap {
+    fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>, includeBackground: Boolean = true,
+                         /** Where layer masks go when they do not simply follow [transforms] (CSP's mask keyframes). */
+                         maskTransforms: Map<String, Affine2D> = emptyMap()): Bitmap {
         require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
         val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-            drawPage(Canvas(it), page, width, height, includeBackground = includeBackground, transforms = transforms)
+            drawPage(Canvas(it), page, width, height, includeBackground = includeBackground, transforms = transforms, maskTransforms = maskTransforms)
         }
     }
 
@@ -1358,6 +1360,7 @@ class DocumentAssetService(private val context: Context) {
         applyLayerEffects: Boolean = true,
         includeDraftLayers: Boolean = false,
         transforms: Map<String, Affine2D> = emptyMap(),
+        maskTransforms: Map<String, Affine2D> = emptyMap(),
     ) {
         val page = PageCropTransform.project(sourcePage)
         val backgroundVisible = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }?.visible != false
@@ -1391,6 +1394,7 @@ class DocumentAssetService(private val context: Context) {
                 includeRaster = includeRaster,
                 applyLayerEffects = applyLayerEffects,
                 transforms = transforms,
+                maskTransforms = maskTransforms,
             )) return
         lateinit var drawNode: (LayerCompositingNode, LayerCompositingNode?) -> Unit
         fun drawLeaf(layer: InkLayer, lowerNode: LayerCompositingNode?) {
@@ -1573,6 +1577,8 @@ class DocumentAssetService(private val context: Context) {
                 val maskCheckpoint = canvas.saveLayer(null, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     blendMode = android.graphics.BlendMode.DST_IN
                 })
+                // The canvas already carries the layer's map; a mask with its own goes there instead.
+                maskTransforms[layer.id]?.let { mask -> (transforms[layer.id] ?: Affine2D.IDENTITY).inverted()?.let { canvas.concat((it * mask).toMatrix()) } }
                 app.inkloom.engine.v5.android.MaskTileCanvasRenderer.draw(
                     sparse,
                     canvas,
@@ -1674,6 +1680,7 @@ class DocumentAssetService(private val context: Context) {
         includeRaster: Boolean,
         applyLayerEffects: Boolean,
         transforms: Map<String, Affine2D> = emptyMap(),
+        maskTransforms: Map<String, Affine2D> = emptyMap(),
     ): Boolean {
         if (!includeRaster || !applyLayerEffects) return false
         if (includedLayerIds != null || includedContentIds != null) return false
@@ -1727,7 +1734,8 @@ class DocumentAssetService(private val context: Context) {
             layer.id to content.copy(opacity = layer.opacity, blendMode = layer.blendMode.toPixelBlendMode(),
                 colorReplacement = layer.colorReplacement, effects = exportEffects(layer), textureOverlay = layer.textureOverlayStrength,
                 mask = layer.mask?.takeIf(LayerMask::enabled)?.let { mask ->
-                    mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } },
+                    mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } }
+                    ?.let { expressed -> maskTransforms[layer.id]?.let { MaskMotionRaster.transform(expressed, it) } ?: expressed },
                 clipToBaseBelow = layer.clippedToBelow)
         } } finally { contentCache?.endFrame() }
         val visibleIds = visibleLayers.mapTo(hashSetOf()) { it.id }

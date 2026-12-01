@@ -439,7 +439,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
     // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
     val keyFrame = app.inkloom.document.AnimationFrames.current(page)
-    val keyedPoses = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame).poses }
+    val keyedState = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame) }
+    val keyedPoses = keyedState.poses
     val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers) {
         page.camera?.takeIf { page.transport.showCameraPath && it.keys.isNotEmpty() }?.let { track ->
             val frames = app.inkloom.document.AnimationClock.length(page, app.inkloom.document.AnimationClock.WHOLE_PAGE).coerceAtLeast(track.keys.maxOf { it.frame } + 1)
@@ -654,6 +655,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onionSkin = onionSkin
                 view.lightTableImages = lightTable
                 view.keyedPoses = animationPlay?.editingKeyedLayer?.let { keyedPoses - it } ?: keyedPoses
+                view.keyedMaskPoses = animationPlay?.editingKeyedLayer?.let { keyedState.maskPoses - it } ?: keyedState.maskPoses
                 view.keyFrame = keyFrame
                 view.cameraTrack = page.camera
                 view.cameraPath = cameraPath
@@ -666,7 +668,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.onKeyframeChanged = { target ->
                     editorBridge?.commandHost?.animation?.pageEdit { current ->
                         when (target) {
-                            is KeyframeTarget.Layer -> app.inkloom.document.LayerMotionEdits.setPose(current, target.layerId, keyFrame, target.pose)
+                            is KeyframeTarget.Layer -> if (target.mask) app.inkloom.document.LayerMotionEdits.setMaskPose(current, target.layerId, keyFrame, target.pose)
+                                else app.inkloom.document.LayerMotionEdits.setPose(current, target.layerId, keyFrame, target.pose)
                             is KeyframeTarget.Camera -> app.inkloom.document.CameraFraming.setPose(current, keyFrame, target.pose)
                         }
                     }

@@ -91,7 +91,9 @@ data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val s
  * [enabled] is CSP's Enable keyframes on this layer; off, the keys are kept but nothing moves.
  */
 @Serializable
-data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boolean = true) {
+data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boolean = true,
+    /** CSP's mask keyframes: where an unlinked layer mask sits at each key; a linked mask moves with the layer. */
+    val maskKeys: List<MotionKey> = emptyList()) {
     private val sorted: List<MotionKey> get() = keys.sortedBy { it.frame }
 
     fun at(frame: Int): LayerPose = if (!enabled) LayerPose.IDENTITY else Keyframes.sample(sorted, frame, { it.frame }, { it.ease }, { it.pose }, curveOf = { it.curve }, mix = { a, b, t ->
@@ -99,6 +101,13 @@ data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boo
             Keyframes.mix(a.rotation, b.rotation, t), Keyframes.mix(a.opacity, b.opacity, t).coerceIn(0f, 1f),
             Keyframes.mix(a.pivotX, b.pivotX, t), Keyframes.mix(a.pivotY, b.pivotY, t))
     }) ?: LayerPose.IDENTITY
+
+    /** The unlinked mask's pose at [frame]; null without mask keys. */
+    fun maskAt(frame: Int): LayerPose? = if (!enabled || maskKeys.isEmpty()) null else
+        copy(keys = maskKeys, maskKeys = emptyList()).at(frame)
+
+    fun maskKeyAt(frame: Int): MotionKey? = maskKeys.firstOrNull { it.frame == frame }
+    fun withMask(key: MotionKey) = copy(maskKeys = Keyframes.with(maskKeys, key) { it.frame })
 
     fun keyAt(frame: Int): MotionKey? = keys.firstOrNull { it.frame == frame }
     fun with(key: MotionKey) = copy(keys = Keyframes.with(keys, key) { it.frame })
@@ -117,12 +126,40 @@ object LayerMotionEdits {
         motion.with(MotionKey.of(frame, pose, motion.keyAt(frame)?.ease ?: KeyEase.LINEAR))
     }
 
+    /** CSP's mask keyframe: the unlinked mask of [layerId] keyed at [frame]. */
+    fun setMaskPose(page: InkPage, layerId: String, frame: Int, pose: LayerPose): InkPage = update(page, layerId) { motion ->
+        motion.withMask(MotionKey.of(frame, pose, motion.maskKeyAt(frame)?.ease ?: KeyEase.LINEAR))
+    }
+
     /**
      * Each paint layer's map in render pixels: its own pose after those of the folders around it, so a
      * moving folder carries everything in it. Layers that do not move are left out.
      */
     fun transforms(page: InkPage, poses: Map<String, LayerPose>, unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> =
         transforms(page.layers, poses, unit, pivotX, pivotY)
+
+    /**
+     * Where each moved layer's enabled mask goes: with the layer while linked, by its own keys ([maskPoses])
+     * while unlinked (staying put without any), folders' moves included. Only layers whose layer or mask moves.
+     */
+    fun maskTransforms(layers: List<InkLayer>, poses: Map<String, LayerPose>, maskPoses: Map<String, LayerPose>,
+                       unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> {
+        if (poses.values.none { it.moves } && maskPoses.values.none { it.moves }) return emptyMap()
+        val byId = layers.associateBy { it.id }
+        return buildMap {
+            layers.filter { it.role != LayerRole.FOLDER && it.mask?.enabled == true }.forEach { layer ->
+                val own = if (layer.mask!!.linked) poses[layer.id] else maskPoses[layer.id]
+                var matrix = own?.takeIf { it.moves }?.matrix(unit, pivotX, pivotY) ?: Affine2D.IDENTITY
+                var moved = poses[layer.id]?.moves == true || own?.moves == true
+                var current = layer.parentId?.let(byId::get)
+                while (current != null) {
+                    poses[current.id]?.takeIf { it.moves }?.let { matrix = it.matrix(unit, pivotX, pivotY) * matrix; moved = true }
+                    current = current.parentId?.let(byId::get)
+                }
+                if (moved) put(layer.id, matrix)
+            }
+        }
+    }
 
     fun transforms(layers: List<InkLayer>, poses: Map<String, LayerPose>, unit: Float, pivotX: Float, pivotY: Float): Map<String, Affine2D> {
         if (poses.values.none { it.moves }) return emptyMap()
