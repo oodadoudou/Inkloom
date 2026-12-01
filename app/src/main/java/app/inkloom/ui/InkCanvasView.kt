@@ -1246,6 +1246,17 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field.contentEquals(value)) return; field = value; invalidate() }
     private val cameraFramePainter = CameraFramePainter()
 
+    /** The checkerboard's two colours where the canvas is transparent (View > Transparent area), or null for white. */
+    internal var transparentChecker: Pair<Int, Int>? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    private fun drawTransparentChecker(canvas: Canvas, light: Int, dark: Int) {
+        val cell = 8f * resources.displayMetrics.density
+        paperFillPaint.color = light
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paperFillPaint)
+        paperFillPaint.color = dark
+        for (y in 0..(height / cell).toInt()) for (x in 0..(width / cell).toInt())
+            if ((x + y) % 2 == 0) canvas.drawRect(x * cell, y * cell, minOf((x + 1) * cell, width.toFloat()), minOf((y + 1) * cell, height.toFloat()), paperFillPaint)
+    }
     var pagePaperColor: Int? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     var pagePaperDensity = app.inkloom.document.PaperDensity.DENSE
@@ -2253,6 +2264,8 @@ class InkCanvasView(context: Context) : View(context) {
                     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paperFillPaint)
                     pagePaperPattern?.let { drawPaperPattern(canvas, it) }
                 }
+                // View > Transparent area: with the paper hidden, the canvas's transparent parts show the checkerboard.
+                ?: transparentChecker?.takeIf { includeInteractionOverlays }?.let { (light, dark) -> drawTransparentChecker(canvas, light, dark) }
         }
         if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
         drawingLightTable = includeInteractionOverlays && referencedLayerIds == null && lightTableImages.isNotEmpty()

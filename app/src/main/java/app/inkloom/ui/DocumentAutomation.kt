@@ -49,12 +49,12 @@ internal class DocumentAutomation(
     fun deleteTimelapse(documentId: String) { scope.launch(Dispatchers.IO) { timelapse.delete(documentId) } }
 
     /** Writes the recording of [documentId] to [uri]; [seconds] is the length, or null for every frame. */
-    fun exportTimelapse(documentId: String, uri: Uri, seconds: Int?, onComplete: (Result<Unit>) -> Unit) {
+    fun exportTimelapse(documentId: String, uri: Uri, options: app.inkloom.document.TimelapseExportOptions, onComplete: (Result<Unit>) -> Unit) {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     requireNotNull(context.contentResolver.openFileDescriptor(uri, "rwt")) { "Could not open the file" }.use { file ->
-                        TimelapseVideoExport.write(timelapse.frames.frames(documentId), seconds, file.fileDescriptor)
+                        TimelapseVideoExport.write(timelapse.frames.frames(documentId), options, file.fileDescriptor)
                     }
                 }
             }

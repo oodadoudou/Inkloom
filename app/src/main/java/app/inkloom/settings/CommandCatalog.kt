@@ -137,6 +137,7 @@ object CommandCatalog {
     const val SHOW_TONE_AREA = "view.toneArea"
     const val SHOW_PLAYBACK_FPS = "view.playbackFps"
     const val SHOW_ON_SCREEN_AREA = "view.onScreenArea"
+    const val SHOW_TRANSPARENT_AREA = "view.transparentArea"
     const val ON_SCREEN_AREA_SETTINGS = "view.onScreenAreaSettings"
     // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
     const val SHRINK_SELECTION = "selection.shrink"
@@ -371,6 +372,7 @@ object CommandCatalog {
         CommandSpec(SHOW_TONE_AREA, ShortcutCategory.CANVAS, "Show tone area", "显示网点区域"),
         CommandSpec(SHOW_PLAYBACK_FPS, ShortcutCategory.CANVAS, "Show playback fps", "显示播放帧率"),
         CommandSpec(SHOW_ON_SCREEN_AREA, ShortcutCategory.CANVAS, "Show on-screen area", "显示屏幕显示范围"),
+        CommandSpec(SHOW_TRANSPARENT_AREA, ShortcutCategory.CANVAS, "Transparent area", "透明部分"),
         CommandSpec(ON_SCREEN_AREA_SETTINGS, ShortcutCategory.CANVAS, "On-screen area settings", "屏幕显示范围设置"),
     )
 

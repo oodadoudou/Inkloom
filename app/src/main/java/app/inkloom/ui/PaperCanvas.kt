@@ -439,6 +439,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
     // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
     val keyFrame = app.inkloom.document.AnimationFrames.current(page)
+    val checkerLook = LocalCanvasPreferences.current
     val keyedState = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame) }
     val keyedPoses = keyedState.poses
     val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers) {
@@ -694,7 +695,10 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.comicGuides = comicGuides
                 view.cameraFrame = cameraFrame
                 view.pixelPageSize = kotlin.math.ceil(renderedPage.width).toInt() to kotlin.math.ceil(renderedPage.height).toInt()
-                view.pagePaperColor = if (renderedPage.background is PageBackground.Paper) (if (backgroundVisible) renderedPage.background.colorArgb.toInt() else AndroidColor.WHITE) else null
+                // View > Transparent area shows the checkerboard where the hidden paper was; otherwise it stays white.
+                val transparentArea = !backgroundVisible && app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).transparentArea
+                view.pagePaperColor = if (renderedPage.background is PageBackground.Paper && !transparentArea) (if (backgroundVisible) renderedPage.background.colorArgb.toInt() else AndroidColor.WHITE) else null
+                view.transparentChecker = if (transparentArea) checkerLook.let { it.checkerColor1.toInt() to it.checkerColor2.toInt() } else null
                 view.pagePaperDensity = (renderedPage.background as? PageBackground.Paper)?.density ?: PaperDensity.DENSE
                 view.pagePaperPattern = (renderedPage.background as? PageBackground.Paper)?.pattern?.takeIf { backgroundVisible }
                 view.shapeKind = shapeKind

@@ -37,6 +37,8 @@ data class ViewSnapSettings(
     val playbackFps: Boolean = false,
     /** Webtoon: View > Show on-screen area, a phone screen's frame of [onScreenWidth] : [onScreenHeight] with the rest greyed. */
     val onScreenArea: Boolean = false,
+    /** View > Transparent area: with the paper hidden, transparent parts of the canvas show a checkerboard. */
+    val transparentArea: Boolean = false,
     val onScreenWidth: Float = 9f,
     val onScreenHeight: Float = 16f,
 ) {
@@ -78,6 +80,7 @@ object ViewSnapCodec {
             toneArea = flag("tonearea", defaults.toneArea),
             playbackFps = flag("fps", defaults.playbackFps),
             onScreenArea = flag("screen", defaults.onScreenArea),
+            transparentArea = flag("transparent", defaults.transparentArea),
             onScreenWidth = number("sw", defaults.onScreenWidth).coerceIn(1f, 100f),
             onScreenHeight = number("sh", defaults.onScreenHeight).coerceIn(1f, 100f),
         )
@@ -92,7 +95,7 @@ object ViewSnapCodec {
         "borders" to settings.snapToBorders.bit(),
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
-        "screen" to settings.onScreenArea.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
+        "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

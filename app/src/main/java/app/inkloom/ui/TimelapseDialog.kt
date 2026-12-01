@@ -30,10 +30,14 @@ import app.inkloom.settings.text
  */
 @Composable
 internal fun TimelapseDialog(document: InkDocument, frameCount: Int, language: UiLanguage, onRecording: (Boolean) -> Unit,
-                             onExport: (seconds: Int?) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+                             onExport: (app.inkloom.document.TimelapseExportOptions) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val lengths = TimelapsePlans.LENGTHS
     var length by remember { mutableIntStateOf(lengths.lastIndex) }
+    val sides = app.inkloom.document.TimelapseExportOptions.LONG_SIDES
+    var side by remember { mutableIntStateOf(sides.lastIndex) }
+    val aspects = app.inkloom.document.TimelapseAspect.entries
+    var aspect by remember { mutableIntStateOf(0) }
     StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Timelapse", "延时录像")) }, text = {
         Column(Modifier.dialogContentWidth(260.dp, 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SettingSwitch(tr("Record", "录制"), document.timelapse, onRecording)
@@ -46,8 +50,10 @@ internal fun TimelapseDialog(document: InkDocument, frameCount: Int, language: U
             }
             StudioSegmented(lengths.map { seconds -> seconds?.let { "$it s" } ?: tr("All", "全部") }, length, { length = it },
                 label = tr("Length", "时长"))
+            StudioSegmented(sides.map { "$it" }, side, { side = it }, label = tr("Long side (px)", "长边 (px)"))
+            StudioSegmented(listOf(tr("Canvas", "画布"), "16:9", "9:16", "4:3", "1:1"), aspect, { aspect = it }, label = tr("Aspect ratio", "宽高比"))
         }
     }, confirmButton = {
-        TextButton({ onExport(lengths[length]) }, enabled = frameCount > 0) { Text(tr("Export MP4", "导出 MP4")) }
+        TextButton({ onExport(app.inkloom.document.TimelapseExportOptions(lengths[length], sides[side], aspects[aspect])) }, enabled = frameCount > 0) { Text(tr("Export MP4", "导出 MP4")) }
     }, dismissButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
 }

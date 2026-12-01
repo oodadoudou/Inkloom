@@ -57,11 +57,11 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         pendingEpub = null
         if (uri != null) { started(); viewModel.exportDocumentEpub(documentId, uri, options, language.text("Cover", "封面"), exportFinished) }
     }
-    var pendingTimelapse by remember { mutableStateOf<Pair<String, Int?>?>(null) }
+    var pendingTimelapse by remember { mutableStateOf<Pair<String, app.inkloom.document.TimelapseExportOptions>?>(null) }
     val timelapsePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri: Uri? ->
-        val (documentId, seconds) = pendingTimelapse ?: return@rememberLauncherForActivityResult
+        val (documentId, options) = pendingTimelapse ?: return@rememberLauncherForActivityResult
         pendingTimelapse = null
-        if (uri != null) { started(); automation.exportTimelapse(documentId, uri, seconds, exportFinished) }
+        if (uri != null) { started(); automation.exportTimelapse(documentId, uri, options, exportFinished) }
     }
     fun document(id: String?) = id?.let { documents.firstOrNull { document -> document.id == it } }
 
@@ -90,9 +90,9 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         var frames by remember(document.id) { mutableIntStateOf(automation.timelapseFrameCount(document.id)) }
         TimelapseDialog(document, frames, language,
             onRecording = { viewModel.setTimelapse(document.id, it) },
-            onExport = { seconds ->
+            onExport = { options ->
                 tools.timelapseDocumentId = null
-                pendingTimelapse = document.id to seconds
+                pendingTimelapse = document.id to options
                 timelapsePicker.launch(ShareFileName.of(document.title, "mp4"))
             },
             onDelete = { automation.deleteTimelapse(document.id); frames = 0 },

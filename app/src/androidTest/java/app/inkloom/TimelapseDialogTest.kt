@@ -35,7 +35,7 @@ class TimelapseDialogTest {
     @Test fun theChosenLengthIsExportedAndTheRecordingCanBeDeleted() {
         val exported = mutableListOf<Int?>()
         var deleted = false
-        compose.setContent { TimelapseDialog(InkDocument(title = "Sketch", timelapse = true), 120, UiLanguage.ENGLISH, {}, { exported += it }, { deleted = true }, {}) }
+        compose.setContent { TimelapseDialog(InkDocument(title = "Sketch", timelapse = true), 120, UiLanguage.ENGLISH, {}, { exported += it.seconds }, { deleted = true }, {}) }
         compose.onNodeWithText("120").assertExists()
         compose.onNodeWithText("Export MP4").assertIsEnabled().performClick()
         compose.onNodeWithText("15 s").performClick()

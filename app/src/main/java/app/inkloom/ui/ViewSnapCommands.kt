@@ -35,6 +35,7 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SHOW_TONE_AREA -> settings.withViewSnap { it.copy(toneArea = !it.toneArea) }
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.withViewSnap { it.copy(playbackFps = !it.playbackFps) }
     CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.withViewSnap { it.copy(onScreenArea = !it.onScreenArea) }
+    CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.withViewSnap { it.copy(transparentArea = !it.transparentArea) }
     else -> null
 }
 
@@ -55,6 +56,7 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SHOW_TONE_AREA -> settings.viewSnapSettings.toneArea
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.viewSnapSettings.playbackFps
     CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.viewSnapSettings.onScreenArea
+    CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.viewSnapSettings.transparentArea
     else -> false
 }
 

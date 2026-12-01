@@ -934,7 +934,7 @@ fun InkloomApp(initialIntent: Intent?) {
     }
 
     CompositionLocalProvider(LocalUiLanguage provides settings.language, LocalColorStudioState provides colorStudioState,
-        LocalCanvasPreferences provides remember(settings.canvasPreferences) { app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences) }) {
+        LocalCanvasPreferences provides remember(settings.canvasPreferences) { app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences) }, LocalGradientPresets provides settings.gradientPresets.presets) {
     // Shown over the Library as well as the editor: most imports start from the Library.
     UpdatePrompt(settings.language)
     importError?.let { message ->
