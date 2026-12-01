@@ -107,6 +107,11 @@ data class InkPage(
     val timeline: PageTimeline? = null,
     /** CSP's Timeline palette: the current frame, the start and end frame handles, and Loop play. */
     val transport: AnimationTransport = AnimationTransport(),
+    /** CSP's animation project: output frame, title-safe area, playback time display, start frame. */
+    val animationProject: AnimationProject = AnimationProject(),
+    /** CSP's timelines (Manage timeline) and timeline labels. */
+    val timelines: AnimationTimelines = AnimationTimelines(),
+    val timelineLabels: List<TimelineLabel> = emptyList(),
     /** The 2D camera that frames every exported frame; null for none. */
     val camera: CameraTrack? = null,
     /** A two-page spread: both facing pages in one, counted as two page numbers. */

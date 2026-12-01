@@ -128,14 +128,14 @@ object AnimationLightTable {
      * CSP's Register selected layer: [layerIds] go on the cel-specific light table of [celId], or the
      * general one without a cel. The cel itself and layers already there are skipped.
      */
-    fun register(page: InkPage, folderId: String, celId: String?, layerIds: List<String>): InkPage = edit(page, folderId, celId) { list ->
+    fun register(page: InkPage, folderId: String, celId: String?, layerIds: List<String>, look: LightTableLayer = LightTableLayer()): InkPage = edit(page, folderId, celId) { list ->
         list + layerIds.filter { id -> id != celId && list.none { it.layerId == id } && page.layers.any { it.id == id && pinnable(it) } }
-            .map { id -> LightTableLayer(layerId = id, name = page.layers.first { it.id == id }.name) }
+            .map { id -> look.copy(id = java.util.UUID.randomUUID().toString(), layerId = id, name = page.layers.first { it.id == id }.name) }
     }
 
     /** CSP's Select and register file: the image at [uri] on the cel-specific light table of [celId], or the general one. */
-    fun registerFile(page: InkPage, folderId: String, celId: String?, uri: String, name: String): InkPage =
-        edit(page, folderId, celId) { it + LightTableLayer(fileUri = uri, name = name) }
+    fun registerFile(page: InkPage, folderId: String, celId: String?, uri: String, name: String, look: LightTableLayer = LightTableLayer()): InkPage =
+        edit(page, folderId, celId) { it + look.copy(id = java.util.UUID.randomUUID().toString(), fileUri = uri, name = name) }
 
     /**
      * CSP's Register onion skin images: the cels onion skin shows now go on the cel's own light table,

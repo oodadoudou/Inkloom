@@ -239,6 +239,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             // CSP's light table: chosen drawings stay faintly under every cel.
             AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit)
+            AnimationProjectSection(page, rate, ::tr, onEdit)
             // CSP's Timeline tracks: a row of frames per animation folder.
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }

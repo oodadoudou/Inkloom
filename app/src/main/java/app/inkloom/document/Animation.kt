@@ -33,7 +33,9 @@ data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel>
     /** The tag the preview and exports play; null plays every cel. */
     val playTag: String? = null,
     /** CSP's light table: drawings pinned faintly under every cel while drawing. */
-    val lightTable: LightTable = LightTable()) {
+    val lightTable: LightTable = LightTable(),
+    /** CSP's track labels on this folder's track. */
+    val labels: List<TrackLabel> = emptyList()) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
     /** The tag being played, if it still names one. */

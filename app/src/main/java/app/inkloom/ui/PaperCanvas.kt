@@ -641,6 +641,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.keyFrame = keyFrame
                 view.cameraTrack = page.camera
                 view.cameraPath = cameraPath
+                view.animationFrames = page.animationProject.takeIf { page.layers.any { it.animation != null } }?.let { it.outputFrame to it.titleSafe }
                 // The Object tool's frame sets the key at the current frame: the layer's, or the 2D camera's.
                 view.onKeyframeChanged = { target ->
                     editorBridge?.commandHost?.animation?.pageEdit { current ->

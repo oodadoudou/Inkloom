@@ -27,6 +27,24 @@ enum class FingerSwipe {
 @Serializable
 enum class CanvasAutoScroll { NONE, DRAG }
 
+/**
+ * CSP's Preferences > Animation: Add cel to frame when adding layer; the opacity, colour mode and layer
+ * colour a light table layer gets when registered; the camera path's colour and opacity.
+ */
+@Serializable
+data class AnimationPreferences(
+    val addCelWhenAddingLayer: Boolean = true,
+    val lightTableOpacity: Float = .3f,
+    val lightTableColorMode: app.inkloom.document.AnimationColorMode = app.inkloom.document.AnimationColorMode.COLOR,
+    val lightTableColor: Long = 0xFF3E8CECL,
+    val cameraPathColor: Long = 0xFF2F62E0L,
+    val cameraPathOpacity: Float = 1f,
+) {
+    /** How a newly registered light table layer looks. */
+    fun lightTableLayer(): app.inkloom.document.LightTableLayer = app.inkloom.document.LightTableLayer(
+        opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor)
+}
+
 /** CSP's "Additional display when brush-size cursor is small". */
 @Serializable
 enum class SmallCursorDisplay { NONE, DOT, LINE }
@@ -70,6 +88,8 @@ data class CanvasPreferences(
     val throughNewFolders: Boolean = false,
     /** Tool > Auto-scroll at edge of canvas. */
     val autoScroll: CanvasAutoScroll = CanvasAutoScroll.NONE,
+    /** Preferences > Animation. */
+    val animation: AnimationPreferences = AnimationPreferences(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

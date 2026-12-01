@@ -152,6 +152,41 @@ internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (A
         change(preferences.copy(paletteIgnoresFingers = it)) } }
 }
 
+/** CSP's Preferences > Animation. */
+internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    val animation = preferences.animation
+    fun change(next: app.inkloom.settings.AnimationPreferences) = onChange(settings.copy(canvasPreferences = preferences.copy(animation = next).encode()))
+    item { Text(tr("ANIMATION", "动画"), color = MutedInk, fontSize = 12.sp) }
+    item { SettingSwitch(tr("Add cel to frame when adding layer", "添加图层时在帧中添加赛璐"), animation.addCelWhenAddingLayer) { change(animation.copy(addCelWhenAddingLayer = it)) } }
+    item {
+        PropertyBar(tr("Light table opacity", "透写台不透明度"), animation.lightTableOpacity * 100f, 5f..100f,
+            { change(animation.copy(lightTableOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
+    }
+    item {
+        val modes = app.inkloom.document.AnimationColorMode.entries
+        PropertyChoice(tr("Light table color mode", "透写台颜色模式"), listOf(tr("Color", "彩色"), tr("Half color", "半彩色"), tr("Monochrome", "单色")),
+            modes.indexOf(animation.lightTableColorMode), onSelect = { change(animation.copy(lightTableColorMode = modes[it])) })
+    }
+    item {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Light table layer color", "透写台图层颜色"), Modifier.weight(1f), fontSize = 13.sp)
+            BrushColorPicker(animation.lightTableColor.toInt(), { change(animation.copy(lightTableColor = it.toLong() and 0xffffffffL)) }, square = true)
+        }
+    }
+    item {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Camera path color", "摄像机路径颜色"), Modifier.weight(1f), fontSize = 13.sp)
+            BrushColorPicker(animation.cameraPathColor.toInt(), { change(animation.copy(cameraPathColor = it.toLong() and 0xffffffffL)) }, square = true)
+        }
+    }
+    item {
+        PropertyBar(tr("Camera path opacity", "摄像机路径不透明度"), animation.cameraPathOpacity * 100f, 0f..100f,
+            { change(animation.copy(cameraPathOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
+    }
+}
+
 /** Performance's Undo interval between actions, beside Undo steps. */
 internal fun LazyListScope.undoIntervalItem(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)

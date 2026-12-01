@@ -39,7 +39,7 @@ internal class LayerCreationEditor(
                 awaitPublication(view)
                 mutex.withLock {
                     val unmasked = checkNotNull(LayerInsertionEdit.create(page(), targetId, folder, adjustment = adjustment, vector = vector,
-                        throughFolder = ActiveCanvasPreferences.value.throughNewFolders))
+                        throughFolder = ActiveCanvasPreferences.value.throughNewFolders, addCel = ActiveCanvasPreferences.value.animation.addCelWhenAddingLayer))
                     mask = selection?.let { selected ->
                         val planned = checkNotNull(unmasked.apply(page()))
                         withContext(NonCancellable + Dispatchers.IO) {

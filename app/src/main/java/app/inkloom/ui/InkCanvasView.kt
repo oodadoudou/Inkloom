@@ -1060,6 +1060,9 @@ class InkCanvasView(context: Context) : View(context) {
     internal var cameraPath: FloatArray? = null
         set(value) { if (!value.contentEquals(field)) { field = value; invalidate() } }
     internal var onKeyframeChanged: (KeyframeTarget) -> Unit = {}
+    /** CSP's output frame and title-safe area, shown on an animation page. */
+    internal var animationFrames: Pair<app.inkloom.document.PageArea, app.inkloom.document.PageArea?>? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
     private val keyframeTool = KeyframeCanvasTool()
     private var drawTransforms: Map<String, android.graphics.Matrix> = emptyMap()
 
@@ -4252,11 +4255,20 @@ class InkCanvasView(context: Context) : View(context) {
     /** The Object tool's keyframe frame with its handles, and the camera's path when shown. */
     private fun drawKeyframeTool(canvas: Canvas) {
         cameraPath?.takeIf { it.size >= 4 }?.let { points ->
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF2F62E0.toInt(); strokeWidth = lightTableHandleSize() / 6f }
+            val look = ActiveCanvasPreferences.value.animation
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = look.cameraPathColor.toInt()
+                alpha = (look.cameraPathOpacity.coerceIn(0f, 1f) * 255).toInt(); strokeWidth = lightTableHandleSize() / 6f }
             val path = android.graphics.Path()
             path.moveTo(points[0] * width, points[1] * height)
             for (i in 1 until points.size / 2) path.lineTo(points[2 * i] * width, points[2 * i + 1] * height)
             canvas.drawPath(path, paint)
+        }
+        // CSP's output frame and title-safe area of an animation page.
+        animationFrames?.let { (output, safe) ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = lightTableHandleSize() / 6f }
+            paint.color = android.graphics.Color.BLACK
+            if (!output.isWhole) canvas.drawRect(output.left * width, output.top * height, output.right * width, output.bottom * height, paint)
+            safe?.let { paint.color = android.graphics.Color.GRAY; canvas.drawRect(it.left * width, it.top * height, it.right * width, it.bottom * height, paint) }
         }
         val target = keyframeTool.preview ?: keyframeTarget() ?: return
         LightTableOverlay.drawHandles(canvas, keyframeTool.frame(target, width, height, width / pageModelWidth.coerceAtLeast(1f)), lightTableHandleSize())

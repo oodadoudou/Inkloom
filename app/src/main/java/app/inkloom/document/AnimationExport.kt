@@ -51,9 +51,20 @@ object AnimationExport {
             // Wide (2:1) or tall (1:2) pixels stretch one side by two more.
             val fx = factor * if (native != null && page.pixelAspect >= 2f) 2 else 1
             val fy = factor * if (native != null && page.pixelAspect <= .5f) 2 else 1
-            return if (fx == 1 && fy == 1) Rendered(pixels, bitmap.width, bitmap.height)
+            val whole = if (fx == 1 && fy == 1) Rendered(pixels, bitmap.width, bitmap.height)
             else Rendered(app.inkloom.pixel.PixelOps.scale(pixels, bitmap.width, bitmap.height, fx, fy), bitmap.width * fx, bitmap.height * fy)
+            return outputFrame(whole, page.animationProject.outputFrame)
         } finally { bitmap.recycle() }
+    }
+
+    /** CSP's output frame: an export shows only that part of the page (the overflow frame is the rest). */
+    fun outputFrame(frame: Rendered, area: PageArea): Rendered {
+        if (area.isWhole) return frame
+        val left = (area.left.coerceIn(0f, 1f) * frame.width).toInt(); val top = (area.top.coerceIn(0f, 1f) * frame.height).toInt()
+        val right = (area.right.coerceIn(0f, 1f) * frame.width).toInt().coerceAtLeast(left + 1).coerceAtMost(frame.width)
+        val bottom = (area.bottom.coerceIn(0f, 1f) * frame.height).toInt().coerceAtLeast(top + 1).coerceAtMost(frame.height)
+        val w = right - left; val h = bottom - top
+        return Rendered(IntArray(w * h) { i -> frame.pixels[(top + i / w) * frame.width + left + i % w] }, w, h)
     }
 
     /** The whole-number scale nearest [width] for a [nativeWidth] × [nativeHeight] picture, kept within 2048 px a side. */

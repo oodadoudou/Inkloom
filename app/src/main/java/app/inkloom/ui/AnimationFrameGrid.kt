@@ -112,13 +112,43 @@ private fun FrameRuler(page: InkPage, count: Int, frame: Int, tr: (String, Strin
     val start = AnimationFrames.start(page)
     val end = AnimationFrames.end(page)
     val tapped by rememberUpdatedState(onFrame)
+    val project = page.animationProject
+    val rate = app.inkloom.document.AnimationClock.frameRate(page, app.inkloom.document.AnimationClock.WHOLE_PAGE)
+    var labelAt by remember { mutableStateOf<Int?>(null) }
+    var creating by remember { mutableStateOf<Int?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // CSP's timeline labels sit above the frame numbers.
+    if (page.timelineLabels.isNotEmpty()) Box(Modifier.width(FrameWidth * count).height(14.dp)) {
+        page.timelineLabels.forEach { label ->
+            Text(label.text, Modifier.offset(x = FrameWidth * label.frame).padding(start = 2.dp), fontSize = 9.sp, color = colors.primary, maxLines = 1)
+        }
+    }
     Box(Modifier.width(FrameWidth * count).height(20.dp)
         .frameBackground(count, frame, start, end, colors.primary, colors.onSurface)
-        .pointerInput(count) { detectTapGestures { tapped((it.x / framePx).toInt().coerceIn(0, count - 1)) } }) {
+        .pointerInput(count) { detectTapGestures(onTap = { tapped((it.x / framePx).toInt().coerceIn(0, count - 1)) },
+            onLongPress = { labelAt = (it.x / framePx).toInt().coerceIn(0, count - 1) }) }) {
         Row {
             repeat(count) { f ->
                 Box(Modifier.width(FrameWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text("${f + 1}", fontSize = 9.sp, color = colors.onSurfaceVariant, maxLines = 1)
+                    // Frames, or seconds + frames / timecode at each second, counted from the start frame.
+                    val shown = if (project.playbackTime == app.inkloom.document.PlaybackTimeDisplay.FRAMES || f % rate == 0) project.frameLabel(f, rate) else ""
+                    Text(shown, fontSize = 9.sp, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        labelAt?.let { at ->
+            Box(Modifier.offset(x = FrameWidth * at)) {
+                DropdownMenu(true, { labelAt = null }, shape = RoundedCornerShape(10.dp)) {
+                    StudioMenuItem(text = { Text(tr("Create timeline label…", "创建时间轴标签…")) }, onClick = { labelAt = null; creating = at })
+                    if (page.timelineLabels.any { it.frame == at }) StudioMenuItem(text = { Text(tr("Delete timeline label", "删除时间轴标签")) },
+                        onClick = { labelAt = null; onEdit { app.inkloom.document.AnimationLabels.deleteTimelineLabel(it, at) } })
+                }
+            }
+        }
+        creating?.let { at ->
+            AnimationLabelDialog(tr("Create timeline label", "创建时间轴标签"), ranged = false, tr, { creating = null }) { text, _ ->
+                createTimelineLabel(onEdit, at, text) {
+                    android.widget.Toast.makeText(context, tr("A timeline label with this text exists", "已有同名时间轴标签"), android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -170,6 +200,11 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
         AnimationTrack.blocks(animation).forEach { block ->
             val layer = page.layers.firstOrNull { it.id == block.cel.layerId } ?: return@forEach
             CelBlock(folder.id, block, layer.name, framePx, onEdit, onFrame) { menuFrame = it }
+        }
+        // CSP's track labels, at the top of the track over the frames they cover.
+        animation.labels.forEach { label ->
+            Text(label.text, Modifier.offset(x = FrameWidth * label.frame).width(FrameWidth * label.length).padding(start = 2.dp)
+                .background(colors.tertiaryContainer.copy(alpha = .8f), RoundedCornerShape(4.dp)), fontSize = 8.sp, maxLines = 1)
         }
         val at = menuFrame
         Box(Modifier.offset(x = FrameWidth * (at ?: 0))) {
@@ -232,6 +267,13 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
     val entry = AnimationFrames.entryAt(animation, frame)?.takeUnless { animation.cels[it].isEmpty }
     val block = entry?.let { index -> AnimationTrack.blocks(animation).firstOrNull { it.index == index } }
     var picking by remember { mutableStateOf(false) }
+    var trackLabel by remember { mutableStateOf<Int?>(null) }
+    trackLabel?.let { at ->
+        AnimationLabelDialog(tr("Create track label", "创建轨道标签"), ranged = true, tr, { trackLabel = null; onClose() }) { text, length ->
+            onEdit { app.inkloom.document.AnimationLabels.createTrackLabel(it, folder.id, at, text, length) }
+        }
+        return
+    }
     val cels = page.layers.filter { it.parentId == folder.id }.asReversed()
     DropdownMenu(true, onClose, shape = RoundedCornerShape(10.dp)) {
         @Composable fun item(en: String, zh: String, run: () -> Unit) = StudioMenuItem(text = { Text(tr(en, zh)) }, onClick = { onClose(); run() })
@@ -262,6 +304,11 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
             item(if (pinned) "Unpin from light table" else "Pin to light table", if (pinned) "从透写台取消固定" else "固定到透写台") {
                 onEdit { AnimationLightTable.toggle(it, folder.id, block.cel.layerId) }
             }
+        }
+        // The menu stays until the label dialog closes, so it is not closed first.
+        StudioMenuItem(text = { Text(tr("Create track label…", "创建轨道标签…")) }, onClick = { trackLabel = frame })
+        if (animation.labels.any { frame in it.frame until it.frame + it.length }) item("Delete track label", "删除轨道标签") {
+            onEdit { app.inkloom.document.AnimationLabels.deleteTrackLabel(it, folder.id, frame) }
         }
         item("Rename in timeline order", "按时间轴顺序重命名") { onEdit { AnimationCelNames.renameInTimelineOrder(it, folder.id) } }
         item("Rename in layer order", "按图层顺序重命名") { onEdit { AnimationCelNames.renameInLayerOrder(it, folder.id) } }

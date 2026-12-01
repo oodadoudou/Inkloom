@@ -72,7 +72,7 @@ internal class AnimationCommands(
             }
             // To the cel-specific light table of the cel being drawn, or the general one without a cel.
             CommandCatalog.ANIMATION_LIGHT_TABLE_REGISTER -> activeLayer()?.let { layer -> edit { page ->
-                AnimationLightTable.register(page, folder, currentCel(page, folder), listOf(layer))
+                AnimationLightTable.register(page, folder, currentCel(page, folder), listOf(layer), ActiveCanvasPreferences.value.animation.lightTableLayer())
             } }
             CommandCatalog.ANIMATION_LIGHT_TABLE_CLEAR -> edit { page -> AnimationLightTable.deregisterAll(page, folder, currentCel(page, folder)) }
             CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> { play.keyCheck = folder; openTimeline(folder) }

@@ -59,7 +59,7 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val name = uri.lastPathSegment?.substringAfterLast('/') ?: tr("Image", "图片")
-        onEdit { AnimationLightTable.registerFile(it, folderId, if (fileGeneral) null else fileTarget, uri.toString(), name) }
+        onEdit { AnimationLightTable.registerFile(it, folderId, if (fileGeneral) null else fileTarget, uri.toString(), name, ActiveCanvasPreferences.value.animation.lightTableLayer()) }
     }
     var centering by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +87,7 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
                 DropdownMenu(adding, { adding = false }, shape = RoundedCornerShape(10.dp)) {
                     val target = if (general) null else cel
                     if (selectedLayerId != null && selectedLayerId != cel) StudioMenuItem(text = { Text(tr("Register selected layer", "登记所选图层")) },
-                        onClick = { adding = false; onEdit { AnimationLightTable.register(it, folderId, target, listOf(selectedLayerId)) } })
+                        onClick = { adding = false; onEdit { AnimationLightTable.register(it, folderId, target, listOf(selectedLayerId), ActiveCanvasPreferences.value.animation.lightTableLayer()) } })
                     StudioMenuItem(text = { Text(tr("Select and register file…", "选择并登记文件…")) },
                         onClick = { adding = false; fileTarget = cel; fileGeneral = general; filePicker.launch(arrayOf("image/*")) })
                     StudioMenuItem(text = { Text(tr("Register layer copied from another canvas", "登记从其他画布复制的图层")) }, onClick = {
