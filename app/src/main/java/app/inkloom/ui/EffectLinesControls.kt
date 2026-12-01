@@ -59,5 +59,11 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
         if (current.fillCenter) StudioSliderRow(tr("Fill opacity", "填充不透明度"), current.fillOpacity * 100f, 0f..100f,
             { onChange(current.copy(fillOpacity = it / 100f)) }, unit = "%")
     }
+    // CSP's Destination layer and Toning (Toning needs a lines layer of its own).
+    PropertyChoice(tr("Destination layer", "绘制目标"), listOf(
+        if (current.kind == EffectLineKind.SPEED) tr("Always create speed lines layer", "总是创建流线图层") else tr("Always create focus lines layer", "总是创建集中线图层"),
+        tr("Draw on editing layer", "在编辑中的图层上绘制")), if (current.onEditingLayer) 1 else 0,
+        { onChange(current.copy(onEditingLayer = it == 1, toning = current.toning && it == 0)) })
+    if (!current.onEditingLayer) StudioCheckRow(tr("Toning", "网点化"), current.toning, { onChange(current.copy(toning = it)) })
     StudioSliderRow(tr("Seed", "随机种子"), current.seed.toFloat(), 0f..999f, { onChange(current.copy(seed = it.roundToInt())) })
 }

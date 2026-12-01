@@ -352,6 +352,10 @@ sealed interface LayerGenerator {
         val unevenCount: Int = 0, val unevenHeight: Float = .3f,
         /** CSP's Fill center: the inside of the reference ellipse filled with [fillArgb] at [fillOpacity]. */
         val fillCenter: Boolean = false, val fillArgb: Long = 0xFFFFFFFF, val fillOpacity: Float = 1f,
+        /** CSP's Destination layer "Draw on editing layer": the lines go onto the editing layer instead of a layer of their own. */
+        val onEditingLayer: Boolean = false,
+        /** CSP's Toning: the lines layer shows as tone dots, at the work's default frequency. */
+        val toning: Boolean = false,
     ) : LayerGenerator
     /**
      * CSP image material layer: a placed picture kept as its file, so scaling and rotating never

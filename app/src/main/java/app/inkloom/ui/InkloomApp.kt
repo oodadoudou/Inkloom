@@ -2714,13 +2714,23 @@ private fun EditorScreen(
                             val names = page.layers.mapTo(hashSetOf()) { it.name }
                             val name = generateSequence(1) { it + 1 }.map { "$baseName $it" }.first { it !in names }
                             app.inkloom.document.GeneratedLayerEdits.create(maskAssets, page, activeLayerId, generator, name,
-                                view.selectionMaskSurfaceSnapshot()).also { prepared ->
+                                view.selectionMaskSurfaceSnapshot()).let { prepared ->
                                 createdId = prepared.edit.after.layers.firstOrNull { layer -> page.layers.none { it.id == layer.id } }?.id
+                                // CSP's Toning: the new lines layer shows as tone dots at the work's default frequency.
+                                if ((generator as? LayerGenerator.EffectLines)?.toning == true) {
+                                    val tone = app.inkloom.document.LayerToneEffect.CSP.copy(linesPerInch = document.toneFrequency)
+                                    val after = prepared.edit.after.copy(layers = prepared.edit.after.layers.map {
+                                        if (it.id == createdId) it.copy(toneEffect = tone) else it })
+                                    PreparedPageGeometry(app.inkloom.document.PageGeometryEdit(prepared.edit.before, after)) { prepared.close() }
+                                } else prepared
                             }
                         }
                     }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
                         generatedLayerEditor = null
-                        createdId?.let { id -> view.clearSelection(); selectLayerTarget(id) }
+                        createdId?.let { id -> view.clearSelection(); selectLayerTarget(id)
+                            // CSP's Draw on editing layer: the new lines go down onto the layer that was being edited.
+                            if ((generator as? LayerGenerator.EffectLines)?.onEditingLayer == true) view.post { view.requestLayerMerge(id) }
+                        }
                     }
                 }
             }
