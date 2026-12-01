@@ -19,7 +19,9 @@ internal fun commandLabel(spec: CommandSpec, settings: AppSettings, language: Ui
     spec.english.isNotEmpty() -> language.text(spec.english, spec.chinese)
     else -> CommandCatalog.popupPanel(spec.id)?.let { editorPanelTitle(it, language) }
         ?: CommandCatalog.blendMode(spec.id)?.let { language.text("Blending mode: ", "混合模式：") + LayerBlendModeDisplayName.of(it, language) }
-        ?: CommandCatalog.maskCommand(spec.id)?.let { maskCommandLabel(it, language) } ?: spec.id
+        ?: CommandCatalog.maskCommand(spec.id)?.let { maskCommandLabel(it, language) }
+        ?: CommandCatalog.correctionKind(spec.id)?.let { language.text("New correction layer: ", "新建色调补偿图层：") + adjustmentName(it, language) }
+        ?: spec.id
 }
 
 /** The layer mask menu's names, as commands. */
@@ -98,10 +100,19 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.TRANSFER_TO_LOWER -> InkloomIcons.Merge
     CommandCatalog.RELOAD_WORKSPACE -> InkloomIcons.Reset
     CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> InkloomIcons.Workspace
+    CommandCatalog.NEW_VECTOR_LAYER -> InkloomIcons.Gesture
+    CommandCatalog.NEW_GRADIENT_LAYER -> InkloomIcons.Gradient
+    CommandCatalog.NEW_FILL_LAYER -> InkloomIcons.Fill
+    CommandCatalog.NEW_TONE_LAYER -> InkloomIcons.Tone
+    CommandCatalog.RASTERIZE -> InkloomIcons.Image
+    CommandCatalog.SHOW_LAYER -> InkloomIcons.Eye
     else -> when {
         spec.autoActionId != null -> InkloomIcons.Actions
         CommandCatalog.popupPanel(spec.id) != null -> editorPanelIcon(CommandCatalog.popupPanel(spec.id)!!)
         CommandCatalog.maskCommand(spec.id) != null -> InkloomIcons.Mask
+        CommandCatalog.correctionKind(spec.id) != null -> InkloomIcons.Properties
+        CommandCatalog.rulerAction(spec.id) != null -> InkloomIcons.Ruler
+        CommandCatalog.frameAction(spec.id) != null -> InkloomIcons.Frame
         CommandCatalog.blendMode(spec.id) != null -> InkloomIcons.Layers
         else -> InkloomIcons.Filter
     }

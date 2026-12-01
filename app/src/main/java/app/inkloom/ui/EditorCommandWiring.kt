@@ -77,6 +77,9 @@ internal class EditorCommandWiring(
     private val activeBrush: () -> app.inkloom.model.ImportedBrush? = { null },
     /** Saves an edit of the active brush as its Tool property bars do. */
     private val saveBrushInPlace: (app.inkloom.model.ImportedBrush, app.inkloom.brushpresetv5.BrushPresetV5) -> Unit = { _, _ -> },
+    /** The Layer menu items the layer palette's menus run; the palette finds them on [host]. */
+    private val layerMenu: LayerMenuActions = LayerMenuActions.NONE,
+    private val toggleVisibility: (String) -> Unit = {},
 ) : EditorCommandTarget {
     init {
         canvas()?.let { view ->
@@ -95,6 +98,7 @@ internal class EditorCommandWiring(
         host.brushes = brushes
         host.selectBrush = selectBrush
         bridge?.commandHost = host
+        host.layerMenu = layerMenu
     }
 
     private fun layer(): InkLayer? = activeLayerId().let { id -> page().layers.firstOrNull { it.id == id } }
@@ -161,11 +165,19 @@ internal class EditorCommandWiring(
             // CSP's Reload workspace: the workspace in use as saved, its tool rail with it.
             CommandCatalog.RELOAD_WORKSPACE -> panels?.reload()?.let { saved -> bridge?.changeSettings { WorkspaceCarry.apply(it, saved, shortcuts = false, commandBar = false) } }
             CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> panels?.importSettingsOpen = true
+            CommandCatalog.NEW_VECTOR_LAYER -> layerMenu.newVector()
+            CommandCatalog.NEW_GRADIENT_LAYER, CommandCatalog.NEW_FILL_LAYER, CommandCatalog.NEW_TONE_LAYER ->
+                LayerMenuActions.generatedKind(id)?.let(layerMenu::newGenerated)
+            CommandCatalog.RASTERIZE -> layerMenu.rasterize(layerId)
+            CommandCatalog.SHOW_LAYER -> toggleVisibility(layerId)
             else -> {
                 // A pop-up palette opens at the pen, wherever it was last seen over the canvas.
                 CommandCatalog.popupPanel(id)?.let { panel -> panels?.popUpAtPen(panel, view?.pointerInWindow()?.let { (x, y) -> androidx.compose.ui.geometry.Offset(x, y) }) }
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
+                CommandCatalog.correctionKind(id)?.let(layerMenu::newCorrection)
+                LayerMenuActions.rulerAction(id)?.let { layerMenu.ruler(layerId, it) }
+                LayerMenuActions.frameAction(id)?.let { layerMenu.frame(layerId.takeUnless { _ -> it == FrameAction.CREATE }, it) }
             }
         }
     }
@@ -181,7 +193,12 @@ internal class EditorCommandWiring(
             CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> editor.canFlipCanvas()
             CommandCatalog.RELOAD_WORKSPACE -> panels?.let { WorkspaceCarry.reloadTarget(it.currentWorkspace, it.namedLayouts) } != null
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id) != null
-            else -> true
+            CommandCatalog.RASTERIZE -> layer != null && LayerMenuActions.canRasterize(layer) &&
+                !app.inkloom.document.LayerHierarchy.effectiveLocked(page().layers, layer)
+            CommandCatalog.SHOW_LAYER -> layer != null
+            else -> LayerMenuActions.rulerAction(id)?.let { layer != null && it.availableOn(layer) }
+                ?: LayerMenuActions.frameAction(id)?.let { layer != null && LayerMenuActions.frameAvailable(page(), layer, it) }
+                ?: true
         }
     }
 
@@ -205,6 +222,11 @@ internal class EditorCommandWiring(
             CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
             else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first } ?: (CommandCatalog.blendMode(id)?.let { it == layer?.blendMode } == true)
+            CommandCatalog.SHOW_LAYER -> layer?.visible == true
+            else -> CommandCatalog.blendMode(id)?.let { it == layer?.blendMode }
+                ?: LayerMenuActions.rulerAction(id)?.let { layer != null && it.checkedOn(layer) }
+                ?: LayerMenuActions.frameAction(id)?.let { it == FrameAction.TOGGLE_OUTSIDE && layer?.outsideFrame == true }
+                ?: false
         }
     }
 

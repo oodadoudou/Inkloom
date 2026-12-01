@@ -31,6 +31,33 @@ internal enum class LayerRulerAction {
     SELECTION, DRAW_ALONG, FROM_VECTOR, CREATE_PERSPECTIVE, PERSPECTIVE_SETTINGS, SPECIAL_SETTINGS, DELETE,
 }
 
+/** Whether [action] can run on [layer], as its menu item offers it. */
+internal fun LayerRulerAction.availableOn(layer: InkLayer): Boolean {
+    if (layer.role == app.inkloom.document.LayerRole.BACKGROUND) return false
+    val rulers = layer.rulers?.takeUnless { it.isEmpty }
+    return when (this) {
+        LayerRulerAction.FROM_VECTOR -> layer.vector?.strokes?.isNotEmpty() == true
+        LayerRulerAction.CREATE_PERSPECTIVE -> rulers?.perspective == null
+        LayerRulerAction.PERSPECTIVE_SETTINGS -> rulers?.perspective != null
+        LayerRulerAction.SELECTION -> rulers?.shapes?.any { it is RulerShape.Path && it.closed } == true
+        else -> rulers != null
+    }
+}
+
+/** Whether [action]'s switch is on for [layer]. */
+internal fun LayerRulerAction.checkedOn(layer: InkLayer): Boolean {
+    val rulers = layer.rulers?.takeUnless { it.isEmpty } ?: return false
+    return when (this) {
+        LayerRulerAction.TOGGLE_SHOW -> rulers.visible
+        LayerRulerAction.RANGE_EDITING_TARGET -> rulers.range == RulerRange.EDITING_TARGET
+        LayerRulerAction.RANGE_SAME_FOLDER -> rulers.range == RulerRange.SAME_FOLDER
+        LayerRulerAction.RANGE_ALL_LAYERS -> rulers.range == RulerRange.ALL_LAYERS
+        LayerRulerAction.TOGGLE_LINK_LAYER -> rulers.linkedToLayer
+        LayerRulerAction.TOGGLE_LINK_GUIDES -> rulers.linkGuides
+        else -> false
+    }
+}
+
 /** The ruler commands available for [layer], as menu items. */
 @Composable
 internal fun LayerRulerMenuItems(layer: InkLayer, language: UiLanguage, onAction: (LayerRulerAction) -> Unit) {
@@ -40,14 +67,14 @@ internal fun LayerRulerMenuItems(layer: InkLayer, language: UiLanguage, onAction
         StudioMenuItem(text = { Text(label) }, enabled = enabled, onClick = { onAction(action) },
             trailingIcon = if (checked == true) ({ Icon(InkloomIcons.Check, null) }) else null)
     if (rulers != null) {
-        item(tr("Show ruler", "显示尺规"), LayerRulerAction.TOGGLE_SHOW, rulers.visible)
-        item(tr("Show only when editing target", "仅在编辑对象时显示"), LayerRulerAction.RANGE_EDITING_TARGET, rulers.range == RulerRange.EDITING_TARGET)
-        item(tr("Show in same folder", "在同一文件夹中显示"), LayerRulerAction.RANGE_SAME_FOLDER, rulers.range == RulerRange.SAME_FOLDER)
-        item(tr("Show in all layers", "在所有图层中显示"), LayerRulerAction.RANGE_ALL_LAYERS, rulers.range == RulerRange.ALL_LAYERS)
-        item(tr("Link ruler to layer", "尺规链接到图层"), LayerRulerAction.TOGGLE_LINK_LAYER, rulers.linkedToLayer)
-        item(tr("Link guides to ruler", "参考线链接到尺规"), LayerRulerAction.TOGGLE_LINK_GUIDES, rulers.linkGuides)
+        item(tr("Show ruler", "显示尺规"), LayerRulerAction.TOGGLE_SHOW, LayerRulerAction.TOGGLE_SHOW.checkedOn(layer))
+        item(tr("Show only when editing target", "仅在编辑对象时显示"), LayerRulerAction.RANGE_EDITING_TARGET, LayerRulerAction.RANGE_EDITING_TARGET.checkedOn(layer))
+        item(tr("Show in same folder", "在同一文件夹中显示"), LayerRulerAction.RANGE_SAME_FOLDER, LayerRulerAction.RANGE_SAME_FOLDER.checkedOn(layer))
+        item(tr("Show in all layers", "在所有图层中显示"), LayerRulerAction.RANGE_ALL_LAYERS, LayerRulerAction.RANGE_ALL_LAYERS.checkedOn(layer))
+        item(tr("Link ruler to layer", "尺规链接到图层"), LayerRulerAction.TOGGLE_LINK_LAYER, LayerRulerAction.TOGGLE_LINK_LAYER.checkedOn(layer))
+        item(tr("Link guides to ruler", "参考线链接到尺规"), LayerRulerAction.TOGGLE_LINK_GUIDES, LayerRulerAction.TOGGLE_LINK_GUIDES.checkedOn(layer))
         item(tr("Selection from ruler", "从尺规创建选区"), LayerRulerAction.SELECTION,
-            enabled = rulers.shapes.any { it is RulerShape.Path && it.closed })
+            enabled = LayerRulerAction.SELECTION.availableOn(layer))
         item(tr("Draw along ruler…", "沿尺规描绘…"), LayerRulerAction.DRAW_ALONG)
         if (rulers.perspective != null) item(tr("Perspective ruler settings…", "透视尺规设置…"), LayerRulerAction.PERSPECTIVE_SETTINGS)
         if (rulers.specials.isNotEmpty()) item(tr("Special rulers…", "特殊尺规…"), LayerRulerAction.SPECIAL_SETTINGS)

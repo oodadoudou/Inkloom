@@ -4184,7 +4184,29 @@ private fun EditorScreen(
                             pickLayers = { ids -> selectLayerTarget(ids.first()); secondaryLayers = ids.drop(1).toSet() },
                             toggleLayerPick = { layerPickMode = !layerPickMode; layerPickCandidates = emptyList(); layerPickPreviewId = null },
                             currentBrushKind = { BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds) }, pickBrushKind = ::pickBrushKind,
-                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace, panels = panelState),
+                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace, panels = panelState,
+                            layerMenu = LayerMenuActions(
+                                addVector = { canvasView?.onVectorLayerCreationRequested?.invoke(activeLayerId) },
+                                addGenerated = ::createGeneratedLayer, addCorrection = ::createAdjustmentLayer,
+                                rasterizeLayer = { layerId ->
+                                    val view = canvasView
+                                    val page = currentAppearancePage
+                                    if (view != null) runCatching { app.inkloom.document.GeneratedLayerEdits.rasterize(page, layerId) }.onSuccess { edit ->
+                                        if (onApplyPageGeometry(document.id, page.id, edit, false))
+                                            view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, page.id, edit, true) }, redo = { onApplyPageGeometry(document.id, page.id, edit, false) }, step = HistoryStep.LAYER)
+                                    }
+                                },
+                                rulerAction = { layerId, action ->
+                                    val view = canvasView
+                                    val layer = selectedPage.layers.firstOrNull { it.id == layerId }
+                                    if (view != null && layer != null) {
+                                        if (action == LayerRulerAction.DRAW_ALONG) selectLayerTarget(layerId)
+                                        performLayerRulerAction(view, layer, action, selectedPage.width, selectedPage.height)?.let { rulerDialog = it to layerId }
+                                    }
+                                },
+                                frameAction = { layerId, action -> layerId?.let(::selectLayerTarget); frameAction = action },
+                            ),
+                            toggleVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) }),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
@@ -4259,13 +4281,13 @@ private fun EditorScreen(
                 hasSelection = selectionActive,
                 onAdd = { createLayer(folder = false) },
                 onAddFolder = { createLayer(folder = true) },
-                onAddAdjustment = ::createAdjustmentLayer,
+                onAddAdjustment = { commandHost.layerMenu.newCorrection(it) },
                 onEditAdjustment = { adjustmentDialogId = it },
-                onAddGenerated = ::createGeneratedLayer,
+                onAddGenerated = { commandHost.layerMenu.newGenerated(it) },
                 onEditGenerated = ::editGeneratedLayer,
-                onAddVector = { canvasView?.onVectorLayerCreationRequested?.invoke(activeLayerId) },
+                onAddVector = { commandHost.layerMenu.newVector() },
                 onEditVector = { vectorLinesOpen = true },
-                onFrameAction = { layerId, action -> layerId?.let(::selectLayerTarget); frameAction = action },
+                onFrameAction = { layerId, action -> commandHost.layerMenu.frame(layerId, action) },
                 onAddFigure = { figureEditor = app.inkloom.document.DrawingFigure() to null },
                 onAddAnimation = {
                     var created: Pair<app.inkloom.document.InkPage, String>? = null
@@ -4274,14 +4296,7 @@ private fun EditorScreen(
                         created?.let { (page, cel) -> selectLayerTarget(cel); animationFolderId = page.layers.first { it.id == cel }.parentId }
                 },
                 onAnimationTimeline = { animationFolderId = it },
-                onRulerAction = { layerId, action ->
-                    val view = canvasView
-                    val layer = selectedPage.layers.firstOrNull { it.id == layerId }
-                    if (view != null && layer != null) {
-                        if (action == LayerRulerAction.DRAW_ALONG) selectLayerTarget(layerId)
-                        performLayerRulerAction(view, layer, action, selectedPage.width, selectedPage.height)?.let { rulerDialog = it to layerId }
-                    }
-                },
+                onRulerAction = { layerId, action -> commandHost.layerMenu.ruler(layerId, action) },
                 onLayerComps = { layerCompsOpen = true },
                 onConvertToFileObject = { layerId ->
                     fileObjectLayerId = layerId
@@ -4296,14 +4311,7 @@ private fun EditorScreen(
                     val shown = selectedPage.layers.firstOrNull { it.id == layerId }?.visible == true
                     vectorConversion.convert(view, layerId) { if (shown) onToggleLayerVisibility(document.id, selectedPage.id, layerId) }
                 } },
-                onRasterize = { layerId ->
-                    val view = canvasView
-                    val page = currentAppearancePage
-                    if (view != null) runCatching { app.inkloom.document.GeneratedLayerEdits.rasterize(page, layerId) }.onSuccess { edit ->
-                        if (onApplyPageGeometry(document.id, page.id, edit, false))
-                            view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, page.id, edit, true) }, redo = { onApplyPageGeometry(document.id, page.id, edit, false) }, step = HistoryStep.LAYER)
-                    }
-                },
+                onRasterize = { commandHost.layerMenu.rasterize(it) },
                 onRename = { layerId, name -> onRenameLayer(document.id, selectedPage.id, layerId, name) },
                 onVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },
                 onSolo = appearanceEditor::toggleSolo,

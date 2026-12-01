@@ -57,6 +57,8 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
     var setColor: (Int) -> Unit = {}
     var brushes: () -> List<app.inkloom.model.ImportedBrush> = { emptyList() }
     var selectBrush: (app.inkloom.model.ImportedBrush) -> Unit = {}
+    /** The Layer menu items, for the layer palette's menus; the editor's command wiring sets them. */
+    var layerMenu: LayerMenuActions = LayerMenuActions.NONE
 
     /** The steps recorded so far, or null when not recording. */
     var recording by mutableStateOf<List<String>?>(null)

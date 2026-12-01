@@ -83,6 +83,12 @@ object CommandCatalog {
     const val REFER_MULTIPLE = "fill.referMultiple"
     const val LAYER_COLOR = "layer.color"
     const val TOGGLE_SPECIAL_RULER_SNAP = "view.toggleSpecialRulerSnap"
+    const val NEW_VECTOR_LAYER = "layer.newVector"
+    const val NEW_GRADIENT_LAYER = "layer.newGradient"
+    const val NEW_FILL_LAYER = "layer.newFill"
+    const val NEW_TONE_LAYER = "layer.newTone"
+    const val RASTERIZE = "layer.rasterize"
+    const val SHOW_LAYER = "layer.show"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -98,6 +104,9 @@ object CommandCatalog {
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
     private const val MASK_PREFIX = "layer.mask."
+    private const val CORRECTION_PREFIX = "layer.newCorrection."
+    private const val RULER_PREFIX = "layer.ruler."
+    private const val FRAME_PREFIX = "layer.frame."
     private const val BLEND_PREFIX = "layer.blend."
     private const val FILTER_PREFIX = "filter."
     private const val AUTO_PREFIX = "auto."
@@ -109,6 +118,15 @@ object CommandCatalog {
     fun popupPanel(id: String): EditorPanel? =
         id.takeIf { it.startsWith(POPUP_PREFIX) }?.let { name -> EditorPanel.entries.firstOrNull { it.name == name.removePrefix(POPUP_PREFIX) } }
     fun maskId(command: LayerMaskCommand): String = "$MASK_PREFIX${command.name}"
+    /** Layer > New correction layer > [kind]. */
+    fun correctionLayerId(kind: LayerAdjustmentKind): String = "$CORRECTION_PREFIX${kind.name}"
+    fun correctionKind(id: String): LayerAdjustmentKind? =
+        id.takeIf { it.startsWith(CORRECTION_PREFIX) }?.let { name -> LayerAdjustmentKind.entries.firstOrNull { it.name == name.removePrefix(CORRECTION_PREFIX) } }
+    /** Layer > Ruler/Frame items, by the name of the editor's ruler or frame action. */
+    fun rulerId(action: String): String = "$RULER_PREFIX$action"
+    fun frameId(action: String): String = "$FRAME_PREFIX$action"
+    fun rulerAction(id: String): String? = id.takeIf { it.startsWith(RULER_PREFIX) }?.removePrefix(RULER_PREFIX)
+    fun frameAction(id: String): String? = id.takeIf { it.startsWith(FRAME_PREFIX) }?.removePrefix(FRAME_PREFIX)
     fun blendId(mode: LayerBlendMode): String = "$BLEND_PREFIX${mode.name}"
     fun maskCommand(id: String): LayerMaskCommand? =
         id.takeIf { it.startsWith(MASK_PREFIX) }?.let { name -> LayerMaskCommand.entries.firstOrNull { it.name == name.removePrefix(MASK_PREFIX) } }
@@ -150,8 +168,10 @@ object CommandCatalog {
         CommandSpec(AUTO_ACTIONS, ShortcutCategory.AUTO_ACTIONS, "Auto actions", "自动动作"),
     )
 
-    val filterCommands: List<CommandSpec> = (0..RasterFilterPreset.LAST_KIND)
-        .map { CommandSpec(filterId(it), ShortcutCategory.FILTERS, filterKind = it) }
+    /** One per filter kind; Convert layer is CSP's Layer > Convert layer, so it is a layer command. */
+    val filterCommands: List<CommandSpec> = (0..RasterFilterPreset.LAST_KIND).map {
+        CommandSpec(filterId(it), if (it == RasterFilterPreset.CONVERT_LAYER_KIND) ShortcutCategory.LAYERS else ShortcutCategory.FILTERS, filterKind = it)
+    }
 
     /**
      * CSP's Layer, Select, Edit and View menu commands and tool keys that the palettes' buttons
@@ -194,6 +214,12 @@ object CommandCatalog {
         CommandSpec(FLATTEN, ShortcutCategory.LAYERS, "Flatten image", "平面化图像"),
         CommandSpec(TRANSFER_TO_LOWER, ShortcutCategory.LAYERS, "Transfer to lower layer", "转移到下一图层"),
         CommandSpec(SELECTION_FROM_LAYER, ShortcutCategory.LAYERS, "Selection from layer", "根据图层创建选区"),
+        CommandSpec(NEW_VECTOR_LAYER, ShortcutCategory.LAYERS, "New vector layer", "新建矢量图层"),
+        CommandSpec(NEW_GRADIENT_LAYER, ShortcutCategory.LAYERS, "New gradient layer", "新建渐变图层"),
+        CommandSpec(NEW_FILL_LAYER, ShortcutCategory.LAYERS, "New fill layer", "新建填充图层"),
+        CommandSpec(NEW_TONE_LAYER, ShortcutCategory.LAYERS, "New tone layer", "新建网点图层"),
+        CommandSpec(RASTERIZE, ShortcutCategory.LAYERS, "Rasterize", "栅格化"),
+        CommandSpec(SHOW_LAYER, ShortcutCategory.LAYERS, "Show layer", "显示图层"),
         CommandSpec(LAYER_OPACITY_DOWN, ShortcutCategory.LAYERS, "Layer opacity −10%", "图层不透明度 −10%"),
         CommandSpec(LAYER_OPACITY_UP, ShortcutCategory.LAYERS, "Layer opacity +10%", "图层不透明度 +10%"),
         CommandSpec(BRUSH_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce brush density", "降低笔刷浓度"),
@@ -202,6 +228,32 @@ object CommandCatalog {
         CommandSpec(PARTICLE_DENSITY_DOWN, ShortcutCategory.BRUSH_ADJUSTMENTS, "Reduce particle density", "降低粒子密度"),
         CommandSpec(PARTICLE_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase particle density", "提高粒子密度"),
     )
+
+    /** CSP's Layer > Ruler/Frame items: the editor's ruler and frame action names with their own names. */
+    val rulerFrameCommands: List<CommandSpec> = listOf(
+        CommandSpec(rulerId("TOGGLE_SHOW"), ShortcutCategory.LAYERS, "Show ruler", "显示尺规"),
+        CommandSpec(rulerId("RANGE_EDITING_TARGET"), ShortcutCategory.LAYERS, "Ruler: show only when editing target", "尺规：仅在编辑对象时显示"),
+        CommandSpec(rulerId("RANGE_SAME_FOLDER"), ShortcutCategory.LAYERS, "Ruler: show in same folder", "尺规：在同一文件夹中显示"),
+        CommandSpec(rulerId("RANGE_ALL_LAYERS"), ShortcutCategory.LAYERS, "Ruler: show in all layers", "尺规：在所有图层中显示"),
+        CommandSpec(rulerId("TOGGLE_LINK_LAYER"), ShortcutCategory.LAYERS, "Link ruler to layer", "尺规链接到图层"),
+        CommandSpec(rulerId("TOGGLE_LINK_GUIDES"), ShortcutCategory.LAYERS, "Link guides to ruler", "参考线链接到尺规"),
+        CommandSpec(rulerId("SELECTION"), ShortcutCategory.LAYERS, "Selection from ruler", "从尺规创建选区"),
+        CommandSpec(rulerId("DRAW_ALONG"), ShortcutCategory.LAYERS, "Draw along ruler", "沿尺规描绘"),
+        CommandSpec(rulerId("FROM_VECTOR"), ShortcutCategory.LAYERS, "Ruler from vector", "从矢量创建尺规"),
+        CommandSpec(rulerId("CREATE_PERSPECTIVE"), ShortcutCategory.LAYERS, "Create perspective ruler", "创建透视尺规"),
+        CommandSpec(rulerId("PERSPECTIVE_SETTINGS"), ShortcutCategory.LAYERS, "Perspective ruler settings", "透视尺规设置"),
+        CommandSpec(rulerId("DELETE"), ShortcutCategory.LAYERS, "Delete ruler", "删除尺规"),
+        CommandSpec(frameId("CREATE"), ShortcutCategory.LAYERS, "New frame border folder", "新建分格文件夹"),
+        CommandSpec(frameId("DIVIDE_EQUALLY"), ShortcutCategory.LAYERS, "Divide frame border equally", "等分分格"),
+        CommandSpec(frameId("COMBINE"), ShortcutCategory.LAYERS, "Combine selected frames", "合并所选分格"),
+        CommandSpec(frameId("DELETE_SELECTED"), ShortcutCategory.LAYERS, "Delete selected frames", "删除所选分格"),
+        CommandSpec(frameId("SETTINGS"), ShortcutCategory.LAYERS, "Frame border settings", "分格框线设置"),
+        CommandSpec(frameId("REMOVE_BORDER"), ShortcutCategory.LAYERS, "Delete frame border", "删除分格框线"),
+        CommandSpec(frameId("TOGGLE_OUTSIDE"), ShortcutCategory.LAYERS, "Show outside frame", "显示到分格外"),
+    )
+
+    /** One command per correction layer kind; the editor names them. */
+    val correctionCommands: List<CommandSpec> = LayerAdjustmentKind.entries.map { CommandSpec(correctionLayerId(it), ShortcutCategory.LAYERS) }
 
     /** One command per layer mask command and per blending mode; the editor names them. */
     val maskCommands: List<CommandSpec> = LayerMaskCommand.entries.filter { it != LayerMaskCommand.REPLACE_SURFACE }
@@ -227,7 +279,7 @@ object CommandCatalog {
     )
 
     /** Every command the editor runs on its palettes' own handlers. */
-    val targetCommands: List<CommandSpec> = editorCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
+    val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
     private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands
