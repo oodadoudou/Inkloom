@@ -63,7 +63,7 @@ class AnimationKeyframeRenderingTest {
                 InkLayer(id = "b", name = "B", parentId = "walk", rasterTileSurface = blue, visible = false),
                 folder("fx", "g"), InkLayer(id = "g", name = "G", parentId = "fx", rasterTileSurface = green)))
             val out = ByteArrayOutputStream()
-            AnimationExport.writeApng(assets, page, AnimationClock.WHOLE_PAGE, 8, out)
+            AnimationExport.writeApng(assets, page, AnimationClock.WHOLE_PAGE, AnimationExportOptions(8), out)
             val bytes = out.toByteArray()
             val first = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
             try {

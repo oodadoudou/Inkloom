@@ -5,10 +5,12 @@ import java.io.OutputStream
 
 /**
  * A GIF89a writer for animation export: each frame gets its own 256-colour palette by median cut,
- * pixels below half opacity become transparent, and the animation loops forever (NETSCAPE2.0).
- * Delays are in hundredths of a second, as GIF stores them.
+ * pixels below half opacity become transparent, and the animation plays [loops] times (0 for ever,
+ * as CSP's Unlimited). [dithering] spreads each pixel's colour error to its neighbours
+ * (Floyd–Steinberg). Delays are in hundredths of a second, as GIF stores them.
  */
-class GifEncoder(private val out: OutputStream, private val width: Int, private val height: Int) {
+class GifEncoder(private val out: OutputStream, private val width: Int, private val height: Int,
+                 private val loops: Int = 0, private val dithering: Boolean = false) {
     init { require(width in 1..65535 && height in 1..65535) { "GIF frames are 1 to 65535 pixels" } }
     private var started = false
     private var finished = false
@@ -19,7 +21,8 @@ class GifEncoder(private val out: OutputStream, private val width: Int, private 
         if (!started) { header(); started = true }
         val transparent = argb.any { it ushr 24 < 128 }
         val palette = GifPalette.build(argb, if (transparent) 255 else 256)
-        val indices = palette.indices(argb, transparentIndex = if (transparent) palette.size else -1)
+        val indices = if (dithering) palette.dithered(argb, width, height, transparentIndex = if (transparent) palette.size else -1)
+            else palette.indices(argb, transparentIndex = if (transparent) palette.size else -1)
         val colors = palette.colors + if (transparent) listOf(0) else emptyList()
         val bits = colorTableBits(colors.size)
         // Graphic control: delay, disposal (restore to background when the frame has holes), transparency.
@@ -52,9 +55,11 @@ class GifEncoder(private val out: OutputStream, private val width: Int, private 
         short(width); short(height)
         out.write(0x70) // no global colour table; 8-bit colour resolution
         out.write(0); out.write(0)
-        // Loop forever.
+        // Played once, a GIF needs no loop block; NETSCAPE2.0 counts the repeats after the first play, 0 for ever.
+        if (loops == 1) return
+        val repeats = if (loops <= 0) 0 else (loops - 1).coerceAtMost(65535)
         out.write(byteArrayOf(0x21, 0xFF.toByte(), 11)); out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
-        out.write(byteArrayOf(3, 1, 0, 0, 0))
+        out.write(byteArrayOf(3, 1, (repeats and 255).toByte(), (repeats ushr 8 and 255).toByte(), 0))
     }
 
     private fun short(value: Int) { out.write(value and 255); out.write(value ushr 8 and 255) }
@@ -71,6 +76,29 @@ internal class GifPalette(val colors: List<Int>) {
         val pixel = argb[i]
         if (transparentIndex >= 0 && pixel ushr 24 < 128) transparentIndex.toByte()
         else nearest.getOrPut(pixel and 0xFFFFFF) { closest(pixel) }.toByte()
+    }
+
+    /** [indices] with Floyd–Steinberg error diffusion over a [width] × [height] frame. */
+    fun dithered(argb: IntArray, width: Int, height: Int, transparentIndex: Int): ByteArray {
+        val error = Array(3) { FloatArray(argb.size) }
+        return ByteArray(argb.size) { i ->
+            val pixel = argb[i]
+            if (transparentIndex >= 0 && pixel ushr 24 < 128) return@ByteArray transparentIndex.toByte()
+            val want = IntArray(3) { c -> ((pixel ushr (16 - 8 * c) and 255) + error[c][i]).toInt().coerceIn(0, 255) }
+            val index = closest((want[0] shl 16) or (want[1] shl 8) or want[2])
+            val chosen = colors[index]
+            val x = i % width; val y = i / width
+            for (c in 0..2) {
+                val e = (want[c] - (chosen ushr (16 - 8 * c) and 255)).toFloat()
+                if (x + 1 < width) error[c][i + 1] += e * 7 / 16
+                if (y + 1 < height) {
+                    if (x > 0) error[c][i + width - 1] += e * 3 / 16
+                    error[c][i + width] += e * 5 / 16
+                    if (x + 1 < width) error[c][i + width + 1] += e / 16
+                }
+            }
+            index.toByte()
+        }
     }
 
     private fun closest(pixel: Int): Int {

@@ -621,7 +621,7 @@ fun InkloomApp(initialIntent: Intent?) {
     var pendingExportDocumentId by rememberSaveable { mutableStateOf<String?>(null) }
     var bookPreview by remember { mutableStateOf<Pair<InkDocument, Int?>?>(null) }
     // Animation export: the folder and width chosen in the timeline, until the file is picked.
-    var pendingAnimationExport by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var pendingAnimationExport by remember { mutableStateOf<Pair<String, app.inkloom.document.AnimationExportOptions>?>(null) }
     val documentTools = remember { DocumentTools() }
     val editorBridge = remember(viewModel) {
         EditorBridge(
@@ -642,17 +642,18 @@ fun InkloomApp(initialIntent: Intent?) {
         )
     }
     fun animationPicked(uri: android.net.Uri?, format: app.inkloom.document.AnimationExportFormat) {
-        val (folderId, width) = pendingAnimationExport ?: return
+        val (folderId, options) = pendingAnimationExport ?: return
         pendingAnimationExport = null
         if (uri == null) return
         Toast.makeText(context, settings.language.text("Exporting animation…", "正在导出动画…"), Toast.LENGTH_SHORT).show()
-        viewModel.exportAnimation(uri, folderId, width, format) { exportFinished(it) }
+        viewModel.exportAnimation(uri, folderId, options, format) { exportFinished(it) }
     }
     val gifExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/gif")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.GIF) }
     val videoExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.MP4) }
     val apngExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.APNG) }
     val sheetExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.SHEET) }
     val sequenceExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }
+    val webpExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/webp")) { animationPicked(it, app.inkloom.document.AnimationExportFormat.WEBP) }
     fun takeExportDocumentId(): String? = (pendingExportDocumentId ?: viewModel.currentDocument()?.id).also { pendingExportDocumentId = null }
     // PDF resolution and page batch settings are chosen in a dialog before the file picker opens.
     var printExportDialog by remember { mutableStateOf<Pair<InkDocument, NotebookOutput>?>(null) }
@@ -1009,14 +1010,15 @@ fun InkloomApp(initialIntent: Intent?) {
             onSettings = { settingsOpen = true },
         ) }
         // The timeline's exports open this shell's file pickers; a local keeps EditorScreen's parameter list unchanged.
-        AppDestination.EDITOR -> CompositionLocalProvider(LocalAnimationExport provides { folderId, width, name, format ->
-            pendingAnimationExport = folderId to width
+        AppDestination.EDITOR -> CompositionLocalProvider(LocalAnimationExport provides { folderId, options, name, format ->
+            pendingAnimationExport = folderId to options
             when (format) {
                 app.inkloom.document.AnimationExportFormat.GIF -> gifExportPicker
                 app.inkloom.document.AnimationExportFormat.MP4 -> videoExportPicker
                 app.inkloom.document.AnimationExportFormat.APNG -> apngExportPicker
                 app.inkloom.document.AnimationExportFormat.SHEET -> sheetExportPicker
                 app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE -> sequenceExportPicker
+                app.inkloom.document.AnimationExportFormat.WEBP -> webpExportPicker
             }.launch("$name.${format.extension}")
         }, LocalEditorBridge provides editorBridge, LocalMaterialHost provides materialHost) {
             // One set of export and lock callbacks: the editor's menus and layer rows get them as parameters, its commands through the bridge.

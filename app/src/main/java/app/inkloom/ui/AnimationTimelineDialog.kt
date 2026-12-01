@@ -249,24 +249,22 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             CameraKeyframeSection(page, frame, ::tr, onEdit) { frame = it }
             // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.
             StudioSection(tr("Export", "导出"))
-            // Pixel art exports at whole multiples of its size; drawings at a width in pixels.
-            val nativeWidth = app.inkloom.document.PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1)
-            val choices = if (page.pixelArt) PixelExportScales.map { nativeWidth * it }.filter { it <= 2048 } else listOf(480, 720, 1080)
-            var gifWidth by remember { mutableIntStateOf(choices.getOrElse(if (page.pixelArt) 2 else 1) { choices.last() }) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                choices.forEach { w ->
-                    StudioFilterChip(selected = gifWidth == w, onClick = { gifWidth = w },
-                        label = { Text(if (page.pixelArt) "${w / nativeWidth}×" else "$w px") })
-                }
-            }
-            val any = length > 0
+            // CSP's File › Export animation: each type opens its settings, then the file picker.
+            var exporting by remember { mutableStateOf<app.inkloom.document.AnimationExportFormat?>(null) }
             val name = if (wholePage) page.title.ifBlank { folder.name } else folder.name
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                StudioButton("GIF", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.GIF) }, enabled = any)
-                StudioButton("APNG", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.APNG) }, enabled = any)
-                StudioButton(tr("Sprite sheet", "精灵图"), { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.SHEET) }, enabled = any)
-                StudioButton("MP4", { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.MP4) }, enabled = any)
-                StudioButton(tr("PNG sequence", "PNG 序列"), { export(clip, gifWidth, name, app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE) }, enabled = any)
+                listOf(
+                    app.inkloom.document.AnimationExportFormat.PNG_SEQUENCE to tr("Image sequence", "连续图像"),
+                    app.inkloom.document.AnimationExportFormat.GIF to tr("Animated GIF", "动画 GIF"),
+                    app.inkloom.document.AnimationExportFormat.APNG to "APNG",
+                    app.inkloom.document.AnimationExportFormat.WEBP to tr("Animated WebP", "动画 WebP"),
+                    app.inkloom.document.AnimationExportFormat.MP4 to tr("Movie", "影片"),
+                    app.inkloom.document.AnimationExportFormat.SHEET to tr("Sprite sheet", "精灵图"),
+                ).forEach { (format, label) -> StudioButton(label, { exporting = format }, enabled = length > 0) }
+            }
+            exporting?.let { format ->
+                AnimationExportDialog(format, app.inkloom.document.PageCropTransform.visibleWidth(page), app.inkloom.document.PageCropTransform.visibleHeight(page),
+                    page.pixelArt, length, rate, ::tr, { exporting = null }) { options -> export(clip, options, name, format) }
             }
         }
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
@@ -274,8 +272,9 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
 
 private const val PageTimelineMaxFrames = 600f
 
-/** Starts exporting an animation folder (or [AnimationClock.WHOLE_PAGE]) at a width; provided by the app shell, which owns the file pickers. */
-internal val LocalAnimationExport = androidx.compose.runtime.staticCompositionLocalOf<(folderId: String, width: Int, name: String, format: app.inkloom.document.AnimationExportFormat) -> Unit> { { _, _, _, _ -> } }
+/** Starts exporting an animation folder (or [AnimationClock.WHOLE_PAGE]) with CSP's export settings; provided by the app shell, which owns the file pickers. */
+internal val LocalAnimationExport = androidx.compose.runtime.staticCompositionLocalOf<(folderId: String, options: app.inkloom.document.AnimationExportOptions, name: String,
+    format: app.inkloom.document.AnimationExportFormat) -> Unit> { { _, _, _, _ -> } }
 
 /** The animation folder that [layerId] is, or lies in. */
 internal fun activeAnimationFolder(layers: List<app.inkloom.document.InkLayer>, layerId: String): app.inkloom.document.InkLayer? {

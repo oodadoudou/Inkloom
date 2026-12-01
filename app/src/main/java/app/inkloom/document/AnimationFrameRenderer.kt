@@ -10,14 +10,16 @@ internal fun Affine2D.toMatrix(): Matrix = Matrix().apply { setValues(floatArray
 /** Renders one frame of playback: cels shown, keyframed layers moved, then framed by the camera. */
 object AnimationFrameRenderer {
     /** The page at [state], [width] pixels wide (the page's proportions); the caller recycles it. */
-    fun bitmap(assets: DocumentAssetService, page: InkPage, state: FrameState, width: Int): Bitmap {
+    fun bitmap(assets: DocumentAssetService, page: InkPage, state: FrameState, width: Int, transparent: Boolean = false): Bitmap {
         val shown = AnimationClock.pageAt(page, state)
         val pageWidth = PageCropTransform.visibleWidth(shown).coerceAtLeast(1f)
         val height = (width * PageCropTransform.visibleHeight(shown) / pageWidth).toInt().coerceAtLeast(1)
         val transforms = LayerMotionEdits.transforms(shown, state.poses, width / pageWidth, width / 2f, height / 2f)
-        val bitmap = if (transforms.isEmpty()) assets.renderPageBitmap(shown, width) else assets.renderPageBitmap(shown, width, transforms)
+        // Without the paper the canvas's transparent parts stay transparent (CSP's Export transparency).
+        val bitmap = if (transforms.isEmpty() && !transparent) assets.renderPageBitmap(shown, width)
+            else assets.renderPageBitmap(shown, width, transforms, includeBackground = !transparent)
         val camera = state.camera ?: return bitmap
-        return try { framed(bitmap, camera, page.pixelArt, paperColor(page)) } finally { bitmap.recycle() }
+        return try { framed(bitmap, camera, page.pixelArt, if (transparent) android.graphics.Color.TRANSPARENT else paperColor(page)) } finally { bitmap.recycle() }
     }
 
     /** [source] seen through the camera, the same size; outside the page shows [paper]. */

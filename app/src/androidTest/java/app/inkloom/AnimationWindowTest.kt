@@ -129,7 +129,7 @@ class AnimationWindowTest {
         iconInDialog("Play/Stop").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Animation preview").fetchSemanticsNodes().isNotEmpty() }
         iconInDialog("Play/Stop").performClick()
-        inDialog("PNG sequence").performScrollTo().assertIsDisplayed()
+        inDialog("Image sequence").performScrollTo().assertIsDisplayed()
         inDialog("Done").performClick()
     }
 

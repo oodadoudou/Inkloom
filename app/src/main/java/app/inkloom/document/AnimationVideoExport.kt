@@ -35,11 +35,11 @@ object AnimationVideoExport {
         return folder.played.filter { cel -> cel.isEmpty || page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
-    /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4 on the page clock. */
-    fun write(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
-        val states = AnimationClock.states(page, clip)
+    /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4, at CSP's Movie size, range and frame rate. */
+    fun write(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val (states, rate) = AnimationExportFrames.states(page, clip, options)
         require(states.isNotEmpty()) { "The animation has no cels" }
-        val (w, h) = videoSize(width, PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
+        val (w, h) = videoSize(options.width, PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
         // Each look is rendered once; repeated frames reuse its YUV planes. Moving keyframes make every
         // frame new, so the cache stays small.
         val rendered = HashMap<FrameState, ByteArray>()
@@ -47,7 +47,7 @@ object AnimationVideoExport {
             if (rendered.size >= YUV_CACHE) rendered.clear()
             rendered.getOrPut(state) { frameYuv(assets, page, state, w, h) }
         }
-        H264VideoWriter.write(w, h, AnimationClock.frameRate(page, clip), states.size, output, { yuv(states[it]) }, onProgress)
+        H264VideoWriter.write(w, h, rate, states.size, output, { yuv(states[it]) }, onProgress)
     }
 }
 

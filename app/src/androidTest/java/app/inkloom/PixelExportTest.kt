@@ -68,7 +68,7 @@ class PixelExportTest {
             InkLayer(id = "b", name = "B", parentId = "walk", rasterTileSurface = blue, visible = false)))
         try {
             assertEquals("4× of 8 px", 4, app.inkloom.document.AnimationExport.pixelScale(8, 8, 32))
-            val apng = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeApng(assets, page, "walk", 32, it) }.toByteArray()
+            val apng = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeApng(assets, page, "walk", app.inkloom.document.AnimationExportOptions(32), it) }.toByteArray()
             val text = String(apng, Charsets.ISO_8859_1)
             org.junit.Assert.assertTrue("animated PNG", text.contains("acTL") && text.contains("fdAT"))
             val first = requireNotNull(BitmapFactory.decodeByteArray(apng, 0, apng.size))
@@ -78,7 +78,7 @@ class PixelExportTest {
             org.junit.Assert.assertNotEquals(Color.RED, first.getPixel(8, 3))
             first.recycle()
 
-            val zip = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeSheet(assets, page, "walk", 32, "walk", it) }.toByteArray()
+            val zip = java.io.ByteArrayOutputStream().also { app.inkloom.document.AnimationExport.writeSheet(assets, page, "walk", app.inkloom.document.AnimationExportOptions(32), "walk", it) }.toByteArray()
             val entries = mutableMapOf<String, ByteArray>()
             java.util.zip.ZipInputStream(zip.inputStream()).use { input ->
                 generateSequence { input.nextEntry }.forEach { entries[it.name] = input.readBytes() }

@@ -825,10 +825,12 @@ class DocumentAssetService(private val context: Context) {
     }
 
     /** [renderPageBitmap] with layers moved by keyframe maps in render pixels, by layer ID (playback and export only). */
-    fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>): Bitmap {
+    fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>, includeBackground: Boolean = true): Bitmap {
         require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
         val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { drawPage(Canvas(it), page, width, height, transforms = transforms) }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+            drawPage(Canvas(it), page, width, height, includeBackground = includeBackground, transforms = transforms)
+        }
     }
 
     private fun renderPageBitmap(page: InkPage, width: Int, height: Int): Bitmap {

@@ -71,10 +71,10 @@ class AnimationWorkflowTest {
             InkLayer(id = "b", name = "B", parentId = "walk", rasterTileSurface = blue, visible = false)))
         try {
             // 30 px asks for the nearest whole scale: 3× of 8 px.
-            val zip = java.io.ByteArrayOutputStream().also { AnimationSequenceExport.write(assets, page, "walk", 30, it) }.toByteArray()
+            val zip = java.io.ByteArrayOutputStream().also { AnimationSequenceExport.write(assets, page, "walk", AnimationExportOptions(30), it) }.toByteArray()
             val entries = linkedMapOf<String, ByteArray>()
             java.util.zip.ZipInputStream(zip.inputStream()).use { input -> generateSequence { input.nextEntry }.forEach { entries[it.name] = input.readBytes() } }
-            assertEquals(listOf("frame_0001.png", "frame_0002.png", "frame_0003.png"), entries.keys.toList())
+            assertEquals(listOf("0001.png", "0002.png", "0003.png"), entries.keys.toList())
             val colors = entries.values.map { bytes ->
                 val frame = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
                 try {

@@ -63,7 +63,7 @@ class AnimationRenderingTest {
 
     @Test fun anAnimatedGifHasOneFramePerCelHeldForItsDurationWithoutOnionSkin() {
         val out = ByteArrayOutputStream()
-        AnimationExport.writeGif(assets, page(OnionSkin()), "walk", 64, out)
+        AnimationExport.writeGif(assets, page(OnionSkin()), "walk", AnimationExportOptions(64), out)
         val bytes = out.toByteArray()
         @Suppress("DEPRECATION") val movie = android.graphics.Movie.decodeByteArray(bytes, 0, bytes.size)
         // 1 and 2 frames at 4 fps: 250 + 500 ms.
@@ -81,7 +81,7 @@ class AnimationRenderingTest {
     @Test fun anMp4HasEveryAnimationFrameAtTheFrameRate() {
         val file = java.io.File(instrumentation.targetContext.cacheDir, "animation-test.mp4").apply { delete() }
         android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_CREATE or android.os.ParcelFileDescriptor.MODE_READ_WRITE or android.os.ParcelFileDescriptor.MODE_TRUNCATE).use {
-            AnimationVideoExport.write(assets, page(OnionSkin()), "walk", 160, it.fileDescriptor)
+            AnimationVideoExport.write(assets, page(OnionSkin()), "walk", AnimationExportOptions(160), it.fileDescriptor)
         }
         val retriever = android.media.MediaMetadataRetriever()
         try {

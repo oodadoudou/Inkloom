@@ -13,8 +13,10 @@ enum class AnimationExportFormat(val mimeType: String, val extension: String) {
     GIF("image/gif", "gif"), MP4("video/mp4", "mp4"), APNG("image/apng", "png"),
     /** Every frame side by side in one PNG, with an Aseprite-style JSON of their rectangles and times, zipped. */
     SHEET("application/zip", "zip"),
-    /** Every frame of playback as a numbered PNG (frame_0001.png …), zipped; see [AnimationSequenceExport]. */
+    /** CSP's Image sequence: every frame as a numbered image, zipped; see [AnimationSequenceExport]. */
     PNG_SEQUENCE("application/zip", "zip"),
+    /** CSP's Animated WebP. */
+    WEBP("image/webp", "webp"),
 }
 
 object AnimationExport {
@@ -38,10 +40,10 @@ object AnimationExport {
     /** One frame's ARGB pixels at [width]: pixel art renders at its own size and is enlarged as hard squares. */
     class Rendered(val pixels: IntArray, val width: Int, val height: Int)
 
-    fun render(assets: DocumentAssetService, page: InkPage, width: Int, state: FrameState? = null): Rendered {
+    fun render(assets: DocumentAssetService, page: InkPage, width: Int, state: FrameState? = null, transparent: Boolean = false): Rendered {
         val native = if (page.pixelArt) PagePngExportSize.from(page) else null
         val renderWidth = native?.width ?: width.coerceIn(16, 2048)
-        val bitmap = if (state == null) assets.renderPageBitmap(page, renderWidth) else AnimationFrameRenderer.bitmap(assets, page, state, renderWidth)
+        val bitmap = if (state == null) assets.renderPageBitmap(page, renderWidth) else AnimationFrameRenderer.bitmap(assets, page, state, renderWidth, transparent)
         try {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -67,25 +69,38 @@ object AnimationExport {
         return runs.zip(AnimationClock.delaysCentiseconds(runs, AnimationClock.frameRate(page, clip)))
     }
 
-    /** Writes the animated GIF of [clip] at [width] pixels wide; [onProgress] gets the frames done so far. */
-    fun writeGif(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
-        val frames = runs(page, clip)
+    /** The export's images as runs of identical frames with their hundredths of a second, by CSP's range and frame rate. */
+    fun runs(page: InkPage, clip: String, options: AnimationExportOptions): List<Pair<FrameRun, Int>> =
+        AnimationExportFrames.states(page, clip, options).let { (states, rate) -> AnimationExportFrames.runs(states, rate) }
+
+    /** CSP's Animated GIF: size, range, frame rate, loop count, dithering and transparency; [onProgress] gets the frames done so far. */
+    fun writeGif(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+        val frames = runs(page, clip, options)
         require(frames.isNotEmpty()) { "The animation has no cels" }
         var encoder: GifEncoder? = null
         frames.forEachIndexed { index, (run, delay) ->
-            val rendered = render(assets, page, width, run.state)
-            (encoder ?: GifEncoder(out, rendered.width, rendered.height).also { encoder = it }).addFrame(rendered.pixels, delay)
+            val rendered = render(assets, page, options.width, run.state, options.transparency)
+            (encoder ?: GifEncoder(out, rendered.width, rendered.height, options.loops, options.dithering).also { encoder = it }).addFrame(rendered.pixels, delay)
             onProgress(index + 1, frames.size)
         }
         requireNotNull(encoder).finish()
     }
 
     /** The animation as an animated PNG: full colour and alpha, each frame for its own time. */
-    fun writeApng(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, out: OutputStream) {
-        val frames = runs(page, clip)
+    fun writeApng(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, out: OutputStream) {
+        val frames = runs(page, clip, options)
         require(frames.isNotEmpty()) { "The animation has no cels" }
-        val rendered = frames.map { (run, _) -> render(assets, page, width, run.state) }
+        val rendered = frames.map { (run, _) -> render(assets, page, options.width, run.state, options.transparency) }
         ApngEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.second * 10 })
+    }
+
+    /** CSP's Animated WebP: size, range, frame rate, transparency, and lossless or a lossy quality. */
+    fun writeWebp(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, out: OutputStream) {
+        val frames = runs(page, clip, options)
+        require(frames.isNotEmpty()) { "The animation has no cels" }
+        val rendered = frames.map { (run, _) -> render(assets, page, options.width, run.state, options.transparency) }
+        AnimatedWebpEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.second * 10 },
+            options.loops, options.webpLossless, options.webpQuality, options.transparency)
     }
 
     /** Frames per row of a sprite sheet. */
@@ -104,10 +119,10 @@ object AnimationExport {
     }
 
     /** Every frame on one sheet ([SHEET_COLUMNS] a row) plus its JSON, zipped as [name].png and [name].json. */
-    fun writeSheet(assets: DocumentAssetService, page: InkPage, clip: String, width: Int, name: String, out: OutputStream) {
-        val frames = runs(page, clip)
+    fun writeSheet(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, name: String, out: OutputStream) {
+        val frames = runs(page, clip, options)
         require(frames.isNotEmpty()) { "The animation has no cels" }
-        val rendered = frames.map { (run, _) -> render(assets, page, width, run.state) }
+        val rendered = frames.map { (run, _) -> render(assets, page, options.width, run.state, options.transparency) }
         val w = rendered.first().width; val h = rendered.first().height
         val columns = minOf(rendered.size, SHEET_COLUMNS)
         val rows = (rendered.size + columns - 1) / columns
