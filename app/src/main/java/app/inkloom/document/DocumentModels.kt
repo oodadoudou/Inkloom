@@ -191,6 +191,8 @@ enum class LayerPaletteColor { NONE, GRAY, RED, ORANGE, YELLOW, GREEN, BLUE, VIO
 data class LayerColorReplacement(
     val darkArgb: Long = 0xff000000L,
     val lightArgb: Long = 0xffffffffL,
+    /** How much of the replacement shows over the layer's own colours: 1 replaces them (CSP's Monochrome), .5 is Half color. */
+    val strength: Float = 1f,
 )
 
 /**

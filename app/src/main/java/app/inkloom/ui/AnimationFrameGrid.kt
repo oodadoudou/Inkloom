@@ -258,7 +258,7 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
         }
         if (block != null) {
             item("Delete", "删除") { onEdit { AnimationTrack.remove(it, folder.id, block.index) } }
-            val pinned = block.cel.layerId in animation.lightTable.layerIds
+            val pinned = animation.lightTable.generalLayers.any { it.layerId == block.cel.layerId }
             item(if (pinned) "Unpin from light table" else "Pin to light table", if (pinned) "从透写台取消固定" else "固定到透写台") {
                 onEdit { AnimationLightTable.toggle(it, folder.id, block.cel.layerId) }
             }

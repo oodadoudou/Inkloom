@@ -423,8 +423,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val layerBlendModes = page.layers.associate { it.id to it.blendMode }
     val layerOrder = page.layers.mapIndexed { index, layer -> layer.id to index }.toMap()
     val retainedLayerKeys = RetainedLayerRenderKey.forPage(page)
-    // Animation folders with onion skin show their neighbouring cels faintly on screen, and their light table its pinned drawings.
-    val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.withLightTable(page.layers) }
+    // Animation folders with onion skin show their neighbouring cels faintly on screen; their light tables show under the drawings.
+    val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
+    val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
     val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
         page.layers.mapNotNull { layer ->
             val elementIds = page.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
@@ -622,6 +623,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.bindLayerMaskSurfaces(layerMaskSurfaces)
                 view.layerOrder = page.layers.filter { it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && LayerHierarchy.effectiveVisible(page.layers, it) }.map(InkLayer::id)
                 view.onionSkin = onionSkin
+                view.lightTableImages = lightTable
                 view.displayLayerOrder = if (onionSkin.isEmpty()) emptyList() else page.layers.filter {
                     it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && (it.id in onionSkin || LayerHierarchy.effectiveVisible(page.layers, it))
                 }.map(InkLayer::id)

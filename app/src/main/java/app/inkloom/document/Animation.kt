@@ -61,14 +61,39 @@ enum class AnimationPlayOrder { FORWARD, REVERSE, PING_PONG }
 @Serializable
 data class AnimationTag(val name: String, val from: Int, val to: Int, val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD)
 
+/** CSP's colour modes for onion skin and light table layers. */
+@Serializable
+enum class AnimationColorMode {
+    /** The drawings' own colours. */
+    COLOR,
+    /** The display colour combined with the drawings' colours. */
+    HALF_COLOR,
+    /** The drawings in grey, replaced by the display colour. */
+    MONOCHROME;
+
+    /** The display transform for [argb] in this mode; null keeps the colours. */
+    fun tint(argb: Long): LayerColorReplacement? = when (this) {
+        COLOR -> null
+        HALF_COLOR -> AnimationOnionSkin.tint(argb).copy(strength = .5f)
+        MONOCHROME -> AnimationOnionSkin.tint(argb)
+    }
+}
+
 /**
- * Onion skin settings, as CSP's Timeline offers them: how many cels before and after the current one
- * show, and how strongly. Previous cels are tinted [previousArgb] (blue by default) and next cels
- * [nextArgb] (green); nearer cels show stronger.
+ * CSP's Onion skin settings: how many cels before and after the current one show, the colour mode
+ * with the previous ([previousArgb], blue by default) and next ([nextArgb], green) display colours,
+ * and the opacity. With [specifyOpacity] the nearest cels show at [opacity] (CSP's Start) and each
+ * further one [step] less; otherwise nearer cels show stronger, fading evenly from [opacity].
  */
 @Serializable
 data class OnionSkin(val before: Int = 1, val after: Int = 1, val opacity: Float = .35f,
-    val previousArgb: Long = AnimationOnionSkin.PREVIOUS_ARGB, val nextArgb: Long = AnimationOnionSkin.NEXT_ARGB) {
+    val previousArgb: Long = AnimationOnionSkin.PREVIOUS_ARGB, val nextArgb: Long = AnimationOnionSkin.NEXT_ARGB,
+    val colorMode: AnimationColorMode = AnimationColorMode.MONOCHROME,
+    val specifyOpacity: Boolean = false, val step: Float = .1f) {
+    /** How strongly the cel [k] steps away (from 1) of [count] shows. */
+    fun opacityAt(k: Int, count: Int): Float =
+        if (specifyOpacity) (opacity - step * (k - 1)).coerceIn(0f, 1f) else opacity * (count - k + 1) / count
+
     companion object { const val MAX_CELS = 5 }
 }
 
@@ -87,13 +112,6 @@ object AnimationOnionSkin {
     /** Lines drawn in [argb] (made opaque), white kept white. */
     fun tint(argb: Long) = LayerColorReplacement(darkArgb = argb or 0xff000000L, lightArgb = 0xffffffffL)
 
-    /**
-     * Everything shown faintly on screen, by layer id: onion skin, then the light table. A drawing that
-     * is both a neighbour and pinned shows as onion skin.
-     */
-    fun withLightTable(layers: List<InkLayer>): Map<String, OnionSkinCel> =
-        cels(layers).let { onion -> onion + AnimationLightTable.cels(layers, onion.keys) }
-
     /** The onion-skin cels of every visible animation folder with onion skin on, by layer id. */
     fun cels(layers: List<InkLayer>): Map<String, OnionSkinCel> = buildMap {
         layers.forEach { folder ->
@@ -103,17 +121,21 @@ object AnimationOnionSkin {
             val index = animation.cels.indexOfFirst { it.layerId == animation.current }
             if (index < 0) return@forEach
             val opacity = skin.opacity.takeIf { it.isFinite() }?.coerceIn(.05f, 1f) ?: return@forEach
-            fun add(count: Int, step: Int, tint: LayerColorReplacement) {
+            // Cels on the light table do not show as onion skin.
+            val pinned = AnimationLightTable.registeredLayers(animation)
+            fun add(count: Int, step: Int, tint: LayerColorReplacement?) {
                 val n = count.coerceIn(0, OnionSkin.MAX_CELS)
                 for (k in 1..n) {
                     val cel = animation.cels.getOrNull(index + step * k) ?: break
                     val layer = layers.firstOrNull { it.id == cel.layerId } ?: continue
-                    if (cel.layerId == animation.current || cel.layerId in this) continue
-                    put(cel.layerId, OnionSkinCel(opacity * layer.opacity * (n - k + 1) / n, tint))
+                    if (cel.isEmpty || cel.layerId == animation.current || cel.layerId in this) continue
+                    if (cel.layerId in pinned) continue
+                    val shown = skin.copy(opacity = opacity).opacityAt(k, n) * layer.opacity
+                    if (shown > 0f) put(cel.layerId, OnionSkinCel(shown, tint))
                 }
             }
-            add(skin.before, -1, tint(skin.previousArgb))
-            add(skin.after, 1, tint(skin.nextArgb))
+            add(skin.before, -1, skin.colorMode.tint(skin.previousArgb))
+            add(skin.after, 1, skin.colorMode.tint(skin.nextArgb))
         }
     }
 }
@@ -258,7 +280,11 @@ object AnimationEdits {
             layer.copy(id = ids.getValue(layer.id), parentId = layer.parentId?.let(ids::get),
                 animation = layer.animation?.let { folder -> folder.copy(cels = folder.cels.mapNotNull { cel -> ids[cel.layerId]?.let { cel.copy(layerId = it) } },
                     current = folder.current?.let(ids::get),
-                    lightTable = folder.lightTable.copy(layerIds = folder.lightTable.layerIds.mapNotNull(ids::get))) })
+                    lightTable = folder.lightTable.normalized().let { table ->
+                        fun List<LightTableLayer>.placed() = mapNotNull { entry -> entry.layerId?.let { id -> ids[id]?.let { entry.copy(layerId = it) } } ?: entry.takeIf { it.layerId == null } }
+                        table.copy(general = table.general.placed(),
+                            perCel = table.perCel.mapNotNull { (cel, list) -> ids[cel]?.let { it to list.placed() } }.toMap())
+                    }) })
         }
         val elements = template.elements.mapNotNull { element -> ids[element.layerId]?.let { MaterialStore.withLayer(element, it) } }
         return page.copy(layers = page.layers + layers, elements = page.elements + elements)

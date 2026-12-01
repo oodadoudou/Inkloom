@@ -1,5 +1,7 @@
 package app.inkloom.document
 
+import androidx.compose.ui.input.key.Key
+import app.inkloom.ui.CelMotionKeys
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,40 +16,40 @@ class AnimationLightTableTest {
         return listOf(folder.copy(animation = animation)) + cels + extra
     }
 
-    @Test fun oldFilesLoadWithAnEmptyLightTableAndTheDefaultOnionColours() {
+    private fun shownIds(layers: List<InkLayer>) = AnimationLightTable.shown(layers).map { it.layer.layerId }
+
+    @Test fun oldFilesKeepTheirPinsOnTheGeneralLightTableAndTheOnionColours() {
         val folder = Json.decodeFromString(AnimationFolder.serializer(),
-            """{"frameRate":8,"cels":[{"layerId":"a"}],"current":"a","onionSkin":{"before":2,"after":1,"opacity":0.5}}""")
-        assertEquals(LightTable(), folder.lightTable)
-        assertTrue(folder.lightTable.layerIds.isEmpty())
-        assertTrue(folder.lightTable.shown)
-        assertEquals(LightTable.DEFAULT_OPACITY, folder.lightTable.opacity, 0f)
+            """{"frameRate":8,"cels":[{"layerId":"a"},{"layerId":"b"}],"current":"b","onionSkin":{"before":2,"after":1,"opacity":0.5},"lightTable":{"layerIds":["a"],"opacity":0.6}}""")
+        assertEquals(listOf("a"), folder.lightTable.generalLayers.map { it.layerId })
+        assertEquals(.6f, folder.lightTable.generalLayers.single().opacity, 0f)
+        assertEquals(AnimationColorMode.MONOCHROME, folder.onionSkin!!.colorMode)
         assertEquals(AnimationOnionSkin.PREVIOUS_ARGB, folder.onionSkin!!.previousArgb)
-        assertEquals(AnimationOnionSkin.NEXT_ARGB, folder.onionSkin!!.nextArgb)
-        // And a saved light table comes back as it was.
-        val saved = folder.copy(lightTable = LightTable(listOf("a"), .6f, shown = false))
+        val saved = folder.copy(lightTable = folder.lightTable.normalized().copy(perCel = mapOf("b" to listOf(LightTableLayer(id = "x", layerId = "a", rotation = 30f)))))
         assertEquals(saved, Json.decodeFromString(AnimationFolder.serializer(), Json.encodeToString(AnimationFolder.serializer(), saved)))
     }
 
-    @Test fun pinnedCelsShowFaintlyInTheirOwnColoursUnderTheCelBeingDrawn() {
-        val shown = AnimationLightTable.cels(layers(LightTable(listOf("c0", "c2", "c3"), opacity = .4f)))
-        // The cel being drawn shows normally; a cel's own opacity carries over.
-        assertEquals(setOf("c0", "c3"), shown.keys)
-        assertEquals(.2f, shown.getValue("c0").opacity, 1e-4f)
-        assertEquals(.4f, shown.getValue("c3").opacity, 1e-4f)
-        assertNull(shown.getValue("c3").tint)
+    @Test fun theCelsOwnLightTableShowsWhileItIsDrawnAndTheGeneralOneAlways() {
+        val table = LightTable(general = listOf(LightTableLayer(id = "g", layerId = "c0")),
+            perCel = mapOf("c2" to listOf(LightTableLayer(id = "own", layerId = "c3")), "c1" to listOf(LightTableLayer(id = "other", layerId = "c1"))))
+        assertEquals(listOf("c3", "c0"), shownIds(layers(table)))
+        assertEquals(listOf("c0"), shownIds(layers(table.copy(showCelSpecific = false))))
+        assertEquals(listOf("c3"), shownIds(layers(table.copy(showGeneral = false))))
+        assertTrue(shownIds(layers(table.copy(shown = false))).isEmpty())
+        assertTrue(shownIds(layers(table, folderVisible = false)).isEmpty())
     }
 
-    @Test fun turnedOffOrInAHiddenFolderNothingShows() {
-        assertTrue(AnimationLightTable.cels(layers(LightTable(listOf("c0"), shown = false))).isEmpty())
-        assertTrue(AnimationLightTable.cels(layers(LightTable(listOf("c0")), folderVisible = false)).isEmpty())
-        assertTrue(AnimationLightTable.cels(layers(LightTable(listOf("gone")))).isEmpty())
-    }
-
-    @Test fun onionSkinWinsForANeighbourThatIsAlsoPinned() {
-        val all = AnimationOnionSkin.withLightTable(layers(LightTable(listOf("c0", "c3")), skin = OnionSkin(before = 1, after = 1)))
-        assertEquals(setOf("c1", "c3", "c0"), all.keys)
-        assertEquals(AnimationOnionSkin.NEXT, all.getValue("c3").tint)
-        assertNull(all.getValue("c0").tint)
+    @Test fun registeringGoesToTheCelsOwnLightTableOrTheGeneralOneAndDeregisteringKeepsTheLayer() {
+        val page = InkPage(id = "p", title = "P", width = 100f, height = 100f, layers = layers(LightTable()))
+        val registered = AnimationLightTable.register(page, "f", "c2", listOf("c0", "c2"))
+        val table = registered.layers.first { it.id == "f" }.animation!!.lightTable
+        assertEquals(listOf("c0"), table.perCel.getValue("c2").map { it.layerId })
+        val general = AnimationLightTable.register(page, "f", null, listOf("c1")).layers.first { it.id == "f" }.animation!!.lightTable
+        assertEquals(listOf("c1"), general.general.map { it.layerId })
+        val entry = table.perCel.getValue("c2").single()
+        val cleared = AnimationLightTable.deregister(registered, "f", entry.id)
+        assertTrue(cleared.layers.first { it.id == "f" }.animation!!.lightTable.perCel.isEmpty())
+        assertTrue(cleared.layers.any { it.id == "c0" })
     }
 
     @Test fun otherLayersShowOnlyWhenHiddenInAShownFolder() {
@@ -58,26 +60,53 @@ class AnimationLightTableTest {
             InkLayer(id = "boxed", name = "Boxed", parentId = "box", visible = false),
             InkLayer(id = "adjust", name = "Adjust", role = LayerRole.ADJUSTMENT, visible = false),
         )
-        val shown = AnimationLightTable.cels(layers(LightTable(listOf("layout", "shown", "boxed", "adjust", "box")), extra = extra))
-        assertEquals(setOf("layout"), shown.keys)
+        assertEquals(listOf("layout"), shownIds(layers(LightTable(listOf("layout", "shown", "boxed", "adjust", "box")), extra = extra)))
+    }
+
+    @Test fun aCelOnTheLightTableDoesNotShowAsOnionSkin() {
+        val onion = AnimationOnionSkin.cels(layers(LightTable(listOf("c3")), skin = OnionSkin(before = 1, after = 1)))
+        assertEquals(setOf("c1"), onion.keys)
     }
 
     @Test fun pinningTogglesAndPlacingAMaterialKeepsThePins() {
         val page = InkPage(id = "p", title = "P", width = 100f, height = 100f, layers = layers(LightTable()))
         val pinned = AnimationLightTable.toggle(page, "f", "c1")
-        assertEquals(listOf("c1"), pinned.layers.first { it.id == "f" }.animation!!.lightTable.layerIds)
-        assertTrue(AnimationLightTable.toggle(pinned, "f", "c1").layers.first { it.id == "f" }.animation!!.lightTable.layerIds.isEmpty())
-
+        assertEquals(listOf("c1"), pinned.layers.first { it.id == "f" }.animation!!.lightTable.generalLayers.map { it.layerId })
+        assertTrue(AnimationLightTable.toggle(pinned, "f", "c1").layers.first { it.id == "f" }.animation!!.lightTable.generalLayers.isEmpty())
         val placed = AnimationEdits.place(InkPage(id = "q", title = "Q", width = 100f, height = 100f), AnimationEdits.subtree(pinned, "f"))
-        val folder = placed.layers.first { it.animation != null }
-        val pin = folder.animation!!.lightTable.layerIds.single()
+        val pin = placed.layers.first { it.animation != null }.animation!!.lightTable.generalLayers.single().layerId
         assertEquals("Cel 1", placed.layers.first { it.id == pin }.name)
     }
 
-    @Test fun onionSkinUsesTheChosenColours() {
-        val onion = AnimationOnionSkin.cels(layers(LightTable(), skin = OnionSkin(previousArgb = 0xffcc3344L, nextArgb = 0x00112233L)))
-        assertEquals(LayerColorReplacement(0xffcc3344L, 0xffffffffL), onion.getValue("c1").tint)
+    @Test fun onionSkinColourModesAndOpacitySteps() {
+        val mono = AnimationOnionSkin.cels(layers(LightTable(), skin = OnionSkin(previousArgb = 0xffcc3344L, nextArgb = 0x00112233L)))
+        assertEquals(LayerColorReplacement(0xffcc3344L, 0xffffffffL), mono.getValue("c1").tint)
         // A colour without alpha still tints fully.
-        assertEquals(LayerColorReplacement(0xff112233L, 0xffffffffL), onion.getValue("c3").tint)
+        assertEquals(LayerColorReplacement(0xff112233L, 0xffffffffL), mono.getValue("c3").tint)
+        val color = AnimationOnionSkin.cels(layers(LightTable(), skin = OnionSkin(colorMode = AnimationColorMode.COLOR)))
+        assertNull(color.getValue("c1").tint)
+        val half = AnimationOnionSkin.cels(layers(LightTable(), skin = OnionSkin(colorMode = AnimationColorMode.HALF_COLOR)))
+        assertEquals(.5f, half.getValue("c1").tint!!.strength, 0f)
+        // Specify opacity level: the nearest at Start, each further one Step less.
+        val skin = OnionSkin(before = 3, opacity = .6f, specifyOpacity = true, step = .2f)
+        assertEquals(listOf(.6f, .4f, .2f), (1..3).map { skin.opacityAt(it, 3) }.map { Math.round(it * 100) / 100f })
+    }
+
+    @Test fun halfColorKeepsHalfTheCelsOwnColour() {
+        val red = 0xffff0000.toInt()
+        val half = app.inkloom.engine.v5.composite.PixelLayerColor.replaceRgba8(red, AnimationOnionSkin.tint(0xff0000ffL).copy(strength = .5f))
+        val mono = app.inkloom.engine.v5.composite.PixelLayerColor.replaceRgba8(red, AnimationOnionSkin.tint(0xff0000ffL))
+        assertTrue("half keeps red", (half ushr 16 and 255) > 100)
+        assertTrue("monochrome loses it", (mono ushr 16 and 255) < (half ushr 16 and 255))
+    }
+
+    @Test fun keysShowCelsFromTheBottomAndStepThroughThem() {
+        val cels = listOf("a", "b", "c")
+        assertEquals("b", CelMotionKeys.celFor(Key.Two, cels, "a"))
+        assertEquals("c", CelMotionKeys.celFor(Key.F3, cels, "a"))
+        assertEquals("b", CelMotionKeys.celFor(Key.DirectionUp, cels, "a"))
+        assertEquals("c", CelMotionKeys.celFor(Key.DirectionDown, cels, "a"))
+        assertNull(CelMotionKeys.celFor(Key.Nine, cels, "a"))
+        assertTrue(CelMotionKeys.returnsOnRelease(Key.DirectionUp))
     }
 }

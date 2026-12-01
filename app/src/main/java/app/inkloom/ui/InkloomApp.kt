@@ -4234,7 +4234,7 @@ private fun EditorScreen(
                                 frameAction = { layerId, action -> layerId?.let(::selectLayerTarget); frameAction = action },
                             ),
                             toggleVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },
-                            animation = AnimationCommands({ selectedPage }, { app.inkloom.document.AnimationCelNavigation.target(selectedPage.layers, activeLayerId, animationFolderId)?.id }, ::applyPlainPageEdit, { animationFolderId = it }, commandHost.animationPlay)),
+                            animation = AnimationCommands({ selectedPage }, { app.inkloom.document.AnimationCelNavigation.target(selectedPage.layers, activeLayerId, animationFolderId)?.id }, ::applyPlainPageEdit, { animationFolderId = it }, commandHost.animationPlay, { activeLayerId })),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))

@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.inkloom.document.AnimationCelNames
+import app.inkloom.document.AnimationEdits
+import app.inkloom.document.AnimationLightTable
+import app.inkloom.document.OnionSkin
 import app.inkloom.document.AnimationFrames
 import app.inkloom.document.InkPage
 import app.inkloom.settings.CommandCatalog
@@ -17,6 +20,8 @@ import app.inkloom.settings.CommandCatalog
 internal class AnimationPlayState {
     var playing by mutableStateOf(false)
     var frame by mutableStateOf<Int?>(null)
+    /** The animation folder whose cels Check cel motion by key input shows, while its dialog is open. */
+    var keyCheck by mutableStateOf<String?>(null)
 
     /** Stops and hands over the frame playback reached, if it has not been taken yet. */
     fun stop(): Int? {
@@ -37,6 +42,8 @@ internal class AnimationCommands(
     private val edit: ((InkPage) -> InkPage?) -> Boolean,
     private val openTimeline: (String) -> Unit,
     val play: AnimationPlayState,
+    /** The layer selected in the Layer palette, which Register selected layer puts on the light table. */
+    private val activeLayer: () -> String? = { null },
 ) {
     fun run(id: String): Boolean {
         val folder = folderId() ?: return false
@@ -52,6 +59,18 @@ internal class AnimationCommands(
             CommandCatalog.ANIMATION_LOOP_PLAY -> edit(AnimationFrames::toggleLoop)
             CommandCatalog.ANIMATION_RENAME_TIMELINE_ORDER -> edit { AnimationCelNames.renameInTimelineOrder(it, folder) }
             CommandCatalog.ANIMATION_RENAME_LAYER_ORDER -> edit { AnimationCelNames.renameInLayerOrder(it, folder) }
+            CommandCatalog.ANIMATION_ONION_SKIN -> edit { page ->
+                AnimationEdits.update(page, folder) { it.copy(onionSkin = if (it.onionSkin == null) OnionSkin() else null) }
+            }
+            CommandCatalog.ANIMATION_LIGHT_TABLE -> edit { page ->
+                AnimationEdits.update(page, folder) { it.copy(lightTable = it.lightTable.copy(shown = !it.lightTable.shown)) }
+            }
+            // To the cel-specific light table of the cel being drawn, or the general one without a cel.
+            CommandCatalog.ANIMATION_LIGHT_TABLE_REGISTER -> activeLayer()?.let { layer -> edit { page ->
+                AnimationLightTable.register(page, folder, currentCel(page, folder), listOf(layer))
+            } }
+            CommandCatalog.ANIMATION_LIGHT_TABLE_CLEAR -> edit { page -> AnimationLightTable.deregisterAll(page, folder, currentCel(page, folder)) }
+            CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> { play.keyCheck = folder; openTimeline(folder) }
             else -> return false
         }
         // The timeline's own buttons record as auto action steps too; a step the registry runs is not recorded twice.
@@ -65,11 +84,15 @@ internal class AnimationCommands(
         edit { page -> change(reached?.let { AnimationFrames.goTo(page, it) } ?: page) }
     }
 
+    private fun currentCel(page: InkPage, folder: String): String? = page.layers.firstOrNull { it.id == folder }?.animation?.current
+
     fun enabled(id: String): Boolean = folderId() != null
 
     fun selected(id: String): Boolean = when (id) {
         CommandCatalog.ANIMATION_PLAY_STOP -> play.playing
         CommandCatalog.ANIMATION_LOOP_PLAY -> page().transport.loop
+        CommandCatalog.ANIMATION_ONION_SKIN -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.onionSkin } != null
+        CommandCatalog.ANIMATION_LIGHT_TABLE -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.lightTable?.shown } == true
         else -> false
     }
 

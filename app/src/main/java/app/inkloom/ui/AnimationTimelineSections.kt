@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.inkloom.document.AnimationCelNavigation
 import app.inkloom.document.AnimationEdits
 import app.inkloom.document.AnimationFolder
-import app.inkloom.document.AnimationLightTable
+import app.inkloom.document.AnimationColorMode
 import app.inkloom.document.AnimationNames
 import app.inkloom.document.CelCommand
 import app.inkloom.document.InkPage
@@ -70,6 +70,21 @@ internal fun AnimationTransportButtons(playing: Boolean, loop: Boolean, tr: (Str
     }
 }
 
+/**
+ * CSP's Onion skin settings below the cel counts: Color mode, the display colours (for Half color and
+ * Monochrome), and Specify opacity level with Start and Step; without it the opacity fades evenly.
+ */
+@Composable
+internal fun OnionSkinSettings(skin: OnionSkin, tr: (String, String) -> String, onChange: (OnionSkin) -> Unit) {
+    StudioSegmented(listOf(tr("Color", "彩色"), tr("Half color", "半彩色"), tr("Monochrome", "单色")), skin.colorMode.ordinal,
+        { onChange(skin.copy(colorMode = AnimationColorMode.entries[it])) }, label = tr("Color mode", "颜色模式"))
+    if (skin.colorMode != AnimationColorMode.COLOR) OnionSkinColors(skin, tr, onChange)
+    StudioCheckRow(tr("Specify opacity level", "指定不透明度"), skin.specifyOpacity, { onChange(skin.copy(specifyOpacity = it)) })
+    StudioSliderRow(if (skin.specifyOpacity) tr("Start", "开始") else tr("Onion skin opacity", "洋葱皮不透明度"), skin.opacity * 100f, 5f..100f,
+        { v -> onChange(skin.copy(opacity = v / 100f)) }, unit = "%", decimals = 0)
+    if (skin.specifyOpacity) StudioSliderRow(tr("Step", "步长"), skin.step * 100f, 0f..50f, { v -> onChange(skin.copy(step = v / 100f)) }, unit = "%", decimals = 0)
+}
+
 /** The onion skin's previous and next tint colours. */
 @Composable
 internal fun OnionSkinColors(skin: OnionSkin, tr: (String, String) -> String, onChange: (OnionSkin) -> Unit) {
@@ -86,38 +101,7 @@ internal fun OnionSkinColors(skin: OnionSkin, tr: (String, String) -> String, on
     }
 }
 
-/** CSP's light table: on or off, how faint, and the drawings pinned to it. */
 @Composable
-internal fun AnimationLightTableSection(page: InkPage, folderId: String, animation: AnimationFolder, tr: (String, String) -> String, onEdit: TimelineEdit) {
-    val table = animation.lightTable
-    fun change(edit: (LightTable) -> LightTable) = onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(lightTable = edit(it.lightTable)) } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        StudioCheckRow(tr("Light table", "透写台"), table.shown, { on -> change { it.copy(shown = on) } }, Modifier.weight(1f))
-        var picking by remember { mutableStateOf(false) }
-        val candidates = AnimationLightTable.candidates(page).filter { it.id !in table.layerIds && it.id != animation.current }
-        Box {
-            TimelineIconButton(InkloomIcons.Pin, tr("Pin layer", "固定图层"), candidates.isNotEmpty()) { picking = true }
-            DropdownMenu(picking, { picking = false }) {
-                candidates.forEach { layer ->
-                    StudioMenuItem(text = { Text(layer.name) }, onClick = { picking = false; change { it.toggled(layer.id) } })
-                }
-            }
-        }
-    }
-    if (!table.shown) return
-    StudioSliderRow(tr("Light table opacity", "透写台不透明度"), table.opacity * 100f, LightTable.MIN_OPACITY * 100f..100f,
-        { v -> change { it.copy(opacity = v / 100f) } }, unit = "%", decimals = 0)
-    val pinned = table.layerIds.mapNotNull { id -> page.layers.firstOrNull { it.id == id } }
-    if (pinned.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Tapping a pinned drawing unpins it.
-        pinned.forEach { layer ->
-            StudioFilterChip(true, { change { it.toggled(layer.id) } }, label = { Text(layer.name) },
-                trailingIcon = { Icon(InkloomIcons.Close, tr("Unpin", "取消固定"), Modifier.size(14.dp)) })
-        }
-    }
-}
-
-@Composable
-private fun TimelineIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun TimelineIconButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick, Modifier.size(32.dp), enabled = enabled) { Icon(icon, label, Modifier.size(18.dp)) }
 }

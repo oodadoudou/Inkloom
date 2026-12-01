@@ -1038,6 +1038,9 @@ class InkCanvasView(context: Context) : View(context) {
      */
     var onionSkin: Map<String, app.inkloom.document.OnionSkinCel> = emptyMap()
         set(value) { if (field != value) { field = value; resetStrokeTiles(); invalidate() } }
+    /** CSP's light table layers, drawn under the drawings on screen only. */
+    internal var lightTableImages: List<LightTableImage> = emptyList()
+        set(value) { if (field != value) { field = value; invalidate() } }
     /** [layerOrder] with the onion-skin cels in their document positions. */
     var displayLayerOrder: List<String> = emptyList()
         set(value) { if (field != value) { field = value; if (onionSkin.isNotEmpty()) invalidate() } }
@@ -2121,6 +2124,7 @@ class InkCanvasView(context: Context) : View(context) {
                 }
         }
         if (includeInteractionOverlays && colorPreview==null) drawSnapGrid(canvas)
+        if (includeInteractionOverlays && referencedLayerIds == null) LightTableOverlay.draw(canvas, lightTableImages, width, height, pageModelWidth)
         drawV5LayerComposition(canvas, includeElements = true, layerFilter = referencedLayerIds, includeBackdrop = includePageBackground, applyColorManagement = applyColorManagement,
             onion = if (includeInteractionOverlays && referencedLayerIds == null) onionSkin else emptyMap())
         if (includeInteractionOverlays && colorPreview!=null) drawSnapGrid(canvas)

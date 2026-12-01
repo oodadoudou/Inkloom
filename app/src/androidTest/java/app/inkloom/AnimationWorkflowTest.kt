@@ -28,20 +28,19 @@ class AnimationWorkflowTest {
             cels = listOf(AnimationCel(first.id), AnimationCel(second.id)), current = second.id,
             lightTable = LightTable(listOf(first.id), opacity = .3f))), first, second),
             elements = listOf(shape(first.id, .0625f), shape(second.id, .5625f)))
-        val faint = AnimationOnionSkin.withLightTable(page.layers)
-        assertEquals(setOf(first.id), faint.keys)
+        val table = app.inkloom.document.AnimationLightTable.shown(page.layers)
+        assertEquals(listOf(first.id), table.map { it.layer.layerId })
+        val pinnedImage = app.inkloom.ui.LightTableImage(table.single().layer, app.inkloom.ui.LightTableOverlay.renderLayer(page, first.id, 64, assets), 0f)
         val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-        val shown = page.copy(layers = page.layers.map { if (it.id in faint) it.copy(visible = true) else it })
-        val elements = page.layers.filter { it.role != LayerRole.FOLDER && (it.visible || it.id in faint) }.associate {
-            it.id to app.inkloom.ui.LayerElementBitmaps(assets.renderElementLayerBitmap(shown, it.id, 64), null) }
+        val elements = page.layers.filter { it.role != LayerRole.FOLDER && it.visible }.associate {
+            it.id to app.inkloom.ui.LayerElementBitmaps(assets.renderElementLayerBitmap(page, it.id, 64), null) }
         try {
             instrumentation.runOnMainSync {
                 InkCanvasView(instrumentation.targetContext).apply {
                     layout(0, 0, 64, 64); pagePaperColor = Color.WHITE
                     setDocumentLayers(page.layers)
                     layerOrder = page.layers.filter { it.role != LayerRole.FOLDER && LayerHierarchy.effectiveVisible(page.layers, it) }.map { it.id }
-                    onionSkin = faint
-                    displayLayerOrder = page.layers.filter { it.role != LayerRole.FOLDER && (it.id in faint || LayerHierarchy.effectiveVisible(page.layers, it)) }.map { it.id }
+                    lightTableImages = listOf(pinnedImage)
                     layerOpacities = page.layers.associate { it.id to it.opacity }
                     setLayerElementBitmaps(elements)
                 }.draw(Canvas(bitmap))
@@ -51,7 +50,7 @@ class AnimationWorkflowTest {
             val pinned = bitmap.getPixel(16, 32)
             assertTrue("light table pixel ${Integer.toHexString(pinned)}", Color.red(pinned) in 150..210 &&
                 kotlin.math.abs(Color.red(pinned) - Color.blue(pinned)) < 8 && kotlin.math.abs(Color.red(pinned) - Color.green(pinned)) < 8)
-        } finally { elements.values.forEach { it.base?.recycle() }; bitmap.recycle() }
+        } finally { elements.values.forEach { it.base?.recycle() }; pinnedImage.bitmap.recycle(); bitmap.recycle() }
     }
 
     private fun cel(color: Int): RasterTileSurfaceRef {

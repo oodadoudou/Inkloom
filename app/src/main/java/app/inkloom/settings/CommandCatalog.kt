@@ -97,6 +97,11 @@ object CommandCatalog {
     const val ANIMATION_LOOP_PLAY = "animation.loopPlay"
     const val ANIMATION_RENAME_TIMELINE_ORDER = "animation.renameTimelineOrder"
     const val ANIMATION_RENAME_LAYER_ORDER = "animation.renameLayerOrder"
+    const val ANIMATION_ONION_SKIN = "animation.onionSkin"
+    const val ANIMATION_LIGHT_TABLE = "animation.lightTable"
+    const val ANIMATION_LIGHT_TABLE_REGISTER = "animation.lightTableRegister"
+    const val ANIMATION_LIGHT_TABLE_CLEAR = "animation.lightTableClear"
+    const val ANIMATION_CHECK_CEL_MOTION = "animation.checkCelMotion"
     const val BRUSH_DENSITY_DOWN = "brush.densityDown"
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
@@ -290,6 +295,11 @@ object CommandCatalog {
         CommandSpec(ANIMATION_LOOP_PLAY, ShortcutCategory.ANIMATION, "Loop play", "循环播放"),
         CommandSpec(ANIMATION_RENAME_TIMELINE_ORDER, ShortcutCategory.ANIMATION, "Rename in timeline order", "按时间轴顺序重命名"),
         CommandSpec(ANIMATION_RENAME_LAYER_ORDER, ShortcutCategory.ANIMATION, "Rename in layer order", "按图层顺序重命名"),
+        CommandSpec(ANIMATION_ONION_SKIN, ShortcutCategory.ANIMATION, "Enable onion skin", "启用洋葱皮"),
+        CommandSpec(ANIMATION_LIGHT_TABLE, ShortcutCategory.ANIMATION, "Enable light table", "启用透写台"),
+        CommandSpec(ANIMATION_LIGHT_TABLE_REGISTER, ShortcutCategory.ANIMATION, "Register selected layer", "登记所选图层"),
+        CommandSpec(ANIMATION_LIGHT_TABLE_CLEAR, ShortcutCategory.ANIMATION, "Deregister all images from light table", "从透写台取消登记所有图像"),
+        CommandSpec(ANIMATION_CHECK_CEL_MOTION, ShortcutCategory.ANIMATION, "Check cel motion by key input", "通过按键确认赛璐动作"),
     )
 
     /** One command per correction layer kind; the editor names them. */

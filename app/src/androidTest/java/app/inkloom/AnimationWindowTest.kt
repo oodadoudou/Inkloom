@@ -120,11 +120,11 @@ class AnimationWindowTest {
         // Pinning the second cel shows it on the light table, untinted, while the first is drawn.
         iconInDialog(layer(second).name).performScrollTo().performTouchInput { longClick() }
         inDialog("Pin to light table").performClick()
-        compose.waitUntil(5_000) { folders().single().animation!!.lightTable.layerIds == listOf(second) }
-        compose.waitUntil(5_000) { view.onionSkin.keys == setOf(second) }
-        assertEquals(null, view.onionSkin.getValue(second).tint)
+        compose.waitUntil(5_000) { folders().single().animation!!.lightTable.generalLayers.map { it.layerId } == listOf(second) }
+        compose.waitUntil(5_000) { view.lightTableImages.map { it.entry.layerId } == listOf(second) }
+        assertEquals(app.inkloom.document.AnimationColorMode.COLOR, view.lightTableImages.single().entry.colorMode)
         inDialog("Light table").performScrollTo().performClick()
-        compose.waitUntil(5_000) { !folders().single().animation!!.lightTable.shown && view.onionSkin.isEmpty() }
+        compose.waitUntil(5_000) { !folders().single().animation!!.lightTable.shown && view.lightTableImages.isEmpty() }
 
         iconInDialog("Play/Stop").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Animation preview").fetchSemanticsNodes().isNotEmpty() }

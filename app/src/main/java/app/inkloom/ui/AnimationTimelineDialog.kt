@@ -151,6 +151,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                     AnimationCommands({ latestPage }, { folderId }, { change -> latestEdit(change); true }, {}, play).run(id)
                 }
                 AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
+                TimelineIconButton(InkloomIcons.Keyboard, tr("Check cel motion by key input", "通过按键确认赛璐动作"), animation.cels.isNotEmpty()) { play.keyCheck = folderId }
                 onTimesheet?.let { StudioButton(tr("Timesheet", "摄影表"), it) }
                 val total = if (staged) length else animation.totalFrames
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", total / (if (staged) rate else animation.frameRate).toFloat())
@@ -234,14 +235,14 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 val most = app.inkloom.document.OnionSkin.MAX_CELS.toFloat()
                 StudioSliderRow(tr("Cels before", "之前的赛璐"), skin.before.toFloat(), 0f..most, { v -> onion { it?.copy(before = v.toInt()) } }, decimals = 0)
                 StudioSliderRow(tr("Cels after", "之后的赛璐"), skin.after.toFloat(), 0f..most, { v -> onion { it?.copy(after = v.toInt()) } }, decimals = 0)
-                StudioSliderRow(tr("Onion skin opacity", "洋葱皮不透明度"), skin.opacity * 100f, 5f..100f, { v -> onion { it?.copy(opacity = v / 100f) } }, unit = "%", decimals = 0)
-                OnionSkinColors(skin, ::tr) { next -> onion { next } }
+                OnionSkinSettings(skin, ::tr) { next -> onion { next } }
             }
             // CSP's light table: chosen drawings stay faintly under every cel.
-            AnimationLightTableSection(page, folderId, animation, ::tr, onEdit)
+            AnimationLightTableSection(page, folderId, animation, selectedLayerId, ::tr, onEdit)
             // CSP's Timeline tracks: a row of frames per animation folder.
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
+            if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, ::tr, onEdit) { play.keyCheck = null }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
             LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit) { frame = it }
