@@ -19,6 +19,8 @@ object TextElementLayout {
             horizontalRatio = text.horizontalRatio.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
             verticalRatio = text.verticalRatio.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
             tateChuYoko = text.tateChuYoko,
+            // Style sizes are page units like the text size, so they scale the same way.
+            styles = TextStyleSpans.lineStyles(text.text, text.listStyle, text.styles).map { it.copy(size = it.size?.times(scale)) },
         )
 
     /** The ratios a text object may carry (25 % to 400 %). */

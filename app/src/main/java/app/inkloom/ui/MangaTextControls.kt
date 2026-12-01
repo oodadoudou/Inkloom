@@ -28,6 +28,8 @@ internal fun MangaTextControls(text: PageElement.Text, onChange: (PageElement.Te
             StudioFilterChip(selected = text.autoFit, onClick = { onChange(text.copy(autoFit = !text.autoFit)) }, label = { Text(tr("Fit", "自适应")) })
             StudioFilterChip(selected = text.vertical, onClick = { onChange(text.copy(vertical = !text.vertical)) }, label = { Text(tr("Vertical", "竖排")) })
         }
+        StudioSliderRow(tr("Skew", "倾斜"), text.skewDegrees, -app.inkloom.document.TextElementRenderer.SKEW_LIMIT..app.inkloom.document.TextElementRenderer.SKEW_LIMIT,
+            { onChange(text.copy(skewDegrees = it)) }, unit = "°", decimals = 0)
         StudioSliderRow(tr("Edge", "描边"), text.edgeWidth, 0f..16f, { onChange(text.copy(edgeWidth = it)) })
         if (text.edgeWidth > 0f) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Edge color", "描边颜色"), Modifier.weight(1f))

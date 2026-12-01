@@ -40,6 +40,8 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
     val scope = rememberCoroutineScope()
     val library = remember(context) { FontLibrary(context.filesDir) }
     var fonts by remember { mutableStateOf(library.list()) }
+    val favoriteStore = remember(context) { app.inkloom.document.FontFavorites(context.filesDir) }
+    var favorites by remember { mutableStateOf(favoriteStore.list()) }
     var open by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -74,18 +76,40 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
     }
     Column {
         StudioDropdownField(current, open, { open = it }, Modifier.fillMaxWidth(), label = tr("Font", "字体")) {
+            // CSP's favourite fonts come first; the star adds or removes one.
+            fun star(reference: String?) = @Composable {
+                val on = (reference ?: app.inkloom.document.FontFavorites.DEFAULT) in favorites
+                IconButton({ favorites = favoriteStore.toggle(reference) }) {
+                    Icon(if (on) InkloomIcons.StarSet else InkloomIcons.Star, if (on) tr("Remove from favorites", "从收藏中移除") else tr("Add to favorites", "加入收藏"))
+                }
+            }
+            val systemReferences = listOf<String?>(null) + TextFonts.systemFamilies.drop(1).map { TextFonts.SYSTEM + it }
+            val importedReferences = fonts.map { TextFonts.IMPORTED + it.id }
+            fun name(reference: String?) = when {
+                reference == null -> systemFontName(null, language)
+                reference.startsWith(TextFonts.SYSTEM) -> systemFontName(reference.removePrefix(TextFonts.SYSTEM), language)
+                else -> fonts.firstOrNull { TextFonts.IMPORTED + it.id == reference }?.name
+            }
+            favorites.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { reference ->
+                StudioMenuItem(text = { Text(name(reference).orEmpty(), fontFamily = TextTypefaces.base(context.filesDir, reference)?.let { FontFamily(it) }) },
+                    onClick = { onReference(reference); open = false }, trailingIcon = star(reference))
+            }
+            if (favorites.isNotEmpty()) androidx.compose.material3.HorizontalDivider()
             (listOf<String?>(null) + TextFonts.systemFamilies.drop(1)).forEach { family ->
                 StudioMenuItem(text = { Text(systemFontName(family, language), fontFamily = family?.let { FontFamily(android.graphics.Typeface.create(it, android.graphics.Typeface.NORMAL)) }) },
-                    onClick = { onReference(family?.let { TextFonts.SYSTEM + it }); open = false })
+                    onClick = { onReference(family?.let { TextFonts.SYSTEM + it }); open = false }, trailingIcon = star(family?.let { TextFonts.SYSTEM + it }))
             }
             fonts.forEach { font ->
                 StudioMenuItem(text = { Text("${font.name} · ${licenceName(font, language)}",
                     fontFamily = TextTypefaces.base(context.filesDir, TextFonts.IMPORTED + font.id)?.let { FontFamily(it) }) },
                     onClick = { onReference(TextFonts.IMPORTED + font.id); open = false },
-                    trailingIcon = { IconButton({
-                        fonts = library.remove(font.id); TextTypefaces.forget()
-                        if (reference == TextFonts.IMPORTED + font.id) onReference(null)
-                    }) { Icon(InkloomIcons.Close, tr("Remove ${font.name}", "移除 ${font.name}")) } })
+                    trailingIcon = { androidx.compose.foundation.layout.Row {
+                        star(TextFonts.IMPORTED + font.id)()
+                        IconButton({
+                            fonts = library.remove(font.id); TextTypefaces.forget()
+                            if (reference == TextFonts.IMPORTED + font.id) onReference(null)
+                        }) { Icon(InkloomIcons.Close, tr("Remove ${font.name}", "移除 ${font.name}")) }
+                    } })
             }
             StudioMenuItem(text = { Text(tr("Import font…", "导入字体…")) }, onClick = {
                 open = false

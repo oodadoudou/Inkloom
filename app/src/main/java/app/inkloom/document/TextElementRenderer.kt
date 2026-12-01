@@ -6,12 +6,19 @@ import android.graphics.Rect
 import java.io.File
 
 /** [TextMeasure] backed by a configured [Paint]; the paint's size is changed while measuring. */
-class PaintTextMeasure(private val paint: Paint) : TextMeasure {
+class PaintTextMeasure(private val paint: Paint, private val typeface: (String?) -> android.graphics.Typeface? = { null }) : TextMeasure {
     private val bounds = Rect()
 
     override fun width(text: String, size: Float): Float {
         paint.textSize = size
         return paint.measureText(text)
+    }
+
+    override fun width(text: String, size: Float, font: String?): Float {
+        if (font == null) return width(text, size)
+        val own = paint.typeface
+        paint.typeface = typeface(font) ?: own
+        return try { width(text, size) } finally { paint.typeface = own }
     }
 
     override fun middle(size: Float): Float {
@@ -29,14 +36,25 @@ object TextElementRenderer {
     fun paint(text: PageElement.Text, fontsRoot: File): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = TextTypefaces.styled(fontsRoot, text.fontFamily, text.bold, text.italic)
         letterSpacing = text.letterSpacing.coerceIn(-.1f, .5f)
+        // CSP's Skew slants every letter; positive leans right.
+        textSkewX = -kotlin.math.tan(Math.toRadians(text.skewDegrees.coerceIn(-SKEW_LIMIT, SKEW_LIMIT).toDouble())).toFloat()
     }
+
+    /** The largest slant CSP's Skew takes, in degrees. */
+    const val SKEW_LIMIT = 45f
+
+    /** The typeface a styled run's font reference names, in the text's bold and italic. */
+    private fun fontOf(text: PageElement.Text, fontsRoot: File): (String?) -> android.graphics.Typeface? = { font ->
+        font?.let { TextTypefaces.styled(fontsRoot, it, text.bold, text.italic) } }
 
     /** Draws [text] into the box at ([left], [top]); [scale] maps page units to output pixels. */
     fun draw(canvas: Canvas, text: PageElement.Text, left: Float, top: Float, width: Float, height: Float,
              scale: Float, fontsRoot: File) {
         val paint = paint(text, fontsRoot)
         text.circle?.let { circle -> drawCircular(canvas, text, circle, paint, left + width / 2f, top + height / 2f, scale); return }
-        val layout = TextLayoutEngine.layout(TextElementLayout.spec(text, scale, width, height), PaintTextMeasure(paint))
+        val fonts = fontOf(text, fontsRoot)
+        val layout = TextLayoutEngine.layout(TextElementLayout.spec(text, scale, width, height), PaintTextMeasure(paint, fonts))
+        val ownFace = paint.typeface
         val alpha = text.opacity.coerceIn(0f, 1f)
         canvas.save()
         canvas.translate(left, top)
@@ -50,12 +68,15 @@ object TextElementRenderer {
             paint.strokeWidth = text.edgeWidth * scale * 2f
             paint.color = text.edgeArgb.toInt()
             paint.alpha = (paint.alpha * alpha).toInt()
-            layout.runs.forEach { drawRun(canvas, paint, it, text.underline && !text.vertical) }
+            layout.runs.forEach { run -> paint.typeface = run.font?.let(fonts) ?: ownFace; drawRun(canvas, paint, run, text.underline && !text.vertical) }
         }
         paint.style = Paint.Style.FILL
-        paint.color = text.colorArgb.toInt()
-        paint.alpha = (paint.alpha * alpha).toInt()
-        layout.runs.forEach { drawRun(canvas, paint, it, text.underline && !text.vertical) }
+        layout.runs.forEach { run ->
+            paint.typeface = run.font?.let(fonts) ?: ownFace
+            paint.color = (run.colorArgb ?: text.colorArgb).toInt()
+            paint.alpha = (paint.alpha * alpha).toInt()
+            drawRun(canvas, paint, run, text.underline && !text.vertical)
+        }
         canvas.restore()
     }
 

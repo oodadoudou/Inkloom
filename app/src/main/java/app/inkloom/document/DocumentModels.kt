@@ -594,7 +594,9 @@ sealed interface PageElement {
         /** CSP's background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
         /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2,
         /** The font another app set this text in (a Clip Studio text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null,
-        /** CSP's Circular text: set along this circle round the box centre; null is ordinary text. */ val circle: TextCircle? = null) : PageElement
+        /** CSP's Circular text: set along this circle round the box centre; null is ordinary text. */ val circle: TextCircle? = null,
+        /** CSP's style per character: parts of the text in their own size, colour or font. */ val styles: List<TextStyleSpan> = emptyList(),
+        /** CSP's Skew: the letters slanted by this many degrees (positive leans right). */ val skewDegrees: Float = 0f) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(

@@ -4,6 +4,9 @@ package app.inkloom.document
 interface TextMeasure {
     fun width(text: String, size: Float): Float
 
+    /** [text]'s width at [size] in [font] (a `system:` / `font:` reference); without fonts, as [width]. */
+    fun width(text: String, size: Float, font: String?): Float = width(text, size)
+
     /** Distance from the baseline up to the middle of an ideograph. */
     fun middle(size: Float): Float
 }

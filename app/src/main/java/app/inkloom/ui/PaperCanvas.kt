@@ -1325,7 +1325,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
             }
             when (val current = draft) {
                 is PageElement.Text -> {
-                    item { StudioOutlinedTextField(current.text, { draft = current.copy(text = it, ruby = RubySpans.reconcile(current.text, it, current.ruby)) }, label = { Text(tr("Text", "文本")) }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
+                    item { StyledTextField(current) { draft = it } }
                     item { BrushSettingSlider("Text size", current.textSize, 16f..160f) { draft = current.copy(textSize = it) } }
                     item { TextFontField(current.fontFamily, LocalUiLanguage.current) { draft = current.copy(fontFamily = it) } }
                     item { BrushSettingSlider("Letter spacing", current.letterSpacing * 100f, -10f..50f) { draft = current.copy(letterSpacing = it / 100f) } }
