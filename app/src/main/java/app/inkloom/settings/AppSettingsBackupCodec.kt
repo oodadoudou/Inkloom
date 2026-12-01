@@ -120,7 +120,7 @@ object AppSettingsBackupCodec {
         put("eraserSize", eraserSize); put("eraserPreset", eraserPreset.name)
         put("selectionShape", selectionShape.name); put("selectionBrushSize", selectionBrushSize); put("selectionThreshold", selectionThreshold); put("selectionContiguous", selectionContiguous); put("selectionCloseGapLevel", selectionCloseGapLevel); put("lassoMultipleInput", lassoMultipleInput); put("selectionMode", selectionMode.name); put("selectionFilter", selectionFilter.name); put("referenceTarget", referenceTarget.name); put("excludeDraftLayersFromReference", excludeDraftLayersFromReference); put("excludeLockedLayersFromReference", excludeLockedLayersFromReference); put("excludeActiveLayerFromReference", excludeActiveLayerFromReference); put("excludePaperFromReference", excludePaperFromReference); put("excludeImportedBackgroundFromReference", excludeImportedBackgroundFromReference); put("excludeTextFromReference", excludeTextFromReference); put("eyedropperReferenceTarget", eyedropperReferenceTarget.name); put("eyedropperIncludePaper", eyedropperIncludePaper)
         put("correctLineMode", correctLineMode.name); put("correctLineAmount", correctLineAmount); put("vectorEditOptions", vectorEditOptions)
-        put("toolRulerSnapping", toolRulerSnapping); put("canvasPreferences", canvasPreferences); put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("perspectiveProcess", perspectiveProcess.name); put("snapToRulers", snapToRulers)
+        put("toolRulerSnapping", toolRulerSnapping); put("canvasPreferences", canvasPreferences); put("rulerToolMode", rulerToolMode.name); put("rulerPolygonSides", rulerPolygonSides); put("perspectiveProcess", perspectiveProcess.name); put("snapToRulers", snapToRulers); put("viewSnap", viewSnap)
         put("notebookShapeOutput", notebookShapeOutput.name); put("pictureShapeOutput", pictureShapeOutput.name)
         put("figureKind", figureKind.name); put("figurePolygonSides", figurePolygonSides); put("figureOptions", FigureOptionsCodec.encode(figureOptions))
         put("alignToTextPixels", alignToTextPixels); put("alignToVectorPaths", alignToVectorPaths)
@@ -205,7 +205,7 @@ object AppSettingsBackupCodec {
             rulerEnabled = boolean("rulerEnabled", defaults.rulerEnabled),
             rulerCenterX = float("rulerCenterX", defaults.rulerCenterX).coerceIn(0f, 1f), rulerCenterY = float("rulerCenterY", defaults.rulerCenterY).coerceIn(0f, 1f),
             rulerAngleDegrees = app.inkloom.document.RulerGuideState.normalizeAngle(float("rulerAngleDegrees", defaults.rulerAngleDegrees)), rulerSnapDegrees = float("rulerSnapDegrees", defaults.rulerSnapDegrees).coerceIn(1f, 90f),
-            gridSnapEnabled = boolean("gridSnapEnabled", defaults.gridSnapEnabled), gridSpacing = float("gridSpacing", defaults.gridSpacing).coerceIn(16f, 400f),
+            gridSnapEnabled = boolean("gridSnapEnabled", defaults.gridSnapEnabled), gridSpacing = float("gridSpacing", defaults.gridSpacing).coerceIn(app.inkloom.document.CanvasGuideState.MIN_GAP, app.inkloom.document.CanvasGuideState.MAX_GAP),
             alignmentGuidesEnabled = boolean("alignmentGuidesEnabled", defaults.alignmentGuidesEnabled), verticalGuideX = float("verticalGuideX", defaults.verticalGuideX).coerceIn(0f, 1f), horizontalGuideY = float("horizontalGuideY", defaults.horizontalGuideY).coerceIn(0f, 1f),
             perspectiveGuideMode = enum("perspectiveGuideMode", defaults.perspectiveGuideMode), perspectiveGuideAssisted = boolean("perspectiveGuideAssisted", defaults.perspectiveGuideAssisted), perspectiveGuideEditing = boolean("perspectiveGuideEditing", defaults.perspectiveGuideEditing),
             perspectivePoint1X = float("perspectivePoint1X", defaults.perspectivePoint1X).coerceIn(-4f, 5f), perspectivePoint1Y = float("perspectivePoint1Y", defaults.perspectivePoint1Y).coerceIn(-4f, 5f),
@@ -233,6 +233,7 @@ object AppSettingsBackupCodec {
             perspectiveProcess = enum("perspectiveProcess", defaults.perspectiveProcess),
             snapToRulers = boolean("snapToRulers", defaults.snapToRulers),
             toolRulerSnapping = text("toolRulerSnapping"),
+            viewSnap = text("viewSnap"),
             canvasPreferences = text("canvasPreferences"),
             notebookShapeOutput = enum("notebookShapeOutput", defaults.notebookShapeOutput), pictureShapeOutput = enum("pictureShapeOutput", defaults.pictureShapeOutput),
             figureKind = enum("figureKind", defaults.figureKind), figurePolygonSides = int("figurePolygonSides", defaults.figurePolygonSides).coerceIn(3, 32),

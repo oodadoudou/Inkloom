@@ -449,7 +449,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val rulerGuide = (activeLayerGuide?.let { RulerGuideState(it.rulerCenterX, it.rulerCenterY, it.rulerAngleDegrees, it.rulerSnapDegrees) }
         ?: RulerGuideState(settings.rulerCenterX, settings.rulerCenterY, settings.rulerAngleDegrees, settings.rulerSnapDegrees)).normalized()
     val canvasGuide = (activeLayerGuide?.let { CanvasGuideState(it.gridSnapEnabled, it.gridSpacing, it.alignmentGuidesEnabled, it.verticalGuideX, it.horizontalGuideY) }
-        ?: CanvasGuideState(settings.gridSnapEnabled, settings.gridSpacing, settings.alignmentGuidesEnabled, settings.verticalGuideX, settings.horizontalGuideY)).normalized()
+        ?: CanvasGuideState(settings.gridSnapEnabled, settings.gridSpacing, settings.alignmentGuidesEnabled, settings.verticalGuideX, settings.horizontalGuideY))
+        .let { app.inkloom.settings.ViewSnapCodec.applyTo(settings, it) }.normalized()
     // Existing documents keep their historical page-wide assist behavior until at least one
     // paint layer explicitly opts in. From that point, assistance follows the layer badges.
     val hasLayerDrawingAssist = page.layers.any { it.drawingAssist }

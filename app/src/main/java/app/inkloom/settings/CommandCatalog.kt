@@ -87,6 +87,13 @@ object CommandCatalog {
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
     const val PARTICLE_DENSITY_UP = "brush.particleDensityUp"
+    // CSP's View menu: snaps, grid and ruler bar.
+    const val SNAP_TO_RULER = "view.snapToRuler"
+    const val SNAP_TO_SPECIAL_RULER = "view.snapToSpecialRuler"
+    const val SNAP_TO_GRID = "view.snapToGrid"
+    const val SHOW_GRID = "view.grid"
+    const val RULER_BAR = "view.rulerBar"
+    const val GRID_SETTINGS = "view.gridSettings"
     const val RELOAD_WORKSPACE = "workspace.reload"
     const val WORKSPACE_IMPORT_SETTINGS = "workspace.importSettings"
     private const val POPUP_PREFIX = "popup."
@@ -209,11 +216,21 @@ object CommandCatalog {
         CommandSpec(WORKSPACE_IMPORT_SETTINGS, ShortcutCategory.PANELS, "Workspace import settings", "工作区导入设置"),
     )
 
+    /** CSP's View menu snap, grid and ruler bar commands; [app.inkloom.ui.viewSnapCommands] runs them. */
+    val viewCommands: List<CommandSpec> = listOf(
+        CommandSpec(SNAP_TO_RULER, ShortcutCategory.CANVAS, "Snap to ruler", "吸附到尺规"),
+        CommandSpec(SNAP_TO_SPECIAL_RULER, ShortcutCategory.CANVAS, "Snap to special ruler", "吸附到特殊尺规"),
+        CommandSpec(SNAP_TO_GRID, ShortcutCategory.CANVAS, "Snap to grid", "吸附到网格"),
+        CommandSpec(SHOW_GRID, ShortcutCategory.CANVAS, "Grid", "网格"),
+        CommandSpec(RULER_BAR, ShortcutCategory.CANVAS, "Ruler bar", "标尺栏"),
+        CommandSpec(GRID_SETTINGS, ShortcutCategory.CANVAS, "Grid/Ruler bar settings", "网格/标尺栏设置"),
+    )
+
     /** Every command the editor runs on its palettes' own handlers. */
     val targetCommands: List<CommandSpec> = editorCommands + maskCommands + blendCommands + popupCommands + workspaceCommands
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =

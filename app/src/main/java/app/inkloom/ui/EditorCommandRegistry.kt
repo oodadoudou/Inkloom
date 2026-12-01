@@ -51,11 +51,13 @@ internal class EditorCommandHandlers(
     val hideDraftLayers: () -> Unit = {},
     /** Null leaves the layer, selection and colour commands registered but unavailable. */
     val target: EditorCommandTarget? = null,
+    /** Null leaves the View menu snap, grid and ruler bar commands registered but unavailable. */
+    val viewSnap: ViewSnapHandlers? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 

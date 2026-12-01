@@ -2491,12 +2491,7 @@ private fun EditorScreen(
                             trailingIcon = { Text(when { selectedPage.pixelAspect >= 2f -> "2:1"; selectedPage.pixelAspect <= .5f -> "1:2"; else -> "1:1" }, fontSize = 12.sp, color = MutedInk) },
                             onClick = { applyPlainPageEdit { page -> page.copy(pixelAspect = when { page.pixelAspect >= 2f -> .5f; page.pixelAspect <= .5f -> 1f; else -> 2f }) } },
                         )
-                        StudioMenuItem(
-                            text = { Text(tr(if (settings.gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (settings.gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
-                            leadingIcon = { Icon(InkloomIcons.GridLines, null) },
-                            trailingIcon = { if (settings.gridSnapEnabled) Icon(InkloomIcons.Check, null) },
-                            onClick = { overlays.workspaceMenu = false; onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) },
-                        )
+                        ViewSnapMenuItems(settings, onSettingsChange, settings.language) { overlays.workspaceMenu = false }
                         StudioMenuItem(
                             text = { Text(tr(if (settings.alignmentGuidesEnabled) "Hide alignment guides" else "Show alignment guides", if (settings.alignmentGuidesEnabled) "隐藏对齐参考线" else "显示对齐参考线")) },
                             leadingIcon = { Icon(InkloomIcons.AlignCenter, null) },
@@ -3341,9 +3336,7 @@ private fun EditorScreen(
                         }
 
                         if (activation.phase == ShortcutPhase.RELEASE) {
-                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_RULER) onSettingsChange(settings.copy(rulerEnabled = modes.rulerBeforeShortcut))
-                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_GRID_SNAP) onSettingsChange(settings.copy(gridSnapEnabled = modes.gridBeforeShortcut))
-                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_ALIGNMENT_GUIDES) onSettingsChange(settings.copy(alignmentGuidesEnabled = modes.guidesBeforeShortcut))
+                            if (activation.trigger == ShortcutTrigger.HOLD) viewToggleReleased(action, settings, modes)?.let(onSettingsChange)
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.HAND_TOOL) { modes.handToolHeld = false; modes.zoomToolHeld = false }
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ZOOM_VIEW_TOOL) modes.zoomToolHeld = false
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ROTATE_VIEW_TOOL) modes.rotateToolHeld = false
@@ -3436,24 +3429,8 @@ private fun EditorScreen(
                             ShortcutAction.RESET_VIEW_ROTATION -> resetViewRotation()
                             ShortcutAction.FLIP_VIEW_HORIZONTAL -> viewMirrored = !viewMirrored
                             ShortcutAction.OBTAIN_SCREEN_COLOR -> overlays.screenColorPickOpen = true
-                            ShortcutAction.TOGGLE_RULER -> {
-                                if (activation.trigger == ShortcutTrigger.HOLD) {
-                                    modes.rulerBeforeShortcut = settings.rulerEnabled
-                                    onSettingsChange(settings.copy(rulerEnabled = true))
-                                } else onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled))
-                            }
-                            ShortcutAction.TOGGLE_GRID_SNAP -> {
-                                if (activation.trigger == ShortcutTrigger.HOLD) {
-                                    modes.gridBeforeShortcut = settings.gridSnapEnabled
-                                    onSettingsChange(settings.copy(gridSnapEnabled = true))
-                                } else onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled))
-                            }
-                            ShortcutAction.TOGGLE_ALIGNMENT_GUIDES -> {
-                                if (activation.trigger == ShortcutTrigger.HOLD) {
-                                    modes.guidesBeforeShortcut = settings.alignmentGuidesEnabled
-                                    onSettingsChange(settings.copy(alignmentGuidesEnabled = true))
-                                } else onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled))
-                            }
+                            ShortcutAction.TOGGLE_RULER, ShortcutAction.TOGGLE_GRID_SNAP, ShortcutAction.TOGGLE_ALIGNMENT_GUIDES ->
+                                viewToggleShortcut(action, activation.trigger == ShortcutTrigger.HOLD, settings, modes)?.let(onSettingsChange)
                             ShortcutAction.PAGE_BACK -> if (!pictureFile) stepPageHistory(forward = false)
                             ShortcutAction.PAGE_FORWARD -> if (!pictureFile) stepPageHistory(forward = true)
                             ShortcutAction.PREVIOUS_PAGE -> if (!pictureFile) document.pages.indexOfFirst { it.id == selectedPage.id }.takeIf { it > 0 }?.let { selectPageWithViewport(document.pages[it - 1].id) }
@@ -3575,6 +3552,7 @@ private fun EditorScreen(
                             translationY = panY,
                             rotationZ = viewRotation,
                         )
+                        .onGloballyPositioned { ViewSnapState.page = it }
                         .zIndex(1f),
                 ) {
                     val interactionDensity = LocalDensity.current
@@ -3867,7 +3845,7 @@ private fun EditorScreen(
                 fun pickBrushKind(kind: BrushToolKind) {
                     when (val pick = brushKindPick(kind, activeBrush, settings, availableBrushes)) { is BrushKindPick.Tool -> chooseTool(pick.tool); is BrushKindPick.Brush -> selectWorkspaceBrush(pick.brush) }
                 }
-                if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = settings.gridSnapEnabled, gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { onSettingsChange(settings.copy(gridSnapEnabled = !settings.gridSnapEnabled)) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
+                if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = viewSnapOn(CommandCatalog.SHOW_GRID, settings), gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { toggledViewSnap(CommandCatalog.SHOW_GRID, settings)?.let(onSettingsChange) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
                     if (settings.toolbarDock == ToolbarDock.FREE) {
@@ -4193,6 +4171,7 @@ private fun EditorScreen(
                         playAutoAction = { commandHost.play(it) },
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
+                        viewSnap = ViewSnapHandlers({ settings }, onSettingsChange) { ViewSnapState.gridSettingsOpen = true },
                         target = EditorCommandWiring(commandHost, { canvasView }, { selectedPage }, { activeLayerId }, { secondaryLayers },
                             appearanceEditor, maskEditor,
                             toggleLock = { bridge?.shell?.toggleLayerLock?.invoke(document.id, selectedPage.id, it) },
@@ -4209,6 +4188,7 @@ private fun EditorScreen(
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
+                ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
                 // The quick palette, opened by a finger held on the canvas.
                 val paletteItems = quickPaletteItems(settings.quickPaletteCommands, commandHost.registry, settings)
                 BoxWithConstraints(Modifier.matchParentSize()) {

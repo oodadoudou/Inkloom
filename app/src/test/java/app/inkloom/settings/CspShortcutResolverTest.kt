@@ -71,9 +71,6 @@ class CspShortcutResolverTest {
         assertEquals(ShortcutAction.DELETE_SELECTION, resolve(KeyEvent.KEYCODE_FORWARD_DEL, ctrl = true))
         assertEquals(ShortcutAction.DELETE_SELECTION, resolve(KeyEvent.KEYCODE_DEL, ctrl = true))
         assertEquals(ShortcutAction.FIT_PAGE, resolve(KeyEvent.KEYCODE_AT, ctrl = true))
-        assertEquals(ShortcutAction.TOGGLE_RULER, resolve(KeyEvent.KEYCODE_1, ctrl = true))
-        assertEquals(ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, resolve(KeyEvent.KEYCODE_2, ctrl = true))
-        assertEquals(ShortcutAction.TOGGLE_GRID_SNAP, resolve(KeyEvent.KEYCODE_3, ctrl = true))
     }
 
     @Test fun onlyContinuousAdjustmentsRepeatWhenAKeyIsHeld() {

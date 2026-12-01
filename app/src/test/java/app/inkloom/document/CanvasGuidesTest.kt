@@ -49,4 +49,20 @@ class CanvasGuidesTest {
         assertEquals(.01f, translation.x, .0001f)
         assertEquals(0f, translation.y, .0001f)
     }
+
+    @Test fun `a hidden grid does not snap and the guides follow Snap to special ruler`() {
+        val hidden = CanvasGuideState(gridSnapEnabled = true, gridSpacing = 100f, gridVisible = false)
+        assertNull(CanvasGuides.constraintAt(hidden, .103f, .248f, 1_000f, 1_000f, 1_000f, 1_000f, 12f))
+        val guidesOff = CanvasGuideState(alignmentGuidesEnabled = true, verticalGuideX = .5f, guideSnap = false)
+        assertEquals(.49f, CanvasGuides.snapPoint(guidesOff, .49f, .2f, 1_000f, 1_000f, 1_000f, 1_000f, 25f).x, .0001f)
+    }
+
+    @Test fun `the grid snaps to its divisions counted from its origin`() {
+        val state = CanvasGuideState(gridSnapEnabled = true, gridSpacing = 100f, gridDivisions = 4, gridOrigin = GridOrigin.CENTER, gridOriginX = 10f)
+        // Lines every 25 px from x = 510: 485, 510, 535 ...
+        assertEquals(.485f, CanvasGuides.snapPoint(state, .49f, .3f, 1_000f, 1_000f, 1_000f, 1_000f, 8f).x, .0001f)
+        val lines = CanvasGuides.lines(state, 1_000f, 1_000f, vertical = true)
+        assertEquals(true, lines.first { it.first == 510f }.second)
+        assertEquals(false, lines.first { it.first == 535f }.second)
+    }
 }

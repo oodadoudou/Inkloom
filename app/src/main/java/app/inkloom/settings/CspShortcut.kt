@@ -164,6 +164,18 @@ object CspShortcutResolver {
     val objectToolKey: ShortcutBinding = command(CommandCatalog.OBJECT_TOOL, KeyEvent.KEYCODE_O)
 
     /**
+     * CSP's View menu keys, defaults since version 9: Ctrl+R Ruler bar and Ctrl+1 / 2 / 3 Snap to
+     * ruler, special ruler and grid. Before, Ctrl+R and Ctrl+1 showed the on-canvas ruler, Ctrl+2
+     * the alignment guides and Ctrl+3 the snapping grid.
+     */
+    val rulerBarKey: ShortcutBinding = command(CommandCatalog.RULER_BAR, KeyEvent.KEYCODE_R, ctrl = true)
+    val snapKeys: List<ShortcutBinding> = listOf(
+        command(CommandCatalog.SNAP_TO_RULER, KeyEvent.KEYCODE_1, ctrl = true),
+        command(CommandCatalog.SNAP_TO_SPECIAL_RULER, KeyEvent.KEYCODE_2, ctrl = true),
+        command(CommandCatalog.SNAP_TO_GRID, KeyEvent.KEYCODE_3, ctrl = true),
+    )
+
+    /**
      * CSP's default keys (its manual's Tool, Menu and Optional Shortcuts) for commands with no
      * [ShortcutAction] of their own, and Ctrl+R for the ruler. They joined the defaults together
      * in version 4, so saved lists from before are recognised without them.
@@ -190,7 +202,7 @@ object CspShortcutResolver {
         command(CommandCatalog.RESELECT, KeyEvent.KEYCODE_D, ctrl = true, shift = true),
         command(CommandCatalog.INVERT_SELECTION, KeyEvent.KEYCODE_I, ctrl = true, shift = true),
         command(CommandCatalog.INVERT_SELECTION, KeyEvent.KEYCODE_F7, shift = true),
-        ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_R, ctrl = true)),
+        rulerBarKey,
     )
 
     /**
@@ -242,9 +254,9 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.ZOOM_IN, ShortcutChord(KeyEvent.KEYCODE_SEMICOLON, ctrl = true)),
         ShortcutBinding(ShortcutAction.FIT_PAGE, ShortcutChord(KeyEvent.KEYCODE_0, ctrl = true)),
         ShortcutBinding(ShortcutAction.ACTUAL_SIZE, ShortcutChord(KeyEvent.KEYCODE_0, ctrl = true, alt = true)),
-        ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_1, ctrl = true)),
-        ShortcutBinding(ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutChord(KeyEvent.KEYCODE_2, ctrl = true)),
-        ShortcutBinding(ShortcutAction.TOGGLE_GRID_SNAP, ShortcutChord(KeyEvent.KEYCODE_3, ctrl = true)),
+        snapKeys[0],
+        snapKeys[1],
+        snapKeys[2],
         ShortcutBinding(ShortcutAction.SAVE_CHECKPOINT, ShortcutChord(KeyEvent.KEYCODE_S, ctrl = true)),
         ShortcutBinding(ShortcutAction.CUT_SELECTION, ShortcutChord(KeyEvent.KEYCODE_X, ctrl = true)),
         ShortcutBinding(ShortcutAction.CUT_SELECTION, ShortcutChord(KeyEvent.KEYCODE_F2)),

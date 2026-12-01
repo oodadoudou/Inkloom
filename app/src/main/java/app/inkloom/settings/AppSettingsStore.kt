@@ -264,6 +264,8 @@ data class AppSettings(
     val canvasPreferences: String = "",
     /** Each tool's Enable snapping, and Fill's and Auto select's Snap to symmetry ruler ([ToolRulerSnapping]). */
     val toolRulerSnapping: String = "",
+    /** CSP's View menu snap and grid switches and Grid/Ruler bar settings ([ViewSnapCodec]). */
+    val viewSnap: String = "",
     /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
     val alignToTextPixels: Boolean = true,
     val alignToVectorPaths: Boolean = true,
@@ -327,6 +329,7 @@ class AppSettingsStore(context: Context) {
         // 4: CSP's command keys (X, C, W, G, Y, Ctrl+T, Ctrl+G and the rest), where they are free; O picks Object.
         // 5: / for Zoom and K for Move layer, where they are free.
         // 6: exactly CSP's: [ smaller and ] larger, U and B cycle their tools, D, 0 and Ctrl+B where they are free.
+        // 9: CSP's View keys: Ctrl+R Ruler bar, Ctrl+1 / 2 / 3 Snap to ruler, special ruler and grid, where unchanged or free.
         const val SHORTCUT_DEFAULTS_VERSION = LegacyShortcutImport.DEFAULTS_VERSION
     }
 
@@ -448,7 +451,7 @@ class AppSettingsStore(context: Context) {
             rulerAngleDegrees = app.inkloom.document.RulerGuideState.normalizeAngle(preferences.getFloat("rulerAngleDegrees", 0f)),
             rulerSnapDegrees = preferences.getFloat("rulerSnapDegrees", 15f).takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 15f,
             gridSnapEnabled = preferences.getBoolean("gridSnapEnabled", false),
-            gridSpacing = preferences.getFloat("gridSpacing", 64f).takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
+            gridSpacing = preferences.getFloat("gridSpacing", 64f).takeIf(Float::isFinite)?.coerceIn(app.inkloom.document.CanvasGuideState.MIN_GAP, app.inkloom.document.CanvasGuideState.MAX_GAP) ?: 64f,
             alignmentGuidesEnabled = preferences.getBoolean("alignmentGuidesEnabled", false),
             verticalGuideX = preferences.getFloat("verticalGuideX", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
             horizontalGuideY = preferences.getFloat("horizontalGuideY", .5f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f,
@@ -531,6 +534,7 @@ class AppSettingsStore(context: Context) {
             snapToRulers = preferences.getBoolean("snapToRulers", true),
             canvasPreferences = preferences.getString("canvasPreferences", null).orEmpty(),
             toolRulerSnapping = preferences.getString("toolRulerSnapping", null).orEmpty(),
+            viewSnap = preferences.getString("viewSnap", null).orEmpty(),
             alignToTextPixels = preferences.getBoolean("alignToTextPixels", true),
             alignToVectorPaths = preferences.getBoolean("alignToVectorPaths", true),
             frameToolMode = enumValue(preferences.getString("frameToolMode", null), app.inkloom.document.FrameToolMode.DIVIDE),
@@ -676,7 +680,7 @@ class AppSettingsStore(context: Context) {
             .putFloat("rulerAngleDegrees", app.inkloom.document.RulerGuideState.normalizeAngle(persisted.rulerAngleDegrees))
             .putFloat("rulerSnapDegrees", persisted.rulerSnapDegrees.takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 15f)
             .putBoolean("gridSnapEnabled", persisted.gridSnapEnabled)
-            .putFloat("gridSpacing", persisted.gridSpacing.takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f)
+            .putFloat("gridSpacing", persisted.gridSpacing.takeIf(Float::isFinite)?.coerceIn(app.inkloom.document.CanvasGuideState.MIN_GAP, app.inkloom.document.CanvasGuideState.MAX_GAP) ?: 64f)
             .putBoolean("alignmentGuidesEnabled", persisted.alignmentGuidesEnabled)
             .putFloat("verticalGuideX", persisted.verticalGuideX.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
             .putFloat("horizontalGuideY", persisted.horizontalGuideY.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: .5f)
@@ -755,6 +759,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("snapToRulers", persisted.snapToRulers)
             .putString("canvasPreferences", persisted.canvasPreferences)
             .putString("toolRulerSnapping", persisted.toolRulerSnapping)
+            .putString("viewSnap", persisted.viewSnap)
             .putBoolean("alignToTextPixels", persisted.alignToTextPixels)
             .putBoolean("alignToVectorPaths", persisted.alignToVectorPaths)
             .putString("frameToolMode", persisted.frameToolMode.name)

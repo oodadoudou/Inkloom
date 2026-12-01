@@ -746,7 +746,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var rulerGestureY = 0f
     private var symmetryGuideGesture: SymmetryGuideGesture? = null
     private var symmetryGuideGestureStart: SymmetryGuideState? = null
-    private val snapGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(130, 130, 130); alpha = 70; style = Paint.Style.STROKE; strokeWidth = 1f }
+    private val snapGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(130, 130, 130); alpha = 90; style = Paint.Style.STROKE; strokeWidth = 1f }
+    private val snapGridDivisionPaint = Paint(snapGridPaint).apply { alpha = 40 }
     private val alignmentGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(20, 110, 220); alpha = 210; style = Paint.Style.STROKE; strokeWidth = 2f }
     private val alignmentGuideHandlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 245; style = Paint.Style.FILL }
     private var canvasGuideGestureMode: CanvasGuideGestureMode? = null
@@ -4300,21 +4301,18 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
+    /** CSP's View > Grid: main lines at the gap, fainter lines at its divisions, counted from the origin. */
     private fun drawSnapGrid(canvas: Canvas) {
         val state = canvasGuideState.normalized()
-        if (!state.gridSnapEnabled || width <= 0 || height <= 0 || pageModelWidth <= 0f || pageModelHeight <= 0f) return
-        val stepX = state.gridSpacing / pageModelWidth * width
-        val stepY = state.gridSpacing / pageModelHeight * height
-        if (stepX < 2f || stepY < 2f) return
-        var x = 0f
-        while (x <= width) {
-            canvas.drawLine(x, 0f, x, height.toFloat(), snapGridPaint)
-            x += stepX
+        if (!state.gridVisible || width <= 0 || height <= 0 || pageModelWidth <= 0f || pageModelHeight <= 0f) return
+        val scaleX = width / pageModelWidth
+        val scaleY = height / pageModelHeight
+        val minimum = GRID_MIN_STEP_PX / maxOf(scaleX * rulerScale(), .0001f)
+        CanvasGuides.lines(state, pageModelWidth, pageModelHeight, vertical = true, minimumStep = minimum).forEach { (x, main) ->
+            canvas.drawLine(x * scaleX, 0f, x * scaleX, height.toFloat(), if (main) snapGridPaint else snapGridDivisionPaint)
         }
-        var y = 0f
-        while (y <= height) {
-            canvas.drawLine(0f, y, width.toFloat(), y, snapGridPaint)
-            y += stepY
+        CanvasGuides.lines(state, pageModelWidth, pageModelHeight, vertical = false, minimumStep = minimum).forEach { (y, main) ->
+            canvas.drawLine(0f, y * scaleY, width.toFloat(), y * scaleY, if (main) snapGridPaint else snapGridDivisionPaint)
         }
     }
 
@@ -6943,10 +6941,13 @@ class InkCanvasView(context: Context) : View(context) {
     /** The perspective ruler covering the active layer; it replaces the page-wide perspective guide. */
     private var layerPerspective: app.inkloom.document.PerspectiveRuler? = null
     private fun effectivePerspectiveGuide(): PerspectiveGuideState =
-        layerPerspective?.asGuide()?.let { if (snapToRulers) it else it.copy(assisted = false) } ?: PerspectiveGuideState()
+        layerPerspective?.asGuide()?.let { if (snapToSpecialRulers) it else it.copy(assisted = false) } ?: PerspectiveGuideState()
     private var activeShapeRulerSnap: app.inkloom.document.RulerSnapSession? = null
     private var rulerSnapDecided = false
+    /** CSP's Snap to ruler: rulers, ruler-pen and vector rulers, the on-canvas ruler and frame borders. */
     var snapToRulers = true
+    /** CSP's Snap to special ruler: special, symmetrical and perspective rulers and guides. */
+    var snapToSpecialRulers = true
     /** Each tool's Enable snapping and Fill's / Auto select's Snap to symmetry ruler, as [app.inkloom.settings.ToolRulerSnapping] stores them. */
     var toolRulerSnapping = ""
 
@@ -6958,7 +6959,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** The symmetrical ruler's copies in a [width] by [height] pixel space, the identity first; only it when [tool] does not follow. */
     private fun symmetryCopies(width: Float, height: Float, tool: EditorTool? = activeTool ?: this.tool): List<PaintSampleTransform> =
-        if (!symmetryAssisted || !followsRulers(tool)) listOf(PaintSampleTransform.Identity) else symmetryTransforms(width, height)
+        if (!symmetryAssisted || !snapToSpecialRulers || !followsRulers(tool)) listOf(PaintSampleTransform.Identity) else symmetryTransforms(width, height)
     internal val rulerTool = RulerToolController(resources.displayMetrics.density).apply {
         onChanged = { invalidate() }
         onCommit = { edited -> editLayerRulers(activeLayerId) { RulerCrop.unproject(edited, rulerPageCrop) } }
@@ -7005,6 +7006,17 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** The app-wide rulers of earlier versions have been moved onto a layer ([moveAppWideRulers]). */
     internal var appWideRulersMoved = false
+
+    /**
+     * CSP's guide dragged out of the ruler bar: a [vertical] (from the left bar) or horizontal guide
+     * at [position], a fraction of the visible page, on the editing layer like the Guide tool's.
+     */
+    internal fun addGuide(vertical: Boolean, position: Float): Boolean {
+        if (!position.isFinite() || position !in 0f..1f) return false
+        val guide = app.inkloom.document.RulerShape.Guide(vertical = vertical, position = position)
+        val whole = RulerCrop.unproject(app.inkloom.document.LayerRulers(shapes = listOf(guide)), rulerPageCrop).shapes.firstOrNull() ?: return false
+        return editLayerRulers(activeLayerId) { (it ?: app.inkloom.document.LayerRulers()).let { rulers -> rulers.copy(shapes = rulers.shapes + whole, visible = true) } }
+    }
 
     /** Adds a special ruler of [mode] to the active layer; it becomes the one that snaps. */
     internal fun addSpecialRuler(mode: SpecialRulerMode): Boolean {
@@ -8282,8 +8294,8 @@ class InkCanvasView(context: Context) : View(context) {
         if (!rulerSnapDecided && start != null && followsRulers()) {
             // As in CSP, a stroke follows the ruler nearest to where the pen went down.
             rulerSnapDecided = true
-            activeShapeRulerSnap = if (!snapToRulers || width <= 0 || height <= 0) null else app.inkloom.document.RulerGeometry.nearest(
-                applicableRulers.map { it.shape }, start.first * width, start.second * height, width.toFloat(), height.toFloat(),
+            activeShapeRulerSnap = if (width <= 0 || height <= 0) null else app.inkloom.document.RulerGeometry.nearest(
+                applicableRulers.map { it.shape }.filter { if (it is app.inkloom.document.RulerShape.Guide) snapToSpecialRulers else snapToRulers }, start.first * width, start.second * height, width.toFloat(), height.toFloat(),
                 RulerToolController.SNAP_CAPTURE_DP * resources.displayMetrics.density / rulerScale(),
             )?.let { app.inkloom.document.RulerSnapSession(it, width.toFloat(), height.toFloat()) }
         }
@@ -8291,13 +8303,13 @@ class InkCanvasView(context: Context) : View(context) {
             val (px, py) = snap.project(x * width, y * height)
             return (px / width.coerceAtLeast(1)).coerceIn(0f, 1f) to (py / height.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
-        if (!(rulerEnabled && rulerAssisted) && followsRulers() &&
+        if (!(rulerEnabled && rulerAssisted && snapToRulers) && followsRulers() &&
             activePerspectiveSnapConstraint == null && start != null
         ) {
             val fisheye = layerPerspective?.takeIf { it.fisheye > 0f }
             val capture = GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density
             activePerspectiveSnapConstraint = if (fisheye != null) {
-                if (snapToRulers) app.inkloom.document.FisheyePerspective.constraintAt(fisheye, start.first, start.second, x, y,
+                if (snapToSpecialRulers) app.inkloom.document.FisheyePerspective.constraintAt(fisheye, start.first, start.second, x, y,
                     width.toFloat(), height.toFloat(), capture) else null
             } else PerspectiveGuides.constraintAt(
                 effectivePerspectiveGuide(),
@@ -8310,12 +8322,12 @@ class InkCanvasView(context: Context) : View(context) {
                 capture,
             )
         }
-        if (!(rulerEnabled && rulerAssisted) && effectivePerspectiveGuide().mode == PerspectiveGuideMode.NONE &&
+        if (!(rulerEnabled && rulerAssisted && snapToRulers) && effectivePerspectiveGuide().mode == PerspectiveGuideMode.NONE &&
             followsRulers() &&
             activeSpecialRulerConstraint == null && start != null
         ) {
             activeSpecialRulerConstraint = SpecialRulers.constraintAt(
-                specialRulers.snapping(snapToRulers),
+                specialRulers.snapping(snapToSpecialRulers),
                 start.first,
                 start.second,
                 x,
@@ -8325,7 +8337,7 @@ class InkCanvasView(context: Context) : View(context) {
                 GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density,
             )
         }
-        val result = if (rulerEnabled && rulerAssisted && followsRulers()) {
+        val result = if (rulerEnabled && rulerAssisted && snapToRulers && followsRulers()) {
             RulerGuide.project(rulerGuide, x, y, width.toFloat(), height.toFloat())
         } else {
             activePerspectiveSnapConstraint?.apply(x, y)
@@ -9778,6 +9790,8 @@ class InkCanvasView(context: Context) : View(context) {
         const val SYMMETRY_TOUCH_RADIUS_DP = 30f
         const val SYMMETRY_HANDLE_DISTANCE_DP = 72f
         const val GUIDE_TOUCH_RADIUS_DP = 14f
+        /** Grid lines closer than this on screen are not drawn. */
+        const val GRID_MIN_STEP_PX = 3f
         const val SHIFT_LINE_STEP_PX = 4f
         const val GUIDE_SNAP_TOLERANCE_DP = 12f
         const val GUIDE_CAPTURE_MOVEMENT_DP = 3f

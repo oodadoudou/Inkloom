@@ -242,6 +242,12 @@ internal object InkloomIcons {
     val ModifierShiftAlt by lazy { icon("ModifierShiftAlt", "M12 2.5 7 7.5h3v3.5h4V7.5h3Z", "M3.5 14.5h5l5 6h7", "M14 14.5h6.5") }
     val Keyboard by lazy { icon("Keyboard", "M3.5 6.5h17v11h-17Z", "M7 10h.01", "M10.3 10h.01", "M13.7 10h.01", "M17 10h.01", "M8 14h8") }
     val GridLines by lazy { icon("GridLines", "M4 4h16v16H4Z", "M4 9.3h16", "M4 14.7h16", "M9.3 4v16", "M14.7 4v16") }
+    /** CSP's Snap to ruler / special ruler / grid: the thing with a magnet at its corner. */
+    val SnapRuler by lazy { icon("SnapRuler", "M3 14 12.5 4.5l4 4L7 18Z", "M6.5 10.5l1.5 1.5", "M9.5 7.5l1.5 1.5", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
+    val SnapSpecialRuler by lazy { icon("SnapSpecialRuler", "M3.5 12a8.5 8.5 0 0 1 17 0", "M7 12a5 5 0 0 1 10 0", "M10.5 12a1.5 1.5 0 0 1 3 0", "M15 15v3a2.5 2.5 0 0 0 5 0v-3", "M17 15v3a.5.5 0 0 0 1 0v-3") }
+    val SnapGrid by lazy { icon("SnapGrid", "M3.5 3.5h13v13h-13Z", "M3.5 10h13", "M10 3.5v13", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
+    /** CSP's Ruler bar: scales along the top and the left. */
+    val RulerBar by lazy { icon("RulerBar", "M3.5 3.5h17v4h-13v13h-4Z", "M10 3.5v2", "M14 3.5v2", "M18 3.5v2", "M3.5 11h2", "M3.5 15h2", "M3.5 19h2") }
     val WandOff by lazy { icon("WandOff", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M4 4l16 16") }
 
     /** The rail icon for [tool]. */

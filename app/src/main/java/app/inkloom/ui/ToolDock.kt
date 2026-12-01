@@ -617,7 +617,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 onClick = { onMoreToolsOpen(false); onToggleRuler() },
             )
             StudioMenuItem(
-                text = { Text(tr(if (gridSnapEnabled) "Hide snap grid" else "Show snap grid", if (gridSnapEnabled) "隐藏吸附网格" else "显示吸附网格")) },
+                text = { Text(tr("Grid", "网格")) },
                 leadingIcon = { Icon(InkloomIcons.GridLines, null) },
                 trailingIcon = { if (gridSnapEnabled) Icon(InkloomIcons.Check, null) },
                 onClick = { onMoreToolsOpen(false); onToggleGridSnap() },
@@ -681,11 +681,8 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                 }
                 if (gridSnapEnabled) {
                     HorizontalDivider()
-                    Text(tr("Snap grid spacing", "吸附网格间距"), color = MutedInk, fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf(32f, 64f, 96f, 128f).forEach { spacing ->
-                            StudioFilterChip(selected = gridSpacing == spacing, onClick = { onGridSpacing(spacing) }, label = { Text(spacing.toInt().toString(), fontSize = 10.sp) })
-                        }
+                    OutlinedButton(onClick = { ViewSnapState.gridSettingsOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(InkloomIcons.Sliders, null); Spacer(Modifier.width(6.dp)); Text(tr("Grid/Ruler bar settings", "网格/标尺栏设置"))
                     }
                 }
                 if (alignmentGuidesEnabled) {

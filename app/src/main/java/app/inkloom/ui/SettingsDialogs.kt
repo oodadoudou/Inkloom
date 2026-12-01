@@ -729,7 +729,7 @@ internal fun shortcutActionLabel(action: ShortcutAction, language: UiLanguage): 
     ShortcutAction.FLIP_VIEW_HORIZONTAL -> language.text("Flip view horizontally", "水平翻转视图")
     ShortcutAction.OBTAIN_SCREEN_COLOR -> language.text("Obtain screen color", "屏幕取色")
     ShortcutAction.TOGGLE_RULER -> language.text("Show / hide ruler", "显示／隐藏直尺")
-    ShortcutAction.TOGGLE_GRID_SNAP -> language.text("Show / hide snap grid", "显示／隐藏吸附网格")
+    ShortcutAction.TOGGLE_GRID_SNAP -> language.text("Show / hide grid", "显示／隐藏网格")
     ShortcutAction.TOGGLE_ALIGNMENT_GUIDES -> language.text("Show / hide alignment guides", "显示／隐藏对齐参考线")
     ShortcutAction.PREVIOUS_PAGE -> language.text("Previous page", "上一页")
     ShortcutAction.NEXT_PAGE -> language.text("Next page", "下一页")

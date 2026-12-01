@@ -1,0 +1,70 @@
+package app.inkloom.settings
+
+import app.inkloom.document.CanvasGuideState
+import app.inkloom.document.GridOrigin
+
+/**
+ * CSP's View menu switches and Grid/Ruler bar settings that are not fields of their own: Snap to
+ * special ruler, Grid (shown), Ruler bar, and the grid's divisions and origin. Snap to ruler is
+ * [AppSettings.snapToRulers], Snap to grid [AppSettings.gridSnapEnabled] and the gap
+ * [AppSettings.gridSpacing]. Stored together as [AppSettings.viewSnap].
+ */
+data class ViewSnapSettings(
+    val snapToSpecialRuler: Boolean = true,
+    val showGrid: Boolean = false,
+    val rulerBar: Boolean = false,
+    val gridDivisions: Int = DEFAULT_DIVISIONS,
+    val gridOrigin: GridOrigin = GridOrigin.TOP_LEFT,
+    /** The origin moved by this many page pixels. */
+    val originX: Float = 0f,
+    val originY: Float = 0f,
+) {
+    companion object {
+        const val DEFAULT_DIVISIONS = 4
+    }
+}
+
+/** `key=value` pairs; anything unknown or malformed keeps its default. */
+object ViewSnapCodec {
+    /**
+     * [raw] as saved; before it existed the one grid switch both showed and snapped the grid, so
+     * an empty record shows the grid when [legacyGridOn].
+     */
+    fun decode(raw: String?, legacyGridOn: Boolean = false): ViewSnapSettings {
+        if (raw.isNullOrBlank()) return ViewSnapSettings(showGrid = legacyGridOn)
+        val values = raw.split(',').associate { it.substringBefore('=').trim() to it.substringAfter('=', "").trim() }
+        val defaults = ViewSnapSettings()
+        fun flag(key: String, fallback: Boolean) = values[key]?.let { it == "1" } ?: fallback
+        fun number(key: String, fallback: Float) = values[key]?.toFloatOrNull()?.takeIf(Float::isFinite) ?: fallback
+        return ViewSnapSettings(
+            snapToSpecialRuler = flag("special", defaults.snapToSpecialRuler),
+            showGrid = flag("grid", defaults.showGrid),
+            rulerBar = flag("bar", defaults.rulerBar),
+            gridDivisions = (values["div"]?.toIntOrNull() ?: defaults.gridDivisions).coerceIn(1, CanvasGuideState.MAX_DIVISIONS),
+            gridOrigin = GridOrigin.entries.firstOrNull { it.name == values["origin"] } ?: defaults.gridOrigin,
+            originX = number("ox", 0f),
+            originY = number("oy", 0f),
+        )
+    }
+
+    fun encode(settings: ViewSnapSettings): String = listOf(
+        "special" to settings.snapToSpecialRuler.bit(), "grid" to settings.showGrid.bit(), "bar" to settings.rulerBar.bit(),
+        "div" to settings.gridDivisions.toString(), "origin" to settings.gridOrigin.name,
+        "ox" to settings.originX.toString(), "oy" to settings.originY.toString(),
+    ).joinToString(",") { (key, value) -> "$key=$value" }
+
+    private fun Boolean.bit() = if (this) "1" else "0"
+
+    /** [state] with [settings]' View menu grid and guide switches. */
+    fun applyTo(settings: AppSettings, state: CanvasGuideState): CanvasGuideState = settings.viewSnapSettings.let { view ->
+        state.copy(gridVisible = view.showGrid, gridDivisions = view.gridDivisions, gridOrigin = view.gridOrigin,
+            gridOriginX = view.originX, gridOriginY = view.originY, guideSnap = view.snapToSpecialRuler)
+    }
+}
+
+val AppSettings.viewSnapSettings: ViewSnapSettings get() = ViewSnapCodec.decode(viewSnap, gridSnapEnabled)
+
+fun AppSettings.withViewSnap(change: (ViewSnapSettings) -> ViewSnapSettings): AppSettings =
+    copy(viewSnap = ViewSnapCodec.encode(change(viewSnapSettings)))
+
+

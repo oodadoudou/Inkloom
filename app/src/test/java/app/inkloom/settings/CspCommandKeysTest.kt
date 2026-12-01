@@ -41,7 +41,23 @@ class CspCommandKeysTest {
         assertEquals(ShortcutAction.MERGE_LAYER_DOWN.name, key(KeyEvent.KEYCODE_E, ctrl = true))
         assertEquals(CommandCatalog.MERGE_SELECTED, key(KeyEvent.KEYCODE_E, alt = true, shift = true))
         assertEquals(CommandCatalog.MERGE_VISIBLE, key(KeyEvent.KEYCODE_E, ctrl = true, shift = true))
-        assertEquals(ShortcutAction.TOGGLE_RULER.name, key(KeyEvent.KEYCODE_R, ctrl = true))
+        assertEquals(CommandCatalog.RULER_BAR, key(KeyEvent.KEYCODE_R, ctrl = true))
+        assertEquals(CommandCatalog.SNAP_TO_RULER, key(KeyEvent.KEYCODE_1, ctrl = true))
+        assertEquals(CommandCatalog.SNAP_TO_SPECIAL_RULER, key(KeyEvent.KEYCODE_2, ctrl = true))
+        assertEquals(CommandCatalog.SNAP_TO_GRID, key(KeyEvent.KEYCODE_3, ctrl = true))
+    }
+
+    @Test fun `a saved list from before CSP's View keys takes them but keeps the keys its owner changed`() {
+        val ctrl2 = ShortcutChord(KeyEvent.KEYCODE_2, ctrl = true)
+        val saved = LegacyShortcutImport.defaultsBeforeSnapKeys.filterNot { CspShortcutResolver.sameInput(it.chord, ctrl2) } +
+            ShortcutBinding(ShortcutAction.FIT_WIDTH, ctrl2)
+        val migrated = LegacyShortcutImport.migrated(saved)
+        assertEquals(CommandCatalog.RULER_BAR, key(KeyEvent.KEYCODE_R, ctrl = true, bindings = migrated))
+        assertEquals(CommandCatalog.SNAP_TO_RULER, key(KeyEvent.KEYCODE_1, ctrl = true, bindings = migrated))
+        assertEquals(ShortcutAction.FIT_WIDTH.name, key(KeyEvent.KEYCODE_2, ctrl = true, bindings = migrated))
+        assertEquals(CommandCatalog.SNAP_TO_GRID, key(KeyEvent.KEYCODE_3, ctrl = true, bindings = migrated))
+        assertEquals("an untouched list becomes today's defaults", CspShortcutResolver.defaultBindings,
+            LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeSnapKeys))
     }
 
     @Test fun `no key is given to two commands and every key names a real command`() {
@@ -64,9 +80,11 @@ class CspCommandKeysTest {
         val custom = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.HAND_TOOL } + mine
         assertEquals("not a former default list", custom, LegacyShortcutImport.migrateLegacyDefaults(custom))
         val migrated = LegacyShortcutImport.withCommandKeys(custom)
-        // O, [ and ], U and B were still the old defaults, so they become CSP's; everything else is kept as it was.
+        // O, [ and ], U, B and Ctrl+1 / 2 / 3 were still the old defaults, so they become CSP's; everything else is kept as it was.
         val madeCsps = setOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_U, KeyEvent.KEYCODE_B)
-        assertTrue("nothing else the profile had is lost", migrated.containsAll(custom.filterNot { it.chord.keyCode in madeCsps && !it.chord.ctrl && !it.chord.alt }))
+        val madeCspsWithCtrl = setOf(KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3)
+        assertTrue("nothing else the profile had is lost", migrated.containsAll(custom.filterNot {
+            it.chord.keyCode in madeCsps && !it.chord.ctrl && !it.chord.alt || it.chord.keyCode in madeCspsWithCtrl && it.chord.ctrl && !it.chord.shift && !it.chord.alt }))
         assertEquals("X stays the user's", ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_X, bindings = migrated))
         assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C, bindings = migrated))
         assertEquals(CommandCatalog.GROUP_LAYERS, key(KeyEvent.KEYCODE_G, ctrl = true, bindings = migrated))
