@@ -43,11 +43,11 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         automation.scheduleBackups(settings.autoBackup, settings.autoBackupMinutes, settings.autoBackupKeep)
     }
     fun started() = Toast.makeText(context, language.text("Exporting…", "正在导出…"), Toast.LENGTH_SHORT).show()
-    var pendingWebtoon by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+    var pendingWebtoon by remember { mutableStateOf<Pair<String, app.inkloom.document.WebtoonExportOptions>?>(null) }
     val webtoonPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-        val (documentId, width, height) = pendingWebtoon ?: return@rememberLauncherForActivityResult
+        val (documentId, options) = pendingWebtoon ?: return@rememberLauncherForActivityResult
         pendingWebtoon = null
-        if (uri != null) { started(); viewModel.exportWebtoon(documentId, uri, width, height, exportFinished) }
+        if (uri != null) { started(); viewModel.exportWebtoon(documentId, uri, options, exportFinished) }
     }
     var pendingEpub by remember { mutableStateOf<Pair<String, app.inkloom.document.EpubExportOptions>?>(null) }
     val epubPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri: Uri? ->
@@ -70,9 +70,9 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         }
     }
     document(tools.webtoonDocumentId)?.let { document ->
-        WebtoonExportDialog(document, language, onDismiss = { tools.webtoonDocumentId = null }) { width, height ->
+        WebtoonExportDialog(document, language, onDismiss = { tools.webtoonDocumentId = null }) { options ->
             tools.webtoonDocumentId = null
-            pendingWebtoon = Triple(document.id, width, height)
+            pendingWebtoon = document.id to options
             webtoonPicker.launch(ShareFileName.of(document.title, "zip"))
         }
     }

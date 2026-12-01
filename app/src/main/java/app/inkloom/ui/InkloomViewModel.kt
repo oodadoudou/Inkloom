@@ -565,6 +565,13 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         document.copy(pages = document.pages + page, updatedAt = System.currentTimeMillis())
     }
 
+    /** CSP's webtoon Page settings at creation: the new strip as [count] pages [height] px tall. */
+    fun divideWebtoon(documentId: String, count: Int, height: Float) = update(documentId) { document ->
+        val first = document.pages.firstOrNull() ?: return@update document
+        val pages = app.inkloom.document.WebtoonPages.divided(first, count, height)
+        document.copy(pages = pages, updatedAt = System.currentTimeMillis())
+    }
+
     fun appendPageUsingTemplate(documentId: String, pageId: String) = update(documentId) { document ->
         val source = document.pages.firstOrNull { it.id == pageId } ?: return@update document
         val page = InkPage(
@@ -1055,10 +1062,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun setTimelapse(documentId: String, recording: Boolean) = update(documentId) { it.copy(timelapse = recording) }
 
     /** Every page of a notebook as webtoon slices [sliceHeight] pixels tall, in one zip, in the background. */
-    fun exportWebtoon(documentId: String, uri: Uri, width: Int, sliceHeight: Int, onComplete: (Result<Unit>) -> Unit) =
+    fun exportWebtoon(documentId: String, uri: Uri, options: app.inkloom.document.WebtoonExportOptions, onComplete: (Result<Unit>) -> Unit) =
         exportInBackground(documentId, onComplete) { document ->
             requireNotNull(getApplication<Application>().contentResolver.openOutputStream(uri, "wt")) { "Could not open the file" }.use {
-                WebtoonExport.write(assets, document, width, sliceHeight, it)
+                WebtoonExport.write(assets, document, options, it)
             }
         }
 

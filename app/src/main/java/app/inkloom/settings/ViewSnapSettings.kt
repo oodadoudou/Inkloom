@@ -35,6 +35,10 @@ data class ViewSnapSettings(
     val vectorPaths: Boolean = false,
     val toneArea: Boolean = false,
     val playbackFps: Boolean = false,
+    /** Webtoon: View > Show on-screen area, a phone screen's frame of [onScreenWidth] : [onScreenHeight] with the rest greyed. */
+    val onScreenArea: Boolean = false,
+    val onScreenWidth: Float = 9f,
+    val onScreenHeight: Float = 16f,
 ) {
     /** The comic page marks the canvas shows. */
     val comicMarks: ComicMarks get() = if (cropMarksInnerBorder) ComicMarks() else ComicMarks.NONE
@@ -73,6 +77,9 @@ object ViewSnapCodec {
             vectorPaths = flag("vpath", defaults.vectorPaths),
             toneArea = flag("tonearea", defaults.toneArea),
             playbackFps = flag("fps", defaults.playbackFps),
+            onScreenArea = flag("screen", defaults.onScreenArea),
+            onScreenWidth = number("sw", defaults.onScreenWidth).coerceIn(1f, 100f),
+            onScreenHeight = number("sh", defaults.onScreenHeight).coerceIn(1f, 100f),
         )
     }
 
@@ -85,6 +92,7 @@ object ViewSnapCodec {
         "borders" to settings.snapToBorders.bit(),
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
+        "screen" to settings.onScreenArea.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

@@ -20,6 +20,7 @@ import app.inkloom.settings.viewSnapSettings
 internal object ViewSnapState {
     var page by mutableStateOf<LayoutCoordinates?>(null)
     var gridSettingsOpen by mutableStateOf(false)
+    var onScreenSettingsOpen by mutableStateOf(false)
 }
 
 /** The View menu's snap, grid, ruler bar and selection switches and the grid settings, as menu items that close [close]. */
@@ -64,4 +65,5 @@ internal fun ViewSnapLayer(settings: AppSettings, onSettingsChange: (AppSettings
         RulerBarOverlay(page, { vertical, position -> canvas?.addGuide(vertical, position) }, modifier)
     }
     if (ViewSnapState.gridSettingsOpen) GridSettingsDialog(settings, onSettingsChange) { ViewSnapState.gridSettingsOpen = false }
+    if (ViewSnapState.onScreenSettingsOpen) OnScreenAreaSettingsDialog(settings, onSettingsChange) { ViewSnapState.onScreenSettingsOpen = false }
 }

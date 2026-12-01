@@ -968,6 +968,8 @@ fun InkloomApp(initialIntent: Intent?) {
                     val created = if (coverId == null) viewModel.createNote(title, style, templateId, paperColor)
                     else viewModel.createNoteUsingCover(title, coverId, templateId, paperColor)
                     comic?.let { viewModel.startComic(created.id, it.setup, it.dpi) }
+                    if (templateId == app.inkloom.document.PageTemplateCatalog.WEBTOON_ID && WebtoonStart.pageSettings)
+                        viewModel.divideWebtoon(created.id, WebtoonStart.pages, WebtoonStart.pageHeight)
                     destination = AppDestination.EDITOR
                 }.onFailure {
                     android.util.Log.e("Inkloom", "Could not create notebook", it)
@@ -4249,6 +4251,8 @@ private fun EditorScreen(
                         view.apply { viewportPanX = next.panX; viewportPanY = next.panY }
                     }
                 }, Modifier.matchParentSize().zIndex(2f))
+                if (document.webtoon && settings.viewSnapSettings.onScreenArea && viewRotation == 0f)
+                    OnScreenAreaOverlay(settings.viewSnapSettings.onScreenWidth, settings.viewSnapSettings.onScreenHeight, Modifier.matchParentSize().zIndex(2f))
                 if (settings.viewSnapSettings.playbackFps) PlaybackFps(commandHost.animationPlay.playing, commandHost.animationPlay.frame,
                     Modifier.align(Alignment.TopStart).zIndex(3f))
                 LayerDialogsHost(selectedPage, canvasView, settings.language) { request ->

@@ -452,6 +452,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         }
                     }
                 }
+                if (newNoteTemplateId == PageTemplateCatalog.WEBTOON_ID) WebtoonStartFields()
                 if (pageTemplates.template(newNoteTemplateId)?.background is PageBackground.Paper) {
                     Text(tr("Paper color", "纸张颜色"), color = MutedInk, fontSize = 12.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -23,7 +23,7 @@ class WebtoonExportDialogTest {
 
     @Test fun theStripStartsAtThePageWidthAndExportsTheChosenSliceHeight() {
         var exported: Pair<Int, Int>? = null
-        compose.setContent { WebtoonExportDialog(webtoon, UiLanguage.ENGLISH, {}) { width, height -> exported = width to height } }
+        compose.setContent { WebtoonExportDialog(webtoon, UiLanguage.ENGLISH, {}) { options -> exported = options.width to options.divideHeight } }
         compose.onNodeWithText("800").assertExists()
         compose.onNodeWithText("1280").performTextReplacement("1600")
         compose.onNodeWithText("Export").performClick()
@@ -32,7 +32,7 @@ class WebtoonExportDialogTest {
     }
 
     @Test fun aSliceTooShortCannotExport() {
-        compose.setContent { WebtoonExportDialog(webtoon, UiLanguage.ENGLISH, {}) { _, _ -> } }
+        compose.setContent { WebtoonExportDialog(webtoon, UiLanguage.ENGLISH, {}) { } }
         compose.onNodeWithText("1280").performTextReplacement("20")
         compose.onNodeWithText("Export").assertIsNotEnabled()
     }

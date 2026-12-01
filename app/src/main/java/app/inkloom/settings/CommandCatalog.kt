@@ -121,6 +121,8 @@ object CommandCatalog {
     const val SHOW_VECTOR_PATHS = "view.vectorPaths"
     const val SHOW_TONE_AREA = "view.toneArea"
     const val SHOW_PLAYBACK_FPS = "view.playbackFps"
+    const val SHOW_ON_SCREEN_AREA = "view.onScreenArea"
+    const val ON_SCREEN_AREA_SETTINGS = "view.onScreenAreaSettings"
     // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
     const val SHRINK_SELECTION = "selection.shrink"
     const val SELECT_OVERLAPPING_VECTORS = "selection.overlappingVectors"
@@ -334,6 +336,8 @@ object CommandCatalog {
         CommandSpec(SHOW_VECTOR_PATHS, ShortcutCategory.CANVAS, "Show vector path", "显示矢量路径"),
         CommandSpec(SHOW_TONE_AREA, ShortcutCategory.CANVAS, "Show tone area", "显示网点区域"),
         CommandSpec(SHOW_PLAYBACK_FPS, ShortcutCategory.CANVAS, "Show playback fps", "显示播放帧率"),
+        CommandSpec(SHOW_ON_SCREEN_AREA, ShortcutCategory.CANVAS, "Show on-screen area", "显示屏幕显示范围"),
+        CommandSpec(ON_SCREEN_AREA_SETTINGS, ShortcutCategory.CANVAS, "On-screen area settings", "屏幕显示范围设置"),
     )
 
     /** CSP's selection commands of the Select, Edit and View menus; [app.inkloom.ui.selectionCommands] runs them. */

@@ -34,6 +34,7 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SHOW_VECTOR_PATHS -> settings.withViewSnap { it.copy(vectorPaths = !it.vectorPaths) }
     CommandCatalog.SHOW_TONE_AREA -> settings.withViewSnap { it.copy(toneArea = !it.toneArea) }
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.withViewSnap { it.copy(playbackFps = !it.playbackFps) }
+    CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.withViewSnap { it.copy(onScreenArea = !it.onScreenArea) }
     else -> null
 }
 
@@ -53,6 +54,7 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SHOW_VECTOR_PATHS -> settings.viewSnapSettings.vectorPaths
     CommandCatalog.SHOW_TONE_AREA -> settings.viewSnapSettings.toneArea
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.viewSnapSettings.playbackFps
+    CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.viewSnapSettings.onScreenArea
     else -> false
 }
 
@@ -103,6 +105,7 @@ internal class ViewDisplayActions(val printSize: () -> Unit, val zoom200: () -> 
         CommandCatalog.PRINT_SIZE -> { printSize(); true }
         CommandCatalog.ZOOM_200 -> { zoom200(); true }
         CommandCatalog.RESET_DISPLAY -> { resetDisplay(); true }
+        CommandCatalog.ON_SCREEN_AREA_SETTINGS -> { ViewSnapState.onScreenSettingsOpen = true; true }
         else -> false
     }
 }

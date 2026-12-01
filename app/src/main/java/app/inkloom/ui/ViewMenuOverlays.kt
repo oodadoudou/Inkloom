@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.Paper
+import androidx.compose.ui.layout.onGloballyPositioned
+import app.inkloom.settings.viewSnapSettings
+import app.inkloom.settings.withViewSnap
 import kotlin.math.roundToInt
 
 /**
@@ -83,3 +86,46 @@ internal fun PlaybackFps(playing: Boolean, frame: Int?, modifier: Modifier = Mod
 }
 
 private const val BAR_DP = 6
+
+/**
+ * The on-screen area's frame in an overlay [overlayWidth] × [overlayHeight]: the page's shown width
+ * from [pageLeft] to [pageRight], as tall as [aspectWidth] : [aspectHeight] makes it, centred down
+ * the window. Returns left, top, right, bottom.
+ */
+internal fun onScreenFrame(pageLeft: Float, pageRight: Float, overlayHeight: Float, aspectWidth: Float, aspectHeight: Float): FloatArray {
+    val width = (pageRight - pageLeft).coerceAtLeast(1f)
+    val height = width * aspectHeight / aspectWidth.coerceAtLeast(.01f)
+    val top = (overlayHeight - height) / 2f
+    return floatArrayOf(pageLeft, top, pageRight, top + height)
+}
+
+/** CSP's webtoon View > Show on-screen area: a phone screen's frame over the strip, the rest greyed. */
+@Composable
+internal fun OnScreenAreaOverlay(aspectWidth: Float, aspectHeight: Float, modifier: Modifier = Modifier) {
+    var overlay by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    androidx.compose.foundation.Canvas(modifier.fillMaxSize().then(Modifier.onGloballyPositioned { overlay = it })) {
+        val own = overlay ?: return@Canvas
+        val page = ViewSnapState.page ?: return@Canvas
+        if (!own.isAttached || !page.isAttached) return@Canvas
+        val left = own.localPositionOf(page, androidx.compose.ui.geometry.Offset.Zero).x
+        val right = own.localPositionOf(page, androidx.compose.ui.geometry.Offset(page.size.width.toFloat(), 0f)).x
+        val (l, t, r, b) = onScreenFrame(minOf(left, right), maxOf(left, right), size.height, aspectWidth, aspectHeight)
+        val shade = androidx.compose.ui.graphics.Color(0x66000000)
+        drawRect(shade, size = androidx.compose.ui.geometry.Size(size.width, t.coerceAtLeast(0f)))
+        drawRect(shade, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, (size.height - b).coerceAtLeast(0f)))
+        drawRect(shade, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l.coerceAtLeast(0f), b - t))
+        drawRect(shade, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size((size.width - r).coerceAtLeast(0f), b - t))
+    }
+}
+
+/** View > On-screen area settings: the screen's aspect ratio. */
+@Composable
+internal fun OnScreenAreaSettingsDialog(settings: app.inkloom.settings.AppSettings, onChange: (app.inkloom.settings.AppSettings) -> Unit, onDismiss: () -> Unit) {
+    val view = settings.viewSnapSettings
+    StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("On-screen area settings", "屏幕显示范围设置")) }, text = {
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            GridNumberField(tr("Width", "宽"), view.onScreenWidth, "", 1f..100f) { w -> onChange(settings.withViewSnap { it.copy(onScreenWidth = w) }) }
+            GridNumberField(tr("Height", "高"), view.onScreenHeight, "", 1f..100f) { h -> onChange(settings.withViewSnap { it.copy(onScreenHeight = h) }) }
+        }
+    }, confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("OK", "确定")) } })
+}

@@ -50,4 +50,23 @@ class WebtoonSlicesTest {
         assertTrue(preset.height > preset.width)
         assertEquals(PageTemplateCatalog.blank.id, PageTemplateCatalog.builtIns.first { it.background == preset.background }.id)
     }
+
+    @Test fun `pages export separately, as one continuous page, or divided`() {
+        val heights = listOf(1000, 600)
+        assertEquals(listOf(1000, 600), WebtoonSlices.plan(heights, WebtoonLayout.SEPARATE, 800).map { it.height })
+        assertEquals(listOf(1600), WebtoonSlices.plan(heights, WebtoonLayout.CONTINUOUS, 800).map { it.height })
+        assertEquals(listOf(800, 800), WebtoonSlices.plan(heights, WebtoonLayout.DIVIDE, 800).map { it.height })
+        // One image has no number; JPEG keeps its own extension.
+        assertEquals("Episode.jpg", WebtoonSlices.entryName("Episode", 0, 1, "jpg"))
+        assertEquals("Episode_002.jpg", WebtoonSlices.entryName("Episode", 1, 2, "jpg"))
+    }
+
+    @Test fun `a new webtoon can start as several pages of one height`() {
+        val first = InkPage(id = "p1", width = 800f, height = 1280f)
+        val pages = WebtoonPages.divided(first, 3, 2000f)
+        assertEquals(3, pages.size)
+        assertEquals("p1", pages.first().id)
+        assertEquals(listOf(2000f, 2000f, 2000f), pages.map { it.height })
+        assertEquals(3, pages.map { it.id }.toSet().size)
+    }
 }
