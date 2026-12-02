@@ -83,6 +83,10 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** The drawing tools' side size and opacity sliders (Procreate's, kept by request), and where they sit. */
+    val drawingSliders: Boolean = true,
+    val drawingBarXDp: Float = 0f,
+    val drawingBarYDp: Float = 0f,
     /** CSP's Edge keyboard: modifier and touch keys slid out from the screen edge. */
     val edgeKeyboard: Boolean = false,
     val edgeKeyboardRight: Boolean = false,

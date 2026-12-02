@@ -4208,7 +4208,7 @@ private fun EditorScreen(
                 canvasView?.takeIf { tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT }?.let { view ->
                     VectorLinePickBar(view, brushColor, Modifier.align(Alignment.BottomCenter).padding(bottom = ContextBarPlacement.MARGIN_DP.dp).zIndex(4f))
                 }
-                // The current tool's options: the tool chip (its pop-up), size and opacity where they apply, and its pinned settings.
+                DrawingToolBar(tool, settings, brushSize, brushOpacity, activeBrush?.id, ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, onSettingsChange, panelState.layout.locked, Modifier.matchParentSize())
                 if (settings.contextBar && settings.showToolOptions && settings.showToolbar && tool in ContextBarTools) {
                     BoxWithConstraints(Modifier.matchParentSize()) {
                     val areaWidth = maxWidth.value

@@ -207,6 +207,7 @@ internal fun SettingsDialog(
                         }
                     }
                 }
+                drawingSliderItems(settings, onChange)
                 edgeKeyboardItems(settings, onChange)
                 item { Text(tr("TOOLBOX & KEYBOARD", "TOOLBOX 与键盘"), color = MutedInk, fontSize = 12.sp) }
                 item { OutlinedButton(onClick = { shortcutEditorOpen = true }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(tr("Customize shortcuts", "自定义快捷键")) } }
