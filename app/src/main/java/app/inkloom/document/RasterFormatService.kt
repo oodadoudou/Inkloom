@@ -61,8 +61,10 @@ internal class RasterFormatService(private val context: Context, private val ass
             else -> DraftLayerOutput.withoutDrafts(source)
         }
         if(options.format == RasterFileFormat.PNG) { assets.exportPagePng(page, uri, options); return }
-        if(options.format == RasterFileFormat.ASEPRITE) { exportAseprite(page, uri); return }
-        if(options.format == RasterFileFormat.TILED) { exportTiled(page, uri, options.tileSize); return }
+        // Pixel layer formats keep each layer's own numbers, as PSD does; the file says which profile they are in.
+        val layerProfile = page.colorManagement.assignedProfile?.takeIf { options.embedProfile }?.let(app.inkloom.color.IccColorPipeline::profile)
+        if(options.format == RasterFileFormat.ASEPRITE) { exportAseprite(page, uri, layerProfile); return }
+        if(options.format == RasterFileFormat.TILED) { exportTiled(page, uri, options.tileSize, layerProfile); return }
         val width = options.width ?: PagePngExportSize.from(page).width
         val height = options.height ?: PagePngExportSize.from(page).height
         require(width in 1..8192 && height in 1..8192)
@@ -249,7 +251,7 @@ internal class RasterFormatService(private val context: Context, private val ass
      * A pixel-art page as an Aseprite file at its own size: an animation folder's frames with their
      * times on one layer, or each visible layer as an Aseprite layer.
      */
-    private fun exportAseprite(page: InkPage, uri: Uri) {
+    private fun exportAseprite(page: InkPage, uri: Uri, profile: ByteArray?) {
         require(page.pixelArt) { "Aseprite export is for pixel art" }
         val size = PagePngExportSize.from(page); val w = size.width; val h = size.height
         fun straight(snapshot: PixelTileSurfaceSnapshot): IntArray = snapshot.copyPremultipliedPixels(PixelRect(0, 0, w, h)).let { pixels ->
@@ -280,12 +282,12 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         // One Aseprite frame per cel, so tags keep their cel positions.
         val tags = folder?.animation?.tags.orEmpty().map { app.inkloom.pixel.AsepriteReader.Tag(it.name, it.from, it.to, it.playOrder.ordinal) }
-        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect, tilemap) }
+        context.contentResolver.openOutputStream(uri)?.use { output -> app.inkloom.pixel.AsepriteWriter.write(output, w, h, names, frames, tags, page.pixelAspect, tilemap, profile) }
             ?: error("Could not open export destination")
     }
 
     /** A pixel-art page as a Tiled map: each visible layer a tile layer over one shared, deduplicated tileset. */
-    private fun exportTiled(page: InkPage, uri: Uri, tileSize: Int) {
+    private fun exportTiled(page: InkPage, uri: Uri, tileSize: Int, profile: ByteArray?) {
         require(page.pixelArt) { "Tiled export is for pixel art" }
         val size = PagePngExportSize.from(page); val w = size.width; val h = size.height
         val layers = page.layers.filter { it.visible && it.role != LayerRole.FOLDER && it.role != LayerRole.BACKGROUND && it.rasterTileSurface != null }
@@ -295,7 +297,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         val image = Bitmap.createBitmap(pixels, iw, ih, Bitmap.Config.ARGB_8888)
         try {
             context.contentResolver.openOutputStream(uri)?.use { output -> ZipOutputStream(output).use { zip ->
-                zip.putNextEntry(ZipEntry("tiles.png")); check(image.compress(Bitmap.CompressFormat.PNG, 100, zip)); zip.closeEntry()
+                val png = java.io.ByteArrayOutputStream().also { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray()
+                zip.putNextEntry(ZipEntry("tiles.png")); zip.write(profile?.let { PngIcc.embed(png, it) } ?: png); zip.closeEntry()
                 zip.putNextEntry(ZipEntry("map.tmj")); zip.write(app.inkloom.pixel.TileMaps.tmj(map, "tiles.png", iw, ih).toByteArray()); zip.closeEntry()
             } } ?: error("Could not open export destination")
         } finally { image.recycle() }

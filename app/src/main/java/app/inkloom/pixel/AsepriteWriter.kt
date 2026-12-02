@@ -21,12 +21,15 @@ object AsepriteWriter {
               /** Pixel width over height, written as Aseprite's pixel ratio (2:1 or 1:2). */
               pixelAspect: Float = 1f,
               /** Layers written as tilemap layers over one tileset (first frame only). */
-              tilemap: Tilemap? = null) {
+              tilemap: Tilemap? = null,
+              /** The ICC profile the layers' colours are in, as Aseprite's colour profile chunk; null is sRGB. */
+              profile: ByteArray? = null) {
         require(width in 1..65535 && height in 1..65535 && frames.isNotEmpty() && layers.isNotEmpty())
         require(frames.all { it.cels.size == layers.size && it.cels.all { cel -> cel == null || cel.size == width * height } })
         val body = ByteArrayOutputStream()
         frames.forEachIndexed { index, frame ->
             val chunks = ArrayList<ByteArray>()
+            if (index == 0) chunks += colorProfileChunk(profile)
             if (index == 0 && tilemap != null) chunks += tilesetChunk(tilemap)
             if (index == 0) layers.forEachIndexed { i, name -> chunks += layerChunk(name, tilemap?.layers?.containsKey(i) == true) }
             if (index == 0 && tags.isNotEmpty()) chunks += tagsChunk(tags, frames.size)
@@ -54,6 +57,12 @@ object AsepriteWriter {
         })
         out.write(bytes)
         out.flush()
+    }
+
+    /** Aseprite's colour profile chunk (0x2007): sRGB, or the embedded ICC profile. */
+    private fun colorProfileChunk(profile: ByteArray?): ByteArray {
+        val header = le(16) { putShort(if (profile == null) 1 else 2); putShort(0); putInt(0) }
+        return chunk(0x2007, if (profile == null) header else header + le(4) { putInt(profile.size) } + profile)
     }
 
     private fun tagsChunk(tags: List<AsepriteReader.Tag>, frameCount: Int): ByteArray {
