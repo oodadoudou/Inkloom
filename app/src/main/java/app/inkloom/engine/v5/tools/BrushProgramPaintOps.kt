@@ -239,7 +239,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         val dry = DryInkDefinition(
             diameterPixels = request.diameterPixels,
             colorArgb = request.inkColor,
-            opacity = (request.opacity * program.deposition.flow).coerceIn(0f, 1f),
+            opacity = (request.opacity * ribbonDensity(program)).coerceIn(0f, 1f),
             minimumPressureScale = if (program.pressure.widthEnabled) program.pressure.widthMinimum.coerceIn(0f, 1f) else 1f,
             opacityPressureMinimum = if (program.pressure.depositionEnabled) program.pressure.depositionMinimum.coerceIn(0f, 1f) else 1f,
             flowPressureMinimum = if (program.pressure.flowEnabled) program.pressure.flowMinimum.coerceIn(0f, 1f) else 1f,
@@ -271,6 +271,20 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         }
 
         private val NORMAL_GAP = app.inkloom.document.CspBrushGap.ratio(app.inkloom.document.CspBrushGap.NORMAL, 0f)
+        /** CSP's usual round-pen gap, for a ribbon brush that stores none. */
+        private const val ROUND_PEN_GAP = .1f
+
+        /**
+         * A continuous ribbon's density: CSP lays a round tip every gap, each at Brush density, and
+         * those tips build up within the stroke, so the middle of the line reaches
+         * 1 − (1 − density)^(1 / gap) of the stroke's opacity.
+         */
+        fun ribbonDensity(program: CompiledBrushProgramV5): Float {
+            val flow = program.deposition.flow.coerceIn(0f, 1f)
+            if (flow >= 1f) return 1f
+            val gap = (program.spacingPolicy?.value ?: ROUND_PEN_GAP).coerceIn(.01f, 2f)
+            return (1f - Math.pow((1f - flow).toDouble(), (1f / gap).toDouble()).toFloat()).coerceIn(flow, 1f)
+        }
 
         private val STAMP_BACKENDS = setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP)
 

@@ -454,9 +454,10 @@ class StampPaintOp(
                 radiusX = radiusX,
                 radiusY = dabRadiusY,
                 angleRadians = angle,
-                depositedAlpha = if (exhausted) 0f else definition.opacity * definition.flow *
-                    definition.opacityPressure.evaluate(sample.pressure) *
-                    definition.flowPressure.evaluate(sample.pressure) * sample.opacityScale,
+                // CSP: Brush density is each tip's own alpha and builds up within the stroke;
+                // Opacity (with its pressure and taper) is the stroke's ceiling.
+                depositedAlpha = if (exhausted) 0f else definition.flow * definition.flowPressure.evaluate(sample.pressure),
+                ceiling = definition.opacity * definition.opacityPressure.evaluate(sample.pressure) * sample.opacityScale,
                 grainDensity = (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f),
                 tip = tip,
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
@@ -529,7 +530,7 @@ class StampPaintOp(
                             )
                         )
                         if (selection == null && clip == null && definition.paperGrain == null && definition.nativeCoverage &&
-                            definition.transferMode == DabTransferMode.UNIFORM_GLAZE &&
+                            definition.transferMode == DabTransferMode.UNIFORM_GLAZE && dab.ceiling >= FULL_CEILING &&
                             definition.blend != DryBlend.DESTINATION_OUT
                         ) {
                             val tip = dab.nativeTip
@@ -559,15 +560,15 @@ class StampPaintOp(
                             }
                             if (coverage <= 0f) continue
                             val index = (y - tileTop) * stride + x - tileLeft
-                            val cap = strokeTextureCap(definition, stream, x, y)
+                            val cap = strokeTextureCap(definition, stream, x, y) * dab.ceiling
                             val color = dab.colorAt(x + .5f, y + .5f)
                             pixels[index] = when (definition.blend) {
                                 DryBlend.SOURCE_OVER -> if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) {
                                     maximumTransfer(pixels[index], color, coverage * cap)
-                                } else if (cap < 1f) cappedSourceOver(pixels[index], color, coverage, cap)
+                                } else if (cap < FULL_CEILING) cappedSourceOver(pixels[index], color, coverage, cap)
                                 else sourceOver(pixels[index], color, coverage)
-                                DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage)
-                                DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], color, coverage)
+                                DryBlend.DESTINATION_OUT -> eraseCoverageOver(pixels[index], coverage * dab.ceiling)
+                                DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], color, coverage * dab.ceiling)
                             }
                         }
                     }
@@ -633,7 +634,7 @@ class StampPaintOp(
                             alpha, document.tileSize, tileLeft, tileTop,
                             overlap.left, overlap.top, overlap.right, overlap.bottom,
                             dab.centerX, dab.centerY, dab.radiusX, dab.radiusY,
-                            dab.cosine, dab.sine, dab.depositedAlpha,
+                            dab.cosine, dab.sine, dab.depositedAlpha * dab.ceiling,
                             tip.coverage, tip.width, tip.height,
                             grain?.coverage, grain?.width ?: 0, grain?.height ?: 0,
                             dab.grainDensity, stream.grainCosine, stream.grainSine,
@@ -642,7 +643,7 @@ class StampPaintOp(
                         )) return@dabLoop
                     }
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
-                        val incoming = (coverageAt(dab, definition, stream, x, y) * (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f) * 255f + .5f)
+                        val incoming = (coverageAt(dab, definition, stream, x, y) * dab.ceiling * (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f) * 255f + .5f)
                             .toInt().coerceIn(0, 255)
                         if (incoming == 0) continue
                         val index = (y - tileTop) * document.tileSize + x - tileLeft
@@ -812,6 +813,8 @@ class StampPaintOp(
         val radiusY: Float,
         val angleRadians: Float,
         val depositedAlpha: Float,
+        /** The stroke's opacity ceiling at this dab: Opacity with its pressure and taper. */
+        val ceiling: Float = 1f,
         val tip: BrushTipMask,
         val paperAttenuation: Float,
         val sequence: Long,
@@ -1062,3 +1065,6 @@ class StampPaintOp(
         }
     }
 }
+
+/** At or above this, a stroke has no opacity ceiling below full. */
+private const val FULL_CEILING = .999f

@@ -276,8 +276,9 @@ object BrushPresetV5Import {
                 thicknessVertical = source.format != BrushFormat.SUT || source.thicknessVertical,
                 sizeOnScreen = source.sizeSyncViewScale.takeIf { source.format == BrushFormat.SUT }),
             deposition = DepositionSettings(source.defaultOpacity, source.flow),
+            // A .sut keeps its gap even for a round pen: the ribbon's density builds up by it.
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
-                source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot
+                source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot || source.format == BrushFormat.SUT
             ) {
                 SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing),
                     gap = if (source.format == BrushFormat.SUT) CspBrushGap.normalize(source.spacingMode) else CspBrushGap.FIXED)

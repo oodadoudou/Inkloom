@@ -90,10 +90,10 @@ class BrushEdgeAndTextureTest {
         assertTrue(plain.pixelAt(19, 24) ushr 24 > 200 && plain.pixelAt(29, 24) ushr 24 < 30)
         assertTrue(flipped.pixelAt(29, 24) ushr 24 > 200 && flipped.pixelAt(19, 24) ushr 24 < 30)
 
-        val light = StampBrushDefinition(diameterPixels = 16f, colorArgb = 0xff000000.toInt(), opacity = .4f, spacingRatio = .1f, tips = listOf(solid))
+        val light = StampBrushDefinition(diameterPixels = 16f, colorArgb = 0xff000000.toInt(), flow = .4f, spacingRatio = .1f, tips = listOf(solid))
         val built = stamp(light, listOf(10f to 24f, 38f to 24f)).pixelAt(24, 24) ushr 24
         val darkened = stamp(light.copy(darkenTips = true), listOf(10f to 24f, 38f to 24f)).pixelAt(24, 24) ushr 24
         assertTrue("overlapping light dabs build up: $built", built > 200)
-        assertEquals("with Darken they stay at one dab's opacity", (255 * .4f).toInt().toFloat(), darkened.toFloat(), 2f)
+        assertEquals("with Darken they stay at one dab's density", (255 * .4f).toInt().toFloat(), darkened.toFloat(), 2f)
     }
 }
