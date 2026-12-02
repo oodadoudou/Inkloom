@@ -35,16 +35,32 @@ object PixelBrushes {
                 !rotationOnly && lines == 2 -> Symmetry.Y
                 !rotationOnly && lines == 4 -> Symmetry.BOTH
                 !rotationOnly && lines == 8 -> Symmetry.RADIAL_8
-                else -> return Mirror.NONE
+                else -> return angular(app.inkloom.document.SymmetryLines.copies(lines, rotationOnly, 0f), centerX, centerY, width, height)
             }
             app.inkloom.model.SymmetryMode.VERTICAL -> Symmetry.X
             app.inkloom.model.SymmetryMode.HORIZONTAL -> Symmetry.Y
             app.inkloom.model.SymmetryMode.QUADRANT -> Symmetry.BOTH
             app.inkloom.model.SymmetryMode.RADIAL_4 -> Symmetry.RADIAL_4
             app.inkloom.model.SymmetryMode.RADIAL_8 -> Symmetry.RADIAL_8
-            app.inkloom.model.SymmetryMode.NONE, app.inkloom.model.SymmetryMode.RADIAL_6 -> return Mirror.NONE
+            // Six-way turns are no quarter turns: each image goes to the nearest pixel.
+            app.inkloom.model.SymmetryMode.RADIAL_6 -> return angular(List(6) { app.inkloom.document.SymmetryCopy.Turn((Math.PI * 2.0 * it / 6).toFloat()) },
+                centerX, centerY, width, height)
+            app.inkloom.model.SymmetryMode.NONE -> return Mirror.NONE
         }
         fun half(fraction: Float, size: Int) = if (fraction.isFinite()) Math.round(fraction.coerceIn(0f, 1f) * 2f * size) else size
         return Mirror.of(symmetry, width, height, half(centerX, width) to half(centerY, height))
+    }
+
+    /** [copies] (turns and mirrors about the centre) as a pixel mirror; the identity is dropped. */
+    private fun angular(copies: List<app.inkloom.document.SymmetryCopy>, centerX: Float, centerY: Float, width: Int, height: Int): Mirror {
+        fun half(fraction: Float, size: Int) = if (fraction.isFinite()) Math.round(fraction.coerceIn(0f, 1f) * 2f * size) else size
+        val matrices = copies.flatMap { copy ->
+            when (copy) {
+                is app.inkloom.document.SymmetryCopy.Turn -> { val c = kotlin.math.cos(copy.radians); val s = kotlin.math.sin(copy.radians)
+                    if (kotlin.math.abs(c - 1f) < 1e-5f && kotlin.math.abs(s) < 1e-5f) emptyList() else listOf(c, -s, s, c) }
+                is app.inkloom.document.SymmetryCopy.Mirror -> { val c = kotlin.math.cos(2 * copy.axisRadians); val s = kotlin.math.sin(2 * copy.axisRadians); listOf(c, s, s, -c) }
+            }
+        }.toFloatArray()
+        return Mirror.angular(matrices, width, height, half(centerX, width) to half(centerY, height))
     }
 }

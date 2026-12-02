@@ -5,11 +5,25 @@ package app.inkloom.pixel
  * real coordinate), so an axis can run through a pixel's middle or along the line between two
  * pixels. Every image is an exact quarter turn or mirror, so radial strokes stay whole pixels.
  */
-class Mirror private constructor(val mode: Symmetry, val cx2: Int, val cy2: Int) {
+class Mirror private constructor(val mode: Symmetry, val cx2: Int, val cy2: Int,
+    /** Turns and mirrors that are no quarter turn (six-way and other line counts): 2×2 matrices, row by row, identity left out. */
+    val angular: FloatArray? = null) {
 
     /** Calls [action] for (x, y) and each of its images inside the canvas (some may repeat). */
     inline fun forEach(x: Int, y: Int, width: Int, height: Int, action: (Int, Int) -> Unit) {
         action(x, y)
+        angular?.let { m ->
+            // Each image lands on the pixel nearest the turned (or mirrored) pixel's middle.
+            val ox = x + .5f - cx2 / 2f; val oy = y + .5f - cy2 / 2f
+            var k = 0
+            while (k < m.size) {
+                val ix = kotlin.math.floor(cx2 / 2f + m[k] * ox + m[k + 1] * oy).toInt()
+                val iy = kotlin.math.floor(cy2 / 2f + m[k + 2] * ox + m[k + 3] * oy).toInt()
+                k += 4
+                if (ix in 0 until width && iy in 0 until height && (ix != x || iy != y)) action(ix, iy)
+            }
+            return
+        }
         if (mode == Symmetry.NONE) return
         val p = 2 * x + 1 - cx2
         val q = 2 * y + 1 - cy2
@@ -28,6 +42,13 @@ class Mirror private constructor(val mode: Symmetry, val cx2: Int, val cy2: Int)
 
     companion object {
         val NONE = Mirror(Symmetry.NONE, 0, 0)
+
+        /**
+         * Symmetry that is no quarter turn: each of [matrices] (2×2, row by row, identity left out) about a
+         * centre in half pixels; null centre is the canvas middle.
+         */
+        fun angular(matrices: FloatArray, width: Int, height: Int, centre: Pair<Int, Int>? = null): Mirror =
+            if (matrices.isEmpty()) NONE else Mirror(Symmetry.NONE, (centre?.first ?: width).coerceIn(0, 2 * width), (centre?.second ?: height).coerceIn(0, 2 * height), matrices)
 
         /**
          * [mode] about a centre in half pixels; null centre is the canvas middle. Diagonals and

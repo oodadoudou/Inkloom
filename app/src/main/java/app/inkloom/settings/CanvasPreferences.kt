@@ -83,6 +83,9 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** The pen's brush on pixel pages, and the dither brush's coverage (QUARTER, HALF, THREE_QUARTERS). */
+    val pixelBrush: PixelBrushMode = PixelBrushMode.PENCIL,
+    val pixelDither: String = "HALF",
     /** Shading Assist presets the user saved (CSP's Save to preset), by name. */
     val shadingPresets: Map<String, app.inkloom.engine.v5.tools.ShadingSettings> = emptyMap(),
     /** The drawing tools' side size and opacity sliders (Procreate's, kept by request), and where they sit. */
@@ -166,3 +169,7 @@ data class CanvasPreferences(
         )
     }
 }
+
+/** The pen's brush on pixel pages: the pencil, ordered dither, a spray, or a brush made from a selection. */
+@Serializable
+enum class PixelBrushMode { PENCIL, DITHER, SPRAY, SELECTION }

@@ -96,7 +96,6 @@ class PixelPencilTest {
         val quad = PixelTileSurface(10, 10)
         stroke(quad, PixelPencil(red, 1, PixelShape.ROUND, mirror = PixelBrushes.mirror(app.inkloom.model.SymmetryMode.QUADRANT, .5f, .5f, 10, 10)), 1.5f to 2.5f, 1.5f to 2.5f)
         assertEquals(listOf(255, 255, 255, 255), listOf(quad.pixelAt(1, 2), quad.pixelAt(8, 2), quad.pixelAt(1, 7), quad.pixelAt(8, 7)).map { it ushr 24 })
-        assertEquals(Mirror.NONE, PixelBrushes.mirror(app.inkloom.model.SymmetryMode.RADIAL_6, .5f, .5f, 10, 10))
     }
 
     @Test fun wrappedStrokesCarryOnFromTheOppositeEdge() {

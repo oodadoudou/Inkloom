@@ -74,10 +74,11 @@ class SymmetryLinesTest {
         assertEquals(Symmetry.BOTH, mirror(4, false).mode)
         assertEquals(Symmetry.RADIAL_8, mirror(8, false).mode)
         assertEquals(Symmetry.RADIAL_4, mirror(4, true).mode)
-        listOf(3 to false, 6 to false, 6 to true, 8 to true, 2 to true, 32 to false).forEach { (lines, rotationOnly) ->
-            assertEquals(Mirror.NONE, mirror(lines, rotationOnly))
+        // Counts with no quarter-turn images are kept too, each image on the nearest pixel.
+        listOf(3 to false, 6 to false, 6 to true, 8 to true, 2 to true).forEach { (lines, rotationOnly) ->
+            assertTrue("$lines lines", mirror(lines, rotationOnly).angular?.isNotEmpty() == true)
         }
-        assertEquals(Mirror.NONE, PixelBrushes.mirror(SymmetryMode.RADIAL_6, .5f, .5f, 10, 10))
+        assertTrue(PixelBrushes.mirror(SymmetryMode.RADIAL_6, .5f, .5f, 10, 10).angular?.size == 5 * 4)
     }
 
     @Test fun olderGuidesAndSettingsDecodeWithDefaults() {

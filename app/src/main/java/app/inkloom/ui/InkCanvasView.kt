@@ -8366,7 +8366,11 @@ class InkCanvasView(context: Context) : View(context) {
             val mask = selection?.let { mask ->
                 app.inkloom.pixel.PixelBrushes.selection(surface.logicalWidth, surface.logicalHeight, mask.logicalWidth, mask.logicalHeight, mask::alphaAt)
             }
+            // The pen's pixel brush: the pencil, ordered dither, a spray, or a brush made from a selection.
+            val brush = pixelBrush.takeIf { active != EditorTool.ERASER } ?: app.inkloom.settings.PixelBrushMode.PENCIL
             val pencil = app.inkloom.pixel.PixelPencil(color = inkColor, size = pixels, shape = app.inkloom.pixel.PixelShape.ROUND,
+                dither = pixelDither.takeIf { brush == app.inkloom.settings.PixelBrushMode.DITHER }, spray = brush == app.inkloom.settings.PixelBrushMode.SPRAY,
+                pattern = pixelPattern.takeIf { brush == app.inkloom.settings.PixelBrushMode.SELECTION },
                 erase = active == EditorTool.ERASER || transparentInk, mask = mask, pixelPerfect = pixels == 1, wrap = pixelWrap,
                 instances = pixelGuideGrid.takeIf { pixelLinkedTiles && it.size > 0 && !it.iso }?.let { grid ->
                     app.inkloom.pixel.TileMaps.Links(app.inkloom.pixel.PixelSurfaces.straight(surface.snapshot()), surface.logicalWidth, surface.logicalHeight, grid.size)::instances
@@ -9497,14 +9501,16 @@ class InkCanvasView(context: Context) : View(context) {
      * Paints what [draw] draws (on a transparent canvas the size of the active layer, with a paint that
      * never anti-aliases) into the layer in the ink colour, as one undoable fill. Pixel-art shapes and text.
      */
-    private fun stampHardPixels(draw: (Canvas, Paint, Int, Int) -> Unit): Boolean {
+    private fun stampHardPixels(perfect: Boolean = false, draw: (Canvas, Paint, Int, Int) -> Unit): Boolean {
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
         val w = surface.logicalWidth; val h = surface.logicalHeight
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         try {
             val paint = Paint().apply { isAntiAlias = false; isFilterBitmap = false; isDither = false; color = Color.WHITE }
             draw(Canvas(bitmap), paint, w, h)
-            val pixels = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            var pixels = IntArray(w * h).also { bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            // One-pixel figure lines get the pixel-perfect cleanup the 1 px pencil has: no doubled corner on a step.
+            if (perfect) pixels = app.inkloom.pixel.PixelFilters.apply(app.inkloom.pixel.PixelFilters.Kind.CLEAN_JAGGIES, pixels, w, h, null, Color.WHITE, 1)
             if (pixels.none { it ushr 24 >= 128 }) return false
             val mask = app.inkloom.engine.v5.surface.MaskTileSurface(w, h)
             mask.beginWrite("pixel stamp").run {
@@ -9520,7 +9526,7 @@ class InkCanvasView(context: Context) : View(context) {
         val stroke = app.inkloom.pixel.PixelBrushes.size(gestureBrushSize).toFloat()
         val points = shapeFreeformPoints.toList()
         val start = shapeStart; val end = shapeEnd
-        stampHardPixels { canvas, paint, w, h ->
+        stampHardPixels(perfect = stroke <= 1f) { canvas, paint, w, h ->
             paint.style = Paint.Style.STROKE; paint.strokeWidth = stroke
             if (shapeKind == ShapeKind.FREEFORM) {
                 if (points.size < 2) return@stampHardPixels
@@ -9563,6 +9569,25 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** The active layer's pixels (straight ARGB) with its width and height, for the tileset. */
+    /** The pen's pixel brush on pixel pages, its dither level, and the brush made from a selection. */
+    internal var pixelBrush: app.inkloom.settings.PixelBrushMode = app.inkloom.settings.PixelBrushMode.PENCIL
+        set(value) {
+            // Choosing From selection makes the brush from what is selected on the editing layer now.
+            if (value == app.inkloom.settings.PixelBrushMode.SELECTION && field != value) captureBrushPattern()
+            field = value
+        }
+    internal var pixelDither: app.inkloom.pixel.DitherLevel = app.inkloom.pixel.DitherLevel.HALF
+    internal var pixelPattern: app.inkloom.pixel.BrushPattern? = null
+
+    /** The selected pixels of the editing layer, cut to their bounds (at most 64 px a side), as the pen's brush. */
+    internal fun captureBrushPattern(): Boolean {
+        val (pixels, w, h) = activeLayerPixels() ?: return false
+        val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return false
+        val mask = app.inkloom.pixel.PixelBrushes.selection(w, h, selection.logicalWidth, selection.logicalHeight, selection::alphaAt)
+        pixelPattern = app.inkloom.pixel.BrushPattern.from(pixels, w, h) { x, y -> mask[y * w + x] } ?: return false
+        return true
+    }
+
     internal fun activeLayerPixels(): Triple<IntArray, Int, Int>? = rasterTileSurfaceFor(activeLayerId)?.snapshot()?.let {
         Triple(app.inkloom.pixel.PixelSurfaces.straight(it), it.logicalWidth, it.logicalHeight)
     }

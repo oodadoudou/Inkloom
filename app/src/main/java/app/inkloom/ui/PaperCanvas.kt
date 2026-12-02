@@ -690,6 +690,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pixelArt = renderedPage.pixelArt
                 view.pixelGrid = settings.pixelGrid
                 view.pixelWrap = settings.pixelWrap
+                view.pixelDither = app.inkloom.pixel.DitherLevel.entries.firstOrNull { it.name == checkerLook.pixelDither } ?: app.inkloom.pixel.DitherLevel.HALF
+                view.pixelBrush = checkerLook.pixelBrush
                 view.pixelGuideGrid = settings.pixelGuideGrid
                 view.pixelLinkedTiles = settings.pixelLinkedTiles
                 view.comicGuides = comicGuides

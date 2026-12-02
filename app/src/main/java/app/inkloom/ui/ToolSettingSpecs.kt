@@ -109,6 +109,7 @@ private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<To
     EditorTool.RULER -> rulerSettings(input)
     EditorTool.GRADIENT -> input.gradient?.let { gradientToolSettings(input, it) }.orEmpty()
     EditorTool.EYEDROPPER -> eyedropperSettings(input)
+    EditorTool.PEN -> if (input.pixelSizes) pixelPenSettings(input) else emptyList()
     EditorTool.CORRECT_LINE -> correctLineSettings(input)
     EditorTool.FRAME -> if (input.settings.balloonTool.tool != null) balloonSettings(input) else frameSettings(input)
     EditorTool.SHAPE -> shapeSettings(input)
@@ -159,6 +160,23 @@ private fun referenceSettings(input: ToolSettingsInput): List<ToolSetting> {
         },
         switchSetting("ref.text", language.text("Exclude text", "排除文字"), s.excludeTextFromReference) { input.change { copy(excludeTextFromReference = it) } },
     )
+}
+
+/** The pen on pixel pages: the pencil, ordered dither (with its coverage), a spray, or a brush made from the selection. */
+private fun pixelPenSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val language = input.language
+    val look = app.inkloom.settings.CanvasPreferences.decode(input.settings.canvasPreferences)
+    fun change(next: app.inkloom.settings.CanvasPreferences) = input.change { copy(canvasPreferences = next.encode()) }
+    val modes = app.inkloom.settings.PixelBrushMode.entries
+    val rows = mutableListOf(choiceSetting("pixel.brush", language.text("Brush", "笔刷"),
+        listOf(language.text("Pencil", "铅笔"), language.text("Dither", "抖动"), language.text("Spray", "喷枪"), language.text("From selection", "来自选区")),
+        modes.indexOf(look.pixelBrush)) { change(look.copy(pixelBrush = modes[it])) })
+    if (look.pixelBrush == app.inkloom.settings.PixelBrushMode.DITHER) {
+        val levels = app.inkloom.pixel.DitherLevel.entries
+        rows += choiceSetting("pixel.dither", language.text("Dither", "抖动"), listOf("25%", "50%", "75%"),
+            levels.indexOfFirst { it.name == look.pixelDither }.coerceAtLeast(0)) { change(look.copy(pixelDither = levels[it].name)) }
+    }
+    return rows
 }
 
 private fun eyedropperSettings(input: ToolSettingsInput): List<ToolSetting> {
