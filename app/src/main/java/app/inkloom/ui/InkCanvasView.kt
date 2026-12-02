@@ -4232,6 +4232,7 @@ class InkCanvasView(context: Context) : View(context) {
                     orientationRadians = event.getOrientation(pointerIndex),
                     usesEraser = cursorTool == EditorTool.ERASER,
                     resetDirection = (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) || !hoverCursorVisible,
+                    drawing = true,
                 )
                 invalidateInternalHoverCursor()
             }
@@ -4316,28 +4317,31 @@ class InkCanvasView(context: Context) : View(context) {
         orientationRadians: Float,
         usesEraser: Boolean,
         resetDirection: Boolean,
+        drawing: Boolean = false,
     ) {
-        if (!resetDirection) {
-            val deltaX = x - hoverCursorLastX
-            val deltaY = y - hoverCursorLastY
-            if (BrushCursorGeometry.hasMeaningfulDirection(deltaX, deltaY)) {
-                hoverCursorDirectionDegrees = Math.toDegrees(atan2(deltaY, deltaX).toDouble()).toFloat()
-                hoverCursorHasDirection = true
-            }
-        } else {
-            hoverCursorHasDirection = false
-            hoverCursorDirectionDegrees = 0f
-        }
+        // A hovering pen gives the cursor no direction (the tip shows at its own angle, as CSP shows it
+        // before a stroke); a drawing one turns it by the stroke's direction, measured past tremor.
+        if (resetDirection || !drawing) hoverCursorDirection.reset()
+        if (resetDirection) { hoverCursorOrientationFilter.reset(); hoverCursorTiltFilter.reset() }
+        val direction = if (drawing) hoverCursorDirection.update(x, y) else null
+        hoverCursorHasDirection = direction != null
+        hoverCursorDirectionDegrees = direction ?: 0f
         hoverCursorLastX = x
         hoverCursorLastY = y
         hoverCursorX = x
         hoverCursorY = y
         hoverCursorUsesEraser = usesEraser
         hoverCursorPressure = pressure
-        hoverCursorTilt = tilt.takeIf(Float::isFinite)?.coerceIn(0f, (Math.PI / 2.0).toFloat()) ?: 0f
-        hoverCursorOrientationRadians = orientationRadians.takeIf(Float::isFinite) ?: 0f
+        // A still hand gives a still cursor: orientation and tilt are eased past a small dead zone.
+        hoverCursorTilt = hoverCursorTiltFilter.update(tilt.takeIf(Float::isFinite)?.coerceIn(0f, (Math.PI / 2.0).toFloat()) ?: 0f)
+        hoverCursorOrientationRadians = Math.toRadians(hoverCursorOrientationFilter.update(
+            Math.toDegrees((orientationRadians.takeIf(Float::isFinite) ?: 0f).toDouble()).toFloat()).toDouble()).toFloat()
         hoverCursorVisible = true
     }
+
+    private val hoverCursorDirection = app.inkloom.document.StrokeDirectionTracker()
+    private val hoverCursorOrientationFilter = app.inkloom.document.CursorAngleFilter()
+    private val hoverCursorTiltFilter = app.inkloom.document.CursorValueFilter(deadZone = .05f)
 
     private fun hoverCursorPageRotation(): Float {
         val cursorProgram = hoverCursorV5Program()

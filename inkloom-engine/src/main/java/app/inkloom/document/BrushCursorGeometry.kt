@@ -71,3 +71,70 @@ object BrushCursorGeometry {
 
     private const val DIRECTION_EPSILON_PX = .25f
 }
+
+/**
+ * Keeps a cursor angle still under a still hand: a change within [deadZoneDegrees] of the shown angle is
+ * ignored, a larger one is eased in by [smoothing] per packet. Angles wrap at ±180°.
+ */
+class CursorAngleFilter(private val deadZoneDegrees: Float = 4f, private val smoothing: Float = .35f) {
+    var degrees: Float? = null
+        private set
+
+    fun reset() { degrees = null }
+
+    fun update(target: Float): Float {
+        if (!target.isFinite()) return degrees ?: 0f
+        val current = degrees ?: return target.also { degrees = BrushCursorGeometry.normalizeDegrees(it) }
+        val delta = BrushCursorGeometry.normalizeDegrees(target - current)
+        if (kotlin.math.abs(delta) <= deadZoneDegrees) return current
+        return BrushCursorGeometry.normalizeDegrees(current + delta * smoothing).also { degrees = it }
+    }
+}
+
+/** A value (tilt) eased the same way: changes within [deadZone] are ignored, larger ones low-passed. */
+class CursorValueFilter(private val deadZone: Float, private val smoothing: Float = .35f) {
+    var value: Float? = null
+        private set
+
+    fun reset() { value = null }
+
+    fun update(target: Float): Float {
+        if (!target.isFinite()) return value ?: 0f
+        val current = value ?: return target.also { value = it }
+        if (kotlin.math.abs(target - current) <= deadZone) return current
+        return (current + (target - current) * smoothing).also { value = it }
+    }
+}
+
+/**
+ * The stroke's direction for a "direction of line" brush cursor, only while drawing: measured from the
+ * last point once the pen has gone [minimumDistance] screen pixels, then eased by an angle filter, so
+ * tremor never turns the cursor. Before a stroke starts there is no direction and the tip shows at its
+ * own angle, as CSP shows it.
+ */
+class StrokeDirectionTracker(private val minimumDistance: Float = 3f) {
+    private var anchorX = Float.NaN
+    private var anchorY = Float.NaN
+    private val angle = CursorAngleFilter(deadZoneDegrees = 6f, smoothing = .4f)
+    val degrees: Float? get() = angle.degrees
+
+    fun reset() { anchorX = Float.NaN; anchorY = Float.NaN; angle.reset() }
+
+    /** The point [x], [y] of a drawing contact; returns the direction so far, or null before any. */
+    fun update(x: Float, y: Float): Float? {
+        if (anchorX.isNaN()) { anchorX = x; anchorY = y; return angle.degrees }
+        val dx = x - anchorX; val dy = y - anchorY
+        if (kotlin.math.hypot(dx, dy) < minimumDistance) return angle.degrees
+        anchorX = x; anchorY = y
+        return angle.update(Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat())
+    }
+
+    companion object {
+        /** The cursor's turn on top of the tip's own angle: the pen's orientation, the stroke's direction while drawing, or none. */
+        fun dynamicRotation(followsStylus: Boolean, followsStroke: Boolean, drawing: Boolean, orientationDegrees: Float?, directionDegrees: Float?): Float = when {
+            followsStylus -> orientationDegrees ?: 0f
+            followsStroke && drawing -> directionDegrees ?: 0f
+            else -> 0f
+        }
+    }
+}

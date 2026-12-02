@@ -346,6 +346,7 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
             snapshot = snapshot,
             scale = canvas.viewportScale.coerceAtLeast(app.inkloom.document.ViewportTransform.MINIMUM_SCALE),
             resetDirection = event.actionMasked == MotionEvent.ACTION_HOVER_ENTER || !hoverVisible,
+            drawing = false,
         )
         hoverVisible = true
         cursorSurface.renderFrontBufferedLayer()
@@ -367,6 +368,7 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
             snapshot = snapshot,
             scale = canvas.viewportScale.coerceAtLeast(app.inkloom.document.ViewportTransform.MINIMUM_SCALE),
             resetDirection = event.actionMasked in CONTACT_DOWN_ACTIONS || !hoverVisible,
+            drawing = true,
         )
         hoverVisible = true
         cursorSurface.renderFrontBufferedLayer()
@@ -400,19 +402,16 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
         snapshot: FloatArray,
         scale: Float,
         resetDirection: Boolean,
+        drawing: Boolean,
     ) {
         val x = event.getX(pointerIndex)
         val y = event.getY(pointerIndex)
-        if (resetDirection) {
-            hoverHasDirection = false
-        } else {
-            val deltaX = x - hoverLastX
-            val deltaY = y - hoverLastY
-            if (BrushCursorGeometry.hasMeaningfulDirection(deltaX, deltaY)) {
-                hoverDirectionDegrees = Math.toDegrees(atan2(deltaY, deltaX).toDouble()).toFloat()
-                hoverHasDirection = true
-            }
-        }
+        // Hovering: no direction, the tip at its own angle. Drawing: the stroke's direction, past tremor.
+        if (resetDirection || !drawing) direction.reset()
+        if (resetDirection) orientationFilter.reset()
+        val stroke = if (drawing) direction.update(x, y) else null
+        hoverHasDirection = stroke != null
+        hoverDirectionDegrees = stroke ?: 0f
         hoverLastX = x
         hoverLastY = y
         hoverX = x
@@ -421,13 +420,14 @@ class InkViewportTouchProxy(context: Context) : FrameLayout(context) {
         hoverHeight = snapshot.getOrElse(4) { snapshot[3] } * scale
         val followsStylusOrientation = snapshot.getOrElse(6) { 0f } != 0f
         val directionStrength = snapshot.getOrElse(7) { 0f }.coerceIn(-1f, 1f)
-        hoverDynamicRotationDegrees = when {
-            followsStylusOrientation -> Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toFloat()
-            hoverHasDirection -> hoverDirectionDegrees * directionStrength
-            else -> 0f
-        }
+        val orientation = if (followsStylusOrientation) orientationFilter.update(Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toFloat()) else null
+        hoverDynamicRotationDegrees = app.inkloom.document.StrokeDirectionTracker.dynamicRotation(followsStylusOrientation, directionStrength != 0f, drawing,
+            orientation, stroke?.times(directionStrength))
         hoverRotationDegrees = BrushCursorGeometry.normalizeDegrees(snapshot.getOrElse(5) { 0f }, hoverDynamicRotationDegrees)
     }
+
+    private val direction = app.inkloom.document.StrokeDirectionTracker()
+    private val orientationFilter = app.inkloom.document.CursorAngleFilter()
 
     internal fun hoverCursorSnapshot(): FloatArray = floatArrayOf(
         if (hoverVisible) 1f else 0f,
