@@ -2430,10 +2430,8 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; overlays.screenColorPickOpen = true })
                         StudioMenuItem(text = { Text(tr("Obtain screen color from other apps…", "从其他应用屏幕取色…")) },
                             onClick = { overlays.workspaceMenu = false; overlays.externalScreenColorOpen = true })
-                        StudioMenuItem(text = { Text(tr("Shading assist…", "阴影辅助…")) },
-                            onClick = { overlays.workspaceMenu = false; overlays.shadingAssistOpen = true })
-                        StudioMenuItem(text = { Text(tr("Colorize…", "自动上色…")) },
-                            onClick = { overlays.workspaceMenu = false; overlays.colorizeOpen = true })
+                        SmartToolMenuItems(overlays, settings.language)
+                        // Smart smoothing, Shading assist, Colorize and Remove tones, as CSP's Edit menu lists them.
                         StudioMenuItem(text = { Text(tr("Flats", "一键平涂")) },
                             onClick = { overlays.workspaceMenu = false; overlays.flatsRequested = true })
                         StudioMenuItem(text = { Text(tr("Line color", "线稿融色")) },
@@ -2817,15 +2815,14 @@ private fun EditorScreen(
                     { onSettingsChange(settings.withVectorEraseMode(it)) }) { vectorLinesOpen = false }
             }
             if (overlays.externalScreenColorOpen) ObtainScreenColorFromApps(settings.language) { overlays.externalScreenColorOpen = false }
-            canvasView?.takeIf { overlays.shadingAssistOpen || overlays.colorizeOpen || overlays.flatsRequested || overlays.lineColorRequested }?.let { view ->
+            canvasView?.takeIf { overlays.assistActive }?.let { view ->
                 val runEdit: ((app.inkloom.document.InkPage) -> app.inkloom.document.PreparedPageGeometry) -> Unit = { prepare ->
                     applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
                         { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
                 }
-                if (overlays.shadingAssistOpen) ShadingAssistDialog(selectedPage, activeLayerId, maskAssets, settings.language, brushColor,
-                    { overlays.shadingAssistOpen = false }, runEdit)
-                if (overlays.colorizeOpen) ColorizeDialog(selectedPage, activeLayerId, maskAssets, settings.language, brushColor,
-                    { overlays.colorizeOpen = false }, runEdit)
+                SmartToolDialogs(overlays, view, selectedPage, activeLayerId, maskAssets, settings.language, brushColor, runEdit)
+                // The smart tools' dialogs (Shading assist, Colorize, Smart smoothing) and Remove tones.
+
                 val flatsName = tr("Flats", "平涂")
                 if (overlays.flatsRequested) LaunchedEffect(Unit) {
                     val lineArtId = activeLayerId

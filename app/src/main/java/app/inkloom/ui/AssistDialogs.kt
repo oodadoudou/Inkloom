@@ -1,5 +1,10 @@
 package app.inkloom.ui
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -84,8 +89,12 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
                                  onDismiss: () -> Unit, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var settings by remember { mutableStateOf(ShadingSettings()) }
-    var preset by remember { mutableStateOf(ShadingPreset.STANDARD) }
+    var preset by remember { mutableStateOf(ShadingPreset.STANDARD.let { shadingPresetName(it, language) }) }
     var presetsOpen by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf(true) }
+    var naming by remember { mutableStateOf<String?>(null) }
+    val bridge = LocalEditorBridge.current
+    val saved = bridge?.appSettings?.let { app.inkloom.settings.CanvasPreferences.decode(it.canvasPreferences).shadingPresets }.orEmpty()
     val hasReferences = page.layers.any { it.id != layerId && LayerHierarchy.effectiveReference(page.layers, it) }
     var useLineArt by remember { mutableStateOf(hasReferences) }
     val inputs by produceState<Pair<PixelTileSurfaceSnapshot, PixelTileSurfaceSnapshot?>?>(null, page.id, layerId, useLineArt) {
@@ -95,34 +104,74 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
     val base = remember(inputs) { inputs?.first?.bitmap() }
     val lineBitmap = remember(inputs) { inputs?.second?.bitmap() }
     var shade by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(inputs, settings) {
+    LaunchedEffect(inputs, settings, preview) {
+        if (!preview) { shade = null; return@LaunchedEffect }
         val (colours, lines) = inputs ?: return@LaunchedEffect
         delay(120)
         shade = withContext(Dispatchers.Default) { pixelsBitmap(ShadingAssist.render(colours, lines, settings), colours.logicalWidth, colours.logicalHeight) }
     }
+    naming?.let {
+        SavePresetDialog(language, { naming = null }) { name ->
+            bridge?.changeSettings { s -> s.copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences).let { look ->
+                look.copy(shadingPresets = look.shadingPresets + (name to settings)) }.encode()) }
+            preset = name
+        }
+    }
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Shading assist", "阴影辅助")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             AssistPreview(base, shade, multiply = true, lines = lineBitmap)
-            StudioSection(tr("Preset", "预设"))
-            StudioDropdownField(shadingPresetName(preset, language), presetsOpen, { presetsOpen = it }, Modifier.fillMaxWidth()) {
-                ShadingPreset.entries.forEach { p -> StudioMenuItem(text = { Text(shadingPresetName(p, language)) }, onClick = { preset = p; settings = p.settings; presetsOpen = false }) }
+            // CSP's Shading Assist dialog: preset, shadow type, colour, light source, reference lines, preview.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StudioDropdownField(preset, presetsOpen, { presetsOpen = it }, Modifier.weight(1f), label = tr("Preset", "预设")) {
+                    ShadingPreset.entries.forEach { p -> StudioMenuItem(text = { Text(shadingPresetName(p, language)) }, onClick = { preset = shadingPresetName(p, language); settings = p.settings; presetsOpen = false }) }
+                    saved.forEach { (name, value) -> StudioMenuItem(text = { Text(name) }, onClick = { preset = name; settings = value; presetsOpen = false }) }
+                }
+                androidx.compose.material3.IconButton({ naming = "" }) { androidx.compose.material3.Icon(InkloomIcons.Save, tr("Save to preset", "保存到预设")) }
             }
-            StudioSection(tr("Light source", "光源"))
-            StudioSliderRow(tr("Direction", "方向"), settings.angleDegrees, 0f..360f, { settings = settings.copy(angleDegrees = it) }, unit = "°")
-            StudioSliderRow(tr("Height", "高度"), settings.elevation * 100f, 0f..100f, { settings = settings.copy(elevation = it / 100f) }, unit = "%")
-            StudioCheckRow(tr("Reverse shadows (backlight)", "反转阴影（逆光）"), settings.reverse, { settings = settings.copy(reverse = it) })
-            StudioSection(tr("Shading", "阴影"))
-            StudioSegmented(listOf(tr("Smooth", "平滑"), tr("Cel", "赛璐璐")), if (settings.cel) 1 else 0, { settings = settings.copy(cel = it == 1) })
-            StudioSliderRow(tr("Amount", "阴影量"), settings.amount * 100f, 0f..100f, { settings = settings.copy(amount = it / 100f) }, unit = "%")
-            if (!settings.cel) StudioSliderRow(tr("Softness", "柔和度"), settings.softness * 100f, 0f..100f, { settings = settings.copy(softness = it / 100f) }, unit = "%")
-            StudioSliderRow(tr("Opacity", "不透明度"), settings.opacity * 100f, 0f..100f, { settings = settings.copy(opacity = it / 100f) }, unit = "%")
-            StudioButton(tr("Shadow color: drawing color", "阴影颜色：描绘色"), { settings = settings.copy(shadowColorArgb = drawingColor or 0xFF000000.toInt()) })
-            StudioCheckRow(tr("Line art from reference layers", "以参考图层为线稿"), useLineArt, { useLineArt = it }, enabled = hasReferences)
+            StudioSegmented(listOf(tr("Smooth shading", "平滑阴影"), tr("Cel shading", "赛璐璐阴影")), if (settings.cel) 1 else 0, { settings = settings.copy(cel = it == 1) },
+                label = tr("Shadow type", "阴影类型"))
+            if (settings.cel) CelLevelRows(settings, drawingColor, language) { settings = it }
+            StudioCheckRow(tr("Reverse shadows", "反转阴影"), settings.reverse, { settings = settings.copy(reverse = it) })
+            if (!settings.cel) {
+                StudioSegmented(listOf(tr("Use layer color", "使用图层颜色"), tr("Use base color", "使用基本色")), if (settings.useLayerColor) 0 else 1,
+                    { settings = settings.copy(useLayerColor = it == 0) }, label = tr("Color", "颜色"))
+                if (settings.useLayerColor) {
+                    StudioSliderRow(tr("Hue", "色相"), settings.hueShift, -180f..180f, { settings = settings.copy(hueShift = it) }, unit = "°", decimals = 0)
+                    StudioSliderRow(tr("Saturation", "饱和度"), settings.saturationShift * 100f, -100f..100f, { settings = settings.copy(saturationShift = it / 100f) }, unit = "%", decimals = 0)
+                } else {
+                    StudioButton(tr("Shadow color: drawing color", "阴影颜色：描绘色"), { settings = settings.copy(shadowColorArgb = drawingColor or 0xFF000000.toInt()) })
+                    ShadingBlendField(settings.blendModeName, language) { settings = settings.copy(blendModeName = it) }
+                }
+                StudioSliderRow(tr("Strength", "强度"), settings.opacity * 100f, 0f..100f, { settings = settings.copy(opacity = it / 100f) }, unit = "%")
+                StudioSliderRow(tr("Blur", "模糊"), settings.blur, 0f..50f, { settings = settings.copy(blur = it) }, decimals = 0)
+                StudioSliderRow(tr("Shadow balance", "阴影平衡"), settings.amount * 100f, 0f..100f, { settings = settings.copy(amount = it / 100f) }, unit = "%")
+            }
+            StudioSegmented(listOf(tr("Ball light", "球形光源"), tr("Directional light", "平行光源")), if (settings.ballLight) 0 else 1,
+                { settings = settings.copy(ballLight = it == 0) }, label = tr("Light source type", "光源类型"))
+            if (settings.ballLight) {
+                StudioSliderRow(tr("Light position X", "光源位置 X"), settings.lightX * 100f, 0f..100f, { settings = settings.copy(lightX = it / 100f) }, unit = "%", decimals = 0)
+                StudioSliderRow(tr("Light position Y", "光源位置 Y"), settings.lightY * 100f, 0f..100f, { settings = settings.copy(lightY = it / 100f) }, unit = "%", decimals = 0)
+            } else StudioSliderRow(tr("Light angle", "光源角度"), settings.angleDegrees, 0f..360f, { settings = settings.copy(angleDegrees = it) }, unit = "°")
+            StudioSliderRow(tr("Light intensity", "光源强度"), settings.elevation * 100f, 0f..100f, { settings = settings.copy(elevation = it / 100f) }, unit = "%")
+            StudioCheckRow(tr("Refer to lines on reference layer", "参照参考图层的线条"), useLineArt, { useLineArt = it }, enabled = hasReferences)
+            if (useLineArt && hasReferences) StudioSliderRow(tr("Strength", "强度"), settings.lineStrength * 100f, 0f..100f,
+                { settings = settings.copy(lineStrength = it / 100f) }, unit = "%", decimals = 0)
+            StudioCheckRow(tr("Preview", "预览"), preview, { preview = it })
         }
     }, confirmButton = { TextButton({
         runEdit { current -> AssistLayerEdits.shading(assets, current, layerId, settings, useLineArt, tr("Shading", "阴影")) }
         onDismiss()
     }) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
+}
+
+/** CSP's Save to preset: the current settings under a name of the user's. */
+@Composable
+private fun SavePresetDialog(language: UiLanguage, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    StudioDialog(onDismissRequest = onDismiss, title = { Text(language.text("Save to preset", "保存到预设")) },
+        text = { StudioOutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(language.text("Name", "名称")) }) },
+        confirmButton = { TextButton({ onSave(name.trim()); onDismiss() }, enabled = name.isNotBlank()) { Text(language.text("OK", "确定")) } },
+        dismissButton = { TextButton(onDismiss) { Text(language.text("Cancel", "取消")) } })
 }
 
 private fun shadingPresetName(preset: ShadingPreset, language: UiLanguage) = when (preset) {
@@ -200,4 +249,43 @@ internal fun ColorizeDialog(page: InkPage, lineArtId: String, assets: DocumentAs
         runEdit { current -> AssistLayerEdits.colorize(assets, current, lineArtId, chosenHint, effective, tr("Colors", "上色")) }
         onDismiss()
     }, enabled = mode == 0 || hintId != null) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
+}
+
+/** CSP's Cel shading scale: up to four levels, each with where it starts, its colour and blending mode. */
+@Composable
+private fun CelLevelRows(settings: ShadingSettings, drawingColor: Int, language: UiLanguage, onChange: (ShadingSettings) -> Unit) {
+    fun tr(en: String, zh: String) = language.text(en, zh)
+    val levels = settings.celLevels.ifEmpty { listOf(app.inkloom.engine.v5.tools.CelLevel(.5f, settings.shadowColorArgb, settings.blendModeName)) }
+    fun set(next: List<app.inkloom.engine.v5.tools.CelLevel>) = onChange(settings.copy(celLevels = next.sortedBy { it.start }))
+    levels.forEachIndexed { index, level ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                StudioSliderRow("${index + 1}", level.start * 100f, 0f..100f, { v -> set(levels.mapIndexed { i, l -> if (i == index) l.copy(start = v / 100f) else l }) }, unit = "%", decimals = 0)
+            }
+            androidx.compose.material3.IconButton({ set(levels.mapIndexed { i, l -> if (i == index) l.copy(colorArgb = drawingColor or 0xFF000000.toInt()) else l }) }) {
+                androidx.compose.foundation.layout.Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                    .background(androidx.compose.ui.graphics.Color(level.colorArgb)))
+            }
+            if (levels.size > 1) androidx.compose.material3.IconButton({ set(levels.filterIndexed { i, _ -> i != index }) }) {
+                androidx.compose.material3.Icon(InkloomIcons.Minus, tr("Remove level", "删除层级"))
+            }
+        }
+        ShadingBlendField(level.blendModeName, language) { mode -> set(levels.mapIndexed { i, l -> if (i == index) l.copy(blendModeName = mode) else l }) }
+    }
+    if (levels.size < 4) StudioButton(tr("Add level", "添加层级"), {
+        set(levels + app.inkloom.engine.v5.tools.CelLevel(((levels.maxOf { it.start } + 1f) / 2f).coerceAtMost(.95f), drawingColor or 0xFF000000.toInt()))
+    })
+}
+
+/** The blending modes a shadow layer is likely to take. */
+@Composable
+private fun ShadingBlendField(name: String, language: UiLanguage, onChange: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val modes = listOf(app.inkloom.document.LayerBlendMode.MULTIPLY, app.inkloom.document.LayerBlendMode.NORMAL, app.inkloom.document.LayerBlendMode.COLOR_BURN,
+        app.inkloom.document.LayerBlendMode.LINEAR_BURN, app.inkloom.document.LayerBlendMode.OVERLAY, app.inkloom.document.LayerBlendMode.SOFT_LIGHT,
+        app.inkloom.document.LayerBlendMode.SCREEN, app.inkloom.document.LayerBlendMode.ADD_GLOW)
+    val current = modes.firstOrNull { it.name == name } ?: app.inkloom.document.LayerBlendMode.MULTIPLY
+    StudioDropdownField(LayerBlendModeDisplayName.of(current, language), open, { open = it }, Modifier.fillMaxWidth(), label = language.text("Blending mode", "合成模式")) {
+        modes.forEach { mode -> StudioMenuItem(text = { Text(LayerBlendModeDisplayName.of(mode, language)) }, onClick = { onChange(mode.name); open = false }) }
+    }
 }

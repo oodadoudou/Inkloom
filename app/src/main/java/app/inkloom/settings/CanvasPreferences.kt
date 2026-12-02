@@ -83,6 +83,8 @@ data class CanvasPreferences(
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */
     val moveLayerKeepOriginal: Boolean = false,
+    /** Shading Assist presets the user saved (CSP's Save to preset), by name. */
+    val shadingPresets: Map<String, app.inkloom.engine.v5.tools.ShadingSettings> = emptyMap(),
     /** The drawing tools' side size and opacity sliders (Procreate's, kept by request), and where they sit. */
     val drawingSliders: Boolean = true,
     val drawingBarXDp: Float = 0f,

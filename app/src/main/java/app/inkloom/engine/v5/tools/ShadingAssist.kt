@@ -15,6 +15,7 @@ import kotlin.math.sqrt
  * shadow, [softness] blends its edge; cel shading gives a hard edge. [reverse] lights the shapes
  * from behind, leaving shadow in the middle and light on the rims.
  */
+@kotlinx.serialization.Serializable
 data class ShadingSettings(
     val angleDegrees: Float = 225f,
     val elevation: Float = .45f,
@@ -25,11 +26,30 @@ data class ShadingSettings(
     val shadowColorArgb: Int = 0xFF7A6A9A.toInt(),
     val opacity: Float = .6f,
     val linesAreBoundaries: Boolean = true,
+    /** CSP's Ball light: a light at ([lightX], [lightY]) on the page (fractions); off is Directional light from [angleDegrees]. */
+    val ballLight: Boolean = false,
+    val lightX: Float = .25f,
+    val lightY: Float = .2f,
+    /** CSP's Color: Use layer color shades each colour itself (with [hueShift] and [saturationShift]); off uses [shadowColorArgb] in [blendModeName]. */
+    val useLayerColor: Boolean = false,
+    val hueShift: Float = 0f,
+    val saturationShift: Float = 0f,
+    val blendModeName: String = "MULTIPLY",
+    /** CSP's Blur: the shadow's edge blurred by this many pixels of the page width / 1000. */
+    val blur: Float = 0f,
+    /** CSP's Refer to lines on reference layer Strength: how much line art stops the shading (0 to 1). */
+    val lineStrength: Float = 1f,
+    /** CSP's Cel shading levels (up to four), each on its own layer: where it starts on the shadow (0 to 1), its colour and blending mode. */
+    val celLevels: List<CelLevel> = emptyList(),
 ) {
     init {
         require(elevation in 0f..1f && amount in 0f..1f && softness in 0f..1f && opacity in 0f..1f) { "Shading settings are out of range" }
     }
 }
+
+/** One cel shading level: from [start] of the shadow on, in [colorArgb] and [blendModeName]. */
+@kotlinx.serialization.Serializable
+data class CelLevel(val start: Float, val colorArgb: Int, val blendModeName: String = "MULTIPLY")
 
 /** CSP's lighting presets, as starting points for the settings. */
 enum class ShadingPreset(val settings: ShadingSettings) {
@@ -55,27 +75,74 @@ object ShadingAssist {
     private const val GRID = 768
 
     /** Premultiplied shadow pixels at the size of [colours]. */
-    fun render(colours: PixelTileSurfaceSnapshot, lines: PixelTileSurfaceSnapshot?, settings: ShadingSettings, cancelled: () -> Boolean = { false }): IntArray {
+    fun render(colours: PixelTileSurfaceSnapshot, lines: PixelTileSurfaceSnapshot?, settings: ShadingSettings, cancelled: () -> Boolean = { false }): IntArray =
+        layers(colours, lines, settings, cancelled).first().first
+
+    /**
+     * The shading as CSP lays it out: one layer, or for cel shading with levels one layer per level, each with
+     * its blending mode name, lowest first.
+     */
+    fun layers(colours: PixelTileSurfaceSnapshot, lines: PixelTileSurfaceSnapshot?, settings: ShadingSettings,
+               cancelled: () -> Boolean = { false }): List<Pair<IntArray, String>> {
         val width = colours.logicalWidth; val height = colours.logicalHeight
         val step = max(1f, max(width, height) / GRID.toFloat())
         val gw = max(1, (width / step).roundToInt()); val gh = max(1, (height / step).roundToInt())
         val field = shadowField(colours, lines, settings, gw, gh, cancelled)
-        val out = IntArray(width * height)
-        val color = settings.shadowColorArgb
-        for (y in 0 until height) {
-            if (y % 64 == 0 && cancelled()) throw java.util.concurrent.CancellationException("Shading preview superseded")
-            for (x in 0 until width) {
-                val coverage = alpha(colours, x, y) * (if (settings.linesAreBoundaries && lines != null) 1f - alpha(lines, x, y) else 1f)
-                if (coverage <= 0f) continue
-                var shade = sample(field, gw, gh, (x + .5f) / step - .5f, (y + .5f) / step - .5f)
-                if (settings.cel) shade = if (shade >= .5f) 1f else 0f
-                val a = (shade * coverage * settings.opacity * (color ushr 24 and 255)).roundToInt().coerceIn(0, 255)
-                if (a == 0) continue
-                fun channel(shift: Int) = ((color ushr shift and 255) * a + 127) / 255
-                out[y * width + x] = (a shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        if (settings.blur > 0f) blurField(field, gw, gh, (settings.blur * max(width, height) / 1000f / step).coerceAtMost(64f))
+        val levels = if (settings.cel && settings.celLevels.isNotEmpty()) settings.celLevels.sortedBy { it.start }.take(MAX_LEVELS)
+            else listOf(CelLevel(if (settings.cel) .5f else 0f, settings.shadowColorArgb, if (settings.useLayerColor) "NORMAL" else settings.blendModeName))
+        val lineWeight = if (lines != null && settings.linesAreBoundaries) settings.lineStrength.coerceIn(0f, 1f) else 0f
+        return levels.mapIndexed { index, level ->
+            val out = IntArray(width * height)
+            for (y in 0 until height) {
+                if (y % 64 == 0 && cancelled()) throw java.util.concurrent.CancellationException("Shading preview superseded")
+                for (x in 0 until width) {
+                    val coverage = alpha(colours, x, y) * (if (lineWeight > 0f) 1f - lineWeight * alpha(lines!!, x, y) else 1f)
+                    if (coverage <= 0f) continue
+                    var shade = sample(field, gw, gh, (x + .5f) / step - .5f, (y + .5f) / step - .5f)
+                    if (settings.cel) {
+                        // Each level covers its share of the shadow, up to where the next level starts.
+                        val next = levels.getOrNull(index + 1)?.start ?: 2f
+                        shade = if (shade >= level.start && (settings.celLevels.isEmpty() || shade < next)) 1f else 0f
+                    }
+                    val color = if (settings.useLayerColor) shadowOf(colours, x, y, settings) else level.colorArgb
+                    val a = (shade * coverage * settings.opacity * (color ushr 24 and 255)).roundToInt().coerceIn(0, 255)
+                    if (a == 0) continue
+                    fun channel(shift: Int) = ((color ushr shift and 255) * a + 127) / 255
+                    out[y * width + x] = (a shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+                }
             }
+            out to level.blendModeName
         }
-        return out
+    }
+
+    /** CSP's Use layer color: the colour underneath, darker, its hue turned by [ShadingSettings.hueShift] and saturation changed. */
+    private fun shadowOf(colours: PixelTileSurfaceSnapshot, x: Int, y: Int, settings: ShadingSettings): Int {
+        val p = colours.linearPixelAt(x.coerceIn(0, colours.logicalWidth - 1), y.coerceIn(0, colours.logicalHeight - 1))
+        if (p.alpha <= 0f) return 0
+        fun srgb(v: Float) = (if (v <= .0031308f) v * 12.92f else 1.055f * Math.pow(v.toDouble(), 1.0 / 2.4).toFloat() - .055f).coerceIn(0f, 1f)
+        val r = srgb(p.red / p.alpha); val g = srgb(p.green / p.alpha); val b = srgb(p.blue / p.alpha)
+        val maxC = max(r, max(g, b)); val minC = min(r, min(g, b)); val delta = maxC - minC
+        var hue = when { delta == 0f -> 0f; maxC == r -> 60f * (((g - b) / delta) % 6f); maxC == g -> 60f * ((b - r) / delta + 2f); else -> 60f * ((r - g) / delta + 4f) }
+        hue = ((hue + settings.hueShift) % 360f + 360f) % 360f
+        val saturation = ((if (maxC == 0f) 0f else delta / maxC) * (1f + settings.saturationShift) + .1f).coerceIn(0f, 1f)
+        val value = maxC * .7f
+        val c = value * saturation; val hx = c * (1f - kotlin.math.abs((hue / 60f) % 2f - 1f)); val m = value - c
+        val (r1, g1, b1) = when ((hue / 60f).toInt()) { 0 -> Triple(c, hx, 0f); 1 -> Triple(hx, c, 0f); 2 -> Triple(0f, c, hx); 3 -> Triple(0f, hx, c); 4 -> Triple(hx, 0f, c); else -> Triple(c, 0f, hx) }
+        fun byte(v: Float) = ((v + m) * 255f).roundToInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (byte(r1) shl 16) or (byte(g1) shl 8) or byte(b1)
+    }
+
+    private const val MAX_LEVELS = 4
+
+    /** A separable box blur of [radius] grid cells, three passes, in place. */
+    private fun blurField(field: FloatArray, w: Int, h: Int, radius: Float) {
+        val r = radius.roundToInt().coerceAtLeast(1)
+        val line = FloatArray(max(w, h))
+        repeat(3) {
+            for (y in 0 until h) { for (x in 0 until w) line[x] = field[y * w + x]; for (x in 0 until w) { var s = 0f; var n = 0; for (k in -r..r) { val j = x + k; if (j in 0 until w) { s += line[j]; n++ } }; field[y * w + x] = s / n } }
+            for (x in 0 until w) { for (y in 0 until h) line[y] = field[y * w + x]; for (y in 0 until h) { var s = 0f; var n = 0; for (k in -r..r) { val j = y + k; if (j in 0 until h) { s += line[j]; n++ } }; field[y * w + x] = s / n } }
+        }
     }
 
     /** Shadow amount 0..1 on the grid, 0 outside the colours. */
@@ -123,8 +190,18 @@ object ShadingAssist {
         }
         val radians = settings.angleDegrees * PI.toFloat() / 180f
         val elevation = settings.elevation * PI.toFloat() / 2f
-        var lx = cos(radians) * cos(elevation); var ly = sin(radians) * cos(elevation); val lz = sin(elevation)
-        if (settings.reverse) { lx = -lx; ly = -ly }
+        val flat = cos(elevation); val lz = sin(elevation)
+        // Directional light: one direction everywhere. Ball light: towards the light from each point.
+        fun light(x: Int, y: Int): Pair<Float, Float> {
+            var dx: Float; var dy: Float
+            if (settings.ballLight) {
+                val tx = settings.lightX * gw - (x + .5f); val ty = settings.lightY * gh - (y + .5f)
+                val length = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-3f)
+                dx = tx / length; dy = ty / length
+            } else { dx = cos(radians); dy = sin(radians) }
+            if (settings.reverse) { dx = -dx; dy = -dy }
+            return dx * flat to dy * flat
+        }
         // The amount moves the shadow line from the far side towards the lit side.
         val threshold = -.25f + settings.amount * 1.1f
         val soft = (settings.softness * .6f).coerceAtLeast(.02f)
@@ -136,6 +213,7 @@ object ShadingAssist {
             val dx = ((if (x < gw - 1) h(i + 1) else height[i]) - (if (x > 0) h(i - 1) else height[i])) / 2f
             val dy = ((if (y < gh - 1) h(i + gw) else height[i]) - (if (y > 0) h(i - gw) else height[i])) / 2f
             val length = sqrt(dx * dx + dy * dy + 1f)
+            val (lx, ly) = light(x, y)
             val lambert = (-dx * lx - dy * ly + lz) / length
             val light = if (settings.reverse) 1f - lambert else lambert
             ((threshold - light) / soft + .5f).coerceIn(0f, 1f)

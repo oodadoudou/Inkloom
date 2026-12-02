@@ -20,6 +20,11 @@ internal class EditorOverlays {
     var externalScreenColorOpen by mutableStateOf(false)
     var shadingAssistOpen by mutableStateOf(false)
     var colorizeOpen by mutableStateOf(false)
+    var smartSmoothingOpen by mutableStateOf(false)
+    /** Remove tones was chosen: true changes tones to grayscale, false deletes them; null when not. */
+    var removeTones by mutableStateOf<Boolean?>(null)
+    /** Whether a smart tool (Edit's Smart smoothing, Shading assist, Colorize, Remove tones) or a one-tap assist wants the canvas. */
+    val assistActive: Boolean get() = shadingAssistOpen || colorizeOpen || flatsRequested || lineColorRequested || smartSmoothingOpen || removeTones != null
     /** One-tap flats were chosen; run once, then cleared. */
     var flatsRequested by mutableStateOf(false)
     /** One-tap line colour blend was chosen; run once, then cleared. */

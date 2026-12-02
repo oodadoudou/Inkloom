@@ -45,8 +45,16 @@ internal object AssistLayerEdits {
         val width = pixelWidth(page)
         val colours = assets.renderRasterLayerSurface(page, colourLayer.id, width).snapshot()
         val lines = if (useLineArt) referenceLines(assets, page, colourLayer.id, width) else null
-        val pixels = ShadingAssist.render(colours, lines, settings)
-        return insert(assets, page, colourLayer, above = true, pixels, colours.logicalWidth, colours.logicalHeight, name, LayerBlendMode.MULTIPLY, hide = null)
+        // CSP puts the shading above the colours; cel levels each get a layer of their own.
+        val layers = ShadingAssist.layers(colours, lines, settings)
+        var current = page
+        val prepared = layers.mapIndexed { index, (pixels, blend) ->
+            val above = current.layers.first { it.id == colourLayer.id }.let { base -> if (index == 0) base else current.layers[current.layers.indexOfFirst { it.id == base.id } + index] }
+            insert(assets, current, above, above = true, pixels, colours.logicalWidth, colours.logicalHeight,
+                if (layers.size > 1) "$name ${index + 1}" else name, LayerBlendMode.entries.firstOrNull { it.name == blend } ?: LayerBlendMode.MULTIPLY, hide = null)
+                .also { current = it.edit.after }
+        }
+        return PreparedPageGeometry(PageGeometryEdit(page, current)) { prepared.forEach { it.close() } }
     }
 
     fun colorize(assets: DocumentAssetService, page: InkPage, lineArtId: String, hintId: String?, settings: ColorizeSettings, name: String): PreparedPageGeometry {
@@ -75,6 +83,38 @@ internal object AssistLayerEdits {
         below.forEach { layer -> sourceOver(colours, premultiplied(assets.renderRasterLayerSurface(page, layer.id, width).snapshot()).pixels) }
         val pixels = LineColorBlend.render(lines.pixels, colours, lines.width, lines.height)
         return insert(assets, page, lineArt, above = true, pixels, lines.width, lines.height, name, LayerBlendMode.NORMAL, hide = null, clipped = true)
+    }
+
+    /** CSP's Edit > Smart Smoothing on the layer [layerId] itself. */
+    fun smartSmoothing(assets: DocumentAssetService, page: InkPage, layerId: String, intensity: SmoothingIntensity, removeNoise: Boolean,
+                       enlarger: RasterEnlarger?): PreparedPageGeometry {
+        requireUncropped(page)
+        val layer = requireNotNull(page.layers.firstOrNull { it.id == layerId && it.isPaintSurfaceLayer() && it.rasterTileSurface != null }) { "Choose a raster layer" }
+        val source = assets.loadRasterTileSurface(requireNotNull(layer.rasterTileSurface)).snapshot()
+        val eight = if (source.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888) source else PixelSurfaceResampling.convert(source, PixelTileFormat.PREMULTIPLIED_SRGB_8888).snapshot()
+        return replace(assets, page, layer, SmartSmoothing.apply(eight, intensity, removeNoise, enlarger))
+    }
+
+    /** CSP's Edit > Remove tones: the layer's halftone dots deleted, or changed to the grey they stood for. */
+    fun removeTones(assets: DocumentAssetService, page: InkPage, layerId: String, grayscale: Boolean,
+                    selection: app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot?): PreparedPageGeometry {
+        requireUncropped(page)
+        val layer = requireNotNull(page.layers.firstOrNull { it.id == layerId && it.isPaintSurfaceLayer() && it.rasterTileSurface != null }) { "Choose a raster layer" }
+        val source = premultiplied(assets.loadRasterTileSurface(requireNotNull(layer.rasterTileSurface)).snapshot())
+        val pick = selection?.let { mask -> { x: Int, y: Int ->
+            mask.alphaAt(x * mask.logicalWidth / source.width, y * mask.logicalHeight / source.height) / 255f } }
+        val pixels = RemoveTones.apply(source.pixels, source.width, source.height, grayscale, pick)
+        return replace(assets, page, layer, surfaceOf(pixels, source.width, source.height))
+    }
+
+    /** [layer] with its pixels replaced by [surface], as one undoable step. */
+    private fun replace(assets: DocumentAssetService, page: InkPage, layer: InkLayer, surface: PixelTileSurface): PreparedPageGeometry {
+        val stored = if (page.pixelFormat() == PixelTileFormat.PREMULTIPLIED_SRGB_8888) surface else PixelSurfaceResampling.convert(surface.snapshot(), page.pixelFormat())
+        val raster = assets.saveRasterTileSurface(stored)
+        try {
+            return PreparedPageGeometry(PageGeometryEdit(page, page.copy(layers = page.layers.map { if (it.id == layer.id) it.copy(rasterTileSurface = raster) else it }))) {
+                assets.releaseRasterTileReservation(raster) }
+        } catch (failure: Throwable) { assets.releaseRasterTileReservation(raster); throw failure }
     }
 
     private class Pixels(val pixels: IntArray, val width: Int, val height: Int)
