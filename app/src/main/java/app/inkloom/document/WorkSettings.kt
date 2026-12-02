@@ -25,6 +25,9 @@ data class NewWorkOptions(
     val template: InkPage? = null,
     /** CSP's Color profile: the working RGB profile; null leaves the default. */
     val colorProfile: RgbOutputSpace? = null,
+    /** A working profile from Preferences: an RGB ICC asset (the output profile), or a CMYK one, which the canvas previews. */
+    val rgbProfilePath: String? = null,
+    val cmykProfilePath: String? = null,
     val timelapse: Boolean = false,
     val animation: AnimatedIllustration? = null,
 )
@@ -48,7 +51,14 @@ object WorkSettings {
         val first = document.pages.first()
         // CSP puts the template's layers into the size chosen in the dialog.
         val started = options.template?.let { withTemplate(first, it) } ?: first
-        val profiled = options.colorProfile?.let { started.copy(colorManagement = started.colorManagement.copy(outputSpace = it)) } ?: started
+        val colors = started.colorManagement.let { c ->
+            var next = options.colorProfile?.let { c.copy(outputSpace = it) } ?: c
+            options.rgbProfilePath?.let { next = next.copy(outputProfile = it) }
+            // CSP: a CMYK working profile is previewed on the canvas and used for CMYK export.
+            options.cmykProfilePath?.let { next = next.copy(cmykProfile = it, proofProfile = it, softProof = true) }
+            next
+        }
+        val profiled = started.copy(colorManagement = colors)
         val expressed = if (options.expression == null) profiled else profiled.copy(layers = profiled.layers.map { expressed(it, options.expression) })
         val animated = options.animation?.let { animatedIllustration(expressed, it, names) } ?: expressed
         return document.copy(pages = listOf(animated) + document.pages.drop(1), expression = options.expression,

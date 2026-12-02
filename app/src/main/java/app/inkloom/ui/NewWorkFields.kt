@@ -34,6 +34,9 @@ internal object NewWorkStart {
     var templateId by mutableStateOf<String?>(null)
     var colorProfile by mutableStateOf(false)
     var profile by mutableStateOf(RgbOutputSpace.SRGB)
+    /** A working profile from Preferences > Color conversion, when one is chosen. */
+    var preferencesRgb by mutableStateOf(false)
+    var preferencesCmyk by mutableStateOf(false)
     var timelapse by mutableStateOf(false)
     /** Illustration's Create animated illustration, or the Animation use. */
     var animated by mutableStateOf(false)
@@ -45,6 +48,8 @@ internal object NewWorkStart {
     fun reset() {
         unit = CanvasUnit.PIXELS; expression = null; frequency = WorkSettings.DEFAULT_FREQUENCY; templateId = null
         colorProfile = false; profile = RgbOutputSpace.SRGB; timelapse = false
+        // CSP: the working profile starts on Preferences' RGB profile when one is set.
+        preferencesRgb = app.inkloom.color.ColorDefaults.rgbProfile != null; preferencesCmyk = false
         animated = false; animationUse = false; cels = 8; frameRate = 8; playbackFrames = 24
     }
 
@@ -53,7 +58,9 @@ internal object NewWorkStart {
         expression = expression,
         frequency = frequency,
         template = template,
-        colorProfile = profile.takeIf { colorProfile },
+        colorProfile = profile.takeIf { colorProfile && !preferencesRgb && !preferencesCmyk },
+        rgbProfilePath = app.inkloom.color.ColorDefaults.rgbProfile?.takeIf { colorProfile && preferencesRgb },
+        cmykProfilePath = app.inkloom.color.ColorDefaults.cmykProfile?.takeIf { colorProfile && preferencesCmyk },
         timelapse = timelapse,
         animation = when {
             !picture -> null
@@ -96,8 +103,23 @@ internal fun NewWorkFields(use: WorkUse, picture: Boolean, templates: List<Mater
             }
         }
         StudioCheckRow(tr("Color profile", "颜色描述文件"), NewWorkStart.colorProfile, { NewWorkStart.colorProfile = it })
-        if (NewWorkStart.colorProfile) StudioSegmented(listOf("sRGB", "Display P3"), NewWorkStart.profile.ordinal,
-            { NewWorkStart.profile = RgbOutputSpace.entries[it] }, label = tr("Working profile", "工作配置"))
+        if (NewWorkStart.colorProfile) {
+            // CSP's Working profile: Preferences' RGB and CMYK profiles where set, sRGB and Display P3.
+            val rgb = app.inkloom.color.ColorDefaults.rgbProfile; val cmyk = app.inkloom.color.ColorDefaults.cmykProfile
+            val choices = listOfNotNull(rgb?.let { it.substringAfterLast('/') to 0 }, "sRGB" to 1, "Display P3" to 2,
+                cmyk?.let { it.substringAfterLast('/') to 3 })
+            val selected = when {
+                NewWorkStart.preferencesRgb && rgb != null -> 0
+                NewWorkStart.preferencesCmyk && cmyk != null -> 3
+                NewWorkStart.profile == RgbOutputSpace.DISPLAY_P3 -> 2
+                else -> 1
+            }
+            PropertyChoice(tr("Working profile", "工作配置"), choices.map { it.first }, choices.indexOfFirst { it.second == selected }.coerceAtLeast(0), { index ->
+                val code = choices[index].second
+                NewWorkStart.preferencesRgb = code == 0; NewWorkStart.preferencesCmyk = code == 3
+                NewWorkStart.profile = if (code == 2) RgbOutputSpace.DISPLAY_P3 else RgbOutputSpace.SRGB
+            })
+        }
         StudioCheckRow(tr("Record timelapse", "记录延时摄影"), NewWorkStart.timelapse, { NewWorkStart.timelapse = it })
         if (picture && use == WorkUse.ILLUSTRATION) {
             StudioCheckRow(tr("Create animated illustration", "创建动态插画"), NewWorkStart.animated, { NewWorkStart.animated = it })
