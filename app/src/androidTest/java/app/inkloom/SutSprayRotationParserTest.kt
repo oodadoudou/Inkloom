@@ -93,7 +93,7 @@ class SutSprayRotationParserTest {
             assertFalse(paintingBrush?.dualGrainDensityDynamics?.pressureEnabled ?: true)
             assertFalse(paintingBrush?.dualGrainDensityDynamics?.secondary?.tiltEnabled ?: true)
             assertEquals(1f, paintingBrush?.dualGrainDensityDynamics?.secondary?.tiltMinimum ?: -1f, .001f)
-            assertEquals(5f, paintingBrush?.dualGrainDensityDynamics?.secondary?.velocityScale ?: -1f, .001f)
+            assertEquals(5f, paintingBrush?.dualGrainDensityDynamics?.secondary?.tiltMaximum ?: -1f, .001f)
             assertEquals(2, paintingBrush?.dualTipFlipHorizontalMode)
             assertEquals(CspTextureComposite.HEIGHT, paintingBrush?.grainCompositeMode)
             assertTrue("The supplied painting brush enables CSP TextureForPlot", paintingBrush?.grainApplyPerPlot == true)
@@ -111,7 +111,7 @@ class SutSprayRotationParserTest {
             assertEquals(-1f, paintingBrush?.colorJitterHueDynamics?.randomMinimum ?: 0f, .001f)
             assertFalse("CSP stores stale 7/6 values while Change brush tip color is disabled", paintingBrush?.colorJitterPerTipEnabled ?: true)
             assertTrue(paintingBrush?.report?.any { it.contains("stale stored color values") } == true)
-            assertTrue("Expected a supplied Compare-texture sample", parsed.any { it.grainCompositeMode == CspTextureComposite.COMPARE })
+            assertTrue("Expected a supplied Darken-texture sample", parsed.any { it.grainCompositeMode == CspTextureComposite.DARKEN })
             val silkPen = parsed.firstOrNull { it.name.contains("丝丝笔") }
             assertTrue("Expected the supplied Darken-overlap pen", silkPen?.blendTipsWithDarken == true)
             assertTrue("Expected the supplied pen to enable Change brush tip color", silkPen?.colorJitterPerTipEnabled == true)

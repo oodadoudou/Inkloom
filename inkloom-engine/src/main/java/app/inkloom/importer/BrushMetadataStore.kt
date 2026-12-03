@@ -78,6 +78,7 @@ class BrushMetadataStore(
                         tiltMinimum = value.optDouble("tiltMinimum", 0.0).toFloat(),
                         tiltStart = value.optDouble("tiltStart", 0.0).toFloat(),
                         tiltCurve = tiltCurve,
+                        tiltMaximum = value.optDouble("tiltMaximum", 1.0).toFloat().coerceIn(0f, 10f),
                         velocityEnabled = value.optBoolean("velocityEnabled", false),
                         velocityMinimum = value.optDouble("velocityMinimum", 0.0).toFloat(),
                         velocityScale = value.optDouble("velocityScale", 1.0).toFloat(),
@@ -171,6 +172,7 @@ class BrushMetadataStore(
                                 tiltMinimum = nested.optDouble("tiltMinimum", 0.0).toFloat().coerceIn(0f, 1f),
                                 tiltStart = nested.optDouble("tiltStart", 0.0).toFloat().coerceIn(0f, .99f),
                                 tiltCurve = tiltCurve,
+                                tiltMaximum = nested.optDouble("tiltMaximum", 1.0).toFloat().coerceIn(0f, 10f),
                                 velocityEnabled = nested.optBoolean("velocityEnabled", false),
                                 velocityMinimum = nested.optDouble("velocityMinimum", 0.0).toFloat().coerceIn(0f, 1f),
                                 velocityScale = nested.optDouble("velocityScale", 1.0).toFloat().coerceIn(0f, 10f),
@@ -791,6 +793,7 @@ class BrushMetadataStore(
         .put("tiltMinimum", value.tiltMinimum)
         .put("tiltStart", value.tiltStart)
         .put("tiltCurve", curveJson(value.tiltCurve))
+        .put("tiltMaximum", value.tiltMaximum)
         .put("velocityEnabled", value.velocityEnabled)
         .put("velocityMinimum", value.velocityMinimum)
         .put("velocityScale", value.velocityScale)

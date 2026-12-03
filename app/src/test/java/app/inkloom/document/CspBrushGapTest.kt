@@ -6,9 +6,9 @@ import org.junit.Test
 class CspBrushGapTest {
     @Test fun fixedUsesStoredRatioAndAutomaticModesIgnoreIt() {
         assertEquals(.42f, CspBrushGap.ratio(CspBrushGap.FIXED, .42f), .0001f)
-        assertEquals(.30f, CspBrushGap.ratio(CspBrushGap.WIDE, .01f), .0001f)
-        assertEquals(.15f, CspBrushGap.ratio(CspBrushGap.NORMAL, 1.8f), .0001f)
-        assertEquals(.05f, CspBrushGap.ratio(CspBrushGap.NARROW, .9f), .0001f)
+        assertEquals(.12f, CspBrushGap.ratio(CspBrushGap.WIDE, .01f), .0001f)
+        assertEquals(.08f, CspBrushGap.ratio(CspBrushGap.NORMAL, 1.8f), .0001f)
+        assertEquals(.04f, CspBrushGap.ratio(CspBrushGap.NARROW, .9f), .0001f)
     }
 
     @Test fun schemaModesFollowCspWideNormalNarrowOrdering() {

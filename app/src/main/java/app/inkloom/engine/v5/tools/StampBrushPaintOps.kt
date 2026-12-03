@@ -145,6 +145,8 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
             grainOffsetJitter = dual.textureGrain?.offsetJitter == true,
+            grainMode = dual.textureGrain?.mode ?: app.inkloom.document.CspTextureComposite.MULTIPLY,
+            grainPerPlot = dual.textureGrain?.perPlot != false,
             sizePressure = responses.size,
             sizeTilt = responses.sizeTilt,
             roundness = dual.aspect,

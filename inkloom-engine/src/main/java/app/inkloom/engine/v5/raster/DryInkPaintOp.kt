@@ -282,11 +282,13 @@ class DryInkPaintOp(
             val centerY = start.point.y + dy * t
             val radius = startRadius + (endRadius - startRadius) * t
             val distance = sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
-            val edge = maxOf(edgeRamp, radius * (1f - definition.hardness) * .85f)
+            val soft = radius * (1f - definition.hardness) * .85f
             return SegmentFootprint(
-                // No anti-aliasing: a pixel is in when its centre is.
-                coverage = if (edge <= 0f) (if (distance <= radius) 1f else 0f)
-                    else ((radius + minOf(.5f, edge * .5f) - distance) / edge).coerceIn(0f, 1f),
+                // CSP's anti-aliasing ramp lies inside the edge; a softer tip's own ramp wins when wider.
+                coverage = if (soft > edgeRamp) ((radius + minOf(.5f, soft * .5f) - distance) / soft).coerceIn(0f, 1f)
+                    // A line thinner than the ramp keeps a one-pixel edge, so thin and tapered lines stay visible.
+                    else if (radius < edgeRamp) (radius + .5f - distance).coerceIn(0f, 1f)
+                    else app.inkloom.document.CspAntiAlias.edgeCoverage(radius - distance, definition.antiAlias),
                 pressure = start.pressure + (end.pressure - start.pressure) * t,
                 opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
                 centreX = centerX,
@@ -294,12 +296,7 @@ class DryInkPaintOp(
             )
         }
 
-        private val edgeRamp = when (app.inkloom.document.CspAntiAlias.normalize(definition.antiAlias)) {
-            app.inkloom.document.CspAntiAlias.NONE -> 0f
-            app.inkloom.document.CspAntiAlias.WEAK -> .5f
-            app.inkloom.document.CspAntiAlias.STRONG -> 2f
-            else -> 1f
-        }
+        private val edgeRamp = app.inkloom.document.CspAntiAlias.rampWidth(definition.antiAlias)
 
         private fun grain(x: Int, y: Int): Float {
             var value = x * 0x1f1f1f1f + y * 0x45d9f3b + definition.grainSeed

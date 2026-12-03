@@ -53,9 +53,12 @@ object SutBrushWriter {
             defaultSize = preset.tip.size, defaultOpacity = preset.deposition.opacity.coerceIn(.01f, 1f), flow = preset.deposition.flow,
             hardness = preset.tip.hardness, thickness = preset.tip.aspect.coerceIn(.05f, 2f), rotationDegrees = preset.tip.rotationDegrees,
             spacing = preset.spacing?.value ?: brush.spacing, spacingMode = preset.spacing?.gap ?: brush.spacingMode,
+            grainCompositeMode = preset.textureGrain?.mode ?: brush.grainCompositeMode,
             sizePressureEnabled = pressure.widthEnabled, sizePressureMinimum = pressure.widthMinimum, sizePressureCurve = pressure.widthCurve,
             opacityPressureEnabled = pressure.depositionEnabled, opacityPressureMinimum = pressure.depositionMinimum, opacityPressureCurve = pressure.depositionCurve,
             flowPressureEnabled = pressure.flowEnabled, flowPressureMinimum = pressure.flowMinimum, flowPressureCurve = pressure.flowCurve,
+            sizeSecondaryDynamics = preset.dynamics.tilt.let { tilt -> brush.sizeSecondaryDynamics.copy(tiltEnabled = tilt.widthEnabled,
+                tiltMinimum = tilt.widthMinimum, tiltCurve = tilt.widthCurve, tiltMaximum = tilt.sizeMaximum) },
             stabilization = stroke?.smoothing ?: brush.stabilization, stabilizationBySpeed = stroke?.smoothingBySpeed ?: brush.stabilizationBySpeed,
             stabilizationBySpeedMode = stroke?.let { if (it.smoothingSpeedMode == app.inkloom.brushpresetv5.SpeedStabilizationMode.MORE_WHEN_SLOW) 0 else 1 } ?: brush.stabilizationBySpeedMode,
             postCorrectionEnabled = stroke?.let { it.postCorrection > 0f } ?: brush.postCorrectionEnabled,
@@ -90,19 +93,22 @@ object SutBrushWriter {
                 used.forEach { putDouble(it.x.toDouble()); putDouble(it.y.toDouble()) }
             }.array()
         }
-        val pressureChunk = curve(pressureCurve); val velocityChunk = curve(secondary.velocityCurve)
+        // CSP keeps the tilt graph from laid flat to upright; Inkloom's runs upright to flat.
+        val pressureChunk = curve(pressureCurve)
+        val tiltChunk = curve(SutEffector.flipTilt(secondary.tiltCurve.ifEmpty {
+            listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }))
         var sources = 0
         if (pressure) sources = sources or SutEffector.PRESSURE
         if (secondary.tiltEnabled) sources = sources or SutEffector.TILT
         if (secondary.velocityEnabled) sources = sources or SutEffector.VELOCITY
         if (secondary.randomEnabled) sources = sources or SutEffector.RANDOM
         fun percent(v: Float) = (v * 100f).roundToInt()
-        return java.nio.ByteBuffer.allocate(44 + pressureChunk.size + velocityChunk.size).order(java.nio.ByteOrder.BIG_ENDIAN).apply {
+        return java.nio.ByteBuffer.allocate(44 + pressureChunk.size + tiltChunk.size).order(java.nio.ByteOrder.BIG_ENDIAN).apply {
             putInt(44); putInt(0); putInt(sources)
             putInt(percent(pressureMinimum)); putInt(percent(secondary.tiltMinimum)); putInt(percent(secondary.velocityMinimum))
-            putInt(percent(secondary.randomMinimum)); putInt(0); putInt(pressureChunk.size); putInt(velocityChunk.size)
-            putInt(percent(secondary.velocityScale))
-            put(pressureChunk); put(velocityChunk)
+            putInt(percent(secondary.randomMinimum)); putInt(0); putInt(pressureChunk.size); putInt(tiltChunk.size)
+            putInt(percent(maxOf(secondary.tiltMaximum, secondary.tiltMinimum)))
+            put(pressureChunk); put(tiltChunk)
         }.array()
     }
 

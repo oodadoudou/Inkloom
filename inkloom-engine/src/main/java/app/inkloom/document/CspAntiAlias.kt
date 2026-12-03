@@ -1,28 +1,57 @@
 package app.inkloom.document
 
-import kotlin.math.sqrt
-
-/** Deterministic interpretation of CSP's four AntiAlias modes. */
+/**
+ * CSP's four AntiAlias modes. Measured in CSP 1.5 (hard round tip, size 40): the ramp lies inside
+ * the nominal edge, so the stroke keeps its width; the edge pixels, outermost first, carry
+ * Weak .51; Middle .33, .93; Strong .25, .81, .99 of full ink.
+ */
 object CspAntiAlias {
     const val NONE = 0
     const val WEAK = 1
     const val MEDIUM = 2
     const val STRONG = 3
 
+    /** Inside distance (px, at a pixel centre) against ink, through the measured edge pixels. */
+    private val WEAK_PROFILE = floatArrayOf(0f, 0f, .5f, .51f, 1f, 1f)
+    private val MEDIUM_PROFILE = floatArrayOf(0f, 0f, .5f, .33f, 1.5f, .93f, 2f, 1f)
+    private val STRONG_PROFILE = floatArrayOf(0f, 0f, .5f, .25f, 1.5f, .81f, 2.5f, .99f, 3f, 1f)
+
     fun normalize(mode: Int): Int = mode.coerceIn(NONE, STRONG)
 
     fun enabled(mode: Int): Boolean = normalize(mode) != NONE
 
+    /** How far inside the edge the ramp reaches, in pixels. */
+    fun rampWidth(mode: Int): Float = profile(mode)?.let { it[it.size - 2] } ?: 0f
+
+    /** Ink at a pixel whose centre lies [inside] pixels inside a hard edge (negative outside). */
+    fun edgeCoverage(inside: Float, mode: Int): Float {
+        if (!inside.isFinite() || inside <= 0f) return 0f
+        val points = profile(mode) ?: return 1f
+        if (inside >= points[points.size - 2]) return points.last()
+        var i = 0
+        while (inside > points[i + 2]) i += 2
+        val t = (inside - points[i]) / (points[i + 2] - points[i])
+        return points[i + 1] + (points[i + 3] - points[i + 1]) * t
+    }
+
+    private fun profile(mode: Int): FloatArray? = when (normalize(mode)) {
+        WEAK -> WEAK_PROFILE
+        MEDIUM -> MEDIUM_PROFILE
+        STRONG -> STRONG_PROFILE
+        else -> null
+    }
+
     /**
-     * Adjusts shape coverage before grain composition. This preserves internal grain density while
-     * progressively retaining more partially covered edge pixels from Weak through Strong.
+     * A tip image's own edge coverage under the mode. The image carries no distance from its edge,
+     * so a half-covered pixel takes the measured outermost value (Weak ½, Strong ¼); Middle keeps
+     * the image's coverage, which the native fast path draws.
      */
     fun shapeCoverage(value: Float, mode: Int): Float {
         val coverage = value.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
         return when (normalize(mode)) {
             NONE -> if (coverage >= .5f) 1f else 0f
-            WEAK -> coverage * coverage
-            STRONG -> sqrt(coverage)
+            WEAK -> (coverage * 2f - .5f).coerceIn(0f, 1f)
+            STRONG -> coverage * coverage
             else -> coverage
         }
     }

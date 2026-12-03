@@ -18,6 +18,7 @@ internal object BrushDynamicsInputOptions {
     /** Chinese labels for every option below. */
     val chinese: Map<String, String> = mapOf(
         "tiltWidthMinimum" to "倾斜大小最小值",
+        "tiltWidthMaximum" to "倾斜大小最大值",
         "tiltOpacityEnabled" to "倾斜控制不透明度",
         "tiltOpacityMinimum" to "倾斜不透明度最小值",
         "tiltFlowEnabled" to "倾斜控制浓度",
@@ -35,6 +36,9 @@ internal object BrushDynamicsInputOptions {
     val all: List<BrushOptionDescriptor> = listOf(
         option("tiltWidthMinimum", "Tilt size minimum", BrushOptionGroup.TILT, { it.dynamics.tilt.widthMinimum.coerceIn(0f, 1f) },
             { p, v -> p.withTilt { it.copy(widthMinimum = v) } }),
+        // CSP's tilt Maximum: laid flat, the size can grow past full (G pen 150 %).
+        BrushOptionDescriptor("tiltWidthMaximum", "Tilt size maximum", BrushOptionGroup.TILT, 1f..5f, 1f, null,
+            get = { it.dynamics.tilt.sizeMaximum.coerceIn(1f, 5f) }, set = { p, v -> p.withTilt { it.copy(sizeMaximum = v) } }),
         option("tiltOpacityEnabled", "Tilt → Opacity", BrushOptionGroup.TILT, { switch(it.dynamics.tilt.opacityEnabled) },
             { p, v -> p.withTilt { it.copy(opacityEnabled = v >= .5f) } }),
         option("tiltOpacityMinimum", "Tilt opacity minimum", BrushOptionGroup.TILT, { it.dynamics.tilt.opacityMinimum },

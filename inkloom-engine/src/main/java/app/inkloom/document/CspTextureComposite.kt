@@ -4,48 +4,50 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * CSP Texture > Texture mode values observed in SUT Variant.TextureCompositeMode.
+ * CSP Texture > Texture mode, coded as CSP stores Variant.TextureCompositeMode and
+ * DualTextureCompositeMode: the position in CSP's list, from 0 (measured in CSP 1.5).
  *
  * CSP publishes the nine mode names and the qualitative edge behavior of Outline
  * and Height, but not its private raster equations. Inkloom applies the corresponding
  * standard scalar blend equation to normalized paint density; Normal uses the
  * neutral-midpoint soft-light transfer so a 50% texture does not change authored
  * density. Outline receives local texture-edge strength from the shared decoder.
- * Unknown source values retain historical Multiply behavior instead of silently
- * being relabeled as one of the documented modes.
+ * Unknown source values keep Multiply.
  */
 object CspTextureComposite {
-    const val NORMAL = 1
-    const val MULTIPLY = 2
-    const val SUBTRACT = 3
-    const val COMPARE = 4
-    const val OUTLINE = 5
-    const val OVERLAY = 6
-    const val COLOR_DODGE = 7
+    const val NORMAL = 0
+    const val MULTIPLY = 1
+    const val SUBTRACT = 2
+    const val DARKEN = 3
+    const val OUTLINE = 4
+    const val OVERLAY = 5
+    const val COLOR_DODGE = 6
+    const val COLOR_BURN = 7
     const val HARD_MIX = 8
     const val HEIGHT = 9
 
-    /** CSP Settings Glossary > Texture lists these modes in this exact order. */
-    val documentedModes: List<Int> = listOf(
-        NORMAL,
-        MULTIPLY,
-        SUBTRACT,
-        COMPARE,
-        OUTLINE,
-        OVERLAY,
-        COLOR_DODGE,
-        HARD_MIX,
-        HEIGHT,
-    )
+    /** CSP's Texture mode list, in its order. */
+    val documentedModes: List<Int> = (NORMAL..HEIGHT).toList()
+
+    /**
+     * A mode as Inkloom saved it before CSP's own codes: 1 Normal … 7 Color dodge, 8 Hard mix,
+     * 9 Height (no Color burn). Anything else was Multiply.
+     */
+    fun fromLegacy(code: Int): Int = when (code) {
+        in 1..7 -> code - 1
+        8, 9 -> code
+        else -> MULTIPLY
+    }
 
     fun displayName(mode: Int): String = when (mode) {
         NORMAL -> "Normal"
         MULTIPLY -> "Multiply"
         SUBTRACT -> "Subtract"
-        COMPARE -> "Compare"
+        DARKEN -> "Darken"
         OUTLINE -> "Outline"
         OVERLAY -> "Overlay"
         COLOR_DODGE -> "Color dodge"
+        COLOR_BURN -> "Color burn"
         HARD_MIX -> "Hard mix"
         HEIGHT -> "Height"
         else -> "Unknown $mode"
@@ -69,11 +71,12 @@ object CspTextureComposite {
             NORMAL -> normal(base, texture)
             MULTIPLY -> base * texture
             SUBTRACT -> (base - texture).coerceAtLeast(0f)
-            // The normalized scalar counterpart of Compare keeps the lower density.
-            COMPARE -> min(base, texture)
+            // Darken keeps the lower density.
+            DARKEN -> min(base, texture)
             OUTLINE -> edgeOnly(base, textureEdge.coerceIn(0f, 1f))
             OVERLAY -> overlay(base, texture)
             COLOR_DODGE -> colorDodge(base, texture)
+            COLOR_BURN -> colorBurn(base, texture)
             HARD_MIX -> if (vividLight(base, texture) < .5f) 0f else 1f
             HEIGHT -> edgeOnly(base, texture)
             else -> base * texture

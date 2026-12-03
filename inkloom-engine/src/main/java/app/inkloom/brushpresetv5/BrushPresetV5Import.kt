@@ -127,7 +127,7 @@ object BrushPresetV5Import {
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairCspTipSequence(source: ImportedBrush): ImportedBrush =
-        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(source))))
+        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(repairCspTextureCodes(source)))))
 
     /** CSP's Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
     fun cspWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
@@ -196,9 +196,29 @@ object BrushPresetV5Import {
         else -> TipFlip.ON
     }
 
-    /** A .sut texture mode as CspTextureComposite's codes; codes it does not document keep Multiply, as before. */
+    /** A .sut texture mode (CSP's own code); codes CSP does not list keep Multiply. */
     private fun textureMode(code: Int): Int =
         if (app.inkloom.document.CspTextureComposite.isDocumented(code)) code else app.inkloom.document.CspTextureComposite.MULTIPLY
+
+    /** What the importer saved for a .sut texture code before CSP's own codes: 1–9 as read, else 2. */
+    private fun oldImportedMode(code: Int): Int = if (code in 1..9) code else 2
+
+    /**
+     * A .sut brush saved before CSP's own texture codes, whose mode is still what the importer put
+     * there, takes the mode CSP shows for its stored code (the pencils' Subtract was drawn as
+     * Multiply). A mode changed in Brush Studio keeps its look.
+     */
+    private fun repairCspTextureCodes(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        fun fixed(grain: TextureGrainSettings?, code: Int, oldDefault: Boolean): TextureGrainSettings? =
+            grain?.takeIf { it.legacyMode != null && it.legacyMode == (if (oldDefault) 2 else oldImportedMode(code)) }?.copy(mode = textureMode(code)) ?: grain
+        val main = fixed(preset.textureGrain, source.grainCompositeMode, oldDefault = false)
+        // The dual texture's mode was not read before: it was always Multiply.
+        val dual = preset.dual?.let { it.copy(textureGrain = fixed(it.textureGrain, source.dualGrainCompositeMode, oldDefault = true)) }
+        if (main == preset.textureGrain && dual == preset.dual) return source
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(textureGrain = main, dual = dual)))
+    }
 
     fun requirePreset(record: ImportedBrush): BrushPresetV5 =
         BrushPresetV5Codec.decodeOrNull(record.v5PresetJson)
@@ -280,7 +300,7 @@ object BrushPresetV5Import {
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
                 source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot || source.format == BrushFormat.SUT
             ) {
-                SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing),
+                SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing, source.hardness),
                     gap = if (source.format == BrushFormat.SUT) CspBrushGap.normalize(source.spacingMode) else CspBrushGap.FIXED)
             } else null,
             dynamics = DynamicsSettings(
@@ -315,6 +335,8 @@ object BrushPresetV5Import {
                     opacityMinimum = source.opacitySecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
                     flowEnabled = source.flowSecondaryDynamics.tiltEnabled,
                     flowMinimum = source.flowSecondaryDynamics.tiltMinimum.coerceIn(0f, 1f),
+                    sizeMaximum = if (source.format == BrushFormat.SUT && source.sizeSecondaryDynamics.tiltEnabled)
+                        source.sizeSecondaryDynamics.tiltMaximum.coerceIn(1f, 10f) else 1f,
                 ),
             ),
             paperGrain = source.takeIf { family == BrushFamily.PENCIL && it.proceduralPaperGrainEnabled }?.let {
@@ -443,7 +465,7 @@ object BrushPresetV5Import {
                     sizeScale = it.dualSizeScale.coerceIn(.01f, 8f),
                     spacing = SpacingSettings(
                         SpacingMode.RELATIVE,
-                        CspBrushGap.ratio(it.dualSpacingMode, it.dualSpacing),
+                        CspBrushGap.ratio(it.dualSpacingMode, it.dualSpacing, it.dualHardness),
                     ),
                     flow = it.dualFlow.coerceIn(0f, 1f),
                     hardness = it.dualHardness.coerceIn(0f, 1f),
@@ -466,6 +488,8 @@ object BrushPresetV5Import {
                             reversed = it.dualGrainReversed,
                             emphasized = it.dualGrainEmphasized,
                             offsetJitter = it.dualGrainOffsetJitter,
+                            mode = if (source.format == BrushFormat.SUT) textureMode(it.dualGrainCompositeMode) else app.inkloom.document.CspTextureComposite.MULTIPLY,
+                            perPlot = it.dualGrainApplyPerPlot,
                         )
                     },
                     spray = it.takeIf(ImportedBrush::dualSpray)?.let { dualSpray ->

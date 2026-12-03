@@ -6,8 +6,11 @@ class TiltResponse(
     minimum: Float,
     start: Float = 0f,
     points: List<Pair<Float, Float>> = emptyList(),
+    /** CSP's tilt Maximum: the value at full curve output; above 1 the size grows when laid flat. */
+    maximum: Float = 1f,
 ) {
     val minimum = minimum.coerceIn(0f, 1f)
+    private val maximum = maximum.takeIf(Float::isFinite)?.coerceIn(this.minimum, 10f) ?: 1f
     private val start = start.coerceIn(0f, .99f)
     private val curve = points
         .filter { (x, y) -> x.isFinite() && y.isFinite() }
@@ -33,7 +36,7 @@ class TiltResponse(
             val amount = if (right.first - left.first <= 1e-6f) 0f else (input - left.first) / (right.first - left.first)
             left.second + (right.second - left.second) * amount
         }
-        return minimum + (1f - minimum) * value.coerceIn(0f, 1f)
+        return minimum + (maximum - minimum) * value.coerceIn(0f, 1f)
     }
 
     companion object {

@@ -111,7 +111,7 @@ class SutBrushParser(private val assetDirectory: File) {
                     contrast = values.float("DualTextureContrast").coerceIn(-100f, 100f),
                     reversed = values.float("DualTextureReverseDensity") > 0f,
                     emphasized = values.float("DualTextureStressDensity") > 0f,
-                    compositeMode = values.float("DualTextureCompositeMode", CspTextureComposite.MULTIPLY.toFloat()).toInt().coerceIn(0, 64),
+                    compositeMode = values.float("DualTextureCompositeMode", CspTextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
                     applyPerPlot = values.float("DualTextureForPlot", 1f) > 0f,
                 ),
                 grainPreviewPath = grain?.absolutePath,
@@ -123,7 +123,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 grainContrast = values.float("TextureContrast").coerceIn(-100f, 100f),
                 grainReversed = values.float("TextureReverseDensity") > 0f,
                 grainEmphasized = values.float("TextureStressDensity") > 0f,
-                grainCompositeMode = values.float("TextureCompositeMode", CspTextureComposite.MULTIPLY.toFloat()).toInt().coerceIn(0, 64),
+                grainCompositeMode = values.float("TextureCompositeMode", CspTextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
                 grainApplyPerPlot = values.float("TextureForPlot", 1f) > 0f,
                 defaultSize = SutUnitConverter.referencePixels(values.float("BrushSize", 8f), values.float("BrushSizeUnit").toInt()),
                 sizeSyncViewScale = values.float("BrushSizeSyncViewScale") > 0f,
@@ -295,7 +295,7 @@ class SutBrushParser(private val assetDirectory: File) {
                     if (grain != null) add("Referenced CSP paper texture mapped at ${values.float("TextureDensity").toInt()}% density${textureDensityEffector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { " with $it dynamics" }.orEmpty()}, ${values.float("TextureScale2", 100f)}% scale, ${values.float("TextureRotate")}° rotation, brightness ${values.float("TextureBrightness").toInt()}, contrast ${values.float("TextureContrast").toInt()}, invert ${values.float("TextureReverseDensity") > 0f}, emphasize ${values.float("TextureStressDensity") > 0f}")
                     val textureMode = values.float("TextureCompositeMode").toInt()
                     if (grain != null && CspTextureComposite.isDocumented(textureMode)) add("CSP ${CspTextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
-                    else if (grain != null && textureMode > 0) add("CSP texture mode $textureMode retained with legacy density modulation until its raster equation is verified")
+                    else if (grain != null) add("CSP texture mode $textureMode is not in CSP's list; drawn as Multiply")
                     if (grain != null) add(if (values.float("TextureForPlot", 1f) > 0f) "CSP Apply by each plot enabled: texture repeats and accumulates independently on every plotted brush tip" else "CSP Apply by each plot disabled: texture is composited once across the combined stroke")
                     if (dualGrain != null) add("CSP 2-Texture material mapped independently at ${values.float("DualTextureDensity").toInt()}% density, ${values.float("DualTextureScale", 100f)}% scale and ${values.float("DualTextureRotate")}° rotation; primary texture settings were not inherited")
                     add("Size${if (values.float("BrushSizeUnit").toInt() == SutUnitConverter.MILLIMETERS) " converted from mm to the 1600 px reference page" else ""}, opacity, flow, hardness, spacing, thickness and rotation mapped")
@@ -353,6 +353,19 @@ class SutBrushParser(private val assetDirectory: File) {
     }.getOrElse { failure -> fallback.copy(report = fallback.report + "SUT parameter parsing failed: ${failure.message}") }
 
     /**
+     * Size's tilt Maximum and Set tilt graph from the size effector. Brushes read before they were
+     * known had the tilt maximum as a speed scale and the tilt graph as a speed curve (CSP's speed
+     * has neither), so those go back to plain speed.
+     */
+    private fun withTilt(preset: app.inkloom.brushpresetv5.BrushPresetV5, size: SutEffector?): app.inkloom.brushpresetv5.BrushPresetV5 {
+        val tilt = preset.dynamics.tilt
+        val sized = if (size?.tiltEnabled == true) tilt.copy(sizeMaximum = maxOf(size.tiltMinimum, size.tiltMaximum).coerceIn(1f, 10f), widthCurve = size.tiltCurve)
+            else tilt.copy(sizeMaximum = 1f)
+        val velocity = preset.dynamics.velocity?.copy(scale = 1f, curve = emptyList(), opacityCurve = emptyList())
+        return preset.copy(dynamics = preset.dynamics.copy(tilt = sized, velocity = velocity))
+    }
+
+    /**
      * Adds CSP's Anti-overflow and Erase settings from [source] to the converted [brush]'s preset.
      * They go straight into the preset, since the imported record has no room for more fields.
      */
@@ -360,12 +373,14 @@ class SutBrushParser(private val assetDirectory: File) {
         val preset = app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson) ?: return brush
         var targets: List<Triple<Int, Boolean, Float>> = emptyList()
         var effectors: Map<String, SutEffector?> = emptyMap()
+        var size: SutEffector? = null
         val values = SQLiteDatabase.openDatabase(source.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             val columns = db.rawQuery("PRAGMA table_info(Variant)", null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) } }
             val wanted = (SutReferenceDecoder.COLUMNS + SutReferenceDecoder.STROKE_COLUMNS).filter(columns::contains)
             if (wanted.isEmpty()) return brush
             targets = SutStartingEndingTargetDecoder.decode(db.blob("BrushInOutTarget", columns)).map { Triple(it.parameterId, it.enabled, it.minimumPercent) }
             effectors = SutReferenceDecoder.VALUE_EFFECTORS.associateWith { db.effector(it, columns) }
+            size = db.effector("BrushSizeEffector", columns)
             db.rawQuery("SELECT ${wanted.joinToString { "v.$it" }} FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor ->
                 if (!cursor.moveToFirst()) return brush
                 wanted.associateWith { name -> cursor.number(name) }
@@ -373,8 +388,8 @@ class SutBrushParser(private val assetDirectory: File) {
         }
         val antiOverflow = SutReferenceDecoder.antiOverflow { name, default -> values.float(name, default) }
         val erase = SutReferenceDecoder.erase { name, default -> values.float(name, default) }
-        val next = SutReferenceDecoder.valueDynamics(SutReferenceDecoder.strokeExtras(preset.copy(antiOverflow = antiOverflow, erase = erase),
-            { name, default -> values.float(name, default) }, targets), effectors)
+        val next = withTilt(SutReferenceDecoder.valueDynamics(SutReferenceDecoder.strokeExtras(preset.copy(antiOverflow = antiOverflow, erase = erase),
+            { name, default -> values.float(name, default) }, targets), effectors), size)
         if (next == preset) return brush
         brush.copy(
             v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(next),
@@ -465,13 +480,13 @@ class SutBrushParser(private val assetDirectory: File) {
         if (column !in columns) return null
         return rawQuery("SELECT v.$column FROM Node n JOIN Variant v ON v.VariantID=n.NodeVariantID LIMIT 1", null).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getBlob(0) else null }
     }
-    private fun SutEffector?.secondaryDynamics(): BrushSecondaryDynamics = this?.let { effector -> BrushSecondaryDynamics(tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, velocityScale = effector.velocityScale, velocityCurve = effector.velocityCurve, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimum) } ?: BrushSecondaryDynamics()
+    private fun SutEffector?.secondaryDynamics(): BrushSecondaryDynamics = this?.let { effector -> BrushSecondaryDynamics(tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, tiltMaximum = maxOf(effector.tiltMinimum, effector.tiltMaximum), tiltCurve = effector.tiltCurve, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimum) } ?: BrushSecondaryDynamics()
     private fun SutEffector?.parameterDynamics(): BrushParameterDynamics = this?.let { effector -> BrushParameterDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, secondary = effector.secondaryDynamics()) } ?: BrushParameterDynamics()
-    private fun SutEffector?.colorDynamics(): BrushColorDynamics = this?.let { effector -> BrushColorDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, velocityScale = effector.velocityScale, velocityCurve = effector.velocityCurve, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimumSigned) } ?: BrushColorDynamics()
+    private fun SutEffector?.colorDynamics(): BrushColorDynamics = this?.let { effector -> BrushColorDynamics(pressureEnabled = effector.pressureEnabled, pressureMinimum = effector.pressureMinimum, pressureCurve = effector.pressureCurve, tiltEnabled = effector.tiltEnabled, tiltMinimum = effector.tiltMinimum, velocityEnabled = effector.velocityEnabled, velocityMinimum = effector.velocityMinimum, randomEnabled = effector.randomEnabled, randomMinimum = effector.randomMinimumSigned) } ?: BrushColorDynamics()
     private fun SutEffector.sourceSummary(): String = buildList { if (tiltEnabled) add("tilt"); if (velocityEnabled) add("velocity"); if (randomEnabled) add("random") }.joinToString("+")
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
-        const val CURRENT_VERSION = 40
+        const val CURRENT_VERSION = 41
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024
     }
 }

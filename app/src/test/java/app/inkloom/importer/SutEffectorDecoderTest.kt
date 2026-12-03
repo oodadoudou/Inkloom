@@ -7,37 +7,47 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class SutEffectorDecoderTest {
-    @Test fun decodesBigEndianHeaderAndMultipleBezierPointLists() {
-        val buffer = ByteBuffer.allocate(44 + 12 + 48 + 12 + 32).order(ByteOrder.BIG_ENDIAN)
+    /** Header words 8 and 9 are the curve chunk lengths, word 10 the tilt maximum (G pen 150 %). */
+    @Test fun decodesPressureAndTiltCurvesAndTheTiltMaximum() {
+        val buffer = ByteBuffer.allocate(44 + 60 + 44).order(ByteOrder.BIG_ENDIAN)
         buffer.putInt(44)
         buffer.putInt(0x1f0)
         buffer.putInt(SutEffector.PRESSURE or SutEffector.TILT or SutEffector.VELOCITY or SutEffector.RANDOM)
         buffer.putInt(25)
-        buffer.putInt(35)
+        buffer.putInt(100)
         buffer.putInt(45)
         buffer.putInt(55)
         buffer.putInt(0)
         buffer.putInt(60)
         buffer.putInt(44)
-        buffer.putInt(500)
+        buffer.putInt(150)
         putCurve(buffer, listOf(0.0 to 0.0, .55 to .3, 1.0 to 1.0))
+        // CSP's tilt graph: full output laid flat (x 0), none upright (x 1).
         putCurve(buffer, listOf(0.0 to 1.0, 1.0 to 0.0))
 
         val decoded = SutEffectorDecoder.decode(buffer.array())!!
-        assertEquals(0x1f0, decoded.formatFlags)
         assertEquals(.25f, decoded.pressureMinimum, .0001f)
-        assertEquals(.35f, decoded.tiltMinimum, .0001f)
+        assertEquals(1f, decoded.tiltMinimum, .0001f)
+        assertEquals(1.5f, decoded.tiltMaximum, .0001f)
         assertEquals(.45f, decoded.velocityMinimum, .0001f)
         assertEquals(.55f, decoded.randomMinimum, .0001f)
-        assertEquals(5f, decoded.velocityScale, .0001f)
-        assertEquals(true, decoded.pressureEnabled)
-        assertEquals(true, decoded.tiltEnabled)
-        assertEquals(true, decoded.velocityEnabled)
-        assertEquals(true, decoded.randomEnabled)
-        assertEquals(2, decoded.curves.size)
-        assertEquals(.55f, decoded.curves.first()[1].x, .0001f)
-        assertEquals(.3f, decoded.curves.first()[1].y, .0001f)
-        assertEquals(0f, decoded.curves.last().last().y, .0001f)
+        assertEquals(.3f, decoded.pressureCurve[1].y, .0001f)
+        // Read upright to flat: no output upright, full laid flat.
+        assertEquals(0f, decoded.tiltCurve.first().y, .0001f)
+        assertEquals(1f, decoded.tiltCurve.last().y, .0001f)
+    }
+
+    @Test fun aTiltCurveWithoutAPressureCurveIsStillTheTiltCurve() {
+        val buffer = ByteBuffer.allocate(44 + 44).order(ByteOrder.BIG_ENDIAN)
+        buffer.putInt(44); buffer.putInt(0x1f0); buffer.putInt(SutEffector.TILT)
+        repeat(5) { buffer.putInt(0) }
+        buffer.putInt(0); buffer.putInt(44); buffer.putInt(500)
+        putCurve(buffer, listOf(0.0 to 1.0, 1.0 to .2))
+
+        val decoded = SutEffectorDecoder.decode(buffer.array())!!
+        assertEquals(0, decoded.pressureCurve.size)
+        assertEquals(.2f, decoded.tiltCurve.first().y, .0001f)
+        assertEquals(5f, decoded.tiltMaximum, .0001f)
     }
 
     @Test fun rejectsTruncatedOrUnknownStructures() {

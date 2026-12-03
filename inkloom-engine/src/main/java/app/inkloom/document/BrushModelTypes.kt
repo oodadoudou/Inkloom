@@ -43,8 +43,10 @@ data class BrushSecondaryDynamics(
     val tiltMinimum: Float = 0f,
     /** Normalized stylus tilt at which this parameter begins responding. */
     val tiltStart: Float = 0f,
-    /** Optional response curve; empty retains the legacy increasing response. */
+    /** Optional response curve, x from upright (0) to laid flat (1); empty is the increasing line. */
     val tiltCurve: List<BrushCurvePoint> = emptyList(),
+    /** CSP's tilt Maximum: the value when the curve's output is full (size can grow, e.g. 1.5). */
+    val tiltMaximum: Float = 1f,
     val velocityEnabled: Boolean = false,
     val velocityMinimum: Float = 0f,
     /** CSP's velocity multiplier. A value of 1 preserves the normalized input. */

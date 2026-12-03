@@ -79,7 +79,9 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
     }
 
     /** How far, in pixels, the brush paints from the centre line at [diameterPixels]; needs no tip. */
-    fun maximumRadius(program: CompiledBrushProgramV5, diameterPixels: Float, surfaceWidth: Float): Float {
+    fun maximumRadius(program: CompiledBrushProgramV5, authoredDiameter: Float, surfaceWidth: Float): Float {
+        // CSP's tilt Maximum can make a laid-flat stroke larger than the brush size.
+        val diameterPixels = authoredDiameter * if (program.tilt.widthEnabled) program.tilt.sizeMaximum.coerceIn(1f, 10f) else 1f
         if (program.backend in STAMP_BACKENDS || program.dual != null) {
             val stamp = program.stamp
             val dual = program.dual
@@ -266,11 +268,11 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         fun gapAdjustedFlow(program: CompiledBrushProgramV5): Float {
             val flow = program.deposition.flow.coerceIn(0f, 1f)
             val spacing = program.spacingPolicy?.value ?: return flow
-            if (program.preset.spacing?.adjustDensityByGap != true || spacing >= NORMAL_GAP) return flow
-            return (1f - Math.pow((1f - flow).toDouble(), (spacing / NORMAL_GAP).toDouble()).toFloat()).coerceIn(0f, flow)
+            val normal = app.inkloom.document.CspBrushGap.normalSpacing(program.preset.tip.hardness)
+            if (program.preset.spacing?.adjustDensityByGap != true || spacing >= normal) return flow
+            return (1f - Math.pow((1f - flow).toDouble(), (spacing / normal).toDouble()).toFloat()).coerceIn(0f, flow)
         }
 
-        private val NORMAL_GAP = app.inkloom.document.CspBrushGap.ratio(app.inkloom.document.CspBrushGap.NORMAL, 0f)
         /** CSP's usual round-pen gap, for a ribbon brush that stores none. */
         private const val ROUND_PEN_GAP = .1f
 
@@ -304,7 +306,8 @@ internal class BrushResponses(program: CompiledBrushProgramV5, widthFromSamples:
     val size: PressureResponse = if (widthFromSamples) PressureResponse.CONSTANT
         else PressureResponse(program.pressure.widthEnabled, program.pressure.widthMinimum, program.pressure.widthCurve.map { it.x to it.y })
     val sizeTilt: TiltResponse = if (widthFromSamples) TiltResponse.CONSTANT
-        else TiltResponse(program.tilt.widthEnabled, program.tilt.widthMinimum, program.tilt.widthStart, program.tilt.widthCurve.map { it.x to it.y })
+        else TiltResponse(program.tilt.widthEnabled, program.tilt.widthMinimum, program.tilt.widthStart, program.tilt.widthCurve.map { it.x to it.y },
+            program.tilt.sizeMaximum)
     val opacity = PressureResponse(program.pressure.depositionEnabled, program.pressure.depositionMinimum,
         program.pressure.depositionCurve.map { it.x to it.y })
     val flow = PressureResponse(program.pressure.flowEnabled, program.pressure.flowMinimum, program.pressure.flowCurve.map { it.x to it.y })

@@ -25,7 +25,9 @@ object BrushDynamics {
         // not established (no history), so velocity/tilt dynamics cannot pop its first dab.
         if (dynamics.tiltEnabled && point.hasSensor(BrushSensorFlags.TILT)) {
             val tiltInput = BrushTilt.response(point, dynamics.tiltStart)
-            factor *= ranged(dynamics.tiltMinimum, curve(dynamics.tiltCurve, tiltInput))
+            // CSP's tilt runs from the minimum to the maximum, which can enlarge (G pen 100 % to 150 %).
+            val minimum = dynamics.tiltMinimum.coerceIn(0f, 1f)
+            factor *= minimum + (dynamics.tiltMaximum.coerceIn(minimum, 10f) - minimum) * curve(dynamics.tiltCurve, tiltInput).coerceIn(0f, 1f)
         }
         if (dynamics.velocityEnabled && point.hasSensor(BrushSensorFlags.VELOCITY)) {
             val velocityInput = (point.velocity * dynamics.velocityScale.coerceIn(0f, 10f)).coerceIn(0f, 1f)
@@ -34,7 +36,7 @@ object BrushDynamics {
         if (dynamics.randomEnabled) {
             factor *= ranged(dynamics.randomMinimum, deterministicRandom(strokeSeed, point.timeMs, salt))
         }
-        return factor.coerceIn(.001f, 1.5f)
+        return factor.coerceIn(.001f, maxOf(1.5f, dynamics.tiltMaximum))
     }
 
     fun deterministicRandom(strokeSeed: Int, timeMs: Long, salt: Int): Float {

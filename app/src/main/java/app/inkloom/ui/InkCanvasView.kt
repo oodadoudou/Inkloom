@@ -4264,6 +4264,7 @@ class InkCanvasView(context: Context) : View(context) {
                 cursorProgram.tilt.widthMinimum,
                 cursorProgram.tilt.widthStart,
                 cursorProgram.tilt.widthCurve.map { it.x to it.y },
+                cursorProgram.tilt.sizeMaximum,
             ).evaluate(hoverCursorTilt)
             // A paint brush erasing with the transparent colour keeps the brush size.
             val authoredDiameter = if (cursorProgram.output == BrushOutputV5.ERASE &&

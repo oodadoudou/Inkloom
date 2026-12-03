@@ -11,7 +11,7 @@ import org.junit.Test
 class BrushValueDynamicsImportTest {
     private val pencil = BrushPresetV5Import.requirePreset(SystemBrushCatalog.brushes.first { it.id == "system-hb-pencil" })
 
-    private fun effector(flags: Int, minimum: Float) = SutEffector(0, flags, minimum, minimum, minimum, minimum, -minimum, 1f, emptyList())
+    private fun effector(flags: Int, minimum: Float) = SutEffector(0, flags, minimum, minimum, minimum, minimum, -minimum, 1f, emptyList(), emptyList())
 
     @Test fun `a sut brush's thickness gap texture spray and colour jitter dynamics reach its preset`() {
         val effectors = mapOf(

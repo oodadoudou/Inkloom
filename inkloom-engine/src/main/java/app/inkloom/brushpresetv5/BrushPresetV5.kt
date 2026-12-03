@@ -1,6 +1,7 @@
 package app.inkloom.brushpresetv5
 
 import app.inkloom.document.BrushCurvePoint
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -198,6 +199,8 @@ data class TiltMappings(
     val opacityMinimum: Float = 0f,
     val flowEnabled: Boolean = false,
     val flowMinimum: Float = 0f,
+    /** CSP's tilt Maximum for size: the size when the tilt curve's output is full (1 keeps full size; G pen 1.5). */
+    val sizeMaximum: Float = 1f,
 )
 
 /** Pen speed -> size ([enabled], [minimum], [curve]) and -> opacity. [scale] multiplies the normalized speed. */
@@ -248,11 +251,19 @@ data class TextureGrainSettings(
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
     val offsetJitter: Boolean = false,
-    /** CSP's Texture mode, as CspTextureComposite's codes; Multiply by default. */
+    /** CSP's Texture mode, as CSP codes it (CspTextureComposite); Multiply by default. */
+    @SerialName("textureMode")
     val mode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
     /** CSP's Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
     val perPlot: Boolean = true,
-)
+    /** The mode as saved before CSP's own codes; [BrushPresetV5Codec] reads it into [mode] and drops it on save. */
+    @SerialName("mode")
+    val legacyMode: Int? = null,
+) {
+    /** [mode] taken from [legacyMode] when this was saved under the old numbers. */
+    fun migrated(): TextureGrainSettings =
+        legacyMode?.let { copy(mode = app.inkloom.document.CspTextureComposite.fromLegacy(it)) } ?: this
+}
 
 @Serializable
 data class TipTextureSettings(

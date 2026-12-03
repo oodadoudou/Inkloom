@@ -77,6 +77,7 @@ class CompiledBrushProgramV5 private constructor(
         val widthStart: Float,
         val widthCurve: List<BrushCurvePoint>,
         val widthMaximum: Float,
+        val sizeMaximum: Float = 1f,
         val grainEnabled: Boolean,
         val grainStart: Float,
         val grainMaximum: Float,
@@ -213,7 +214,7 @@ class CompiledBrushProgramV5 private constructor(
                 deposition = CompiledDeposition(preset.deposition.opacity, preset.deposition.flow, preset.deposition.buildup),
                 // CSP's Wide, Normal and Narrow gaps set the spacing themselves.
                 spacingPolicy = preset.spacing?.let { CompiledSpacing(it.mode, if (it.gap == app.inkloom.document.CspBrushGap.FIXED) it.value
-                    else app.inkloom.document.CspBrushGap.ratio(it.gap, it.value)) },
+                    else app.inkloom.document.CspBrushGap.ratio(it.gap, it.value, preset.tip.hardness)) },
                 pressure = CompiledPressure(
                     widthEnabled = preset.dynamics.pressure.widthEnabled,
                     widthMinimum = preset.dynamics.pressure.widthMinimum,
@@ -231,6 +232,7 @@ class CompiledBrushProgramV5 private constructor(
                     widthStart = preset.dynamics.tilt.widthStart,
                     widthCurve = preset.dynamics.tilt.widthCurve.toList(),
                     widthMaximum = preset.dynamics.tilt.widthMaximum,
+                    sizeMaximum = preset.dynamics.tilt.sizeMaximum,
                     grainEnabled = preset.dynamics.tilt.grainEnabled,
                     grainStart = preset.dynamics.tilt.grainStart,
                     grainMaximum = preset.dynamics.tilt.grainMaximum,

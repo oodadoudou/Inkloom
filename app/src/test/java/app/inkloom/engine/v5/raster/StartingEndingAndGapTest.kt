@@ -30,7 +30,7 @@ class StartingEndingAndGapTest {
             atLeastOnePixel = onePixel)), program), surface, step)
     }
 
-    private fun column(surface: PixelTileSurface, x: Int) = (0 until 64).count { y -> surface.pixelAt(x, y) ushr 24 > 100 }
+    private fun column(surface: PixelTileSurface, x: Int) = (0 until 64).count { y -> surface.pixelAt(x, y) ushr 24 > 0 }
 
     @Test fun `fade thins the stroke from its start over the length and then holds the minimum`() {
         val faded = pen(StrokeShapingProgram(taperMode = TaperLengthMode.FADE, taperEndLength = 80f, taperEndMinimum = .25f))

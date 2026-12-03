@@ -11,11 +11,17 @@ object BrushPresetV5Codec {
     }
 
     fun encode(preset: BrushPresetV5): String =
-        json.encodeToString(BrushPresetV5.serializer(), preset)
+        json.encodeToString(BrushPresetV5.serializer(), textures(preset) { it.copy(legacyMode = null) })
 
     fun decodeOrNull(value: String?): BrushPresetV5? = value?.takeIf(String::isNotBlank)?.let { raw ->
         runCatching { json.decodeFromString(BrushPresetV5.serializer(), raw) }
             .getOrNull()
             ?.takeIf { it.schemaVersion == 5 }
+            ?.let { preset -> textures(preset, TextureGrainSettings::migrated) }
     }
+
+    /** Texture modes saved before CSP's own codes are read under the new ones (the old value stays in legacyMode until saved). */
+    private fun textures(preset: BrushPresetV5, change: (TextureGrainSettings) -> TextureGrainSettings): BrushPresetV5 =
+        if (preset.textureGrain?.legacyMode == null && preset.dual?.textureGrain?.legacyMode == null) preset
+        else preset.copy(textureGrain = preset.textureGrain?.let(change), dual = preset.dual?.let { it.copy(textureGrain = it.textureGrain?.let(change)) })
 }

@@ -1,7 +1,6 @@
 package app.inkloom.document
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CspTextureCompositeTest {
@@ -15,12 +14,12 @@ class CspTextureCompositeTest {
         assertEquals(.24f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.MULTIPLY), .0001f)
         assertEquals(.2f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.SUBTRACT), .0001f)
         assertEquals(0f, CspTextureComposite.density(.4f, .6f, 1f, CspTextureComposite.SUBTRACT), .0001f)
-        assertEquals(.4f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.COMPARE), .0001f)
+        assertEquals(.4f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.DARKEN), .0001f)
     }
 
     @Test fun `compare selects texture without double-multiplying soft tip density`() {
-        assertEquals(.4f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.COMPARE), .0001f)
-        assertEquals(.6f, CspTextureComposite.density(.6f, .8f, 1f, CspTextureComposite.COMPARE), .0001f)
+        assertEquals(.4f, CspTextureComposite.density(.6f, .4f, 1f, CspTextureComposite.DARKEN), .0001f)
+        assertEquals(.6f, CspTextureComposite.density(.6f, .8f, 1f, CspTextureComposite.DARKEN), .0001f)
     }
 
     @Test fun `height textures the antialiased edge but preserves the solid center`() {
@@ -47,23 +46,17 @@ class CspTextureCompositeTest {
         assertEquals(.5f, CspTextureComposite.density(.5f, 0f, 0f, CspTextureComposite.HEIGHT), .0001f)
     }
 
-    @Test fun `all nine documented texture modes are recognized`() {
-        assertEquals(
-            listOf(
-                CspTextureComposite.NORMAL,
-                CspTextureComposite.MULTIPLY,
-                CspTextureComposite.SUBTRACT,
-                CspTextureComposite.COMPARE,
-                CspTextureComposite.OUTLINE,
-                CspTextureComposite.OVERLAY,
-                CspTextureComposite.COLOR_DODGE,
-                CspTextureComposite.HARD_MIX,
-                CspTextureComposite.HEIGHT,
-            ),
-            CspTextureComposite.documentedModes,
-        )
-        CspTextureComposite.documentedModes.forEach { assertTrue(CspTextureComposite.isDocumented(it)) }
-        assertTrue(!CspTextureComposite.isDocumented(0))
-        assertTrue(!CspTextureComposite.isDocumented(10))
+    /** CSP 1.5 stores the list position: G pen 0 Normal, pencils 2 Subtract, crayon 4 Outline. */
+    @Test fun `codes read as CSP stores them`() {
+        assertEquals(listOf("Normal", "Multiply", "Subtract", "Darken", "Outline", "Overlay", "Color dodge", "Color burn", "Hard mix", "Height"),
+            (0..9).map(CspTextureComposite::displayName))
+        assertEquals(.2f, CspTextureComposite.density(.6f, .4f, 1f, 2), .0001f)
+        assertEquals(0f, CspTextureComposite.density(.5f, .25f, 1f, CspTextureComposite.COLOR_BURN), .0001f)
+    }
+
+    @Test fun `modes saved under the old numbers keep their look`() {
+        assertEquals(listOf(CspTextureComposite.NORMAL, CspTextureComposite.MULTIPLY, CspTextureComposite.SUBTRACT, CspTextureComposite.DARKEN,
+            CspTextureComposite.OUTLINE, CspTextureComposite.OVERLAY, CspTextureComposite.COLOR_DODGE, CspTextureComposite.HARD_MIX, CspTextureComposite.HEIGHT),
+            (1..9).map(CspTextureComposite::fromLegacy))
     }
 }
