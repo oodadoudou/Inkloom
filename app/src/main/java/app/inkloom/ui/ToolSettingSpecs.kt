@@ -107,7 +107,7 @@ private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<To
     EditorTool.SELECT -> selectionToolSettings(input) + referenceSettings(input)
     EditorTool.TEXT -> textToolSettings(input)
     EditorTool.RULER -> rulerSettings(input)
-    EditorTool.GRADIENT -> input.gradient?.let { gradientToolSettings(input, it) }.orEmpty()
+    EditorTool.GRADIENT -> input.gradient?.let { listOf(opacitySetting(input)) + gradientToolSettings(input, it) }.orEmpty()
     EditorTool.EYEDROPPER -> eyedropperSettings(input)
     EditorTool.PEN -> if (input.pixelSizes) pixelPenSettings(input) else emptyList()
     EditorTool.CORRECT_LINE -> correctLineSettings(input)
@@ -192,6 +192,13 @@ private fun eyedropperSettings(input: ToolSettingsInput): List<ToolSetting> {
         change(preferences.copy(eyedropperAverage = on)) }
     if (preferences.eyedropperAverage) result += barSetting("eyedropper.range", input.language.text("Range", "范围"),
         ToolSettingValue(preferences.eyedropperRange.toFloat(), 2f..50f, { "${it.roundToInt()} px" }, { change(preferences.copy(eyedropperRange = it.roundToInt())) }))
+    // CSP's exclusions when referring to several layers, and Show color picker circle.
+    val e = preferences.eyedropper
+    if (s.eyedropperReferenceTarget != ReferenceTarget.ACTIVE_LAYER) result += listOf(
+        switchSetting("eyedropper.excludeDraft", input.language.text("Exclude draft layers", "排除草稿图层"), e.excludeDraft) { change(preferences.copy(eyedropper = e.copy(excludeDraft = it))) },
+        switchSetting("eyedropper.excludeLocked", input.language.text("Exclude locked layers", "排除锁定图层"), e.excludeLocked) { change(preferences.copy(eyedropper = e.copy(excludeLocked = it))) },
+    )
+    result += switchSetting("eyedropper.ring", input.language.text("Show color picker circle", "显示取色圆环"), e.ring) { change(preferences.copy(eyedropper = e.copy(ring = it))) }
     return result
 }
 

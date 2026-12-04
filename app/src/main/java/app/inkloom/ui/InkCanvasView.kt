@@ -669,7 +669,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun sampleEyedropperAt(x: Float, y: Float) {
         val color = sampleRenderedColor(x, y) ?: return
-        eyedropperRing = intArrayOf(color, eyedropperPreviousColor)
+        eyedropperRing = intArrayOf(color, eyedropperPreviousColor).takeIf { ActiveCanvasPreferences.value.eyedropper.ring }
         onColorSampled(color)
     }
 
@@ -4063,11 +4063,11 @@ class InkCanvasView(context: Context) : View(context) {
         val availableLayers = layerOrder.ifEmpty {
             (rasterLayerTileSurfaces.keys + layerElementBitmaps.keys).distinct()
         }.toSet()
-        val referenced = when (eyedropperReferenceTarget) {
+        val referenced = ActiveCanvasPreferences.value.eyedropper.referenced(when (eyedropperReferenceTarget) {
             ReferenceTarget.ALL_VISIBLE -> null
             ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(availableLayers)
             else -> ReferenceLayerGroups.ids(eyedropperReferenceTarget, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(availableLayers)
-        }
+        }, availableLayers, draftLayerIds, protectedLayerIds)
         if (referenced != null && referenced.isEmpty()) return null
         // CSP's Average color: a square of the drawing around the pen, its colours averaged.
         val look = ToolCursorGlyph.preferences

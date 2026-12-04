@@ -21,7 +21,18 @@ object BuiltInGradients {
         preset("night-sky", "Night sky", 0xFF05060F, 0xFF141B46, 0xFF3A2C6E),
         preset("rainbow", "Rainbow", 0xFFFF0000, 0xFFFF8A00, 0xFFFFE600, 0xFF2BD12B, 0xFF00C8FF, 0xFF2A4BFF, 0xFF9B2BFF),
         preset("black-to-white", "Black to white", 0xFF000000, 0xFFFFFFFF),
+        // CSP's Stripe and Background stripe repeat in the current colours; Sphere is lit from its centre.
+        banded("stripe", "Stripe", argb(mainArgb), argb(mainArgb) and 0x00FFFFFFL),
+        banded("background-stripe", "Background stripe", argb(mainArgb), argb(secondaryArgb)),
+        NamedGradientPreset(ID_PREFIX + "sphere", "Sphere", GradientDefinition(kind = GradientKind.RADIAL, reverse = true, stops = listOf(
+            GradientColorStop(0f, 0xFF1A1A1A), GradientColorStop(.55f, argb(mainArgb)), GradientColorStop(1f, 0xFFFFFFFF))).normalized()),
+        preset("daytime-sky", "Daytime sky", 0xFF3B82D6, 0xFF86BDEB, 0xFFDDEEFA),
     )
+
+    /** Two colours in hard halves, repeated along the drag. */
+    private fun banded(key: String, name: String, first: Long, second: Long) = NamedGradientPreset(ID_PREFIX + key, name,
+        GradientDefinition(kind = GradientKind.LINEAR, edgeMode = app.inkloom.document.GradientEdgeMode.REPEAT, dither = false, stops = listOf(
+            GradientColorStop(0f, first), GradientColorStop(.5f, first), GradientColorStop(.5f, second), GradientColorStop(1f, second))).normalized())
 
     fun isBuiltIn(id: String?): Boolean = id?.startsWith(ID_PREFIX) == true
 

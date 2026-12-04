@@ -162,6 +162,8 @@ data class CanvasPreferences(
     val fill: FillExtras = FillExtras(),
     /** Auto select's and Shrink selection's Closed area and Area scaling settings. */
     val autoSelect: AutoSelectExtras = AutoSelectExtras(),
+    /** The Eyedropper's draft / locked exclusions and its colour ring. */
+    val eyedropper: EyedropperExtras = EyedropperExtras(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

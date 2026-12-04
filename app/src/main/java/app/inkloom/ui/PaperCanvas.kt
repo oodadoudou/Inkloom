@@ -493,7 +493,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         dither = settings.gradientDither,
         ellipseRatio = settings.gradientEllipseRatio,
         stops = GradientColors.normalize(settings.gradientStops).mapIndexed { index, stop ->
-            if (index == 0) stop.copy(colorArgb = brushColor.toUInt().toLong()) else stop
+            (if (index == 0) stop.copy(colorArgb = brushColor.toUInt().toLong()) else stop).let { if (tool == EditorTool.GRADIENT) GradientColors.withOpacity(it, brushOpacity) else it }
         },
     ).normalized()
     BoxWithConstraints(

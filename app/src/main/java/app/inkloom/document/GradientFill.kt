@@ -43,6 +43,13 @@ data class GradientDefinition(
 }
 
 object GradientColors {
+    /** [stop] with its alpha scaled by the Gradient tool's [opacity]. */
+    fun withOpacity(stop: GradientColorStop, opacity: Float): GradientColorStop {
+        if (opacity >= 1f) return stop
+        val alpha = ((stop.colorArgb ushr 24 and 0xFF) * opacity.coerceIn(0f, 1f) + .5f).toLong().coerceIn(0, 255)
+        return stop.copy(colorArgb = (alpha shl 24) or (stop.colorArgb and 0xFFFFFFL))
+    }
+
     fun normalize(stops: List<GradientColorStop>): List<GradientColorStop> {
         val safe = stops.mapNotNull { stop ->
             stop.position.takeIf(Float::isFinite)?.let { GradientColorStop(it.coerceIn(0f, 1f), stop.colorArgb and 0xFFFFFFFFL) }

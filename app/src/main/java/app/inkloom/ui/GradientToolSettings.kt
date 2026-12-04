@@ -87,11 +87,8 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
         switchSetting("gradient.layer", language.text("Create gradient layer", "创建渐变图层"), s.gradientCreatesLayer) { input.change { copy(gradientCreatesLayer = it) } },
         switchSetting("gradient.snap", language.text("Angle snap", "角度吸附"), s.gradientAngleSnapEnabled) { input.change { copy(gradientAngleSnapEnabled = it) } },
     )
-    if (s.gradientAngleSnapEnabled) {
-        val steps = listOf(5f, 15f, 30f, 45f)
-        result += choiceSetting("gradient.snapStep", language.text("Snap angle", "吸附角度"), steps.map { "${it.roundToInt()}°" },
-            steps.indexOf(s.gradientAngleSnapDegrees).coerceAtLeast(0)) { input.change { copy(gradientAngleSnapDegrees = steps[it]) } }
-    }
+    if (s.gradientAngleSnapEnabled) result += barSetting("gradient.snapStep", language.text("Snap angle", "吸附角度"),
+        ToolSettingValue(s.gradientAngleSnapDegrees.coerceIn(1f, 90f), 1f..90f, { "${it.roundToInt()}°" }, { input.change { copy(gradientAngleSnapDegrees = it.roundToInt().toFloat()) } }))
     if (s.gradientKind == GradientKind.LINEAR) result += switchSetting("gradient.center", language.text("Start from center", "从中心开始"),
         s.gradientStartFromCenter) { input.change { copy(gradientStartFromCenter = it) } }
     if (s.gradientKind == GradientKind.ELLIPSE) result += percentSetting("gradient.ellipse", language.text("Ellipse thickness", "椭圆厚度"),
@@ -212,6 +209,10 @@ internal fun builtInGradientName(id: String, language: UiLanguage): String = whe
     "sunset" -> language.text("Sunset", "晚霞")
     "night-sky" -> language.text("Night sky", "夜空")
     "rainbow" -> language.text("Rainbow", "彩虹")
+    "stripe" -> language.text("Stripe", "条纹")
+    "background-stripe" -> language.text("Background stripe", "背景条纹")
+    "sphere" -> language.text("Sphere", "球体")
+    "daytime-sky" -> language.text("Daytime sky", "白天的天空")
     else -> language.text("Black to white", "黑到白")
 }
 

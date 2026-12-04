@@ -119,8 +119,7 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
         "sky" -> gradientLanguage.text("Sky", "天空")
         "sunset" -> gradientLanguage.text("Sunset", "晚霞")
         "night-sky" -> gradientLanguage.text("Night sky", "夜空")
-        "rainbow" -> gradientLanguage.text("Rainbow", "彩虹")
-        else -> gradientLanguage.text("Black to white", "黑到白")
+        else -> builtInGradientName(id, gradientLanguage)
     }
     fun applyPreset(preset: app.inkloom.settings.NamedGradientPreset) {
         presetMenuOpen = false; selectedPresetId = preset.id
