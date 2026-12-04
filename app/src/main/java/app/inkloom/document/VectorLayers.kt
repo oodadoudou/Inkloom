@@ -106,7 +106,9 @@ object VectorGeometry {
      * removes every line whose visible width the eraser touched; up-to-intersection erasing
      * removes the touched stretches between crossings with the other lines.
      */
-    fun erase(content: VectorLayerContent, path: List<Float>, radius: Float, mode: VectorEraseMode, frame: VectorFrame): VectorLayerContent {
+    /** [others] are lines of other layers that Erase up to intersection also stops at (Refer all layers). */
+    fun erase(content: VectorLayerContent, path: List<Float>, radius: Float, mode: VectorEraseMode, frame: VectorFrame,
+              others: List<VectorStroke> = emptyList()): VectorLayerContent {
         if (path.size < 2) return content
         val eraser = Polyline(path)
         return VectorLayerContent(content.strokes.flatMap { stroke ->
@@ -122,7 +124,7 @@ object VectorGeometry {
                     }
                     if (touched) emptyList() else listOf(stroke)
                 }
-                VectorEraseMode.UP_TO_INTERSECTION -> VectorIntersectionErase.erase(stroke, content.strokes.filter { it !== stroke }, frame,
+                VectorEraseMode.UP_TO_INTERSECTION -> VectorIntersectionErase.erase(stroke, content.strokes.filter { it !== stroke } + others, frame,
                     max(.5f, radius * .5f)) { x, y, lineRadius -> eraser.distance(x, y) <= radius + lineRadius } ?: listOf(stroke)
                 VectorEraseMode.TOUCHED_AREA -> split(stroke, frame, max(.5f, radius * .25f)) { x, y -> eraser.distance(x, y) <= radius } ?: listOf(stroke)
             }

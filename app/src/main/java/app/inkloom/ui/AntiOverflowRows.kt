@@ -63,4 +63,6 @@ private fun VectorEraserRows(erase: EraseSettings, onErase: (EraseSettings) -> U
             app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE -> tr("Erase whole line", "擦除整条线")
         }
     }, kinds.indexOf(kind), onSelect = { onErase(erase.copy(vector = kinds[it])) })
+    if (kind == app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION)
+        PropertySwitch(tr("Refer all layers", "参照所有图层"), erase.referAllLayers, onChecked = { onErase(erase.copy(referAllLayers = it)) })
 }

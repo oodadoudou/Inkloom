@@ -8095,7 +8095,7 @@ class InkCanvasView(context: Context) : View(context) {
             before.copy(strokes = before.strokes + snapped)
         } else gesture.transforms.fold(before) { content, transform ->
             app.inkloom.document.VectorGeometry.erase(content, samples.flatMap { sample -> transform.apply(sample).point.let { listOf(it.x, it.y) } },
-                gesture.eraserRadius, brushVectorEraseMode(), frame)
+                gesture.eraserRadius, brushVectorEraseMode(), frame, vectorEraseCutters(layerId))
         }
         val kept = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<app.inkloom.document.VectorStroke, Boolean>()).apply { addAll(after.strokes) }
         before.strokes.filterNot(kept::contains).forEach { changed ->
@@ -8360,6 +8360,15 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** Shown, editable vector layers, top first, for Correct line's Work on all layers. */
+    /** Erase up to intersection with Refer all layers: the lines of every other shown vector layer. */
+    private fun vectorEraseCutters(layerId: String): List<app.inkloom.document.VectorStroke> {
+        if (compiledBrushProgramV5?.preset?.erase?.referAllLayers != true) return emptyList()
+        val layers = boundDocumentLayers.orEmpty()
+        return layerOrder.distinct().filter { id -> id != layerId &&
+            layers.firstOrNull { it.id == id }?.let { app.inkloom.document.LayerHierarchy.effectiveVisible(layers, it) } == true
+        }.flatMap { vectorContent(it)?.strokes.orEmpty() }
+    }
+
     private fun correctLineLayers(): List<String> = layerOrder.distinct().reversed().filter { id ->
         vectorContent(id) != null && layerContentRejection(id, allowVector = true) == null
     }
@@ -9064,7 +9073,7 @@ class InkCanvasView(context: Context) : View(context) {
         val vectorChanges = otherVectorLayers?.let { targets ->
             val points = targets.recorder.samples().flatMap { listOf(it.point.x, it.point.y) }
             targets.layerIds.mapNotNull { id -> vectorLayerChange(id) { content, frame ->
-                app.inkloom.document.VectorGeometry.erase(content, points, targets.radius, brushVectorEraseMode(), frame)
+                app.inkloom.document.VectorGeometry.erase(content, points, targets.radius, brushVectorEraseMode(), frame, vectorEraseCutters(id))
             } }
         }.orEmpty()
         if (edits.isEmpty() && vectorChanges.isEmpty()) {

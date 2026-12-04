@@ -70,4 +70,13 @@ class VectorIntersectionEraseTest {
         val dot = line(90f, 80f)
         assertEquals(content.strokes, erase(VectorLayerContent(content.strokes + dot), 88f, 80f, 92f, 80f).strokes)
     }
+
+    @Test fun referAllLayersStopsAtLinesOnOtherLayers() {
+        // The crossing lines live on another layer: alone, the line goes whole; referring to them, only the stretch.
+        val own = VectorLayerContent(listOf(across))
+        assertTrue(erase(own, 90f, 45f, 90f, 55f).strokes.isEmpty())
+        val after = VectorGeometry.erase(own, listOf(90f, 45f, 90f, 55f), 3f, VectorEraseMode.UP_TO_INTERSECTION, frame, others = listOf(left, right))
+        assertEquals(2, after.strokes.size)
+        assertNear(60f, span(after.strokes[0]).second, .01f); assertNear(120f, span(after.strokes[1]).first, .01f)
+    }
 }
