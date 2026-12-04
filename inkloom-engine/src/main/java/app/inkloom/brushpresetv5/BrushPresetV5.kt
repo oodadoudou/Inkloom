@@ -492,7 +492,7 @@ data class SpraySettings(
     val randomRotationDegrees: Float = 0f,
     /** CSP's Direction of particle: Spray toward center points each particle at the spray's centre. */
     val particlesTowardCenter: Boolean = false,
-    /** CSP's Direction of whole spray: every particle of a plot turns by the same random angle. */
+    /** CSP's Direction of whole spray: every particle of a plot takes the brush tip's Angle (and shares its randomness). */
     val particlesShareDirection: Boolean = false,
     /** Pen pressure for particle size and particle density (CSP's dynamics on the spray settings). */
     val particleSizePressureEnabled: Boolean = false,
@@ -541,6 +541,11 @@ data class DualBrushSettings(
     val spray: SpraySettings? = null,
     /** CSP's Dual brush switch: off draws with the main tip alone and keeps these settings for when it is on again. */
     val enabled: Boolean = true,
+    /** The dual tip's own Flip horizontal / vertical, Blend tips with Darken and Repeat method. */
+    val flipHorizontal: TipFlip = TipFlip.OFF,
+    val flipVertical: TipFlip = TipFlip.OFF,
+    val darken: Boolean = false,
+    val tipOrder: TipOrder = TipOrder.RANDOM,
 )
 
 @Serializable

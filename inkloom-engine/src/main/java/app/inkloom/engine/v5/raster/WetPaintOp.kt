@@ -117,6 +117,7 @@ class WetPaintOp(
     private val clip: DabClip? = null,
 ) : PaintOp {
     private val grainCosine = cos(definition.grainRotationRadians)
+    private val edgeRamp = app.inkloom.document.CspAntiAlias.rampWidth(definition.antiAlias)
     private val grainSine = sin(definition.grainRotationRadians)
     private val grainWavelength = (
         definition.diameterPixels * definition.grainScalePercent / 100f *
@@ -332,6 +333,9 @@ class WetPaintOp(
             val innerRadius = (outerRadius - edge).coerceAtLeast(0f)
             val innerRadiusSquared = innerRadius * innerRadius
             val inverseEdge = 1f / edge
+            // CSP's anti-aliasing ramp, as the round pens draw it: inside the edge of a hard round tip
+            // at least as wide as the ramp; softer tips keep their own wider ramp.
+            val measuredEdge = tip == null && radius * (1f - definition.hardness) * .85f <= edgeRamp && radius >= edgeRamp
             val baseDeposition = definition.opacity * definition.flow * definition.opacityPressure.evaluate(sample.pressure) *
                 definition.flowPressure.evaluate(sample.pressure) * definition.attack * (.3f + .7f * definition.charge) *
                 sample.opacityScale
@@ -353,7 +357,7 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && clip == null && !fineTip && definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
+                    if (selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
                         (definition.grain == null ||
                             definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
@@ -435,26 +439,33 @@ class WetPaintOp(
                             if (distanceSquared >= outerRadiusSquared) continue
                             // Most pixels in a hard or medium-hard dab are fully covered. Avoiding
                             // a sqrt for the interior preserves the original round-tip fast path.
-                            if (distanceSquared <= innerRadiusSquared) 1f else {
+                            if (measuredEdge) app.inkloom.document.CspAntiAlias.edgeCoverage(radius - sqrt(distanceSquared), definition.antiAlias)
+                            else if (distanceSquared <= innerRadiusSquared) 1f else {
                                 (outerRadius - sqrt(distanceSquared)) * inverseEdge
                             }
                         }
-                        if (definition.antiAlias != app.inkloom.document.CspAntiAlias.MEDIUM)
+                        if (!measuredEdge && definition.antiAlias != app.inkloom.document.CspAntiAlias.MEDIUM)
                             coverage = app.inkloom.document.CspAntiAlias.shapeCoverage(coverage, definition.antiAlias)
                         if (coverage <= 0f) continue
                         definition.grain?.let { grain ->
-                            val grainX = x + .5f - sample.point.x * (1f - definition.grainMovement)
-                            val grainY = y + .5f - sample.point.y * (1f - definition.grainMovement)
-                            val rotatedX = grainCosine * grainX + grainSine * grainY
-                            val rotatedY = -grainSine * grainX + grainCosine * grainY
                             fun repeat(value: Float): Float = value - floor(value)
-                            val sampled = grain.coverageAt(
-                                repeat(rotatedX / grainWavelength + grainPhaseX),
-                                repeat(rotatedY / grainWavelength + grainPhaseY),
-                            )
+                            fun textureAt(px: Float, py: Float): Float {
+                                val grainX = px - sample.point.x * (1f - definition.grainMovement)
+                                val grainY = py - sample.point.y * (1f - definition.grainMovement)
+                                val rotatedX = grainCosine * grainX + grainSine * grainY
+                                val rotatedY = -grainSine * grainX + grainCosine * grainY
+                                return grain.coverageAt(
+                                    repeat(rotatedX / grainWavelength + grainPhaseX),
+                                    repeat(rotatedY / grainWavelength + grainPhaseY),
+                                )
+                            }
+                            val sampled = textureAt(x + .5f, y + .5f)
                             coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
                                 coverage * (1f - grainDensity + sampled * grainDensity)
-                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, grainDensity, definition.grainMode)
+                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, grainDensity, definition.grainMode,
+                                if (definition.grainMode != app.inkloom.document.CspTextureComposite.OUTLINE) 0f
+                                else app.inkloom.document.CspTextureComposite.edge(x + .5f, y + .5f,
+                                    (grainWavelength / grain.width.coerceAtLeast(1)).coerceAtLeast(1f), ::textureAt))
                         }
                         if (coverage <= 0f) continue
                         selection?.let { mask ->

@@ -127,7 +127,7 @@ object BrushPresetV5Import {
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairCspTipSequence(source: ImportedBrush): ImportedBrush =
-        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(repairCspTextureCodes(source)))))
+        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(repairCspDualTips(repairCspTextureCodes(source))))))
 
     /** CSP's Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
     fun cspWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
@@ -178,6 +178,22 @@ object BrushPresetV5Import {
     }
 
     private const val TEXTURE_REPAIR_KEY = "csp.textureAndTips"
+
+    /** .sut dual brushes imported before the dual tip kept its flips, Darken and order get them once. */
+    private fun repairCspDualTips(source: ImportedBrush): ImportedBrush {
+        if (source.format != BrushFormat.SUT || !source.dualBrush) return source
+        val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
+        val dual = preset.dual ?: return source
+        if (preset.engineOptions.values[DUAL_TIPS_REPAIR_KEY] != null) return source
+        val repaired = preset.copy(
+            dual = dual.copy(flipHorizontal = tipFlip(source.dualTipFlipHorizontalMode), flipVertical = tipFlip(source.dualTipFlipVerticalMode),
+                darken = source.dualBlendTipsWithDarken, tipOrder = TipOrder.fromCsp(source.dualTipSequenceMode)),
+            engineOptions = preset.engineOptions.copy(values = preset.engineOptions.values + (DUAL_TIPS_REPAIR_KEY to "1")),
+        )
+        return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
+    }
+
+    private const val DUAL_TIPS_REPAIR_KEY = "csp.dualTips"
 
     private fun repairCspTipOrder(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT || (!source.ribbon && source.tipSequenceMode == 0)) return source
@@ -475,6 +491,10 @@ object BrushPresetV5Import {
                     followStylusOrientation = it.dualFollowStylusOrientation,
                     randomRotationDegrees = kotlin.math.abs(it.dualRandomRotationDegrees),
                     compositeMode = dualCompositeMode(it.dualCompositeMode),
+                    flipHorizontal = if (source.format == BrushFormat.SUT) tipFlip(it.dualTipFlipHorizontalMode) else TipFlip.OFF,
+                    flipVertical = if (source.format == BrushFormat.SUT) tipFlip(it.dualTipFlipVerticalMode) else TipFlip.OFF,
+                    darken = source.format == BrushFormat.SUT && it.dualBlendTipsWithDarken,
+                    tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromCsp(it.dualTipSequenceMode) else TipOrder.RANDOM,
                     textureGrain = it.dualGrainPreviewPath?.takeIf { _ -> it.dualGrainDensity > .0001f }?.let { path ->
                         TextureGrainSettings(
                             assetPath = path,

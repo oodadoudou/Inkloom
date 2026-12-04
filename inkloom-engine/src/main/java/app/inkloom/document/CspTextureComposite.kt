@@ -55,6 +55,14 @@ object CspTextureComposite {
 
     fun isDocumented(mode: Int): Boolean = mode in documentedModes
 
+    /**
+     * Outline's texture edge: the change in texture across one texture pixel, summed on both
+     * axes as the tip decoder measures it. [sample] reads the texture at a document point.
+     */
+    fun edge(x: Float, y: Float, step: Float, sample: (Float, Float) -> Float): Float =
+        (kotlin.math.abs(sample(x + step, y) - sample(x - step, y)) +
+            kotlin.math.abs(sample(x, y + step) - sample(x, y - step))).coerceIn(0f, 1f)
+
     /** Combines authored tip density with the normalized CSP texture density. */
     fun density(
         baseDensity: Float,

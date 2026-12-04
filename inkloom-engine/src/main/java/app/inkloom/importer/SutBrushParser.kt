@@ -202,8 +202,8 @@ class SutBrushParser(private val assetDirectory: File) {
                 sprayDensitySecondaryDynamics = sprayDensityEffector.secondaryDynamics(),
                 sprayBias = values.float("BrushSprayBias").coerceIn(-100f, 100f),
                 sprayParticleRotationDegrees = values.float("BrushRotationInSpray").coerceIn(-360f, 360f),
-                sprayParticleFollowStylusOrientation = sprayRotation.mode == SutRotationMode.DIRECTION_OF_PEN,
-                sprayParticleFollowStrokeDirection = sprayRotation.mode == SutRotationMode.DIRECTION_OF_LINE,
+                sprayParticleFollowStylusOrientation = false,
+                sprayParticleFollowStrokeDirection = SutSprayDirection.decode(values.float("BrushRotationEffectorInSpray").toInt()) == SutSprayDirection.LINE,
                 sprayParticleRandomRotationDegrees = if (sprayRotation.randomEnabled) (values.float("BrushRotationRandomInSpray") / 100f * 180f).coerceIn(0f, 180f) else 0f,
                 ribbon = values.float("BrushRibbon") > 0f,
                 tipSequenceMode = values.float("BrushPatternOrderType").toInt().coerceIn(0, 5),
@@ -237,8 +237,8 @@ class SutBrushParser(private val assetDirectory: File) {
                 dualSprayDensityDynamics = dualSprayDensityEffector.parameterDynamics(),
                 dualSprayBias = values.float("DualSprayBias").coerceIn(-100f, 100f),
                 dualSprayParticleRotationDegrees = values.float("DualRotationInSpray").coerceIn(-360f, 360f),
-                dualSprayParticleFollowStylusOrientation = dualSprayRotation.mode == SutRotationMode.DIRECTION_OF_PEN,
-                dualSprayParticleFollowStrokeDirection = dualSprayRotation.mode == SutRotationMode.DIRECTION_OF_LINE,
+                dualSprayParticleFollowStylusOrientation = false,
+                dualSprayParticleFollowStrokeDirection = SutSprayDirection.decode(values.float("DualRotationEffectorInSpray").toInt()) == SutSprayDirection.LINE,
                 dualSprayParticleRandomRotationDegrees = if (dualSprayRotation.randomEnabled) (values.float("DualRotationRandomInSpray") / 100f * 180f).coerceIn(0f, 180f) else 0f,
                 dualTipSequenceMode = values.float("DualPatternOrderType").toInt().coerceIn(0, 5),
                 dualTipFlipHorizontalMode = values.float("DualPatternReverseHorizontal").toInt().coerceIn(0, 3),
@@ -366,6 +366,27 @@ class SutBrushParser(private val assetDirectory: File) {
     }
 
     /**
+     * CSP's Direction of particle, from `BrushRotationEffectorInSpray`: low bits 1 None and 3 Direction
+     * of line, 0x80 Random, 0x100 Direction of whole spray (the particles take the brush tip's Angle)
+     * and 0x200 Spray toward center. Read from CSP 4.0's own spray tools (Sparkle 0x101, Splash 0x201).
+     */
+    private fun withSprayDirection(preset: app.inkloom.brushpresetv5.BrushPresetV5, flags: Int?, dualFlags: Int?): app.inkloom.brushpresetv5.BrushPresetV5 {
+        fun directed(spray: app.inkloom.brushpresetv5.SpraySettings, code: Int?): app.inkloom.brushpresetv5.SpraySettings {
+            if (code == null) return spray
+            val direction = SutSprayDirection.decode(code)
+            return spray.copy(
+                followStrokeDirection = direction == SutSprayDirection.LINE,
+                followStylusOrientation = false,
+                particlesShareDirection = direction == SutSprayDirection.WHOLE_SPRAY,
+                particlesTowardCenter = direction == SutSprayDirection.TOWARD_CENTER,
+            )
+        }
+        val stamp = preset.stamp?.let { it.copy(spray = it.spray?.let { spray -> directed(spray, flags) }) }
+        val dual = preset.dual?.let { it.copy(spray = it.spray?.let { spray -> directed(spray, dualFlags) }) }
+        return preset.copy(stamp = stamp, dual = dual)
+    }
+
+    /**
      * Adds CSP's Anti-overflow and Erase settings from [source] to the converted [brush]'s preset.
      * They go straight into the preset, since the imported record has no room for more fields.
      */
@@ -376,7 +397,7 @@ class SutBrushParser(private val assetDirectory: File) {
         var size: SutEffector? = null
         val values = SQLiteDatabase.openDatabase(source.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             val columns = db.rawQuery("PRAGMA table_info(Variant)", null).use { cursor -> buildSet { while (cursor.moveToNext()) add(cursor.getString(cursor.getColumnIndexOrThrow("name"))) } }
-            val wanted = (SutReferenceDecoder.COLUMNS + SutReferenceDecoder.STROKE_COLUMNS).filter(columns::contains)
+            val wanted = (SutReferenceDecoder.COLUMNS + SutReferenceDecoder.STROKE_COLUMNS + SPRAY_DIRECTION_COLUMN + DUAL_SPRAY_DIRECTION_COLUMN).distinct().filter(columns::contains)
             if (wanted.isEmpty()) return brush
             targets = SutStartingEndingTargetDecoder.decode(db.blob("BrushInOutTarget", columns)).map { Triple(it.parameterId, it.enabled, it.minimumPercent) }
             effectors = SutReferenceDecoder.VALUE_EFFECTORS.associateWith { db.effector(it, columns) }
@@ -390,6 +411,7 @@ class SutBrushParser(private val assetDirectory: File) {
         val erase = SutReferenceDecoder.erase { name, default -> values.float(name, default) }
         val next = withTilt(SutReferenceDecoder.valueDynamics(SutReferenceDecoder.strokeExtras(preset.copy(antiOverflow = antiOverflow, erase = erase),
             { name, default -> values.float(name, default) }, targets), effectors), size)
+            .let { withSprayDirection(it, values[SPRAY_DIRECTION_COLUMN]?.toInt(), values[DUAL_SPRAY_DIRECTION_COLUMN]?.toInt()) }
         if (next == preset) return brush
         brush.copy(
             v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(next),
@@ -486,7 +508,9 @@ class SutBrushParser(private val assetDirectory: File) {
     private fun SutEffector.sourceSummary(): String = buildList { if (tiltEnabled) add("tilt"); if (velocityEnabled) add("velocity"); if (randomEnabled) add("random") }.joinToString("+")
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
-        const val CURRENT_VERSION = 41
+        const val CURRENT_VERSION = 42
+        private const val SPRAY_DIRECTION_COLUMN = "BrushRotationEffectorInSpray"
+        private const val DUAL_SPRAY_DIRECTION_COLUMN = "DualRotationEffectorInSpray"
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024
     }
 }

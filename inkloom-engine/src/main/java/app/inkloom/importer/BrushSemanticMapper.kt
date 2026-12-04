@@ -4,7 +4,6 @@ import app.inkloom.document.BrushColorDynamics
 import app.inkloom.document.BrushParameterDynamics
 import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspTextureComposite
 import app.inkloom.document.ProcreateBrushBlend
 import app.inkloom.document.ProcreateRenderingMode
 import app.inkloom.model.BrushFormat
@@ -209,7 +208,7 @@ object BrushSemanticMapper {
         if (!brush.procreateTaper.isDisabled() && (brush.procreateTaper.pressureTip != 0f || brush.procreateTaper.touchTip != 0f ||
             brush.procreateTaper.pressureResponse != 0f
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
-        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics and Blending quality remain source-only.")
+        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics remain source-only. Running color blends at Blending quality Normal, as .sut files from CSP 4.0 store no quality and draw.")
         if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum depth, stroke rotation and filtering of the texture remain source-only.")
         if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "The dual brush's spray size and density dynamics remain source-only.")
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken
@@ -262,12 +261,11 @@ object BrushSemanticMapper {
             brush.colorMixBlur != 0f || dynamic(brush.colorMixBlurDynamics) ||
             secondary(brush.colorMixSecondaryDynamics) || secondary(brush.paintMixSecondaryDynamics)
 
-    // Texture mode, Apply by each plot and the main texture's density dynamics run.
+    // Texture mode, Apply by each plot (both textures) and the main texture's density dynamics run.
     private fun hasAdvancedGrain(brush: ImportedBrush): Boolean =
         brush.grainDensityMinimum != 0f || brush.grainStrokeRotation != 0f || brush.grainFilteringMode != 0 ||
             brush.dualGrainDensityMinimum != 0f || dynamic(brush.dualGrainDensityDynamics) ||
-            brush.dualGrainStrokeRotation != 0f || brush.dualGrainCompositeMode != CspTextureComposite.MULTIPLY ||
-            !brush.dualGrainApplyPerPlot || brush.dualGrainFilteringMode != 0
+            brush.dualGrainStrokeRotation != 0f || brush.dualGrainFilteringMode != 0
 
     private fun hasAdvancedSpray(brush: ImportedBrush): Boolean =
         // The main spray's pressure, tilt, speed and Random run; the dual brush's spray dynamics do not yet.
@@ -278,9 +276,7 @@ object BrushSemanticMapper {
             dynamic(brush.dualThicknessDynamics) || brush.dualShapeRoundnessHorizontalJitter != 0f ||
             brush.dualShapeRoundnessVerticalJitter != 0f || brush.dualShapeTouchRotation != 0f || brush.dualShapeOrientToScreen ||
             brush.dualStrokeRotationJitterDegrees != 0f || brush.dualStampCountJitter != 0f ||
-            brush.dualStrokePathJitter != 0f || brush.dualStrokePathLongitudinalJitter != 0f || brush.dualRibbon ||
-            brush.dualTipSequenceMode != 0 || brush.dualTipFlipHorizontalMode != 0 ||
-            brush.dualTipFlipVerticalMode != 0 || brush.dualBlendTipsWithDarken
+            brush.dualStrokePathJitter != 0f || brush.dualStrokePathLongitudinalJitter != 0f || brush.dualRibbon
 
     private fun dynamic(value: BrushParameterDynamics): Boolean = value.pressureEnabled || secondary(value.secondary)
     private fun secondary(value: BrushSecondaryDynamics): Boolean = value.tiltEnabled || value.velocityEnabled || value.randomEnabled

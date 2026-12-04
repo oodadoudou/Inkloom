@@ -160,6 +160,12 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             randomRotationRadians = Math.toRadians((dual.randomRotationDegrees + (dualSpray?.randomRotationDegrees ?: 0f)).toDouble()).toFloat(),
             repeatStationarySamples = stampProgram?.continuousPlot == true,
             blend = request.blend,
+            flipHorizontal = dual.flipHorizontal,
+            flipVertical = dual.flipVertical,
+            darkenTips = dual.darken,
+            tipOrder = dual.tipOrder,
+            particlesTowardCenter = dualSpray?.particlesTowardCenter == true,
+            particlesShareRotation = dualSpray?.particlesShareDirection == true,
         )
     }
 

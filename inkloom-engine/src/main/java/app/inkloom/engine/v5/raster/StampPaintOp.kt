@@ -642,13 +642,28 @@ class StampPaintOp(
                             stream.grainPhaseX, stream.grainPhaseY,
                         )) return@dabLoop
                     }
+                    val darken = definition.darkenTips || definition.transferMode.usesMaximumTransfer()
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
-                        val incoming = (coverageAt(dab, definition, stream, x, y) * dab.ceiling * (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f) * 255f + .5f)
-                            .toInt().coerceIn(0, 255)
-                        if (incoming == 0) continue
+                        val coverage = transferredCoverage(coverageAt(dab, definition, stream, x, y), definition.transferMode) *
+                            (clip?.alphaAt(x, y, dab.centerX, dab.centerY) ?: 1f)
+                        if (coverage <= 0f) continue
                         val index = (y - tileTop) * document.tileSize + x - tileLeft
                         val existing = alpha[index].toInt() and 0xff
-                        alpha[index] = (incoming + existing * (255 - incoming) / 255).coerceAtMost(255).toByte()
+                        // The same three ways the colour path lays a dab: Darken keeps the most,
+                        // a per-stroke texture fills toward its ceiling, otherwise build up.
+                        val cap = strokeTextureCap(definition, stream, x, y) * dab.ceiling
+                        alpha[index] = when {
+                            darken -> maxOf(existing, (coverage * cap * 255f + .5f).toInt().coerceIn(0, 255))
+                            cap < FULL_CEILING -> {
+                                val limit = (cap * 255f).toInt().coerceIn(0, 255)
+                                if (existing >= limit) existing
+                                else (existing + (limit - existing) * coverage.coerceIn(0f, 1f)).toInt().coerceIn(existing, limit)
+                            }
+                            else -> {
+                                val incoming = (coverage * dab.ceiling * 255f + .5f).toInt().coerceIn(0, 255)
+                                (incoming + existing * (255 - incoming) / 255).coerceAtMost(255)
+                            }
+                        }.toByte()
                     }
                 }
             }
@@ -722,20 +737,21 @@ class StampPaintOp(
                 coverage *= paper.coverageAt(x + .5f, y + .5f, dab.paperAttenuation)
             }
             if (definition.grain != null && definition.grainPerPlot) {
-                val sampled = grainAt(definition, stream, x, y, dab.centerX, dab.centerY)
+                val sampled = grainAt(definition, stream, x + .5f, y + .5f, dab.centerX, dab.centerY)
                 coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
                     coverage * (1f - dab.grainDensity + sampled * dab.grainDensity)
-                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, dab.grainDensity, definition.grainMode)
+                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, dab.grainDensity, definition.grainMode,
+                    grainEdgeAt(definition, stream, x, y, dab.centerX, dab.centerY))
             }
             return coverage.coerceIn(0f, 1f)
         }
 
         /** The texture at (x, y): in the document with Movement 1, following the dab with Movement 0. */
-        private fun grainAt(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int, centerX: Float, centerY: Float): Float {
+        private fun grainAt(definition: StampBrushDefinition, stream: StreamRuntime, x: Float, y: Float, centerX: Float, centerY: Float): Float {
             val grain = requireNotNull(definition.grain)
             val movement = definition.grainMovement
-            val grainX = x + .5f - centerX * (1f - movement)
-            val grainY = y + .5f - centerY * (1f - movement)
+            val grainX = x - centerX * (1f - movement)
+            val grainY = y - centerY * (1f - movement)
             val rotatedX = stream.grainCosine * grainX + stream.grainSine * grainY
             val rotatedY = -stream.grainSine * grainX + stream.grainCosine * grainY
             fun repeat(value: Float): Float = value - kotlin.math.floor(value)
@@ -745,14 +761,23 @@ class StampPaintOp(
             )
         }
 
+        /** Outline's texture edge at (x, y): how fast the texture changes across one of its pixels. */
+        private fun grainEdgeAt(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int, centerX: Float, centerY: Float): Float {
+            if (definition.grainMode != app.inkloom.document.CspTextureComposite.OUTLINE) return 0f
+            val grain = requireNotNull(definition.grain)
+            val step = (stream.grainWavelength / grain.width.coerceAtLeast(1)).coerceAtLeast(1f)
+            return app.inkloom.document.CspTextureComposite.edge(x + .5f, y + .5f, step) { u, v -> grainAt(definition, stream, u, v, centerX, centerY) }
+        }
+
         /**
          * Apply by each plot off: the texture is laid on the stroke once, as the most alpha the
          * stroke may reach at (x, y). The texture then sits in the document, as Movement 1.
          */
         private fun strokeTextureCap(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int): Float {
             if (definition.grain == null || definition.grainPerPlot || definition.grainDensity <= 0f) return 1f
-            val sampled = grainAt(definition, stream, x, y, 0f, 0f)
-            return app.inkloom.document.CspTextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode).coerceIn(0f, 1f)
+            val sampled = grainAt(definition, stream, x + .5f, y + .5f, 0f, 0f)
+            return app.inkloom.document.CspTextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode,
+                grainEdgeAt(definition, stream, x, y, 0f, 0f)).coerceIn(0f, 1f)
         }
 
         /** Source-over that only fills the stroke toward [cap] of the source's alpha. */

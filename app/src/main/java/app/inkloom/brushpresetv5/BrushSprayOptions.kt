@@ -59,7 +59,7 @@ internal object BrushSprayOptions {
                     particlesTowardCenter = false, particlesShareDirection = false)
                 when (v.toInt()) {
                     1 -> plain.copy(followStrokeDirection = true)
-                    2 -> plain.copy(particlesShareDirection = true, randomRotationDegrees = 180f)
+                    2 -> plain.copy(particlesShareDirection = true)
                     3 -> plain.copy(particlesTowardCenter = true)
                     4 -> plain.copy(randomRotationDegrees = 180f)
                     else -> plain
