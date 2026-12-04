@@ -106,6 +106,8 @@ internal fun referenceTargetLabel(target: ReferenceTarget, language: UiLanguage)
     ReferenceTarget.ALL_VISIBLE -> language.text("All layers", "全部图层")
     ReferenceTarget.ACTIVE_LAYER -> language.text("Current layer", "当前图层")
     ReferenceTarget.REFERENCE_LAYERS -> language.text("Reference layers", "参考图层")
+    ReferenceTarget.SELECTED_LAYERS -> language.text("Selected layers", "选中的图层")
+    ReferenceTarget.FOLDER_LAYERS -> language.text("Layers in folder", "文件夹内的图层")
 }
 
 internal fun selectionModeLabel(mode: SelectionMode, language: UiLanguage): String = when (mode) {

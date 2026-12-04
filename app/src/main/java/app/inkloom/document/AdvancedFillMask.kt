@@ -4,6 +4,7 @@ import app.inkloom.engine.v5.fill.EncloseFill
 import app.inkloom.settings.FillExpansionShape
 
 /** CSP's Target color in Edit > Advanced fill. */
+@kotlinx.serialization.Serializable
 enum class AdvancedFillTarget(val closedArea: Boolean, val open: Boolean) {
     ALL(true, true),
     TRANSPARENT(true, true),

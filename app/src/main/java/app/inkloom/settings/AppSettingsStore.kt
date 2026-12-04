@@ -328,7 +328,7 @@ enum class SelectionShape {
 }
 enum class SelectionMode { REPLACE, ADD, SUBTRACT, INTERSECT }
 enum class SelectionFilter { ALL, ACTIVE_LAYER, CURRENT_BRUSH, CURRENT_COLOR }
-enum class ReferenceTarget { ALL_VISIBLE, ACTIVE_LAYER, REFERENCE_LAYERS }
+enum class ReferenceTarget { ALL_VISIBLE, ACTIVE_LAYER, REFERENCE_LAYERS, SELECTED_LAYERS, FOLDER_LAYERS }
 
 class AppSettingsStore(context: Context) {
     private companion object {

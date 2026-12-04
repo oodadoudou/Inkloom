@@ -122,7 +122,7 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
                 change { copy(textTool = textTool.copy(circle = textTool.circle ?: app.inkloom.document.TextCircle(), alignment = app.inkloom.document.InkTextAlignment.CENTER)) }
             },
         )
-        EditorTool.EYEDROPPER -> ReferenceTarget.entries.map { target ->
+        EditorTool.EYEDROPPER -> listOf(ReferenceTarget.ALL_VISIBLE, ReferenceTarget.ACTIVE_LAYER, ReferenceTarget.REFERENCE_LAYERS).map { target ->
             ToolSubtool(target.name, eyedropperIcon(target), eyedropperLabel(target, language), settings.eyedropperReferenceTarget == target) {
                 change { copy(eyedropperReferenceTarget = target) }
             }
@@ -325,12 +325,14 @@ private fun eyedropperLabel(target: ReferenceTarget, language: UiLanguage): Stri
     ReferenceTarget.ALL_VISIBLE -> language.text("Display color", "显示颜色")
     ReferenceTarget.ACTIVE_LAYER -> language.text("From layer", "当前图层颜色")
     ReferenceTarget.REFERENCE_LAYERS -> language.text("Reference layers", "参考图层")
+    ReferenceTarget.SELECTED_LAYERS, ReferenceTarget.FOLDER_LAYERS -> referenceTargetLabel(target, language)
 }
 
 private fun eyedropperIcon(target: ReferenceTarget): ImageVector = when (target) {
     ReferenceTarget.ALL_VISIBLE -> InkloomIcons.Eyedropper
     ReferenceTarget.ACTIVE_LAYER -> InkloomIcons.Layers
     ReferenceTarget.REFERENCE_LAYERS -> InkloomIcons.Bulb
+    ReferenceTarget.SELECTED_LAYERS, ReferenceTarget.FOLDER_LAYERS -> InkloomIcons.Layers
 }
 
 private fun shapeKindLabel(kind: ShapeKind, language: UiLanguage): String = when (kind) {

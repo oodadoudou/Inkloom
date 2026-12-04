@@ -557,7 +557,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillSensitivity = settings.fillSensitivity
                 view.fillSubTool = settings.fillSubTool
                 view.fillCloseGapPixels = settings.fillCloseGapPixels
-                view.fillAreaScalingPixels = settings.fillAreaScalingPixels
+                view.fillAreaScalingPixels = app.inkloom.settings.FillExtras.areaScaling(settings)
                 view.fillTargetMode = settings.fillTargetMode
                 view.fillTargetColor = settings.fillTargetColor
                 view.fillExpansionShape = settings.fillExpansionShape
@@ -740,7 +740,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillSensitivity = settings.fillSensitivity
                 view.fillSubTool = settings.fillSubTool
                 view.fillCloseGapPixels = settings.fillCloseGapPixels
-                view.fillAreaScalingPixels = settings.fillAreaScalingPixels
+                view.fillAreaScalingPixels = app.inkloom.settings.FillExtras.areaScaling(settings)
                 view.fillTargetMode = settings.fillTargetMode
                 view.fillTargetColor = settings.fillTargetColor
                 view.fillExpansionShape = settings.fillExpansionShape
@@ -972,7 +972,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     canvasPreferences = settings.canvasPreferences
     fillSubTool = settings.fillSubTool
     fillCloseGapPixels = settings.fillCloseGapPixels
-    fillAreaScalingPixels = settings.fillAreaScalingPixels
+    fillAreaScalingPixels = app.inkloom.settings.FillExtras.areaScaling(settings)
     fillTargetMode = settings.fillTargetMode
     fillTargetColor = settings.fillTargetColor
     fillExpansionShape = settings.fillExpansionShape

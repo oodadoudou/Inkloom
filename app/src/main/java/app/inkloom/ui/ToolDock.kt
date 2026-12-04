@@ -703,6 +703,8 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
                                             ReferenceTarget.ALL_VISIBLE -> tr("All visible", "全部可见")
                                             ReferenceTarget.ACTIVE_LAYER -> tr("Current", "当前图层")
                                             ReferenceTarget.REFERENCE_LAYERS -> tr("Reference", "参考图层")
+                                            ReferenceTarget.SELECTED_LAYERS -> tr("Selected", "选中图层")
+                                            ReferenceTarget.FOLDER_LAYERS -> tr("Folder", "文件夹内")
                                         },
                                         fontSize = 10.sp,
                                     )

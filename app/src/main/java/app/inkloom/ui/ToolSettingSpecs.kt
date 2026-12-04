@@ -103,7 +103,7 @@ private fun rulerSnapSetting(tool: EditorTool, input: ToolSettingsInput): List<T
 }
 
 private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> = when (tool) {
-    EditorTool.FILL -> fillSettings(input) + referenceSettings(input)
+    EditorTool.FILL -> listOf(opacitySetting(input)) + fillSettings(input) + referenceSettings(input)
     EditorTool.SELECT -> selectionToolSettings(input) + referenceSettings(input)
     EditorTool.TEXT -> textToolSettings(input)
     EditorTool.RULER -> rulerSettings(input)

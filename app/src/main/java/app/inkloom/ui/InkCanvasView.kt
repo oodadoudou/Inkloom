@@ -4066,7 +4066,7 @@ class InkCanvasView(context: Context) : View(context) {
         val referenced = when (eyedropperReferenceTarget) {
             ReferenceTarget.ALL_VISIBLE -> null
             ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(availableLayers)
-            ReferenceTarget.REFERENCE_LAYERS -> referenceLayerIds.intersect(availableLayers)
+            else -> ReferenceLayerGroups.ids(eyedropperReferenceTarget, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(availableLayers)
         }
         if (referenced != null && referenced.isEmpty()) return null
         // CSP's Average color: a square of the drawing around the pen, its colours averaged.
@@ -5963,11 +5963,11 @@ class InkCanvasView(context: Context) : View(context) {
         // As in Clip Studio Paint, excluding the editing layer applies only when referring to
         // multiple layers; a current-layer reference keeps the layer being edited.
         val multiple = if (excludeActiveLayerFromReference) visibleNonDraft - activeLayerId else visibleNonDraft
-        val chosen = when (referenceTargetOverride ?: referenceTarget) {
+        val chosen = when (val target = referenceTargetOverride ?: referenceTarget) {
             ReferenceTarget.ALL_VISIBLE -> multiple
             ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(visibleNonDraft)
             // The fallback to the editing layer must not bring back an explicitly excluded layer.
-            ReferenceTarget.REFERENCE_LAYERS -> referenceLayerIds.intersect(multiple).ifEmpty { setOf(activeLayerId).intersect(multiple) }
+            else -> ReferenceLayerGroups.ids(target, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(multiple).ifEmpty { setOf(activeLayerId).intersect(multiple) }
         }
         // A caller that must not see some layers (erasing refers past the layer it erases) falls
         // back to the other visible layers when nothing else is left.
@@ -6093,7 +6093,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (fillSubTool != FillSubTool.LEFTOVER_PEN) close()
             }
         }
-        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val maskPaint = Paint(if (fillSmooth) Paint.ANTI_ALIAS_FLAG else 0).apply {
             color = Color.WHITE
             style = if (fillSubTool == FillSubTool.LEFTOVER_PEN) Paint.Style.STROKE else Paint.Style.FILL
             strokeWidth = gestureBrushSize.coerceAtLeast(.1f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)
@@ -6162,13 +6162,8 @@ class InkCanvasView(context: Context) : View(context) {
         val pixels = IntArray(cropWidth * cropHeight)
         try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
         for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
-        val coverage = EncloseFill.compute(pixels, cropWidth, cropHeight,
-            PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
-            EncloseFill.Options(
-                lineRule = if (scanned) EncloseFill.LineRule.INK else EncloseFill.LineRule.ALPHA,
-                closeGapPixels = closeGap,
-                underLinePixels = underLine,
-            ))
+        val coverage = EncloseTargetFill.coverage(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
+            scanned, closeGap, underLine, fillSensitivity)
         val maskPixels = IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT }
         val mask = Bitmap.createBitmap(maskPixels, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
         try {

@@ -158,6 +158,8 @@ data class CanvasPreferences(
     val figureBrush: FigureBrush = FigureBrush(),
     /** Stabilization, Post correction and Sharpen corners of the tools drawn with a pen that are not brushes. */
     val strokeInputs: Map<StrokeInputTool, StrokeInput> = emptyMap(),
+    /** The Fill tool's Include vector path and Enclose and fill's Target color. */
+    val fill: FillExtras = FillExtras(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 
