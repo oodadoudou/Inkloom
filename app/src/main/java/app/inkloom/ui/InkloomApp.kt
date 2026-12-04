@@ -2140,7 +2140,7 @@ private fun EditorScreen(
         val before = activeLayerId
         val names = selectedPage.layers.mapTo(hashSetOf()) { it.name }
         val name = generateSequence(1) { it + 1 }.map { settings.language.text("Selection $it", "选区 $it") }.first { it !in names }
-        view.pendingLayerStyle = { it.copy(name = name, selectionLayer = true, opacity = SELECTION_LAYER_OPACITY, expressionColor = null) }
+        view.pendingLayerStyle = { it.copy(name = name, selectionLayer = true, opacity = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences).selectionLayerOpacity.coerceIn(0f, 1f), expressionColor = null) }
         createLayer(folder = false)
         appearanceScope.launch {
             kotlinx.coroutines.withTimeoutOrNull(5_000) { while (activeLayerId == before) kotlinx.coroutines.delay(16) } ?: return@launch
@@ -5085,4 +5085,3 @@ private fun layeredArtworkName(name: String, type: String): String = when {
 
 /** A selection layer's paint and layer opacity: its painted area is the selection, shown see-through. */
 private const val SELECTION_LAYER_COLOR = 0xFF4CAF7D.toInt()
-private const val SELECTION_LAYER_OPACITY = .5f

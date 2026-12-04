@@ -38,7 +38,8 @@ enum class CanvasAutoScroll { NONE, DRAG }
 @Serializable
 data class AnimationPreferences(
     val addCelWhenAddingLayer: Boolean = true,
-    val lightTableOpacity: Float = .3f,
+    /** CSP's light table opacity: its registration 100 % shown through the whole table's initial 50 %. */
+    val lightTableOpacity: Float = .5f,
     val lightTableColorMode: app.inkloom.document.AnimationColorMode = app.inkloom.document.AnimationColorMode.COLOR,
     val lightTableColor: Long = 0xFF3E8CECL,
     val cameraPathColor: Long = 0xFF2F62E0L,
@@ -91,6 +92,10 @@ data class CanvasPreferences(
     val smallCursorBelowDp: Float = 4f,
     /** Control point handle size in dp (vector lines, rulers, figures, frames). */
     val handleSizeDp: Float = 6f,
+    /** CSP's Ruler/Unit: with perspective snapping, a stroke back at its start point picks its direction again. */
+    val perspectiveRedecide: Boolean = true,
+    /** CSP's Layer/Frame: opacity of a new selection layer (stocked selection). */
+    val selectionLayerOpacity: Float = .5f,
     /** Seconds without any operation after which the same tool's next operation is a new undo step; 0 keeps every operation apart. */
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */

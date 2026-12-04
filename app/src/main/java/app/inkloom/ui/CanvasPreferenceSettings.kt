@@ -129,6 +129,10 @@ internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange:
             when (it) { LayerCopyName.COPY -> tr("Name Copy", "名称 Copy"); LayerCopyName.NUMBER -> tr("Name 2", "名称 2"); LayerCopyName.NONE -> tr("None", "无") }
         }, options.indexOf(preferences.copyName), onSelect = { change(preferences.copy(copyName = options[it])) })
     }
+    item {
+        PropertyBar(tr("Selection layer opacity", "选区图层不透明度"), preferences.selectionLayerOpacity * 100f, 0f..100f,
+            { change(preferences.copy(selectionLayerOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
+    }
     item { SettingSwitch(tr("Use Through blending mode for new layer folders", "新建图层文件夹使用穿透混合模式"), preferences.throughNewFolders) {
         change(preferences.copy(throughNewFolders = it)) } }
 }
@@ -225,6 +229,17 @@ internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onCha
 }
 
 /** Performance's Undo interval between actions, beside Undo steps. */
+internal fun LazyListScope.rulerPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    item { Text(tr("RULER", "尺规"), color = MutedInk, fontSize = 12.sp) }
+    item {
+        SettingSwitch(tr("Perspective: redecide at start point", "透视尺规：返回起点时重新判断方向"), preferences.perspectiveRedecide) {
+            onChange(settings.copy(canvasPreferences = preferences.copy(perspectiveRedecide = it).encode()))
+        }
+    }
+}
+
 internal fun LazyListScope.undoIntervalItem(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)
     item {

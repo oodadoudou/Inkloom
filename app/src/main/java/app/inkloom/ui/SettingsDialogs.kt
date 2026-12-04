@@ -129,6 +129,7 @@ internal fun SettingsDialog(
                 layerPreferenceItems(settings, onChange)
                 displayColorItems(settings, onChange)
                 animationPreferenceItems(settings, onChange)
+                rulerPreferenceItems(settings, onChange)
 
                 }
                 if (settingsTab == 1) {

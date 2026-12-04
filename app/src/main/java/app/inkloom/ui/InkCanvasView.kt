@@ -834,11 +834,13 @@ class InkCanvasView(context: Context) : View(context) {
             edgeAutoScroll = preferences.autoScroll == app.inkloom.settings.CanvasAutoScroll.DRAG
             editHistory.mergeWithinNanos = (preferences.undoIntervalSeconds * 1_000_000_000L).toLong()
             handleSizeDp = preferences.handleSizeDp
+            perspectiveRedecide = preferences.perspectiveRedecide
             selectionCanvasTransform?.handleDp = preferences.handleSizeDp
             vectorLinePicker.handleDp = preferences.handleSizeDp
             notifyHoverCursorStyleChanged()
         }
     private var handleSizeDp = 6f
+    private var perspectiveRedecide = true
     /** CSP's Touch gestures: two-finger swipe pans and two-finger pinch zooms, each switchable. */
     private var twoFingerSwipeEnabled = true
     private var twoFingerPinchEnabled = true
@@ -8956,6 +8958,10 @@ class InkCanvasView(context: Context) : View(context) {
             val (px, py) = snap.project(x * width, y * height)
             return (px / width.coerceAtLeast(1)).coerceIn(0f, 1f) to (py / height.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
+        // CSP: back at the start point, the stroke picks its vanishing point again.
+        if (perspectiveRedecide && activePerspectiveSnapConstraint != null && start != null &&
+            hypot((x - start.first) * width, (y - start.second) * height) <= GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density
+        ) activePerspectiveSnapConstraint = null
         if (!(rulerEnabled && rulerAssisted && snapToRulers) && followsRulers() &&
             activePerspectiveSnapConstraint == null && start != null
         ) {
