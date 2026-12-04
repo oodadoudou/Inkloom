@@ -2424,7 +2424,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
         drawFillPreview(canvas)
         vectorCorrection?.draw(canvas, width, height, 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
-        dustArea?.let { area ->
+        dustOutline?.let { drawDustOutline(canvas, it) } ?: dustArea?.let { area ->
             dustAreaPaint.strokeWidth = 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
             SelectionFigureInput.dustBox(area[0], area[1], area[2], area[3], pageModelWidth, pageModelHeight).let { b -> canvas.drawRect(b[0] * width, b[1] * height, b[2] * width, b[3] * height, dustAreaPaint) }
         }
@@ -3843,6 +3843,7 @@ class InkCanvasView(context: Context) : View(context) {
                     // CSP's Remove dust works on raster layers: the dragged area is cleaned at pen-up.
                     if (vectorContent() == null && rasterTileSurfaceFor(activeLayerId) != null) {
                         dustArea = floatArrayOf(normalizedX, normalizedY, normalizedX, normalizedY)
+                        beginDustOutline(normalizedX, normalizedY)
                         invalidate()
                         return true
                     }
@@ -3888,7 +3889,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (vectorCorrection != null) { appendVectorCorrection(event, pointerIndex); return true }
-                dustArea?.let { area -> area[2] = normalizedX; area[3] = normalizedY; invalidate(); return true }
+                dustArea?.let { area -> area[2] = normalizedX; area[3] = normalizedY; addDustOutline(normalizedX, normalizedY); invalidate(); return true }
                 if (appendV5PaintGesture(event, pointerIndex)) return true
                 if (activeTool == EditorTool.FILL) {
                     if (fillSubTool == FillSubTool.BUCKET) extendFillGesture(normalizedX, normalizedY)
@@ -4014,7 +4015,7 @@ class InkCanvasView(context: Context) : View(context) {
                     if (activeTool == EditorTool.SMUDGE) cancelSmudgeGesture()
                     if (activeTool == EditorTool.LIQUIFY) cancelLiquifyGesture()
                     if (vectorCorrection != null) { vectorCorrection = null; invalidate() }
-                    if (dustArea != null) { dustArea = null; invalidate() }
+                    if (dustArea != null) { dustArea = null; dustOutline = null; invalidate() }
                     if ((activeTool == EditorTool.SMUDGE || activeTool == EditorTool.LIQUIFY)) {
                         v5PaintFinishedWithDamageInvalidation = true
                     }
@@ -8204,10 +8205,45 @@ class InkCanvasView(context: Context) : View(context) {
     private var dustArea: FloatArray? = null
     private val dustAreaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(64, 120, 220) }
     /** Remove dust on [layerId] inside a page-fraction rectangle (left, top, right, bottom). */
-    internal var onRemoveDust: (layerId: String, area: android.graphics.RectF) -> Unit = { _, _ -> }
+    internal var onRemoveDust: (layerId: String, area: DustArea) -> Unit = { _, _ -> }
+    /** A lasso or pen dust area being drawn, page fractions x, y…; null for a dragged figure. */
+    private var dustOutline: MutableList<Float>? = null
+    private val dustPen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.DUST_PEN)
+
+    private fun dustPenRadius() = gestureBrushSize.coerceIn(.01f, 800f) / REFERENCE_WIDTH * .5f
+
+    private fun beginDustOutline(x: Float, y: Float) {
+        dustOutline = when (vectorEditOptions.dustArea) {
+            app.inkloom.settings.DustAreaKind.FIGURE -> null
+            app.inkloom.settings.DustAreaKind.LASSO -> mutableListOf(x, y)
+            app.inkloom.settings.DustAreaKind.PEN -> {
+                dustPen.begin(width * viewportScale, viewportScale)
+                dustPen.steady(x, y).let { (sx, sy) -> mutableListOf(sx, sy) }
+            }
+        }
+    }
+
+    private fun addDustOutline(x: Float, y: Float) {
+        val outline = dustOutline ?: return
+        val (px, py) = if (vectorEditOptions.dustArea == app.inkloom.settings.DustAreaKind.PEN) dustPen.steady(x, y) else x to y
+        outline += px; outline += py
+    }
+
+    private fun drawDustOutline(canvas: Canvas, outline: List<Float>) {
+        if (outline.size < 4) return
+        val path = Path()
+        for (i in 0 until outline.size / 2) { val x = outline[i * 2] * width; val y = outline[i * 2 + 1] * height; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+        val pen = vectorEditOptions.dustArea == app.inkloom.settings.DustAreaKind.PEN
+        dustAreaPaint.strokeWidth = if (pen) dustPenRadius() * 2f * width else 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        dustAreaPaint.alpha = if (pen) 90 else 255
+        if (!pen) path.close()
+        canvas.drawPath(path, dustAreaPaint)
+        dustAreaPaint.alpha = 255
+    }
 
     /** CSP's Select dust: the dust (or gaps) in a page-fraction area of [layerId] becomes the selection, as one undo step. */
-    private fun selectDust(layerId: String, area: android.graphics.RectF) {
+    private fun selectDust(layerId: String, dustArea: DustArea) {
+        val area = dustArea.box
         val state = documentSelectionState ?: return
         val source = rasterTileSurfaceFor(layerId)?.snapshot() ?: return
         v5StrokeController.awaitIdle()
@@ -8219,7 +8255,9 @@ class InkCanvasView(context: Context) : View(context) {
         val w = right - left; val h = bottom - top
         val rgba = app.inkloom.engine.v5.tools.RasterEffectFilter.region(source, left, top, w, h).rgba
         val gaps = vectorEditOptions.dustSelect == 2
+        val within = dustArea.inside(left, top, w, h, source.logicalWidth, source.logicalHeight)
         val dust = app.inkloom.engine.v5.tools.RasterDustFilter.dustMask(rgba, w, h, vectorEditOptions.dustSize, ink = !gaps)
+            .let { found -> BooleanArray(found.size) { found[it] && within[it] } }
         val mask = MaskTileSurface(state.logicalWidth, state.logicalHeight)
         val sx = state.logicalWidth.toFloat() / source.logicalWidth; val sy = state.logicalHeight.toFloat() / source.logicalHeight
         mask.beginWrite("select dust").use { write ->
@@ -8230,15 +8268,26 @@ class InkCanvasView(context: Context) : View(context) {
             }
             write.commit().close()
         }
-        loadSavedSelection(mask.snapshot())
+        // Select dust's result: a new selection, or added to / taken from the current one.
+        loadSavedSelection(mask.snapshot(), when (vectorEditOptions.dustSelectCreate) {
+            app.inkloom.settings.DustSelectCreate.NEW -> app.inkloom.engine.v5.surface.MaskComposeMode.REPLACE
+            app.inkloom.settings.DustSelectCreate.ADD -> app.inkloom.engine.v5.surface.MaskComposeMode.ADD
+            app.inkloom.settings.DustSelectCreate.REMOVE -> app.inkloom.engine.v5.surface.MaskComposeMode.SUBTRACT
+        })
     }
 
     private fun finishDustArea(x: Float, y: Float) {
         val area = dustArea ?: return
         dustArea = null
-        val rect = SelectionFigureInput.dustBox(area[0], area[1], x, y, pageModelWidth, pageModelHeight).let { android.graphics.RectF(it[0], it[1], it[2], it[3]) }
-        if (rect.width() > 0f && rect.height() > 0f) {
-            if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, rect) else onRemoveDust(activeLayerId, rect)
+        val outline = dustOutline?.also { dustOutline = null }
+        val shape = if (outline != null) {
+            if (vectorEditOptions.dustArea == app.inkloom.settings.DustAreaKind.PEN) dustPen.corrected(List(outline.size / 2) { outline[it * 2] to outline[it * 2 + 1] })
+                .flatMap { listOf(it.first, it.second) }.let { DustArea.of(it, closed = false, penRadius = dustPenRadius(), pageAspect = width / height.coerceAtLeast(1).toFloat()) }
+            else DustArea.of(outline, closed = true, penRadius = 0f, pageAspect = 1f)
+        } else SelectionFigureInput.dustBox(area[0], area[1], x, y, pageModelWidth, pageModelHeight)
+            .let { android.graphics.RectF(it[0], it[1], it[2], it[3]) }.takeIf { it.width() > 0f && it.height() > 0f }?.let { DustArea(it) }
+        if (shape != null) {
+            if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, shape) else onRemoveDust(activeLayerId, shape)
         }
         parent?.requestDisallowInterceptTouchEvent(false)
         invalidate()
@@ -8307,10 +8356,18 @@ class InkCanvasView(context: Context) : View(context) {
         return VectorTraceSource(surface.snapshot(), app.inkloom.document.VectorFrame(w, h, w / pageModelWidth.coerceAtLeast(1f), vectorPageCrop))
     }
 
+    /** Shown, editable vector layers, top first, for Correct line's Work on all layers. */
+    private fun correctLineLayers(): List<String> = layerOrder.distinct().reversed().filter { id ->
+        vectorContent(id) != null && layerContentRejection(id, allowVector = true) == null
+    }
+
     /** Starts a Correct line contact on the active vector layer; false when it is not one. */
     private fun beginVectorCorrection(x: Float, y: Float, pressure: Float): Boolean {
-        val content = vectorContent() ?: return false
-        val surface = rasterTileSurfaceFor(activeLayerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
+        // Work on all layers: with a raster layer active, the topmost shown vector layer takes the contact.
+        val layerId = activeLayerId.takeIf { vectorContent(it) != null }
+            ?: correctLineLayers().firstOrNull()?.takeIf { vectorEditOptions.allLayers } ?: return false
+        val content = vectorContent(layerId) ?: return false
+        val surface = rasterTileSurfaceFor(layerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
         val frame = vectorFrame(surface)
         val diameter = (gestureBrushSize.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth).coerceAtLeast(.1f)
         val reach = VECTOR_CORRECTION_SLOP_DP * resources.displayMetrics.density /
@@ -8323,9 +8380,13 @@ class InkCanvasView(context: Context) : View(context) {
             ModifierAction.SWITCH_CORNER -> app.inkloom.settings.ControlPointOperation.SWITCH_CORNER
             else -> vectorEditOptions.controlPoint
         }
-        vectorCorrection = VectorCorrectionContact(activeLayerId, correctLineMode, frame, content, diameter * .5f, reach,
+        vectorCorrection = VectorCorrectionContact(layerId, correctLineMode, frame, content, diameter * .5f, reach,
             correctLineAmount, diameter, if (response?.widthEnabled == true) response.widthMinimum.coerceIn(0f, 1f) else 1f,
-            vectorEditOptions.copy(controlPoint = operation))
+            vectorEditOptions.copy(controlPoint = operation),
+            pen = if (correctLineMode != CorrectLineMode.REDRAW_LINE && correctLineMode != CorrectLineMode.REDRAW_WIDTH) null
+                else PenStrokeInput(app.inkloom.settings.StrokeInputTool.REDRAW).also {
+                    it.begin(width * viewportScale / frame.width.coerceAtLeast(1), viewportScale)
+                })
             .also { it.add(x, y, pressure) }
         invalidate()
         return true
@@ -8344,8 +8405,18 @@ class InkCanvasView(context: Context) : View(context) {
     private fun finishVectorCorrection(x: Float, y: Float, pressure: Float) {
         val contact = vectorCorrection ?: return
         contact.add(x, y, pressure)
+        contact.finishStroke()
         vectorCorrection = null
-        editVectorLayer(contact.layerId) { content, frame -> contact.applyTo(content, frame) }
+        if (!vectorEditOptions.allLayers) editVectorLayer(contact.layerId) { content, frame -> contact.applyTo(content, frame) }
+        else if (!selectionLayerTransferPending && !hasActivePaintContact()) {
+            v5StrokeController.awaitIdle()
+            val layers = listOf(contact.layerId) + correctLineLayers().filter { it != contact.layerId }
+            // A mode that picks one line takes the first layer it changes; the others work on every layer.
+            val changes = if (correctLineMode.picksOneLine) layers.asSequence().mapNotNull { id -> vectorLayerChange(id) { c, f -> contact.applyTo(c, f) } }.take(1).toList()
+                else layers.mapNotNull { id -> vectorLayerChange(id) { c, f -> contact.applyTo(c, f) } }
+            if (changes.isNotEmpty()) recordExternalEdit(undo = { changes.asReversed().forEach { it.undo() } }, redo = { changes.forEach { it.redo() } },
+                dispose = { changes.forEach { it.dispose() } }, step = HistoryStep.VECTOR)
+        }
         parent?.requestDisallowInterceptTouchEvent(false)
         invalidate()
     }

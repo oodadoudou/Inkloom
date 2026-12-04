@@ -70,11 +70,11 @@ internal class RasterFilterController(
     private var session: Session? = null
     private var starting: Job? = null
     private var pendingEffect: RasterImageFilter.Effect? = null
-    private var pendingArea: android.graphics.RectF? = null
+    private var pendingArea: DustArea? = null
     private var finishing = false
 
     /** [area]: page fractions the filter is limited to in place of the selection (Remove dust's dragged area). */
-    fun preview(view: InkCanvasView, layerIds: Set<String>, effect: RasterImageFilter.Effect, area: android.graphics.RectF? = null) {
+    fun preview(view: InkCanvasView, layerIds: Set<String>, effect: RasterImageFilter.Effect, area: DustArea? = null) {
         if (finishing) return
         if (session == null && starting == null) pendingArea = area
         if (layerIds.any(view::isEditingLayerMask)) {
@@ -277,13 +277,15 @@ internal class RasterFilterController(
     }
 
     /** A mask selecting the page-fraction rectangle [area] of a [width] × [height] layer. */
-    private fun areaMask(area: android.graphics.RectF, width: Int, height: Int): MaskTileSurfaceSnapshot {
+    private fun areaMask(dustArea: DustArea, width: Int, height: Int): MaskTileSurfaceSnapshot {
+        val area = dustArea.box
         val mask = app.inkloom.engine.v5.surface.MaskTileSurface(width, height)
         val left = (area.left * width).toInt().coerceIn(0, width); val right = kotlin.math.ceil(area.right * width).toInt().coerceIn(left, width)
         val top = (area.top * height).toInt().coerceIn(0, height); val bottom = kotlin.math.ceil(area.bottom * height).toInt().coerceIn(top, height)
         if (right > left && bottom > top) mask.beginWrite("remove dust area").use { write ->
             val rect = app.inkloom.engine.v5.surface.PixelRect(left, top, right, bottom)
-            write.replaceAlpha(rect, ByteArray(rect.width * rect.height) { -1 })
+            val inside = dustArea.inside(left, top, rect.width, rect.height, width, height)
+            write.replaceAlpha(rect, ByteArray(rect.width * rect.height) { if (inside[it]) -1 else 0 })
             write.commit().close()
         }
         return mask.snapshot()

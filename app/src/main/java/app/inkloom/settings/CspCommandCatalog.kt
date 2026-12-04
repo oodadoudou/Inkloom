@@ -129,6 +129,9 @@ object CspCommandCatalog {
         listOf("None" to "无", "Weak" to "弱", "Medium" to "中", "Strong" to "强").zip(antiAliasModes.keys).forEach { (names, id) ->
             add(spec(id, b, "Anti-aliasing: ${names.first}", "抗锯齿：${names.second}"))
         }
+        listOf("Pinch level −" to "收束程度 −", "Pinch level +" to "收束程度 +", "Pinch range −" to "收束范围 −", "Pinch range +" to "收束范围 +")
+            .zip(listOf("toolvectorpinchlevelminus", "toolvectorpinchlevelplus", "toolvectorpinchareaminus", "toolvectorpinchareaplus"))
+            .forEach { (names, csp) -> add(spec(id(csp), b, names.first, names.second)) }
         listOf("Touched area" to "接触部分", "Up to intersection" to "到交点", "Whole line" to "整条线").zip(vectorEraseModes.keys).forEach { (names, id) ->
             add(spec(id, b, "Vector eraser: ${names.first}", "矢量橡皮擦：${names.second}"))
         }

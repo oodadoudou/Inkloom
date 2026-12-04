@@ -105,18 +105,18 @@ class VectorControlPointsTest {
 
     @Test fun pinchPullsTheTouchedSpotAndFixEndKeepsTheEnds() {
         val straight = content(dense(20f, 50f, 180f, 50f))
-        val fixed = VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f), 6f, .5f, 1f, fixEnd = true).strokes.single()
+        val fixed = VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f), 6f, .5f, VectorLineShape.PinchSettings(area = 200f, ends = app.inkloom.settings.PinchEnds.FIX_BOTH)).strokes.single()
         assertTrue("the middle moves with the drag", pixels(fixed).any { abs(it.first - 100f) < 2f && it.second > 75f })
         assertEquals(50f, pixels(fixed).first().second, .01f)
         assertEquals(50f, pixels(fixed).last().second, .01f)
-        val narrow = VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f), 6f, .5f, .2f, fixEnd = false).strokes.single()
+        val narrow = VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f), 6f, .5f, VectorLineShape.PinchSettings(area = 32f, ends = app.inkloom.settings.PinchEnds.FREE)).strokes.single()
         assertEquals("outside the effect range the line stays", 50f, pixels(narrow).first { abs(it.first - 40f) < 3f }.second, .01f)
     }
 
     @Test fun pressingHarderMakesThePinchSharper() {
         val straight = content(dense(20f, 50f, 180f, 50f))
-        fun pulledAt(pressure: Float) = pixels(VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f, pressure = pressure), 6f, 1f, 1f,
-            fixEnd = false).strokes.single()).first { abs(it.first - 60f) < 1.5f }.second - 50f
+        fun pulledAt(pressure: Float) = pixels(VectorLineShape.pinch(straight, frame, path(100f, 50f, 100f, 80f, pressure = pressure), 6f, 1f,
+            VectorLineShape.PinchSettings(area = 200f, ends = app.inkloom.settings.PinchEnds.FREE)).strokes.single()).first { abs(it.first - 60f) < 1.5f }.second - 50f
         assertTrue("a light press pulls the line wider: ${pulledAt(.2f)} vs ${pulledAt(1f)}", pulledAt(.2f) > pulledAt(1f) + 1f)
     }
 
@@ -134,7 +134,7 @@ class VectorControlPointsTest {
     }
 
     @Test fun theSubToolSettingsSurviveARestartAndABackup() {
-        val options = VectorEditOptions(widthProcess = LineWidthProcess.SCALE_DOWN, wholeLine = true, pinchFixEnd = false, pinchRange = .3f)
+        val options = VectorEditOptions(widthProcess = LineWidthProcess.SCALE_DOWN, wholeLine = true, pinchEnds = app.inkloom.settings.PinchEnds.FREE, pinchArea = 45f, allLayers = false, widthAdd = 3f)
         assertEquals(options, VectorEditOptions.decode(options.encode()))
         val settings = app.inkloom.settings.AppSettings(vectorEditOptions = options.encode())
         val restored = app.inkloom.settings.AppSettingsBackupCodec.decode(app.inkloom.settings.AppSettingsBackupCodec.encode(settings)).getOrThrow().settings

@@ -124,6 +124,7 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
         when {
             BrushOptionCommands.change(id) != null -> brushOption(id, apply = true)
             id == c.SIZE_PREVIOUS || id == c.SIZE_NEXT -> sizeStep(id)?.let(h.setBrushSize)
+            id in app.inkloom.settings.VectorPinchCommands.ids -> h.changeSettings { app.inkloom.settings.VectorPinchCommands.stepped(it, id) }
             id in c.opacities -> if (h.sized()) h.setOpacity(c.opacities.getValue(id))
             id in c.antiAliasModes -> brush?.let { h.antiAlias(it, c.antiAliasModes.getValue(id)) }
             id in c.vectorEraseModes -> h.changeSettings { it.withVectorEraseMode(c.vectorEraseModes.getValue(id)) }

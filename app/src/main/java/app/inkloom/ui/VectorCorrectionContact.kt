@@ -29,15 +29,30 @@ internal class VectorCorrectionContact(
     private val penDiameter: Float,
     private val penMinimumScale: Float,
     private val options: app.inkloom.settings.VectorEditOptions = app.inkloom.settings.VectorEditOptions(),
+    /** Redraw's Stabilization and Post correction, begun for this contact; null for the other modes. */
+    private val pen: PenStrokeInput? = null,
 ) {
     private val points = ArrayList<Float>()
     private var preview: List<VectorStroke>? = null
 
     /** Adds a spot given as fractions of the page view. */
     fun add(fractionX: Float, fractionY: Float, pressure: Float) {
-        val x = fractionX * frame.width; val y = fractionY * frame.height
+        val (x, y) = (fractionX * frame.width to fractionY * frame.height).let { (px, py) -> pen?.steady(px, py) ?: (px to py) }
         if (points.size >= 3 && points[points.size - 3] == x && points[points.size - 2] == y) return
         points += x; points += y; points += pressure.coerceIn(0f, 1f)
+        preview = null
+    }
+
+    /** The pen has lifted: the drawn path takes Post correction, pressures kept by position. */
+    fun finishStroke() {
+        val input = pen ?: return
+        val count = points.size / 3
+        if (count < 3) return
+        val xy = input.corrected(List(count) { points[it * 3] to points[it * 3 + 1] })
+        if (xy.size < 2) return
+        val pressures = List(count) { points[it * 3 + 2] }
+        points.clear()
+        xy.forEachIndexed { i, (x, y) -> points += x; points += y; points += pressures[(i * (count - 1)) / (xy.size - 1).coerceAtLeast(1)] }
         preview = null
     }
 
@@ -80,3 +95,7 @@ internal class VectorCorrectionContact(
         val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(130, 130, 130); alpha = 150; style = Paint.Style.STROKE }
     }
 }
+
+/** Correct line modes that act on one line (the one picked), not on every line the brush passes. */
+internal val CorrectLineMode.picksOneLine: Boolean
+    get() = this == CorrectLineMode.CONTROL_POINTS || this == CorrectLineMode.PINCH || this == CorrectLineMode.CONNECT || this == CorrectLineMode.REDRAW_LINE

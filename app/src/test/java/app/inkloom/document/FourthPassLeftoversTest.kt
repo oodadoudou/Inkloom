@@ -39,7 +39,7 @@ class FourthPassLeftoversTest {
         val short = line(50f, 50f, 58f, 50f); val long = line(20f, 80f, 180f, 80f)
         val content = VectorLayerContent(listOf(short, long))
         val gesture = VectorCorrectionGesture(path(40f, 50f, 190f, 80f), brushRadius = 10f, reach = 10f, amount = .5f, penDiameter = 2f, penMinimumScale = 1f,
-            options = VectorEditOptions(simplifyDeleteShort = true))
+            options = VectorEditOptions(simplifyDeleteShort = true, deleteShortLength = 10f))
         val edited = VectorCorrection.apply(content, frame, CorrectLineMode.SIMPLIFY, gesture)
         assertEquals(listOf(long.id), edited.strokes.map { it.id })
         val kept = VectorCorrection.apply(content, frame, CorrectLineMode.SIMPLIFY, gesture.copy(options = VectorEditOptions()))

@@ -7,10 +7,13 @@ object VectorLineJoin {
     private class End(val stroke: Int, val first: Boolean, val x: Float, val y: Float)
 
     /**
-     * Joins the two closest ends of different lines that [path] passes within [reach] pixels of.
-     * The joined line keeps the lower line's place, id and style; widths carry over from both.
+     * Joins the two closest ends of different lines that [path] passes within [reach] pixels of,
+     * when they are at most [maxGap] pixels apart. Without [different], lines of another colour or
+     * brush are not joined (CSP's VectorConnectDifferent). The joined line keeps the lower line's
+     * place, id and style; widths carry over from both.
      */
-    fun connect(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float): VectorLayerContent {
+    fun connect(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float,
+                maxGap: Float = Float.MAX_VALUE, different: Boolean = true): VectorLayerContent {
         val ends = content.strokes.flatMapIndexed { index, stroke ->
             val line = PixelLine(stroke, frame)
             listOf(End(index, true, line.x[0], line.y[0]), End(index, false, line.x[line.count - 1], line.y[line.count - 1]))
@@ -19,8 +22,9 @@ object VectorLineJoin {
         var pair: Pair<End, End>? = null; var gap = Float.MAX_VALUE
         for (a in ends) for (b in ends) {
             if (a.stroke >= b.stroke) continue
+            if (!different && !sameLook(content.strokes[a.stroke], content.strokes[b.stroke])) continue
             val d = hypot(a.x - b.x, a.y - b.y)
-            if (d < gap) { gap = d; pair = a to b }
+            if (d <= maxGap && d < gap) { gap = d; pair = a to b }
         }
         val (a, b) = pair ?: return content
         val lower = PixelLine(content.strokes[a.stroke], frame)
@@ -34,6 +38,8 @@ object VectorLineJoin {
             when (index) { a.stroke -> joined; b.stroke -> null; else -> stroke }
         })
     }
+
+    private fun sameLook(a: VectorStroke, b: VectorStroke) = a.colorArgb == b.colorArgb && a.brush?.presetId == b.brush?.presetId
 
     private fun joined(lower: PixelLine, head: List<Int>, upper: PixelLine, tail: List<Int>): VectorStroke {
         val a = lower.stroke; val b = upper.stroke

@@ -187,12 +187,14 @@ object VectorLineShape {
 
     /**
      * CSP's Pinch vector line: the line nearest the gesture's start, within [reach], is pulled by its
-     * touched spot along the drag. Points along the line within [range] (a fraction of its length)
-     * follow, less the farther they are; [level] from 0 to 1 makes the pull narrower and sharper.
-     * With [fixEnd] the line's ends stay where they are. Pen pressure drives the Pinch level, as
-     * CSP's pressure on it: the drag's mean pressure scales [level] (a device without pressure gives 1).
+     * touched spot along the drag. Points within [PinchSettings.area] pixels along the line follow,
+     * less the farther they are; [level] from 0 to 1 makes the pull narrower and sharper, scaled by
+     * the drag's mean pressure when [PinchSettings.pressure]. [PinchSettings.ends] keeps both ends,
+     * the far end, or neither in place. Without [PinchSettings.addPoints] only the line's own points
+     * move; with it the line gains points every 2 px so the pull is a smooth curve.
      */
-    fun pinch(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float, level: Float, range: Float, fixEnd: Boolean): VectorLayerContent {
+    fun pinch(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float, level: Float,
+              settings: PinchSettings = PinchSettings()): VectorLayerContent {
         val px = path.x(0); val py = path.y(0)
         var best = -1; var bestDistance = reach
         content.strokes.forEachIndexed { index, stroke ->
@@ -203,30 +205,50 @@ object VectorLineShape {
         val dx = path.x(path.count - 1) - px; val dy = path.y(path.count - 1) - py
         if (dx == 0f && dy == 0f) return content
         val stroke = content.strokes[best]
-        val line = VectorWidths.densified(PixelLine(stroke, frame), 2f)
+        val own = PixelLine(stroke, frame)
+        val line = if (settings.addPoints) VectorWidths.densified(own, 2f) else own
         if (line.count < 2) return content
         val touched = line.nearestIndex(px, py)
         val total = line.arc[line.count - 1].coerceAtLeast(1e-3f)
-        val span = (range.coerceIn(.05f, 1f) * total).coerceAtLeast(1f)
-        val pressure = (0 until path.count).map(path::pressure).average().toFloat().takeIf { it > 0f } ?: 1f
+        val span = settings.area.coerceAtLeast(1f)
+        val pressure = if (!settings.pressure) 1f else (0 until path.count).map(path::pressure).average().toFloat().takeIf { it > 0f } ?: 1f
         val sharpness = .5f + (level * pressure.coerceIn(0f, 1f)).coerceIn(0f, 1f) * 2.5f
+        // With one end fixed, the end farther from the touch stays.
+        val firstFar = line.arc[touched] > total / 2f
+        fun toEnd(i: Int) = if (i <= touched) line.arc[i] / line.arc[touched].coerceAtLeast(1e-3f)
+            else (total - line.arc[i]) / (total - line.arc[touched]).coerceAtLeast(1e-3f)
         fun weight(i: Int): Float {
             val along = abs(line.arc[i] - line.arc[touched]) / span
             if (along >= 1f) return 0f
             val s = 1f - along
             var w = Math.pow((s * s * (3f - 2f * s)).toDouble(), sharpness.toDouble()).toFloat()
-            if (fixEnd) {
-                // The pull fades to nothing at the nearer end, so both ends stay put.
-                val toEnd = if (i <= touched) line.arc[i] / line.arc[touched].coerceAtLeast(1e-3f)
-                    else (total - line.arc[i]) / (total - line.arc[touched]).coerceAtLeast(1e-3f)
-                w *= toEnd.coerceIn(0f, 1f)
+            when (settings.ends) {
+                app.inkloom.settings.PinchEnds.FIX_BOTH -> w *= toEnd(i).coerceIn(0f, 1f)
+                app.inkloom.settings.PinchEnds.FIX_ONE -> if ((i <= touched) == firstFar) w *= toEnd(i).coerceIn(0f, 1f)
+                app.inkloom.settings.PinchEnds.FREE -> Unit
             }
             return w
         }
         val moved = line.stroke.copy(points = (0 until line.count).flatMap { i ->
             val w = weight(i)
             listOf(frame.pageX(line.x[i] + dx * w), frame.pageY(line.y[i] + dy * w), line.stroke.pressure(i))
-        })
-        return content.copy(strokes = content.strokes.mapIndexed { index, it -> if (index == best) moved else it })
+        }).let { if (line === own || stroke.diameter <= 0f) it else VectorWidths.withWidths(PixelLine(it, frame), line.width.copyOf()) }
+        val pinched = content.copy(strokes = content.strokes.mapIndexed { index, it -> if (index == best) moved else it })
+        if (!settings.connect) return pinched
+        // Connect while pinching: an end the pull moved joins another line's end it now meets.
+        val ends = PixelLine(moved, frame).let { listOf(it.x[0] to it.y[0], it.x[it.count - 1] to it.y[it.count - 1]) }
+            .filterIndexed { k, _ -> (if (k == 0) weight(0) else weight(line.count - 1)) > 0f }
+        return ends.fold(pinched) { current, (x, y) ->
+            VectorLineJoin.connect(current, frame, VectorGesturePath(listOf(x, y, 1f)), reach, maxGap = reach, different = true)
+        }
     }
+
+    /** Pinch vector line's settings: see [pinch]. */
+    data class PinchSettings(
+        val area: Float = 30f,
+        val ends: app.inkloom.settings.PinchEnds = app.inkloom.settings.PinchEnds.FIX_BOTH,
+        val pressure: Boolean = true,
+        val addPoints: Boolean = false,
+        val connect: Boolean = false,
+    )
 }

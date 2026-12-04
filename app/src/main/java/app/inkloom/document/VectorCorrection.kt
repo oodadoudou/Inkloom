@@ -22,6 +22,9 @@ object VectorCorrection {
     /** Largest Simplify tolerance in pixels, at full strength. */
     private const val MAXIMUM_SIMPLIFY_TOLERANCE = 8f
 
+    /** Connect vector line's level from the strength: 1..100 pixels. */
+    fun connectGap(amount: Float) = 1f + amount.coerceIn(0f, 1f) * 99f
+
     fun simplifyTolerance(amount: Float) = .5f + amount.coerceIn(0f, 1f) * (MAXIMUM_SIMPLIFY_TOLERANCE - .5f)
 
     /** The lines after [gesture]; the same content when nothing changes. */
@@ -32,18 +35,29 @@ object VectorCorrection {
             CorrectLineMode.CONTROL_POINTS -> return controlPoint(content, frame, gesture)
             // Remove dust works on raster layers only.
             CorrectLineMode.REMOVE_DUST, CorrectLineMode.SELECT_DUST -> return content
-            CorrectLineMode.PINCH -> return VectorLineShape.pinch(content, frame, path, gesture.reach, gesture.amount,
-                gesture.options.pinchRange, gesture.options.pinchFixEnd)
-            CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach)
+            CorrectLineMode.PINCH -> return gesture.options.let { o ->
+                VectorLineShape.pinch(content, frame, path, gesture.reach, gesture.amount,
+                    VectorLineShape.PinchSettings(o.pinchArea, o.pinchEnds, o.pinchPressure, o.pinchAddPoints, o.pinchConnect))
+            }
+            // Connection level: ends at most the level (1..100, from the strength) in pixels apart are joined.
+            CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach,
+                maxGap = connectGap(gesture.amount), different = gesture.options.connectDifferent)
             CorrectLineMode.REDRAW_LINE -> return VectorLineJoin.redraw(content, frame, path, gesture.reach)
             CorrectLineMode.SMOOTH -> content.strokes.map { VectorLineShape.smooth(it, frame, path, reach, gesture.amount) }
             CorrectLineMode.SIMPLIFY -> content.strokes.mapNotNull {
-                if (gesture.options.simplifyDeleteShort && VectorLineShape.shortUnder(it, frame, path, reach, gesture.brushRadius * 2f)) null
-                else VectorLineShape.simplify(it, frame, path, reach, simplifyTolerance(gesture.amount),
-                    gesture.options.simplifySmoothCorner, gesture.options.simplifyConvertCurve)
+                val o = gesture.options
+                val shortLength = o.deleteShortLength
+                // Simplify whole line: a line the gesture touches is simplified end to end.
+                val whole = o.simplifyWholeLine && path.touches(PixelLine(it, frame), reach)
+                if (o.simplifyDeleteShort && VectorLineShape.shortUnder(it, frame, path, reach, shortLength)) null
+                else VectorLineShape.simplify(it, frame, path, if (whole) Float.MAX_VALUE else reach, simplifyTolerance(gesture.amount),
+                    o.simplifySmoothCorner, o.simplifyConvertCurve)
             }
-            CorrectLineMode.ADJUST_WIDTH -> content.strokes.map {
-                VectorLineWidthEdit.process(it, frame, path, reach, gesture.options.widthProcess, gesture.amount, gesture.penDiameter, gesture.options.wholeLine)
+            CorrectLineMode.ADJUST_WIDTH -> gesture.options.let { o ->
+                // CSP's values are in pixels; frame pixels are the layer's pixels.
+                val px = 1f
+                val values = VectorLineWidthEdit.WidthValues(o.widthAdd * px, o.widthSubtract * px, o.widthMultiply, o.widthDivide, o.widthConstant * px, o.widthAddPoints)
+                content.strokes.map { VectorLineWidthEdit.process(it, frame, path, reach, o.widthProcess, gesture.amount, gesture.penDiameter, o.wholeLine, values) }
             }
             CorrectLineMode.REDRAW_WIDTH -> content.strokes.map {
                 VectorLineWidthEdit.redraw(it, frame, path, reach, gesture.penDiameter, gesture.penMinimumScale)

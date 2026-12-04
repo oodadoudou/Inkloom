@@ -57,9 +57,11 @@ object VectorLineWidthEdit {
      * how much; Fix width sets the width to [fixedWidth] pixels. Returns [stroke] itself when nothing changes.
      */
     fun process(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, radius: Float,
-                process: app.inkloom.settings.LineWidthProcess, amount: Float, fixedWidth: Float, wholeLine: Boolean): VectorStroke {
+                process: app.inkloom.settings.LineWidthProcess, amount: Float, fixedWidth: Float, wholeLine: Boolean,
+                values: WidthValues? = null): VectorStroke {
         if (radius <= 0f || !path.touches(PixelLine(stroke, frame), radius)) return stroke
-        val line = VectorWidths.densified(PixelLine(stroke, frame), max(1f, radius / 3f))
+        val own = PixelLine(stroke, frame)
+        val line = if (values != null && !values.addPoints) own else VectorWidths.densified(own, max(1f, radius / 3f))
         val strength = amount.coerceIn(0f, 1f)
         val step = .5f + strength * (MAXIMUM_STEP_PIXELS - .5f)
         val scale = 1f + strength
@@ -70,7 +72,14 @@ object VectorLineWidthEdit {
             if (w <= 0f) line.width[i] else {
                 changed = true
                 val width = line.width[i]
-                when (process) {
+                if (values != null) when (process) {
+                    // CSP's one value per process, applied in full where the brush passes.
+                    app.inkloom.settings.LineWidthProcess.THICKEN -> width + values.add * w
+                    app.inkloom.settings.LineWidthProcess.NARROW -> (width - values.subtract * w).coerceAtLeast(.1f)
+                    app.inkloom.settings.LineWidthProcess.SCALE_UP -> width * values.multiply.pow(w)
+                    app.inkloom.settings.LineWidthProcess.SCALE_DOWN -> width * values.divide.pow(w)
+                    app.inkloom.settings.LineWidthProcess.FIX -> width + (values.constant - width) * w
+                } else when (process) {
                     app.inkloom.settings.LineWidthProcess.THICKEN -> width + step * w
                     app.inkloom.settings.LineWidthProcess.NARROW -> (width - step * w).coerceAtLeast(.1f)
                     app.inkloom.settings.LineWidthProcess.SCALE_UP -> width * scale.pow(w)
@@ -81,4 +90,7 @@ object VectorLineWidthEdit {
         }
         return if (changed) VectorWidths.withWidths(line, widths) else stroke
     }
+
+    /** Adjust line width's values in pixels (add, subtract, constant) and factors (multiply, divide), and Add points. */
+    data class WidthValues(val add: Float, val subtract: Float, val multiply: Float, val divide: Float, val constant: Float, val addPoints: Boolean)
 }

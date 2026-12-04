@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** The tools drawn with a pen that are not brushes, each keeping its own [StrokeInput]. */
 @Serializable
-enum class StrokeInputTool { LASSO, SELECTION_PEN, FILL, RULER_PEN, BALLOON_PEN, FRAME_PEN }
+enum class StrokeInputTool { LASSO, SELECTION_PEN, FILL, RULER_PEN, BALLOON_PEN, FRAME_PEN, REDRAW, DUST_PEN }
 
 /**
  * CSP's Correction settings for a tool drawn with a pen: Stabilization (FlickerReduction, with
