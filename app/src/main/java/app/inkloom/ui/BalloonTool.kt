@@ -27,6 +27,9 @@ import kotlin.math.hypot
  */
 internal class BalloonToolController(private val density: Float) {
     var tool: BalloonTool? = null
+    /** The curve balloon's Curve and the box balloon's Roundness of corner, from the tool settings. */
+    var curveKind: app.inkloom.settings.PolylineCurve = app.inkloom.settings.PolylineCurve.SPLINE
+    var corner: Float? = null
     var pageWidth = 1f
     var pageHeight = 1f
     var onGesture: (BalloonGesture) -> Unit = {}
@@ -44,7 +47,9 @@ internal class BalloonToolController(private val density: Float) {
     private val stroke = ArrayList<Pair<Float, Float>>()
     /** The balloon pen's Stabilization and Post correction. */
     private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.BALLOON_PEN)
-    private val drawsWithPen get() = tool == BalloonTool.PEN || tool == BalloonTool.TAIL
+    private val drawsWithPen get() = tool == BalloonTool.PEN || tool?.tail == true
+    /** Adjust angle after fixed: the box balloon waiting to be turned. */
+    private val turn = BalloonBoxTurn()
     /** The curve balloon's placed points. */
     private val curve = ArrayList<Pair<Float, Float>>()
 
@@ -52,9 +57,10 @@ internal class BalloonToolController(private val density: Float) {
         startX = x; startY = y; currentX = x; currentY = y
         viewWidth = width
         stroke.clear(); stroke += x to y
+        if (turn.active) { turn.press(x, y); dragging = true; onChanged(); return }
         if (drawsWithPen) { pen.begin(scale, scale); pen.steady(x, y) }
         tailBalloon = null
-        if (tool == BalloonTool.TAIL) {
+        if (tool?.tail == true) {
             tailBalloon = balloonAt(x / width * pageWidth, y / height * pageHeight)
             if (tailBalloon == null) { onRejected(); dragging = false; return }
         }
@@ -65,6 +71,7 @@ internal class BalloonToolController(private val density: Float) {
     fun move(x: Float, y: Float, scale: Float) {
         if (!dragging) return
         currentX = x; currentY = y
+        if (turn.active) { turn.drag(x, y, figureInput.snapAngleDegrees); stroke += x to y; onChanged(); return }
         snapToAngle()
         val last = stroke.last()
         val (px, py) = if (drawsWithPen) pen.steady(x, y) else x to y
@@ -75,13 +82,18 @@ internal class BalloonToolController(private val density: Float) {
     fun up(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
+        turn.box?.let { b ->
+            // A tap fixes the turned balloon.
+            if (stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale) { emitBox(b, width, height, turn.degrees); turn.clear() }
+            stroke.clear(); onChanged(); return
+        }
         snapToAngle()
         stroke += if (drawsWithPen) pen.steady(x, y) else x to y
         val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
-            BalloonTool.ELLIPSE -> if (!tap) ellipseBox().let { b ->
-                onGesture(BalloonGesture.Ellipse(b[0] / width * pageWidth, b[1] / height * pageHeight, b[2] / width * pageWidth, b[3] / height * pageHeight))
+            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE -> if (!tap) ellipseBox().let { b ->
+                if (figureInput.adjustAngle) turn.begin(b) else emitBox(b, width, height, 0f)
             }
             BalloonTool.PEN -> if (!tap) {
                 val line = FrameShapes.simplifyOpen(pen.corrected(stroke, closed = true), SIMPLIFY_DP * density / scale)
@@ -91,11 +103,11 @@ internal class BalloonToolController(private val density: Float) {
                 val reach = CLOSE_DP * density / scale
                 val first = curve.firstOrNull()
                 if (first != null && curve.size >= 3 && hypot(x - first.first, y - first.second) <= reach) {
-                    onGesture(BalloonGesture.Outline(page(curve), smooth = true))
+                    onGesture(BalloonToolEdits.curveOutline(page(curve), curveKind))
                     curve.clear()
                 } else if (curve.lastOrNull()?.let { hypot(x - it.first, y - it.second) <= reach } != true) curve += currentX to currentY
             }
-            BalloonTool.TAIL -> tailBalloon?.takeIf { !tap }?.let { id ->
+            BalloonTool.TAIL, BalloonTool.ROUND_TAIL -> tailBalloon?.takeIf { !tap }?.let { id ->
                 onGesture(BalloonGesture.Tail(id, page(FrameShapes.simplifyOpen(pen.corrected(stroke), SIMPLIFY_DP * density / scale))))
             }
             null -> Unit
@@ -105,6 +117,16 @@ internal class BalloonToolController(private val density: Float) {
     }
 
     fun cancel() { dragging = false; stroke.clear(); onChanged() }
+
+    private fun emitBox(b: FloatArray, width: Float, height: Float, degrees: Float) {
+        val shape = when (tool) {
+            BalloonTool.ROUNDED -> app.inkloom.document.BalloonShape.ROUNDED
+            BalloonTool.RECTANGLE -> app.inkloom.document.BalloonShape.RECTANGLE
+            else -> app.inkloom.document.BalloonShape.ELLIPSE
+        }
+        onGesture(BalloonGesture.Ellipse(b[0] / width * pageWidth, b[1] / height * pageHeight, b[2] / width * pageWidth, b[3] / height * pageHeight,
+            shape, corner, degrees))
+    }
 
     private var viewWidth = 1f
     private val figureInput get() = app.inkloom.ui.ActiveCanvasPreferences.value.figureInput(FigureInputTool.BALLOON)
@@ -123,7 +145,7 @@ internal class BalloonToolController(private val density: Float) {
     }
 
     /** Leaving the curve balloon drops its unfinished points. */
-    fun reset() { curve.clear(); cancel() }
+    fun reset() { curve.clear(); turn.clear(); cancel() }
 
     fun draw(canvas: Canvas, scale: Float) {
         paint.strokeWidth = 1.5f * density / scale
@@ -134,9 +156,10 @@ internal class BalloonToolController(private val density: Float) {
             canvas.drawPath(path, paint)
             curve.forEach { (px, py) -> val r = 3f * density / scale; canvas.drawRect(px - r, py - r, px + r, py + r, paint) }
         }
-        if (dragging) when (tool) {
-            BalloonTool.ELLIPSE -> ellipseBox().let { b -> canvas.drawOval(minOf(b[0], b[2]), minOf(b[1], b[3]), maxOf(b[0], b[2]), maxOf(b[1], b[3]), paint) }
-            BalloonTool.PEN, BalloonTool.TAIL -> {
+        turn.box?.let { b -> BalloonBoxTurn.drawBox(canvas, b, tool, corner, turn.degrees, paint) }
+        if (dragging && !turn.active) when (tool) {
+            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE -> BalloonBoxTurn.drawBox(canvas, ellipseBox(), tool, corner, 0f, paint)
+            BalloonTool.PEN, BalloonTool.TAIL, BalloonTool.ROUND_TAIL -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
                 stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
                 path.lineTo(currentX, currentY)
@@ -172,6 +195,8 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
         val tool = settings.balloonTool.tool
         if (tool != controller.tool) controller.reset()
         controller.tool = tool
+        controller.curveKind = settings.balloonTool.curve
+        controller.corner = settings.balloonTool.corner(tool)
         controller.pageWidth = page.width
         controller.pageHeight = page.height
         controller.balloonAt = { x, y -> BalloonToolEdits.balloonAt(page, x, y)?.id }
@@ -182,7 +207,13 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
                     ?.let { BalloonToolEdits.withTail(page, it, gesture.path, settings.balloonTool) }?.let(::listOf).orEmpty()
                 else -> BalloonToolEdits.create(page, gesture, settings.balloonTool, drawingColor, view.secondaryInkColor, activeLayerId)
             }
-            elements.forEach { bridge.value?.putElement?.invoke(PageCropTransform.unproject(it, page.crop)) }
+            fun put(element: app.inkloom.document.PageElement) { bridge.value?.putElement?.invoke(PageCropTransform.unproject(element, page.crop)) }
+            val made = elements.singleOrNull() as? app.inkloom.document.PageElement.Balloon
+            val create = view.onStyledLayerCreationRequested
+            // CSP's How to add: a new balloon layer unless the selected layer is one (or Create new layer is chosen).
+            if (gesture !is BalloonGesture.Tail && made != null && create != null && BalloonLayerInsert.needsNewLayer(page, made, activeLayerId, settings.balloonTool)) {
+                create(activeLayerId, BalloonLayerInsert.style(settings.balloonTool, settings.language, view.basicExpression)) { id -> view.post { put(made.copy(layerId = id)) } }
+            } else elements.forEach(::put)
         }
     }
 }

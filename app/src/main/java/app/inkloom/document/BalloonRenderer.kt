@@ -17,7 +17,7 @@ object BalloonRenderer {
         if (outlines.isEmpty()) return
         val path = path(outlines, left, top, 1f, 1f)
         val alpha = balloon.opacity.coerceIn(0f, 1f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; isAntiAlias = balloon.antiAlias > 0 }
         paint.style = Paint.Style.FILL
         paint.color = balloon.fillArgb.toInt()
         paint.alpha = (paint.alpha * alpha).toInt()

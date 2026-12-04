@@ -640,7 +640,11 @@ sealed interface PageElement {
         /** The [Text] kept inside this balloon. */ val textId: String? = null,
         /** [BalloonShape.CUSTOM] only: the drawn outline in box fractions, closed; [smooth] passes a curve through it. */
         val outline: List<ShapeVertex> = emptyList(),
-        val smooth: Boolean = false) : PageElement
+        val smooth: Boolean = false,
+        /** [BalloonShape.ROUNDED]: roundness of corner, 0..1 of the shorter half side; null keeps the default. */
+        val cornerRoundness: Float? = null,
+        /** CSP's anti-aliasing for the balloon line: 0 none to 3 strong. */
+        val antiAlias: Int = 2) : PageElement
 
     @Serializable @SerialName("link")
     data class Link(

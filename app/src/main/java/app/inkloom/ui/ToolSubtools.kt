@@ -290,17 +290,23 @@ private fun rulerModeIcon(mode: RulerToolMode): ImageVector = when (mode) {
 }
 
 internal fun balloonToolLabel(tool: app.inkloom.settings.BalloonTool, language: UiLanguage): String = when (tool) {
+    app.inkloom.settings.BalloonTool.ROUNDED -> language.text("Rounded balloon", "圆角对白框")
     app.inkloom.settings.BalloonTool.ELLIPSE -> language.text("Ellipse balloon", "椭圆对白框")
     app.inkloom.settings.BalloonTool.CURVE -> language.text("Curve balloon", "曲线对白框")
+    app.inkloom.settings.BalloonTool.RECTANGLE -> language.text("Rectangle balloon", "矩形对白框")
     app.inkloom.settings.BalloonTool.PEN -> language.text("Balloon pen", "对白框笔")
     app.inkloom.settings.BalloonTool.TAIL -> language.text("Balloon tail", "对白框尾巴")
+    app.inkloom.settings.BalloonTool.ROUND_TAIL -> language.text("Balloon round tail", "对白框圆形尾巴")
 }
 
 private fun balloonToolIcon(tool: app.inkloom.settings.BalloonTool): ImageVector = when (tool) {
+    app.inkloom.settings.BalloonTool.ROUNDED -> InkloomIcons.BalloonRounded
     app.inkloom.settings.BalloonTool.ELLIPSE -> InkloomIcons.BalloonEllipse
     app.inkloom.settings.BalloonTool.CURVE -> InkloomIcons.BalloonCloud
+    app.inkloom.settings.BalloonTool.RECTANGLE -> InkloomIcons.BalloonRectangle
     app.inkloom.settings.BalloonTool.PEN -> InkloomIcons.Pen
-    app.inkloom.settings.BalloonTool.TAIL -> InkloomIcons.BalloonRounded
+    app.inkloom.settings.BalloonTool.TAIL -> InkloomIcons.BalloonTail
+    app.inkloom.settings.BalloonTool.ROUND_TAIL -> InkloomIcons.BalloonRoundTail
 }
 
 internal fun frameToolModeLabel(mode: FrameToolMode, language: UiLanguage): String = when (mode) {

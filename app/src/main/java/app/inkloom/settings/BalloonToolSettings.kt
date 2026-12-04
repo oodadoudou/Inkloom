@@ -3,9 +3,19 @@ package app.inkloom.settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The Comic tool's balloon sub tools, as CSP's Balloon tool group has them. */
+/** The Comic tool's balloon sub tools, as CSP's Balloon tool group has them (Rough rounded balloon left out). */
 @Serializable
-enum class BalloonTool { ELLIPSE, CURVE, PEN, TAIL }
+enum class BalloonTool {
+    ROUNDED, ELLIPSE, CURVE, RECTANGLE, PEN, TAIL, ROUND_TAIL;
+
+    /** The balloons drawn by dragging a box. */
+    val box: Boolean get() = this == ROUNDED || this == ELLIPSE || this == RECTANGLE
+    val tail: Boolean get() = this == TAIL || this == ROUND_TAIL
+}
+
+/** CSP's How to add: a new balloon layer for each balloon, or the selected balloon layer. */
+@Serializable
+enum class BalloonInsert { NEW_LAYER, SELECTED_LAYER }
 
 /** CSP's Line/Fill: fill only, line only, or both. */
 @Serializable
@@ -36,15 +46,43 @@ data class BalloonToolSettings(
     val fillOpacity: Float = 1f,
     /** CSP's Combine with the text in the drawing area. */
     val combineText: Boolean = true,
+    /** The Balloon tail sub tool's Tail type; the Balloon round tail's is [roundTailRounded]. */
     val tailRounded: Boolean = false,
+    val roundTailRounded: Boolean = true,
     val tailBend: BalloonTailBend = BalloonTailBend.STRAIGHT,
-    /** CSP's Width of tail, as a share of the balloon's smaller side. */
-    val tailWidth: Float = .22f,
+    /** CSP's Width of tail in page pixels, for the Balloon tail and the Balloon round tail. */
+    val tailWidthPx: Float = 20f,
+    val roundTailWidthPx: Float = 30f,
+    val insert: BalloonInsert = BalloonInsert.SELECTED_LAYER,
+    /** CSP's Toning: a new balloon layer shows in gray as a tone. */
+    val toning: Boolean = false,
+    /** CSP's Anti-aliasing: none, weak, medium, strong. */
+    val antiAlias: Int = 2,
+    /** The curve balloon's Curve. */
+    val curve: PolylineCurve = PolylineCurve.SPLINE,
+    /** Roundness of corner (0..1 of the shorter half side; 0 is off) for the rounded and the rectangle balloon. */
+    val roundedCorner: Float = 1f,
+    val rectangleCorner: Float = 0f,
 ) {
     fun normalized(): BalloonToolSettings = copy(
         lineWidth = lineWidth.takeIf(Float::isFinite)?.coerceIn(0f, MAX_LINE) ?: 4f,
         fillOpacity = fillOpacity.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 1f,
-        tailWidth = tailWidth.takeIf(Float::isFinite)?.coerceIn(.02f, .8f) ?: .22f)
+        tailWidthPx = tailWidthPx.takeIf(Float::isFinite)?.coerceIn(1f, MAX_TAIL) ?: 20f,
+        roundTailWidthPx = roundTailWidthPx.takeIf(Float::isFinite)?.coerceIn(1f, MAX_TAIL) ?: 30f,
+        antiAlias = antiAlias.coerceIn(0, 3),
+        roundedCorner = roundedCorner.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 1f,
+        rectangleCorner = rectangleCorner.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f)
+
+    /** Whether a tail drawn with [tool] is rounded, and its width in page pixels. */
+    fun tailRounded(tool: BalloonTool?): Boolean = if (tool == BalloonTool.ROUND_TAIL) roundTailRounded else tailRounded
+    fun tailWidth(tool: BalloonTool?): Float = if (tool == BalloonTool.ROUND_TAIL) roundTailWidthPx else tailWidthPx
+
+    /** The box balloon [tool]'s Roundness of corner, or null for square corners or an ellipse. */
+    fun corner(tool: BalloonTool?): Float? = when (tool) {
+        BalloonTool.ROUNDED -> roundedCorner
+        BalloonTool.RECTANGLE -> rectangleCorner
+        else -> null
+    }?.takeIf { it > 0f }
 
     /** The line colour for drawing colours [main] and [sub] (ARGB). */
     fun lineArgb(main: Int, sub: Int): Long = color(lineColor, main, sub, lineUserArgb)
@@ -63,6 +101,7 @@ data class BalloonToolSettings(
 
     companion object {
         const val MAX_LINE = 100f
+        const val MAX_TAIL = 500f
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         fun encode(value: BalloonToolSettings): String = json.encodeToString(serializer(), value.normalized())
         fun decode(text: String?): BalloonToolSettings = if (text.isNullOrBlank() || text.length > 16 * 1024) BalloonToolSettings()

@@ -22,6 +22,9 @@ object BalloonGeometry {
 
     /** The body outline of [balloon]: its own drawn outline for [BalloonShape.CUSTOM], else its shape's. */
     fun bodyOf(balloon: PageElement.Balloon, width: Float, height: Float): List<ShapeVertex> {
+        balloon.cornerRoundness?.takeIf { balloon.shape == BalloonShape.ROUNDED }?.let { r ->
+            return rounded(width, height, r.coerceIn(0f, 1f) * min(width, height) / 2f)
+        }
         if (balloon.shape != BalloonShape.CUSTOM || balloon.outline.size < 3) return body(balloon.shape, width, height)
         val points = balloon.outline.map { ShapeVertex(it.x * width, it.y * height) }
         return if (balloon.smooth) spline(points, closed = true) else points

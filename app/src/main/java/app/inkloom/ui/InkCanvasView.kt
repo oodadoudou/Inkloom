@@ -9279,6 +9279,8 @@ class InkCanvasView(context: Context) : View(context) {
     /** A new raster layer above the target that already carries [LayerRulers], as one undo step. */
     var onRulerLayerCreationRequested: ((String, app.inkloom.document.LayerRulers) -> Unit)? = null
     var onAdjustmentLayerCreationRequested: ((String, app.inkloom.document.LayerAdjustment, (String) -> Unit) -> Unit)? = null
+    /** A new raster layer above the target, styled (named, expression colour) as asked; the callback gets its ID. */
+    var onStyledLayerCreationRequested: ((String, (app.inkloom.document.InkLayer) -> app.inkloom.document.InkLayer, (String) -> Unit) -> Unit)? = null
     var onLayerMergeRequested: (app.inkloom.document.RasterLayerMergeRequest) -> Unit = {}
     internal var onRasterFilterPreviewRequested: (app.inkloom.engine.v5.tools.RasterImageFilter.Effect) -> Unit = {}
     internal var onRasterFilterFinished: (Boolean) -> Unit = {}
