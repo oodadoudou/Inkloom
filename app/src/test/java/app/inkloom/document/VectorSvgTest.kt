@@ -33,4 +33,22 @@ class VectorSvgTest {
         assertEquals(1f, strokes[1].x(1), .001f)
         assertEquals(.5f, strokes[2].y(0), .001f)
     }
+
+    @Test fun groupTransformsAndArcsLandWhereTheyAreDrawn() {
+        val svg = """<svg viewBox="0 0 100 100">
+            <g transform="translate(50 0)"><g transform="scale(2)">
+              <line x1="0" y1="10" x2="10" y2="10" stroke="black" stroke-width="1"/>
+            </g></g>
+            <line x1="0" y1="90" x2="10" y2="90" stroke="black" transform="rotate(90 0 90)"/>
+            <path d="M 10 50 A 20 20 0 0 1 50 50" stroke="black" fill="none"/>
+        </svg>"""
+        val (scaled, turned, arc) = VectorSvg.import(svg, 100f, 100f)
+        assertEquals(.5f, scaled.x(0), .001f); assertEquals(.7f, scaled.x(1), .001f); assertEquals(.2f, scaled.y(1), .001f)
+        assertEquals(2f, scaled.diameter, .01f)
+        assertEquals(0f, turned.x(1), .001f); assertEquals(1f, turned.y(1), .001f)
+        // A half circle over the top from (10, 50) to (50, 50): its middle is at (30, 30).
+        val top = (0 until arc.pointCount).minByOrNull { arc.y(it) }!!
+        assertEquals(.3f, arc.x(top), .01f); assertEquals(.3f, arc.y(top), .01f)
+        assertEquals(.5f, arc.x(arc.pointCount - 1), .001f)
+    }
 }

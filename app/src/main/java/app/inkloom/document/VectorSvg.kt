@@ -7,13 +7,13 @@ import kotlin.math.sin
 /**
  * CSP's vector layer SVG import and export. Export writes each line as a stroked path in page
  * pixels. Import reads the stroked outlines of path, line, polyline, polygon, rect, circle and
- * ellipse elements (curves flattened, arcs as straight lines, transforms ignored) and places the
- * picture's viewBox over the page.
+ * ellipse elements (curves and arcs flattened), through their own and their groups' transforms,
+ * and places the picture's viewBox over the page.
  */
 object VectorSvg {
     private const val CURVE_STEPS = 16
     private const val MAX_STROKES = 20_000
-    private val elementPattern = Regex("<(svg|path|line|polyline|polygon|rect|circle|ellipse)\\b([^>]*)>", RegexOption.IGNORE_CASE)
+    private val elementPattern = Regex("<(/?)(svg|g|path|line|polyline|polygon|rect|circle|ellipse)\\b([^>]*)>", RegexOption.IGNORE_CASE)
     private val attributePattern = Regex("([\\w:-]+)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')")
     private val numberPattern = Regex("[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
 
@@ -24,11 +24,22 @@ object VectorSvg {
         require(pageWidth > 0f && pageHeight > 0f)
         var box = floatArrayOf(0f, 0f, pageWidth, pageHeight)
         val strokes = ArrayList<VectorStroke>()
+        // The transform in force: one entry per open group.
+        val groups = ArrayDeque<SvgMatrix>().apply { addLast(SvgMatrix.IDENTITY) }
         for (match in elementPattern.findAll(svg)) {
-            val name = match.groupValues[1].lowercase(Locale.ROOT)
-            val attributes = attributes(match.groupValues[2])
+            val closing = match.groupValues[1] == "/"
+            val name = match.groupValues[2].lowercase(Locale.ROOT)
+            val body = match.groupValues[3]
+            if (name == "g") {
+                if (closing) { if (groups.size > 1) groups.removeLast() }
+                else if (!body.trimEnd().endsWith("/")) groups.addLast(groups.last() * SvgMatrix.parse(attributes(body)["transform"]))
+                continue
+            }
+            if (closing) continue
+            val attributes = attributes(body)
             if (name == "svg") { box = viewBox(attributes) ?: box; continue }
             val style = Style.of(attributes) ?: continue
+            val matrix = groups.last() * SvgMatrix.parse(attributes["transform"])
             val polylines = when (name) {
                 "path" -> path(attributes["d"].orEmpty())
                 "line" -> listOf(listOf(number(attributes, "x1") to number(attributes, "y1"), number(attributes, "x2") to number(attributes, "y2")))
@@ -37,8 +48,9 @@ object VectorSvg {
                 "circle" -> ellipse(number(attributes, "cx"), number(attributes, "cy"), number(attributes, "r"), number(attributes, "r"))
                 else -> ellipse(number(attributes, "cx"), number(attributes, "cy"), number(attributes, "rx"), number(attributes, "ry"))
             }
+            val drawn = style.copy(width = style.width * matrix.scale)
             polylines.filter { it.size >= 2 }.forEach { line ->
-                if (strokes.size < MAX_STROKES) strokes += stroke(line, style, box, pageWidth)
+                if (strokes.size < MAX_STROKES) strokes += stroke(line.map(matrix::apply), drawn, box, pageWidth)
             }
         }
         return strokes
@@ -161,7 +173,13 @@ object VectorSvg {
                 'S' -> { val cx = 2 * x - lastControlX; val cy = 2 * y - lastControlY; cubic(cx, cy, ox + next(), oy + next(), ox + next(), oy + next()) }
                 'Q' -> quadratic(ox + next(), oy + next(), ox + next(), oy + next())
                 'T' -> quadratic(2 * x - lastControlX, 2 * y - lastControlY, ox + next(), oy + next())
-                'A' -> { repeat(5) { next() }; lineTo(ox + next(), oy + next()) }
+                'A' -> {
+                    val rx = next(); val ry = next(); val rotation = next(); val large = next() != 0f; val sweep = next() != 0f
+                    val ex = ox + next(); val ey = oy + next()
+                    if (current.isEmpty()) current += x to y
+                    current += SvgArc.points(x, y, rx, ry, rotation, large, sweep, ex, ey)
+                    x = ex; y = ey
+                }
                 'Z' -> { lineTo(startX, startY); finish(); continue }
                 else -> index++
             }
