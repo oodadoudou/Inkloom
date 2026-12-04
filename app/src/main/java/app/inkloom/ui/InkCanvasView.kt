@@ -2407,7 +2407,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawShapePreview(canvas)
         if (tool == EditorTool.SHAPE && shapeFigure != null) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
             figureDraftPainter.draw(canvas, figureTool, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
-                inkColor, resources.displayMetrics.density / rulerScale())
+                inkColor, resources.displayMetrics.density / rulerScale(), gestureBrushSize)
             figureFillPreview?.let { outline ->
                 figureDraftPainter.drawFill(canvas, outline, width.toFloat() / surface.logicalWidth, height.toFloat() / surface.logicalHeight,
                     figureTool.options.fillColorOf(inkColor, secondaryInkColor), inkOpacity)
@@ -5260,7 +5260,7 @@ class InkCanvasView(context: Context) : View(context) {
             paint.strokeJoin = Paint.Join.ROUND
             paint.color = inkColor
             paint.alpha = 190
-            paint.strokeWidth = gestureBrushSize.coerceAtLeast(.1f)
+            paint.strokeWidth = figurePreviewWidth(gestureBrushSize, resources.displayMetrics.density / rulerScale())
             canvas.drawPath(lassoPath, paint)
             paint.alpha = 255
             return
@@ -5275,7 +5275,7 @@ class InkCanvasView(context: Context) : View(context) {
         paint.style = Paint.Style.STROKE
         paint.color = inkColor
         paint.alpha = 190
-        paint.strokeWidth = gestureBrushSize.coerceAtLeast(.1f)
+        paint.strokeWidth = figurePreviewWidth(gestureBrushSize, resources.displayMetrics.density / rulerScale())
         canvas.save()
         canvas.rotate(shape.rotationDegrees, (left + right) / 2f, (top + bottom) / 2f)
         when (shape.kind) {

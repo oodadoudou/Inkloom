@@ -5,7 +5,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 
-/** Draws the figure placed so far, thin, with its points, while the next point is awaited. */
+/** A figure line's width while it is made: its own [lineWidth] under Line preview, else a thin line [unit]s wide. */
+internal fun figurePreviewWidth(lineWidth: Float, unit: Float): Float =
+    if (ActiveCanvasPreferences.value.tool.figureGuidelines.linePreview) lineWidth.coerceAtLeast(.1f) else 1.5f * unit
+
+/** Draws the figure placed so far, as CSP's Figure tool guidelines say, while the next point is awaited. */
 internal class FigureDraftPainter {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -22,16 +26,21 @@ internal class FigureDraftPainter {
         canvas.drawPath(path, fill)
     }
 
-    /** [scaleX] and [scaleY] take surface pixels to view pixels; [unit] is one density pixel on screen. */
-    fun draw(canvas: Canvas, figure: FigureToolController, scaleX: Float, scaleY: Float, color: Int, unit: Float) {
+    /**
+     * [scaleX] and [scaleY] take surface pixels to view pixels; [unit] is one density pixel on screen;
+     * [lineWidth] is the line's own width in view pixels, which Line preview shows.
+     */
+    fun draw(canvas: Canvas, figure: FigureToolController, scaleX: Float, scaleY: Float, color: Int, unit: Float, lineWidth: Float) {
+        val guidelines = ActiveCanvasPreferences.value.tool.figureGuidelines
         val points = figure.draftPoints
         if (points.isEmpty()) return
         figure.draft?.let { outline ->
             path.reset(); path.moveTo(outline[0] * scaleX, outline[1] * scaleY)
             for (i in 1 until outline.size / 2) path.lineTo(outline[i * 2] * scaleX, outline[i * 2 + 1] * scaleY)
-            line.color = color; line.alpha = 190; line.strokeWidth = 1.5f * unit
+            line.color = color; line.alpha = if (guidelines.linePreview) 255 else 190; line.strokeWidth = figurePreviewWidth(lineWidth, unit)
             canvas.drawPath(path, line)
         }
+        if (!guidelines.points) return
         // A Bezier curve's handles: a thin line through each anchor, with a knob at each end to drag.
         val handles = figure.draftHandles
         if (handles.size == points.size) for (i in 0 until points.size / 2) {

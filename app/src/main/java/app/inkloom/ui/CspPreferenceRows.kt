@@ -57,6 +57,12 @@ internal fun LazyListScope.cspToolItems(settings: AppSettings, onChange: (AppSet
     item { SettingSwitch(rows.tr("Brush size drag starts from the current size", "拖动改变笔刷尺寸时从当前尺寸开始"), tool.sizeDragFromCurrent) { rows.tool(tool.copy(sizeDragFromCurrent = it)) } }
     item { SettingSwitch(rows.tr("Show brush size at the canvas centre", "在画布中央显示笔刷尺寸"), tool.sizeShapeAtCenter) { rows.tool(tool.copy(sizeShapeAtCenter = it)) } }
     item { SettingSwitch(rows.tr("Preview Shift straight lines", "预览 Shift 直线"), tool.shiftLinePreview) { rows.tool(tool.copy(shiftLinePreview = it)) } }
+    item {
+        val modes = app.inkloom.settings.FigureGuidelines.entries
+        PropertyChoice(rows.tr("Figure tool guidelines", "图形工具参考线"), listOf(rows.tr("Line preview", "线条预览"), rows.tr("Simple view", "简易显示"),
+            rows.tr("Line preview & control points", "线条预览和控制点"), rows.tr("Simple view & control points", "简易显示和控制点")),
+            modes.indexOf(tool.figureGuidelines), { rows.tool(tool.copy(figureGuidelines = modes[it])) })
+    }
     item { SettingSwitch(rows.tr("Confirm figure by double tap", "双击确定图形"), tool.figureDoubleTapConfirm) { rows.tool(tool.copy(figureDoubleTapConfirm = it)) } }
     item { SettingSwitch(rows.tr("Transparent paints white on locked layers", "锁定透明像素时透明色画为白色"), tool.lockedTransparentWhite) { rows.tool(tool.copy(lockedTransparentWhite = it)) } }
 }

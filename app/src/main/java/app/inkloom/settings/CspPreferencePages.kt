@@ -20,7 +20,15 @@ data class ToolPreferences(
     val figureDoubleTapConfirm: Boolean = true,
     /** Transparent colour on a layer with Lock transparent pixels paints white. */
     val lockedTransparentWhite: Boolean = false,
+    /** CSP's Figure tool guidelines: how a figure being made is shown. */
+    val figureGuidelines: FigureGuidelines = FigureGuidelines.LINE_POINTS,
 )
+
+/** CSP's Figure tool guidelines: the line as it will be drawn or a thin simple line, with or without its control points. */
+@Serializable
+enum class FigureGuidelines(val linePreview: Boolean, val points: Boolean) {
+    LINE(true, false), SIMPLE(false, false), LINE_POINTS(true, true), SIMPLE_POINTS(false, true)
+}
 
 /** CSP's Preferences > Command. */
 @Serializable
