@@ -57,11 +57,13 @@ internal class EditorCommandHandlers(
     val selection: SelectionCommandHandlers? = null,
     /** Opens Save as (false) or Save duplicate (true); null leaves those commands unavailable. */
     val fileSave: ((Boolean) -> Unit)? = null,
+    /** CSP's commands with no menu item; null leaves them registered but unavailable. */
+    val csp: EditorCommandTarget? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + cspCommands(handlers) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 
@@ -108,6 +110,11 @@ private fun menuCommands(h: EditorCommandHandlers): List<EditorCommand> = listOf
 
 private fun targetCommands(h: EditorCommandHandlers): List<EditorCommand> = CommandCatalog.targetCommands.map { spec ->
     val target = h.target
+    EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
+}
+
+private fun cspCommands(h: EditorCommandHandlers): List<EditorCommand> = app.inkloom.settings.CspCommandCatalog.commands.map { spec ->
+    val target = h.csp
     EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
 }
 

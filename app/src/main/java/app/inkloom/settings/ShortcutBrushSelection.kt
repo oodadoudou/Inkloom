@@ -103,4 +103,18 @@ object ShortcutBrushSelection {
         if (currentIndex < 0) return if (delta < 0) peers.last() else peers.first()
         return peers[Math.floorMod(currentIndex + delta, peers.size)]
     }
+
+    /**
+     * CSP's Previous / Next sub tool group: the first brush of the group [delta] away from the
+     * current brush's, among [brushes] (the tool's own), round from the last group to the first.
+     */
+    fun adjacentGroup(brushes: List<ImportedBrush>, currentId: String?, delta: Int): ImportedBrush? {
+        val visible = brushes.filterNot(ImportedBrush::hidden)
+            .sortedWith(compareBy<ImportedBrush> { it.sortOrder }.thenByDescending { it.favorite }.thenByDescending { it.lastUsedAt }.thenBy { it.name.lowercase() })
+        val groups = visible.groupBy { it.groupName.trim().lowercase() }.values.toList()
+        if (groups.size < 2) return null
+        val index = groups.indexOfFirst { group -> group.any { it.id == currentId } }
+        if (index < 0) return if (delta < 0) groups.last().first() else groups.first().first()
+        return groups[Math.floorMod(index + delta, groups.size)].first()
+    }
 }

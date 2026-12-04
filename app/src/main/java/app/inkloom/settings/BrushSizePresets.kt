@@ -50,6 +50,16 @@ object BrushSizePresets {
         if (!size.isFinite()) normalize(values, pixel)
         else normalize(values.map { if (matches(it, preset, pixel)) size else it }, pixel)
 
+    /**
+     * CSP's [ and ] (Previous / Next brush size): the next smaller or larger preset than [size];
+     * null at either end of the list.
+     */
+    fun step(values: List<Float>, size: Float, up: Boolean, pixel: Boolean): Float? {
+        val list = normalize(values, pixel)
+        val now = rounded(size, pixel)
+        return if (up) list.firstOrNull { it > now } else list.lastOrNull { it < now }
+    }
+
     fun encode(values: List<Float>): String = values.joinToString(",")
 
     fun decode(text: String?, pixel: Boolean): List<Float> =

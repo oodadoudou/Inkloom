@@ -1541,18 +1541,20 @@ private fun EditorScreen(
     // CSP's transparent drawing colour; choosing a drawing colour leaves it.
     var transparentDrawing by remember(document.id) { mutableStateOf(false) }
     val colorPreview = remember(document.id) { DrawingColorPreview() }
-    val brushColor = drawingColors.foreground
+    val modes = remember { EditorModes() }
+    val mainColor = drawingColors.foreground
+    // CSP: the main or the sub colour, whichever is current, is the drawing colour.
+    val brushColor = if (modes.editSecondaryColor) drawingColors.background else drawingColors.foreground
     val drawingInk = app.inkloom.color.TransparentInk.ink(brushColor, transparentDrawing)
     val backgroundColor = drawingColors.background
     var offeredContinueFillColor by remember { mutableStateOf<Int?>(null) }
-    val modes = remember { EditorModes() }
     var continueFillStartedWithTool by remember { mutableStateOf<EditorTool?>(null) }
     fun commitDrawingColors(colors: DrawingColors, selectedColor: Int? = null, keepTransparent: Boolean = false) {
         colorPreview.clear()
         drawingColors = colors
         if (!keepTransparent) transparentDrawing = false
         // The next pen sample can arrive before AndroidView recomposes.
-        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(colors.foreground, transparentDrawing)
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (modes.editSecondaryColor) colors.background else colors.foreground, transparentDrawing)
         canvasView?.secondaryInkColor = colors.background
         drawingColorStore.save(document.id, colors)
         if (selectedColor != null) {
@@ -1560,7 +1562,15 @@ private fun EditorScreen(
             appColorHistory = drawingColorStore.loadAppHistory()
         }
     }
-    fun changeBrushColor(value: Int) = commitDrawingColors(drawingColors.copy(foreground = value), value)
+    /** Sets the current colour, main or sub. */
+    fun changeBrushColor(value: Int) =
+        commitDrawingColors(if (modes.editSecondaryColor) drawingColors.copy(background = value) else drawingColors.copy(foreground = value), value)
+    fun changeMainColor(value: Int) = commitDrawingColors(drawingColors.copy(foreground = value), value)
+    /** CSP's main / sub colour icons: which one draws. */
+    fun selectDrawingSlot(sub: Boolean) {
+        modes.editSecondaryColor = sub
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (sub) drawingColors.background else drawingColors.foreground, transparentDrawing)
+    }
     fun changeBackgroundColor(value: Int) = commitDrawingColors(drawingColors.copy(background = value), value, keepTransparent = true)
     fun toggleTransparentDrawing() {
         colorPreview.clear()
@@ -2102,7 +2112,7 @@ private fun EditorScreen(
         if (panelState.shown(EditorPanel.WHEEL) && modes.editSecondaryColor == secondary) {
             if (EditorPanelLayouts.inCollapsedDock(panelState.layout, EditorPanel.WHEEL)) panelState.hide(EditorPanel.WHEEL)
             else setManagedPanelVisible(EditorPanel.WHEEL, false)
-        } else { modes.editSecondaryColor = secondary; showColors() }
+        } else { selectDrawingSlot(secondary); showColors() }
     }
     fun selectLayerContents(layerId: String, mode: app.inkloom.engine.v5.surface.MaskComposeMode) {
         exitCanvasNavigation()
@@ -2290,9 +2300,9 @@ private fun EditorScreen(
                                 )
                                 Box(
                                     Modifier.align(Alignment.BottomStart).size(23.dp).clip(CircleShape)
-                                        .then(if (transparentDrawing) Modifier.layerCheckerboard() else Modifier.background(Color(brushColor))).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
+                                        .then(if (transparentDrawing) Modifier.layerCheckerboard() else Modifier.background(Color(mainColor))).border(2.dp, if (colorPanelOpen && !modes.editSecondaryColor) Ink else OutlineSoft, CircleShape).combinedClickable(
                                         onClick = { colorChipTapped(secondary = false) },
-                                        onLongClick = { editorHostView.startDragAndDrop(ClipData.newPlainText("Inkloom color", brushColor.toUInt().toString()), ColorDropDragShadow(brushColor), CanvasColorDrop(brushColor), 0) },
+                                        onLongClick = { editorHostView.startDragAndDrop(ClipData.newPlainText("Inkloom color", mainColor.toUInt().toString()), ColorDropDragShadow(mainColor), CanvasColorDrop(mainColor), 0) },
                                     ),
                                 )
                             }
@@ -4302,6 +4312,54 @@ private fun EditorScreen(
                         viewFlippedVertically = { viewFlippedVertically },
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
                         fileSave = { SaveAsState.duplicate = it },
+                        csp = CspCommandWiring(CspCommandHandlers(
+                            page = { selectedPage }, activeLayerId = { activeLayerId }, settings = { settings },
+                            changeSettings = { change -> onSettingsChange(change(settings)) },
+                            activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace,
+                            antiAlias = { brush, mode -> runCatching { brushInPlaceEditor.antiAlias(brushes, brush, mode) }.onSuccess { showBrushInPlace(brush, it) } },
+                            brushLocked = brushInPlaceEditor::isLocked,
+                            setBrushLocked = { brush, on -> brushInPlaceEditor.setLocked(brush, on, brushSize, brushOpacity) },
+                            canResetBrush = { brushInPlaceEditor.canReset(brushes, it) },
+                            resetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) } },
+                            saveBrushInitial = brushInPlaceEditor::saveAsInitial,
+                            sized = { activeBrush != null || tool in CspSizedTools }, brushSize = { brushSize }, setBrushSize = ::changeCurrentBrushSize,
+                            pixelSizes = { pixelSizes && tool != EditorTool.SMUDGE },
+                            opacity = { brushOpacity }, setOpacity = ::changeCurrentBrushOpacity,
+                            stepSubtool = { delta ->
+                                val list = toolSubtools(tool, settings, onSettingsChange, subtoolActions())
+                                if (list.size > 1) {
+                                    list[Math.floorMod(list.indexOfFirst { it.selected } + delta, list.size)].onSelect(); true
+                                } else app.inkloom.settings.ShortcutBrushSelection.adjacent(brushes, activeBrush?.id, delta)
+                                    ?.also { activateWorkspaceBrush(it, persistSelection = true) } != null
+                            },
+                            stepSubtoolGroup = { delta ->
+                                val kind = BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds)
+                                val own = brushes.filter { BrushToolKinds.current(BrushRoleClassifier.editorTool(it), it, settings.brushGroupKinds) == kind }
+                                app.inkloom.settings.ShortcutBrushSelection.adjacentGroup(own, activeBrush?.id, delta)
+                                    ?.also { activateWorkspaceBrush(it, persistSelection = true) } != null
+                            },
+                            subColorCurrent = { modes.editSecondaryColor }, selectSubColor = ::selectDrawingSlot,
+                            transparent = { transparentDrawing }, setTransparent = { on -> if (transparentDrawing != on) toggleTransparentDrawing() },
+                            resetColors = {
+                                selectDrawingSlot(false)
+                                commitDrawingColors(app.inkloom.settings.DrawingColors(foreground = android.graphics.Color.BLACK, background = android.graphics.Color.WHITE))
+                            },
+                            copyAndPaste = { cut -> clipboard().copy(cut); clipboard().paste(atViewCenter = false) }, canCopy = { true },
+                            scroll = { x, y ->
+                                canvasView?.let { view ->
+                                    val next = ViewportTransform.panByScreen(view.viewportState(), -x * view.width * CanvasScrollShare, -y * view.height * CanvasScrollShare,
+                                        geometry = currentViewportGeometry())
+                                    applyViewport(next)
+                                    view.apply { viewportPanX = next.panX; viewportPanY = next.panY }
+                                }
+                            },
+                            applyPageEdit = ::applyPlainPageEdit,
+                            moveLayer = { layerId, drop -> appearanceEditor.move(layerId, setOf(layerId), drop) },
+                            setPropertyEffects = appearanceEditor::setPropertyEffects,
+                            viewRotation = { viewRotation },
+                            rotateViewTo = { degrees -> rotateViewByShortcut(((degrees - viewRotation) % 360f + 540f) % 360f - 180f) },
+                            resetRotateFlip = { resetViewRotation(); viewMirrored = false; viewFlippedVertically = false },
+                        )),
                         selection = SelectionCommandHandlers({ settings }, onSettingsChange, { canvasView },
                             { commandHost.registry.run(CommandCatalog.OBJECT_TOOL) }, { en, zh -> Toast.makeText(context, settings.language.text(en, zh), Toast.LENGTH_SHORT).show() },
                             toSelectionLayer = ::convertToSelectionLayer, fromSelectionLayer = ::convertSelectionLayerToSelection),
@@ -4541,18 +4599,19 @@ private fun EditorScreen(
                     else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,
-                        colorPair = ColorPairControls(brushColor, backgroundColor, modes.editSecondaryColor) { modes.editSecondaryColor = it },
-                        color = if (modes.editSecondaryColor) backgroundColor else brushColor,
+                        colorPair = ColorPairControls(mainColor, backgroundColor, modes.editSecondaryColor, ::selectDrawingSlot),
+                        color = if (modes.editSecondaryColor) backgroundColor else mainColor,
                         onColorPreview = { preview ->
                             if (modes.editSecondaryColor) {
                                 colorPreview.secondary = preview
                                 canvasView?.secondaryInkColor = preview
+                                canvasView?.inkColor = preview
                             } else {
                                 colorPreview.foreground = preview
                                 canvasView?.inkColor = preview
                             }
                         },
-                        onColorCommit = if (modes.editSecondaryColor) ::changeBackgroundColor else ::changeBrushColor,
+                        onColorCommit = if (modes.editSecondaryColor) ::changeBackgroundColor else ::changeMainColor,
                         onResizeWidth = null,
                         fixedTab = panel.ordinal - EditorPanel.WHEEL.ordinal,
                         onSwapColors = ::swapDrawingColors,
