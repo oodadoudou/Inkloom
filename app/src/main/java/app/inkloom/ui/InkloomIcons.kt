@@ -272,6 +272,10 @@ internal object InkloomIcons {
     val SnapRuler by lazy { icon("SnapRuler", "M3 14 12.5 4.5l4 4L7 18Z", "M6.5 10.5l1.5 1.5", "M9.5 7.5l1.5 1.5", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
     val SnapSpecialRuler by lazy { icon("SnapSpecialRuler", "M3.5 12a8.5 8.5 0 0 1 17 0", "M7 12a5 5 0 0 1 10 0", "M10.5 12a1.5 1.5 0 0 1 3 0", "M15 15v3a2.5 2.5 0 0 0 5 0v-3", "M17 15v3a.5.5 0 0 0 1 0v-3") }
     val SnapGrid by lazy { icon("SnapGrid", "M3.5 3.5h13v13h-13Z", "M3.5 10h13", "M10 3.5v13", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
+    /** CSP's Special ruler: parallel lines meeting a fan. */
+    val SpecialRuler by lazy { icon("SpecialRuler", "M3.5 12a8.5 8.5 0 0 1 17 0", "M7 12a5 5 0 0 1 10 0", "M3.5 16.5h17", "M3.5 20h17") }
+    /** CSP's Symmetrical ruler: lines crossing at a centre. */
+    val SymmetryRuler by lazy { icon("SymmetryRuler", "M12 3v18", "M4.2 7.5l15.6 9", "M19.8 7.5l-15.6 9", "M10.5 12a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0-3 0") }
     /** CSP's Ruler bar: scales along the top and the left. */
     val RulerBar by lazy { icon("RulerBar", "M3.5 3.5h17v4h-13v13h-4Z", "M10 3.5v2", "M14 3.5v2", "M18 3.5v2", "M3.5 11h2", "M3.5 15h2", "M3.5 19h2") }
     val WandOff by lazy { icon("WandOff", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M4 4l16 16") }

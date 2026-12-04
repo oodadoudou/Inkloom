@@ -173,6 +173,8 @@ data class CanvasPreferences(
     val align: AlignPalette = AlignPalette(),
     /** CSP's Object tool Operation settings and the Select layer options. */
     val objectTool: ObjectToolSettings = ObjectToolSettings(),
+    /** CSP's Create ruler, Create special ruler and Create symmetrical ruler settings. */
+    val rulerTool: RulerToolExtras = RulerToolExtras(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

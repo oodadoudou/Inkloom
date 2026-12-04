@@ -7675,7 +7675,8 @@ class InkCanvasView(context: Context) : View(context) {
         if (!symmetryAssisted || !snapToSpecialRulers || !followsRulers(tool)) listOf(PaintSampleTransform.Identity) else symmetryTransforms(width, height)
     internal val rulerTool = RulerToolController(resources.displayMetrics.density).apply {
         onChanged = { invalidate() }
-        onCommit = { edited -> editLayerRulers(activeLayerId) { RulerCrop.unproject(edited, rulerPageCrop) } }
+        onCommit = { edited -> editLayerRulers(activeLayerId) { RulerCrop.unproject(edited, rulerPageCrop) } }; onCommitNewLayer = { made -> onRulerLayerCreationRequested?.invoke(activeLayerId, RulerCrop.unproject(made, rulerPageCrop)) }
+        onSymmetry = { guide -> SymmetryRulerHook.placing = true; symmetryGuide = guide; onSymmetryGuideChanged(guide) }
     }
     /** Every layer's rulers as the document holds them (whole-page fractions). */
     private var documentRulers: Map<String, app.inkloom.document.LayerRulers> = emptyMap()
@@ -9055,7 +9056,7 @@ class InkCanvasView(context: Context) : View(context) {
             // As in CSP, a stroke follows the ruler nearest to where the pen went down.
             rulerSnapDecided = true
             activeShapeRulerSnap = if (width <= 0 || height <= 0) null else app.inkloom.document.RulerGeometry.nearest(
-                applicableRulers.map { it.shape }.filter { if (it is app.inkloom.document.RulerShape.Guide) snapToSpecialRulers else snapToRulers }, start.first * width, start.second * height, width.toFloat(), height.toFloat(),
+                applicableRulers.map { it.shape }.filter { it.snaps && if (it is app.inkloom.document.RulerShape.Guide) snapToSpecialRulers else snapToRulers }, start.first * width, start.second * height, width.toFloat(), height.toFloat(),
                 RulerToolController.SNAP_CAPTURE_DP * resources.displayMetrics.density / rulerScale(),
             )?.let { app.inkloom.document.RulerSnapSession(it, width.toFloat(), height.toFloat()) }
         }

@@ -3609,14 +3609,14 @@ private fun EditorScreen(
                             ShortcutAction.COMMAND -> Unit
                         }
                     },
-                    onSymmetryGuideChange = { guide ->
+                    onSymmetryGuideChange = { guide -> val placed = SymmetryRulerHook.take()
                         if (!updateActiveLayerDrawingGuide { it.copy(
                             symmetryCenterX = guide.centerX,
                             symmetryCenterY = guide.centerY,
                             symmetryAngleDegrees = guide.angleDegrees,
                             symmetryLines = guide.lines,
-                            symmetryRotationOnly = guide.rotationOnly,
-                        ) }) onSettingsChange(settings.copy(symmetryCenterX = guide.centerX, symmetryCenterY = guide.centerY, symmetryAngleDegrees = guide.angleDegrees, symmetryLines = guide.lines, symmetryRotationOnly = guide.rotationOnly))
+                            symmetryRotationOnly = guide.rotationOnly, symmetryMode = if (placed) SymmetryMode.LINES.name else it.symmetryMode,
+                        ) }) onSettingsChange(settings.copy(symmetryCenterX = guide.centerX, symmetryCenterY = guide.centerY, symmetryAngleDegrees = guide.angleDegrees, symmetryLines = guide.lines, symmetryRotationOnly = guide.rotationOnly, symmetryMode = if (placed) SymmetryMode.LINES else settings.symmetryMode))
                     },
                     onRulerGuideChange = { guide ->
                         if (!updateActiveLayerDrawingGuide { it.copy(

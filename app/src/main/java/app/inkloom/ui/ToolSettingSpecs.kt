@@ -212,12 +212,13 @@ private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {
     if (s.rulerToolMode == RulerToolMode.POLYGON) result += barSetting(Ids.RULER_SIDES, language.text("Sides", "边数"),
         ToolSettingValue(s.rulerPolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() }, { input.change { copy(rulerPolygonSides = it.roundToInt()) } }))
     result += figureInputSettings(app.inkloom.settings.FigureInputTool.RULER, input, when (s.rulerToolMode) {
-        RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
+        RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> setOfNotNull(FigureInputRow.CORNERS.takeIf { s.rulerToolMode != RulerToolMode.ELLIPSE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE)
         RulerToolMode.STRAIGHT -> setOf(FigureInputRow.LINE_SNAP)
         RulerToolMode.CURVE, RulerToolMode.POLYLINE -> setOf(FigureInputRow.CLOSE_LINE, FigureInputRow.LINE_SNAP)
         else -> emptySet()
     })
     if (s.rulerToolMode == RulerToolMode.PEN) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.RULER_PEN, input)
+    result += rulerCreateRows(input)
     if (s.rulerToolMode == RulerToolMode.CURVE || s.rulerToolMode == RulerToolMode.POLYLINE) result += commandSetting("ruler.finish", listOf(
         language.text("Finish", "完成") to { input.onRulerCommand(RulerCommand.FINISH) },
         language.text("Cancel", "取消") to { input.onRulerCommand(RulerCommand.CANCEL) },

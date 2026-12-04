@@ -17,21 +17,24 @@ enum class RulerRange { EDITING_TARGET, SAME_FOLDER, ALL_LAYERS }
 
 /** How a path ruler was made; curves and ellipses are drawn as smooth splines through their points. */
 @Serializable
-enum class RulerPathKind(val smooth: Boolean) { CURVE(true), POLYLINE(false), RECTANGLE(false), ELLIPSE(true), POLYGON(false), PEN(false), VECTOR(false) }
+enum class RulerPathKind(val smooth: Boolean) { CURVE(true), POLYLINE(false), RECTANGLE(false), ELLIPSE(true), POLYGON(false), PEN(false), VECTOR(false), QUADRATIC(false), CUBIC(false) }
 
 /** One ruler. Coordinates are fractions of the whole page before any crop, like vector lines. */
 @Serializable
 sealed interface RulerShape {
     val id: String
+    /** CSP's per-ruler Snap: a ruler with it off still shows but pulls no strokes. */
+    val snaps: Boolean get() = when (this) { is Straight -> snap; is Path -> snap; is Guide -> true }
 
     /** A straight ruler; snapping follows the whole line through both points. */
     @Serializable @SerialName("straight")
-    data class Straight(override val id: String = UUID.randomUUID().toString(), val x1: Float, val y1: Float, val x2: Float, val y2: Float) : RulerShape
+    data class Straight(override val id: String = UUID.randomUUID().toString(), val x1: Float, val y1: Float, val x2: Float, val y2: Float,
+                        val snap: Boolean = true, val scale: RulerScale? = null) : RulerShape
 
     /** Curve, polyline, figure, ruler-pen and vector rulers: x, y pairs. */
     @Serializable @SerialName("path")
     data class Path(override val id: String = UUID.randomUUID().toString(), val points: List<Float>, val closed: Boolean = false,
-                    val kind: RulerPathKind = RulerPathKind.POLYLINE) : RulerShape {
+                    val kind: RulerPathKind = RulerPathKind.POLYLINE, val snap: Boolean = true, val scale: RulerScale? = null) : RulerShape {
         init { require(points.size >= 4 && points.size % 2 == 0) { "A path ruler needs at least two points" } }
         val pointCount: Int get() = points.size / 2
     }
@@ -190,7 +193,7 @@ object RulerGeometry {
             else floatArrayOf(0f, shape.position * height, width, shape.position * height)
         is RulerShape.Path -> {
             val px = FloatArray(shape.points.size) { i -> shape.points[i] * if (i % 2 == 0) width else height }
-            val sampled = if (shape.kind.smooth) catmullRom(px, shape.closed) else px
+            val sampled = if (shape.kind.smooth) catmullRom(px, shape.closed) else RulerCurves.sampled(shape.kind, px)
             if (shape.closed) sampled + floatArrayOf(sampled[0], sampled[1]) else sampled
         }
     }
