@@ -59,11 +59,13 @@ internal class EditorCommandHandlers(
     val fileSave: ((Boolean) -> Unit)? = null,
     /** CSP's commands with no menu item; null leaves them registered but unavailable. */
     val csp: EditorCommandTarget? = null,
+    /** Edit > Align/Distribute; null leaves those commands registered but unavailable. */
+    val align: AlignCommandHandlers? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + cspCommands(handlers) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + cspCommands(handlers) + alignCommands(handlers.align) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 

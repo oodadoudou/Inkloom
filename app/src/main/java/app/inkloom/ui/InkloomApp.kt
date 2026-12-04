@@ -1837,6 +1837,7 @@ private fun EditorScreen(
     var insertLinkPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
     var insertShape by remember { mutableStateOf(ShapeKind.RECTANGLE) }
     var selectedElementId by remember(selectedPage.id) { mutableStateOf<String?>(null) }
+    fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, selectedElementId, listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
     // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
     SideEffect { canvasView?.onTextPlacement = { x0, y0, x1, y1 -> when (val g = textToolGesture(settings.textTool, selectedPage, x0, y0, x1, y1)) { is TextToolGesture.Place -> { textPlacement = g.at; insertText = ""; overlays.textInsertOpen = true }; is TextToolGesture.Select -> selectedElementId = g.id; TextToolGesture.Ignore -> Unit } } }
     fun updateActiveLayerDrawingGuide(transform: (LayerDrawingGuide) -> LayerDrawingGuide): Boolean {
@@ -2448,7 +2449,7 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; overlays.screenColorPickOpen = true })
                         StudioMenuItem(text = { Text(tr("Obtain screen color from other apps…", "从其他应用屏幕取色…")) },
                             onClick = { overlays.workspaceMenu = false; overlays.externalScreenColorOpen = true })
-                        SmartToolMenuItems(overlays, settings.language)
+                        SmartToolMenuItems(overlays, settings.language); AlignDistributeMenuItems(commandHost.registry, settings.language) { overlays.workspaceMenu = false }
                         // Smart smoothing, Shading assist, Colorize and Remove tones, as CSP's Edit menu lists them.
                         StudioMenuItem(text = { Text(tr("Flats", "一键平涂")) },
                             onClick = { overlays.workspaceMenu = false; overlays.flatsRequested = true })
@@ -4325,7 +4326,7 @@ private fun EditorScreen(
                         flipViewVertical = { viewFlippedVertically = !viewFlippedVertically },
                         viewFlippedVertically = { viewFlippedVertically },
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
-                        fileSave = { SaveAsState.duplicate = it },
+                        fileSave = { SaveAsState.duplicate = it }, align = AlignCommandHandlers({ settings }, onSettingsChange, ::alignHost, context.filesDir),
                         csp = CspCommandWiring(CspCommandHandlers(
                             page = { selectedPage }, activeLayerId = { activeLayerId }, settings = { settings },
                             changeSettings = { change -> onSettingsChange(change(settings)) },
@@ -4605,7 +4606,7 @@ private fun EditorScreen(
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
-                    EditorPanel.MATERIALS -> materialsPanel(); EditorPanel.ALIGN -> AlignDistributePanel(settings, onSettingsChange, AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, selectedElementId, listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } })
+                    EditorPanel.MATERIALS -> materialsPanel(); EditorPanel.ALIGN -> AlignDistributePanel(settings, onSettingsChange, alignHost())
                     EditorPanel.BRUSH_DETAIL -> BrushStudioHost(activeBrush, brushes, brushInPlaceEditor, settings,
                         canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),
                         actions = BrushStudioLibraryActions(onResult = ::showBrushInPlace, onDuplicate = ::duplicateBrush,

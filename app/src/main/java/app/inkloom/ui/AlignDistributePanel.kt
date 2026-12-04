@@ -96,7 +96,7 @@ private fun alignButton(operation: AlignOperation, language: UiLanguage): Pair<I
 }
 
 /** Runs [operation] on the host's objects or layers, in 0..1 of the page. */
-private fun alignDistribute(operation: AlignOperation, palette: AlignPalette, host: AlignDistributeHost, fontsRoot: File) {
+internal fun alignDistribute(operation: AlignOperation, palette: AlignPalette, host: AlignDistributeHost, fontsRoot: File) {
     val page = host.page
     val selection = host.canvas?.selectionPageBounds()?.let { SnapBox(it.left, it.top, it.right, it.bottom) }
     val guides = host.canvas?.canvasGuideState?.takeIf { it.alignmentGuidesEnabled }
