@@ -9,6 +9,8 @@ internal object ColorDefaults {
     @Volatile var rgbProfile: String? = null
     @Volatile var cmykProfile: String? = null
     @Volatile var intent: ColorRenderingIntent = ColorRenderingIntent.RELATIVE
+    /** Default profile when saving: Preferences' RGB profile (true, CSP's default) or the document's own (false). */
+    @Volatile var savesWithPreferencesProfile: Boolean = true
 
     fun rgbBytes(): ByteArray? = rgbProfile?.let { runCatching { IccColorPipeline.profile(it) }.getOrNull() }
     fun cmykBytes(): ByteArray? = cmykProfile?.let { runCatching { IccColorPipeline.profile(it) }.getOrNull() }

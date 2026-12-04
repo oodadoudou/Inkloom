@@ -72,6 +72,12 @@ private fun ColorConversionRows(settings: AppSettings, onChange: (AppSettings) -
         PropertyChoice(tr("Rendering intent", "渲染意图"), listOf(tr("Perceptual", "可感知"), tr("Relative colorimetric", "相对比色"),
             tr("Saturation", "饱和度"), tr("Absolute colorimetric", "绝对比色")),
             intents.indexOfFirst { it.name == settings.colorIntent }.coerceAtLeast(0), { onChange(settings.copy(colorIntent = intents[it].name)) })
+        val preferences = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
+        val saving = app.inkloom.settings.SaveProfileDefault.entries
+        PropertyChoice(tr("Default profile when saving", "保存时的默认配置文件"), listOf(tr("Preferences' RGB profile", "环境设置的 RGB 配置文件"), tr("Document's profile", "文档的配置文件")),
+            saving.indexOf(preferences.file.defaultSaveProfile), { index ->
+                onChange(settings.copy(canvasPreferences = preferences.copy(file = preferences.file.copy(defaultSaveProfile = saving[index])).encode()))
+            })
     }
 }
 
@@ -80,4 +86,6 @@ internal fun applyColorDefaults(settings: AppSettings) {
     app.inkloom.color.ColorDefaults.rgbProfile = settings.colorRgbProfile.ifBlank { null }
     app.inkloom.color.ColorDefaults.cmykProfile = settings.colorCmykProfile.ifBlank { null }
     app.inkloom.color.ColorDefaults.intent = ColorRenderingIntent.entries.firstOrNull { it.name == settings.colorIntent } ?: ColorRenderingIntent.RELATIVE
+    app.inkloom.color.ColorDefaults.savesWithPreferencesProfile = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences).file.defaultSaveProfile ==
+        app.inkloom.settings.SaveProfileDefault.PREFERENCES_RGB
 }

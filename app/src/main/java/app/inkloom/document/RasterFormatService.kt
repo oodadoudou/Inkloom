@@ -82,7 +82,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         if(options.format==RasterFileFormat.CMYK_TIFF || options.colorMode==ExportColorMode.CMYK) { exportCmyk(page, uri, options, width, height); return }
         // The composite is converted to the output profile; JPEG and TIFF carry it, other formats hold the converted colours.
-        val profile = app.inkloom.color.OutputProfiles.rgb(page.colorManagement)?.takeIf { options.embedProfile }
+        // The composite was converted with the saving defaults, so it carries the same profile.
+        val profile = app.inkloom.color.OutputProfiles.rgb(app.inkloom.color.OutputProfiles.withDefaults(page.colorManagement))?.takeIf { options.embedProfile }
         val temporary = File.createTempFile("raster-composite-", ".png", context.cacheDir)
         try {
             assets.exportPagePng(page, Uri.fromFile(temporary), options.copy(format = RasterFileFormat.PNG,

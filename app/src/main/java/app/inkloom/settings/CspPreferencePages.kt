@@ -67,9 +67,14 @@ data class DisplayPreferences(
     val frameGutterTopBottom: Float = 20f,
 )
 
-/** CSP's Preferences > File. */
+/** CSP's Preferences > Color conversion > Default profile when saving, for a canvas with no profile of its own. */
+enum class SaveProfileDefault { PREFERENCES_RGB, DOCUMENT }
+
+/** CSP's Preferences > File (and Color conversion's Default profile when saving). */
 @Serializable
 data class FilePreferences(
     /** PNG compression: zlib level 1 (low, fast), 6 (medium, CSP's recommended) or 9 (high, slow). */
     val pngCompressionLevel: Int = 6,
+    /** A canvas with no colour profile of its own embeds Preferences' RGB profile (CSP's default) or none, as the document is. */
+    val defaultSaveProfile: SaveProfileDefault = SaveProfileDefault.PREFERENCES_RGB,
 )
