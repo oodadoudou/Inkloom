@@ -21,7 +21,7 @@ internal fun AntiOverflowRows(preset: BrushPresetV5, onPreset: (BrushPresetV5) -
     if (preset.output == BrushOutput.ERASE) {
         val erase = preset.erase ?: EraseSettings()
         PropertySwitch(tr("Erase all layers", "擦除所有图层"), erase.allLayers, onChecked = { onPreset(preset.copy(erase = erase.copy(allLayers = it))) })
-        return
+        VectorEraserRows(erase) { onPreset(preset.copy(erase = it)) }
     }
     val settings = preset.antiOverflow ?: AntiOverflowSettings()
     fun set(next: AntiOverflowSettings) = onPreset(preset.copy(antiOverflow = next))
@@ -47,3 +47,20 @@ internal fun AntiOverflowRows(preset: BrushPresetV5, onPreset: (BrushPresetV5) -
 }
 
 private const val SCALING_RANGE = 20f
+
+/** CSP's Vector eraser for an eraser sub tool: on (with its mode) or off, which follows the app-wide mode. */
+@androidx.compose.runtime.Composable
+private fun VectorEraserRows(erase: EraseSettings, onErase: (EraseSettings) -> Unit) {
+    PropertySwitch(tr("Vector eraser", "矢量橡皮擦"), erase.vector != null, onChecked = { on ->
+        onErase(erase.copy(vector = if (on) app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA else null))
+    })
+    val kind = erase.vector ?: return
+    val kinds = app.inkloom.brushpresetv5.VectorEraseKind.entries
+    PropertyChoice(tr("Vector eraser", "矢量橡皮擦"), kinds.map {
+        when (it) {
+            app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA -> tr("Erase touched area", "擦除接触部分")
+            app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION -> tr("Erase up to intersection", "擦除到交点")
+            app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE -> tr("Erase whole line", "擦除整条线")
+        }
+    }, kinds.indexOf(kind), onSelect = { onErase(erase.copy(vector = kinds[it])) })
+}

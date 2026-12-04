@@ -8305,7 +8305,7 @@ class InkCanvasView(context: Context) : View(context) {
      * layers' lines under its centre. Null when the brush has it off or no reference layer is shown.
      */
     private fun antiOverflowClip(surface: PixelTileSurface, start: Pair<Float, Float>): app.inkloom.engine.v5.raster.DabClip? {
-        val settings = compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT }?.preset?.antiOverflow?.takeIf { it.enabled } ?: return null
+        val settings = compiledBrushProgramV5?.takeIf { it.output == BrushOutputV5.PAINT || it.output == BrushOutputV5.ERASE }?.preset?.antiOverflow?.takeIf { it.enabled } ?: return null
         val barrier = referenceLineBarrier(surface.logicalWidth, surface.logicalHeight, settings.vectorPath) ?: return null
         val options = app.inkloom.engine.v5.raster.ReferenceLineBarrier.Options(
             colorMargin = settings.colorMargin,
@@ -8409,7 +8409,7 @@ class InkCanvasView(context: Context) : View(context) {
         val diameterPixels = (diameter.coerceIn(.01f, 800f) / REFERENCE_WIDTH * surface.logicalWidth)
             .coerceAtLeast(.1f)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty }
-        val antiOverflow = if (maskCoverage || active == EditorTool.ERASER || strokeStart == null) null else antiOverflowClip(surface, strokeStart)
+        val antiOverflow = if (maskCoverage || strokeStart == null) null else antiOverflowClip(surface, strokeStart)
         val sampleTransforms = v5SampleTransforms(surface)
         if (!maskCoverage && targetSurface == null && vectorContent() != null) return vectorPaintConfiguration(surface,
             if (transparentInk) EditorTool.ERASER else active, diameterPixels, sampleTransforms, inkColor)
