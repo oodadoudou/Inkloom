@@ -46,7 +46,7 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     val language = input.language
     val shape = s.selectionShape
     val result = mutableListOf<ToolSetting>()
-    if (shape != SelectionShape.OBJECT) result += selectionModeSetting(s.selectionMode, language, input.onSelectionMode)
+    if (shape != SelectionShape.OBJECT) result += selectionModeSetting(s.selectionMode, language, input.onSelectionMode) else result += objectToolSettings(input)
     if (shape == SelectionShape.MAGIC_WAND || shape == SelectionShape.SMART_BORDER) result += percentSetting(Ids.SELECT_TOLERANCE,
         if (shape == SelectionShape.MAGIC_WAND) language.text("Tolerance", "容差") else language.text("Detail", "细节"), s.selectionThreshold, 0f..1f) {
         input.change { copy(selectionThreshold = it) }

@@ -171,6 +171,8 @@ data class CanvasPreferences(
     val file: FilePreferences = FilePreferences(),
     /** Window > Align/Distribute. */
     val align: AlignPalette = AlignPalette(),
+    /** CSP's Object tool Operation settings and the Select layer options. */
+    val objectTool: ObjectToolSettings = ObjectToolSettings(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

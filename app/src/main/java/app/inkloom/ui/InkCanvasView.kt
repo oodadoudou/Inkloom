@@ -3181,7 +3181,7 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_DOWN -> { layerPickContact = true; return true }
                 MotionEvent.ACTION_UP -> if (layerPickContact) {
                     layerPickContact = false
-                    onLayerPickCandidates(layerCandidatesAt(event.x / width.coerceAtLeast(1), event.y / height.coerceAtLeast(1)))
+                    onLayerPickCandidates(layerCandidatesAt(event.x / width.coerceAtLeast(1), event.y / height.coerceAtLeast(1)).filter(ObjectLayerRules.selectLayerTakes))
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> { layerPickContact = false; return true }
@@ -3363,10 +3363,10 @@ class InkCanvasView(context: Context) : View(context) {
                     endContact()
                     val w = width.coerceAtLeast(1).toFloat(); val h = height.coerceAtLeast(1).toFloat()
                     if (hypot(inputPoint.first - downX, inputPoint.second - downY) <= navigationTouchSlop)
-                        layerCandidatesAt(inputPoint.first / w, inputPoint.second / h).firstOrNull()?.let { onLayerPickCandidates(listOf(it)) }
+                        layerCandidatesAt(inputPoint.first / w, inputPoint.second / h).firstOrNull(ObjectLayerRules.selectLayerTakes)?.let { onLayerPickCandidates(listOf(it)) }
                     // A drag selects every layer with content in the dragged area, the topmost as the editing layer.
                     else layersWithContentIn(minOf(downX, inputPoint.first) / w, minOf(downY, inputPoint.second) / h,
-                        maxOf(downX, inputPoint.first) / w, maxOf(downY, inputPoint.second) / h).takeIf { it.isNotEmpty() }?.let(onLayersPicked)
+                        maxOf(downX, inputPoint.first) / w, maxOf(downY, inputPoint.second) / h).filter(ObjectLayerRules.selectLayerTakes).takeIf { it.isNotEmpty() }?.let(onLayersPicked)
                     invalidate()
                 }
                 else -> { layerSelectDown = null; layerSelectCurrent = null; endContact(); invalidate() }
@@ -8265,9 +8265,9 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** CSP's Object tool contact on a vector layer: a tap picks, a drag moves points or lines or picks by area. False when not a vector layer. */
     private fun beginObjectContact(x: Float, y: Float, adding: Boolean): Boolean {
-        val content = vectorContent()
+        val switched = objectSwitchLayer(x, y); val content = vectorContent()?.takeIf { ObjectLayerRules.objectTakes(activeLayerId) }
         val surface = rasterTileSurfaceFor(activeLayerId)
-        if (content == null || surface == null) { pickVectorLine(x, y, adding); return false }
+        if (content == null || surface == null) { if (!switched && ObjectLayerRules.objectTakes(activeLayerId)) pickVectorLine(x, y, adding); return false }
         val frame = vectorFrame(surface)
         vectorLinePicker.begin(activeLayerId, content, frame, x * frame.width, y * frame.height, screenSlop(VECTOR_CORRECTION_SLOP_DP * .6f, surface), adding)
         return true

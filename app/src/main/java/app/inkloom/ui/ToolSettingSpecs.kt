@@ -61,6 +61,8 @@ internal class ToolSettingsInput(
     /** The selected text object, which the Text tool's settings change too. */
     val selectedText: app.inkloom.document.PageElement.Text? = null,
     val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit = {},
+    /** The Select layer sub tool is on: its options replace the tool's. */
+    val layerPick: Boolean = false,
 ) {
     val language: UiLanguage get() = settings.language
     fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())
@@ -69,6 +71,7 @@ internal class ToolSettingsInput(
 /** Every setting [tool] offers now, for its current sub tool, in palette order. */
 internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> =
     if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
+    else if (input.layerPick) selectLayerSettings(input)
     else toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
 
 /** Move layer's Tool property, as CSP's: Keep original image. */

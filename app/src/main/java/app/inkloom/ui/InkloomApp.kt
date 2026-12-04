@@ -3067,7 +3067,7 @@ private fun EditorScreen(
                 onImport = { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
                 onExport = { gradientExportPicker.launch("Inkloom-gradients.json") }),
             selectedText = selectedPage.elements.firstOrNull { it.id == selectedElementId } as? PageElement.Text,
-            onSelectedText = { onElement(document.id, selectedPage.id, it) },
+            onSelectedText = { onElement(document.id, selectedPage.id, it) }, layerPick = layerPickMode,
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -3721,7 +3721,7 @@ private fun EditorScreen(
                                 page = interactionPage,
                                 layerOpacity = interactionLayerOpacities[element.layerId] ?: 1f,
                                 selected = selectedElementId == element.id,
-                                editable = imageCanvasTransform == null && tool == EditorTool.SELECT && element.layerId !in lockedInteractionLayers,
+                                editable = imageCanvasTransform == null && tool == EditorTool.SELECT && element.layerId !in lockedInteractionLayers && (settings.selectionShape != SelectionShape.OBJECT || ObjectLayerRules.takes(element, settings)),
                                 canvasWidth = maxWidth,
                                 canvasHeight = maxHeight,
                                 canvasWidthPx = interactionWidthPx,
@@ -3741,7 +3741,7 @@ private fun EditorScreen(
                                 showContent = false,
                                 modifier = Modifier.align(Alignment.TopStart),
                             )
-                        }; ObjectSnapGuideLayer(settings, Modifier.matchParentSize())
+                        }; ObjectSnapGuideLayer(settings, Modifier.matchParentSize()); ObjectLayerRulesSync(selectedPage, settings)
                 }
                 if (settings.modifierKey || edgeKeyboardOn(settings)) ModifierKeyButton(
                     key = modifierKeyHost.key, floating = settings.modifierKey,
