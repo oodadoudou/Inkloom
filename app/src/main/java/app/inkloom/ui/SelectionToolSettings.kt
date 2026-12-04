@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.width
 import app.inkloom.engine.v5.tools.SelectionInterpolation
+import app.inkloom.settings.FigureInputTool
+import app.inkloom.settings.PolylineCurve
 import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.SelectionFilter
 import app.inkloom.settings.SelectionMode
@@ -56,6 +58,11 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
         listOf(language.text("Single stroke", "单笔"), language.text("Multiple input", "多次输入")), if (s.lassoMultipleInput) 1 else 0) {
         input.change { copy(lassoMultipleInput = it == 1) }
     }
+    // CSP's Figure, Shape operation and Continuous curve for the marquee and the polyline.
+    if (shape == SelectionShape.RECTANGLE || shape == SelectionShape.ELLIPSE) result += figureInputSettings(FigureInputTool.SELECTION_MARQUEE, input,
+        setOfNotNull(FigureInputRow.CORNERS.takeIf { shape == SelectionShape.RECTANGLE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))
+    if (shape == SelectionShape.POLYLINE) result += figureInputSettings(FigureInputTool.SELECTION_POLYLINE, input,
+        setOf(FigureInputRow.CURVE, FigureInputRow.LINE_SNAP), listOf(PolylineCurve.STRAIGHT, PolylineCurve.SPLINE, PolylineCurve.QUADRATIC))
     if (shape == SelectionShape.MAGIC_WAND) result += switchSetting("select.contiguous", language.text("Contiguous", "连续"), s.selectionContiguous) {
         input.change { copy(selectionContiguous = it) }
     }

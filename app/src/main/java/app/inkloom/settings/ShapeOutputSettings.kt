@@ -26,7 +26,15 @@ enum class FigureColorSource { MAIN, SUB, USER }
 @Serializable
 enum class FigureAspect { FREE, RATIO, SIZE }
 
-/** CSP's Figure Tool property for Direct draw. */
+/** CSP's Continuous curve > Curve: how the placed points are joined. */
+@Serializable
+enum class PolylineCurve { STRAIGHT, SPLINE, QUADRATIC, CUBIC }
+
+/**
+ * CSP's Figure, Shape operation and Continuous curve settings. The Figure tool keeps one set; the
+ * selection marquee and polyline, frames, balloons, rulers and Remove dust each keep their own
+ * ([FigureInputTool]).
+ */
 @Serializable
 data class FigureOptions(
     val lineFill: FigureLineFill = FigureLineFill.LINE,
@@ -50,6 +58,19 @@ data class FigureOptions(
     val cornerByLength: Boolean = false,
     /** The length each corner is cut back by, in surface pixels. */
     val cornerLength: Float = 16f,
+    /** Continuous curve's Curve, for the tools that place points (the Figure tool's own follows its sub tool). */
+    val curve: PolylineCurve = PolylineCurve.STRAIGHT,
+    /** Continuous curve's Close line: the finished line joins its end to its start. */
+    val closeLine: Boolean = false,
+    /** Continuous curve's How to specify for a cubic Bezier: a drag pulls each anchor's handle out (By drag), or taps place anchors and control points in turn (By click). */
+    val bezierByDrag: Boolean = true,
+    /** Continuous curve's Show line preview: the curve runs on to the pen before the point is placed. */
+    val linePreview: Boolean = true,
+    /** Continuous curve's Snap angle: lines and each new segment turn in steps of [lineSnapDegrees]. */
+    val lineSnap: Boolean = false,
+    val lineSnapDegrees: Float = 45f,
+    /** Continuous curve's Add/delete control points while drawing: a tap on a placed point removes it, a tap on the line adds one. */
+    val addDeletePoints: Boolean = true,
 ) {
     /** The same options with every value in its range. */
     fun normalized(): FigureOptions = copy(
@@ -58,6 +79,7 @@ data class FigureOptions(
         aspectHeight = aspectHeight.finiteOr(1f).coerceIn(MINIMUM_ASPECT, MAXIMUM_ASPECT),
         snapAngleDegrees = snapAngleDegrees.finiteOr(0f).coerceIn(0f, 90f),
         cornerLength = cornerLength.finiteOr(16f).coerceIn(0f, MAXIMUM_CORNER_LENGTH),
+        lineSnapDegrees = lineSnapDegrees.finiteOr(45f).coerceIn(1f, 90f),
     )
 
     /** The outline's colour: with Line and fill its own choice, otherwise the main colour, as CSP. */

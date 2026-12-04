@@ -2364,7 +2364,7 @@ class InkCanvasView(context: Context) : View(context) {
         vectorCorrection?.draw(canvas, width, height, 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
         dustArea?.let { area ->
             dustAreaPaint.strokeWidth = 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
-            canvas.drawRect(minOf(area[0], area[2]) * width, minOf(area[1], area[3]) * height, maxOf(area[0], area[2]) * width, maxOf(area[1], area[3]) * height, dustAreaPaint)
+            SelectionFigureInput.dustBox(area[0], area[1], area[2], area[3], pageModelWidth, pageModelHeight).let { b -> canvas.drawRect(b[0] * width, b[1] * height, b[2] * width, b[3] * height, dustAreaPaint) }
         }
         if (tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
             vectorLinePicker.draw(canvas, activeLayerId, vectorContent(), vectorFrame(surface), width, height,
@@ -5272,7 +5272,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (polylineSelection.corners.isNotEmpty()) {
             val corners = polylineSelection.corners
             clearLassoInput()
-            if (corners.size >= 3) selectWithLasso(corners) else invalidate()
+            if (corners.size >= 3) selectWithLasso(SelectionFigureInput.polyline(corners, pageModelWidth, pageModelHeight, closed = true)) else invalidate()
             return corners.size >= 3
         }
         val session = v5LassoSession ?: return false
@@ -5300,7 +5300,8 @@ class InkCanvasView(context: Context) : View(context) {
         }
         if (selectionShape == SelectionShape.POLYLINE) {
             val snapped = snapCanvasPoint(x, y)
-            polylineSelection = polylineSelection.hovering(StrokePoint(snapped.x.coerceIn(0f, 1f), snapped.y.coerceIn(0f, 1f)))
+            polylineSelection = polylineSelection.hovering(SelectionFigureInput.snapped(polylineSelection.corners.lastOrNull(),
+                StrokePoint(snapped.x.coerceIn(0f, 1f), snapped.y.coerceIn(0f, 1f)), pageModelWidth, pageModelHeight))
             return
         }
         val point = StrokePoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
@@ -5314,11 +5315,10 @@ class InkCanvasView(context: Context) : View(context) {
     private fun selectionPolygon(): List<StrokePoint> = when (selectionShape) {
         SelectionShape.SMART_BORDER, SelectionShape.MAGIC_WAND, SelectionShape.OBJECT -> emptyList()
         SelectionShape.FREEFORM -> lassoPoints
-        SelectionShape.RECTANGLE -> if (lassoPoints.size >= 2) LassoGeometry.rectangle(lassoPoints.first(), lassoPoints.last()) else emptyList()
-        SelectionShape.ELLIPSE -> if (lassoPoints.size >= 2) LassoGeometry.ellipse(lassoPoints.first(), lassoPoints.last()) else emptyList()
+        SelectionShape.RECTANGLE, SelectionShape.ELLIPSE -> SelectionFigureInput.marquee(selectionShape, lassoPoints, pageModelWidth, pageModelHeight)
         SelectionShape.BRUSH -> LassoGeometry.brushCorridor(lassoPoints, selectionBrushSize, pageModelWidth, pageModelHeight)
         SelectionShape.SHRINK -> lassoPoints
-        SelectionShape.POLYLINE -> polylineSelection.preview
+        SelectionShape.POLYLINE -> SelectionFigureInput.polyline(polylineSelection.preview, pageModelWidth, pageModelHeight)
     }
 
     /** A polyline tap places a corner where the pen lifted, or closes the shape into a selection. */
@@ -5330,7 +5330,7 @@ class InkCanvasView(context: Context) : View(context) {
             hypot((a.x - b.x) * width * viewportScale, (a.y - b.y) * height * viewportScale) <= slop
         }
         polylineSelection = tap.next
-        tap.closed?.let(::selectWithLasso)
+        tap.closed?.let { selectWithLasso(SelectionFigureInput.polyline(it, pageModelWidth, pageModelHeight, closed = true)) }
         invalidate()
     }
 
@@ -8130,7 +8130,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun finishDustArea(x: Float, y: Float) {
         val area = dustArea ?: return
         dustArea = null
-        val rect = android.graphics.RectF(minOf(area[0], x), minOf(area[1], y), maxOf(area[0], x), maxOf(area[1], y))
+        val rect = SelectionFigureInput.dustBox(area[0], area[1], x, y, pageModelWidth, pageModelHeight).let { android.graphics.RectF(it[0], it[1], it[2], it[3]) }
         if (rect.width() > 0f && rect.height() > 0f) {
             if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, rect) else onRemoveDust(activeLayerId, rect)
         }

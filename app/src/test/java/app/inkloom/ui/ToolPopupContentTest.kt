@@ -75,7 +75,7 @@ class ToolPopupContentTest {
         assertTrue(text.containsAll(listOf(ToolPropertyPins.TEXT_FONT, ToolPropertyPins.TEXT_SIZE, ToolPropertyPins.TEXT_STYLE,
             ToolPropertyPins.TEXT_ALIGNMENT, ToolPropertyPins.TEXT_DIRECTION)))
         val ruler = toolSettings(EditorTool.RULER, ToolSettingsInput(settings.copy(rulerToolMode = RulerToolMode.POLYGON), {})).map(ToolSetting::id)
-        assertEquals(listOf(ToolPropertyPins.RULER_SNAP, ToolPropertyPins.RULER_SIDES), ruler)
+        assertTrue(ruler.containsAll(listOf(ToolPropertyPins.RULER_SNAP, ToolPropertyPins.RULER_SIDES)))
     }
 
     @Test

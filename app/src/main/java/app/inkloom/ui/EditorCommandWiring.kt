@@ -163,6 +163,7 @@ internal class EditorCommandWiring(
             CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { it.copy(referenceTarget = CanvasModifierMap.toggledReference(it.referenceTarget)) }
             // CSP's "Switch using layer color": on with CSP's layer colour, as the Layer property button; selected layers follow.
             CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> canvas()?.toggleSpecialRulerSnap()
+            in app.inkloom.settings.FigureInputCommands.ids -> bridge?.changeSettings { app.inkloom.settings.FigureInputCommands.toggled(id, it, editor.tool()) ?: it }
             CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
                 appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.CSP_LAYER_COLOR)
             }
@@ -228,6 +229,7 @@ internal class EditorCommandWiring(
             CommandCatalog.FIGURE_CYCLE_TOOL -> editor.tool() == EditorTool.SHAPE || editor.tool() == EditorTool.FRAME || editor.tool() == EditorTool.RULER
             CommandCatalog.REFER_MULTIPLE -> bridge?.appSettings?.referenceTarget.let { it != null && it != app.inkloom.settings.ReferenceTarget.ACTIVE_LAYER }
             CommandCatalog.LAYER_COLOR -> layer?.colorReplacement != null
+            in app.inkloom.settings.FigureInputCommands.ids -> bridge?.appSettings?.let { app.inkloom.settings.FigureInputCommands.isOn(id, it, editor.tool()) } == true
             CommandCatalog.SHOW_LAYER -> layer?.visible == true
             in animationIds -> animation.selected(id)
             else -> CommandCatalog.popupPanel(id)?.let { it == panels?.penPopup?.first }

@@ -8,12 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import app.inkloom.document.BalloonGesture
 import app.inkloom.document.BalloonToolEdits
+import app.inkloom.document.FigureInputGeometry
 import app.inkloom.document.FrameShapes
 import app.inkloom.document.InkPage
 import app.inkloom.document.PageCropTransform
 import app.inkloom.document.ShapeVertex
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.BalloonTool
+import app.inkloom.settings.FigureInputTool
+import app.inkloom.settings.figureInput
 import kotlin.math.hypot
 
 /**
@@ -44,6 +47,7 @@ internal class BalloonToolController(private val density: Float) {
 
     fun down(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         startX = x; startY = y; currentX = x; currentY = y
+        viewWidth = width
         stroke.clear(); stroke += x to y
         tailBalloon = null
         if (tool == BalloonTool.TAIL) {
@@ -57,6 +61,7 @@ internal class BalloonToolController(private val density: Float) {
     fun move(x: Float, y: Float, scale: Float) {
         if (!dragging) return
         currentX = x; currentY = y
+        snapToAngle()
         val last = stroke.last()
         if (hypot(x - last.first, y - last.second) >= STEP_DP * density / scale) stroke += x to y
         onChanged()
@@ -65,12 +70,14 @@ internal class BalloonToolController(private val density: Float) {
     fun up(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
+        snapToAngle()
         stroke += x to y
         val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < TAP_DP * density / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
-            BalloonTool.ELLIPSE -> if (!tap) onGesture(BalloonGesture.Ellipse(startX / width * pageWidth, startY / height * pageHeight,
-                x / width * pageWidth, y / height * pageHeight))
+            BalloonTool.ELLIPSE -> if (!tap) ellipseBox().let { b ->
+                onGesture(BalloonGesture.Ellipse(b[0] / width * pageWidth, b[1] / height * pageHeight, b[2] / width * pageWidth, b[3] / height * pageHeight))
+            }
             BalloonTool.PEN -> if (!tap) {
                 val line = FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale)
                 if (line.size >= 3) onGesture(BalloonGesture.Outline(page(line), smooth = false))
@@ -81,7 +88,7 @@ internal class BalloonToolController(private val density: Float) {
                 if (first != null && curve.size >= 3 && hypot(x - first.first, y - first.second) <= reach) {
                     onGesture(BalloonGesture.Outline(page(curve), smooth = true))
                     curve.clear()
-                } else if (curve.lastOrNull()?.let { hypot(x - it.first, y - it.second) <= reach } != true) curve += x to y
+                } else if (curve.lastOrNull()?.let { hypot(x - it.first, y - it.second) <= reach } != true) curve += currentX to currentY
             }
             BalloonTool.TAIL -> tailBalloon?.takeIf { !tap }?.let { id ->
                 onGesture(BalloonGesture.Tail(id, page(FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale))))
@@ -93,6 +100,22 @@ internal class BalloonToolController(private val density: Float) {
     }
 
     fun cancel() { dragging = false; stroke.clear(); onChanged() }
+
+    private var viewWidth = 1f
+    private val figureInput get() = app.inkloom.ui.ActiveCanvasPreferences.value.figureInput(FigureInputTool.BALLOON)
+
+    /** The ellipse balloon being dragged, under Start from center and Aspect type, in view pixels. */
+    private fun ellipseBox(): FloatArray {
+        val unit = viewWidth / pageWidth.coerceAtLeast(1f)
+        return FigureInputGeometry.box(startX, startY, currentX, currentY, figureInput, unit, unit)
+    }
+
+    /** Continuous curve's Snap angle: the curve balloon's next point turns about the last one in steps. */
+    private fun snapToAngle() {
+        val last = curve.lastOrNull()?.takeIf { tool == BalloonTool.CURVE } ?: return
+        val (x, y) = FigureInputGeometry.lineEnd(last.first, last.second, currentX, currentY, figureInput)
+        currentX = x; currentY = y
+    }
 
     /** Leaving the curve balloon drops its unfinished points. */
     fun reset() { curve.clear(); cancel() }
@@ -107,7 +130,7 @@ internal class BalloonToolController(private val density: Float) {
             curve.forEach { (px, py) -> val r = 3f * density / scale; canvas.drawRect(px - r, py - r, px + r, py + r, paint) }
         }
         if (dragging) when (tool) {
-            BalloonTool.ELLIPSE -> canvas.drawOval(minOf(startX, currentX), minOf(startY, currentY), maxOf(startX, currentX), maxOf(startY, currentY), paint)
+            BalloonTool.ELLIPSE -> ellipseBox().let { b -> canvas.drawOval(minOf(b[0], b[2]), minOf(b[1], b[3]), maxOf(b[0], b[2]), maxOf(b[1], b[3]), paint) }
             BalloonTool.PEN, BalloonTool.TAIL -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
                 stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }

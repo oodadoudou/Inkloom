@@ -8,6 +8,9 @@ import android.graphics.Path
 import app.inkloom.document.ComicFrame
 import app.inkloom.document.FrameCornerEdit
 import app.inkloom.document.FrameGeometry
+import app.inkloom.document.FigureInputGeometry
+import app.inkloom.settings.FigureInputTool
+import app.inkloom.settings.figureInput
 import app.inkloom.document.FrameGutterKeep
 import app.inkloom.document.PageSide
 import app.inkloom.document.FrameHandle
@@ -113,8 +116,9 @@ internal class FrameToolController(private val density: Float) {
         val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
         val tap = travel < TAP_DP * density / scale
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
-        fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) =
-            onRequest(folder, build(minOf(startX, x) / width, minOf(startY, y) / height, maxOf(startX, x) / width, maxOf(startY, y) / height))
+        fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) = dragBox(width, height).let { b ->
+            onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))
+        }
         when (mode) {
             FrameToolMode.DIVIDE -> if (!tap) {
                 // As in CSP, near-horizontal or near-vertical drags are straightened.
@@ -148,7 +152,18 @@ internal class FrameToolController(private val density: Float) {
         val reach = SNAP_DP * density / viewScale
         fun nearest(value: Float, lines: List<Float>, size: Float) =
             lines.map { it * size }.minByOrNull { abs(it - value) }?.takeIf { abs(it - value) <= reach } ?: value
-        return nearest(x, snapXs, width) to nearest(y, snapYs, height)
+        val edge = nearest(x, snapXs, width) to nearest(y, snapYs, height)
+        // Continuous curve's Snap angle: each side of a polyline frame turns in steps from the last corner.
+        val last = polyline.lastOrNull()?.takeIf { mode == FrameToolMode.POLYLINE } ?: return edge
+        return FigureInputGeometry.lineEnd(last.first, last.second, edge.first, edge.second, figureInput, width / pageWidth, height / pageHeight)
+    }
+
+    private val figureInput get() = ActiveCanvasPreferences.value.figureInput(FigureInputTool.FRAME)
+
+    /** The rectangle or ellipse frame being dragged, under Start from center and Aspect type: left, top, right, bottom in view pixels. */
+    private fun dragBox(width: Float, height: Float): FloatArray {
+        val b = FigureInputGeometry.box(startX, startY, currentX, currentY, figureInput, width / pageWidth, height / pageHeight)
+        return floatArrayOf(minOf(b[0], b[2]), minOf(b[1], b[3]), maxOf(b[0], b[2]), maxOf(b[1], b[3]))
     }
 
     /** The side triangles of every frame, view pixels: frame id, side index and the triangle's centre. */
@@ -203,8 +218,8 @@ internal class FrameToolController(private val density: Float) {
         paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
         when (mode) {
             FrameToolMode.DIVIDE -> canvas.drawLine(startX, startY, currentX, currentY, paint)
-            FrameToolMode.RECTANGLE -> canvas.drawRect(minOf(startX, currentX), minOf(startY, currentY), maxOf(startX, currentX), maxOf(startY, currentY), paint)
-            FrameToolMode.ELLIPSE -> canvas.drawOval(minOf(startX, currentX), minOf(startY, currentY), maxOf(startX, currentX), maxOf(startY, currentY), paint)
+            FrameToolMode.RECTANGLE -> dragBox(width, height).let { b -> canvas.drawRect(b[0], b[1], b[2], b[3], paint) }
+            FrameToolMode.ELLIPSE -> dragBox(width, height).let { b -> canvas.drawOval(b[0], b[1], b[2], b[3], paint) }
             FrameToolMode.PEN, FrameToolMode.CUT -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
                 stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }

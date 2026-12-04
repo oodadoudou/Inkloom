@@ -52,5 +52,11 @@ internal fun balloonSettings(input: ToolSettingsInput): List<ToolSetting> {
         rows += percentSetting("balloon.fillOpacity", language.text("Fill opacity", "填充不透明度"), b.fillOpacity, 0f..1f) { set { copy(fillOpacity = it) } }
     }
     rows += switchSetting("balloon.combineText", language.text("Combine with text", "与文字合并"), b.combineText) { set { copy(combineText = it) } }
+    // CSP's Figure and Shape operation for the ellipse balloon, Continuous curve's Snap angle for the curve balloon.
+    when (b.tool) {
+        BalloonTool.ELLIPSE -> rows += figureInputSettings(app.inkloom.settings.FigureInputTool.BALLOON, input, setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))
+        BalloonTool.CURVE -> rows += figureInputSettings(app.inkloom.settings.FigureInputTool.BALLOON, input, setOf(FigureInputRow.LINE_SNAP))
+        else -> Unit
+    }
     return rows
 }

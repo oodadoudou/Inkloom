@@ -152,6 +152,8 @@ data class CanvasPreferences(
     val autoScroll: CanvasAutoScroll = CanvasAutoScroll.NONE,
     /** Preferences > Animation. */
     val animation: AnimationPreferences = AnimationPreferences(),
+    /** Figure, Shape operation and Continuous curve settings of the tools other than the Figure tool. */
+    val figureInputs: Map<FigureInputTool, FigureOptions> = emptyMap(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

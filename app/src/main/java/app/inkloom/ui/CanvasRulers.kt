@@ -6,6 +6,9 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import app.inkloom.document.ApplicableRuler
+import app.inkloom.document.FigureInputGeometry
+import app.inkloom.settings.FigureInputTool
+import app.inkloom.settings.figureInput
 import app.inkloom.document.LayerRulers
 import app.inkloom.document.PageCrop
 import app.inkloom.document.PageCropTransform
@@ -39,6 +42,8 @@ internal class RulerToolController(private val density: Float) {
     var mode = RulerToolMode.STRAIGHT
     var polygonSides = 6
     var perspectiveProcess = app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT
+    /** The page's width in pixels, for Aspect type's sizes. */
+    var pageWidth = 1f
     /** Add vanishing point: the first of the two guides, waiting for the second (x1, y1, x2, y2 page fractions). */
     private var pendingGuide: FloatArray? = null
     /** The active layer's rulers in visible-page fractions. */
@@ -88,6 +93,7 @@ internal class RulerToolController(private val density: Float) {
     fun move(x: Float, y: Float, width: Float, height: Float) {
         if (!dragging) return
         dragX = x; dragY = y
+        snapToAngle()
         if (mode == RulerToolMode.PEN) { draft += x; draft += y }
         if (mode == RulerToolMode.EDIT) editOriginal?.let { original -> replace(edited(original, width, height)) }
         if (mode == RulerToolMode.EDIT) editPerspective?.let { original ->
@@ -115,9 +121,8 @@ internal class RulerToolController(private val density: Float) {
                     editPerspective = null; editVanishingPoint = -1; editLensCenter = false
                 }
             }
-            RulerToolMode.STRAIGHT -> if (!tap) add(RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = x / width, y2 = y / height))
-            RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> if (!tap) add(RulerGeometry.figure(
-                RulerPathKind.valueOf(mode.name), dragStartX / width, dragStartY / height, x / width, y / height, width, height, polygonSides))
+            RulerToolMode.STRAIGHT -> if (!tap) add(RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height))
+            RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> if (!tap) add(figureRuler(width, height))
             RulerToolMode.PEN -> {
                 val simplified = RulerGeometry.simplify(draft.toFloatArray(), PEN_TOLERANCE_PX)
                 draft.clear()
@@ -138,8 +143,8 @@ internal class RulerToolController(private val density: Float) {
                 lastTapTime = timeMillis
                 when {
                     closesShape -> finish(width, height, closed = true)
-                    doubleTap -> finish(width, height, closed = false)
-                    else -> { draft += x; draft += y }
+                    doubleTap -> finish(width, height, closed = figureInput.closeLine && draft.size >= 6)
+                    else -> { draft += dragX; draft += dragY }
                 }
             }
         }
@@ -155,7 +160,27 @@ internal class RulerToolController(private val density: Float) {
     }
 
     /** Ends a curve or polyline that is being placed point by point. */
-    fun finishDraft(width: Float, height: Float): Boolean = finish(width, height, closed = false)
+    fun finishDraft(width: Float, height: Float): Boolean = finish(width, height, closed = figureInput.closeLine && draft.size >= 6)
+
+    private val figureInput get() = ActiveCanvasPreferences.value.figureInput(FigureInputTool.RULER)
+
+    /** Continuous curve's Snap angle: a straight ruler turns about its start, a polyline's next point about the last. */
+    private fun snapToAngle() {
+        val (fromX, fromY) = when {
+            mode == RulerToolMode.STRAIGHT -> dragStartX to dragStartY
+            (mode == RulerToolMode.POLYLINE || mode == RulerToolMode.CURVE) && draft.size >= 2 -> draft[draft.size - 2] to draft[draft.size - 1]
+            else -> return
+        }
+        val (x, y) = FigureInputGeometry.lineEnd(fromX, fromY, dragX, dragY, figureInput)
+        dragX = x; dragY = y
+    }
+
+    /** A figure ruler dragged out under Start from center and Aspect type. */
+    private fun figureRuler(width: Float, height: Float): RulerShape.Path {
+        val unit = width / pageWidth.coerceAtLeast(1f)
+        val b = FigureInputGeometry.box(dragStartX, dragStartY, dragX, dragY, figureInput, unit, unit)
+        return RulerGeometry.figure(RulerPathKind.valueOf(mode.name), b[0] / width, b[1] / height, b[2] / width, b[3] / height, width, height, polygonSides)
+    }
 
     fun cancelDraft() { draft.clear(); pendingGuide = null; onChanged() }
 
@@ -320,7 +345,7 @@ internal class RulerToolController(private val density: Float) {
         RulerToolMode.STRAIGHT -> if (dragging && hypot(dragX - dragStartX, dragY - dragStartY) > 1f)
             RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height) else null
         RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> if (dragging && abs(dragX - dragStartX) > 1f && abs(dragY - dragStartY) > 1f)
-            RulerGeometry.figure(RulerPathKind.valueOf(mode.name), dragStartX / width, dragStartY / height, dragX / width, dragY / height, width, height, polygonSides) else null
+            figureRuler(width, height) else null
         RulerToolMode.PEN -> if (draft.size >= 4) RulerShape.Path(points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height }) else null
         RulerToolMode.GUIDE -> if (dragging) {
             val vertical = abs(dragY - dragStartY) > abs(dragX - dragStartX)
@@ -425,6 +450,7 @@ internal fun bindCanvasRulers(view: InkCanvasView, page: app.inkloom.document.In
     view.toolRulerSnapping = settings.toolRulerSnapping
     if (view.rulerTool.mode != settings.rulerToolMode) { view.rulerTool.cancelDraft(); view.rulerTool.mode = settings.rulerToolMode }
     view.rulerTool.polygonSides = settings.rulerPolygonSides
+    view.rulerTool.pageWidth = view.pageModelWidth
     view.rulerTool.perspectiveProcess = settings.perspectiveProcess
     view.onSaveLayerRulers = save
     view.alignToTextPixels = settings.alignToTextPixels

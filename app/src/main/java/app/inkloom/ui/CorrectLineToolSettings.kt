@@ -55,7 +55,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 },
                 pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
                     1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
-            )
+            ) + dustAreaRows(input)
         }
         // CSP's Select dust sub tool: drag over an area; dust or gaps there become the selection.
         CorrectLineMode.SELECT_DUST -> listOf(
@@ -64,7 +64,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 options.dustSelect) { index -> change { copy(dustSelect = index) } },
             pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
                 1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
-        )
+        ) + dustAreaRows(input)
         CorrectLineMode.PINCH -> listOf(
             strength,
             percentSetting("correct.range", language.text("Effect range", "效果范围"), options.pinchRange, .05f..1f) { value -> change { copy(pinchRange = value) } },
@@ -87,3 +87,7 @@ internal fun dustModeLabel(mode: app.inkloom.engine.v5.tools.DustMode, language:
     app.inkloom.engine.v5.tools.DustMode.SURROUNDING -> language.text("Fill transparent gaps with surrounding color", "用周围颜色填充透明间隙")
     app.inkloom.engine.v5.tools.DustMode.FOREGROUND -> language.text("Fill transparent gaps with foreground color", "用描绘色填充透明间隙")
 }
+
+/** The dust tools' area is dragged as a figure: CSP's Start from center and Aspect type. */
+private fun dustAreaRows(input: ToolSettingsInput) =
+    figureInputSettings(app.inkloom.settings.FigureInputTool.DUST, input, setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))

@@ -2,10 +2,10 @@ package app.inkloom.ui
 
 import app.inkloom.document.FigureKind
 import app.inkloom.document.ShapeOutput
-import app.inkloom.settings.FigureAspect
 import app.inkloom.settings.FigureColorSource
 import app.inkloom.settings.FigureLineFill
 import app.inkloom.settings.FigureOptions
+import app.inkloom.settings.PolylineCurve
 import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.shapeOutput
 import app.inkloom.settings.text
@@ -52,39 +52,30 @@ private fun figureSettings(input: ToolSettingsInput): List<ToolSetting> {
                 { set(o.copy(fillColor = it)) }, { set(o.copy(fillUserColor = it)) })
         }
     }
-    if (kind.cornered) {
-        result += choiceSetting("figure.cornerBy", language.text("Corners by", "圆角方式"),
-            listOf(language.text("Ratio", "比例"), language.text("Length", "长度")), if (o.cornerByLength) 1 else 0) {
-            set(o.copy(cornerByLength = it == 1))
-        }
-        result += if (o.cornerByLength) pixelSetting("figure.cornerLength", language.text("Roundness", "圆角"), o.cornerLength,
-            0f..200f) { set(o.copy(cornerLength = it)) }
-        else percentSetting("figure.roundness", language.text("Roundness", "圆角"), o.cornerRoundness, 0f..1f) { set(o.copy(cornerRoundness = it)) }
-    }
-    if (kind.boxed) {
-        result += switchSetting("figure.fromCenter", language.text("From center", "从中心开始"), o.startFromCenter) { set(o.copy(startFromCenter = it)) }
-        val aspects = FigureAspect.entries
-        result += choiceSetting("figure.aspect", language.text("Aspect", "纵横比"), aspects.map {
-            when (it) {
-                FigureAspect.FREE -> language.text("Free", "自由")
-                FigureAspect.RATIO -> language.text("Ratio", "比例")
-                FigureAspect.SIZE -> language.text("Size", "尺寸")
-            }
-        }, aspects.indexOf(o.aspect)) { set(o.copy(aspect = aspects[it])) }
-        if (o.aspect != FigureAspect.FREE) {
-            val range = if (o.aspect == FigureAspect.RATIO) 1f..100f else FigureOptions.MINIMUM_ASPECT..FigureOptions.MAXIMUM_ASPECT
-            val unit = if (o.aspect == FigureAspect.SIZE) " px" else ""
-            result += barSetting("figure.width", language.text("Width", "宽"), ToolSettingValue(o.aspectWidth.coerceIn(range), range,
-                { "${it.roundToInt()}$unit" }, { set(o.copy(aspectWidth = it.roundToInt().toFloat())) }))
-            result += barSetting("figure.height", language.text("Height", "高"), ToolSettingValue(o.aspectHeight.coerceIn(range), range,
-                { "${it.roundToInt()}$unit" }, { set(o.copy(aspectHeight = it.roundToInt().toFloat())) }))
+    val rows = buildSet {
+        if (kind.cornered) add(FigureInputRow.CORNERS)
+        if (kind.boxed) { add(FigureInputRow.FROM_CENTER); add(FigureInputRow.ASPECT) }
+        if (kind.boxed || kind == FigureKind.LINE) add(FigureInputRow.ADJUST_ANGLE)
+        if (kind == FigureKind.LINE || kind.pointByPoint) add(FigureInputRow.LINE_SNAP)
+        if (kind.pointByPoint) {
+            add(FigureInputRow.CURVE); add(FigureInputRow.CLOSE_LINE); add(FigureInputRow.HOW_TO_SPECIFY); add(FigureInputRow.LINE_PREVIEW)
+            if (kind != FigureKind.BEZIER) add(FigureInputRow.ADD_DELETE)
         }
     }
-    if (kind.boxed || kind == FigureKind.LINE) {
-        result += switchSetting("figure.adjustAngle", language.text("Adjust angle", "调整角度"), o.adjustAngle) { set(o.copy(adjustAngle = it)) }
-        if (o.adjustAngle) result += barSetting("figure.snapAngle", language.text("Snap angle", "角度步进"),
-            ToolSettingValue(o.snapAngleDegrees, 0f..90f, { "${it.roundToInt()}°" }, { set(o.copy(snapAngleDegrees = it.roundToInt().toFloat())) }))
+    // The Figure tool's Curve is its sub tool: Polyline (straight or quadratic), Continuous curve (spline), Bezier curve (cubic).
+    val curve = when (kind) {
+        FigureKind.BEZIER -> PolylineCurve.CUBIC
+        FigureKind.SPLINE -> PolylineCurve.SPLINE
+        else -> if (o.curve == PolylineCurve.QUADRATIC) PolylineCurve.QUADRATIC else PolylineCurve.STRAIGHT
     }
+    result += figureInputRows("figure", rows, o, language, ::set, curve = curve, onCurve = { next ->
+        val nextKind = when (next) {
+            PolylineCurve.CUBIC -> FigureKind.BEZIER
+            PolylineCurve.SPLINE -> FigureKind.SPLINE
+            else -> FigureKind.POLYLINE
+        }
+        input.change { copy(figureKind = nextKind, figureOptions = o.copy(curve = next).normalized()) }
+    })
     return result
 }
 
