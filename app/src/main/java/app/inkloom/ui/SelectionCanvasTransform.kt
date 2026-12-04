@@ -192,8 +192,13 @@ internal class SelectionCanvasTransform(
                         val q=next.mesh ?: next.sourceCorners()
                         fun snap(values: List<Float>, targets: List<Float>, threshold: Float): Pair<Float,Float>? =
                             values.flatMap { v -> targets.map { t -> (t-v) to t } }.minByOrNull { abs(it.first) }?.takeIf { abs(it.first)<=threshold }
-                        val sx=snap(listOf(q.minOf { it.first },q.maxOf { it.first },next.centerX),listOf(0f,rasterWidth/2f,rasterWidth.toFloat())+contentTargets.map { it.first },snapDistance/zoom*rasterWidth/w)
-                        val sy=snap(listOf(q.minOf { it.second },q.maxOf { it.second },next.centerY),listOf(0f,rasterHeight/2f,rasterHeight.toFloat())+contentTargets.map { it.second },snapDistance/zoom*rasterHeight/h)
+                        // View > Snap: the canvas while Snap to canvas is on for objects, the other content while Snap between objects is.
+                        val view=ActiveViewSnap.value
+                        val canvasX=if(view.objectsSnapToBorders) listOf(0f,rasterWidth/2f,rasterWidth.toFloat()) else emptyList()
+                        val canvasY=if(view.objectsSnapToBorders) listOf(0f,rasterHeight/2f,rasterHeight.toFloat()) else emptyList()
+                        val objects=if(view.snapBetweenObjects) contentTargets else emptyList()
+                        val sx=snap(listOf(q.minOf { it.first },q.maxOf { it.first },next.centerX),canvasX+objects.map { it.first },snapDistance/zoom*rasterWidth/w)
+                        val sy=snap(listOf(q.minOf { it.second },q.maxOf { it.second },next.centerY),canvasY+objects.map { it.second },snapDistance/zoom*rasterHeight/h)
                         guideX=sx?.second; guideY=sy?.second
                         next=next.withPose(next.copy(centerX=next.centerX+(sx?.first ?: 0f),centerY=next.centerY+(sy?.first ?: 0f)))
                     }
@@ -265,8 +270,8 @@ internal class SelectionCanvasTransform(
         val points = handles(w, h, zoom)
         val scale = density / zoom.coerceAtLeast(.1f)
         paint.color=Color.rgb(238,170,30); paint.strokeWidth=scale
-        guideX?.let { canvas.drawLine(it*w/rasterWidth,0f,it*w/rasterWidth,h.toFloat(),paint) }
-        guideY?.let { canvas.drawLine(0f,it*h/rasterHeight,w.toFloat(),it*h/rasterHeight,paint) }
+        if (ActiveViewSnap.value.showSnapGuides) guideX?.let { canvas.drawLine(it*w/rasterWidth,0f,it*w/rasterWidth,h.toFloat(),paint) }
+        if (ActiveViewSnap.value.showSnapGuides) guideY?.let { canvas.drawLine(0f,it*h/rasterHeight,w.toFloat(),it*h/rasterHeight,paint) }
         val path = Path()
         points.take(8).forEachIndexed { i, (_, p) -> if (i == 0) path.moveTo(p.first, p.second) else path.lineTo(p.first, p.second) }
         path.close()

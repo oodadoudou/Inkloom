@@ -28,6 +28,12 @@ data class ViewSnapSettings(
     val cropMarksInnerBorder: Boolean = true,
     /** View > Snap > Snap to canvas edge/inner border: frames being drawn snap to them. */
     val snapToBorders: Boolean = true,
+    /** View > Snap > Snap only to frame border's canvas/default border: other objects do not snap to them. */
+    val snapOnlyFrameBorder: Boolean = false,
+    /** View > Snap > Show guides when snapping, Snap between objects, Snap between control points. */
+    val showSnapGuides: Boolean = true,
+    val snapBetweenObjects: Boolean = true,
+    val snapBetweenControlPoints: Boolean = true,
     /** View > Fit to navigator: the page is fitted again whenever the canvas window changes size. */
     val fitToNavigator: Boolean = false,
     /** View > Scroll bar, Show vector path, Show tone area and Show playback fps. */
@@ -56,6 +62,9 @@ data class ViewSnapSettings(
     val onScreenHeight: Float = 16f,
 ) {
     /** The comic page marks the canvas shows. */
+    /** Whether objects other than frame borders snap to the canvas edge and inner border. */
+    val objectsSnapToBorders: Boolean get() = snapToBorders && !snapOnlyFrameBorder
+
     val comicMarks: ComicMarks get() = ComicMarks(cropMarks = cropMarksInnerBorder, bleed = cropMarksInnerBorder, innerBorder = cropMarksInnerBorder, safetyMargin = safetyMargin)
 
     companion object {
@@ -87,6 +96,10 @@ object ViewSnapCodec {
             selectionLauncher = flag("launcher", defaults.selectionLauncher),
             cropMarksInnerBorder = flag("crop", defaults.cropMarksInnerBorder),
             snapToBorders = flag("borders", defaults.snapToBorders),
+            snapOnlyFrameBorder = flag("frameonly", defaults.snapOnlyFrameBorder),
+            showSnapGuides = flag("sguides", defaults.showSnapGuides),
+            snapBetweenObjects = flag("sobjects", defaults.snapBetweenObjects),
+            snapBetweenControlPoints = flag("spoints", defaults.snapBetweenControlPoints),
             fitToNavigator = flag("fitnav", defaults.fitToNavigator),
             scrollBar = flag("scroll", defaults.scrollBar),
             vectorPaths = flag("vpath", defaults.vectorPaths),
@@ -112,7 +125,8 @@ object ViewSnapCodec {
         "ox" to settings.originX.toString(), "oy" to settings.originY.toString(),
         "selb" to settings.selectionBorder.bit(), "launcher" to settings.selectionLauncher.bit(),
         "crop" to settings.cropMarksInnerBorder.bit(),
-        "borders" to settings.snapToBorders.bit(),
+        "borders" to settings.snapToBorders.bit(), "frameonly" to settings.snapOnlyFrameBorder.bit(), "sguides" to settings.showSnapGuides.bit(),
+        "sobjects" to settings.snapBetweenObjects.bit(), "spoints" to settings.snapBetweenControlPoints.bit(),
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
         "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "safety" to settings.safetyMargin.bit(), "paper" to settings.paper.bit(),

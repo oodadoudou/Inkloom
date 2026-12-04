@@ -157,6 +157,10 @@ object CommandCatalog {
     const val CROP_MARKS = "view.cropMarks"
     const val CROP_MARK_SETTINGS = "view.cropMarkSettings"
     const val SNAP_TO_BORDERS = "view.snapToBorders"
+    const val SHOW_SNAP_GUIDES = "view.showSnapGuides"
+    const val SNAP_BETWEEN_OBJECTS = "view.snapBetweenObjects"
+    const val SNAP_BETWEEN_POINTS = "view.snapBetweenControlPoints"
+    const val SNAP_ONLY_FRAME_BORDER = "view.snapOnlyFrameBorder"
     // CSP's File > Save as and Save duplicate (their own block; fileCommands lists them).
     const val SAVE_AS = "file.saveAs"
     const val SAVE_DUPLICATE = "file.saveDuplicate"
@@ -368,6 +372,9 @@ object CommandCatalog {
         CommandSpec(SNAP_TO_RULER, ShortcutCategory.CANVAS, "Snap to ruler", "吸附到尺规"),
         CommandSpec(SNAP_TO_SPECIAL_RULER, ShortcutCategory.CANVAS, "Snap to special ruler", "吸附到特殊尺规"),
         CommandSpec(SNAP_TO_GRID, ShortcutCategory.CANVAS, "Snap to grid", "吸附到网格"),
+        CommandSpec(SHOW_SNAP_GUIDES, ShortcutCategory.CANVAS, "Show guides when snapping", "吸附时显示参考线"),
+        CommandSpec(SNAP_BETWEEN_OBJECTS, ShortcutCategory.CANVAS, "Snap between objects", "吸附到对象之间"),
+        CommandSpec(SNAP_BETWEEN_POINTS, ShortcutCategory.CANVAS, "Snap between control points", "吸附到控制点之间"),
         CommandSpec(SHOW_GRID, ShortcutCategory.CANVAS, "Grid", "网格"),
         CommandSpec(RULER_BAR, ShortcutCategory.CANVAS, "Ruler bar", "标尺栏"),
         CommandSpec(GRID_SETTINGS, ShortcutCategory.CANVAS, "Grid/Ruler bar settings", "网格/标尺栏设置"),
@@ -411,6 +418,7 @@ object CommandCatalog {
         CommandSpec(CROP_MARK_SETTINGS, ShortcutCategory.CANVAS, "Crop marks/Inner border settings", "裁切线/基本边框设置"),
         CommandSpec(SAFETY_MARGIN, ShortcutCategory.CANVAS, "Safety margin", "安全线"),
         CommandSpec(SNAP_TO_BORDERS, ShortcutCategory.CANVAS, "Snap to canvas edge/inner border", "吸附到画布边缘/基本边框"),
+        CommandSpec(SNAP_ONLY_FRAME_BORDER, ShortcutCategory.CANVAS, "Snap only to frame border's canvas/default border", "仅分格边框吸附到画布/基本边框"),
     )
 
     /** CSP's File > Save as and Save duplicate; [app.inkloom.ui.fileCommands] runs them. */

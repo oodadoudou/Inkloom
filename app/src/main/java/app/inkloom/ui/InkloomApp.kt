@@ -3741,7 +3741,7 @@ private fun EditorScreen(
                                 showContent = false,
                                 modifier = Modifier.align(Alignment.TopStart),
                             )
-                        }
+                        }; ObjectSnapGuideLayer(settings, Modifier.matchParentSize())
                 }
                 if (settings.modifierKey || edgeKeyboardOn(settings)) ModifierKeyButton(
                     key = modifierKeyHost.key, floating = settings.modifierKey,

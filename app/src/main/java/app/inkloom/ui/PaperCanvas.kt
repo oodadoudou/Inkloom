@@ -1109,12 +1109,16 @@ internal fun ObjectElementView(
                 dx += change.positionChange().x
                 dy += change.positionChange().y
                 change.consume()
-                dragX = dx; dragY = dy
+                // View > Snap: the object snaps to the others and the canvas as it moves, with the guides shown.
+                val snap = snappedElementMove(element, page, dx / canvasWidthPx, dy / canvasHeightPx, settings, canvasWidthPx)
+                ActiveViewSnap.guideX = snap.guideX; ActiveViewSnap.guideY = snap.guideY
+                dragX = dx + snap.dx * canvasWidthPx; dragY = dy + snap.dy * canvasHeightPx
                 if (!change.pressed) break
             }
             if (dx != 0f || dy != 0f) {
-                onChange(moveElement(element, dx / canvasWidthPx, dy / canvasHeightPx))
+                onChange(moveElement(element, dragX / canvasWidthPx, dragY / canvasHeightPx))
             }
+            ActiveViewSnap.guideX = null; ActiveViewSnap.guideY = null
             dragX = 0f; dragY = 0f
         }
     } else Modifier

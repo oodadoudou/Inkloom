@@ -50,9 +50,18 @@ internal class VectorLinePicker {
     private fun edited(contact: Contact, content: VectorLayerContent, frame: VectorFrame): VectorLayerContent = when {
         !contact.moved -> content
         contact.drag == Drag.MOVE -> VectorLinePick.translated(content, frame, contact.ids, contact.x - contact.startX, contact.y - contact.startY)
-        contact.drag == Drag.POINT -> VectorLinePick.movedPoint(content, frame, contact.ids,
-            app.inkloom.document.VectorGesturePath(listOf(contact.startX, contact.startY, 1f, contact.x, contact.y, 1f)), contact.slop)
+        contact.drag == Drag.POINT -> snappedPoint(contact, content, frame).let { (x, y) -> VectorLinePick.movedPoint(content, frame, contact.ids,
+            app.inkloom.document.VectorGesturePath(listOf(contact.startX, contact.startY, 1f, x, y, 1f)), contact.slop) }
         else -> content
+    }
+
+    /** View > Snap > Snap between control points: a dragged point lands on another line's control point near it. */
+    private fun snappedPoint(contact: Contact, content: VectorLayerContent, frame: VectorFrame): Pair<Float, Float> {
+        if (!ActiveViewSnap.value.snapBetweenControlPoints) return contact.x to contact.y
+        val points = VectorLinePick.handles(content, frame, content.strokes.mapTo(hashSetOf()) { it.id })
+            .filter { (x, y) -> kotlin.math.hypot(x - contact.startX, y - contact.startY) > contact.slop }
+        val near = points.minByOrNull { (x, y) -> kotlin.math.hypot(x - contact.x, y - contact.y) } ?: return contact.x to contact.y
+        return if (kotlin.math.hypot(near.first - contact.x, near.second - contact.y) <= contact.slop * 2f) near.first to near.second else contact.x to contact.y
     }
 
     /**

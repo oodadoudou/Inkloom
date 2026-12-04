@@ -29,6 +29,10 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SELECTION_LAUNCHER -> settings.withViewSnap { it.copy(selectionLauncher = !it.selectionLauncher) }
     CommandCatalog.CROP_MARKS -> settings.withViewSnap { it.copy(cropMarksInnerBorder = !it.cropMarksInnerBorder) }
     CommandCatalog.SNAP_TO_BORDERS -> settings.withViewSnap { it.copy(snapToBorders = !it.snapToBorders) }
+    CommandCatalog.SNAP_ONLY_FRAME_BORDER -> settings.withViewSnap { it.copy(snapOnlyFrameBorder = !it.snapOnlyFrameBorder) }
+    CommandCatalog.SHOW_SNAP_GUIDES -> settings.withViewSnap { it.copy(showSnapGuides = !it.showSnapGuides) }
+    CommandCatalog.SNAP_BETWEEN_OBJECTS -> settings.withViewSnap { it.copy(snapBetweenObjects = !it.snapBetweenObjects) }
+    CommandCatalog.SNAP_BETWEEN_POINTS -> settings.withViewSnap { it.copy(snapBetweenControlPoints = !it.snapBetweenControlPoints) }
     CommandCatalog.FIT_TO_NAVIGATOR -> settings.withViewSnap { it.copy(fitToNavigator = !it.fitToNavigator) }
     CommandCatalog.SCROLL_BAR -> settings.withViewSnap { it.copy(scrollBar = !it.scrollBar) }
     CommandCatalog.SHOW_VECTOR_PATHS -> settings.withViewSnap { it.copy(vectorPaths = !it.vectorPaths) }
@@ -57,6 +61,10 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SELECTION_LAUNCHER -> settings.viewSnapSettings.selectionLauncher
     CommandCatalog.CROP_MARKS -> settings.viewSnapSettings.cropMarksInnerBorder
     CommandCatalog.SNAP_TO_BORDERS -> settings.viewSnapSettings.snapToBorders
+    CommandCatalog.SNAP_ONLY_FRAME_BORDER -> settings.viewSnapSettings.snapOnlyFrameBorder
+    CommandCatalog.SHOW_SNAP_GUIDES -> settings.viewSnapSettings.showSnapGuides
+    CommandCatalog.SNAP_BETWEEN_OBJECTS -> settings.viewSnapSettings.snapBetweenObjects
+    CommandCatalog.SNAP_BETWEEN_POINTS -> settings.viewSnapSettings.snapBetweenControlPoints
     CommandCatalog.FIT_TO_NAVIGATOR -> settings.viewSnapSettings.fitToNavigator
     CommandCatalog.SCROLL_BAR -> settings.viewSnapSettings.scrollBar
     CommandCatalog.SHOW_VECTOR_PATHS -> settings.viewSnapSettings.vectorPaths
