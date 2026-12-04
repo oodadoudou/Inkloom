@@ -6099,7 +6099,7 @@ class InkCanvasView(context: Context) : View(context) {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        maskCanvas.drawPath(path, maskPaint)
+        maskCanvas.drawPath(path, maskPaint); if (fillSubTool == FillSubTool.LEFTOVER_PEN) UnfilledAreaMask.keepUnfilled(drawnMask, renderDocumentPageBitmap(bitmapWidth, bitmapHeight), left, top, fillSensitivity, (maxOf(fillGrowPixels, 2f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).toInt())
         selectionMaskForRasterTools()?.let { selection ->
             RasterSelectionMask(selection, bitmapWidth, bitmapHeight).apply(drawnMask, Rect(left, top, right, bottom))
         }

@@ -202,7 +202,7 @@ internal fun fillSubtoolLabel(subtool: FillSubTool, language: UiLanguage): Strin
     FillSubTool.LASSO_FILL -> language.text("Lasso fill", "套索填充")
     FillSubTool.LASSO_ERASE -> language.text("Lasso erase", "套索擦除")
     FillSubTool.LASSO_EDGE -> language.text("Lasso with edge", "套索描边")
-    FillSubTool.LEFTOVER_PEN -> language.text("Leftover pen", "漏涂笔")
+    FillSubTool.LEFTOVER_PEN -> language.text("Paint unfilled area", "漏涂笔")
 }
 
 private fun fillSubtoolIcon(subtool: FillSubTool): ImageVector = when (subtool) {
