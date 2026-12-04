@@ -5,7 +5,7 @@ import android.view.KeyEvent
 /** Historical defaults are recognized once at the settings import boundary. */
 object LegacyShortcutImport {
     /** The version of the defaults a stored or exported list was last brought up to; see [migrated]. */
-    const val DEFAULTS_VERSION = 10
+    const val DEFAULTS_VERSION = 11
 
     private val formerSizeDown = ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))
     private val formerSizeUp = ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))
@@ -26,7 +26,7 @@ object LegacyShortcutImport {
 
     /** The defaults of versions 7 and 8, before Ctrl+R and Ctrl+1 / 2 / 3 became CSP's View keys. */
     internal val defaultsBeforeSnapKeys: List<ShortcutBinding> by lazy {
-        CspShortcutResolver.defaultBindings.map { formerSnapKeys[it] ?: it }
+        CspShortcutResolver.defaultsVersion10.map { formerSnapKeys[it] ?: it }
     }
 
     /**
@@ -219,10 +219,26 @@ object LegacyShortcutImport {
             }
         }
         return (CspShortcutResolver.commandKeyDefaults + CspShortcutResolver.snapKeys + CspShortcutResolver.viewToolKeyDefaults + CspShortcutResolver.cspExactKeyDefaults +
-            CspShortcutResolver.densityKeyDefaults + CspShortcutResolver.rulerKeyDefaults).fold(exact) { list, default ->
+            CspShortcutResolver.rulerKeyDefaults).fold(withVersion11Keys(exact)) { list, default ->
             val taken = list.any { it.deviceDescriptor == null && CspShortcutResolver.sameInput(it.chord, default.chord) }
             if (taken) list else list + default
         }
+    }
+
+    /**
+     * Version 11's keys where the version 10 ones are still there: [ and ] together, , and . together,
+     * X, and the four density keys only when all four are still set (a list that kept some chose them).
+     */
+    private fun withVersion11Keys(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
+        val keys = CspShortcutResolver.version11Keys
+        val pairs = listOf(keys.keys.take(2), keys.keys.drop(3).take(2))
+        val density = CspShortcutResolver.densityKeyDefaults
+        val moving = buildSet {
+            pairs.filter { pair -> pair.all(bindings::contains) }.forEach(::addAll)
+            keys.keys.elementAt(2).takeIf(bindings::contains)?.let(::add)
+            if (density.all(bindings::contains)) addAll(density)
+        }
+        return bindings.mapNotNull { if (it in moving) keys[it] else it }
     }
 
     /** A customized list gains CSP's J for the Blend tool unless J, alone, or the Blend tool is already bound. */

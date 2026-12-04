@@ -11,8 +11,8 @@ class CelShortcutTest {
         assertEquals(ShortcutAction.PREVIOUS_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_COMMA, alt = true)))
         assertEquals(ShortcutAction.NEXT_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)))
         assertEquals(ShortcutAction.NEW_CEL, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)))
-        // The plain keys still step brushes.
-        assertEquals(ShortcutAction.NEXT_BRUSH, CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_PERIOD)))
+        // The plain keys step sub tools.
+        assertEquals(CspCommandCatalog.SUBTOOL_NEXT, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_PERIOD))?.let(CommandShortcuts::commandOf))
         celActions.forEach { assertEquals(ShortcutCategory.ANIMATION, it.category()) }
     }
 

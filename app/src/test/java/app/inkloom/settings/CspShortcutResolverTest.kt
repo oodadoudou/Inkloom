@@ -18,8 +18,9 @@ class CspShortcutResolverTest {
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_R))
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_SPACE, shift = true))
         assertEquals(ShortcutAction.EYEDROPPER_TOOL, resolve(KeyEvent.KEYCODE_I))
-        assertEquals("[ is the smaller brush, as in CSP's manual", ShortcutAction.BRUSH_SIZE_DECREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET))
-        assertEquals(ShortcutAction.BRUSH_SIZE_INCREASE, resolve(KeyEvent.KEYCODE_RIGHT_BRACKET))
+        assertEquals("[ is the next smaller preset, as CSP's file", CspCommandCatalog.SIZE_PREVIOUS,
+            CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))?.let(CommandShortcuts::commandOf))
+        assertEquals(CspCommandCatalog.SIZE_NEXT, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))?.let(CommandShortcuts::commandOf))
         assertEquals(ShortcutAction.OPACITY_DECREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl = true))
         assertEquals(ShortcutAction.OPACITY_INCREASE, resolve(KeyEvent.KEYCODE_RIGHT_BRACKET, ctrl = true))
     }

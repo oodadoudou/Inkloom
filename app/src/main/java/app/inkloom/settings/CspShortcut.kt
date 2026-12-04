@@ -246,7 +246,8 @@ object CspShortcutResolver {
     /** CSP's Ctrl+4 for Toggle special ruler snapping, a default since version 8. */
     val rulerKeyDefaults: List<ShortcutBinding> = listOf(command(CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP, KeyEvent.KEYCODE_4, ctrl = true))
 
-    val defaultBindings: List<ShortcutBinding> = listOf(
+    /** The defaults of version 10; every older list is derived from these. */
+    internal val defaultsVersion10: List<ShortcutBinding> = listOf(
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true, shift = true)),
         ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)),
         ShortcutBinding(ShortcutAction.REDO, ShortcutChord(KeyEvent.KEYCODE_Y, ctrl = true)),
@@ -310,6 +311,25 @@ object CspShortcutResolver {
         ShortcutBinding(ShortcutAction.NEXT_CEL, ShortcutChord(KeyEvent.KEYCODE_PERIOD, alt = true)),
         ShortcutBinding(ShortcutAction.NEW_CEL, ShortcutChord(KeyEvent.KEYCODE_N, ctrl = true, alt = true)),
     ) + commandKeyDefaults + viewToolKeyDefaults + cspExactKeyDefaults + densityKeyDefaults + rulerKeyDefaults
+
+    /**
+     * Version 11, as CSP's own shortcut file: [ and ] step through the Brush Size presets, X switches
+     * which of main and sub draws, , and . step through the sub tools; the density keys go (CSP has
+     * none). Each version 10 key to its version 11 key, or to null when it goes.
+     */
+    internal val version11Keys: Map<ShortcutBinding, ShortcutBinding?> by lazy {
+        mapOf(
+            sizeDownKey to command(CspCommandCatalog.SIZE_PREVIOUS, KeyEvent.KEYCODE_LEFT_BRACKET),
+            sizeUpKey to command(CspCommandCatalog.SIZE_NEXT, KeyEvent.KEYCODE_RIGHT_BRACKET),
+            command(CommandCatalog.SWAP_COLORS, KeyEvent.KEYCODE_X) to command(CspCommandCatalog.CHANGE_CURRENT_COLOR, KeyEvent.KEYCODE_X),
+            ShortcutBinding(ShortcutAction.PREVIOUS_BRUSH, ShortcutChord(KeyEvent.KEYCODE_COMMA)) to command(CspCommandCatalog.SUBTOOL_PREVIOUS, KeyEvent.KEYCODE_COMMA),
+            ShortcutBinding(ShortcutAction.NEXT_BRUSH, ShortcutChord(KeyEvent.KEYCODE_PERIOD)) to command(CspCommandCatalog.SUBTOOL_NEXT, KeyEvent.KEYCODE_PERIOD),
+        ) + densityKeyDefaults.associateWith { null }
+    }
+
+    val defaultBindings: List<ShortcutBinding> by lazy {
+        defaultsVersion10.mapNotNull { if (it in version11Keys) version11Keys[it] else it }
+    }
 
     fun resolve(chord: ShortcutChord, bindings: List<ShortcutBinding> = defaultBindings, deviceDescriptor: String? = null): ShortcutAction? =
         resolveBinding(chord, bindings, deviceDescriptor)?.action

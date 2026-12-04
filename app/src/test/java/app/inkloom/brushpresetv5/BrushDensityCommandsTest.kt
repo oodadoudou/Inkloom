@@ -18,13 +18,10 @@ class BrushDensityCommandsTest {
     private fun key(code: Int, bindings: List<app.inkloom.settings.ShortcutBinding> = CspShortcutResolver.defaultBindings) =
         CspShortcutResolver.resolveBinding(ShortcutChord(code, ctrl = true, shift = true), bindings)?.let(CommandShortcuts::commandOf)
 
-    @Test fun `ctrl shift O P K L are CSP's density commands, and an older saved list gains them`() {
-        val expected = listOf(CommandCatalog.BRUSH_DENSITY_DOWN, CommandCatalog.BRUSH_DENSITY_UP, CommandCatalog.PARTICLE_DENSITY_DOWN, CommandCatalog.PARTICLE_DENSITY_UP)
+    @Test fun `density commands have no default key, as CSP's shortcut file`() {
         val codes = listOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_L)
-        assertEquals(expected, codes.map { key(it) })
-        val older = LegacyShortcutImport.defaultsBeforeCspExactKeys
-        assertEquals(listOf(null, null, null, null), codes.map { key(it, older) })
-        assertEquals(expected, codes.map { key(it, LegacyShortcutImport.migrated(older)) })
+        assertEquals(listOf(null, null, null, null), codes.map { key(it) })
+        assertEquals(listOf(null, null, null, null), codes.map { key(it, LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeCspExactKeys)) })
     }
 
     @Test fun `brush density steps the flow and particle density steps the spray, within range`() {
