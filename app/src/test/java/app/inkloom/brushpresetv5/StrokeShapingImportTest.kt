@@ -65,7 +65,7 @@ class StrokeShapingImportTest {
         assertTrue(stroke.postCorrectionSharpAngles)
         assertTrue(stroke.smoothingBySpeed)
         val disabled = requireNotNull(convert(sut().copy(postCorrectionEnabled = false, postCorrection = .6f)).stroke)
-        assertEquals("a switched-off amount is not applied", 0f, disabled.postCorrection, .0001f)
+        assertTrue("a switched-off post correction keeps its level but is off", !disabled.postCorrectionEnabled && disabled.postCorrection == .6f)
     }
 
     @Test fun speedDynamicsCompileIntoTheBrushProgram() {
