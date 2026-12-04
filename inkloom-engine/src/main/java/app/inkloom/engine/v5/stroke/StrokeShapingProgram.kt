@@ -26,6 +26,8 @@ data class StrokeShapingProgram(
     val directionOpacity: PressureResponse = PressureResponse.CONSTANT,
     val postCorrection: Float = 0f,
     val postCorrectionSharpAngles: Boolean = false,
+    /** CSP's Post correction > Bezier curve. */
+    val postCorrectionBezier: Boolean = false,
     /** CSP's Post correction > Adjust by speed. */
     val postCorrectionBySpeed: Boolean = false,
     /** CSP's Post correction > Adjust by scale: the correction's width in document pixels per screen pixel; 1 when off. */
@@ -164,6 +166,7 @@ data class StrokeShapingProgram(
                 directionOpacity = response(motion.directionOpacity),
                 postCorrection = shaping.postCorrection.coerceIn(0f, 1f),
                 postCorrectionSharpAngles = shaping.postCorrectionSharpAngles,
+                postCorrectionBezier = shaping.postCorrectionBezier,
                 postCorrectionBySpeed = program.preset.stroke?.postCorrectionBySpeed == true,
                 postCorrectionScale = if (program.preset.stroke?.postCorrectionByScale == true && viewScale.isFinite() && viewScale > 0f)
                     (1f / viewScale).coerceIn(MINIMUM_CORRECTION_SCALE, MAXIMUM_CORRECTION_SCALE) else 1f,

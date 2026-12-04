@@ -42,7 +42,9 @@ internal object ImportedStrokeShaping {
             taperEndLength = length(source.taperEndLength, source.taperEndLengthUnit),
             taperEndMinimum = source.taperEndMinimum.coerceIn(0f, 1f),
             taperOpacity = opacity,
-            postCorrection = if (source.postCorrectionEnabled) source.postCorrection.coerceIn(0f, 1f) else 0f,
+            postCorrection = source.postCorrection.coerceIn(0f, 1f),
+            postCorrectionEnabled = source.postCorrectionEnabled,
+            postCorrectionBezier = source.postCorrectionBezier,
             postCorrectionSharpAngles = source.correctionSharpAngles,
             smoothingBySpeed = source.stabilizationBySpeed,
             // .sut FlickerReductionBySpeedType: 0 Increase when drawing slowly, 1 Reduce when drawing quickly.

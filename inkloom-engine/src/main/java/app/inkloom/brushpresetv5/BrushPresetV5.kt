@@ -330,8 +330,12 @@ data class StrokeSettings(
     val taperEndMinimum: Float = 0f,
     /** How far a taper also fades opacity (0 = size only, 1 = fully transparent tip). */
     val taperOpacity: Float = 0f,
-    /** Post correction keeps corners instead of rounding them. */
+    /** CSP's Sharpen corners: Post correction keeps corners instead of rounding them. */
     val postCorrectionSharpAngles: Boolean = false,
+    /** CSP's Post correction switch (BrushUseRevision), apart from its level: off keeps the level but corrects nothing. */
+    val postCorrectionEnabled: Boolean = true,
+    /** CSP's Post correction > Bezier curve (BrushRevisionBezier): the corrected line is refitted as a smooth curve. */
+    val postCorrectionBezier: Boolean = false,
     /** Stabilization eases off as the pen speeds up. */
     val smoothingBySpeed: Boolean = false,
     /** CSP's Starting and ending targets besides brush size, each with its own minimum. */

@@ -119,13 +119,17 @@ internal object BrushStrokeShapeOptions {
         { s, v -> s.copy(smoothingSpeedMode = SpeedStabilizationMode.entries[v.toInt().coerceIn(SpeedStabilizationMode.entries.indices)]) })
 
     private val correction = listOf(
-        stroke("postCorrection", "Post correction", "后期修正", 0f..1f, 0f,
+        stroke("postCorrectionEnabled", "Post correction", "后期修正", 0f..1f, 1f,
+            { if (it.postCorrectionEnabled) 1f else 0f }, { s, v -> s.copy(postCorrectionEnabled = v >= .5f) }),
+        stroke("postCorrection", "Post correction level", "后期修正强度", 0f..1f, 0f,
             { it.postCorrection }, { s, v -> s.copy(postCorrection = v) }),
         stroke("postCorrectionBySpeedEnabled", "Adjust by speed", "根据速度调整", 0f..1f, 0f,
             { if (it.postCorrectionBySpeed) 1f else 0f }, { s, v -> s.copy(postCorrectionBySpeed = v >= .5f) }),
         stroke("postCorrectionByScaleEnabled", "Adjust by scale", "根据显示倍率调整", 0f..1f, 0f,
             { if (it.postCorrectionByScale) 1f else 0f }, { s, v -> s.copy(postCorrectionByScale = v >= .5f) }),
-        stroke("postCorrectionSharpEnabled", "Keep corners", "保留尖角", 0f..1f, 0f,
+        stroke("postCorrectionBezierEnabled", "Bezier curve", "贝塞尔曲线", 0f..1f, 0f,
+            { if (it.postCorrectionBezier) 1f else 0f }, { s, v -> s.copy(postCorrectionBezier = v >= .5f) }),
+        stroke("postCorrectionSharpEnabled", "Sharpen corners", "使边角锐利", 0f..1f, 0f,
             { if (it.postCorrectionSharpAngles) 1f else 0f }, { s, v -> s.copy(postCorrectionSharpAngles = v >= .5f) }),
     )
 

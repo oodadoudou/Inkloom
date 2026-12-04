@@ -105,6 +105,7 @@ class CompiledBrushProgramV5 private constructor(
         val taperEndMinimum: Float = 0f,
         val taperOpacity: Float = 0f,
         val postCorrectionSharpAngles: Boolean = false,
+        val postCorrectionBezier: Boolean = false,
         val smoothingBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null,
     )
 
@@ -247,7 +248,8 @@ class CompiledBrushProgramV5 private constructor(
                     taperStartLength = preset.stroke?.taperStartLength ?: .2f,
                     taperEndEnabled = preset.stroke?.taperEndEnabled ?: false,
                     taperEndLength = preset.stroke?.taperEndLength ?: .2f,
-                    postCorrection = preset.stroke?.postCorrection ?: 0f,
+                    postCorrection = preset.stroke?.takeIf { it.postCorrectionEnabled }?.postCorrection ?: 0f,
+                    postCorrectionBezier = preset.stroke?.postCorrectionBezier ?: false,
                     taperMode = preset.stroke?.taperMode ?: TaperLengthMode.LENGTH,
                     taperStartMinimum = preset.stroke?.taperStartMinimum ?: 0f,
                     taperEndMinimum = preset.stroke?.taperEndMinimum ?: 0f,

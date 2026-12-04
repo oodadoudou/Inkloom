@@ -109,7 +109,7 @@ class StrokeShapingPaintOp(
             innerOrdinal = 0L
             val path = if (program.postCorrection > 0f) {
                 StrokePostCorrection.apply(samples, program.postCorrection, program.postCorrectionSharpAngles,
-                    StrokeShapingProgram.correctionScale(program, samples))
+                    StrokeShapingProgram.correctionScale(program, samples), bezier = program.postCorrectionBezier)
             } else samples
             repaintFrom(0, path, StrokeShaper.pathLength(path))
         }

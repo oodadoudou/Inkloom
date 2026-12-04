@@ -122,6 +122,33 @@ class StrokeShaperTest {
         assertTrue(rounded[40].point != DocumentPoint(90f, 20f))
     }
 
+    @Test fun bezierPostCorrectionTurnsAWobblyArcIntoASmoothCurveAndKeepsCorners() {
+        // A coarse polygon drawn densely: plain correction keeps its kinks, the Bezier curve rounds them.
+        val corners = (0..6).map { k -> val t = k * Math.PI / 6; (100 + 60 * kotlin.math.cos(t)).toFloat() to (100 + 60 * kotlin.math.sin(t)).toFloat() }
+        val wobbly = corners.zipWithNext().flatMap { (a, b) -> (0 until 20).map { j -> val t = j / 20f; (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t) } }
+            .plus(corners.last()).mapIndexed { i, (x, y) -> sample(i, x, y) }
+        fun sharpest(points: List<StrokeSample>) = points.windowed(3).maxOf { (p, q, r) ->
+            val a = kotlin.math.atan2(q.point.y - p.point.y, q.point.x - p.point.x); val b = kotlin.math.atan2(r.point.y - q.point.y, r.point.x - q.point.x)
+            kotlin.math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI) - Math.PI).toFloat()) }
+        val plain = StrokePostCorrection.apply(wobbly, .1f, keepSharpAngles = false)
+        val bezier = StrokePostCorrection.apply(wobbly, .1f, keepSharpAngles = false, bezier = true)
+        assertTrue("plain ${sharpest(plain)} bezier ${sharpest(bezier)}", sharpest(bezier) < sharpest(plain))
+        assertEquals(wobbly.last().point, bezier.last().point)
+        assertEquals(wobbly.size, bezier.size)
+        val corner = (0..40).map { i -> sample(i, 10f + i * 2f, 20f) } + (1..40).map { i -> sample(40 + i, 90f, 20f + i * 2f) }
+        assertEquals(DocumentPoint(90f, 20f), StrokePostCorrection.apply(corner, 1f, keepSharpAngles = true, bezier = true)[40].point)
+    }
+
+    @Test fun postCorrectionSwitchedOffKeepsItsLevelButCorrectsNothing() {
+        val preset = app.inkloom.brushpresetv5.BrushPresetV5(
+            identity = app.inkloom.brushpresetv5.PresetIdentity(id = "pen", name = "Pen", family = app.inkloom.brushpresetv5.BrushFamily.INK, renderBrushId = "system-pen"),
+            renderSeed = 1, tip = app.inkloom.brushpresetv5.TipSettings(size = 8f), deposition = app.inkloom.brushpresetv5.DepositionSettings(opacity = 1f),
+            dynamics = app.inkloom.brushpresetv5.DynamicsSettings(pressure = app.inkloom.brushpresetv5.PressureMappings(), tilt = app.inkloom.brushpresetv5.TiltMappings()),
+            stroke = app.inkloom.brushpresetv5.StrokeSettings(postCorrection = .6f, postCorrectionEnabled = false))
+        assertEquals(0f, app.inkloom.brushpresetv5.CompiledBrushProgramV5.compile(preset).strokeShaping.postCorrection, 0f)
+        assertEquals(.6f, preset.stroke!!.postCorrection, 0f)
+    }
+
     @Test fun postCorrectionAtZeroLeavesTheStrokeAlone() {
         val samples = line(count = 10, step = 1f)
         assertSame(samples, StrokePostCorrection.apply(samples, 0f, keepSharpAngles = false))

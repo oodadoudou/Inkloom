@@ -42,6 +42,7 @@ object BrushOptionCommands {
         put("toolbrushusewateredge", Change.Toggle("waterEdgeEnabled"))
         put("toolflickerreductionminus", Change.Step("smoothing", -.1f))
         put("toolflickerreductionplus", Change.Step("smoothing", .1f))
+        put("toolbrushuserevision", Change.Toggle("postCorrectionEnabled"))
         put("toolbrushrevisionminus", Change.Step("postCorrection", -.1f))
         put("toolbrushrevisionplus", Change.Step("postCorrection", .1f))
         put("toolbrushusevectormagnet", Change.Toggle("vectorMagnetEnabled"))

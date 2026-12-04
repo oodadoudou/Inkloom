@@ -112,6 +112,7 @@ object CspCommandCatalog {
         "toolbrushmixcolorextensionminus" to ("Color stretch −" to "色延伸 −"), "toolbrushmixcolorextensionplus" to ("Color stretch +" to "色延伸 +"),
         "toolbrushusewateredge" to ("Watercolor edge" to "水彩边界"),
         "toolflickerreductionminus" to ("Stabilization −" to "防抖 −"), "toolflickerreductionplus" to ("Stabilization +" to "防抖 +"),
+        "toolbrushuserevision" to ("Post correction" to "后期修正"),
         "toolbrushrevisionminus" to ("Post correction −" to "后期修正 −"), "toolbrushrevisionplus" to ("Post correction +" to "后期修正 +"),
         "toolbrushusevectormagnet" to ("Vector magnet" to "矢量吸附"),
         "toolbrushvectormagnetminus" to ("Vector magnet −" to "矢量吸附 −"), "toolbrushvectormagnetplus" to ("Vector magnet +" to "矢量吸附 +"),
