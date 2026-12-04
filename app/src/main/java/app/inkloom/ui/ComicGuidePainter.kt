@@ -34,7 +34,7 @@ internal class ComicGuidePainter {
             drawRect(canvas, frames.bleed, width, height)
         }
         if (shown.cropMarks) {
-            paint.color = withAlpha(look.cropMarkColor.toInt(), 220)
+            paint.color = guideColor(look.cropMarkColor, look.display.rulerOpacity)
             drawRect(canvas, frames.trim, width, height)
             ComicPageLayout.cropMarks(frames).forEach { (x1, y1, x2, y2) -> canvas.drawLine(x1 * width, y1 * height, x2 * width, y2 * height, paint) }
             frames.fold?.let { x -> canvas.drawLine(x * width, frames.trim.top * height, x * width, frames.trim.bottom * height, paint) }
@@ -51,12 +51,12 @@ internal class ComicGuidePainter {
             canvas.drawText(label.text, label.x * width, label.centerY * height + text.textSize * .35f, text)
         }
         if (shown.innerBorder) {
-            paint.color = withAlpha(look.innerBorderColor.toInt(), 200)
+            paint.color = guideColor(look.innerBorderColor, look.display.rulerOpacity)
             frames.inner?.let { drawRect(canvas, it, width, height) }
             frames.secondInner?.let { drawRect(canvas, it, width, height) }
         }
         if (shown.safetyMargin) {
-            paint.color = withAlpha(look.safetyMarginColor.toInt(), 150)
+            paint.color = guideColor(look.safetyMarginColor, look.display.rulerOpacity)
             paint.pathEffect = dashes(hairline * 6f)
             drawRect(canvas, frames.safe, width, height)
             frames.secondSafe?.let { drawRect(canvas, it, width, height) }

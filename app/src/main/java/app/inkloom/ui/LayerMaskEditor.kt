@@ -94,6 +94,7 @@ internal class LayerMaskEditor(
                     if (!edit.isNoOp) {
                         check(view.isBoundToSelectionPage(documentId, pageId) && apply(edit, false))
                         view.installLayerMaskAttachment(layerId, edit.after, assets)
+                        if (edit.before == null && edit.after != null) view.showMaskAreaOnCreate(layerId)
                         transaction.published()
                         view.recordExternalEdit(
                             undo = { if (apply(edit, true)) view.installLayerMaskAttachment(layerId, edit.before, assets) else rejected("STALE_HISTORY") },

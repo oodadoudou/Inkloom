@@ -383,6 +383,8 @@ fun InkloomApp(initialIntent: Intent?) {
     fun updateSettings(value: AppSettings) { settings = settingsStore.save(value) }
     // Preferences > Color conversion, where exports and file opening read it.
     SideEffect { applyColorDefaults(settings) }
+    val pngLevel = remember(settings.canvasPreferences) { app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences).file.pngCompressionLevel }
+    SideEffect { app.inkloom.document.StreamingPng.compressionLevel = pngLevel }
     LaunchedEffect(Unit) {
         if(app.inkloom.settings.EditorWorkspaceStore(context).takeRecoveryNotice()) Toast.makeText(context,
             settings.language.text("The workspace was recovered. The damaged layout was preserved for recovery.","工作区已恢复；损坏的布局数据已保留以供恢复。"),Toast.LENGTH_LONG).show()
@@ -1502,9 +1504,14 @@ private fun EditorScreen(
         brushMasterSettingsStore.loadSize(selectedTool, brushMasterKey(brush, selectedTool), if (pixelSizes) 1f else fallback)
     fun savedBrushOpacity(brush: ImportedBrush?, fallback: Float, selectedTool: EditorTool = tool): Float =
         brushMasterSettingsStore.loadOpacity(selectedTool, brushMasterKey(brush, selectedTool), fallback)
-    fun changeCurrentBrushSize(raw: Float) {
+    // The brush size shape shown at the canvas centre (diameter on screen) and when it last changed.
+    var sizeShape by remember { mutableStateOf<Float?>(null) }
+    var sizeShapeTick by remember { mutableIntStateOf(0) }
+    fun changeCurrentBrushSize(raw: Float, fromCanvasDrag: Boolean = false) {
         val value = brushMasterSettingsStore.saveSize(tool, brushMasterKey(activeBrush), raw)
         brushSize = value
+        // Preferences > Tool: the size shape at the canvas centre while the size changes (a canvas drag shows it at the pen).
+        if (!fromCanvasDrag && ActiveCanvasPreferences.value.tool.sizeShapeAtCenter) canvasView?.let { sizeShape = it.brushDiameterOnScreen(value); sizeShapeTick++ }
         canvasView?.let { view ->
             view.baseWidth = value
             if (tool == EditorTool.ERASER) view.eraserWidth = value
@@ -1784,7 +1791,7 @@ private fun EditorScreen(
         applyViewport(ViewportTransform.actualSize(ViewportState(zoom, panX, panY, viewRotation), modelWidth, view.width.toFloat(), currentViewportGeometry()))
     }
     val viewDisplay = ViewDisplayActions(
-        printSize = { zoomToPixels(PageCropTransform.visibleWidth(selectedPage) / selectedPage.dpi.coerceAtLeast(1f) * context.resources.displayMetrics.xdpi) },
+        printSize = { zoomToPixels(PageCropTransform.visibleWidth(selectedPage) / selectedPage.dpi.coerceAtLeast(1f) * ActiveCanvasPreferences.value.display.printSizeDpi.takeIf { it > 0f }.let { it ?: context.resources.displayMetrics.xdpi }) },
         zoom200 = { zoomToPixels(PageCropTransform.visibleWidth(selectedPage) * 2f) },
         // Reset display: rotation and flips back to normal, and the page fitted.
         resetDisplay = { viewMirrored = false; viewFlippedVertically = false; fitPage() })
@@ -1916,6 +1923,10 @@ private fun EditorScreen(
             if (canvasView?.clearSelection() == true) selectionFeather = 0f
         }
         restorePreviousDrawingTool(finishingSelection = true)
+    }
+    SideEffect {
+        canvasView?.onToolKeyPressed = ::rememberDrawingSelection
+        canvasView?.onToolKeyHeld = { restorePreviousDrawingTool() }
     }
     BackHandler(enabled = tool == EditorTool.SELECT || selectionTransformState != null) {
         if (canvasView?.selectionTransformUiState != null) canvasView?.finishSelectionTransform(apply = false)
@@ -3380,7 +3391,7 @@ private fun EditorScreen(
                         if (modes.editSecondaryColor) changeBackgroundColor(sampled) else changeBrushColor(sampled)
                     },
                     onBrushSizeAdjusted = { raw ->
-                        changeCurrentBrushSize(raw)
+                        changeCurrentBrushSize(raw, fromCanvasDrag = true)
                     },
                     onKeyInputDiagnostic = onKey@{ diagnostic ->
                         if (!settings.showInputDiagnostics) return@onKey
@@ -4184,7 +4195,7 @@ private fun EditorScreen(
                         (52f + ContextBarPlacement.MARGIN_DP).dp else 0.dp,
                 )
                 selectionTransformState?.let { state ->
-                    SelectionTransformToolbar(state, settings.language,
+                    if (settings.viewSnapSettings.transformLauncher) SelectionTransformToolbar(state, settings.language,
                         interpolation = if (selectedPage.pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else settings.selectionInterpolation,
                         onInterpolation = { if (!selectedPage.pixelArt) onSettingsChange(settings.copy(selectionInterpolation = it)) },
                         onMode = { canvasView?.setSelectionTransformMode(it) },
@@ -4224,7 +4235,7 @@ private fun EditorScreen(
                     }
                 }
                 // The Object tool's bar for the vector lines it picked.
-                canvasView?.takeIf { tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT }?.let { view ->
+                canvasView?.takeIf { tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT && settings.viewSnapSettings.objectLauncher }?.let { view ->
                     VectorLinePickBar(view, brushColor, Modifier.align(Alignment.BottomCenter).padding(bottom = ContextBarPlacement.MARGIN_DP.dp).zIndex(4f))
                 }
                 DrawingToolBar(tool, settings, brushSize, brushOpacity, activeBrush?.id, ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, onSettingsChange, panelState.layout.locked, Modifier.matchParentSize())
@@ -4404,6 +4415,8 @@ private fun EditorScreen(
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))
                 ViewSnapLayer(settings, onSettingsChange, canvasView, Modifier.matchParentSize().zIndex(2f))
                 SelectionDialogLayer(settings, onSettingsChange, canvasView, brushColor, Modifier.matchParentSize().zIndex(2f))
+                sizeShape?.let { diameter -> BrushSizeShape(diameter, Modifier.matchParentSize().zIndex(3f)) }
+                LaunchedEffect(sizeShapeTick) { if (sizeShape != null) { kotlinx.coroutines.delay(700); sizeShape = null } }
                 if (settings.viewSnapSettings.scrollBar) CanvasScrollBars(zoom, panX, panY, { dx, dy ->
                     canvasView?.let { view ->
                         val next = ViewportTransform.panByScreen(view.viewportState(), dx, dy, geometry = currentViewportGeometry())

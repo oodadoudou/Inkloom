@@ -83,6 +83,15 @@ internal class EditorClipboard(
             }
             null -> {
                 clearElement()
+                val svg = SvgClipboard.text(context)
+                if (svg != null && ActiveCanvasPreferences.value.command.svgAsVectorLines) {
+                    val lines = runCatching { app.inkloom.document.VectorSvg.import(svg, page.width, page.height) }.getOrDefault(emptyList())
+                    when {
+                        lines.isEmpty() -> say("The SVG has no lines.", "SVG 中没有线条。")
+                        canvas?.pasteVectorLines(lines, 0f, 0f) != true -> say("Choose a vector layer to paste vector lines.", "请选择矢量图层再粘贴矢量线。")
+                    }
+                    return
+                }
                 if (canvas?.pasteSelectionFromClipboard(atViewCenter) != true)
                     say("The clipboard has nothing to paste here.", "剪贴板中没有可粘贴的内容。")
             }

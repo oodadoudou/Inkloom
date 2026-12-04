@@ -10,6 +10,9 @@ import java.util.zip.Deflater
  * Memory is independent of the full image height.
  */
 object StreamingPng {
+    /** Preferences > File > PNG compression, as a zlib level 0..9. */
+    @Volatile var compressionLevel: Int = 6
+
     fun write(output: OutputStream, width: Int, height: Int, dpi: Float = 300f, iccProfile: ByteArray? = null,
               channels: ExportChannels = ExportChannels.RGBA, row: (Int, IntArray) -> Unit) {
         require(width in 1..8192 && height in 1..8192)
@@ -39,7 +42,7 @@ object StreamingPng {
             data.writeInt(density); data.writeInt(density); data.writeByte(1)
         } }.toByteArray()
         chunk("pHYs", physical)
-        val deflater = Deflater(6)
+        val deflater = Deflater(compressionLevel.coerceIn(0, 9))
         val pixels = IntArray(width); val scanline = ByteArray(1 + rowBytes(channels, width)); val compressed = ByteArray(64 * 1024)
         try {
             for (y in 0 until height) {

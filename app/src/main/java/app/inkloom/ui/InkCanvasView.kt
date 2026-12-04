@@ -213,6 +213,7 @@ import app.inkloom.brushpresetv5.strokeComposite
 import app.inkloom.model.EditorTool
 import app.inkloom.model.ImportedBrush
 import app.inkloom.model.SymmetryMode
+import app.inkloom.settings.category
 import app.inkloom.settings.CspShortcutResolver
 import app.inkloom.settings.AxisShortcutBinding
 import app.inkloom.settings.ButtonShortcutBinding
@@ -500,6 +501,36 @@ class InkCanvasView(context: Context) : View(context) {
             selectionCanvasTransform?.let { updateRasterSelectionTransform(it.pose.rasterMappingFrom(it.original)) }
         }
     private var selectionCanvasTransform: SelectionCanvasTransform? = null
+    private var transformTapDown: Triple<Float, Float, Long>? = null
+    private var transformLastTap: Triple<Float, Float, Long>? = null
+
+    /** Preferences > Command > Confirm transformation by double-tapping: true on the second tap's lift. */
+    private fun transformDoubleTap(event: MotionEvent, point: Pair<Float, Float>): Boolean {
+        if (!ActiveCanvasPreferences.value.command.transformDoubleTapConfirm || event.pointerCount > 1) {
+            transformTapDown = null; return false
+        }
+        val slop = cspDragStartPx() / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> transformTapDown = Triple(point.first, point.second, event.eventTime)
+            MotionEvent.ACTION_MOVE -> transformTapDown?.let { (x, y, _) ->
+                if (hypot(point.first - x, point.second - y) > slop) transformTapDown = null
+            }
+            MotionEvent.ACTION_UP -> {
+                val down = transformTapDown ?: return false
+                transformTapDown = null
+                val last = transformLastTap
+                val tap = Triple(down.first, down.second, event.eventTime)
+                if (last != null && event.eventTime - last.third <= TRANSFORM_DOUBLE_TAP_MS &&
+                    hypot(down.first - last.first, down.second - last.second) <= slop * 4f) {
+                    transformLastTap = null
+                    return true
+                }
+                transformLastTap = tap
+            }
+            MotionEvent.ACTION_CANCEL -> transformTapDown = null
+        }
+        return false
+    }
     internal var onSelectionTransformChanged: (SelectionTransformUiState?) -> Unit = {}
     internal val selectionTransformUiState: SelectionTransformUiState?
         get() = selectionCanvasTransform?.let { SelectionTransformUiState(it.pose, it.mode, it.snapping, it.magnetics, it.snapDistance, mixedSelectionDrafts.isNotEmpty(), rasterSelectionTransformSessions.size.coerceAtLeast(1), alignmentReference, it.pivotX, it.pivotY, it.pivotEditing, resolvedAlignmentReference(), it.original, transformKeepsOriginal) }
@@ -734,12 +765,15 @@ class InkCanvasView(context: Context) : View(context) {
     private var modifierContactMultiTouch = false
     /** Where the last pen stroke ended, for Shift lines. */
     private var lastPaintEnd: PaintEnd? = null
+    /** Preferences > Tool > Shift straight-line preview: where the pen hovers while a Shift line would be drawn. */
+    private var shiftLinePreviewEnd: Pair<Float, Float>? = null
     private var lastStylusButtonState = 0
     private val heldStylusButtons = mutableMapOf<Int, Pair<StylusButtonAction, ShortcutTrigger>>()
     private var stylusCommandConsumesContact = false
     private var stylusHandNavigationContact = false
     private var brushSizeDragActive = false
     private var brushSizeDragStartX = 0f
+    private var brushSizeDragStartY = 0f
     private var brushSizeDragStartSize = 0f
     private var brushSizeDragCurrentSize = 0f
     private var brushSizeDragPreviewX = 0f
@@ -921,6 +955,9 @@ class InkCanvasView(context: Context) : View(context) {
     var viewportRotationDegrees: Float = 0f
         set(value) { val next = ViewportTransform.normalizeDegrees(value.takeIf(Float::isFinite) ?: 0f); if (field == next) return; field = next; invalidate() }
     var inkColor: Int = Color.rgb(17, 17, 17)
+        // Preferences > Tool: the transparent colour paints white on a layer with Lock transparent pixels.
+        get() = if (app.inkloom.color.TransparentInk.isTransparent(field) && activeLayerId in alphaLockedLayers &&
+            ActiveCanvasPreferences.value.tool.lockedTransparentWhite) Color.WHITE else field
         set(value) { if (field == value) return; field = value; if (selectionColorFillEnabled) updateSelectionColorFill() }
     var secondaryInkColor: Int = Color.WHITE
     var baseWidth: Float = 5f
@@ -1042,6 +1079,12 @@ class InkCanvasView(context: Context) : View(context) {
         layerMaskOverlayId = if (layerMaskOverlayId == layerId) null else layerId
         invalidate()
         return true
+    }
+    /** Preferences > Layer/Frame > Show mask area when a mask is created. */
+    internal fun showMaskAreaOnCreate(layerId: String) {
+        if (!ActiveCanvasPreferences.value.display.showMaskOnCreate || layerMaskOverlayId == layerId) return
+        layerMaskOverlayId = layerId
+        invalidate()
     }
     fun bindLayerMaskSurfaces(value: Map<String, MaskTileSurfaceSnapshot>) {
         if (boundMaskSurfaceValues == value) return
@@ -1570,6 +1613,19 @@ class InkCanvasView(context: Context) : View(context) {
     }
     var feedbackLanguage = app.inkloom.settings.UiLanguage.ENGLISH
     var onShortcutAction: (ShortcutActivation) -> Unit = {}
+    /** Preferences > Tool > Switch tool temporarily: a tool key went down, and one held long enough came up. */
+    var onToolKeyPressed: () -> Unit = {}
+    var onToolKeyHeld: () -> Unit = {}
+
+    private fun isToolKey(binding: app.inkloom.settings.ShortcutBinding): Boolean {
+        if (binding.trigger != ShortcutTrigger.PRESS) return false
+        if (binding.action == ShortcutAction.COMMAND) {
+            val id = binding.command ?: return false
+            return !id.startsWith("csp.") && app.inkloom.settings.CommandCatalog.find(id)?.category == app.inkloom.settings.ShortcutCategory.TOOLS
+        }
+        return binding.action !in setOf(ShortcutAction.PREVIOUS_BRUSH, ShortcutAction.NEXT_BRUSH) &&
+            binding.action.category().let { it == app.inkloom.settings.ShortcutCategory.TOOLS || it == app.inkloom.settings.ShortcutCategory.BRUSH_GROUPS }
+    }
     var shortcutBindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings
     var shortcutAxisBindings: List<AxisShortcutBinding> = emptyList()
     var shortcutButtonBindings: List<ButtonShortcutBinding> = emptyList()
@@ -1678,6 +1734,7 @@ class InkCanvasView(context: Context) : View(context) {
         )
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, binding?.action))
         binding ?: return viewToolKey(keyCode, event) || super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0 && ActiveCanvasPreferences.value.tool.temporarySwitch && isToolKey(binding)) onToolKeyPressed()
         if (event.repeatCount == 0 || CspShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
         return true
     }
@@ -1706,6 +1763,9 @@ class InkCanvasView(context: Context) : View(context) {
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.RELEASE, binding?.action))
         binding ?: return super.onKeyUp(keyCode, event)
         if (binding.trigger == ShortcutTrigger.HOLD) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.RELEASE, binding.trigger))
+        // Held at least the set time: the tool was only borrowed (CSP's Switch tool temporarily).
+        val tool = ActiveCanvasPreferences.value.tool
+        if (tool.temporarySwitch && isToolKey(binding) && event.eventTime - event.downTime >= tool.temporaryMillis) onToolKeyHeld()
         return true
     }
 
@@ -2233,6 +2293,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return stylus
                 }
                 val point = canvasPoint(event, pointerIndex)
+                updateShiftLinePreview(event, toolType, point)
                 updateHoverCursorPacket(
                     x = point.first,
                     y = point.second,
@@ -2246,6 +2307,7 @@ class InkCanvasView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_HOVER_EXIT, MotionEvent.ACTION_CANCEL -> {
+                if (shiftLinePreviewEnd != null) { shiftLinePreviewEnd = null; postInvalidateOnAnimation() }
                 if (hoverCursorVisible) { hoverCursorVisible = false; invalidateInternalHoverCursor() }
                 return stylus
             }
@@ -2376,6 +2438,7 @@ class InkCanvasView(context: Context) : View(context) {
         drawGradientPreview(canvas)
         drawGradientHandles(canvas)
         drawBrushSizePreview(canvas)
+        drawShiftLinePreview(canvas)
         automaticSelectionDraft?.let { draft ->
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.DKGRAY; textSize = 16f * resources.displayMetrics.density / viewportScale
@@ -2404,7 +2467,8 @@ class InkCanvasView(context: Context) : View(context) {
             layerMaskOverlayKey = key
         }
         val checkpoint = canvas.saveLayer(area, null)
-        layerMaskOverlayPaint.color = (ActiveCanvasPreferences.value.maskColor.toInt() and 0x00FFFFFF) or (105 shl 24)
+        val maskAlpha = (ActiveCanvasPreferences.value.display.maskOpacity.coerceIn(0f, 1f) * 255).roundToInt()
+        layerMaskOverlayPaint.color = (ActiveCanvasPreferences.value.maskColor.toInt() and 0x00FFFFFF) or (maskAlpha shl 24)
         canvas.drawRect(area, layerMaskOverlayPaint)
         layerMaskOverlayBitmap?.let { canvas.drawBitmap(it, 0f, 0f, layerMaskOverlayCutoutPaint) }
         canvas.restoreToCount(checkpoint)
@@ -3225,6 +3289,10 @@ class InkCanvasView(context: Context) : View(context) {
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
             imageCanvasTransform?.touch(event, inputPoint.first, inputPoint.second, width, height, viewportScale) == true) {
             invalidate()
+            return true
+        }
+        if (!forceNavigation && selectionCanvasTransform != null && transformDoubleTap(event, inputPoint)) {
+            finishSelectionTransform(apply = true)
             return true
         }
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
@@ -4091,6 +4159,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun beginBrushSizeDrag(x: Float, y: Float, startSize: Float) {
         brushSizeDragActive = true
         brushSizeDragStartX = x
+        brushSizeDragStartY = y
         brushSizeDragStartSize = startSize.coerceIn(.5f, 400f)
         brushSizeDragCurrentSize = brushSizeDragStartSize
         brushSizeDragPreviewX = x
@@ -4099,7 +4168,9 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun updateBrushSizeDrag(x: Float, y: Float) {
-        brushSizeDragCurrentSize = BrushSizeDrag.resolve(brushSizeDragStartSize, x - brushSizeDragStartX)
+        // Preferences > Tool: from the current size, or (off) the drag's length is the shape's radius.
+        brushSizeDragCurrentSize = if (ActiveCanvasPreferences.value.tool.sizeDragFromCurrent) BrushSizeDrag.resolve(brushSizeDragStartSize, x - brushSizeDragStartX)
+            else sizeForRadius(hypot(x - brushSizeDragStartX, y - brushSizeDragStartY))
         brushSizeDragPreviewX = x
         brushSizeDragPreviewY = y
         applySizeDrag(brushSizeDragCurrentSize)
@@ -4179,6 +4250,16 @@ class InkCanvasView(context: Context) : View(context) {
     private fun documentBrushSize(authoredSize: Float = baseWidth): Float =
         CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
+    /** The authored size whose shape has [radius] in view pixels, as the size preview draws it. */
+    private fun sizeForRadius(radius: Float): Float {
+        val perUnit = (if (activeTool == EditorTool.ERASER) documentEraserSize(1f) else documentBrushSize(1f)).coerceAtLeast(1e-4f)
+        return (2f * radius * REFERENCE_WIDTH / width.coerceAtLeast(1) / perUnit).coerceIn(.5f, 400f)
+    }
+
+    /** [size]'s brush shape diameter on screen, for the size shape at the canvas centre. */
+    fun brushDiameterOnScreen(size: Float): Float =
+        (if (activeTool == EditorTool.ERASER) documentEraserSize(size) else documentBrushSize(size)) * width.coerceAtLeast(1) / REFERENCE_WIDTH * viewportScale
+
     private fun documentEraserSize(authoredSize: Float = eraserWidth): Float =
         CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
@@ -4198,6 +4279,31 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawText(label, brushSizeDragPreviewX + radius + 14f, brushSizeDragPreviewY - 6f, brushSizePreviewTextPaint)
         brushSizePreviewTextPaint.color = Color.BLACK
         canvas.drawText(label, brushSizeDragPreviewX + radius + 12f, brushSizeDragPreviewY - 8f, brushSizePreviewTextPaint)
+    }
+
+    private fun updateShiftLinePreview(event: MotionEvent, toolType: Int, point: Pair<Float, Float>) {
+        val start = lastPaintEnd?.takeIf {
+            ActiveCanvasPreferences.value.tool.shiftLinePreview && it.layerId == activeLayerId &&
+                baseTool(event, toolType) in CanvasModifierKeys.STRAIGHT_LINE_TOOLS &&
+                modifierAction(event, toolType) == ModifierAction.STRAIGHT_LINE
+        }
+        val next = start?.let { point }
+        if (next == null && shiftLinePreviewEnd == null) return
+        shiftLinePreviewEnd = next
+        postInvalidateOnAnimation()
+    }
+
+    private fun drawShiftLinePreview(canvas: Canvas) {
+        val end = shiftLinePreviewEnd ?: return
+        val start = lastPaintEnd?.takeIf { it.layerId == activeLayerId } ?: return
+        val zoom = viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        val sx = start.x * width; val sy = start.y * height
+        brushSizePreviewPaint.strokeWidth = 3f / zoom
+        brushSizePreviewPaint.color = Color.WHITE
+        canvas.drawLine(sx, sy, end.first, end.second, brushSizePreviewPaint)
+        brushSizePreviewPaint.strokeWidth = 1.2f / zoom
+        brushSizePreviewPaint.color = Color.BLACK
+        canvas.drawLine(sx, sy, end.first, end.second, brushSizePreviewPaint)
     }
 
     private fun drawStylusHoverCursor(canvas: Canvas) {
@@ -4678,6 +4784,10 @@ class InkCanvasView(context: Context) : View(context) {
         val scaleX = width / pageModelWidth
         val scaleY = height / pageModelHeight
         val minimum = GRID_MIN_STEP_PX / maxOf(scaleX * rulerScale(), .0001f)
+        // Preferences > Ruler/Unit: grid and division line colours at the ruler / grid opacity.
+        val look = ActiveCanvasPreferences.value.display
+        snapGridPaint.color = guideColor(look.gridColor, look.rulerOpacity)
+        snapGridDivisionPaint.color = guideColor(look.gridDivisionColor, look.rulerOpacity)
         CanvasGuides.lines(state, pageModelWidth, pageModelHeight, vertical = true, minimumStep = minimum).forEach { (x, main) ->
             canvas.drawLine(x * scaleX, 0f, x * scaleX, height.toFloat(), if (main) snapGridPaint else snapGridDivisionPaint)
         }
@@ -5544,7 +5654,8 @@ class InkCanvasView(context: Context) : View(context) {
     private fun drawVectorPaths(canvas: Canvas) {
         if (!showVectorPaths) return
         viewPathPaint.strokeWidth = resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
-        viewPathPaint.color = ActiveCanvasPreferences.value.vectorPathColor.toInt()
+        viewPathPaint.color = (ActiveCanvasPreferences.value.vectorPathColor.toInt() and 0x00FFFFFF) or
+            ((ActiveCanvasPreferences.value.display.vectorPathOpacity.coerceIn(0f, 1f) * 255).roundToInt() shl 24)
         shownLayers().forEach { layer ->
             val content = vectorContent(layer.id) ?: return@forEach
             val frame = vectorFrame(rasterTileSurfaceFor(layer.id) ?: return@forEach)
@@ -10512,6 +10623,7 @@ class InkCanvasView(context: Context) : View(context) {
         /** Grid lines closer than this on screen are not drawn. */
         const val GRID_MIN_STEP_PX = 3f
         const val SHIFT_LINE_STEP_PX = 4f
+        const val TRANSFORM_DOUBLE_TAP_MS = 350L
         const val GUIDE_SNAP_TOLERANCE_DP = 12f
         const val GUIDE_CAPTURE_MOVEMENT_DP = 3f
         const val PERSPECTIVE_TOUCH_RADIUS_DP = 28f

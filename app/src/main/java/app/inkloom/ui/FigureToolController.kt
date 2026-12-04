@@ -239,7 +239,7 @@ internal class FigureToolController {
         val px = if (bezier) startX else x
         val py = if (bezier) startY else y
         val closes = count >= 3 && (!bezier || tap) && hypot(px - placed[0], py - placed[1]) <= near
-        val doubleTap = tap && count >= 1 && timeMillis - lastTapMillis <= DOUBLE_TAP_MS &&
+        val doubleTap = tap && count >= 1 && ActiveCanvasPreferences.value.tool.figureDoubleTapConfirm && timeMillis - lastTapMillis <= DOUBLE_TAP_MS &&
             hypot(x - placed[placed.size - 2], y - placed[placed.size - 1]) <= near
         lastTapMillis = if (tap) timeMillis else Long.MIN_VALUE
         val edited = if (tap && !closes && !doubleTap && options.addDeletePoints && kind != FigureKind.BEZIER)

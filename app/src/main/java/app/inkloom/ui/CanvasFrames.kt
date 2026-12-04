@@ -119,7 +119,7 @@ internal class FrameToolController(private val density: Float) {
         val folder = folderId ?: return
         // A tap never travels: a closed freehand frame ends where it began but is not a tap.
         val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
-        val tap = travel < TAP_DP * density / scale
+        val tap = travel < cspDragStartPx() / scale
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
         fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) = dragBox(width, height).let { b ->
             onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))

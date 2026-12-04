@@ -43,7 +43,7 @@ data class AnimationPreferences(
     val lightTableColorMode: app.inkloom.document.AnimationColorMode = app.inkloom.document.AnimationColorMode.COLOR,
     val lightTableColor: Long = 0xFF3E8CECL,
     val cameraPathColor: Long = 0xFF2F62E0L,
-    val cameraPathOpacity: Float = 1f,
+    val cameraPathOpacity: Float = .2f,
     /** CSP's Remove cel when deleting/moving layer. */
     val removeCelWhenDeletingLayer: Boolean = true,
     /** CSP's Automatically extend clip length: a cel set past the end frame moves the end out to it. */
@@ -114,7 +114,7 @@ data class CanvasPreferences(
     val innerBorderColor: Long = 0xFF2B3F7AL,
     val safetyMarginColor: Long = 0xFF5B7FD6L,
     /** CSP's display colours: the layer mask area, vector paths and the rulers. */
-    val maskColor: Long = 0xFFB952D6L,
+    val maskColor: Long = 0xFF3C78E6L,
     val vectorPathColor: Long = 0xFF2F62E0L,
     val rulerColor: Long = 0xFF7A4DFFL,
     /** CSP's Edge keyboard: modifier and touch keys slid out from the screen edge. */
@@ -164,6 +164,11 @@ data class CanvasPreferences(
     val autoSelect: AutoSelectExtras = AutoSelectExtras(),
     /** The Eyedropper's draft / locked exclusions and its colour ring. */
     val eyedropper: EyedropperExtras = EyedropperExtras(),
+    /** Preferences > Tool, Command, display colours (Ruler/Unit, Layer/Frame, Animation, Canvas) and File. */
+    val tool: ToolPreferences = ToolPreferences(),
+    val command: CommandPreferences = CommandPreferences(),
+    val display: DisplayPreferences = DisplayPreferences(),
+    val file: FilePreferences = FilePreferences(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

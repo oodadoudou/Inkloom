@@ -45,6 +45,11 @@ internal object TransparentImageClipboard {
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = manager.primaryClip ?: return null
         val description = manager.primaryClipDescription ?: return null
+        // SVG code as text pastes as an image when Preferences > Command says so.
+        if (!ActiveCanvasPreferences.value.command.svgAsVectorLines) SvgClipboard.text(context)?.let { svg ->
+            val bitmap = SvgClipboard.bitmap(svg, destinationWidth, destinationHeight) ?: return null
+            return try { RasterSelectionContent.fromBitmap(bitmap, destinationWidth, destinationHeight, format, sourceLeft, sourceTop) } finally { bitmap.recycle() }
+        }
         if (!description.hasMimeType("image/*") && !description.hasMimeType(MIME)) return null
         val uri = clip.getItemAt(0).uri ?: return null
         context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)?.let { bitmap ->

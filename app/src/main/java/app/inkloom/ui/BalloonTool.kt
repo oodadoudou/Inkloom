@@ -77,7 +77,7 @@ internal class BalloonToolController(private val density: Float) {
         dragging = false; currentX = x; currentY = y
         snapToAngle()
         stroke += if (drawsWithPen) pen.steady(x, y) else x to y
-        val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < TAP_DP * density / scale
+        val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
             BalloonTool.ELLIPSE -> if (!tap) ellipseBox().let { b ->

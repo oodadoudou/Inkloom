@@ -130,6 +130,8 @@ internal fun SettingsDialog(
                 displayColorItems(settings, onChange)
                 animationPreferenceItems(settings, onChange)
                 rulerPreferenceItems(settings, onChange)
+                cspCommandItems(settings, onChange)
+                cspFileItems(settings, onChange)
 
                 }
                 if (settingsTab == 1) {

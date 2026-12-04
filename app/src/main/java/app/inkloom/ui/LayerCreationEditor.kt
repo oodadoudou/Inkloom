@@ -57,6 +57,7 @@ internal class LayerCreationEditor(
                     mask?.let { prepared ->
                         prepared.published()
                         view.installLayerMaskAttachment(edit.layer.id, edit.layer.mask, checkNotNull(assets))
+                        view.showMaskAreaOnCreate(edit.layer.id)
                     }
                     // Install and retain the same surface that later paint-history records mutate.
                     // Recreating it on redo would detach those records from the displayed pixels.

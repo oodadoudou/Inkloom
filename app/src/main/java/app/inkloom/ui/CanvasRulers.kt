@@ -110,7 +110,7 @@ internal class RulerToolController(private val density: Float) {
         if (!dragging) return
         move(x, y, width, height)
         dragging = false
-        val tap = hypot(x - dragStartX, y - dragStartY) < TAP_DP * density / scale
+        val tap = hypot(x - dragStartX, y - dragStartY) < cspDragStartPx() / scale
         when (mode) {
             RulerToolMode.EDIT -> {
                 editOriginal?.let { original ->
@@ -140,7 +140,7 @@ internal class RulerToolController(private val density: Float) {
             RulerToolMode.CURVE, RulerToolMode.POLYLINE -> if (tap) {
                 val near = TAP_DP * 2 * density / scale
                 val closesShape = draft.size >= 6 && hypot(x - draft[0], y - draft[1]) <= near
-                val doubleTap = draft.size >= 4 && timeMillis - lastTapTime <= DOUBLE_TAP_MS &&
+                val doubleTap = draft.size >= 4 && ActiveCanvasPreferences.value.tool.figureDoubleTapConfirm && timeMillis - lastTapTime <= DOUBLE_TAP_MS &&
                     hypot(x - draft[draft.size - 2], y - draft[draft.size - 1]) <= near
                 lastTapTime = timeMillis
                 when {
@@ -415,8 +415,9 @@ internal class RulerToolController(private val density: Float) {
 
     companion object {
         /** Preferences' ruler colour, at the rulers' own transparency. */
-        val RULER_COLOR: Int get() = (ActiveCanvasPreferences.value.rulerColor.toInt() and 0x00FFFFFF) or (0xE0 shl 24)
-        const val OTHER_LAYER_COLOR = 0x907A4DFF.toInt()
+        val RULER_COLOR: Int get() = ActiveCanvasPreferences.value.let { guideColor(it.rulerColor, it.display.rulerOpacity) }
+        /** Rulers that do not snap here (another layer's) in Preferences' non-snapping ruler colour. */
+        val OTHER_LAYER_COLOR: Int get() = ActiveCanvasPreferences.value.display.let { guideColor(it.nonSnappingRulerColor, it.rulerOpacity) }
         const val PERSPECTIVE_COLOR = 0xD04D8DFF.toInt()
         const val HANDLE_DP = 14f
         const val LINE_DP = 12f
