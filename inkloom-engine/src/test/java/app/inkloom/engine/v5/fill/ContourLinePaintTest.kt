@@ -42,4 +42,38 @@ class ContourLinePaintTest {
         assertNull(ContourLinePaint.paint(rings, size, size, 2, 2))
         assertNull(ContourLinePaint.paint(rings, size, size, 30, 6))
     }
+
+    @Test fun closeGapPaintsARingWithABreakThatOtherwiseLeaks() {
+        // The red ring opened by a 2 px break at the top.
+        val broken = rings.copyOf().also { for (y in 0..10) for (x in 29..30) it[y * size + x] = 0 }
+        assertNull(ContourLinePaint.paint(broken, size, size, 30, 14, ContourPaintOptions(closeGapPixels = 0)))
+        val closed = requireNotNull(ContourLinePaint.paint(broken, size, size, 30, 14, ContourPaintOptions(closeGapPixels = 3)))
+        assertTrue("the area is shaded red to blue", blue(closed.colors[20 * size + 30]) > 200)
+        assertEquals("outside the ring stays unpainted", 0, closed.colors[2 * size + 2])
+    }
+
+    @Test fun transparentAsContourPaintsOutsideFadingToNothingAtTheEdge() {
+        val result = requireNotNull(ContourLinePaint.paint(rings, size, size, 2, 30, ContourPaintOptions(transparentAsContour = true)))
+        val nearRing = result.colors[30 * size + 3]
+        val atEdge = result.colors[30 * size]
+        assertTrue("next to the red ring it is red and nearly opaque", red(nearRing) > 200 && (nearRing ushr 24) > 120)
+        assertTrue("at the edge it has faded out", (atEdge ushr 24) < 60)
+    }
+
+    @Test fun blackLinesArePassedOverUnlessTheyAreContours() {
+        // A black stroke across the area between the rings.
+        val black = 0xFF000000.toInt()
+        val inked = rings.copyOf().also { for (y in 10..20) it[y * size + 30] = black }
+        val passed = requireNotNull(ContourLinePaint.paint(inked, size, size, 34, 14))
+        assertTrue("the black stroke is painted over like the area", passed.colors[14 * size + 30] != 0)
+        val contour = requireNotNull(ContourLinePaint.paint(inked, size, size, 34, 14, ContourPaintOptions(blackAsContour = true)))
+        assertEquals("as a contour the stroke itself is not painted", 0, contour.colors[14 * size + 30])
+    }
+
+    @Test fun areaScalingPaintsUnderTheLines() {
+        val plain = requireNotNull(ContourLinePaint.paint(rings, size, size, 30, 14))
+        val grown = requireNotNull(ContourLinePaint.paint(rings, size, size, 30, 14, ContourPaintOptions(areaScalingPixels = 2)))
+        assertEquals("the red line itself is not painted", 0, plain.colors[6 * size + 30])
+        assertTrue("grown, the paint reaches under the red line", grown.colors[6 * size + 30] != 0)
+    }
 }

@@ -153,12 +153,12 @@ internal object RasterGradientPaint {
         if (c00 == 0 || c10 == 0 || c01 == 0 || c11 == 0) return nearest
         val fx = (sx - x0).coerceIn(0f, 1f); val fy = (sy - y0).coerceIn(0f, 1f)
         fun channel(shift: Int): Int {
-            fun v(c: Int) = (c shr shift) and 0xff
+            fun v(c: Int) = (c ushr shift) and 0xff
             val top = v(c00) + (v(c10) - v(c00)) * fx
             val bottom = v(c01) + (v(c11) - v(c01)) * fx
             return (top + (bottom - top) * fy + .5f).toInt().coerceIn(0, 255)
         }
-        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        return (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     private fun Float.roundToIntIn(size: Int) = (this + .5f).toInt().coerceIn(0, size - 1)

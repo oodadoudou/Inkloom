@@ -94,8 +94,15 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
             ToolSubtool(kind.name, gradientKindIcon(kind), gradientKindLabel(kind, language), settings.gradientKind == kind && !settings.gradientContourPaint) {
                 change { copy(gradientKind = kind, gradientContourPaint = false) }
             }
-        } + ToolSubtool("CONTOUR_LINE_PAINT", InkloomIcons.ContourLines, language.text("Contour line paint", "等高线填充"), settings.gradientContourPaint) {
-            change { copy(gradientContourPaint = true) }
+        } + app.inkloom.engine.v5.fill.ContourShade.entries.map { shade ->
+            val prefs = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
+            val id = if (shade == app.inkloom.engine.v5.fill.ContourShade.CONTOUR) "CONTOUR_LINE_PAINT" else "CONTOUR_${shade.name}"
+            ToolSubtool(id, InkloomIcons.ContourLines, contourShadeLabel(shade, language), settings.gradientContourPaint && prefs.contour.shade == shade) {
+                change {
+                    val current = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences)
+                    copy(gradientContourPaint = true, canvasPreferences = current.copy(contour = current.contour.copy(shade = shade)).encode())
+                }
+            }
         }
         EditorTool.CORRECT_LINE -> CorrectLineMode.entries.map { mode ->
             ToolSubtool(mode.name, correctLineIcon(mode), correctLineModeLabel(mode, language), settings.correctLineMode == mode) { change { copy(correctLineMode = mode) } }

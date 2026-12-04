@@ -176,6 +176,8 @@ data class CanvasPreferences(
     /** CSP's Create ruler, Create special ruler and Create symmetrical ruler settings. */
     val rulerTool: RulerToolExtras = RulerToolExtras(),
     val frameTool: FrameToolExtras = FrameToolExtras(),
+    /** Contour line paint's Tool property. */
+    val contour: ContourPaintSettings = ContourPaintSettings(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

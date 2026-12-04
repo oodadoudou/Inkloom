@@ -9927,11 +9927,16 @@ class InkCanvasView(context: Context) : View(context) {
         val scale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(width, height).coerceAtLeast(1).toFloat())
         val sampleWidth = (width * scale).toInt().coerceAtLeast(1)
         val sampleHeight = (height * scale).toInt().coerceAtLeast(1)
-        val reference = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = false)
+        val contour = ActiveCanvasPreferences.value.contour
+        val previousReference = referenceTargetOverride
+        referenceTargetOverride = referenceTargetOverride ?: contour.refer
+        val reference = try { renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = false) } finally { referenceTargetOverride = previousReference }
         val pixels = IntArray(sampleWidth * sampleHeight)
         try { reference.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight) } finally { reference.recycle() }
+        val toSample = sampleWidth / (surface.logicalWidth.coerceAtLeast(1)).toFloat()
         val result = app.inkloom.engine.v5.fill.ContourLinePaint.paint(pixels, sampleWidth, sampleHeight,
-            (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1))
+            (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1),
+            contour.options(toSample))
             ?: return onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
                 "请在闭合的轮廓线内点按" else "Tap inside an area closed by contour lines")
         v5StrokeController.awaitIdle()

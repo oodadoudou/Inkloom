@@ -69,8 +69,7 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
     val s = input.settings
     val language = input.language
     // Contour line paint takes its colours from the drawn lines: only how it blends applies.
-    if (s.gradientContourPaint) return listOf(
-        blendSetting("gradient.blend", s.gradientBlendMode, language) { input.change { copy(gradientBlendMode = it) } })
+    if (s.gradientContourPaint) return contourPaintSettings(input)
     val edges = GradientEdgeMode.entries
     val result = mutableListOf(
         ToolSetting(Ids.GRADIENT_COLORS, language.text("Gradient", "渐变")) { modifier ->
