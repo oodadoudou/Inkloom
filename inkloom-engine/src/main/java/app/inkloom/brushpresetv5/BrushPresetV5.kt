@@ -370,7 +370,31 @@ data class TaperTargets(
     val densityMinimum: Float = 0f,
     val thickness: Boolean = false,
     val thicknessMinimum: Float = 0f,
+    val gap: Boolean = false,
+    val gapMinimum: Float = 0f,
+    val particleSize: Boolean = false,
+    val particleSizeMinimum: Float = 0f,
+    val particleDensity: Boolean = false,
+    val particleDensityMinimum: Float = 0f,
+    val textureDensity: Boolean = false,
+    val textureDensityMinimum: Float = 0f,
+    /** The same seven targets for the dual brush, each with its own minimum; null is all off. */
+    val dual: DualTaperTargets? = null,
 )
+
+/** CSP's Starting and ending targets of the dual brush: a minimum per target, null is off. */
+@Serializable
+data class DualTaperTargets(
+    val size: Float? = null,
+    val density: Float? = null,
+    val gap: Float? = null,
+    val thickness: Float? = null,
+    val particleSize: Float? = null,
+    val particleDensity: Float? = null,
+    val textureDensity: Float? = null,
+) {
+    val any: Boolean get() = listOf(size, density, gap, thickness, particleSize, particleDensity, textureDensity).any { it != null }
+}
 
 /** How a taper length is measured. */
 @Serializable

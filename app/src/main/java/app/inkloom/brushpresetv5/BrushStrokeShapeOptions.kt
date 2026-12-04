@@ -59,17 +59,45 @@ internal object BrushStrokeShapeOptions {
     private fun target(id: String, en: String, zh: String, get: (TaperTargets) -> Float, set: (TaperTargets, Float) -> TaperTargets) =
         stroke(id, en, zh, 0f..1f, 0f, { get(it.taperTargets) }, { s, v -> s.copy(taperTargets = set(s.taperTargets, v)) })
 
+    private fun switch(id: String, en: String, zh: String, get: (TaperTargets) -> Boolean, set: (TaperTargets, Boolean) -> TaperTargets) =
+        target(id, en, zh, { if (get(it)) 1f else 0f }, { t, v -> set(t, v >= .5f) })
+
+    private fun dual(id: String, en: String, zh: String, get: (DualTaperTargets) -> Float?, set: (DualTaperTargets, Float?) -> DualTaperTargets) = listOf(
+        target("taperDual${id}Enabled", en, zh, { if (it.dual?.let(get) != null) 1f else 0f },
+            { t, v -> t.withDual { d -> set(d, if (v >= .5f) get(d) ?: 0f else null) } }),
+        target("taperDual${id}Minimum", "$en minimum", "${zh}最小值", { it.dual?.let(get) ?: 0f },
+            { t, v -> t.withDual { d -> if (get(d) != null) set(d, v) else d } }),
+    )
+
+    private fun TaperTargets.withDual(change: (DualTaperTargets) -> DualTaperTargets) =
+        copy(dual = change(dual ?: DualTaperTargets()).takeIf { it.any })
+
     /** CSP's Starting and ending targets, each with its minimum while on; brush size keeps Tip size. */
     private val targets = listOf(
-        target("taperSizeEnabled", "Brush size", "画笔尺寸", { if (it.size) 1f else 0f }, { t, v -> t.copy(size = v >= .5f) }),
-        target("taperOpacityEnabled", "Opacity", "不透明度", { if (it.opacity) 1f else 0f }, { t, v -> t.copy(opacity = v >= .5f) }),
-        target("taperOpacityMinimum", "Opacity minimum", "不透明度最小值", { it.opacityMinimum }, { t, v -> t.copy(opacityMinimum = v) }),
-        target("taperDensityEnabled", "Brush density", "画笔浓度", { if (it.density) 1f else 0f }, { t, v -> t.copy(density = v >= .5f) }),
+        switch("taperSizeEnabled", "Brush size", "画笔尺寸", { it.size }, { t, v -> t.copy(size = v) }),
+        switch("taperDensityEnabled", "Brush density", "画笔浓度", { it.density }, { t, v -> t.copy(density = v) }),
         target("taperDensityMinimum", "Density minimum", "浓度最小值", { it.densityMinimum }, { t, v -> t.copy(densityMinimum = v) }),
-        target("taperThicknessEnabled", "Thickness", "厚度", { if (it.thickness) 1f else 0f }, { t, v -> t.copy(thickness = v >= .5f) }),
+        switch("taperGapEnabled", "Gap", "间隔", { it.gap }, { t, v -> t.copy(gap = v) }),
+        target("taperGapMinimum", "Gap minimum", "间隔最小值", { it.gapMinimum }, { t, v -> t.copy(gapMinimum = v) }),
+        switch("taperThicknessEnabled", "Thickness", "厚度", { it.thickness }, { t, v -> t.copy(thickness = v) }),
         target("taperThicknessMinimum", "Thickness minimum", "厚度最小值", { it.thicknessMinimum }, { t, v -> t.copy(thicknessMinimum = v) }),
-        stroke("taperBySpeedEnabled", "By speed", "根据速度", 0f..1f, 0f, { if (it.taperBySpeed) 1f else 0f }, { s, v -> s.copy(taperBySpeed = v >= .5f) }),
-    )
+        switch("taperParticleSizeEnabled", "Particle size", "粒子尺寸", { it.particleSize }, { t, v -> t.copy(particleSize = v) }),
+        target("taperParticleSizeMinimum", "Particle size minimum", "粒子尺寸最小值", { it.particleSizeMinimum }, { t, v -> t.copy(particleSizeMinimum = v) }),
+        switch("taperParticleDensityEnabled", "Particle density", "粒子密度", { it.particleDensity }, { t, v -> t.copy(particleDensity = v) }),
+        target("taperParticleDensityMinimum", "Particle density minimum", "粒子密度最小值", { it.particleDensityMinimum }, { t, v -> t.copy(particleDensityMinimum = v) }),
+        switch("taperTextureDensityEnabled", "Texture density", "纹理浓度", { it.textureDensity }, { t, v -> t.copy(textureDensity = v) }),
+        target("taperTextureDensityMinimum", "Texture density minimum", "纹理浓度最小值", { it.textureDensityMinimum }, { t, v -> t.copy(textureDensityMinimum = v) }),
+        // Not in CSP: shown only to switch off on brushes that already have it.
+        switch("taperOpacityEnabled", "Opacity", "不透明度", { it.opacity }, { t, v -> t.copy(opacity = v) }),
+        target("taperOpacityMinimum", "Opacity minimum", "不透明度最小值", { it.opacityMinimum }, { t, v -> t.copy(opacityMinimum = v) }),
+    ) + dual("Size", "Dual brush size", "双重画笔尺寸", { it.size }, { d, v -> d.copy(size = v) }) +
+        dual("Density", "Dual brush density", "双重画笔浓度", { it.density }, { d, v -> d.copy(density = v) }) +
+        dual("Gap", "Dual gap", "双重画笔间隔", { it.gap }, { d, v -> d.copy(gap = v) }) +
+        dual("Thickness", "Dual thickness", "双重画笔厚度", { it.thickness }, { d, v -> d.copy(thickness = v) }) +
+        dual("ParticleSize", "Dual particle size", "双重画笔粒子尺寸", { it.particleSize }, { d, v -> d.copy(particleSize = v) }) +
+        dual("ParticleDensity", "Dual particle density", "双重画笔粒子密度", { it.particleDensity }, { d, v -> d.copy(particleDensity = v) }) +
+        dual("TextureDensity", "Dual texture density", "双重画笔纹理浓度", { it.textureDensity }, { d, v -> d.copy(textureDensity = v) }) +
+        stroke("taperBySpeedEnabled", "By speed", "根据速度", 0f..1f, 0f, { if (it.taperBySpeed) 1f else 0f }, { s, v -> s.copy(taperBySpeed = v >= .5f) })
 
     /** CSP's Brush size > At least 1 pixel. */
     private val atLeastOnePixel = stroke("atLeastOnePixelEnabled", "At least 1 pixel", "至少 1 像素", 0f..1f, 0f,
@@ -142,9 +170,21 @@ internal object BrushStrokeShapeOptions {
             if (!velocity.opacityEnabled) add("speedOpacityMinimum")
             // Fade has no starting (CSP).
             if (fade) add("taperStartEnabled")
-            if (!stroke.taperTargets.opacity) add("taperOpacityMinimum")
-            if (!stroke.taperTargets.density) add("taperDensityMinimum")
-            if (!stroke.taperTargets.thickness) add("taperThicknessMinimum")
+            val t = stroke.taperTargets
+            if (!t.opacity) addAll(listOf("taperOpacityEnabled", "taperOpacityMinimum"))
+            if (!t.density) add("taperDensityMinimum")
+            if (!t.thickness) add("taperThicknessMinimum")
+            if (!t.gap) add("taperGapMinimum")
+            if (!t.particleSize) add("taperParticleSizeMinimum")
+            if (!t.particleDensity) add("taperParticleDensityMinimum")
+            if (!t.textureDensity) add("taperTextureDensityMinimum")
+            val dual = t.dual
+            listOf<Pair<String, Float?>>("Size" to dual?.size, "Density" to dual?.density, "Gap" to dual?.gap, "Thickness" to dual?.thickness,
+                "ParticleSize" to dual?.particleSize, "ParticleDensity" to dual?.particleDensity, "TextureDensity" to dual?.textureDensity,
+            ).forEach { (id, minimum) ->
+                if (preset.dual == null) add("taperDual${id}Enabled")
+                if (preset.dual == null || minimum == null) add("taperDual${id}Minimum")
+            }
             if (!stroke.taperTargets.size) add("taperTip")
         }
         val taperRows = if (taperOn) listOf(taperMode) + taperShape + targets else emptyList()

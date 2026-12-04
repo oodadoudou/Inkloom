@@ -302,7 +302,8 @@ class StampPaintOp(
                     val streamState = streamStates[transformIndex][streamIndex]
                     val dabs = dualDabs.getOrNull(streamIndex) ?: mutableListOf()
                     batch.samples.forEach { input ->
-                        val sample = transform.apply(input)
+                        // The dual brush (every stream after the first) adds its own Starting and ending.
+                        val sample = transform.apply(input).let { if (streamIndex > 0) it.channels.forDual(it) else it }
                         val previous = streamState.lastSample
                         if (previous == null) {
                             resolveDabs(sample, directionRadians = stream.definition.rotationRadians, dabs, stream, streamState)

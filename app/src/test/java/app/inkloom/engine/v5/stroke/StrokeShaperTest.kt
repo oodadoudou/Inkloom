@@ -15,9 +15,26 @@ class StrokeShaperTest {
         val sizes = line(count = 30, step = 2f).map { shaper.next(it).sizeScale }
         assertEquals(.1f, sizes.first(), 1e-4f)
         assertTrue("monotonic start", sizes.zipWithNext().all { (a, b) -> b >= a })
-        assertEquals(.1f + .9f * .75f, sizes[10], 1e-3f) // 20 px of 40: eased halfway
+        assertEquals(.1f + .9f * .7071f, sizes[10], 1e-3f) // 20 px of 40: a quarter sine halfway
         assertEquals(1f, sizes[20], 1e-4f)
         assertEquals(1f, sizes.last(), 1e-4f)
+    }
+
+    @Test fun startingWidensAsCspsLineDoes() {
+        // Measured in CSP 4.0: Line tool, size 60, Starting 300 px on Brush size, minimum 0 (width / 60 at d / 300).
+        val measured = listOf(.1f to .159f, .25f to .391f, .5f to .712f, .75f to .925f, 1f to .999f)
+        val shaper = StrokeShaper(StrokeShapingProgram(taperStartLength = 300f))
+        val sizes = line(count = 301, step = 1f).map { shaper.next(it).sizeScale }
+        measured.forEach { (t, width) -> assertEquals("at $t", width, sizes[(t * 300).toInt()], .02f) }
+    }
+
+    @Test fun startingCanThinTheGapAndTheDualBrushAlone() {
+        val program = StrokeShapingProgram(taperStartLength = 40f, taperSize = false, taperGapMinimum = .2f,
+            taperDual = app.inkloom.brushpresetv5.DualTaperTargets(size = 0f))
+        val first = StrokeShaper(program).next(line(count = 1, step = 1f).first())
+        assertEquals(1f, first.sizeScale, 1e-4f)
+        assertEquals(.2f, first.channels.gap, 1e-4f)
+        assertEquals(0f, first.channels.forDual(first).sizeScale, 1e-4f)
     }
 
     @Test fun endTaperNeedsTheStrokeLengthSoLiveDrawingKeepsTheTipFull() {

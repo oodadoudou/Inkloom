@@ -54,11 +54,21 @@ object SutReferenceDecoder {
     /** Starting and ending, Gap and Brush size columns read beside the anti-overflow ones. */
     val STROKE_COLUMNS = listOf("BrushInOutBySpeed", "BrushAtLeast1Pixel", "BrushAdjustFlowByInterval", "BrushUseIn", "BrushUseOut")
 
-    /** Starting and ending target ids in .sut's BrushInOutTarget; only size is certain, the others are read from CSP's parameter order. */
+    /**
+     * Starting and ending target ids in .sut's BrushInOutTarget. CSP's pop-up lists seven targets (Brush size,
+     * Brush density, Gap, Thickness, Particle size, Particle density, Texture density) and the dual brush's seven
+     * at [DUAL_TARGET] + the same id. CSP 4.0's tool database stores exactly these seven ids for both, in the
+     * order of its effector columns (Size, Flow, Interval, Thickness, Spray size, Spray density) with Texture
+     * density's older id first; only size and density are seen switched on in CSP's own tools.
+     */
     const val TARGET_SIZE = 1001
-    const val TARGET_OPACITY = 112
     const val TARGET_DENSITY = 1021
+    const val TARGET_GAP = 1041
     const val TARGET_THICKNESS = 1051
+    const val TARGET_PARTICLE_SIZE = 1132
+    const val TARGET_PARTICLE_DENSITY = 1134
+    const val TARGET_TEXTURE_DENSITY = 112
+    const val DUAL_TARGET = 50000
 
     /**
      * [preset] with the .sut's Starting and ending targets ([targets]: id, on, minimum 0..1) and by
@@ -69,18 +79,28 @@ object SutReferenceDecoder {
                      targets: List<Triple<Int, Boolean, Float>>): app.inkloom.brushpresetv5.BrushPresetV5 {
         fun target(id: Int) = targets.firstOrNull { it.first == id }?.takeIf { it.second }
         val size = target(TARGET_SIZE)
-        val opacity = target(TARGET_OPACITY)
         val density = target(TARGET_DENSITY)
+        val gap = target(TARGET_GAP)
         val thickness = target(TARGET_THICKNESS)
-        val anyTarget = listOf(size, opacity, density, thickness).any { it != null }
+        val particleSize = target(TARGET_PARTICLE_SIZE)
+        val particleDensity = target(TARGET_PARTICLE_DENSITY)
+        val textureDensity = target(TARGET_TEXTURE_DENSITY)
+        fun dual(id: Int) = target(DUAL_TARGET + id)?.third
+        val dualTargets = app.inkloom.brushpresetv5.DualTaperTargets(dual(TARGET_SIZE), dual(TARGET_DENSITY), dual(TARGET_GAP),
+            dual(TARGET_THICKNESS), dual(TARGET_PARTICLE_SIZE), dual(TARGET_PARTICLE_DENSITY), dual(TARGET_TEXTURE_DENSITY))
+        val anyTarget = listOf(size, density, gap, thickness, particleSize, particleDensity, textureDensity).any { it != null } || dualTargets.any
         val stroke = preset.stroke ?: app.inkloom.brushpresetv5.StrokeSettings()
         val fade = stroke.taperMode == app.inkloom.brushpresetv5.TaperLengthMode.FADE
         val nextStroke = stroke.copy(
             taperTargets = app.inkloom.brushpresetv5.TaperTargets(
                 size = size != null || !anyTarget,
-                opacity = opacity != null, opacityMinimum = opacity?.third ?: 0f,
                 density = density != null, densityMinimum = density?.third ?: 0f,
                 thickness = thickness != null, thicknessMinimum = thickness?.third ?: 0f,
+                gap = gap != null, gapMinimum = gap?.third ?: 0f,
+                particleSize = particleSize != null, particleSizeMinimum = particleSize?.third ?: 0f,
+                particleDensity = particleDensity != null, particleDensityMinimum = particleDensity?.third ?: 0f,
+                textureDensity = textureDensity != null, textureDensityMinimum = textureDensity?.third ?: 0f,
+                dual = dualTargets.takeIf { it.any },
             ),
             taperStartEnabled = if (targets.isEmpty()) stroke.taperStartEnabled else anyTarget && !fade && value("BrushUseIn", 0f) > 0f,
             taperEndEnabled = if (targets.isEmpty()) stroke.taperEndEnabled else anyTarget && value("BrushUseOut", 0f) > 0f,

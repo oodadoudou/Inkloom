@@ -45,6 +45,11 @@ data class StrokeShapingProgram(
     val taperOpacityMinimum: Float? = null,
     val taperDensityMinimum: Float? = null,
     val taperThicknessMinimum: Float? = null,
+    val taperGapMinimum: Float? = null,
+    val taperParticleSizeMinimum: Float? = null,
+    val taperParticleDensityMinimum: Float? = null,
+    val taperTextureDensityMinimum: Float? = null,
+    val taperDual: app.inkloom.brushpresetv5.DualTaperTargets? = null,
     /** Starting and ending by speed. */
     val taperBySpeed: Boolean = false,
     /** CSP's dynamics on thickness, gap, texture density, spray particles and colour jitter. */
@@ -73,6 +78,10 @@ data class StrokeShapingProgram(
     val repaintsTail: Boolean get() = !replaysWholeStroke && taperEndLength > 0f && taperMode != TaperLengthMode.FADE
 
     val isActive: Boolean get() = hasTaper || hasMotion || postCorrection > 0f
+
+    /** Starting and ending reaches gap, particles, texture density or the dual brush. */
+    val tapersChannels: Boolean get() = taperGapMinimum != null || taperParticleSizeMinimum != null ||
+        taperParticleDensityMinimum != null || taperTextureDensityMinimum != null || taperDual != null
 
     /** The value dynamics a brush has beyond size, opacity and density; each null is none. */
     data class ChannelInputs(
@@ -168,6 +177,11 @@ data class StrokeShapingProgram(
                 taperOpacityMinimum = targets.opacityMinimum.coerceIn(0f, 1f).takeIf { targets.opacity },
                 taperDensityMinimum = targets.densityMinimum.coerceIn(0f, 1f).takeIf { targets.density },
                 taperThicknessMinimum = targets.thicknessMinimum.coerceIn(0f, 1f).takeIf { targets.thickness },
+                taperGapMinimum = targets.gapMinimum.coerceIn(0f, 1f).takeIf { targets.gap },
+                taperParticleSizeMinimum = targets.particleSizeMinimum.coerceIn(0f, 1f).takeIf { targets.particleSize },
+                taperParticleDensityMinimum = targets.particleDensityMinimum.coerceIn(0f, 1f).takeIf { targets.particleDensity },
+                taperTextureDensityMinimum = targets.textureDensityMinimum.coerceIn(0f, 1f).takeIf { targets.textureDensity },
+                taperDual = targets.dual?.takeIf { it.any && program.preset.dual != null },
                 taperBySpeed = program.preset.stroke?.taperBySpeed == true,
                 channels = ChannelInputs.from(program.preset),
                 speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }

@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * Walks one stroke in order and sets each sample's size and opacity factors.
@@ -42,7 +43,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         val size = taperSize(distance) * motionSize * inputs.first
         val opacity = taperOpacity(distance) * motionOpacity * inputs.second
         val thickness = taperThickness(distance) * channel(program.channels.thickness, sample, 10)
-        val channels = channelScales(sample)
+        val channels = channelScales(sample, distance)
         return if (size == sample.sizeScale && opacity == sample.opacityScale && thickness == sample.thicknessScale &&
             channels == sample.channels) sample
         else sample.copy(sizeScale = size, opacityScale = opacity, thicknessScale = thickness, channels = channels)
@@ -74,7 +75,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
                         sizeScale = taperSize(at) * (fromMotionSize + (motionSize - fromMotionSize) * t) * inputs.first,
                         opacityScale = taperOpacity(at) * (fromMotionOpacity + (motionOpacity - fromMotionOpacity) * t) * inputs.second,
                         thicknessScale = taperThickness(at) * channel(program.channels.thickness, between, 10),
-                        channels = channelScales(between),
+                        channels = channelScales(between, at),
                     )
                 }
             }
@@ -82,7 +83,8 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     }
 
     private fun taperChanges(from: Float, to: Float): Boolean =
-        taperSize(from) != 1f || taperSize(to) != 1f || taperOpacity(from) != 1f || taperOpacity(to) != 1f
+        taperSize(from) != 1f || taperSize(to) != 1f || taperOpacity(from) != 1f || taperOpacity(to) != 1f ||
+            (program.tapersChannels && tapers() && (taperBody(from) != 1f || taperBody(to) != 1f))
 
     private fun taperProgress(at: Float, length: Float, remaining: Boolean): Float = bySpeed(when {
         length <= 0f -> 1f
@@ -152,12 +154,21 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
         return factor
     }
 
-    private fun channelScales(sample: StrokeSample): ChannelScales {
+    private fun channelScales(sample: StrokeSample, at: Float): ChannelScales {
         val c = program.channels
-        if (!c.active) return ChannelScales.NONE
-        return ChannelScales(channel(c.gap, sample, 11), channel(c.textureDensity, sample, 12), channel(c.particleSize, sample, 13),
-            channel(c.particleDensity, sample, 14), channel(c.hue, sample, 15), channel(c.saturation, sample, 16),
-            channel(c.value, sample, 17), channel(c.subColor, sample, 18))
+        val tapered = program.tapersChannels && tapers()
+        if (!c.active && !tapered) return ChannelScales.NONE
+        val body = if (tapered) taperBody(at) else 1f
+        fun taper(minimum: Float?) = minimum?.let { ramp(it, body) } ?: 1f
+        val dual = program.taperDual?.takeIf { tapered }?.let { d ->
+            DualScales(taper(d.size), taper(d.density), taper(d.gap), taper(d.thickness), taper(d.particleSize),
+                taper(d.particleDensity), taper(d.textureDensity))
+        } ?: DualScales.NONE
+        return ChannelScales(channel(c.gap, sample, 11) * taper(program.taperGapMinimum),
+            channel(c.textureDensity, sample, 12) * taper(program.taperTextureDensityMinimum),
+            channel(c.particleSize, sample, 13) * taper(program.taperParticleSizeMinimum),
+            channel(c.particleDensity, sample, 14) * taper(program.taperParticleDensityMinimum), channel(c.hue, sample, 15),
+            channel(c.saturation, sample, 16), channel(c.value, sample, 17), channel(c.subColor, sample, 18), dual)
     }
 
     private fun unit(sequence: Long, channel: Int): Float {
@@ -220,11 +231,8 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
 
     private fun ramp(minimum: Float, progress: Float) = minimum + (1f - minimum) * progress
 
-    /** Rounds the taper's shoulder: quick at the tip, easing into full width. */
-    private fun ease(progress: Float): Float {
-        val p = progress.coerceIn(0f, 1f)
-        return p * (2f - p)
-    }
+    /** CSP's Starting and ending curve, a quarter sine: measured in CSP 4.0 with the Line tool (width .391 at a quarter, .712 at half). */
+    private fun ease(progress: Float): Float = sin(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f)
 
     companion object {
         /** Strokes shorter than this, in document pixels, are dots and are not tapered. */

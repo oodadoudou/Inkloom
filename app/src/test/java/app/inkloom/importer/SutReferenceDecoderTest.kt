@@ -28,14 +28,15 @@ class SutReferenceDecoderTest {
         assertEquals(true, SutReferenceDecoder.erase { name, default -> row[name] ?: default }?.allLayers)
     }
 
-    @Test fun `a CSP brush that ends in opacity and thickness by speed keeps its targets and gap settings`() {
+    @Test fun `a CSP brush that ends in texture density, thickness and the dual brush's gap by speed keeps its targets and gap settings`() {
         val row = mapOf("BrushUseIn" to 1f, "BrushUseOut" to 1f, "BrushInOutBySpeed" to 1f, "BrushAtLeast1Pixel" to 1f, "BrushAdjustFlowByInterval" to 1f)
         val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.brushes.first { it.id == "system-hb-pencil" }).copy(spacing = app.inkloom.brushpresetv5.SpacingSettings(app.inkloom.brushpresetv5.SpacingMode.RELATIVE, .05f))
-        val targets = listOf(Triple(SutReferenceDecoder.TARGET_SIZE, false, 0f), Triple(SutReferenceDecoder.TARGET_OPACITY, true, .3f),
-            Triple(SutReferenceDecoder.TARGET_THICKNESS, true, .5f))
+        val targets = listOf(Triple(SutReferenceDecoder.TARGET_SIZE, false, 0f), Triple(SutReferenceDecoder.TARGET_TEXTURE_DENSITY, true, .3f),
+            Triple(SutReferenceDecoder.TARGET_THICKNESS, true, .5f), Triple(SutReferenceDecoder.DUAL_TARGET + SutReferenceDecoder.TARGET_GAP, true, .2f))
         val imported = SutReferenceDecoder.strokeExtras(preset, { name, default -> row[name] ?: default }, targets)
         val stroke = imported.stroke!!
-        assertEquals(app.inkloom.brushpresetv5.TaperTargets(size = false, opacity = true, opacityMinimum = .3f, thickness = true, thicknessMinimum = .5f),
+        assertEquals(app.inkloom.brushpresetv5.TaperTargets(size = false, textureDensity = true, textureDensityMinimum = .3f, thickness = true, thicknessMinimum = .5f,
+            dual = app.inkloom.brushpresetv5.DualTaperTargets(gap = .2f)),
             stroke.taperTargets)
         assertEquals(true, stroke.taperStartEnabled && stroke.taperEndEnabled && stroke.taperBySpeed && stroke.atLeastOnePixel)
         assertEquals(true, imported.spacing!!.adjustDensityByGap)

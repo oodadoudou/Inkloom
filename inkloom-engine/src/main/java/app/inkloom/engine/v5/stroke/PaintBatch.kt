@@ -32,12 +32,23 @@ data class ChannelScales(
     val saturation: Float = 1f,
     val value: Float = 1f,
     val subColor: Float = 1f,
+    /** Starting and ending on the dual brush alone: size, density, gap, thickness, particle size and density, texture density. */
+    val dual: DualScales = DualScales.NONE,
 ) {
     fun lerp(to: ChannelScales, t: Float): ChannelScales = if (this == to) this else ChannelScales(
         gap + (to.gap - gap) * t, textureDensity + (to.textureDensity - textureDensity) * t,
         particleSize + (to.particleSize - particleSize) * t, particleDensity + (to.particleDensity - particleDensity) * t,
         hue + (to.hue - hue) * t, saturation + (to.saturation - saturation) * t, value + (to.value - value) * t,
-        subColor + (to.subColor - subColor) * t,
+        subColor + (to.subColor - subColor) * t, dual.lerp(to.dual, t),
+    )
+
+    /** [sample] as the dual brush draws it: its own Starting and ending on top of the shared factors. */
+    fun forDual(sample: StrokeSample): StrokeSample = if (dual == DualScales.NONE) sample else sample.copy(
+        sizeScale = sample.sizeScale * dual.size, opacityScale = sample.opacityScale * dual.density,
+        thicknessScale = sample.thicknessScale * dual.thickness,
+        channels = copy(gap = gap * dual.gap, particleSize = particleSize * dual.particleSize,
+            particleDensity = particleDensity * dual.particleDensity, textureDensity = textureDensity * dual.textureDensity,
+            dual = DualScales.NONE),
     )
 
     companion object {
@@ -219,4 +230,25 @@ class DirectStrokeSession(
     }
 
     private enum class State { NEW, ACTIVE, FINISHED, CANCELED }
+}
+
+/** Factors that reach only the dual brush; 1 leaves it as the shared factors make it. */
+data class DualScales(
+    val size: Float = 1f,
+    val density: Float = 1f,
+    val gap: Float = 1f,
+    val thickness: Float = 1f,
+    val particleSize: Float = 1f,
+    val particleDensity: Float = 1f,
+    val textureDensity: Float = 1f,
+) {
+    fun lerp(to: DualScales, t: Float): DualScales = if (this == to) this else DualScales(
+        size + (to.size - size) * t, density + (to.density - density) * t, gap + (to.gap - gap) * t,
+        thickness + (to.thickness - thickness) * t, particleSize + (to.particleSize - particleSize) * t,
+        particleDensity + (to.particleDensity - particleDensity) * t, textureDensity + (to.textureDensity - textureDensity) * t,
+    )
+
+    companion object {
+        val NONE = DualScales()
+    }
 }
