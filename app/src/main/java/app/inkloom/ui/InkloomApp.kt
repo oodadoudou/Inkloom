@@ -3000,7 +3000,7 @@ private fun EditorScreen(
                 EditorPanel.PAGES -> panelState.show(EditorPanel.PAGES, false)
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
-                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY -> Unit
+                EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY, EditorPanel.ALIGN -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -4602,7 +4602,7 @@ private fun EditorScreen(
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
                     EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
-                    EditorPanel.MATERIALS -> materialsPanel()
+                    EditorPanel.MATERIALS -> materialsPanel(); EditorPanel.ALIGN -> AlignDistributePanel(settings, onSettingsChange, AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, selectedElementId, listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } })
                     EditorPanel.BRUSH_DETAIL -> BrushStudioHost(activeBrush, brushes, brushInPlaceEditor, settings,
                         canvasSize = BrushStudioSize(brushSize, pixelSizes, ::changeCurrentBrushSize),
                         actions = BrushStudioLibraryActions(onResult = ::showBrushInPlace, onDuplicate = ::duplicateBrush,

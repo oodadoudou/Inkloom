@@ -204,6 +204,21 @@ internal object InkloomIcons {
     val Expand by lazy { icon("Expand", "M14 4.5h5.5V10", "M10 19.5H4.5V14", "M19.5 4.5 14 10", "M4.5 19.5 10 14") }
     val SelectArea by lazy { icon("SelectArea", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4") }
     val Deselect by lazy { icon("Deselect", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4", "M8 8l8 8") }
+    // CSP's Align/Distribute palette.
+    val AlignLeft by lazy { icon("AlignLeft", "M4 3v18", "M7 7h10v4H7Z", "M7 13h6v4H7Z") }
+    val AlignRight by lazy { icon("AlignRight", "M20 3v18", "M7 7h10v4H7Z", "M11 13h6v4h-6Z") }
+    val AlignTop by lazy { icon("AlignTop", "M3 4h18", "M7 7h4v10H7Z", "M13 7h4v6h-4Z") }
+    val AlignMiddle by lazy { icon("AlignMiddle", "M3 12h18", "M7 6h4v12H7Z", "M13 8.5h4v7h-4Z") }
+    val AlignBottom by lazy { icon("AlignBottom", "M3 20h18", "M7 7h4v10H7Z", "M13 11h4v6h-4Z") }
+    val DistributeLeft by lazy { icon("DistributeLeft", "M4 3v18", "M11 3v18", "M18 3v18", "M4 8h4v8H4Z", "M11 8h3v8h-3Z", "M18 8h2v8h-2Z") }
+    val DistributeCenterX by lazy { icon("DistributeCenterX", "M6 3v18", "M12 3v18", "M18 3v18", "M4 8h4v8H4Z", "M10 9h4v6h-4Z", "M16 8h4v8h-4Z") }
+    val DistributeRight by lazy { icon("DistributeRight", "M8 3v18", "M14 3v18", "M20 3v18", "M4 8h4v8H4Z", "M11 8h3v8h-3Z", "M18 8h2v8h-2Z") }
+    val DistributeTop by lazy { icon("DistributeTop", "M3 4h18", "M3 11h18", "M3 18h18", "M8 4h8v4H8Z", "M8 11h8v3H8Z", "M8 18h8v2H8Z") }
+    val DistributeCenterY by lazy { icon("DistributeCenterY", "M3 6h18", "M3 12h18", "M3 18h18", "M8 4h8v4H8Z", "M9 10h6v4H9Z", "M8 16h8v4H8Z") }
+    val DistributeBottom by lazy { icon("DistributeBottom", "M3 8h18", "M3 14h18", "M3 20h18", "M8 4h8v4H8Z", "M8 11h8v3H8Z", "M8 18h8v2H8Z") }
+    val SpaceX by lazy { icon("SpaceX", "M3 4v16", "M21 4v16", "M7 8h3v8H7Z", "M14 8h3v8h-3Z") }
+    val SpaceY by lazy { icon("SpaceY", "M4 3h16", "M4 21h16", "M8 7h8v3H8Z", "M8 14h8v3H8Z") }
+    val Align by lazy { icon("Align", "M4 3v18", "M7 7h13v4H7Z", "M7 13h8v4H7Z") }
     val AlignCenter by lazy { icon("AlignCenter", "M12 3v18", "M6 7h12v4H6Z", "M8.5 13h7v4h-7Z") }
     val IndentMore by lazy { icon("IndentMore", "M4 5h16", "M11 10h9", "M11 14h9", "M4 19h16", "M4 9.5l3 2.5-3 2.5") }
     val IndentLess by lazy { icon("IndentLess", "M4 5h16", "M11 10h9", "M11 14h9", "M4 19h16", "M7 9.5l-3 2.5 3 2.5") }

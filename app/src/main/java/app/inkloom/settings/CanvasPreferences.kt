@@ -169,6 +169,8 @@ data class CanvasPreferences(
     val command: CommandPreferences = CommandPreferences(),
     val display: DisplayPreferences = DisplayPreferences(),
     val file: FilePreferences = FilePreferences(),
+    /** Window > Align/Distribute. */
+    val align: AlignPalette = AlignPalette(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

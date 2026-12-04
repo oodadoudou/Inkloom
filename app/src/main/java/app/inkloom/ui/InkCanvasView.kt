@@ -1986,7 +1986,7 @@ class InkCanvasView(context: Context) : View(context) {
         resetStrokeTiles()
     }
 
-    private fun rasterTileSurfaceFor(layerId: String): PixelTileSurface? = rasterLayerTileSurfaces[layerId]
+    internal fun rasterTileSurfaceFor(layerId: String): PixelTileSurface? = rasterLayerTileSurfaces[layerId]
 
     /** How many pixel tiles [layerId] holds, or null when its pixels are not loaded. */
     fun rasterTileCount(layerId: String): Int? = rasterLayerTileSurfaces[layerId]?.tileCount
