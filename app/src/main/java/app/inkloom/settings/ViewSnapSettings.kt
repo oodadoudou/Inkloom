@@ -39,11 +39,22 @@ data class ViewSnapSettings(
     val onScreenArea: Boolean = false,
     /** View > Transparent area: with the paper hidden, transparent parts of the canvas show a checkerboard. */
     val transparentArea: Boolean = false,
+    /** View > Safety margin, apart from Crop marks/Inner border. */
+    val safetyMargin: Boolean = true,
+    /** View > Paper: the paper shows on the canvas (display only). */
+    val paper: Boolean = true,
+    /** View > Transform launcher and Object launcher: the bars shown while transforming and for picked objects. */
+    val transformLauncher: Boolean = true,
+    val objectLauncher: Boolean = true,
+    /** Animation > Show animation cels > Show editing cel only: the other layers are hidden while a cel is edited. */
+    val editingCelOnly: Boolean = false,
+    /** Animation > Show 2D camera frame. */
+    val cameraFrame: Boolean = true,
     val onScreenWidth: Float = 9f,
     val onScreenHeight: Float = 16f,
 ) {
     /** The comic page marks the canvas shows. */
-    val comicMarks: ComicMarks get() = if (cropMarksInnerBorder) ComicMarks() else ComicMarks.NONE
+    val comicMarks: ComicMarks get() = ComicMarks(cropMarks = cropMarksInnerBorder, bleed = cropMarksInnerBorder, innerBorder = cropMarksInnerBorder, safetyMargin = safetyMargin)
 
     companion object {
         const val DEFAULT_DIVISIONS = 4
@@ -81,6 +92,12 @@ object ViewSnapCodec {
             playbackFps = flag("fps", defaults.playbackFps),
             onScreenArea = flag("screen", defaults.onScreenArea),
             transparentArea = flag("transparent", defaults.transparentArea),
+            safetyMargin = flag("safety", defaults.safetyMargin),
+            paper = flag("paper", defaults.paper),
+            transformLauncher = flag("tlauncher", defaults.transformLauncher),
+            objectLauncher = flag("olauncher", defaults.objectLauncher),
+            editingCelOnly = flag("celonly", defaults.editingCelOnly),
+            cameraFrame = flag("camera", defaults.cameraFrame),
             onScreenWidth = number("sw", defaults.onScreenWidth).coerceIn(1f, 100f),
             onScreenHeight = number("sh", defaults.onScreenHeight).coerceIn(1f, 100f),
         )
@@ -95,7 +112,8 @@ object ViewSnapCodec {
         "borders" to settings.snapToBorders.bit(),
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
-        "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
+        "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "safety" to settings.safetyMargin.bit(), "paper" to settings.paper.bit(),
+        "tlauncher" to settings.transformLauncher.bit(), "olauncher" to settings.objectLauncher.bit(), "celonly" to settings.editingCelOnly.bit(), "camera" to settings.cameraFrame.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

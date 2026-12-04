@@ -138,3 +138,26 @@ object LayerPropertyToggle {
         Kind.TEXTURE -> effects?.texture != null
     }
 }
+
+/**
+ * CSP's Show editing cel only: while the layer being edited is an animation cel, the canvas shows
+ * that cel (with its folders and the paper) and hides every other layer. Display only.
+ */
+object EditingCelOnly {
+    fun shown(page: InkPage, activeLayerId: String): InkPage {
+        val byId = page.layers.associateBy { it.id }
+        val active = byId[activeLayerId] ?: return page
+        val folder = active.parentId?.let(byId::get)?.takeIf { it.animation != null } ?: return page
+        val keep = buildSet {
+            add(active.id)
+            var parent: String? = active.parentId
+            while (parent != null) { add(parent); parent = byId[parent]?.parentId }
+        } + folder.id
+        return page.copy(layers = page.layers.map { layer ->
+            if (layer.id in keep || layer.role == LayerRole.BACKGROUND || !layer.visible) layer
+            // A layer inside the edited cel (a cel that is a folder) stays.
+            else if (generateSequence(layer.parentId) { byId[it]?.parentId }.any { it == active.id }) layer
+            else layer.copy(visible = false)
+        })
+    }
+}

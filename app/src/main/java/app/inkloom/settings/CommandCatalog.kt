@@ -138,6 +138,12 @@ object CommandCatalog {
     const val SHOW_PLAYBACK_FPS = "view.playbackFps"
     const val SHOW_ON_SCREEN_AREA = "view.onScreenArea"
     const val SHOW_TRANSPARENT_AREA = "view.transparentArea"
+    const val SAFETY_MARGIN = "view.safetyMargin"
+    const val SHOW_PAPER = "view.paper"
+    const val TRANSFORM_LAUNCHER = "view.transformLauncher"
+    const val OBJECT_LAUNCHER = "view.objectLauncher"
+    const val EDITING_CEL_ONLY = "animation.editingCelOnly"
+    const val CAMERA_FRAME = "animation.cameraFrame"
     const val ON_SCREEN_AREA_SETTINGS = "view.onScreenAreaSettings"
     // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
     const val SHRINK_SELECTION = "selection.shrink"
@@ -374,6 +380,11 @@ object CommandCatalog {
         CommandSpec(SHOW_PLAYBACK_FPS, ShortcutCategory.CANVAS, "Show playback fps", "显示播放帧率"),
         CommandSpec(SHOW_ON_SCREEN_AREA, ShortcutCategory.CANVAS, "Show on-screen area", "显示屏幕显示范围"),
         CommandSpec(SHOW_TRANSPARENT_AREA, ShortcutCategory.CANVAS, "Transparent area", "透明部分"),
+        CommandSpec(SHOW_PAPER, ShortcutCategory.CANVAS, "Paper", "纸张"),
+        CommandSpec(TRANSFORM_LAUNCHER, ShortcutCategory.CANVAS, "Transform launcher", "变形启动器"),
+        CommandSpec(OBJECT_LAUNCHER, ShortcutCategory.CANVAS, "Object launcher", "对象启动器"),
+        CommandSpec(EDITING_CEL_ONLY, ShortcutCategory.ANIMATION, "Show editing cel only", "仅显示编辑中的赛璐"),
+        CommandSpec(CAMERA_FRAME, ShortcutCategory.ANIMATION, "Show 2D camera frame", "显示 2D 摄像机框"),
         CommandSpec(ON_SCREEN_AREA_SETTINGS, ShortcutCategory.CANVAS, "On-screen area settings", "屏幕显示范围设置"),
     )
 
@@ -396,6 +407,7 @@ object CommandCatalog {
     val comicViewCommands: List<CommandSpec> = listOf(
         CommandSpec(CROP_MARKS, ShortcutCategory.CANVAS, "Crop marks/Inner border", "裁切线/基本边框"),
         CommandSpec(CROP_MARK_SETTINGS, ShortcutCategory.CANVAS, "Crop marks/Inner border settings", "裁切线/基本边框设置"),
+        CommandSpec(SAFETY_MARGIN, ShortcutCategory.CANVAS, "Safety margin", "安全线"),
         CommandSpec(SNAP_TO_BORDERS, ShortcutCategory.CANVAS, "Snap to canvas edge/inner border", "吸附到画布边缘/基本边框"),
     )
 

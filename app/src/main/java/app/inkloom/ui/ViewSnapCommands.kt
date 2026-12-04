@@ -36,6 +36,12 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.withViewSnap { it.copy(playbackFps = !it.playbackFps) }
     CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.withViewSnap { it.copy(onScreenArea = !it.onScreenArea) }
     CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.withViewSnap { it.copy(transparentArea = !it.transparentArea) }
+    CommandCatalog.SAFETY_MARGIN -> settings.withViewSnap { it.copy(safetyMargin = !it.safetyMargin) }
+    CommandCatalog.SHOW_PAPER -> settings.withViewSnap { it.copy(paper = !it.paper) }
+    CommandCatalog.TRANSFORM_LAUNCHER -> settings.withViewSnap { it.copy(transformLauncher = !it.transformLauncher) }
+    CommandCatalog.OBJECT_LAUNCHER -> settings.withViewSnap { it.copy(objectLauncher = !it.objectLauncher) }
+    CommandCatalog.EDITING_CEL_ONLY -> settings.withViewSnap { it.copy(editingCelOnly = !it.editingCelOnly) }
+    CommandCatalog.CAMERA_FRAME -> settings.withViewSnap { it.copy(cameraFrame = !it.cameraFrame) }
     else -> null
 }
 
@@ -57,6 +63,12 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SHOW_PLAYBACK_FPS -> settings.viewSnapSettings.playbackFps
     CommandCatalog.SHOW_ON_SCREEN_AREA -> settings.viewSnapSettings.onScreenArea
     CommandCatalog.SHOW_TRANSPARENT_AREA -> settings.viewSnapSettings.transparentArea
+    CommandCatalog.SAFETY_MARGIN -> settings.viewSnapSettings.safetyMargin
+    CommandCatalog.SHOW_PAPER -> settings.viewSnapSettings.paper
+    CommandCatalog.TRANSFORM_LAUNCHER -> settings.viewSnapSettings.transformLauncher
+    CommandCatalog.OBJECT_LAUNCHER -> settings.viewSnapSettings.objectLauncher
+    CommandCatalog.EDITING_CEL_ONLY -> settings.viewSnapSettings.editingCelOnly
+    CommandCatalog.CAMERA_FRAME -> settings.viewSnapSettings.cameraFrame
     else -> false
 }
 

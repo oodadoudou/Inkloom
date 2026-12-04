@@ -93,7 +93,11 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val animationPlay = editorBridge?.commandHost?.animationPlay
     // Check cel motion by key input shows cels on screen only; the page itself changes when the check ends.
     @Suppress("NAME_SHADOWING")
-    val page = animationPlay?.keyPreview?.let { (folderId, celId) -> app.inkloom.document.AnimationEdits.show(page, folderId, celId) } ?: page
+    val page = (animationPlay?.keyPreview?.let { (folderId, celId) -> app.inkloom.document.AnimationEdits.show(page, folderId, celId) } ?: page).let { shown ->
+        // Animation > Show editing cel only hides the other layers on screen.
+        if (app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).editingCelOnly)
+            app.inkloom.document.EditingCelOnly.shown(shown, activeLayerId) else shown
+    }
     val renderedPage = remember(page) { PageCropTransform.project(page) }
     val rasterRenderWidth = remember(renderedPage.width, renderedPage.height, page.pixelArt) {
         CanvasRasterResolution.forDimensions(renderedPage.width, renderedPage.height, page.pixelArt)
@@ -695,14 +699,16 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pixelGuideGrid = settings.pixelGuideGrid
                 view.pixelLinkedTiles = settings.pixelLinkedTiles
                 view.comicGuides = comicGuides
-                view.cameraFrame = cameraFrame
+                view.cameraFrame = cameraFrame?.takeIf { app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).cameraFrame }
                 view.pixelPageSize = kotlin.math.ceil(renderedPage.width).toInt() to kotlin.math.ceil(renderedPage.height).toInt()
                 // View > Transparent area shows the checkerboard where the hidden paper was; otherwise it stays white.
-                val transparentArea = !backgroundVisible && app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).transparentArea
+                val viewSwitches = app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled)
+                // View > Paper off hides the paper on screen; the transparent parts then show the checkerboard.
+                val transparentArea = !viewSwitches.paper || !backgroundVisible && viewSwitches.transparentArea
                 view.pagePaperColor = if (renderedPage.background is PageBackground.Paper && !transparentArea) (if (backgroundVisible) renderedPage.background.colorArgb.toInt() else AndroidColor.WHITE) else null
                 view.transparentChecker = if (transparentArea) checkerLook.let { it.checkerColor1.toInt() to it.checkerColor2.toInt() } else null
                 view.pagePaperDensity = (renderedPage.background as? PageBackground.Paper)?.density ?: PaperDensity.DENSE
-                view.pagePaperPattern = (renderedPage.background as? PageBackground.Paper)?.pattern?.takeIf { backgroundVisible }
+                view.pagePaperPattern = (renderedPage.background as? PageBackground.Paper)?.pattern?.takeIf { backgroundVisible && viewSwitches.paper }
                 view.shapeKind = shapeKind
                 view.shapeFigure = shapeFigure
                 view.figureTool.sides = settings.figurePolygonSides
