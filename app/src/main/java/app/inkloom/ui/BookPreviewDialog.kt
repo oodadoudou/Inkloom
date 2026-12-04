@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -175,6 +177,30 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
             if (!saved) android.widget.Toast.makeText(context, tr("Could not save the image", "无法保存图片"), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    // The page turns as a movie: every leaf over in turn, seen as the view is now.
+    var recording by remember { mutableStateOf<Float?>(null) }
+    val movieSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        if (uri == null || viewSize.width <= 0 || recording != null) return@rememberLauncherForActivityResult
+        val camera = BookCamera(yaw, pitch); val shownZoom = zoom; val width = viewSize.width * 2; val height = viewSize.height * 2
+        recording = 0f
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openFileDescriptor(uri, "w")!!.use { file ->
+                        val faces = BookFaceCache(document, assets, images)
+                        try {
+                            BookPreviewVideo.write(width, height, leaves.size, file.fileDescriptor, app.inkloom.ui.theme.Workspace.toArgb(),
+                                { at -> BookScene(geometry, leaves, binding, at, 1f, camera, shownZoom, materials) },
+                                { canvas, w, h, scene -> BookPreviewRenderer.draw(canvas, w, h, scene, faces::face, PAGE_EDGE, images.coverArgb, images.spine) }
+                            ) { done, total -> recording = done / total.coerceAtLeast(1).toFloat() }
+                        } finally { faces.release() }
+                    }
+                }.isSuccess
+            }
+            recording = null
+            if (!saved) android.widget.Toast.makeText(context, tr("Could not save the movie", "无法保存影片"), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     val shown = BookLayout.pagesAt(leaves, target)
     val spread = when {
         target == 0 -> tr("Front cover", "封面")
@@ -192,6 +218,10 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
             IconButton({ saver.launch("${document.title.ifBlank { "Book" }}.png") }, enabled = viewSize.width > 0) {
                 Icon(InkloomIcons.Download, tr("Save view as image", "将视图保存为图片"))
             }
+            recording?.let { done -> androidx.compose.material3.CircularProgressIndicator(progress = { done }, Modifier.padding(12.dp).size(24.dp)) }
+                ?: IconButton({ movieSaver.launch("${document.title.ifBlank { "Book" }}.mp4") }, enabled = viewSize.width > 0 && leaves.isNotEmpty()) {
+                    Icon(InkloomIcons.Film, tr("Save page turns as a movie", "将翻页保存为影片"))
+                }
             TextButton(onDismiss) { Text(tr("Close", "关闭")) }
         }) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -249,7 +279,7 @@ private fun BookPageField(pageCount: Int, language: UiLanguage, onPage: (Int) ->
 
 /** Textures for the book's faces: the cover, plain sides, the spine and the pages near the opening, rendered off the main thread. */
 private class BookImages(val coverArgb: Int, val cover: Bitmap, val back: Bitmap, val inside: Bitmap, val blank: Bitmap, val pages: Map<BookFace.Page, Bitmap>,
-                         val spine: Bitmap) {
+                         val spine: Bitmap, val grain: Bitmap?) {
     fun face(face: BookFace): Bitmap = when (face) {
         BookFace.FrontCover -> cover
         BookFace.BackCover -> back
@@ -298,7 +328,36 @@ private fun rememberBookImages(document: InkDocument, leaves: List<BookLeaf>, ta
             faces.forEach { face -> rendered[face.half]?.let { pages[face] = it } }
         }
     }
-    return BookImages(coverArgb, cover, plain.third, plain.second, plain.first, pages, spine)
+    return BookImages(coverArgb, cover, plain.third, plain.second, plain.first, pages, spine, grain)
+}
+
+/**
+ * Every face of the book for the movie, rendered as the turn reaches it on the calling thread: the
+ * last few kept, older ones released. Covers and blank sides come from the preview's own images.
+ */
+private class BookFaceCache(private val document: InkDocument, private val assets: DocumentAssetService, private val images: BookImages) {
+    private val kept = object : LinkedHashMap<BookFace.Page, Bitmap>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<BookFace.Page, Bitmap>): Boolean =
+            (size > KEPT_FACES).also { if (it) eldest.value.recycle() }
+    }
+
+    fun face(face: BookFace): Bitmap = if (face !is BookFace.Page) images.face(face)
+        else kept[face] ?: render(face)?.also { kept[face] = it } ?: images.blank
+
+    private fun render(face: BookFace.Page): Bitmap? {
+        val page = document.pages.getOrNull(face.index) ?: return null
+        val width = images.blank.width; val height = images.blank.height
+        return runCatching {
+            if (!page.spread) fitted(assets.renderPageBitmap(page, width), width, height, images.grain)
+            else fitted(assets.renderPageBitmap(page, width * 2), width * 2, height, images.grain).let { whole ->
+                Bitmap.createBitmap(whole, if (face.half == SpreadHalf.RIGHT) width else 0, 0, width, height).also { whole.recycle() }
+            }
+        }.getOrNull()
+    }
+
+    fun release() { kept.values.forEach(Bitmap::recycle); kept.clear() }
+
+    private companion object { const val KEPT_FACES = 16 }
 }
 
 /** A tile of fine paper grain for book paper. */
