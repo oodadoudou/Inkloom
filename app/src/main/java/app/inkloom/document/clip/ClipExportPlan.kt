@@ -126,7 +126,8 @@ object ClipExportPlanner {
             val left = Math.round(text.x * projected.width * sx); val top = Math.round(text.y * projected.height * sy)
             val w = Math.round(text.width * sx).coerceAtLeast(1); val h = Math.round(text.height * sy).coerceAtLeast(1)
             val points = text.textSize * sx * 72f / dpi.coerceAtLeast(1f)
-            layer.id to ClipTextPlan(ClipText.string(text), ClipText.encode(text.copy(textSize = text.textSize * sx), left, top, w, h, points))
+            layer.id to ClipTextPlan(ClipText.string(text), ClipText.encode(text.copy(textSize = text.textSize * sx,
+                styles = text.styles.map { it.copy(size = it.size?.times(sx)) }), left, top, w, h, points))
         }.toMap()
     }
 

@@ -14,8 +14,9 @@ import java.nio.ByteOrder
  *
  * Read as one Inkloom text: the string, size (32, 1/100 pt), colour (34), direction (33 bit 4),
  * bold and italic (11), underline (16), alignment (12), line space in % (13), ratios (26),
- * background colour and opacity (54), Auto TateChuYoko at CSP's 2 letters (38), the frame (42)
- * and the font name (31, 57). Anything else set, or set on part of the text, is not modelled:
+ * background colour and opacity (54), Auto TateChuYoko at CSP's 2 letters (38), the frame (42),
+ * the font name (31, 57), and parts of the text in their own size or colour (runs of 11). Anything
+ * else set, or set on part of the text, is not modelled:
  * [read] then says why, and the layer keeps CSP's rendered image.
  */
 object ClipText {
@@ -59,7 +60,10 @@ object ClipText {
     private const val PERCENT = 1
     /** What CSP's style record declares and what it stores. */
     private const val STYLE_DECLARED = 26
-    private const val STYLE_BYTES = 18
+    private const val RUN_BYTES = 18
+    /** A run's own colour and size, instead of the layer's. */
+    private const val OWN_COLOR = 1
+    private const val OWN_SIZE = 2
 
     /** Ranged records whose default is no range at all: anything there is a setting Inkloom does not model. */
     private val UNSET = setOf(15, 17, 19, 20, 21, 22, 27, 28)
@@ -125,10 +129,11 @@ object ClipText {
             if (payload === MIXED || (payload != null && payload.hex() != hex)) return Read.Kept("text setting $id")
         }
         if (whole(SPACING) != null) return Read.Kept("character spacing")
-        val style = whole(STYLE)
-        if (style === MIXED) return Read.Kept("mixed styles")
-        val styleFlags = style?.let { le(it).short.toInt() and 0xFFFF } ?: 0
-        if (style != null && (styleFlags and (BOLD or ITALIC).inv() != 0 || style.drop(2).any { it != 0.toByte() })) return Read.Kept("text style")
+        val runs = runs(records[STYLE]) ?: return Read.Kept("text style")
+        val styleFlags = runs.firstOrNull()?.flags ?: 0
+        if (runs.any { it.flags != styleFlags }) return Read.Kept("mixed styles")
+        if (styleFlags and (BOLD or ITALIC).inv() != 0) return Read.Kept("text style")
+        if (runs.any { it.font.isNotEmpty() }) return Read.Kept("mixed fonts")
         val underline = whole(UNDERLINE)
         if (underline === MIXED || (underline != null && underline.hex() != "0100")) return Read.Kept("text decoration")
         val align = whole(ALIGN)
@@ -160,6 +165,11 @@ object ClipText {
         if (!size.isFinite() || size <= 0f) return Read.Kept("text size")
         val flags = records[FLAGS]?.takeIf { it.size >= 4 }?.let { le(it).int } ?: 0
         val text = raw.replace("\r\n", "\n").replace('\r', '\n')
+        val styles = app.inkloom.document.TextStyleSpans.valid(text, runs.filter { it.defaults and (OWN_COLOR or OWN_SIZE) != 0 }.map { run ->
+            app.inkloom.document.TextStyleSpan(textIndex(raw, run.start), textIndex(raw, run.start + run.length),
+                size = if (run.defaults and OWN_SIZE != 0) (size * run.scale / 100.0).toFloat() else null,
+                colorArgb = if (run.defaults and OWN_COLOR != 0) run.argb else null)
+        })
         val lines = text.count { it == '\n' } + 1
         val verticalText = flags and VERTICAL != 0
         val x0 = bounds.getInt(0) + offsetX; val y0 = bounds.getInt(4) + offsetY
@@ -177,8 +187,68 @@ object ClipText {
             alignment = alignment, lineSpacing = lineSpacing, vertical = verticalText,
             horizontalRatio = horizontal, verticalRatio = vertical,
             backgroundArgb = records[BACKGROUND]?.let(::background), tateChuYoko = CSP_ACROSS,
-            sourceFont = font(records),
+            sourceFont = font(records), styles = styles,
         ))
+    }
+
+    /**
+     * One run of the style record (11): `u8` bold/italic flags, `u8` which of its own values it uses
+     * (1 colour, 2 size), colour as three `u16`, size as an `f64` percentage of the layer's size, and
+     * a `u16`-counted UTF-16 font name. Each run declares 8 bytes more than it stores.
+     */
+    private class Run(val start: Int, val length: Int, val flags: Int, val defaults: Int, val argb: Long, val scale: Double, val font: String)
+
+    private fun runs(record: ByteArray?): List<Run>? {
+        if (record == null || record.isEmpty()) return emptyList()
+        if (record.size < 4) return null
+        val data = le(record)
+        val count = data.getInt(0); if (count !in 0..MAX_RANGES) return null
+        var p = 4
+        return List(count) {
+            if (p + 12 + RUN_BYTES > record.size) return null
+            val start = data.getInt(p); val length = data.getInt(p + 4); val at = p + 12
+            fun u16(i: Int) = data.getShort(at + i).toInt() and 0xFFFF
+            val names = u16(16); if (at + RUN_BYTES + names * 2 > record.size) return null
+            val font = String(CharArray(names) { data.getChar(at + RUN_BYTES + it * 2) })
+            val argb = 0xFF000000L or (Math.round(u16(2) * 255.0 / 0xFFFF) shl 16) or (Math.round(u16(4) * 255.0 / 0xFFFF) shl 8) or Math.round(u16(6) * 255.0 / 0xFFFF)
+            Run(start, length, record[at].toInt() and 0xFF, record[at + 1].toInt() and 0xFF, argb, data.getDouble(at + 8), font)
+                .also { p = at + RUN_BYTES + names * 2 }
+        }
+    }
+
+    /** The style record for [text]: a run for each stretch of its own size or colour, plain runs between. */
+    private fun styleRecord(text: PageElement.Text, style: Int): ByteArray {
+        val plain = text.text.replace("\r\n", "\n")
+        fun unit(i: Int) = i + plain.substring(0, i).count { it == '\n' }
+        val total = unit(plain.length)
+        val spans = app.inkloom.document.TextStyleSpans.valid(plain, text.styles)
+        val runs = mutableListOf<Triple<Int, Int, app.inkloom.document.TextStyleSpan?>>()
+        var at = 0
+        spans.forEach { span -> if (span.start > at) runs += Triple(at, span.start, null); runs += Triple(span.start, span.end, span); at = span.end }
+        if (at < plain.length || runs.isEmpty()) runs += Triple(at, plain.length, null)
+        val out = java.io.ByteArrayOutputStream()
+        out.write(bytes(4) { putInt(runs.size) })
+        runs.forEach { (from, to, span) ->
+            val end = if (to == plain.length) total else unit(to)
+            val own = (if (span?.colorArgb != null) OWN_COLOR else 0) or (if (span?.size != null) OWN_SIZE else 0)
+            val argb = span?.colorArgb ?: 0L
+            out.write(bytes(12 + RUN_BYTES) {
+                putInt(unit(from)); putInt(end - unit(from)); putInt(STYLE_DECLARED)
+                put(style.toByte()); put(own.toByte())
+                listOf(16, 8, 0).forEach { shift -> putShort((((argb ushr shift) and 0xFF).toInt() * 257).toShort()) }
+                putDouble(span?.size?.let { it / text.textSize * 100.0 } ?: 0.0)
+                putShort(0)
+            })
+        }
+        return out.toByteArray()
+    }
+
+    /** The index in the LF text of UTF-16 unit [unit] of CSP's CRLF string. */
+    private fun textIndex(raw: String, unit: Int): Int {
+        val end = unit.coerceIn(0, raw.length)
+        var crlf = 0; var i = 0
+        while (i < end - 1) { if (raw[i] == '\r' && raw[i + 1] == '\n') crlf++; i++ }
+        return end - crlf
     }
 
     /**
@@ -189,6 +259,7 @@ object ClipText {
     fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.circle == null && text.rotationDegrees == 0f && text.deformation == null &&
         text.opacity >= 1f && text.ruby.isEmpty() && !text.wrap && !text.centered && text.listStyle == app.inkloom.document.TextListStyle.NONE &&
         text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == CSP_ACROSS && text.fontFamily == null &&
+        text.styles.none { it.fontFamily != null } &&
         text.lineSpacing in LINE_SPACE_RANGE && text.horizontalRatio in RATIO_RANGE && text.verticalRatio in RATIO_RANGE
 
     /** `TextLayerString`: UTF-8 with CRLF line breaks, as CSP stores it. */
@@ -215,7 +286,7 @@ object ClipText {
         val (qx0, qx1) = if (vertical) -width to 0 else 0 to width
         val qy0 = pad; val qy1 = height + pad
         val records = LinkedHashMap(TEMPLATE)
-        records[STYLE] = bytes(16 + STYLE_BYTES) { putInt(1); putInt(0); putInt(units); putInt(STYLE_DECLARED); putShort(style.toShort()) }
+        records[STYLE] = styleRecord(text, style)
         records[RATIO] = ranged(bytes(16) { putDouble(text.horizontalRatio * 100.0); putDouble(text.verticalRatio * 100.0) })
         records[ALIGN] = ranged(short(alignment))
         records[LINE_SPACE] = ranged(bytes(18) { putShort(PERCENT.toShort()); putDouble(0.0); putDouble(Math.round(text.lineSpacing * 1000.0) / 10.0) })
