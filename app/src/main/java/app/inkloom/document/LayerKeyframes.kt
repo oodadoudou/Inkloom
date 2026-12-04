@@ -147,7 +147,8 @@ object LayerMotionEdits {
         if (poses.values.none { it.moves } && maskPoses.values.none { it.moves }) return emptyMap()
         val byId = layers.associateBy { it.id }
         return buildMap {
-            layers.filter { it.role != LayerRole.FOLDER && it.mask?.enabled == true }.forEach { layer ->
+            // Layer masks and folder (group) masks alike.
+            layers.filter { it.mask?.enabled == true }.forEach { layer ->
                 val own = if (layer.mask!!.linked) poses[layer.id] else maskPoses[layer.id]
                 var matrix = own?.takeIf { it.moves }?.matrix(unit, pivotX, pivotY) ?: Affine2D.IDENTITY
                 var moved = poses[layer.id]?.moves == true || own?.moves == true

@@ -25,6 +25,16 @@ class MaskKeyframesTest {
         assertEquals(0f, keyed.getValue("a").e, .001f); assertEquals(7f, keyed.getValue("a").f, .001f)
     }
 
+    @Test fun aFolderMaskMovesByItsOwnKeysAndWithItsFolderWhileLinked() {
+        val child = InkLayer(id = "c", name = "C", parentId = "f")
+        fun folder(linked: Boolean) = InkLayer(id = "f", name = "F", role = LayerRole.FOLDER, mask = LayerMask(linked = linked),
+            motion = LayerMotion(listOf(MotionKey(0, x = 4f))))
+        val own = LayerMotionEdits.maskTransforms(listOf(folder(false), child), emptyMap(), mapOf("f" to LayerPose(x = 6f)), 1f, 50f, 50f)
+        assertEquals(6f, own.getValue("f").e, .001f)
+        val linked = LayerMotionEdits.maskTransforms(listOf(folder(true), child), mapOf("f" to LayerPose(x = 4f)), emptyMap(), 1f, 50f, 50f)
+        assertEquals(4f, linked.getValue("f").e, .001f)
+    }
+
     @Test fun maskKeysPlayBetweenKeysAndOldMotionStillReads() {
         val motion = LayerMotion(maskKeys = listOf(MotionKey(0, x = 0f), MotionKey(10, x = 20f)))
         assertEquals(10f, motion.maskAt(5)!!.x, .01f)

@@ -1164,6 +1164,8 @@ class InkCanvasView(context: Context) : View(context) {
     /** Whether this pass draws the light table (the live canvas, not a reference or export pass). */
     private var drawingLightTable = false
     private val projectionMotion = ProjectionMotion()
+    /** This pass's moving masks, for folders' group nodes (CSP's mask keyframes on folder masks). */
+    private var folderMaskMoves: Map<String, app.inkloom.document.Affine2D> = emptyMap()
 
     /** The light table layers that show just below [layerId]; the one the tool is dragging shows on top instead. */
     private fun drawLightTableBelow(canvas: Canvas, layerId: String) {
@@ -2627,6 +2629,7 @@ class InkCanvasView(context: Context) : View(context) {
             layerMasks[layerId]?.takeIf { it.enabled }?.let {
                 val sparse = layerMaskSurfaces[layerId]?.let(it::expressed) ?: return@let
                 val save = canvas.saveLayer(compositionBounds, Paint().apply { blendMode = android.graphics.BlendMode.DST_IN })
+                drawMaskTransforms[layerId]?.let(canvas::concat)
                 MaskTileCanvasRenderer.draw(sparse, canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
                 canvas.restoreToCount(save)
             }
@@ -2799,6 +2802,7 @@ class InkCanvasView(context: Context) : View(context) {
                 // Masks go with their layer while linked, or by their own keys (CSP's mask keyframes).
                 val maskMoves = if (!drawingMotion) emptyMap() else maskMoves(geometry.width / pageModelWidth.coerceAtLeast(1f), geometry.width.toFloat(), geometry.height.toFloat())
                 projectionMotion.retainMasks(maskMoves.keys)
+                folderMaskMoves = maskMoves
                 if (moves.isEmpty() && maskMoves.isEmpty()) raw else raw.mapValues { (id, input) ->
                     val moved = moves[id]?.let { m -> input.copy(pixels = projectionMotion.moved(id, input.pixels, m), activeDelta = null) } ?: input
                     maskMoves[id]?.let { m -> moved.mask?.let { mask -> moved.copy(mask = projectionMotion.movedMask(id, mask, m)) } } ?: moved
@@ -2822,7 +2826,8 @@ class InkCanvasView(context: Context) : View(context) {
                 layerOpacities[layer.id] ?: layer.opacity,
                 (layerBlendModes[layer.id] ?: layer.blendMode).toPixelBlendMode(),
                 layerMasks[layer.id]?.takeIf { it.enabled }?.let { mask ->
-                    layerMaskSurfaces[layer.id]?.let(mask::expressed) },
+                    layerMaskSurfaces[layer.id]?.let(mask::expressed) }
+                    ?.let { expressed -> folderMaskMoves[layer.id]?.let { projectionMotion.movedMask(layer.id, expressed, it) } ?: expressed },
                 layer.id in clippedLayers, visible = layer.visible, passThrough = layer.passThrough,
                 effects = layerEffects(layer, geometry.width)) }) }
             ?: inputs.values.map(PixelProjectionNode::Paint)

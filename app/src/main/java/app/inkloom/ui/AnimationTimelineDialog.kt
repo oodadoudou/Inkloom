@@ -242,6 +242,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit)
             AnimationProjectSection(page, rate, ::tr, onEdit)
             // CSP's Timeline tracks: a row of frames per animation folder.
+            TimelineThumbnailRows(::tr)
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
             if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit) { play.keyCheck = null }

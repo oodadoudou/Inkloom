@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -79,6 +81,10 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
     val count = (maxOf(AnimationFrames.lastFrame(page), AnimationFrames.end(page)) + 1 + ExtraFrames).coerceAtMost(AnimationClock.MAX_FRAMES)
     val scroll = rememberScrollState()
     var copied by remember { mutableStateOf<CopiedBlock?>(null) }
+    // CSP's Thumbnail size and Display transparent area (Timeline palette menu).
+    val look = LocalCanvasPreferences.current.animation
+    val thumbnail = look.timelineThumbnails
+    val trackHeight = if (thumbnail == app.inkloom.settings.TimelineThumbnailSize.NONE) TrackHeight else maxOf(TrackHeight, thumbnail.height + 18.dp)
     fun show(at: Int, folder: InkLayer?) {
         var shown: String? = null
         onEdit { current -> AnimationFrames.goTo(current, at).also { next ->
@@ -89,8 +95,14 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
         Column(Modifier.width(NameWidth)) {
             Box(Modifier.height(20.dp))
             tracks.forEach { folder ->
-                Box(Modifier.height(TrackHeight).fillMaxWidth().padding(end = 4.dp), contentAlignment = Alignment.CenterStart) {
+                Column(Modifier.height(trackHeight).fillMaxWidth().padding(end = 4.dp), verticalArrangement = Arrangement.Center) {
                     Text(folder.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // CSP's thumbnail list: every cel of the folder; a tap picks the cel and the frame it is set at.
+                    if (thumbnail != app.inkloom.settings.TimelineThumbnailSize.NONE) CelThumbnailList(page, folder, thumbnail.height, look.timelineTransparent) { cel ->
+                        val at = folder.animation?.let { a -> AnimationTrack.blocks(a).firstOrNull { it.cel.layerId == cel }?.start }
+                        if (at != null) show(at, folder)
+                        onSelectCel(cel)
+                    }
                 }
             }
         }
@@ -98,7 +110,7 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
             FrameRuler(page, count, frame, tr, onEdit) { show(it, null) }
             tracks.forEach { folder ->
                 FrameTrack(page, folder, count, frame, tr, onEdit, copied, { copied = it }, { show(it, folder) },
-                    { onAssignMultiple(folder.id, it) }, onSelectCel)
+                    { onAssignMultiple(folder.id, it) }, onSelectCel, trackHeight, thumbnail, look.timelineTransparent)
             }
         }
     }
@@ -184,13 +196,14 @@ private fun RangeHandle(at: Int, label: String, framePx: Float, count: Int, atEn
 @Composable
 private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit,
                        copied: CopiedBlock?, onCopy: (CopiedBlock?) -> Unit, onFrame: (Int) -> Unit, onAssignMultiple: (Int) -> Unit,
-                       onSelectCel: (String) -> Unit) {
+                       onSelectCel: (String) -> Unit, trackHeight: androidx.compose.ui.unit.Dp,
+                       thumbnail: app.inkloom.settings.TimelineThumbnailSize, transparent: Boolean) {
     val animation = requireNotNull(folder.animation)
     val colors = MaterialTheme.colorScheme
     val framePx = with(LocalDensity.current) { FrameWidth.toPx() }
     var menuFrame by remember { mutableStateOf<Int?>(null) }
     val tapped by rememberUpdatedState(onFrame)
-    Box(Modifier.width(FrameWidth * count).height(TrackHeight)
+    Box(Modifier.width(FrameWidth * count).height(trackHeight)
         .frameBackground(count, frame, AnimationFrames.start(page), AnimationFrames.end(page), colors.primary, colors.onSurface)
         .semantics { contentDescription = folder.name }
         .pointerInput(count) {
@@ -199,7 +212,7 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
         }) {
         AnimationTrack.blocks(animation).forEach { block ->
             val layer = page.layers.firstOrNull { it.id == block.cel.layerId } ?: return@forEach
-            CelBlock(folder.id, block, layer.name, framePx, onEdit, onFrame) { menuFrame = it }
+            CelBlock(page, folder.id, block, layer.name, framePx, onEdit, onFrame, thumbnail, transparent) { menuFrame = it }
         }
         // CSP's track labels, at the top of the track over the frames they cover.
         animation.labels.forEach { label ->
@@ -215,8 +228,8 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
 
 /** An assigned cel: tap selects the frame under it, drag moves it (Alt: copies), its end handle holds it longer or shorter. */
 @Composable
-private fun CelBlock(folderId: String, block: AnimationTrack.Block, name: String, framePx: Float, onEdit: TimelineEdit,
-                     onFrame: (Int) -> Unit, onMenu: (Int) -> Unit) {
+private fun CelBlock(page: InkPage, folderId: String, block: AnimationTrack.Block, name: String, framePx: Float, onEdit: TimelineEdit,
+                     onFrame: (Int) -> Unit, thumbnail: app.inkloom.settings.TimelineThumbnailSize, transparent: Boolean, onMenu: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var shift by remember(block) { mutableFloatStateOf(0f) }
     var stretch by remember(block) { mutableFloatStateOf(0f) }
@@ -224,7 +237,7 @@ private fun CelBlock(folderId: String, block: AnimationTrack.Block, name: String
     val shape = RoundedCornerShape(6.dp)
     val width = (FrameWidth * block.cel.frames + with(density) { stretch.toDp() }).coerceAtLeast(FrameWidth)
     Box(Modifier.offset(x = FrameWidth * block.start + with(density) { shift.toDp() }).padding(vertical = 3.dp)
-        .width(width).fillMaxHeight()
+        .width(width).fillMaxHeight().clip(shape)
         .background(colors.surfaceContainerHighest, shape).border(1.dp, colors.outline, shape)
         .semantics { contentDescription = name }
         .pointerInput(block) {
@@ -242,7 +255,11 @@ private fun CelBlock(folderId: String, block: AnimationTrack.Block, name: String
                 if (target != block.start) onEdit { AnimationTrack.move(it, folderId, block.index, target, copy, ActiveCanvasPreferences.value.animation.linkTrackLabels) }
             }
         }) {
-        Text(name, Modifier.align(Alignment.CenterStart).padding(horizontal = 4.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Clip)
+        // CSP's clip thumbnail: the cel's picture at the start of its clip, sized as the thumbnail list.
+        if (thumbnail != app.inkloom.settings.TimelineThumbnailSize.NONE) Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 3.dp)) {
+            CelThumbnail(page, block.cel.layerId, thumbnail.height, transparent)
+            Text(name, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip)
+        } else Text(name, Modifier.align(Alignment.CenterStart).padding(horizontal = 4.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Clip)
         // CSP's clip end: dragged to hold the cel longer or shorter.
         Box(Modifier.align(Alignment.CenterEnd).width(8.dp).fillMaxHeight().background(colors.outline.copy(alpha = .35f), shape)
             .pointerInput(block) {

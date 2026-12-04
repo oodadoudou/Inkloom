@@ -892,6 +892,20 @@ class DocumentAssetService(private val context: Context) {
         return bitmap
     }
 
+    /** A timeline cel's picture: [renderLayerThumbnail] for a layer; a folder cel with all its layers, shown as they are. */
+    fun renderCelThumbnail(page: InkPage, celId: String, size: Int = 96): Bitmap {
+        val cel = requireNotNull(page.layers.firstOrNull { it.id == celId })
+        if (cel.role != LayerRole.FOLDER) return renderLayerThumbnail(page, celId, size)
+        val inside = CelThumbnails.layersOf(page.layers, celId)
+        val visibleWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
+        val visibleHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
+        val scale = size.coerceIn(16, 256) / maxOf(visibleWidth, visibleHeight)
+        val bitmap = Bitmap.createBitmap((visibleWidth * scale).toInt().coerceAtLeast(1), (visibleHeight * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        drawPage(Canvas(bitmap), page.copy(layers = inside), bitmap.width, bitmap.height, includeBackground = false,
+            includedLayerIds = inside.mapTo(hashSetOf()) { it.id }, includeDraftLayers = true)
+        return bitmap
+    }
+
     fun renderElementLayerBitmap(page: InkPage, layerId: String, width: Int, contentIds: Set<String>? = null): Bitmap {
         require(width in 1..8192) { "Layer render width must be between 1 and 8192 pixels" }
         val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
@@ -1625,6 +1639,8 @@ class DocumentAssetService(private val context: Context) {
                 layer.mask?.takeIf { it.enabled }?.surface?.let { reference ->
                     val mask = layer.mask!!.expressed(loadMaskTileSurface(reference).snapshot())
                     val checkpoint = canvas.saveLayer(null, Paint().apply { blendMode = android.graphics.BlendMode.DST_IN })
+                    // A folder has no map of its own on the canvas; its mask's keys move it here.
+                    maskTransforms[layer.id]?.let { canvas.concat(it.toMatrix()) }
                     app.inkloom.engine.v5.android.MaskTileCanvasRenderer.draw(mask, canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
                     canvas.restoreToCount(checkpoint)
                 }
@@ -1755,7 +1771,8 @@ class DocumentAssetService(private val context: Context) {
             group = { layer, children -> PixelProjectionNode.Group(layer.id, children, layer.opacity,
                 layer.blendMode.toPixelBlendMode(),
                 layer.mask?.takeIf { it.enabled }?.let { mask ->
-                    mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } },
+                    mask.surface?.let { mask.expressed(loadMaskTileSurface(it).snapshot()) } }
+                    ?.let { expressed -> maskTransforms[layer.id]?.let { MaskMotionRaster.transform(expressed, it) } ?: expressed },
                 layer.clippedToBelow, visible = layer.visible, passThrough = layer.passThrough, effects = exportEffects(layer)) })
         val update = projection.update(nodes)
         PixelTileCanvasRenderer().use { renderer ->

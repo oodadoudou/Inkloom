@@ -47,11 +47,19 @@ data class AnimationPreferences(
     val linkTrackLabels: Boolean = true,
     /** The light table layer's sub colour, which the light parts of a Monochrome or Half color drawing take. */
     val lightTableSubColor: Long = 0xFFFFFFFFL,
+    /** CSP's Timeline palette menu > Thumbnail size. */
+    val timelineThumbnails: TimelineThumbnailSize = TimelineThumbnailSize.SMALL,
+    /** CSP's Thumbnail display settings > Display transparent area: a checkerboard, else white. */
+    val timelineTransparent: Boolean = true,
 ) {
     /** How a newly registered light table layer looks. */
     fun lightTableLayer(): app.inkloom.document.LightTableLayer = app.inkloom.document.LightTableLayer(
         opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor, subColorArgb = lightTableSubColor)
 }
+
+/** CSP's Timeline palette menu > Thumbnail size. */
+@Serializable
+enum class TimelineThumbnailSize { NONE, SMALLEST, SMALL, MEDIUM, LARGE, LARGEST }
 
 /** What CSP's Move layer tool moves. */
 @Serializable
