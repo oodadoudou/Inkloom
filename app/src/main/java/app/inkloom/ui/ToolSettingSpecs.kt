@@ -207,6 +207,7 @@ private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {
         RulerToolMode.CURVE, RulerToolMode.POLYLINE -> setOf(FigureInputRow.CLOSE_LINE, FigureInputRow.LINE_SNAP)
         else -> emptySet()
     })
+    if (s.rulerToolMode == RulerToolMode.PEN) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.RULER_PEN, input)
     if (s.rulerToolMode == RulerToolMode.CURVE || s.rulerToolMode == RulerToolMode.POLYLINE) result += commandSetting("ruler.finish", listOf(
         language.text("Finish", "完成") to { input.onRulerCommand(RulerCommand.FINISH) },
         language.text("Cancel", "取消") to { input.onRulerCommand(RulerCommand.CANCEL) },
@@ -254,7 +255,8 @@ private fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
         app.inkloom.document.FrameToolMode.RECTANGLE, app.inkloom.document.FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
         app.inkloom.document.FrameToolMode.POLYLINE -> setOf(FigureInputRow.LINE_SNAP)
         else -> emptySet()
-    })
+    }) + (if (s.frameToolMode == app.inkloom.document.FrameToolMode.PEN || s.frameToolMode == app.inkloom.document.FrameToolMode.CUT)
+        strokeInputSettings(app.inkloom.settings.StrokeInputTool.FRAME_PEN, input) else emptyList())
 }
 
 private fun liquifySettings(input: ToolSettingsInput): List<ToolSetting> {

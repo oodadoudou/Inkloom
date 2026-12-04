@@ -59,6 +59,8 @@ internal fun BrushToolSettings(
     modifier: Modifier = Modifier,
     onValueFinished: () -> Unit = {},
     pixelSizes: Boolean = false,
+    /** Liquify has no opacity in CSP: its brush shows Size alone. */
+    showOpacity: Boolean = true,
     onPinned: (String, Boolean) -> Unit = { _, _ -> },
     onSaveAsInitial: (() -> Unit)? = null,
     onDynamics: ((String) -> Unit)? = null,
@@ -86,7 +88,7 @@ internal fun BrushToolSettings(
                 if (draft.changed) runCatching { latestPreset(draft.current) }.onFailure { error = it.message; cancel() }
             }
             val preset = session?.current
-            BrushSizeAndOpacity(size, opacity, onSize, onOpacity, onValueFinished, pixelSizes,
+            BrushSizeAndOpacity(size, opacity.takeIf { showOpacity }, onSize, onOpacity, onValueFinished, pixelSizes,
                 sizeDynamics = preset?.dynamics?.pressure?.widthEnabled, opacityDynamics = preset?.dynamics?.pressure?.depositionEnabled,
                 onDynamics = onDynamics, anchor = dynamicsAnchor)
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
@@ -153,7 +155,7 @@ private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, on
 @Composable
 private fun BrushSizeAndOpacity(
     size: Float,
-    opacity: Float,
+    opacity: Float?,
     onSize: (Float) -> Unit,
     onOpacity: (Float) -> Unit,
     onFinished: () -> Unit,
@@ -165,7 +167,7 @@ private fun BrushSizeAndOpacity(
 ) {
     fun state(on: Boolean?) = if (on == true) DynamicsState.ON else DynamicsState.OFF
     ToolSizeBar(size, onSize, onFinished, pixelSizes, state(sizeDynamics), onDynamics?.let { { it("size") } }, anchor("size"))
-    PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onFinished,
+    if (opacity != null) PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onFinished,
         { "${it.toInt()}%" }, state(opacityDynamics), onDynamics?.let { { it("opacity") } }, modifier = anchor("opacity"))
 }
 

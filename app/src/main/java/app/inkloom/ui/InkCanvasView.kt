@@ -332,7 +332,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
     private val lassoPoints = mutableListOf<StrokePoint>()
-    private var v5LassoSession: LassoSession? = null
+    private var v5LassoSession: LassoSession? = null; private val penStroke = PenStrokeInput(app.inkloom.settings.StrokeInputTool.LASSO)
     private var lassoLastContactWasStylus: Boolean? = null
     private var polylineSelection = PolylineSelection()
     private var shapeStart: ShapePoint? = null
@@ -3704,7 +3704,7 @@ class InkCanvasView(context: Context) : View(context) {
                         lassoLastContactWasStylus = isStylus
                     } else if (selectionShape != SelectionShape.POLYLINE) clearLassoInput()
                     // The selection pen follows rulers as a pen stroke does, deciding at the touch.
-                    forgetStrokeSnaps()
+                    forgetStrokeSnaps(); penStroke.begin(width * viewportScale, viewportScale, if (selectionShape == SelectionShape.BRUSH) app.inkloom.settings.StrokeInputTool.SELECTION_PEN else app.inkloom.settings.StrokeInputTool.LASSO)
                     v5GestureStartNormalized = if (selectionShape == SelectionShape.BRUSH && followsRulers()) normalizedX to normalizedY else null
                     appendSelectionPoint(normalizedX, normalizedY)
                     invalidate(); return true
@@ -3732,8 +3732,8 @@ class InkCanvasView(context: Context) : View(context) {
                         ?.let(CanvasModifierMap::toggledReference)
                     if (fillSubTool == FillSubTool.BUCKET) beginFillGesture(normalizedX, normalizedY, event.x)
                     else {
-                        fillGesturePoints.clear()
-                        fillGesturePoints += StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime)
+                        fillGesturePoints.clear(); penStroke.begin(width * viewportScale, viewportScale, app.inkloom.settings.StrokeInputTool.FILL)
+                        fillGesturePoints += penStroke.steady(StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime))
                     }
                     invalidate()
                     return true
@@ -3825,13 +3825,13 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool == EditorTool.FILL) {
                     if (fillSubTool == FillSubTool.BUCKET) extendFillGesture(normalizedX, normalizedY)
                     else {
-                        for (index in 0 until event.historySize) fillGesturePoints += StrokePoint(
+                        for (index in 0 until event.historySize) fillGesturePoints += penStroke.steady(StrokePoint(
                             event.getHistoricalX(pointerIndex, index) / width.coerceAtLeast(1),
                             event.getHistoricalY(pointerIndex, index) / height.coerceAtLeast(1),
                             event.getHistoricalPressure(pointerIndex, index),
                             event.getHistoricalEventTime(index),
-                        )
-                        fillGesturePoints += StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime)
+                        ))
+                        fillGesturePoints += penStroke.steady(StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime))
                         invalidate()
                     }
                 }
@@ -3970,7 +3970,7 @@ class InkCanvasView(context: Context) : View(context) {
                     v5PaintFinishedWithDamageInvalidation = true
                 } else if (activeTool == EditorTool.FILL) {
                     if (fillSubTool == FillSubTool.BUCKET) commitFillGesture() else {
-                        fillGesturePoints += StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime)
+                        fillGesturePoints += penStroke.steady(StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime))
                         commitManualFillGesture()
                     }
                     parent?.requestDisallowInterceptTouchEvent(false)
@@ -5232,7 +5232,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (distance >= 1.0) shapeFreeformPoints += point
     }
 
-    private fun appendLassoPoint(x: Float, y: Float) {
+    private fun appendLassoPoint(rawX: Float, rawY: Float) { val (x, y) = penStroke.steady(rawX, rawY)
         if (selectionShape == SelectionShape.FREEFORM) {
             val session = v5LassoSession?.takeIf(LassoSession::isActive) ?: LassoSession(
                 documentWidth = pageModelWidth.coerceAtLeast(1f),
@@ -5279,7 +5279,7 @@ class InkCanvasView(context: Context) : View(context) {
         val contour = session.finish()
         clearLassoInput()
         if (contour == null) { invalidate(); return false }
-        selectWithCanonicalLasso(contour)
+        selectWithCanonicalLasso(penStroke.corrected(contour, width * viewportScale / pageModelWidth.coerceAtLeast(1f)))
         return true
     }
 
@@ -6048,7 +6048,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
-    private fun commitManualFillGesture() {
+    private fun commitManualFillGesture() { penStroke.correct(fillGesturePoints)
         if (fillGesturePoints.size < 2) {
             fillGesturePoints.clear()
             invalidate()

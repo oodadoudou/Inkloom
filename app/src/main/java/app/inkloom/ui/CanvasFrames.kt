@@ -82,6 +82,9 @@ internal class FrameToolController(private val density: Float) {
     /** The side triangle the contact began on: frame id and side index. */
     private var triangle: Pair<String, Int>? = null
     private val stroke = ArrayList<Pair<Float, Float>>()
+    /** The frame pen's Stabilization and Post correction. */
+    private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.FRAME_PEN)
+    private val drawsWithPen get() = mode == FrameToolMode.PEN || mode == FrameToolMode.CUT
     /** Corners of the polyline frame being placed, view pixels. */
     private val polyline = ArrayList<Pair<Float, Float>>()
 
@@ -95,6 +98,7 @@ internal class FrameToolController(private val density: Float) {
             CORNER_DP * density / scale * pageWidth / width, EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight)
         dragging = mode != FrameToolMode.EDIT || handle != null || triangle != null
         stroke.clear(); stroke += x to y
+        if (drawsWithPen) { pen.begin(scale, scale); pen.steady(x, y) }
         onChanged()
     }
 
@@ -103,7 +107,8 @@ internal class FrameToolController(private val density: Float) {
         val (x, y) = if (width > 0f && height > 0f) snapped(rawX, rawY, width, height) else rawX to rawY
         currentX = x; currentY = y
         val last = stroke.last()
-        if (hypot(x - last.first, y - last.second) >= STEP_DP * density / viewScale) stroke += x to y
+        val (px, py) = if (drawsWithPen) pen.steady(x, y) else x to y
+        if (hypot(px - last.first, py - last.second) >= STEP_DP * density / viewScale) stroke += px to py
         onChanged()
     }
 
@@ -130,8 +135,8 @@ internal class FrameToolController(private val density: Float) {
             FrameToolMode.ELLIPSE -> if (!tap) box(FrameEditRequest::AddEllipse)
             FrameToolMode.POLYLINE -> placeCorner(folder, x, y, scale, ::fractions)
             FrameToolMode.PEN, FrameToolMode.CUT -> if (!tap) {
-                stroke += x to y
-                val line = FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale)
+                stroke += pen.steady(x, y)
+                val line = FrameShapes.simplifyOpen(pen.corrected(stroke, closed = mode == FrameToolMode.PEN), SIMPLIFY_DP * density / scale)
                 if (mode == FrameToolMode.CUT) onRequest(folder, FrameEditRequest.Cut(fractions(line)))
                 else if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
             }

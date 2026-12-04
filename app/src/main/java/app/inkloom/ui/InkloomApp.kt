@@ -3098,11 +3098,11 @@ private fun EditorScreen(
                 toolSettings = toolSettings(tool, toolSettingsInput()),
                 title = currentSubtoolLabel(tool, settings, subtoolActions()).takeIf { tool != EditorTool.PEN && tool != EditorTool.ERASER },
                 vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
-                brushSettings = activeBrush?.takeIf { tool in setOf(EditorTool.PEN, EditorTool.ERASER) &&
-                    it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE) }?.let { brush -> { popup ->
+                brushSettings = activeBrush?.takeIf { (tool in setOf(EditorTool.PEN, EditorTool.ERASER) && it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE)) ||
+                    BrushPanelTools.ownsPanel(tool, it.toolBinding.role) }?.let { brush -> { popup ->
                     LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
                         ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
-                        onOpenDetail = { openBrushDetail(brush) }, pixelSizes = pixelSizes,
+                        onOpenDetail = { openBrushDetail(brush) }, pixelSizes = pixelSizes, showOpacity = tool != EditorTool.LIQUIFY,
                         onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
                 } },
                 pixelSizes = pixelSizes, modifier = modifier, topDivider = topDivider,

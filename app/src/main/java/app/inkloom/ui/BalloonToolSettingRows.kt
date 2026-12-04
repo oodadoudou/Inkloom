@@ -56,6 +56,7 @@ internal fun balloonSettings(input: ToolSettingsInput): List<ToolSetting> {
     when (b.tool) {
         BalloonTool.ELLIPSE -> rows += figureInputSettings(app.inkloom.settings.FigureInputTool.BALLOON, input, setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))
         BalloonTool.CURVE -> rows += figureInputSettings(app.inkloom.settings.FigureInputTool.BALLOON, input, setOf(FigureInputRow.LINE_SNAP))
+        BalloonTool.PEN, BalloonTool.TAIL -> rows += strokeInputSettings(app.inkloom.settings.StrokeInputTool.BALLOON_PEN, input)
         else -> Unit
     }
     return rows

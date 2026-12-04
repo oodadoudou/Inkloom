@@ -150,7 +150,7 @@ internal fun WorkspaceToolPropertiesPanel(
         // Short docked panels and large fonts: every property stays reachable by scrolling.
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
-            if (tool == EditorTool.PEN || tool == EditorTool.ERASER) {
+            if (tool == EditorTool.PEN || tool == EditorTool.ERASER || brushSettings != null) {
                 if (brushSettings != null) brushSettings(dynamicsPopup) else {
                     ToolSizeBar(brushSize, onBrushSize, onSizeFinished, pixelSizes, modifier = brushDynamics.hook("size", dynamicsPopup))
                     WorkspacePropertySlider(language.text("Opacity", "不透明度"), "${(brushOpacity * 100).toInt()}%",

@@ -156,6 +156,8 @@ data class CanvasPreferences(
     val figureInputs: Map<FigureInputTool, FigureOptions> = emptyMap(),
     /** The Figure tool's own blending mode, anti-aliasing, starting and ending, sharpen corners and vector magnet. */
     val figureBrush: FigureBrush = FigureBrush(),
+    /** Stabilization, Post correction and Sharpen corners of the tools drawn with a pen that are not brushes. */
+    val strokeInputs: Map<StrokeInputTool, StrokeInput> = emptyMap(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

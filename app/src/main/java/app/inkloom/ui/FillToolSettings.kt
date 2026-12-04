@@ -40,5 +40,7 @@ internal fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
             shapes.indexOf(s.fillExpansionShape)) { input.change { copy(fillExpansionShape = shapes[it]) } }
     }
     result += switchSetting("fill.vectorCenter", language.text("Vector center line", "矢量中心线"), s.fillVectorCenterLines) { input.change { copy(fillVectorCenterLines = it) } }
+    // The lasso and pen fills are drawn with the pen: CSP's Correction.
+    if (s.fillSubTool != app.inkloom.document.FillSubTool.BUCKET) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.FILL, input)
     return result
 }

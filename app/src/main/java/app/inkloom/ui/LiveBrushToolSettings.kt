@@ -21,6 +21,7 @@ internal fun LiveBrushToolSettings(
     onResult: (ImportedBrush, InPlaceResult) -> Unit,
     onOpenDetail: () -> Unit,
     pixelSizes: Boolean,
+    showOpacity: Boolean = true,
     onDynamics: ((String) -> Unit)? = null,
     dynamicsAnchor: (String) -> androidx.compose.ui.Modifier = { androidx.compose.ui.Modifier },
 ) {
@@ -36,7 +37,7 @@ internal fun LiveBrushToolSettings(
             runCatching { editor.reset(brushes, brush) }.onSuccess { onResult(brush, it) }
                 .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() }
         }) else null,
-        onOpenDetail = onOpenDetail, pins = pins, pixelSizes = pixelSizes,
+        onOpenDetail = onOpenDetail, pins = pins, pixelSizes = pixelSizes, showOpacity = showOpacity,
         onPinned = { id, on -> pinStore.toggle(brush, id, on) },
         onSaveAsInitial = if (brush.format != BrushFormat.SYSTEM) ({ editor.saveAsInitial(brush) }) else null,
         onDynamics = onDynamics, dynamicsAnchor = dynamicsAnchor,

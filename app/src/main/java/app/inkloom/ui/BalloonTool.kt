@@ -42,6 +42,9 @@ internal class BalloonToolController(private val density: Float) {
     private var currentX = 0f; private var currentY = 0f
     private var tailBalloon: String? = null
     private val stroke = ArrayList<Pair<Float, Float>>()
+    /** The balloon pen's Stabilization and Post correction. */
+    private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.BALLOON_PEN)
+    private val drawsWithPen get() = tool == BalloonTool.PEN || tool == BalloonTool.TAIL
     /** The curve balloon's placed points. */
     private val curve = ArrayList<Pair<Float, Float>>()
 
@@ -49,6 +52,7 @@ internal class BalloonToolController(private val density: Float) {
         startX = x; startY = y; currentX = x; currentY = y
         viewWidth = width
         stroke.clear(); stroke += x to y
+        if (drawsWithPen) { pen.begin(scale, scale); pen.steady(x, y) }
         tailBalloon = null
         if (tool == BalloonTool.TAIL) {
             tailBalloon = balloonAt(x / width * pageWidth, y / height * pageHeight)
@@ -63,7 +67,8 @@ internal class BalloonToolController(private val density: Float) {
         currentX = x; currentY = y
         snapToAngle()
         val last = stroke.last()
-        if (hypot(x - last.first, y - last.second) >= STEP_DP * density / scale) stroke += x to y
+        val (px, py) = if (drawsWithPen) pen.steady(x, y) else x to y
+        if (hypot(px - last.first, py - last.second) >= STEP_DP * density / scale) stroke += px to py
         onChanged()
     }
 
@@ -71,7 +76,7 @@ internal class BalloonToolController(private val density: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
         snapToAngle()
-        stroke += x to y
+        stroke += if (drawsWithPen) pen.steady(x, y) else x to y
         val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < TAP_DP * density / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
@@ -79,7 +84,7 @@ internal class BalloonToolController(private val density: Float) {
                 onGesture(BalloonGesture.Ellipse(b[0] / width * pageWidth, b[1] / height * pageHeight, b[2] / width * pageWidth, b[3] / height * pageHeight))
             }
             BalloonTool.PEN -> if (!tap) {
-                val line = FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale)
+                val line = FrameShapes.simplifyOpen(pen.corrected(stroke, closed = true), SIMPLIFY_DP * density / scale)
                 if (line.size >= 3) onGesture(BalloonGesture.Outline(page(line), smooth = false))
             }
             BalloonTool.CURVE -> {
@@ -91,7 +96,7 @@ internal class BalloonToolController(private val density: Float) {
                 } else if (curve.lastOrNull()?.let { hypot(x - it.first, y - it.second) <= reach } != true) curve += currentX to currentY
             }
             BalloonTool.TAIL -> tailBalloon?.takeIf { !tap }?.let { id ->
-                onGesture(BalloonGesture.Tail(id, page(FrameShapes.simplifyOpen(stroke, SIMPLIFY_DP * density / scale))))
+                onGesture(BalloonGesture.Tail(id, page(FrameShapes.simplifyOpen(pen.corrected(stroke), SIMPLIFY_DP * density / scale))))
             }
             null -> Unit
         }

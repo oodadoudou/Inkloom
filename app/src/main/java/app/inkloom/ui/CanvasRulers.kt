@@ -54,6 +54,8 @@ internal class RulerToolController(private val density: Float) {
     var onChanged: () -> Unit = {}
 
     private val draft = mutableListOf<Float>()
+    /** The ruler pen's Stabilization and Post correction. */
+    private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.RULER_PEN)
     private var dragStartX = 0f
     private var dragStartY = 0f
     private var dragX = 0f
@@ -69,7 +71,7 @@ internal class RulerToolController(private val density: Float) {
     fun down(x: Float, y: Float, width: Float, height: Float, scale: Float) {
         dragStartX = x; dragStartY = y; dragX = x; dragY = y; dragging = true
         if (mode != RulerToolMode.EDIT) {
-            if (mode == RulerToolMode.PEN) { draft.clear(); draft += x; draft += y }
+            if (mode == RulerToolMode.PEN) { draft.clear(); draft += x; draft += y; pen.begin(scale, scale); pen.steady(x, y) }
             onChanged(); return
         }
         val shapes = rulers?.shapes.orEmpty()
@@ -94,7 +96,7 @@ internal class RulerToolController(private val density: Float) {
         if (!dragging) return
         dragX = x; dragY = y
         snapToAngle()
-        if (mode == RulerToolMode.PEN) { draft += x; draft += y }
+        if (mode == RulerToolMode.PEN) pen.steady(x, y).let { (px, py) -> draft += px; draft += py }
         if (mode == RulerToolMode.EDIT) editOriginal?.let { original -> replace(edited(original, width, height)) }
         if (mode == RulerToolMode.EDIT) editPerspective?.let { original ->
             val dx = (x - dragStartX) / width; val dy = (y - dragStartY) / height
@@ -124,7 +126,7 @@ internal class RulerToolController(private val density: Float) {
             RulerToolMode.STRAIGHT -> if (!tap) add(RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height))
             RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> if (!tap) add(figureRuler(width, height))
             RulerToolMode.PEN -> {
-                val simplified = RulerGeometry.simplify(draft.toFloatArray(), PEN_TOLERANCE_PX)
+                val simplified = RulerGeometry.simplify(pen.corrected(draft.toFloatArray()), PEN_TOLERANCE_PX)
                 draft.clear()
                 if (!tap && simplified.size >= 4) add(RulerShape.Path(points = simplified.mapIndexed { i, v -> v / if (i % 2 == 0) width else height },
                     kind = RulerPathKind.PEN))
