@@ -52,6 +52,7 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
                 FrameCut.split(border.frames[index], request.points, request.gap ?: gutterAcross(last.first - first.first, last.second - first.second), pageWidth, pageHeight)
             }
         }
+        is FrameEditRequest.Restyle -> border.copy(drawBorder = request.drawBorder, lineWidth = request.lineWidth, colorArgb = request.colorArgb)
         is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom))
         is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight))
         is FrameEditRequest.AddPolygon -> added(FrameShapes.polygon(request.points, pageWidth, pageHeight))

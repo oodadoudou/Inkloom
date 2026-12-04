@@ -25,6 +25,8 @@ data class ObjectToolSettings(
     val skipDraft: Boolean = false,
     val skipLocked: Boolean = false,
     val skipFill: Boolean = true,
+    /** When a frame border folder is selected: Snap to other frame borders (CSP's ObjectComicFrameSnap). */
+    val frameSnap: Boolean = true,
 )
 
 /** Which [SelectableObject] a layer or an object is, as CSP's Selectable object sorts them. */

@@ -52,6 +52,7 @@ internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
         },
     )
     input.selectedText?.let { selected -> rows += selectedTextRows(input, selected) }
+    rows += objectKindRows(input)
     return rows
 }
 

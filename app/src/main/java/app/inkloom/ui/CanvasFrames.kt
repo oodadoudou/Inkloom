@@ -34,6 +34,8 @@ sealed interface FrameEditRequest {
     data class Cut(val points: List<Pair<Float, Float>>, val gap: Float? = null) : FrameEditRequest
     /** Move a corner or an edge; neighbouring frames follow. */
     data class Move(val handle: FrameHandle, val dx: Float, val dy: Float) : FrameEditRequest
+    /** The folder's border: Draw border, its width and colour, from the Object tool. */
+    data class Restyle(val drawBorder: Boolean, val lineWidth: Float, val colorArgb: Int) : FrameEditRequest
     /** CSP's side triangle: move side [index] of frame [frameId] out to the page edge. */
     data class ExtendToEdge(val frameId: String, val index: Int) : FrameEditRequest
 }
@@ -72,6 +74,8 @@ internal class FrameToolController(private val density: Float) {
     var pageHeight = 1f
     var follow = 0f
     var keep = FrameGutterKeep.HORIZONTAL_ADJACENT
+    /** The Object tool's Snap to other frame borders, for corners and sides being moved. */
+    var snapFrames = true
     /**
      * View > Snap > Snap to canvas edge/inner border: frames being drawn snap to these vertical
      * ([snapXs]) and horizontal ([snapYs]) lines, page fractions; empty when the switch is off.
@@ -153,7 +157,7 @@ internal class FrameToolController(private val density: Float) {
                 if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
             }
             FrameToolMode.EDIT -> triangle?.takeIf { tap }?.let { (id, index) -> onRequest(folder, FrameEditRequest.ExtendToEdge(id, index)) }
-                ?: handle?.takeIf { !tap }?.let { onRequest(folder, FrameEditRequest.Move(it, (x - startX) / width, (y - startY) / height)) }
+                ?: handle?.takeIf { !tap }?.let { h -> moveOf(h, x, y, width, height).let { (dx, dy) -> onRequest(folder, FrameEditRequest.Move(h, dx, dy)) } }
             FrameToolMode.SELECT -> if (tap) FrameGeometry.frameAt(frames, x / width, y / height)?.let { index ->
                 val id = frames[index].id
                 if (!selected.remove(id)) selected += id
@@ -161,6 +165,14 @@ internal class FrameToolController(private val density: Float) {
         }
         handle = null; triangle = null; stroke.clear()
         onChanged()
+    }
+
+    /** The move of [h] to ([x], [y]) in page fractions, snapped to other frames' sides when Snap to other frame borders is on. */
+    private fun moveOf(h: app.inkloom.document.FrameHandle, x: Float, y: Float, width: Float, height: Float): Pair<Float, Float> {
+        val dx = (x - startX) / width; val dy = (y - startY) / height
+        if (!snapFrames) return dx to dy
+        val reach = SNAP_DP * density / viewScale
+        return FrameBorderSnap.snapped(frames, h, dx, dy, reach / width, reach / height)
     }
 
     /** ([x], [y]) moved onto the nearest snap line within reach on each axis, for drawing new frames. */
@@ -224,8 +236,8 @@ internal class FrameToolController(private val density: Float) {
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float) {
         if (folderId == null && !createsFolder) return
         paint.strokeWidth = 1.5f * density / scale
-        val shown = handle?.takeIf { dragging }?.let { FrameCornerEdit.moved(frames, it, (currentX - startX) / width, (currentY - startY) / height,
-            follow, pageWidth, pageHeight, keep) } ?: frames
+        val shown = handle?.takeIf { dragging }?.let { h -> moveOf(h, currentX, currentY, width, height).let { (dx, dy) -> FrameCornerEdit.moved(frames, h, dx, dy,
+            follow, pageWidth, pageHeight, keep) } } ?: frames
         shown.forEach { frame ->
             path.reset(); path.moveTo(frame.x(0) * width, frame.y(0) * height)
             for (i in 1 until frame.count) path.lineTo(frame.x(i) * width, frame.y(i) * height)

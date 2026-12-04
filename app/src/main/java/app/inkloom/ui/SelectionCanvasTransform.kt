@@ -194,8 +194,8 @@ internal class SelectionCanvasTransform(
                             values.flatMap { v -> targets.map { t -> (t-v) to t } }.minByOrNull { abs(it.first) }?.takeIf { abs(it.first)<=threshold }
                         // View > Snap: the canvas while Snap to canvas is on for objects, the other content while Snap between objects is.
                         val view=ActiveViewSnap.value
-                        val canvasX=if(view.objectsSnapToBorders) listOf(0f,rasterWidth/2f,rasterWidth.toFloat()) else emptyList()
-                        val canvasY=if(view.objectsSnapToBorders) listOf(0f,rasterHeight/2f,rasterHeight.toFloat()) else emptyList()
+                        val canvasX=if(view.objectsSnapToBorders) listOf(0f,rasterWidth/2f,rasterWidth.toFloat())+ActiveViewSnap.borderXs.map { it*rasterWidth } else emptyList()
+                        val canvasY=if(view.objectsSnapToBorders) listOf(0f,rasterHeight/2f,rasterHeight.toFloat())+ActiveViewSnap.borderYs.map { it*rasterHeight } else emptyList()
                         val objects=if(view.snapBetweenObjects) contentTargets else emptyList()
                         val sx=snap(listOf(q.minOf { it.first },q.maxOf { it.first },next.centerX),canvasX+objects.map { it.first },snapDistance/zoom*rasterWidth/w)
                         val sy=snap(listOf(q.minOf { it.second },q.maxOf { it.second },next.centerY),canvasY+objects.map { it.second },snapDistance/zoom*rasterHeight/h)

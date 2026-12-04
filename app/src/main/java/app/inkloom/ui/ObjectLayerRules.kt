@@ -9,6 +9,7 @@ import app.inkloom.settings.AppSettings
 import app.inkloom.settings.CanvasPreferences
 import app.inkloom.settings.ObjectKinds
 import app.inkloom.settings.ObjectToolSettings
+import app.inkloom.settings.SelectableObject
 
 /**
  * The page's layers as the Object tool and Select layer see them, for the canvas's taps: which
@@ -22,6 +23,14 @@ internal object ObjectLayerRules {
         private set
     @Volatile var pickedFor: (String) -> String = { it }
         private set
+    /** The topmost layer with a ruler line within reach of a page point (fractions; reach in page units). */
+    @Volatile var rulerAt: (Float, Float, Float) -> Pair<String, Int>? = { _, _, _ -> null }
+        private set
+    /** The page's width in page units, for reaches given on screen. */
+    @Volatile var pageWidth = 1f
+        private set
+    /** The ruler the Object tool last picked: its layer and index among the layer's rulers. */
+    @Volatile var pickedRuler: Pair<String, Int>? = null
     private var cached: Pair<String?, ObjectToolSettings> = null to ObjectToolSettings()
 
     /** The Object tool settings in [settings], decoded once per change. */
@@ -42,7 +51,12 @@ internal object ObjectLayerRules {
             layer == null || ObjectKinds.selectLayerTakes(o, layer, kinds.getValue(id), LayerHierarchy.effectiveLocked(layers, layer))
         }
         objectTakes = { id -> kinds[id]?.let { it in o.selectable } ?: true }
-        pickedFor = { id -> byId[id]?.takeIf { o.selectFolders }?.let { LayerHierarchy.ancestors(layers, it).lastOrNull()?.id } ?: id }
+        // A frame border's line layer stands for its frame border folder.
+        pickedFor = { id -> byId[id]?.takeIf { o.selectFolders }?.let { LayerHierarchy.ancestors(layers, it).lastOrNull()?.id } ?: byId[id]?.frameBorderOf ?: id }
+        val ruled = layers.filter { it.visible && it.rulers?.visible == true && it.rulers.shapes.isNotEmpty() }.asReversed()
+        val width = page.width; val height = page.height
+        pageWidth = width
+        rulerAt = { x, y, reach -> ruled.firstNotNullOfOrNull { layer -> ObjectRulerHit.index(layer.rulers!!.shapes, x * width, y * height, reach, width, height)?.let { layer.id to it } } }
     }
 }
 
@@ -58,10 +72,42 @@ internal fun ObjectLayerRulesSync(page: InkPage, settings: AppSettings) {
  */
 internal fun InkCanvasView.objectSwitchLayer(x: Float, y: Float): Boolean {
     if (!ActiveCanvasPreferences.value.objectTool.switchLayer) return false
+    // A tap on a ruler line picks that ruler (CSP's Selectable object > Ruler).
+    val ruler = ObjectLayerRules.rulerAt(x, y, objectRulerReach()).takeIf { SelectableObject.RULER in ActiveCanvasPreferences.value.objectTool.selectable }
+    if (ruler != null) {
+        ObjectLayerRules.pickedRuler = ruler
+        if (ruler.first == activeLayerId) return false
+        activeLayerId = ruler.first
+        onLayerPickCandidates(listOf(ruler.first))
+        return true
+    }
     val candidates = layerCandidatesAt(x, y)
     if (candidates.isEmpty() || activeLayerId in candidates) return false
     val target = candidates.firstOrNull(ObjectLayerRules.objectTakes) ?: return false
     activeLayerId = target
     onLayerPickCandidates(listOf(ObjectLayerRules.pickedFor(target)))
     return true
+}
+
+/** How near a tap must come to a ruler line, in page units: about ten density pixels on screen. */
+private fun InkCanvasView.objectRulerReach(): Float =
+    OBJECT_RULER_REACH_DP * resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f) * (ObjectLayerRules.pageWidth / width.coerceAtLeast(1))
+
+private const val OBJECT_RULER_REACH_DP = 10f
+
+/** Which of a layer's rulers passes near a page point. */
+internal object ObjectRulerHit {
+    /** The index of the first ruler in [shapes] whose line comes within [reach] of ([x], [y]), page units on a [width] × [height] page. */
+    fun index(shapes: List<app.inkloom.document.RulerShape>, x: Float, y: Float, reach: Float, width: Float, height: Float): Int? =
+        shapes.indices.firstOrNull { i ->
+            val line = app.inkloom.document.RulerGeometry.polyline(shapes[i], width, height)
+            (0 until line.size / 2 - 1).any { k -> distance(x, y, line[k * 2], line[k * 2 + 1], line[k * 2 + 2], line[k * 2 + 3]) <= reach }
+        }
+
+    private fun distance(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+        val dx = bx - ax; val dy = by - ay
+        val length = dx * dx + dy * dy
+        val t = if (length <= 0f) 0f else (((px - ax) * dx + (py - ay) * dy) / length).coerceIn(0f, 1f)
+        return kotlin.math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+    }
 }

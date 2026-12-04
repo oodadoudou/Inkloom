@@ -28,6 +28,7 @@ internal class FrameCreation(private val settings: AppSettings) {
 
     fun bind(tool: FrameToolController) {
         tool.newFolders = extras.insert == FrameInsert.NEW_FOLDER
+        tool.snapFrames = preferences.objectTool.frameSnap
         tool.cutShape = extras.cutShape
         tool.cutStep = extras.cutAngleStep.takeIf { extras.cutSnapAngle }
         tool.cutGap = extras.cutGap.takeIf { extras.cutShape != FrameCutShape.STRAIGHT && !extras.usePreferenceGap }

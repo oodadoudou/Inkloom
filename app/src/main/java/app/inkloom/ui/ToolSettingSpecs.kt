@@ -57,12 +57,20 @@ internal class ToolSettingsInput(
     val onCloneCommand: (CloneCommand) -> Unit = {},
     val onSelectionMode: (app.inkloom.settings.SelectionMode) -> Unit = { onSettings(settings.copy(selectionMode = it)) },
     val gradient: GradientSettingsInput? = null,
-    /** The selected text object, which the Text tool's settings change too. */
-    val selectedText: app.inkloom.document.PageElement.Text? = null,
-    val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit = {},
+    /** The selected object, which the Object tool's settings (and the Text tool's, for a text) change. */
+    val selectedElement: app.inkloom.document.PageElement? = null,
+    val onSelectedElement: (app.inkloom.document.PageElement) -> Unit = {},
     /** The Select layer sub tool is on: its options replace the tool's. */
     val layerPick: Boolean = false,
+    /** The page shown and its active layer, and the edits the Object tool's rows make to its layers. */
+    val page: app.inkloom.document.InkPage? = null,
+    val activeLayerId: String? = null,
+    val onEditGenerated: (String) -> Unit = {},
+    val onFrameEdit: (String, FrameEditRequest) -> Unit = { _, _ -> },
+    val onLayerRulers: (String, (app.inkloom.document.LayerRulers) -> app.inkloom.document.LayerRulers) -> Unit = { _, _ -> },
 ) {
+    val selectedText: app.inkloom.document.PageElement.Text? get() = selectedElement as? app.inkloom.document.PageElement.Text
+    val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit get() = onSelectedElement
     val language: UiLanguage get() = settings.language
     fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())
 }

@@ -25,6 +25,10 @@ internal object ActiveViewSnap {
     /** Snapped lines in 0..1 of the page while an object is dragged; null when none. */
     var guideX by mutableStateOf<Float?>(null)
     var guideY by mutableStateOf<Float?>(null)
+    /** The page's trim and default (inner) borders, 0..1 of the page, which objects snap to with the canvas. */
+    @Volatile var borders: List<SnapBox> = emptyList()
+    val borderXs: List<Float> get() = borders.flatMap { listOf(it.left, it.centerX, it.right) }
+    val borderYs: List<Float> get() = borders.flatMap { listOf(it.top, it.centerY, it.bottom) }
 }
 
 /** The screen distance within which a dragged object snaps. */
@@ -41,15 +45,20 @@ internal fun snappedElementMove(element: PageElement, page: InkPage, dx: Float, 
     fun box(e: PageElement) = SnapBox(e.x * page.width, e.y * page.height, e.x * page.width + e.width, e.y * page.height + e.height)
     val others = if (view.snapBetweenObjects) page.elements.filter { it.id != element.id }.map(::box) else emptyList()
     val canvas = SnapBox(0f, 0f, page.width, page.height).takeIf { view.objectsSnapToBorders }
-    val snapped = ObjectSnap.snap(box(element).moved(dx * page.width, dy * page.height), others, canvas, OBJECT_SNAP_PX / canvasWidthPx.coerceAtLeast(1f) * page.width)
+    // The default border snaps like the canvas edges.
+    val borders = if (view.objectsSnapToBorders) ActiveViewSnap.borders.map { SnapBox(it.left * page.width, it.top * page.height, it.right * page.width, it.bottom * page.height) } else emptyList()
+    val snapped = ObjectSnap.snap(box(element).moved(dx * page.width, dy * page.height), others + borders, canvas, OBJECT_SNAP_PX / canvasWidthPx.coerceAtLeast(1f) * page.width)
     return SnapResult(snapped.dx / page.width, snapped.dy / page.height, snapped.guideX?.div(page.width), snapped.guideY?.div(page.height))
 }
 
 /** The lines a dragged object snapped to, across the page, when View > Snap > Show guides when snapping is on. */
 @Composable
-internal fun ObjectSnapGuideLayer(settings: AppSettings, modifier: Modifier) {
+internal fun ObjectSnapGuideLayer(settings: AppSettings, modifier: Modifier, guides: app.inkloom.document.ComicPageFrames? = null) {
     val view = settings.viewSnapSettings
-    SideEffect { ActiveViewSnap.value = view }
+    SideEffect {
+        ActiveViewSnap.value = view
+        ActiveViewSnap.borders = listOfNotNull(guides?.trim, guides?.inner, guides?.secondInner).map { SnapBox(it.left, it.top, it.right, it.bottom) }
+    }
     if (!view.showSnapGuides) return
     val x = ActiveViewSnap.guideX
     val y = ActiveViewSnap.guideY

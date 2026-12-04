@@ -3066,8 +3066,11 @@ private fun EditorScreen(
             gradient = GradientSettingsInput(brushColor, backgroundColor, ::changeBrushColor,
                 onImport = { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
                 onExport = { gradientExportPicker.launch("Inkloom-gradients.json") }),
-            selectedText = selectedPage.elements.firstOrNull { it.id == selectedElementId } as? PageElement.Text,
-            onSelectedText = { onElement(document.id, selectedPage.id, it) }, layerPick = layerPickMode,
+            selectedElement = selectedPage.elements.firstOrNull { it.id == selectedElementId },
+            onSelectedElement = { onElement(document.id, selectedPage.id, it) }, layerPick = layerPickMode,
+            page = selectedPage, activeLayerId = activeLayerId, onEditGenerated = ::editGeneratedLayer,
+            onFrameEdit = { id, request -> canvasView?.onFrameEdit?.invoke(id, request) },
+            onLayerRulers = { id, change -> canvasView?.editLayerRulers(id) { it?.let(change) } },
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -3741,7 +3744,7 @@ private fun EditorScreen(
                                 showContent = false,
                                 modifier = Modifier.align(Alignment.TopStart),
                             )
-                        }; ObjectSnapGuideLayer(settings, Modifier.matchParentSize()); ObjectLayerRulesSync(selectedPage, settings)
+                        }; ObjectSnapGuideLayer(settings, Modifier.matchParentSize(), app.inkloom.document.ComicPageLayout.guides(document, selectedPage)); ObjectLayerRulesSync(selectedPage, settings)
                 }
                 if (settings.modifierKey || edgeKeyboardOn(settings)) ModifierKeyButton(
                     key = modifierKeyHost.key, floating = settings.modifierKey,
