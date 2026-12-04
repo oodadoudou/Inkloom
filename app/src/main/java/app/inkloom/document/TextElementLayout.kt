@@ -21,6 +21,13 @@ object TextElementLayout {
             tateChuYoko = text.tateChuYoko,
             // Style sizes are page units like the text size, so they scale the same way.
             styles = TextStyleSpans.lineStyles(text.text, text.listStyle, text.styles).map { it.copy(size = it.size?.times(scale)) },
+            justify = text.look.justify,
+            framePosition = text.look.framePosition,
+            rubyScale = text.look.ruby.normalized().scale,
+            rubyAlignment = text.look.ruby.alignment,
+            rubyShift = text.look.ruby.normalized().position * scale,
+            rubyLift = text.look.ruby.normalized().distance * scale,
+            rubyFont = text.look.ruby.font,
         )
 
     /** The ratios a text object may carry (25 % to 400 %). */

@@ -4,18 +4,59 @@ import app.inkloom.document.InkPage
 import app.inkloom.document.PageCropTransform
 import app.inkloom.document.PageElement
 import app.inkloom.document.TextInsertion
+import app.inkloom.settings.TextDragOperation
 import app.inkloom.settings.TextToolSettings
+import kotlin.math.abs
+
+/** Where the Text tool put a new text: a point, or with [width] and [height] (0..1 of the page) a text box dragged out. */
+internal data class TextPlacement(val x: Float, val y: Float, val width: Float = 0f, val height: Float = 0f) {
+    val box: Boolean get() = width > 0f && height > 0f
+}
+
+/** What a Text tool tap or drag does, as CSP's Drag setting says. */
+internal sealed interface TextToolGesture {
+    data class Place(val at: TextPlacement) : TextToolGesture
+    data class Select(val id: String) : TextToolGesture
+    data object Ignore : TextToolGesture
+}
+
+/** The smallest drag (0..1 of the page) that makes a text box rather than a tap. */
+private const val MIN_BOX = .01f
+
+/** A tap from ([x0], [y0]) to the same point places text; a drag does what [settings]' Drag says on [page]. */
+internal fun textToolGesture(settings: TextToolSettings, page: InkPage, x0: Float, y0: Float, x1: Float, y1: Float): TextToolGesture {
+    val left = minOf(x0, x1); val top = minOf(y0, y1)
+    val width = abs(x1 - x0); val height = abs(y1 - y0)
+    if (width < MIN_BOX && height < MIN_BOX) return TextToolGesture.Place(TextPlacement(x1, y1))
+    return when (settings.more.dragOperation) {
+        TextDragOperation.CREATE_BOX -> TextToolGesture.Place(TextPlacement(left, top, width.coerceAtLeast(MIN_BOX), height.coerceAtLeast(MIN_BOX)))
+        TextDragOperation.NONE -> TextToolGesture.Ignore
+        TextDragOperation.SELECT_TEXT -> {
+            val projected = PageCropTransform.project(page)
+            val pageWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
+            val pageHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
+            projected.elements.filterIsInstance<PageElement.Text>().lastOrNull { text ->
+                text.x < left + width && left < text.x + text.width / pageWidth && text.y < top + height && top < text.y + text.height / pageHeight
+            }?.let { TextToolGesture.Select(it.id) } ?: TextToolGesture.Ignore
+        }
+    }
+}
 
 /**
  * The text object the insert dialog saves for [typed] on [page]: a new text at [tap] in the Text
- * tool's settings, or the selected text gaining a line, as the tool's How to add says.
+ * tool's settings (in the dragged box, wrapping, when there is one), or the selected text gaining
+ * a line, as the tool's How to add says.
  */
 internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId: String?, typed: String,
-                          tap: Pair<Float, Float>?, colorArgb: Long): PageElement {
+                          tap: TextPlacement?, colorArgb: Long, subArgb: Long = colorArgb): PageElement {
     val projected = PageCropTransform.project(page)
     val selected = projected.elements.firstOrNull { it.id == selectedId } as? PageElement.Text
-    val fresh = settings.applied(PageElement.Text(x = tap?.first ?: .18f, y = tap?.second ?: .2f, text = typed), colorArgb)
-    val placed = TextInsertion.place(settings.howToAdd, selected, typed, fresh, tap?.first, tap?.second,
-        PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
+    val pageWidth = PageCropTransform.visibleWidth(page)
+    val pageHeight = PageCropTransform.visibleHeight(page)
+    val start = PageElement.Text(x = tap?.x ?: .18f, y = tap?.y ?: .2f, text = typed).let { text ->
+        if (tap?.box == true) text.copy(width = tap.width * pageWidth, height = tap.height * pageHeight, wrap = true) else text
+    }
+    val fresh = settings.applied(start, colorArgb, subArgb)
+    val placed = TextInsertion.place(settings.howToAdd, selected, typed, fresh, tap?.x, tap?.y, pageWidth, pageHeight)
     return PageCropTransform.unproject(placed, page.crop)
 }

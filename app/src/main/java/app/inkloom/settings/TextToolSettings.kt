@@ -43,7 +43,13 @@ data class TextToolSettings(
     val howToAdd: TextAddMode = TextAddMode.NEW,
     /** CSP's Circular text sub tool with Circular arrangement on: new text goes round this circle. */
     val circle: app.inkloom.document.TextCircle? = null,
+    /** CSP's further text settings drawn on the text: strikethrough, outline, justify, position in frame, OpenType, skew (H), flips, ruby. */
+    val look: app.inkloom.document.TextLook = app.inkloom.document.TextLook(),
+    val more: TextToolMore = TextToolMore(),
 ) {
+    /** [look] with the anti-aliasing [more] asks for. */
+    val drawnLook: app.inkloom.document.TextLook get() = look.normalized().copy(antiAlias = more.antiAlias != TextAntiAlias.OFF)
+
     /** These settings within their ranges. */
     fun normalized(): TextToolSettings = copy(
         size = size.takeIf(Float::isFinite)?.coerceIn(sizeRange) ?: DEFAULT_SIZE,
@@ -54,15 +60,20 @@ data class TextToolSettings(
         verticalRatio = verticalRatio.takeIf(Float::isFinite)?.coerceIn(ratioRange) ?: 1f,
         tateChuYoko = tateChuYoko.coerceIn(0, MAX_TATE_CHU_YOKO),
         circle = circle?.normalized(),
+        look = look.normalized(),
+        more = more.normalized(),
     )
 
     /** [text] set in these settings. */
-    fun applied(text: PageElement.Text, colorArgb: Long): PageElement.Text = normalized().let { settings ->
+    fun applied(text: PageElement.Text, colorArgb: Long, subArgb: Long = colorArgb): PageElement.Text = normalized().let { settings ->
+        val more = settings.more
         text.copy(fontFamily = settings.font, textSize = settings.size, bold = settings.bold, italic = settings.italic,
             underline = settings.underline, alignment = settings.alignment, vertical = settings.vertical,
-            edgeWidth = settings.edge, colorArgb = colorArgb, lineSpacing = settings.lineSpacing, letterSpacing = settings.letterSpacing,
+            edgeWidth = settings.edge, colorArgb = more.color(colorArgb, subArgb), lineSpacing = more.lineSpacing(settings.size, settings.lineSpacing),
+            letterSpacing = more.letterSpacing(settings.letterSpacing),
             horizontalRatio = settings.horizontalRatio, verticalRatio = settings.verticalRatio, backgroundArgb = settings.background,
-            tateChuYoko = settings.tateChuYoko, circle = settings.circle).let { set ->
+            tateChuYoko = settings.tateChuYoko, circle = settings.circle, edgeArgb = more.edgeColor, wrap = more.wrap || text.wrap,
+            rotationDegrees = more.rotation, skewDegrees = more.skew, look = settings.drawnLook).let { set ->
             // A circular text's box holds the whole circle.
             settings.circle?.let { circle -> val side = app.inkloom.document.CircularTextLayout.boxSize(circle, settings.size)
                 set.copy(width = side, height = side, wrap = false, autoFit = false, vertical = false) } ?: set
@@ -85,12 +96,14 @@ data class TextToolSettings(
         on({ it.alignment }) { copy(alignment = it) }
         on({ it.vertical }) { copy(vertical = it) }
         on({ it.edge }) { copy(edgeWidth = it) }
-        on({ it.lineSpacing }) { copy(lineSpacing = it) }
-        on({ it.letterSpacing }) { copy(letterSpacing = it) }
+        on({ it.more.lineSpacing(it.size, it.lineSpacing) }) { copy(lineSpacing = it) }
+        on({ it.more.letterSpacing(it.letterSpacing) }) { copy(letterSpacing = it) }
         on({ it.horizontalRatio }) { copy(horizontalRatio = it) }
         on({ it.verticalRatio }) { copy(verticalRatio = it) }
         on({ it.background }) { copy(backgroundArgb = it) }
         on({ it.tateChuYoko }) { copy(tateChuYoko = it) }
+        if (new.drawnLook != before.drawnLook) result = result.copy(look = new.drawnLook.changedFrom(before.drawnLook, result.look))
+        result = new.more.changedFrom(before.more, result)
         // Switching between Text and Circular text never reshapes the selected text; the circle's settings change a circular one.
         if (new.circle != null && before.circle != null && text.circle != null && new.circle != before.circle) result = result.copy(circle = new.circle)
         return result
@@ -98,7 +111,7 @@ data class TextToolSettings(
 
     companion object {
         const val DEFAULT_SIZE = 42f
-        const val DEFAULT_LINE_SPACING = 1.2f
+        const val DEFAULT_LINE_SPACING = 1.25f
         const val DEFAULT_TATE_CHU_YOKO = 2
         const val MAX_TATE_CHU_YOKO = 4
         val sizeRange = 6f..400f

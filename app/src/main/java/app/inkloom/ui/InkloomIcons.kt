@@ -186,6 +186,7 @@ internal object InkloomIcons {
     // Editing.
     val Trash by lazy { icon("Trash", "M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 13h9l1-13", "M10 11v5", "M14 11v5") }
     val Copy by lazy { icon("Copy", "M8.5 8.5h11v11h-11Z", "M15.5 8.5V4.5h-11v11h4") }
+    val Paste by lazy { icon("Paste", "M8.5 5H6v15h12V5h-2.5", "M9 3.5h6V7H9Z", "M9 12h6", "M9 15.5h4") }
     val Cut by lazy { icon("Cut", "M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M6 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z", "M8 8.5 20 17", "M8 15.5 20 7") }
     val Minus by lazy { icon("Minus", "M5 12h14") }
     val MoreVertical by lazy { icon("MoreVertical", "M12 6h.01", "M12 12h.01", "M12 18h.01") }

@@ -142,6 +142,7 @@ object CommandCatalog {
     const val SHOW_PAPER = "view.paper"
     const val TRANSFORM_LAUNCHER = "view.transformLauncher"
     const val OBJECT_LAUNCHER = "view.objectLauncher"
+    const val TEXT_LAUNCHER = "view.textLauncher"
     const val EDITING_CEL_ONLY = "animation.editingCelOnly"
     const val CAMERA_FRAME = "animation.cameraFrame"
     const val ON_SCREEN_AREA_SETTINGS = "view.onScreenAreaSettings"
@@ -382,6 +383,7 @@ object CommandCatalog {
         CommandSpec(SHOW_TRANSPARENT_AREA, ShortcutCategory.CANVAS, "Transparent area", "透明部分"),
         CommandSpec(SHOW_PAPER, ShortcutCategory.CANVAS, "Paper", "纸张"),
         CommandSpec(TRANSFORM_LAUNCHER, ShortcutCategory.CANVAS, "Transform launcher", "变形启动器"),
+        CommandSpec(TEXT_LAUNCHER, ShortcutCategory.CANVAS, "Text launcher", "文字启动器"),
         CommandSpec(OBJECT_LAUNCHER, ShortcutCategory.CANVAS, "Object launcher", "对象启动器"),
         CommandSpec(EDITING_CEL_ONLY, ShortcutCategory.ANIMATION, "Show editing cel only", "仅显示编辑中的赛璐"),
         CommandSpec(CAMERA_FRAME, ShortcutCategory.ANIMATION, "Show 2D camera frame", "显示 2D 摄像机框"),

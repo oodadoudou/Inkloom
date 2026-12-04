@@ -46,6 +46,8 @@ data class ViewSnapSettings(
     /** View > Transform launcher and Object launcher: the bars shown while transforming and for picked objects. */
     val transformLauncher: Boolean = true,
     val objectLauncher: Boolean = true,
+    /** View > Text launcher: the bar under a text being typed or edited. */
+    val textLauncher: Boolean = true,
     /** Animation > Show animation cels > Show editing cel only: the other layers are hidden while a cel is edited. */
     val editingCelOnly: Boolean = false,
     /** Animation > Show 2D camera frame. */
@@ -96,6 +98,7 @@ object ViewSnapCodec {
             paper = flag("paper", defaults.paper),
             transformLauncher = flag("tlauncher", defaults.transformLauncher),
             objectLauncher = flag("olauncher", defaults.objectLauncher),
+            textLauncher = flag("xlauncher", defaults.textLauncher),
             editingCelOnly = flag("celonly", defaults.editingCelOnly),
             cameraFrame = flag("camera", defaults.cameraFrame),
             onScreenWidth = number("sw", defaults.onScreenWidth).coerceIn(1f, 100f),
@@ -113,7 +116,7 @@ object ViewSnapCodec {
         "fitnav" to settings.fitToNavigator.bit(), "scroll" to settings.scrollBar.bit(), "vpath" to settings.vectorPaths.bit(),
         "tonearea" to settings.toneArea.bit(), "fps" to settings.playbackFps.bit(),
         "screen" to settings.onScreenArea.bit(), "transparent" to settings.transparentArea.bit(), "safety" to settings.safetyMargin.bit(), "paper" to settings.paper.bit(),
-        "tlauncher" to settings.transformLauncher.bit(), "olauncher" to settings.objectLauncher.bit(), "celonly" to settings.editingCelOnly.bit(), "camera" to settings.cameraFrame.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
+        "tlauncher" to settings.transformLauncher.bit(), "olauncher" to settings.objectLauncher.bit(), "xlauncher" to settings.textLauncher.bit(), "celonly" to settings.editingCelOnly.bit(), "camera" to settings.cameraFrame.bit(), "sw" to settings.onScreenWidth.toString(), "sh" to settings.onScreenHeight.toString(),
     ).joinToString(",") { (key, value) -> "$key=$value" }
 
     private fun Boolean.bit() = if (this) "1" else "0"

@@ -4540,8 +4540,8 @@ class InkCanvasView(context: Context) : View(context) {
         return (0 until pointerCount).firstOrNull { getToolType(it) in STYLUS_TOOL_TYPES } ?: -1
     }
 
-    /** Where a tap of the Text tool landed (0..1 of the page); a text box opens there, as in CSP. */
-    var onTextPlacement: ((Float, Float) -> Unit)? = null
+    /** A Text tool tap (from and to the same) or drag, in 0..1 of the page: a text box opens there, or as CSP's Drag says. */
+    var onTextPlacement: ((Float, Float, Float, Float) -> Unit)? = null
     private var textTapStart: Pair<Float, Float>? = null
 
     /** The Text tool: one pointer that lifts near where it went down places text there; more pointers leave it. */
@@ -4556,8 +4556,8 @@ class InkCanvasView(context: Context) : View(context) {
                 val start = textTapStart ?: return true
                 textTapStart = null
                 val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-                if (hypot(event.x - start.first, event.y - start.second) <= slop && width > 0 && height > 0)
-                    onTextPlacement?.invoke((event.x / width).coerceIn(0f, 1f), (event.y / height).coerceIn(0f, 1f))
+                val from = if (hypot(event.x - start.first, event.y - start.second) <= slop) event.x to event.y else start
+                if (width > 0 && height > 0) onTextPlacement?.invoke((from.first / width).coerceIn(0f, 1f), (from.second / height).coerceIn(0f, 1f), (event.x / width).coerceIn(0f, 1f), (event.y / height).coerceIn(0f, 1f))
             }
         }
         return true

@@ -40,6 +40,7 @@ internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = 
     CommandCatalog.SHOW_PAPER -> settings.withViewSnap { it.copy(paper = !it.paper) }
     CommandCatalog.TRANSFORM_LAUNCHER -> settings.withViewSnap { it.copy(transformLauncher = !it.transformLauncher) }
     CommandCatalog.OBJECT_LAUNCHER -> settings.withViewSnap { it.copy(objectLauncher = !it.objectLauncher) }
+    CommandCatalog.TEXT_LAUNCHER -> settings.withViewSnap { it.copy(textLauncher = !it.textLauncher) }
     CommandCatalog.EDITING_CEL_ONLY -> settings.withViewSnap { it.copy(editingCelOnly = !it.editingCelOnly) }
     CommandCatalog.CAMERA_FRAME -> settings.withViewSnap { it.copy(cameraFrame = !it.cameraFrame) }
     else -> null
@@ -67,6 +68,7 @@ internal fun viewSnapOn(id: String, settings: AppSettings): Boolean = when (id) 
     CommandCatalog.SHOW_PAPER -> settings.viewSnapSettings.paper
     CommandCatalog.TRANSFORM_LAUNCHER -> settings.viewSnapSettings.transformLauncher
     CommandCatalog.OBJECT_LAUNCHER -> settings.viewSnapSettings.objectLauncher
+    CommandCatalog.TEXT_LAUNCHER -> settings.viewSnapSettings.textLauncher
     CommandCatalog.EDITING_CEL_ONLY -> settings.viewSnapSettings.editingCelOnly
     CommandCatalog.CAMERA_FRAME -> settings.viewSnapSettings.cameraFrame
     else -> false

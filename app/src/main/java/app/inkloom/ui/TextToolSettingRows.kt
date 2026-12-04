@@ -43,11 +43,12 @@ internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val text = input.settings.textTool
     val language = input.language
     fun change(next: TextToolSettings) {
-        input.selectedText?.let { selected -> next.changes(text, selected).takeIf { it != selected }?.let(input.onSelectedText) }
+        if (next.more.applyTo == app.inkloom.settings.TextApplyTo.SELECTED)
+            input.selectedText?.let { selected -> next.changes(text, selected).takeIf { it != selected }?.let(input.onSelectedText) }
         input.change { copy(textTool = next.normalized()) }
     }
     val alignments = InkTextAlignment.entries
-    return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change) + circleRows(text, language, ::change)
+    return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change) + textToolDetailRows(text, language, ::change) + circleRows(text, language, ::change)
 }
 
 /** CSP's Circular arrangement: radius, direction and even spacing, for the Circular text sub tool. */
@@ -81,6 +82,9 @@ private fun baseRows(input: ToolSettingsInput, text: TextToolSettings, language:
                 StyleToggle("U", language.text("Underline", "下划线"), text.underline, Modifier.weight(1f), decoration = TextDecoration.Underline) {
                     change(text.copy(underline = it))
                 }
+                StyleToggle("S", language.text("Strikethrough", "删除线"), text.look.strikethrough, Modifier.weight(1f), decoration = TextDecoration.LineThrough) {
+                    change(text.copy(look = text.look.copy(strikethrough = it)))
+                }
             }
         },
         choiceSetting(Ids.TEXT_ALIGNMENT, language.text("Alignment", "对齐"), alignments.map { alignmentLabel(it, language) },
@@ -99,9 +103,10 @@ private fun percent(value: Float): String = "${(value * 100f).roundToInt()}%"
 private fun typographyRows(text: TextToolSettings, language: UiLanguage, change: (TextToolSettings) -> Unit): List<ToolSetting> {
     val modes = TextAddMode.entries
     val background = text.background
-    val rows = mutableListOf(
-        barSetting("text.lineSpace", language.text("Line space", "行距"), ToolSettingValue(text.lineSpacing, TextToolSettings.lineSpacingRange,
-            ::percent, { change(text.copy(lineSpacing = (it * 100f).roundToInt() / 100f)) })),
+    val rows = mutableListOf<ToolSetting>()
+    if (!text.more.lineSpaceByLength) rows += barSetting("text.lineSpace", language.text("Line space", "行距"), ToolSettingValue(text.lineSpacing, TextToolSettings.lineSpacingRange,
+            ::percent, { change(text.copy(lineSpacing = (it * 100f).roundToInt() / 100f)) }))
+    rows += listOf(
         barSetting("text.spacing", language.text("Spacing", "字距"), ToolSettingValue(text.letterSpacing, TextToolSettings.letterSpacingRange,
             ::percent, { change(text.copy(letterSpacing = (it * 100f).roundToInt() / 100f)) })),
         barSetting("text.hRatio", language.text("Width ratio", "水平比例"), ToolSettingValue(text.horizontalRatio, TextToolSettings.ratioRange,

@@ -1830,15 +1830,15 @@ private fun EditorScreen(
     var handwritingConversionHit by remember { mutableStateOf<Pair<InkPage, PageSearchHit>?>(null) }
     var insertText by remember { mutableStateOf("") }
     /** Where the Text tool was tapped (0..1 of the page), or null for the default spot. */
-    var textPlacement by remember { mutableStateOf<Pair<Float, Float>?>(null) }
-    // CSP: with the Text tool, a tap on the page opens a text box there.
-    SideEffect { canvasView?.onTextPlacement = { x, y -> textPlacement = x to y; insertText = ""; overlays.textInsertOpen = true } }
+    var textPlacement by remember { mutableStateOf<TextPlacement?>(null) }
     var insertLinkTitle by remember { mutableStateOf("") }
     var insertLinkUrl by remember { mutableStateOf("") }
     var insertLinkDocumentId by remember(document.id) { mutableStateOf(document.id) }
     var insertLinkPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
     var insertShape by remember { mutableStateOf(ShapeKind.RECTANGLE) }
     var selectedElementId by remember(selectedPage.id) { mutableStateOf<String?>(null) }
+    // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
+    SideEffect { canvasView?.onTextPlacement = { x0, y0, x1, y1 -> when (val g = textToolGesture(settings.textTool, selectedPage, x0, y0, x1, y1)) { is TextToolGesture.Place -> { textPlacement = g.at; insertText = ""; overlays.textInsertOpen = true }; is TextToolGesture.Select -> selectedElementId = g.id; TextToolGesture.Ignore -> Unit } } }
     fun updateActiveLayerDrawingGuide(transform: (LayerDrawingGuide) -> LayerDrawingGuide): Boolean {
         val layer = selectedPage.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist } ?: return false
         val guide = layer.drawingGuide ?: return false
@@ -4665,33 +4665,29 @@ private fun EditorScreen(
     val editorDialogs: @Composable () -> Unit = {
         if (toolRailOrganizerOpen) ToolPaletteOrganizerDialog(settings, onSettingsChange) { toolRailOrganizerOpen = false }
         val defaultStickyText = tr("New note", "新便签")
+        val confirmTextInsert: () -> Unit = {
+            // Pixel art gets its text as hard pixels on the layer; other pages a text object,
+            // or a balloon holding it when the Text tool has a balloon shape.
+            val balloonShape = overlays.textInsertBalloon.takeUnless { selectedPage.pixelArt }
+            if (balloonShape != null) app.inkloom.document.BalloonLinks.create(balloonShape, insertText, .18f, .2f, selectedPage.width, selectedPage.height)
+                .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
+            else if (insertText.isNotBlank()) {
+                if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
+                else onElement(document.id, selectedPage.id,
+                    insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement, brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL))
+            }
+            overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
+        }
         if (overlays.textInsertOpen) StudioDialog(
             onDismissRequest = { overlays.textInsertOpen = false },
             title = { Text(tr("Insert text", "插入文本")) },
             // The text's settings run past a short window (or one the keyboard shares), so they scroll.
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!selectedPage.pixelArt) BalloonShapePicker(overlays.textInsertBalloon, allowNone = true) { overlays.textInsertBalloon = it }
-                StudioOutlinedTextField(insertText, { insertText = it }, minLines = 3, label = { Text(tr("Text", "文本")) })
-                // The Text tool's settings, as CSP shows them while typing: what this text is set in.
-                if (!selectedPage.pixelArt) {
-                    val textRows = textToolSettings(ToolSettingsInput(settings, onSettingsChange))
-                    ToolSettingsColumn(textRows, settings.toolPropertyPins.pinned(EditorTool.TEXT, textRows.map(ToolSetting::id)),
-                        onPinned = { id, on -> onSettingsChange(settings.copy(toolPropertyPins = settings.toolPropertyPins.toggled(EditorTool.TEXT, id, on))) })
-                }
+                // The text with CSP's Text launcher, then the Text tool's settings, as CSP shows them while typing.
+                TextInsertBody(insertText, { insertText = it }, settings, onSettingsChange, !selectedPage.pixelArt, confirmTextInsert) { overlays.textInsertOpen = false }
             } },
-            confirmButton = { Button(onClick = {
-                // Pixel art gets its text as hard pixels on the layer; other pages a text object,
-                // or a balloon holding it when the Text tool has a balloon shape.
-                val balloonShape = overlays.textInsertBalloon.takeUnless { selectedPage.pixelArt }
-                if (balloonShape != null) app.inkloom.document.BalloonLinks.create(balloonShape, insertText, .18f, .2f, selectedPage.width, selectedPage.height)
-                    .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
-                else if (insertText.isNotBlank()) {
-                    if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
-                    else onElement(document.id, selectedPage.id,
-                        insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement, brushColor.toLong() and 0xFFFFFFFFL))
-                }
-                overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
-            }) { Text(tr("Insert", "插入")) } },
+            confirmButton = { Button(onClick = confirmTextInsert) { Text(tr("Insert", "插入")) } },
             dismissButton = { TextButton(onClick = { overlays.textInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
         )
         if (overlays.stickyInsertOpen) StudioDialog(

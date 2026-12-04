@@ -25,6 +25,15 @@ data class TextLayoutSpec(
     val tateChuYoko: Int = VerticalGlyphs.DEFAULT_ACROSS,
     /** CSP's style per character on display lines; empty lays the text out in one style. */
     val styles: List<LineStyle> = emptyList(),
+    /** CSP's Justify and Position in frame. */
+    val justify: TextJustify = TextJustify.NONE,
+    val framePosition: TextFramePosition = TextFramePosition.START,
+    /** CSP's Ruby settings, the shifts in output pixels. */
+    val rubyScale: Float = TextLayoutEngine.RUBY_SCALE,
+    val rubyAlignment: RubyAlignment = RubyAlignment.CENTER,
+    val rubyShift: Float = 0f,
+    val rubyLift: Float = 0f,
+    val rubyFont: String? = null,
 )
 
 /**
@@ -57,7 +66,7 @@ object TextLayoutEngine {
 
     private fun unscaled(spec: TextLayoutSpec, measure: TextMeasure): TextLayout {
         val size = spec.size.coerceAtLeast(.01f)
-        val rubyLane = if (spec.ruby.isNotEmpty()) size * RUBY_SCALE else 0f
+        val rubyLane = if (spec.ruby.isNotEmpty()) size * spec.rubyScale else 0f
         val pitch = size * spec.lineSpacing + rubyLane
         val limit = if (spec.wrap) (if (spec.vertical) spec.boxHeight else spec.boxWidth) else null
         if (spec.styles.isNotEmpty()) return styled(spec, measure)
@@ -70,43 +79,54 @@ object TextLayoutEngine {
         val maxLines = if (spec.clip) ((across - rubyLane) / (size * spec.lineSpacing + rubyLane)).toInt().coerceAtLeast(1) else Int.MAX_VALUE
         val kept = laid.take(maxLines)
         val extent = if (kept.isEmpty()) 0f else rubyLane + size + (kept.size - 1) * pitch + size * DESCENT
-        val offset = if (spec.centered) (across - extent) / 2f else 0f
+        val offset = framed(spec, across, extent)
         val runs = kept.flatMapIndexed { index, (hardLine, line, pieces) ->
             val ruby = spec.ruby.filter { it.line == hardLine }
-            if (spec.vertical) column(spec, measure, line, pieces, ruby, index, spec.boxWidth - offset - rubyLane - size / 2f - index * pitch)
-            else row(spec, measure, line, pieces, ruby, index, offset + rubyLane + size + index * pitch)
+            val last = kept.getOrNull(index + 1)?.first != hardLine
+            if (spec.vertical) column(spec, measure, line, pieces, ruby, index, spec.boxWidth - offset - rubyLane - size / 2f - index * pitch, last)
+            else row(spec, measure, line, pieces, ruby, index, offset + rubyLane + size + index * pitch, last)
         }
         return TextLayout(runs, kept.size, extent)
     }
 
     private fun row(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>,
-                    ruby: List<LineRuby>, index: Int, baseline: Float): List<PlacedRun> {
+                    ruby: List<LineRuby>, index: Int, baseline: Float, last: Boolean): List<PlacedRun> {
         val visible = pieces.dropLastWhile { it.kind == PieceKind.SPACE }
         if (visible.isEmpty()) return emptyList()
         val start = visible.first().start
         val text = line.substring(start, visible.last().end)
         val width = measure.width(text, spec.size)
-        val x = when (spec.alignment) {
+        val alignment = TextJustification.alignment(spec, last)
+        val x = when (alignment) {
             InkTextAlignment.START -> 0f
             InkTextAlignment.CENTER -> (spec.boxWidth - width) / 2f
             InkTextAlignment.END -> spec.boxWidth - width
         }
-        val rubySize = spec.size * RUBY_SCALE
-        val furigana = ruby.filter { it.start >= start && it.end <= visible.last().end && it.end > it.start }.map { mark ->
-            val left = x + measure.width(line.substring(start, mark.start), spec.size)
-            val right = x + measure.width(line.substring(start, mark.end), spec.size)
-            val rubyWidth = measure.width(mark.text, rubySize)
-            PlacedRun(mark.text, (left + right - rubyWidth) / 2f, baseline - spec.size * RUBY_RISE, rubySize, ruby = true, lineIndex = index)
+        val spread = TextJustification.spread(spec, last, text, spec.boxWidth - width)
+        fun xAt(i: Int) = x + measure.width(line.substring(start, i), spec.size) + spread.extraBefore(i - start)
+        val rubySize = spec.size * spec.rubyScale
+        val furigana = ruby.filter { it.start >= start && it.end <= visible.last().end && it.end > it.start }.flatMap { mark ->
+            RubyPlacement.row(mark.text, xAt(mark.start), xAt(mark.end), baseline - spec.size * RUBY_RISE - spec.rubyLift, rubySize, spec, measure, index)
         }
-        return listOf(PlacedRun(text, x, baseline, spec.size, lineIndex = index)) + furigana
+        val base = if (spread.none) listOf(PlacedRun(text, x, baseline, spec.size, lineIndex = index))
+            else TextJustification.letters(text).map { (offset, letter) -> PlacedRun(letter, xAt(start + offset), baseline, spec.size, lineIndex = index) }
+        return base + furigana
+    }
+
+    /** Where the lines start across the frame, as Position in frame (or a balloon's centring) says. */
+    private fun framed(spec: TextLayoutSpec, across: Float, extent: Float): Float = when {
+        spec.centered || spec.framePosition == TextFramePosition.CENTER -> (across - extent) / 2f
+        spec.framePosition == TextFramePosition.END -> across - extent
+        else -> 0f
     }
 
     private fun column(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>,
-                       ruby: List<LineRuby>, index: Int, center: Float): List<PlacedRun> {
+                       ruby: List<LineRuby>, index: Int, center: Float, last: Boolean): List<PlacedRun> {
         val visible = pieces.dropLastWhile { it.kind == PieceKind.SPACE }
         if (visible.isEmpty()) return emptyList()
         val length = visible.sumOf { it.advance.toDouble() }.toFloat()
-        var y = when (spec.alignment) {
+        val gap = TextJustification.spread(spec, last, " ".repeat(visible.size), spec.boxHeight - length).let { if (it.none) 0f else it.gap }
+        var y = when (TextJustification.alignment(spec, last)) {
             InkTextAlignment.START -> 0f
             InkTextAlignment.CENTER -> (spec.boxHeight - length) / 2f
             InkTextAlignment.END -> spec.boxHeight - length
@@ -116,15 +136,16 @@ object TextLayoutEngine {
         visible.forEach { piece ->
             tops[piece.start] = y
             if (piece.kind != PieceKind.SPACE) runs += cell(line.substring(piece.start, piece.end), piece.kind, center, y, spec.size, measure, index)
-            y += piece.advance
+            y += piece.advance + gap
         }
-        val rubySize = spec.size * RUBY_SCALE
+        val rubySize = spec.size * spec.rubyScale
         val bottoms = visible.associate { it.end to (tops.getValue(it.start) + it.advance) }
         ruby.forEach { mark ->
             val top = tops[mark.start] ?: return@forEach
             val bottom = bottoms[mark.end] ?: return@forEach
             val characters = mark.text.codePoints().toArray().map { String(Character.toChars(it)) }
-            var rubyY = (top + bottom) / 2f - characters.size * rubySize / 2f
+            val rubyStep = RubyPlacement.step(spec.rubyAlignment, bottom - top, characters.size, rubySize)
+            var rubyY = RubyPlacement.start(spec.rubyAlignment, top, bottom, characters.size, rubySize, rubyStep) + spec.rubyShift
             characters.forEach { character ->
                 val kind = when (VerticalGlyphs.form(character.codePointAt(0))) {
                     VerticalForm.UPRIGHT -> PieceKind.UPRIGHT
@@ -132,8 +153,8 @@ object TextLayoutEngine {
                     VerticalForm.SMALL -> PieceKind.SMALL
                     VerticalForm.SIDEWAYS -> PieceKind.SIDEWAYS
                 }
-                runs += cell(character, kind, center + spec.size / 2f + rubySize / 2f, rubyY, rubySize, measure, index).copy(ruby = true)
-                rubyY += rubySize
+                runs += cell(character, kind, center + spec.size / 2f + rubySize / 2f + spec.rubyLift, rubyY, rubySize, measure, index).copy(ruby = true, font = spec.rubyFont)
+                rubyY += rubyStep
             }
         }
         return runs
@@ -161,7 +182,7 @@ object TextLayoutEngine {
      */
     private fun styled(spec: TextLayoutSpec, measure: TextMeasure): TextLayout {
         val size = spec.size.coerceAtLeast(.01f)
-        val rubyLane = if (spec.ruby.isNotEmpty()) size * RUBY_SCALE else 0f
+        val rubyLane = if (spec.ruby.isNotEmpty()) size * spec.rubyScale else 0f
         val limit = if (spec.wrap) (if (spec.vertical) spec.boxHeight else spec.boxWidth) else null
         val laid = spec.lines.flatMapIndexed { lineIndex, line ->
             val ranges = spec.ruby.filter { it.line == lineIndex }.map { it.start until it.end }
@@ -176,7 +197,7 @@ object TextLayoutEngine {
         val starts = tallest.runningFold(0f) { at, tall -> at + tall * spec.lineSpacing + rubyLane }
         val kept = laid.indices.filter { !spec.clip || it == 0 || starts[it] + rubyLane + tallest[it] <= across }.let { fit -> laid.take(fit.size) }
         val extent = if (kept.isEmpty()) 0f else starts[kept.lastIndex] + rubyLane + tallest[kept.lastIndex] * (1f + DESCENT)
-        val offset = if (spec.centered) (across - extent) / 2f else 0f
+        val offset = framed(spec, across, extent)
         val runs = kept.flatMapIndexed { index, (hardLine, line, pieces) ->
             if (spec.vertical) styledColumn(spec, measure, line, pieces, index, spec.boxWidth - offset - rubyLane - tallest[index] / 2f - starts[index],
                 { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
@@ -209,10 +230,9 @@ object TextLayoutEngine {
         val runs = segments.mapIndexed { k, (a, b, style) ->
             PlacedRun(line.substring(a, b), x, baseline, sizeAt(a), lineIndex = index, colorArgb = style?.colorArgb, font = style?.fontFamily).also { x += widths[k] }
         }
-        val rubySize = spec.size * RUBY_SCALE
-        val furigana = ruby.filter { it.start >= start && it.end <= end && it.end > it.start }.map { mark ->
-            val rubyWidth = measure.width(mark.text, rubySize)
-            PlacedRun(mark.text, (xAt(mark.start) + xAt(mark.end) - rubyWidth) / 2f, baseline - sizeAt(mark.start) * RUBY_RISE, rubySize, ruby = true, lineIndex = index)
+        val rubySize = spec.size * spec.rubyScale
+        val furigana = ruby.filter { it.start >= start && it.end <= end && it.end > it.start }.flatMap { mark ->
+            RubyPlacement.row(mark.text, xAt(mark.start), xAt(mark.end), baseline - sizeAt(mark.start) * RUBY_RISE - spec.rubyLift, rubySize, spec, measure, index)
         }
         return runs + furigana
     }
