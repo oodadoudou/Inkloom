@@ -4,7 +4,7 @@ import java.io.RandomAccessFile
 import kotlin.math.abs
 
 /**
- * Reads PSD and PSB: RGB, grayscale or bitmap, 1, 8 or 16 bits, layers in the layer info or in
+ * Reads PSD and PSB: RGB, CMYK, grayscale or bitmap, 1, 8 or 16 bits, layers in the layer info or in
  * an `Lr16` block. Samples become 8-bit straight ARGB; grey and bitmap become neutral RGB.
  * Canvases stay within Inkloom's 8192 px. Records come back in standard bottom-to-top order ([PsdLayerOrder]).
  */
@@ -32,15 +32,15 @@ internal class PsdReader(private val input: RandomAccessFile) {
         skip(size4())
         val dpi = readResolution(size4())
         val sectionLength = length(); val sectionEnd = input.filePointer + sectionLength
-        // A CMYK file opens from its merged image, converted to RGB through its profile by the caller.
-        if (mode == PsdColorMode.CMYK) {
-            input.seek(sectionEnd)
-            val inks = ByteArray(width * height * 4)
-            val merged = readMerged(channels, inks)
-            return PsdRasterCodec.Image(width, height, listOf(merged), dpi, profile, inks)
-        }
+        // A CMYK file keeps its layers with their inks; the caller converts them to RGB through its profile.
+        val cmyk = mode == PsdColorMode.CMYK
         val records = if (sectionLength > 0) readLayerSection(sectionEnd) else emptyList()
-        if (records.isEmpty()) { input.seek(sectionEnd); return PsdRasterCodec.Image(width, height, listOf(readMerged(channels)), dpi, profile) }
+        if (records.isEmpty()) {
+            input.seek(sectionEnd)
+            val inks = if (cmyk) ByteArray(width * height * 4) else null
+            val merged = readMerged(channels, inks)
+            return PsdRasterCodec.Image(width, height, listOf(merged.copy(inks = inks)), dpi, profile, inks)
+        }
         return PsdRasterCodec.Image(width, height, records.map(Record::layer), dpi, profile)
     }
 
@@ -119,6 +119,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
         val layer = record.layer
         val readable = listOf(-2, -1) + (0 until format.mode.colorChannels)
         val pixels = IntArray(layer.width * layer.height) { -0x1000000 }; var mask: ByteArray? = null
+        val inks = if (format.mode == PsdColorMode.CMYK) ByteArray(layer.width * layer.height * 4) else null
         record.channels.forEach { channel ->
             val end = input.filePointer + channel.length; require(end <= infoEnd)
             if (channel.id !in readable) { input.seek(end); return@forEach }
@@ -126,11 +127,17 @@ internal class PsdReader(private val input: RandomAccessFile) {
             val w = if (isMask) layer.maskWidth else layer.width; val h = if (isMask) layer.maskHeight else layer.height
             val target = if (isMask) ByteArray(w * h).also { mask = it } else null
             readChannelRows(w, h, end) { y, samples ->
-                if (target != null) samples.copyInto(target, y * w, 0, w) else store(pixels, y * w, samples, w, channel.id)
+                when {
+                    target != null -> samples.copyInto(target, y * w, 0, w)
+                    // Photoshop keeps CMYK as 255 for no ink.
+                    inks != null && channel.id >= 0 -> for (x in 0 until w) inks[(y * w + x) * 4 + channel.id] = (255 - (samples[x].toInt() and 255)).toByte()
+                    else -> store(pixels, y * w, samples, w, channel.id)
+                }
             }
             require(input.filePointer == end) { "PSD channel byte count mismatch" }
         }
-        return layer.copy(pixels = pixels, mask = mask)
+        if (inks != null) for (p in pixels.indices) pixels[p] = (pixels[p] and -0x1000000) or (CmykInks.plainRgb(inks, p * 4) and 0xFFFFFF)
+        return layer.copy(pixels = pixels, mask = mask, inks = inks)
     }
 
     /** One channel of [w] × [h]: raw, PackBits or ZIP rows, as 8-bit samples a row at a time. */

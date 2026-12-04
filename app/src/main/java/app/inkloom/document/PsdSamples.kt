@@ -7,6 +7,7 @@ package app.inkloom.document
 internal class PsdSamples(private val width: Int, private val format: PsdFormat) {
     private val argb = IntArray(width)
     private val wide = ShortArray(width * 4)
+    private val inks = ByteArray(width * 5)
 
     /** Colour channels of the mode, then alpha: R, G, B, A or Gray, A. */
     val channelCount: Int get() = format.mode.colorChannels + 1
@@ -19,6 +20,7 @@ internal class PsdSamples(private val width: Int, private val format: PsdFormat)
         when (rows) {
             is PsdRows.Argb8 -> rows.fill(y, argb)
             is PsdRows.Rgba16 -> rows.fill(y, wide)
+            is PsdRows.Cmyka8 -> rows.fill(y, inks)
         }
         val colors = format.mode.colorChannels
         for (x in 0 until width) {
@@ -32,6 +34,11 @@ internal class PsdSamples(private val width: Int, private val format: PsdFormat)
 
     private fun color(rows: PsdRows, x: Int, channel: Int): Int {
         val deep = format.depth == 16
+        if (rows is PsdRows.Cmyka8) {
+            // Photoshop keeps CMYK as 255 for no ink.
+            val v = 255 - (inks[x * 5 + channel].toInt() and 255)
+            return if (deep) v * 257 else v
+        }
         return if (rows is PsdRows.Argb8) {
             val p = argb[x]
             val v = if (format.mode == PsdColorMode.GRAYSCALE) ExportColorConversion.luma(p) else p ushr (16 - 8 * channel) and 255
@@ -42,7 +49,10 @@ internal class PsdSamples(private val width: Int, private val format: PsdFormat)
         }
     }
 
-    private fun alpha(rows: PsdRows, x: Int): Int = if (rows is PsdRows.Argb8) {
+    private fun alpha(rows: PsdRows, x: Int): Int = if (rows is PsdRows.Cmyka8) {
+        val a = inks[x * 5 + 4].toInt() and 255
+        if (format.depth == 16) a * 257 else a
+    } else if (rows is PsdRows.Argb8) {
         val a = argb[x] ushr 24
         if (format.depth == 16) a * 257 else a
     } else {

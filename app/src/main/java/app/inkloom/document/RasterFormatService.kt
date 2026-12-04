@@ -170,9 +170,14 @@ internal class RasterFormatService(private val context: Context, private val ass
                         colorManagement=keptProfile(image.profile.takeIf { image.cmyk == null }))
                 }
                 "psd", "psb" -> listOf(PsdRasterCodec.read(temporary).let { read ->
-                    val image = read.cmyk?.let { inks -> app.inkloom.color.ColorDefaults.cmykToRgb(inks, read.profile)?.let { rgb ->
-                        read.copy(layers = read.layers.map { layer -> layer.copy(pixels = CmykInks.converted(layer.pixels, inks) { _ -> rgb }) }) } } ?: read
-                    importPsd(image, ::save, masks).copy(colorManagement = keptProfile(read.profile.takeIf { read.cmyk == null }))
+                    // CMYK layers open as RGB through the file's profile (or the default CMYK profile), each from its own inks.
+                    val cmyk = read.layers.any { it.inks != null }
+                    val image = if (!cmyk) read else read.copy(layers = read.layers.map { layer ->
+                        val inks = layer.inks?.takeIf { it.isNotEmpty() } ?: return@map layer
+                        app.inkloom.color.ColorDefaults.cmykToRgb(inks, read.profile)
+                            ?.let { rgb -> layer.copy(pixels = CmykInks.converted(layer.pixels, inks) { _ -> rgb }) } ?: layer
+                    })
+                    importPsd(image, ::save, masks).copy(colorManagement = keptProfile(read.profile.takeIf { !cmyk }))
                 })
                 "clip" -> listOf(importClip(temporary, ::save, masks))
                 "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)

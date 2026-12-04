@@ -22,7 +22,9 @@ object PsdRasterCodec {
         /** `lclr` colour label: 0 none, 1 red, 2 orange, 3 yellow, 4 green, 5 blue, 6 violet, 7 grey. */
         val colorLabel: Int = 0,
         /** `curv` or `levl`: an adjustment layer, as CSP exports its correction layers. */
-        val adjustment: LayerAdjustment? = null)
+        val adjustment: LayerAdjustment? = null,
+        /** A CMYK file's layer: its C, M, Y, K a pixel (0 none, 255 full); [pixels] holds them as plain RGB. */
+        val inks: ByteArray? = null)
 
     /** Inkloom's tag colours by `lclr` index. */
     val LABELS: List<LayerPaletteColor> = listOf(LayerPaletteColor.NONE, LayerPaletteColor.RED, LayerPaletteColor.ORANGE,
@@ -34,7 +36,8 @@ object PsdRasterCodec {
     /** [layers] in PSD file order, bottom to top: a group is its divider, its children, then its folder record. */
     /**
      * A decoded file. [profile] is its ICC profile (resource 1039); a CMYK file also has its
-     * merged inks in [cmyk] (C, M, Y, K a pixel, 0 none to 255 full) for converting through it.
+     * merged inks in [cmyk] (C, M, Y, K a pixel, 0 none to 255 full), and each layer its own
+     * [Layer.inks], for converting through it.
      */
     data class Image(val width: Int, val height: Int, val layers: List<Layer>, val dpi: Float = 72f,
         val profile: ByteArray? = null, val cmyk: ByteArray? = null)

@@ -61,6 +61,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
     }
 
     private fun writeLayers(output: OutputStream, page: InkPage, options: PageRasterExportOptions, width: Int, height: Int, format: PsdFormat, dpi: Float) {
+        if (format.mode == PsdColorMode.CMYK) return writeCmykLayers(output, page, options, width, height, format, dpi)
         val selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         require(selected.isNotEmpty())
         val deep = format.depth == 16
@@ -71,7 +72,47 @@ internal class PsdPageExport(private val context: Context, private val assets: D
                 val paper = page.copy(layers = page.layers.filter { it.role == LayerRole.BACKGROUND }, elements = emptyList())
                 compositeRows(paper, width, height, true, deep) { rows -> psd.addLayer(fullLayer(PsdLayerOrder.PAPER, width, height), rows, null) }
             }
-            // Bottom to top; a group is its divider, its children, then its folder record.
+            appendTree(psd, page, width, height) { layer -> appendPixels(psd, page, layer, width, height, deep) }
+            compositeRows(page, width, height, options.includeBackground, deep) { rows -> psd.finish(output, rows) }
+        }
+    }
+
+    /**
+     * CSP's CMYK Color as a layered PSD/PSB: every layer, the paper and the merged image go through
+     * the page's CMYK profile (or Preferences'), each keeping its own transparency.
+     */
+    private fun writeCmykLayers(output: OutputStream, page: InkPage, options: PageRasterExportOptions, width: Int, height: Int, format: PsdFormat, dpi: Float) {
+        require(page.layers.any { it.role != LayerRole.BACKGROUND })
+        val profile = (page.colorManagement.cmykProfile?.let(app.inkloom.color.IccColorPipeline::profile) ?: app.inkloom.color.ColorDefaults.cmykBytes())
+            ?: error("Select a CMYK profile in Color management or in Preferences before CMYK export")
+        require(app.inkloom.color.NativeColorManagement.profileKind(profile) == 2) { "CMYK output requires a CMYK ICC profile" }
+        app.inkloom.color.IccColorPipeline(page.colorManagement, cmykProfile = profile).use { pipeline ->
+            val inks = CmykRowConverter(pipeline)
+            PsdStreamWriter(width, height, context.cacheDir, format, dpi, profile.takeIf { options.embedProfile }).use { psd ->
+                if (options.includeBackground) {
+                    val paper = page.copy(layers = page.layers.filter { it.role == LayerRole.BACKGROUND }, elements = emptyList())
+                    assets.withPageLinearRows(paper, width, height, true) { row ->
+                        psd.addLayer(fullLayer(PsdLayerOrder.PAPER, width, height), PsdRows.Cmyka8 { y, out -> inks.fromStraight(row(y), width, out) }, null)
+                    }
+                }
+                appendTree(psd, page, width, height) { layer ->
+                    val pixels = assets.renderIsolatedLayer(page, layer, width, height)
+                    val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0, 0, 1, 1)
+                    psd.addLayer(pixelRecord(layer, bounds, width, height), PsdRows.Cmyka8 { y, out ->
+                        inks.fromPremultiplied(bounds.width, out) { x -> pixels.linearPixelAt(bounds.left + x, bounds.top + y) }
+                    }, maskRows(layer, width, height))
+                }
+                assets.withPageLinearRows(page, width, height, options.includeBackground) { row ->
+                    psd.finish(output, PsdRows.Cmyka8 { y, out -> inks.fromStraight(row(y), width, out) })
+                }
+            }
+        }
+    }
+
+    /** Bottom to top; a group is its divider, its children, then its folder record. */
+    private fun appendTree(psd: PsdStreamWriter, page: InkPage, width: Int, height: Int, pixelLayer: (InkLayer) -> Unit) {
+        val selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
+        run {
             fun append(parent: String?) { selected.filter { it.parentId == parent }.forEach { layer ->
                 if (layer.role == LayerRole.FOLDER) {
                     psd.addLayer(PsdRasterCodec.Layer(PsdRasterCodec.GROUP_DIVIDER, section = 3, visible = layer.visible), null, null)
@@ -82,21 +123,23 @@ internal class PsdPageExport(private val context: Context, private val assets: D
                         section = if (layer.collapsed) 2 else 1, locked = layer.locked, colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor),
                         maskTop = 0, maskLeft = 0, maskWidth = width, maskHeight = height, maskEnabled = layer.mask?.enabled != false), null, maskRows(layer, width, height))
                 } else if (layer.role == LayerRole.ADJUSTMENT) appendAdjustment(psd, layer, width, height)
-                else appendPixels(psd, page, layer, width, height, deep)
+                else pixelLayer(layer)
             } }
             append(null)
-            compositeRows(page, width, height, options.includeBackground, deep) { rows -> psd.finish(output, rows) }
         }
     }
 
-    private fun appendPixels(psd: PsdStreamWriter, page: InkPage, layer: InkLayer, width: Int, height: Int, deep: Boolean) {
-        val pixels = assets.renderIsolatedLayer(page, layer, width, height)
-        val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0, 0, 1, 1)
-        val record = PsdRasterCodec.Layer(layer.name, bounds.top, bounds.left, bounds.width, bounds.height,
+    private fun pixelRecord(layer: InkLayer, bounds: PixelRect, width: Int, height: Int) =
+        PsdRasterCodec.Layer(layer.name, bounds.top, bounds.left, bounds.width, bounds.height,
             psdBlendKey(layer.blendMode), (layer.opacity * 255).toInt(), layer.visible, layer.clippedToBelow,
             maskTop = 0, maskLeft = 0, maskWidth = width, maskHeight = height, maskEnabled = layer.mask?.enabled != false,
             locked = layer.locked, alphaLock = layer.alphaLock, transparencyShapes = layer.blendMode !in PSD_GLOW_KEYS,
             colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor))
+
+    private fun appendPixels(psd: PsdStreamWriter, page: InkPage, layer: InkLayer, width: Int, height: Int, deep: Boolean) {
+        val pixels = assets.renderIsolatedLayer(page, layer, width, height)
+        val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0, 0, 1, 1)
+        val record = pixelRecord(layer, bounds, width, height)
         val rows = if (deep && pixels.pixelFormat.isHighPrecision) PsdRows.Rgba16 { y, row ->
             for (x in 0 until bounds.width) wideSample(pixels, bounds.left + x, bounds.top + y, row, x)
         } else PsdRows.Argb8 { y, row -> for (x in 0 until bounds.width) row[x] = straight(pixels.pixelAt(bounds.left + x, bounds.top + y)) }

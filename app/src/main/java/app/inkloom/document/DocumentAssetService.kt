@@ -148,7 +148,7 @@ class DocumentAssetService(private val context: Context) {
     }
 
     fun importImage(uri: Uri, title: String): InkDocument {
-        val asset = copyAsset(uri, title.substringAfterLast('.', "image"))
+        val asset = copyImageAsset(uri, title.substringAfterLast('.', "image"))
         val (width, height) = ImagePaperRenderer.dimensions(asset)
         return InkDocument(title = title.substringBeforeLast('.').ifBlank { "Imported Image" }, pages = listOf(InkPage(width = width.toFloat(), height = height.toFloat(), background = PageBackground.Image(asset.absolutePath))))
     }
@@ -184,7 +184,7 @@ class DocumentAssetService(private val context: Context) {
     }
 
     fun prepareImagePaper(uri: Uri, name: String): ImagePaperDraft {
-        val asset = copyAsset(uri, "paper")
+        val asset = copyImageAsset(uri, "paper")
         val release = retainHistoryAssets(listOf(asset.absolutePath))
         try {
             val (width, height) = ImagePaperRenderer.dimensions(asset)
@@ -209,7 +209,7 @@ class DocumentAssetService(private val context: Context) {
     }
 
     fun importPageImage(uri: Uri): PageElement.Image {
-        val asset = copyAsset(uri, "image")
+        val asset = copyImageAsset(uri, "image")
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(asset.absolutePath, options)
         require(options.outWidth > 0 && options.outHeight > 0) { "Selected image could not be decoded" }
@@ -1800,6 +1800,35 @@ class DocumentAssetService(private val context: Context) {
         const val MAX_PDF_SEARCH_NEEDLE_CHARACTERS = 128
         const val MAX_PDF_GOTO_LINKS_PER_PAGE = 512
         const val MAX_PDF_BOUNDS_PER_LINK = 16
+    }
+
+    /**
+     * [copyAsset] for an image. A CMYK JPEG opens as RGB through its own profile (or Preferences'
+     * CMYK profile), as CSP converts on opening, kept beside the original as a PNG.
+     */
+    private fun copyImageAsset(uri: Uri, extension: String): File {
+        val asset = copyAsset(uri, extension)
+        val head = asset.inputStream().use { input -> ByteArray(minOf(asset.length(), 65_536L).toInt()).also { input.read(it) } }
+        if (head.size < 4 || head[0] != 0xFF.toByte() || head[1] != 0xD8.toByte()) return asset
+        val bytes = asset.readBytes()
+        if (!CmykJpegReader.isFourComponent(bytes)) return asset
+        val converted = File(directory, "${asset.nameWithoutExtension}-rgb.png")
+        if (converted.exists()) return converted
+        val image = CmykJpegReader.read(bytes) ?: return asset
+        val rgb = app.inkloom.color.ColorDefaults.cmykToRgb(image.inks, image.profile)
+        val pixels = IntArray(image.width * image.height) { p ->
+            if (rgb != null) (0xFF shl 24) or ((rgb[p * 3].toInt() and 255) shl 16) or ((rgb[p * 3 + 1].toInt() and 255) shl 8) or (rgb[p * 3 + 2].toInt() and 255)
+            else CmykInks.plainRgb(image.inks, p * 4)
+        }
+        val bitmap = android.graphics.Bitmap.createBitmap(pixels, image.width, image.height, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            val temporary = File(directory, ".${System.nanoTime()}.png.tmp")
+            try {
+                temporary.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+                check(temporary.renameTo(converted)) { "Could not retain converted image" }
+            } finally { temporary.delete() }
+        } finally { bitmap.recycle() }
+        return converted
     }
 
     private fun copyAsset(uri: Uri, extension: String, checkCancelled: () -> Unit = {}): File {

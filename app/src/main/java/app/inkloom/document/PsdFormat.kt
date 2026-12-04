@@ -60,6 +60,8 @@ sealed interface PsdRows {
     class Argb8(val fill: (Int, IntArray) -> Unit) : PsdRows
     /** 16-bit straight encoded samples R, G, B, A per pixel, each 0–65535 held in a Short. */
     class Rgba16(val fill: (Int, ShortArray) -> Unit) : PsdRows
+    /** CMYK: C, M, Y, K as ink (0 none, 255 full) then alpha, five bytes a pixel. */
+    class Cmyka8(val fill: (Int, ByteArray) -> Unit) : PsdRows
 }
 
 /** Photoshop's resolution resource (ID 1005): [dpi] across and down, shown in inches. */
