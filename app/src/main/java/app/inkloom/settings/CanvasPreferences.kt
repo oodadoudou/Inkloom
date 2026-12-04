@@ -160,6 +160,8 @@ data class CanvasPreferences(
     val strokeInputs: Map<StrokeInputTool, StrokeInput> = emptyMap(),
     /** The Fill tool's Include vector path and Enclose and fill's Target color. */
     val fill: FillExtras = FillExtras(),
+    /** Auto select's and Shrink selection's Closed area and Area scaling settings. */
+    val autoSelect: AutoSelectExtras = AutoSelectExtras(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

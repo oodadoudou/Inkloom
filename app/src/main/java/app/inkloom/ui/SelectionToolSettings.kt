@@ -69,9 +69,7 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     if (shape == SelectionShape.MAGIC_WAND) result += switchSetting("select.contiguous", language.text("Contiguous", "连续"), s.selectionContiguous) {
         input.change { copy(selectionContiguous = it) }
     }
-    if (shape == SelectionShape.MAGIC_WAND || shape == SelectionShape.SHRINK) result += choiceSetting(Ids.SELECT_GAP, language.text("Close gap", "闭合间隙"),
-        listOf(language.text("Off", "关"), language.text("Small", "小"), language.text("Medium", "中"), language.text("Large", "大")),
-        s.selectionCloseGapLevel.coerceIn(0, 3)) { input.change { copy(selectionCloseGapLevel = it) } }
+    result += autoSelectSettings(input, shape)
     if (shape in setOf(SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)) {
         val targets = ReferenceTarget.entries
         result += choiceSetting("select.reference", language.text("Refer to", "参照"), targets.map { referenceTargetLabel(it, language) },

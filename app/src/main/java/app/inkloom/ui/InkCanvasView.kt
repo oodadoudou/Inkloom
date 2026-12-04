@@ -5339,22 +5339,22 @@ class InkCanvasView(context: Context) : View(context) {
         if (polygon.size < 3) return
         val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
         val xs = FloatArray(polygon.size) { polygon[it].x * size.width }
-        val ys = FloatArray(polygon.size) { polygon[it].y * size.height }
+        val ys = FloatArray(polygon.size) { polygon[it].y * size.height }; val grow = kotlin.math.abs(shrinkSelectionGrow(size.width / pageModelWidth.coerceAtLeast(1f)))
         // Empty pixels around the lasso let open space reach past it.
-        val left = (kotlin.math.floor(xs.min()).toInt() - 2).coerceIn(0, size.width - 1)
-        val top = (kotlin.math.floor(ys.min()).toInt() - 2).coerceIn(0, size.height - 1)
-        val right = (kotlin.math.ceil(xs.max()).toInt() + 2).coerceIn(left + 1, size.width)
-        val bottom = (kotlin.math.ceil(ys.max()).toInt() + 2).coerceIn(top + 1, size.height)
+        val left = (kotlin.math.floor(xs.min()).toInt() - grow - 2).coerceIn(0, size.width - 1)
+        val top = (kotlin.math.floor(ys.min()).toInt() - grow - 2).coerceIn(0, size.height - 1)
+        val right = (kotlin.math.ceil(xs.max()).toInt() + grow + 2).coerceIn(left + 1, size.width)
+        val bottom = (kotlin.math.ceil(ys.max()).toInt() + grow + 2).coerceIn(top + 1, size.height)
         val cropWidth = right - left; val cropHeight = bottom - top
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val reference = renderDocumentPageBitmap(size.width, size.height, includePaper = scanned)
+        val reference = renderDocumentPageBitmap(size.width, size.height, includePaper = scanned, centerLines = ActiveCanvasPreferences.value.autoSelect.shrinkVectorPath)
         val pixels = IntArray(cropWidth * cropHeight)
         try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
         for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
-        val gap = (WandColorMatch.closeGapPixels(selectionCloseGapLevel) * size.width / pageModelWidth.coerceAtLeast(1f)).toInt()
+        val gap = (ActiveCanvasPreferences.value.autoSelect.closeGap(selectionCloseGapLevel) * size.width / pageModelWidth.coerceAtLeast(1f)).toInt()
             .coerceIn(0, EncloseFill.MAX_PIXELS)
-        val coverage = ShrinkSelection.compute(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
-            if (scanned) EncloseFill.LineRule.INK else EncloseFill.LineRule.ALPHA, gap)
+        val coverage = ShrinkSelectionTarget.coverage(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
+            scanned, gap, shrinkSelectionGrow(size.width / pageModelWidth.coerceAtLeast(1f)))
         if (coverage.none { it.toInt() != 0 }) { invalidate(); return }
         val mask = Bitmap.createBitmap(IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT },
             cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
@@ -5381,7 +5381,7 @@ class InkCanvasView(context: Context) : View(context) {
         val maskSize = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)
         val sampleWidth = maskSize?.width ?: width.coerceIn(1, 1024)
         val sampleHeight = maskSize?.height ?: (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
-        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight)
+        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
         // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and CSP's magic wand do.
         automaticSelectionDraft = AutomaticSelectionDraft(source, x, y, screenX,
             documentSelectionState?.snapshot(), selectionFeatherPixels, selectionFeatherBase,
@@ -5417,8 +5417,7 @@ class InkCanvasView(context: Context) : View(context) {
                 try { SparseAlphaMask.fromFloodFill(mask, 0, 0, page.width, page.height, pageModelWidth, pageModelHeight) } finally { mask.recycle() }
             }
         } else {
-            val gapPixels = (WandColorMatch.closeGapPixels(selectionCloseGapLevel) * page.width / pageModelWidth.coerceAtLeast(1f)).toInt()
-            val region = FloodFill.fill(page, seedX, seedY, tolerance, closeGapPixels = if (smartBorder) 0 else gapPixels)
+            val region = AutoSelectFlood.fill(page, seedX, seedY, tolerance, smartBorder, selectionCloseGapLevel, page.width / pageModelWidth.coerceAtLeast(1f))
             try {
                 if (region.isEmpty) null else SparseAlphaMask.fromFloodFill(
                     region.mask, region.left, region.top, page.width, page.height, pageModelWidth, pageModelHeight)

@@ -48,7 +48,8 @@ internal class EditorBridge(
     /** Magic wand Close gap level: 0 off, 1-3 small to large. */
     val selectionCloseGapLevel: Int get() = settings().selectionCloseGapLevel
 
-    fun cycleSelectionCloseGap() = updateSettings(settings().copy(selectionCloseGapLevel = (settings().selectionCloseGapLevel + 1) % 4))
+    fun cycleSelectionCloseGap() = updateSettings(settings().let { s -> s.copy(selectionCloseGapLevel = (s.selectionCloseGapLevel + 1) % 4,
+        canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences).let { it.copy(autoSelect = it.autoSelect.copy(closeGapPixels = null)) }.encode()) })
 }
 
 /**
