@@ -830,6 +830,7 @@ class InkCanvasView(context: Context) : View(context) {
             twoFingerSwipeEnabled = preferences.twoFingerSwipe
             twoFingerPinchEnabled = preferences.twoFingerPinch
             fingerSwipeIsHand = preferences.fingerSwipe == app.inkloom.settings.FingerSwipe.HAND
+            fingerTool = preferences.fingerTool
             edgeAutoScroll = preferences.autoScroll == app.inkloom.settings.CanvasAutoScroll.DRAG
             editHistory.mergeWithinNanos = (preferences.undoIntervalSeconds * 1_000_000_000L).toLong()
             handleSizeDp = preferences.handleSizeDp
@@ -843,6 +844,11 @@ class InkCanvasView(context: Context) : View(context) {
     private var twoFingerPinchEnabled = true
     /** CSP's Single swipe "Use different tools with finger and pen": a finger is the Hand while the pen draws. */
     private var fingerSwipeIsHand = false
+    /** The finger's own tool then: Hand pans; Zoom, Rotate and Eyedropper work as those tools do with the pen. */
+    private var fingerTool = app.inkloom.settings.FingerTool.HAND
+    /** The tool the current one-finger contact uses in place of panning, or null. */
+    private var fingerToolContact: app.inkloom.settings.FingerTool? = null
+    private var fingerToolsOn = false
     /** CSP's Auto-scroll at edge of canvas: Drag. */
     private var edgeAutoScroll = false
     private var hoverToolCode = 0
@@ -1315,8 +1321,9 @@ class InkCanvasView(context: Context) : View(context) {
     var eraserOpacity: Float = 1f
     var eraserPressureSize: Boolean = false
     var eraserTipAssetPath: String? = null
-    var fingerDrawingEnabled: Boolean = false
-        get() = field && !fingerSwipeIsHand
+    var fingerDrawingEnabled: Boolean
+        get() = fingerToolsOn && !fingerSwipeIsHand
+        set(value) { fingerToolsOn = value }
     var singleFingerDoubleTapUndo: Boolean = false
         set(value) {
             field = value
@@ -1528,7 +1535,8 @@ class InkCanvasView(context: Context) : View(context) {
     var gradientContourPaint = false
     /** Create gradient layer: the editor makes a new gradient layer from the drag; null leaves the gradient on the layer. */
     var onGradientLayerRequested: ((app.inkloom.document.LayerGenerator.Gradient) -> Unit)? = null
-    private val activeFillBlendMode get() = if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
+    private val activeFillBlendMode get() = advancedFillBlend
+        ?: if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     /** A pixel-art page fills exactly the matching pixels: no smoothing, no growing under lines. */
     private val fillSmooth: Boolean get() = fillAntiAlias && !pixelArt
     private val fillGrowPixels: Float get() = if (pixelArt) 0f else fillAreaScalingPixels
@@ -2541,6 +2549,7 @@ class InkCanvasView(context: Context) : View(context) {
         releaseActiveStrokePreview()
         resetSelectionViewBinding(clearReselect = true, unbindDocument = true)
         editHistory.clear()
+        historyCut = false
         notifyHistory()
         v5BrushTipMasks.clear()
         releaseRasterLayerProjection()
@@ -3338,13 +3347,15 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationX = event.x; navigationY = event.y
                     navigationDownX = event.x; navigationDownY = event.y
                     navigationMoved = false
+                    fingerToolContact = fingerTool.takeIf { eventToolType == MotionEvent.TOOL_TYPE_FINGER && fingerToolsOn && fingerSwipeIsHand &&
+                        it != app.inkloom.settings.FingerTool.HAND && !forceNavigation && !buttonForcesNavigation && !rotateNavigation && !zoomNavigation }
                     navigationTapEligible = eventToolType == MotionEvent.TOOL_TYPE_FINGER &&
                         event.getTouchMajor(pointerIndex) < StylusInputClassifier.PALM_TOUCH_MAJOR_PX &&
                         elapsedSinceStylus > StylusInputClassifier.RECENT_STYLUS_WINDOW_MS
                     // Same finger, palm and recent-pen rules as taps; explicit pan tools and zoomed or
                     // rotated views keep one-finger drags as pans.
                     navigationSwipeEligible = pageSwipeEnabled && navigationTapEligible && !forceNavigation &&
-                        !buttonForcesNavigation && !rotateNavigation && !zoomNavigation && !viewportGestureActive &&
+                        !buttonForcesNavigation && !rotateNavigation && !zoomNavigation && !viewportGestureActive && fingerToolContact == null &&
                         viewportScale <= PAGE_SWIPE_MAX_SCALE && kotlin.math.abs(viewportRotationDegrees) < .5f
                     navigationDownTime = event.eventTime
                     navigationSwipePanX = 0f; navigationSwipePanY = 0f
@@ -3356,11 +3367,17 @@ class InkCanvasView(context: Context) : View(context) {
                     fingerHoldRawX = event.rawX; fingerHoldRawY = event.rawY
                     quickPaletteActive = false
                     fingerGestures.fingerDown(navigationTapEligible && !forceNavigation && !buttonForcesNavigation &&
-                        !rotateNavigation && !viewportGestureActive && !touchHoldBlocked)
+                        !rotateNavigation && !viewportGestureActive && !touchHoldBlocked && fingerToolContact == null)
+                    if (fingerToolContact == app.inkloom.settings.FingerTool.EYEDROPPER) {
+                        fingerEyedropperActive = true
+                        eyedropperPreviousColor = inkColor
+                        sampleEyedropperAt(fingerHoldX, fingerHoldY)
+                    }
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> {
                     // A second finger hands the contact back to navigation; an open palette waits for a tap.
                     quickPaletteActive = false
+                    fingerToolContact = null
                     navigationMoved = true
                     navigationTapEligible = false
                     navigationSwipeEligible = false
@@ -3433,13 +3450,13 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationX = focus.first; navigationY = focus.second
                     navigationSpan = span
                     navigationMoved = true
-                } else if (zoomNavigation) {
+                } else if (zoomNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ZOOM) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
                     val factor = ViewZoomDrag.factor(event.x - navigationX, event.y - navigationY)
                     if (factor != 1f) onViewportScale(factor, navigationDownX, navigationDownY)
                     navigationX = event.x; navigationY = event.y
                     navigationMoved = true
-                } else if (rotateNavigation) {
+                } else if (rotateNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ROTATE) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
                     val delta = (event.x - navigationX) * VIEW_ROTATION_DEGREES_PER_PIXEL
                     // Shift turns the view in 15° steps, as CSP's Rotate tool does.
@@ -3484,7 +3501,8 @@ class InkCanvasView(context: Context) : View(context) {
                         return true
                     }
                     val movedFromDown = navigationMoved || hypot(event.x - navigationDownX, event.y - navigationDownY) > navigationTouchSlop
-                    if (zoomNavigation && !viewportGestureActive && hypot(event.x - navigationDownX, event.y - navigationDownY) <= navigationTouchSlop) {
+                    if ((zoomNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ZOOM) && !viewportGestureActive &&
+                        hypot(event.x - navigationDownX, event.y - navigationDownY) <= navigationTouchSlop) {
                         val held = modifiers(event)
                         onViewportScale(ViewZoomDrag.tap(CanvasModifierMap.action(ToolFamily.OTHER, CanvasModifiers(ctrl = held.ctrl, alt = held.alt, space = true))),
                             navigationDownX, navigationDownY)
@@ -5548,34 +5566,50 @@ class InkCanvasView(context: Context) : View(context) {
     var showSelectionBorder: Boolean = true
         set(value) { if (field == value) return; field = value; invalidate() }
 
+    /** Edit > Advanced fill's blending mode while it paints. */
+    private var advancedFillBlend: app.inkloom.brushpresetv5.BrushBlendMode? = null
+
     /**
-     * CSP's Edit > Advanced fill on the selection, with the Fill tool's reference, close gap and
-     * area scaling: with [closedAreaOnly] the areas the referred lines close off inside the
-     * selection, otherwise the whole selection. Fills in [colorArgb] at [opacity]; a null colour
-     * erases (Transparent color). One undoable step; false without a selection.
+     * CSP's Edit > Advanced fill on the selection ([request]): the whole selection, or with Fill closed area
+     * the areas the referred lines close off inside it; narrowed to the target colour, grown or shrunk by
+     * area scaling, anti-aliased against the lines, in the request's colour, opacity and blending mode. A
+     * null colour erases (Transparent color). One undoable step; false without a selection.
      */
-    fun advancedFill(colorArgb: Int?, opacity: Float, closedAreaOnly: Boolean): Boolean {
+    internal fun advancedFill(request: AdvancedFillRequest): Boolean {
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.ADVANCED_FILL)
         finishSelectionTransform(apply = true)
         if (rejectLayerContentEdit()) return false
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return false
         v5StrokeController.awaitIdle()
-        if (!closedAreaOnly) {
-            if (colorArgb == null) { (onSparseEraseCommitted ?: return false)(selection); return true }
-            (onSparseFillCommitted ?: return false)(selection, colorArgb.toUInt().toLong(), opacity.coerceIn(0f, 1f), 0)
-            return true
+        val options = request.mask
+        val colorArgb = request.colorArgb
+        advancedFillBlend = request.blendMode
+        try {
+            if (!options.closedArea && options.target == app.inkloom.document.AdvancedFillTarget.ALL && request.areaScalingPixels == 0f) {
+                if (colorArgb == null) { (onSparseEraseCommitted ?: return false)(selection); return true }
+                (onSparseFillCommitted ?: return false)(selection, colorArgb.toUInt().toLong(), request.opacity.coerceIn(0f, 1f), 0)
+                return true
+            }
+            return advancedFillMasked(request, selection)
+        } finally {
+            advancedFillBlend = null
         }
+    }
+
+    private fun advancedFillMasked(request: AdvancedFillRequest, selection: MaskTileSurfaceSnapshot): Boolean {
+        val options = request.mask
+        val colorArgb = request.colorArgb
         val safeWidth = width.coerceAtLeast(1)
         val safeHeight = height.coerceAtLeast(1)
         val sampleScale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(safeWidth, safeHeight).toFloat())
         val sampleWidth = (safeWidth * sampleScale).toInt().coerceAtLeast(1)
         val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
-        val closeGap = (fillCloseGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
-        val underLine = ((if (fillGrowPixels != 0f || pixelArt) fillGrowPixels else ENCLOSE_UNDER_LINE_MODEL_PIXELS) *
-            modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
+        val closeGap = (request.closeGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
+        val scaling = (request.areaScalingPixels * modelToSample).roundToInt().coerceIn(-64, 64)
+        val underLine = if (scaling != 0 || pixelArt) 0 else (ENCLOSE_UNDER_LINE_MODEL_PIXELS * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
         val bounds = selection.nonZeroBounds() ?: return false
-        val margin = closeGap + underLine + 2
+        val margin = closeGap + underLine + kotlin.math.abs(scaling) + 2
         val left = (bounds.left * sampleWidth / selection.logicalWidth - margin).coerceIn(0, sampleWidth - 1)
         val top = (bounds.top * sampleHeight / selection.logicalHeight - margin).coerceIn(0, sampleHeight - 1)
         val right = (ceil(bounds.right * sampleWidth / selection.logicalWidth.toFloat()).toInt() + margin).coerceIn(left + 1, sampleWidth)
@@ -5583,8 +5617,13 @@ class InkCanvasView(context: Context) : View(context) {
         val cropWidth = right - left
         val cropHeight = bottom - top
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val reference = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned,
-            excludeLayerIds = if (colorArgb == null) setOf(activeLayerId) else emptySet())
+        val previousReference = referenceTargetOverride
+        referenceTargetOverride = if (!request.referMultiple) ReferenceTarget.ACTIVE_LAYER
+            else referenceTarget.takeUnless { it == ReferenceTarget.ACTIVE_LAYER } ?: ReferenceTarget.ALL_VISIBLE
+        val reference = try {
+            renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned,
+                excludeLayerIds = if (colorArgb == null && request.referMultiple) setOf(activeLayerId) else emptySet(), centerLines = request.vectorPath)
+        } finally { referenceTargetOverride = previousReference }
         val pixels = IntArray(cropWidth * cropHeight)
         try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
         val inside = Bitmap.createBitmap(IntArray(cropWidth * cropHeight) { Color.WHITE }, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
@@ -5593,21 +5632,24 @@ class InkCanvasView(context: Context) : View(context) {
             IntArray(cropWidth * cropHeight).also { inside.getPixels(it, 0, cropWidth, 0, 0, cropWidth, cropHeight) }
                 .let { argb -> ByteArray(argb.size) { (argb[it] ushr 24).toByte() } }
         } finally { inside.recycle() }
-        val coverage = EncloseFill.compute(pixels, cropWidth, cropHeight, enclosure, EncloseFill.Options(
-            lineRule = if (scanned) EncloseFill.LineRule.INK else EncloseFill.LineRule.ALPHA,
-            closeGapPixels = closeGap, underLinePixels = underLine))
-        val mask = Bitmap.createBitmap(IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT },
+        val edges = if (!request.imageBorder) app.inkloom.document.AdvancedFillMask.Edges.NONE
+            else app.inkloom.document.AdvancedFillMask.Edges(left == 0, top == 0, right == sampleWidth, bottom == sampleHeight)
+        val coverage = app.inkloom.document.AdvancedFillMask.compute(pixels, cropWidth, cropHeight, enclosure, options.copy(
+            closeGapPixels = closeGap, areaScalingPixels = scaling, underLinePixels = underLine, imageBorder = edges, inkLines = scanned,
+            antiAlias = options.antiAlias && !pixelArt))
+        val mask = Bitmap.createBitmap(IntArray(coverage.size) { (coverage[it].toInt() and 255) shl 24 or 0xFFFFFF },
             cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
         val savedColor = inkColor; val savedOpacity = inkOpacity
         return try {
-            RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(mask, Rect(left, top, right, bottom))
+            // Area scaling may overfill past the selection (CSP); otherwise the fill stays inside it.
+            if (scaling <= 0) RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(mask, Rect(left, top, right, bottom))
             val filled = NativeRasterOps.alphaBounds(mask) ?: return false
             val cropped = Bitmap.createBitmap(mask, filled.left, filled.top, filled.width(), filled.height())
             try {
                 colorArgb?.let { inkColor = it }
-                inkOpacity = opacity.coerceIn(0f, 1f)
+                inkOpacity = request.opacity.coerceIn(0f, 1f)
                 publishBoundedFillMask(cropped, (left + filled.left) / sampleWidth.toFloat(), (top + filled.top) / sampleHeight.toFloat(),
-                    filled.width() / sampleWidth.toFloat(), filled.height() / sampleHeight.toFloat(), filterBitmap = false, erase = colorArgb == null)
+                    filled.width() / sampleWidth.toFloat(), filled.height() / sampleHeight.toFloat(), filterBitmap = options.antiAlias, erase = colorArgb == null)
             } finally {
                 if (cropped !== mask) cropped.recycle()
             }
@@ -9020,8 +9062,28 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val count = editHistory.size
         editHistory.clear()
+        historyCut = true
         notifyHistory()
         return count
+    }
+
+    /** Edit > Clear memory dropped steps since the file was opened, so File > Revert can't reach it. */
+    private var historyCut = false
+
+    /** Whether File > Revert can go all the way back to the file as it was opened. */
+    internal val canRevert: Boolean get() = !historyCut && !editHistory.lostOldest
+
+    /** CSP's File > Revert: undoes every held step back to the file as opened and drops them all. */
+    internal fun revert(): Boolean {
+        if (!canRevert || selectionLayerTransferPending || hasActivePaintContact()) return false
+        PerformedCommands.report(app.inkloom.settings.CommandCatalog.REVERT)
+        finishSelectionTransform(apply = true)
+        jumpToHistory(0)
+        if (editHistory.list().position != 0) return false
+        editHistory.clear()
+        notifyHistory()
+        invalidate()
+        return true
     }
 
     internal val historySize: Int get() = editHistory.size

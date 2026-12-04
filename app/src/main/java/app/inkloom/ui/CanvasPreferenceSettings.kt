@@ -142,8 +142,13 @@ internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (A
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)
     fun change(next: CanvasPreferences) = onChange(settings.copy(canvasPreferences = next.encode()))
     if (settings.fingerDrawing) item {
-        StudioSegmented(listOf(tr("Same tool as pen", "与笔相同的工具"), tr("Hand", "抓手")), preferences.fingerSwipe.ordinal,
+        StudioSegmented(listOf(tr("Same tool as pen", "与笔相同的工具"), tr("Different tool", "与笔不同的工具")), preferences.fingerSwipe.ordinal,
             { change(preferences.copy(fingerSwipe = FingerSwipe.entries[it])) }, label = tr("Single swipe", "单指滑动"))
+    }
+    if (settings.fingerDrawing && preferences.fingerSwipe == FingerSwipe.HAND) item {
+        val tools = app.inkloom.settings.FingerTool.entries
+        PropertyChoice(tr("Finger", "手指"), listOf(tr("Hand", "抓手"), tr("Zoom", "缩放"), tr("Rotate", "旋转"), tr("Eyedropper", "吸管")),
+            tools.indexOf(preferences.fingerTool), { change(preferences.copy(fingerTool = tools[it])) })
     }
     item { SettingSwitch(tr("Two-finger swipe", "双指滑动"), preferences.twoFingerSwipe) { change(preferences.copy(twoFingerSwipe = it)) } }
     item { SettingSwitch(tr("Two-finger pinch", "双指捏合"), preferences.twoFingerPinch) { change(preferences.copy(twoFingerPinch = it)) } }

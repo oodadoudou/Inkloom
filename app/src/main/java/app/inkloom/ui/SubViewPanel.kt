@@ -65,7 +65,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * CSP's Sub view: reference pictures beside the canvas, kept by the app and never part of a
@@ -81,6 +80,8 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
     var images by remember { mutableStateOf(store.list()) }
     var index by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var listOpen by remember { mutableStateOf(false) }
+    val bridge = LocalEditorBridge.current
     val image = images.getOrNull(index.coerceIn(0, (images.size - 1).coerceAtLeast(0)))
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
@@ -105,8 +106,11 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
             IconButton({ index = (index - 1).mod(images.size.coerceAtLeast(1)) }, Modifier.size(32.dp), enabled = images.size > 1) {
                 Icon(InkloomIcons.ChevronLeft, tr("Previous image", "上一张"))
             }
-            Text(image?.let { "${it.name} · ${index + 1}/${images.size}" } ?: tr("No images", "没有图片"), Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // CSP's image list pop-up: the shown picture's name opens every picture's thumbnail.
+            if (image == null) Text(tr("No images", "没有图片"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            else StudioDropdownField("${image.name} · ${index + 1}/${images.size}", listOpen, { listOpen = it }, Modifier.weight(1f)) {
+                SubViewImageItems(images, store, index) { listOpen = false; index = it }
+            }
             IconButton({ index = (index + 1).mod(images.size.coerceAtLeast(1)) }, Modifier.size(32.dp), enabled = images.size > 1) {
                 Icon(InkloomIcons.ChevronRight, tr("Next image", "下一张"))
             }
@@ -132,13 +136,16 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
         }
         if (image == null) {
             StudioButton(tr("Import images…", "导入图片…"), { importer.launch(arrayOf("image/*")) })
-        } else ReferenceViewer(image, store, language, onPickColor, Modifier.weight(1f))
+        } else ReferenceViewer(image, store, language, onPickColor, Modifier.weight(1f),
+            // CSP's Open the image on the canvas: the picture becomes a canvas of its own.
+            onOpen = bridge?.let { b -> { b.shell.openImage(android.net.Uri.fromFile(store.file(image)), image.name + "." + image.file.substringAfterLast('.', "png")) } })
         message?.let { StudioNote(it) }
     }
 }
 
 @Composable
-private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, language: UiLanguage, onPickColor: (Int) -> Unit, modifier: Modifier) {
+private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, language: UiLanguage, onPickColor: (Int) -> Unit, modifier: Modifier,
+                            onOpen: (() -> Unit)?) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var bitmap by remember(image.id) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(image.id) { mutableStateOf(false) }
@@ -179,7 +186,7 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.size >= 2) {
-                            zoom = (zoom * event.calculateZoom()).coerceIn(.1f, 32f)
+                            zoom = (zoom * event.calculateZoom()).coerceIn(SUB_VIEW_MIN_ZOOM, SUB_VIEW_MAX_ZOOM)
                             pan += event.calculatePan()
                         } else pressed.firstOrNull()?.let { change -> if (picking) pick(change.position, size) else pan += change.positionChange() }
                         event.changes.forEach { it.consume() }
@@ -219,8 +226,11 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
             IconButton({ flippedVertically = !flippedVertically }, Modifier.size(32.dp)) {
                 Icon(InkloomIcons.FlipVertical, tr("Flip vertically", "上下翻转"), tint = if (flippedVertically) on else off)
             }
-            Text("${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            onOpen?.let { IconButton(it, Modifier.size(32.dp)) { Icon(InkloomIcons.External, tr("Open the image on the canvas", "在画布上打开图像")) } }
         }
+        // CSP's Sub view zoom and rotation sliders, each with its typed value.
+        SubViewZoomRow(tr("Zoom", "缩放"), zoom) { zoom = it.coerceIn(SUB_VIEW_MIN_ZOOM, SUB_VIEW_MAX_ZOOM) }
+        StudioSliderRow(tr("Rotate", "旋转"), rotation, -180f..180f, { rotation = it }, unit = "°", labelWidth = 52.dp)
     }
 }
 

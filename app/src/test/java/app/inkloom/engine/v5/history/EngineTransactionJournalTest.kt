@@ -93,4 +93,14 @@ class EngineTransactionJournalTest {
         history.capacity = 1_000
         assertEquals(EngineTransactionJournal.MAXIMUM_CAPACITY, history.capacity)
     }
+
+    @Test fun revertKnowsWhenTheOpenedFileIsOutOfReach() {
+        val history = EngineTransactionJournal(capacity = EngineTransactionJournal.MINIMUM_CAPACITY)
+        repeat(EngineTransactionJournal.MINIMUM_CAPACITY) { history.record(EngineTransaction({}, {})) }
+        assertEquals("every step since opening is still held", false, history.lostOldest)
+        history.record(EngineTransaction({}, {}))
+        assertEquals("the first step fell off", true, history.lostOldest)
+        history.clear()
+        assertEquals(false, history.lostOldest)
+    }
 }

@@ -61,6 +61,8 @@ internal class EditorShellCommands(
     val exportPages: () -> Unit = {},
     /** CSP's File > New from clipboard. */
     val newFromClipboard: () -> Unit = {},
+    /** Opens a picture (its uri and file name) as a canvas of its own: the Sub view's Open the image on the canvas. */
+    val openImage: (android.net.Uri, String) -> Unit = { _, _ -> },
     /** Document, page and layer id. */
     val toggleLayerLock: (String, String, String) -> Unit = { _, _, _ -> },
     val toggleLayerAlphaLock: (String, String, String) -> Unit = { _, _, _ -> },

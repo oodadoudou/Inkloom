@@ -3,6 +3,8 @@ package app.inkloom.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +94,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
     }
     val current by rememberUpdatedState(target)
     val moveViewport by rememberUpdatedState(onViewport)
+    val bridge = LocalEditorBridge.current
     val frame = app.inkloom.ui.theme.Accent
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(Modifier.fillMaxWidth().height(150.dp).clipToBounds().background(app.inkloom.ui.theme.Workspace)
@@ -103,6 +106,19 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
                     moveViewport(ViewportTransform.centerOn(t.viewport, (point.x - offset.x) / scale, (point.y - offset.y) / scale, t.viewWidth, t.viewHeight, t.geometry))
                 }
                 detectTapGestures { moveTo(it) }
+            }.pointerInput(Unit) {
+                // CSP: a three-finger tap on the Navigator resets the display.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var most = 1
+                    val start = System.currentTimeMillis()
+                    do {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        most = maxOf(most, event.changes.count { it.pressed })
+                    } while (event.changes.any { it.pressed })
+                    if (most == 3 && System.currentTimeMillis() - start < THREE_FINGER_TAP_MS)
+                        bridge?.commandHost?.registry?.run(app.inkloom.settings.CommandCatalog.RESET_DISPLAY)
+                }
             }.pointerInput(Unit) {
                 detectDragGestures { change, _ ->
                     val t = current
@@ -195,3 +211,6 @@ internal fun navigatorFit(width: Float, height: Float, viewWidth: Float, viewHei
     val scale = minOf(width / viewWidth.coerceAtLeast(1f), height / viewHeight.coerceAtLeast(1f)) * .92f
     return scale to Offset((width - viewWidth * scale) / 2f, (height - viewHeight * scale) / 2f)
 }
+
+/** How long a three-finger tap on the Navigator may last. */
+private const val THREE_FINGER_TAP_MS = 400L

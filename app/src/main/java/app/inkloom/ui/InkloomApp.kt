@@ -578,13 +578,10 @@ fun InkloomApp(initialIntent: Intent?) {
         onClear = { brushImportFailureStore.clear(); brushImportFailures = emptyList() },
     )
     /** CSP's File > New from clipboard: the image on the clipboard as a new canvas of its size, from the library or the editor. */
-    fun newFromClipboard() {
-        val uri = clipboardImage(context)
-        if (uri == null) Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show()
-        else runCatching { viewModel.importImage(uri, settings.language.text("Clipboard", "剪贴板") + ".png") }
-            .onSuccess { destination = AppDestination.EDITOR }
-            .onFailure { Toast.makeText(context, it.message ?: "Could not read the clipboard image", Toast.LENGTH_LONG).show() }
-    }
+    fun openImage(uri: Uri, title: String) { runCatching { viewModel.importImage(uri, title) }.onSuccess { destination = AppDestination.EDITOR }
+        .onFailure { Toast.makeText(context, it.message ?: "Could not read the image", Toast.LENGTH_LONG).show() } }
+    fun newFromClipboard() { clipboardImage(context)?.let { openImage(it, settings.language.text("Clipboard", "剪贴板") + ".png") }
+        ?: Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show() }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1057,7 +1054,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 exportPdf = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PDF) } },
                 exportBundle = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PACKAGE) } },
                 exportPages = { viewModel.currentDocument()?.let { produceNotebookOutput(it, NotebookOutput.EXPORT_PAGES) } },
-                newFromClipboard = ::newFromClipboard,
+                newFromClipboard = ::newFromClipboard, openImage = ::openImage,
                 toggleLayerLock = viewModel::toggleLayerLock, toggleLayerAlphaLock = viewModel::toggleLayerAlphaLock)
             editorBridge.shell = shellCommands
             EditorScreen(
@@ -2659,6 +2656,7 @@ private fun EditorScreen(
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export EPUB…", "导出 EPUB…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.epubDocumentId = document.id })
                         StudioMenuItem(text = { Text(tr("Save as…", "另存为…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = false })
                         StudioMenuItem(text = { Text(tr("Save duplicate…", "保存副本…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = true })
+                        StudioMenuItem(text = { Text(tr("Revert…", "复原…")) }, onClick = { overlays.workspaceMenu = false; RevertState.open = true })
                         StudioMenuItem(text = { Text(tr("Import vector (SVG)…", "导入矢量 (SVG)…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.importRequests++ })
                         StudioMenuItem(text = { Text(tr("Export vector layer as SVG…", "将矢量图层导出为 SVG…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.exportRequests++ })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })

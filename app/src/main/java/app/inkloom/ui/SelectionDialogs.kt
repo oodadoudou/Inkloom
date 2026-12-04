@@ -47,12 +47,7 @@ internal object SelectionDialogState {
     var gamutMargin by mutableFloatStateOf(.1f)
     var gamutMode by mutableStateOf(SelectionMode.REPLACE)
     var gamutReferMultiple by mutableStateOf(false)
-    var fillClosedArea by mutableStateOf(true)
-    var fillColor by mutableStateOf(AdvancedFillColor.MAIN)
-    var fillOpacity by mutableFloatStateOf(1f)
 }
-
-internal enum class AdvancedFillColor { MAIN, SUB, TRANSPARENT }
 
 /**
  * The open selection dialogs over the canvas: Expand / Shrink selected area, Select color gamut
@@ -68,13 +63,9 @@ internal fun SelectionDialogLayer(settings: AppSettings, onSettingsChange: (AppS
     }
     if (SelectionDialogState.colorGamut) ColorGamutPanel(settings, canvas, modifier) { SelectionDialogState.colorGamut = false }
     if (SelectionDialogState.advancedFill) AdvancedFillDialog(settings, onSettingsChange, onApply = {
-        val color = when (SelectionDialogState.fillColor) {
-            AdvancedFillColor.MAIN -> mainColor
-            AdvancedFillColor.SUB -> canvas?.secondaryInkColor ?: mainColor
-            AdvancedFillColor.TRANSPARENT -> null
-        }
-        canvas?.advancedFill(color, SelectionDialogState.fillOpacity, SelectionDialogState.fillClosedArea) == true
+        canvas?.advancedFill(AdvancedFillState.request(mainColor, canvas.secondaryInkColor)) == true
     }) { SelectionDialogState.advancedFill = false }
+    if (RevertState.open) RevertDialog(canvas) { RevertState.open = false }
 }
 
 /** Width and corner shape of an expand or shrink: the launcher's pop-up and the menu dialogs share them. */
@@ -140,38 +131,6 @@ private fun ColorGamutPanel(settings: AppSettings, canvas: InkCanvasView?, modif
             }
         }
     }
-}
-
-/**
- * CSP's Edit > Advanced fill: fills the selection, or with Fill closed area only the areas closed
- * off inside it, with the Fill tool's close gap, area scaling and reference.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AdvancedFillDialog(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, onApply: () -> Boolean, onDismiss: () -> Unit) {
-    StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Advanced fill", "高级填充")) }, text = {
-        Column(Modifier.dialogContentWidth(320.dp), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(AdvancedFillColor.MAIN to tr("Main color", "主色"), AdvancedFillColor.SUB to tr("Sub color", "辅助色"),
-                    AdvancedFillColor.TRANSPARENT to tr("Transparent", "透明色")).forEach { (color, label) ->
-                    StudioFilterChip(selected = SelectionDialogState.fillColor == color, onClick = { SelectionDialogState.fillColor = color }, label = { Text(label) })
-                }
-            }
-            PropertyBar(tr("Opacity", "不透明度"), SelectionDialogState.fillOpacity, 0f..1f, { SelectionDialogState.fillOpacity = it }, {},
-                { "${(it * 100).roundToInt()}%" })
-            PropertySwitch(tr("Fill closed area", "填充封闭区域"), SelectionDialogState.fillClosedArea, { SelectionDialogState.fillClosedArea = it })
-            if (SelectionDialogState.fillClosedArea) {
-                PropertyBar(tr("Close gap", "闭合间隙"), settings.fillCloseGapPixels, 0f..64f, { onSettingsChange(settings.copy(fillCloseGapPixels = it)) }, {},
-                    { "${it.roundToInt()} px" })
-                PropertyBar(tr("Area scaling", "区域缩放"), settings.fillAreaScalingPixels, -64f..64f,
-                    { onSettingsChange(settings.copy(fillAreaScalingPixels = it)) }, {}, { "${it.roundToInt()} px" })
-                PropertySwitch(tr("Refer multiple", "参照多个图层"), settings.referenceTarget != ReferenceTarget.ACTIVE_LAYER, { on ->
-                    onSettingsChange(settings.copy(referenceTarget = if (on) ReferenceTarget.ALL_VISIBLE else ReferenceTarget.ACTIVE_LAYER))
-                })
-            }
-        }
-    }, confirmButton = { TextButton(onClick = { if (onApply()) onDismiss() }) { Text(tr("OK", "确定")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
 private const val MAX_MODIFY_PX = 10_000f

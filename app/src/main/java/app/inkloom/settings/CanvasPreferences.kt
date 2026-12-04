@@ -19,9 +19,13 @@ enum class CursorShape { TOOL, BRUSH_SIZE, SIGHT, DOT, NONE }
 enum class FingerSwipe {
     /** Use the same tool with finger and pen. */
     SAME_TOOL,
-    /** Use different tools with finger and pen: the finger is the Hand. */
+    /** Use different tools with finger and pen: the finger takes [FingerTool]. */
     HAND,
 }
+
+/** The finger's own tool while Single swipe uses different tools (CSP sets it in Modifier key settings; Hand by default). */
+@Serializable
+enum class FingerTool { HAND, ZOOM, ROTATE, EYEDROPPER }
 
 /** CSP's Preferences > Tool > Auto-scroll at edge of canvas (Drag with mouse is desktop only). */
 @Serializable
@@ -128,6 +132,8 @@ data class CanvasPreferences(
     val twoFingerPinch: Boolean = true,
     /** Touch gestures: what a one-finger swipe does while Draw with finger is on. */
     val fingerSwipe: FingerSwipe = FingerSwipe.SAME_TOOL,
+    /** The finger's tool while [fingerSwipe] uses different tools. */
+    val fingerTool: FingerTool = FingerTool.HAND,
     /** Touch gestures: Disable palette operation with finger or mouse; floating palettes still move. */
     val paletteIgnoresFingers: Boolean = false,
     /** Canvas > Transparent: the checkerboard's two colours (ARGB). */

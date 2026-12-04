@@ -70,8 +70,13 @@ class EngineTransactionJournal(capacity: Int = DEFAULT_CAPACITY) {
     private fun trimmed(): List<EngineTransaction> {
         val released = mutableListOf<EngineTransaction>()
         while (undo.size > capacity) released += undo.removeFirst()
+        if (released.isNotEmpty()) lostOldest = true
         return released
     }
+
+    /** Whether steps fell off the old end since the last [clear], so undoing everything no longer reaches that point. */
+    @Volatile var lostOldest: Boolean = false
+        private set
 
     @Synchronized
     fun takeUndo(): EngineTransaction? = undo.removeLastOrNull()?.also(redo::addLast)
@@ -94,6 +99,7 @@ class EngineTransactionJournal(capacity: Int = DEFAULT_CAPACITY) {
         val released = undo.toList() + redo.toList()
         undo.clear()
         redo.clear()
+        lostOldest = false
         released.forEach(::release)
     }
 
