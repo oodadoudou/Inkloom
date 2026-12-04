@@ -154,6 +154,8 @@ data class CanvasPreferences(
     val animation: AnimationPreferences = AnimationPreferences(),
     /** Figure, Shape operation and Continuous curve settings of the tools other than the Figure tool. */
     val figureInputs: Map<FigureInputTool, FigureOptions> = emptyMap(),
+    /** The Figure tool's own blending mode, anti-aliasing, starting and ending, sharpen corners and vector magnet. */
+    val figureBrush: FigureBrush = FigureBrush(),
 ) {
     fun cursor(type: CursorToolType): CursorShape = cursors[type] ?: defaultCursor(type)
 

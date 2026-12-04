@@ -915,10 +915,13 @@ internal fun InkCanvasView.applyBrushConfiguration(
         activeBrush != null -> compiledBrushProgramV5Cache.resolveEncoded(activeBrush.v5PresetJson)
         else -> compiledBrushProgramV5Cache.resolvePreset(requireNotNull(defaultPreset))
     }
+    // The Figure tool lays its own blending mode, starting and ending and corners over the brush.
+    val figureBrush = if (selectedTool == EditorTool.SHAPE) app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences).figureBrush else null
+    val toolProgram = figureBrush?.let { brush -> compiledProgram?.let { FigureBrushPrograms.of(it, brush) } } ?: compiledProgram
     // The transparent drawing colour turns a paint brush or figure into an eraser with its own tip.
     val erasesWithTransparentInk = paintTool && selectedTool != EditorTool.ERASER && app.inkloom.color.TransparentInk.isTransparent(brushColor)
     setCompiledBrushProgramV5(
-        if (erasesWithTransparentInk) compiledProgram?.let(::transparentInkProgram) else compiledProgram,
+        if (erasesWithTransparentInk) toolProgram?.let(::transparentInkProgram) else toolProgram,
         required = paintTool,
         sourceBrush = activeBrush,
     )
@@ -1001,7 +1004,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     brushRenderSeed = activeBrush?.renderSeed ?: brushId.hashCode()
     brushSpacing = activeBrush?.spacing ?: .12f
     brushSpacingMode = activeBrush?.spacingMode ?: CspBrushGap.FIXED
-    brushAntiAliasMode = activeBrush?.antiAliasMode ?: CspAntiAlias.MEDIUM
+    brushAntiAliasMode = figureBrush?.antiAlias ?: activeBrush?.antiAliasMode ?: CspAntiAlias.MEDIUM
     brushColorMix = activeBrush?.colorMix ?: 0f
     val borrowedSmudge = if (selectedTool == EditorTool.SMUDGE && borrowPaintTipForSmudge)
         BrushToolTipReuse.forSmudge(activeBrush?.v5PresetJson).getOrNull() else null

@@ -128,7 +128,7 @@ internal fun percentSetting(id: String, label: String, value: Float, range: Clos
 internal fun pixelSetting(id: String, label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) =
     barSetting(id, label, ToolSettingValue(value.coerceIn(range), range, { "${it.roundToInt()} px" }, { onValue(it.roundToInt().toFloat()) }))
 
-private fun sizeSetting(input: ToolSettingsInput): ToolSetting {
+internal fun sizeSetting(input: ToolSettingsInput): ToolSetting {
     val label = input.language.text("Size", "大小")
     val range = if (input.pixelSizes) ContextBarPixelSizes else ContextBarSizes
     val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, { "${it.roundToInt()} px" }, { input.onBrushSize(kotlin.math.round(it)) })
@@ -137,7 +137,7 @@ private fun sizeSetting(input: ToolSettingsInput): ToolSetting {
     return barSetting(Ids.SIZE, label, value)
 }
 
-private fun opacitySetting(input: ToolSettingsInput): ToolSetting = barSetting(Ids.OPACITY, input.language.text("Opacity", "不透明度"),
+internal fun opacitySetting(input: ToolSettingsInput): ToolSetting = barSetting(Ids.OPACITY, input.language.text("Opacity", "不透明度"),
     ToolSettingValue((input.brushOpacity * 100f).coerceIn(5f, 100f), 5f..100f, { "${it.roundToInt()}%" }, { input.onBrushOpacity(it / 100f) }))
 
 internal fun fillTargetLabel(mode: FillTargetMode, language: UiLanguage): String = when (mode) {

@@ -25,6 +25,10 @@ internal fun shapeSettings(input: ToolSettingsInput): List<ToolSetting> {
         language.text("Sides", "边数"), ToolSettingValue(s.figurePolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() },
             { input.change { copy(figurePolygonSides = it.roundToInt()) } }))
     result += figureSettings(input)
+    // CSP's Figure Tool property keeps its own brush rows; size and opacity are the tool's own per brush.
+    result += sizeSetting(input)
+    result += opacitySetting(input)
+    result += figureBrushSettings(input)
     return result
 }
 
