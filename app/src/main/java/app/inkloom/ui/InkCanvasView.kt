@@ -6900,8 +6900,11 @@ class InkCanvasView(context: Context) : View(context) {
             layerMasks[id]?.linked == true && layerMaskSurfaces[id] != null
         }
         val transformLayerContent = editingMask == null || layerMasks[editingMask]?.linked == true
+        // Preferences > Command: only raster, vector and selection layers (and masks) are transformed, objects stay.
+        val pixelLayersOnly = ActiveCanvasPreferences.value.command.transformPixelLayersOnly
         val layerIds = requestedIds.filterTo(linkedSetOf()) {
-            transformLayerContent && it !in protectedLayerIds && rasterTileSurfaceFor(it) != null
+            transformLayerContent && it !in protectedLayerIds && rasterTileSurfaceFor(it) != null &&
+                (!pixelLayersOnly || TransformTargets.isPixelLayer(boundDocumentLayers?.firstOrNull { layer -> layer.id == it }))
         }
         val geometry = rasterTileSurfaceFor(activeLayerId)
             ?: layerIds.firstNotNullOfOrNull(::rasterTileSurfaceFor)
@@ -6917,7 +6920,7 @@ class InkCanvasView(context: Context) : View(context) {
             v5StrokeController.awaitIdle()
             layerIds.forEach { layerId ->
                 val target = requireNotNull(rasterTileSurfaceFor(layerId))
-                if (!mixedElementOverrides.containsKey(layerId) || mixedElementOverrides[layerId] != null) {
+                if (!pixelLayersOnly && (!mixedElementOverrides.containsKey(layerId) || mixedElementOverrides[layerId] != null)) {
                     val prepared = onPrepareMixedSelection(layerId, target.logicalWidth)
                     if (prepared != null) {
                         mixedSelectionDrafts[layerId] = try { MixedSelectionDraft(prepared) } catch (failure: Throwable) {
@@ -8474,7 +8477,8 @@ class InkCanvasView(context: Context) : View(context) {
         // Taper, speed and direction dynamics and post correction wrap the brush's own PaintOp.
         return configuration.copy(
             paintOp = app.inkloom.engine.v5.raster.StrokeShapingPaintOp.shapeIfNeeded(
-                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH, viewportScale),
+                configuration.paintOp, program, surface.logicalWidth / REFERENCE_WIDTH, viewportScale,
+                fingerTaper = isAttachedToWindow && !activeInputWasStylus && ActiveCanvasPreferences.value.tool.fingerPressureTaper),
             smoothingBySpeed = program.strokeShaping.smoothingBySpeed,
             composite = program.strokeComposite(surface.logicalWidth / REFERENCE_WIDTH,
                 plain = maskCoverageSurface != null || requestedTool == EditorTool.ERASER),

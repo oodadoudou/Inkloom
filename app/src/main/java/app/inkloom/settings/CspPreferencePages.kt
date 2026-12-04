@@ -22,6 +22,8 @@ data class ToolPreferences(
     val lockedTransparentWhite: Boolean = false,
     /** CSP's Figure tool guidelines: how a figure being made is shown. */
     val figureGuidelines: FigureGuidelines = FigureGuidelines.LINE_POINTS,
+    /** A finger or mouse stroke's pressure is lowered at its start and end. */
+    val fingerPressureTaper: Boolean = false,
 )
 
 /** CSP's Figure tool guidelines: the line as it will be drawn or a thin simple line, with or without its control points. */
@@ -37,6 +39,8 @@ data class CommandPreferences(
     val transformDoubleTapConfirm: Boolean = false,
     /** Clipboard SVG code pastes as vector lines (true) or as an image (false). */
     val svgAsVectorLines: Boolean = true,
+    /** Transform moves only raster, vector and selection layers and layer masks: objects and generated layers stay. */
+    val transformPixelLayersOnly: Boolean = false,
 )
 
 /** CSP's Preferences > Ruler/Unit and Layer/Frame display colours and opacities. */

@@ -142,7 +142,9 @@ data class StrokeShapingProgram(
          */
         fun from(program: CompiledBrushProgramV5, documentPixelsPerReferencePixel: Float = 1f,
             /** Screen pixels per document pixel while drawing. */
-            viewScale: Float = 1f): StrokeShapingProgram? {
+            viewScale: Float = 1f,
+            /** A finger or mouse stroke with Preferences' "lower pen pressure at the start and end" on. */
+            fingerTaper: Boolean = false): StrokeShapingProgram? {
             val shaping = program.strokeShaping
             val motion = program.motion
             fun response(value: CompiledBrushProgramV5.CompiledResponse) =
@@ -189,7 +191,31 @@ data class StrokeShapingProgram(
                 channels = ChannelInputs.from(program.preset),
                 speedFlow = program.preset.dynamics.velocity?.takeIf { it.flowEnabled }
                     ?.let { PressureResponse(true, it.flowMinimum.coerceIn(0f, 1f), emptyList()) } ?: PressureResponse.CONSTANT,
-            ).takeIf(StrokeShapingProgram::isActive)
+            ).let { if (fingerTaper) withFingerTaper(it, program.pressure, documentPixelsPerReferencePixel) else it }
+                .takeIf(StrokeShapingProgram::isActive)
+        }
+
+        /** Reference-page pixels over which a finger or mouse stroke's pressure rises and falls. */
+        const val FINGER_TAPER_REFERENCE_PIXELS = 40f
+
+        /**
+         * CSP's Preferences > Tool "Lower pen pressure at the start and end of lines when drawing with a
+         * finger or mouse": a finger has no pressure, so the stroke's ends get the pressure channels'
+         * minimum and rise to full over [FINGER_TAPER_REFERENCE_PIXELS]. Only what the brush lets pressure
+         * change (size, opacity) changes, and a brush's own Starting and ending is kept as it is.
+         */
+        fun withFingerTaper(program: StrokeShapingProgram, pressure: app.inkloom.brushpresetv5.CompiledBrushProgramV5.CompiledPressure,
+                                     documentPixelsPerReferencePixel: Float): StrokeShapingProgram {
+            if (program.hasTaper || !(pressure.widthEnabled || pressure.depositionEnabled)) return program
+            val length = FINGER_TAPER_REFERENCE_PIXELS * documentPixelsPerReferencePixel.coerceAtLeast(.01f)
+            val sizeMinimum = if (pressure.widthEnabled) pressure.widthMinimum.coerceIn(0f, 1f) else 1f
+            return program.copy(
+                taperMode = TaperLengthMode.LENGTH,
+                taperStartLength = length, taperEndLength = length,
+                taperStartMinimum = sizeMinimum, taperEndMinimum = sizeMinimum,
+                taperSize = pressure.widthEnabled,
+                taperOpacity = if (pressure.depositionEnabled) (1f - pressure.depositionMinimum).coerceIn(0f, 1f) else 0f,
+            )
         }
     }
 }

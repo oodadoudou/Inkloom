@@ -171,7 +171,8 @@ class StrokeShapingPaintOp(
             program: app.inkloom.brushpresetv5.CompiledBrushProgramV5,
             documentPixelsPerReferencePixel: Float,
             viewScale: Float = 1f,
-        ): PaintOp = StrokeShapingProgram.from(program, documentPixelsPerReferencePixel, viewScale)
+            fingerTaper: Boolean = false,
+        ): PaintOp = StrokeShapingProgram.from(program, documentPixelsPerReferencePixel, viewScale, fingerTaper)
             ?.let { StrokeShapingPaintOp(paintOp, it) } ?: paintOp
     }
 }

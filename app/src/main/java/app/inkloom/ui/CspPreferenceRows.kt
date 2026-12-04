@@ -65,6 +65,7 @@ internal fun LazyListScope.cspToolItems(settings: AppSettings, onChange: (AppSet
     }
     item { SettingSwitch(rows.tr("Confirm figure by double tap", "双击确定图形"), tool.figureDoubleTapConfirm) { rows.tool(tool.copy(figureDoubleTapConfirm = it)) } }
     item { SettingSwitch(rows.tr("Transparent paints white on locked layers", "锁定透明像素时透明色画为白色"), tool.lockedTransparentWhite) { rows.tool(tool.copy(lockedTransparentWhite = it)) } }
+    item { SettingSwitch(rows.tr("Lower pressure at line ends with finger or mouse", "用手指或鼠标绘制时降低线条首尾笔压"), tool.fingerPressureTaper) { rows.tool(tool.copy(fingerPressureTaper = it)) } }
 }
 
 /** CSP's Preferences > Command. */
@@ -72,6 +73,8 @@ internal fun LazyListScope.cspCommandItems(settings: AppSettings, onChange: (App
     val rows = CspRows(settings, onChange)
     val command = rows.preferences.command
     header(rows.tr("COMMAND", "命令"))
+    item { SettingSwitch(rows.tr("Transform only raster, vector, selection layers and masks", "变形仅处理栅格、矢量、选区图层和蒙版"), command.transformPixelLayersOnly) {
+        rows.command(command.copy(transformPixelLayersOnly = it)) } }
     item { SettingSwitch(rows.tr("Confirm transform by double tap", "双击确定变形"), command.transformDoubleTapConfirm) { rows.command(command.copy(transformDoubleTapConfirm = it)) } }
     item {
         PropertyChoice(rows.tr("Paste SVG code", "粘贴 SVG 代码"), listOf(rows.tr("Vector lines", "矢量线"), rows.tr("Image", "图像")),

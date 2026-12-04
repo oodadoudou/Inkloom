@@ -208,4 +208,14 @@ class StrokeShaperTest {
 
     private fun sample(index: Int, x: Float, y: Float) =
         StrokeSample(index.toLong(), DocumentPoint(x, y), index * 8_000_000L, 1f, 0f, 0f)
+
+    @Test fun fingerStrokesGetLowPressureEndsOnlyWhereTheBrushUsesPressure() {
+        fun pressure(width: Boolean) = app.inkloom.brushpresetv5.CompiledBrushProgramV5.CompiledPressure(
+            width, .2f, emptyList(), false, 1f, emptyList(), false, 1f, emptyList())
+        val tapered = StrokeShapingProgram.withFingerTaper(StrokeShapingProgram(), pressure(true), 1f)
+        assertTrue(tapered.taperStartLength > 0f && tapered.taperEndLength > 0f)
+        assertEquals(.2f, tapered.taperStartMinimum, 1e-6f)
+        val untouched = StrokeShapingProgram.withFingerTaper(StrokeShapingProgram(), pressure(false), 1f)
+        assertEquals(0f, untouched.taperStartLength, 0f)
+    }
 }
