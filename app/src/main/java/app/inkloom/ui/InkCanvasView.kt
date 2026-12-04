@@ -2156,6 +2156,7 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         synchronized(renderLock) { drawPageContent(canvas) }
+        assistPainter.draw(canvas, assistOverlay, width.toFloat(), height.toFloat(), resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
         drawPixelGrid(canvas)
         drawPixelGuideGrid(canvas)
         comicGuidePainter.draw(canvas, comicGuides, width.toFloat(), height.toFloat(),
@@ -3100,8 +3101,14 @@ class InkCanvasView(context: Context) : View(context) {
         getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || getToolType(it) == MotionEvent.TOOL_TYPE_ERASER
     }
 
+    /** A smart tool's preview over the page while its dialog is open; contacts beside its light handle only move the view. */
+    internal var assistOverlay: AssistOverlay? = null
+        set(value) { field = value; invalidate() }
+    private val assistPainter = AssistOverlayPainter()
+
     private fun handleTouchEvent(event: MotionEvent): Boolean {
         if (selectionLayerTransferPending) return true
+        if (assistPainter.touch(event, assistOverlay, width.toFloat(), height.toFloat(), resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))) return true
         if (event.actionMasked == MotionEvent.ACTION_DOWN && gapMarks.isNotEmpty()) { gapMarks = emptyList(); invalidate() }
         if (layerPickMode && event.pointerCount == 1) {
             when (event.actionMasked) {
@@ -3317,7 +3324,7 @@ class InkCanvasView(context: Context) : View(context) {
         // but applying it to Selection turns the first lasso drag into an unexpected canvas pan.
         val selectionDrawContact = !isStylus && event.pointerCount == 1 && tool == EditorTool.SELECT &&
             event.getTouchMajor(pointerIndex) < StylusInputClassifier.PALM_TOUCH_MAJOR_PX
-        val isFingerNavigation = viewportGestureActive || forceNavigation || buttonForcesNavigation ||
+        val isFingerNavigation = viewportGestureActive || forceNavigation || buttonForcesNavigation || assistOverlay != null ||
             (!selectionDrawContact && StylusInputClassifier.shouldNavigateOrRejectFinger(isStylus, fingerDrawingEnabled, event.pointerCount, event.getTouchMajor(pointerIndex), elapsedSinceStylus))
         if (isFingerNavigation) {
             pageContactRejected = false

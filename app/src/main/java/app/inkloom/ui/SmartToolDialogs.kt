@@ -35,7 +35,7 @@ internal fun SmartToolDialogs(overlays: EditorOverlays, view: InkCanvasView, pag
                               language: UiLanguage, drawingColor: Int, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
     if (overlays.shadingAssistOpen) ShadingAssistDialog(page, layerId, assets, language, drawingColor, { overlays.shadingAssistOpen = false }, runEdit)
     if (overlays.colorizeOpen) ColorizeDialog(page, layerId, assets, language, drawingColor, { overlays.colorizeOpen = false }, runEdit)
-    if (overlays.smartSmoothingOpen) SmartSmoothingDialog(page, layerId, assets, language, { overlays.smartSmoothingOpen = false }, runEdit)
+    if (overlays.smartSmoothingOpen) SmartSmoothingDialog(page, layerId, assets, language, view, { overlays.smartSmoothingOpen = false }, runEdit)
     overlays.removeTones?.let { grayscale ->
         val selection = remember { view.selectionSnapshot() }
         LaunchedEffect(grayscale) {
@@ -47,21 +47,38 @@ internal fun SmartToolDialogs(overlays: EditorOverlays, view: InkCanvasView, pag
 
 /** CSP's Smart Smoothing: Intensity (Weak, Medium, Strong) and Remove noise, applied to the editing layer. */
 @Composable
-private fun SmartSmoothingDialog(page: InkPage, layerId: String, assets: DocumentAssetService, language: UiLanguage,
+private fun SmartSmoothingDialog(page: InkPage, layerId: String, assets: DocumentAssetService, language: UiLanguage, view: InkCanvasView,
                                  onDismiss: () -> Unit, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val context = LocalContext.current
     var intensity by remember { mutableStateOf(SmoothingIntensity.WEAK) }
     var removeNoise by remember { mutableStateOf(false) }
-    StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Smart smoothing", "智能平滑")) }, text = {
+    var preview by remember { mutableStateOf(true) }
+    val smoothable = page.layers.any { it.id == layerId && it.rasterTileSurface != null }
+    // CSP's Preview: the page as it will be, shown on the canvas while the dialog is open.
+    androidx.compose.runtime.DisposableEffect(view) { onDispose { view.assistOverlay = null } }
+    LaunchedEffect(intensity, removeNoise, preview, page.id, layerId) {
+        if (!preview || !smoothable) { view.assistOverlay = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(150)
+        val width = view.width.coerceIn(256, 2048)
+        val image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                app.inkloom.ml.SuperResolution(context).use { AssistLayerEdits.smartSmoothing(assets, page, layerId, intensity, removeNoise, it) }
+                    .use { prepared -> assets.renderPageBitmap(prepared.edit.after, width) }
+            }.getOrNull()
+        }
+        view.assistOverlay = image?.let { AssistOverlay(it, multiply = false) }
+    }
+    StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.CANVAS_SIDE, title = { Text(tr("Smart smoothing", "智能平滑")) }, text = {
         Column {
             StudioSegmented(listOf(tr("Weak", "弱"), tr("Medium", "中"), tr("Strong", "强")), intensity.ordinal,
                 { intensity = SmoothingIntensity.entries[it] }, label = tr("Intensity", "强度"))
             StudioCheckRow(tr("Remove noise", "去除噪点"), removeNoise, { removeNoise = it })
+            StudioCheckRow(tr("Preview", "预览"), preview, { preview = it })
         }
     }, confirmButton = { TextButton({
         runEdit { current -> app.inkloom.ml.SuperResolution(context).use { AssistLayerEdits.smartSmoothing(assets, current, layerId, intensity, removeNoise, it) } }
         onDismiss()
-    }, enabled = page.layers.any { it.id == layerId && it.rasterTileSurface != null }) { Text(tr("OK", "确定")) } },
+    }, enabled = smoothable) { Text(tr("OK", "确定")) } },
         dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }

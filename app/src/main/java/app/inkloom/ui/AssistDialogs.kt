@@ -110,6 +110,14 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
         delay(120)
         shade = withContext(Dispatchers.Default) { pixelsBitmap(ShadingAssist.render(colours, lines, settings), colours.logicalWidth, colours.logicalHeight) }
     }
+    // CSP's preview on the canvas, with the light source's manipulator there to drag.
+    val canvasView = bridge?.canvas
+    val aspect = app.inkloom.document.PageCropTransform.visibleWidth(page) / app.inkloom.document.PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
+    androidx.compose.runtime.DisposableEffect(canvasView) { onDispose { canvasView?.assistOverlay = null } }
+    androidx.compose.runtime.SideEffect {
+        canvasView?.assistOverlay = AssistOverlay(shade.takeIf { preview }, multiply = true, ShadingLightHandle.position(settings, aspect),
+            lightFrom = if (settings.ballLight) null else LightPoint(.5f, .5f)) { x, y -> settings = ShadingLightHandle.moved(settings, x, y, aspect) }
+    }
     naming?.let {
         SavePresetDialog(language, { naming = null }) { name ->
             bridge?.changeSettings { s -> s.copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences).let { look ->
@@ -117,7 +125,7 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
             preset = name
         }
     }
-    StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Shading assist", "阴影辅助")) }, text = {
+    StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.CANVAS_SIDE, title = { Text(tr("Shading assist", "阴影辅助")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             AssistPreview(base, shade, multiply = true, lines = lineBitmap)
             // CSP's Shading Assist dialog: preset, shadow type, colour, light source, reference lines, preview.

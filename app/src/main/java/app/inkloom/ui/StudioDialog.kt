@@ -38,7 +38,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
 /** Where a studio dialog sits: centred, or docked at the side so the canvas stays visible. */
-internal enum class StudioDialogPlacement { CENTER, SIDE }
+internal enum class StudioDialogPlacement {
+    CENTER, SIDE,
+    /** At the side with the canvas still taking touches beside it, for dialogs that work on it (Shading Assist's light). */
+    CANVAS_SIDE,
+}
 
 internal object StudioDialogDefaults {
     val Shape: Shape = RoundedCornerShape(6.dp)
@@ -93,7 +97,16 @@ internal fun StudioDialog(
                 title = title, icon = icon, shape = shape, containerColor = containerColor, body = text,
                 footer = { dismissButton?.invoke(); Spacer(Modifier.width(4.dp)); confirmButton() })
         }
-        if (placement == StudioDialogPlacement.SIDE) {
+        if (placement == StudioDialogPlacement.CANVAS_SIDE) {
+            // The window wraps the panel at the side and lets touches beside it through to the canvas, undimmed.
+            SideEffect { window?.apply {
+                setLayout(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+                setGravity(android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL)
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            } }
+            frame(modifier.padding(horizontal = 12.dp))
+        } else if (placement == StudioDialogPlacement.SIDE) {
             // A full-window layer keeps the panel at the side even when the keyboard relayouts the
             // window (window gravity does not survive that); taps beside the panel still dismiss.
             SideEffect { window?.apply { setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT); setDimAmount(.12f) } }
