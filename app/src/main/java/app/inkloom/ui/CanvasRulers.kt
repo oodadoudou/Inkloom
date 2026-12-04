@@ -387,7 +387,8 @@ internal class RulerToolController(private val density: Float) {
     private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
 
     companion object {
-        const val RULER_COLOR = 0xE07A4DFF.toInt()
+        /** Preferences' ruler colour, at the rulers' own transparency. */
+        val RULER_COLOR: Int get() = (ActiveCanvasPreferences.value.rulerColor.toInt() and 0x00FFFFFF) or (0xE0 shl 24)
         const val OTHER_LAYER_COLOR = 0x907A4DFF.toInt()
         const val PERSPECTIVE_COLOR = 0xD04D8DFF.toInt()
         const val HANDLE_DP = 14f

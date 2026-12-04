@@ -127,6 +127,7 @@ internal fun SettingsDialog(
                 item { OutlinedButton(onClick = { onChange(settings.copy(toolbarDock = ToolbarDock.FREE, toolbarOffsetXDp = 16f, toolbarOffsetYDp = 16f)) }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Target, null); Spacer(Modifier.width(8.dp)); Text(tr("Reset toolbar position", "重置工具栏位置")) } }
                 canvasPreferenceItems(settings, onChange)
                 layerPreferenceItems(settings, onChange)
+                displayColorItems(settings, onChange)
                 animationPreferenceItems(settings, onChange)
 
                 }

@@ -1092,7 +1092,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
         // Inkloom's own layered package reopens as a file, so it never gets a printed page number.
         val page = if (document == null || options.format == app.inkloom.document.RasterFileFormat.LAYERED_PNG) current
-            else app.inkloom.document.ComicPageMarks.stamped(document, app.inkloom.document.ComicPageNumbers.stamped(document, current), options.comicMarks)
+            else app.inkloom.document.ExportRanges.cropped(document, app.inkloom.document.ComicPageMarks.stamped(document,
+                app.inkloom.document.ComicPageNumbers.stamped(document, current), options.comicMarks), options.exportRange)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { assets.exportPageRaster(page, uri, options) } }
             onComplete(result)

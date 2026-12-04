@@ -92,6 +92,14 @@ data class CanvasPreferences(
     val drawingSliders: Boolean = true,
     val drawingBarXDp: Float = 0f,
     val drawingBarYDp: Float = 0f,
+    /** The colours the canvas shows crop marks, the inner border and the safety margin in. */
+    val cropMarkColor: Long = 0xFF5B7FD6L,
+    val innerBorderColor: Long = 0xFF2B3F7AL,
+    val safetyMarginColor: Long = 0xFF5B7FD6L,
+    /** CSP's display colours: the layer mask area, vector paths and the rulers. */
+    val maskColor: Long = 0xFFB952D6L,
+    val vectorPathColor: Long = 0xFF2F62E0L,
+    val rulerColor: Long = 0xFF7A4DFFL,
     /** CSP's Edge keyboard: modifier and touch keys slid out from the screen edge. */
     val edgeKeyboard: Boolean = false,
     val edgeKeyboardRight: Boolean = false,

@@ -91,15 +91,36 @@ object FrameCornerEdit {
         val frame = frames.firstOrNull { it.id == frameId } ?: return frames
         val side = outwardSide(frame, index, pageWidth, pageHeight) ?: return frames
         val ends = setOf(index, (index + 1) % frame.count)
+        // CSP's second use of the triangle: a frame across the gutter on that side is met, removing the gutter;
+        // with none, the side goes to the page edge.
+        val target = neighbourEdge(frames, frame, index, side) ?: when (side) { PageSide.LEFT, PageSide.TOP -> 0f; PageSide.RIGHT, PageSide.BOTTOM -> 1f }
         val extended = frame.copy(points = frame.points.mapIndexed { i, v ->
             if (i / 2 !in ends) v else when (side) {
-                PageSide.LEFT -> if (i % 2 == 0) 0f else v
-                PageSide.RIGHT -> if (i % 2 == 0) 1f else v
-                PageSide.TOP -> if (i % 2 == 1) 0f else v
-                PageSide.BOTTOM -> if (i % 2 == 1) 1f else v
+                PageSide.LEFT, PageSide.RIGHT -> if (i % 2 == 0) target else v
+                PageSide.TOP, PageSide.BOTTOM -> if (i % 2 == 1) target else v
             }
         })
         return frames.map { if (it.id == frameId) extended else it }
+    }
+
+    /**
+     * The facing edge of the nearest other frame beyond side [index] of [frame] towards [side] (overlapping it
+     * along the side), as a page fraction; null when no frame lies that way or it already touches.
+     */
+    private fun neighbourEdge(frames: List<ComicFrame>, frame: ComicFrame, index: Int, side: PageSide): Float? {
+        val next = (index + 1) % frame.count
+        val horizontal = side == PageSide.LEFT || side == PageSide.RIGHT
+        fun along(f: ComicFrame) = (0 until f.count).map { if (horizontal) f.y(it) else f.x(it) }.let { it.min()..it.max() }
+        fun across(f: ComicFrame) = (0 until f.count).map { if (horizontal) f.x(it) else f.y(it) }
+        val position = if (horizontal) (frame.x(index) + frame.x(next)) / 2f else (frame.y(index) + frame.y(next)) / 2f
+        val span = (if (horizontal) frame.y(index) to frame.y(next) else frame.x(index) to frame.x(next)).let { (a, b) -> minOf(a, b)..maxOf(a, b) }
+        val forward = side == PageSide.RIGHT || side == PageSide.BOTTOM
+        return frames.filter { it.id != frame.id }.filter { other ->
+            val range = along(other); range.start < span.endInclusive && range.endInclusive > span.start
+        }.mapNotNull { other ->
+            val xs = across(other)
+            if (forward) xs.min().takeIf { it > position + 1e-4f } else xs.max().takeIf { it < position - 1e-4f }
+        }.let { edges -> if (forward) edges.minOrNull() else edges.maxOrNull() }
     }
 
     /** The page edge side [index] of [frame] faces, or null when it already lies on it or is degenerate. */

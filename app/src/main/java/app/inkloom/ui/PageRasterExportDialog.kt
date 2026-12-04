@@ -42,6 +42,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
     var deep by remember { mutableStateOf(false) }
     var embed by remember { mutableStateOf(true) }
     var marks by remember { mutableStateOf(ComicMarks.NONE) }
+    var range by remember { mutableStateOf(ExportRange.PAGE) }
     var pixelWidth by remember { mutableStateOf((pageWidth.toInt() * if (page.pixelArt && page.pixelAspect >= 2f) 2 else 1)) }
     var pixelHeight by remember { mutableStateOf((pageHeight.toInt() * if (page.pixelArt && page.pixelAspect <= .5f) 2 else 1)) }
     val formats = RasterFileFormat.entries.filter { page.pixelArt || (it != RasterFileFormat.ASEPRITE && it != RasterFileFormat.TILED) }
@@ -57,7 +58,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
             colorMode = if (format in RasterFormatService.COLOR_MODE_FORMATS) colorMode else ExportColorMode.COLOR, monochrome = mono,
             deepColor = deep && format in RasterFormatService.PSD_FORMATS,
             dpi = if (!page.pixelArt && current.sizeMode == ExportSizeMode.DPI) current.dpi.takeIf { it > 0f } else null,
-            comicMarks = if (comic) marks else ComicMarks.NONE, embedProfile = embed)
+            comicMarks = if (comic) marks else ComicMarks.NONE, embedProfile = embed, exportRange = if (comic) range else ExportRange.PAGE)
     }
     val bytes = exportedBytes(page, options()?.takeIf { format in RasterFormatService.QUALITY_FORMATS })
     StudioDialog(onDismissRequest = onDismiss, title = { Text(if (sharing) tr("Share page", "分享页面") else tr("Export page", "导出页面")) }, text = {
@@ -84,6 +85,7 @@ internal fun PageRasterExportDialog(page: InkPage, language: UiLanguage, setting
                 embed.takeIf { format in RasterFormatService.PROFILE_FORMATS }, { embed = it })
             Row { StudioCheckbox(current.includeBackground, { current = current.copy(includeBackground = it) }, enabled = format !in RasterFormatService.OPAQUE_FORMATS)
                 Text(tr("Include paper", "包含纸张背景")) }
+            if (comic) ExportRangeRow(range) { range = it }
             if (comic) ComicExportMarkRows(marks) { marks = it }
             // Layered PNG keeps draft layers with their flags; other formats ask.
             if (page.layers.any { it.draft } && format !in RasterFormatService.DRAFT_KEEPING_FORMATS) {

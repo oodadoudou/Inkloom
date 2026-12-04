@@ -114,10 +114,12 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
             FrameAction.DIVIDE_EQUALLY -> {
                 var columns by remember { mutableFloatStateOf(2f) }
                 var rows by remember { mutableFloatStateOf(2f) }
+                var fitted by remember { mutableStateOf(true) }
                 StudioDialog(onDismissRequest = onActionDone, title = { Text(tr("Divide frame border equally", "等分分格")) }, text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         StudioSliderRow(tr("Columns", "列数"), columns, 1f..10f, { columns = it.roundToInt().toFloat() }, decimals = 0)
                         StudioSliderRow(tr("Rows", "行数"), rows, 1f..10f, { rows = it.roundToInt().toFloat() }, decimals = 0)
+                        StudioCheckRow(tr("Fit to side direction of frame", "匹配分格边的方向"), fitted, { fitted = it })
                         StudioNote(if (view.frameTool.selected.isEmpty()) tr("Divides every frame in the folder.", "等分文件夹中的所有分格。")
                             else tr("Divides the selected frames.", "等分选中的分格。"))
                     }
@@ -126,6 +128,8 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
                     edit(target.id, settings.frameDivision) { border ->
                         border.copy(frames = border.frames.flatMap { frame ->
                             if (chosen.isNotEmpty() && frame.id !in chosen) listOf(frame)
+                            else if (fitted) FrameGeometry.divideFitted(frame, columns.roundToInt(), rows.roundToInt(), settings.frameHorizontalGutter,
+                                settings.frameVerticalGutter, page.width, page.height)
                             else FrameGeometry.divideEqually(frame, columns.roundToInt(), rows.roundToInt(), settings.frameHorizontalGutter,
                                 settings.frameVerticalGutter, page.width, page.height)
                         })

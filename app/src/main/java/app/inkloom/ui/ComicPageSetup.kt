@@ -59,6 +59,13 @@ internal fun ComicCreateSection(value: ComicStart?, expression: app.inkloom.docu
 }
 
 /** CSP's export Output image choices for comic pages: crop marks, inner border and safety margin. */
+/** CSP's Export range: Entire page, Crop to crop marks, Crop to bleed marks. */
+@Composable
+internal fun ExportRangeRow(range: app.inkloom.document.ExportRange, onChange: (app.inkloom.document.ExportRange) -> Unit) {
+    StudioSegmented(listOf(tr("Entire page", "整页"), tr("Crop marks", "裁切标记"), tr("Bleed", "出血")), range.ordinal,
+        { onChange(app.inkloom.document.ExportRange.entries[it]) }, label = tr("Export range", "导出范围"))
+}
+
 @Composable
 internal fun ComicExportMarkRows(marks: app.inkloom.document.ComicMarks, onChange: (app.inkloom.document.ComicMarks) -> Unit) {
     StudioCheckRow(tr("Crop marks", "裁切标记"), marks.cropMarks, { onChange(marks.copy(cropMarks = it)) })

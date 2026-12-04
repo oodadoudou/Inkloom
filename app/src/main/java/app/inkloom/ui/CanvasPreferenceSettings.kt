@@ -153,6 +153,29 @@ internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (A
 }
 
 /** CSP's Preferences > Animation. */
+/** CSP's display colours: crop marks, inner border, safety margin, layer mask, vector paths and rulers. */
+internal fun LazyListScope.displayColorItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    fun tr(en: String, zh: String) = settings.language.text(en, zh)
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    fun change(next: CanvasPreferences) = onChange(settings.copy(canvasPreferences = next.encode()))
+    item { Text(tr("DISPLAY COLORS", "显示颜色"), color = MutedInk, fontSize = 12.sp) }
+    listOf<Triple<String, Long, (Long) -> CanvasPreferences>>(
+        Triple(tr("Crop marks", "裁切标记"), preferences.cropMarkColor) { preferences.copy(cropMarkColor = it) },
+        Triple(tr("Inner border", "基本边框"), preferences.innerBorderColor) { preferences.copy(innerBorderColor = it) },
+        Triple(tr("Safety margin", "安全边距"), preferences.safetyMarginColor) { preferences.copy(safetyMarginColor = it) },
+        Triple(tr("Layer mask", "图层蒙版"), preferences.maskColor) { preferences.copy(maskColor = it) },
+        Triple(tr("Vector path", "矢量路径"), preferences.vectorPathColor) { preferences.copy(vectorPathColor = it) },
+        Triple(tr("Ruler", "尺规"), preferences.rulerColor) { preferences.copy(rulerColor = it) },
+    ).forEach { (label, color, set) ->
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, Modifier.weight(1f), fontSize = 13.sp)
+                BrushColorPicker(color.toInt(), { change(set(it.toLong() and 0xffffffffL)) }, square = true)
+            }
+        }
+    }
+}
+
 internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)

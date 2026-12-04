@@ -90,6 +90,42 @@ object FrameGeometry {
         } }
     }
 
+    /**
+     * CSP's Divide frame border equally with Fit to side direction of frame: a four-sided frame is divided along
+     * lines running between its opposite sides, so slanted frames divide into slanted cells. Other shapes divide
+     * vertically and horizontally.
+     */
+    fun divideFitted(frame: ComicFrame, columns: Int, rows: Int, horizontalGutter: Float, verticalGutter: Float,
+                     pageWidth: Float, pageHeight: Float): List<ComicFrame> {
+        if (frame.count != 4) return divideEqually(frame, columns, rows, horizontalGutter, verticalGutter, pageWidth, pageHeight)
+        val p = (0 until 4).map { frame.x(it) * pageWidth to frame.y(it) * pageHeight }
+        fun lerp(a: Pair<Float, Float>, b: Pair<Float, Float>, t: Float) = a.first + (b.first - a.first) * t to a.second + (b.second - a.second) * t
+        fun length(a: Pair<Float, Float>, b: Pair<Float, Float>) = hypot(b.first - a.first, b.second - a.second)
+        // Cut points along one side: cells of equal share with the gutter at its full width on that side.
+        fun cuts(count: Int, gutter: Float, side: Float): List<Pair<Float, Float>> {
+            val g = gutter / side.coerceAtLeast(1f)
+            val cell = (1f - (count - 1) * g) / count
+            require(cell * side > 1f) { "The gutters leave no room for frames" }
+            return (0 until count).map { it * (cell + g) to it * (cell + g) + cell }
+        }
+        val top = cuts(columns, horizontalGutter, length(p[0], p[1])); val bottom = cuts(columns, horizontalGutter, length(p[3], p[2]))
+        val left = cuts(rows, verticalGutter, length(p[0], p[3])); val right = cuts(rows, verticalGutter, length(p[1], p[2]))
+        // A corner is where a column's line (top to bottom side) crosses a row's line (left to right side).
+        fun corner(ut: Float, ub: Float, vl: Float, vr: Float): Pair<Float, Float> {
+            val a = lerp(p[0], p[1], ut); val b = lerp(p[3], p[2], ub)
+            val c = lerp(p[0], p[3], vl); val d = lerp(p[1], p[2], vr)
+            val denominator = (a.first - b.first) * (c.second - d.second) - (a.second - b.second) * (c.first - d.first)
+            if (kotlin.math.abs(denominator) < 1e-6f) return lerp(a, b, (vl + vr) / 2f)
+            val t = ((a.first - c.first) * (c.second - d.second) - (a.second - c.second) * (c.first - d.first)) / denominator
+            return lerp(a, b, t)
+        }
+        return (0 until rows).flatMap { row -> (0 until columns).map { column ->
+            val (ut0, ut1) = top[column]; val (ub0, ub1) = bottom[column]; val (vl0, vl1) = left[row]; val (vr0, vr1) = right[row]
+            val corners = listOf(corner(ut0, ub0, vl0, vr0), corner(ut1, ub1, vl0, vr0), corner(ut1, ub1, vl1, vr1), corner(ut0, ub0, vl1, vr1))
+            ComicFrame(if (row == 0 && column == 0) frame.id else UUID.randomUUID().toString(), corners.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) })
+        } }
+    }
+
     /** CSP's Combine frames: one frame covering the selected frames (their convex hull). */
     fun combine(frames: List<ComicFrame>): ComicFrame {
         require(frames.size >= 2) { "Choose at least two frames to combine" }

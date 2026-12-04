@@ -79,7 +79,9 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     /** Batch export: the page range, file name prefix and the Output image items. */
     val pageOutput: PageOutputOptions = PageOutputOptions(),
     /** CSP's Embed ICC profile: PNG, JPEG, TIFF, PSD and PSB carry the profile their colours are in. */
-    val embedProfile: Boolean = true)
+    val embedProfile: Boolean = true,
+    /** CSP's Export range for a comic page: the entire page, or cropped to the crop marks or the bleed. */
+    val exportRange: ExportRange = ExportRange.PAGE)
 
 /** How the export size is given, as CSP's Output size: a scale of the page, pixels, or a resolution. */
 @Serializable enum class ExportSizeMode { SCALE, PIXELS, DPI }

@@ -102,6 +102,7 @@ internal fun PdfExportDialog(language: UiLanguage, onDismiss: () -> Unit, comic:
             PropertyChoice(tr("Compression", "压缩"), listOf("ZIP", tr("JPEG (Highest)", "JPEG（最高）"), tr("JPEG (High)", "JPEG（高）"),
                 tr("JPEG (Medium)", "JPEG（中）"), tr("JPEG (Low)", "JPEG（低）")), compressions.indexOf(compression), { compression = compressions[it] })
             PageOutputRows(output, comic, hasCovers, withPrefix = false, language) { output = it }
+            if (comic) ExportRangeRow(output.crop) { output = output.copy(crop = it) }
             if (comic) ComicExportMarkRows(marks) { marks = it }
         }
     }, confirmButton = { TextButton({ onExport(PdfExportOptions(dpi, colorMode, mono, layout, compression, output, marks)) }) { Text(tr("Export", "导出")) } },
@@ -133,6 +134,7 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
             if (hasSpreads) StudioCheckRow(tr("Split spreads", "拆分跨页"), splitSpreads, { splitSpreads = it })
             PageOutputRows(output, comic, hasCovers, withPrefix = true, language) { output = it }
             StudioCheckRow(tr("Drafts", "草稿"), drafts, { drafts = it })
+            if (comic) ExportRangeRow(output.crop) { output = output.copy(crop = it) }
             if (comic) ComicExportMarkRows(marks) { marks = it }
         }
     }, confirmButton = { TextButton({

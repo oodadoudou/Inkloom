@@ -2391,6 +2391,7 @@ class InkCanvasView(context: Context) : View(context) {
             layerMaskOverlayKey = key
         }
         val checkpoint = canvas.saveLayer(area, null)
+        layerMaskOverlayPaint.color = (ActiveCanvasPreferences.value.maskColor.toInt() and 0x00FFFFFF) or (105 shl 24)
         canvas.drawRect(area, layerMaskOverlayPaint)
         layerMaskOverlayBitmap?.let { canvas.drawBitmap(it, 0f, 0f, layerMaskOverlayCutoutPaint) }
         canvas.restoreToCount(checkpoint)
@@ -5512,6 +5513,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun drawVectorPaths(canvas: Canvas) {
         if (!showVectorPaths) return
         viewPathPaint.strokeWidth = resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        viewPathPaint.color = ActiveCanvasPreferences.value.vectorPathColor.toInt()
         shownLayers().forEach { layer ->
             val content = vectorContent(layer.id) ?: return@forEach
             val frame = vectorFrame(rasterTileSurfaceFor(layer.id) ?: return@forEach)

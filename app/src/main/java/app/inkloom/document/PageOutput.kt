@@ -14,6 +14,8 @@ data class PageOutputOptions(
     val text: Boolean = true,
     val storyInformation: Boolean = false,
     val folio: Boolean = true,
+    /** CSP's Export range: the entire page, or cropped to the crop marks or the bleed. */
+    val crop: ExportRange = ExportRange.PAGE,
 )
 
 object PageOutput {
@@ -28,7 +30,7 @@ object PageOutput {
             if (!options.text) page = page.copy(elements = page.elements.filterNot { it is PageElement.Text })
             if (options.folio) page = ComicPageNumbers.stamped(document, page)
             if (options.storyInformation) page = ComicPageNumbers.stampedStory(document, page)
-            ComicPageMarks.stamped(document, page, marks)
+            ExportRanges.cropped(document, ComicPageMarks.stamped(document, page, marks), options.crop)
         }
 
     /** `prefix001.png` for the first of up to 999 files; wider numbers for more. */
