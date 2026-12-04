@@ -25,14 +25,28 @@ internal object FrameBorderEdits {
     private fun requireUncropped(page: InkPage) = require(page.crop == PageCrop()) { "Remove the page crop to use frame border folders" }
 
     /** CSP's New frame border folder: one frame inset [margin] page units, above [targetId]. */
-    fun create(assets: DocumentAssetService, page: InkPage, targetId: String, border: FrameBorder, names: FrameNames): PreparedPageGeometry {
+    /**
+     * A new frame border folder above [targetId] with [border]'s frames: with a raster layer in
+     * [expression] when [raster], and a white fill layer named [fillName] under it when given (CSP's
+     * Create frame Raster layer and Fill inside the frame).
+     */
+    fun create(assets: DocumentAssetService, page: InkPage, targetId: String, border: FrameBorder, names: FrameNames,
+               raster: Boolean = true, expression: LayerExpressionMode? = null, fillName: String? = null): PreparedPageGeometry {
         requireUncropped(page)
         val target = requireNotNull(page.layers.firstOrNull { it.id == targetId }) { "Choose a layer first" }
         val parentId = target.parentId?.takeIf { id -> page.layers.any { it.id == id && it.role == LayerRole.FOLDER } }
         val folder = InkLayer(name = nextName(page, names.folder), role = LayerRole.FOLDER, parentId = parentId)
-        val content = InkLayer(name = names.content, parentId = folder.id)
-        val after = insertAbove(page, target, listOf(folder, content))
-        return rebuild(assets, page, after, folder.id, border, names.border)
+        val content = InkLayer(name = names.content, parentId = folder.id).takeIf { raster }
+            ?.let { layer -> expression?.let { layer.copy(expressionColor = LayerExpressionColor(it)) } ?: layer }
+        // The fill layer's pixels are rendered from its setting, like any fill layer.
+        val white = LayerGenerator.Fill(0xFFFFFFFF)
+        val fillRaster = fillName?.let { pixelSize(page).let { (w, h) -> assets.saveRasterTileSurface(GeneratedLayerRenderer.render(white, w, h, page.dpi, page.pixelFormat())) } }
+        try {
+            val fill = fillName?.let { InkLayer(name = it, parentId = folder.id, generator = white, rasterTileSurface = fillRaster) }
+            val after = insertAbove(page, target, listOfNotNull(folder, fill, content))
+            val built = rebuild(assets, page, after, folder.id, border, names.border)
+            return if (fillRaster == null) built else PreparedPageGeometry(built.edit) { built.close(); assets.releaseRasterTileReservation(fillRaster) }
+        } catch (failure: Throwable) { fillRaster?.let(assets::releaseRasterTileReservation); throw failure }
     }
 
     /** New frames for an existing frame folder; with [division] new frames may get their own folders. */

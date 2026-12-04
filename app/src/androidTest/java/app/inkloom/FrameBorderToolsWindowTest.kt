@@ -66,9 +66,9 @@ class FrameBorderToolsWindowTest {
         compose.waitUntil(10_000) { frames().size == 4 }
         assertTrue(frames().last().count >= 6)
 
-        // A freehand cut through the polyline frame.
-        useMode(view, FrameToolMode.CUT)
-        stroke(listOf(at(.67f, .15f), at(.66f, .25f), at(.69f, .3f), at(.68f, .45f)))
+        // A straight division through the polyline frame.
+        useMode(view, FrameToolMode.DIVIDE)
+        stroke(listOf(at(.67f, .15f), at(.68f, .45f)))
         compose.waitUntil(10_000) { frames().size == 5 }
 
         // Drag the page frame's top-left corner inwards.
@@ -124,7 +124,8 @@ class FrameBorderToolsWindowTest {
     /** The host sets the sub tool from the settings on each recomposition; between edits nothing recomposes it. */
     private fun useMode(view: InkCanvasView, mode: FrameToolMode) {
         compose.waitForIdle()
-        instrumentation.runOnMainSync { view.frameTool.mode = mode }
+        // Frames drawn here join the open folder (Create frame's Add to selected folder).
+        instrumentation.runOnMainSync { view.frameTool.mode = mode; view.frameTool.newFolders = false }
     }
 
     private fun folder(): InkLayer? = model().currentPage()?.layers?.firstOrNull { it.frame != null }

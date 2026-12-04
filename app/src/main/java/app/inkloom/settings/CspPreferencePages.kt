@@ -58,6 +58,9 @@ data class DisplayPreferences(
     val showMaskOnCreate: Boolean = false,
     /** Pixels per inch of this screen, for View > Print size; 0 uses the screen's own. */
     val printSizeDpi: Float = 0f,
+    /** Layer/Frame: the frame border gutters, page pixels, between left and right frames and between upper and lower ones. */
+    val frameGutterLeftRight: Float = 50f,
+    val frameGutterTopBottom: Float = 20f,
 )
 
 /** CSP's Preferences > File. */

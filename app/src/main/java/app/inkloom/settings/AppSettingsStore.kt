@@ -282,8 +282,8 @@ data class AppSettings(
     /** CSP's Keep gutters aligned: which frames follow a dragged frame side or corner. */
     val frameGutterKeep: app.inkloom.document.FrameGutterKeep = app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT,
     /** Gutters between divided frames, in page units: left–right and top–bottom. */
-    val frameHorizontalGutter: Float = 40f,
-    val frameVerticalGutter: Float = 60f,
+    val frameHorizontalGutter: Float = 50f,
+    val frameVerticalGutter: Float = 20f,
     val shortcutBindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings,
     val shortcutAxisBindings: List<AxisShortcutBinding> = emptyList(),
     val shortcutButtonBindings: List<ButtonShortcutBinding> = emptyList(),
@@ -555,8 +555,8 @@ class AppSettingsStore(context: Context) {
             frameToolMode = enumValue(preferences.getString("frameToolMode", null), app.inkloom.document.FrameToolMode.DIVIDE),
             frameDivision = enumValue(preferences.getString("frameDivision", null), app.inkloom.document.FrameDivision.BORDER_ONLY),
             frameGutterKeep = enumValue(preferences.getString("frameGutterKeep", null), app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT),
-            frameHorizontalGutter = preferences.getFloat("frameHorizontalGutter", 40f).coerceIn(0f, 500f),
-            frameVerticalGutter = preferences.getFloat("frameVerticalGutter", 60f).coerceIn(0f, 500f),
+            frameHorizontalGutter = preferences.getFloat("frameHorizontalGutter", 50f).coerceIn(0f, 500f),
+            frameVerticalGutter = preferences.getFloat("frameVerticalGutter", 20f).coerceIn(0f, 500f),
             shortcutBindings = ShortcutBindingCodec.decode(preferences.getString("shortcutBindings", null)),
             shortcutAxisBindings = ToolboxMotionBindingCodec.decodeAxes(preferences.getString("shortcutAxisBindings", null)),
             shortcutButtonBindings = ToolboxMotionBindingCodec.decodeButtons(preferences.getString("shortcutButtonBindings", null)),

@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.inkloom.document.FrameDivision
 import app.inkloom.document.RulerToolMode
 import app.inkloom.document.ShapeKind
 import app.inkloom.model.EditorTool
@@ -231,43 +230,6 @@ private fun rulerSettings(input: ToolSettingsInput): List<ToolSetting> {
     if (s.rulerToolMode == RulerToolMode.EDIT) result += commandSetting("ruler.delete", listOf(
         language.text("Delete ruler", "删除尺规") to { input.onRulerCommand(RulerCommand.DELETE) }))
     return result
-}
-
-private fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
-    val s = input.settings
-    val language = input.language
-    val divisions = FrameDivision.entries
-    return listOf(
-        barSetting(Ids.FRAME_GUTTER_X, language.text("Left–right gutter", "左右间隔"),
-            ToolSettingValue(s.frameHorizontalGutter.coerceIn(0f, 300f), 0f..300f, { it.roundToInt().toString() }, { input.change { copy(frameHorizontalGutter = it) } })),
-        barSetting(Ids.FRAME_GUTTER_Y, language.text("Top–bottom gutter", "上下间隔"),
-            ToolSettingValue(s.frameVerticalGutter.coerceIn(0f, 300f), 0f..300f, { it.roundToInt().toString() }, { input.change { copy(frameVerticalGutter = it) } })),
-        choiceSetting("frame.division", language.text("Dividing", "分割方式"), divisions.map {
-            when (it) {
-                FrameDivision.BORDER_ONLY -> language.text("Border only", "仅框线")
-                FrameDivision.FOLDERS_EMPTY -> language.text("New folders", "新建文件夹")
-                FrameDivision.FOLDERS_DUPLICATE -> language.text("Folders with copies", "复制图层")
-            }
-        }, divisions.indexOf(s.frameDivision)) { input.change { copy(frameDivision = divisions[it]) } },
-        choiceSetting("frame.keepGutters", language.text("Keep gutters aligned", "保持间隔对齐"), app.inkloom.document.FrameGutterKeep.entries.map {
-            when (it) {
-                app.inkloom.document.FrameGutterKeep.NONE -> language.text("None", "无")
-                app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT -> language.text("Horizontal & adjacent", "水平与相邻")
-                app.inkloom.document.FrameGutterKeep.ALL -> language.text("All", "全部")
-            }
-        }, s.frameGutterKeep.ordinal) { input.change { copy(frameGutterKeep = app.inkloom.document.FrameGutterKeep.entries[it]) } },
-        commandSetting("frame.commands", listOf(
-            language.text("New…", "新建…") to { input.onFrameAction(FrameAction.CREATE) },
-            language.text("Divide…", "等分…") to { input.onFrameAction(FrameAction.DIVIDE_EQUALLY) },
-            language.text("Combine", "合并") to { input.onFrameAction(FrameAction.COMBINE) },
-            language.text("Delete", "删除") to { input.onFrameAction(FrameAction.DELETE_SELECTED) },
-        )),
-    ) + figureInputSettings(app.inkloom.settings.FigureInputTool.FRAME, input, when (s.frameToolMode) {
-        app.inkloom.document.FrameToolMode.RECTANGLE, app.inkloom.document.FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
-        app.inkloom.document.FrameToolMode.POLYLINE -> setOf(FigureInputRow.LINE_SNAP)
-        else -> emptySet()
-    }) + (if (s.frameToolMode == app.inkloom.document.FrameToolMode.PEN || s.frameToolMode == app.inkloom.document.FrameToolMode.CUT)
-        strokeInputSettings(app.inkloom.settings.StrokeInputTool.FRAME_PEN, input) else emptyList())
 }
 
 private fun liquifySettings(input: ToolSettingsInput): List<ToolSetting> {

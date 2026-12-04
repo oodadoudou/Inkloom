@@ -311,7 +311,7 @@ private fun balloonToolIcon(tool: app.inkloom.settings.BalloonTool): ImageVector
 
 internal fun frameToolModeLabel(mode: FrameToolMode, language: UiLanguage): String = when (mode) {
     FrameToolMode.DIVIDE -> language.text("Divide frame border", "分割分格")
-    FrameToolMode.CUT -> language.text("Cut frame border", "裁切分格")
+    FrameToolMode.CUT -> language.text("Divide frame folder", "分割分格文件夹")
     FrameToolMode.RECTANGLE -> language.text("Rectangle frame", "矩形分格")
     FrameToolMode.POLYLINE -> language.text("Polyline frame", "折线分格")
     FrameToolMode.ELLIPSE -> language.text("Ellipse frame", "椭圆分格")

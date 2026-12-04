@@ -58,9 +58,15 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
         view.frameTool.keep = settings.frameGutterKeep
         view.frameTool.snapXs = snapLines.first
         view.frameTool.snapYs = snapLines.second
+        val creation = FrameCreation(settings)
+        creation.bind(view.frameTool)
         view.onFrameEdit = { folderId, request ->
-            val division = if (request is FrameEditRequest.Divide || request is FrameEditRequest.Cut) settings.frameDivision else FrameDivision.BORDER_ONLY
-            edit(folderId, division) { border -> framesAfter(border, request, settings, page.width, page.height) }
+            if (folderId == FrameToolController.NEW_FOLDER) runEdit({ current -> creation.newFolder(assets, current, activeLayerId, request, drawingColor, names) }) { after ->
+                creation.selectMade(page, after)?.let(selectLayer)
+            } else {
+                val division = if (request is FrameEditRequest.Divide || request is FrameEditRequest.Cut) creation.division else FrameDivision.BORDER_ONLY
+                edit(folderId, division) { border -> framesAfter(border, request, creation.gutters, page.width, page.height) }
+            }
         }
     }
     BalloonToolBinding(view, page, activeLayerId, settings, drawingColor)

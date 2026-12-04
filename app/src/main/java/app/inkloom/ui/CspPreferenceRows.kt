@@ -86,6 +86,12 @@ internal fun LazyListScope.cspLayerItems(settings: AppSettings, onChange: (AppSe
     percent(rows.tr("Vector centre line opacity", "矢量中心线不透明度"), display.vectorPathOpacity) { rows.display(display.copy(vectorPathOpacity = it)) }
     percent(rows.tr("Mask area opacity", "蒙版范围不透明度"), display.maskOpacity) { rows.display(display.copy(maskOpacity = it)) }
     item { SettingSwitch(rows.tr("Show mask area when a mask is created", "创建蒙版时显示蒙版范围"), display.showMaskOnCreate) { rows.display(display.copy(showMaskOnCreate = it)) } }
+    pixels(rows.tr("Vertical gutter", "左右间隔"), display.frameGutterLeftRight) { rows.display(display.copy(frameGutterLeftRight = it)) }
+    pixels(rows.tr("Horizontal gutter", "上下间隔"), display.frameGutterTopBottom) { rows.display(display.copy(frameGutterTopBottom = it)) }
+}
+
+private fun LazyListScope.pixels(label: String, value: Float, set: (Float) -> Unit) = item {
+    PropertyBar(label, value, 0f..500f, { set(it.roundToInt().toFloat()) }, {}, { "${it.roundToInt()} px" }, step = 1f)
 }
 
 /** CSP's Preferences > Animation > 2D camera. */

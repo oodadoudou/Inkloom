@@ -30,8 +30,8 @@ sealed interface FrameEditRequest {
     data class AddEllipse(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
     /** Add a frame with these corners: a closed polyline or a frame border pen outline. */
     data class AddPolygon(val points: List<Pair<Float, Float>>) : FrameEditRequest
-    /** Cut the frame under the line along the drawn line. */
-    data class Cut(val points: List<Pair<Float, Float>>) : FrameEditRequest
+    /** Cut the frame under the line along the drawn line, with [gap] page units between the pieces (null: by direction). */
+    data class Cut(val points: List<Pair<Float, Float>>, val gap: Float? = null) : FrameEditRequest
     /** Move a corner or an edge; neighbouring frames follow. */
     data class Move(val handle: FrameHandle, val dx: Float, val dy: Float) : FrameEditRequest
     /** CSP's side triangle: move side [index] of frame [frameId] out to the page edge. */
@@ -51,9 +51,20 @@ internal fun activeFrameFolder(layers: List<InkLayer>, activeLayerId: String): I
 /** The frame tool on the canvas; coordinates are view pixels, frames visible-page fractions. */
 internal class FrameToolController(private val density: Float) {
     var mode = FrameToolMode.DIVIDE
-        set(value) { if (field != value) { field = value; polyline.clear() } }
+        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
     var folderId: String? = null
-        set(value) { if (field != value) { field = value; polyline.clear() } }
+        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
+    /** CSP's Create frame How to add: frames drawn go to a new frame border folder ([NEW_FOLDER]). */
+    var newFolders = true
+    /** CSP's Cut border: Shape of division, Snap angle step (null: free) and the polyline / spline gap (null: by direction). */
+    var cutShape = app.inkloom.settings.FrameCutShape.STRAIGHT
+        set(value) { if (field != value) { field = value; cut.clear() } }
+    var cutStep: Float? = null
+    var cutGap: Float? = null
+    private val cut = FrameCutLine()
+    private val cutting get() = mode == FrameToolMode.DIVIDE || mode == FrameToolMode.CUT
+    /** The frame being drawn makes a new frame border folder. */
+    val createsFolder: Boolean get() = mode in CREATE_MODES && (newFolders || folderId == null)
     var frames: List<ComicFrame> = emptyList()
         set(value) { field = value; selected.retainAll(value.mapTo(hashSetOf()) { it.id }) }
     /** Page size in page units and how far neighbouring corners follow an edit, for the edit preview. */
@@ -84,12 +95,12 @@ internal class FrameToolController(private val density: Float) {
     private val stroke = ArrayList<Pair<Float, Float>>()
     /** The frame pen's Stabilization and Post correction. */
     private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.FRAME_PEN)
-    private val drawsWithPen get() = mode == FrameToolMode.PEN || mode == FrameToolMode.CUT
+    private val drawsWithPen get() = mode == FrameToolMode.PEN
     /** Corners of the polyline frame being placed, view pixels. */
     private val polyline = ArrayList<Pair<Float, Float>>()
 
     fun down(rawX: Float, rawY: Float, width: Float, height: Float, scale: Float) {
-        if (folderId == null) { onRejected(); return }
+        if (folderId == null && !createsFolder) { onRejected(); return }
         viewScale = scale
         val (x, y) = snapped(rawX, rawY, width, height)
         startX = x; startY = y; currentX = x; currentY = y
@@ -116,7 +127,7 @@ internal class FrameToolController(private val density: Float) {
         if (!dragging) return
         val (x, y) = snapped(rawX, rawY, width, height)
         dragging = false; currentX = x; currentY = y
-        val folder = folderId ?: return
+        val folder = if (createsFolder) NEW_FOLDER else folderId ?: return
         // A tap never travels: a closed freehand frame ends where it began but is not a tap.
         val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
         val tap = travel < cspDragStartPx() / scale
@@ -125,20 +136,21 @@ internal class FrameToolController(private val density: Float) {
             onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))
         }
         when (mode) {
-            FrameToolMode.DIVIDE -> if (!tap) {
+            FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape != app.inkloom.settings.FrameCutShape.STRAIGHT) {
+                if (tap) cut.tap(x, y, CORNER_DP * density / scale)?.let { line -> onRequest(folder, FrameEditRequest.Cut(fractions(FrameCutLine.line(cutShape, line)), cutGap)) }
+            } else if (!tap) {
                 // As in CSP, near-horizontal or near-vertical drags are straightened.
                 var ex = x; var ey = y
-                if (abs(ey - startY) < abs(ex - startX) * .08f) ey = startY else if (abs(ex - startX) < abs(ey - startY) * .08f) ex = startX
+                if (cutStep == null) { if (abs(ey - startY) < abs(ex - startX) * .08f) ey = startY else if (abs(ex - startX) < abs(ey - startY) * .08f) ex = startX }
                 onRequest(folder, FrameEditRequest.Divide(startX / width, startY / height, ex / width, ey / height))
             }
             FrameToolMode.RECTANGLE -> if (!tap) box(FrameEditRequest::AddRectangle)
             FrameToolMode.ELLIPSE -> if (!tap) box(FrameEditRequest::AddEllipse)
             FrameToolMode.POLYLINE -> placeCorner(folder, x, y, scale, ::fractions)
-            FrameToolMode.PEN, FrameToolMode.CUT -> if (!tap) {
+            FrameToolMode.PEN -> if (!tap) {
                 stroke += pen.steady(x, y)
-                val line = FrameShapes.simplifyOpen(pen.corrected(stroke, closed = mode == FrameToolMode.PEN), SIMPLIFY_DP * density / scale)
-                if (mode == FrameToolMode.CUT) onRequest(folder, FrameEditRequest.Cut(fractions(line)))
-                else if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
+                val line = FrameShapes.simplifyOpen(pen.corrected(stroke, closed = true), SIMPLIFY_DP * density / scale)
+                if (line.size >= 3) onRequest(folder, FrameEditRequest.AddPolygon(fractions(line)))
             }
             FrameToolMode.EDIT -> triangle?.takeIf { tap }?.let { (id, index) -> onRequest(folder, FrameEditRequest.ExtendToEdge(id, index)) }
                 ?: handle?.takeIf { !tap }?.let { onRequest(folder, FrameEditRequest.Move(it, (x - startX) / width, (y - startY) / height)) }
@@ -153,6 +165,11 @@ internal class FrameToolController(private val density: Float) {
 
     /** ([x], [y]) moved onto the nearest snap line within reach on each axis, for drawing new frames. */
     private fun snapped(x: Float, y: Float, width: Float, height: Float): Pair<Float, Float> {
+        // Cut border's Snap angle: a straight division from where it began, a polyline from its last point.
+        if (cutting) {
+            val anchor = if (cutShape == app.inkloom.settings.FrameCutShape.STRAIGHT) (startX to startY).takeIf { dragging } else cut.points.lastOrNull()
+            return anchor?.let { (ax, ay) -> FrameCutLine.stepped(ax, ay, x, y, cutStep) } ?: (x to y)
+        }
         if (mode !in SNAPPING_MODES) return x to y
         val reach = SNAP_DP * density / viewScale
         fun nearest(value: Float, lines: List<Float>, size: Float) =
@@ -205,7 +222,7 @@ internal class FrameToolController(private val density: Float) {
     fun cancel() { dragging = false; handle = null; triangle = null; stroke.clear(); onChanged() }
 
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float) {
-        if (folderId == null) return
+        if (folderId == null && !createsFolder) return
         paint.strokeWidth = 1.5f * density / scale
         val shown = handle?.takeIf { dragging }?.let { FrameCornerEdit.moved(frames, it, (currentX - startX) / width, (currentY - startY) / height,
             follow, pageWidth, pageHeight, keep) } ?: frames
@@ -218,18 +235,20 @@ internal class FrameToolController(private val density: Float) {
             if (mode == FrameToolMode.EDIT) for (i in 0 until frame.count) dot(canvas, frame.x(i) * width, frame.y(i) * height, scale)
         }
         drawPolyline(canvas, scale)
+        drawCut(canvas, scale)
         if (mode == FrameToolMode.EDIT && !(dragging && handle != null)) drawTriangles(canvas, width, height, scale)
         if (!dragging) return
         paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
         when (mode) {
-            FrameToolMode.DIVIDE -> canvas.drawLine(startX, startY, currentX, currentY, paint)
+            FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape == app.inkloom.settings.FrameCutShape.STRAIGHT) canvas.drawLine(startX, startY, currentX, currentY, paint)
+                else cut.points.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
             FrameToolMode.RECTANGLE -> dragBox(width, height).let { b -> canvas.drawRect(b[0], b[1], b[2], b[3], paint) }
             FrameToolMode.ELLIPSE -> dragBox(width, height).let { b -> canvas.drawOval(b[0], b[1], b[2], b[3], paint) }
-            FrameToolMode.PEN, FrameToolMode.CUT -> {
+            FrameToolMode.PEN -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
                 stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
                 path.lineTo(currentX, currentY)
-                if (mode == FrameToolMode.PEN) path.close()
+                path.close()
                 canvas.drawPath(path, paint)
             }
             FrameToolMode.POLYLINE -> polyline.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
@@ -264,6 +283,15 @@ internal class FrameToolController(private val density: Float) {
         polyline.forEach { (px, py) -> dot(canvas, px, py, scale) }
     }
 
+    private fun drawCut(canvas: Canvas, scale: Float) {
+        if (!cutting || cut.points.isEmpty()) return
+        val line = FrameCutLine.line(cutShape, cut.points)
+        path.reset(); path.moveTo(line.first().first, line.first().second)
+        line.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
+        canvas.drawPath(path, paint)
+        cut.points.forEach { (px, py) -> dot(canvas, px, py, scale) }
+    }
+
     private fun dot(canvas: Canvas, x: Float, y: Float, scale: Float) {
         val r = 3f * density / scale
         canvas.drawRect(x - r, y - r, x + r, y + r, handleFill)
@@ -278,16 +306,19 @@ internal class FrameToolController(private val density: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.argb(60, 47, 128, 237) }
     private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.WHITE }
 
-    private companion object {
-        const val TAP_DP = 6f
-        const val CORNER_DP = 16f
-        const val EDGE_DP = 10f
-        const val STEP_DP = 1.5f
-        const val SIMPLIFY_DP = 1.2f
-        const val SNAP_DP = 10f
-        const val TRIANGLE_OFFSET_DP = 14f
-        const val TRIANGLE_SIZE_DP = 6f
-        const val TRIANGLE_DP = 14f
-        val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
+    companion object {
+        /** The folder ID of requests that make a new frame border folder. */
+        const val NEW_FOLDER = "\u0000new-frame-folder"
+        private const val TAP_DP = 6f
+        private const val CORNER_DP = 16f
+        private const val EDGE_DP = 10f
+        private const val STEP_DP = 1.5f
+        private const val SIMPLIFY_DP = 1.2f
+        private const val SNAP_DP = 10f
+        private const val TRIANGLE_OFFSET_DP = 14f
+        private const val TRIANGLE_SIZE_DP = 6f
+        private const val TRIANGLE_DP = 14f
+        private val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
+        private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
     }
 }

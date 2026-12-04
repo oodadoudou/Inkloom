@@ -49,7 +49,7 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
             val last = request.points.last()
             val inside = request.points.firstOrNull { (x, y) -> FrameGeometry.frameAt(border.frames, x, y) != null } ?: first
             replaced(inside.first, inside.second, last.first, last.second) { index ->
-                FrameCut.split(border.frames[index], request.points, gutterAcross(last.first - first.first, last.second - first.second), pageWidth, pageHeight)
+                FrameCut.split(border.frames[index], request.points, request.gap ?: gutterAcross(last.first - first.first, last.second - first.second), pageWidth, pageHeight)
             }
         }
         is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom))
