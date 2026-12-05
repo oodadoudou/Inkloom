@@ -7,13 +7,15 @@ import android.graphics.Path
 import app.inkloom.document.VectorFrame
 import app.inkloom.document.VectorLayerContent
 import app.inkloom.document.VectorLinePick
+import app.inkloom.settings.ObjectSelectionMode
 
 /**
  * CSP's Object tool on a vector layer: the lines picked on one layer. A tap picks the line under
- * it (adding toggles it), a tap away from lines clears. A drag from a picked line's control point
- * moves that point, a drag from a line moves it (with the other picked lines when it is picked),
- * and a drag from nothing picks every line the rectangle touches. Picked lines draw highlighted
- * with their control points as handles.
+ * it as the Selection mode says (adding toggles it), a tap away from lines clears in New selection.
+ * A drag from a picked line's control point moves that point, a drag from a line moves it (with the
+ * other picked lines when it is picked), and with Select area by dragging a drag from nothing picks
+ * the lines the rectangle touches. Remove from selection never moves: its drags pick by area.
+ * Picked lines draw highlighted with their control points as handles.
  */
 internal class VectorLinePicker {
     private var layerId: String? = null
@@ -22,6 +24,8 @@ internal class VectorLinePicker {
     var handleDp = 6f
     /** Told the picked ids whenever they change. */
     var onChanged: (Set<String>) -> Unit = {}
+    /** The Object tool's Selection mode and Select area by dragging. */
+    var objectTool: () -> app.inkloom.settings.ObjectToolSettings = { ActiveCanvasPreferences.value.objectTool }
 
     private enum class Drag { POINT, MOVE, AREA }
     private class Contact(val layer: String, val drag: Drag, val ids: Set<String>, val startX: Float, val startY: Float, val slop: Float, val adding: Boolean) {
@@ -35,9 +39,11 @@ internal class VectorLinePicker {
         val picked = current(layer, content)
         val onHandle = VectorLinePick.handles(content, frame, picked).any { (x, y) -> kotlin.math.hypot(x - px, y - py) <= slop }
         val hit = VectorLinePick.hit(content, frame, px, py, slop)
+        val mode = objectTool().selectionMode
+        val moving = hit != null && mode != ObjectSelectionMode.REMOVE
         contact = when {
             onHandle -> Contact(layer, Drag.POINT, picked, px, py, slop, adding)
-            hit != null -> Contact(layer, Drag.MOVE, if (hit in picked) picked else if (adding) picked + hit else setOf(hit), px, py, slop, adding)
+            moving -> Contact(layer, Drag.MOVE, if (hit in picked) picked else mode.applied(picked, setOf(hit!!), adding) + hit, px, py, slop, adding)
             else -> Contact(layer, Drag.AREA, picked, px, py, slop, adding)
         }
     }
@@ -74,7 +80,8 @@ internal class VectorLinePicker {
         finished.x = px; finished.y = py
         if (!finished.moved) { pick(finished.layer, content, frame, px, py, finished.slop, finished.adding); return null }
         val next = when (finished.drag) {
-            Drag.AREA -> VectorLinePick.inRectangle(content, frame, finished.startX, finished.startY, px, py).let { if (finished.adding) finished.ids + it else it }
+            Drag.AREA -> objectTool().takeIf { it.areaDrag }?.selectionMode
+                ?.applied(finished.ids, VectorLinePick.inRectangle(content, frame, finished.startX, finished.startY, px, py), finished.adding) ?: finished.ids
             else -> finished.ids
         }
         layerId = finished.layer
@@ -87,7 +94,7 @@ internal class VectorLinePicker {
     /** Picks at (px, py) in frame pixels on [layer]'s lines; returns the ids now picked. */
     fun pick(layer: String, content: VectorLayerContent, frame: VectorFrame, px: Float, py: Float, slop: Float, adding: Boolean): Set<String> {
         val before = current(layer, content)
-        val next = VectorLinePick.toggled(before, VectorLinePick.hit(content, frame, px, py, slop), adding)
+        val next = objectTool().selectionMode.applied(before, setOfNotNull(VectorLinePick.hit(content, frame, px, py, slop)), adding)
         layerId = layer; ids = next
         if (next != before) onChanged(next)
         return next
@@ -117,7 +124,7 @@ internal class VectorLinePicker {
     /** Highlights the picked lines of [content] and their handles, in page view coordinates. */
     fun draw(canvas: Canvas, layer: String, content: VectorLayerContent?, frame: VectorFrame, viewWidth: Int, viewHeight: Int, scale: Float) {
         val sx = viewWidth / frame.width.toFloat(); val sy = viewHeight / frame.height.toFloat()
-        contact?.takeIf { it.layer == layer && it.drag == Drag.AREA && it.moved }?.let { area ->
+        contact?.takeIf { it.layer == layer && it.drag == Drag.AREA && it.moved && objectTool().areaDrag }?.let { area ->
             linePaint.strokeWidth = 1.2f * scale
             canvas.drawRect(minOf(area.startX, area.x) * sx, minOf(area.startY, area.y) * sy,
                 maxOf(area.startX, area.x) * sx, maxOf(area.startY, area.y) * sy, linePaint)

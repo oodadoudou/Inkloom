@@ -1073,6 +1073,10 @@ internal fun ObjectElementView(
     eraserPreset: EraserPreset,
     showContent: Boolean = true,
     modifier: Modifier = Modifier,
+    /** A contact that ended without moving (the Object tool's Selection mode). */
+    onTap: () -> Unit = {},
+    /** A drag by page fractions; null moves this object alone through [onChange]. */
+    onMove: ((Float, Float) -> Unit)? = null,
 ) {
     // Content is already painted by InkCanvasView. A disabled clickable still participates
     // in Compose hit testing and used to cover the entire page after a full-page fill.
@@ -1112,12 +1116,13 @@ internal fun ObjectElementView(
             onSelect()
             var dx = 0f
             var dy = 0f
+            var single = true
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (event.changes.size > 1) {
                     change.consume()
-                    dragX = 0f; dragY = 0f
+                    dragX = 0f; dragY = 0f; single = false
                     break
                 }
                 dx += change.positionChange().x
@@ -1130,8 +1135,8 @@ internal fun ObjectElementView(
                 if (!change.pressed) break
             }
             if (dx != 0f || dy != 0f) {
-                onChange(moveElement(element, dragX / canvasWidthPx, dragY / canvasHeightPx))
-            }
+                onMove?.invoke(dragX / canvasWidthPx, dragY / canvasHeightPx) ?: onChange(moveElement(element, dragX / canvasWidthPx, dragY / canvasHeightPx))
+            } else if (single) onTap()
             ActiveViewSnap.guideX = null; ActiveViewSnap.guideY = null
             dragX = 0f; dragY = 0f
         }
@@ -1430,7 +1435,7 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
     )
 }
 
-private fun moveElement(element: PageElement, dx: Float, dy: Float): PageElement = when (element) {
+internal fun moveElement(element: PageElement, dx: Float, dy: Float): PageElement = when (element) {
     is PageElement.Text -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
     is PageElement.Sticky -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
     is PageElement.Shape -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))

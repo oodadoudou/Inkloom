@@ -36,7 +36,7 @@ import java.io.File
 internal class AlignDistributeHost(
     val page: InkPage,
     val canvas: InkCanvasView?,
-    val selectedElementId: String?,
+    val selectedElementIds: Set<String>,
     /** The editing layer first, then the other selected layers. */
     val layerIds: List<String>,
     val onElements: (List<PageElement>) -> Unit,
@@ -101,7 +101,7 @@ internal fun alignDistribute(operation: AlignOperation, palette: AlignPalette, h
     val selection = host.canvas?.selectionPageBounds()?.let { SnapBox(it.left, it.top, it.right, it.bottom) }
     val guides = host.canvas?.canvasGuideState?.takeIf { it.alignmentGuidesEnabled }
     if (palette.target == AlignTarget.OBJECTS) {
-        val chosen = page.elements.filter { it.id == host.selectedElementId }.ifEmpty { page.elements.filter { it.layerId in host.layerIds } }
+        val chosen = page.elements.filter { it.id in host.selectedElementIds }.ifEmpty { page.elements.filter { it.layerId in host.layerIds } }
         if (chosen.isEmpty()) return
         val boxes = chosen.map { objectBox(it, page, palette.textBounds, fontsRoot) }
         val offsets = offsetsFor(boxes, operation, palette.reference, selection, guides?.verticalGuideX, guides?.horizontalGuideY)

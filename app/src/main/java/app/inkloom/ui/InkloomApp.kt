@@ -1842,8 +1842,10 @@ private fun EditorScreen(
     var insertLinkPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
     var insertShape by remember { mutableStateOf(ShapeKind.RECTANGLE) }
     var selectedElementId by remember(selectedPage.id) { mutableStateOf<String?>(null) }
-    fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, selectedElementId, listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
+    val elementSelection = remember(selectedPage.id) { ElementSelection() }; ElementSelectionSync(elementSelection, selectedElementId)
+    fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, elementSelection.all(selectedElementId), listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
     // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
+    SideEffect { canvasView?.objectArea?.onArea = { rect, adding -> selectedElementId = elementSelection.areaOver(PageCropTransform.project(selectedPage), objectAreaTakes(selectedPage, settings), selectedElementId, rect, adding) } }
     SideEffect { canvasView?.onTextPlacement = { x0, y0, x1, y1 -> when (val g = textToolGesture(settings.textTool, selectedPage, x0, y0, x1, y1)) { is TextToolGesture.Place -> { textPlacement = g.at; insertText = ""; overlays.textInsertOpen = true }; is TextToolGesture.Select -> selectedElementId = g.id; TextToolGesture.Ignore -> Unit } } }
     fun updateActiveLayerDrawingGuide(transform: (LayerDrawingGuide) -> LayerDrawingGuide): Boolean {
         val layer = selectedPage.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist } ?: return false
@@ -3593,7 +3595,7 @@ private fun EditorScreen(
                             ShortcutAction.COPY_SELECTION -> clipboard().copy(cut = false)
                             ShortcutAction.PASTE_SELECTION_AT_VIEW -> clipboard().paste(atViewCenter = true)
                             ShortcutAction.PASTE_SELECTION -> clipboard().paste(atViewCenter = false)
-                            ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { onRemoveElement(document.id, selectedPage.id, it); selectedElementId = null } ?: canvasView?.deleteSelection()
+                            ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { elementSelection.all(it).forEach { id -> onRemoveElement(document.id, selectedPage.id, id) }; selectedElementId = null } ?: canvasView?.deleteSelection()
                             ShortcutAction.SELECT_ALL -> { selectedElementId = null; tool = EditorTool.SELECT; canvasView?.selectAllEditableStrokes() }
                             ShortcutAction.DESELECT -> finishSelectionTool(deselect = true)
                             ShortcutAction.UNDO -> canvasView?.undo()
@@ -3753,14 +3755,15 @@ private fun EditorScreen(
                                 element = element,
                                 page = interactionPage,
                                 layerOpacity = interactionLayerOpacities[element.layerId] ?: 1f,
-                                selected = selectedElementId == element.id,
+                                selected = element.id in elementSelection.all(selectedElementId),
                                 editable = imageCanvasTransform == null && tool == EditorTool.SELECT && element.layerId !in lockedInteractionLayers && (settings.selectionShape != SelectionShape.OBJECT || ObjectLayerRules.takes(element, settings)),
                                 canvasWidth = maxWidth,
                                 canvasHeight = maxHeight,
                                 canvasWidthPx = interactionWidthPx,
                                 canvasHeightPx = interactionHeightPx,
-                                onSelect = { selectedElementId = element.id },
+                                onSelect = { selectedElementId = elementSelection.press(selectedElementId, element.id) }, onTap = { selectedElementId = elementSelection.tap(selectedElementId, element.id) },
                                 onChange = { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) },
+                                onMove = { dx, dy -> elementSelection.moved(interactionPage, selectedElementId, element.id) { moveElement(it, dx, dy) }.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } },
                                 onDuplicate = { onDuplicateElement(document.id, selectedPage.id, element.id) },
                                 onDelete = { onRemoveElement(document.id, selectedPage.id, element.id); selectedElementId = null },
                                 internalLinkLabel = (element as? PageElement.Link)?.takeIf(InternalLinkTarget::isInternal)?.let { InternalLinkTarget.label(it, documents) },

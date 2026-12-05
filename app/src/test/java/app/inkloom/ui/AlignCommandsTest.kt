@@ -23,7 +23,7 @@ class AlignCommandsTest {
         ))
         var moved = emptyList<PageElement>()
         val registry = CommandRegistry(alignCommands(AlignCommandHandlers({ settings }, { settings = it },
-            { AlignDistributeHost(page, null, null, listOf("ink")) { moved = it } }, File("."))))
+            { AlignDistributeHost(page, null, emptySet(), listOf("ink")) { moved = it } }, File("."))))
 
         assertTrue(registry.run("edit.align.align_left"))
         assertEquals(listOf(0f, 0f), moved.map { it.x })

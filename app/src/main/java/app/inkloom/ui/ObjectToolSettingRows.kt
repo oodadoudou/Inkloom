@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.PageElement
 import app.inkloom.settings.CanvasPreferences
+import app.inkloom.settings.ObjectSelectionMode
 import app.inkloom.settings.ObjectToolSettings
 import app.inkloom.settings.SelectableObject
 import app.inkloom.settings.TextAntiAlias
@@ -43,6 +44,13 @@ internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val rows = mutableListOf(
         switchSetting("object.switchLayer", language.text("Switch to a different layer", "切换到其他图层"), o.switchLayer) {
             input.setObjectTool(o.copy(switchLayer = it))
+        },
+        choiceSetting("object.selectionMode", language.text("Selection mode", "选择模式"),
+            listOf(language.text("New selection", "新建选择"), language.text("Add to selection", "添加到选择"),
+                language.text("Remove from selection", "从选择中删除"), language.text("Toggle selection", "切换选择")),
+            o.selectionMode.ordinal) { input.setObjectTool(o.copy(selectionMode = ObjectSelectionMode.entries[it])) },
+        switchSetting("object.areaDrag", language.text("Select area by dragging", "通过拖动选择区域"), o.areaDrag) {
+            input.setObjectTool(o.copy(areaDrag = it))
         },
         ToolSetting("object.selectable", language.text("Selectable object", "可选择的对象")) { modifier ->
             SelectableObjectChips(o.selectable, language, modifier) { input.setObjectTool(o.copy(selectable = it)) }

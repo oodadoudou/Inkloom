@@ -2440,7 +2440,7 @@ class InkCanvasView(context: Context) : View(context) {
             dustAreaPaint.strokeWidth = 1.5f * resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
             SelectionFigureInput.dustBox(area[0], area[1], area[2], area[3], pageModelWidth, pageModelHeight).let { b -> canvas.drawRect(b[0] * width, b[1] * height, b[2] * width, b[3] * height, dustAreaPaint) }
         }
-        if (tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
+        objectArea.draw(canvas, this); if (tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT) rasterTileSurfaceFor(activeLayerId)?.let { surface ->
             vectorLinePicker.draw(canvas, activeLayerId, vectorContent(), vectorFrame(surface), width, height,
                 resources.displayMetrics.density / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE))
         }
@@ -3945,6 +3945,7 @@ class InkCanvasView(context: Context) : View(context) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
                 }
                 else if (activeTool == EditorTool.SELECT) {
+                    if (objectArea.active) { objectArea.move(normalizedX, normalizedY); invalidate(); return true }
                     if (vectorLinePicker.dragging) {
                         vectorObjectPoint(normalizedX, normalizedY)?.let { (x, y) -> vectorLinePicker.move(x, y) }
                         invalidate()
@@ -4089,7 +4090,7 @@ class InkCanvasView(context: Context) : View(context) {
                     sampleEyedropperAt(inputPoint.first, inputPoint.second)
                     endEyedropperContact(picked = true)
                 } else if (activeTool == EditorTool.SELECT) {
-                    if (vectorLinePicker.dragging) finishObjectContact(normalizedX, normalizedY)
+                    if (objectArea.active) { if (!objectArea.finish(normalizedX, normalizedY) && ObjectLayerRules.objectTakes(activeLayerId)) pickVectorLine(normalizedX, normalizedY, false); invalidate() } else if (vectorLinePicker.dragging) finishObjectContact(normalizedX, normalizedY)
                     else if (selectionShape == SelectionShape.SMART_BORDER || selectionShape == SelectionShape.MAGIC_WAND) {
                         updateAutomaticSelection(event.getX(pointerIndex))
                         finishAutomaticSelection(true)
@@ -4672,7 +4673,7 @@ class InkCanvasView(context: Context) : View(context) {
         cancelLayerMaskGesture()
         vectorCorrection = null
         dustArea = null
-        vectorLinePicker.cancelContact()
+        vectorLinePicker.cancelContact(); objectArea.cancel()
         stopContinuousPlot()
         if (activeTool == EditorTool.ERASER && v5StrokeController.isActive) {
             EraserLifecycleTrace.record(
@@ -8021,7 +8022,7 @@ class InkCanvasView(context: Context) : View(context) {
     var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
     /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
     var fillVectorCenterLines = false
-    internal val vectorLinePicker = VectorLinePicker()
+    internal val vectorLinePicker = VectorLinePicker(); internal val objectArea = ObjectAreaDrag()
 
     /** Vector layers' lines as the document holds them, with the page crop this view shows. */
     fun setVectorLayers(layers: Map<String, app.inkloom.document.VectorLayerContent>, crop: app.inkloom.document.PageCrop) {
@@ -8323,7 +8324,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun beginObjectContact(x: Float, y: Float, adding: Boolean): Boolean {
         val switched = objectSwitchLayer(x, y); val content = vectorContent()?.takeIf { ObjectLayerRules.objectTakes(activeLayerId) }
         val surface = rasterTileSurfaceFor(activeLayerId)
-        if (content == null || surface == null) { if (!switched && ObjectLayerRules.objectTakes(activeLayerId)) pickVectorLine(x, y, adding); return false }
+        if (content == null || surface == null) { if (!switched && objectArea.begin(this, x, y, adding)) return true; if (!switched && ObjectLayerRules.objectTakes(activeLayerId)) pickVectorLine(x, y, adding); return false }
         val frame = vectorFrame(surface)
         vectorLinePicker.begin(activeLayerId, content, frame, x * frame.width, y * frame.height, screenSlop(VECTOR_CORRECTION_SLOP_DP * .6f, surface), adding)
         return true

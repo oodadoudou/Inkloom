@@ -31,6 +31,10 @@ data class ObjectToolSettings(
     val alwaysShowFrame: Boolean = false,
     /** Change line width with scale: scaling lines and objects with the Object tool scales their line width too (CSP's ObjectVectorChangeWidth, off). */
     val changeLineWidth: Boolean = false,
+    /** Selection mode (CSP's ObjectSelectType, New selection). */
+    val selectionMode: ObjectSelectionMode = ObjectSelectionMode.NEW,
+    /** Select area by dragging: a drag from an empty spot selects the objects the rectangle touches (on, as CSP). */
+    val areaDrag: Boolean = true,
 )
 
 /** Which [SelectableObject] a layer or an object is, as CSP's Selectable object sorts them. */
