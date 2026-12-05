@@ -53,8 +53,8 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
             }
         }
         is FrameEditRequest.Restyle -> border.copy(drawBorder = request.drawBorder, lineWidth = request.lineWidth, colorArgb = request.colorArgb)
-        is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom).copy(rough = request.rough))
-        is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight))
+        is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + turned(FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom).copy(rough = request.rough), request.angle, pageWidth, pageHeight))
+        is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight)?.let { turned(it, request.angle, pageWidth, pageHeight) })
         is FrameEditRequest.AddPolygon -> added(FrameShapes.polygon(request.points, pageWidth, pageHeight))
         is FrameEditRequest.Move -> border.copy(frames = FrameCornerEdit.moved(border.frames, request.handle, request.dx, request.dy,
             frameFollowDistance(settings), pageWidth, pageHeight, settings.frameGutterKeep))
@@ -70,3 +70,7 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
         })
     }
 }
+
+/** Adjust angle after fixed: [frame] turned by [angle] radians about its centre, or as it is. */
+private fun turned(frame: app.inkloom.document.ComicFrame, angle: Float, pageWidth: Float, pageHeight: Float) =
+    if (angle == 0f) frame else app.inkloom.document.FrameRotation.rotated(frame, angle, pageWidth, pageHeight)

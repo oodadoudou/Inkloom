@@ -37,7 +37,7 @@ internal fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
         language.text("Delete", "删除") to { input.onFrameAction(FrameAction.DELETE_SELECTED) },
     ))
     rows += figureInputSettings(FigureInputTool.FRAME, input, when (mode) {
-        FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
+        FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE)
         FrameToolMode.POLYLINE -> setOf(FigureInputRow.LINE_SNAP)
         else -> emptySet()
     })

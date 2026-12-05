@@ -25,9 +25,10 @@ sealed interface FrameEditRequest {
     /** Divide the frame under the line's start (or middle) along the line. */
     data class Divide(val x1: Float, val y1: Float, val x2: Float, val y2: Float) : FrameEditRequest
     /** Add a rectangle frame. */
-    data class AddRectangle(val left: Float, val top: Float, val right: Float, val bottom: Float, val rough: Boolean = false) : FrameEditRequest
+    data class AddRectangle(val left: Float, val top: Float, val right: Float, val bottom: Float, val rough: Boolean = false,
+                            /** Adjust angle after fixed: the turn, radians, about the box's centre. */ val angle: Float = 0f) : FrameEditRequest
     /** Add the ellipse frame inscribed in the box. */
-    data class AddEllipse(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
+    data class AddEllipse(val left: Float, val top: Float, val right: Float, val bottom: Float, val angle: Float = 0f) : FrameEditRequest
     /** Add a frame with these corners: a closed polyline or a frame border pen outline. */
     data class AddPolygon(val points: List<Pair<Float, Float>>) : FrameEditRequest
     /** Cut the frame under the line along the drawn line, with [gap] page units between the pieces (null: by direction). */
@@ -59,11 +60,13 @@ internal fun activeFrameFolder(layers: List<InkLayer>, activeLayerId: String): I
 /** The frame tool on the canvas; coordinates are view pixels, frames visible-page fractions. */
 internal class FrameToolController(private val density: Float) {
     var mode = FrameToolMode.DIVIDE
-        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
+        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear(); turn.clear() } }
     /** The Object tool on a frame border folder: corners and sides edit as Edit frames, and a frame it selects can turn. */
     var objectTool = false
     /** Shift held: the Object tool turns frames in 45° steps. */
     var shift = false
+    /** Adjust angle after fixed: the rectangle or ellipse frame waiting to be turned, view pixels. */
+    private val turn = BalloonBoxTurn()
     private val transform = FrameObjectTransform(density).also { t ->
         t.snapMove = { frame, dx, dy ->
             if (!snapFrames) dx to dy
@@ -74,7 +77,7 @@ internal class FrameToolController(private val density: Float) {
     private var lastHeight = 1f
     private val active get() = if (objectTool) FrameToolMode.EDIT else mode
     var folderId: String? = null
-        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
+        set(value) { if (field != value) { field = value; polyline.clear(); cut.clear(); turn.clear() } }
     /** CSP's Create frame How to add: frames drawn go to a new frame border folder ([NEW_FOLDER]). */
     var newFolders = true
     /** CSP's Cut border: Shape of division, Snap angle step (null: free) and the polyline / spline gap (null: by direction). */
@@ -133,6 +136,10 @@ internal class FrameToolController(private val density: Float) {
         viewScale = scale
         lastWidth = width.coerceAtLeast(1f); lastHeight = height.coerceAtLeast(1f)
         if (objectTool && transform.begin(frames, rawX, rawY, width, height, scale)) { dragging = true; onChanged(); return }
+        if (turn.active && active in TURN_MODES) {
+            turn.press(rawX, rawY); startX = rawX; startY = rawY; currentX = rawX; currentY = rawY
+            stroke.clear(); stroke += rawX to rawY; dragging = true; onChanged(); return
+        }
         val (x, y) = snapped(rawX, rawY, width, height)
         startX = x; startY = y; currentX = x; currentY = y
         triangle = if (active != FrameToolMode.EDIT) null else triangleAt(rawX, rawY, width, height, scale)
@@ -151,6 +158,7 @@ internal class FrameToolController(private val density: Float) {
     fun move(rawX: Float, rawY: Float, width: Float = 0f, height: Float = 0f) {
         if (!dragging) return
         if (transform.busy) { transform.drag(rawX, rawY, shift); onChanged(); return }
+        if (turn.active) { turn.drag(rawX, rawY, figureInput.snapAngleDegrees); currentX = rawX; currentY = rawY; stroke += rawX to rawY; onChanged(); return }
         val (x, y) = if (width > 0f && height > 0f) snapped(rawX, rawY, width, height) else rawX to rawY
         currentX = x; currentY = y
         val last = stroke.last()
@@ -168,6 +176,18 @@ internal class FrameToolController(private val density: Float) {
             folderId?.let { folder -> request?.let { onRequest(folder, it) } }
             onChanged(); return
         }
+        turn.box?.takeIf { active in TURN_MODES }?.let { b ->
+            dragging = false
+            // A tap fixes the turned frame; drags only turn it.
+            if ((stroke + (rawX to rawY)).maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale) {
+                val folder = if (createsFolder) NEW_FOLDER else folderId
+                val l = b[0] / width; val t = b[1] / height; val r = b[2] / width; val bt = b[3] / height
+                folder?.let { onRequest(it, if (active == FrameToolMode.ELLIPSE) FrameEditRequest.AddEllipse(l, t, r, bt, turn.angle)
+                    else FrameEditRequest.AddRectangle(l, t, r, bt, rough = active == FrameToolMode.ROUGH_RECTANGLE, angle = turn.angle)) }
+                turn.clear()
+            }
+            stroke.clear(); onChanged(); return
+        }
         val (x, y) = snapped(rawX, rawY, width, height)
         dragging = false; currentX = x; currentY = y
         val folder = if (createsFolder) NEW_FOLDER else folderId ?: return
@@ -177,7 +197,7 @@ internal class FrameToolController(private val density: Float) {
         if (objectTool && tap) transform.frameId = handle?.frameId ?: triangle?.first ?: FrameGeometry.frameAt(frames, x / width, y / height)?.let { frames[it].id }
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
         fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) = dragBox(width, height).let { b ->
-            onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))
+            if (figureInput.adjustAngle) turn.begin(b) else onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))
         }
         when (active) {
             FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape != app.inkloom.settings.FrameCutShape.STRAIGHT) {
@@ -300,6 +320,7 @@ internal class FrameToolController(private val density: Float) {
         }
         drawPolyline(canvas, scale)
         drawCut(canvas, scale)
+        turn.box?.takeIf { active in TURN_MODES }?.let { b -> drawTurn(canvas, b, scale) }
         if (active == FrameToolMode.EDIT && !(dragging && (handle != null || transform.busy))) drawTriangles(canvas, width, height, scale)
         if (objectTool && !(dragging && handle != null)) transform.draw(canvas, shown, width, height, scale, paint, handleFill)
         if (!dragging) return
@@ -319,6 +340,15 @@ internal class FrameToolController(private val density: Float) {
             FrameToolMode.POLYLINE -> polyline.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
             FrameToolMode.EDIT, FrameToolMode.SELECT -> Unit
         }
+        paint.pathEffect = null
+    }
+
+    private fun drawTurn(canvas: Canvas, b: FloatArray, scale: Float) {
+        paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
+        canvas.save()
+        canvas.rotate(turn.degrees, (b[0] + b[2]) / 2f, (b[1] + b[3]) / 2f)
+        if (active == FrameToolMode.ELLIPSE) canvas.drawOval(b[0], b[1], b[2], b[3], paint) else canvas.drawRect(b[0], b[1], b[2], b[3], paint)
+        canvas.restore()
         paint.pathEffect = null
     }
 
@@ -383,6 +413,7 @@ internal class FrameToolController(private val density: Float) {
         private const val TRIANGLE_OFFSET_DP = 14f
         private const val TRIANGLE_SIZE_DP = 6f
         private const val TRIANGLE_DP = 14f
+        private val TURN_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE)
         private val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
         private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
     }
