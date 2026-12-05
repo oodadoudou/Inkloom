@@ -129,4 +129,14 @@ class MediaTracksTest {
         assertEquals(listOf("/m.mp4"), MediaTracks.removedAssetPaths(both, noMovie))
         assertEquals(emptyList<String>(), MediaTracks.removedAssetPaths(both, both))
     }
+
+    @Test fun clipsShorterThanTheShortestLengthCanStillBeEdited() {
+        assertEquals(0L, MediaTracks.lastIn(30L))
+        assertEquals(false, MediaTracks.lengthAdjustable(30L))
+        val movie = MovieSource("/m.mp4", 30L)
+        assertEquals(movie, MediaTracks.trimmedIn(movie, 10L))
+        assertEquals(movie, MediaTracks.withLength(movie, 100L))
+        val long = MovieSource("/m.mp4", 2000L, inMs = 500L, lengthMs = 1000L)
+        assertEquals(MovieSource("/m.mp4", 2000L, inMs = 1450L, lengthMs = 50L), MediaTracks.trimmedIn(long, 1800L))
+    }
 }

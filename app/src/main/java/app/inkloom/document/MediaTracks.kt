@@ -88,6 +88,22 @@ object MediaTracks {
     /** [lengthMs] within [available], at least [MIN_LENGTH_MS] where the sound is that long. */
     fun clampedLength(lengthMs: Long, available: Long): Long = lengthMs.coerceIn(minOf(MIN_LENGTH_MS, available), available)
 
+    /** The latest In a clip of a [sourceMs] sound or movie can take; 0 when it is too short to trim. */
+    fun lastIn(sourceMs: Long): Long = (sourceMs - MIN_LENGTH_MS).coerceAtLeast(0L)
+
+    /** Whether a Length can be chosen out of [available] ms: only when there is more than the shortest. */
+    fun lengthAdjustable(available: Long): Boolean = available > MIN_LENGTH_MS
+
+    /** [movie] with its start trimmed to [inMs], keeping its end where it was. */
+    fun trimmedIn(movie: MovieSource, inMs: Long): MovieSource {
+        val end = movie.inMs + movie.lengthMs
+        val newIn = inMs.coerceIn(0L, (end - MIN_LENGTH_MS).coerceAtLeast(0L))
+        return movie.copy(inMs = newIn, lengthMs = end - newIn)
+    }
+
+    /** [movie] played for [lengthMs], within what is left of it. */
+    fun withLength(movie: MovieSource, lengthMs: Long): MovieSource = movie.copy(lengthMs = clampedLength(lengthMs, movie.sourceMs - movie.inMs))
+
     fun update(page: InkPage, clipId: String, change: (AudioClip) -> AudioClip): InkPage =
         page.copy(audioTracks = page.audioTracks.map { if (it.id == clipId) change(it) else it })
 

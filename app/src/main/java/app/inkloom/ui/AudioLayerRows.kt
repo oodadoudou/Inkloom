@@ -105,9 +105,10 @@ private fun AudioSettings(page: InkPage, clip: AudioClip, change: ((InkPage) -> 
     val frame = AnimationFrames.current(page)
     val volumeNow = AudioVolumeKeys.volumeAt(clip, frame.toDouble())
     var volume by remember(volumeNow) { mutableFloatStateOf(volumeNow) }
-    val last = ((clip.sourceMs - MediaTracks.MIN_LENGTH_MS) * rate / 1000L).toFloat().coerceAtLeast(1f)
+    val last = (MediaTracks.lastIn(clip.sourceMs) * rate / 1000L).toFloat()
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-        PropertyBar(tr("Start time", "开始时间"), start, 0f..last, onValue = { start = it },
+        // A sound under a frame long has no later frame to start from.
+        if (last >= 1f) PropertyBar(tr("Start time", "开始时间"), start, 0f..last, onValue = { start = it },
             onFinished = { start.roundToInt().takeIf { it != inFrames }?.let { f -> change { MediaTracks.update(it, clip.id) { c -> MediaTracks.trimmedIn(c, f * 1000L / rate) } } } },
             format = { "${it.roundToInt()}" }, step = 1f)
         PropertyBar(tr("Volume", "音量"), volume, 0f..1f, onValue = { volume = it },

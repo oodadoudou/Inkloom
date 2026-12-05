@@ -71,11 +71,12 @@ private fun AudioClipRows(clip: AudioClip, lastFrame: Float, onEdit: ((InkPage) 
     DraftBar(tr("Start", "开始"), clip.startFrame + 1f, 1f..lastFrame.coerceAtLeast(clip.startFrame + 1f), { "${it.roundToInt()}" }, 1f) { v ->
         change { MediaTracks.moved(it, v.roundToInt() - 1) }
     }
-    DraftBar(tr("In", "入点"), clip.inMs.toFloat(), 0f..(clip.sourceMs - MediaTracks.MIN_LENGTH_MS).toFloat(), ::seconds, 10f) { v ->
+    // A sound shorter than the shortest clip has no In or Length to choose.
+    if (MediaTracks.lastIn(clip.sourceMs) > 0L) DraftBar(tr("In", "入点"), clip.inMs.toFloat(), 0f..MediaTracks.lastIn(clip.sourceMs).toFloat(), ::seconds, 10f) { v ->
         change { MediaTracks.trimmedIn(it, v.roundToLong()) }
     }
-    DraftBar(tr("Length", "长度"), clip.lengthMs.toFloat(), MediaTracks.MIN_LENGTH_MS.toFloat()..(clip.sourceMs - clip.inMs).toFloat().coerceAtLeast(MediaTracks.MIN_LENGTH_MS + 1f),
-        ::seconds, 10f) { v -> change { MediaTracks.withLength(it, v.roundToLong()) } }
+    if (MediaTracks.lengthAdjustable(clip.sourceMs - clip.inMs)) DraftBar(tr("Length", "长度"), clip.lengthMs.toFloat(),
+        MediaTracks.MIN_LENGTH_MS.toFloat()..(clip.sourceMs - clip.inMs).toFloat(), ::seconds, 10f) { v -> change { MediaTracks.withLength(it, v.roundToLong()) } }
     DraftBar(tr("Volume", "音量"), clip.volume, 0f..1f, { "${(it * 100).roundToInt()}%" }, .01f) { v -> change { it.copy(volume = v.coerceIn(0f, 1f)) } }
 }
 
@@ -87,9 +88,9 @@ private fun MovieRows(page: InkPage, image: PageElement.Image, lastFrame: Float,
     DraftBar(tr("Start", "开始"), movie.startFrame + 1f, 1f..lastFrame.coerceAtLeast(movie.startFrame + 1f), { "${it.roundToInt()}" }, 1f) { v ->
         change { it.copy(startFrame = (v.roundToInt() - 1).coerceAtLeast(0)) }
     }
-    DraftBar(tr("In", "入点"), movie.inMs.toFloat(), 0f..(movie.sourceMs - MediaTracks.MIN_LENGTH_MS).toFloat(), ::seconds, 10f) { v ->
-        change { val end = it.inMs + it.lengthMs; val newIn = v.roundToLong().coerceIn(0L, end - MediaTracks.MIN_LENGTH_MS); it.copy(inMs = newIn, lengthMs = end - newIn) }
+    if (MediaTracks.lastIn(movie.sourceMs) > 0L) DraftBar(tr("In", "入点"), movie.inMs.toFloat(), 0f..MediaTracks.lastIn(movie.sourceMs).toFloat(), ::seconds, 10f) { v ->
+        change { MediaTracks.trimmedIn(it, v.roundToLong()) }
     }
-    DraftBar(tr("Length", "长度"), movie.lengthMs.toFloat(), MediaTracks.MIN_LENGTH_MS.toFloat()..(movie.sourceMs - movie.inMs).toFloat().coerceAtLeast(MediaTracks.MIN_LENGTH_MS + 1f),
-        ::seconds, 10f) { v -> change { it.copy(lengthMs = v.roundToLong().coerceIn(MediaTracks.MIN_LENGTH_MS, it.sourceMs - it.inMs)) } }
+    if (MediaTracks.lengthAdjustable(movie.sourceMs - movie.inMs)) DraftBar(tr("Length", "长度"), movie.lengthMs.toFloat(),
+        MediaTracks.MIN_LENGTH_MS.toFloat()..(movie.sourceMs - movie.inMs).toFloat(), ::seconds, 10f) { v -> change { MediaTracks.withLength(it, v.roundToLong()) } }
 }
