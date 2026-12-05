@@ -2520,7 +2520,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var softwareProtectionBitmap: Bitmap? = null
     private var softwareProtectionKey: List<Any?>? = null
     private fun drawSelectionProtection(canvas: Canvas) {
-        if (selectionMaskVisibility <= 0f || selectionCanvasTransform != null) return
+        // Quick mask keeps its tint at 42% at least, so the mode never looks off.
+        if ((selectionMaskVisibility <= 0f && !quickMaskActive) || selectionCanvasTransform != null) return
         if (!hasSelection()) {
             if (quickMaskActive) {
                 quickMaskPaint.alpha = (maxOf(selectionMaskVisibility, .42f) * 255).toInt()
