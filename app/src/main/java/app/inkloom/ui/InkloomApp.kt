@@ -1615,8 +1615,11 @@ private fun EditorScreen(
         val before = currentAppearancePage
         val after = change(before)?.takeIf { it != before } ?: return false
         val edit = app.inkloom.document.PageGeometryEdit(before, after)
-        if (!onApplyPageGeometry(document.id, before.id, edit, false)) return false
-        view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, before.id, edit, true) }, redo = { onApplyPageGeometry(document.id, before.id, edit, false) }, step = HistoryStep.PAGE)
+        // A deleted audio track or movie keeps its file while undo can bring it back.
+        val release = maskAssets.retainHistoryAssets(app.inkloom.document.MediaTracks.removedAssetPaths(before, after))
+        if (!onApplyPageGeometry(document.id, before.id, edit, false)) { release(); return false }
+        view.recordExternalEdit(undo = { onApplyPageGeometry(document.id, before.id, edit, true) }, redo = { onApplyPageGeometry(document.id, before.id, edit, false) },
+            dispose = release, step = HistoryStep.PAGE)
         return true
     }
     fun createGeneratedLayer(kind: GeneratedLayerKind) { generatedLayerEditor = defaultGenerator(kind, brushColor, backgroundColor, document.toneFrequency) to null }

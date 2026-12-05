@@ -49,6 +49,8 @@ internal class LayerTreeController(
                     val historyPaths = (transaction.beforeLayers + transaction.afterLayers).flatMap { layer ->
                         listOfNotNull(layer.rasterTileSurface?.manifestAssetPath, layer.mask?.surface?.assetPath, layer.generator?.assetPath)
                     } + (transaction.beforeElements + transaction.afterElements).mapNotNull { element ->
+                        (element as? PageElement.Image)?.movie?.assetPath
+                    } + (transaction.beforeElements + transaction.afterElements).mapNotNull { element ->
                         when (element) {
                             is PageElement.Image -> element.assetPath
                             is PageElement.Fill -> element.maskAssetPath

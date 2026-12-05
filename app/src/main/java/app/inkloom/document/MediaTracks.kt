@@ -69,6 +69,9 @@ object MediaTracks {
 
     fun assetPaths(page: InkPage): List<String> = page.audioTracks.map { it.assetPath } + movies(page).map { it.movie!!.assetPath }
 
+    /** The sound and movie files [before] uses and [after] no longer does: undo needs them kept. */
+    fun removedAssetPaths(before: InkPage, after: InkPage): List<String> = (assetPaths(before) - assetPaths(after).toSet()).distinct()
+
     /** [clip] moved to start at [frame] (not before the first frame). */
     fun moved(clip: AudioClip, frame: Int): AudioClip = clip.copy(startFrame = frame.coerceAtLeast(0))
 

@@ -119,4 +119,14 @@ class MediaTracksTest {
     }
 
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
+
+    @Test fun deletingASoundOrMovieKeepsItsFileForUndo() {
+        val withSound = MediaImports.addAudio(page, AudioClip(name = "Song", assetPath = "/s.wav", sourceMs = 3000))
+        val both = MediaImports.addMovieLayer(withSound, "w1", "Movie", "/poster.png", MovieSource("/m.mp4", 2000), 1920, 1080)
+        assertEquals(listOf("/s.wav"), MediaTracks.removedAssetPaths(both, both.copy(audioTracks = emptyList())))
+        val movie = MediaTracks.movies(both).single()
+        val noMovie = both.copy(elements = both.elements - movie, layers = both.layers.filterNot { it.id == movie.layerId })
+        assertEquals(listOf("/m.mp4"), MediaTracks.removedAssetPaths(both, noMovie))
+        assertEquals(emptyList<String>(), MediaTracks.removedAssetPaths(both, both))
+    }
 }
