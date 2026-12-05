@@ -76,6 +76,17 @@ internal fun ImageMaterialHandles.dragged(material: LayerGenerator.ImageMaterial
 private fun wrap(value: Float): Float = ((value + 1f) % 2f + 2f) % 2f - 1f
 
 internal object ImageMaterialHandles {
+    /**
+     * Where page pixel [p] shows in the page box, 0..1 of it. The material keeps whole-page
+     * positions; the page box shows the visible (cropped) page.
+     */
+    fun shown(p: Offset, pageWidth: Float, pageHeight: Float, crop: app.inkloom.document.PageCrop): Offset =
+        Offset(app.inkloom.document.FrameCrop.projectX(p.x / pageWidth, crop), app.inkloom.document.FrameCrop.projectY(p.y / pageHeight, crop))
+
+    /** The page pixel shown at [fraction] (0..1) of the page box. */
+    fun onPage(fraction: Offset, pageWidth: Float, pageHeight: Float, crop: app.inkloom.document.PageCrop): Offset =
+        Offset(app.inkloom.document.FrameCrop.unprojectX(fraction.x, crop) * pageWidth, app.inkloom.document.FrameCrop.unprojectY(fraction.y, crop) * pageHeight)
+
     /** The picture's corners (one copy when it tiles), page pixels, clockwise from the top left. */
     fun corners(material: LayerGenerator.ImageMaterial, pageWidth: Float, pageHeight: Float): List<Offset> {
         val cx = material.centerX * pageWidth; val cy = material.centerY * pageHeight
@@ -94,7 +105,7 @@ internal object ImageMaterialHandles {
  */
 @Composable
 internal fun ImageMaterialHandleLayer(material: LayerGenerator.ImageMaterial, pageWidth: Float, pageHeight: Float,
-    onCommit: (LayerGenerator.ImageMaterial) -> Unit, modifier: Modifier = Modifier) {
+    onCommit: (LayerGenerator.ImageMaterial) -> Unit, modifier: Modifier = Modifier, crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()) {
     var overlay by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draft by remember(material) { mutableStateOf(material) }
     val commit by rememberUpdatedState(onCommit)
@@ -103,13 +114,14 @@ internal fun ImageMaterialHandleLayer(material: LayerGenerator.ImageMaterial, pa
     fun toOverlay(p: Offset): Offset? {
         val own = overlay ?: return null; val box = page ?: return null
         if (!own.isAttached || !box.isAttached) return null
-        return own.localPositionOf(box, Offset(p.x / pageWidth * box.size.width, p.y / pageHeight * box.size.height))
+        val shown = ImageMaterialHandles.shown(p, pageWidth, pageHeight, crop)
+        return own.localPositionOf(box, Offset(shown.x * box.size.width, shown.y * box.size.height))
     }
     fun toPage(p: Offset): Offset? {
         val own = overlay ?: return null; val box = page ?: return null
         if (!own.isAttached || !box.isAttached) return null
         val local = box.localPositionOf(own, p)
-        return Offset(local.x / box.size.width.coerceAtLeast(1) * pageWidth, local.y / box.size.height.coerceAtLeast(1) * pageHeight)
+        return ImageMaterialHandles.onPage(Offset(local.x / box.size.width.coerceAtLeast(1), local.y / box.size.height.coerceAtLeast(1)), pageWidth, pageHeight, crop)
     }
     val corners = ImageMaterialHandles.corners(draft, pageWidth, pageHeight).map(::toOverlay)
     Box(modifier.fillMaxSize().onGloballyPositioned { overlay = it }) {

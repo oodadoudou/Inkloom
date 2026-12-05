@@ -28,4 +28,13 @@ class ImageMaterialHandlesTest {
         assertEquals(.5f, slid.centerX, 1e-4f)
         assertEquals(.25f, slid.offsetX, 1e-4f)
     }
+
+    @Test fun handlesLandWhereTheMaterialShowsOnACroppedPage() {
+        // The right half of a 1000 × 800 page is shown: page pixel (750, 400) is the middle of the box.
+        val crop = app.inkloom.document.PageCrop(left = .5f)
+        val shown = ImageMaterialHandles.shown(androidx.compose.ui.geometry.Offset(750f, 400f), 1000f, 800f, crop)
+        assertEquals(.5f, shown.x, 1e-4f); assertEquals(.5f, shown.y, 1e-4f)
+        val back = ImageMaterialHandles.onPage(shown, 1000f, 800f, crop)
+        assertEquals(750f, back.x, 1e-2f); assertEquals(400f, back.y, 1e-2f)
+    }
 }

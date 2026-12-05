@@ -196,7 +196,7 @@ private val HANDLE_COLOR = Color(0xFF2F80ED)
 internal fun GeneratedLayerHandles(generator: LayerGenerator?, pageWidth: Float, pageHeight: Float, onCommit: (LayerGenerator) -> Unit, modifier: Modifier = Modifier,
                                    crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()) {
     when (generator) {
-        is LayerGenerator.ImageMaterial -> ImageMaterialHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier)
+        is LayerGenerator.ImageMaterial -> ImageMaterialHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier, crop)
         is LayerGenerator.EffectLines -> EffectLineHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier, crop)
         else -> Unit
     }
