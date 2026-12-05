@@ -71,7 +71,9 @@ object MovieFrames {
 
     /** [path]'s frame closest to [ms], at most [MAX_SIDE] pixels a side; the caller recycles it. */
     fun decode(path: String, ms: Long, maxSide: Int = MAX_SIDE): Bitmap = retrieve(path) { retriever ->
-        val frame = requireNotNull(retriever.getFrameAtTime(ms * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)) { "The movie frame could not be read" }
+        // Past the last frame's time CLOSEST can give nothing; the key frame before it is the frame shown there.
+        val frame = requireNotNull(retriever.getFrameAtTime(ms * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
+            ?: retriever.getFrameAtTime(ms * 1000L, MediaMetadataRetriever.OPTION_PREVIOUS_SYNC)) { "The movie frame could not be read" }
         val scale = minOf(1f, maxSide / maxOf(frame.width, frame.height).toFloat())
         if (scale >= 1f) frame else Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1),
             (frame.height * scale).toInt().coerceAtLeast(1), true).also { frame.recycle() }

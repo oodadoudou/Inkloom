@@ -20,7 +20,7 @@ internal object MediaVideoImport {
                  onProgress: (Int, Int) -> Unit): Pair<InkDocument, List<RasterTileSurfaceRef>> {
         val path = assets.importMediaAsset(uri, "mp4")
         val info = MovieFrames.info(path)
-        val times = MediaExport.frameTimes(fromMs.coerceIn(0L, info.durationMs), toMs.coerceIn(0L, info.durationMs), frameRate)
+        val times = MediaExport.videoFrameTimes(fromMs, toMs, info.durationMs, frameRate)
         val saved = ArrayList<RasterTileSurfaceRef>()
         try {
             var previous: IntArray? = null

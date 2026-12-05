@@ -3,6 +3,7 @@ package app.inkloom.document
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaTracksTest {
@@ -140,6 +141,15 @@ class MediaTracksTest {
         val silent = (warmUp until mixed.size / 2).filter { mixed[it * 2] == 0f }
         assertEquals(emptyList<Int>(), silent)
         assertEquals(1, opens)
+    }
+
+    @Test fun newFromVideoWithAStartAtOrPastTheEndTakesTheLastFrame() {
+        listOf(10_000L, 12_000L).forEach { start ->
+            val times = MediaExport.videoFrameTimes(start, 10_000, 10_000, 24)
+            assertEquals(1, times.size)
+            assertTrue(times.single() in 9_000L until 10_000L)
+        }
+        assertEquals(listOf(0L, 500L), MediaExport.videoFrameTimes(0, 1_000, 10_000, 2))
     }
 
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)

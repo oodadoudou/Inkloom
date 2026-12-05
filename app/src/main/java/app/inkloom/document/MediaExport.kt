@@ -39,6 +39,16 @@ object MediaExport {
     }
 
     /**
+     * The times New from video takes from a video [durationMs] long: [frameTimes] with the start kept
+     * on a frame the video has, so a start at or past its end takes its last frame.
+     */
+    fun videoFrameTimes(fromMs: Long, toMs: Long, durationMs: Long, frameRate: Int): List<Long> {
+        val last = (durationMs - 1000L / frameRate.coerceIn(1, 60)).coerceAtLeast(0L)
+        val from = fromMs.coerceIn(0L, last)
+        return frameTimes(from, toMs.coerceIn(from, durationMs.coerceAtLeast(from)), frameRate)
+    }
+
+    /**
      * A page for New from video: [width] × [height] paper and one animation folder at [frameRate]
      * whose cels are [frames] in order; a null frame (the same as the one before) lengthens the cel before it.
      */
