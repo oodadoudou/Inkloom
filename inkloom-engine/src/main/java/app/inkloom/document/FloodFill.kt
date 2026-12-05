@@ -45,8 +45,10 @@ object FloodFill {
         }
         // Close gap goes through BucketRegion, which grows each closed area back to its lines and
         // still fills a tap inside an area narrower than the gap; the native fill stopped the gap's
-        // width short of every line and filled nothing in a narrow area.
-        if (!connectedOnly || closeGapPixels > 0 || (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
+        // width short of every line and filled nothing in a narrow area. A shrinking area scale goes
+        // there too: the native one also peeled the fill away from the page edge.
+        if (!connectedOnly || closeGapPixels > 0 || areaScalingPixels < 0 ||
+            (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
             return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
                 areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas))
         }

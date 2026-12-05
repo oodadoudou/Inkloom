@@ -35,4 +35,11 @@ class CloseGapFillTest {
         val narrow = FloodFill.fill(strip, 30, 12, tolerance = 10, closeGapPixels = 4, antiAlias = false)
         assertTrue("a tap in a narrow area filled nothing", narrow.filled(30, 12) && narrow.filled(50, 12))
     }
+
+    @Test fun aShrunkFillPullsBackFromTheLinesButNotFromThePageEdge() {
+        val page = lineArt(60, 40) { x, _ -> x == 40 }
+        val fill = FloodFill.fill(page, 10, 20, tolerance = 10, areaScalingPixels = -3, antiAlias = false)
+        for ((x, y) in listOf(0 to 20, 10 to 0, 10 to 39, 0 to 0, 35 to 20)) assertTrue("unfilled at ($x, $y)", fill.filled(x, y))
+        assertFalse("not pulled back from the line", fill.filled(38, 20))
+    }
 }
