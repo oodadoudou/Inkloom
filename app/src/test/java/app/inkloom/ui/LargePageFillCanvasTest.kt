@@ -221,4 +221,17 @@ class LargePageFillCanvasTest {
         assertEquals("beyond the line", 0, alpha(800 + radius + 4, 800))
         assertEquals(1600 to 1600, mask.logicalWidth to mask.logicalHeight)
     }
+
+    @Test fun advancedFillOfClosedAreasOnASmallPageFillsInCanvasPixelsInsideAOnePixelLine() {
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = smallPageView().apply { onSparseFillCommitted = { mask, _, _, _ -> committed = mask } }
+        view.selectAllEditableStrokes()
+        view.advancedFill(AdvancedFillRequest(Color.BLACK, 1f, app.inkloom.brushpresetv5.BrushBlendMode.NORMAL, referMultiple = true,
+            vectorPath = false, imageBorder = false, closeGapPixels = 0f, areaScalingPixels = 0f,
+            mask = app.inkloom.document.AdvancedFillMask.Options(closedArea = true)))
+        val mask = requireNotNull(committed) { "the advanced fill filled nothing" }
+        fun alpha(x: Int, y: Int) = mask.alphaAt(x * mask.logicalWidth / 1600, y * mask.logicalHeight / 1600)
+        assertEquals("inside the line", 255, alpha(800, 800))
+        assertEquals("beyond the line", 0, alpha(800 + radius + 4, 800))
+    }
 }

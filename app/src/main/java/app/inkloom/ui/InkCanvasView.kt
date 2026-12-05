@@ -5798,16 +5798,13 @@ class InkCanvasView(context: Context) : View(context) {
     private fun advancedFillMasked(request: AdvancedFillRequest, selection: MaskTileSurfaceSnapshot): Boolean {
         val options = request.mask
         val colorArgb = request.colorArgb
-        val safeWidth = width.coerceAtLeast(1)
-        val safeHeight = height.coerceAtLeast(1)
-        val sampleScale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(safeWidth, safeHeight).toFloat())
-        val sampleWidth = (safeWidth * sampleScale).toInt().coerceAtLeast(1)
-        val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
+        val bounds = selection.nonZeroBounds() ?: return false
+        val (sampleWidth, sampleHeight) = regionToolSample(bounds.width / selection.logicalWidth.toFloat(),
+            bounds.height / selection.logicalHeight.toFloat(), 2 * EncloseFill.MAX_PIXELS + 64 + 2) ?: return false
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
         val closeGap = (request.closeGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
         val scaling = (request.areaScalingPixels * modelToSample).roundToInt().coerceIn(-64, 64)
         val underLine = if (scaling != 0 || pixelArt) 0 else (ENCLOSE_UNDER_LINE_MODEL_PIXELS * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
-        val bounds = selection.nonZeroBounds() ?: return false
         val margin = closeGap + underLine + kotlin.math.abs(scaling) + 2
         val left = (bounds.left * sampleWidth / selection.logicalWidth - margin).coerceIn(0, sampleWidth - 1)
         val top = (bounds.top * sampleHeight / selection.logicalHeight - margin).coerceIn(0, sampleHeight - 1)
@@ -5819,13 +5816,11 @@ class InkCanvasView(context: Context) : View(context) {
         val previousReference = referenceTargetOverride
         referenceTargetOverride = if (!request.referMultiple) ReferenceTarget.ACTIVE_LAYER
             else referenceTarget.takeUnless { it == ReferenceTarget.ACTIVE_LAYER } ?: ReferenceTarget.ALL_VISIBLE
-        val reference = try {
-            renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned,
+        val pixels = try {
+            referenceRegion(sampleWidth, sampleHeight, left, top, cropWidth, cropHeight, includePaper = scanned,
                 excludeLayerIds = if (colorArgb == null && request.referMultiple) setOf(activeLayerId) else emptySet(), centerLines = request.vectorPath)
         } finally { referenceTargetOverride = previousReference }
-        val pixels = IntArray(cropWidth * cropHeight)
-        try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
-        val inside = Bitmap.createBitmap(IntArray(cropWidth * cropHeight) { Color.WHITE }, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val inside = Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         val enclosure = try {
             RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(inside, Rect(left, top, right, bottom))
             IntArray(cropWidth * cropHeight).also { inside.getPixels(it, 0, cropWidth, 0, 0, cropWidth, cropHeight) }
@@ -5836,8 +5831,9 @@ class InkCanvasView(context: Context) : View(context) {
         val coverage = app.inkloom.document.AdvancedFillMask.compute(pixels, cropWidth, cropHeight, enclosure, options.copy(
             closeGapPixels = closeGap, areaScalingPixels = scaling, underLinePixels = underLine, imageBorder = edges, inkLines = scanned,
             antiAlias = options.antiAlias && !pixelArt))
-        val mask = Bitmap.createBitmap(IntArray(coverage.size) { (coverage[it].toInt() and 255) shl 24 or 0xFFFFFF },
-            cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
+        val mask = Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888).apply {
+            setPixels(IntArray(coverage.size) { (coverage[it].toInt() and 255) shl 24 or 0xFFFFFF }, 0, cropWidth, 0, 0, cropWidth, cropHeight)
+        }
         val savedColor = inkColor; val savedOpacity = inkOpacity
         return try {
             // Area scaling may overfill past the selection (CSP); otherwise the fill stays inside it.
@@ -6492,16 +6488,26 @@ class InkCanvasView(context: Context) : View(context) {
         return (size.width * scale).toInt().coerceAtLeast(1) to (size.height * scale).toInt().coerceAtLeast(1)
     }
 
-    /** The reference's unpremultiplied colours over a [regionWidth] × [regionHeight] part of a [pageWidth] × [pageHeight] page from ([left], [top]). */
+    /** The reference's unpremultiplied colours over a [regionWidth] × [regionHeight] part of a [pageWidth] × [pageHeight] page from ([left], [top]), drawn in bands. */
     private fun referenceRegion(pageWidth: Int, pageHeight: Int, left: Int, top: Int, regionWidth: Int, regionHeight: Int, includePaper: Boolean,
                                 excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): IntArray {
-        val region = Bitmap.createBitmap(regionWidth, regionHeight, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(regionWidth * regionHeight)
+        val band = Bitmap.createBitmap(regionWidth, minOf(regionHeight, app.inkloom.engine.v5.fill.PageFill.BAND_ROWS), Bitmap.Config.ARGB_8888)
         try {
-            ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { it.draw(region, left, top) }
-            return IntArray(regionWidth * regionHeight).also { region.getPixels(it, 0, regionWidth, 0, 0, regionWidth, regionHeight) }
+            ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { parts ->
+                var row = 0
+                while (row < regionHeight) {
+                    val rows = minOf(band.height, regionHeight - row)
+                    band.eraseColor(Color.TRANSPARENT)
+                    parts.draw(band, left, top + row)
+                    band.getPixels(pixels, row * regionWidth, regionWidth, 0, 0, regionWidth, rows)
+                    row += rows
+                }
+            }
         } finally {
-            region.recycle()
+            band.recycle()
         }
+        return pixels
     }
 
     private fun commitEncloseGesture(erase: Boolean) {
@@ -10998,7 +11004,7 @@ class InkCanvasView(context: Context) : View(context) {
         /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
         private const val REGION_FILL_BYTES_PER_PIXEL = 24L
         /** Working memory per pixel of a lasso or selection fill: the reference, its masks and the fill's own buffers. */
-        private const val REGION_TOOL_BYTES_PER_PIXEL = 40.0
+        private const val REGION_TOOL_BYTES_PER_PIXEL = 32.0
         /** Page pixels around the tapped points a region fill first looks at. */
         private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */

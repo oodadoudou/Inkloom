@@ -325,6 +325,27 @@ object NativeRasterOps {
         destination.setPixels(IntArray(result.size) { if (result[it]) -1 else 0 }, 0, width, 0, 0, width, height)
         return result.any { it }
     }
+    /** Host-side tests: the native selection multiply, in Kotlin, on unpremultiplied pixels (alpha scaled, colour kept). */
+    private fun applySelectionAlphaInKotlin(target: Bitmap, selection: Bitmap, globalLeft: Int, globalTop: Int, contentWidth: Int,
+                                            contentHeight: Int, surfaceWidth: Int, surfaceHeight: Int): Boolean {
+        if (surfaceWidth <= 0 || surfaceHeight <= 0 || selection.width == 0 || selection.height == 0) return false
+        val width = contentWidth.coerceIn(0, target.width); val height = contentHeight.coerceIn(0, target.height)
+        val row = IntArray(width)
+        for (y in 0 until height) {
+            target.getPixels(row, 0, width, 0, y, width, 1)
+            val globalY = globalTop + y
+            for (x in 0 until width) {
+                val globalX = globalLeft + x
+                val coverage = if (globalY !in 0 until surfaceHeight || globalX !in 0 until surfaceWidth) 0 else
+                    selection.getPixel(minOf(selection.width - 1, (globalX.toLong() * selection.width / surfaceWidth).toInt()),
+                        minOf(selection.height - 1, (globalY.toLong() * selection.height / surfaceHeight).toInt())) ushr 24
+                val alpha = ((row[x] ushr 24) * coverage + 127) / 255
+                row[x] = if (alpha == 0) 0 else (alpha shl 24) or (row[x] and 0xffffff)
+            }
+            target.setPixels(row, 0, width, 0, y, width, 1)
+        }
+        return true
+    }
     const val MORPH_ROUND = 0
     const val MORPH_SQUARE = 1
 
@@ -337,7 +358,8 @@ object NativeRasterOps {
         contentHeight: Int,
         surfaceWidth: Int,
         surfaceHeight: Int,
-    ): Boolean = nativeApplySelectionAlpha(
+    ): Boolean = if (!nativeLibraryLoaded) applySelectionAlphaInKotlin(target, selection, globalLeft, globalTop, contentWidth, contentHeight,
+        surfaceWidth, surfaceHeight) else nativeApplySelectionAlpha(
         target,
         selection,
         globalLeft,
