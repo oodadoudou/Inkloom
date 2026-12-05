@@ -4,6 +4,19 @@ package app.inkloom.document
 enum class ExportRange { PAGE, CROP_MARKS, BLEED }
 
 object ExportRanges {
+    /**
+     * [options] for [cropped], [whole] cut to an export range: the size chosen for the whole page shrinks with
+     * the crop, so the picture keeps its scale instead of being stretched to the whole page's size.
+     */
+    fun sized(options: PageRasterExportOptions, whole: InkPage, cropped: InkPage): PageRasterExportOptions {
+        if (whole.crop == cropped.crop) return options
+        fun scaled(size: Int?, part: Float, all: Float) = size?.let { kotlin.math.round(it * part / all.coerceAtLeast(1f)).toInt().coerceAtLeast(1) }
+        return options.copy(
+            width = scaled(options.width, PageCropTransform.visibleWidth(cropped), PageCropTransform.visibleWidth(whole)),
+            height = scaled(options.height, PageCropTransform.visibleHeight(cropped), PageCropTransform.visibleHeight(whole)),
+        )
+    }
+
     /** [page] cropped to [range] of its comic setup; unchanged for the entire page or a file without one. */
     fun cropped(document: InkDocument?, page: InkPage, range: ExportRange): InkPage {
         if (range == ExportRange.PAGE) return page

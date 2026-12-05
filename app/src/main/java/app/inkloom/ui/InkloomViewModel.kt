@@ -1207,8 +1207,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val page = if (document == null || options.format == app.inkloom.document.RasterFileFormat.LAYERED_PNG) current
             else app.inkloom.document.ExportRanges.cropped(document, app.inkloom.document.ComicPageMarks.stamped(document,
                 app.inkloom.document.ComicPageNumbers.stamped(document, current), options.comicMarks), options.exportRange)
+        val sized = app.inkloom.document.ExportRanges.sized(options, current, page)
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { assets.exportPageRaster(page, uri, options) } }
+            val result = withContext(Dispatchers.IO) { runCatching { assets.exportPageRaster(page, uri, sized) } }
             onComplete(result)
         }
     }
