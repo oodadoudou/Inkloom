@@ -155,7 +155,9 @@ internal class PortableAssetReader(private val staging: File, private val filesR
 /** Zip extraction and hashing shared by library backups and material packages. */
 internal object PortableArchive {
     const val DOCUMENT_ASSETS = "document-assets"
-    const val MAX_SINGLE_ASSET_BYTES = 512L * 1024 * 1024
+    /** A whole library backup or package unpacked, and so also one file in it (an imported movie can be large). */
+    const val MAX_EXPANDED_BYTES = 4L * 1024 * 1024 * 1024
+    const val MAX_SINGLE_ASSET_BYTES = MAX_EXPANDED_BYTES
 
     /** Extracts [input] into [staging]; only entries [allowed] accepts, within the entry and size limits. */
     fun extract(input: InputStream, staging: File, maxEntries: Int, maxBytes: Long, allowed: (String) -> Boolean) {

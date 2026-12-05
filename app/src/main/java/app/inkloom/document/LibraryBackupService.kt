@@ -304,6 +304,6 @@ class LibraryBackupService(private val filesRoot: File) {
         const val MAX_PREFERENCES_BYTES = AppSettingsBackupCodec.MAX_BYTES
         const val MAX_ENTRIES = 50_000
         const val MAX_MANIFEST_BYTES = 128L * 1024 * 1024
-        const val MAX_EXPANDED_BYTES = 4L * 1024 * 1024 * 1024
+        const val MAX_EXPANDED_BYTES = PortableArchive.MAX_EXPANDED_BYTES
     }
 }

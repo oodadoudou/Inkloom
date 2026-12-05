@@ -1197,7 +1197,8 @@ class DocumentAssetService(private val context: Context) {
                                 val count = zip.read(buffer)
                                 if (count < 0) break
                                 totalBytes += count
-                                require(totalBytes <= 512L * 1024 * 1024) { "Bundle expands beyond the 512 MB safety limit" }
+                                // The same limit as a library backup: a package can hold imported movies and sound longer than a picture ever is.
+                                require(totalBytes <= PortableArchive.MAX_EXPANDED_BYTES) { "Bundle expands beyond the 4 GB safety limit" }
                                 output.write(buffer, 0, count)
                             }
                         }
