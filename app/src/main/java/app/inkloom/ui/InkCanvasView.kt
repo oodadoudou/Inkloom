@@ -6479,12 +6479,37 @@ class InkCanvasView(context: Context) : View(context) {
      * spread under the lines around them (EncloseFill). Erasing refers to the other layers, so the
      * colour being erased does not count as a line.
      */
+    /**
+     * The page size a lasso or selection fill samples at: the fill canvas, scaled down only as far as
+     * the working budget needs for a region of [regionWidth] × [regionHeight] (fractions of the page)
+     * plus [marginPixels] on each side. Past the budget the fill keeps its shape at a coarser scale.
+     */
+    private fun regionToolSample(regionWidth: Float, regionHeight: Float, marginPixels: Int): Pair<Int, Int>? {
+        val size = fillCanvasSize() ?: return null
+        val pixels = (size.width * regionWidth.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.width.toDouble()) *
+            (size.height * regionHeight.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.height.toDouble())
+        val scale = minOf(1.0, kotlin.math.sqrt(app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES / (maxOf(pixels, 1.0) * REGION_TOOL_BYTES_PER_PIXEL)))
+        return (size.width * scale).toInt().coerceAtLeast(1) to (size.height * scale).toInt().coerceAtLeast(1)
+    }
+
+    /** The reference's unpremultiplied colours over a [regionWidth] × [regionHeight] part of a [pageWidth] × [pageHeight] page from ([left], [top]). */
+    private fun referenceRegion(pageWidth: Int, pageHeight: Int, left: Int, top: Int, regionWidth: Int, regionHeight: Int, includePaper: Boolean,
+                                excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): IntArray {
+        val region = Bitmap.createBitmap(regionWidth, regionHeight, Bitmap.Config.ARGB_8888)
+        try {
+            ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { it.draw(region, left, top) }
+            return IntArray(regionWidth * regionHeight).also { region.getPixels(it, 0, regionWidth, 0, 0, regionWidth, regionHeight) }
+        } finally {
+            region.recycle()
+        }
+    }
+
     private fun commitEncloseGesture(erase: Boolean) {
-        val safeWidth = width.coerceAtLeast(1)
-        val safeHeight = height.coerceAtLeast(1)
-        val sampleScale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(safeWidth, safeHeight).toFloat())
-        val sampleWidth = (safeWidth * sampleScale).toInt().coerceAtLeast(1)
-        val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
+        val (sampleWidth, sampleHeight) = regionToolSample(
+            fillGesturePoints.maxOf(StrokePoint::x) - fillGesturePoints.minOf(StrokePoint::x),
+            fillGesturePoints.maxOf(StrokePoint::y) - fillGesturePoints.minOf(StrokePoint::y),
+            2 * EncloseFill.MAX_PIXELS + 2,
+        ) ?: return
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
         val closeGap = (fillCloseGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
         val underLine = ((if (fillGrowPixels != 0f || pixelArt) fillGrowPixels else ENCLOSE_UNDER_LINE_MODEL_PIXELS) *
@@ -6500,10 +6525,8 @@ class InkCanvasView(context: Context) : View(context) {
         val cropWidth = right - left
         val cropHeight = bottom - top
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val reference = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned,
+        val pixels = referenceRegion(sampleWidth, sampleHeight, left, top, cropWidth, cropHeight, includePaper = scanned,
             excludeLayerIds = if (erase) setOf(activeLayerId) else emptySet())
-        val pixels = IntArray(cropWidth * cropHeight)
-        try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
         for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
         val coverage = EncloseTargetFill.coverage(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
             scanned, closeGap, underLine, fillSensitivity)
@@ -6619,7 +6642,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun boundedMaskSnapshot(source: Bitmap, normalizedLeft: Float, normalizedTop: Float, normalizedWidth: Float,
                                     normalizedHeight: Float, filterBitmap: Boolean): MaskTileSurfaceSnapshot? {
         val selectionSize = selectionMaskForRasterTools()?.let { it.logicalWidth to it.logicalHeight }
-            ?: SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)?.let { it.width to it.height }
+            ?: fillCanvasSize()?.let { it.width to it.height }
             ?: return null
         val (logicalWidth, logicalHeight) = selectionSize
         val left = kotlin.math.floor(normalizedLeft.coerceIn(0f, 1f) * logicalWidth).toInt().coerceIn(0, logicalWidth - 1)
@@ -6646,7 +6669,7 @@ class InkCanvasView(context: Context) : View(context) {
             { snapshot -> fill(snapshot, inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels) }
         }
         val selectionSize = selectionMaskForRasterTools()?.let { it.logicalWidth to it.logicalHeight }
-            ?: SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)?.let { it.width to it.height }
+            ?: fillCanvasSize()?.let { it.width to it.height }
             ?: return false
         val logicalWidth = selectionSize.first
         val logicalHeight = selectionSize.second
@@ -10974,6 +10997,8 @@ class InkCanvasView(context: Context) : View(context) {
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
         /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
         private const val REGION_FILL_BYTES_PER_PIXEL = 24L
+        /** Working memory per pixel of a lasso or selection fill: the reference, its masks and the fill's own buffers. */
+        private const val REGION_TOOL_BYTES_PER_PIXEL = 40.0
         /** Page pixels around the tapped points a region fill first looks at. */
         private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */

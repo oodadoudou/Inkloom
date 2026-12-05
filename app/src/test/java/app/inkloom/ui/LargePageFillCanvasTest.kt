@@ -176,4 +176,49 @@ class LargePageFillCanvasTest {
         assertEquals("beyond the line", 0, mask.alphaAt(centre + radius + 3, centre))
         assertEquals("far outside", 0, mask.alphaAt(100, 100))
     }
+
+    /** A 1200 px page drawing on a 1600 px canvas with a one-pixel ring around (800, 800); the 400 px view sees the line at a quarter pixel. */
+    private fun smallPageView(): InkCanvasView {
+        val surface = PixelTileSurface(1600, 1600)
+        surface.beginWrite("ring").use { write ->
+            for (y in 800 - radius - 2..800 + radius + 2) for (x in 800 - radius - 2..800 + radius + 2)
+                if (abs(hypot((x - 800).toDouble(), (y - 800).toDouble()) - radius) < .75) write.setPixel(x, y, Color.BLACK)
+            write.commit().close()
+        }
+        return InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400)
+            pageModelWidth = 1200f; pageModelHeight = 1200f
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+        }
+    }
+
+    /** A stylus stroke through view points given as x, y pairs. */
+    private fun stroke(view: InkCanvasView, vararg xy: Float) {
+        fun stylus(action: Int, time: Long, x: Float, y: Float) {
+            val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = .01f }
+            MotionEvent.obtain(10L, time, action, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                .also { try { view.onTouchEvent(it) } finally { it.recycle() } }
+        }
+        val last = xy.size / 2 - 1
+        for (i in 0..last) stylus(when (i) { 0 -> MotionEvent.ACTION_DOWN; last -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE },
+            10L + i * 16L, xy[2 * i], xy[2 * i + 1])
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun encloseAndFillOnASmallPageFillsInCanvasPixelsInsideAOnePixelLine() {
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = smallPageView().apply {
+            tool = EditorTool.FILL
+            fillSubTool = app.inkloom.document.FillSubTool.ENCLOSE_AND_FILL
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        stroke(view, 100f, 100f, 200f, 95f, 305f, 100f, 300f, 200f, 305f, 305f, 200f, 300f, 95f, 300f, 100f, 200f, 100f, 100f)
+        val mask = requireNotNull(committed) { "the lasso filled nothing" }
+        fun alpha(x: Int, y: Int) = mask.alphaAt(x * mask.logicalWidth / 1600, y * mask.logicalHeight / 1600)
+        assertEquals("inside the line", 255, alpha(800, 800))
+        assertEquals("beyond the line", 0, alpha(800 + radius + 4, 800))
+        assertEquals(1600 to 1600, mask.logicalWidth to mask.logicalHeight)
+    }
 }

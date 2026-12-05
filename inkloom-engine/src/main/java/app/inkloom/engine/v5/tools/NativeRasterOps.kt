@@ -274,7 +274,20 @@ object NativeRasterOps {
     fun hashPremultipliedPixels(pixels: IntArray): Long? =
         if (nativeLibraryLoaded) nativeHashPremultipliedPixels(pixels) else null
 
-    fun alphaBounds(source: Bitmap): Rect? = nativeAlphaBounds(source).toRectOrNull()
+    fun alphaBounds(source: Bitmap): Rect? {
+        if (nativeLibraryLoaded) return nativeAlphaBounds(source).toRectOrNull()
+        // Host-side tests: the bounds of non-zero alpha, in Kotlin.
+        val row = IntArray(source.width)
+        var left = source.width; var top = source.height; var right = -1; var bottom = -1
+        for (y in 0 until source.height) {
+            source.getPixels(row, 0, source.width, 0, y, source.width, 1)
+            for (x in row.indices) if (row[x] ushr 24 != 0) {
+                if (x < left) left = x; if (x > right) right = x
+                if (y < top) top = y; bottom = y
+            }
+        }
+        return if (right < 0) null else Rect(left, top, right + 1, bottom + 1)
+    }
 
     fun isAlphaEmpty(source: Bitmap): Boolean = if (nativeLibraryLoaded) nativeIsAlphaEmpty(source) else
         IntArray(source.width).let { row -> (0 until source.height).all { y ->
