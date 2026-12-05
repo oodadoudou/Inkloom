@@ -194,13 +194,14 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = if (compact) 16.dp else 32.dp, vertical = 22.dp)) {
             if (compact) {
                 TextButton({compactFoldersOpen=true},modifier=Modifier.semantics{contentDescription="Manage folders"}){Icon(InkloomIcons.Folder,null);Spacer(Modifier.width(6.dp));Text(tr("Folders","文件夹"))}
+                // As the wide rail does, a filter leaves the open folder.
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { StudioFilterChip(selected = filter == LibraryFilter.ALL, onClick = { filter = LibraryFilter.ALL }, label = { Text(tr("Library", "资料库")) }) }
-                    item { StudioFilterChip(selected = filter == LibraryFilter.RECENT, onClick = { filter = LibraryFilter.RECENT }, label = { Text(tr("Recents", "最近使用")) }) }
-                    item { StudioFilterChip(selected = filter == LibraryFilter.FAVORITES, onClick = { filter = LibraryFilter.FAVORITES }, label = { Text(tr("Favorites", "收藏")) }) }
-                    item { StudioFilterChip(selected = filter == LibraryFilter.ARCHIVED, onClick = { filter = LibraryFilter.ARCHIVED }, label = { Text(tr("Archive", "归档")) }) }
-                    item { StudioFilterChip(selected = filter == LibraryFilter.TRASH, onClick = { filter = LibraryFilter.TRASH }, label = { Text(tr("Trash", "废纸篓")) }) }
-                    item { StudioFilterChip(selected = filter == LibraryFilter.PDF, onClick = { filter = LibraryFilter.PDF }, label = { Text("PDF") }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.ALL, onClick = { filter = LibraryFilter.ALL; folderId = null }, label = { Text(tr("Library", "资料库")) }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.RECENT, onClick = { filter = LibraryFilter.RECENT; folderId = null }, label = { Text(tr("Recents", "最近使用")) }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.FAVORITES, onClick = { filter = LibraryFilter.FAVORITES; folderId = null }, label = { Text(tr("Favorites", "收藏")) }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.ARCHIVED, onClick = { filter = LibraryFilter.ARCHIVED; folderId = null }, label = { Text(tr("Archive", "归档")) }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.TRASH, onClick = { filter = LibraryFilter.TRASH; folderId = null }, label = { Text(tr("Trash", "废纸篓")) }) }
+                    item { StudioFilterChip(selected = filter == LibraryFilter.PDF, onClick = { filter = LibraryFilter.PDF; folderId = null }, label = { Text("PDF") }) }
                 }
             }
             // Compact windows (narrow or large fonts) give the title its own line instead of
