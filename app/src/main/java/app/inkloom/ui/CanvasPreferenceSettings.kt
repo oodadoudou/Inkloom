@@ -142,6 +142,10 @@ internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange:
         PropertyBar(tr("Selection layer opacity", "选区图层不透明度"), preferences.selectionLayerOpacity * 100f, 0f..100f,
             { change(preferences.copy(selectionLayerOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
     }
+    item {
+        PropertyChoice(tr("How to scale down screentones", "缩小网点的方式"), listOf(tr("Show Tone", "显示网点"), tr("Show gray", "显示灰色")),
+            if (preferences.toneScaleDownGray) 1 else 0, onSelect = { change(preferences.copy(toneScaleDownGray = it == 1)) })
+    }
     item { SettingSwitch(tr("Use Through blending mode for new layer folders", "新建图层文件夹使用穿透混合模式"), preferences.throughNewFolders) {
         change(preferences.copy(throughNewFolders = it)) } }
     cspLayerItems(settings, onChange)

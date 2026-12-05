@@ -24,6 +24,10 @@ data class PixelLayerEffects(
     val dpi: Float = 300f,
     /** Display decrease color: applied after the expression colour, before tone and border. */
     val decrease: LayerExpressionColor? = null,
+    /** CSP's How to scale down screentones > Show gray: the tone effect shows its density as flat grey instead of dots. */
+    val toneGray: Boolean = false,
+    /** The same for a tone layer's own dots: averaged over one screen cell of this many projection pixels (0 leaves them). */
+    val grayCellPx: Float = 0f,
 ) {
     private val safeScale get() = if (scale.isFinite() && scale > 0f) scale else 1f
 
@@ -45,16 +49,21 @@ data class PixelLayerEffects(
         ?.coerceIn(0f, LayerPropertyEffects.MAX_BORDER_PX)?.times(safeScale) ?: 0f
 
     /** How far a pixel's result reads neighbouring pixels. */
-    val haloPx: Int get() = if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt()
+    val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt(), grayRadius)
+
+    /** Half the averaging window of [grayCellPx], in projection pixels. */
+    val grayRadius: Int get() = if (grayCellPx.isFinite() && grayCellPx >= 2f) (grayCellPx / 2f).toInt().coerceAtMost(MAX_GRAY_RADIUS) else 0
 
     /** An edge paints outside the layer's own pixels; every other effect stays inside them. */
     val grows: Boolean get() = border is LayerBorderEffect.Edge && borderPx > 0f
 
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0
 
     companion object {
         /** CSP's Edge is full out to its width + 0.5 px and fades out over the next pixel. */
         const val EDGE_REACH = 1.5f
+        /** The widest grey averaging window kept to a tile's reach. */
+        const val MAX_GRAY_RADIUS = 32
 
         fun of(effects: LayerPropertyEffects, dpi: Float, scale: Float): PixelLayerEffects? =
             if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease)
@@ -75,9 +84,10 @@ object LayerEffectPixels {
             val pitch = effects.tonePitchPx
             val source = result
             result = IntArray(source.size) { index ->
-                tone(source[index], originX + index % width + .5f, originY + index / width + .5f, pitch, c, s, tone)
+                tone(source[index], originX + index % width + .5f, originY + index / width + .5f, pitch, c, s, tone, effects.toneGray)
             }
         }
+        if (effects.grayRadius > 0) result = boxAverage(result, width, height, effects.grayRadius)
         when (val border = effects.border) {
             is LayerBorderEffect.Edge -> result = edge(result, width, height, effects.borderPx, border.colorArgb.toInt(), border.antiAlias)
             is LayerBorderEffect.Watercolor -> result = watercolor(result, width, height, effects.borderPx,
@@ -144,12 +154,13 @@ object LayerEffectPixels {
      * gaps clear. With reflect opacity the pixel's alpha shrinks the dots, which stay opaque; without it
      * the dots keep their size and take the pixel's alpha.
      */
-    fun tone(argb: Int, x: Float, y: Float, pitch: Float, cos: Float, sin: Float, tone: LayerToneEffect): Int {
+    fun tone(argb: Int, x: Float, y: Float, pitch: Float, cos: Float, sin: Float, tone: LayerToneEffect, gray: Boolean = false): Int {
         val alpha = argb ushr 24 and 255
         if (alpha == 0) return 0
         val darkness = toneDarkness(argb)
         val density = tone.posterize?.density(darkness) ?: darkness
-        fun cover(value: Float) = PixelTone.coverage(x, y, value, pitch, cos, sin, tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)
+        // Show gray: a cell's dot covers its density on average, so the density itself is the grey.
+        fun cover(value: Float) = if (gray) value.coerceIn(0f, 1f) else PixelTone.coverage(x, y, value, pitch, cos, sin, tone.dot, tone.offsetX, tone.offsetY, tone.noiseSize)
         val a = alpha / 255f
         val (drawn, black) = if (tone.reflectOpacity) cover(a) to cover(density * a) else a to cover(density) * a
         val black255 = (black.coerceAtMost(drawn) * 255f + .5f).toInt().coerceIn(0, 255)
@@ -161,6 +172,37 @@ object LayerEffectPixels {
                 (total shl 24) or (white shl 16) or (white shl 8) or white
             }
         }
+    }
+
+    /**
+     * Premultiplied [pixels] averaged over a (2 [radius] + 1)² window, separably: halftone dots become
+     * the grey they make on average. Pixels near the region's edge average what lies inside it.
+     */
+    fun boxAverage(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
+        if (radius <= 0 || width == 0 || height == 0) return pixels.copyOf(width * height)
+        fun pass(input: IntArray, horizontal: Boolean): IntArray {
+            val out = IntArray(width * height)
+            val lines = if (horizontal) height else width
+            val length = if (horizontal) width else height
+            val sums = LongArray(4)
+            for (line in 0 until lines) {
+                fun at(i: Int) = input[if (horizontal) line * width + i else i * width + line]
+                sums.fill(0L)
+                var count = 0
+                fun add(value: Int, sign: Int) { for (c in 0 until 4) sums[c] += sign * (value ushr (24 - c * 8) and 255).toLong() }
+                for (i in 0..minOf(radius, length - 1)) { add(at(i), 1); count++ }
+                for (i in 0 until length) {
+                    var value = 0
+                    for (c in 0 until 4) value = value or (((sums[c] + count / 2) / count).toInt().coerceIn(0, 255) shl (24 - c * 8))
+                    out[if (horizontal) line * width + i else i * width + line] = value
+                    val enter = i + radius + 1; val leave = i - radius
+                    if (enter < length) { add(at(enter), 1); count++ }
+                    if (leave >= 0) { add(at(leave), -1); count-- }
+                }
+            }
+            return out
+        }
+        return pass(pass(pixels, true), false)
     }
 
     /**

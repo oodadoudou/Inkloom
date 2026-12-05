@@ -100,6 +100,8 @@ data class CanvasPreferences(
     val perspectiveRedecide: Boolean = true,
     /** CSP's Layer/Frame: opacity of a new selection layer (stocked selection). */
     val selectionLayerOpacity: Float = .5f,
+    /** CSP's How to scale down screentones: below 100 % tones show their dots (Show Tone) or flat grey (Show gray). */
+    val toneScaleDownGray: Boolean = false,
     /** Seconds without any operation after which the same tool's next operation is a new undo step; 0 keeps every operation apart. */
     val undoIntervalSeconds: Float = 0f,
     /** Move layer's Keep original image: a move leaves the original and moves a copy. */

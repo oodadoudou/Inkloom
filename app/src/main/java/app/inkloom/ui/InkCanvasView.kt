@@ -2938,9 +2938,23 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    private fun layerEffects(layer: app.inkloom.document.InkLayer, projectionWidth: Int) =
-        app.inkloom.engine.v5.composite.PixelLayerEffects.of(layer.propertyEffects, pageDpi,
-            projectionWidth / pageModelWidth.coerceAtLeast(1f))
+    /** CSP's How to scale down screentones > Show gray, from Preferences. */
+    var grayTonesWhenScaledDown: Boolean = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+
+    /** Below 100 % (fewer screen pixels than image pixels) with Show gray, tones show as flat grey. */
+    private val tonesShownGray: Boolean get() = grayTonesWhenScaledDown && width * viewportScale < pageModelWidth
+
+    private fun layerEffects(layer: app.inkloom.document.InkLayer, projectionWidth: Int): app.inkloom.engine.v5.composite.PixelLayerEffects? {
+        val scale = projectionWidth / pageModelWidth.coerceAtLeast(1f)
+        val effects = app.inkloom.engine.v5.composite.PixelLayerEffects.of(layer.propertyEffects, pageDpi, scale)
+        if (!tonesShownGray) return effects
+        // A tone layer's own dots average over one cell; the Tone property draws its density directly.
+        val toneLayer = layer.generator as? app.inkloom.document.LayerGenerator.Tone
+        val cell = toneLayer?.let { pageDpi.coerceIn(1f, 2400f) / it.linesPerInch.coerceIn(5f, 300f) * scale } ?: 0f
+        if (effects == null && cell < 2f) return null
+        return (effects ?: app.inkloom.engine.v5.composite.PixelLayerEffects(scale = scale, dpi = pageDpi)).copy(toneGray = true, grayCellPx = cell)
+    }
 
     private fun releaseRasterLayerProjection() {
         rasterLayerProjectionCache?.snapshot?.surfaceId?.let(rasterTileRenderer::releaseSurface)
