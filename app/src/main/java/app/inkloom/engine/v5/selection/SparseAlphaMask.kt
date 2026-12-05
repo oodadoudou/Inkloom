@@ -74,7 +74,7 @@ internal class SparseAlphaMask private constructor(
      * edge, never the edge of the work area. A selection that also covers ground outside its tiles
      * (inverted, or Select All) shrinks from the page edge too.
      */
-    fun morphed(radius: Int, dilate: Boolean, shape: Int = -1): SparseAlphaMask? {
+    fun morphed(radius: Int, dilate: Boolean, shape: Int = -1, workPixels: Long = WORK_PIXELS): SparseAlphaMask? {
         if (radius <= 0) return copy()
         val source = surface.snapshot()
         if (source.isEmpty) return null
@@ -87,13 +87,13 @@ internal class SparseAlphaMask private constructor(
         val regions = mergeTouchingRects(areas)
         val result = MaskTileSurface(width, height, surface.tileSize, initialDefaultAlpha = source.defaultAlpha)
         result.beginWrite(if (dilate) "expand selection" else "shrink selection").run {
-            regions.forEach { region ->
-                val work = grown(region)
+            regions.flatMap { pieces(it, radius, workPixels) }.forEach { piece ->
+                val work = grown(piece)
                 val input = bitmapFrom(source, work)
                 val output = Bitmap.createBitmap(work.width, work.height, Bitmap.Config.ARGB_8888)
                 try {
                     NativeRasterOps.morphAlpha(input, output, radius, dilate, shape)
-                    composeAlpha(region, cropped(bitmapAlpha(output), work, region), mode = MaskComposeMode.REPLACE)
+                    composeAlpha(piece, cropped(bitmapAlpha(output), work, piece), mode = MaskComposeMode.REPLACE)
                 } finally {
                     input.recycle()
                     output.recycle()
@@ -104,6 +104,21 @@ internal class SparseAlphaMask private constructor(
         // A page-wide selection shrunk past its size is rewritten over the whole page; nothing left is no selection.
         val emptied = source.defaultAlpha != 0 && logical in regions && result.snapshot().copyAlpha(logical).all { it.toInt() == 0 }
         return result.takeUnless { it.isEmpty || emptied }?.let(::SparseAlphaMask)
+    }
+
+    /**
+     * [region] cut into pieces whose work area (the piece and [halo] around it, inside the page)
+     * stays near [workPixels], so a selection as large as the page never needs a page-sized bitmap.
+     * Morphology and blurs reach only [halo] pixels, so the pieces give the same result as one pass.
+     */
+    private fun pieces(region: PixelRect, halo: Int, workPixels: Long): List<PixelRect> {
+        val whole = (region.width + 2L * halo) * (region.height + 2L * halo)
+        if (whole <= workPixels) return listOf(region)
+        val side = (kotlin.math.sqrt(workPixels.toDouble()).toInt() - 2 * halo).coerceAtLeast(MIN_PIECE)
+        return buildList {
+            for (top in region.top until region.bottom step side) for (left in region.left until region.right step side)
+                add(PixelRect(left, top, minOf(left + side, region.right), minOf(top + side, region.bottom)))
+        }
     }
 
     /** [alpha] laid out over [from], cut to [to] inside it. */
@@ -131,6 +146,7 @@ internal class SparseAlphaMask private constructor(
     private fun filtered(
         halo: Int,
         label: String,
+        workPixels: Long = WORK_PIXELS,
         operation: (Bitmap) -> Bitmap?,
     ): SparseAlphaMask? {
         val source = surface.snapshot()
@@ -139,17 +155,19 @@ internal class SparseAlphaMask private constructor(
         if (source.defaultAlpha != 0 && source.tileInfo.isEmpty()) {
             return if (label == "selection boundary") pageBoundaryMask() else copy()
         }
-        val regions = mergeTouchingRects(source.tileInfo.map { info ->
-            val tile = tileRect(info.key)
-            PixelRect(tile.left - halo, tile.top - halo, tile.right + halo, tile.bottom + halo).intersect(logical)
-        })
+        fun grown(rect: PixelRect) = PixelRect(rect.left - halo, rect.top - halo, rect.right + halo, rect.bottom + halo).intersect(logical)
+        val regions = mergeTouchingRects(source.tileInfo.map { grown(tileRect(it.key)) })
         val result = MaskTileSurface(width, height, surface.tileSize, initialDefaultAlpha = if (label == "selection boundary") 0 else source.defaultAlpha)
         result.beginWrite(label).run {
-            regions.forEach { region ->
-                val input = bitmapFrom(source, region)
+            // Each piece is worked over [halo] more than is written back, so a work area's edge inside
+            // the page never reads as the selection's edge (a seam in an inverted selection).
+            regions.flatMap { pieces(it, halo, workPixels) }.forEach { piece ->
+                val work = grown(piece)
+                val input = bitmapFrom(source, work)
                 val output = try { operation(input) } finally { input.recycle() }
                 if (output != null) try {
-                    composeAlpha(region, bitmapAlpha(output), mode = if (label == "selection boundary") MaskComposeMode.ADD else MaskComposeMode.REPLACE)
+                    composeAlpha(piece, cropped(bitmapAlpha(output), work, piece),
+                        mode = if (label == "selection boundary") MaskComposeMode.ADD else MaskComposeMode.REPLACE)
                 } finally {
                     output.recycle()
                 }
@@ -206,6 +224,9 @@ internal class SparseAlphaMask private constructor(
 
     companion object {
         const val DEFAULT_TILE_SIZE = 256
+        /** Pixels of one morphology or blur work area: 2048² ARGB in and out is 32 MiB. */
+        const val WORK_PIXELS = 2048L * 2048L
+        private const val MIN_PIECE = 64
 
         fun fromFloodFill(
             source: Bitmap,
