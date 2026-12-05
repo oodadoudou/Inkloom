@@ -18,6 +18,7 @@ import app.inkloom.settings.TextColorSource
 import app.inkloom.settings.TextDragOperation
 import app.inkloom.settings.TextToolMore
 import app.inkloom.settings.TextToolSettings
+import app.inkloom.settings.TextTransformMode
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
@@ -43,6 +44,7 @@ private fun fontRows(text: TextToolSettings, language: UiLanguage, look: (TextLo
     val m = text.more
     val sources = TextColorSource.entries
     return listOf(
+        mixingFontSetting(m, text.font, language, more),
         choiceSetting("text.outline", language.text("Outline", "轮廓"),
             listOf(language.text("Off", "关"), language.text("Light", "细"), language.text("Bold", "粗")), l.outline) { look(l.copy(outline = it)) },
         choiceSetting("text.kerning", language.text("Kerning", "字偶间距"),
@@ -123,6 +125,8 @@ private fun rubyRows(ruby: RubyLook, language: UiLanguage, change: (RubyLook) ->
             { change(ruby.copy(position = it.roundToInt().toFloat())) })),
         barSetting("text.rubyDistance", language.text("Ruby distance", "注音距离"), ToolSettingValue(ruby.distance, shift, ::pageUnitLabel,
             { change(ruby.copy(distance = it.roundToInt().toFloat())) })),
+        barSetting("text.rubyWordSpace", language.text("Ruby word space", "注音字间距"), ToolSettingValue(ruby.wordSpace, RubyLook.WORD_SPACE_RANGE, ::percentLabel,
+            { change(ruby.copy(wordSpace = (it * 100f).roundToInt() / 100f)) })),
     )
 }
 
@@ -130,7 +134,15 @@ private fun transformRows(text: TextToolSettings, language: UiLanguage, look: (T
     val l = text.look
     val m = text.more
     val skew = -TextLook.SKEW_LIMIT..TextLook.SKEW_LIMIT
-    return listOf(
+    val modes = TextTransformMode.entries
+    val handle = listOf(switchSetting("text.showHandle", language.text("Show resize handle", "显示缩放手柄"), m.showHandle) { more(m.copy(showHandle = it)) }) +
+        if (!m.showHandle) emptyList() else listOf(
+            choiceSetting("text.transformMode", language.text("Mode", "模式"), listOf(language.text("Scale/Rotate", "缩放/旋转"), language.text("Scale", "缩放"),
+                language.text("Rotate", "旋转"), language.text("Skew", "倾斜"), language.text("Scale/Rotate/Skew", "缩放/旋转/倾斜")),
+                modes.indexOf(m.transformMode)) { more(m.copy(transformMode = modes[it])) },
+            switchSetting("text.keepAspect", language.text("Keep aspect ratio", "保持长宽比"), m.keepAspect) { more(m.copy(keepAspect = it)) },
+        )
+    return handle + listOf(
         barSetting("text.rotation", language.text("Rotation angle", "旋转角度"), ToolSettingValue(m.rotation, -180f..180f, ::degreeLabel,
             { more(m.copy(rotation = it.roundToInt().toFloat())) })),
         barSetting("text.skewW", language.text("Skew (W)", "倾斜（宽）"), ToolSettingValue(m.skew, skew, ::degreeLabel,

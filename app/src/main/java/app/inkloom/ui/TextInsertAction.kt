@@ -57,6 +57,9 @@ internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId:
         if (tap?.box == true) text.copy(width = tap.width * pageWidth, height = tap.height * pageHeight, wrap = true) else text
     }
     val fresh = settings.applied(start, colorArgb, subArgb)
-    val placed = TextInsertion.place(settings.howToAdd, selected, typed, fresh, tap?.x, tap?.y, pageWidth, pageHeight)
+    val joined = TextInsertion.place(settings.howToAdd, selected, typed, fresh, tap?.x, tap?.y, pageWidth, pageHeight)
+    val placed = settings.more.activeMixingFont?.let { mixing ->
+        app.inkloom.document.MixingFonts.applied(joined, if (joined.id == fresh.id) 0 else joined.text.length - typed.length, mixing)
+    } ?: joined
     return PageCropTransform.unproject(placed, page.crop)
 }

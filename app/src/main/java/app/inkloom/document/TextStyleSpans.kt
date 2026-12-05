@@ -7,13 +7,15 @@ import kotlinx.serialization.Serializable
  * colour or font (`system:` / `font:` reference); a null value keeps the text object's own.
  */
 @Serializable
-data class TextStyleSpan(val start: Int, val end: Int, val size: Float? = null, val colorArgb: Long? = null, val fontFamily: String? = null) {
-    val plain: Boolean get() = size == null && colorArgb == null && fontFamily == null
-    fun sameStyle(other: TextStyleSpan) = size == other.size && colorArgb == other.colorArgb && fontFamily == other.fontFamily
+data class TextStyleSpan(val start: Int, val end: Int, val size: Float? = null, val colorArgb: Long? = null, val fontFamily: String? = null,
+                         /** CSP's Manual kerning: extra space after each of these characters, in em of their size. */
+                         val kern: Float? = null) {
+    val plain: Boolean get() = size == null && colorArgb == null && fontFamily == null && (kern == null || kern == 0f)
+    fun sameStyle(other: TextStyleSpan) = size == other.size && colorArgb == other.colorArgb && fontFamily == other.fontFamily && kern == other.kern
 }
 
 /** A style on display line [line], characters [start] until [end] of it. */
-data class LineStyle(val line: Int, val start: Int, val end: Int, val size: Float?, val colorArgb: Long?, val fontFamily: String?)
+data class LineStyle(val line: Int, val start: Int, val end: Int, val size: Float?, val colorArgb: Long?, val fontFamily: String?, val kern: Float? = null)
 
 object TextStyleSpans {
     /** In-range, non-empty spans that style something, in text order, none overlapping (the later one wins). */
@@ -59,7 +61,7 @@ object TextStyleSpans {
                 val s = maxOf(span.start, lineStart); val e = minOf(span.end, lineEnd)
                 if (s >= e) null else {
                     val prefix = display.getOrNull(line)?.let { it.length - raw[line].length } ?: 0
-                    LineStyle(line, s - lineStart + prefix, e - lineStart + prefix, span.size, span.colorArgb, span.fontFamily)
+                    LineStyle(line, s - lineStart + prefix, e - lineStart + prefix, span.size, span.colorArgb, span.fontFamily, span.kern)
                 }
             }
         }

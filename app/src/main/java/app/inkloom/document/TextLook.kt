@@ -25,14 +25,18 @@ data class RubyLook(
     val position: Float = 0f,
     /** Away from the base characters, in page units. */
     val distance: Float = 0f,
+    /** CSP's Ruby word space: extra space between ruby letters, as a share of the ruby size. */
+    val wordSpace: Float = 0f,
 ) {
     fun normalized(): RubyLook = copy(scale = scale.takeIf(Float::isFinite)?.coerceIn(SCALE_RANGE) ?: .5f,
         position = position.takeIf(Float::isFinite)?.coerceIn(-SHIFT_LIMIT, SHIFT_LIMIT) ?: 0f,
-        distance = distance.takeIf(Float::isFinite)?.coerceIn(-SHIFT_LIMIT, SHIFT_LIMIT) ?: 0f)
+        distance = distance.takeIf(Float::isFinite)?.coerceIn(-SHIFT_LIMIT, SHIFT_LIMIT) ?: 0f,
+        wordSpace = wordSpace.takeIf(Float::isFinite)?.coerceIn(WORD_SPACE_RANGE) ?: 0f)
 
     companion object {
         val SCALE_RANGE = .1f..1f
         const val SHIFT_LIMIT = 200f
+        val WORD_SPACE_RANGE = -.5f..2f
     }
 }
 

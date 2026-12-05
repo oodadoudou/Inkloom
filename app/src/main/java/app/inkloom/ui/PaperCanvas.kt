@@ -1323,6 +1323,8 @@ internal fun ObjectElementView(
     // Tail tips sit outside the balloon's box, so their handles live on a page-sized layer.
     if (selected && editable && element is PageElement.Balloon && element.deformation == null)
         BalloonTailHandles(element, page.width, page.height, modifier.size(canvasWidth, canvasHeight), onChange)
+    if (selected && editable && element is PageElement.Text && element.deformation == null && element.circle == null && settings.textTool.more.showHandle)
+        TextTransformHandles(element, page.width, page.height, settings.textTool.more, modifier.size(canvasWidth, canvasHeight), onChange)
     if (editing) ElementEditorDialog(element, onDismiss = { editing = false }, onSave = { onChange(it); editing = false })
 }
 @Composable

@@ -20,6 +20,14 @@ enum class TextApplyTo { NEW_ONLY, SELECTED }
 @Serializable
 enum class TextDragOperation { CREATE_BOX, SELECT_TEXT, NONE }
 
+/** CSP's Transform Mode for a selected text's handles. */
+@Serializable
+enum class TextTransformMode { SCALE_ROTATE, SCALE, ROTATE, SKEW, SCALE_ROTATE_SKEW;
+    val scales: Boolean get() = this == SCALE_ROTATE || this == SCALE || this == SCALE_ROTATE_SKEW
+    val rotates: Boolean get() = this == SCALE_ROTATE || this == ROTATE || this == SCALE_ROTATE_SKEW
+    val skews: Boolean get() = this == SKEW || this == SCALE_ROTATE_SKEW
+}
+
 /**
  * The Text tool's settings beyond [TextToolSettings]' first rows, as CSP's Sub Tool Detail has them:
  * colour source, edge colour, wrapping, line space by length, condense, rotation and skew,
@@ -43,7 +51,17 @@ data class TextToolMore(
     val dragOperation: TextDragOperation = TextDragOperation.CREATE_BOX,
     /** CSP's ObjectUseSnap: text being moved snaps to other objects. */
     val objectSnap: Boolean = true,
+    /** CSP's Transform: Show resize handle (TextEnableHandle), Mode (TextTransformType) and Keep aspect ratio (TextFixAspect). */
+    val showHandle: Boolean = true,
+    val transformMode: TextTransformMode = TextTransformMode.SCALE_ROTATE,
+    val keepAspect: Boolean = false,
+    /** CSP's Mixing fonts, and the one new text is entered in (by name); null is none. */
+    val mixingFonts: List<app.inkloom.document.MixingFont> = emptyList(),
+    val mixingFont: String? = null,
 ) {
+    /** The mixing font new text is entered in. */
+    val activeMixingFont: app.inkloom.document.MixingFont? get() = mixingFonts.firstOrNull { it.name == mixingFont }
+
     fun normalized(): TextToolMore = copy(
         lineSpaceLength = lineSpaceLength.takeIf(Float::isFinite)?.coerceIn(LINE_LENGTH_RANGE) ?: 0f,
         tsume = tsume.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,

@@ -34,6 +34,8 @@ data class TextLayoutSpec(
     val rubyShift: Float = 0f,
     val rubyLift: Float = 0f,
     val rubyFont: String? = null,
+    /** CSP's Ruby word space, as a share of the ruby size. */
+    val rubySpace: Float = 0f,
 )
 
 /**
@@ -144,8 +146,8 @@ object TextLayoutEngine {
             val top = tops[mark.start] ?: return@forEach
             val bottom = bottoms[mark.end] ?: return@forEach
             val characters = mark.text.codePoints().toArray().map { String(Character.toChars(it)) }
-            val rubyStep = RubyPlacement.step(spec.rubyAlignment, bottom - top, characters.size, rubySize)
-            var rubyY = RubyPlacement.start(spec.rubyAlignment, top, bottom, characters.size, rubySize, rubyStep) + spec.rubyShift
+            val rubyStep = RubyPlacement.step(spec.rubyAlignment, bottom - top, characters.size, rubySize) + spec.rubySpace * rubySize
+            var rubyY = RubyPlacement.start(spec.rubyAlignment, top, bottom, characters.size, rubySize, rubyStep, spec.rubySpace * rubySize) + spec.rubyShift
             characters.forEach { character ->
                 val kind = when (VerticalGlyphs.form(character.codePointAt(0))) {
                     VerticalForm.UPRIGHT -> PieceKind.UPRIGHT
@@ -199,36 +201,42 @@ object TextLayoutEngine {
         val extent = if (kept.isEmpty()) 0f else starts[kept.lastIndex] + rubyLane + tallest[kept.lastIndex] * (1f + DESCENT)
         val offset = framed(spec, across, extent)
         val runs = kept.flatMapIndexed { index, (hardLine, line, pieces) ->
-            if (spec.vertical) styledColumn(spec, measure, line, pieces, index, spec.boxWidth - offset - rubyLane - tallest[index] / 2f - starts[index],
+            val last = kept.getOrNull(index + 1)?.first != hardLine
+            if (spec.vertical) styledColumn(spec, measure, line, pieces, index, spec.boxWidth - offset - rubyLane - tallest[index] / 2f - starts[index], last,
                 { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
             else styledRow(spec, measure, line, pieces, spec.ruby.filter { it.line == hardLine }, index,
-                offset + rubyLane + tallest[index] + starts[index], { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
+                offset + rubyLane + tallest[index] + starts[index], last, { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
         }
         return TextLayout(runs, kept.size, extent)
     }
 
     private fun styledRow(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>, ruby: List<LineRuby>, index: Int,
-                          baseline: Float, styleAt: (Int) -> LineStyle?, sizeAt: (Int) -> Float): List<PlacedRun> {
+                          baseline: Float, last: Boolean, styleAt: (Int) -> LineStyle?, sizeAt: (Int) -> Float): List<PlacedRun> {
         val visible = pieces.dropLastWhile { it.kind == PieceKind.SPACE }
         if (visible.isEmpty()) return emptyList()
         val start = visible.first().start; val end = visible.last().end
-        // Runs of one style; each measured in its own size and font.
+        // Runs of one style; each measured in its own size and font, with its Manual kerning after each letter.
         val cuts = (listOf(start, end) + (start until end).filter { it > start && styleAt(it) != styleAt(it - 1) }).distinct().sorted()
         val segments = cuts.zipWithNext().map { (a, b) -> Triple(a, b, styleAt(a)) }
-        val widths = segments.map { (a, b, style) -> measure.width(line.substring(a, b), sizeAt(a), style?.fontFamily) }
-        val width = widths.sum()
-        var x = when (spec.alignment) {
+        fun advance(a: Int, b: Int, style: LineStyle?, until: Int): Float {
+            val to = minOf(b, until)
+            if (to <= a) return 0f
+            val part = line.substring(a, to)
+            return measure.width(part, sizeAt(a), style?.fontFamily) + kerning(style, sizeAt(a)) * part.codePointCount(0, part.length)
+        }
+        val lastLetter = line.offsetByCodePoints(end, -1)
+        val width = segments.sumOf { (a, b, style) -> advance(a, b, style, b).toDouble() }.toFloat() - kerning(styleAt(lastLetter), sizeAt(lastLetter))
+        val left = when (TextJustification.alignment(spec, last)) {
             InkTextAlignment.START -> 0f
             InkTextAlignment.CENTER -> (spec.boxWidth - width) / 2f
             InkTextAlignment.END -> spec.boxWidth - width
         }
-        val left = x
-        fun xAt(i: Int): Float = left + segments.indices.sumOf { k ->
-            val (a, b, style) = segments[k]
-            if (i <= a) 0.0 else measure.width(line.substring(a, minOf(b, i)), sizeAt(a), style?.fontFamily).toDouble()
-        }.toFloat()
-        val runs = segments.mapIndexed { k, (a, b, style) ->
-            PlacedRun(line.substring(a, b), x, baseline, sizeAt(a), lineIndex = index, colorArgb = style?.colorArgb, font = style?.fontFamily).also { x += widths[k] }
+        val spread = TextJustification.spread(spec, last, line.substring(start, end), spec.boxWidth - width)
+        fun xAt(i: Int): Float = left + segments.sumOf { (a, b, style) -> advance(a, b, style, i).toDouble() }.toFloat() + spread.extraBefore(i - start)
+        val runs = segments.flatMap { (a, b, style) ->
+            fun run(value: String, at: Int) = PlacedRun(value, xAt(at), baseline, sizeAt(a), lineIndex = index, colorArgb = style?.colorArgb, font = style?.fontFamily)
+            if (spread.none && kerning(style, 1f) == 0f) listOf(run(line.substring(a, b), a))
+            else TextJustification.letters(line.substring(a, b)).map { (offset, letter) -> run(letter, a + offset) }
         }
         val rubySize = spec.size * spec.rubyScale
         val furigana = ruby.filter { it.start >= start && it.end <= end && it.end > it.start }.flatMap { mark ->
@@ -237,14 +245,15 @@ object TextLayoutEngine {
         return runs + furigana
     }
 
-    private fun styledColumn(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>, index: Int, center: Float,
+    private fun styledColumn(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>, index: Int, center: Float, last: Boolean,
                              styleAt: (Int) -> LineStyle?, sizeAt: (Int) -> Float): List<PlacedRun> {
         val visible = pieces.dropLastWhile { it.kind == PieceKind.SPACE }
         if (visible.isEmpty()) return emptyList()
         val base = spec.size.coerceAtLeast(.01f)
-        fun advance(piece: TextPiece) = piece.advance * sizeAt(piece.start) / base
-        val length = visible.sumOf { advance(it).toDouble() }.toFloat()
-        var y = when (spec.alignment) {
+        fun advance(piece: TextPiece) = piece.advance * sizeAt(piece.start) / base + kerning(styleAt(piece.start), sizeAt(piece.start))
+        val length = visible.sumOf { advance(it).toDouble() }.toFloat() - kerning(styleAt(visible.last().start), sizeAt(visible.last().start))
+        val gap = TextJustification.spread(spec, last, " ".repeat(visible.size), spec.boxHeight - length).let { if (it.none) 0f else it.gap }
+        var y = when (TextJustification.alignment(spec, last)) {
             InkTextAlignment.START -> 0f
             InkTextAlignment.CENTER -> (spec.boxHeight - length) / 2f
             InkTextAlignment.END -> spec.boxHeight - length
@@ -254,10 +263,13 @@ object TextLayoutEngine {
             val style = styleAt(piece.start)
             if (piece.kind != PieceKind.SPACE) runs += cell(line.substring(piece.start, piece.end), piece.kind, center, y, sizeAt(piece.start), measure, index)
                 .copy(colorArgb = style?.colorArgb, font = style?.fontFamily)
-            y += advance(piece)
+            y += advance(piece) + gap
         }
         return runs
     }
+
+    /** CSP's Manual kerning after one letter of [style] in letters [size] tall. */
+    private fun kerning(style: LineStyle?, size: Float): Float = (style?.kern?.takeIf(Float::isFinite) ?: 0f) * size
 
     /** Below the last baseline, as a share of the text size. */
     private const val DESCENT = .25f

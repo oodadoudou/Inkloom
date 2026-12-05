@@ -28,6 +28,7 @@ object TextElementLayout {
             rubyShift = text.look.ruby.normalized().position * scale,
             rubyLift = text.look.ruby.normalized().distance * scale,
             rubyFont = text.look.ruby.font,
+            rubySpace = text.look.ruby.normalized().wordSpace,
         )
 
     /** The ratios a text object may carry (25 % to 400 %). */

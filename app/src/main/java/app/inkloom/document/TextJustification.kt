@@ -48,21 +48,28 @@ object TextJustification {
 
 /** CSP's Ruby alignment and shifts, for horizontal lines and vertical columns. */
 object RubyPlacement {
-    /** Ruby [text] over base characters from [left] to [right]. */
+    /** Ruby [text] over base characters from [left] to [right], with CSP's Ruby word space between its letters. */
     fun row(text: String, left: Float, right: Float, baseline: Float, size: Float, spec: TextLayoutSpec, measure: TextMeasure, index: Int): List<PlacedRun> {
-        val width = measure.width(text, size)
-        val span = right - left
         val letters = TextJustification.letters(text)
+        val space = spec.rubySpace * size
+        val width = measure.width(text, size) + space * (letters.size - 1).coerceAtLeast(0)
+        val span = right - left
         fun run(value: String, x: Float) = PlacedRun(value, x + spec.rubyShift, baseline, size, ruby = true, lineIndex = index, font = spec.rubyFont)
+        fun spaced(from: Float, gap: Float): List<PlacedRun> {
+            var x = from
+            return letters.map { (_, letter) -> run(letter, x).also { x += measure.width(letter, size) + gap } }
+        }
         return when {
-            spec.rubyAlignment == RubyAlignment.START -> listOf(run(text, left))
             spec.rubyAlignment == RubyAlignment.SPREAD && letters.size > 1 && width < span -> {
                 // 1-2-1: a half gap at each end, a full gap between letters.
                 val gap = (span - width) / letters.size
-                var x = left + gap / 2f
-                letters.map { (_, letter) -> run(letter, x).also { x += measure.width(letter, size) + gap } }
+                spaced(left + gap / 2f, gap + space)
             }
-            else -> listOf(run(text, (left + right - width) / 2f))
+            spec.rubyAlignment == RubyAlignment.START -> if (space == 0f) listOf(run(text, left)) else spaced(left, space)
+            else -> {
+                val from = (left + right - width) / 2f
+                if (space == 0f) listOf(run(text, from)) else spaced(from, space)
+            }
         }
     }
 
@@ -70,10 +77,13 @@ object RubyPlacement {
     fun step(alignment: RubyAlignment, span: Float, count: Int, size: Float): Float =
         if (alignment == RubyAlignment.SPREAD && count > 1 && span > count * size) span / count else size
 
-    /** Where the first ruby letter's top goes down the column. */
-    fun start(alignment: RubyAlignment, top: Float, bottom: Float, count: Int, size: Float, step: Float): Float = when (alignment) {
-        RubyAlignment.START -> top
-        RubyAlignment.SPREAD -> if (step > size) top + (step - size) / 2f else (top + bottom) / 2f - count * size / 2f
-        RubyAlignment.CENTER -> (top + bottom) / 2f - count * size / 2f
+    /** Where the first ruby letter's top goes down the column; [space] is the Ruby word space between letters. */
+    fun start(alignment: RubyAlignment, top: Float, bottom: Float, count: Int, size: Float, step: Float, space: Float = 0f): Float {
+        val length = count * size + (count - 1).coerceAtLeast(0) * space
+        return when (alignment) {
+            RubyAlignment.START -> top
+            RubyAlignment.SPREAD -> if (step - space > size) top + (step - space - size) / 2f else (top + bottom) / 2f - length / 2f
+            RubyAlignment.CENTER -> (top + bottom) / 2f - length / 2f
+        }
     }
 }

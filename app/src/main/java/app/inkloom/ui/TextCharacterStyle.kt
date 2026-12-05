@@ -44,7 +44,25 @@ internal fun StyledTextField(text: PageElement.Text, onChange: (PageElement.Text
                 BrushColorPicker((shown?.colorArgb ?: text.colorArgb).toInt(), onColor = { argb -> restyle { it.copy(colorArgb = argb.toUInt().toLong()) } })
             }
             TextFontField(shown?.fontFamily ?: text.fontFamily, LocalUiLanguage.current) { font -> restyle { it.copy(fontFamily = font) } }
-            StudioButton(tr("Clear style", "清除样式"), { restyle { it.copy(size = null, colorArgb = null, fontFamily = null) } }, enabled = shown != null)
+            StudioButton(tr("Clear style", "清除样式"), { restyle { it.copy(size = null, colorArgb = null, fontFamily = null, kern = null) } }, enabled = shown != null)
         }
+        if (!text.look.kerning) ManualKerningRow(text, field.selection, onChange)
     }
 }
+
+/**
+ * CSP's Manual kerning: the space after the selected characters, or at the caret (after the character
+ * before it), in em of their size.
+ */
+@Composable
+private fun ManualKerningRow(text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit) {
+    val from = if (selection.collapsed) selection.start - 1 else minOf(selection.start, selection.end)
+    val to = if (selection.collapsed) selection.start else maxOf(selection.start, selection.end)
+    if (from < 0 || to > text.text.length || from >= to) return
+    val shown = TextStyleSpans.valid(text.text, text.styles).lastOrNull { from in it.start until it.end }?.kern ?: 0f
+    StudioSliderRow(tr("Kerning", "字偶间距"), shown, KERN_RANGE, { kern ->
+        onChange(text.copy(styles = TextStyleSpans.apply(text.text, text.styles, from, to) { it.copy(kern = kern.takeIf { k -> k != 0f }) }))
+    }, decimals = 2)
+}
+
+private val KERN_RANGE = -.5f..1f
