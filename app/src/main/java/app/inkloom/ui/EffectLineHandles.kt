@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.EffectLineAxis
 import app.inkloom.document.EffectLineKind
+import app.inkloom.document.PlacedBend
 import app.inkloom.document.EffectLineShape
 import app.inkloom.document.EffectLineShapes
 import app.inkloom.document.LayerGenerator
@@ -60,9 +61,13 @@ internal object EffectLineHandles {
             out += EffectLineHandle.Move to Offset(cx, cy)
             out += EffectLineHandle.Size to Offset(cx + g.innerWidth * width / 2f, cy + g.innerHeight * height / 2f)
         }
-        if (shape?.makeCurve == true) EffectLineShapes.axes(g, shape, width, height).forEach { axis ->
-            val (anchor, normal) = frame(axis) ?: return@forEach
-            out += EffectLineHandle.Bend(axis.index) to anchor + normal * EffectLineShapes.bow(axis, shape)
+        if (shape?.makeCurve == true) {
+            val axes = EffectLineShapes.axes(g, shape, width, height)
+            val bends = EffectLineShapes.bends(axes, shape, g.kind != EffectLineKind.SPEED)
+            axes.forEach { axis ->
+                val (anchor, normal) = frame(axis) ?: return@forEach
+                out += EffectLineHandle.Bend(axis.index) to anchor + normal * EffectLineShapes.bow(axis, shape, bends)
+            }
         }
         return out
     }
@@ -87,11 +92,15 @@ internal object EffectLineHandles {
             }))
             is EffectLineHandle.Bend -> {
                 val s = shape ?: return g
-                val axis = EffectLineShapes.axes(g, s, width, height).firstOrNull { it.index == handle.line } ?: return g
+                val axes = EffectLineShapes.axes(g, s, width, height)
+                val axis = axes.firstOrNull { it.index == handle.line } ?: return g
                 val (anchor, normal) = frame(axis) ?: return g
                 val off = (to - anchor).let { it.x * normal.x + it.y * normal.y }
                 val length = hypot(axis.x1 - axis.x0, axis.y1 - axis.y0)
-                g.copy(csp = s.copy(bends = s.bends + (handle.line to (off / length).coerceIn(-.5f, .5f))))
+                // The control point is kept by where the line is, replacing any that belonged to this line.
+                val around = g.kind != EffectLineKind.SPEED
+                val others = s.placedBends.filter { EffectLineShapes.nearest(axes, it.place, around).index != handle.line }
+                g.copy(csp = s.copy(bends = s.bends - handle.line, placedBends = others + PlacedBend(axis.place, (off / length).coerceIn(-.5f, .5f))))
             }
         }
     }
@@ -111,7 +120,7 @@ internal object EffectLineHandles {
  */
 @Composable
 internal fun EffectLineHandleLayer(lines: LayerGenerator.EffectLines, pageWidth: Float, pageHeight: Float,
-    onCommit: (LayerGenerator.EffectLines) -> Unit, modifier: Modifier = Modifier) {
+    onCommit: (LayerGenerator.EffectLines) -> Unit, modifier: Modifier = Modifier, crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()) {
     var overlay by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var draft by remember(lines) { mutableStateOf(lines) }
     val commit by rememberUpdatedState(onCommit)
@@ -120,13 +129,16 @@ internal fun EffectLineHandleLayer(lines: LayerGenerator.EffectLines, pageWidth:
     fun toOverlay(p: Offset): Offset? {
         val own = overlay ?: return null; val box = page ?: return null
         if (!own.isAttached || !box.isAttached) return null
-        return own.localPositionOf(box, Offset(p.x / pageWidth * box.size.width, p.y / pageHeight * box.size.height))
+        // The lines keep whole-page positions; the page box shows the visible (cropped) page.
+        return own.localPositionOf(box, Offset(app.inkloom.document.FrameCrop.projectX(p.x / pageWidth, crop) * box.size.width,
+            app.inkloom.document.FrameCrop.projectY(p.y / pageHeight, crop) * box.size.height))
     }
     fun toPage(p: Offset): Offset? {
         val own = overlay ?: return null; val box = page ?: return null
         if (!own.isAttached || !box.isAttached) return null
         val local = box.localPositionOf(own, p)
-        return Offset(local.x / box.size.width.coerceAtLeast(1) * pageWidth, local.y / box.size.height.coerceAtLeast(1) * pageHeight)
+        return Offset(app.inkloom.document.FrameCrop.unprojectX(local.x / box.size.width.coerceAtLeast(1), crop) * pageWidth,
+            app.inkloom.document.FrameCrop.unprojectY(local.y / box.size.height.coerceAtLeast(1), crop) * pageHeight)
     }
     val (outline, closed) = EffectLineHandles.reference(draft, pageWidth, pageHeight)
     val shownOutline = outline.mapNotNull(::toOverlay)
@@ -181,10 +193,11 @@ private val HANDLE_COLOR = Color(0xFF2F80ED)
 
 /** The Object tool's handles for the layer's generator: image material or focus, speed and flash lines. */
 @Composable
-internal fun GeneratedLayerHandles(generator: LayerGenerator?, pageWidth: Float, pageHeight: Float, onCommit: (LayerGenerator) -> Unit, modifier: Modifier = Modifier) {
+internal fun GeneratedLayerHandles(generator: LayerGenerator?, pageWidth: Float, pageHeight: Float, onCommit: (LayerGenerator) -> Unit, modifier: Modifier = Modifier,
+                                   crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()) {
     when (generator) {
         is LayerGenerator.ImageMaterial -> ImageMaterialHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier)
-        is LayerGenerator.EffectLines -> EffectLineHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier)
+        is LayerGenerator.EffectLines -> EffectLineHandleLayer(generator, pageWidth, pageHeight, onCommit, modifier, crop)
         else -> Unit
     }
 }

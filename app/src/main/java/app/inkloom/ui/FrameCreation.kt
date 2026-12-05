@@ -37,7 +37,9 @@ internal class FrameCreation(private val settings: AppSettings) {
     /** A new frame border folder holding the frame [request] draws, as Create frame sets it up. */
     fun newFolder(assets: DocumentAssetService, page: InkPage, targetId: String, request: FrameEditRequest, drawingColor: Int, names: FrameNames): PreparedPageGeometry {
         val empty = FrameBorder(emptyList(), drawBorder = extras.drawBorder, lineWidth = extras.borderWidth, colorArgb = drawingColor)
-        val border = framesAfter(empty, request, gutters, page.width, page.height)
+        // Drawn on the visible (cropped) page; frames are kept in whole-page fractions.
+        val border = framesAfter(empty, request, gutters, app.inkloom.document.PageCropTransform.visibleWidth(page), app.inkloom.document.PageCropTransform.visibleHeight(page))
+            .let { it.copy(frames = app.inkloom.document.FrameCrop.unproject(it.frames, page.crop)) }
         return FrameBorderEdits.create(assets, page, targetId, border, names, raster = extras.rasterLayer, expression = extras.rasterColor.mode,
             fillName = settings.language.text("Paper", "纸张").takeIf { extras.fillLayer })
     }

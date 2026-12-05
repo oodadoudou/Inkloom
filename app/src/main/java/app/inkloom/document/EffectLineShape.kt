@@ -42,21 +42,48 @@ data class EffectLineShape(
     /** Make curve: the lines bow sideways by this share of their length. */
     val makeCurve: Boolean = false,
     val bend: Float = 0f,
-    /** Make curve's control point of each line (by its number, as [EffectLineShapes.axes] counts them), dragged with the Object tool; others use [bend]. */
+    /** Make curve's control points of older layers, by line number; [placedBends] replaces them. */
     val bends: Map<Int, Float> = emptyMap(),
+    /** Make curve's control point of each line dragged with the Object tool, kept by where the line is so it stays with it when the gap or the number of lines changes; others use [bend]. */
+    val placedBends: List<PlacedBend> = emptyList(),
     val antiAlias: Boolean = false,
 )
 
-/** One line before it is tapered and bent: its number, its start (centre side, or the start of a speed line), its end and its width. */
-internal data class EffectLineAxis(val index: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val width: Float)
+/** A Make curve control point at [place] (a share of the turn round the centre, or of the way along the reference line). */
+@Serializable
+data class PlacedBend(val place: Float, val bend: Float)
+
+/**
+ * One line before it is tapered and bent: its number, its start (centre side, or the start of a speed line), its end, its width,
+ * and its [place]: a share of the turn round the centre for focus and flash lines, of the way along the reference for speed lines.
+ */
+internal data class EffectLineAxis(val index: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val width: Float, val place: Float = 0f)
 
 /** Where CSP's sub tools put each line, for [EffectLines.segments]. */
 internal object EffectLineShapes {
     private const val CURVE_STEPS = 8
     private const val SAMPLES = 720
 
-    fun segments(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Int, height: Int): List<TaperedSegment> =
-        axes(lines, shape, width.toFloat(), height.toFloat()).flatMap { line(it, shape) }
+    fun segments(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Int, height: Int): List<TaperedSegment> {
+        val axes = axes(lines, shape, width.toFloat(), height.toFloat())
+        val bends = bends(axes, shape, lines.kind != EffectLineKind.SPEED)
+        return axes.flatMap { line(it, shape, bends) }
+    }
+
+    /**
+     * Make curve's control point of each line by number: older layers' numbered ones, then each placed one on the line
+     * nearest its place ([around]: places wrap round the centre).
+     */
+    fun bends(axes: List<EffectLineAxis>, shape: EffectLineShape, around: Boolean): Map<Int, Float> {
+        if (shape.placedBends.isEmpty() || axes.isEmpty()) return shape.bends
+        return shape.bends + shape.placedBends.associate { b -> nearest(axes, b.place, around).index to b.bend }
+    }
+
+    /** The line whose place is nearest [place]. */
+    fun nearest(axes: List<EffectLineAxis>, place: Float, around: Boolean): EffectLineAxis = axes.minBy { a ->
+        val d = abs(a.place - place)
+        if (around) min(d, 1f - d) else d
+    }
 
     /** Every line the layer draws, straight, on a [width] × [height] page. */
     fun axes(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float): List<EffectLineAxis> {
@@ -67,17 +94,17 @@ internal object EffectLineShapes {
         }
     }
 
-    /** How far [axis]'s middle bows sideways (along its left normal), page pixels. */
-    fun bow(axis: EffectLineAxis, shape: EffectLineShape): Float =
-        if (shape.makeCurve) (shape.bends[axis.index] ?: shape.bend) * hypot(axis.x1 - axis.x0, axis.y1 - axis.y0) else 0f
+    /** How far [axis]'s middle bows sideways (along its left normal), page pixels, with [bends] from [bends]. */
+    fun bow(axis: EffectLineAxis, shape: EffectLineShape, bends: Map<Int, Float>): Float =
+        if (shape.makeCurve) (bends[axis.index] ?: shape.bend) * hypot(axis.x1 - axis.x0, axis.y1 - axis.y0) else 0f
 
     /** One line from its start to its end, tapered and bent. */
-    private fun line(axis: EffectLineAxis, shape: EffectLineShape): List<TaperedSegment> {
+    private fun line(axis: EffectLineAxis, shape: EffectLineShape, bends: Map<Int, Float>): List<TaperedSegment> {
         val (_, x0, y0, x1, y1, width) = axis
         val length = hypot(x1 - x0, y1 - y0)
         if (length < .5f || width <= 0f) return emptyList()
         val nx = -(y1 - y0) / length; val ny = (x1 - x0) / length
-        val bow = bow(axis, shape)
+        val bow = bow(axis, shape, bends)
         val tin = shape.taperIn.coerceIn(0f, 1f); val tout = shape.taperOut.coerceIn(0f, 1f)
         fun widthAt(t: Float): Float {
             val a = if (tin > 0f) (t / tin).coerceIn(0f, 1f) else 1f
@@ -231,7 +258,8 @@ internal object EffectLineShapes {
             }
             if (lines.extendLines) to = max(to, exit(cx, cy, ux, uy, width, height))
             from = from.coerceAtLeast(0f)
-            EffectLineAxis(i, cx + ux * from, cy + uy * from, cx + ux * to, cy + uy * to, thickness(lines, shape, random))
+            val place = ((atan2(uy, ux) / (2f * PI.toFloat())) + 1f) % 1f
+            EffectLineAxis(i, cx + ux * from, cy + uy * from, cx + ux * to, cy + uy * to, thickness(lines, shape, random), place)
         }
     }
 
@@ -283,7 +311,7 @@ internal object EffectLineShapes {
                 if (lines.reference != EffectLineReference.OUTER) to = max(to, exit(px, py, ux, uy, width, height))
                 if (lines.reference != EffectLineReference.INNER) from = min(from, -exit(px, py, -ux, -uy, width, height))
             }
-            EffectLineAxis(i, px + ux * from, py + uy * from, px + ux * to, py + uy * to, thickness(lines, shape, random))
+            EffectLineAxis(i, px + ux * from, py + uy * from, px + ux * to, py + uy * to, thickness(lines, shape, random), if (total > 0f) at / total else 0f)
         }
     }
 

@@ -90,9 +90,19 @@ class EffectLineToolTest {
         val bent = EffectLineHandles.dragged(speed, handle, at, at + Offset(0f, 50f), 1000f, 800f)
         val line = (handle as EffectLineHandle.Bend).line
         // Only the dragged line bows, by the 50 px its control point moved; the others stay straight.
-        EffectLineShapes.axes(bent, bent.csp!!, 1000f, 800f).forEach { axis ->
-            assertEquals(if (axis.index == line) 50f else 0f, EffectLineShapes.bow(axis, bent.csp!!), .5f)
+        val axes = EffectLineShapes.axes(bent, bent.csp!!, 1000f, 800f)
+        val resolved = EffectLineShapes.bends(axes, bent.csp!!, around = false)
+        axes.forEach { axis ->
+            assertEquals(if (axis.index == line) 50f else 0f, EffectLineShapes.bow(axis, bent.csp!!, resolved), .5f)
         }
+        // A wider gap renumbers the lines; the bend stays on the line at the same place.
+        val wider = bent.copy(csp = bent.csp!!.copy(gapDistance = bent.csp!!.gapDistance * 2f))
+        val widerAxes = EffectLineShapes.axes(wider, wider.csp!!, 1000f, 800f)
+        val widerBends = EffectLineShapes.bends(widerAxes, wider.csp!!, around = false)
+        val bowed = widerAxes.filter { EffectLineShapes.bow(it, wider.csp!!, widerBends) > 1f }
+        val place = axes.first { it.index == line }.place
+        assertEquals(1, bowed.size)
+        assertEquals(place, bowed.single().place, 3f * wider.csp!!.gapDistance / 480f)
         val shown = EffectLineHandles.handles(bent, 1000f, 800f).first { it.first == handle }.second
         assertEquals(at.y + 50f, shown.y, .5f)
     }

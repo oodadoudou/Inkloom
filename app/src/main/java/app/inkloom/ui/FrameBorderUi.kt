@@ -46,18 +46,22 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
     val context = LocalContext.current
     val names = FrameNames(tr("Frame", "分格"), tr("Layer 1", "图层 1"), tr("Frame border", "分格框线"))
     val folder = activeFrameFolder(page.layers, activeLayerId)
+    // The frame tools work on the visible (cropped) page; frames are kept in whole-page fractions.
+    val crop = page.crop
+    val visibleWidth = app.inkloom.document.PageCropTransform.visibleWidth(page)
+    val visibleHeight = app.inkloom.document.PageCropTransform.visibleHeight(page)
     fun edit(folderId: String, division: FrameDivision = FrameDivision.BORDER_ONLY, change: (FrameBorder) -> FrameBorder) =
         runEdit({ current -> FrameBorderEdits.update(assets, current, folderId, change(requireNotNull(current.layers.first { it.id == folderId }.frame)), names, division) }) {}
     SideEffect {
         view.frameTool.mode = settings.frameToolMode
         view.frameTool.folderId = folder?.id
-        view.frameTool.frames = folder?.frame?.frames.orEmpty()
-        view.frameTool.pageWidth = page.width
-        view.frameTool.pageHeight = page.height
+        view.frameTool.frames = app.inkloom.document.FrameCrop.project(folder?.frame?.frames.orEmpty(), crop)
+        view.frameTool.pageWidth = visibleWidth
+        view.frameTool.pageHeight = visibleHeight
         view.frameTool.follow = frameFollowDistance(settings)
         view.frameTool.keep = settings.frameGutterKeep
-        view.frameTool.snapXs = snapLines.first
-        view.frameTool.snapYs = snapLines.second
+        view.frameTool.snapXs = snapLines.first.map { app.inkloom.document.FrameCrop.projectX(it, crop) }
+        view.frameTool.snapYs = snapLines.second.map { app.inkloom.document.FrameCrop.projectY(it, crop) }
         val creation = FrameCreation(settings)
         creation.bind(view.frameTool)
         view.onFrameEdit = { folderId, request ->
@@ -65,7 +69,10 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
                 creation.selectMade(page, after)?.let(selectLayer)
             } else {
                 val division = if (request is FrameEditRequest.Divide || request is FrameEditRequest.Cut) creation.division else FrameDivision.BORDER_ONLY
-                edit(folderId, division) { border -> framesAfter(border, request, creation.gutters, page.width, page.height) }
+                edit(folderId, division) { border ->
+                    val visible = border.copy(frames = app.inkloom.document.FrameCrop.project(border.frames, crop))
+                    framesAfter(visible, request, creation.gutters, visibleWidth, visibleHeight).let { it.copy(frames = app.inkloom.document.FrameCrop.unproject(it.frames, crop)) }
+                }
             }
         }
     }

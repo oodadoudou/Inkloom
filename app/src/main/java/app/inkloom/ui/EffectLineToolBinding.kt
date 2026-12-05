@@ -44,10 +44,13 @@ internal fun EffectLineToolBinding(view: InkCanvasView, page: InkPage, activeLay
             val sink = bridge.value?.effectLines
             if (sink != null) {
                 val active = page.layers.firstOrNull { it.id == activeLayerId }?.generator as? LayerGenerator.EffectLines
-                val made = EffectLineToolDraw.lines(tool, values, gesture, page, drawingColor, view.secondaryInkColor, (System.nanoTime() % 1000).toInt())
-                // Flash makes a flash balloon, except when redrawing a flash lines layer made before.
+                val seed = (System.nanoTime() % 1000).toInt()
+                // Lines layers cover the whole page: the gesture, drawn on the visible (cropped) page, is placed on it.
+                val made = EffectLineToolDraw.lines(tool, values, gesture.uncropped(page.crop), page, drawingColor, view.secondaryInkColor, seed)
+                // Flash makes a flash balloon, except when redrawing a flash lines layer made before; the balloon places itself on the cropped page.
                 if (tool.kind == EffectLineKind.FLASH && !(values.destination == EffectLineDestination.LINES_LAYER && active?.kind == EffectLineKind.FLASH))
-                    FlashBalloonPlacement.put(view, page, activeLayerId, settings, made, values.opacity / 100f, bridge.value)
+                    FlashBalloonPlacement.put(view, page, activeLayerId, settings,
+                        EffectLineToolDraw.lines(tool, values, gesture, page, drawingColor, view.secondaryInkColor, seed), values.opacity / 100f, bridge.value)
                 else if (values.destination == EffectLineDestination.LINES_LAYER && active != null && active.kind == tool.kind) {
                     sink.draw(EffectLineToolDraw.redrawn(active, made), activeLayerId, values.opacity / 100f, values.blend)
                 } else sink.draw(made, null, values.opacity / 100f, values.blend)
@@ -83,7 +86,7 @@ internal object EffectLineToolDraw {
     /** Draw on lines layer: [existing]'s settings with [made]'s reference line. */
     fun redrawn(existing: LayerGenerator.EffectLines, made: LayerGenerator.EffectLines): LayerGenerator.EffectLines =
         existing.copy(centerX = made.centerX, centerY = made.centerY, innerWidth = made.innerWidth, innerHeight = made.innerHeight,
-            csp = (existing.csp ?: made.csp)?.copy(points = made.csp?.points, smooth = made.csp?.smooth == true, bezierOrder = made.csp?.bezierOrder ?: 0, bends = emptyMap()))
+            csp = (existing.csp ?: made.csp)?.copy(points = made.csp?.points, smooth = made.csp?.smooth == true, bezierOrder = made.csp?.bezierOrder ?: 0, bends = emptyMap(), placedBends = emptyList()))
 
     private fun rulerOf(page: InkPage, mode: SpecialRulerMode) =
         page.layers.filter { it.visible }.flatMap { it.rulers?.takeIf { r -> r.visible }?.specials.orEmpty() }.firstOrNull { it.snap && it.mode == mode }

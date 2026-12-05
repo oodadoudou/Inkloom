@@ -166,11 +166,9 @@ internal fun effectLineValueRows(prefix: String, kind: EffectLineKind, curved: B
     return rows
 }
 
-/** CSP's Line color / Fill color: Main color, Sub color or User color, and the user colour. */
+/** CSP's Line color / Fill color: Main color, Sub color, User color or Select user color, and the user colour. */
 private fun colorRows(id: String, label: String, type: EffectLineColor, user: Long, language: UiLanguage, set: (EffectLineColor, Long) -> Unit): List<ToolSetting> {
-    val types = EffectLineColor.entries
-    val rows = mutableListOf(choiceSetting(id, label, listOf(language.text("Main color", "主色"), language.text("Sub color", "辅色"), language.text("User color", "用户色")),
-        types.indexOf(type)) { set(types[it], user) })
+    val rows = mutableListOf(effectLineColorSetting(id, label, type, user, language, set))
     if (type == EffectLineColor.USER) rows += colorSetting("$id.user", label, user.toInt(), language) { set(EffectLineColor.USER, (it.toLong() and 0xFFFFFFL) or 0xFF000000L) }
     return rows
 }

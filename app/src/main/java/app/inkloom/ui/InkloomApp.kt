@@ -4498,7 +4498,7 @@ private fun EditorScreen(
                         applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
                             app.inkloom.document.GeneratedLayerEdits.update(maskAssets, page, layerId, generator)
                         }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
-                    }, modifier = Modifier.matchParentSize().zIndex(2f))
+                    }, modifier = Modifier.matchParentSize().zIndex(2f), crop = selectedPage.crop)
                 }
                 // The quick palette, opened by a finger held on the canvas.
                 val paletteItems = quickPaletteItems(settings.quickPaletteCommands, commandHost.registry, settings)

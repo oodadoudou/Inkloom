@@ -24,7 +24,7 @@ object FlashBalloon {
         val reach = reach(lines)
         val width = innerWidth + 2f * reach; val height = innerHeight + 2f * reach
         val boxed = lines.copy(centerX = .5f, centerY = .5f, innerWidth = innerWidth / width, innerHeight = innerHeight / height,
-            onEditingLayer = false, csp = lines.csp?.copy(points = null, bends = emptyMap()))
+            onEditingLayer = false, csp = lines.csp?.copy(points = null, bends = emptyMap(), placedBends = emptyList()))
         return PageElement.Balloon(x = (cx - width / 2f) / pageWidth, y = (cy - height / 2f) / pageHeight, width = width, height = height,
             layerId = layerId, shape = BalloonShape.ELLIPSE, fillArgb = 0, lineWidth = 0f, flash = boxed)
     }
