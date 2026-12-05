@@ -44,7 +44,8 @@ object BalloonLinks {
     fun typedInto(page: InkPage, text: PageElement.Text): List<PageElement> {
         if (page.elements.any { it.id == text.id }) return listOf(text)
         val balloon = BalloonToolEdits.balloonAt(page, text.x * page.width, text.y * page.height)
-            ?.takeIf { balloon -> balloon.textId == null && page.layers.any { it.id == balloon.layerId && it.visible && !it.locked } }
+            ?.takeIf { balloon -> balloon.textId == null && page.layers.any { it.id == balloon.layerId &&
+                LayerHierarchy.effectiveVisible(page.layers, it) && !LayerHierarchy.effectiveLocked(page.layers, it) } }
             ?: return listOf(text)
         val inside = text.copy(layerId = balloon.layerId)
         return listOf(balloon.copy(textId = inside.id), fit(inside, balloon, page.width, page.height))
