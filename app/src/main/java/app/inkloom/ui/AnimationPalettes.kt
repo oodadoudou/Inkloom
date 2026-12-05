@@ -64,7 +64,9 @@ internal fun AnimationPalette(panel: EditorPanel, host: AnimationPaletteHost) {
                 { actions, sets -> host.onSettingsChange(host.settings.copy(autoActions = AutoActions.normalize(actions), autoActionSets = AutoActions.normalizeSets(sets))) },
                 { id, from -> commands.play(id, from) }, { commands.startRecording() }, {})
         }
-        EditorPanel.TIMELINE -> if (folder == null) NoAnimationFolder(::tr) else CompositionLocalProvider(LocalDialogInPalette provides true) {
+        EditorPanel.TIMELINE -> if (folder == null) {
+            if (MediaTimeline.has(host.page)) MediaOnlyTimeline(host.page, host.onEdit, host.commands.animationPlay, ::tr) else NoAnimationFolder(::tr)
+        } else CompositionLocalProvider(LocalDialogInPalette provides true) {
             AnimationTimelineDialog(host.page, folder.id, host.assets, language, onEdit = host.onEdit, onSelectCel = host.onSelectCel, onDismiss = {},
                 runPrepared = host.runPrepared, selectedLayerId = host.activeLayerId, onCameraFrame = host.onCameraFrame, play = host.commands.animationPlay)
         }

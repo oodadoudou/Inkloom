@@ -105,6 +105,7 @@ object CommandCatalog {
     const val ANIMATION_LIGHT_TABLE_CLEAR = "animation.lightTableClear"
     const val ANIMATION_CHECK_CEL_MOTION = "animation.checkCelMotion"
     const val ANIMATION_LIGHT_TABLE_TOOL = "animation.lightTableTool"
+    const val ANIMATION_EDIT_TIMELINE_TOOL = "animation.editTimelineTool"
     const val ANIMATION_LOCK_CEL = "animation.lockCel"
     const val ANIMATION_REGISTER_ONION = "animation.registerOnionSkin"
     const val ANIMATION_ENABLE_KEYFRAMES = "animation.enableKeyframes"
@@ -337,6 +338,7 @@ object CommandCatalog {
         CommandSpec(ANIMATION_LIGHT_TABLE_CLEAR, ShortcutCategory.ANIMATION, "Deregister all images from light table", "从透写台取消登记所有图像"),
         CommandSpec(ANIMATION_CHECK_CEL_MOTION, ShortcutCategory.ANIMATION, "Check cel motion by key input", "通过按键确认赛璐动作"),
         CommandSpec(ANIMATION_LIGHT_TABLE_TOOL, ShortcutCategory.ANIMATION, "Enable/disable light table tool", "启用/禁用透写台工具"),
+        CommandSpec(ANIMATION_EDIT_TIMELINE_TOOL, ShortcutCategory.ANIMATION, "Edit timeline tool", "编辑时间轴工具"),
         CommandSpec(ANIMATION_LOCK_CEL, ShortcutCategory.ANIMATION, "Lock current animation cel as editing target", "将当前动画赛璐锁定为编辑对象"),
         CommandSpec(ANIMATION_REGISTER_ONION, ShortcutCategory.ANIMATION, "Register onion skin images", "登记洋葱皮图像"),
         CommandSpec(ANIMATION_ENABLE_KEYFRAMES, ShortcutCategory.ANIMATION, "Enable keyframes on this layer", "在此图层启用关键帧"),

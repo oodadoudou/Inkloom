@@ -137,6 +137,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.ANIMATION_LIGHT_TABLE_CLEAR -> InkloomIcons.Trash
     CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> InkloomIcons.Keyboard
     CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> InkloomIcons.Move
+    CommandCatalog.ANIMATION_EDIT_TIMELINE_TOOL -> InkloomIcons.Timeline
     CommandCatalog.ANIMATION_LOCK_CEL -> InkloomIcons.Lock
     CommandCatalog.ANIMATION_REGISTER_ONION -> InkloomIcons.Layers
     CommandCatalog.ANIMATION_ENABLE_KEYFRAMES, CommandCatalog.ANIMATION_ADD_KEYFRAME, CommandCatalog.ANIMATION_DELETE_KEYFRAME,

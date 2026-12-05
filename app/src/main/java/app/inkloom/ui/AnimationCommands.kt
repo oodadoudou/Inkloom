@@ -72,6 +72,8 @@ internal class AnimationCommands(
     }
 
     fun run(id: String): Boolean {
+        // The Edit timeline tool also steps through a page that has only audio and movie layers.
+        if (id == CommandCatalog.ANIMATION_EDIT_TIMELINE_TOOL) { play.editTimelineTool = !play.editTimelineTool; PerformedCommands.report(id); return true }
         val folder = folderId() ?: return false
         if (more.handles(id)) return more.run(id, folder).also { if (it) PerformedCommands.report(id) }
         when (id) {
@@ -128,13 +130,14 @@ internal class AnimationCommands(
     /** A page edit as the commands make it: one undo step. */
     fun pageEdit(change: (InkPage) -> InkPage?): Boolean = edit(change)
 
-    fun enabled(id: String): Boolean = folderId() != null
+    fun enabled(id: String): Boolean = folderId() != null || id == CommandCatalog.ANIMATION_EDIT_TIMELINE_TOOL
 
     fun selected(id: String): Boolean = if (more.handles(id)) more.selected(id) else when (id) {
         CommandCatalog.ANIMATION_PLAY_STOP -> play.playing
         CommandCatalog.ANIMATION_LOOP_PLAY -> page().transport.loop
         CommandCatalog.ANIMATION_ONION_SKIN -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.onionSkin } != null
         CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool
+        CommandCatalog.ANIMATION_EDIT_TIMELINE_TOOL -> play.editTimelineTool
         CommandCatalog.ANIMATION_LOCK_CEL -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.lightTable?.lockedCel } != null
         CommandCatalog.ANIMATION_LIGHT_TABLE -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.lightTable?.shown } == true
         else -> false
