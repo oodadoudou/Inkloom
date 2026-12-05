@@ -7,12 +7,13 @@ object AnimationCelNavigation {
     /**
      * The drawing [by] steps from the shown one in timeline order, wrapping at the ends. A linked cel
      * (one drawing in several places) counts once, so stepping always reaches every drawing. A cel
-     * pasted by name only has no layer yet and is passed over.
+     * pasted by name only has no layer yet and is passed over. With the cel locked as editing target,
+     * steps from the locked cel, as CSP's Select previous/next cel move the fixed edited cel.
      */
     fun step(folder: AnimationFolder, by: Int): String? {
         val drawings = folder.cels.filterNot { it.isEmpty || AnimationClips.pendingName(it.layerId) != null }.map { it.layerId }.distinct()
         if (drawings.isEmpty()) return null
-        val index = drawings.indexOf(folder.current)
+        val index = drawings.indexOf(AnimationLightTable.targetCel(folder))
         if (index < 0) return drawings.first()
         return drawings[(index + by).mod(drawings.size)]
     }
@@ -43,7 +44,11 @@ object AnimationCelNavigation {
             CelCommand.NEW -> AnimationEdits.addCel(page, folder.id, names)
             CelCommand.PREVIOUS, CelCommand.NEXT -> {
                 val target = step(animation, if (command == CelCommand.NEXT) 1 else -1) ?: return null
-                AnimationEdits.show(page, folder.id, target).takeIf { it != page }?.let { it to target }
+                val shown = AnimationEdits.show(page, folder.id, target)
+                // A locked editing target moves with the step and stays locked.
+                val moved = if (animation.lightTable.lockedCel == null) shown
+                    else AnimationEdits.update(shown, folder.id) { it.copy(lightTable = it.lightTable.copy(lockedCel = target)) }
+                moved.takeIf { it != page }?.let { it to target }
             }
         }
     }

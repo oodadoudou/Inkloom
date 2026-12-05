@@ -59,4 +59,14 @@ class AnimationCelNavigationTest {
         assertNull(AnimationCelNavigation.run(two, "r", CelCommand.NEXT, AnimationNames()))
         assertNull(AnimationCelNavigation.run(InkPage(layers = listOf(InkLayer(id = "ink", name = "Ink"))), "ink", CelCommand.NEW, AnimationNames()))
     }
+
+    @Test fun nextCelStepsFromTheLockedCelAndMovesTheLock() {
+        // The page shows "a" but "b" is locked as editing target: Next cel goes to "c", which becomes the locked cel.
+        val start = page(listOf("a", "b", "c"), "a").let { p ->
+            AnimationEdits.update(p, "f") { it.copy(lightTable = it.lightTable.copy(lockedCel = "b")) }
+        }
+        val (next, shown) = AnimationCelNavigation.run(start, "a", CelCommand.NEXT, AnimationNames())!!
+        assertEquals("c", shown)
+        assertEquals("c", next.layers.first { it.id == "f" }.animation!!.lightTable.lockedCel)
+    }
 }
