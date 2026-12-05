@@ -108,7 +108,10 @@ internal fun SelectionTransformToolbar(
 internal fun transformModeLabel(mode: SelectionTransformMode, t: (String, String) -> String): String = when (mode) {
     SelectionTransformMode.FREEFORM -> t("Freeform", "自由变换")
     SelectionTransformMode.UNIFORM -> t("Uniform", "等比变换")
-    SelectionTransformMode.DISTORT -> t("Distort", "扭曲")
+    SelectionTransformMode.SCALE -> t("Scale", "缩放")
+    SelectionTransformMode.ROTATE -> t("Rotate", "旋转")
+    SelectionTransformMode.DISTORT -> t("Free transform", "自由变形")
+    SelectionTransformMode.EDGE_DISTORT -> t("Distort", "扭曲")
     SelectionTransformMode.SKEW -> t("Skew", "歪斜")
     SelectionTransformMode.PERSPECTIVE -> t("Perspective", "透视")
     SelectionTransformMode.WARP -> t("Warp", "网格变形")

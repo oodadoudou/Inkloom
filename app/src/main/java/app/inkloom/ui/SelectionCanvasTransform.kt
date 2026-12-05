@@ -173,6 +173,7 @@ internal class SelectionCanvasTransform(
                 } else if (mode.cornerHandles) {
                     val next = when (mode) {
                         SelectionTransformMode.DISTORT -> start.distort(node, px-startX, py-startY)
+                        SelectionTransformMode.EDGE_DISTORT -> start.edgeDistort(node, px-startX, py-startY)
                         SelectionTransformMode.PERSPECTIVE -> start.perspective(node, px-startX, py-startY)
                         else -> start.skew(node, px-startX, py-startY)
                     }
@@ -183,7 +184,8 @@ internal class SelectionCanvasTransform(
                         val angle=round(atan2(dy,dx)/(PI/12)).toFloat()*(PI/12).toFloat()
                         val length=dx*cos(angle)+dy*sin(angle); tx=startX+length*cos(angle); ty=startY+length*sin(angle)
                     }
-                    var next = if (node == SelectionTransformNode.ROTATE) {
+                    var next = if (mode == SelectionTransformMode.SCALE && node == SelectionTransformNode.ROTATE) start
+                    else if (node == SelectionTransformNode.ROTATE || (mode == SelectionTransformMode.ROTATE && node != SelectionTransformNode.MOVE)) {
                         val delta = atan2(ty - startPivotY, tx - startPivotX) -
                             atan2(startY - startPivotY, startX - startPivotX)
                         anchoredPose(start, start.copy(angle = (start.angle + Math.toDegrees(delta.toDouble()).toFloat()).mod(360f)), startPivotX, startPivotY)

@@ -105,7 +105,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.COLOR_RANGE -> InkloomIcons.Eyedropper
     CommandCatalog.QUICK_MASK -> InkloomIcons.Mask
     CommandCatalog.CLEAR_OUTSIDE -> InkloomIcons.Trim
-    CommandCatalog.FREE_TRANSFORM -> InkloomIcons.Transform
+    CommandCatalog.FREE_TRANSFORM, in app.inkloom.settings.TransformModeCommands.ids -> InkloomIcons.Transform
     CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> InkloomIcons.Rotate
     CommandCatalog.CLIP_LAYER -> InkloomIcons.Cut
     CommandCatalog.LOCK_LAYER, CommandCatalog.LOCK_TRANSPARENT -> InkloomIcons.Lock

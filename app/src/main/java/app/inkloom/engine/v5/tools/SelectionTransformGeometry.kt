@@ -3,13 +3,22 @@ package app.inkloom.engine.v5.tools
 import kotlin.math.*
 
 enum class SelectionTransformMode {
-    FREEFORM, UNIFORM, DISTORT, SKEW,
+    FREEFORM, UNIFORM,
+    /** CSP's Scale up/Scale down: handles only scale; dragging outside does not turn. */
+    SCALE,
+    /** CSP's Rotate: every handle turns the image round the reference point. */
+    ROTATE,
+    /** CSP's Free transform: each corner moves freely. */
+    DISTORT,
+    /** CSP's Distort: a corner moves along one of its edges, a side handle slides its edge along itself. */
+    EDGE_DISTORT,
+    SKEW,
     /** CSP's Perspective: a corner dragged along an edge moves the corner across that edge the other way. */
     PERSPECTIVE,
     WARP, PUPPET;
 
     /** Modes whose handles are the four corners of a quad rather than the box. */
-    val cornerHandles: Boolean get() = this == DISTORT || this == SKEW || this == PERSPECTIVE
+    val cornerHandles: Boolean get() = this == DISTORT || this == EDGE_DISTORT || this == SKEW || this == PERSPECTIVE
 }
 
 enum class SelectionAlignment { LEFT, HORIZONTAL_CENTER, RIGHT, TOP, VERTICAL_CENTER, BOTTOM }
@@ -198,6 +207,43 @@ data class SelectionTransformPose(
         return SelectionTransformPose((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, corners = next)
     }
 
+    /**
+     * CSP's Distort: a corner moves along whichever of its two edges the drag follows more, and a
+     * side handle slides its edge along that edge's own direction.
+     */
+    fun edgeDistort(node: SelectionTransformNode, dx: Float, dy: Float): SelectionTransformPose? {
+        if (dx == 0f && dy == 0f) return this
+        val c = sourceCorners()
+        fun unit(from: Int, to: Int): Pair<Float, Float> {
+            val vx = c[to].first - c[from].first; val vy = c[to].second - c[from].second
+            val length = kotlin.math.hypot(vx, vy)
+            return if (length < 1e-3f) 0f to 0f else vx / length to vy / length
+        }
+        fun along(u: Pair<Float, Float>): Pair<Float, Float> = (dx * u.first + dy * u.second).let { u.first * it to u.second * it }
+        val corner = when (node) {
+            SelectionTransformNode.TOP_LEFT -> 0; SelectionTransformNode.TOP_RIGHT -> 1
+            SelectionTransformNode.BOTTOM_RIGHT -> 2; SelectionTransformNode.BOTTOM_LEFT -> 3; else -> -1
+        }
+        // Corners are 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left.
+        val moves: Map<Int, Pair<Float, Float>> = if (corner >= 0) {
+            val a = along(unit(corner, (corner + 1) % 4)); val b = along(unit(corner, (corner + 3) % 4))
+            mapOf(corner to if (kotlin.math.hypot(a.first, a.second) >= kotlin.math.hypot(b.first, b.second)) a else b)
+        } else {
+            val (from, to) = when (node) {
+                SelectionTransformNode.TOP -> 0 to 1; SelectionTransformNode.RIGHT -> 1 to 2
+                SelectionTransformNode.BOTTOM -> 2 to 3; SelectionTransformNode.LEFT -> 3 to 0
+                else -> return distort(node, dx, dy)
+            }
+            val move = along(unit(from, to))
+            mapOf(from to move, to to move)
+        }
+        val next = c.mapIndexed { i, p -> moves[i]?.let { (mx, my) -> p.first + mx to p.second + my } ?: p }
+        if (!SelectionProjectiveMapping.validCorners(next)) return null
+        val left = next.minOf { it.first }; val right = next.maxOf { it.first }
+        val top = next.minOf { it.second }; val bottom = next.maxOf { it.second }
+        return SelectionTransformPose((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, corners = next)
+    }
+
     /** The scale of each axis against [original], in percent, as CSP's Scale ratio fields show it. */
     fun scalePercent(original: SelectionTransformPose): Pair<Float, Float> =
         width / original.width * 100f to height / original.height * 100f
@@ -236,10 +282,12 @@ data class SelectionTransformPose(
     fun drag(node: SelectionTransformNode, startX: Float, startY: Float, x: Float, y: Float,
              mode: SelectionTransformMode): SelectionTransformPose {
         if (mode == SelectionTransformMode.DISTORT) return distort(node, x-startX, y-startY) ?: this
+        if (mode == SelectionTransformMode.EDGE_DISTORT) return edgeDistort(node, x-startX, y-startY) ?: this
+        if (mode == SelectionTransformMode.SCALE && node == SelectionTransformNode.ROTATE) return this
         if (mode == SelectionTransformMode.PERSPECTIVE) return perspective(node, x-startX, y-startY) ?: this
         if (mode == SelectionTransformMode.SKEW && node != SelectionTransformNode.MOVE) return skew(node, x-startX, y-startY) ?: this
         if (node == SelectionTransformNode.MOVE) return withPose(copy(centerX = centerX + x - startX, centerY = centerY + y - startY))
-        if (node == SelectionTransformNode.ROTATE) {
+        if (node == SelectionTransformNode.ROTATE || mode == SelectionTransformMode.ROTATE) {
             val delta = atan2(y - centerY, x - centerX) - atan2(startY - centerY, startX - centerX)
             return withPose(copy(angle = (angle + Math.toDegrees(delta.toDouble()).toFloat()).mod(360f)))
         }

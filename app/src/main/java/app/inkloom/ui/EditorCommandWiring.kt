@@ -179,6 +179,7 @@ internal class EditorCommandWiring(
             in animationIds -> animation.run(id)
             else -> {
                 // A pop-up palette opens at the pen, wherever it was last seen over the canvas.
+                app.inkloom.settings.TransformModeCommands.mode(id)?.let { mode -> if (view?.enterFreeTransform() == true) view.setSelectionTransformMode(mode) }
                 CommandCatalog.popupPanel(id)?.let { panel -> panels?.popUpAtPen(panel, view?.pointerInWindow()?.let { (x, y) -> androidx.compose.ui.geometry.Offset(x, y) }) }
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }
@@ -196,7 +197,7 @@ internal class EditorCommandWiring(
             CommandCatalog.MERGE_SELECTED -> selectedLayers().isNotEmpty()
             CommandCatalog.UNGROUP_LAYERS -> layer?.role == LayerRole.FOLDER
             CommandCatalog.EXPAND_SELECTION, CommandCatalog.FEATHER_SELECTION, CommandCatalog.CLEAR_OUTSIDE,
-            CommandCatalog.FREE_TRANSFORM -> canvas()?.hasActiveSelection() == true
+            CommandCatalog.FREE_TRANSFORM, in app.inkloom.settings.TransformModeCommands.ids -> canvas()?.hasActiveSelection() == true
             CommandCatalog.ROTATE_CANVAS_CLOCKWISE, CommandCatalog.ROTATE_CANVAS_COUNTERCLOCKWISE, CommandCatalog.ROTATE_CANVAS_180 -> editor.canFlipCanvas()
             CommandCatalog.RELOAD_WORKSPACE -> panels?.let { WorkspaceCarry.reloadTarget(it.currentWorkspace, it.namedLayouts) } != null
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id) != null

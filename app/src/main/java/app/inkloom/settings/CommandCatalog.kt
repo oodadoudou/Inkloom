@@ -434,7 +434,7 @@ object CommandCatalog {
     )
 
     /** Every command the editor runs on its palettes' own handlers. */
-    val targetCommands: List<CommandSpec> = editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands +
+    val targetCommands: List<CommandSpec> = TransformModeCommands.specs + editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands +
         FigureInputCommands.specs
 
     /** Every command, with one per auto action in [autoActions]. */
