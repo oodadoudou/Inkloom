@@ -143,4 +143,17 @@ class LayerTreeEditTest {
         assertEquals("second", edit.afterSelection)
         assertTrue(runCatching { LayerTreeEdit.create(start, LayerTreeAction.DELETE, ComicPageNumbers.LAYER_ID) }.isFailure)
     }
+
+    @Test fun aDuplicatedAnimationFolderPlaysItsOwnCels() {
+        val animation = AnimationFolder(cels = listOf(AnimationCel("c1"), AnimationCel(AnimationCel.EMPTY), AnimationCel("c2")), current = "c2")
+        val page = InkPage(layers = listOf(InkLayer(id = "f", name = "Walk", role = LayerRole.FOLDER, animation = animation),
+            InkLayer(id = "c1", name = "1", parentId = "f"), InkLayer(id = "c2", name = "2", parentId = "f")))
+        var n = 0
+        val edit = LayerTreeEdit.create(page, LayerTreeAction.DUPLICATE, "f", nextId = { "n${n++}" })
+        val copy = edit.afterLayers.single { it.id == edit.afterSelection }
+        val children = edit.afterLayers.filter { it.parentId == copy.id }.map { it.id }
+        val copied = requireNotNull(copy.animation)
+        assertEquals(listOf(children[0], AnimationCel.EMPTY, children[1]), copied.cels.map { it.layerId })
+        assertEquals(children[1], copied.current)
+    }
 }

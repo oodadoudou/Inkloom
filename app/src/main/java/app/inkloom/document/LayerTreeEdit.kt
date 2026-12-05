@@ -108,7 +108,9 @@ data class LayerTreeEdit(
                             name = if (source.id == targetId) copyName(source.name, original.map(InkLayer::name), copyName) else source.name,
                             // A copy of Layer 1 is an ordinary layer, so it can be deleted.
                             role = source.role.takeUnless { it == LayerRole.INK } ?: LayerRole.CUSTOM,
-                            parentId = source.parentId?.let { mapping[it] ?: it })
+                            parentId = source.parentId?.let { mapping[it] ?: it },
+                            // A copied animation folder plays its own copied cels.
+                            animation = source.animation?.let { folder -> AnimationEdits.remapped(folder) { mapping[it] ?: it } })
                     }
                     afterLayers = original.toMutableList().apply { addAll(original.indexOf(target) + 1, copies) }
                     val copiedSources = page.elements.filter { it.layerId in subtree }

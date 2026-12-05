@@ -292,18 +292,24 @@ object AnimationEdits {
             layers = layers, elements = page.elements.filter { it.layerId in ids })
     }
 
+    /**
+     * [folder]'s timeline, current cel and light table with each layer id changed by [id]; what [id]
+     * gives no layer for is dropped. Blank cels stay.
+     */
+    fun remapped(folder: AnimationFolder, id: (String) -> String?): AnimationFolder = folder.copy(
+        cels = folder.cels.mapNotNull { cel -> if (cel.isEmpty) cel else id(cel.layerId)?.let { cel.copy(layerId = it) } },
+        current = folder.current?.let(id),
+        lightTable = folder.lightTable.normalized().let { table ->
+            fun List<LightTableLayer>.placed() = mapNotNull { entry -> entry.layerId?.let { old -> id(old)?.let { entry.copy(layerId = it) } } ?: entry.takeIf { it.layerId == null } }
+            table.copy(general = table.general.placed(), perCel = table.perCel.mapNotNull { (cel, list) -> id(cel)?.let { it to list.placed() } }.toMap())
+        })
+
     /** Places an animation material's folder on [page], above everything, with new IDs. */
     fun place(page: InkPage, template: InkPage): InkPage {
         val ids = template.layers.associate { it.id to UUID.randomUUID().toString() }
         val layers = template.layers.map { layer ->
             layer.copy(id = ids.getValue(layer.id), parentId = layer.parentId?.let(ids::get),
-                animation = layer.animation?.let { folder -> folder.copy(cels = folder.cels.mapNotNull { cel -> ids[cel.layerId]?.let { cel.copy(layerId = it) } },
-                    current = folder.current?.let(ids::get),
-                    lightTable = folder.lightTable.normalized().let { table ->
-                        fun List<LightTableLayer>.placed() = mapNotNull { entry -> entry.layerId?.let { id -> ids[id]?.let { entry.copy(layerId = it) } } ?: entry.takeIf { it.layerId == null } }
-                        table.copy(general = table.general.placed(),
-                            perCel = table.perCel.mapNotNull { (cel, list) -> ids[cel]?.let { it to list.placed() } }.toMap())
-                    }) })
+                animation = layer.animation?.let { remapped(it, ids::get) })
         }
         val elements = template.elements.mapNotNull { element -> ids[element.layerId]?.let { MaterialStore.withLayer(element, it) } }
         return page.copy(layers = page.layers + layers, elements = page.elements + elements)
