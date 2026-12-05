@@ -114,7 +114,7 @@ object PageTemplateOperations {
         background = source.background as? PageBackground.Paper ?: PageBackground.Paper(),
     )
 
-    /** Existing page content keeps its coordinate system; an empty page adopts the template dimensions. */
+    /** Existing page content keeps its coordinate system, and the page its crop; an empty page adopts the template dimensions. */
     fun apply(page: InkPage, template: PageTemplate): InkPage {
         val empty = page.layers.none { layer ->
             layer.rasterTileSurface != null
@@ -124,7 +124,6 @@ object PageTemplateOperations {
             height = if (empty) template.height else page.height,
             background = template.background,
             backgroundRotationQuarterTurns = 0,
-            crop = PageCrop(),
             pdfTextBlocks = emptyList(),
             pdfTextIndexVersion = 0,
             pdfGotoLinks = emptyList(),

@@ -164,4 +164,11 @@ class PageTemplateStoreTest {
         assertEquals(second, result[1])
         assertEquals(template.background, result[2].background)
     }
+
+    @Test
+    fun `applying a template keeps the page crop`() {
+        val crop = PageCrop(.1f, .2f, .9f, .8f)
+        val template = PageTemplate(name = "Dots", width = 2048f, height = 2048f, background = PageBackground.Paper(pattern = PaperPattern.DOT))
+        assertEquals(crop, PageTemplateOperations.apply(InkPage(crop = crop), template).crop)
+    }
 }
