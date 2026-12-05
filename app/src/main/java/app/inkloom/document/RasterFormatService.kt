@@ -496,7 +496,8 @@ internal class RasterFormatService(private val context: Context, private val ass
             return zip.getInputStream(entry).use { BitmapFactory.decodeStream(it) } ?: error("Invalid layer PNG")
         }
         if(zip.getEntry("inkloom-stack.json") != null) {
-            val stack=json.decodeFromString<Stack>(text("inkloom-stack.json")); require(stack.version==1 && stack.width in 1..8192 && stack.height in 1..8192 && stack.layers.size<=512)
+            val stack=json.decodeFromString<Stack>(text("inkloom-stack.json")); require(stack.version==1 && stack.width in 1..8192 && stack.height in 1..8192) { "This layered file is from a newer version or damaged" }
+            require(stack.layers.size<=PsdStreamWriter.MAX_LAYERS) { "The layered file has more than ${PsdStreamWriter.MAX_LAYERS} layers" }
             require(stack.layers.all { it.rasterTileSurface==null && it.mask?.surface==null && it.role !in setOf(LayerRole.ADJUSTMENT,LayerRole.BACKGROUND) })
             val layers=stack.layers.map { layer ->
                 val ref=stack.files[layer.id]?.let { path -> val bitmap=image(path); try { save(PixelTileBitmapAdapter.import(bitmap)) } finally { bitmap.recycle() } }

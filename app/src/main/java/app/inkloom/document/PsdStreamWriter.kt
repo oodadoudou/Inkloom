@@ -141,7 +141,8 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         (if (layer.alphaLock) 1 else 0) or (if (layer.visible) 0 else 2) or (if (layer.section != 0) 0x18 else 0)
 
     internal companion object {
-        const val MAX_LAYERS = 512
+        /** Photoshop's own limit; a folder takes two entries (its start and its end). */
+        const val MAX_LAYERS = 8000
         /** `lspf` value Photoshop writes for "lock all". */
         const val LOCK_ALL = 0x80000000.toInt()
         fun DataOutputStream.code(value: String) { require(value.length == 4); write(value.toByteArray(Charsets.US_ASCII)) }

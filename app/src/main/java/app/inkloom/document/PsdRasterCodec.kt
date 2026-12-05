@@ -44,7 +44,7 @@ object PsdRasterCodec {
 
     /** Writes [layers] from their pixel arrays, PackBits-compressed, in [format]; [row] fills the merged image. */
     fun write(output: OutputStream, width: Int, height: Int, layers: List<Layer>, format: PsdFormat = PsdFormat(), row: (Int, IntArray) -> Unit) {
-        require(width in 1..format.maxSide && height in 1..format.maxSide && layers.size in 1..512)
+        require(width in 1..format.maxSide && height in 1..format.maxSide && layers.size in 1..PsdStreamWriter.MAX_LAYERS)
         PsdStreamWriter(width, height, format = format).use { psd ->
             layers.forEach { layer ->
                 require(layer.width >= 0 && layer.height >= 0 && layer.width.toLong()*layer.height <= 67_108_864L)

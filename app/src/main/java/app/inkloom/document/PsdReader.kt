@@ -63,7 +63,8 @@ internal class PsdReader(private val input: RandomAccessFile) {
     }
 
     private fun readLayerInfo(infoEnd: Long): List<Record> {
-        val count = abs(input.readShort().toInt()); require(count in 1..PsdStreamWriter.MAX_LAYERS)
+        val count = abs(input.readShort().toInt())
+        require(count in 1..PsdStreamWriter.MAX_LAYERS) { "The Photoshop file has more than ${PsdStreamWriter.MAX_LAYERS} layers" }
         val records = List(count) { readRecord(infoEnd) }
         val read = records.map { record -> record.copy(layer = readChannels(record, infoEnd)) }
         val layers = PsdLayerOrder.standard(read.map(Record::layer), width, height)
