@@ -7664,6 +7664,8 @@ class InkCanvasView(context: Context) : View(context) {
         /** Vector magnet reach in frame pixels; 0 when the magnet is off. */
         val magnetReach: Float = 0f,
         val magnetWholeLine: Boolean = false,
+        /** Finger or mouse taper (Preferences > Tool): the stored pressure falls off over this many page units at each end; 0 keeps it. */
+        val fingerTaperLength: Float = 0f,
     )
 
     /** Rulers covering the active layer (visible-page fractions), for drawing and snapping. */
@@ -8077,7 +8079,17 @@ class InkCanvasView(context: Context) : View(context) {
             program?.strokeShaping?.smoothing?.coerceIn(0f, 1f) ?: 0f,
             vector = VectorGesture(activeLayerId, recorder, pen, definition.diameterPixels * .5f, transforms, frame,
                 subToolMagnet(program).let { magnet -> if (pen != null && magnet.enabled) screenSlop(app.inkloom.document.VectorMagnet.reachDp(magnet.strength), surface) else 0f },
-                vectorMagnet.wholeLine))
+                vectorMagnet.wholeLine, vectorFingerTaperLength(program)))
+    }
+
+    /**
+     * The finger taper a vector line keeps in its points, in page units: as the raster stroke shows it,
+     * for a finger or mouse with the preference on, unless the brush has its own Starting and ending.
+     */
+    private fun vectorFingerTaperLength(program: app.inkloom.brushpresetv5.CompiledBrushProgramV5?): Float {
+        if (!isAttachedToWindow || activeInputWasStylus || !ActiveCanvasPreferences.value.tool.fingerPressureTaper) return 0f
+        if (program?.let { app.inkloom.engine.v5.stroke.StrokeShapingProgram.from(it)?.hasTaper } == true) return 0f
+        return app.inkloom.engine.v5.stroke.StrokeShapingProgram.FINGER_TAPER_REFERENCE_PIXELS * pageModelWidth / REFERENCE_WIDTH
     }
 
     /** The eraser brush's own vector erase mode, as CSP's Vector eraser sub tool, or the app-wide one. */
@@ -8104,9 +8116,9 @@ class InkCanvasView(context: Context) : View(context) {
         val brush = gesture.pen?.brush?.copy(seed = gesture.recorder.transactionId.coerceAtLeast(1L))
         val after = if (gesture.pen != null) {
             val drawn = gesture.transforms.map { transform ->
-                gesture.pen.copy(id = java.util.UUID.randomUUID().toString(), points = samples.flatMap { sample ->
+                gesture.pen.copy(id = java.util.UUID.randomUUID().toString(), points = app.inkloom.document.VectorFingerTaper.apply(samples.flatMap { sample ->
                     transform.apply(sample).let { listOf(frame.pageX(it.point.x), frame.pageY(it.point.y), it.pressure) }
-                }, brush = brush)
+                }, gesture.fingerTaperLength), brush = brush)
             }
             if (brush != null) drawn.forEach { line -> app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(line, frame, vectorBrushes)?.let { region = region.union(it) } }
             // The vector magnet pulls the new lines' ends onto the lines already there.
@@ -8125,7 +8137,7 @@ class InkCanvasView(context: Context) : View(context) {
             app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(changed, frame, vectorBrushes)?.let { region = region.union(it) }
         }
         // Symmetric copies, brushes and erasing are re-rendered so the pixels are exactly the lines.
-        val fixup = if (gesture.pen == null || gesture.transforms.size > 1 || magnetized || brush != null)
+        val fixup = if (gesture.pen == null || gesture.transforms.size > 1 || magnetized || brush != null || gesture.fingerTaperLength > 0f)
             app.inkloom.engine.v5.tools.VectorLayerRenderer.rerender(surface, after, frame, region, vectorBrushes) else null
         val bounds = Rect(region.left, region.top, region.right, region.bottom)
         fun publish(content: app.inkloom.document.VectorLayerContent) {
