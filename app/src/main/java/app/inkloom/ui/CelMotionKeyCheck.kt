@@ -52,6 +52,14 @@ object CelMotionKeys {
         return cels.getOrNull(index + n - 5)
     }
 
+    /**
+     * The cels of [folderId] the keys step through, bottom first; with [onlyVisible], not the hidden ones: a cel at no opacity,
+     * or a cel folder whose layers are all hidden.
+     */
+    fun cels(page: InkPage, folderId: String, onlyVisible: Boolean): List<String> = page.layers.filter { it.parentId == folderId }
+        .filter { cel -> !onlyVisible || (cel.opacity > 0f && page.layers.filter { it.parentId == cel.id }.let { inside -> inside.isEmpty() || inside.any { it.visible } }) }
+        .map { it.id }
+
     /** Whether letting go of [key] goes back to the cel picked in the Layer palette. */
     fun returnsOnRelease(key: Key): Boolean = key == Key.DirectionUp || key == Key.DirectionLeft
 
@@ -64,8 +72,8 @@ object CelMotionKeys {
 @Composable
 internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: String?, play: AnimationPlayState, tr: (String, String) -> String,
                                      onEdit: TimelineEdit, surrounding: Boolean = false, onClose: () -> Unit) {
-    val cels = page.layers.filter { it.parentId == folderId }.map { it.id }
-    val original = remember { picked?.takeIf { it in cels } ?: page.layers.firstOrNull { it.id == folderId }?.animation?.current }
+    val cels = CelMotionKeys.cels(page, folderId, play.keyOnlyVisible)
+    val original = remember { picked?.takeIf { page.layers.any { l -> l.id == it && l.parentId == folderId } } ?: page.layers.firstOrNull { it.id == folderId }?.animation?.current }
     // The cels show on screen only while checking, so keys add no undo steps; the page changes once, when it ends.
     val shown = play.keyPreview?.second ?: original
     var keepLast by rememberSaveable { mutableStateOf(true) }
@@ -89,6 +97,8 @@ internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: St
                 else -> false
             }
         }) {
+            StudioCheckRow(tr("Only check visible layers", "仅确认显示的图层"), play.keyOnlyVisible, { play.keyOnlyVisible = it })
+            StudioCheckRow(tr("Prioritize display speed", "优先显示速度"), play.keyFast, { play.keyFast = it })
             StudioCheckRow(tr("When command is finished, go to the last shown layer", "结束时转到最后显示的图层"), keepLast, { keepLast = it })
             StudioButton(tr("Revert to original view", "恢复原来的显示"), { show(original) })
         }

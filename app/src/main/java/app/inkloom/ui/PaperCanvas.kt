@@ -94,7 +94,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val animationPlay = editorBridge?.commandHost?.animationPlay
     // Check cel motion by key input shows cels on screen only; the page itself changes when the check ends.
     @Suppress("NAME_SHADOWING")
-    val page = (animationPlay?.keyPreview?.let { (folderId, celId) -> app.inkloom.document.AnimationEdits.show(page, folderId, celId) } ?: page).let { shown ->
+    val page = (animationPlay?.keyPreview?.let { (folderId, celId) -> app.inkloom.document.AnimationEdits.show(page, folderId, celId) } ?: page)
+        // The media-only Timeline's playback shows its frame on screen only.
+        .let { shown -> animationPlay?.canvasFrame?.let { f -> shown.copy(transport = shown.transport.copy(frame = f)) } ?: shown }.let { shown ->
         // Animation > Show editing cel only hides the other layers on screen.
         if (app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).editingCelOnly)
             app.inkloom.document.EditingCelOnly.shown(shown, activeLayerId) else shown
@@ -450,7 +452,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val layerOrder = page.layers.mapIndexed { index, layer -> layer.id to index }.toMap()
     val retainedLayerKeys = RetainedLayerRenderKey.forPage(page)
     // Animation folders with onion skin show their neighbouring cels faintly on screen; their light tables show under the drawings.
-    val onionSkin = remember(page.layers) { app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
+    // Check cel motion by key input with Prioritize display speed draws no onion skin while checking.
+    val fastKeyCheck = animationPlay?.keyPreview != null && animationPlay.keyFast
+    val onionSkin = remember(page.layers, fastKeyCheck) { if (fastKeyCheck) emptyMap() else app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
     val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
     // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
     val keyFrame = app.inkloom.document.AnimationFrames.current(page)

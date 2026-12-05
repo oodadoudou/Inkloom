@@ -30,6 +30,12 @@ internal class AnimationPlayState {
     var goToFrame by mutableStateOf(false)
     /** The cel the key check shows on screen (folder, cel), without changing the page. */
     var keyPreview by mutableStateOf<Pair<String, String>?>(null)
+    /** The frame the canvas shows while the media-only Timeline plays, without changing the page. */
+    var canvasFrame by mutableStateOf<Int?>(null)
+    /** The key check's Only check visible layers: hidden cels are skipped. */
+    var keyOnlyVisible by mutableStateOf(false)
+    /** The key check's Prioritize display speed: onion skins are not drawn while checking, so each cel shows sooner. */
+    var keyFast by mutableStateOf(false)
     /** CSP's Light table tool is on, and the light table layer it acts on. */
     var lightTableTool by mutableStateOf(false)
     var lightTableEntry by mutableStateOf<String?>(null)
