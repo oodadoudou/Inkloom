@@ -149,7 +149,7 @@ internal fun ContextBar(
                 { onSize(kotlin.math.round(it)) }, Modifier.width(168.dp), format = { "${kotlin.math.round(it).toInt()} px" },
                 onChangeFinished = onChangeFinished, height = 36.dp)
             else if (sizeAndOpacity) ValueBar(tr("Size", "大小"), size, ContextBarSizes, onSize, Modifier.width(168.dp),
-                format = DisplayUnits::length, onChangeFinished = onChangeFinished,
+                format = BrushLength, onChangeFinished = onChangeFinished,
                 height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) },
                 fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
             if (sizeAndOpacity) ValueBar(tr("Opacity", "不透明度"), opacity * 100f, 5f..100f, { onOpacity(it / 100f) }, Modifier.width(150.dp),
@@ -164,7 +164,7 @@ internal fun ContextBar(
 }
 
 /** "12 px", or "2.5 px" for a size between whole pixels; in millimetres when Unit of length is mm. */
-internal fun sizePresetLabel(preset: Float): String = if (DisplayUnits.lengthUnit() == DisplayUnits.MM) DisplayUnits.length(preset)
+internal fun sizePresetLabel(preset: Float, pixel: Boolean = false): String = if (DisplayUnits.lengthUnit() == DisplayUnits.MM) (if (pixel) DisplayUnits.length(preset) else DisplayUnits.brushLength(preset))
     else (if (preset % 1f == 0f) preset.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, preset)) + " px"
 
 /**
@@ -188,7 +188,7 @@ private fun SizePresetDots(
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         presets.forEach { preset ->
             val selected = BrushSizePresets.matches(size, preset, pixel)
-            val label = sizePresetLabel(preset)
+            val label = sizePresetLabel(preset, pixel)
             val description = tr("Size $label", "大小 $label")
             Box {
                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent)

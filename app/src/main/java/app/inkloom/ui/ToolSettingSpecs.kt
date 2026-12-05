@@ -146,7 +146,7 @@ internal fun sizeSetting(input: ToolSettingsInput): ToolSetting {
     val label = input.language.text("Size", "大小")
     val range = if (input.pixelSizes) ContextBarPixelSizes else ContextBarSizes
     val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, DisplayUnits::wholeLength, { input.onBrushSize(kotlin.math.round(it)) })
-        else ToolSettingValue(input.brushSize.coerceIn(range), range, ::brushSizeLabel, input.onBrushSize,
+        else ToolSettingValue(input.brushSize.coerceIn(range), range, BrushLength, input.onBrushSize,
             { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, { ValueBarMath.sqrtValue(it, ContextBarSizes) })
     return barSetting(Ids.SIZE, label, value)
 }

@@ -94,7 +94,7 @@ internal fun DrawingToolBar(tool: EditorTool, settings: AppSettings, brushSize: 
             BrushMasterSlider(
                 progress = kotlin.math.sqrt(((brushSize.coerceIn(.5f, 400f) - .5f) / 399.5f).coerceIn(0f, 1f)),
                 description = tr("Brush size", "笔刷大小"), gestureOwnerKey = owner, memoryKind = "size",
-                display = { p -> DisplayUnits.length(.5f + p * p * 399.5f) },
+                display = { p -> DisplayUnits.brushLength(.5f + p * p * 399.5f) },
                 onProgress = { onSize(.5f + it * it * 399.5f) },
                 onStep = { d -> onSize((brushSize + d).coerceIn(.5f, 400f)) },
             )

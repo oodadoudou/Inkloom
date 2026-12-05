@@ -62,12 +62,12 @@ internal fun BrushSizePalette() {
             val selected = BrushSizePresets.matches(current, size, access.pixel)
             Box {
                 Column(Modifier.size(TILE).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent)
-                    .combinedClickable(onLongClick = { menu = true }) { access.set(size) }.semantics { contentDescription = DisplayUnits.length(size) },
+                    .combinedClickable(onLongClick = { menu = true }) { access.set(size) }.semantics { contentDescription = label(size, access.pixel) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     // Dots grow with the size on a log scale, as CSP's do.
                     val dot = (3f + 21f * (ln(size + 1f) / ln(largest + 1f))).dp
                     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(dot).clip(CircleShape).background(Ink)) }
-                    Text(label(size), fontSize = 10.sp, color = if (selected) Ink else MutedInk, maxLines = 1)
+                    Text(label(size, access.pixel).substringBefore(' ').removeSuffix(".0"), fontSize = 10.sp, color = if (selected) Ink else MutedInk, maxLines = 1)
                 }
                 DropdownMenu(menu, { menu = false }) {
                     StudioMenuItem(text = { Text(tr("Delete", "删除")) }, leadingIcon = { Icon(InkloomIcons.Trash, null) },
@@ -87,5 +87,5 @@ internal fun BrushSizePalette() {
 
 private val TILE = 46.dp
 
-/** The size as the palette writes it under its dot: the unit of length without its suffix. */
-private fun label(size: Float): String = DisplayUnits.length(size).substringBefore(' ').removeSuffix(".0")
+/** The size in the unit of length; on a pixel page a size is page pixels. */
+private fun label(size: Float, pixel: Boolean): String = if (pixel) DisplayUnits.length(size) else DisplayUnits.brushLength(size)

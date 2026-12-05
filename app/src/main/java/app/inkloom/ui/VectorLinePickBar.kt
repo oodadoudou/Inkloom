@@ -67,7 +67,7 @@ internal fun VectorLinePickBar(view: InkCanvasView, drawingColor: Int, modifier:
                 .clickable { view.editPickedVectorLines { content, ids -> VectorLinePick.recolored(content, ids, drawingColor) } }
                 .semantics { contentDescription = colorDescription })
             ValueBar(tr("Width", "线宽"), size, ContextBarSizes, { size = it }, Modifier.width(168.dp),
-                format = { DisplayUnits.length(it) },
+                format = BrushLength,
                 onChangeFinished = { view.editPickedVectorLines { content, ids -> VectorLinePick.resized(content, ids, view.vectorDiameterForBrushSize(size)) } },
                 height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
             ValueBar(tr("Opacity", "不透明度"), opacity, 0f..100f, { opacity = it }, Modifier.width(140.dp),

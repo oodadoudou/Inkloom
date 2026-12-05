@@ -20,6 +20,24 @@ internal object DisplayUnits {
         if (mm) (px / ppi * MM_PER_INCH).let { String.format(Locale.ROOT, if (it < 10f) "%.2f mm" else "%.1f mm", it) }
         else (if (px < 10f) String.format(Locale.ROOT, "%.1f", px) else px.toInt().toString()) + " px"
 
+    /**
+     * The width of the open page as brushes paint it. A brush size is in units of a 1600-px-wide page,
+     * not page pixels, so its millimetres scale with the page width.
+     */
+    @Volatile var brushPageWidth = BRUSH_REFERENCE_WIDTH
+
+    private val brushScale: Float get() = (brushPageWidth.takeIf { it.isFinite() && it > 0f } ?: BRUSH_REFERENCE_WIDTH) / BRUSH_REFERENCE_WIDTH
+
+    /** A brush size as the palettes show it: the size itself in px, the painted width in mm. */
+    fun brushLength(size: Float): String = if (mm) length(size * brushScale) else length(size)
+
+    /** What [text], typed into a box that showed the brush size [shown], means as a brush size. */
+    fun typedBrush(text: String, shown: String): String {
+        if (shown.trim().substringAfterLast(' ', "") != MM) return typed(text, shown)
+        val number = text.trim().replace(',', '.').toFloatOrNull() ?: return text
+        return (number / MM_PER_INCH * ppi / brushScale).toString()
+    }
+
     /** A whole-pixel length, as the pixel settings show it. */
     fun wholeLength(px: Float): String = if (mm) length(px) else "${kotlin.math.round(px).toInt()} px"
 
@@ -52,7 +70,14 @@ internal object DisplayUnits {
     const val PX = "px"
     const val Q = "Q"
     private const val MM_PER_INCH = 25.4f
+    /** The page width a brush size is measured against (InkCanvasView's REFERENCE_WIDTH). */
+    private const val BRUSH_REFERENCE_WIDTH = 1600f
     private const val POINTS_PER_INCH = 72f
     /** One Q is a quarter millimetre. */
     private const val Q_PER_POINT = MM_PER_INCH / POINTS_PER_INCH * 4f
+}
+
+/** A brush size's label; a value bar showing it reads typed millimetres back as a brush size. */
+internal object BrushLength : (Float) -> String {
+    override fun invoke(size: Float): String = DisplayUnits.brushLength(size)
 }

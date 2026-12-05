@@ -733,7 +733,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.shapeFigure = shapeFigure
                 view.figureTool.sides = settings.figurePolygonSides
                 view.figureTool.options = settings.figureOptions
-                view.pageModelWidth = renderedPage.width
+                view.pageModelWidth = renderedPage.width; DisplayUnits.brushPageWidth = renderedPage.width
                 view.pageDpi = page.dpi; DisplayUnits.dpi = page.dpi
                 view.grayTonesWhenScaledDown = checkerLook.toneScaleDownGray
                 view.pageModelHeight = renderedPage.height

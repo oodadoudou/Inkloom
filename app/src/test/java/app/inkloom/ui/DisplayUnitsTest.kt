@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DisplayUnitsTest {
-    @After fun reset() { ActiveCanvasPreferences.value = CanvasPreferences(); DisplayUnits.dpi = 300f }
+    @After fun reset() { ActiveCanvasPreferences.value = CanvasPreferences(); DisplayUnits.dpi = 300f; DisplayUnits.brushPageWidth = 1600f }
 
     @Test fun lengthsShowInMillimetresAndTypedMillimetresComeBackAsPixels() {
         DisplayUnits.dpi = 254f
@@ -29,6 +29,21 @@ class DisplayUnitsTest {
         ActiveCanvasPreferences.value = CanvasPreferences()
         assertEquals(1f, DisplayUnits.lengthScale(), 0f)
         assertEquals("2.5 px", sizePresetLabel(2.5f))
+    }
+
+    @Test fun brushSizesInMillimetresFollowThePageTheBrushPaints() {
+        // A4 at 600 dpi is 4961 px wide; size 10 paints 10 × 4961 / 1600 = 31 page pixels, 1.31 mm.
+        DisplayUnits.dpi = 600f
+        DisplayUnits.brushPageWidth = 4961f
+        ActiveCanvasPreferences.value = CanvasPreferences(lengthUnit = "mm")
+        assertEquals("1.31 mm", BrushLength(10f))
+        assertEquals("1.31 mm", sizePresetLabel(10f))
+        assertEquals(10f, DisplayUnits.typedBrush("1.3125", BrushLength(10f)).toFloat(), .01f)
+        // Pixel-page sizes are page pixels.
+        assertEquals("0.42 mm", sizePresetLabel(10f, pixel = true))
+        ActiveCanvasPreferences.value = CanvasPreferences()
+        assertEquals("10 px", BrushLength(10f))
+        assertEquals("7", DisplayUnits.typedBrush("7", "10 px"))
     }
 
     @Test fun textSizesShowInPointsOrQ() {

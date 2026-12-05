@@ -458,7 +458,7 @@ private fun ProcreateSidebar(
             gestureOwnerKey = gestureOwnerKey,
             memoryKind = "size",
             display = { progress ->
-                DisplayUnits.length(.5f + progress * progress * 399.5f)
+                DisplayUnits.brushLength(.5f + progress * progress * 399.5f)
             },
             onProgress = { onSize(.5f + it * it * 399.5f) },
             onStep = { direction -> onSize((brushSize + direction).coerceIn(.5f, 400f)) },
