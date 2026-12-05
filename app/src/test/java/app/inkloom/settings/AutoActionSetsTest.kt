@@ -54,6 +54,17 @@ class AutoActionSetsTest {
         assertEquals(sets to actions, AutoActions.withoutSet(sets, actions, AutoActions.DEFAULT_SET))
     }
 
+    @Test fun `deleting a set or an action drops the steps that ran its actions`() {
+        // "Flat" runs "Tone" from another set, then "w" with recorded settings that must stay with it.
+        val flat = AutoAction("b", "Flat", listOf("auto.c", "w"), settings = mapOf(1 to "{}"), skipped = setOf(1))
+        val actions = listOf(flat, AutoAction("c", "Tone", listOf("t"), set = "tones"))
+        val left = AutoActions.withoutSet(listOf(AutoActionSet("tones", "Tones")), actions, "tones").second.single()
+        assertEquals(listOf("w"), left.steps)
+        assertEquals(mapOf(0 to "{}"), left.settings)
+        assertEquals(setOf(0), left.skipped)
+        assertEquals(listOf("w"), AutoActions.without(actions, "c").single().steps)
+    }
+
     @Test fun `a set exports to a file and imports back as a new set beside the old`() {
         val bytes = AutoActionSetFile.encode("Line art", recorded.map { it.copy(set = "lines", skipped = if (it.id == "a") setOf(2) else emptySet()) })
         val file = AutoActionSetFile.decode(bytes).getOrThrow()

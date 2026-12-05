@@ -99,14 +99,23 @@ object AutoActions {
     fun withAction(values: List<AutoAction>, action: AutoAction): List<AutoAction> =
         normalize(if (values.any { it.id == action.id }) values.map { if (it.id == action.id) action else it } else values + action)
 
-    fun without(values: List<AutoAction>, id: String): List<AutoAction> = values.filterNot { it.id == id }
+    fun without(values: List<AutoAction>, id: String): List<AutoAction> = withoutStepsFor(values.filterNot { it.id == id }, setOf(id))
+
+    /** [values] without the steps that ran an action in [removed]: they would play nothing; switches and settings move up with the rest. */
+    private fun withoutStepsFor(values: List<AutoAction>, removed: Set<String>): List<AutoAction> {
+        val gone = removed.mapTo(hashSetOf(), CommandCatalog::autoActionCommandId)
+        return values.map { action ->
+            if (action.steps.none { it in gone }) action else action.rearranged(action.steps.indices.filter { action.steps[it] !in gone })
+        }
+    }
 
     fun withSet(sets: List<AutoActionSet>, set: AutoActionSet): List<AutoActionSet> =
         normalizeSets(if (sets.any { it.id == set.id }) sets.map { if (it.id == set.id) set else it } else sets + set)
 
     /** Removes [set] and its actions; the default set stays. */
     fun withoutSet(sets: List<AutoActionSet>, actions: List<AutoAction>, set: String): Pair<List<AutoActionSet>, List<AutoAction>> =
-        if (set == DEFAULT_SET) sets to actions else sets.filterNot { it.id == set } to actions.filterNot { it.set == set }
+        if (set == DEFAULT_SET) sets to actions
+        else sets.filterNot { it.id == set } to withoutStepsFor(actions.filterNot { it.set == set }, actions.filter { it.set == set }.mapTo(hashSetOf(), AutoAction::id))
 
     /** Switches step [index] of [action] on or off. */
     fun toggledStep(action: AutoAction, index: Int): AutoAction =
