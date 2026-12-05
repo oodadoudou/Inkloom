@@ -329,7 +329,9 @@ data class FileObjectSource(val uri: String, val name: String, val modified: Lon
 @Serializable
 sealed interface LayerGenerator {
     @Serializable @SerialName("fill")
-    data class Fill(val colorArgb: Long = 0xFF808080) : LayerGenerator
+    data class Fill(val colorArgb: Long = 0xFF808080,
+        /** CSP's Paper layer: the whole page in one colour, at the bottom of the stack. */
+        val paper: Boolean = false) : LayerGenerator
     /** Start and end are fractions of the page; the definition carries shape, stops and edges. */
     @Serializable @SerialName("gradient")
     data class Gradient(val definition: GradientDefinition, val startX: Float = .5f, val startY: Float = 0f,

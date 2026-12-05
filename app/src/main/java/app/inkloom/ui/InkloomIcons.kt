@@ -128,6 +128,7 @@ internal object InkloomIcons {
     val SkipEnd by lazy { icon("SkipEnd", "M17.5 6v12", "M6 6.5l8.5 5.5-8.5 5.5Z") }
     val FramePrevious by lazy { icon("FramePrevious", "M16.5 6v12", "M13 6.5l-7 5.5 7 5.5Z") }
     val FrameNext by lazy { icon("FrameNext", "M7.5 6v12", "M11 6.5l7 5.5-7 5.5Z") }
+    val PaperLayer by lazy { icon("PaperLayer", "M5.5 3.5h13v17h-13Z", "M5.5 16.5h13") }
     val Keyframe by lazy { icon("Keyframe", "M12 5l7 7-7 7-7-7Z") }
     val KeyframePrevious by lazy { icon("KeyframePrevious", "M16 7.5l4.5 4.5-4.5 4.5-4.5-4.5Z", "M8 7.5 3.5 12 8 16.5") }
     val KeyframeNext by lazy { icon("KeyframeNext", "M8 7.5l4.5 4.5L8 16.5 3.5 12Z", "M16 7.5l4.5 4.5-4.5 4.5") }

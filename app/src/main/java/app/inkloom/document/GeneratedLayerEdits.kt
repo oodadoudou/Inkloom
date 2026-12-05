@@ -22,10 +22,12 @@ internal object GeneratedLayerEdits {
      */
     fun create(assets: DocumentAssetService, page: InkPage, targetId: String, generator: LayerGenerator, name: String,
                selection: MaskTileSurfaceSnapshot?): PreparedPageGeometry {
-        val insertion = requireNotNull(LayerInsertionEdit.create(page, targetId, folder = false)) { "Choose an unlocked layer or folder first" }
+        val paper = (generator as? LayerGenerator.Fill)?.paper == true
+        val insertion = if (paper) paperInsertion(page, targetId)
+            else requireNotNull(LayerInsertionEdit.create(page, targetId, folder = false)) { "Choose an unlocked layer or folder first" }
         val (width, height) = pixelSize(page)
         val raster = assets.saveRasterTileSurface(renderGenerator(generator, width, height, page))
-        val mask = try { selection?.takeIf { !it.isEmpty && page.crop == PageCrop() }?.let(assets::saveMaskTileSurface) }
+        val mask = if (paper) null else try { selection?.takeIf { !it.isEmpty && page.crop == PageCrop() }?.let(assets::saveMaskTileSurface) }
             catch (failure: Throwable) { assets.releaseRasterTileReservation(raster); throw failure }
         fun release() { assets.releaseRasterTileReservation(raster); mask?.let { assets.releaseAssetReservation(it.assetPath) } }
         try {
@@ -34,6 +36,15 @@ internal object GeneratedLayerEdits {
             val after = requireNotNull(insertion.copy(layer = layer).apply(page)) { "The layer could not be inserted here" }
             return PreparedPageGeometry(PageGeometryEdit(page, after), ::release)
         } catch (failure: Throwable) { release(); throw failure }
+    }
+
+    /**
+     * CSP's New layer > Paper goes to the bottom of the stack, outside any folder; here that is just
+     * above the page's own paper, which nothing goes under. A selection does not mask it.
+     */
+    fun paperInsertion(page: InkPage, targetId: String): LayerInsertionEdit {
+        val below = page.layers.lastOrNull { it.role == LayerRole.BACKGROUND && it.parentId == null }?.id
+        return LayerInsertionEdit(InkLayer(id = java.util.UUID.randomUUID().toString(), name = "Paper"), targetId, below, null)
     }
 
     /** New settings re-render the pixels; the previous pixels stay reserved for undo. */

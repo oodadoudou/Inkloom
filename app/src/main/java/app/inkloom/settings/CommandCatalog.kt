@@ -89,6 +89,7 @@ object CommandCatalog {
     const val NEW_GRADIENT_LAYER = "layer.newGradient"
     const val NEW_FILL_LAYER = "layer.newFill"
     const val NEW_TONE_LAYER = "layer.newTone"
+    const val NEW_PAPER_LAYER = "layer.newPaper"
     const val RASTERIZE = "layer.rasterize"
     const val SHOW_LAYER = "layer.show"
     const val ANIMATION_PLAY_STOP = "animation.playStop"
@@ -287,6 +288,7 @@ object CommandCatalog {
         CommandSpec(NEW_GRADIENT_LAYER, ShortcutCategory.LAYERS, "New gradient layer", "新建渐变图层"),
         CommandSpec(NEW_FILL_LAYER, ShortcutCategory.LAYERS, "New fill layer", "新建填充图层"),
         CommandSpec(NEW_TONE_LAYER, ShortcutCategory.LAYERS, "New tone layer", "新建网点图层"),
+        CommandSpec(NEW_PAPER_LAYER, ShortcutCategory.LAYERS, "New paper layer", "新建纸张图层"),
         CommandSpec(RASTERIZE, ShortcutCategory.LAYERS, "Rasterize", "栅格化"),
         CommandSpec(SHOW_LAYER, ShortcutCategory.LAYERS, "Show layer", "显示图层"),
         CommandSpec(LAYER_OPACITY_DOWN, ShortcutCategory.LAYERS, "Layer opacity −10%", "图层不透明度 −10%"),

@@ -19,6 +19,16 @@ class GeneratedLayerTest {
         assertEquals(0x80, half.pixelAt(10, 10) ushr 16 and 255)
     }
 
+    @Test fun aNewPaperGoesToTheBottomOutsideTheCurrentFolder() {
+        val page = InkPage(layers = listOf(InkLayer(id = "bg", name = "Paper", role = LayerRole.BACKGROUND), InkLayer(id = "ink", name = "Ink"),
+            InkLayer(id = "f", name = "Folder", role = LayerRole.FOLDER), InkLayer(id = "c", name = "Child", parentId = "f")))
+        val after = GeneratedLayerEdits.paperInsertion(page, "c").apply(page)!!
+        val paper = after.layers[1]
+        assertTrue(paper.id !in page.layers.map { it.id })
+        assertNull(paper.parentId)
+        assertEquals(listOf("bg", paper.id, "ink", "f", "c"), after.layers.map { it.id })
+    }
+
     @Test fun linearGradientRunsFromStartToEnd() {
         val gradient = render(LayerGenerator.Gradient(GradientDefinition(stops = listOf(GradientColorStop(0f, 0xFF000000), GradientColorStop(1f, 0xFFFFFFFF))),
             startX = 0f, startY = .5f, endX = 1f, endY = .5f))

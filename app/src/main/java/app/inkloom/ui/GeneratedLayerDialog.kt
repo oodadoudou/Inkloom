@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** CSP Layer > New layer > Fill, Gradient and Tone, and Filter > Render > Saturated or Speed lines. */
-internal enum class GeneratedLayerKind { FILL, GRADIENT, TONE, EFFECT_LINES }
+internal enum class GeneratedLayerKind { FILL, GRADIENT, TONE, EFFECT_LINES, PAPER }
 
 /** A new generated layer's settings; a tone uses the work's default frequency ([frequency] lpi). */
 internal fun defaultGenerator(kind: GeneratedLayerKind, drawing: Int, background: Int, frequency: Float = 60f): LayerGenerator = when (kind) {
@@ -39,10 +39,12 @@ internal fun defaultGenerator(kind: GeneratedLayerKind, drawing: Int, background
         GradientColorStop(0f, drawing.toLong() and 0xFFFFFFFFL), GradientColorStop(1f, background.toLong() and 0xFFFFFFFFL))))
     GeneratedLayerKind.TONE -> LayerGenerator.Tone(linesPerInch = frequency, colorArgb = drawing.toLong() and 0xFFFFFFFFL)
     GeneratedLayerKind.EFFECT_LINES -> LayerGenerator.EffectLines(colorArgb = drawing.toLong() and 0xFFFFFFFFL)
+    // CSP's Paper starts white.
+    GeneratedLayerKind.PAPER -> LayerGenerator.Fill(0xFFFFFFFF, paper = true)
 }
 
 internal fun generatedLayerName(generator: LayerGenerator, language: UiLanguage): String = when (generator) {
-    is LayerGenerator.Fill -> language.text("Fill", "填充")
+    is LayerGenerator.Fill -> if (generator.paper) language.text("Paper", "纸张") else language.text("Fill", "填充")
     is LayerGenerator.Gradient -> language.text("Gradient", "渐变")
     is LayerGenerator.Tone -> language.text("Tone", "网点")
     is LayerGenerator.EffectLines -> language.text("Effect lines", "效果线")
@@ -64,8 +66,9 @@ internal fun GeneratedLayerDialog(initial: LayerGenerator, editing: Boolean, lan
         StudioButton("$label…", { pickingColor = argb.toInt(); picking = { onColor(it.toLong() and 0xFFFFFFFFL) } }) {
             Box(Modifier.size(14.dp).background(Color(argb.toInt())))
         }
-    val title = when (value) {
-        is LayerGenerator.Fill -> if (editing) tr("Fill layer", "填充图层") else tr("New fill layer", "新建填充图层")
+    val title = when (val shown = value) {
+        // CSP picks a paper's colour in Color settings, when it is made and on a double tap.
+        is LayerGenerator.Fill -> if (shown.paper) tr("Color settings", "颜色设置") else if (editing) tr("Fill layer", "填充图层") else tr("New fill layer", "新建填充图层")
         is LayerGenerator.Gradient -> if (editing) tr("Gradient layer", "渐变图层") else tr("New gradient layer", "新建渐变图层")
         is LayerGenerator.Tone -> if (editing) tr("Tone layer", "网点图层") else tr("New tone layer", "新建网点图层")
         is LayerGenerator.EffectLines -> if (editing) tr("Effect lines", "效果线") else tr("New effect lines", "新建效果线")

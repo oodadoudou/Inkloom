@@ -39,6 +39,7 @@ internal class LayerMenuActions(
             GeneratedLayerKind.FILL -> CommandCatalog.NEW_FILL_LAYER
             GeneratedLayerKind.GRADIENT -> CommandCatalog.NEW_GRADIENT_LAYER
             GeneratedLayerKind.TONE -> CommandCatalog.NEW_TONE_LAYER
+            GeneratedLayerKind.PAPER -> CommandCatalog.NEW_PAPER_LAYER
             GeneratedLayerKind.EFFECT_LINES -> null
         }
 

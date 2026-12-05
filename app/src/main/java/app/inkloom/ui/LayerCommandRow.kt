@@ -142,7 +142,8 @@ private fun NewLayerItems(commands: LayerCommands, close: () -> Unit) {
     StudioMenuItem(text = { Text(tr("Vector layer…", "矢量图层…")) }, onClick = { close(); LayerDialogState.openNewLayer(NewLayerKind.VECTOR, commands.onVector) })
     StudioMenuItem(text = { Text(tr("Layer folder…", "图层文件夹…")) }, onClick = { close(); LayerDialogState.openNewLayer(NewLayerKind.FOLDER, commands.onFolder) })
     listOf(GeneratedLayerKind.FILL to tr("Fill layer", "填充图层"), GeneratedLayerKind.GRADIENT to tr("Gradient layer", "渐变图层"),
-        GeneratedLayerKind.TONE to tr("Tone layer", "网点图层"), GeneratedLayerKind.EFFECT_LINES to tr("Effect lines", "效果线")).forEach { (kind, label) ->
+        GeneratedLayerKind.TONE to tr("Tone layer", "网点图层"), GeneratedLayerKind.PAPER to tr("Paper", "纸张"),
+        GeneratedLayerKind.EFFECT_LINES to tr("Effect lines", "效果线")).forEach { (kind, label) ->
         StudioMenuItem(text = { Text(label) }, onClick = { close(); commands.onGenerated(kind) })
     }
     StudioMenuItem(text = { Text(tr("Frame border folder…", "分格文件夹…")) }, onClick = { close(); commands.onFrameFolder() })

@@ -172,7 +172,7 @@ internal class EditorCommandWiring(
             CommandCatalog.RELOAD_WORKSPACE -> panels?.reload()?.let { saved -> bridge?.changeSettings { WorkspaceCarry.apply(it, saved, shortcuts = false, commandBar = false) } }
             CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> panels?.importSettingsOpen = true
             CommandCatalog.NEW_VECTOR_LAYER -> layerMenu.newVector()
-            CommandCatalog.NEW_GRADIENT_LAYER, CommandCatalog.NEW_FILL_LAYER, CommandCatalog.NEW_TONE_LAYER ->
+            CommandCatalog.NEW_GRADIENT_LAYER, CommandCatalog.NEW_FILL_LAYER, CommandCatalog.NEW_TONE_LAYER, CommandCatalog.NEW_PAPER_LAYER ->
                 LayerMenuActions.generatedKind(id)?.let(layerMenu::newGenerated)
             CommandCatalog.RASTERIZE -> layerMenu.rasterize(layerId)
             CommandCatalog.SHOW_LAYER -> toggleVisibility(layerId)

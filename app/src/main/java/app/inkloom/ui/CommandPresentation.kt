@@ -123,6 +123,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.NEW_GRADIENT_LAYER -> InkloomIcons.Gradient
     CommandCatalog.NEW_FILL_LAYER -> InkloomIcons.Fill
     CommandCatalog.NEW_TONE_LAYER -> InkloomIcons.Tone
+    CommandCatalog.NEW_PAPER_LAYER -> InkloomIcons.PaperLayer
     CommandCatalog.RASTERIZE -> InkloomIcons.Image
     CommandCatalog.SHOW_LAYER -> InkloomIcons.Eye
     CommandCatalog.ANIMATION_PLAY_STOP -> InkloomIcons.Play
