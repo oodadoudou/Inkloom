@@ -436,7 +436,12 @@ object CommandCatalog {
     )
 
     /** Every command the editor runs on its palettes' own handlers. */
-    val targetCommands: List<CommandSpec> = TransformModeCommands.specs + editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands +
+    /** CSP's Window > Material items, each opening the Material palette at its category. */
+    val materialCategoryCommands: List<CommandSpec> = app.inkloom.document.MaterialCategory.entries.map {
+        CommandSpec(it.commandId, ShortcutCategory.PANELS, "Material [${it.path}]", "素材 [${it.zh}]")
+    }
+
+    val targetCommands: List<CommandSpec> = TransformModeCommands.specs + materialCategoryCommands + editorCommands + rulerFrameCommands + animationCommands + correctionCommands + maskCommands + blendCommands + popupCommands + workspaceCommands +
         FigureInputCommands.specs
 
     /** Every command, with one per auto action in [autoActions]. */

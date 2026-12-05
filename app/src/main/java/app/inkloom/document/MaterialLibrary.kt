@@ -48,7 +48,7 @@ object MaterialLibrary {
     fun normalized(material: Material, fallbackName: String = material.name): Material = material.copy(
         name = material.name.trim().take(80).ifBlank { fallbackName }, folder = folderPath(material.folder), tags = tags(material.tags))
 
-    /** Every folder, with its ancestors, in tree order (parents before children, siblings by name). */
+    /** Every folder, with its ancestors, in tree order (parents before children, CSP's categories first, other siblings by name). */
     fun tree(shelf: MaterialShelf): List<String> {
         val paths = (shelf.folders + shelf.materials.map { it.folder }).map(::folderPath).filter(String::isNotEmpty)
         val all = paths.flatMap { path -> path.split(SEPARATOR).indices.map { i -> path.split(SEPARATOR).take(i + 1).joinToString(SEPARATOR) } }.toSet()
@@ -56,6 +56,7 @@ object MaterialLibrary {
     }
 
     private fun compareSegments(a: List<String>, b: List<String>): Int {
+        MaterialCategories.rank(a[0]).compareTo(MaterialCategories.rank(b[0])).takeIf { it != 0 }?.let { return it }
         for (i in 0 until minOf(a.size, b.size)) {
             val order = a[i].compareTo(b[i], ignoreCase = true).takeIf { it != 0 } ?: a[i].compareTo(b[i])
             if (order != 0) return order

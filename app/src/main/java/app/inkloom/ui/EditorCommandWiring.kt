@@ -180,6 +180,9 @@ internal class EditorCommandWiring(
             else -> {
                 // A pop-up palette opens at the pen, wherever it was last seen over the canvas.
                 app.inkloom.settings.TransformModeCommands.mode(id)?.let { mode -> if (view?.enterFreeTransform() == true) view.setSelectionTransformMode(mode) }
+                app.inkloom.document.MaterialCategory.ofCommand(id)?.let { category ->
+                    MaterialPaletteFocus.requested = category; panels?.show(app.inkloom.settings.EditorPanel.MATERIALS, true); panels?.focus(app.inkloom.settings.EditorPanel.MATERIALS)
+                }
                 CommandCatalog.popupPanel(id)?.let { panel -> panels?.popUpAtPen(panel, view?.pointerInWindow()?.let { (x, y) -> androidx.compose.ui.geometry.Offset(x, y) }) }
                 CommandCatalog.maskCommand(id)?.let { masks.execute(layerId, it) }
                 CommandCatalog.blendMode(id)?.let { appearance.setBlendMode(layerId, it) }

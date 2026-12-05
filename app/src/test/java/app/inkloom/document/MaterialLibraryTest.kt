@@ -6,6 +6,14 @@ import org.junit.Test
 import java.nio.file.Files
 
 class MaterialLibraryTest {
+    @Test fun cspCategoryFoldersComeFirstBesideTheUsersFoldersAndAreAddedOnce() {
+        val seeded = MaterialCategories.seeded(listOf("Mine", "Pose"))
+        assertEquals(1, seeded.count { it == "Pose" })
+        assertTrue(seeded.containsAll(listOf("Mine", "Monochromatic pattern", "3D")))
+        val tree = MaterialLibrary.tree(MaterialShelf(emptyList(), seeded + "Mine/Inks"))
+        assertEquals(MaterialCategory.entries.map { it.path } + listOf("Mine", "Mine/Inks"), tree)
+    }
+
     private fun image(name: String, folder: String = "", tags: List<String> = emptyList(), at: Long = 0) =
         Material(name = name, kind = MaterialKind.IMAGE, imageAssetPath = "/tmp/$name.png", imageWidth = 4, imageHeight = 4,
             folder = folder, tags = tags, createdAt = at)

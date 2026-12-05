@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 internal class MaterialLibraryController(private val context: Context, private val assets: DocumentAssetService,
     private val scope: CoroutineScope, private val onAssetsReleased: () -> Unit) {
     private val store = MaterialStore(context.filesDir)
-    private val mutableShelf = MutableStateFlow(MaterialShelf(store.list(), store.folders()))
+    private val mutableShelf = MutableStateFlow(MaterialShelf(store.list(), seededFolders()))
     val shelf: StateFlow<MaterialShelf> = mutableShelf.asStateFlow()
     val materials: List<Material> get() = mutableShelf.value.materials
 
@@ -149,6 +149,15 @@ internal class MaterialLibraryController(private val context: Context, private v
         }
     }.getOrNull()?.substringBeforeLast('.')?.takeIf(String::isNotBlank) ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty()
 
+    /** CSP's category folders, put in the library once beside the user's folders. */
+    private fun seededFolders(): List<String> {
+        val flags = context.getSharedPreferences("inkloom_materials", Context.MODE_PRIVATE)
+        if (flags.getBoolean(CATEGORIES_SEEDED, false)) return store.folders()
+        val folders = runCatching { store.saveFolders(app.inkloom.document.MaterialCategories.seeded(store.folders())) }.getOrElse { return store.folders() }
+        flags.edit().putBoolean(CATEGORIES_SEEDED, true).apply()
+        return folders
+    }
+
     private fun shelfEdit(change: (MaterialShelf) -> MaterialShelf): String? = runCatching {
         val next = change(mutableShelf.value)
         val folders = store.saveFolders(next.folders)
@@ -160,6 +169,7 @@ internal class MaterialLibraryController(private val context: Context, private v
 
     private companion object {
         const val PAYLOAD_DIRECTORY = MaterialPackage.PAYLOAD_DIRECTORY
+        const val CATEGORIES_SEEDED = "categoriesSeeded"
     }
 }
 

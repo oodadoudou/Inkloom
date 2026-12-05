@@ -139,6 +139,12 @@ internal fun EditorViewManagerDialog(
                     panels.forEach { panel ->
                         val shown = panel in openPanels
                         row(editorPanelTitle(panel, language), editorPanelIcon(panel), shown) { onToggle(panel, !shown) }
+                        // CSP's Window > Material [category] items open the Material palette at that category.
+                        if (panel == EditorPanel.MATERIALS) app.inkloom.document.MaterialCategory.entries.forEach { category ->
+                            Text(tr(category.path, category.zh), Modifier.fillMaxWidth().clickable {
+                                MaterialPaletteFocus.requested = category; if (!shown) onToggle(panel, true)
+                            }.padding(start = 42.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), fontSize = 13.sp)
+                        }
                     }
                 }
             }

@@ -64,7 +64,7 @@ internal fun MaterialFolders(tree: List<String>, selected: String?, compact: Boo
         // CSP's Favorite folder: the materials marked with the heart.
         FolderRow(tr("Favorite", "收藏"), 0, favorites, compact, InkloomIcons.Heart, onFavorites)
         tree.forEach { path ->
-            FolderRow(if (compact) path else MaterialLibrary.name(path), if (compact) 0 else MaterialLibrary.depth(path) - 1, path == selected && !favorites, compact) { onSelect(path) }
+            FolderRow(if (compact) materialFolderLabel(path, tr) else materialFolderName(path, tr), if (compact) 0 else MaterialLibrary.depth(path) - 1, path == selected && !favorites, compact) { onSelect(path) }
         }
     }
     val tools: @Composable () -> Unit = {

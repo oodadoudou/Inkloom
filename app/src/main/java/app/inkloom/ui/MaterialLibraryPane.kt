@@ -77,6 +77,8 @@ internal fun MaterialLibraryPane(shelf: MaterialShelf, tr: (String, String) -> S
     var drag by remember { mutableStateOf<MaterialDrag?>(null) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val tree = MaterialLibrary.tree(shelf)
+    // Window > Material [category]: the palette opens at that category's folder.
+    MaterialPaletteFocus.requested?.let { androidx.compose.runtime.LaunchedEffect(it) { MaterialPaletteFocus.take()?.let { c -> filter = MaterialFilter(folder = c.path) } } }
     val folder = filter.folder?.takeIf { it in tree }
     val inFolder = shelf.materials.filter { folder == null || MaterialLibrary.inFolder(it, folder) }
     val tags = MaterialLibrary.tagsOf(inFolder)

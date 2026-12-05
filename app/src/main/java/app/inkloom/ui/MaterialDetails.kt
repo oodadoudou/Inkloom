@@ -91,9 +91,9 @@ internal fun MaterialDetails(material: Material, tree: List<String>, tr: (String
 private fun FolderPicker(folder: String, tree: List<String>, tr: (String, String) -> String, modifier: Modifier, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val top = tr("Top", "顶层")
-    StudioDropdownField(folder.ifEmpty { top }, open, { open = it }, modifier) {
+    StudioDropdownField(folder.ifEmpty { top }.let { if (folder.isEmpty()) it else materialFolderLabel(it, tr) }, open, { open = it }, modifier) {
         (listOf("") + tree).forEach { path ->
-            StudioMenuItem(text = { Text(path.ifEmpty { top }) }, leadingIcon = { Icon(InkloomIcons.Folder, null) },
+            StudioMenuItem(text = { Text(if (path.isEmpty()) top else materialFolderLabel(path, tr)) }, leadingIcon = { Icon(InkloomIcons.Folder, null) },
                 trailingIcon = if (path == folder) ({ Icon(InkloomIcons.Check, null) }) else null,
                 onClick = { open = false; if (path != folder) onPick(path) })
         }
