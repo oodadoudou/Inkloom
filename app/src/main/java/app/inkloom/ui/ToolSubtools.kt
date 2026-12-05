@@ -74,12 +74,26 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
         EditorTool.SELECT -> {
             // CSP's Erase selection: the selection pen taking away from the selection.
             val erasing = settings.selectionShape == SelectionShape.BRUSH && settings.selectionMode == app.inkloom.settings.SelectionMode.SUBTRACT
+            val prefs = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
+            // CSP's Magnetic lasso: the lasso with its own Lasso settings, the magnet on.
+            fun magnetic(on: Boolean) {
+                // The shape is set again: the canvas callback above saves its own copy of the settings.
+                if (prefs.magneticLasso != on) change { copy(selectionShape = SelectionShape.FREEFORM, canvasPreferences = prefs.copy(magneticLasso = on).encode()) }
+            }
             SelectionSubtoolOrder.flatMap { shape ->
                 val entry = ToolSubtool(shape.name, selectionShapeIcon(shape), selectionShapeLabel(shape, language),
-                    settings.selectionShape == shape && !(shape == SelectionShape.BRUSH && erasing), selectionShapeDescription(shape, language)) {
+                    settings.selectionShape == shape && !(shape == SelectionShape.BRUSH && erasing) && !(shape == SelectionShape.FREEFORM && prefs.magneticLasso),
+                    selectionShapeDescription(shape, language)) {
                     actions.onSelectionShape(shape)
+                    if (shape == SelectionShape.FREEFORM) magnetic(false)
                     if (shape == SelectionShape.BRUSH && erasing) change { copy(selectionShape = shape, selectionMode = app.inkloom.settings.SelectionMode.ADD) }
                 }
+                if (shape == SelectionShape.FREEFORM) return@flatMap listOf(entry,
+                    ToolSubtool("MAGNETIC_LASSO", InkloomIcons.Magnet, language.text("Magnetic lasso", "磁性套索"),
+                        settings.selectionShape == SelectionShape.FREEFORM && prefs.magneticLasso) {
+                        actions.onSelectionShape(SelectionShape.FREEFORM)
+                        magnetic(true)
+                    })
                 if (shape != SelectionShape.BRUSH) listOf(entry) else listOf(entry,
                     ToolSubtool("ERASE_SELECTION", InkloomIcons.Eraser, language.text("Erase selection", "擦除选区"), erasing) {
                         actions.onSelectionShape(SelectionShape.BRUSH)

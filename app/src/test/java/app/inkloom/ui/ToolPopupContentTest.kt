@@ -24,7 +24,11 @@ class ToolPopupContentTest {
         assertEquals(FillSubTool.entries.size, fill.size)
         assertEquals(listOf(FillSubTool.LASSO_FILL.name), fill.filter(ToolSubtool::selected).map(ToolSubtool::key))
         val selection = toolSubtools(EditorTool.SELECT, settings, {}, actions)
-        assertEquals(SelectionSubtoolOrder.flatMap { if (it == SelectionShape.BRUSH) listOf(it.name, "ERASE_SELECTION") else listOf(it.name) },
+        assertEquals(SelectionSubtoolOrder.flatMap { when (it) {
+            SelectionShape.BRUSH -> listOf(it.name, "ERASE_SELECTION")
+            SelectionShape.FREEFORM -> listOf(it.name, "MAGNETIC_LASSO")
+            else -> listOf(it.name)
+        } },
             selection.map(ToolSubtool::key))
         val erasing = toolSubtools(EditorTool.SELECT, settings.copy(selectionShape = SelectionShape.BRUSH,
             selectionMode = app.inkloom.settings.SelectionMode.SUBTRACT), {}, actions)

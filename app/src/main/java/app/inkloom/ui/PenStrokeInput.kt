@@ -19,8 +19,12 @@ internal class PenStrokeInput(private var tool: StrokeInputTool) {
     private var pxPerUnit = 1f
     private var viewScale = 1f
 
+    /** CSP's Magnetic lasso for this stroke: moves a steadied point onto line art within a reach in screen pixels. */
+    private var magnet: LassoMagnetSnap? = null
+
     /** A new stroke for [tool], whose points are [pxPerUnit] screen pixels a unit at [viewScale]. */
-    fun begin(pxPerUnit: Float, viewScale: Float, tool: StrokeInputTool = this.tool) {
+    fun begin(pxPerUnit: Float, viewScale: Float, tool: StrokeInputTool = this.tool, magnet: LassoMagnetSnap? = null) {
+        this.magnet = magnet
         this.tool = tool
         this.pxPerUnit = pxPerUnit.takeIf { it > 0f && it.isFinite() } ?: 1f
         this.viewScale = viewScale.takeIf { it > 0f && it.isFinite() } ?: 1f
@@ -29,7 +33,11 @@ internal class PenStrokeInput(private var tool: StrokeInputTool) {
     }
 
     /** The pen's point where the steadied line draws it. */
-    fun steady(x: Float, y: Float): Pair<Float, Float> = steadier?.next(x, y) ?: (x to y)
+    fun steady(x: Float, y: Float): Pair<Float, Float> {
+        val (sx, sy) = steadier?.next(x, y) ?: (x to y)
+        val pull = magnet ?: return sx to sy
+        return pull.magnet.snap(sx, sy, pull.reachPx / pxPerUnit)
+    }
 
     fun steady(point: StrokePoint): StrokePoint = steady(point.x, point.y).let { (x, y) -> point.copy(x = x, y = y) }
 

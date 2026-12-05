@@ -58,6 +58,7 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
         listOf(language.text("Single stroke", "单笔"), language.text("Multiple input", "多次输入")), if (s.lassoMultipleInput) 1 else 0) {
         input.change { copy(lassoMultipleInput = it == 1) }
     }
+    if (shape == SelectionShape.FREEFORM) result += lassoMagnetSettings(LassoMagnets.selectionTool(input.settings), input)
     // CSP's Correction for the lasso and the selection pen.
     if (shape == SelectionShape.FREEFORM) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.LASSO, input)
     if (shape == SelectionShape.BRUSH) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.SELECTION_PEN, input, postCorrection = false)

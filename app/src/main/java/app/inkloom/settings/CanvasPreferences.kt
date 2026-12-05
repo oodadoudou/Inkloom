@@ -160,6 +160,10 @@ data class CanvasPreferences(
     val figureBrush: FigureBrush = FigureBrush(),
     /** Stabilization, Post correction and Sharpen corners of the tools drawn with a pen that are not brushes. */
     val strokeInputs: Map<StrokeInputTool, StrokeInput> = emptyMap(),
+    /** CSP's Lasso settings (Magnetic lasso, its strength, Snap to vector paths) of the lasso-drawn tools. */
+    val lassoMagnets: Map<LassoMagnetTool, LassoMagnet> = emptyMap(),
+    /** The selection tool's Magnetic lasso sub tool is chosen (a lasso with its own Lasso settings). */
+    val magneticLasso: Boolean = false,
     /** The Fill tool's Include vector path and Enclose and fill's Target color. */
     val fill: FillExtras = FillExtras(),
     /** Auto select's and Shrink selection's Closed area and Area scaling settings. */

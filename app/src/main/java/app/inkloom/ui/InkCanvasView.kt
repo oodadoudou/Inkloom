@@ -3785,7 +3785,8 @@ class InkCanvasView(context: Context) : View(context) {
                         lassoLastContactWasStylus = isStylus
                     } else if (selectionShape != SelectionShape.POLYLINE) clearLassoInput()
                     // The selection pen follows rulers as a pen stroke does, deciding at the touch.
-                    forgetStrokeSnaps(); penStroke.begin(width * viewportScale, viewportScale, if (selectionShape == SelectionShape.BRUSH) app.inkloom.settings.StrokeInputTool.SELECTION_PEN else app.inkloom.settings.StrokeInputTool.LASSO)
+                    forgetStrokeSnaps(); penStroke.begin(width * viewportScale, viewportScale, if (selectionShape == SelectionShape.BRUSH) app.inkloom.settings.StrokeInputTool.SELECTION_PEN else app.inkloom.settings.StrokeInputTool.LASSO,
+                        lassoMagnetFor(if (selectionShape == SelectionShape.FREEFORM) LassoMagnets.selectionTool() else null))
                     v5GestureStartNormalized = if (selectionShape == SelectionShape.BRUSH && followsRulers()) normalizedX to normalizedY else null
                     appendSelectionPoint(normalizedX, normalizedY)
                     invalidate(); return true
@@ -3813,7 +3814,8 @@ class InkCanvasView(context: Context) : View(context) {
                         ?.let(CanvasModifierMap::toggledReference)
                     if (fillSubTool == FillSubTool.BUCKET) beginFillGesture(normalizedX, normalizedY, event.x)
                     else {
-                        fillGesturePoints.clear(); penStroke.begin(width * viewportScale, viewportScale, app.inkloom.settings.StrokeInputTool.FILL)
+                        fillGesturePoints.clear(); penStroke.begin(width * viewportScale, viewportScale, app.inkloom.settings.StrokeInputTool.FILL,
+                            lassoMagnetFor(app.inkloom.settings.LassoMagnet.toolFor(fillSubTool)))
                         fillGesturePoints += penStroke.steady(StrokePoint(normalizedX, normalizedY, event.getPressure(pointerIndex), event.eventTime))
                     }
                     invalidate()
@@ -8516,6 +8518,12 @@ class InkCanvasView(context: Context) : View(context) {
         // The area under the pen is found now, so the first dab does not wait for it.
         barrier.area((start.first * surface.logicalWidth).toInt(), (start.second * surface.logicalHeight).toInt(), options)
         return barrier.clip(options)
+    }
+
+    /** Draws only [layerIds] (no paper, no overlays) into [canvas] at [w] × [h], for tools that read line art. */
+    internal fun drawLayersOnly(canvas: Canvas, layerIds: Set<String>, w: Int, h: Int) {
+        canvas.scale(w / width.coerceAtLeast(1).toFloat(), h / height.coerceAtLeast(1).toFloat())
+        synchronized(renderLock) { drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = layerIds, includePageBackground = false) }
     }
 
     /** The shown reference layers other than the editing one, as line strength; kept until one changes. */
