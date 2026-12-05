@@ -89,7 +89,7 @@ class ClipImporter(
         when {
             row.type == TYPE_PAPER -> {
                 if (paper == null && parentId == null) paper = row
-                else note("$name: extra paper layer skipped")
+                else paperLayer(row, parentId)
             }
             row.type == TYPE_STORY_INFO -> note("$name: story info layer skipped")
             (row.folder and 1L) != 0L -> {
@@ -101,6 +101,16 @@ class ClipImporter(
             row.filterInfo != null || (row.type and TYPE_CORRECTION) != 0L -> correction(row, parentId)
             else -> pixelLayer(row, parentId)
         }
+    }
+
+    /** A paper layer above the first: Inkloom's paper layer (New layer > Paper) of the same colour. */
+    private fun paperLayer(row: ClipLayerRow, parentId: String?) {
+        val generator = app.inkloom.document.LayerGenerator.Fill(paperColor(row), paper = true)
+        val canvas = project.canvas
+        val surface = app.inkloom.document.GeneratedLayerRenderer.render(generator, canvas.width, canvas.height, canvas.dpi,
+            app.inkloom.engine.v5.surface.PixelTileFormat.PREMULTIPLIED_SRGB_8888)
+        layers += common(row, InkLayer(name = row.name.ifBlank { "Paper" }, parentId = parentId, generator = generator,
+            rasterTileSurface = saveRaster(surface)), blend(row))
     }
 
     private fun folder(row: ClipLayerRow, parentId: String?, depth: Int, visited: MutableSet<Long>) {

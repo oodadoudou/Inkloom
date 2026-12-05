@@ -40,6 +40,8 @@ data class ClipLayerPlan(
     val effectTone: Boolean = false,
     /** CSP's layer colour (`DrawColor*`), not drawn into the pixels. */
     val layerColor: LayerColorReplacement? = null,
+    /** Set for a paper layer (New layer > Paper): written as CSP's paper layer of this opaque colour, without pixels. */
+    val paperArgb: Long? = null,
     val children: List<ClipLayerPlan> = emptyList(),
 )
 
@@ -137,6 +139,19 @@ object ClipExportPlanner {
         layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null && layer.decreaseColor == null &&
         layer.lineExtract == null && layer.textureOverlay == null && layer.frame == null
 
+    /**
+     * A paper layer CSP's own paper layer shows the same: an opaque colour at full opacity, normal
+     * blend, unclipped, outside folders, with no mask or layer property. Any other stays in the pixels.
+     */
+    private fun paperColor(layer: InkLayer): Long? {
+        val fill = layer.generator as? app.inkloom.document.LayerGenerator.Fill ?: return null
+        val plain = fill.paper && (fill.colorArgb ushr 24) == 0xFFL && layer.parentId == null && layer.mask?.surface == null &&
+            layer.opacity >= 1f && layer.blendMode == LayerBlendMode.NORMAL && !layer.clippedToBelow &&
+            layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null &&
+            layer.decreaseColor == null && layer.lineExtract == null && layer.textureOverlay == null
+        return if (plain) fill.colorArgb and 0xFFFFFFFFL else null
+    }
+
     /** Border, tone and layer colour as CSP layer properties where CSP can model them. */
     private fun properties(plan: ClipLayerPlan, dpi: Float, canvasPerPage: Float): ClipLayerPlan {
         val layer = plan.source
@@ -173,6 +188,7 @@ object ClipExportPlanner {
             hasMask = layer.mask?.surface != null,
             maskEnabled = layer.mask?.enabled != false,
             adjustment = if (layer.role == LayerRole.ADJUSTMENT) layer.adjustment ?: LayerAdjustment() else null,
+            paperArgb = paperColor(layer),
             children = inside,
         )
         return listOf(plan) + outside

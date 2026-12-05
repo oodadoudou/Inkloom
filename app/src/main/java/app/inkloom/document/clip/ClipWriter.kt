@@ -125,8 +125,10 @@ class ClipWriter(private val template: File, private val directory: File) {
         private fun layerRow(layer: ClipLayerPlan, id: Long, next: Long, firstChild: Long, current: Long,
                              rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
             val correction = layer.adjustment
+            val paperArgb = layer.paperArgb
             val values = when {
                 layer.folder -> folderRow(id, rootProto, firstChild, rows)
+                paperArgb != null -> paperSurface(id, paperArgb, rows)
                 correction != null -> correctionRow(id, correction, rows)
                 layer.text != null -> textRow(id, layer.text, rows)
                 else -> rasterRow(id, layer, rows)
@@ -137,7 +139,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             val maskSource = (if (layer.hasMask) source.mask(layer) else null)
                 ?: if (correction != null) SHOWN_MASK else null
             val mask = maskSource?.let { surfaces(id, ClipPixelKind.ALPHA, rows, alpha = it, thumbnailKind = TYPE_RASTER) }
-            val kind = when { layer.folder || layer.text != null -> 0L; correction != null -> TYPE_CORRECTION; else -> TYPE_RASTER }
+            val kind = when { layer.folder || layer.text != null -> 0L; correction != null -> TYPE_CORRECTION; paperArgb != null -> TYPE_PAPER; else -> TYPE_RASTER }
             val type = kind or (if (mask != null) MASK_BIT else 0L)
             return values + mapOf(
                 "LayerName" to layer.name,
@@ -214,12 +216,15 @@ class ClipWriter(private val template: File, private val directory: File) {
             return base(proto, id) + mapOf("LayerRenderMipmap" to mipmap, "LayerRenderThumbnail" to thumbnail, "LayerFirstChildIndex" to firstChild)
         }
 
-        private fun paperRow(id: Long, next: Long, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
-            val init = ClipAttributeWriter.Init.Paper(ClipAttributeWriter.rgba(plan.paperArgb))
-            val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, init = init, thumbnailKind = TYPE_PAPER)
-            return base(paperProto, id) + mapOf("LayerName" to plan.paperName, "LayerNextIndex" to next,
-                "LayerVisibility" to if (plan.paperVisible) 1L else 0L,
-                "LayerRenderMipmap" to mipmap, "LayerRenderThumbnail" to thumbnail) + color("DrawColorMain", plan.paperArgb)
+        private fun paperRow(id: Long, next: Long, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> =
+            paperSurface(id, plan.paperArgb, rows) + mapOf("LayerName" to plan.paperName, "LayerNextIndex" to next,
+                "LayerVisibility" to if (plan.paperVisible) 1L else 0L)
+
+        /** A paper layer as CSP writes one: a chunkless surface filled with [argb] and the colour as `DrawColorMain`. */
+        private fun paperSurface(id: Long, argb: Long, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
+            val init = ClipAttributeWriter.Init.Paper(ClipAttributeWriter.rgba(argb))
+            val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, init = init, thumbnailKind = TYPE_PAPER, paperArgb = argb)
+            return base(paperProto, id) + mapOf("LayerRenderMipmap" to mipmap, "LayerRenderThumbnail" to thumbnail) + color("DrawColorMain", argb)
         }
 
         private fun base(proto: Map<String, Any?>, id: Long): Map<String, Any?> =
@@ -237,7 +242,7 @@ class ClipWriter(private val template: File, private val directory: File) {
         private fun surfaces(layerId: Long, kind: ClipPixelKind, rows: MutableList<Pair<String, Map<String, Any?>>>,
                              argb: ClipArgbSource? = null, alpha: ClipAlphaSource? = null,
                              init: ClipAttributeWriter.Init = if (kind == ClipPixelKind.ALPHA) ClipAttributeWriter.Init.MaskShown else ClipAttributeWriter.Init.None,
-                             thumbnailKind: Long): Pair<Long, Long> {
+                             thumbnailKind: Long, paperArgb: Long = plan.paperArgb): Pair<Long, Long> {
             val pyramid = ClipPyramid(plan.width, plan.height, kind, directory)
             val encoded = when {
                 argb != null -> pyramid.encodeArgb(argb)
@@ -258,18 +263,18 @@ class ClipWriter(private val template: File, private val directory: File) {
                 }
                 rows += "Mipmap" to mapOf("MainId" to mipmapId, "CanvasId" to canvasId, "LayerId" to layerId,
                     "MipmapCount" to pyramid.levels.size.toLong(), "BaseMipmapInfo" to infoIds.first())
-                return mipmapId to thumbnail(layerId, thumbnailKind, rows)
+                return mipmapId to thumbnail(layerId, thumbnailKind, rows, paperArgb)
             } finally { encoded?.forEach { it.file.delete() } }
         }
 
-        private fun thumbnail(layerId: Long, kind: Long, rows: MutableList<Pair<String, Map<String, Any?>>>): Long {
+        private fun thumbnail(layerId: Long, kind: Long, rows: MutableList<Pair<String, Map<String, Any?>>>, paperArgb: Long): Long {
             val protoLayer = when (kind) { TYPE_ROOT -> rootProto; TYPE_PAPER -> paperProto; else -> rasterProto }
             val proto = thumbnailProto[protoLayer["MainId"] as Long] ?: error("The Clip Studio template has no layer thumbnail")
             val id = next("LayerThumbnail"); val offscreenId = next("Offscreen")
             rows += "Offscreen" to offscreen(offscreenId, layerId, ClipAttributeWriter.attribute(THUMBNAIL, THUMBNAIL, ClipPixelKind.COLOR,
                 ClipAttributeWriter.Init.None), ClipContainerWriter.newExternalId())
             val refresh = proto.keys.filter { it.startsWith("Thumbnail") && it.contains("NeedRefresh") }.associateWith { THUMBNAIL_REFRESH }
-            val paper = if (kind == TYPE_PAPER) color("ThumbnailMainColor", plan.paperArgb) else emptyMap()
+            val paper = if (kind == TYPE_PAPER) color("ThumbnailMainColor", paperArgb) else emptyMap()
             rows += "LayerThumbnail" to (proto - ClipDatabaseWriter.PW_ID + refresh + paper + mapOf("MainId" to id, "CanvasId" to canvasId,
                 "LayerId" to layerId, "ThumbnailOffscreen" to offscreenId,
                 "ThumbnailCanvasWidth" to plan.width.toLong(), "ThumbnailCanvasHeight" to plan.height.toLong()))
