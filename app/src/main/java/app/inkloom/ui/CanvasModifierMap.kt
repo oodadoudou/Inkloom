@@ -213,8 +213,10 @@ internal object CanvasModifierMap {
         if (target == ReferenceTarget.ACTIVE_LAYER) remembered.takeIf { it != ReferenceTarget.ACTIVE_LAYER } ?: ReferenceTarget.ALL_VISIBLE
         else ReferenceTarget.ACTIVE_LAYER
 
-    /** [settings] after the Refer multiple command: switched, remembering the kind it had when switched off. */
-    fun toggledReference(settings: app.inkloom.settings.AppSettings): app.inkloom.settings.AppSettings = settings.copy(
-        referenceTarget = toggledReference(settings.referenceTarget, settings.referenceMultipleTarget),
-        referenceMultipleTarget = settings.referenceTarget.takeIf { it != ReferenceTarget.ACTIVE_LAYER } ?: settings.referenceMultipleTarget)
+    /** [settings] after the Refer multiple command on [tool]'s Refer to: switched, remembering the kind it had when switched off. */
+    fun toggledReference(settings: app.inkloom.settings.AppSettings, tool: app.inkloom.model.EditorTool = app.inkloom.model.EditorTool.FILL): app.inkloom.settings.AppSettings {
+        val current = ToolReference.of(settings, tool)
+        return ToolReference.with(settings, tool, toggledReference(current, settings.referenceMultipleTarget))
+            .copy(referenceMultipleTarget = current.takeIf { it != ReferenceTarget.ACTIVE_LAYER } ?: settings.referenceMultipleTarget)
+    }
 }

@@ -986,7 +986,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     liquifyMomentum = settings.liquifyMomentum
     selectionMode = settings.selectionMode
     selectionFilter = settings.selectionFilter
-    referenceTarget = settings.referenceTarget
+    referenceTarget = ToolReference.of(settings, tool)
     referenceMultipleTarget = settings.referenceMultipleTarget
     excludeDraftLayersFromReference = settings.excludeDraftLayersFromReference
     excludeLockedLayersFromReference = settings.excludeLockedLayersFromReference

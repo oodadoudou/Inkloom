@@ -74,7 +74,7 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     if (shape in setOf(SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)) {
         val targets = ReferenceTarget.entries
         result += choiceSetting("select.reference", language.text("Refer to", "参照"), targets.map { referenceTargetLabel(it, language) },
-            targets.indexOf(s.referenceTarget)) { input.change { copy(referenceTarget = targets[it]) } }
+            targets.indexOf(s.autoSelectReferenceTarget)) { input.change { copy(autoSelectReferenceTarget = targets[it]) } }
     }
     result += percentSetting("select.maskVisibility", language.text("Mask visibility", "蒙版可见度"), s.selectionMaskVisibility, 0f..1f) {
         input.change { copy(selectionMaskVisibility = it) }

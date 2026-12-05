@@ -12,13 +12,13 @@ class AutoSelectSubtoolTest {
     private val actions = ToolSubtoolActions({}, {}, ShapeKind.RECTANGLE, {}, pictureFile = true)
 
     @Test fun eachAutoSelectSubToolRefersToItsOwnLayers() {
-        var picked = AppSettings(selectionShape = SelectionShape.RECTANGLE, referenceTarget = ReferenceTarget.ACTIVE_LAYER)
+        var picked = AppSettings(selectionShape = SelectionShape.RECTANGLE, autoSelectReferenceTarget = ReferenceTarget.ACTIVE_LAYER)
         val subtools = { toolSubtools(EditorTool.SELECT, picked, { picked = it }, actions) }
         subtools().first { it.key == "AUTO_SELECT_REFERENCE_LAYER" }.onSelect()
         assertEquals(SelectionShape.MAGIC_WAND, picked.selectionShape)
-        assertEquals(ReferenceTarget.REFERENCE_LAYERS, picked.referenceTarget)
+        assertEquals(ReferenceTarget.REFERENCE_LAYERS, picked.autoSelectReferenceTarget)
         subtools().first { it.key == "AUTO_SELECT_OTHER_LAYERS" }.onSelect()
-        assertEquals(ReferenceTarget.ALL_VISIBLE, picked.referenceTarget)
+        assertEquals(ReferenceTarget.ALL_VISIBLE, picked.autoSelectReferenceTarget)
         assertEquals(listOf("AUTO_SELECT_OTHER_LAYERS"), subtools().filter(ToolSubtool::selected).map(ToolSubtool::key))
     }
 }

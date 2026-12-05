@@ -96,9 +96,9 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
                     })
                 // CSP's Auto select: three sub tools that differ in the layers they refer to.
                 if (shape == SelectionShape.MAGIC_WAND) return@flatMap AutoSelectSubtool.entries.map { sub ->
-                    ToolSubtool(sub.key, sub.icon, sub.label(language), settings.selectionShape == shape && AutoSelectSubtool.of(settings.referenceTarget) == sub) {
+                    ToolSubtool(sub.key, sub.icon, sub.label(language), settings.selectionShape == shape && AutoSelectSubtool.of(settings.autoSelectReferenceTarget) == sub) {
                         actions.onSelectionShape(shape)
-                        change { copy(selectionShape = shape, referenceTarget = sub.target) }
+                        change { copy(selectionShape = shape, autoSelectReferenceTarget = sub.target) }
                     }
                 }
                 if (shape != SelectionShape.BRUSH) listOf(entry) else listOf(entry,

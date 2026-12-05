@@ -235,6 +235,8 @@ data class AppSettings(
     val referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
     /** The kind Refer multiple had when last switched off, so switching it on again brings it back. */
     val referenceMultipleTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
+    /** Refer to of the selection tool's Auto select, Smart border and Shrink selection, kept apart from the Fill tool's, as CSP keeps it per tool. */
+    val autoSelectReferenceTarget: ReferenceTarget = ReferenceTarget.ACTIVE_LAYER,
     val excludeDraftLayersFromReference: Boolean = true,
     /** CSP "Exclude locked layers" for Fill/automatic selection references; off by default. */
     val excludeLockedLayersFromReference: Boolean = false,
@@ -532,6 +534,9 @@ class AppSettingsStore(context: Context) {
             excludeTextFromReference = preferences.getBoolean("excludeTextFromReference", false),
             referenceTarget = enumValue(preferences.getString("referenceTarget", null), ReferenceTarget.ALL_VISIBLE),
             referenceMultipleTarget = enumValue(preferences.getString("referenceMultipleTarget", null), ReferenceTarget.ALL_VISIBLE),
+            // Before it was kept apart, Auto select used the Fill tool's Refer to.
+            autoSelectReferenceTarget = enumValue(preferences.getString("autoSelectReferenceTarget", null),
+                enumValue(preferences.getString("referenceTarget", null), ReferenceTarget.ALL_VISIBLE)),
             eyedropperReferenceTarget = enumValue(preferences.getString("eyedropperReferenceTarget", null), ReferenceTarget.ALL_VISIBLE),
             eyedropperIncludePaper = preferences.getBoolean("eyedropperIncludePaper", true),
             correctLineMode = enumValue(preferences.getString("correctLineMode", null), CorrectLineMode.SMOOTH),
@@ -764,6 +769,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("excludeTextFromReference", persisted.excludeTextFromReference)
             .putString("referenceTarget", persisted.referenceTarget.name)
             .putString("referenceMultipleTarget", persisted.referenceMultipleTarget.name)
+            .putString("autoSelectReferenceTarget", persisted.autoSelectReferenceTarget.name)
             .putString("eyedropperReferenceTarget", persisted.eyedropperReferenceTarget.name)
             .putBoolean("eyedropperIncludePaper", persisted.eyedropperIncludePaper)
             .putString("correctLineMode", persisted.correctLineMode.name)
