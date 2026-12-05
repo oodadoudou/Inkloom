@@ -10653,7 +10653,8 @@ class InkCanvasView(context: Context) : View(context) {
         val selection = selectionMaskForRasterTools()
         val rasterSurface = rasterTileSurfaceFor(activeLayerId)
         if (selection != null && rasterSurface != null) {
-            RasterSelectionContent.clear(rasterSurface, selection)?.let { edit ->
+            // Pixel pages clear whole pixels, as their fill and eraser do.
+            RasterSelectionContent.clear(rasterSurface, wholePixelMask(selection, rasterSurface))?.let { edit ->
                 val layerId = activeLayerId
                 publishRasterSelectionEdit(layerId, rasterSurface, edit.dirtyBounds)
                 recordExternalEdit(
@@ -10726,7 +10727,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         v5StrokeController.awaitIdle()
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
-        val edit = RasterSelectionContent.clear(surface, selection, outside = true) ?: return false
+        val edit = RasterSelectionContent.clear(surface, wholePixelMask(selection, surface), outside = true) ?: return false
         if (edit.record.changedTileCount == 0) {
             edit.record.close()
             onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
