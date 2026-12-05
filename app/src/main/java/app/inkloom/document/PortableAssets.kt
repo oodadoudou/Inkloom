@@ -161,11 +161,19 @@ internal object PortableArchive {
 
     /** Extracts [input] into [staging]; only entries [allowed] accepts, within the entry and size limits. */
     fun extract(input: InputStream, staging: File, maxEntries: Int, maxBytes: Long, allowed: (String) -> Boolean) {
+        check(extractUntilCut(input, staging, maxEntries, maxBytes, allowed)) { damagedFileMessage("backup") }
+    }
+
+    /**
+     * [extract] that stops where the archive is cut off (an interrupted copy or download), leaving
+     * the entries before the cut and dropping the one it falls in; returns whether it was whole.
+     */
+    fun extractUntilCut(input: InputStream, staging: File, maxEntries: Int, maxBytes: Long, allowed: (String) -> Boolean): Boolean {
         var entryCount = 0
         var expandedBytes = 0L
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
-                val entry = zip.nextEntry ?: break
+                val entry = try { zip.nextEntry } catch (cut: java.io.IOException) { return false } ?: break
                 entryCount += 1
                 require(entryCount <= maxEntries) { "Backup contains too many entries" }
                 val normalized = safePath(entry.name)
@@ -177,7 +185,7 @@ internal object PortableArchive {
                     target.outputStream().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
-                            val count = zip.read(buffer)
+                            val count = try { zip.read(buffer) } catch (cut: java.io.IOException) { target.delete(); return false }
                             if (count < 0) break
                             expandedBytes += count
                             require(expandedBytes <= maxBytes) { "Backup expands beyond the safety limit" }
@@ -185,9 +193,10 @@ internal object PortableArchive {
                         }
                     }
                 }
-                zip.closeEntry()
+                try { zip.closeEntry() } catch (cut: java.io.IOException) { return false }
             }
         }
+        return true
     }
 
     fun safePath(path: String): String {

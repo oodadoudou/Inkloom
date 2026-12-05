@@ -123,13 +123,16 @@ class LibraryBackupService(private val filesRoot: File) {
         filesRoot.mkdirs()
         val staging = File(filesRoot, ".library-backup-import-${UUID.randomUUID()}").apply { mkdirs() }
         try {
-            PortableArchive.extract(input, staging, MAX_ENTRIES, MAX_EXPANDED_BYTES, ::allowedEntry)
+            val whole = PortableArchive.extractUntilCut(input, staging, MAX_ENTRIES, MAX_EXPANDED_BYTES, ::allowedEntry)
             val manifestFile = File(staging, MANIFEST)
-            require(manifestFile.isFile && manifestFile.length() <= MAX_MANIFEST_BYTES) { "Backup has no valid manifest" }
+            require(manifestFile.isFile && manifestFile.length() <= MAX_MANIFEST_BYTES) {
+                if (whole) "Backup has no valid manifest" else damagedFileMessage("backup")
+            }
             val decoded = json.decodeFromString<LibraryBackupManifest>(manifestFile.readText())
             checkLimits(decoded)
             val reader = PortableAssetReader(staging, filesRoot)
-            val issues = mutableListOf<String>()
+            // A cut-off backup (an interrupted copy) still holds what came before the cut: the items it reaches are recoverable.
+            val issues = if (whole) mutableListOf() else mutableListOf("The backup file is cut off; items stored after the cut are missing")
             // Preflight the entire referenced closure before anything is published into the library.
             val manifest = verified(decoded, reader, staging, issues, recoverIntactItems)
             return restored(manifest, reader, staging, issues)
