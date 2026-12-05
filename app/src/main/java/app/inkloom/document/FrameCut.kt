@@ -33,7 +33,7 @@ object FrameCut {
             if (positive == null || negative == null) null else positive to negative
         } ?: return null
         if (listOf(pieces.first, pieces.second).any { it.size < 3 || abs(FrameShapes.area(it)) < 4f }) return null
-        fun frameOf(points: List<Point>, id: String) = ComicFrame(id, points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) })
+        fun frameOf(points: List<Point>, id: String) = ComicFrame(id, points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) }, frame.rough)
         return listOf(frameOf(pieces.first, frame.id), frameOf(pieces.second, UUID.randomUUID().toString()))
     }
 

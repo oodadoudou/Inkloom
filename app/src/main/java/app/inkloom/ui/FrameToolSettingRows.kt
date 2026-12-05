@@ -15,7 +15,7 @@ import app.inkloom.settings.text
 import kotlin.math.roundToInt
 import app.inkloom.settings.ToolPropertyPins as Ids
 
-private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
+private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
 
 /** The frame border tools' Tool property as CSP lists it: Create frame for the frame tools, Cut border for the dividing ones. */
 internal fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
@@ -37,7 +37,7 @@ internal fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
         language.text("Delete", "删除") to { input.onFrameAction(FrameAction.DELETE_SELECTED) },
     ))
     rows += figureInputSettings(FigureInputTool.FRAME, input, when (mode) {
-        FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
+        FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE -> setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT)
         FrameToolMode.POLYLINE -> setOf(FigureInputRow.LINE_SNAP)
         else -> emptySet()
     })

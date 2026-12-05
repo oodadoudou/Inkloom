@@ -336,6 +336,7 @@ internal fun frameToolModeLabel(mode: FrameToolMode, language: UiLanguage): Stri
     FrameToolMode.DIVIDE -> language.text("Divide frame border", "分割分格")
     FrameToolMode.CUT -> language.text("Divide frame folder", "分割分格文件夹")
     FrameToolMode.RECTANGLE -> language.text("Rectangle frame", "矩形分格")
+    FrameToolMode.ROUGH_RECTANGLE -> language.text("Rough rectangle", "粗糙矩形")
     FrameToolMode.POLYLINE -> language.text("Polyline frame", "折线分格")
     FrameToolMode.ELLIPSE -> language.text("Ellipse frame", "椭圆分格")
     FrameToolMode.PEN -> language.text("Frame border pen", "分格笔")
@@ -347,6 +348,7 @@ private fun frameModeIcon(mode: FrameToolMode): ImageVector = when (mode) {
     FrameToolMode.DIVIDE -> InkloomIcons.Frame
     FrameToolMode.CUT -> InkloomIcons.Cut
     FrameToolMode.RECTANGLE -> InkloomIcons.Square
+    FrameToolMode.ROUGH_RECTANGLE -> InkloomIcons.Square
     FrameToolMode.POLYLINE -> InkloomIcons.PolylineSelect
     FrameToolMode.ELLIPSE -> InkloomIcons.Circle
     FrameToolMode.PEN -> InkloomIcons.Pen

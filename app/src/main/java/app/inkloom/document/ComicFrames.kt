@@ -9,7 +9,9 @@ import kotlin.math.min
 
 /** One comic frame (panel): a simple polygon, convex or not, x, y pairs in fractions of the whole page. */
 @Serializable
-data class ComicFrame(val id: String = UUID.randomUUID().toString(), val points: List<Float>) {
+data class ComicFrame(val id: String = UUID.randomUUID().toString(), val points: List<Float>,
+                      /** CSP's Rough rectangle frame: its line is drawn with the rough brush of [RoughBalloonLine]. */
+                      val rough: Boolean = false) {
     init { require(points.size >= 6 && points.size % 2 == 0) { "A frame needs at least three corners" } }
     val count: Int get() = points.size / 2
     fun x(i: Int) = points[i * 2]
@@ -37,7 +39,7 @@ enum class FrameDivision { BORDER_ONLY, FOLDERS_EMPTY, FOLDERS_DUPLICATE }
  * CSP's frame border sub tools: divide and cut, rectangle, polyline and ellipse frames, the frame
  * border pen, editing corners and edges, and Select for choosing frames to combine, divide or delete.
  */
-enum class FrameToolMode { DIVIDE, CUT, RECTANGLE, POLYLINE, ELLIPSE, PEN, EDIT, SELECT }
+enum class FrameToolMode { DIVIDE, CUT, RECTANGLE, ROUGH_RECTANGLE, POLYLINE, ELLIPSE, PEN, EDIT, SELECT }
 
 object FrameGeometry {
     /** A rectangle frame inset [margin] page units from the page edges. */
@@ -66,7 +68,7 @@ object FrameGeometry {
         val first = clip(polygon, nx, ny, nx * ax + ny * ay + offset)
         val second = clip(polygon, -nx, -ny, -(nx * ax + ny * ay) + offset)
         if (first.size < 3 || second.size < 3) return null
-        fun frameOf(points: List<Pair<Float, Float>>, id: String) = ComicFrame(id, points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) })
+        fun frameOf(points: List<Pair<Float, Float>>, id: String) = ComicFrame(id, points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) }, frame.rough)
         return listOf(frameOf(first, frame.id), frameOf(second, UUID.randomUUID().toString()))
     }
 
@@ -85,7 +87,7 @@ object FrameGeometry {
             cell = clip(cell, 1f, 0f, l); cell = clip(cell, -1f, 0f, -(l + cellWidth))
             cell = clip(cell, 0f, 1f, t); cell = clip(cell, 0f, -1f, -(t + cellHeight))
             cell.takeIf { it.size >= 3 }?.let { points ->
-                ComicFrame(if (row == 0 && column == 0) frame.id else UUID.randomUUID().toString(), points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) })
+                ComicFrame(if (row == 0 && column == 0) frame.id else UUID.randomUUID().toString(), points.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) }, frame.rough)
             }
         } }
     }
@@ -186,7 +188,8 @@ object FrameGeometry {
     /** The frame lines as vector lines, for the border layer. */
     fun borderStrokes(border: FrameBorder): List<VectorStroke> = border.frames.map { frame ->
         VectorStroke(id = "frame-${frame.id}", points = (0..frame.count).flatMap { i -> listOf(frame.x(i % frame.count), frame.y(i % frame.count), 1f) },
-            colorArgb = border.colorArgb, diameter = border.lineWidth.coerceAtLeast(.1f))
+            colorArgb = border.colorArgb, diameter = border.lineWidth.coerceAtLeast(.1f),
+            brush = if (frame.rough) VectorStrokeBrush.of(RoughBalloonLine.preset, VectorStrokeBrush.seedFor("frame-${frame.id}")) else null)
     }
 
     /** Sutherland–Hodgman: keeps the part of [polygon] where n · p ≥ c. */

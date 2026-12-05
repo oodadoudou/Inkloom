@@ -53,7 +53,7 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
             }
         }
         is FrameEditRequest.Restyle -> border.copy(drawBorder = request.drawBorder, lineWidth = request.lineWidth, colorArgb = request.colorArgb)
-        is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom))
+        is FrameEditRequest.AddRectangle -> border.copy(frames = border.frames + FrameGeometry.rectangle(request.left, request.top, request.right, request.bottom).copy(rough = request.rough))
         is FrameEditRequest.AddEllipse -> added(FrameShapes.ellipse(request.left, request.top, request.right, request.bottom, pageWidth, pageHeight))
         is FrameEditRequest.AddPolygon -> added(FrameShapes.polygon(request.points, pageWidth, pageHeight))
         is FrameEditRequest.Move -> border.copy(frames = FrameCornerEdit.moved(border.frames, request.handle, request.dx, request.dy,

@@ -25,7 +25,7 @@ sealed interface FrameEditRequest {
     /** Divide the frame under the line's start (or middle) along the line. */
     data class Divide(val x1: Float, val y1: Float, val x2: Float, val y2: Float) : FrameEditRequest
     /** Add a rectangle frame. */
-    data class AddRectangle(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
+    data class AddRectangle(val left: Float, val top: Float, val right: Float, val bottom: Float, val rough: Boolean = false) : FrameEditRequest
     /** Add the ellipse frame inscribed in the box. */
     data class AddEllipse(val left: Float, val top: Float, val right: Float, val bottom: Float) : FrameEditRequest
     /** Add a frame with these corners: a closed polyline or a frame border pen outline. */
@@ -149,6 +149,7 @@ internal class FrameToolController(private val density: Float) {
                 onRequest(folder, FrameEditRequest.Divide(startX / width, startY / height, ex / width, ey / height))
             }
             FrameToolMode.RECTANGLE -> if (!tap) box(FrameEditRequest::AddRectangle)
+            FrameToolMode.ROUGH_RECTANGLE -> if (!tap) box { l, t, r, b -> FrameEditRequest.AddRectangle(l, t, r, b, rough = true) }
             FrameToolMode.ELLIPSE -> if (!tap) box(FrameEditRequest::AddEllipse)
             FrameToolMode.POLYLINE -> placeCorner(folder, x, y, scale, ::fractions)
             FrameToolMode.PEN -> if (!tap) {
@@ -254,7 +255,7 @@ internal class FrameToolController(private val density: Float) {
         when (mode) {
             FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape == app.inkloom.settings.FrameCutShape.STRAIGHT) canvas.drawLine(startX, startY, currentX, currentY, paint)
                 else cut.points.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
-            FrameToolMode.RECTANGLE -> dragBox(width, height).let { b -> canvas.drawRect(b[0], b[1], b[2], b[3], paint) }
+            FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE -> dragBox(width, height).let { b -> canvas.drawRect(b[0], b[1], b[2], b[3], paint) }
             FrameToolMode.ELLIPSE -> dragBox(width, height).let { b -> canvas.drawOval(b[0], b[1], b[2], b[3], paint) }
             FrameToolMode.PEN -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
@@ -330,7 +331,7 @@ internal class FrameToolController(private val density: Float) {
         private const val TRIANGLE_OFFSET_DP = 14f
         private const val TRIANGLE_SIZE_DP = 6f
         private const val TRIANGLE_DP = 14f
-        private val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
-        private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
+        private val SNAPPING_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE)
+        private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
     }
 }
