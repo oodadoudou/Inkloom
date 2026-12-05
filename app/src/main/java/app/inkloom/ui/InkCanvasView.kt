@@ -10566,12 +10566,18 @@ class InkCanvasView(context: Context) : View(context) {
     fun reselect(): Boolean {
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.RESELECT)
         finishSelectionTransform(apply = true)
+        // Reselect is an undo step, as CSP records it.
+        val state = documentSelectionState
+        val beforeAlpha = state?.snapshot()
+        val beforeRadius = selectionFeatherPixels
+        val beforeBase = selectionFeatherBase
         val restoredDocumentAlpha = documentSelectionState?.restoreReselect() == true
         val restoredIsolatedAlpha = isolatedTestLastDeselectedAlphaMask?.isEmpty == false
         if (!restoredDocumentAlpha && !restoredIsolatedAlpha) return false
         selectionFeatherPixels = lastDeselectedFeatherPixels
         if (!restoredDocumentAlpha) replaceSelectionAlphaMask(isolatedTestLastDeselectedAlphaMask?.copy(), resetFeather = false)
         else rebuildSelectionDerivedState()
+        if (restoredDocumentAlpha) recordSelectionHistory(state, beforeAlpha, beforeRadius, beforeBase)
         invalidate()
         return true
     }
