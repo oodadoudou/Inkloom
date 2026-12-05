@@ -61,7 +61,8 @@ object SutBrushWriter {
                 tiltMinimum = tilt.widthMinimum, tiltCurve = tilt.widthCurve, tiltMaximum = tilt.sizeMaximum) },
             stabilization = stroke?.smoothing ?: brush.stabilization, stabilizationBySpeed = stroke?.smoothingBySpeed ?: brush.stabilizationBySpeed,
             stabilizationBySpeedMode = stroke?.let { if (it.smoothingSpeedMode == app.inkloom.brushpresetv5.SpeedStabilizationMode.MORE_WHEN_SLOW) 0 else 1 } ?: brush.stabilizationBySpeedMode,
-            postCorrectionEnabled = stroke?.let { it.postCorrectionEnabled && it.postCorrection > 0f } ?: brush.postCorrectionEnabled,
+            // The switch is CSP's own (BrushUseRevision), apart from the level.
+            postCorrectionEnabled = stroke?.postCorrectionEnabled ?: brush.postCorrectionEnabled,
             postCorrectionBezier = stroke?.postCorrectionBezier ?: brush.postCorrectionBezier,
             postCorrection = stroke?.postCorrection ?: brush.postCorrection,
             postCorrectionAdjustBySpeed = stroke?.postCorrectionBySpeed ?: brush.postCorrectionAdjustBySpeed,

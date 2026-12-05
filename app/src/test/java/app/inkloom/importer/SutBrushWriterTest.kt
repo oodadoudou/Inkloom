@@ -87,6 +87,17 @@ class SutBrushWriterTest {
         assertEquals(50.0, values.getValue("Opacity"), .01)
     }
 
+    private fun studio(edit: (app.inkloom.brushpresetv5.BrushPresetV5) -> app.inkloom.brushpresetv5.BrushPresetV5): Map<String, Double> {
+        val factory = app.inkloom.model.SystemBrushCatalog.brushes.first { it.id == "system-g-pen" }
+        val preset = edit(app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(factory))
+        return SutBrushWriter.variant(SutBrushWriter.studioSettings(factory.copy(v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(preset))))
+    }
+
+    @Test fun postCorrectionSwitchedOnAtLevelZeroStaysOn() {
+        val values = studio { it.copy(stroke = (it.stroke ?: app.inkloom.brushpresetv5.StrokeSettings()).copy(postCorrectionEnabled = true, postCorrection = 0f)) }
+        assertEquals(1.0, values.getValue("BrushUseRevision"), 0.0)
+    }
+
     private fun png(color: Int): ByteArray {
         val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         return java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
