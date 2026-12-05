@@ -2,8 +2,6 @@ package app.inkloom.document
 
 /** CSP's Layer > Delete layers (empty / hidden) and Hide all visible draft layers. */
 object LayerBulkEdits {
-    private val deletableRoles = setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT)
-
     /**
      * Layers with nothing in them: no pixels, generator, vector lines, elements, mask, rulers or
      * other content, and folders with no layers inside. [rasterTiles] gives a layer's live tile
@@ -15,7 +13,7 @@ object LayerBulkEdits {
         return page.layers.filter { layer ->
             deletable(page.layers, layer) && layer.id !in withElements && when (layer.role) {
                 LayerRole.FOLDER -> layer.id !in parents && layer.frame == null && layer.animation == null
-                LayerRole.CUSTOM -> hasNoContent(layer) && pixelsEmpty(layer, rasterTiles(layer.id))
+                LayerRole.CUSTOM, LayerRole.INK -> hasNoContent(layer) && pixelsEmpty(layer, rasterTiles(layer.id))
                 else -> false
             }
         }.mapTo(linkedSetOf(), InkLayer::id)
@@ -38,9 +36,9 @@ object LayerBulkEdits {
 
     /** A layer the Delete command could remove: an unlocked user layer whose contents are all user layers. */
     private fun deletable(layers: List<InkLayer>, layer: InkLayer): Boolean {
-        if (layer.role !in deletableRoles || LayerHierarchy.effectiveLocked(layers, layer) || layer.frameBorderOf != null) return false
+        if (!LayerDeletion.allowed(layer) || LayerHierarchy.effectiveLocked(layers, layer) || layer.frameBorderOf != null) return false
         return layers.filter { candidate -> LayerHierarchy.ancestors(layers, candidate).any { it.id == layer.id } }
-            .all { it.role in deletableRoles && !it.locked }
+            .all { LayerDeletion.allowed(it) && !it.locked }
     }
 
     private fun hasNoContent(layer: InkLayer): Boolean = layer.generator == null && layer.adjustment == null &&

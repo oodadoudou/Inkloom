@@ -132,4 +132,15 @@ class LayerTreeEditTest {
         val deleted = requireNotNull(LayerTreeEdit.create(duplicated, LayerTreeAction.DELETE, copy.id).apply(duplicated, false))
         assertFalse(deleted.layers.any { it.id == copy.id })
     }
+
+    @Test fun `Layer 1 is deleted like any layer and the comic layers stay`() {
+        val second = InkLayer(id = "second", name = "Layer 2")
+        val start = InkPage(layers = defaultInkLayers() + second +
+            InkLayer(id = ComicPageNumbers.LAYER_ID, name = "Page number", role = LayerRole.INK, locked = false))
+        val edit = LayerTreeEdit.create(start, LayerTreeAction.DELETE, LayerIds.INK)
+        val deleted = requireNotNull(edit.apply(start, false))
+        assertFalse(deleted.layers.any { it.id == LayerIds.INK })
+        assertEquals("second", edit.afterSelection)
+        assertTrue(runCatching { LayerTreeEdit.create(start, LayerTreeAction.DELETE, ComicPageNumbers.LAYER_ID) }.isFailure)
+    }
 }

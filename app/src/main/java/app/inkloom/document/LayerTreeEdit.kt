@@ -96,7 +96,7 @@ data class LayerTreeEdit(
                     val rest = original.filterNot { it.id == target.id || it.parentId == target.id }
                     val at = original.take(original.indexOf(target)).count { it.id != target.id && it.parentId != target.id }
                     afterLayers = rest.toMutableList().apply { addAll(at, children.map { it.copy(parentId = target.parentId) }) }
-                    nextSelection = children.lastOrNull()?.id ?: target.parentId ?: LayerIds.INK
+                    nextSelection = children.lastOrNull()?.id ?: target.parentId ?: LayerEditingTarget.retainSelection(afterLayers, "")
                 }
                 LayerTreeAction.DUPLICATE -> {
                     if (target.role == LayerRole.BACKGROUND) reject(LayerTreeRejection.BACKGROUND)
@@ -121,14 +121,14 @@ data class LayerTreeEdit(
                 LayerTreeAction.DELETE -> {
                     // Every selected layer goes in one step, as Clip Studio Paint and Photoshop delete a multi-selection.
                     val roots = original.filter { it.id == targetId || it.id in selectedIds }
-                    if (roots.any { it.role !in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT) }) reject(LayerTreeRejection.BACKGROUND)
+                    if (roots.any { !LayerDeletion.allowed(it) }) reject(LayerTreeRejection.BACKGROUND)
                     val subtree = roots.flatMapTo(hashSetOf()) { descendants(it.id) }
-                    if (original.filter { it.id in subtree }.any { it.role !in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT) })
+                    if (original.filter { it.id in subtree }.any { !LayerDeletion.allowed(it) })
                         reject(LayerTreeRejection.PROTECTED_CHILD)
                     if (original.filter { it.id in subtree }.any { LayerHierarchy.effectiveLocked(original, it) }) reject(LayerTreeRejection.LOCKED)
                     afterLayers = original.filterNot { it.id in subtree }
                     afterElements = page.elements.filterNot { it.layerId in subtree }
-                    nextSelection = target.parentId?.takeIf { it !in subtree } ?: LayerIds.INK
+                    nextSelection = target.parentId?.takeIf { it !in subtree } ?: LayerEditingTarget.retainSelection(afterLayers, "")
                 }
             }
             if (LayerGroupPolicy.rejection(afterLayers) != null) reject(LayerTreeRejection.CLIPPING)

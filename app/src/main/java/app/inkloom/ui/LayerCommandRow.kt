@@ -97,7 +97,7 @@ internal fun LayerCommandRow(
             LayerMaskButton(layer, editable, commands)
             LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onClick = commands.onMergeDown)
             LayerCommandIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"),
-                editable && layer?.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT), false, onClick = commands.onDelete)
+                editable && layer?.let(app.inkloom.document.LayerDeletion::allowed) == true, false, onClick = commands.onDelete)
         }
         LayerMenuButton(layer, editable, content, settings, onSettingsChange, commands)
     }

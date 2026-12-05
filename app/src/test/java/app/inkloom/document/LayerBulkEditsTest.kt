@@ -28,7 +28,8 @@ class LayerBulkEditsTest {
             elements = listOf(PageElement.Text(x = 0f, y = 0f, text = "hi", layerId = "text")),
         )
         val tiles = mapOf("erased" to 0, "drawn" to 3, "child" to 1)
-        assertEquals(setOf("blank", "erased", "vector", "folder"), LayerBulkEdits.emptyLayerIds(p) { tiles[it] })
+        // An empty Layer 1 goes too, as in CSP.
+        assertEquals(setOf(LayerIds.INK, "blank", "erased", "vector", "folder"), LayerBulkEdits.emptyLayerIds(p) { tiles[it] })
     }
 
     @Test fun hiddenLayersSkipLockedAndProtectedOnes() {
@@ -42,8 +43,9 @@ class LayerBulkEditsTest {
             InkLayer(id = "gc", name = "GC", parentId = "g", locked = true),
         )
         assertEquals(setOf("a", "f"), LayerBulkEdits.hiddenLayerIds(p))
-        assertEquals("the built-in layers are never deleted", emptySet<String>(),
-            LayerBulkEdits.hiddenLayerIds(InkPage(layers = defaultInkLayers().map { it.copy(visible = false) })))
+        assertEquals("the paper is never deleted; Layer 1 is, as in CSP", setOf(LayerIds.INK),
+            LayerBulkEdits.hiddenLayerIds(InkPage(layers = defaultInkLayers().map { it.copy(visible = false) } +
+                InkLayer(id = ComicPageNumbers.LAYER_ID, name = "Page number", role = LayerRole.INK, visible = false))))
     }
 
     @Test fun deletingTheSelectionIsOneLayerTreeStep() {

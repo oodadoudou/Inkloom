@@ -474,7 +474,7 @@ private fun PaintingLayerPanel(
                         onMerge(RasterLayerMergeRequest(RasterLayerMergeOperation.MERGE_SELECTED, activeLayerId, selectedLayerIds + activeLayerId))
                         onSecondarySelection(emptySet())
                     }, Modifier.size(32.dp)) { Icon(InkloomIcons.Merge, tr("Merge selected layers", "合并所选图层"), Modifier.size(17.dp)) }
-                    IconButton({ selectedLayerIds.mapNotNull { id -> page.layers.firstOrNull { it.id == id } }.filter { it.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT) }.map { it.id }.toSet().takeIf { it.isNotEmpty() }?.let { ids -> onDeleteSelected(ids.first(), ids) }; onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Trash, tr("Delete selected custom layers", "删除所选自定义图层"), Modifier.size(17.dp)) }
+                    IconButton({ selectedLayerIds.mapNotNull { id -> page.layers.firstOrNull { it.id == id } }.filter(app.inkloom.document.LayerDeletion::allowed).map { it.id }.toSet().takeIf { it.isNotEmpty() }?.let { ids -> onDeleteSelected(ids.first(), ids) }; onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Trash, tr("Delete selected custom layers", "删除所选自定义图层"), Modifier.size(17.dp)) }
                     IconButton({ onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Close, tr("Exit layer selection", "退出图层多选"), Modifier.size(17.dp)) }
                 }
             }
@@ -526,7 +526,7 @@ private fun PaintingLayerPanel(
                     val swipeActions = buildList<Pair<String, () -> Unit>> {
                         add((if (layer.locked) tr("Unlock", "解锁") else tr("Lock", "锁定")) to { onLock(layer.id) })
                         if (layer.role != LayerRole.BACKGROUND) add(tr("Duplicate", "复制") to { onDuplicate(layer.id) })
-                        if (layer.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT)) add(tr("Delete", "删除") to { onDelete(layer.id) })
+                        if (app.inkloom.document.LayerDeletion.allowed(layer)) add(tr("Delete", "删除") to { onDelete(layer.id) })
                     }
                     val layerRowDescription = tr("Select layer", "选择图层")
                     val rowInk = if (layer.id == activeLayerId) Color.White else Ink
@@ -752,7 +752,7 @@ private fun PaintingLayerPanel(
                                 if (layer.role != LayerRole.BACKGROUND) StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(layer.id) })
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(tr("Clear", "清除")) }, onClick = { menu = false; onClear(layer.id) })
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(tr("Merge down", "向下合并")) }, onClick = { menu = false; onMergeDown(layer.id) })
-                                if (layer.role in setOf(LayerRole.CUSTOM, LayerRole.FOLDER, LayerRole.ADJUSTMENT)) StudioMenuItem(text = { Text(tr("Delete", "删除")) }, onClick = { menu = false; onDelete(layer.id) })
+                                if (app.inkloom.document.LayerDeletion.allowed(layer)) StudioMenuItem(text = { Text(tr("Delete", "删除")) }, onClick = { menu = false; onDelete(layer.id) })
                             }
                         }
                     }

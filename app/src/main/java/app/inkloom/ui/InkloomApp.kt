@@ -1468,7 +1468,7 @@ private fun EditorScreen(
     val selectionLoadError = tr("Could not load this selection for the current page", "无法在当前页面载入此选区")
     var selectionActive by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var selectionTransformState by remember(document.id, selectedPage.id) { mutableStateOf<SelectionTransformUiState?>(null) }
-    var activeLayerId by rememberSaveable(document.id, selectedPage.id) { mutableStateOf(LayerIds.INK) }
+    var activeLayerId by rememberSaveable(document.id, selectedPage.id) { mutableStateOf(app.inkloom.document.LayerDeletion.defaultLayerId(selectedPage)) }
     SideEffect { EditorFocus.layerId = activeLayerId }
     var adjustmentDialogId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var rasterFilterDialogOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }

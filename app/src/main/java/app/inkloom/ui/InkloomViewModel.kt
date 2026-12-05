@@ -259,8 +259,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun insertImage(uri: Uri) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
-        val crop = store.get(documentId)?.pages?.firstOrNull { it.id == pageId }?.crop ?: PageCrop()
-        addElement(documentId, pageId, PageCropTransform.unproject(assets.importPageImage(uri), crop))
+        val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
+        addElement(documentId, pageId, PageCropTransform.unproject(assets.importPageImage(uri).copy(layerId = app.inkloom.document.LayerDeletion.defaultLayerId(page)), page.crop))
     }
     val fileObjects by lazy { app.inkloom.document.FileObjects(getApplication(), assets) }
 
@@ -1445,6 +1445,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
                 height = ((bounds.bottom - bounds.top) * page.height).coerceAtLeast(72f),
                 text = block.text,
                 textSize = ((bounds.bottom - bounds.top) * page.height * .72f).coerceIn(24f, 96f),
+                layerId = app.inkloom.document.LayerDeletion.defaultLayerId(page),
             )
             page.copy(
                 elements = page.elements + element,
