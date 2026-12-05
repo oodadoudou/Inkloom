@@ -62,5 +62,11 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
         is FrameEditRequest.Rotate -> border.copy(frames = border.frames.map {
             if (it.id == request.frameId) app.inkloom.document.FrameRotation.rotated(it, request.radians, pageWidth, pageHeight) else it
         })
+        is FrameEditRequest.Scale -> border.copy(frames = app.inkloom.document.FrameTransform.replaced(border.frames, request.frameId) {
+            app.inkloom.document.FrameTransform.scaled(it, request.sx, request.sy, request.anchorX, request.anchorY)
+        })
+        is FrameEditRequest.Translate -> border.copy(frames = app.inkloom.document.FrameTransform.replaced(border.frames, request.frameId) {
+            app.inkloom.document.FrameTransform.moved(it, request.dx, request.dy)
+        })
     }
 }
