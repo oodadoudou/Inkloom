@@ -36,8 +36,7 @@ private val WideBrushRow = 280.dp
 internal data class BrushRowMarks(val selected: Boolean, val batchSelected: Boolean, val highlighted: Boolean, val pinned: Boolean)
 
 /** "4.5 px" below 10 px, whole pixels above, as the context bar shows sizes. */
-internal fun brushSizeLabel(size: Float): String =
-    (if (size < 10f) "%.1f".format(java.util.Locale.ROOT, size) else size.toInt().toString()) + " px"
+internal fun brushSizeLabel(size: Float): String = DisplayUnits.length(size)
 
 private fun fill(marks: BrushRowMarks): Color = if (marks.selected || marks.batchSelected || marks.highlighted) SageContainer else Paper
 

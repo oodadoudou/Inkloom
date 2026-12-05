@@ -168,6 +168,11 @@ data class CanvasPreferences(
     val magneticLasso: Boolean = false,
     /** The Fill tool's Include vector path and Enclose and fill's Target color. */
     val fill: FillExtras = FillExtras(),
+    /** Interface > Adjust density: -1 (left, more contrast) … 0 … 1 (right, brighter). */
+    val interfaceDensity: Float = 0f,
+    /** Ruler/Unit: Unit of length (px or mm) and Text unit (pt or Q). */
+    val lengthUnit: String = "px",
+    val textUnit: String = "pt",
     /** The Zoom and Rotate tools' settings. */
     val viewTools: ViewToolExtras = ViewToolExtras(),
     /** The Gradient tool's Anti-aliasing. */

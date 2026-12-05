@@ -35,8 +35,23 @@ enum class UiGrayTheme(
     /** [color] as opaque ARGB. */
     fun argb(color: Int): Int = (0xFF shl 24) or (color and 0xFFFFFF)
 
+    /** [color] as opaque ARGB after CSP's Adjust density [density] (-1 more contrast … 1 brighter); the accent stays. */
+    fun argb(color: Int, density: Float): Int {
+        val d = density.takeIf(Float::isFinite)?.coerceIn(-1f, 1f) ?: 0f
+        if (d == 0f || color == accent) return argb(color)
+        fun channel(shift: Int): Int {
+            val v = (color shr shift and 0xFF).toFloat()
+            val out = if (d < 0f) 128f + (v - 128f) * (1f - d * MAX_CONTRAST) else v + (255f - v) * d * MAX_BRIGHTNESS
+            return out.toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+
     companion object {
         val DEFAULT = DARK
+        /** How far the ends of Adjust density go: half again the contrast, a third of the way to white. */
+        private const val MAX_CONTRAST = .5f
+        private const val MAX_BRIGHTNESS = .35f
         fun decode(name: String?): UiGrayTheme = when (name) {
             "SOFT" -> MEDIUM
             "LIGHT" -> PAPER

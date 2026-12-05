@@ -250,6 +250,27 @@ internal fun LazyListScope.rulerPreferenceItems(settings: AppSettings, onChange:
         }
     }
     cspRulerItems(settings, onChange)
+    // Ruler/Unit > Unit: Unit of length and Text unit.
+    item {
+        StudioSegmented(listOf("px", "mm"), if (preferences.lengthUnit == DisplayUnits.MM) 1 else 0,
+            { onChange(settings.copy(canvasPreferences = preferences.copy(lengthUnit = if (it == 1) DisplayUnits.MM else "px").encode())) },
+            label = tr("Unit of length", "长度单位"))
+    }
+    item {
+        StudioSegmented(listOf("pt", "Q"), if (preferences.textUnit == DisplayUnits.Q) 1 else 0,
+            { onChange(settings.copy(canvasPreferences = preferences.copy(textUnit = if (it == 1) DisplayUnits.Q else "pt").encode())) },
+            label = tr("Text unit", "文字单位"))
+    }
+}
+
+/** Interface > Color > Adjust density: left for more contrast, right for brighter. */
+internal fun LazyListScope.interfaceDensityItem(settings: AppSettings, onChange: (AppSettings) -> Unit) {
+    val preferences = CanvasPreferences.decode(settings.canvasPreferences)
+    item {
+        PropertyBar(settings.language.text("Adjust density", "调整浓度"), preferences.interfaceDensity, -1f..1f,
+            { onChange(settings.copy(canvasPreferences = preferences.copy(interfaceDensity = (it * 20f).roundToInt() / 20f).encode())) }, {},
+            { (it * 100f).roundToInt().toString() }, step = .05f)
+    }
 }
 
 internal fun LazyListScope.undoIntervalItem(settings: AppSettings, onChange: (AppSettings) -> Unit) {

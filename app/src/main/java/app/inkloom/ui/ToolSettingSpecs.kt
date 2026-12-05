@@ -140,12 +140,12 @@ internal fun percentSetting(id: String, label: String, value: Float, range: Clos
 
 /** A whole-pixel setting. */
 internal fun pixelSetting(id: String, label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) =
-    barSetting(id, label, ToolSettingValue(value.coerceIn(range), range, { "${it.roundToInt()} px" }, { onValue(it.roundToInt().toFloat()) }))
+    barSetting(id, label, ToolSettingValue(value.coerceIn(range), range, DisplayUnits::wholeLength, { onValue(it.roundToInt().toFloat()) }))
 
 internal fun sizeSetting(input: ToolSettingsInput): ToolSetting {
     val label = input.language.text("Size", "大小")
     val range = if (input.pixelSizes) ContextBarPixelSizes else ContextBarSizes
-    val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, { "${it.roundToInt()} px" }, { input.onBrushSize(kotlin.math.round(it)) })
+    val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, DisplayUnits::wholeLength, { input.onBrushSize(kotlin.math.round(it)) })
         else ToolSettingValue(input.brushSize.coerceIn(range), range, ::brushSizeLabel, input.onBrushSize,
             { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, { ValueBarMath.sqrtValue(it, ContextBarSizes) })
     return barSetting(Ids.SIZE, label, value)

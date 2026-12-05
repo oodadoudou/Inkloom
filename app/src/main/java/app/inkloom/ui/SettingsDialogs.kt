@@ -115,6 +115,7 @@ internal fun SettingsDialog(
                             label = { Text(label, fontSize = 12.sp) })
                     }
                 } }
+                interfaceDensityItem(settings, onChange)
                 item { InterfaceSizeSetting(settings.interfaceScale, language = settings.language) { onChange(settings.copy(interfaceScale = it)) } }
                 item { Text(tr("LANGUAGE", "语言"), color = MutedInk, fontSize = 12.sp) }
                 item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

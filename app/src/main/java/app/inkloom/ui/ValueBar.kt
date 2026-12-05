@@ -169,7 +169,7 @@ private fun ValueBarTrack(
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(toFraction(value).coerceIn(0f, 1f)).background(FillBar))
         if (editing) ValueBarTyping(label, format(value), onDone = { text ->
-            parse(text)?.let { change(it.coerceIn(range.start, range.endInclusive)); finished() }
+            parse(DisplayUnits.typed(text, format(value)))?.let { change(it.coerceIn(range.start, range.endInclusive)); finished() }
             editing = false
         })
         else Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {

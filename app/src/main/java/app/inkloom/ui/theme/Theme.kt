@@ -13,7 +13,11 @@ import androidx.compose.ui.graphics.Color
 // A single Android app-wide theme owner. Observable tokens can also be read in DrawScope
 // and pointer callbacks, so all existing panels update without recreating their workspace.
 private val selectedGrayTheme = androidx.compose.runtime.mutableStateOf(app.inkloom.settings.UiGrayTheme.DEFAULT)
-private fun tone(value: Int) = Color(selectedGrayTheme.value.argb(value))
+/** CSP's Adjust density for the interface colours. */
+private val selectedDensity = androidx.compose.runtime.mutableFloatStateOf(0f)
+private fun tone(value: Int) = Color(selectedGrayTheme.value.argb(value, selectedDensity.floatValue))
+private fun densityOf(preferences: android.content.SharedPreferences): Float =
+    runCatching { app.inkloom.settings.CanvasPreferences.decode(preferences.getString("canvasPreferences", null).orEmpty()).interfaceDensity }.getOrDefault(0f)
 val Sage get() = tone(selectedGrayTheme.value.selected)
 val SageContainer get() = tone(selectedGrayTheme.value.selected)
 val Paper get() = tone(selectedGrayTheme.value.surface)
@@ -32,8 +36,8 @@ val Accent get() = tone(selectedGrayTheme.value.accent)
 /** True for the Paper scheme. */
 val LightInterface get() = selectedGrayTheme.value.light
 
-private fun colors(theme: app.inkloom.settings.UiGrayTheme): androidx.compose.material3.ColorScheme {
-    fun gray(value: Int) = Color(theme.argb(value))
+private fun colors(theme: app.inkloom.settings.UiGrayTheme, density: Float): androidx.compose.material3.ColorScheme {
+    fun gray(value: Int) = Color(theme.argb(value, density))
     val text = gray(theme.text)
     val surface = gray(theme.surface)
     val workspace = gray(theme.workspace)
@@ -82,12 +86,14 @@ fun InkloomTheme(content: @Composable () -> Unit) {
     // Read startup preferences before content first appears; subsequent writes are observable.
     androidx.compose.runtime.remember(preferences) {
         selectedGrayTheme.value = app.inkloom.settings.UiGrayTheme.decode(preferences.getString("uiGrayTheme", null))
+        selectedDensity.floatValue = densityOf(preferences)
         true
     }
     androidx.compose.runtime.DisposableEffect(preferences) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
             if (key == "uiGrayTheme" || key == null) selectedGrayTheme.value =
                 app.inkloom.settings.UiGrayTheme.decode(source.getString("uiGrayTheme", null))
+            if (key == "canvasPreferences" || key == null) densityOf(source).let { if (it != selectedDensity.floatValue) selectedDensity.floatValue = it }
             if (key == app.inkloom.settings.InterfaceScale.PREFERENCE_KEY) {
                 var host: android.content.Context? = context
                 while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
@@ -98,15 +104,16 @@ fun InkloomTheme(content: @Composable () -> Unit) {
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val theme = selectedGrayTheme.value
-    val colorScheme = androidx.compose.runtime.remember(theme) { colors(theme) }
+    val density = selectedDensity.floatValue
+    val colorScheme = androidx.compose.runtime.remember(theme, density) { colors(theme, density) }
     androidx.compose.runtime.SideEffect {
         var host: android.content.Context? = context
         while (host is android.content.ContextWrapper && host !is android.app.Activity) host = host.baseContext
         (host as? android.app.Activity)?.let { activity ->
             // Android 15 forces transparent system bars. Paint the decor behind their insets.
-            activity.window.decorView.setBackgroundColor(theme.argb(theme.workspace))
-            activity.window.statusBarColor = theme.argb(theme.workspace)
-            activity.window.navigationBarColor = theme.argb(theme.workspace)
+            activity.window.decorView.setBackgroundColor(theme.argb(theme.workspace, density))
+            activity.window.statusBarColor = theme.argb(theme.workspace, density)
+            activity.window.navigationBarColor = theme.argb(theme.workspace, density)
             androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
                 isAppearanceLightStatusBars = theme.light
                 isAppearanceLightNavigationBars = isAppearanceLightStatusBars

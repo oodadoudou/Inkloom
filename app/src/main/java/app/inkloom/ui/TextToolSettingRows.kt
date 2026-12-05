@@ -73,7 +73,7 @@ private fun baseRows(input: ToolSettingsInput, text: TextToolSettings, language:
             Box(modifier.fillMaxWidth()) { TextFontField(text.font, language) { change(text.copy(font = it)) } }
         },
         barSetting(Ids.TEXT_SIZE, language.text("Size", "大小"), ToolSettingValue(text.size, TextToolSettings.sizeRange,
-            { pageUnitLabel(it) }, { change(text.copy(size = it)) },
+            DisplayUnits::textSize, { change(text.copy(size = it)) },
             { ValueBarMath.sqrtFraction(it, TextToolSettings.sizeRange) }, { ValueBarMath.sqrtValue(it, TextToolSettings.sizeRange) })),
         ToolSetting(Ids.TEXT_STYLE, language.text("Style", "样式")) { modifier ->
             Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

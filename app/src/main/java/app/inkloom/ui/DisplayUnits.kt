@@ -1,0 +1,51 @@
+package app.inkloom.ui
+
+import java.util.Locale
+
+/**
+ * CSP's Preferences > Ruler/Unit: lengths shown in px or mm (Unit of length) and text sizes in pt or Q
+ * (Text unit), through the open page's resolution. Values are kept in pixels; only how they show and
+ * how typed values are read change.
+ */
+internal object DisplayUnits {
+    /** The open page's resolution, dots per inch. */
+    @Volatile var dpi = 300f
+
+    private val ppi: Float get() = dpi.takeIf { it.isFinite() && it > 0f } ?: 300f
+    private val mm: Boolean get() = ActiveCanvasPreferences.value.lengthUnit == MM
+    private val q: Boolean get() = ActiveCanvasPreferences.value.textUnit == Q
+
+    /** A length of [px] pixels as the palette shows it. */
+    fun length(px: Float): String =
+        if (mm) (px / ppi * MM_PER_INCH).let { String.format(Locale.ROOT, if (it < 10f) "%.2f mm" else "%.1f mm", it) }
+        else (if (px < 10f) String.format(Locale.ROOT, "%.1f", px) else px.toInt().toString()) + " px"
+
+    /** A whole-pixel length, as the pixel settings show it. */
+    fun wholeLength(px: Float): String = if (mm) length(px) else "${kotlin.math.round(px).toInt()} px"
+
+    /** A text size of [px] page pixels as the Text tool shows it. */
+    fun textSize(px: Float): String {
+        val points = px / ppi * POINTS_PER_INCH
+        val shown = if (q) points * Q_PER_POINT else points
+        return String.format(Locale.ROOT, if (shown < 10f) "%.1f" else "%.0f", shown) + if (q) " Q" else " pt"
+    }
+
+    /** What [text], typed into a box that showed [shown], means in pixels: mm, pt and Q are converted back. */
+    fun typed(text: String, shown: String): String {
+        val unit = shown.trim().substringAfterLast(' ', "")
+        val number = text.trim().replace(',', '.').toFloatOrNull() ?: return text
+        return when (unit) {
+            MM -> (number / MM_PER_INCH * ppi).toString()
+            "pt" -> (number / POINTS_PER_INCH * ppi).toString()
+            Q -> (number / Q_PER_POINT / POINTS_PER_INCH * ppi).toString()
+            else -> text
+        }
+    }
+
+    const val MM = "mm"
+    const val Q = "Q"
+    private const val MM_PER_INCH = 25.4f
+    private const val POINTS_PER_INCH = 72f
+    /** One Q is a quarter millimetre. */
+    private const val Q_PER_POINT = MM_PER_INCH / POINTS_PER_INCH * 4f
+}

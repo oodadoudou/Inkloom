@@ -149,7 +149,7 @@ internal fun ContextBar(
                 { onSize(kotlin.math.round(it)) }, Modifier.width(168.dp), format = { "${kotlin.math.round(it).toInt()} px" },
                 onChangeFinished = onChangeFinished, height = 36.dp)
             else if (sizeAndOpacity) ValueBar(tr("Size", "大小"), size, ContextBarSizes, onSize, Modifier.width(168.dp),
-                format = { (if (it < 10f) "%.1f".format(it) else it.toInt().toString()) + " px" }, onChangeFinished = onChangeFinished,
+                format = DisplayUnits::length, onChangeFinished = onChangeFinished,
                 height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) },
                 fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
             if (sizeAndOpacity) ValueBar(tr("Opacity", "不透明度"), opacity * 100f, 5f..100f, { onOpacity(it / 100f) }, Modifier.width(150.dp),

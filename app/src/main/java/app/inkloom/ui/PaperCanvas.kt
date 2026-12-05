@@ -730,7 +730,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.figureTool.sides = settings.figurePolygonSides
                 view.figureTool.options = settings.figureOptions
                 view.pageModelWidth = renderedPage.width
-                view.pageDpi = page.dpi
+                view.pageDpi = page.dpi; DisplayUnits.dpi = page.dpi
                 view.pageModelHeight = renderedPage.height
                 view.onShapeCommitted = { onElement(documentId, page.id, PageCropTransform.unproject(it, page.crop)) }
                 view.onQuickShapeCommitted = { projected ->
