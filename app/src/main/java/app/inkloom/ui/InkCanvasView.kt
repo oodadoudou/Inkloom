@@ -8044,7 +8044,7 @@ class InkCanvasView(context: Context) : View(context) {
     var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
     /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
     var fillVectorCenterLines = false
-    internal val vectorLinePicker = VectorLinePicker(); internal val objectArea = ObjectAreaDrag()
+    internal val objectArea = ObjectAreaDrag(); internal val vectorLinePicker = VectorLinePicker().also { p -> p.onLayerArea = { r, a -> objectArea.onArea?.invoke(r, a) } }
 
     /** Vector layers' lines as the document holds them, with the page crop this view shows. */
     fun setVectorLayers(layers: Map<String, app.inkloom.document.VectorLayerContent>, crop: app.inkloom.document.PageCrop) {

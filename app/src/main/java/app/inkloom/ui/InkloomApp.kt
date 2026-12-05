@@ -1845,7 +1845,9 @@ private fun EditorScreen(
     val elementSelection = remember(selectedPage.id) { ElementSelection() }; ElementSelectionSync(elementSelection, selectedElementId)
     fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, elementSelection.all(selectedElementId), listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
     // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
-    SideEffect { canvasView?.objectArea?.onArea = { rect, adding -> selectedElementId = elementSelection.areaOver(PageCropTransform.project(selectedPage), objectAreaTakes(selectedPage, settings), selectedElementId, rect, adding) } }
+    SideEffect { canvasView?.objectArea?.onArea = { rect, adding -> val o = ActiveCanvasPreferences.value.objectTool; val view = canvasView
+        if (rect != null && view != null && o.areaDragTarget == app.inkloom.settings.ObjectAreaTarget.LAYER) ObjectAreaLayers.selected(o.selectionMode, secondaryLayers + activeLayerId, ObjectAreaLayers.touched(view, selectedPage, rect), adding).takeIf { it.isNotEmpty() }?.let { ids -> activeLayerId = ids.first(); view.selectLayerContent(ids.first()); secondaryLayers = ids.toSet() }
+        else selectedElementId = elementSelection.areaOver(PageCropTransform.project(selectedPage), objectAreaTakes(selectedPage, settings), selectedElementId, rect, adding) } }
     SideEffect { canvasView?.onTextPlacement = { x0, y0, x1, y1 -> when (val g = textToolGesture(settings.textTool, selectedPage, x0, y0, x1, y1)) { is TextToolGesture.Place -> { textPlacement = g.at; insertText = ""; overlays.textInsertOpen = true }; is TextToolGesture.Select -> selectedElementId = g.id; TextToolGesture.Ignore -> Unit } } }
     fun updateActiveLayerDrawingGuide(transform: (LayerDrawingGuide) -> LayerDrawingGuide): Boolean {
         val layer = selectedPage.layers.firstOrNull { it.id == activeLayerId && it.drawingAssist } ?: return false

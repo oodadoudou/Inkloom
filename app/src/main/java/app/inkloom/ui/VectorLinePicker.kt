@@ -27,7 +27,12 @@ internal class VectorLinePicker {
     /** The Object tool's Selection mode and Select area by dragging. */
     var objectTool: () -> app.inkloom.settings.ObjectToolSettings = { ActiveCanvasPreferences.value.objectTool }
 
-    private enum class Drag { POINT, MOVE, AREA }
+    /** Select area by dragging with Layer as its target: told the rectangle (page fractions) and the add modifier. */
+    var onLayerArea: (FloatArray, Boolean) -> Unit = { _, _ -> }
+    /** Control points picked by area (Control point target), as frame pixel positions keyed "x:y". */
+    private var points: Set<String> = emptySet()
+
+    private enum class Drag { POINT, POINTS, MOVE, AREA }
     private class Contact(val layer: String, val drag: Drag, val ids: Set<String>, val startX: Float, val startY: Float, val slop: Float, val adding: Boolean) {
         var x = startX; var y = startY
         val moved get() = kotlin.math.hypot(x - startX, y - startY) > slop
@@ -41,7 +46,10 @@ internal class VectorLinePicker {
         val hit = VectorLinePick.hit(content, frame, px, py, slop)
         val mode = objectTool().selectionMode
         val moving = hit != null && mode != ObjectSelectionMode.REMOVE
+        val onPicked = picked.isNotEmpty() && VectorAreaPoints.positions(points).any { (x, y) -> kotlin.math.hypot(x - px, y - py) <= slop }
+        if (!onPicked) points = emptySet()
         contact = when {
+            onPicked && mode != ObjectSelectionMode.REMOVE -> Contact(layer, Drag.POINTS, picked, px, py, slop, adding)
             onHandle -> Contact(layer, Drag.POINT, picked, px, py, slop, adding)
             moving -> Contact(layer, Drag.MOVE, if (hit in picked) picked else mode.applied(picked, setOf(hit!!), adding) + hit, px, py, slop, adding)
             else -> Contact(layer, Drag.AREA, picked, px, py, slop, adding)
@@ -56,6 +64,7 @@ internal class VectorLinePicker {
     private fun edited(contact: Contact, content: VectorLayerContent, frame: VectorFrame): VectorLayerContent = when {
         !contact.moved -> content
         contact.drag == Drag.MOVE -> VectorLinePick.translated(content, frame, contact.ids, contact.x - contact.startX, contact.y - contact.startY)
+        contact.drag == Drag.POINTS -> VectorAreaPoints.moved(content, frame, contact.ids, VectorAreaPoints.positions(points), contact.x - contact.startX, contact.y - contact.startY)
         contact.drag == Drag.POINT -> snappedPoint(contact, content, frame).let { (x, y) -> VectorLinePick.movedPoint(content, frame, contact.ids,
             app.inkloom.document.VectorGesturePath(listOf(contact.startX, contact.startY, 1f, x, y, 1f)), contact.slop) }
         else -> content
@@ -79,20 +88,32 @@ internal class VectorLinePicker {
         contact = null
         finished.x = px; finished.y = py
         if (!finished.moved) { pick(finished.layer, content, frame, px, py, finished.slop, finished.adding); return null }
-        val next = when (finished.drag) {
-            Drag.AREA -> objectTool().takeIf { it.areaDrag }?.selectionMode
-                ?.applied(finished.ids, VectorLinePick.inRectangle(content, frame, finished.startX, finished.startY, px, py), finished.adding) ?: finished.ids
+        val tool = objectTool()
+        val target = tool.areaDragTarget.takeIf { tool.areaDrag && finished.drag == Drag.AREA }
+        if (target == app.inkloom.settings.ObjectAreaTarget.LAYER) {
+            onLayerArea(floatArrayOf(finished.startX / frame.width, finished.startY / frame.height, px / frame.width, py / frame.height), finished.adding)
+            return null
+        }
+        val next = when {
+            target == app.inkloom.settings.ObjectAreaTarget.CONTROL_POINT -> {
+                points = tool.selectionMode.applied(points, VectorAreaPoints.inRectangle(content, frame, finished.startX, finished.startY, px, py), finished.adding)
+                VectorAreaPoints.lines(content, frame, points)
+            }
+            target != null -> tool.selectionMode.applied(finished.ids, VectorLinePick.inRectangle(content, frame, finished.startX, finished.startY, px, py), finished.adding)
             else -> finished.ids
         }
         layerId = finished.layer
         if (next != ids) { ids = next; onChanged(next) }
-        return edited(finished, content, frame).takeUnless { it === content }
+        val edited = edited(finished, content, frame)
+        if (finished.drag == Drag.POINTS) points = VectorAreaPoints.shifted(points, px - finished.startX, py - finished.startY)
+        return edited.takeUnless { it === content }
     }
 
     fun cancelContact() { contact = null }
 
     /** Picks at (px, py) in frame pixels on [layer]'s lines; returns the ids now picked. */
     fun pick(layer: String, content: VectorLayerContent, frame: VectorFrame, px: Float, py: Float, slop: Float, adding: Boolean): Set<String> {
+        points = emptySet()
         val before = current(layer, content)
         val next = objectTool().selectionMode.applied(before, setOfNotNull(VectorLinePick.hit(content, frame, px, py, slop)), adding)
         layerId = layer; ids = next
@@ -109,13 +130,14 @@ internal class VectorLinePicker {
 
     /** Picks exactly [picked] on [layer] (Select > Select overlapping vectors, a paste). */
     fun set(layer: String, picked: Set<String>) {
-        contact = null
+        contact = null; points = emptySet()
         val changed = layer != layerId || picked != ids
         layerId = layer; ids = picked
         if (changed) onChanged(picked)
     }
 
     fun clear() {
+        points = emptySet()
         if (ids.isEmpty()) return
         ids = emptySet(); layerId = null
         onChanged(ids)
@@ -149,6 +171,13 @@ internal class VectorLinePicker {
             canvas.drawRect(x * sx - half, y * sy - half, x * sx + half, y * sy + half, handleFill)
             canvas.drawRect(x * sx - half, y * sy - half, x * sx + half, y * sy + half, handleOutline)
         }
+        // The control points picked by area, filled; moved with the drag while one is dragged.
+        val dx = if (active?.drag == Drag.POINTS && active.moved) active.x - active.startX else 0f
+        val dy = if (active?.drag == Drag.POINTS && active.moved) active.y - active.startY else 0f
+        VectorAreaPoints.positions(points).forEach { (x, y) ->
+            canvas.drawRect((x + dx) * sx - half, (y + dy) * sy - half, (x + dx) * sx + half, (y + dy) * sy + half, linePaint.also { it.style = Paint.Style.FILL })
+        }
+        linePaint.style = Paint.Style.STROKE
     }
 
     private companion object {

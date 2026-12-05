@@ -52,6 +52,12 @@ internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
         switchSetting("object.areaDrag", language.text("Select area by dragging", "通过拖动选择区域"), o.areaDrag) {
             input.setObjectTool(o.copy(areaDrag = it))
         },
+    )
+    if (o.areaDrag) rows += choiceSetting("object.areaTarget", language.text("Target", "目标"),
+        listOf(language.text("Object", "对象"), language.text("Layer", "图层"), language.text("Control point", "控制点")), o.areaDragTarget.ordinal) {
+        input.setObjectTool(o.copy(areaDragTarget = app.inkloom.settings.ObjectAreaTarget.entries[it]))
+    }
+    rows += listOf(
         ToolSetting("object.selectable", language.text("Selectable object", "可选择的对象")) { modifier ->
             SelectableObjectChips(o.selectable, language, modifier) { input.setObjectTool(o.copy(selectable = it)) }
         },

@@ -35,7 +35,13 @@ data class ObjectToolSettings(
     val selectionMode: ObjectSelectionMode = ObjectSelectionMode.NEW,
     /** Select area by dragging: a drag from an empty spot selects the objects the rectangle touches (on, as CSP). */
     val areaDrag: Boolean = true,
+    /** What Select area by dragging selects: objects, layers or vector control points. */
+    val areaDragTarget: ObjectAreaTarget = ObjectAreaTarget.OBJECT,
 )
+
+/** CSP's targets of Select area by dragging. */
+@Serializable
+enum class ObjectAreaTarget { OBJECT, LAYER, CONTROL_POINT }
 
 /** Which [SelectableObject] a layer or an object is, as CSP's Selectable object sorts them. */
 object ObjectKinds {
