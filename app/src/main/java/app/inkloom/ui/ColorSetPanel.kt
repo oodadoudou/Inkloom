@@ -63,9 +63,9 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.UUID
 
-private data class PendingColorSetImport(val mode: ColorSetImportMode, val targetSetId: String?)
-
 /** Color-set identity and selection survive tab disposal; editing never sorts by color. */
+private val PALETTE_FILE_TYPES = arrayOf("application/octet-stream", "application/zip", "application/json", "text/xml", "*/*")
+
 @Composable
 internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp, onPick: (Int) -> Unit, onOpenQuickPicker: (Int) -> Unit) {
     val context = LocalContext.current
@@ -95,10 +95,9 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     var deletion by remember { mutableStateOf(false) }
     var tileToEdit by remember { mutableStateOf<String?>(null) }
     var importBusy by remember { mutableStateOf(false) }
-    var importSource by remember { mutableStateOf<String?>(null) }
-    var pendingImport by remember { mutableStateOf<PendingColorSetImport?>(null) }
-    fun commitImport(imported: ImportedColorSet, request: PendingColorSetImport) {
-        runCatching { store.update(tr("Saved colors", "已存颜色")) { ColorSetImport.applyTo(it, imported, request.mode, request.targetSetId) } }
+    // CSP's Import color set and Create color set from image each add a new color set.
+    fun commitImport(imported: ImportedColorSet) {
+        runCatching { store.update(tr("Saved colors", "已存颜色")) { ColorSetImport.applyTo(it, imported, ColorSetImportMode.APPEND, null) } }
             .onSuccess { library = it; error = null }
             .onFailure { error = it.message ?: tr("Color palette could not be imported", "无法导入色板") }
     }
@@ -111,8 +110,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     var target by remember { mutableStateOf<String?>(null) }
     var position by remember { mutableStateOf(Offset.Zero) }
     val palettePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val request = pendingImport.also { pendingImport = null }
-        if (uri != null && request != null) {
+        if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             scope.launch {
                 importBusy = true
@@ -125,15 +123,14 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                             .use { it.readPaletteBytes() }
                         ColorSetImport.decode(displayName, bytes)
                     }
-                }.onSuccess { imported -> commitImport(imported, request) }
+                }.onSuccess { imported -> commitImport(imported) }
                     .onFailure { failure -> error = failure.message ?: tr("Color palette could not be imported", "无法导入色板") }
                 importBusy = false
             }
         }
     }
     val imagePalettePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val request = pendingImport.also { pendingImport = null }
-        if (uri != null && request != null) scope.launch {
+        if (uri != null) scope.launch {
             importBusy = true
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -149,7 +146,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                         "Image",
                     )
                 }
-            }.onSuccess { imported -> commitImport(imported, request) }
+            }.onSuccess { imported -> commitImport(imported) }
                 .onFailure { failure -> error = failure.message ?: tr("Colors could not be extracted from the image", "无法从图片提取颜色") }
             importBusy = false
         }
@@ -218,12 +215,12 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                     StudioMenuItem(
                         text = { Text(tr("Import color set from file", "从文件导入色板")) },
                         enabled = !importBusy,
-                        onClick = { menu = false; importSource = "file" },
+                        onClick = { menu = false; palettePicker.launch(PALETTE_FILE_TYPES) },
                     )
                     StudioMenuItem(
                         text = { Text(tr("New color set from image", "从图片新建色板")) },
                         enabled = !importBusy,
-                        onClick = { menu = false; importSource = "image" },
+                        onClick = { menu = false; imagePalettePicker.launch(arrayOf("image/*")) },
                     )
                     StudioMenuItem(text = { Text(tr("Add starter color set", "添加基础色板")) }, onClick = { menu = false; starterPicker = true })
                     if (set != null) {
@@ -335,32 +332,6 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             tileToEdit = null
         }, onDismiss = { tileToEdit = null })
     } }
-    if (importSource != null) StudioDialog(
-        onDismissRequest = { importSource = null },
-        title = { Text(tr("Import into color set", "导入到色板")) },
-        text = { Text(set?.name ?: tr("New color set", "新色板")) },
-        confirmButton = {
-            TextButton(onClick = {
-                val source = importSource
-                pendingImport = PendingColorSetImport(ColorSetImportMode.APPEND, set?.id)
-                importSource = null
-                if (source == "image") imagePalettePicker.launch(arrayOf("image/*"))
-                else palettePicker.launch(arrayOf("application/octet-stream", "application/zip", "application/json", "text/xml", "*/*"))
-            }) { Text(tr("Append colors", "追加颜色")) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { importSource = null }) { Text(tr("Cancel", "取消")) }
-                if (set != null) TextButton(onClick = {
-                    val source = importSource
-                    pendingImport = PendingColorSetImport(ColorSetImportMode.REPLACE, set.id)
-                    importSource = null
-                    if (source == "image") imagePalettePicker.launch(arrayOf("image/*"))
-                    else palettePicker.launch(arrayOf("application/octet-stream", "application/zip", "application/json", "text/xml", "*/*"))
-                }) { Text(tr("Replace colors", "替换颜色")) }
-            }
-        },
-    )
     if (starterPicker) StudioDialog(onDismissRequest = { starterPicker = false },
         title = { Text(tr("Inkloom color sets", "Inkloom 基础色板")) },
         text = {
