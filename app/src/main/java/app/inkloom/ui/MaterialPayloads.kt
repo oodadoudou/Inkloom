@@ -18,6 +18,7 @@ import app.inkloom.settings.ColorSetImport
 import app.inkloom.settings.ColorSetLibraryStore
 import app.inkloom.settings.GradientPresetLibrary
 import app.inkloom.settings.NamedColorSet
+import app.inkloom.settings.WorkspaceLayoutCodec
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
@@ -35,6 +36,8 @@ internal class MaterialPayloadHooks(
     val changeSettings: (AppSettings) -> Unit,
     val colorSets: ColorSetLibraryStore,
     val cacheDir: File,
+    /** Puts a workspace material's layout (a workspace layout file's bytes) back on screen. */
+    val restoreWorkspace: (ByteArray) -> Unit = { error("Workspaces cannot be restored here") },
 )
 
 /** The editor's selection as a picture, for Register material from a selection; set while an editor is open. */
@@ -70,6 +73,9 @@ internal object MaterialPayloads {
         return controller.addPayload(MaterialKind.AUTO_ACTION_SET, name, "json", AutoActionSetFile.encode(name, actions))
     }
 
+    fun registerWorkspace(controller: MaterialLibraryController, layout: ByteArray, name: String): Material =
+        controller.addPayload(MaterialKind.WORKSPACE, name, WorkspaceLayoutCodec.FILE_EXTENSION, layout)
+
     /** Brings [material] back into its palette; throws with a message for the user when it cannot. */
     fun restore(material: Material, hooks: MaterialPayloadHooks) {
         val file = File(requireNotNull(material.payloadPath) { "This material has no contents" })
@@ -97,6 +103,7 @@ internal object MaterialPayloads {
                     autoActions = AutoActions.withImported(settings.autoActions, content.actions, id) { UUID.randomUUID().toString() },
                     autoActionSets = AutoActions.withSet(settings.autoActionSets, AutoActionSet(id, name))))
             }
+            MaterialKind.WORKSPACE -> hooks.restoreWorkspace(file.readBytes())
             else -> error("This material is placed on the page")
         }
     }

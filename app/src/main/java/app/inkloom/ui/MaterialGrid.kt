@@ -169,6 +169,7 @@ internal fun kindIcon(kind: MaterialKind) = when (kind) {
     MaterialKind.GRADIENT_SET -> InkloomIcons.Gradient
     MaterialKind.COLOR_SET -> InkloomIcons.Colors
     MaterialKind.AUTO_ACTION_SET -> InkloomIcons.Play
+    MaterialKind.WORKSPACE -> InkloomIcons.Subtools
 }
 
 /** A frame template drawn as its frame outlines. */

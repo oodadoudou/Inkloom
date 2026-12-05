@@ -7,7 +7,8 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 
 /**
- * CSP file objects: an image placed from a file that stays linked to it. The notebook keeps its
+ * CSP file objects: a picture placed from a file that stays linked to it. Clip Studio, Photoshop and
+ * Inkloom files show their first page, drawn by Inkloom's own readers ([FileObjectPictures]). The notebook keeps its
  * own copy, so it still opens when the file is gone; Update reads the file again when it has
  * changed, and a missing or no longer readable file is reported by name instead of failing quietly.
  */
@@ -32,7 +33,7 @@ class FileObjects(private val context: Context, private val assets: DocumentAsse
     /** A new file object at the default placement. */
     fun place(uri: Uri): PageElement.Image {
         val source = requireNotNull(inspect(uri)) { "The file could not be read" }
-        return assets.importPageImage(uri).copy(source = source)
+        return FileObjectPictures.withPicture(context, assets, uri, source.name, assets::importPageImage).copy(source = source)
     }
 
     /** Reads the file again when it changed since it was last read (or always with [force]). */
@@ -50,7 +51,7 @@ class FileObjects(private val context: Context, private val assets: DocumentAsse
     }
 
     private fun reread(image: PageElement.Image, uri: Uri, source: FileObjectSource, keepBox: Boolean): PageElement.Image {
-        val fresh = assets.importPageImage(uri)
+        val fresh = FileObjectPictures.withPicture(context, assets, uri, source.name, assets::importPageImage)
         val height = if (keepBox) image.height else image.width * fresh.height / fresh.width
         return image.copy(assetPath = fresh.assetPath, height = height, source = source, crop = if (keepBox) image.crop else ImageCrop())
     }

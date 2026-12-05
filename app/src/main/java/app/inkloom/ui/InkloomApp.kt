@@ -113,6 +113,7 @@ import app.inkloom.settings.ShortcutPhase
 import app.inkloom.settings.ShortcutProfile
 import app.inkloom.settings.ShortcutProfileCodec
 import app.inkloom.settings.WorkspaceLayoutCodec
+import app.inkloom.settings.FilesPrintCommands
 import app.inkloom.settings.ToolRailLayout
 import app.inkloom.settings.PanelWorkspaceBackup
 import app.inkloom.settings.ShortcutTrigger
@@ -816,14 +817,15 @@ fun InkloomApp(initialIntent: Intent?) {
             brushGroupStore.save(brushGroups)
         } },
         settings = { settings }, changeSettings = ::updateSettings,
-        colorSets = app.inkloom.settings.ColorSetLibraryStore(context), cacheDir = context.cacheDir) }
+        colorSets = app.inkloom.settings.ColorSetLibraryStore(context), cacheDir = context.cacheDir,
+        restoreWorkspace = { bytes -> restoreWorkspaceLayout(panelState, bytes) { rail -> updateSettings(rail.applyTo(settings)) } }) }
     val materialHost = rememberMaterialHost(viewModel.materialLibrary, settings.language, materialPayloads) { material ->
         libraryState.selectedDocumentId?.let { viewModel.addPageFromTemplate(it, material.id) }
     }
     val fileObjectPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            viewModel.insertFileObject(uri)
+            viewModel.insertFileObject(uri) { importError = it }
         }.onFailure { importError = it.message }
     }
     fun updateFileObjects() {
@@ -886,6 +888,7 @@ fun InkloomApp(initialIntent: Intent?) {
             ).show()
         }.onFailure { importError = it.message }
     }
+    FilesPrintHost(viewModel, panelState, settings, materialPayloads)
     var deletionFailed by remember { mutableStateOf(false) }
 
     // The activity keeps its intent across recreation (rotation, interface size); import it once.
@@ -1153,7 +1156,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onRemoveElement = viewModel::removeElement,
             onDuplicateElement = viewModel::duplicateElement,
             onInsertImage = { pageImagePicker.launch(arrayOf("image/*")) },
-            onPlaceFileObject = { fileObjectPicker.launch(arrayOf("image/*")) },
+            onPlaceFileObject = { fileObjectPicker.launch(FILE_OBJECT_TYPES) },
             onOpenMaterials = { layerId -> materialsLayerId = layerId },
             onUpdateFileObjects = ::updateFileObjects,
             onScanImage = ::launchPageScanner,
@@ -1459,6 +1462,7 @@ private fun EditorScreen(
     var selectionActive by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var selectionTransformState by remember(document.id, selectedPage.id) { mutableStateOf<SelectionTransformUiState?>(null) }
     var activeLayerId by rememberSaveable(document.id, selectedPage.id) { mutableStateOf(LayerIds.INK) }
+    SideEffect { EditorFocus.layerId = activeLayerId }
     var adjustmentDialogId by remember(document.id, selectedPage.id) { mutableStateOf<String?>(null) }
     var rasterFilterDialogOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
     var layerCompsOpen by remember(document.id, selectedPage.id) { mutableStateOf(false) }
@@ -2438,6 +2442,8 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; documentTools?.timelapseDocumentId = document.id })
                     StudioMenuItem(text = { Text(tr("Place file object…", "置入文件对象…")) }, leadingIcon = { Icon(InkloomIcons.Image, null) }, onClick = { overlays.workspaceMenu = false; onPlaceFileObject() })
                         StudioMenuItem(text = { Text(tr("Update file objects", "更新文件对象")) }, leadingIcon = { Icon(InkloomIcons.Rotate, null) }, onClick = { overlays.workspaceMenu = false; onUpdateFileObjects() })
+                        StudioMenuItem(text = { Text(tr("Paste as file object", "作为文件对象粘贴")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.PASTE_FILE_OBJECT) })
+                        StudioMenuItem(text = { Text(tr("Pattern from image…", "从图像创建图案…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.PATTERN_FROM_IMAGE) })
                         if (!pictureFile) StudioMenuItem(text = { Text(if (selectedPage.bookmarked) tr("Remove page bookmark", "取消本页书签") else tr("Bookmark this page", "收藏本页")) }, leadingIcon = { Icon(if (selectedPage.bookmarked) InkloomIcons.BookmarkSet else InkloomIcons.Bookmark, null) }, onClick = { overlays.workspaceMenu = false; onToggleBookmark(document.id, selectedPage.id) })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Bookmarks", "书签")) }, leadingIcon = { Icon(InkloomIcons.Bookmark, null) }, onClick = { overlays.workspaceMenu = false; overlays.bookmarksOpen = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Page outline", "页面大纲")) }, leadingIcon = { Icon(InkloomIcons.Subtools, null) }, onClick = { overlays.workspaceMenu = false; overlays.outlineOpen = true })
@@ -2647,6 +2653,8 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutExportPicker.launch("Inkloom-workspace.${WorkspaceLayoutCodec.FILE_EXTENSION}") })
                         StudioMenuItem(text = { Text(tr("Import workspace layout…", "导入工作区布局…")) },
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream")) })
+                        StudioMenuItem(text = { Text(tr("Register workspace as material…", "将工作区登记为素材…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.REGISTER_WORKSPACE_MATERIAL) })
+                        StudioMenuItem(text = { Text(tr("Item Bank", "素材库")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.ITEM_BANK) })
                         if (panelState.currentWorkspace != null) StudioMenuItem(text = { Text(tr("Reload workspace", "重新载入工作区")) },
                             leadingIcon = { Icon(InkloomIcons.Reset, null) },
                             onClick = { overlays.workspaceMenu = false; panelState.reload()?.let(::syncRestoredPanelSettings) })
@@ -2674,6 +2682,8 @@ private fun EditorScreen(
                         HorizontalDivider(color = OutlineSoft)
                         StudioMenuItem(text = { Text(tr("Export PDF", "导出 PDF")) }, leadingIcon = { Icon(InkloomIcons.Download, null) }, onClick = { overlays.workspaceMenu = false; onExport() })
                         StudioMenuItem(text = { Text(tr("Export current page", "导出当前页")) }, onClick = { overlays.workspaceMenu = false; overlays.pageExportOpen = true })
+                        StudioMenuItem(text = { Text(tr("Print settings…", "打印设置…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.PRINT_SETTINGS) })
+                        StudioMenuItem(text = { Text(tr("Print…", "打印…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.PRINT) })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export all pages", "导出全部页面")) }, onClick = { overlays.workspaceMenu = false; onExportPages() })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Batch process…", "批处理…")) }, onClick = { overlays.workspaceMenu = false; BatchProcessState.open = true })
                         if (!pictureFile) StudioMenuItem(text = { Text(tr("Export webtoon…", "导出条漫…")) }, onClick = { overlays.workspaceMenu = false; documentTools?.webtoonDocumentId = document.id })
@@ -2685,6 +2695,11 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Export vector layer as SVG…", "将矢量图层导出为 SVG…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.exportRequests++ })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                         StudioMenuItem(text = { Text(tr("Modifier key settings…", "修饰键设置…")) }, onClick = { overlays.workspaceMenu = false; ModifierKeySettingsState.open = true })
+                        HorizontalDivider(color = OutlineSoft)
+                        StudioMenuItem(text = { Text(tr("Instruction manual", "使用说明书")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_MANUAL) })
+                        StudioMenuItem(text = { Text(tr("Getting started", "入门")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_GETTING_STARTED) })
+                        StudioMenuItem(text = { Text(tr("Support", "支持")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_SUPPORT) })
+                        StudioMenuItem(text = { Text(tr("What's new", "新功能")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_WHATS_NEW) })
                     }
                 }
             }
@@ -4580,6 +4595,7 @@ private fun EditorScreen(
                 onBlendMode = appearanceEditor::setBlendMode,
                 onThrough = appearanceEditor::setThrough,
                 onPaletteColor = appearanceEditor::setPaletteColor,
+                onPaletteDisplay = appearanceEditor::setPaletteDisplay,
                 onLayerColor = appearanceEditor::setColorReplacement,
                 onLayerEffects = appearanceEditor::setPropertyEffects,
                 onToggleAlphaLock = { onToggleLayerAlphaLock(document.id, selectedPage.id, it) },
@@ -5075,6 +5091,9 @@ private fun EditorScreen(
 }
 
 /** True when [uri] starts with the CSFCHUNK magic of a Clip Studio Paint file. */
+/** Create file object takes pictures, Clip Studio, Photoshop and Inkloom files. */
+internal val FILE_OBJECT_TYPES = arrayOf("image/*", "image/vnd.adobe.photoshop", "application/zip", "application/octet-stream")
+
 private fun isClipFile(context: android.content.Context, uri: Uri): Boolean = runCatching {
     requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
         val head = ByteArray(8); var read = 0

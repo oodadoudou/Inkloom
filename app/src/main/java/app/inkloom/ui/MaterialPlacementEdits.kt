@@ -31,7 +31,7 @@ internal object MaterialPlacementEdits {
         MaterialKind.BALLOON, MaterialKind.TEXT -> MaterialPlacement.objects(page, material, at)
         MaterialKind.ANIMATION -> material.page?.let { AnimationEdits.place(page, it) }
         MaterialKind.TEMPLATE, MaterialKind.FRAMES, MaterialKind.TONE, MaterialKind.SUB_TOOL, MaterialKind.GRADIENT_SET,
-        MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET -> null
+        MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET, MaterialKind.WORKSPACE -> null
     }
 
     /**

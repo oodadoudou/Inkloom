@@ -436,7 +436,7 @@ object CommandCatalog {
         FigureInputCommands.specs
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands + fileCommands + CspCommandCatalog.commands + AlignCommandCatalog.commands
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands + fileCommands + CspCommandCatalog.commands + AlignCommandCatalog.commands + FilesPrintCommands.specs
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =

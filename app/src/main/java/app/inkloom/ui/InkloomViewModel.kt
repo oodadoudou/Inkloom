@@ -357,14 +357,46 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun deleteMaterial(materialId: String) = materialLibrary.delete(materialId)
 
     /** CSP Create file object: the linked image goes on a new layer named after its file. */
-    fun insertFileObject(uri: Uri) {
+    fun insertFileObject(uri: Uri, onFailure: (String) -> Unit = {}) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
-        val placed = fileObjects.place(uri)
+        // A Clip Studio, Photoshop or Inkloom file is opened and drawn first, which can take a moment.
+        viewModelScope.launch {
+            val placed = runCatching { withContext(Dispatchers.IO) { fileObjects.place(uri) } }
+                .getOrElse { return@launch onFailure(it.message ?: "The file could not be read") }
+            placeFileObject(documentId, pageId, placed)
+        }
+    }
+
+    private fun placeFileObject(documentId: String, pageId: String, placed: PageElement.Image) {
         updatePage(documentId, pageId) { page ->
             val layer = InkLayer(name = placed.source?.name?.substringBeforeLast('.')?.ifBlank { null } ?: "File object")
             page.copy(layers = page.layers + layer,
                 elements = page.elements + (PageCropTransform.unproject(placed, page.crop) as PageElement.Image).copy(layerId = layer.id))
+        }
+    }
+
+    /**
+     * CSP's File > Import > Pattern from image: the picture as a tiling image material layer above
+     * [layerId], at its own pixel size, in one step.
+     */
+    fun importPattern(uri: Uri, layerId: String?, name: String, onDone: (String?) -> Unit) {
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        val page = openPage(documentId, pageId) ?: return
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val path = assets.importPageImage(uri).assetPath
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(path, bounds)
+                val target = layerId?.takeIf { id -> page.layers.any { it.id == id } } ?: page.layers.lastOrNull()?.id ?: error("Choose a layer first")
+                val generator = LayerGenerator.ImageMaterial.placed(path, bounds.outWidth, bounds.outHeight, page.width)
+                    .copy(scale = 1f, tiling = ImageTiling.BOTH)
+                GeneratedLayerEdits.create(assets, page, target, generator, name, null)
+            } }.onSuccess { prepared ->
+                prepared.use { updatePage(documentId, pageId) { current -> if (current == page) it.edit.after else current } }
+                onDone(null)
+            }.onFailure { onDone(it.message ?: "Could not read the image") }
         }
     }
 

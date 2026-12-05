@@ -65,10 +65,10 @@ internal fun FileObjectControls(image: PageElement.Image, onChange: (PageElement
                     }
                 }
             })
-            StudioButton(tr("Replace…", "替换…"), { picker.launch(arrayOf("image/*")) })
+            StudioButton(tr("Change file…", "更改文件…"), { picker.launch(FILE_OBJECT_TYPES) })
             StudioButton(tr("Open", "打开"), {
                 runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(source.uri.toUri(), "image/*")
+                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(source.uri.toUri(), context.contentResolver.getType(source.uri.toUri()) ?: app.inkloom.document.FileObjectPictures.mimeType(source.name))
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 }.onFailure { Toast.makeText(context, missingMessage, Toast.LENGTH_LONG).show() }
             })

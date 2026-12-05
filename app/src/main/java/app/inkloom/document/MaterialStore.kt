@@ -14,10 +14,12 @@ import java.util.UUID
  */
 @Serializable
 enum class MaterialKind {
-    IMAGE, TEMPLATE, ANIMATION, FRAMES, BALLOON, TEXT, TONE, BRUSH_TIP, SUB_TOOL, GRADIENT_SET, COLOR_SET, AUTO_ACTION_SET;
+    IMAGE, TEMPLATE, ANIMATION, FRAMES, BALLOON, TEXT, TONE, BRUSH_TIP, SUB_TOOL, GRADIENT_SET, COLOR_SET, AUTO_ACTION_SET,
+    /** CSP's Window > Workspace > Register workspace as material: the palette layout and tool rail. */
+    WORKSPACE;
 
     /** Kinds kept as a file of their own and brought back into their palette rather than placed. */
-    val isPayload: Boolean get() = this == SUB_TOOL || this == GRADIENT_SET || this == COLOR_SET || this == AUTO_ACTION_SET
+    val isPayload: Boolean get() = this == SUB_TOOL || this == GRADIENT_SET || this == COLOR_SET || this == AUTO_ACTION_SET || this == WORKSPACE
 }
 
 /** CSP's Material property > Scale up/down: how an image material is sized when pasted. */
@@ -71,7 +73,7 @@ data class Material(
             MaterialKind.FRAMES -> frames != null && page == null && imageAssetPath == null
             MaterialKind.BALLOON, MaterialKind.TEXT -> elements.isNotEmpty() && page == null && imageAssetPath == null && frames == null
             MaterialKind.TONE -> generator != null && page == null && imageAssetPath == null && frames == null
-            MaterialKind.SUB_TOOL, MaterialKind.GRADIENT_SET, MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET ->
+            MaterialKind.SUB_TOOL, MaterialKind.GRADIENT_SET, MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET, MaterialKind.WORKSPACE ->
                 payloadPath != null && page == null && imageAssetPath == null && frames == null
         }
         require(content) { "A ${kind.name.lowercase()} material needs its own content" }
