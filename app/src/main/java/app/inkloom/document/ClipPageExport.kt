@@ -45,7 +45,9 @@ internal class ClipPageExport(private val context: Context, private val assets: 
                 borderEffect = if (layer.effects != null) null else layer.source.borderEffect,
                 toneEffect = if (layer.effectTone) null else layer.source.toneEffect,
                 colorReplacement = if (layer.layerColor != null) null else layer.source.colorReplacement)
-            return argb(assets.renderPageCompositeSurface(page.copy(layers = listOf(isolated)), width, height))
+            // A folder written flat is drawn with everything inside it.
+            val inside = if (layer.source.role == LayerRole.FOLDER) layersInside(page.layers, layer.source.id) else emptyList()
+            return argb(assets.renderPageCompositeSurface(page.copy(layers = inside + isolated), width, height))
         }
 
         override fun mask(layer: ClipLayerPlan): ClipAlphaSource? {

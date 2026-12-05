@@ -155,14 +155,23 @@ object ClipExportPlanner {
     /** Border, tone and layer colour as CSP layer properties where CSP can model them. */
     private fun properties(plan: ClipLayerPlan, dpi: Float, canvasPerPage: Float): ClipLayerPlan {
         val layer = plan.source
-        if (plan.adjustment != null || !layer.canHavePropertyEffects()) return plan
+        // A flattened folder has every property in its pixels.
+        if (plan.adjustment != null || !layer.canHavePropertyEffects() || (layer.role == LayerRole.FOLDER && !plan.folder)) return plan
         val tone = layer.toneEffect?.takeIf(ClipLayerEffects::writable)
         val effects = if (layer.borderEffect != null || tone != null) ClipLayerEffects.encode(layer.borderEffect, tone, dpi, canvasPerPage) else null
         return plan.copy(effects = effects, effectTone = tone != null, layerColor = if (plan.folder) null else layer.colorReplacement)
     }
 
+    /**
+     * A folder whose own properties CSP has no folder property for (Extract line, expression and
+     * reduced colour, texture, layer colour): written as one raster layer of what it shows. Frame
+     * border folders stay folders.
+     */
+    private fun flattened(layer: InkLayer): Boolean = layer.role == LayerRole.FOLDER && layer.frame == null &&
+        (layer.lineExtract != null || layer.expressionColor != null || layer.decreaseColor != null || layer.textureOverlay != null || layer.colorReplacement != null)
+
     private fun node(layer: InkLayer, nodes: (String?) -> List<ClipLayerPlan>): List<ClipLayerPlan> {
-        val folder = layer.role == LayerRole.FOLDER
+        val folder = layer.role == LayerRole.FOLDER && !flattened(layer)
         val passThrough = folder && layer.passThrough
         var inside = if (folder) nodes(layer.id) else emptyList()
         var outside = emptyList<ClipLayerPlan>()

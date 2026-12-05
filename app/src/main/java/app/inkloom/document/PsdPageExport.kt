@@ -26,11 +26,16 @@ internal fun psdBlendMode(key: String, transparencyShapes: Boolean): LayerBlendM
     (if (transparencyShapes) null else PSD_GLOW_KEYS.entries.firstOrNull { it.value == key }?.key)
         ?: PSD_BLEND_KEYS.entries.firstOrNull { it.value == key }?.key ?: LayerBlendMode.NORMAL
 
-/** One layer rendered on its own at export size: no parent, opacity, blend, clipping or mask. */
-internal fun DocumentAssetService.renderIsolatedLayer(page: InkPage, layer: InkLayer, width: Int, height: Int): PixelTileSurfaceSnapshot {
+/**
+ * One layer rendered on its own at export size: no parent, opacity, blend, clipping or mask, and its
+ * layer colour only with [keepLayerColor]. A folder is drawn with everything inside it, its own properties applied.
+ */
+internal fun DocumentAssetService.renderIsolatedLayer(page: InkPage, layer: InkLayer, width: Int, height: Int,
+                                                      keepLayerColor: Boolean = false): PixelTileSurfaceSnapshot {
     val isolated = layer.copy(parentId = null, visible = true, opacity = 1f, blendMode = LayerBlendMode.NORMAL,
-        clippedToBelow = false, mask = null, colorReplacement = null, alphaLock = false, draft = false)
-    return renderPageCompositeSurface(page.copy(layers = listOf(isolated)), width, height)
+        clippedToBelow = false, mask = null, colorReplacement = if (keepLayerColor) layer.colorReplacement else null, alphaLock = false, draft = false)
+    val inside = if (layer.role == LayerRole.FOLDER) layersInside(page.layers, layer.id) else emptyList()
+    return renderPageCompositeSurface(page.copy(layers = inside + isolated), width, height)
 }
 
 /**
@@ -96,7 +101,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
                     }
                 }
                 appendTree(psd, page, width, height) { layer ->
-                    val pixels = assets.renderIsolatedLayer(page, layer, width, height)
+                    val pixels = assets.renderIsolatedLayer(page, layer, width, height, keepLayerColor = true)
                     val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0, 0, 1, 1)
                     psd.addLayer(pixelRecord(layer, bounds, width, height), PsdRows.Cmyka8 { y, out ->
                         inks.fromPremultiplied(bounds.width, out) { x -> pixels.linearPixelAt(bounds.left + x, bounds.top + y) }
@@ -114,7 +119,8 @@ internal class PsdPageExport(private val context: Context, private val assets: D
         val selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         run {
             fun append(parent: String?) { selected.filter { it.parentId == parent }.forEach { layer ->
-                if (layer.role == LayerRole.FOLDER) {
+                // PSD has no layer properties: a folder with its own is written as one layer of what it shows.
+                if (layer.role == LayerRole.FOLDER && !layer.hasFolderProperties()) {
                     psd.addLayer(PsdRasterCodec.Layer(PsdRasterCodec.GROUP_DIVIDER, section = 3, visible = layer.visible), null, null)
                     append(layer.id)
                     // Group masks are kept as mask channels on the folder record.
@@ -137,7 +143,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
             colorLabel = PsdRasterCodec.labelIndex(layer.paletteColor))
 
     private fun appendPixels(psd: PsdStreamWriter, page: InkPage, layer: InkLayer, width: Int, height: Int, deep: Boolean) {
-        val pixels = assets.renderIsolatedLayer(page, layer, width, height)
+        val pixels = assets.renderIsolatedLayer(page, layer, width, height, keepLayerColor = true)
         val bounds = app.inkloom.engine.v5.tools.selectionContentBounds(pixels) ?: PixelRect(0, 0, 1, 1)
         val record = pixelRecord(layer, bounds, width, height)
         val rows = if (deep && pixels.pixelFormat.isHighPrecision) PsdRows.Rgba16 { y, row ->

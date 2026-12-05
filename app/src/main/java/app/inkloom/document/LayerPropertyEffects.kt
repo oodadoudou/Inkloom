@@ -171,6 +171,22 @@ fun InkLayer.hasPropertyEffects(): Boolean = !propertyEffects.isEmpty
 fun InkLayer.canHavePropertyEffects(): Boolean =
     isPaintSurfaceLayer() || (role == LayerRole.FOLDER && !passThrough)
 
+/** A folder whose own layer properties act on what is inside it (Edge, Tone, Extract line, colours, texture). */
+fun InkLayer.hasFolderProperties(): Boolean = role == LayerRole.FOLDER && (borderEffect != null || toneEffect != null ||
+    expressionColor != null || decreaseColor != null || lineExtract != null || textureOverlay != null || colorReplacement != null)
+
+/** Every layer inside folder [folderId] at any depth, in [layers]' order. */
+fun layersInside(layers: List<InkLayer>, folderId: String): List<InkLayer> {
+    val byId = layers.associateBy { it.id }
+    fun inside(layer: InkLayer): Boolean {
+        var parent = layer.parentId
+        val seen = HashSet<String>()
+        while (parent != null && seen.add(parent)) { if (parent == folderId) return true; parent = byId[parent]?.parentId }
+        return false
+    }
+    return layers.filter(::inside)
+}
+
 /** One undoable change of a layer's border, tone and expression colour. */
 data class LayerPropertyEffectsEdit(
     override val layerId: String,
