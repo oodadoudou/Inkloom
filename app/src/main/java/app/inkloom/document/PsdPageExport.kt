@@ -44,6 +44,15 @@ internal fun DocumentAssetService.renderIsolatedLayer(page: InkPage, layer: InkL
  * bottom to top, each group as divider, children, folder record. One layer is rendered and
  * spooled at a time. 16-bit samples come straight from high-precision layers.
  */
+/**
+ * The profile a layered RGB or grey PSD embeds: layers keep their own numbers, which are in the
+ * page's assigned profile (or sRGB), and the file says so. That profile is RGB, so a grey file
+ * carries none, as with PNG and TIFF.
+ */
+internal fun layeredPsdProfile(page: InkPage, options: PageRasterExportOptions, format: PsdFormat): ByteArray? =
+    page.colorManagement.assignedProfile?.takeIf { options.embedProfile && format.mode == PsdColorMode.RGB }
+        ?.let(app.inkloom.color.IccColorPipeline::profile)
+
 internal class PsdPageExport(private val context: Context, private val assets: DocumentAssetService) {
     fun export(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
         val format = PsdFormat.of(options.format, options.colorMode, options.deepColor)
@@ -70,8 +79,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
         val selected = page.layers.filter { it.role != LayerRole.BACKGROUND }
         require(selected.isNotEmpty())
         val deep = format.depth == 16
-        // Layers keep their own numbers, which are in the assigned profile (or sRGB); the file says so.
-        val profile = page.colorManagement.assignedProfile?.takeIf { options.embedProfile }?.let(app.inkloom.color.IccColorPipeline::profile)
+        val profile = layeredPsdProfile(page, options, format)
         PsdStreamWriter(width, height, context.cacheDir, format, dpi, profile).use { psd ->
             if (options.includeBackground) {
                 val paper = page.copy(layers = page.layers.filter { it.role == LayerRole.BACKGROUND }, elements = emptyList())
