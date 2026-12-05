@@ -200,7 +200,8 @@ private fun QuickAccessButtons(access: QuickAccess, settings: AppSettings, host:
     val tileSize = QUICK_ACCESS_TILES[access.tileSize.coerceIn(0, 2)]
     fun matches(item: QuickAccessItem) = query.isBlank() || (item.kind != QuickAccessItem.Kind.SEPARATOR && item.kind != QuickAccessItem.Kind.GROUP &&
         face(item, settings, host, brushes, language)?.name?.contains(query.trim(), ignoreCase = true) == true)
-    val bounds = remember(access.shown.id) { mutableStateMapOf<Int, Rect>() }
+    // Only buttons on screen have bounds: searching or removing a button must not leave a hidden one to press or drag onto.
+    val bounds = remember(access.shown.id, query, items.size) { mutableStateMapOf<Int, Rect>() }
     var dragging by remember { mutableStateOf<Int?>(null) }
     var moved by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
