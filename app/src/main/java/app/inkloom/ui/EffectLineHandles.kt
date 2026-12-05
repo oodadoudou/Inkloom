@@ -29,22 +29,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.inkloom.document.EffectLineAxis
 import app.inkloom.document.EffectLineKind
-import app.inkloom.document.EffectLineReference
 import app.inkloom.document.EffectLineShape
 import app.inkloom.document.EffectLineShapes
 import app.inkloom.document.LayerGenerator
 import kotlin.math.abs
-import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
-/** One handle of a lines layer: the whole reference, the ellipse's size, one reference point, or Make curve's control point. */
+/** One handle of a lines layer: the whole reference, the ellipse's size, one reference point, or one line's Make curve control point. */
 internal sealed interface EffectLineHandle {
     data object Move : EffectLineHandle
     data object Size : EffectLineHandle
     data class Point(val index: Int) : EffectLineHandle
-    data object Bend : EffectLineHandle
+    data class Bend(val line: Int) : EffectLineHandle
 }
 
 /** Where a lines layer's handles sit and what dragging them does, in page pixels on a [width] × [height] page. */
@@ -61,26 +60,18 @@ internal object EffectLineHandles {
             out += EffectLineHandle.Move to Offset(cx, cy)
             out += EffectLineHandle.Size to Offset(cx + g.innerWidth * width / 2f, cy + g.innerHeight * height / 2f)
         }
-        if (shape?.makeCurve == true) sample(g, shape, width, height)?.let { (anchor, normal, length) -> out += EffectLineHandle.Bend to anchor + normal * (shape.bend * length) }
+        if (shape?.makeCurve == true) EffectLineShapes.axes(g, shape, width, height).forEach { axis ->
+            val (anchor, normal) = frame(axis) ?: return@forEach
+            out += EffectLineHandle.Bend(axis.index) to anchor + normal * EffectLineShapes.bow(axis, shape)
+        }
         return out
     }
 
-    /** A line Make curve's control point stands for: its middle, its normal and its length. */
-    private fun sample(g: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float): Triple<Offset, Offset, Float>? {
-        val length = shape.length
-        if (g.kind == EffectLineKind.SPEED) {
-            val reference = EffectLineShapes.referenceLine(g, shape, width, height)
-            val (a, b) = reference.first() to reference.last()
-            val p = Offset((a.first + b.first) / 2f, (a.second + b.second) / 2f)
-            val r = Math.toRadians(g.angleDegrees.toDouble()); val u = Offset(cos(r).toFloat(), sin(r).toFloat())
-            val mid = p + u * when (g.reference) { EffectLineReference.INNER -> length / 2f; EffectLineReference.MIDDLE -> 0f; EffectLineReference.OUTER -> -length / 2f }
-            return Triple(mid, Offset(-u.y, u.x), length)
-        }
-        val (cx, cy) = EffectLineShapes.centre(g, shape, width, height)
-        val start = EffectLineShapes.rayHit(EffectLineShapes.outline(g, shape, width, height), cx, cy, 0f) ?: return null
-        val d = start.first - cx
-        val mid = Offset(cx + d + when (g.reference) { EffectLineReference.INNER -> length / 2f; EffectLineReference.MIDDLE -> 0f; EffectLineReference.OUTER -> -length / 2f }, cy)
-        return Triple(mid, Offset(0f, 1f), length)
+    /** A line's middle and its left normal, as Make curve bows it; null for a line too short to bend. */
+    private fun frame(axis: EffectLineAxis): Pair<Offset, Offset>? {
+        val length = hypot(axis.x1 - axis.x0, axis.y1 - axis.y0)
+        if (length < .5f) return null
+        return Offset((axis.x0 + axis.x1) / 2f, (axis.y0 + axis.y1) / 2f) to Offset(-(axis.y1 - axis.y0) / length, (axis.x1 - axis.x0) / length)
     }
 
     /** [g] after dragging [handle] from [from] to [to], page pixels. */
@@ -94,11 +85,13 @@ internal object EffectLineHandles {
             is EffectLineHandle.Point -> g.copy(csp = shape?.copy(points = shape.points?.mapIndexed { i, v ->
                 when (i) { handle.index * 2 -> to.x / width; handle.index * 2 + 1 -> to.y / height; else -> v }
             }))
-            EffectLineHandle.Bend -> {
+            is EffectLineHandle.Bend -> {
                 val s = shape ?: return g
-                val (anchor, normal, length) = sample(g, s.copy(bend = 0f), width, height) ?: return g
+                val axis = EffectLineShapes.axes(g, s, width, height).firstOrNull { it.index == handle.line } ?: return g
+                val (anchor, normal) = frame(axis) ?: return g
                 val off = (to - anchor).let { it.x * normal.x + it.y * normal.y }
-                g.copy(csp = s.copy(bend = (off / length.coerceAtLeast(1f)).coerceIn(-.5f, .5f)))
+                val length = hypot(axis.x1 - axis.x0, axis.y1 - axis.y0)
+                g.copy(csp = s.copy(bends = s.bends + (handle.line to (off / length).coerceIn(-.5f, .5f))))
             }
         }
     }
@@ -159,11 +152,11 @@ private fun EffectLineKnob(handle: EffectLineHandle, at: Offset, size: Float, to
         EffectLineHandle.Move -> tr("Move", "移动")
         EffectLineHandle.Size -> tr("Scale", "缩放")
         is EffectLineHandle.Point -> tr("Control point", "控制点")
-        EffectLineHandle.Bend -> tr("Make curve", "曲线化")
+        is EffectLineHandle.Bend -> tr("Make curve", "曲线化")
     }
     val position by rememberUpdatedState(at)
-    val shape = if (handle is EffectLineHandle.Point || handle == EffectLineHandle.Bend) RoundedCornerShape(50) else RoundedCornerShape(3.dp)
-    val side = if (handle is EffectLineHandle.Point) size * .7f else size
+    val shape = if (handle is EffectLineHandle.Point || handle is EffectLineHandle.Bend) RoundedCornerShape(50) else RoundedCornerShape(3.dp)
+    val side = when (handle) { is EffectLineHandle.Point -> size * .7f; is EffectLineHandle.Bend -> size * .5f; else -> size }
     Box(Modifier.offset { IntOffset((at.x - side / 2f).roundToInt(), (at.y - side / 2f).roundToInt()) }
         .size(with(LocalDensity.current) { side.toDp() })
         .background(Color.White, shape).border(1.5.dp, HANDLE_COLOR, shape)

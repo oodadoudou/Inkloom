@@ -37,32 +37,45 @@ data class EffectLineShape(
     val taperOut: Float = 0f,
     /** Uneven reference position: spikes of this height (as many as the layer's uneven count). */
     val jagHeight: Float = 0f,
-    /** Make curve: the lines bow sideways by this share of their length; the Object tool drags it. */
+    /** Make curve: the lines bow sideways by this share of their length. */
     val makeCurve: Boolean = false,
     val bend: Float = 0f,
+    /** Make curve's control point of each line (by its number, as [EffectLineShapes.axes] counts them), dragged with the Object tool; others use [bend]. */
+    val bends: Map<Int, Float> = emptyMap(),
     val antiAlias: Boolean = false,
 )
+
+/** One line before it is tapered and bent: its number, its start (centre side, or the start of a speed line), its end and its width. */
+internal data class EffectLineAxis(val index: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val width: Float)
 
 /** Where CSP's sub tools put each line, for [EffectLines.segments]. */
 internal object EffectLineShapes {
     private const val CURVE_STEPS = 8
     private const val SAMPLES = 720
 
-    fun segments(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Int, height: Int): List<TaperedSegment> {
+    fun segments(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Int, height: Int): List<TaperedSegment> =
+        axes(lines, shape, width.toFloat(), height.toFloat()).flatMap { line(it, shape) }
+
+    /** Every line the layer draws, straight, on a [width] × [height] page. */
+    fun axes(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float): List<EffectLineAxis> {
         val random = Random(lines.seed)
-        val w = width.toFloat(); val h = height.toFloat()
         return when (lines.kind) {
-            EffectLineKind.SPEED -> speed(lines, shape, w, h, random)
-            else -> radial(lines, shape, w, h, random)
+            EffectLineKind.SPEED -> speed(lines, shape, width, height, random)
+            else -> radial(lines, shape, width, height, random)
         }
     }
 
-    /** One line from its start (centre side, or the start of a speed line) to its end, tapered and bent. */
-    private fun line(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, shape: EffectLineShape): List<TaperedSegment> {
+    /** How far [axis]'s middle bows sideways (along its left normal), page pixels. */
+    fun bow(axis: EffectLineAxis, shape: EffectLineShape): Float =
+        if (shape.makeCurve) (shape.bends[axis.index] ?: shape.bend) * hypot(axis.x1 - axis.x0, axis.y1 - axis.y0) else 0f
+
+    /** One line from its start to its end, tapered and bent. */
+    private fun line(axis: EffectLineAxis, shape: EffectLineShape): List<TaperedSegment> {
+        val (_, x0, y0, x1, y1, width) = axis
         val length = hypot(x1 - x0, y1 - y0)
         if (length < .5f || width <= 0f) return emptyList()
         val nx = -(y1 - y0) / length; val ny = (x1 - x0) / length
-        val bow = if (shape.makeCurve) shape.bend * length else 0f
+        val bow = bow(axis, shape)
         val tin = shape.taperIn.coerceIn(0f, 1f); val tout = shape.taperOut.coerceIn(0f, 1f)
         fun widthAt(t: Float): Float {
             val a = if (tin > 0f) (t / tin).coerceIn(0f, 1f) else 1f
@@ -162,6 +175,20 @@ internal object EffectLineShapes {
         }
     }
 
+    /** An open Catmull-Rom spline through [points] from the first to the last, as CSP's Spline reference line. */
+    fun openSpline(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+        val n = points.size
+        if (n < 3) return points
+        return (0 until n - 1).flatMap { i ->
+            val p0 = points[(i - 1).coerceAtLeast(0)]; val p1 = points[i]; val p2 = points[i + 1]; val p3 = points[(i + 2).coerceAtMost(n - 1)]
+            (0 until SPLINE_STEPS).map { s ->
+                val t = s / SPLINE_STEPS.toFloat(); val t2 = t * t; val t3 = t2 * t
+                fun c(a: Float, b: Float, c: Float, d: Float) = .5f * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                c(p0.first, p1.first, p2.first, p3.first) to c(p0.second, p1.second, p2.second, p3.second)
+            }
+        } + points.last()
+    }
+
     /** The farthest point where the ray from the centre at [angle] crosses the outline. */
     fun rayHit(points: List<Pair<Float, Float>>, cx: Float, cy: Float, angle: Float): Pair<Float, Float>? {
         val dx = cos(angle); val dy = sin(angle)
@@ -177,12 +204,12 @@ internal object EffectLineShapes {
         return if (best < 0f) null else (cx + dx * best) to (cy + dy * best)
     }
 
-    private fun radial(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float, random: Random): List<TaperedSegment> {
+    private fun radial(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float, random: Random): List<EffectLineAxis> {
         val outline = outline(lines, shape, width, height)
         val (cx, cy) = centre(lines, shape, width, height)
         val starts = starts(lines, shape, outline, cx, cy, random)
         val kept = EffectLines.grouped(lines, starts.size, random)
-        return starts.withIndex().filter { it.index in kept }.flatMap { (_, p) ->
+        return starts.withIndex().filter { it.index in kept }.map { (i, p) ->
             val d = hypot(p.first - cx, p.second - cy).coerceAtLeast(1e-3f)
             val ux = (p.first - cx) / d; val uy = (p.second - cy) / d
             val shift = shape.startGap * random.nextFloat()
@@ -195,7 +222,7 @@ internal object EffectLineShapes {
             }
             if (lines.extendLines) to = max(to, exit(cx, cy, ux, uy, width, height))
             from = from.coerceAtLeast(0f)
-            line(cx + ux * from, cy + uy * from, cx + ux * to, cy + uy * to, thickness(lines, shape, random), shape)
+            EffectLineAxis(i, cx + ux * from, cy + uy * from, cx + ux * to, cy + uy * to, thickness(lines, shape, random))
         }
     }
 
@@ -215,13 +242,13 @@ internal object EffectLineShapes {
 
     /** The reference line in page pixels: the drawn one, or a line across the page's middle at right angles to the lines. */
     fun referenceLine(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float): List<Pair<Float, Float>> =
-        shape.points?.takeIf { it.size >= 4 }?.chunked(2)?.map { (x, y) -> x * width to y * height } ?: run {
+        shape.points?.takeIf { it.size >= 4 }?.chunked(2)?.map { (x, y) -> x * width to y * height }?.let { if (shape.smooth) openSpline(it) else it } ?: run {
             val r = (lines.angleDegrees + 90f) * PI.toFloat() / 180f
             val half = hypot(width, height) / 2f
             listOf(width / 2f - cos(r) * half to height / 2f - sin(r) * half, width / 2f + cos(r) * half to height / 2f + sin(r) * half)
         }
 
-    private fun speed(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float, random: Random): List<TaperedSegment> {
+    private fun speed(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float, random: Random): List<EffectLineAxis> {
         val reference = referenceLine(lines, shape, width, height)
         val total = reference.zipWithNext().sumOf { (a, b) -> hypot(b.first - a.first, b.second - a.second).toDouble() }.toFloat()
         val step = shape.gapDistance.coerceAtLeast(1f)
@@ -233,7 +260,7 @@ internal object EffectLineShapes {
         val kept = EffectLines.grouped(lines, n, random)
         // Spread the lines over the whole reference line when the maximum cuts them short.
         val spacing = if (natural > n && n > 1) total / (n - 1) else step
-        return (0 until n).filter { it in kept }.flatMap { i ->
+        return (0 until n).filter { it in kept }.map { i ->
             val at = (i * spacing + (random.nextFloat() - .5f) * spacing * disarray).coerceIn(0f, total)
             val (px, py) = open(reference, at)
             val length = lengthOf(lines, shape, random)
@@ -247,7 +274,7 @@ internal object EffectLineShapes {
                 if (lines.reference != EffectLineReference.OUTER) to = max(to, exit(px, py, ux, uy, width, height))
                 if (lines.reference != EffectLineReference.INNER) from = min(from, -exit(px, py, -ux, -uy, width, height))
             }
-            line(px + ux * from, py + uy * from, px + ux * to, py + uy * to, thickness(lines, shape, random), shape)
+            EffectLineAxis(i, px + ux * from, py + uy * from, px + ux * to, py + uy * to, thickness(lines, shape, random))
         }
     }
 

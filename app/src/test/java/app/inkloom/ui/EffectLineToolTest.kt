@@ -1,13 +1,14 @@
 package app.inkloom.ui
 
 import androidx.compose.ui.geometry.Offset
+import app.inkloom.document.EffectLineShapes
 import app.inkloom.document.EffectLines
 import app.inkloom.document.InkPage
 import app.inkloom.settings.CanvasPreferences
+import app.inkloom.settings.EffectLineBase
 import app.inkloom.settings.EffectLineTool
 import app.inkloom.settings.EffectLineValues
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -79,14 +80,33 @@ class EffectLineToolTest {
     }
 
     @Test
-    fun theObjectToolMovesTheReferenceLineAndBendsTheLines() {
-        val speed = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Line(.2f, .2f, .2f, .8f)) { it.copy(makeCurve = true) }
+    fun theObjectToolMovesTheReferenceLineAndBendsOneLineByItsOwnControlPoint() {
+        val speed = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Line(.2f, .2f, .2f, .8f)) { it.copy(makeCurve = true, angle = 0f) }
         val moved = EffectLineHandles.dragged(speed, EffectLineHandle.Move, Offset(200f, 400f), Offset(300f, 400f), 1000f, 800f)
         assertEquals(.3f, moved.csp!!.points!![0], 1e-4f)
-        val bend = EffectLineHandles.handles(speed, 1000f, 800f).first { it.first == EffectLineHandle.Bend }.second
-        val bent = EffectLineHandles.dragged(speed, EffectLineHandle.Bend, bend, bend + Offset(0f, 50f), 1000f, 800f)
-        assertNotEquals(0f, bent.csp!!.bend)
-        assertNotEquals(EffectLines.segments(speed, 1000, 800).size, EffectLines.segments(bent, 1000, 800).size)
+        val bends = EffectLineHandles.handles(speed, 1000f, 800f).filter { it.first is EffectLineHandle.Bend }
+        assertEquals(EffectLineShapes.axes(speed, speed.csp!!, 1000f, 800f).size, bends.size)
+        val (handle, at) = bends[bends.size / 2]
+        val bent = EffectLineHandles.dragged(speed, handle, at, at + Offset(0f, 50f), 1000f, 800f)
+        val line = (handle as EffectLineHandle.Bend).line
+        // Only the dragged line bows, by the 50 px its control point moved; the others stay straight.
+        EffectLineShapes.axes(bent, bent.csp!!, 1000f, 800f).forEach { axis ->
+            assertEquals(if (axis.index == line) 50f else 0f, EffectLineShapes.bow(axis, bent.csp!!), .5f)
+        }
+        val shown = EffectLineHandles.handles(bent, 1000f, 800f).first { it.first == handle }.second
+        assertEquals(at.y + 50f, shown.y, .5f)
+    }
+
+    @Test
+    fun speedLinesWithASplineReferenceSpreadAlongTheCurveThroughTheTappedPoints() {
+        val lines = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Spline(listOf(.2f, .2f, .5f, .5f, .2f, .8f))) {
+            it.copy(angle = 0f, extend = false, base = EffectLineBase.START, startGapOn = false)
+        }
+        val reference = EffectLineShapes.referenceLine(lines, lines.csp!!, 1000f, 800f)
+        assertTrue(reference.size > 3)
+        assertTrue(reference.minOf { hypot(it.first - 500f, it.second - 400f) } < 1f)
+        // The lines start on the curve: near its middle they start well right of the straight line between the ends.
+        assertTrue(EffectLineShapes.axes(lines, lines.csp!!, 1000f, 800f).any { it.x0 > 450f })
     }
 
     @Test

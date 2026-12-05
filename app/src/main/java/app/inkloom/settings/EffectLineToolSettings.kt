@@ -24,6 +24,10 @@ enum class EffectLineDestination { EDITING_LAYER, NEW_LAYER, LINES_LAYER }
 @Serializable
 enum class EffectLineBase { START, MIDDLE, END }
 
+/** CSP's Continuous curve > Curve for the speed lines' reference line: dragged straight, or tapped points joined as a spline. */
+@Serializable
+enum class EffectLineCurve { STRAIGHT, SPLINE }
+
 /** CSP's Line color and Fill color: Main color, Sub color or User color. */
 @Serializable
 enum class EffectLineColor { MAIN, SUB, USER }
@@ -51,6 +55,7 @@ data class EffectLineValues(
     val lineColor: EffectLineColor = EffectLineColor.MAIN, val lineUser: Long = 0xFF000000,
     val fillColor: EffectLineColor = EffectLineColor.SUB, val fillUser: Long = 0xFFFFFFFF,
     val angle: Float = 0f, val fromCenter: Boolean = true, val aspect: Boolean = false,
+    val curve: EffectLineCurve = EffectLineCurve.STRAIGHT,
 ) {
     fun normalized(): EffectLineValues = copy(
         brushSize = brushSize.coerceIn(.1f, MAX_SIZE), sizeDisarray = sizeDisarray.coerceIn(0, 100),

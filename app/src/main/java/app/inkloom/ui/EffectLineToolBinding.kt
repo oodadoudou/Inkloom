@@ -37,6 +37,9 @@ internal fun EffectLineToolBinding(view: InkCanvasView, page: InkPage, activeLay
         val values = tool?.let(prefs::values) ?: return@SideEffect
         controller.fromCenter = values.fromCenter
         controller.aspect = values.aspect
+        val spline = tool.kind == EffectLineKind.SPEED && values.curve == app.inkloom.settings.EffectLineCurve.SPLINE
+        if (spline != controller.spline) controller.reset()
+        controller.spline = spline
         controller.onGesture = { gesture ->
             val sink = bridge.value?.effectLines
             if (sink != null) {
@@ -62,6 +65,7 @@ internal object EffectLineToolDraw {
         var placement = when (gesture) {
             is EffectLineGesture.Ellipse -> EffectLinePlacement(gesture.centerX, gesture.centerY, gesture.halfWidth * 2f, gesture.halfHeight * 2f)
             is EffectLineGesture.Curve -> EffectLinePlacement(points = gesture.points, smooth = true)
+            is EffectLineGesture.Spline -> EffectLinePlacement(points = gesture.points, smooth = true)
             is EffectLineGesture.Line -> EffectLinePlacement(points = listOf(gesture.x0, gesture.y0, gesture.x1, gesture.y1))
         }
         // Use radial line ruler for center / Use parallel line ruler for angle: a snapping special ruler on a shown layer leads.
@@ -75,7 +79,7 @@ internal object EffectLineToolDraw {
     /** Draw on lines layer: [existing]'s settings with [made]'s reference line. */
     fun redrawn(existing: LayerGenerator.EffectLines, made: LayerGenerator.EffectLines): LayerGenerator.EffectLines =
         existing.copy(centerX = made.centerX, centerY = made.centerY, innerWidth = made.innerWidth, innerHeight = made.innerHeight,
-            csp = (existing.csp ?: made.csp)?.copy(points = made.csp?.points, smooth = made.csp?.smooth == true))
+            csp = (existing.csp ?: made.csp)?.copy(points = made.csp?.points, smooth = made.csp?.smooth == true, bends = emptyMap()))
 
     private fun rulerOf(page: InkPage, mode: SpecialRulerMode) =
         page.layers.filter { it.visible }.flatMap { it.rulers?.takeIf { r -> r.visible }?.specials.orEmpty() }.firstOrNull { it.snap && it.mode == mode }

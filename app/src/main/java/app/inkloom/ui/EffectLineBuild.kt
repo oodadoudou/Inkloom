@@ -43,7 +43,9 @@ internal object EffectLineBuild {
 
     /** [g] with [v]'s settings, keeping where it is, its colours and its seed (the Object tool's rows). */
     fun restyled(g: LayerGenerator.EffectLines, v: EffectLineValues): LayerGenerator.EffectLines =
-        generator(g.kind, v, placement(g), g.colorArgb, g.fillArgb, g.seed, g.csp?.bend ?: 0f).copy(onEditingLayer = false, toning = g.toning)
+        generator(g.kind, v, placement(g), g.colorArgb, g.fillArgb, g.seed, g.csp?.bend ?: 0f).let { made ->
+            made.copy(onEditingLayer = false, toning = g.toning, csp = made.csp?.copy(bends = g.csp?.bends.orEmpty()))
+        }
 
     /** [g]'s settings as the rows show them; switches that are off keep [base]'s values. */
     fun values(g: LayerGenerator.EffectLines, base: EffectLineValues): EffectLineValues {

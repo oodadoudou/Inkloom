@@ -144,6 +144,12 @@ internal fun effectLineValueRows(prefix: String, kind: EffectLineKind, curved: B
         }
     }
     rows += switchSetting("$prefix.curve", t("Make curve", "曲线化"), v.makeCurve) { set(v.copy(makeCurve = it)) }
+    if (speed && !objectMode) {
+        val curves = app.inkloom.settings.EffectLineCurve.entries
+        rows += choiceSetting("$prefix.curveKind", t("Curve", "曲线"), listOf(t("Straight line", "直线"), t("Spline", "样条")), curves.indexOf(v.curve)) {
+            set(v.copy(curve = curves[it]))
+        }
+    }
     if (speed) rows += barSetting("$prefix.angle", t("Angle", "角度"), ToolSettingValue(v.angle, 0f..359f, { "${it.roundToInt()}°" }, { set(v.copy(angle = it.roundToInt().toFloat())) }))
     else {
         rows += switchSetting("$prefix.fill", t("Fill center", "填充中心"), v.fillOn) { set(v.copy(fillOn = it)) }

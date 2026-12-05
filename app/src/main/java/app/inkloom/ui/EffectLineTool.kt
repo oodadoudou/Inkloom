@@ -17,6 +17,8 @@ internal sealed interface EffectLineGesture {
     data class Ellipse(val centerX: Float, val centerY: Float, val halfWidth: Float, val halfHeight: Float) : EffectLineGesture
     /** Dark focus lines (curved): the closed reference curve, x, y, …. */
     data class Curve(val points: List<Float>) : EffectLineGesture
+    /** Speed lines with Curve set to Spline: the open reference curve, x, y, …. */
+    data class Spline(val points: List<Float>) : EffectLineGesture
     /** Speed lines: the reference line the lines cross. */
     data class Line(val x0: Float, val y0: Float, val x1: Float, val y1: Float) : EffectLineGesture
 }
@@ -31,6 +33,8 @@ internal class EffectLineToolController(private val density: Float) {
     var tool: EffectLineTool? = null
     var fromCenter = true
     var aspect = false
+    /** Speed lines' Curve is Spline: tapped points, finished by tapping the last one again. */
+    var spline = false
     var onGesture: (EffectLineGesture) -> Unit = {}
     var onChanged: () -> Unit = {}
 
@@ -67,6 +71,14 @@ internal class EffectLineToolController(private val density: Float) {
                     curve.clear()
                 } else if (curve.lastOrNull()?.let { hypot(x - it.first, y - it.second) <= reach } != true) curve += x to y
             }
+            spline -> {
+                val reach = CLOSE_DP * density / scale
+                val last = curve.lastOrNull()
+                if (last != null && hypot(x - last.first, y - last.second) <= reach) {
+                    if (curve.size >= 2) onGesture(EffectLineGesture.Spline(curve.flatMap { (px, py) -> listOf(px / width, py / height) }))
+                    curve.clear()
+                } else curve += x to y
+            }
             tap -> Unit
             tool.kind == EffectLineKind.SPEED -> onGesture(EffectLineGesture.Line(startX / width, startY / height, x / width, y / height))
             else -> box().let { (l, t, r, b) -> onGesture(EffectLineGesture.Ellipse((l + r) / 2f / width, (t + b) / 2f / height, (r - l) / 2f / width, (b - t) / 2f / height)) }
@@ -98,7 +110,7 @@ internal class EffectLineToolController(private val density: Float) {
             curve.forEach { (px, py) -> val r = 3f * density / scale; canvas.drawRect(px - r, py - r, px + r, py + r, paint) }
         }
         val tool = tool
-        if (dragging && tool != null && !tool.curvedReference) {
+        if (dragging && tool != null && !tool.curvedReference && !spline) {
             if (tool.kind == EffectLineKind.SPEED) canvas.drawLine(startX, startY, currentX, currentY, paint)
             else box().let { (l, t, r, b) -> canvas.drawOval(l, t, r, b, paint) }
         }
