@@ -33,6 +33,15 @@ internal object LibraryFileBackup {
             }.onFailure { issues += "Sub view image ${image.name}: ${it.message ?: "could not be added"}" }.getOrDefault(false)
         }
 
+    /**
+     * Font list or favourite [entries] with each backed-up imported font as its ID in this library;
+     * an imported font that was not restored is left out.
+     */
+    fun remapFontEntries(entries: List<String>, ids: Map<String, String>): List<String> = entries.mapNotNull { entry ->
+        if (!entry.startsWith(TextFonts.IMPORTED)) entry
+        else ids[entry.removePrefix(TextFonts.IMPORTED)]?.let { TextFonts.IMPORTED + it }
+    }.distinct()
+
     /** Text on [page] that used a backed-up font now uses the same font in this library. */
     fun remapFonts(page: InkPage, ids: Map<String, String>): InkPage =
         if (ids.isEmpty()) page else page.copy(elements = remapFonts(page.elements, ids))

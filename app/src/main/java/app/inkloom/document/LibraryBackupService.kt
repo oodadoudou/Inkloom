@@ -103,6 +103,8 @@ class LibraryBackupService(private val filesRoot: File) {
             materials = materials.map { it.mapAssets(::document, writer::page) },
             fonts = LibraryFileBackup.fonts(fonts, writer),
             references = LibraryFileBackup.references(references, writer),
+            fontLists = FontLists(filesRoot).list(),
+            fontFavorites = FontFavorites(filesRoot).list(),
         )
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
@@ -198,6 +200,11 @@ class LibraryBackupService(private val filesRoot: File) {
         fun document(path: String) = requireNotNull(reader.retained(path, DOCUMENT_ASSETS))
         val fontIds = LibraryFileBackup.restoreFonts(manifest.fonts, reader, FontLibrary(filesRoot), issues)
         val references = LibraryFileBackup.restoreReferences(manifest.references, reader, ReferenceImageStore(filesRoot), issues)
+        // The font lists and favourites, with imported fonts as they are in this library.
+        runCatching {
+            FontLists(filesRoot).merge(manifest.fontLists.map { it.copy(entries = LibraryFileBackup.remapFontEntries(it.entries, fontIds)) })
+            FontFavorites(filesRoot).merge(LibraryFileBackup.remapFontEntries(manifest.fontFavorites, fontIds))
+        }.onFailure { issues += "Font lists: ${it.message ?: "could not be added"}" }
         val now = System.currentTimeMillis()
         val rootFolder = InkFolder(name = "Restored backup")
         val folderIds = manifest.folders.associate { it.id to UUID.randomUUID().toString() }
@@ -283,6 +290,8 @@ class LibraryBackupService(private val filesRoot: File) {
         val materials: List<Material> = emptyList(),
         val fonts: List<ImportedFont> = emptyList(),
         val references: List<ReferenceImage> = emptyList(),
+        val fontLists: List<FontList> = emptyList(),
+        val fontFavorites: List<String> = emptyList(),
     )
 
     private companion object {

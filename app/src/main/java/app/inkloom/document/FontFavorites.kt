@@ -18,6 +18,14 @@ class FontFavorites(root: File) {
         return next
     }
 
+    /** [entries] from a library backup added to the favourites; the new list. */
+    @Synchronized fun merge(entries: List<String>): List<String> {
+        val next = (list() + entries.filter { it.isNotBlank() }).distinct()
+        file.parentFile?.mkdirs()
+        file.writeText(next.joinToString("\n"))
+        return next
+    }
+
     companion object {
         /** The default font's entry. */
         const val DEFAULT = "default"
