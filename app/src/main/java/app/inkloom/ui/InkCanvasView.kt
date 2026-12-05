@@ -5829,7 +5829,7 @@ class InkCanvasView(context: Context) : View(context) {
         val colorArgb = request.colorArgb
         val bounds = selection.nonZeroBounds() ?: return false
         val (sampleWidth, sampleHeight) = regionToolSample(bounds.width / selection.logicalWidth.toFloat(),
-            bounds.height / selection.logicalHeight.toFloat(), 2 * EncloseFill.MAX_PIXELS + 64 + 2) ?: return false
+            bounds.height / selection.logicalHeight.toFloat(), 2 * EncloseFill.MAX_PIXELS + 64 + 2, LEAN_REGION_BYTES_PER_PIXEL) ?: return false
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
         val closeGap = (request.closeGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
         val scaling = (request.areaScalingPixels * modelToSample).roundToInt().coerceIn(-64, 64)
@@ -5845,42 +5845,72 @@ class InkCanvasView(context: Context) : View(context) {
         val previousReference = referenceTargetOverride
         referenceTargetOverride = if (!request.referMultiple) ReferenceTarget.ACTIVE_LAYER
             else referenceTarget.takeUnless { it == ReferenceTarget.ACTIVE_LAYER } ?: ReferenceTarget.ALL_VISIBLE
-        val pixels = try {
-            referenceRegion(sampleWidth, sampleHeight, left, top, cropWidth, cropHeight, includePaper = scanned,
-                excludeLayerIds = if (colorArgb == null && request.referMultiple) setOf(activeLayerId) else emptySet(), centerLines = request.vectorPath)
-        } finally { referenceTargetOverride = previousReference }
-        val inside = Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
-        val enclosure = try {
-            RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(inside, Rect(left, top, right, bottom))
-            IntArray(cropWidth * cropHeight).also { inside.getPixels(it, 0, cropWidth, 0, 0, cropWidth, cropHeight) }
-                .let { argb -> ByteArray(argb.size) { (argb[it] ushr 24).toByte() } }
-        } finally { inside.recycle() }
         val edges = if (!request.imageBorder) app.inkloom.document.AdvancedFillMask.Edges.NONE
             else app.inkloom.document.AdvancedFillMask.Edges(left == 0, top == 0, right == sampleWidth, bottom == sampleHeight)
-        val coverage = app.inkloom.document.AdvancedFillMask.compute(pixels, cropWidth, cropHeight, enclosure, options.copy(
-            closeGapPixels = closeGap, areaScalingPixels = scaling, underLinePixels = underLine, imageBorder = edges, inkLines = scanned,
-            antiAlias = options.antiAlias && !pixelArt))
-        val mask = Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888).apply {
-            setPixels(IntArray(coverage.size) { (coverage[it].toInt() and 255) shl 24 or 0xFFFFFF }, 0, cropWidth, 0, 0, cropWidth, cropHeight)
+        val leanOptions = options.copy(closeGapPixels = closeGap, areaScalingPixels = scaling, underLinePixels = underLine, imageBorder = edges,
+            inkLines = scanned, antiAlias = options.antiAlias && !pixelArt)
+        val area = PixelRect(left, top, right, bottom)
+        val mask = try {
+            ReferenceParts(sampleWidth, sampleHeight, includePaper = scanned,
+                excludeLayerIds = if (colorArgb == null && request.referMultiple) setOf(activeLayerId) else emptySet(), centerLines = request.vectorPath).use { parts ->
+                // Area scaling may overfill past the selection (CSP); otherwise the fill stays inside it.
+                leanRegionMask(parts, sampleWidth, sampleHeight, area, selectionRows(selection, sampleWidth, sampleHeight, area),
+                    clipTo = selection.takeIf { scaling <= 0 }) { rows, coverage, sink ->
+                    app.inkloom.document.LeanAdvancedFill.compute(cropWidth, cropHeight, rows, coverage, leanOptions, sink)
+                }
+            }
+        } finally { referenceTargetOverride = previousReference } ?: return false
+        val opacity = request.opacity.coerceIn(0f, 1f)
+        if (colorArgb == null) (onSparseEraseCommitted ?: return false)(mask.snapshot())
+        else (onSparseFillCommitted ?: return false)(mask.snapshot(), colorArgb.toUInt().toLong(), opacity, 0)
+        return true
+    }
+
+    /** The selection's coverage over [area] of a [pageWidth] × [pageHeight] page, row by row. */
+    private fun selectionRows(selection: MaskTileSurfaceSnapshot, pageWidth: Int, pageHeight: Int, area: PixelRect) =
+        app.inkloom.document.LeanAdvancedFill.Coverage { top, count, into ->
+            for (row in 0 until count) for (x in 0 until area.width) into[row * area.width + x] = RasterSelectionContent.selectionAlphaAtPixel(
+                selection, area.left + x, area.top + top + row, pageWidth, pageHeight).toByte()
         }
-        val savedColor = inkColor; val savedOpacity = inkOpacity
-        return try {
-            // Area scaling may overfill past the selection (CSP); otherwise the fill stays inside it.
-            if (scaling <= 0) RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(mask, Rect(left, top, right, bottom))
-            val filled = NativeRasterOps.alphaBounds(mask) ?: return false
-            val cropped = Bitmap.createBitmap(mask, filled.left, filled.top, filled.width(), filled.height())
-            try {
-                colorArgb?.let { inkColor = it }
-                inkOpacity = request.opacity.coerceIn(0f, 1f)
-                publishBoundedFillMask(cropped, (left + filled.left) / sampleWidth.toFloat(), (top + filled.top) / sampleHeight.toFloat(),
-                    filled.width() / sampleWidth.toFloat(), filled.height() / sampleHeight.toFloat(), filterBitmap = options.antiAlias, erase = colorArgb == null)
-            } finally {
-                if (cropped !== mask) cropped.recycle()
+
+    /**
+     * A lean region fill ([run]) on [area] of a [pageWidth] × [pageHeight] page, the reference drawn
+     * from [parts] in bands, as a mask over the page; multiplied by [clipTo] (a selection) when given.
+     * Null when nothing fills.
+     */
+    private fun leanRegionMask(parts: ReferenceParts, pageWidth: Int, pageHeight: Int, area: PixelRect,
+                               coverage: app.inkloom.document.LeanAdvancedFill.Coverage, clipTo: MaskTileSurfaceSnapshot?,
+                               run: (app.inkloom.document.LeanAdvancedFill.Rows, app.inkloom.document.LeanAdvancedFill.Coverage,
+                                     app.inkloom.document.LeanAdvancedFill.Sink) -> Unit): app.inkloom.engine.v5.surface.MaskTileSurface? {
+        val band = Bitmap.createBitmap(area.width, minOf(area.height, app.inkloom.document.LeanAdvancedFill.BAND_ROWS), Bitmap.Config.ARGB_8888)
+        val surface = app.inkloom.engine.v5.surface.MaskTileSurface(pageWidth, pageHeight)
+        var any = false
+        try {
+            surface.beginWrite("region fill").use { write ->
+                run({ top, count, into ->
+                    band.eraseColor(Color.TRANSPARENT)
+                    parts.draw(band, area.left, area.top + top)
+                    band.getPixels(into, 0, area.width, 0, 0, area.width, count)
+                }, coverage) { top, count, values ->
+                    if (clipTo != null) for (index in 0 until count * area.width) {
+                        val v = values[index].toInt() and 255
+                        if (v == 0) continue
+                        val s = RasterSelectionContent.selectionAlphaAtPixel(clipTo, area.left + index % area.width, area.top + top + index / area.width,
+                            pageWidth, pageHeight)
+                        values[index] = ((v * s + 127) / 255).toByte()
+                    }
+                    if (values.any { it.toInt() != 0 }) {
+                        any = true
+                        write.composeAlpha(PixelRect(area.left, area.top + top, area.right, area.top + top + count), values,
+                            mode = app.inkloom.engine.v5.surface.MaskComposeMode.REPLACE)
+                    }
+                }
+                write.commit().close()
             }
         } finally {
-            inkColor = savedColor; inkOpacity = savedOpacity
-            mask.recycle()
+            band.recycle()
         }
+        return surface.takeIf { any }
     }
 
     /**
@@ -6614,7 +6644,7 @@ class InkCanvasView(context: Context) : View(context) {
      * plus [marginPixels] on each side. Past the budget the fill keeps its shape at a coarser scale.
      */
     private fun regionToolSample(regionWidth: Float, regionHeight: Float, marginPixels: Int,
-                                 bytesPerPixel: Double = REGION_TOOL_BYTES_PER_PIXEL): Pair<Int, Int>? {
+                                 bytesPerPixel: Double): Pair<Int, Int>? {
         val size = fillCanvasSize() ?: return null
         val pixels = (size.width * regionWidth.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.width.toDouble()) *
             (size.height * regionHeight.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.height.toDouble())
@@ -6648,7 +6678,7 @@ class InkCanvasView(context: Context) : View(context) {
         val (sampleWidth, sampleHeight) = regionToolSample(
             fillGesturePoints.maxOf(StrokePoint::x) - fillGesturePoints.minOf(StrokePoint::x),
             fillGesturePoints.maxOf(StrokePoint::y) - fillGesturePoints.minOf(StrokePoint::y),
-            2 * EncloseFill.MAX_PIXELS + 2,
+            2 * EncloseFill.MAX_PIXELS + 2, LEAN_REGION_BYTES_PER_PIXEL,
         ) ?: return
         val modelToSample = sampleWidth / pageModelWidth.coerceAtLeast(1f)
         val closeGap = (fillCloseGapPixels * modelToSample).roundToInt().coerceIn(0, EncloseFill.MAX_PIXELS)
@@ -6665,35 +6695,21 @@ class InkCanvasView(context: Context) : View(context) {
         val cropWidth = right - left
         val cropHeight = bottom - top
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val pixels = referenceRegion(sampleWidth, sampleHeight, left, top, cropWidth, cropHeight, includePaper = scanned,
-            excludeLayerIds = if (erase) setOf(activeLayerId) else emptySet())
         for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
-        val coverage = EncloseTargetFill.coverage(pixels, cropWidth, cropHeight, PolygonMask.rasterize(xs, ys, cropWidth, cropHeight),
-            scanned, closeGap, underLine, fillSensitivity)
-        val maskPixels = IntArray(coverage.size) { if (coverage[it].toInt() != 0) Color.WHITE else Color.TRANSPARENT }
-        val mask = Bitmap.createBitmap(maskPixels, cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
-        try {
-            selectionMaskForRasterTools()?.let { selection ->
-                RasterSelectionMask(selection, sampleWidth, sampleHeight).apply(mask, Rect(left, top, right, bottom))
-            }
-            val bounds = NativeRasterOps.alphaBounds(mask) ?: return
-            val cropped = Bitmap.createBitmap(mask, bounds.left, bounds.top, bounds.width(), bounds.height())
-            try {
-                publishBoundedFillMask(
-                    cropped,
-                    (left + bounds.left) / sampleWidth.toFloat(),
-                    (top + bounds.top) / sampleHeight.toFloat(),
-                    bounds.width() / sampleWidth.toFloat(),
-                    bounds.height() / sampleHeight.toFloat(),
-                    filterBitmap = false,
-                    erase = erase,
-                )
-            } finally {
-                if (cropped !== mask) cropped.recycle()
-            }
-        } finally {
-            mask.recycle()
+        // The lasso's coverage row by row: each row of the polygon mask depends on that row alone.
+        val enclosure = app.inkloom.document.LeanAdvancedFill.Coverage { rowTop, count, into ->
+            val shifted = FloatArray(ys.size) { ys[it] - rowTop }
+            PolygonMask.rasterize(xs, shifted, cropWidth, count).copyInto(into)
         }
+        val target = ActiveCanvasPreferences.value.fill.encloseTarget
+        val mask = ReferenceParts(sampleWidth, sampleHeight, includePaper = scanned,
+            excludeLayerIds = if (erase) setOf(activeLayerId) else emptySet()).use { parts ->
+            leanRegionMask(parts, sampleWidth, sampleHeight, PixelRect(left, top, right, bottom), enclosure, clipTo = selectionMaskForRasterTools()) { rows, coverage, sink ->
+                app.inkloom.document.LeanAdvancedFill.enclose(cropWidth, cropHeight, rows, coverage, scanned, closeGap, underLine, fillSensitivity, target, sink)
+            }
+        } ?: return
+        if (erase) onSparseEraseCommitted?.invoke(mask.snapshot())
+        else onSparseFillCommitted?.invoke(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, 0)
     }
 
     /**
@@ -11139,8 +11155,8 @@ class InkCanvasView(context: Context) : View(context) {
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
         /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
         private const val REGION_FILL_BYTES_PER_PIXEL = 24L
-        /** Working memory per pixel of a lasso or selection fill: the reference, its masks and the fill's own buffers. */
-        private const val REGION_TOOL_BYTES_PER_PIXEL = 32.0
+        /** Working memory per pixel of Advanced fill and Enclose and fill on bit planes, bands included. */
+        private const val LEAN_REGION_BYTES_PER_PIXEL = 2.5
         /** Gap check's working memory per pixel: the reference, line and area labels, and the growth front. */
         private const val GAP_CHECK_BYTES_PER_PIXEL = 20.0
         /** Contour line paint's working memory per pixel: the reference, area and line labels, two distance fields and the colours. */

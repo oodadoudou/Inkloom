@@ -360,4 +360,34 @@ class LargePageFillCanvasTest {
         stylus(MotionEvent.ACTION_DOWN, 90L)
         assertEquals("the pending fill lands on the next contact", 255, requireNotNull(committed).alphaAt(centre, centre))
     }
+
+    @Test fun selectAllAndAdvancedFillOnAnA4PageAt1600PxFillsInCanvasPixelsInsideAOnePixelLine() = selectAllAndAdvancedFill(1600, 2263)
+
+    @Test fun selectAllAndAdvancedFillOnAnA4PageAt600DpiFillsInCanvasPixelsInsideAOnePixelLine() = selectAllAndAdvancedFill(4961, 7016)
+
+    private fun selectAllAndAdvancedFill(w: Int, h: Int) {
+        val surface = PixelTileSurface(w, h)
+        surface.beginWrite("ring").use { write ->
+            for (y in 1100 - radius - 2..1100 + radius + 2) for (x in 800 - radius - 2..800 + radius + 2)
+                if (abs(hypot((x - 800).toDouble(), (y - 1100).toDouble()) - radius) < .75) write.setPixel(x, y, Color.BLACK)
+            write.commit().close()
+        }
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400 * h / w)
+            pageModelWidth = w.toFloat(); pageModelHeight = h.toFloat()
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        view.selectAllEditableStrokes()
+        view.advancedFill(AdvancedFillRequest(Color.BLACK, 1f, app.inkloom.brushpresetv5.BrushBlendMode.NORMAL, referMultiple = true,
+            vectorPath = false, imageBorder = false, closeGapPixels = 0f, areaScalingPixels = 0f,
+            mask = app.inkloom.document.AdvancedFillMask.Options(closedArea = true)))
+        val mask = requireNotNull(committed) { "the advanced fill filled nothing" }
+        fun alpha(x: Int, y: Int) = mask.alphaAt(x * mask.logicalWidth / w, y * mask.logicalHeight / h)
+        assertEquals("inside the line", 255, alpha(800, 1100))
+        assertEquals("beyond the line", 0, alpha(800 + radius + 3, 1100))
+        assertEquals("far outside", 0, alpha(50, 50))
+    }
 }
