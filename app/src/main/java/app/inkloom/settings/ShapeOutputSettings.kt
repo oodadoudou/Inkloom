@@ -42,6 +42,8 @@ data class FigureOptions(
     val cornerRoundness: Float = 0f,
     val startFromCenter: Boolean = false,
     val aspect: FigureAspect = FigureAspect.FREE,
+    /** The kind Aspect type had when it was last on (Ratio or Size), to turn back on as. */
+    val aspectKind: FigureAspect = FigureAspect.RATIO,
     /** The ratio's width and height, or the size in surface pixels. */
     val aspectWidth: Float = 1f,
     val aspectHeight: Float = 1f,
@@ -74,6 +76,7 @@ data class FigureOptions(
 ) {
     /** The same options with every value in its range. */
     fun normalized(): FigureOptions = copy(
+        aspectKind = aspectKind.takeIf { it != FigureAspect.FREE } ?: FigureAspect.RATIO,
         cornerRoundness = cornerRoundness.finiteOr(0f).coerceIn(0f, 1f),
         aspectWidth = aspectWidth.finiteOr(1f).coerceIn(MINIMUM_ASPECT, MAXIMUM_ASPECT),
         aspectHeight = aspectHeight.finiteOr(1f).coerceIn(MINIMUM_ASPECT, MAXIMUM_ASPECT),

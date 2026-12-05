@@ -36,8 +36,8 @@ object FigureInputCommands {
         val o = read(settings, tool) ?: return null
         val next = when (id) {
             START_FROM_CENTER -> o.copy(startFromCenter = !o.startFromCenter)
-            // Aspect type turned on keeps a fixed ratio, CSP's first choice.
-            USE_ASPECT -> o.copy(aspect = if (o.aspect == FigureAspect.FREE) FigureAspect.RATIO else FigureAspect.FREE)
+            // Aspect type turns back on as the kind it had: Ratio or Size.
+            USE_ASPECT -> if (o.aspect == FigureAspect.FREE) o.copy(aspect = o.aspectKind.takeIf { it != FigureAspect.FREE } ?: FigureAspect.RATIO) else o.copy(aspect = FigureAspect.FREE, aspectKind = o.aspect)
             ADJUST_ANGLE -> o.copy(adjustAngle = !o.adjustAngle)
             else -> return null
         }

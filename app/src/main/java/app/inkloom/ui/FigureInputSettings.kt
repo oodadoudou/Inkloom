@@ -77,7 +77,7 @@ private fun aspectRows(prefix: String, o: FigureOptions, language: UiLanguage, s
             FigureAspect.RATIO -> language.text("Ratio", "比例")
             FigureAspect.SIZE -> language.text("Size", "尺寸")
         }
-    }, aspects.indexOf(o.aspect)) { set(o.copy(aspect = aspects[it])) })
+    }, aspects.indexOf(o.aspect)) { set(o.copy(aspect = aspects[it], aspectKind = if (o.aspect != FigureAspect.FREE) o.aspect else o.aspectKind)) })
     if (o.aspect != FigureAspect.FREE) {
         val range = if (o.aspect == FigureAspect.RATIO) 1f..100f else FigureOptions.MINIMUM_ASPECT..FigureOptions.MAXIMUM_ASPECT
         // Size is a length: it shows in Unit of length.
