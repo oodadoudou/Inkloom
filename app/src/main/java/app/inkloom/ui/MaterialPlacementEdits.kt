@@ -25,10 +25,10 @@ internal object MaterialPlacementEdits {
     fun needsPreparation(material: Material) = material.kind == MaterialKind.FRAMES || material.kind == MaterialKind.TONE ||
         (material.kind == MaterialKind.IMAGE && material.tiling)
 
-    /** Pictures and objects centred on [at]; an animation folder above the layers. Null for kinds placed otherwise. */
-    fun plain(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER): InkPage? = when (material.kind) {
-        MaterialKind.IMAGE, MaterialKind.BRUSH_TIP -> MaterialPlacement.image(page, material, at)
-        MaterialKind.BALLOON, MaterialKind.TEXT -> MaterialPlacement.objects(page, material, at)
+    /** Pictures and objects centred on [at] on a new layer above [layerId]; an animation folder above the layers. Null for kinds placed otherwise. */
+    fun plain(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER, layerId: String? = null): InkPage? = when (material.kind) {
+        MaterialKind.IMAGE, MaterialKind.BRUSH_TIP -> MaterialPlacement.image(page, material, at, layerId)
+        MaterialKind.BALLOON, MaterialKind.TEXT -> MaterialPlacement.objects(page, material, at, layerId)
         MaterialKind.ANIMATION -> material.page?.let { AnimationEdits.place(page, it) }
         MaterialKind.TEMPLATE, MaterialKind.FRAMES, MaterialKind.TONE, MaterialKind.SUB_TOOL, MaterialKind.GRADIENT_SET,
         MaterialKind.COLOR_SET, MaterialKind.AUTO_ACTION_SET, MaterialKind.WORKSPACE -> null

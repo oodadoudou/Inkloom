@@ -70,7 +70,7 @@ object MaterialPlacement {
      * An image or brush-tip material on a new layer, sized by [pasteScale]: adjusted ones centred on
      * [at], expanded or fitted ones centred on the page.
      */
-    fun image(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER): InkPage {
+    fun image(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER, aboveLayerId: String? = null): InkPage {
         val path = requireNotNull(material.imageAssetPath) { "This material has no picture" }
         val visibleWidth = PageCropTransform.visibleWidth(page)
         val visibleHeight = PageCropTransform.visibleHeight(page)
@@ -84,11 +84,12 @@ object MaterialPlacement {
         val layer = InkLayer(name = material.name)
         val image = PageElement.Image(x = at.x - width / 2f / visibleWidth, y = at.y - height / 2f / visibleHeight,
             width = width, height = height, assetPath = path, layerId = layer.id)
-        return page.copy(layers = page.layers + layer, elements = page.elements + PageCropTransform.unproject(image, page.crop))
+        return page.copy(layers = withLayer(page, layer, aboveLayerId), elements = page.elements + PageCropTransform.unproject(image, page.crop))
     }
 
     /** A balloon or text material's objects on a new layer, scaled to the page and centred on [at]; balloons keep their text. */
-    fun objects(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER, nextId: () -> String = { UUID.randomUUID().toString() }): InkPage {
+    fun objects(page: InkPage, material: Material, at: PagePoint = PagePoint.CENTER, aboveLayerId: String? = null,
+        nextId: () -> String = { UUID.randomUUID().toString() }): InkPage {
         require(material.elements.isNotEmpty()) { "This material has no objects" }
         val sourceWidth = material.elementsPageWidth.takeIf { it > 0f } ?: page.width
         val sourceHeight = material.elementsPageHeight.takeIf { it > 0f } ?: page.height
@@ -106,7 +107,20 @@ object MaterialPlacement {
             val y = (at.y * visibleHeight + (element.y * sourceHeight - centerY) * scale) / visibleHeight
             PageCropTransform.unproject(placed(scaled(element, scale).withId(nextId()), layer.id, x, y), page.crop)
         }
-        return page.copy(layers = page.layers + layer, elements = page.elements + BalloonLinks.relinked(material.elements, copies))
+        return page.copy(layers = withLayer(page, layer, aboveLayerId), elements = page.elements + BalloonLinks.relinked(material.elements, copies))
+    }
+
+    /**
+     * The layers with [layer] added where a new layer goes: above [aboveId], or inside it when it is a
+     * folder, as CSP pastes a material above the selected layer. On top when there is no such layer.
+     */
+    private fun withLayer(page: InkPage, layer: InkLayer, aboveId: String?): List<InkLayer> {
+        val target = page.layers.firstOrNull { it.id == aboveId } ?: return page.layers + layer
+        val folder = target.role == LayerRole.FOLDER
+        val parentId = if (folder) target.id else target.parentId
+        val below = if (folder) page.layers.lastOrNull { it.parentId == target.id }?.id else target.id
+        val collapsed = page.layers.firstOrNull { it.id == parentId && it.collapsed }?.id
+        return LayerInsertionEdit(layer.copy(parentId = parentId), target.id, below, collapsed).apply(page)?.layers ?: (page.layers + layer)
     }
 
     private fun placed(element: PageElement, layerId: String, x: Float, y: Float): PageElement = when (element) {

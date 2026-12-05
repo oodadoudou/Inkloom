@@ -51,6 +51,20 @@ class MaterialPlacementTest {
         assertEquals(100f, image.width, .01f)
     }
 
+    @Test fun aMaterialGoesOnANewLayerAboveTheEditingLayer() {
+        val layers = listOf(InkLayer(id = "a", name = "A"), InkLayer(id = "f", name = "F", role = LayerRole.FOLDER),
+            InkLayer(id = "c", name = "C", parentId = "f"), InkLayer(id = "top", name = "Top"))
+        val start = page.copy(layers = layers)
+        val material = Material(name = "Tree", kind = MaterialKind.IMAGE, imageAssetPath = "/tmp/tree.png", imageWidth = 100, imageHeight = 50)
+        val aboveA = MaterialPlacement.image(start, material, PagePoint.CENTER, "a").layers
+        assertEquals(listOf("a", "Tree", "f", "c", "top"), aboveA.map { if (it.id in setOf("a", "f", "c", "top")) it.id else it.name })
+        val inFolder = MaterialPlacement.image(start, material, PagePoint.CENTER, "c").layers.first { it.name == "Tree" }
+        assertEquals("f", inFolder.parentId)
+        val text = PageElement.Text(id = "t", x = .1f, y = .1f, width = 100f, height = 50f, text = "Hey", layerId = "L")
+        val words = Material(name = "Words", kind = MaterialKind.TEXT, elements = listOf(text))
+        assertEquals("f", MaterialPlacement.objects(start, words, PagePoint.CENTER, "f").layers.first { it.name == "Words" }.parentId)
+    }
+
     @Test fun dropPointsOutsideThePageAreNotOnIt() {
         assertTrue(PagePoint(.2f, .9f).onPage)
         assertTrue(!PagePoint(-.1f, .5f).onPage)

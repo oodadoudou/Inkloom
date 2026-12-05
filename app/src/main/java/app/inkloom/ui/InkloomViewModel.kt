@@ -319,11 +319,11 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** A picture or object material goes on a new layer in the middle of the visible page; an animation material's folder above the layers. */
-    fun placeMaterial(materialId: String) {
+    fun placeMaterial(materialId: String, layerId: String? = null) {
         val material = materialLibrary.find(materialId) ?: return
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
-        updatePage(documentId, pageId) { page -> MaterialPlacementEdits.plain(page, material) ?: page }
+        updatePage(documentId, pageId) { page -> MaterialPlacementEdits.plain(page, material, layerId = layerId) ?: page }
     }
 
     /**

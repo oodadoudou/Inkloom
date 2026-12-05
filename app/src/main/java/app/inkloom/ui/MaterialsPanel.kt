@@ -34,7 +34,7 @@ internal fun MaterialsPanel(language: UiLanguage, assets: DocumentAssetService, 
     fun place(material: Material, at: PagePoint) = when {
         material.kind == MaterialKind.TEMPLATE -> host.addPage(material)
         MaterialPlacementEdits.needsPreparation(material) -> onPrepared { page -> MaterialPlacementEdits.prepared(assets, page, material, layerId, names) }
-        else -> onPlain { page -> MaterialPlacementEdits.plain(page, material, at) }
+        else -> onPlain { page -> MaterialPlacementEdits.plain(page, material, at, layerId) }
     }
     val actions = host.actions(onPlace = { place(it, PagePoint.CENTER) },
         onDrop = { material, window -> dropPoint(window)?.takeIf { it.onPage }?.let { place(material, it) } },

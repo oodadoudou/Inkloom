@@ -47,7 +47,7 @@ internal fun MaterialsWindow(viewModel: InkloomViewModel, host: MaterialLibraryH
         when {
             material.kind == MaterialKind.TEMPLATE -> documentId?.let { viewModel.addPageFromTemplate(it, material.id) }
             MaterialPlacementEdits.needsPreparation(material) -> viewModel.placePreparedMaterial(material.id, layerId, names) { error -> error?.let { message = it } }
-            else -> viewModel.placeMaterial(material.id)
+            else -> viewModel.placeMaterial(material.id, layerId)
         }
         onDismiss()
     }, onPlaceLayer = { material ->
