@@ -59,5 +59,8 @@ internal fun framesAfter(border: FrameBorder, request: FrameEditRequest, setting
         is FrameEditRequest.Move -> border.copy(frames = FrameCornerEdit.moved(border.frames, request.handle, request.dx, request.dy,
             frameFollowDistance(settings), pageWidth, pageHeight, settings.frameGutterKeep))
         is FrameEditRequest.ExtendToEdge -> border.copy(frames = FrameCornerEdit.extendedToEdge(border.frames, request.frameId, request.index, pageWidth, pageHeight))
+        is FrameEditRequest.Rotate -> border.copy(frames = border.frames.map {
+            if (it.id == request.frameId) app.inkloom.document.FrameRotation.rotated(it, request.radians, pageWidth, pageHeight) else it
+        })
     }
 }

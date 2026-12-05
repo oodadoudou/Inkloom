@@ -1157,6 +1157,9 @@ class InkCanvasView(context: Context) : View(context) {
 
     private val objectFrameGuide = ObjectFrameGuide()
     private fun objectToolActive() = tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT
+    /** The Object tool on a frame border folder edits and turns its frames (CSP's Object tool on frames). */
+    private fun frameObjectActive() = objectToolActive() && frameTool.folderId?.let(ObjectLayerRules.objectTakes) == true
+    private var frameObjectContact = false
 
     /** The Object tool's keyframe frame: the camera for a 2D camera folder, else the selected layer when its keyframes are on. */
     private fun keyframeTarget(): KeyframeTarget? {
@@ -2430,7 +2433,8 @@ class InkCanvasView(context: Context) : View(context) {
         specialRulers.draw(canvas, width.toFloat(), height.toFloat(), width / pageModelWidth.coerceAtLeast(1f), rulerScale())
         drawRulerGuide(canvas)
         rulerTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale(), applicableRulers, activeLayerId, tool == EditorTool.RULER, layerPerspective)
-        if (tool == EditorTool.FRAME) { if (effectLineTool.active) effectLineTool.draw(canvas, rulerScale()) else if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
+        if (tool != EditorTool.FRAME && frameObjectActive()) { frameTool.objectTool = true; frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
+        if (tool == EditorTool.FRAME) { frameTool.objectTool = false; if (effectLineTool.active) effectLineTool.draw(canvas, rulerScale()) else if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
         drawShapeHandles(canvas)
         if (tool == EditorTool.SMUDGE) cloneStamp.drawOverlay(canvas, width.toFloat(), height.toFloat(), viewportScale, cloneOverlayPaint)
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
@@ -3779,6 +3783,11 @@ class InkCanvasView(context: Context) : View(context) {
                     if (v5LassoSession == null && polylineSelection.corners.isEmpty())
                         selectionModeOverride = CanvasModifierMap.selectionMode(contactModifierAction)
                     if (selectionShape == SelectionShape.OBJECT) {
+                        if (frameObjectActive() && frameTool.objectHit(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())) {
+                            frameTool.objectTool = true; frameObjectContact = true
+                            frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
+                            return true
+                        }
                         if (!beginObjectContact(normalizedX, normalizedY, adding = contactModifierAction == ModifierAction.ADD_TO_PICK)) {
                             activeTool = null
                             parent?.requestDisallowInterceptTouchEvent(false)
@@ -3910,6 +3919,11 @@ class InkCanvasView(context: Context) : View(context) {
                     rulerTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
                     return true
                 }
+                if (activeTool == EditorTool.SELECT && frameObjectContact) {
+                    frameTool.shift = shiftHeld(event)
+                    frameTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
+                    return true
+                }
                 if (activeTool == EditorTool.FRAME) {
                     if (effectLineTool.active) effectLineTool.move(inputPoint.first, inputPoint.second) else if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
                     return true
@@ -4013,6 +4027,13 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
                     figureContact(if (contactCanceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, normalizedX, normalizedY, event.eventTime,
                         figureConstrained(event))
+                    endContact()
+                    return true
+                }
+                if (activeTool == EditorTool.SELECT && frameObjectContact) {
+                    frameObjectContact = false
+                    frameTool.shift = shiftHeld(event)
+                    if (contactCanceled) frameTool.cancel() else frameTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     endContact()
                     return true
                 }
@@ -4673,6 +4694,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** The shared end of every contact (UP or CANCEL), whichever tool handled it. */
     private fun endContact() {
         parent?.requestDisallowInterceptTouchEvent(false)
+        if (frameObjectContact) { frameObjectContact = false; frameTool.cancel() }
         forgetStrokeSnaps()
         if (deferredEraserReleaseStrokeId == null) flushDeferredStylusButtonReleases()
         activeTool = null

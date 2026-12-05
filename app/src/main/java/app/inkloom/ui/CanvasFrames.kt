@@ -38,6 +38,8 @@ sealed interface FrameEditRequest {
     data class Restyle(val drawBorder: Boolean, val lineWidth: Float, val colorArgb: Int) : FrameEditRequest
     /** CSP's side triangle: move side [index] of frame [frameId] out to the page edge. */
     data class ExtendToEdge(val frameId: String, val index: Int) : FrameEditRequest
+    /** The Object tool's rotation handle: turn frame [frameId] by [radians] about its centre. */
+    data class Rotate(val frameId: String, val radians: Float) : FrameEditRequest
 }
 
 /** The frame border folder that the active layer is, or lies in. */
@@ -54,6 +56,12 @@ internal fun activeFrameFolder(layers: List<InkLayer>, activeLayerId: String): I
 internal class FrameToolController(private val density: Float) {
     var mode = FrameToolMode.DIVIDE
         set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
+    /** The Object tool on a frame border folder: corners and sides edit as Edit frames, and a frame it selects can turn. */
+    var objectTool = false
+    /** Shift held: the Object tool turns frames in 45° steps. */
+    var shift = false
+    private val rotation = FrameObjectRotation(density)
+    private val active get() = if (objectTool) FrameToolMode.EDIT else mode
     var folderId: String? = null
         set(value) { if (field != value) { field = value; polyline.clear(); cut.clear() } }
     /** CSP's Create frame How to add: frames drawn go to a new frame border folder ([NEW_FOLDER]). */
@@ -64,11 +72,11 @@ internal class FrameToolController(private val density: Float) {
     var cutStep: Float? = null
     var cutGap: Float? = null
     private val cut = FrameCutLine()
-    private val cutting get() = mode == FrameToolMode.DIVIDE || mode == FrameToolMode.CUT
+    private val cutting get() = active == FrameToolMode.DIVIDE || active == FrameToolMode.CUT
     /** The frame being drawn makes a new frame border folder. */
-    val createsFolder: Boolean get() = mode in CREATE_MODES && (newFolders || folderId == null)
+    val createsFolder: Boolean get() = active in CREATE_MODES && (newFolders || folderId == null)
     var frames: List<ComicFrame> = emptyList()
-        set(value) { field = value; selected.retainAll(value.mapTo(hashSetOf()) { it.id }) }
+        set(value) { field = value; selected.retainAll(value.mapTo(hashSetOf()) { it.id }); if (value.none { it.id == rotation.frameId }) rotation.frameId = null }
     /** Page size in page units and how far neighbouring corners follow an edit, for the edit preview. */
     var pageWidth = 1f
     var pageHeight = 1f
@@ -99,19 +107,26 @@ internal class FrameToolController(private val density: Float) {
     private val stroke = ArrayList<Pair<Float, Float>>()
     /** The frame pen's Stabilization and Post correction. */
     private val pen = PenStrokeInput(app.inkloom.settings.StrokeInputTool.FRAME_PEN)
-    private val drawsWithPen get() = mode == FrameToolMode.PEN
+    private val drawsWithPen get() = active == FrameToolMode.PEN
     /** Corners of the polyline frame being placed, view pixels. */
     private val polyline = ArrayList<Pair<Float, Float>>()
+
+    /** Whether an Object tool contact at the point edits frames: the rotation knob, a corner, side or triangle, or a frame. */
+    fun objectHit(x: Float, y: Float, width: Float, height: Float, scale: Float): Boolean = folderId != null &&
+        (rotation.hits(frames, x, y, width, height, scale) || triangleAt(x, y, width, height, scale) != null ||
+            FrameCornerEdit.handleAt(frames, x / width, y / height, CORNER_DP * density / scale * pageWidth / width,
+                EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight) != null || FrameGeometry.frameAt(frames, x / width, y / height) != null)
 
     fun down(rawX: Float, rawY: Float, width: Float, height: Float, scale: Float) {
         if (folderId == null && !createsFolder) { onRejected(); return }
         viewScale = scale
+        if (objectTool && rotation.begin(frames, rawX, rawY, width, height, scale)) { dragging = true; onChanged(); return }
         val (x, y) = snapped(rawX, rawY, width, height)
         startX = x; startY = y; currentX = x; currentY = y
-        triangle = if (mode != FrameToolMode.EDIT) null else triangleAt(rawX, rawY, width, height, scale)
-        handle = if (mode != FrameToolMode.EDIT || triangle != null) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
+        triangle = if (active != FrameToolMode.EDIT) null else triangleAt(rawX, rawY, width, height, scale)
+        handle = if (active != FrameToolMode.EDIT || triangle != null) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
             CORNER_DP * density / scale * pageWidth / width, EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight)
-        dragging = mode != FrameToolMode.EDIT || handle != null || triangle != null
+        dragging = active != FrameToolMode.EDIT || handle != null || triangle != null || objectTool
         stroke.clear(); stroke += x to y
         if (drawsWithPen) { pen.begin(scale, scale); pen.steady(x, y) }
         onChanged()
@@ -119,6 +134,7 @@ internal class FrameToolController(private val density: Float) {
 
     fun move(rawX: Float, rawY: Float, width: Float = 0f, height: Float = 0f) {
         if (!dragging) return
+        if (rotation.turning) { rotation.drag(frames, rawX, rawY, width, height, shift); onChanged(); return }
         val (x, y) = if (width > 0f && height > 0f) snapped(rawX, rawY, width, height) else rawX to rawY
         currentX = x; currentY = y
         val last = stroke.last()
@@ -129,17 +145,24 @@ internal class FrameToolController(private val density: Float) {
 
     fun up(rawX: Float, rawY: Float, width: Float, height: Float, scale: Float) {
         if (!dragging) return
+        if (rotation.turning) {
+            dragging = false
+            rotation.drag(frames, rawX, rawY, width, height, shift)
+            folderId?.let { folder -> rotation.end()?.let { onRequest(folder, it) } }
+            onChanged(); return
+        }
         val (x, y) = snapped(rawX, rawY, width, height)
         dragging = false; currentX = x; currentY = y
         val folder = if (createsFolder) NEW_FOLDER else folderId ?: return
         // A tap never travels: a closed freehand frame ends where it began but is not a tap.
         val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
         val tap = travel < cspDragStartPx() / scale
+        if (objectTool && tap) rotation.frameId = handle?.frameId ?: triangle?.first ?: FrameGeometry.frameAt(frames, x / width, y / height)?.let { frames[it].id }
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
         fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) = dragBox(width, height).let { b ->
             onRequest(folder, build(b[0] / width, b[1] / height, b[2] / width, b[3] / height))
         }
-        when (mode) {
+        when (active) {
             FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape != app.inkloom.settings.FrameCutShape.STRAIGHT) {
                 if (tap) cut.tap(x, y, CORNER_DP * density / scale)?.let { line -> onRequest(folder, FrameEditRequest.Cut(fractions(FrameCutLine.line(cutShape, line)), cutGap)) }
             } else if (!tap) {
@@ -183,13 +206,13 @@ internal class FrameToolController(private val density: Float) {
             val anchor = if (cutShape == app.inkloom.settings.FrameCutShape.STRAIGHT) (startX to startY).takeIf { dragging } else cut.points.lastOrNull()
             return anchor?.let { (ax, ay) -> FrameCutLine.stepped(ax, ay, x, y, cutStep) } ?: (x to y)
         }
-        if (mode !in SNAPPING_MODES) return x to y
+        if (active !in SNAPPING_MODES) return x to y
         val reach = SNAP_DP * density / viewScale
         fun nearest(value: Float, lines: List<Float>, size: Float) =
             lines.map { it * size }.minByOrNull { abs(it - value) }?.takeIf { abs(it - value) <= reach } ?: value
         val edge = nearest(x, snapXs, width) to nearest(y, snapYs, height)
         // Continuous curve's Snap angle: each side of a polyline frame turns in steps from the last corner.
-        val last = polyline.lastOrNull()?.takeIf { mode == FrameToolMode.POLYLINE } ?: return edge
+        val last = polyline.lastOrNull()?.takeIf { active == FrameToolMode.POLYLINE } ?: return edge
         return FigureInputGeometry.lineEnd(last.first, last.second, edge.first, edge.second, figureInput, width / pageWidth, height / pageHeight)
     }
 
@@ -232,12 +255,12 @@ internal class FrameToolController(private val density: Float) {
         }
     }
 
-    fun cancel() { dragging = false; handle = null; triangle = null; stroke.clear(); onChanged() }
+    fun cancel() { rotation.cancel(); dragging = false; handle = null; triangle = null; stroke.clear(); onChanged() }
 
     fun draw(canvas: Canvas, width: Float, height: Float, scale: Float) {
         if (folderId == null && !createsFolder) return
         paint.strokeWidth = 1.5f * density / scale
-        val shown = handle?.takeIf { dragging }?.let { h -> moveOf(h, currentX, currentY, width, height).let { (dx, dy) -> FrameCornerEdit.moved(frames, h, dx, dy,
+        val shown = if (rotation.turning) rotation.shown(frames, pageWidth, pageHeight) else handle?.takeIf { dragging }?.let { h -> moveOf(h, currentX, currentY, width, height).let { (dx, dy) -> FrameCornerEdit.moved(frames, h, dx, dy,
             follow, pageWidth, pageHeight, keep) } } ?: frames
         shown.forEach { frame ->
             path.reset(); path.moveTo(frame.x(0) * width, frame.y(0) * height)
@@ -245,14 +268,15 @@ internal class FrameToolController(private val density: Float) {
             path.close()
             if (frame.id in selected) canvas.drawPath(path, fill)
             canvas.drawPath(path, paint)
-            if (mode == FrameToolMode.EDIT) for (i in 0 until frame.count) dot(canvas, frame.x(i) * width, frame.y(i) * height, scale)
+            if (active == FrameToolMode.EDIT) for (i in 0 until frame.count) dot(canvas, frame.x(i) * width, frame.y(i) * height, scale)
         }
         drawPolyline(canvas, scale)
         drawCut(canvas, scale)
-        if (mode == FrameToolMode.EDIT && !(dragging && handle != null)) drawTriangles(canvas, width, height, scale)
+        if (active == FrameToolMode.EDIT && !(dragging && (handle != null || rotation.turning))) drawTriangles(canvas, width, height, scale)
+        if (objectTool && !(dragging && handle != null)) rotation.draw(canvas, frames, width, height, scale, paint, handleFill)
         if (!dragging) return
         paint.pathEffect = DashPathEffect(floatArrayOf(6f * density / scale, 4f * density / scale), 0f)
-        when (mode) {
+        when (active) {
             FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape == app.inkloom.settings.FrameCutShape.STRAIGHT) canvas.drawLine(startX, startY, currentX, currentY, paint)
                 else cut.points.lastOrNull()?.let { (px, py) -> canvas.drawLine(px, py, currentX, currentY, paint) }
             FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE -> dragBox(width, height).let { b -> canvas.drawRect(b[0], b[1], b[2], b[3], paint) }
@@ -289,7 +313,7 @@ internal class FrameToolController(private val density: Float) {
     }
 
     private fun drawPolyline(canvas: Canvas, scale: Float) {
-        if (mode != FrameToolMode.POLYLINE || polyline.isEmpty()) return
+        if (active != FrameToolMode.POLYLINE || polyline.isEmpty()) return
         path.reset(); path.moveTo(polyline.first().first, polyline.first().second)
         polyline.drop(1).forEach { (px, py) -> path.lineTo(px, py) }
         canvas.drawPath(path, paint)
