@@ -25,7 +25,8 @@ object WebtoonExport {
         require(width in WebtoonSlices.WIDTH_RANGE) { "Width must be ${WebtoonSlices.WIDTH_RANGE.first}–${WebtoonSlices.WIDTH_RANGE.last} px" }
         if (options.layout == WebtoonLayout.DIVIDE) require(options.divideHeight in WebtoonSlices.SLICE_RANGE) {
             "Height must be ${WebtoonSlices.SLICE_RANGE.first}–${WebtoonSlices.SLICE_RANGE.last} px" }
-        val chosen = document.pages.drop(options.firstPage).take((options.lastPage - options.firstPage + 1).coerceAtLeast(0))
+        // Movie layers show the frame the canvas shows, as in the image exports.
+        val chosen = document.pages.drop(options.firstPage).take((options.lastPage - options.firstPage + 1).coerceAtLeast(0)).map { MovieFrames.shown(assets, it) }
         require(chosen.isNotEmpty()) { "Nothing to export" }
         val heights = chosen.map { WebtoonSlices.pageHeight(PageCropTransform.visibleWidth(it), PageCropTransform.visibleHeight(it), width) }
         val slices = WebtoonSlices.plan(heights, options.layout, options.divideHeight)

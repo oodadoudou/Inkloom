@@ -371,7 +371,8 @@ class DocumentAssetService(private val context: Context) {
     fun exportPdf(document: InkDocument, output: OutputStream, options: PdfExportOptions = PdfExportOptions()) {
         val pdf = PrintPdfWriter(output)
         // Comic page numbers, story information and marks go on the exported copy only, as the options ask.
-        PageOutput.pages(document, options.output, options.marks).forEachIndexed { index, page ->
+        // Movie layers show the frame the canvas shows, as in the image exports.
+        PageOutput.pages(document, options.output, options.marks).map { MovieFrames.shown(this, it) }.forEachIndexed { index, page ->
             val size = PrintResolution.of(PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page), page.dpi, options.dpi, page.pixelArt)
             try {
                 // Auto detect follows each page's layers; CMYK is not a PDF choice.
