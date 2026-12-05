@@ -454,7 +454,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     // Animation folders with onion skin show their neighbouring cels faintly on screen; their light tables show under the drawings.
     // Check cel motion by key input with Prioritize display speed draws no onion skin while checking.
     val fastKeyCheck = animationPlay?.keyPreview != null && animationPlay.keyFast
-    val onionSkin = remember(page.layers, fastKeyCheck) { if (fastKeyCheck) emptyMap() else app.inkloom.document.AnimationOnionSkin.cels(page.layers) }
+    val onionSkin = remember(page.layers, page.transport.frame, fastKeyCheck) {
+        if (fastKeyCheck) emptyMap() else app.inkloom.document.AnimationOnionSkin.cels(page.layers, page.transport.frame)
+    }
     val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
     // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
     val keyFrame = app.inkloom.document.AnimationFrames.current(page)

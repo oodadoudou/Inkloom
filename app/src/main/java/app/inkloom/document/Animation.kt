@@ -123,13 +123,21 @@ object AnimationOnionSkin {
     /** Lines drawn in [argb] (made opaque), white kept white. */
     fun tint(argb: Long) = LayerColorReplacement(darkArgb = argb or 0xff000000L, lightArgb = 0xffffffffL)
 
-    /** The onion-skin cels of every visible animation folder with onion skin on, by layer id. */
-    fun cels(layers: List<InkLayer>): Map<String, OnionSkinCel> = buildMap {
+    /**
+     * The timeline entry being drawn on: the one at [frame] when it shows the current cel, else the
+     * current cel's first entry. A cel used twice on the timeline has its neighbours at the frame shown.
+     */
+    fun currentEntry(animation: AnimationFolder, frame: Int?): Int =
+        frame?.let { AnimationFrames.entryAt(animation, it) }?.takeIf { animation.cels[it].layerId == animation.current }
+            ?: animation.cels.indexOfFirst { it.layerId == animation.current }
+
+    /** The onion-skin cels of every visible animation folder with onion skin on, by layer id, around the cels shown at [frame]. */
+    fun cels(layers: List<InkLayer>, frame: Int? = null): Map<String, OnionSkinCel> = buildMap {
         layers.forEach { folder ->
             val animation = folder.animation ?: return@forEach
             val skin = animation.onionSkin ?: return@forEach
             if (!LayerHierarchy.effectiveVisible(layers, folder)) return@forEach
-            val index = animation.cels.indexOfFirst { it.layerId == animation.current }
+            val index = currentEntry(animation, frame)
             if (index < 0) return@forEach
             val opacity = skin.opacity.takeIf { it.isFinite() }?.coerceIn(.05f, 1f) ?: return@forEach
             // Cels on the light table do not show as onion skin.

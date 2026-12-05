@@ -34,4 +34,15 @@ class AnimationOnionSkinTest {
         val folder = kotlinx.serialization.json.Json.decodeFromString(AnimationFolder.serializer(), """{"frameRate":8,"cels":[{"layerId":"a"}],"current":"a"}""")
         assertEquals(null, folder.onionSkin)
     }
+
+    @Test fun aCelUsedTwiceShowsTheNeighboursOfTheFrameShown() {
+        val folder = InkLayer(id = "f", name = "Walk", role = LayerRole.FOLDER)
+        val cels = listOf("a", "b", "c").map { InkLayer(id = it, name = it, parentId = "f") }
+        // a b a c: frame 2 shows a for the second time, between b and c.
+        val animation = AnimationFolder(cels = listOf("a", "b", "a", "c").map { AnimationCel(it) }, current = "a", onionSkin = OnionSkin())
+        val layers = listOf(folder.copy(animation = animation)) + cels
+        val onion = AnimationOnionSkin.cels(layers, frame = 2)
+        assertEquals(AnimationOnionSkin.PREVIOUS, onion.getValue("b").tint)
+        assertEquals(AnimationOnionSkin.NEXT, onion.getValue("c").tint)
+    }
 }

@@ -166,11 +166,11 @@ object AnimationLightTable {
         val animation = folder.animation ?: return page
         val skin = animation.onionSkin ?: return page
         val cel = targetCel(animation) ?: return page
-        val onion = AnimationOnionSkin.cels(page.layers).filterKeys { id ->
+        val onion = AnimationOnionSkin.cels(page.layers, page.transport.frame).filterKeys { id ->
             page.layers.firstOrNull { it.id == id }?.parentId == folderId
         }
         if (onion.isEmpty()) return page
-        val index = animation.cels.indexOfFirst { it.layerId == animation.current }
+        val index = AnimationOnionSkin.currentEntry(animation, page.transport.frame)
         return edit(page, folderId, cel) { list ->
             list + onion.keys.filter { id -> list.none { it.layerId == id } }.map { id ->
                 val before = animation.cels.indexOfFirst { it.layerId == id } < index
