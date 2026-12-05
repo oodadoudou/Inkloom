@@ -1639,6 +1639,26 @@ private fun EditorScreen(
             dispose = release, step = HistoryStep.PAGE)
         return true
     }
+    /** Page object writers bound to this file and page, so an undo after a page change still lands on the object's page. */
+    fun elementWriters(): Pair<(PageElement) -> Unit, (String) -> Unit> {
+        val documentId = document.id; val pageId = selectedPage.id
+        return { element: PageElement -> onElement(documentId, pageId, element) } to { id: String -> onRemoveElement(documentId, pageId, id) }
+    }
+    /** A page object added or changed (stored coordinates), as one undo step. */
+    fun changeElement(element: PageElement) {
+        val (write, remove) = elementWriters()
+        ElementHistory.upsert(selectedPage, element, canvasView, write, remove)
+    }
+    /** Several page objects added or changed together, as one undo step. */
+    fun changeElements(elements: List<PageElement>) {
+        val (write, remove) = elementWriters()
+        ElementHistory.upsertAll(selectedPage, elements, canvasView, write, remove)
+    }
+    /** Page objects removed, as one undo step. */
+    fun removeElements(ids: Collection<String>) {
+        val (write, remove) = elementWriters()
+        ElementHistory.remove(selectedPage, ids, canvasView, write, remove, maskAssets::retainHistoryAssets)
+    }
     fun createGeneratedLayer(kind: GeneratedLayerKind) { generatedLayerEditor = defaultGenerator(kind, brushColor, backgroundColor, document.toneFrequency) to null }
     fun editGeneratedLayer(layerId: String) {
         val layer = selectedPage.layers.firstOrNull { it.id == layerId }
@@ -3122,7 +3142,7 @@ private fun EditorScreen(
                 onImport = { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) },
                 onExport = { gradientExportPicker.launch("Inkloom-gradients.json") }),
             selectedElement = selectedPage.elements.firstOrNull { it.id == selectedElementId },
-            onSelectedElement = { onElement(document.id, selectedPage.id, it) }, layerPick = layerPickMode,
+            onSelectedElement = { changeElement(it) }, layerPick = layerPickMode,
             page = selectedPage, activeLayerId = activeLayerId, onEditGenerated = ::editGeneratedLayer,
             onFrameEdit = { id, request -> canvasView?.onFrameEdit?.invoke(id, request) },
             onLayerRulers = { id, change -> canvasView?.editLayerRulers(id) { it?.let(change) } }, onEffectLines = { id, lines -> editorBridge?.effectLines?.draw(lines, id, 1f, app.inkloom.document.LayerBlendMode.NORMAL) },
@@ -3623,7 +3643,7 @@ private fun EditorScreen(
                             ShortcutAction.COPY_SELECTION -> clipboard().copy(cut = false)
                             ShortcutAction.PASTE_SELECTION_AT_VIEW -> clipboard().paste(atViewCenter = true)
                             ShortcutAction.PASTE_SELECTION -> clipboard().paste(atViewCenter = false)
-                            ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { elementSelection.all(it).forEach { id -> onRemoveElement(document.id, selectedPage.id, id) }; selectedElementId = null } ?: canvasView?.deleteSelection()
+                            ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { removeElements(elementSelection.all(it)); selectedElementId = null } ?: canvasView?.deleteSelection()
                             ShortcutAction.SELECT_ALL -> { selectedElementId = null; tool = EditorTool.SELECT; canvasView?.selectAllEditableStrokes() }
                             ShortcutAction.DESELECT -> finishSelectionTool(deselect = true)
                             ShortcutAction.UNDO -> canvasView?.undo()
@@ -3790,10 +3810,10 @@ private fun EditorScreen(
                                 canvasWidthPx = interactionWidthPx,
                                 canvasHeightPx = interactionHeightPx,
                                 onSelect = { selectedElementId = elementSelection.press(selectedElementId, element.id) }, onTap = { selectedElementId = elementSelection.tap(selectedElementId, element.id) },
-                                onChange = { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) },
+                                onChange = { changeElement(PageCropTransform.unproject(it, selectedPage.crop)) },
                                 onMove = { dx, dy -> ElementGroupMove.apply(interactionPage, elementSelection.moved(interactionPage, selectedElementId, element.id) { moveElement(it, dx, dy) }, canvasView) { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } },
                                 onDuplicate = { onDuplicateElement(document.id, selectedPage.id, element.id) },
-                                onDelete = { onRemoveElement(document.id, selectedPage.id, element.id); selectedElementId = null },
+                                onDelete = { removeElements(listOf(element.id)); selectedElementId = null },
                                 internalLinkLabel = (element as? PageElement.Link)?.takeIf(InternalLinkTarget::isInternal)?.let { InternalLinkTarget.label(it, documents) },
                                 onOpenInternalLink = openInternalLink,
                                 settings = settings,
@@ -4746,11 +4766,11 @@ private fun EditorScreen(
             if (refused != null) canvasView?.reportLayerEditRejection(refused)
             else if (balloonShape != null) insertedBalloon(settings.textTool, selectedPage, balloonShape, insertText, textPlacement,
                 brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression, activeLayerId)
-                .forEach { onElement(document.id, selectedPage.id, it) }
+                .let(::changeElements)
             else if (insertText.isNotBlank()) {
                 if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
                 else typedTextElements(selectedPage, insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement,
-                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression, activeLayerId), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
+                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression, activeLayerId), textPlacement).let(::changeElements)
             }
             overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
         }
@@ -4770,7 +4790,7 @@ private fun EditorScreen(
             onDismissRequest = { overlays.stickyInsertOpen = false },
             title = { Text(tr("New sticky note", "新建便签")) },
             text = { StudioOutlinedTextField(insertText, { insertText = it }, minLines = 4, label = { Text(tr("Note", "便签")) }) },
-            confirmButton = { Button(onClick = { ElementLayerTarget.refusal(selectedPage, activeLayerId)?.let { canvasView?.reportLayerEditRejection(it) } ?: onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Sticky(x = .55f, y = .25f, text = insertText.trim().ifBlank { defaultStickyText }, layerId = activeLayerId), selectedPage.crop)); overlays.stickyInsertOpen = false; tool = EditorTool.SELECT }) { Text(tr("Insert", "插入")) } },
+            confirmButton = { Button(onClick = { ElementLayerTarget.refusal(selectedPage, activeLayerId)?.let { canvasView?.reportLayerEditRejection(it) } ?: changeElement(PageCropTransform.unproject(PageElement.Sticky(x = .55f, y = .25f, text = insertText.trim().ifBlank { defaultStickyText }, layerId = activeLayerId), selectedPage.crop)); overlays.stickyInsertOpen = false; tool = EditorTool.SELECT }) { Text(tr("Insert", "插入")) } },
             dismissButton = { TextButton(onClick = { overlays.stickyInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
         )
         if (overlays.linkInsertOpen) {
