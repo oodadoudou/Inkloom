@@ -22,6 +22,10 @@ internal object FrameBorderEdits {
     private fun pixelSize(page: InkPage): Pair<Int, Int> =
         page.width.roundToInt().coerceIn(1, 8192) to page.height.roundToInt().coerceIn(1, 8192)
 
+    /** Whether the frames of [folder] can change: it is shown and not locked, nor any folder it is in. */
+    fun editable(page: InkPage, folder: InkLayer): Boolean =
+        LayerHierarchy.effectiveVisible(page.layers, folder) && !LayerHierarchy.effectiveLocked(page.layers, folder)
+
     private fun requireUncropped(page: InkPage) = require(page.crop == PageCrop()) { "Remove the page crop to use frame border folders" }
 
     /** CSP's New frame border folder: one frame inset [margin] page units, above [targetId]. */
@@ -54,6 +58,7 @@ internal object FrameBorderEdits {
                division: FrameDivision = FrameDivision.BORDER_ONLY): PreparedPageGeometry {
         requireUncropped(page)
         val folder = requireNotNull(page.layers.firstOrNull { it.id == folderId && it.frame != null }) { "This is not a frame border folder" }
+        require(editable(page, folder)) { "Unlock and show the frame border folder to edit its frames" }
         require(border.frames.isNotEmpty()) { "A frame border folder needs at least one frame" }
         val old = folder.frame!!.frames.mapTo(hashSetOf()) { it.id }
         val added = border.frames.filter { it.id !in old }
