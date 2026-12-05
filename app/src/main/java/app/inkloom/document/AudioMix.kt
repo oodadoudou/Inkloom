@@ -28,8 +28,11 @@ object AudioMix {
 
     /** The length of a sound file in ms. */
     fun durationMs(path: String): Long = extractor(path) { extractor, track ->
-        val duration = extractor.getTrackFormat(track).takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION) ?: 0L
+        val format = extractor.getTrackFormat(track)
+        val duration = format.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION) ?: 0L
         require(duration > 0L) { "This file has no sound to play" }
+        // A sound this device has no decoder for would import but stay silent in playback and exports.
+        requireNotNull(android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format)) { "This device cannot play this sound" }
         duration / 1000L
     }
 
@@ -68,11 +71,11 @@ object AudioMix {
                 val sourceFrom = clip.inMs + (fromMs - clipStartMs)
                 // Counted from the same sample positions as the piece, so the clip fills it to its last sample.
                 val offset = ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS
+                val wanted = ((toMs * RATE / 1000L) - (fromMs * RATE / 1000L)).toInt()
+                val samples = runCatching { decoder(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs), wanted) }.getOrNull() ?: return@forEach
                 if (clip.volumeKeys.isEmpty()) add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
                 else addKeyed(out, samples, offset) { at -> AudioVolumeKeys.volumeAt(clip, fromFrame + (fromMs + at * 1000.0 / RATE) * rate / 1000.0) }
             }
-                val wanted = ((toMs * RATE / 1000L) - (fromMs * RATE / 1000L)).toInt()
-                val samples = runCatching { decoder(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs), wanted) }.getOrNull() ?: return@forEach
             consume(out)
             chunkStart = chunkEnd
         }
