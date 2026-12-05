@@ -105,6 +105,18 @@ object ComicCovers {
         }
     }
 
+    /**
+     * Whether the spread cover of [after] must widen or narrow because body pages were added or removed
+     * since [before]: its spine is estimated from the number of body pages rather than set.
+     */
+    fun spineMoves(before: InkDocument, after: InkDocument): Boolean {
+        val setup = after.comic ?: return false
+        if (setup.cover?.let { it.layout == CoverLayout.SPREAD && !it.specifySpine } != true) return false
+        val spread = after.pages.firstOrNull { it.cover == CoverPage.SPREAD } ?: return false
+        if (before.pages.count { it.cover == null } == after.pages.count { it.cover == null }) return false
+        return ComicPageLayout.targetSize(after, setup, spread).first.toFloat() != spread.width
+    }
+
     /** Whether going from [before] to [after] changes the size pages are made at: trim, bleed or spine, or a plain file made a comic. */
     fun resizes(before: ComicSetup?, after: ComicSetup?): Boolean = after != null && (before == null ||
         before.trimWidth != after.trimWidth || before.trimHeight != after.trimHeight || before.bleed != after.bleed || before.cover != after.cover)

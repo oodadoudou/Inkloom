@@ -100,4 +100,19 @@ class ComicCoversTest {
         assertNull(copied.first { it.id == "copy" }.cover)
         assertSame(pages, ComicCovers.ordered(pages))
     }
+
+    @Test fun `the spread cover follows the spine its body pages need when pages are added`() {
+        // An estimated spine: a tenth of a millimetre per two body pages, here 254 dpi so 1 mm is 10 px.
+        val spreadSetup = setup.copy(cover = ComicCover(CoverLayout.SPREAD))
+        val bodies = List(20) { page(it).copy(dpi = 254f) }
+        val (width, height) = ComicPageLayout.coverSpreadSize(spreadSetup, 254f, 20)
+        val cover = page(99).copy(id = "cover", cover = CoverPage.SPREAD, spread = true, width = width.toFloat(), height = height.toFloat(), dpi = 254f)
+        val before = book.copy(comic = spreadSetup, pages = listOf(cover) + bodies)
+        val after = before.copy(pages = before.pages + List(20) { page(100 + it).copy(dpi = 254f) })
+        assertEquals(true, ComicCovers.spineMoves(before, after))
+        assertEquals(false, ComicCovers.spineMoves(before, before.copy(pages = before.pages.reversed())))
+        // A spine set by hand stays as set.
+        val fixed = spreadSetup.copy(cover = ComicCover(CoverLayout.SPREAD, specifySpine = true))
+        assertEquals(false, ComicCovers.spineMoves(before.copy(comic = fixed), after.copy(comic = fixed)))
+    }
 }

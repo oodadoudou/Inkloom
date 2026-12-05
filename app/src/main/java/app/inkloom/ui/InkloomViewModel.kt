@@ -572,10 +572,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         else if (resize) resizeComicPages(documentId, setup)
     }
 
-    private fun resizeComicPages(documentId: String, setup: app.inkloom.document.ComicSetup) {
+    private fun resizeComicPages(documentId: String, setup: app.inkloom.document.ComicSetup, only: (InkPage) -> Boolean = { true }) {
         val document = store.get(documentId) ?: return
         viewModelScope.launch {
-            document.pages.forEach { page ->
+            document.pages.filter(only).forEach { page ->
                 val (width, height) = app.inkloom.document.ComicPageLayout.targetSize(document, setup, page)
                 if (page.width == width.toFloat() && page.height == height.toFloat()) return@forEach
                 runCatching { withContext(Dispatchers.Default) {
@@ -787,7 +787,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val visible = if (active) mutableState.value.selectedPageId else notebookResumeStore.restore(document)
         val next = PageBatchOperations.pageAfterRemoval(document.pages.map { it.id }, setOf(pageId), visible)
         // Publish navigation only after the document was saved successfully.
-        store.save(document.copy(pages = document.pages.filterNot { it.id == pageId }, updatedAt = System.currentTimeMillis()))
+        val saved = document.copy(pages = document.pages.filterNot { it.id == pageId }, updatedAt = System.currentTimeMillis())
+        store.save(saved)
+        if (app.inkloom.document.ComicCovers.spineMoves(document, saved)) resizeSpreadCover(documentId)
         if (active) mutableState.value = mutableState.value.copy(selectedPageId = next)
         next?.let { notebookResumeStore.remember(documentId, it) }
         refreshSelection()
@@ -854,6 +856,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             return false
         }
         refresh()
+        if (app.inkloom.document.ComicCovers.spineMoves(target, result.target)) resizeSpreadCover(targetDocumentId)
+        if (!copy && app.inkloom.document.ComicCovers.spineMoves(source, result.source)) resizeSpreadCover(sourceDocumentId)
         mutableState.value = mutableState.value.copy(selectedDocumentId = targetDocumentId, selectedPageId = result.transferredPageId)
         notebookResumeStore.remember(targetDocumentId,result.transferredPageId)
         return true
@@ -1504,6 +1508,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
      * fill upgrade) cannot land between the read and the save and be overwritten.
      */
     private fun update(id: String, transform: (InkDocument) -> InkDocument) {
+        var spine = false
         val changed = store.exclusive {
             val document = store.get(id) ?: return@exclusive false
             // However pages were added, moved or copied, a comic's covers stay at its ends.
@@ -1511,9 +1516,17 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
                 if (next.pages === document.pages) next else next.copy(pages = app.inkloom.document.ComicCovers.ordered(next.pages))
             }
             if (updated != document) store.save(updated)
+            spine = updated != document && app.inkloom.document.ComicCovers.spineMoves(document, updated)
             updated != document
         }
         if (changed) { automation.committed(id, null); refreshSelection() }
+        if (spine) resizeSpreadCover(id)
+    }
+
+    /** The spread cover widened or narrowed to the spine its body pages now need, in the background. */
+    private fun resizeSpreadCover(documentId: String) {
+        val setup = store.get(documentId)?.comic ?: return
+        resizeComicPages(documentId, setup) { it.cover == app.inkloom.document.CoverPage.SPREAD }
     }
     /** One page changes: only that page is written (to the journal), never the whole notebook. */
     private fun updatePage(documentId: String, pageId: String, transform: (InkPage) -> InkPage) {
