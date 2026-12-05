@@ -347,6 +347,8 @@ class InkCanvasView(context: Context) : View(context) {
     private var fillSeedX = 0
     private var fillSeedY = 0
     private var fillDrag: FillDragGesture? = null
+    /** Where the gesture found areas, in page fractions; the pen up refills them in page pixels on a large page. */
+    private val fillPageSeeds = mutableListOf<Pair<Float, Float>>()
     private var fillSensitivityNow = 0f
     private var fillPreviewTolerance = -1
     private var fillPreviewComputedAt = 0L
@@ -5991,6 +5993,7 @@ class InkCanvasView(context: Context) : View(context) {
         fillGestureUsesSelection = hasSelection()
         fillSensitivityNow = fillSensitivity
         fillDrag = null
+        fillPageSeeds.clear()
         if (fillGestureUsesSelection) {
             fillPreviewTolerance = -1
             recomputeFillPreview(force = true)
@@ -6056,6 +6059,7 @@ class InkCanvasView(context: Context) : View(context) {
         )
         try {
             if (result.isEmpty) return null
+            fillPageSeeds += (seedX + .5f) / source.width to (seedY + .5f) / source.height
             val pixels = IntArray(result.width * result.height)
             result.mask.getPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
             return FillDragGesture.Coverage(ByteArray(pixels.size) { (pixels[it] ushr 24).toByte() },
@@ -6107,11 +6111,63 @@ class InkCanvasView(context: Context) : View(context) {
         fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
     }
 
+    /**
+     * The bucket on a page larger than its sample: the areas the gesture found, filled again in page
+     * pixels (the selection's size) from the page rendered in bands. Options that still need the whole
+     * page as one bitmap (Close gap, Area scaling, not connected only, centre lines, text left out of
+     * the reference) and pages within the sample keep the sampled fill.
+     */
+    private fun publishPageFill(edgeUnderpaintPixels: Int): Boolean {
+        if (fillPageSeeds.isEmpty() || !fillConnectedOnly || fillCloseGapPixels != 0f || fillGrowPixels != 0f || pixelArt) return false
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return false
+        if (maxOf(size.width, size.height) <= FILL_MAX_SAMPLE_DIMENSION) return false
+        val fill = onSparseFillCommitted ?: return false
+        val seeds = fillPageSeeds.map { (x, y) ->
+            app.inkloom.engine.v5.fill.PageFill.seed((x * size.width).toInt().coerceIn(0, size.width - 1), (y * size.height).toInt().coerceIn(0, size.height - 1))
+        }
+        val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
+        val mask = app.inkloom.engine.v5.fill.PageFill.coverage(
+            size.width, size.height, seeds,
+            tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
+            targetColor = when (fillTargetMode) {
+                app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+                app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+                app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+            },
+            antiAlias = fillSmooth,
+        ) { band, top -> renderDocumentPageBand(band, size.width, size.height, top, includePaper) } ?: return false
+        fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
+        return true
+    }
+
+    /** Rows from [top] of the page rendered at [pageWidth] × [pageHeight] into [band]; false where the reference cannot be drawn in bands. */
+    internal fun renderDocumentPageBand(band: Bitmap, pageWidth: Int, pageHeight: Int, top: Int, includePaper: Boolean): Boolean {
+        val canvas = Canvas(band)
+        canvas.translate(0f, -top.toFloat())
+        canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
+        return drawDocumentReference(canvas, null, pageWidth, pageHeight, includePaper, emptySet(), fillVectorCenterLines)
+    }
+
     internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
         excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
         val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
+        try {
+            drawDocumentReference(canvas, bitmap, pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines)
+        } catch (failure: Throwable) {
+            bitmap.recycle()
+            throw failure
+        }
+        return bitmap
+    }
+
+    /**
+     * The reference layers drawn into [canvas]. Without the whole-page [bitmap] (drawing in bands),
+     * nothing is drawn and false comes back when centre lines or a text-free layer would be needed.
+     */
+    private fun drawDocumentReference(canvas: Canvas, bitmap: Bitmap?, pageWidth: Int, pageHeight: Int, includePaper: Boolean,
+        excludeLayerIds: Set<String>, centerLines: Boolean): Boolean {
         val availableLayers = layerOrder.ifEmpty {
             (rasterLayerTileSurfaces.keys + layerElementBitmaps.keys).distinct()
         }
@@ -6137,6 +6193,7 @@ class InkCanvasView(context: Context) : View(context) {
             vectorContent(id)?.takeIf { boundDocumentLayers?.firstOrNull { it.id == id }?.let { layer ->
                 app.inkloom.document.LayerHierarchy.effectiveVisible(boundDocumentLayers.orEmpty(), layer) } == true }?.let { id to it }
         }.toMap() else emptyMap()
+        if (bitmap == null && centreLineLayers.isNotEmpty()) return false
         val temporary = linkedMapOf<String, LayerElementBitmaps>()
         val previousOverrides = referenceElementOverrides
         try {
@@ -6148,6 +6205,7 @@ class InkCanvasView(context: Context) : View(context) {
                 val textLayers = effectiveElements.filterIsInstance<PageElement.Text>()
                     .mapTo(linkedSetOf()) { it.layerId }.intersect(referenced)
                 if (textLayers.isNotEmpty()) {
+                    if (bitmap == null) return false
                     val renderer = checkNotNull(renderTextFreeReferenceLayer) { "Text-free reference renderer is not bound" }
                     textLayers.forEach { temporary[it] = renderer(it, effectiveElements) }
                     referenceElementOverrides = temporary
@@ -6157,13 +6215,10 @@ class InkCanvasView(context: Context) : View(context) {
                 !excludeImportedBackgroundFromReference else !excludePaperFromReference
             drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLineLayers.keys,
                 includePageBackground = includeBackground)
-            if (centreLineLayers.isNotEmpty()) VectorCenterLineReference.draw(bitmap, app.inkloom.document.VectorCenterLines.mask(
+            if (bitmap != null && centreLineLayers.isNotEmpty()) VectorCenterLineReference.draw(bitmap, app.inkloom.document.VectorCenterLines.mask(
                 centreLineLayers.values.toList(), app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop),
                 fillCloseGapPixels * pageWidth / pageModelWidth.coerceAtLeast(1f)))
-            return bitmap
-        } catch (failure: Throwable) {
-            bitmap.recycle()
-            throw failure
+            return true
         } finally {
             referenceElementOverrides = previousOverrides
             temporary.values.forEach(LayerElementBitmaps::recycle)
@@ -6185,20 +6240,22 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val mask = fillPreviewMask
         try {
-            if (mask != null && fillPreviewWidth > 0f && fillPreviewHeight > 0f) {
+            val underpaint = if (fillGrowPixels == 0f && !pixelArt) 2 else 0
+            if (mask != null && fillPreviewWidth > 0f && fillPreviewHeight > 0f && !publishPageFill(underpaint)) {
                 publishBoundedFillMask(
                     mask,
                     fillPreviewLeft,
                     fillPreviewTop,
                     fillPreviewWidth,
                     fillPreviewHeight,
-                    edgeUnderpaintPixels = if (fillGrowPixels == 0f && !pixelArt) 2 else 0,
+                    edgeUnderpaintPixels = underpaint,
                     filterBitmap = fillSmooth,
                 )
             }
         } finally {
             mask?.recycle()
             fillDrag = null
+            fillPageSeeds.clear()
             fillPreviewMask = null
             fillSourceBitmap?.recycle()
             fillSourceBitmap = null

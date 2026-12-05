@@ -276,7 +276,9 @@ object NativeRasterOps {
 
     fun alphaBounds(source: Bitmap): Rect? = nativeAlphaBounds(source).toRectOrNull()
 
-    fun isAlphaEmpty(source: Bitmap): Boolean = nativeIsAlphaEmpty(source)
+    fun isAlphaEmpty(source: Bitmap): Boolean = if (nativeLibraryLoaded) nativeIsAlphaEmpty(source) else
+        IntArray(source.width).let { row -> (0 until source.height).all { y ->
+            source.getPixels(row, 0, source.width, 0, y, source.width, 1); row.all { it ushr 24 == 0 } } }
 
     fun nonEmptyAlphaTiles(source: Bitmap, tileSize: Int): IntArray =
         nativeNonEmptyAlphaTiles(source, tileSize)
@@ -344,7 +346,9 @@ object NativeRasterOps {
         targetColor: Int?,
         expansionShape: Int,
         antiAlias: Boolean,
-    ): Rect? = nativeFloodFill(
+    ): Rect? = if (!nativeLibraryLoaded && closeGapPixels == 0 && areaScalingPixels == 0)
+        kotlinFloodFill(source, destination, startX, startY, tolerance, targetColor, antiAlias)
+    else nativeFloodFill(
         source,
         destination,
         startX,
@@ -357,6 +361,54 @@ object NativeRasterOps {
         expansionShape,
         antiAlias,
     ).toRectOrNull()
+
+    /** The native flood without Close gap or Area scaling, line for line, where the native library is not loaded (host-side tests). */
+    private fun kotlinFloodFill(source: Bitmap, destination: Bitmap, startX: Int, startY: Int, tolerance: Int,
+                                targetColor: Int?, antiAlias: Boolean): Rect? {
+        val width = source.width; val height = source.height
+        if (startX !in 0 until width || startY !in 0 until height) return null
+        val pixels = IntArray(width * height).also { source.getPixels(it, 0, width, 0, 0, width, height) }
+        val target = targetColor ?: pixels[startY * width + startX]
+        val limit = tolerance.coerceIn(0, 255)
+        fun difference(index: Int) = app.inkloom.engine.v5.fill.BucketRegion.difference(pixels[index], target)
+        if (difference(startY * width + startX) > limit) return null
+        val selected = BooleanArray(pixels.size)
+        val stack = ArrayDeque<Int>().apply { add(startY * width + startX) }
+        while (stack.isNotEmpty()) {
+            val index = stack.removeLast()
+            if (selected[index] || difference(index) > limit) continue
+            selected[index] = true
+            val x = index % width
+            if (x > 0) stack.add(index - 1)
+            if (x + 1 < width) stack.add(index + 1)
+            if (index >= width) stack.add(index - width)
+            if (index + width < pixels.size) stack.add(index + width)
+        }
+        val output = IntArray(pixels.size)
+        var left = width; var top = height; var right = -1; var bottom = -1
+        for (y in 0 until height) for (x in 0 until width) {
+            val index = y * width + x
+            var value = if (selected[index]) 255 else 0
+            if (value == 0 && antiAlias) {
+                val difference = difference(index)
+                if (difference > limit && difference < 255) {
+                    edge@ for (dy in -1..1) for (dx in -1..1) {
+                        if (dx == 0 && dy == 0) continue
+                        val ix = x + dx; val iy = y + dy; val ox = x - dx; val oy = y - dy
+                        if (ix !in 0 until width || iy !in 0 until height || ox !in 0 until width || oy !in 0 until height) continue
+                        if (!selected[iy * width + ix]) continue
+                        if (difference(oy * width + ox) >= difference + 32) { value = 255 * (255 - difference) / (255 - limit); break@edge }
+                    }
+                }
+            }
+            output[index] = (value shl 24) or (value shl 16) or (value shl 8) or value
+            if (value == 0) continue
+            if (x < left) left = x; if (x > right) right = x
+            if (y < top) top = y; if (y > bottom) bottom = y
+        }
+        destination.setPixels(output, 0, width, 0, 0, width, height)
+        return if (right < left) null else Rect(left, top, right + 1, bottom + 1)
+    }
 
     private external fun nativeAlphaBounds(source: Bitmap): IntArray
     private external fun nativeIsAlphaEmpty(source: Bitmap): Boolean
