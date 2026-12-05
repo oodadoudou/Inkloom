@@ -69,5 +69,22 @@ class MediaTracksTest {
         assertArrayEquals(floatArrayOf(0f, 0f, .5f, .5f, 1f, 1f, .5f, .5f, 0f, 0f, -.5f, -.5f, -1f, -1f, -1f, -1f), out, 1e-4f)
     }
 
+    @Test fun aLongSoundIsWrittenWholeAndItsFileSizeMatches() {
+        // 25 minutes at 1 fps: longer than the old 10-minute cap, streamed in pieces.
+        val frames = 25 * 60
+        val quiet = page.copy(audioTracks = listOf(AudioClip(name = "Off", assetPath = "/x.wav", sourceMs = 1000, muted = true)))
+        // Counts the bytes and keeps only the header, as a file would take them.
+        val header = java.io.ByteArrayOutputStream()
+        var written = 0L
+        val out = object : java.io.OutputStream() {
+            override fun write(b: Int) { if (written < 44) header.write(b); written++ }
+            override fun write(b: ByteArray, off: Int, len: Int) { if (written < 44) header.write(b, off, minOf(len, (44 - written).toInt())); written += len }
+        }
+        AudioMix.streamWav(quiet, 1, 0, frames, out)
+        val declared = java.nio.ByteBuffer.wrap(header.toByteArray(), 40, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xFFFFFFFFL
+        assertEquals("the header's size is the data written", written - 44L, declared)
+        assertEquals("every second of the timeline is there", frames * AudioMix.RATE * 4L, declared)
+    }
+
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
 }

@@ -19,7 +19,7 @@ object MediaExport {
     fun movieSound(page: InkPage, clip: String, options: AnimationExportOptions): AudioMix.Encoded? {
         if (!AudioMix.audible(page)) return null
         val (first, frames, rate) = range(page, clip, options)
-        return AudioMix.aac(AudioMix.mix(page, rate, first, frames))
+        return AudioMix.streamAac(page, rate, first, frames)
     }
 
     /** CSP's Export animation > Audio: every audio track mixed over the whole timeline, as a WAV file. */
@@ -27,7 +27,7 @@ object MediaExport {
         require(page.audioTracks.isNotEmpty()) { "There is no audio track" }
         val rate = AnimationClock.frameRate(page, AnimationClock.WHOLE_PAGE)
         val frames = maxOf(AnimationClock.length(page, AnimationClock.WHOLE_PAGE), MediaTracks.extent(page, rate)).coerceAtLeast(1)
-        AudioMix.writeWav(AudioMix.mix(page, rate, 0, frames), output)
+        AudioMix.streamWav(page, rate, 0, frames, output)
     }
 
     /** The times (ms) New from video takes frames at: [frameRate] a second from [fromMs] up to [toMs]. */

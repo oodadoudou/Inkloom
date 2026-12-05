@@ -18,8 +18,10 @@ import kotlin.math.roundToInt
 object AudioMix {
     const val RATE = 44_100
     private const val CHANNELS = 2
-    /** The longest mix written, 10 minutes. */
-    private const val MAX_MS = 10L * 60L * 1000L
+    /** How much sound is mixed at a time; the mix streams in pieces this long, so its length is the timeline's. */
+    private const val CHUNK_MS = 10_000L
+    /** The longest WAV file 32-bit sizes allow, about 6 hours (the timeline itself is far shorter). */
+    private const val MAX_WAV_MS = 6L * 60L * 60L * 1000L
     private const val TIMEOUT_US = 10_000L
 
     /** The length of a sound file in ms. */
@@ -32,44 +34,79 @@ object AudioMix {
     /** Whether the page has a sound to hear. */
     fun audible(page: InkPage): Boolean = page.audioTracks.any { !it.muted && it.volume > 0f }
 
+    /** The length in ms of [frames] timeline frames at [frameRate]. */
+    fun lengthMs(frameRate: Int, frames: Int): Long = frames.coerceAtLeast(0) * 1000L / frameRate.coerceIn(1, 60)
+
     /**
      * The tracks of [page] from timeline frame [fromFrame] for [frames] frames at [frameRate], as
-     * interleaved stereo samples (-1..1); silence where no clip plays.
+     * interleaved stereo samples (-1..1), handed to [consume] in pieces of [CHUNK_MS] in order;
+     * silence where no clip plays. Only one piece is held at a time.
      */
-    fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): FloatArray {
+    fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, consume: (FloatArray) -> Unit) {
         val rate = frameRate.coerceIn(1, 60)
-        val totalMs = (frames * 1000L / rate).coerceIn(0L, MAX_MS)
-        val out = FloatArray((totalMs * RATE / 1000L).toInt() * CHANNELS)
-        page.audioTracks.filter { !it.muted && it.volume > 0f }.forEach { clip ->
-            // The clip's part inside the range, in ms from the range's start and in the source.
-            val clipStartMs = (clip.startFrame - fromFrame) * 1000L / rate
-            val fromMs = maxOf(0L, clipStartMs)
-            val toMs = minOf(totalMs, clipStartMs + clip.lengthMs)
-            if (toMs <= fromMs) return@forEach
-            val sourceFrom = clip.inMs + (fromMs - clipStartMs)
-            val samples = runCatching { decode(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs)) }.getOrNull() ?: return@forEach
-            val offset = (fromMs * RATE / 1000L).toInt() * CHANNELS
-            add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
+        val totalMs = lengthMs(rate, frames)
+        val clips = page.audioTracks.filter { !it.muted && it.volume > 0f }
+        var chunkStart = 0L
+        while (chunkStart < totalMs) {
+            val chunkEnd = minOf(totalMs, chunkStart + CHUNK_MS)
+            // Sample positions from the range's start, so pieces join without a gap or overlap.
+            val first = chunkStart * RATE / 1000L
+            val out = FloatArray(((chunkEnd * RATE / 1000L) - first).toInt() * CHANNELS)
+            clips.forEach { clip ->
+                // The clip's part inside this piece, in ms from the range's start and in the source.
+                val clipStartMs = (clip.startFrame - fromFrame) * 1000L / rate
+                val fromMs = maxOf(chunkStart, clipStartMs)
+                val toMs = minOf(chunkEnd, clipStartMs + clip.lengthMs)
+                if (toMs <= fromMs) return@forEach
+                val sourceFrom = clip.inMs + (fromMs - clipStartMs)
+                val samples = runCatching { decode(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs)) }.getOrNull() ?: return@forEach
+                add(out, samples, ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS, clip.volume.coerceIn(0f, 1f))
+            }
+            consume(out)
+            chunkStart = chunkEnd
         }
+    }
+
+    /** The whole of [stream] in one array, for short ranges. */
+    fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): FloatArray {
+        val pieces = ArrayList<FloatArray>()
+        stream(page, frameRate, fromFrame, frames) { pieces += it }
+        val out = FloatArray(pieces.sumOf { it.size })
+        var at = 0
+        pieces.forEach { it.copyInto(out, at); at += it.size }
         return out
     }
 
     /** Adds [samples] times [volume] into [out] from [offset]. */
     fun add(out: FloatArray, samples: FloatArray, offset: Int, volume: Float) {
+        if (offset < 0) return
         val count = minOf(samples.size, out.size - offset)
         for (i in 0 until count) out[offset + i] += samples[i] * volume
     }
 
     /** [samples] as a 16-bit stereo WAV file. */
     fun writeWav(samples: FloatArray, output: OutputStream) {
-        val data = pcm16(samples)
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put("RIFF".toByteArray()); putInt(36 + data.size); put("WAVE".toByteArray())
+        output.write(wavHeader(samples.size.toLong() * 2L)); output.write(pcm16(samples))
+    }
+
+    /** A 16-bit stereo WAV header for [dataBytes] bytes of samples. */
+    fun wavHeader(dataBytes: Long): ByteArray {
+        require(dataBytes in 0..(UInt.MAX_VALUE.toLong() - 36L)) { "The sound is too long for a WAV file" }
+        return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt((36L + dataBytes).toInt()); put("WAVE".toByteArray())
             put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(CHANNELS.toShort()); putInt(RATE)
             putInt(RATE * CHANNELS * 2); putShort((CHANNELS * 2).toShort()); putShort(16)
-            put("data".toByteArray()); putInt(data.size)
-        }
-        output.write(header.array()); output.write(data)
+            put("data".toByteArray()); putInt(dataBytes.toInt())
+        }.array()
+    }
+
+    /** [page]'s tracks over [frames] frames from [fromFrame] written as a WAV file, a piece at a time. */
+    fun streamWav(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, output: OutputStream) {
+        val totalMs = lengthMs(frameRate, frames)
+        require(totalMs <= MAX_WAV_MS) { "The sound is too long for a WAV file" }
+        val samples = totalMs * RATE / 1000L * CHANNELS
+        output.write(wavHeader(samples * 2L))
+        stream(page, frameRate, fromFrame, frames) { output.write(pcm16(it)) }
     }
 
     /** Samples clipped to 16 bits, little-endian. */
@@ -87,7 +124,36 @@ object AudioMix {
 
     /** [samples] encoded as AAC-LC, 128 kbit/s stereo. */
     fun aac(samples: FloatArray): Encoded {
-        val pcm = pcm16(samples)
+        var given = false
+        return aac { if (given) null else { given = true; samples } }
+    }
+
+    /** [page]'s tracks over [frames] frames from [fromFrame], encoded as AAC a piece at a time. */
+    fun streamAac(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): Encoded {
+        val pieces = java.util.concurrent.LinkedBlockingQueue<Any>(2)
+        val end = Any()
+        // The mix runs beside the encoder, one piece ahead, so only two pieces are held at once.
+        val mixer = Thread {
+            try { stream(page, frameRate, fromFrame, frames) { pieces.put(it) }; pieces.put(end) }
+            catch (_: InterruptedException) { }
+            catch (failure: Throwable) { pieces.offer(failure) }
+        }.apply { isDaemon = true; start() }
+        try {
+            return aac {
+                when (val piece = pieces.take()) {
+                    is FloatArray -> piece
+                    is Throwable -> throw piece
+                    else -> null
+                }
+            }
+        } finally { mixer.interrupt() }
+    }
+
+    /** The samples [next] gives, piece by piece until null, encoded as AAC-LC, 128 kbit/s stereo. */
+    private fun aac(next: () -> FloatArray?): Encoded {
+        var pcm = ByteArray(0)
+        var written = 0L
+        var exhausted = false
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, CHANNELS).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -108,10 +174,14 @@ object AudioMix {
                     val index = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (index >= 0) {
                         val buffer = requireNotNull(codec.getInputBuffer(index)).apply { clear() }
+                        while (position >= pcm.size && !exhausted) {
+                            val piece = next()
+                            if (piece == null) exhausted = true else { pcm = pcm16(piece); position = 0 }
+                        }
                         val count = minOf(buffer.remaining(), pcm.size - position) / 4 * 4
-                        val pts = position / 4L * 1_000_000L / RATE
+                        val pts = written / 4L * 1_000_000L / RATE
                         if (count <= 0) { codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-                        else { buffer.put(pcm, position, count); codec.queueInputBuffer(index, 0, count, pts, 0); position += count }
+                        else { buffer.put(pcm, position, count); codec.queueInputBuffer(index, 0, count, pts, 0); position += count; written += count }
                     }
                 }
                 val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
