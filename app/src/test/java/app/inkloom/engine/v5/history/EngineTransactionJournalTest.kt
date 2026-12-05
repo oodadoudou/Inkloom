@@ -103,4 +103,22 @@ class EngineTransactionJournalTest {
         history.clear()
         assertEquals(false, history.lostOldest)
     }
+
+    @Test fun bigPixelStepsGiveWayBeforeTheyRunTheAppOutOfMemory() {
+        // Each full-canvas step keeps its tiles (before and after) in memory; steps alone set no limit on a big canvas.
+        val held = mutableSetOf<Int>()
+        val stepBytes = 100L
+        val history = EngineTransactionJournal(capacity = 100, maxHistoryBytes = 350L, liveBytes = { held.size * stepBytes })
+        repeat(10) { step ->
+            held += step
+            history.record(EngineTransaction(undo = {}, redo = {}, dispose = { held -= step }))
+        }
+        assertEquals("the newest steps that fit stay", listOf(7, 8, 9), held.sorted())
+        assertEquals(3, history.size)
+        assertEquals(true, history.lostOldest)
+        // Memory held outside the history (a leak, a preview) does not empty it.
+        val outside = EngineTransactionJournal(capacity = 100, maxHistoryBytes = 350L, liveBytes = { 1_000L })
+        repeat(5) { outside.record(EngineTransaction(undo = {}, redo = {})) }
+        assertEquals(true, outside.size >= 4)
+    }
 }

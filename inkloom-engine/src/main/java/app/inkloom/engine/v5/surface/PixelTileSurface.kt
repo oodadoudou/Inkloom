@@ -82,10 +82,20 @@ class PixelTileTransactionRecord constructor(
 
     val isClosed: Boolean get() = closed
 
+    init { live.addAndGet(retainedByteSize) }
+
     @Synchronized
     override fun close() {
+        if (!closed) live.addAndGet(-retainedByteSize)
         closed = true
         retainedDeltas = emptyList()
+    }
+
+    companion object {
+        private val live = java.util.concurrent.atomic.AtomicLong()
+
+        /** Bytes of tiles held by records not closed yet: the undo history's pixels, chiefly. */
+        val liveRetainedBytes: Long get() = live.get()
     }
 
     fun requireOpen() {
