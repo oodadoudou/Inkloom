@@ -12,6 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -33,7 +40,7 @@ internal fun StyledTextField(text: PageElement.Text, onChange: (PageElement.Text
             if (next.text != text.text) onChange(text.copy(text = next.text, ruby = RubySpans.reconcile(text.text, next.text, text.ruby),
                 styles = TextStyleSpans.reconcile(text.text, next.text, text.styles)))
             field = next
-        }, Modifier.fillMaxWidth(), label = { Text(tr("Text", "文本")) }, minLines = 3)
+        }, Modifier.fillMaxWidth().onPreviewKeyEvent { event -> kernKey(event, text, field.selection, onChange) }, label = { Text(tr("Text", "文本")) }, minLines = 3)
         selection?.let { range ->
             fun restyle(change: (app.inkloom.document.TextStyleSpan) -> app.inkloom.document.TextStyleSpan) =
                 onChange(text.copy(styles = TextStyleSpans.apply(text.text, text.styles, range.first, range.last + 1, change)))
@@ -50,19 +57,21 @@ internal fun StyledTextField(text: PageElement.Text, onChange: (PageElement.Text
     }
 }
 
-/**
- * CSP's Manual kerning: the space after the selected characters, or at the caret (after the character
- * before it), in em of their size.
- */
-@Composable
-private fun ManualKerningRow(text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit) {
-    val from = if (selection.collapsed) selection.start - 1 else minOf(selection.start, selection.end)
-    val to = if (selection.collapsed) selection.start else maxOf(selection.start, selection.end)
-    if (from < 0 || to > text.text.length || from >= to) return
-    val shown = TextStyleSpans.valid(text.text, text.styles).lastOrNull { from in it.start until it.end }?.kern ?: 0f
-    StudioSliderRow(tr("Kerning", "字偶间距"), shown, KERN_RANGE, { kern ->
-        onChange(text.copy(styles = TextStyleSpans.apply(text.text, text.styles, from, to) { it.copy(kern = kern.takeIf { k -> k != 0f }) }))
-    }, decimals = 2)
+/** Alt+Left / Alt+Right (Alt+Up / Alt+Down in vertical text): CSP's Manual kerning at the caret or selection. */
+private fun kernKey(event: KeyEvent, text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit): Boolean {
+    if (!event.isAltPressed) return false
+    val (narrow, widen) = if (text.vertical) Key.DirectionUp to Key.DirectionDown else Key.DirectionLeft to Key.DirectionRight
+    val steps = when (event.key) { narrow -> -1; widen -> 1; else -> return false }
+    val next = TextManualKerning.nudged(text, selection, steps) ?: return false
+    if (event.type == KeyEventType.KeyDown) onChange(next)
+    return true
 }
 
-private val KERN_RANGE = -.5f..1f
+/** CSP's Manual kerning row for the caret or selection. */
+@Composable
+private fun ManualKerningRow(text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit) {
+    val shown = TextManualKerning.kernAt(text, selection) ?: return
+    StudioSliderRow(tr("Kerning", "字偶间距"), shown, TextManualKerning.RANGE, { kern ->
+        TextManualKerning.withKern(text, selection, kern)?.let(onChange)
+    }, decimals = 2)
+}
