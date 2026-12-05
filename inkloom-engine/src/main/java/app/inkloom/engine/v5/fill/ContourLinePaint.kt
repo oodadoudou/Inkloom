@@ -7,35 +7,88 @@ package app.inkloom.engine.v5.fill
  * far it is from each; the innermost areas keep their line's colour. Pure code on unpremultiplied ARGB.
  */
 object ContourLinePaint {
-    /** The colours to paint ([colors], 0 where nothing is painted) inside [left]..[right], [top]..[bottom]. */
-    class Result(val colors: IntArray, val width: Int, val height: Int, val left: Int, val top: Int, val right: Int, val bottom: Int)
+    /**
+     * The colours to paint ([colors], [width] × [height], 0 where nothing is painted), a crop of a
+     * [pageWidth] × [pageHeight] page at ([originX], [originY]); the painted pixels lie inside
+     * [left]..[right], [top]..[bottom] in page pixels.
+     */
+    class Result(val colors: IntArray, val width: Int, val height: Int, val left: Int, val top: Int, val right: Int, val bottom: Int,
+                 val originX: Int = 0, val originY: Int = 0, val pageWidth: Int = width, val pageHeight: Int = height)
+
+    /** A line crossing a crop's edge, as the whole page has it: its colour, whether it touches the outside, its bounds. */
+    class PageLine(val colour: Int, val touchesOutside: Boolean, val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /**
+     * Where a crop lies on its page, and what only the whole page knows: which pixels belong to areas
+     * reaching the page's edge ([outside], by page index) and the lines crossing the crop's edge
+     * ([pageLine], by the page index of one of their pixels on it). [margin]: how close to the crop's
+     * edge the painted areas may come before the crop is too small to be sure of them.
+     */
+    class Frame(val originX: Int, val originY: Int, val pageWidth: Int, val pageHeight: Int, val margin: Int,
+                val outside: (Int) -> Boolean, val pageLine: (Int) -> PageLine?)
+
+    /** What a framed paint found: the shading, nothing to paint, or that it needs the crop to cover [left]..[right], [top]..[bottom]. */
+    sealed interface Framed {
+        class Painted(val result: Result) : Framed
+        object Nothing : Framed
+        class Larger(val left: Int, val top: Int, val right: Int, val bottom: Int) : Framed
+    }
 
     /**
      * The shading for the closed area around ([seedX], [seedY]) of [reference] as [options] set it. Null
      * when the touch is on a line, or its area reaches the edge and the edge is not a contour.
      */
     fun paint(reference: IntArray, width: Int, height: Int, seedX: Int, seedY: Int,
-              options: ContourPaintOptions = ContourPaintOptions()): Result? {
+              options: ContourPaintOptions = ContourPaintOptions()): Result? =
+        (compute(reference, width, height, seedX, seedY, options, null) as? Framed.Painted)?.result
+
+    /**
+     * [paint] on a crop of a larger page that [frame] places: the result is in the crop's pixels with
+     * its page bounds, or [Framed.Larger] when the areas reached come too near the crop's edge.
+     */
+    fun paintCrop(reference: IntArray, width: Int, height: Int, seedX: Int, seedY: Int,
+                  options: ContourPaintOptions, frame: Frame): Framed =
+        compute(reference, width, height, seedX, seedY, options, frame)
+
+    /** Whether the pixel is a line: further than the tolerance from transparency, black passed over unless it is a contour. */
+    internal fun isLine(pixel: Int, options: ContourPaintOptions): Boolean =
+        !(!options.blackAsContour && isBlack(pixel)) && difference(pixel, 0) > (options.tolerance.coerceIn(0f, 1f) * 255f).toInt()
+
+    private fun compute(reference: IntArray, width: Int, height: Int, seedX: Int, seedY: Int,
+                        options: ContourPaintOptions, frame: Frame?): Framed {
         require(width > 0 && height > 0 && reference.size == width * height) { "buffer does not match $width x $height" }
-        if (seedX !in 0 until width || seedY !in 0 until height) return null
+        if (seedX !in 0 until width || seedY !in 0 until height) return Framed.Nothing
         val count = width * height
         val seed = seedY * width + seedX
-        val passable = { pixel: Int -> !options.blackAsContour && isBlack(pixel) }
         // Lines are pixels further than the tolerance from the transparent areas between them.
-        val limit = (options.tolerance.coerceIn(0f, 1f) * 255f).toInt()
-        val line = BooleanArray(count) { !passable(reference[it]) && difference(reference[it], 0) > limit }
-        if (line[seed]) return null
+        val line = BooleanArray(count) { isLine(reference[it], options) }
+        if (line[seed]) return Framed.Nothing
         // Areas between lines, and the lines themselves, each labelled; the area reaching the edge is outside.
         val area = IntArray(count) { -1 }
         val areas = labelAreas(line, width, height, options.closeGapPixels, area)
-        if (area[seed] < 0) return null
+        if (area[seed] < 0) return Framed.Nothing
         val lineId = IntArray(count) { -1 }
         val lines = label(line, width, height, lineId, diagonal = true)
         val outsideAreas = BooleanArray(areas)
-        for (x in 0 until width) { mark(area[x], outsideAreas); mark(area[count - width + x], outsideAreas) }
-        for (y in 0 until height) { mark(area[y * width], outsideAreas); mark(area[y * width + width - 1], outsideAreas) }
+        val originX = frame?.originX ?: 0; val originY = frame?.originY ?: 0
+        val pageWidth = frame?.pageWidth ?: width; val pageHeight = frame?.pageHeight ?: height
+        fun pageIndex(index: Int) = (originY + index / width) * pageWidth + originX + index % width
+        if (frame == null) {
+            for (x in 0 until width) { mark(area[x], outsideAreas); mark(area[count - width + x], outsideAreas) }
+            for (y in 0 until height) { mark(area[y * width], outsideAreas); mark(area[y * width + width - 1], outsideAreas) }
+        } else for (index in 0 until count) if (area[index] >= 0 && frame.outside(pageIndex(index))) outsideAreas[area[index]] = true
+        // Lines running on past the crop's edge, as the whole page has them.
+        val pageLines = arrayOfNulls<PageLine>(lines)
+        if (frame != null) for (index in 0 until count) {
+            val id = lineId[index]
+            if (id < 0 || pageLines[id] != null) continue
+            val x = index % width; val y = index / width
+            val cut = (x == 0 && originX > 0) || (y == 0 && originY > 0) ||
+                (x == width - 1 && originX + width < pageWidth) || (y == height - 1 && originY + height < pageHeight)
+            if (cut) pageLines[id] = frame.pageLine(pageIndex(index))
+        }
         val start = area[seed]
-        if (outsideAreas[start] && !options.transparentAsContour) return null
+        if (outsideAreas[start] && !options.transparentAsContour) return Framed.Nothing
         // The canvas edge as one more contour, transparent, touching every outside area.
         val edge = lines
         val touching = Array(lines + 1) { linkedSetOf<Int>() }
@@ -52,7 +105,7 @@ object ContourLinePaint {
         val outerLines = Array(areas) { mutableSetOf<Int>() }
         depth[start] = 0
         if (outsideAreas[start]) outerLines[start] += edge
-        else outerLines[start] += touchedBy[start].filter { id -> touching[id].any { outsideAreas[it] } }
+        else outerLines[start] += touchedBy[start].filter { id -> id != edge && (pageLines[id]?.touchesOutside ?: touching[id].any { outsideAreas[it] }) }
         if (outerLines[start].isEmpty()) outerLines[start] += touchedBy[start]
         val queue = ArrayDeque(listOf(start))
         while (queue.isNotEmpty()) {
@@ -66,15 +119,22 @@ object ContourLinePaint {
                 }
             }
         }
-        val colours = lineColours(reference, lineId, lines) + 0 // the edge: transparent
+        if (frame != null) cropTooSmall(area, depth, lineId, touchedBy, outerLines, pageLines, edge, width, height, frame)?.let { return it }
+        val colours = lineColours(reference, lineId, lines).also { own ->
+            pageLines.forEachIndexed { id, pageLine -> if (pageLine != null) own[id] = pageLine.colour }
+        } + 0 // the edge: transparent
         // Distances from each area's outer lines, and from its inner lines with the nearest one's id.
         val outerDistance = IntArray(count) { Int.MAX_VALUE }
         val outerFrom = IntArray(count) { -1 }
         val innerDistance = IntArray(count) { Int.MAX_VALUE }
         val innerFrom = IntArray(count) { -1 }
         val edgeSource = if (options.transparentAsContour) edge else -1
-        spread(area, depth, lineId, width, height, outerDistance, outerFrom, edgeSource) { a, id -> id in outerLines[a] }
-        spread(area, depth, lineId, width, height, innerDistance, innerFrom, -1) { a, id -> id !in outerLines[a] }
+        val pageEdge = { index: Int ->
+            val x = originX + index % width; val y = originY + index / width
+            x == 0 || y == 0 || x == pageWidth - 1 || y == pageHeight - 1
+        }
+        spread(area, depth, lineId, width, height, outerDistance, outerFrom, edgeSource, pageEdge) { a, id -> id in outerLines[a] }
+        spread(area, depth, lineId, width, height, innerDistance, innerFrom, -1, pageEdge) { a, id -> id !in outerLines[a] }
         var colors = IntArray(count)
         for (index in 0 until count) {
             val a = area[index]
@@ -95,8 +155,39 @@ object ContourLinePaint {
             if (x < left) left = x; if (x > right) right = x
             if (y < top) top = y; if (y > bottom) bottom = y
         }
-        if (right < left) return null
-        return Result(colors, width, height, left, top, right, bottom)
+        if (right < left) return Framed.Nothing
+        return Framed.Painted(Result(colors, width, height, originX + left, originY + top, originX + right, originY + bottom,
+            originX, originY, pageWidth, pageHeight))
+    }
+
+    /**
+     * Null when the crop holds everything the paint reaches with [Frame.margin] to spare; otherwise
+     * the page bounds it must cover: the areas reached, their inner lines, and the whole of any inner
+     * line that runs on past the crop's edge.
+     */
+    private fun cropTooSmall(area: IntArray, depth: IntArray, lineId: IntArray, touchedBy: Array<LinkedHashSet<Int>>,
+                             outerLines: Array<MutableSet<Int>>, pageLines: Array<PageLine?>, edge: Int,
+                             width: Int, height: Int, frame: Frame): Framed.Larger? {
+        val inner = BooleanArray(edge)
+        var left = width; var top = height; var right = -1; var bottom = -1
+        var pageLeft = Int.MAX_VALUE; var pageTop = Int.MAX_VALUE; var pageRight = -1; var pageBottom = -1
+        for (a in depth.indices) if (depth[a] >= 0) for (id in touchedBy[a]) if (id != edge && id !in outerLines[a]) {
+            inner[id] = true
+            pageLines[id]?.let { pageLeft = minOf(pageLeft, it.left); pageTop = minOf(pageTop, it.top); pageRight = maxOf(pageRight, it.right); pageBottom = maxOf(pageBottom, it.bottom) }
+        }
+        for (index in area.indices) {
+            val a = area[index]; val id = lineId[index]
+            if (!((a >= 0 && depth[a] >= 0) || (id >= 0 && inner[id]))) continue
+            val x = index % width; val y = index / width
+            if (x < left) left = x; if (x > right) right = x
+            if (y < top) top = y; if (y > bottom) bottom = y
+        }
+        val m = frame.margin
+        val near = (frame.originX > 0 && left - m < 0) || (frame.originY > 0 && top - m < 0) ||
+            (frame.originX + width < frame.pageWidth && right + m >= width) || (frame.originY + height < frame.pageHeight && bottom + m >= height)
+        if (!near && pageRight < 0) return null
+        return Framed.Larger(minOf(frame.originX + left, pageLeft), minOf(frame.originY + top, pageTop),
+            maxOf(frame.originX + right, pageRight), maxOf(frame.originY + bottom, pageBottom))
     }
 
     /** A painted pixel of no colour at all (the transparent edge itself), told apart from "not painted". */
@@ -113,7 +204,7 @@ object ContourLinePaint {
 
     private fun luma(c: Int) = (((c shr 16) and 0xff) * 299 + ((c shr 8) and 0xff) * 587 + (c and 0xff) * 114) * (c ushr 24)
 
-    private fun isBlack(pixel: Int): Boolean = (pixel ushr 24) >= 128 &&
+    internal fun isBlack(pixel: Int): Boolean = (pixel ushr 24) >= 128 &&
         maxOf((pixel shr 16) and 0xff, (pixel shr 8) and 0xff, pixel and 0xff) <= ContourPaintOptions.BLACK_LEVEL
 
     /** The largest channel difference of two straight colours, their colour weighted by opacity. */
@@ -148,7 +239,7 @@ object ContourLinePaint {
 
     /** Breadth-first distance inside each reached area from the line pixels [source] picks for it. */
     private inline fun spread(area: IntArray, depth: IntArray, lineId: IntArray, width: Int, height: Int,
-                              distance: IntArray, from: IntArray, edge: Int, source: (Int, Int) -> Boolean) {
+                              distance: IntArray, from: IntArray, edge: Int, onBorder: (Int) -> Boolean, source: (Int, Int) -> Boolean) {
         val count = area.size
         var frontier = IntList(1024)
         for (index in 0 until count) {
@@ -158,7 +249,7 @@ object ContourLinePaint {
                 val id = lineId[other]
                 if (id >= 0 && source(a, id) && distance[index] > 1) { distance[index] = 1; from[index] = id }
             }
-            if (edge >= 0 && source(a, edge) && distance[index] > 1 && onBorder(index, width, height)) { distance[index] = 1; from[index] = edge }
+            if (edge >= 0 && source(a, edge) && distance[index] > 1 && onBorder(index)) { distance[index] = 1; from[index] = edge }
             if (from[index] >= 0) frontier.add(index)
         }
         var step = 1
@@ -175,11 +266,6 @@ object ContourLinePaint {
             }
             frontier = next
         }
-    }
-
-    private fun onBorder(index: Int, width: Int, height: Int): Boolean {
-        val x = index % width; val y = index / width
-        return x == 0 || y == 0 || x == width - 1 || y == height - 1
     }
 
     private inline fun neighbours(index: Int, width: Int, height: Int, diagonal: Boolean, visit: (Int) -> Unit) {

@@ -10367,17 +10367,27 @@ class InkCanvasView(context: Context) : View(context) {
         val surface = rasterTileSurfaceFor(layerId) ?: return onPaintCapabilityRejected("Select a paint layer first")
         if (rejectLayerContentEdit()) return
         if (layerId in protectedLayerIds || editingLayerMaskId != null) return onPaintCapabilityRejected("Select an unlocked paint layer before filling")
-        // Canvas pixels, or as close as the working budget allows on a very large canvas.
-        val (sampleWidth, sampleHeight) = regionToolSample(1f, 1f, 0, CONTOUR_BYTES_PER_PIXEL) ?: return
         val contour = ActiveCanvasPreferences.value.contour
+        val pageWidth = surface.logicalWidth; val pageHeight = surface.logicalHeight
         val previousReference = referenceTargetOverride
         referenceTargetOverride = referenceTargetOverride ?: contour.refer
-        val pixels = try { referenceRegion(sampleWidth, sampleHeight, 0, 0, sampleWidth, sampleHeight, includePaper = false) }
-            finally { referenceTargetOverride = previousReference }
-        val toSample = sampleWidth / (surface.logicalWidth.coerceAtLeast(1)).toFloat()
-        val result = app.inkloom.engine.v5.fill.ContourLinePaint.paint(pixels, sampleWidth, sampleHeight,
-            (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1),
-            contour.options(toSample))
+        val result = try {
+            // Canvas pixels: the page's lines and areas on bit planes, the touched area shaded on a crop.
+            val lean = leanContourPaint(pageWidth, pageHeight, (normalizedX * pageWidth).toInt().coerceIn(0, pageWidth - 1),
+                (normalizedY * pageHeight).toInt().coerceIn(0, pageHeight - 1), contour.options(1f))
+            when (lean) {
+                is app.inkloom.engine.v5.fill.LeanContourPaint.Outcome.Painted -> lean.result
+                app.inkloom.engine.v5.fill.LeanContourPaint.Outcome.Nothing -> null
+                // An area too large for the working budget: the whole page on a coarser copy.
+                app.inkloom.engine.v5.fill.LeanContourPaint.Outcome.TooLarge -> {
+                    val (sampleWidth, sampleHeight) = regionToolSample(1f, 1f, 0, CONTOUR_BYTES_PER_PIXEL) ?: return
+                    val pixels = referenceRegion(sampleWidth, sampleHeight, 0, 0, sampleWidth, sampleHeight, includePaper = false)
+                    app.inkloom.engine.v5.fill.ContourLinePaint.paint(pixels, sampleWidth, sampleHeight,
+                        (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1),
+                        contour.options(sampleWidth / pageWidth.coerceAtLeast(1).toFloat()))
+                }
+            }
+        } finally { referenceTargetOverride = previousReference }
             ?: return onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
                 "请在闭合的轮廓线内点按" else "Tap inside an area closed by contour lines")
         awaitRasterIdle()
@@ -10386,6 +10396,38 @@ class InkCanvasView(context: Context) : View(context) {
         val bounds = edit.dirtyBounds
         recordRasterToolTransaction(layerId, surface, edit.record, Rect(bounds.left, bounds.top, bounds.right, bounds.bottom), step = HistoryStep.GRADIENT)
         invalidate()
+    }
+
+    /** Contour line paint in page pixels, the reference drawn in bands; [LeanContourPaint.Outcome.TooLarge] past the budget. */
+    private fun leanContourPaint(pageWidth: Int, pageHeight: Int, seedX: Int, seedY: Int,
+                                 options: app.inkloom.engine.v5.fill.ContourPaintOptions): app.inkloom.engine.v5.fill.LeanContourPaint.Outcome {
+        var band: Bitmap? = null
+        fun bandOf(width: Int, rows: Int): Bitmap = band?.takeIf { it.width == width && it.height >= rows }
+            ?: Bitmap.createBitmap(width, rows, Bitmap.Config.ARGB_8888).also { band?.recycle(); band = it }
+        try {
+            return ReferenceParts(pageWidth, pageHeight, includePaper = false).use { parts ->
+                app.inkloom.engine.v5.fill.LeanContourPaint.paint(pageWidth, pageHeight, { top, count, into ->
+                    val bitmap = bandOf(pageWidth, count)
+                    bitmap.eraseColor(Color.TRANSPARENT)
+                    parts.draw(bitmap, 0, top)
+                    bitmap.getPixels(into, 0, pageWidth, 0, 0, pageWidth, count)
+                }, { left, top, width, height ->
+                    val pixels = IntArray(width * height)
+                    val bitmap = bandOf(width, minOf(height, app.inkloom.engine.v5.fill.PageFill.BAND_ROWS))
+                    var row = 0
+                    while (row < height) {
+                        val rows = minOf(bitmap.height, height - row)
+                        bitmap.eraseColor(Color.TRANSPARENT)
+                        parts.draw(bitmap, left, top + row)
+                        bitmap.getPixels(pixels, row * width, width, 0, 0, width, rows)
+                        row += rows
+                    }
+                    pixels
+                }, seedX, seedY, options, app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES)
+            }
+        } finally {
+            band?.recycle()
+        }
     }
 
     /** A gradient with a blending mode is painted into the raster layer; false leaves it to the element path. */

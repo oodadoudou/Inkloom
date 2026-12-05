@@ -390,4 +390,34 @@ class LargePageFillCanvasTest {
         assertEquals("beyond the line", 0, alpha(800 + radius + 3, 1100))
         assertEquals("far outside", 0, alpha(50, 50))
     }
+
+    @Test fun contourLinePaintOnAnA4PageAt1600PxShadesInCanvasPixelsUpToAOnePixelLine() = contourPaint(1600, 2263)
+
+    @Test fun contourLinePaintOnAnA4PageAt600DpiShadesInCanvasPixelsUpToAOnePixelLine() = contourPaint(4961, 7016)
+
+    private fun contourPaint(w: Int, h: Int) {
+        val surface = PixelTileSurface(w, h)
+        surface.beginWrite("ring").use { write ->
+            for (y in 1100 - radius - 2..1100 + radius + 2) for (x in 800 - radius - 2..800 + radius + 2)
+                if (abs(hypot((x - 800).toDouble(), (y - 1100).toDouble()) - radius) < .75) write.setPixel(x, y, Color.rgb(200, 40, 40))
+            write.commit().close()
+        }
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400 * h / w)
+            pageModelWidth = w.toFloat(); pageModelHeight = h.toFloat()
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            tool = EditorTool.GRADIENT
+            gradientContourPaint = true
+        }
+        val rejected = mutableListOf<String>()
+        view.onPaintCapabilityRejected = { rejected += it }
+        val at = 800f * 400 / w
+        stroke(view, at, 1100f * 400 / w, at, 1100f * 400 / w)
+        val pixels = surface.snapshot()
+        assert(pixels.pixelAt(800, 1100) ushr 24 != 0) { "the closed area was not painted $rejected" }
+        assert(pixels.pixelAt(800 + radius - 2, 1100) ushr 24 != 0) { "not painted up to the line" }
+        assertEquals("just outside the line", 0, pixels.pixelAt(800 + radius + 2, 1100) ushr 24)
+        assertEquals("far outside", 0, pixels.pixelAt(50, 50) ushr 24)
+    }
 }

@@ -106,8 +106,8 @@ internal object RasterGradientPaint {
         if (surface.pixelFormat != PixelTileFormat.PREMULTIPLIED_SRGB_8888) return null
         val width = surface.logicalWidth
         val height = surface.logicalHeight
-        val scaleX = result.width / width.toFloat()
-        val scaleY = result.height / height.toFloat()
+        val scaleX = result.pageWidth / width.toFloat()
+        val scaleY = result.pageHeight / height.toFloat()
         val bounds = PixelRect((result.left / scaleX).toInt().coerceIn(0, width), (result.top / scaleY).toInt().coerceIn(0, height),
             ((result.right + 1) / scaleX).toInt().coerceIn(0, width), ((result.bottom + 1) / scaleY).toInt().coerceIn(0, height))
             .let { area -> selection?.let { RasterSelectionContent.selectionBoundsInPixels(it, width, height)?.let(area::intersect) } ?: area }
@@ -142,8 +142,11 @@ internal object RasterGradientPaint {
     }
 
     /** Bilinear inside the painted area; at its edge the nearest painted sample, so nothing bleeds past it. */
-    internal fun sampledColor(result: app.inkloom.engine.v5.fill.ContourLinePaint.Result, sx: Float, sy: Float): Int {
+    internal fun sampledColor(result: app.inkloom.engine.v5.fill.ContourLinePaint.Result, pageX: Float, pageY: Float): Int {
         val w = result.width; val h = result.height
+        // The result may be a crop of the page; nothing is painted outside it.
+        val sx = pageX - result.originX; val sy = pageY - result.originY
+        if (sx < -.5f || sy < -.5f || sx >= w - .5f || sy >= h - .5f) return 0
         val nearest = result.colors[sy.roundToIntIn(h) * w + sx.roundToIntIn(w)]
         if (nearest == 0) return 0
         val x0 = sx.toInt().coerceIn(0, w - 1); val y0 = sy.toInt().coerceIn(0, h - 1)
