@@ -23,6 +23,14 @@ class WorkspaceCarryTest {
         assertFalse("the tool rail always follows the workspace", all.showToolbar)
     }
 
+    @Test fun `the command bar palette's commands come back with the workspace`() {
+        val mine = painting.copy(canvasPreferences = CanvasPreferences(commandBar = listOf(ShortcutAction.UNDO.name)).encode())
+        val saved = NamedPanelLayouts().save("Inking", EditorPanelLayout(), ToolRailLayout.capture(mine), mine).entries.single()
+        fun bar(settings: AppSettings) = CanvasPreferences.decode(settings.canvasPreferences).commandBar
+        assertEquals(listOf(ShortcutAction.UNDO.name), bar(WorkspaceCarry.apply(AppSettings(), saved, shortcuts = false, commandBar = true)))
+        assertEquals(bar(AppSettings()), bar(WorkspaceCarry.apply(AppSettings(), saved, shortcuts = false, commandBar = false)))
+    }
+
     @Test fun `switching applies only what was asked for`() {
         val saved = NamedPanelLayouts().save("Inking", EditorPanelLayout(), ToolRailLayout.capture(painting), painting).entries.single()
         val fresh = AppSettings()

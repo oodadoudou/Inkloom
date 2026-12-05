@@ -44,16 +44,17 @@ data class ToolRailLayout(
 
 /**
  * A saved workspace. As in CSP it holds the palette layout and can carry the shortcut settings
- * and the command bar (Quick Access) as they were when it was saved; layouts saved before that
- * carry neither. [shortcutDefaults] is the default-keys version [shortcuts] were at.
+ * and the command bar (Quick Access, and the Command Bar palette's [commandBarItems]) as they were
+ * when it was saved; layouts saved before that carry neither. [shortcutDefaults] is the default-keys version [shortcuts] were at.
  */
 @Serializable
 data class NamedPanelLayout(val name: String, val layout: EditorPanelLayout,
                             val toolRail: ToolRailLayout? = null,
                             val shortcuts: String? = null,
                             val shortcutDefaults: Int = 0,
-                            val commandBar: String? = null) {
-    val carriesSettings: Boolean get() = shortcuts != null || commandBar != null
+                            val commandBar: String? = null,
+                            val commandBarItems: List<String>? = null) {
+    val carriesSettings: Boolean get() = shortcuts != null || commandBar != null || commandBarItems != null
 }
 
 /** CSP's "Workspace import settings": which carried settings a switch applies, and whether to ask each time. */
@@ -63,12 +64,14 @@ data class WorkspaceImportSettings(val shortcuts: Boolean = true, val commandBar
 object WorkspaceCarry {
     private const val BUILT_IN_PREFIX = "builtin:"
     const val MAX_CARRIED_LENGTH = 256 * 1024
+    const val MAX_COMMAND_BAR_ITEMS = 1000
 
     /** [saved] with the shortcut settings and the command bar of [settings]. */
     fun capture(saved: NamedPanelLayout, settings: AppSettings): NamedPanelLayout = saved.copy(
         shortcuts = ShortcutBindingCodec.encode(settings.shortcutBindings),
         shortcutDefaults = LegacyShortcutImport.DEFAULTS_VERSION,
-        commandBar = QuickAccessCodec.encode(settings.quickAccess))
+        commandBar = QuickAccessCodec.encode(settings.quickAccess),
+        commandBarItems = CanvasPreferences.decode(settings.canvasPreferences).commandBar)
 
     /**
      * [settings] after switching to [saved]: its tool rail always, its shortcuts and command bar
@@ -80,7 +83,9 @@ object WorkspaceCarry {
             val bindings = ShortcutBindingCodec.decode(text)
             railed.copy(shortcutBindings = if (saved.shortcutDefaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings, saved.shortcutDefaults) else bindings)
         } ?: railed
-        return saved.commandBar?.takeIf { commandBar }?.let { keyed.copy(quickAccess = QuickAccessCodec.decode(it)) } ?: keyed
+        if (!commandBar) return keyed
+        val quick = saved.commandBar?.let { keyed.copy(quickAccess = QuickAccessCodec.decode(it)) } ?: keyed
+        return saved.commandBarItems?.let { quick.copy(canvasPreferences = CanvasPreferences.decode(quick.canvasPreferences).copy(commandBar = it).encode()) } ?: quick
     }
 
     /** The name kept for a built-in workspace in use. */
@@ -147,7 +152,8 @@ data class PanelWorkspaceBackup(
         }
         namedLayouts.entries.forEach {
             require(it.name.isNotBlank() && it.name.length <= 40 && EditorPanelLayouts.isValid(it.layout)) { "Invalid named panel layout" }
-            require((it.shortcuts?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH && (it.commandBar?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH) { "Workspace settings are too large" }
+            require((it.shortcuts?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH && (it.commandBar?.length ?: 0) <= WorkspaceCarry.MAX_CARRIED_LENGTH &&
+                (it.commandBarItems?.size ?: 0) <= WorkspaceCarry.MAX_COMMAND_BAR_ITEMS) { "Workspace settings are too large" }
             it.toolRail?.let { rail ->
                 require(rail.xDp.isFinite() && rail.yDp.isFinite() && ToolbarDock.entries.any { dock -> dock.name == rail.dock }) { "Invalid toolbar layout" }
                 require(ToolPaletteLayout.decode(rail.paletteLayout).filterIsInstance<ToolPaletteEntry.Tool>().size == app.inkloom.model.EditorTool.entries.size) { "Invalid tool palette layout" }
