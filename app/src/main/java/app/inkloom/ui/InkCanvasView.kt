@@ -5586,11 +5586,40 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
+    /**
+     * Auto select on a page larger than its sample: the applied selection is found again in page
+     * pixels, so a one-pixel line still bounds it and its edge is sharp. Options that still need the
+     * whole page as one bitmap (Close gap, Area scaling, not contiguous) keep the sampled selection.
+     */
+    private fun selectAutomaticallyInPagePixels(draft: AutomaticSelectionDraft) {
+        val smartBorder = selectionShape == SelectionShape.SMART_BORDER
+        val extras = ActiveCanvasPreferences.value.autoSelect
+        if (draft.lastTolerance < 0 || (!smartBorder && (!selectionContiguous || extras.closeGap(selectionCloseGapLevel) != 0f ||
+                extras.areaScalingPixels != 0f))) return
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
+        if (size == SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)) return
+        val state = documentSelectionState ?: return
+        if (state.logicalWidth != size.width || state.logicalHeight != size.height) return
+        val seedX = (draft.seedX * (size.width - 1)).toInt().coerceIn(0, size.width - 1)
+        val seedY = (draft.seedY * (size.height - 1)).toInt().coerceIn(0, size.height - 1)
+        // The symmetry copies join the touched area, as in the sampled selection.
+        val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
+            else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
+        val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
+        val mask = app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
+            antiAlias = smartBorder || extras.antiAlias) { band, top ->
+            renderDocumentPageBand(band, size.width, size.height, top, includePaper = true, centerLines = extras.vectorPath)
+        } ?: return
+        state.replaceFrom(draft.before)
+        composeSelectionAlpha(SparseAlphaMask.fromSurface(mask), draft.mode)
+    }
+
     private fun finishAutomaticSelection(apply: Boolean) {
         val draft = automaticSelectionDraft ?: return
         automaticSelectionDraft = null
         selectionModeOverride = null
         if (apply) {
+            selectAutomaticallyInPagePixels(draft)
             selectionThreshold = draft.threshold
             recordSelectionHistory(documentSelectionState, draft.before, draft.radius, draft.base)
             onSelectionThresholdChanged(draft.threshold)
@@ -6141,11 +6170,12 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** Rows from [top] of the page rendered at [pageWidth] × [pageHeight] into [band]; false where the reference cannot be drawn in bands. */
-    internal fun renderDocumentPageBand(band: Bitmap, pageWidth: Int, pageHeight: Int, top: Int, includePaper: Boolean): Boolean {
+    internal fun renderDocumentPageBand(band: Bitmap, pageWidth: Int, pageHeight: Int, top: Int, includePaper: Boolean,
+        centerLines: Boolean = fillVectorCenterLines): Boolean {
         val canvas = Canvas(band)
         canvas.translate(0f, -top.toFloat())
         canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
-        return drawDocumentReference(canvas, null, pageWidth, pageHeight, includePaper, emptySet(), fillVectorCenterLines)
+        return drawDocumentReference(canvas, null, pageWidth, pageHeight, includePaper, emptySet(), centerLines)
     }
 
     internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
