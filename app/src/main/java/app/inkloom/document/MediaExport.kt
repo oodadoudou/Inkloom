@@ -15,8 +15,8 @@ object MediaExport {
         return Triple(first, last - first + 1, AnimationClock.frameRate(page, clip))
     }
 
-    /** The movie export's sound: the audio tracks over the exported frames, AAC; null when nothing is heard. */
-    fun movieSound(page: InkPage, clip: String, options: AnimationExportOptions): AudioMix.Encoded? {
+    /** The movie export's sound: the audio tracks over the exported frames, encoded as the muxer asks; null when nothing is heard. */
+    fun movieSound(page: InkPage, clip: String, options: AnimationExportOptions): AudioMix.AacStream? {
         if (!AudioMix.audible(page)) return null
         val (first, frames, rate) = range(page, clip, options)
         return AudioMix.streamAac(page, rate, first, frames)

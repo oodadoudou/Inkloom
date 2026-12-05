@@ -14,9 +14,14 @@ import java.io.FileDescriptor
 object H264VideoWriter {
     private const val STALL_NANOS = 20_000_000_000L
 
-    /** Writes [frameCount] frames, asking [frame] for each one's I420 planes in order; [audio] is muxed in as the sound. */
+    /** Writes [frameCount] frames, asking [frame] for each one's I420 planes in order; [audio] is muxed in as the sound and closed. */
     fun write(width: Int, height: Int, fps: Int, frameCount: Int, output: FileDescriptor, frame: (Int) -> ByteArray,
-              onProgress: (Int, Int) -> Unit = { _, _ -> }, audio: AudioMix.Encoded? = null) {
+              onProgress: (Int, Int) -> Unit = { _, _ -> }, audio: AudioMix.AacStream? = null) {
+        try { encode(width, height, fps, frameCount, output, frame, onProgress, audio) } finally { audio?.close() }
+    }
+
+    private fun encode(width: Int, height: Int, fps: Int, frameCount: Int, output: FileDescriptor, frame: (Int) -> ByteArray,
+                       onProgress: (Int, Int) -> Unit, audio: AudioMix.AacStream?) {
         require(frameCount > 0) { "The video has no frames" }
         require(width % 2 == 0 && height % 2 == 0 && fps > 0) { "Invalid video size or rate" }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -54,6 +59,7 @@ object H264VideoWriter {
                 session.drain(endOfStream = false)
             }
             session.drain(endOfStream = true)
+            session.finishSound()
             check(session.muxing) { "The video encoder produced no output" }
         } finally {
             runCatching { codec.stop() }; codec.release()
@@ -72,9 +78,10 @@ object H264VideoWriter {
     }
 
     /** The encoder's output side: moves encoded samples into the muxer. */
-    private class Session(private val codec: MediaCodec, private val muxer: MediaMuxer, private val audio: AudioMix.Encoded?) {
+    private class Session(private val codec: MediaCodec, private val muxer: MediaMuxer, private val audio: AudioMix.AacStream?) {
         private val info = MediaCodec.BufferInfo()
         private var track = -1
+        private var sound = -1
         private var finished = false
         var muxing = false
             private set
@@ -94,14 +101,20 @@ object H264VideoWriter {
                     index == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) return
                     index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         check(!muxing); track = muxer.addTrack(codec.outputFormat)
-                        val sound = audio?.takeIf { it.samples.isNotEmpty() }?.let { muxer.addTrack(it.format) }
+                        if (audio != null) sound = muxer.addTrack(audio.format)
                         muxer.start(); muxing = true
-                        // The sound is encoded beforehand; its samples go in as soon as the muxer runs.
-                        if (sound != null) audio?.samples?.forEach { (bytes, info) -> muxer.writeSampleData(sound, java.nio.ByteBuffer.wrap(bytes), info) }
                     }
                     index >= 0 -> write(index)
                 }
             }
+        }
+
+        /** The rest of the sound, once the picture is done. */
+        fun finishSound() = writeSound(Long.MAX_VALUE)
+
+        private fun writeSound(untilUs: Long) {
+            if (audio == null || sound < 0) return
+            audio.writeUntil(untilUs) { buffer, sample -> muxer.writeSampleData(sound, buffer, sample) }
         }
 
         private fun write(index: Int) {
@@ -110,6 +123,8 @@ object H264VideoWriter {
             if (info.size > 0 && muxing) {
                 buffer.position(info.offset); buffer.limit(info.offset + info.size)
                 muxer.writeSampleData(track, buffer, info)
+                // The sound is encoded alongside, up to the picture's time, so the two stay interleaved.
+                writeSound(info.presentationTimeUs)
             }
             codec.releaseOutputBuffer(index, false)
             // The end of the stream can come out during any drain, not only the last.

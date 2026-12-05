@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 /**
  * The page's audio tracks mixed into one stereo sound at [RATE] Hz, decoded with Android's
  * MediaExtractor and MediaCodec: for Export animation > Audio (a WAV file) and the sound of the
- * movie export (AAC through [aac]).
+ * movie export (AAC through [streamAac]).
  */
 object AudioMix {
     const val RATE = 44_100
@@ -143,89 +143,107 @@ object AudioMix {
         return bytes
     }
 
-    /** Encoded AAC samples for a muxer: their format and each sample's bytes and time. */
-    class Encoded(val format: MediaFormat, val samples: List<Pair<ByteArray, MediaCodec.BufferInfo>>)
-
-    /** [samples] encoded as AAC-LC, 128 kbit/s stereo. */
-    fun aac(samples: FloatArray): Encoded {
-        var given = false
-        return aac { if (given) null else { given = true; samples } }
-    }
-
-    /** [page]'s tracks over [frames] frames from [fromFrame], encoded as AAC a piece at a time. */
-    fun streamAac(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): Encoded {
+    /** [page]'s tracks over [frames] frames from [fromFrame], encoded as AAC a piece at a time as the muxer asks for it. */
+    fun streamAac(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): AacStream {
         val pieces = java.util.concurrent.LinkedBlockingQueue<Any>(2)
         val end = Any()
         // The mix runs beside the encoder, one piece ahead, so only two pieces are held at once.
         val mixer = Thread {
             try { stream(page, frameRate, fromFrame, frames) { pieces.put(it) }; pieces.put(end) }
             catch (_: InterruptedException) { }
-            catch (failure: Throwable) { pieces.offer(failure) }
+            // Waits for room, so a failure is never dropped while the encoder waits for the next piece.
+            catch (failure: Throwable) { runCatching { pieces.put(failure) } }
         }.apply { isDaemon = true; start() }
-        try {
-            return aac {
-                when (val piece = pieces.take()) {
-                    is FloatArray -> piece
-                    is Throwable -> throw piece
-                    else -> null
-                }
+        return AacStream(onClose = mixer::interrupt) {
+            when (val piece = pieces.take()) {
+                is FloatArray -> piece
+                is Throwable -> throw piece
+                else -> null
             }
-        } finally { mixer.interrupt() }
+        }
     }
 
-    /** The samples [next] gives, piece by piece until null, encoded as AAC-LC, 128 kbit/s stereo. */
-    private fun aac(next: () -> FloatArray?): Encoded {
-        var pcm = ByteArray(0)
-        var written = 0L
-        var exhausted = false
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, CHANNELS).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
-        }
-        val out = ArrayList<Pair<ByteArray, MediaCodec.BufferInfo>>()
-        var outputFormat: MediaFormat? = null
-        try {
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    /**
+     * The samples [next] gives, piece by piece until null, encoded as AAC-LC, 128 kbit/s stereo, and
+     * handed to a muxer as it goes: nothing encoded is held beyond the sample being written.
+     */
+    class AacStream(private val onClose: () -> Unit = {}, private val next: () -> FloatArray?) : java.io.Closeable {
+        private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        private val info = MediaCodec.BufferInfo()
+        private var pcm = ByteArray(0)
+        private var position = 0
+        private var written = 0L
+        private var exhausted = false
+        private var inputDone = false
+        private var finished = false
+        private var outputFormat: MediaFormat? = null
+        private var lastUs = -1L
+        private var stalls = 0
+        private var closed = false
+
+        /** The encoded sound's format, for the muxer's track; known before any sample is written. */
+        val format: MediaFormat = open()
+
+        private fun open(): MediaFormat = try {
+            codec.configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, CHANNELS).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
+            }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
-            var position = 0
-            var inputDone = false
-            val info = MediaCodec.BufferInfo()
-            var stalls = 0
-            while (true) {
-                if (!inputDone) {
-                    val index = codec.dequeueInputBuffer(TIMEOUT_US)
-                    if (index >= 0) {
-                        val buffer = requireNotNull(codec.getInputBuffer(index)).apply { clear() }
-                        while (position >= pcm.size && !exhausted) {
-                            val piece = next()
-                            if (piece == null) exhausted = true else { pcm = pcm16(piece); position = 0 }
-                        }
-                        val count = minOf(buffer.remaining(), pcm.size - position) / 4 * 4
-                        val pts = written / 4L * 1_000_000L / RATE
-                        if (count <= 0) { codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-                        else { buffer.put(pcm, position, count); codec.queueInputBuffer(index, 0, count, pts, 0); position += count; written += count }
+            while (outputFormat == null && !finished) step { _, _ -> }
+            requireNotNull(outputFormat) { "The audio encoder produced no output" }
+        } catch (failure: Throwable) { close(); throw failure }
+
+        /** Hands [sink] the encoded samples up to [timeUs] (and the one just past it), in order. */
+        fun writeUntil(timeUs: Long, sink: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) {
+            while (!finished && lastUs < timeUs) step(sink)
+        }
+
+        /** Hands [sink] every encoded sample still to come. */
+        fun finish(sink: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) = writeUntil(Long.MAX_VALUE, sink)
+
+        private fun step(sink: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) {
+            if (!inputDone) feed()
+            val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+            when {
+                index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> outputFormat = codec.outputFormat
+                index >= 0 -> {
+                    stalls = 0
+                    val buffer = requireNotNull(codec.getOutputBuffer(index))
+                    if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        buffer.position(info.offset); buffer.limit(info.offset + info.size)
+                        sink(buffer, info)
+                        lastUs = info.presentationTimeUs
                     }
+                    codec.releaseOutputBuffer(index, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) finished = true
                 }
-                val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-                when {
-                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> outputFormat = codec.outputFormat
-                    index >= 0 -> {
-                        stalls = 0
-                        val buffer = requireNotNull(codec.getOutputBuffer(index))
-                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                            val bytes = ByteArray(info.size).also { buffer.position(info.offset); buffer.get(it) }
-                            out += bytes to MediaCodec.BufferInfo().apply { set(0, info.size, info.presentationTimeUs, info.flags) }
-                        }
-                        codec.releaseOutputBuffer(index, false)
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                    }
-                    inputDone -> check(++stalls < STALLS) { "The audio encoder stopped responding" }
-                }
+                inputDone -> check(++stalls < STALLS) { "The audio encoder stopped responding" }
             }
-        } finally { runCatching { codec.stop() }; codec.release() }
-        return Encoded(requireNotNull(outputFormat) { "The audio encoder produced no output" }, out)
+        }
+
+        private fun feed() {
+            val index = codec.dequeueInputBuffer(TIMEOUT_US)
+            if (index < 0) return
+            val buffer = requireNotNull(codec.getInputBuffer(index)).apply { clear() }
+            while (position >= pcm.size && !exhausted) {
+                val piece = next()
+                if (piece == null) exhausted = true else { pcm = pcm16(piece); position = 0 }
+            }
+            val count = minOf(buffer.remaining(), pcm.size - position) / 4 * 4
+            val pts = written / 4L * 1_000_000L / RATE
+            if (count <= 0) { codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+            else { buffer.put(pcm, position, count); codec.queueInputBuffer(index, 0, count, pts, 0); position += count; written += count }
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            onClose()
+            runCatching { codec.stop() }
+            codec.release()
+        }
     }
 
     /** [path]'s sound from [fromMs] to [toMs] as interleaved stereo samples at [RATE] Hz. */
