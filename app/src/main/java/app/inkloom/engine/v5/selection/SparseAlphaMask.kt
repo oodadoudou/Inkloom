@@ -68,25 +68,32 @@ internal class SparseAlphaMask private constructor(
         return SparseAlphaMask(result)
     }
 
-    /** Binary morphology is restricted to occupied tile islands plus the requested source halo. */
+    /**
+     * Binary morphology over the occupied tile islands plus a [radius] halo. Each island is worked
+     * over one more [radius] than is written back, so only the page edge counts as the selection's
+     * edge, never the edge of the work area. A selection that also covers ground outside its tiles
+     * (inverted, or Select All) shrinks from the page edge too.
+     */
     fun morphed(radius: Int, dilate: Boolean, shape: Int = -1): SparseAlphaMask? {
         if (radius <= 0) return copy()
         val source = surface.snapshot()
         if (source.isEmpty) return null
         val logical = PixelRect(0, 0, width, height)
-        if (source.defaultAlpha != 0 && source.tileInfo.isEmpty()) return copy()
-        val regions = mergeTouchingRects(source.tileInfo.map { info ->
-            val tile = tileRect(info.key)
-            PixelRect(tile.left - radius, tile.top - radius, tile.right + radius, tile.bottom + radius).intersect(logical)
-        })
+        if (dilate && source.defaultAlpha != 0 && source.tileInfo.isEmpty()) return copy()
+        fun grown(rect: PixelRect) = PixelRect(rect.left - radius, rect.top - radius, rect.right + radius, rect.bottom + radius).intersect(logical)
+        val areas = source.tileInfo.map { grown(tileRect(it.key)) }.toMutableList()
+        if (!dilate && source.defaultAlpha != 0) areas += listOf(PixelRect(0, 0, width, radius), PixelRect(0, height - radius, width, height),
+            PixelRect(0, 0, radius, height), PixelRect(width - radius, 0, width, height)).map { it.intersect(logical) }
+        val regions = mergeTouchingRects(areas)
         val result = MaskTileSurface(width, height, surface.tileSize, initialDefaultAlpha = source.defaultAlpha)
         result.beginWrite(if (dilate) "expand selection" else "shrink selection").run {
             regions.forEach { region ->
-                val input = bitmapFrom(source, region)
-                val output = Bitmap.createBitmap(region.width, region.height, Bitmap.Config.ARGB_8888)
+                val work = grown(region)
+                val input = bitmapFrom(source, work)
+                val output = Bitmap.createBitmap(work.width, work.height, Bitmap.Config.ARGB_8888)
                 try {
                     NativeRasterOps.morphAlpha(input, output, radius, dilate, shape)
-                    composeAlpha(region, bitmapAlpha(output), mode = MaskComposeMode.REPLACE)
+                    composeAlpha(region, cropped(bitmapAlpha(output), work, region), mode = MaskComposeMode.REPLACE)
                 } finally {
                     input.recycle()
                     output.recycle()
@@ -94,7 +101,18 @@ internal class SparseAlphaMask private constructor(
             }
             commit().close()
         }
-        return result.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
+        // A page-wide selection shrunk past its size is rewritten over the whole page; nothing left is no selection.
+        val emptied = source.defaultAlpha != 0 && logical in regions && result.snapshot().copyAlpha(logical).all { it.toInt() == 0 }
+        return result.takeUnless { it.isEmpty || emptied }?.let(::SparseAlphaMask)
+    }
+
+    /** [alpha] laid out over [from], cut to [to] inside it. */
+    private fun cropped(alpha: ByteArray, from: PixelRect, to: PixelRect): ByteArray {
+        if (from == to) return alpha
+        val out = ByteArray(to.width * to.height)
+        for (y in 0 until to.height) alpha.copyInto(out, y * to.width, (to.top - from.top + y) * from.width + to.left - from.left,
+            (to.top - from.top + y) * from.width + to.left - from.left + to.width)
+        return out
     }
 
     /** Feathering is evaluated once over merged sparse islands, preventing per-region seams. */

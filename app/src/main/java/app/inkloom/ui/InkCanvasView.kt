@@ -10654,7 +10654,11 @@ class InkCanvasView(context: Context) : View(context) {
         val radius = kotlin.math.round(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt()
             .coerceIn(1, maxOf(base.width, base.height))
         val shape = if (rounded) NativeRasterOps.MORPH_ROUND else NativeRasterOps.MORPH_SQUARE
-        val changed = base.morphed(radius, dilate = pixels > 0f, shape = shape) ?: return false
+        // Shrunk past its size, the selection is gone: deselect (an undoable step), as CSP does.
+        val changed = base.morphed(radius, dilate = pixels > 0f, shape = shape) ?: run {
+            if (pixels < 0f) clearSelection()
+            return false
+        }
         selectionFeatherBase = null
         replaceSelectionAlphaMask(changed, resetFeather = false)
         recordSelectionHistory(selectionState, beforeAlpha)

@@ -284,8 +284,17 @@ object NativeRasterOps {
     fun boundaryAlpha(source: Bitmap, destination: Bitmap): Boolean = nativeBoundaryAlpha(source, destination)
 
     /** [shape] -1 grows by four neighbours, [MORPH_ROUND] with round corners, [MORPH_SQUARE] with square ones. */
-    fun morphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean, shape: Int = -1): Boolean =
-        nativeMorphAlpha(source, destination, radius, dilate, shape)
+    fun morphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean, shape: Int = -1): Boolean {
+        if (nativeLibraryLoaded) return nativeMorphAlpha(source, destination, radius, dilate, shape)
+        // Host-side tests: the same morphology in Kotlin ([MaskMorphology]).
+        if (source.width != destination.width || source.height != destination.height) return false
+        val width = source.width; val height = source.height
+        val pixels = IntArray(width * height).also { source.getPixels(it, 0, width, 0, 0, width, height) }
+        val result = MaskMorphology.morph(BooleanArray(pixels.size) { (pixels[it] ushr 24) >= 128 }, width, height,
+            radius.coerceAtLeast(0), dilate, if (radius <= 0) -1 else shape)
+        destination.setPixels(IntArray(result.size) { if (result[it]) -1 else 0 }, 0, width, 0, 0, width, height)
+        return result.any { it }
+    }
     const val MORPH_ROUND = 0
     const val MORPH_SQUARE = 1
 
