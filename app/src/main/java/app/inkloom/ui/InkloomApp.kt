@@ -729,7 +729,8 @@ fun InkloomApp(initialIntent: Intent?) {
                         val workspace = preferences.panelWorkspace
                         workspace?.let(panelState::restoreBackup)
                         updateSettings(workspace?.toolRail?.applyTo(restoredSettings) ?: restoredSettings)
-                        colorPaletteStore.replace(preferences.colorSetLibrary ?: ColorSetLibrary.fromLegacy(preferences.colorPalette, settings.language.text("Saved colors", "已存颜色")))
+                        val savedColors = settings.language.text("Saved colors", "已存颜色")
+                        colorPaletteStore.replace(ColorSetLibrary.restored(colorPaletteStore.load(savedColors), preferences.colorSetLibrary, preferences.colorPalette, savedColors))
                     }.onFailure { error ->
                         importError = settings.language.text(
                             "Notes and brushes were restored, but app settings were ignored: ${error.message}",

@@ -200,6 +200,20 @@ data class ColorSetLibrary(
             return ColorSetLibrary(listOf(NamedColorSet(setId, name.trim(), swatches)), setId).validated()
         }
 
+        /**
+         * The colour sets after restoring a settings backup. A backup written before colour sets has none: the user's
+         * sets stay, and its old saved colours come in as one more set.
+         */
+        fun restored(current: ColorSetLibrary, backup: ColorSetLibrary?, legacyColors: List<Int>, name: String): ColorSetLibrary {
+            if (backup != null) return backup
+            if (legacyColors.isEmpty()) return current
+            if (current.sets.any { set -> set.swatches.map { it.color } == legacyColors }) return current
+            val swatches = legacyColors.map { ColorSetSwatch(newId(), it) }
+            if (current.sets.size >= MAX_SETS || current.totalSwatches + swatches.size > MAX_TOTAL_SWATCHES) return current
+            val set = NamedColorSet(newId(), name.trim(), swatches)
+            return current.copy(sets = current.sets + set, activeSetId = current.activeSetId ?: set.id).validated()
+        }
+
         private fun newId(): String = UUID.randomUUID().toString()
         private fun requireId(id: String) = require(id.isNotBlank() && id.length <= 128) { "Invalid color item ID" }
         private fun requireName(name: String, allowEmpty: Boolean = false) = require(
