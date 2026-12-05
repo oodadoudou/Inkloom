@@ -14,6 +14,13 @@ internal fun InkCanvasView.layerContentPageBounds(layerId: String): RectF? {
 /** Moves each layer's content by its offset (fractions of the page), each one undo step, as the Align/Distribute palette does. */
 internal fun InkCanvasView.moveLayersBy(moves: List<Pair<String, Pair<Float, Float>>>) {
     val editing = activeLayerId
+    // A layer move takes every selected layer along; here each layer moves by its own offset only.
+    val linked = selectionTransformLayerIds
+    selectionTransformLayerIds = emptySet()
+    try { moveEach(moves) } finally { selectionTransformLayerIds = linked; activeLayerId = editing }
+}
+
+private fun InkCanvasView.moveEach(moves: List<Pair<String, Pair<Float, Float>>>) {
     moves.forEach { (layerId, offset) ->
         val surface = rasterTileSurfaceFor(layerId) ?: return@forEach
         val dx = (offset.first * surface.logicalWidth).roundToInt(); val dy = (offset.second * surface.logicalHeight).roundToInt()
@@ -21,5 +28,4 @@ internal fun InkCanvasView.moveLayersBy(moves: List<Pair<String, Pair<Float, Flo
         activeLayerId = layerId
         nudgeLayer(dx, dy)
     }
-    activeLayerId = editing
 }
