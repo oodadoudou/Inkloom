@@ -206,14 +206,15 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
         target == 0 -> tr("Front cover", "封面")
         target == leaves.size -> tr("Back cover", "封底")
         shown.isEmpty() -> tr("Inside cover", "封二")
-        else -> tr("Page ", "第 ") + shown.joinToString("–") { "${it + 1}" } + tr(" of ${document.pages.size}", " 页，共 ${document.pages.size} 页")
+        else -> tr("Page ", "第 ") + shown.joinToString("–") { app.inkloom.document.BookPageNumbers.label(document, it) ?: "${it + 1}" } +
+            app.inkloom.document.BookPageNumbers.count(document).let { tr(" of $it", " 页，共 $it 页") }
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         StudioDialogFrame(Modifier.fillMaxWidth(.94f).fillMaxHeight(.92f), title = { Text(tr("3D book preview — ${document.title}", "3D 书本预览 — ${document.title}")) }, footer = {
             IconButton(::turnLeftPage) { Icon(InkloomIcons.ChevronLeft, tr("Turn the left page", "翻左页")) }
             IconButton(::turnRightPage) { Icon(InkloomIcons.ChevronRight, tr("Turn the right page", "翻右页")) }
             Text(spread, Modifier.width(150.dp))
-            BookPageField(document.pages.size, language) { page -> target = BookLayout.turnedFor(leaves, page) }
+            BookPageField(language) { input -> app.inkloom.document.BookPageNumbers.find(document, input)?.let { target = BookLayout.turnedFor(leaves, it) } }
             Spacer(Modifier.weight(1f))
             IconButton({ saver.launch("${document.title.ifBlank { "Book" }}.png") }, enabled = viewSize.width > 0) {
                 Icon(InkloomIcons.Download, tr("Save view as image", "将视图保存为图片"))
@@ -267,14 +268,14 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
 }
 
 @Composable
-private fun BookPageField(pageCount: Int, language: UiLanguage, onPage: (Int) -> Unit) {
+private fun BookPageField(language: UiLanguage, onPage: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     LaunchedEffect(text) {
-        val page = text.toIntOrNull() ?: return@LaunchedEffect
+        if (text.isBlank()) return@LaunchedEffect
         delay(450)
-        if (page in 1..pageCount) onPage(page - 1)
+        onPage(text)
     }
-    StudioTextField(text, { value -> text = value.filter(Char::isDigit).take(5) }, language.text("Go to page", "转到页"), Modifier.width(110.dp))
+    StudioTextField(text, { value -> text = value.take(8) }, language.text("Go to page", "转到页"), Modifier.width(110.dp))
 }
 
 /** Textures for the book's faces: the cover, plain sides, the spine and the pages near the opening, rendered off the main thread. */
