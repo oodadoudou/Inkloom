@@ -18,4 +18,23 @@ class FlashBalloonTest {
         assertEquals(200f, flash.innerWidth * b.width, .5f)
         assertEquals("L", b.layerId)
     }
+
+    @Test fun textTypedInsideAFlashBalloonGoesIntoIt() {
+        val lines = LayerGenerator.EffectLines(kind = EffectLineKind.FLASH, centerX = .5f, centerY = .5f, innerWidth = .2f, innerHeight = .1f)
+        val flash = FlashBalloon.of(lines, 1000f, 2000f, "balloons")
+        val page = InkPage(width = 1000f, height = 2000f, layers = listOf(InkLayer(id = "ink", name = "Ink"), InkLayer(id = "balloons", name = "Balloons")),
+            elements = listOf(flash))
+        val typed = PageElement.Text(x = .5f, y = .5f, text = "BANG", layerId = "ink")
+        val stored = BalloonLinks.typedInto(page, typed)
+        val balloon = stored.filterIsInstance<PageElement.Balloon>().single()
+        val text = stored.filterIsInstance<PageElement.Text>().single()
+        assertEquals(text.id, balloon.textId)
+        assertEquals("balloons", text.layerId)
+        // Centred in the inner ellipse, inside the 200 × 200 opening the lines leave.
+        assertEquals(500f, text.x * 1000f + text.width / 2f, .5f)
+        assertEquals(1000f, text.y * 2000f + text.height / 2f, .5f)
+        assertTrue(text.width <= 200f && text.height <= 200f)
+        // Typed away from any balloon, the text stays on its own.
+        assertEquals(listOf(typed.copy(x = .05f, y = .05f)), BalloonLinks.typedInto(page, typed.copy(x = .05f, y = .05f)))
+    }
 }

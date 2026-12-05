@@ -4719,8 +4719,8 @@ private fun EditorScreen(
                 .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
             else if (insertText.isNotBlank()) {
                 if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
-                else onElement(document.id, selectedPage.id,
-                    insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement, brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL))
+                else typedTextElements(selectedPage, insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement,
+                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
             }
             overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
         }

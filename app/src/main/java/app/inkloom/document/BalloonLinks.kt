@@ -4,7 +4,9 @@ package app.inkloom.document
 object BalloonLinks {
     /** [text] placed in [balloon]'s text area and turned with it; positions are page fractions as stored. */
     fun fit(text: PageElement.Text, balloon: PageElement.Balloon, pageWidth: Float, pageHeight: Float): PageElement.Text {
-        val area = BalloonGeometry.textArea(balloon.shape)
+        // A flash's text goes in the inner ellipse its lines leave open.
+        val area = balloon.flash?.let { flash -> val share = (1.0 / kotlin.math.sqrt(2.0)).toFloat()
+            floatArrayOf(0f, 0f, flash.innerWidth * share, flash.innerHeight * share) } ?: BalloonGeometry.textArea(balloon.shape)
         val width = balloon.width * area[2]
         val height = balloon.height * area[3]
         val centerX = balloon.x * pageWidth + balloon.width / 2f
@@ -32,6 +34,20 @@ object BalloonLinks {
             }
         }
         else -> listOf(element)
+    }
+
+    /**
+     * CSP: a text typed with the Text tool at a point inside a balloon goes into it. [text] is new on
+     * [page] and stored at the tap; the result is the balloon linked to it and the text fitted inside,
+     * or the text alone when no balloon without text, on a layer open for editing, is under the tap.
+     */
+    fun typedInto(page: InkPage, text: PageElement.Text): List<PageElement> {
+        if (page.elements.any { it.id == text.id }) return listOf(text)
+        val balloon = BalloonToolEdits.balloonAt(page, text.x * page.width, text.y * page.height)
+            ?.takeIf { balloon -> balloon.textId == null && page.layers.any { it.id == balloon.layerId && it.visible && !it.locked } }
+            ?: return listOf(text)
+        val inside = text.copy(layerId = balloon.layerId)
+        return listOf(balloon.copy(textId = inside.id), fit(inside, balloon, page.width, page.height))
     }
 
     /** A new balloon with one tail and, when [text] is not blank, a centred text linked inside it. */

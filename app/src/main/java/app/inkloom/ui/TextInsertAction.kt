@@ -63,3 +63,7 @@ internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId:
     } ?: joined
     return PageCropTransform.unproject(placed, page.crop)
 }
+
+/** What to store for the Text tool's [element]: typed at a point inside a balloon, it goes into the balloon. */
+internal fun typedTextElements(page: InkPage, element: PageElement, tap: TextPlacement?): List<PageElement> =
+    if (tap == null || tap.box || element !is PageElement.Text) listOf(element) else app.inkloom.document.BalloonLinks.typedInto(page, element)

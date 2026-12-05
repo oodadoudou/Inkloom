@@ -79,6 +79,13 @@ class FrameShapesTest {
         assertArrayEquals(floatArrayOf(100f, 140f, 800f, 1120f), bounds(combined), .5f)
     }
 
+    @Test fun combiningRoughFramesKeepsTheRoughLine() {
+        val pieces = requireNotNull(FrameGeometry.divide(FrameGeometry.pageFrame(w, h, 100f), 0f, .5f, 1f, .5f, 60f, w, h)).map { it.copy(rough = true) }
+        assertTrue(FrameShapes.combine(pieces, w, h, 60f).rough)
+        val far = listOf(FrameGeometry.rectangle(.1f, .1f, .2f, .2f), FrameGeometry.rectangle(.7f, .7f, .8f, .8f)).map { it.copy(rough = true) }
+        assertTrue(FrameShapes.combine(far, w, h, 10f).rough)
+    }
+
     @Test fun simplifyingDropsCornersOnStraightEdges() {
         val square = listOf(0f to 0f, 50f to .2f, 100f to 0f, 100f to 100f, 0f to 100f)
         assertEquals(4, FrameShapes.simplifyClosed(square, 1f).size)

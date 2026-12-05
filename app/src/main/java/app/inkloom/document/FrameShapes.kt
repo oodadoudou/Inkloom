@@ -73,7 +73,7 @@ object FrameShapes {
         if (outline.size < 3) return FrameGeometry.combine(frames)
         val outer = ComicFrame(frames.first().id, outline.flatMap { (x, y) -> listOf(x / pageWidth, y / pageHeight) })
         val shrunk = simplifyClosed(FrameGeometry.grown(outer, -(bridge + STAGGER / 2f), pageWidth, pageHeight), .75f)
-        return polygon(shrunk.map { (x, y) -> x / pageWidth to y / pageHeight }, pageWidth, pageHeight)?.copy(id = frames.first().id)
+        return polygon(shrunk.map { (x, y) -> x / pageWidth to y / pageHeight }, pageWidth, pageHeight)?.copy(id = frames.first().id, rough = frames.first().rough)
             ?: FrameGeometry.combine(frames)
     }
 

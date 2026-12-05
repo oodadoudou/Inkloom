@@ -132,7 +132,7 @@ object FrameGeometry {
     fun combine(frames: List<ComicFrame>): ComicFrame {
         require(frames.size >= 2) { "Choose at least two frames to combine" }
         val hull = convexHull(frames.flatMap { frame -> (0 until frame.count).map { frame.x(it) to frame.y(it) } })
-        return ComicFrame(frames.first().id, hull.flatMap { listOf(it.first, it.second) })
+        return ComicFrame(frames.first().id, hull.flatMap { listOf(it.first, it.second) }, frames.first().rough)
     }
 
     /** Index of the frame containing a point, topmost first. */
