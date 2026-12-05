@@ -54,6 +54,7 @@ object PanelResizing {
         val slots = EditorPanelLayouts.slots(layout, width, height)
         val slot = slots.firstOrNull { it.node.id == id } ?: return layout
         val split = slot.node as? PanelNode.Split ?: return layout
+        if (layout.dockWidthFixed && split.dockSize != null && split.horizontal) return layout
         // An icon or hidden dock keeps its strip's width.
         val firstSlot = slots.firstOrNull { it.node.id == split.first.id } ?: return layout
         val secondSlot = slots.firstOrNull { it.node.id == split.second.id } ?: return layout
@@ -77,7 +78,7 @@ object PanelResizing {
         width: Float, height: Float): EditorPanelLayout {
         if (layout.locked) return layout
         var next = layout
-        if (grip.x != 0) next = dockAxis(next, id, grip.x, true, dx, width, height)
+        if (grip.x != 0 && !layout.dockWidthFixed) next = dockAxis(next, id, grip.x, true, dx, width, height)
         if (grip.y != 0) next = dockAxis(next, id, grip.y, false, dy, width, height)
         return next
     }

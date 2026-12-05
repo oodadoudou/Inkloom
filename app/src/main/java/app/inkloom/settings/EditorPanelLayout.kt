@@ -79,6 +79,8 @@ data class EditorPanelLayout(
     val placed: Set<EditorPanel> = emptySet(),
     val nextId: Int = 1,
     val locked: Boolean = false,
+    /** CSP's Window > Palette dock > Fix the width of palette dock: dock widths stay put; docks still show and hide. */
+    val dockWidthFixed: Boolean = false,
     /** Palette docks shown as icons (CSP's simple view) or hidden, by dock column id. */
     val iconDocks: Set<String> = emptySet(),
     val hiddenDocks: Set<String> = emptySet(),

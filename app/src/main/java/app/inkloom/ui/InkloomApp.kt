@@ -2648,6 +2648,7 @@ private fun EditorScreen(
                             leadingIcon = { Icon(if (panelState.layout.locked) InkloomIcons.Lock else InkloomIcons.LockOpen, null) },
                             onClick = { overlays.workspaceMenu = false; panelState.commit(panelState.layout.copy(locked = !panelState.layout.locked)) },
                         )
+                        StudioMenuItem(text = { Text(tr("Fix the width of palette dock", "固定面板停靠区宽度")) }, leadingIcon = { if (panelState.layout.dockWidthFixed) Icon(InkloomIcons.Check, null) }, onClick = { overlays.workspaceMenu = false; panelState.commit(panelState.layout.copy(dockWidthFixed = !panelState.layout.dockWidthFixed)) })
                         StudioMenuItem(text = { Text(tr("Save panel layout…", "保存面板布局…")) },
                             leadingIcon = { Icon(InkloomIcons.Save, null) }, onClick = {
                                 overlays.workspaceMenu = false; renamingPanelLayout = null; panelLayoutName = ""; overlays.savePanelLayoutOpen = true

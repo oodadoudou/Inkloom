@@ -92,6 +92,16 @@ class PanelResizingTest {
         }
     }
 
+    @Test fun fixedDockWidthKeepsTheWidthButNotTheHeight() {
+        val docked = EditorPanelLayouts.move(original, "layers", null, PanelDropTarget("canvas", PanelEdge.LEFT), original.floating[2].rect)
+            .copy(dockWidthFixed = true)
+        fun rect(l: EditorPanelLayout) = EditorPanelLayouts.slots(l, width, height).first { it.node.id == "layers" }.rect
+        assertEquals(rect(docked).width, rect(PanelResizing.dock(docked, "layers", PanelGrip.RIGHT, 90f, 0f, width, height)).width, .1f)
+        val split = docked.dock as PanelNode.Split
+        assertEquals(rect(docked).width, rect(PanelResizing.divider(docked, split.id, 60f, 0f, width, height)).width, .1f)
+        assertEquals(120f, rect(docked).height - rect(PanelResizing.dock(docked, "layers", PanelGrip.BOTTOM, 0f, -120f, width, height)).height, .1f)
+    }
+
     @Test fun lockingDisablesGeometryChangesButNotSelectionOrVisibility() {
         val locked = original.copy(locked = true)
         assertEquals(locked, PanelResizing.floating(locked, "layers", PanelGrip.BOTTOM_RIGHT, 90f, 90f, width, height))
