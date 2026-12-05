@@ -37,4 +37,15 @@ class FlashBalloonTest {
         // Typed away from any balloon, the text stays on its own.
         assertEquals(listOf(typed.copy(x = .05f, y = .05f)), BalloonLinks.typedInto(page, typed.copy(x = .05f, y = .05f)))
     }
+
+    @Test fun aFlashHidesANeighboursOutlineOnlyInsideItsOpening() {
+        val lines = LayerGenerator.EffectLines(kind = EffectLineKind.FLASH, centerX = .5f, centerY = .5f, innerWidth = .1f, innerHeight = .1f)
+        val flash = FlashBalloon.of(lines, 1000f, 1000f, "balloons")
+        val speech = PageElement.Balloon(x = .45f, y = .45f, width = 300f, height = 200f, layerId = "balloons")
+        val page = InkPage(width = 1000f, height = 1000f, layers = listOf(InkLayer(id = "balloons", name = "Balloons")), elements = listOf(flash, speech))
+        val joined = BalloonGeometry.neighbours(page, speech).single()
+        // The 100 × 100 opening at the page centre, in the speech balloon's box (its left top at 450, 450).
+        assertEquals(0f, joined.minOf { it.x }, 1f); assertEquals(100f, joined.maxOf { it.x }, 1f)
+        assertEquals(0f, joined.minOf { it.y }, 1f); assertEquals(100f, joined.maxOf { it.y }, 1f)
+    }
 }

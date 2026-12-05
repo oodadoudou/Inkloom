@@ -182,8 +182,17 @@ object BalloonGeometry {
                 b[0] < mine[2] && b[2] > mine[0] && b[1] < mine[3] && b[3] > mine[1]
             }
         }.flatMap { other ->
-            outlines(other, other.width, other.height).map { outline -> outline.map { toBox(balloon, onPage(other, it, page), page) } }
+            // A flash joins with the opening inside its lines, not its whole box.
+            val shapes = other.flash?.let { listOf(flashOpening(other, it)) } ?: outlines(other, other.width, other.height)
+            shapes.map { outline -> outline.map { toBox(balloon, onPage(other, it, page), page) } }
         }
+    }
+
+    /** [flash]'s inner ellipse, the opening its lines leave, in [balloon]'s box (page units). */
+    fun flashOpening(balloon: PageElement.Balloon, flash: LayerGenerator.EffectLines): List<ShapeVertex> {
+        val w = (flash.innerWidth * balloon.width).coerceAtLeast(1f); val h = (flash.innerHeight * balloon.height).coerceAtLeast(1f)
+        val left = flash.centerX * balloon.width - w / 2f; val top = flash.centerY * balloon.height - h / 2f
+        return body(BalloonShape.ELLIPSE, w, h).map { ShapeVertex(it.x + left, it.y + top) }
     }
 
     /** A point of [balloon]'s box (page units) on the page, after its rotation. */
