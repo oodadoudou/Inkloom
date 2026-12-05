@@ -32,7 +32,10 @@ object FloodFill {
         if (source.isRecycled || startX !in 0 until source.width || startY !in 0 until source.height) {
             return empty()
         }
-        if (!connectedOnly || (narrowAreas && closeGapPixels > 0) || (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
+        // Close gap goes through BucketRegion, which grows each closed area back to its lines and
+        // still fills a tap inside an area narrower than the gap; the native fill stopped the gap's
+        // width short of every line and filled nothing in a narrow area.
+        if (!connectedOnly || closeGapPixels > 0 || (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
             return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
                 areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas))
         }
