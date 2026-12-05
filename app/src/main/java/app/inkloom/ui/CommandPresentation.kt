@@ -146,6 +146,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.ANIMATION_NEXT_KEYFRAME -> InkloomIcons.FrameNext
     CommandCatalog.ANIMATION_GO_TO_FRAME -> InkloomIcons.Target
     else -> when {
+        animationMenuIcon(spec.id) != null -> animationMenuIcon(spec.id)!!
         spec.autoActionId != null -> InkloomIcons.Actions
         CommandCatalog.popupPanel(spec.id) != null -> editorPanelIcon(CommandCatalog.popupPanel(spec.id)!!)
         CommandCatalog.maskCommand(spec.id) != null -> InkloomIcons.Mask

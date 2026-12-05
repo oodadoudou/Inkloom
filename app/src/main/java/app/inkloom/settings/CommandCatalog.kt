@@ -349,7 +349,7 @@ object CommandCatalog {
         CommandSpec(ANIMATION_NEXT_KEYFRAME, ShortcutCategory.ANIMATION, "Next keyframe", "下一个关键帧"),
         CommandSpec(ANIMATION_GO_TO_FRAME, ShortcutCategory.ANIMATION, "Go to specified frame", "转到指定帧"),
         CommandSpec(ANIMATION_EDIT_KEYED_LAYER, ShortcutCategory.ANIMATION, "Edit layers with active keyframes", "编辑启用了关键帧的图层"),
-    )
+    ) + AnimationMenuCatalog.commands
 
     /** One command per correction layer kind; the editor names them. */
     val correctionCommands: List<CommandSpec> = LayerAdjustmentKind.entries.map { CommandSpec(correctionLayerId(it), ShortcutCategory.LAYERS) }

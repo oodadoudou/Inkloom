@@ -35,7 +35,9 @@ data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel>
     /** CSP's light table: drawings pinned faintly under every cel while drawing. */
     val lightTable: LightTable = LightTable(),
     /** CSP's track labels on this folder's track. */
-    val labels: List<TrackLabel> = emptyList()) {
+    val labels: List<TrackLabel> = emptyList(),
+    /** CSP's Split clip: frames where a new clip starts inside a run of cels ([AnimationClips]). */
+    val clipSplits: List<Int> = emptyList()) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
     /** The tag being played, if it still names one. */

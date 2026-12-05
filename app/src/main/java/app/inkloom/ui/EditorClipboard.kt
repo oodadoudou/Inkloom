@@ -47,6 +47,8 @@ internal class EditorClipboard(
     private val clearElement: () -> Unit,
     private val addElement: (PageElement) -> Unit,
     private val removeElement: (String) -> Unit,
+    /** Makes a new cel in the animation folder being drawn in and draws in it (Paste to new layer). */
+    private val newCel: (() -> Unit)? = null,
 ) {
     private fun say(english: String, chinese: String) = Toast.makeText(context, language.text(english, chinese), Toast.LENGTH_SHORT).show()
 
@@ -71,7 +73,7 @@ internal class EditorClipboard(
             if (cut) "请先选择内容再剪切。" else "请先选择内容再复制。")
     }
 
-    fun paste(atViewCenter: Boolean) {
+    fun paste(atViewCenter: Boolean, ontoNewCel: Boolean = false) {
         when (val copied = ObjectClipboardStore.current(context)) {
             is ObjectClipboardContent.Elements -> {
                 clearElement()
@@ -90,6 +92,11 @@ internal class EditorClipboard(
                         lines.isEmpty() -> say("The SVG has no lines.", "SVG 中没有线条。")
                         canvas?.pasteVectorLines(lines, 0f, 0f) != true -> say("Choose a vector layer to paste vector lines.", "请选择矢量图层再粘贴矢量线。")
                     }
+                    return
+                }
+                if (!ontoNewCel && newCel != null && AnimationCelPaste.wantsNewCel(page, activeLayerId)) {
+                    AnimationCelPaste.pending = atViewCenter to activeLayerId
+                    newCel.invoke()
                     return
                 }
                 if (canvas?.pasteSelectionFromClipboard(atViewCenter) != true)

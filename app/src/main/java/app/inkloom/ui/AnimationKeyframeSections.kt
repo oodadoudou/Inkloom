@@ -90,11 +90,14 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
         Triple(tr("Rotation", "旋转"), { it.rotation }, { k, v -> k.copy(rotation = v) }),
         Triple(tr("Opacity", "不透明度"), { it.opacity }, { k, v -> k.copy(opacity = v.coerceIn(0f, 1f)) }))
     StudioSegmented(properties.map { it.first }, graphed, { graphed = it }, label = tr("Graph editor", "图表编辑器"))
+    GraphEditorSwitches(key, tr)
     val (name, read, write) = properties[graphed]
     KeyframeGraph(name, AnimationClock.length(page, AnimationClock.WHOLE_PAGE), motion.keys.map { it.frame to read(it.pose) }, { read(motion.at(it)) },
         curves = motion.keys.associate { it.frame to (it.curve ?: KeyframeGraphCurves.default(it.ease)) },
-        onCurve = { at, curve -> onEdit { current -> LayerMotionEdits.update(current, target.id) { m ->
-            m.keyAt(at)?.let { k -> m.with(k.copy(curve = curve, ease = if (k.ease == KeyEase.HOLD) KeyEase.EASE else k.ease)) } ?: m } } }) { from, to, value ->
+        split = motion.keys.filter { it.split }.mapTo(hashSetOf()) { it.frame },
+        snapX = LocalCanvasPreferences.current.animation.menu.graphSnapX, snapY = LocalCanvasPreferences.current.animation.menu.graphSnapY,
+        onCurves = { changed -> onEdit { current -> LayerMotionEdits.update(current, target.id) { m -> changed.entries.fold(m) { acc, (at, curve) ->
+            acc.keyAt(at)?.let { k -> acc.with(k.copy(curve = curve, ease = if (k.ease == KeyEase.HOLD) KeyEase.EASE else k.ease)) } ?: acc } } } }) { from, to, value ->
         onEdit { current -> LayerMotionEdits.update(current, target.id) { m ->
             val moved = m.keys.first { it.frame == from }
             m.without(from).with(write(moved, value).copy(frame = to))

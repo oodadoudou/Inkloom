@@ -103,6 +103,27 @@ internal fun LazyListScope.cspAnimationItems(settings: AppSettings, onChange: (A
     val display = rows.preferences.display
     colorRow(rows.tr("2D camera color", "2D 摄像机颜色"), display.cameraColor) { rows.display(display.copy(cameraColor = it)) }
     percent(rows.tr("2D camera opacity", "2D 摄像机不透明度"), display.cameraOpacity) { rows.display(display.copy(cameraOpacity = it)) }
+    val animation = rows.preferences.animation
+    val menu = animation.menu
+    fun menu(next: app.inkloom.settings.AnimationMenuPreferences) = rows.change(rows.preferences.copy(animation = animation.copy(menu = next)))
+    item {
+        val methods = app.inkloom.settings.CelPasteMethod.entries
+        PropertyChoice(rows.tr("How to paste to cels", "粘贴到赛璐的方法"), listOf(rows.tr("Paste to selected layer", "粘贴到所选图层"), rows.tr("Paste to new layer", "粘贴到新图层")),
+            methods.indexOf(menu.pasteToCel), { menu(menu.copy(pasteToCel = methods[it])) })
+    }
+    item {
+        val targets = app.inkloom.settings.CameraPathTarget.entries
+        PropertyChoice(rows.tr("Camera path: show these layers", "摄像机路径：显示的图层"), listOf(rows.tr("Editing layers", "编辑中的图层"), rows.tr("2D camera", "2D 摄像机")),
+            targets.indexOf(menu.pathTarget), { menu(menu.copy(pathTarget = targets[it])) })
+    }
+    item { SettingSwitch(rows.tr("Display in different colors", "以不同颜色显示"), menu.pathDifferentColors) { menu(menu.copy(pathDifferentColors = it)) } }
+    if (menu.pathDifferentColors) {
+        colorRow(rows.tr("First color", "开始颜色"), menu.pathFirstColor) { menu(menu.copy(pathFirstColor = it)) }
+        colorRow(rows.tr("Final color", "结束颜色"), menu.pathFinalColor) { menu(menu.copy(pathFinalColor = it)) }
+    }
+    item { SettingSwitch(rows.tr("Show lines", "显示线条"), menu.pathLines) { menu(menu.copy(pathLines = it)) } }
+    colorRow(rows.tr("Borders of all layers", "所有图层的边框"), menu.borderColor) { menu(menu.copy(borderColor = it)) }
+    percent(rows.tr("Borders of all layers opacity", "所有图层的边框不透明度"), menu.borderOpacity) { menu(menu.copy(borderOpacity = it)) }
 }
 
 /** CSP's Preferences > Ruler/Unit colours (the snapping ruler, crop mark and safety margin colours are under Display colors). */

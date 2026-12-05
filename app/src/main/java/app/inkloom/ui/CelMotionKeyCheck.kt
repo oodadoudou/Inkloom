@@ -42,6 +42,16 @@ object CelMotionKeys {
         }
     }
 
+    /**
+     * CSP's Check previous and next cels with keys: 4 to 1 show the cels one to four below [picked]
+     * among [cels] (bottom first), 6 to 9 the cels one to four above, 5 the picked cel itself.
+     */
+    fun surroundingCel(key: Key, cels: List<String>, picked: String?): String? {
+        val n = number(key) ?: return null
+        val index = cels.indexOf(picked).takeIf { it >= 0 } ?: return null
+        return cels.getOrNull(index + n - 5)
+    }
+
     /** Whether letting go of [key] goes back to the cel picked in the Layer palette. */
     fun returnsOnRelease(key: Key): Boolean = key == Key.DirectionUp || key == Key.DirectionLeft
 
@@ -53,7 +63,7 @@ object CelMotionKeys {
 
 @Composable
 internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: String?, play: AnimationPlayState, tr: (String, String) -> String,
-                                     onEdit: TimelineEdit, onClose: () -> Unit) {
+                                     onEdit: TimelineEdit, surrounding: Boolean = false, onClose: () -> Unit) {
     val cels = page.layers.filter { it.parentId == folderId }.map { it.id }
     val original = remember { picked?.takeIf { it in cels } ?: page.layers.firstOrNull { it.id == folderId }?.animation?.current }
     // The cels show on screen only while checking, so keys add no undo steps; the page changes once, when it ends.
@@ -69,11 +79,13 @@ internal fun CelMotionKeyCheckDialog(page: InkPage, folderId: String, picked: St
         if (keepLast && last != null && last != original) onEdit { AnimationEdits.show(it, folderId, last) }
         onClose()
     }
-    StudioDialog(onDismissRequest = ::close, title = { Text(tr("Check cel motion by key input", "通过按键确认赛璐动作")) }, text = {
+    val title = if (surrounding) tr("Check previous and next cels with keys", "通过按键确认前后赛璐") else tr("Check cel motion by key input", "通过按键确认赛璐动作")
+    StudioDialog(onDismissRequest = ::close, title = { Text(title) }, text = {
         Column(Modifier.fillMaxWidth().focusRequester(focus).focusable().onPreviewKeyEvent { event ->
             when (event.type) {
-                KeyEventType.KeyDown -> CelMotionKeys.celFor(event.key, cels, shown)?.let { show(it); true } ?: false
-                KeyEventType.KeyUp -> if (CelMotionKeys.returnsOnRelease(event.key)) { show(original); true } else false
+                KeyEventType.KeyDown -> (if (surrounding) CelMotionKeys.surroundingCel(event.key, cels, original) else CelMotionKeys.celFor(event.key, cels, shown))
+                    ?.let { show(it); true } ?: false
+                KeyEventType.KeyUp -> if (!surrounding && CelMotionKeys.returnsOnRelease(event.key)) { show(original); true } else false
                 else -> false
             }
         }) {

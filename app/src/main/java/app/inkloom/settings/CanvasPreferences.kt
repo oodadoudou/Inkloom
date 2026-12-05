@@ -56,6 +56,8 @@ data class AnimationPreferences(
     val timelineThumbnails: TimelineThumbnailSize = TimelineThumbnailSize.SMALL,
     /** CSP's Thumbnail display settings > Display transparent area: a checkerboard, else white. */
     val timelineTransparent: Boolean = true,
+    /** The Animation menu's switches and the rest of Preferences > Animation. */
+    val menu: AnimationMenuPreferences = AnimationMenuPreferences(),
 ) {
     /** How a newly registered light table layer looks. */
     fun lightTableLayer(): app.inkloom.document.LightTableLayer = app.inkloom.document.LightTableLayer(

@@ -76,7 +76,9 @@ data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f
 data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f,
     val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR, val pivotX: Float = .5f, val pivotY: Float = .5f,
     /** The graph editor's Bezier handles on the way to the next key (x1, y1, x2, y2); null follows [ease]. */
-    val curve: List<Float>? = null) {
+    val curve: List<Float>? = null,
+    /** CSP's Split curve before and after keyframe: the handles on either side move apart; else they stay in line. */
+    val split: Boolean = false) {
     val pose: LayerPose get() = LayerPose(x, y, scale, rotation, opacity, pivotX, pivotY)
 
     companion object {
@@ -123,7 +125,9 @@ object LayerMotionEdits {
 
     /** Sets the key at [frame] to [pose], keeping its ease; adds the key when there is none. */
     fun setPose(page: InkPage, layerId: String, frame: Int, pose: LayerPose): InkPage = update(page, layerId) { motion ->
-        motion.with(MotionKey.of(frame, pose, motion.keyAt(frame)?.ease ?: KeyEase.LINEAR))
+        val old = motion.keyAt(frame)
+        // The key's graph editor handles stay with it.
+        motion.with(MotionKey.of(frame, pose, old?.ease ?: KeyEase.LINEAR).copy(curve = old?.curve, split = old?.split == true))
     }
 
     /** CSP's mask keyframe: the unlinked mask of [layerId] keyed at [frame]. */

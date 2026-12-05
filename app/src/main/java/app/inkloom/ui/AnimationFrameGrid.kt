@@ -78,6 +78,8 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
                                 onSelectCel: (String) -> Unit, onAssignMultiple: (folderId: String, frame: Int) -> Unit) {
     val tracks = AnimationClock.folders(page)
     if (tracks.isEmpty()) return
+    // CSP's Enable timeline off: the tracks cannot be edited.
+    @Suppress("NAME_SHADOWING") val onEdit: TimelineEdit = if (page.transport.timelineEnabled) onEdit else { _ -> }
     val count = (maxOf(AnimationFrames.lastFrame(page), AnimationFrames.end(page)) + 1 + ExtraFrames).coerceAtMost(AnimationClock.MAX_FRAMES)
     val scroll = rememberScrollState()
     var copied by remember { mutableStateOf<CopiedBlock?>(null) }
@@ -205,14 +207,16 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
     val tapped by rememberUpdatedState(onFrame)
     Box(Modifier.width(FrameWidth * count).height(trackHeight)
         .frameBackground(count, frame, AnimationFrames.start(page), AnimationFrames.end(page), colors.primary, colors.onSurface)
+        .clipBars(animation, count, colors.primary.copy(alpha = .45f))
         .semantics { contentDescription = folder.name }
         .pointerInput(count) {
             detectTapGestures(onTap = { tapped((it.x / framePx).toInt().coerceIn(0, count - 1)) },
                 onLongPress = { menuFrame = (it.x / framePx).toInt().coerceIn(0, count - 1) })
         }) {
         AnimationTrack.blocks(animation).forEach { block ->
-            val layer = page.layers.firstOrNull { it.id == block.cel.layerId } ?: return@forEach
-            CelBlock(page, folder.id, block, layer.name, framePx, onEdit, onFrame, thumbnail, transparent) { menuFrame = it }
+            // A cel pasted from another track shows its name until Create all corresponding cels makes its layer.
+            val name = page.layers.firstOrNull { it.id == block.cel.layerId }?.name ?: app.inkloom.document.AnimationClips.pendingName(block.cel.layerId) ?: return@forEach
+            CelBlock(page, folder.id, block, name, framePx, onEdit, onFrame, thumbnail, transparent) { menuFrame = it }
         }
         // CSP's track labels, at the top of the track over the frames they cover.
         animation.labels.forEach { label ->
@@ -312,8 +316,9 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
             }
             item("Copy", "复制") { onCopy(CopiedBlock(folder.id, block.cel.layerId, block.cel.frames)) }
         }
-        if (copied != null && copied.folderId == folder.id) item("Paste", "粘贴") {
-            onEdit { AnimationTrack.paste(it, folder.id, frame, copied.layerId, copied.frames) }
+        // A clip pasted on another track keeps its cel by name (CSP's Duplicating a clip).
+        if (copied != null) item("Paste", "粘贴") {
+            onEdit { AnimationTrack.paste(it, folder.id, frame, app.inkloom.document.AnimationClips.pastedCel(it, folder.id, copied.layerId), copied.frames) }
         }
         if (block != null) {
             item("Delete", "删除") { onEdit { AnimationTrack.remove(it, folder.id, block.index) } }
@@ -329,6 +334,7 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
         if (animation.labels.any { frame in it.frame until it.frame + it.length }) item("Delete track label", "删除轨道标签") {
             onEdit { app.inkloom.document.AnimationLabels.deleteTrackLabel(it, folder.id, frame) }
         }
+        AnimationClipMenuItems(folder, frame, tr, onEdit, onClose)
         item("Rename in timeline order", "按时间轴顺序重命名") { onEdit { AnimationCelNames.renameInTimelineOrder(it, folder.id) } }
         item("Rename in layer order", "按图层顺序重命名") { onEdit { AnimationCelNames.renameInLayerOrder(it, folder.id) } }
     }

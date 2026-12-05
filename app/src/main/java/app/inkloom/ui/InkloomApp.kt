@@ -2230,7 +2230,9 @@ private fun EditorScreen(
     }
     val allChangesSavedMessage = tr("All changes are saved.", "所有更改均已保存。")
     fun clipboard() = EditorClipboard(context, settings.language, canvasView, selectedPage, activeLayerId, selectedElementId,
-        { selectedElementId = null }, { onElement(document.id, selectedPage.id, it) }, { onRemoveElement(document.id, selectedPage.id, it) })
+        { selectedElementId = null }, { onElement(document.id, selectedPage.id, it) }, { onRemoveElement(document.id, selectedPage.id, it) },
+        { runCelCommand(app.inkloom.document.CelCommand.NEW) })
+    AnimationCelPasteEffect(activeLayerId, canvasView) { clipboard().paste(it, ontoNewCel = true) }
     val colorsDescription = tr("Colors", "颜色")
     val switchNoteDescription = tr("Switch notebook", "切换笔记")
     // While the panel rail's grip is dragged: how far, in px, and the width of the body it moves across.
@@ -4419,7 +4421,8 @@ private fun EditorScreen(
                                 frameAction = { layerId, action -> layerId?.let(::selectLayerTarget); frameAction = action },
                             ),
                             toggleVisibility = { onToggleLayerVisibility(document.id, selectedPage.id, it) },
-                            animation = AnimationCommands({ selectedPage }, { app.inkloom.document.AnimationCelNavigation.target(selectedPage.layers, activeLayerId, animationFolderId)?.id }, ::applyPlainPageEdit, { animationFolderId = it }, commandHost.animationPlay, { activeLayerId })),
+                            animation = AnimationCommands({ selectedPage }, { app.inkloom.document.AnimationCelNavigation.target(selectedPage.layers, activeLayerId, animationFolderId)?.id }, ::applyPlainPageEdit, { animationFolderId = it }, commandHost.animationPlay, { activeLayerId },
+                                AnimationMenuAccess.of({ settings }, onSettingsChange))),
                     ), settings.autoActions, onRun)
                 }
                 AutoActionsHost(commandHost, settings, onSettingsChange, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).zIndex(6f))

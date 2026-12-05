@@ -22,6 +22,10 @@ internal class AnimationPlayState {
     var frame by mutableStateOf<Int?>(null)
     /** The animation folder whose cels Check cel motion by key input shows, while its dialog is open. */
     var keyCheck by mutableStateOf<String?>(null)
+    /** The key check is CSP's Check previous and next cels with keys. */
+    var keyCheckSurrounding by mutableStateOf(false)
+    /** CSP's Render before starting playback: the preview is rendering the played frames first. */
+    var preparing by mutableStateOf(false)
     /** Go to specified frame's dialog is open. */
     var goToFrame by mutableStateOf(false)
     /** The cel the key check shows on screen (folder, cel), without changing the page. */
@@ -55,9 +59,14 @@ internal class AnimationCommands(
     val play: AnimationPlayState,
     /** The layer selected in the Layer palette, which Register selected layer puts on the light table. */
     private val activeLayer: () -> String? = { null },
+    /** Preferences > Animation's menu switches (Playback settings, graph snaps, Show all layer borders). */
+    menu: AnimationMenuAccess? = null,
 ) {
+    private val more = AnimationMenuCommands(page, edit, play, openTimeline, activeLayer, menu)
+
     fun run(id: String): Boolean {
         val folder = folderId() ?: return false
+        if (more.handles(id)) return more.run(id, folder).also { if (it) PerformedCommands.report(id) }
         when (id) {
             CommandCatalog.ANIMATION_PLAY_STOP -> {
                 play.playing = !play.playing
@@ -81,7 +90,7 @@ internal class AnimationCommands(
                 AnimationLightTable.register(page, folder, currentCel(page, folder), listOf(layer), ActiveCanvasPreferences.value.animation.lightTableLayer())
             } }
             CommandCatalog.ANIMATION_LIGHT_TABLE_CLEAR -> edit { page -> AnimationLightTable.deregisterAll(page, folder, currentCel(page, folder)) }
-            CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> { play.keyCheck = folder; openTimeline(folder) }
+            CommandCatalog.ANIMATION_CHECK_CEL_MOTION -> { play.keyCheckSurrounding = false; play.keyCheck = folder; openTimeline(folder) }
             CommandCatalog.ANIMATION_LIGHT_TABLE_TOOL -> play.lightTableTool = !play.lightTableTool
             CommandCatalog.ANIMATION_LOCK_CEL -> edit { AnimationLightTable.toggleLock(it, folder) }
             CommandCatalog.ANIMATION_REGISTER_ONION -> edit { AnimationLightTable.registerOnionSkin(it, folder) }
@@ -114,7 +123,7 @@ internal class AnimationCommands(
 
     fun enabled(id: String): Boolean = folderId() != null
 
-    fun selected(id: String): Boolean = when (id) {
+    fun selected(id: String): Boolean = if (more.handles(id)) more.selected(id) else when (id) {
         CommandCatalog.ANIMATION_PLAY_STOP -> play.playing
         CommandCatalog.ANIMATION_LOOP_PLAY -> page().transport.loop
         CommandCatalog.ANIMATION_ONION_SKIN -> folderId()?.let { id -> page().layers.firstOrNull { it.id == id }?.animation?.onionSkin } != null

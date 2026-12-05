@@ -455,19 +455,17 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val checkerLook = LocalCanvasPreferences.current
     val keyedState = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame) }
     val keyedPoses = keyedState.poses
-    val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers) {
-        page.camera?.takeIf { page.transport.showCameraPath && it.keys.isNotEmpty() }?.let { track ->
-            val frames = app.inkloom.document.AnimationClock.length(page, app.inkloom.document.AnimationClock.WHOLE_PAGE).coerceAtLeast(track.keys.maxOf { it.frame } + 1)
-            FloatArray(frames * 2) { i -> track.at(i / 2).let { if (i % 2 == 0) it.centerX else it.centerY } }
-        }
+    // CSP's camera path and field guides, of the 2D camera or the layer being edited (Preferences > Animation), and all layer borders.
+    val guideLook = checkerLook.animation.menu
+    val editingPath = guideLook.pathTarget == app.inkloom.settings.CameraPathTarget.EDITING_LAYERS
+    val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers, editingPath, activeLayerId) {
+        app.inkloom.document.AnimationGuides.path(page, editingPath, activeLayerId)
     }
-    // CSP's field guides: the camera frame at its keyframes or at every frame, as corner fractions.
-    val fieldGuides = remember(page.camera, page.transport.fieldGuide, page.layers, page.width, page.height) {
-        page.camera?.takeIf { page.transport.fieldGuide != app.inkloom.document.CameraFieldGuide.OFF && it.keys.isNotEmpty() }?.let { track ->
-            val frames = if (page.transport.fieldGuide == app.inkloom.document.CameraFieldGuide.KEYFRAMES) track.keys.map { it.frame }.sorted()
-                else (0 until app.inkloom.document.AnimationClock.length(page, app.inkloom.document.AnimationClock.WHOLE_PAGE).coerceAtLeast(track.keys.maxOf { it.frame } + 1)).toList()
-            frames.map { app.inkloom.document.CameraFraming.frameCorners(track.at(it), page.width.toFloat(), page.height.toFloat()) }
-        }.orEmpty()
+    val fieldGuides = remember(page.camera, page.transport.fieldGuide, page.layers, page.width, page.height, editingPath, activeLayerId) {
+        app.inkloom.document.AnimationGuides.fieldGuides(page, editingPath, activeLayerId)
+    }
+    val layerBorders = remember(page.layers, keyedPoses, page.width, page.height, guideLook.showAllLayerBorders) {
+        if (guideLook.showAllLayerBorders) app.inkloom.document.AnimationGuides.layerBorders(page, keyedPoses) else emptyList()
     }
     val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
         page.layers.mapNotNull { layer ->
@@ -674,6 +672,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.cameraTrack = page.camera
                 view.cameraPath = cameraPath
                 view.cameraFieldGuides = fieldGuides
+                view.layerBorders = layerBorders
                 view.animationFrames = page.animationProject.takeIf { page.layers.any { it.animation != null } }?.let { it.outputFrame to it.titleSafe }
                 // The Object tool's frame sets the key at the current frame: the layer's, or the 2D camera's.
                 view.onFrameLineWidthAdjusted = { folderId, lineWidth -> editorBridge?.commandHost?.animation?.pageEdit { current ->

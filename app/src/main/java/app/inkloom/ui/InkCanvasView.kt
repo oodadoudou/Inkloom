@@ -1143,6 +1143,9 @@ class InkCanvasView(context: Context) : View(context) {
     /** CSP's field guides: camera frames (corner fractions), first to last, drawn fading. */
     internal var cameraFieldGuides: List<FloatArray> = emptyList()
         set(value) { if (field.size != value.size || field.zip(value).any { (a, b) -> !a.contentEquals(b) }) { field = value; invalidate() } }
+    /** CSP's Show all layer borders: each shown layer's corners as page fractions. */
+    internal var layerBorders: List<FloatArray> = emptyList()
+        set(value) { if (field.size != value.size || field.zip(value).any { (a, b) -> !a.contentEquals(b) }) { field = value; invalidate() } }
     /** CSP's output frame and title-safe area, shown on an animation page. */
     internal var animationFrames: Pair<app.inkloom.document.PageArea, app.inkloom.document.PageArea?>? = null
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -4571,26 +4574,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** The Object tool's keyframe frame with its handles, and the camera's path when shown. */
     private fun drawKeyframeTool(canvas: Canvas) {
-        cameraPath?.takeIf { it.size >= 4 }?.let { points ->
-            val look = ActiveCanvasPreferences.value.animation
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = look.cameraPathColor.toInt()
-                alpha = (look.cameraPathOpacity.coerceIn(0f, 1f) * 255).toInt(); strokeWidth = lightTableHandleSize() / 6f }
-            val path = android.graphics.Path()
-            path.moveTo(points[0] * width, points[1] * height)
-            for (i in 1 until points.size / 2) path.lineTo(points[2 * i] * width, points[2 * i + 1] * height)
-            canvas.drawPath(path, paint)
-        }
-        if (cameraFieldGuides.isNotEmpty()) {
-            val look = ActiveCanvasPreferences.value.animation
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = look.cameraPathColor.toInt(); strokeWidth = lightTableHandleSize() / 8f }
-            val path = android.graphics.Path()
-            cameraFieldGuides.forEachIndexed { i, c ->
-                paint.alpha = (255 * look.cameraPathOpacity.coerceIn(0f, 1f) * (1f - .7f * i / (cameraFieldGuides.size - 1).coerceAtLeast(1))).toInt()
-                path.reset(); path.moveTo(c[0] * width, c[1] * height)
-                for (k in 1 until 4) path.lineTo(c[2 * k] * width, c[2 * k + 1] * height)
-                path.close(); canvas.drawPath(path, paint)
-            }
-        }
+        AnimationGuidePainter.draw(canvas, cameraPath, cameraFieldGuides, layerBorders, ActiveCanvasPreferences.value.animation,
+            width.toFloat(), height.toFloat(), lightTableHandleSize() / 6f)
         // CSP's output frame and title-safe area of an animation page.
         animationFrames?.let { (output, safe) ->
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = lightTableHandleSize() / 6f }

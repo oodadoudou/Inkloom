@@ -49,7 +49,7 @@ import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -108,12 +108,12 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     // Stopping shows the frame playback reached on the canvas, as CSP does.
     fun stopped() { play.stop()?.let { at -> latestEdit { AnimationFrames.goTo(it, at) } } }
     DisposableEffect(Unit) { onDispose { onCameraFrame(null); stopped() } }
-    val frames by produceState<Map<String, Bitmap>>(emptyMap(), page, playing, staged) {
+    val playback = LocalCanvasPreferences.current.animation.menu
+    val frames by produceState<Map<String, Bitmap>>(emptyMap(), page, playing, staged, playback.prioritizeQuality) {
         if (!playing || staged) return@produceState
         value = withContext(Dispatchers.IO) {
             animation.cels.filterNot { it.isEmpty }.distinctBy { it.layerId }.associate { cel ->
-                // Pixel art previews at its own size and is enlarged without smoothing below.
-                val width = if (page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(page).toInt().coerceAtLeast(1) else 320
+                val width = PlaybackQuality.previewWidth(page, playback.prioritizeQuality)
                 val surface = assets.renderRasterLayerSurface(page, cel.layerId, width).snapshot()
                 cel.layerId to app.inkloom.engine.v5.android.PixelTileBitmapAdapter.render(surface, PixelRect(0, 0, surface.logicalWidth, surface.logicalHeight))
             }
@@ -128,9 +128,15 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             ?: if (staged) 0 else AnimationFrames.start(latestPage)
         frame = at
         play.frame = at
-        while (true) {
-            delay(1000L / (if (staged) rate else animation.frameRate))
-            at = next(at) ?: break
+        // CSP's Render before starting playback: the played frames render first.
+        if (playback.renderBeforePlayback) {
+            if (staged) { play.preparing = true; androidx.compose.runtime.snapshotFlow { play.preparing }.first { !it } }
+            else androidx.compose.runtime.snapshotFlow { frames.isNotEmpty() || animation.cels.all { it.isEmpty } }.first { it }
+        }
+        val clock = PlaybackClock(if (staged) rate else animation.frameRate, realTime = !playback.playAllFrames)
+        playing@ while (true) {
+            var steps = clock.next()
+            while (steps-- > 0) at = next(at) ?: break@playing
             frame = at
             play.frame = at
         }
@@ -139,7 +145,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Animation timeline — ${folder.name}", "动画时间轴 — ${folder.name}")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StudioSegmented(listOf(folder.name, tr("Whole page", "整页")), if (wholePage) 1 else 0, { wholePage = it == 1; frame = 0 })
-            if (staged) AnimationFramePreview(page, clip, frame.coerceIn(0, (length - 1).coerceAtLeast(0)), assets, tr("Animation preview", "动画预览"))
+            if (staged) AnimationFramePreview(page, clip, frame.coerceIn(0, (length - 1).coerceAtLeast(0)), assets, tr("Animation preview", "动画预览"), play, 0 until length)
             else if (playing) Box(Modifier.fillMaxWidth().height(220.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline)
                 .semantics { contentDescription = tr("Animation preview", "动画预览") }, contentAlignment = Alignment.Center) {
                 frames[AnimationFrames.celAt(animation, frame)]?.let {
@@ -152,7 +158,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                     AnimationCommands({ latestPage }, { folderId }, { change -> latestEdit(change); true }, {}, play).run(id)
                 }
                 AnimationCelButtons(animation, ::tr) { command -> runTimelineCelCommand(onEdit, folderId, command, names, onSelectCel) }
-                TimelineIconButton(InkloomIcons.Keyboard, tr("Check cel motion by key input", "通过按键确认赛璐动作"), animation.cels.isNotEmpty()) { play.keyCheck = folderId }
+                TimelineIconButton(InkloomIcons.Keyboard, tr("Check cel motion by key input", "通过按键确认赛璐动作"), animation.cels.isNotEmpty()) { play.keyCheckSurrounding = false; play.keyCheck = folderId }
                 onTimesheet?.let { StudioButton(tr("Timesheet", "摄影表"), it) }
                 val total = if (staged) length else animation.totalFrames
                 val seconds = String.format(java.util.Locale.ROOT, "%.1f", total / (if (staged) rate else animation.frameRate).toFloat())
@@ -238,6 +244,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 StudioSliderRow(tr("Cels after", "之后的赛璐"), skin.after.toFloat(), 0f..most, { v -> onion { it?.copy(after = v.toInt()) } }, decimals = 0)
                 OnionSkinSettings(skin, ::tr) { next -> onion { next } }
             }
+            PlaybackSettingsRows(page, ::tr)
             // CSP's light table: chosen drawings stay faintly under every cel.
             AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit)
             AnimationProjectSection(page, rate, ::tr, onEdit)
@@ -245,7 +252,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             TimelineThumbnailRows(::tr)
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
-            if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit) { play.keyCheck = null }
+            if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit, play.keyCheckSurrounding) { play.keyCheck = null }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
             LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit, play) { frame = it }

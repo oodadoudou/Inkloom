@@ -14,7 +14,9 @@ data class AnimationTransport(val frame: Int? = null, val start: Int = 0, val en
     /** CSP's Show camera path: the camera's centre over every frame, drawn on the canvas. */
     val showCameraPath: Boolean = false,
     /** CSP's field guide: the camera frame drawn at its keyframes or at every frame. */
-    val fieldGuide: CameraFieldGuide = CameraFieldGuide.OFF)
+    val fieldGuide: CameraFieldGuide = CameraFieldGuide.OFF,
+    /** CSP's Timeline > Enable timeline: off, every cel of an animation folder shows and the tracks cannot be edited. */
+    val timelineEnabled: Boolean = true)
 
 /** Where the camera's field guides show. */
 @kotlinx.serialization.Serializable
@@ -56,6 +58,7 @@ object AnimationFrames {
     /** Selects [frame]: every track shows its cel there and nothing where it has none. */
     fun goTo(page: InkPage, frame: Int): InkPage {
         val at = frame.coerceIn(0, lastFrame(page))
+        if (!page.transport.timelineEnabled) return page.copy(transport = page.transport.copy(frame = at))
         val shown = AnimationClock.folders(page).fold(page) { current, folder ->
             AnimationEdits.show(current, folder.id, celAt(requireNotNull(folder.animation), at))
         }
@@ -91,5 +94,17 @@ object AnimationFrames {
             page.transport.loop -> start
             else -> null
         }
+    }
+}
+
+/** CSP's Animation > Timeline > Enable timeline. */
+object AnimationTimelineSwitch {
+    /** Off: every cel of every animation folder shows; on again: the current frame's cels only. */
+    fun toggle(page: InkPage): InkPage {
+        val on = !page.transport.timelineEnabled
+        val switched = page.copy(transport = page.transport.copy(timelineEnabled = on))
+        if (on) return AnimationFrames.goTo(switched, AnimationFrames.current(page))
+        val folders = page.layers.filter { it.animation != null }.mapTo(hashSetOf()) { it.id }
+        return switched.copy(layers = switched.layers.map { if (it.parentId in folders) it.copy(visible = true) else it })
     }
 }
