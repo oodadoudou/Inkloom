@@ -7,13 +7,12 @@ import app.inkloom.settings.text
 private fun viewToolChange(input: ToolSettingsInput, edit: (ViewToolExtras) -> ViewToolExtras) =
     input.change { copy(canvasPreferences = CanvasPreferences.decode(canvasPreferences).let { it.copy(viewTools = edit(it.viewTools)) }.encode()) }
 
-/** The Zoom tool's Tool property, as CSP's: Zoom in or Zoom out, and how a drag zooms. */
+/** The Zoom tool's Tool property, as CSP's: how a drag zooms. */
 internal fun zoomToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val v = CanvasPreferences.decode(input.settings.canvasPreferences).viewTools
     val language = input.language
+    // Zoom in and Zoom out are sub tools, as in CSP; the property is how a drag zooms.
     return listOfNotNull(
-        choiceSetting("zoom.direction", language.text("Zoom", "缩放"), listOf(language.text("Zoom in", "放大"), language.text("Zoom out", "缩小")),
-            if (v.zoomOut) 1 else 0) { index -> viewToolChange(input) { it.copy(zoomOut = index == 1) } },
         if (v.zoomOut) null else choiceSetting("zoom.drag", language.text("Drag", "拖动"),
             listOf(language.text("Drag left and right", "左右拖动"), language.text("Zoom in on dragged area", "放大拖动范围")),
             if (v.zoomDragArea) 1 else 0) { index -> viewToolChange(input) { it.copy(zoomDragArea = index == 1) } },

@@ -114,6 +114,7 @@ internal object InkloomIcons {
     val Grip by lazy { icon("Grip", "M9 6h.01", "M15 6h.01", "M9 12h.01", "M15 12h.01", "M9 18h.01", "M15 18h.01") }
     val Search by lazy { icon("Search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "M20 20l-4-4") }
     val ZoomTool by lazy { icon("ZoomTool", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z", "M20 20l-4.8-4.8", "M10.5 7.5v6", "M7.5 10.5h6") }
+    val ZoomOutTool by lazy { icon("ZoomOutTool", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z", "M20 20l-4.8-4.8", "M7.5 10.5h6") }
     val Hand by lazy { icon("Hand", "M8 12V6.5a1.5 1.5 0 0 1 3 0V11", "M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5",
         "M14 10.5V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.9-2.5L4 13.8a1.4 1.4 0 0 1 2.2-1.7L8 14") }
     val MoveLayer by lazy { icon("MoveLayer", "M12 3v6", "M9.5 5.5 12 3l2.5 2.5", "M5 13l7 3.5 7-3.5-7-3.5-7 3.5Z", "M5 17l7 3.5 7-3.5") }

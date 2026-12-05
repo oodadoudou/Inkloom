@@ -3125,6 +3125,7 @@ private fun EditorScreen(
         /** The current tool's sub tools: the Sub tool palette, and the list of the tool pop-up ([headerAction] holds its pin). */
         @Composable
         fun SubtoolsPane(modifier: Modifier = Modifier, topDivider: Boolean = true, headerAction: (@Composable () -> Unit)? = null) {
+            viewToolSubtools(ViewToolSelection.current, settings, onSettingsChange)?.let { ViewToolSubtoolsPanel(it, modifier, topDivider); return }
             WorkspaceSubtoolsPanel(
                 tool = tool, brushes = availableBrushes, selectedBrushId = selectedBrushId,
                 settings = settings, onBrush = ::selectWorkspaceBrush,

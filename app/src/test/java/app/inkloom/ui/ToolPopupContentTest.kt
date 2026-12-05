@@ -27,6 +27,7 @@ class ToolPopupContentTest {
         assertEquals(SelectionSubtoolOrder.flatMap { when (it) {
             SelectionShape.BRUSH -> listOf(it.name, "ERASE_SELECTION")
             SelectionShape.FREEFORM -> listOf(it.name, "MAGNETIC_LASSO")
+            SelectionShape.MAGIC_WAND -> listOf(it.name, "AUTO_SELECT_OTHER_LAYERS", "AUTO_SELECT_REFERENCE_LAYER")
             else -> listOf(it.name)
         } },
             selection.map(ToolSubtool::key))

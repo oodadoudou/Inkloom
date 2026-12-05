@@ -94,6 +94,13 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
                         actions.onSelectionShape(SelectionShape.FREEFORM)
                         magnetic(true)
                     })
+                // CSP's Auto select: three sub tools that differ in the layers they refer to.
+                if (shape == SelectionShape.MAGIC_WAND) return@flatMap AutoSelectSubtool.entries.map { sub ->
+                    ToolSubtool(sub.key, sub.icon, sub.label(language), settings.selectionShape == shape && AutoSelectSubtool.of(settings.referenceTarget) == sub) {
+                        actions.onSelectionShape(shape)
+                        change { copy(selectionShape = shape, referenceTarget = sub.target) }
+                    }
+                }
                 if (shape != SelectionShape.BRUSH) listOf(entry) else listOf(entry,
                     ToolSubtool("ERASE_SELECTION", InkloomIcons.Eraser, language.text("Erase selection", "擦除选区"), erasing) {
                         actions.onSelectionShape(SelectionShape.BRUSH)
