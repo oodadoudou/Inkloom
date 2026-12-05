@@ -1123,7 +1123,7 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field != value) { field = value; invalidate() } }
     internal var lightTableSelected: String? = null
         set(value) { if (field != value) { field = value; invalidate() } }
-    internal var onLightTableSelected: (LightTableImage) -> Unit = {}; internal var editTimelineStep: ((Int) -> Unit)? = null; private val editTimelineGesture = EditTimelineGesture()
+    internal var onLightTableSelected: (LightTableImage) -> Unit = {}; internal var editTimelineStep: ((Int) -> Unit)? = null; private val editTimelineGesture = EditTimelineGesture(); private val marqueeTurn = MarqueeTurn()
     internal var onLightTableChanged: (LightTableImage) -> Unit = {}
     private val lightTableTool = LightTableTool()
     /** Keyframed layers' poses at the current frame: the canvas shows each layer where its keys put it. */
@@ -2381,7 +2381,7 @@ class InkCanvasView(context: Context) : View(context) {
             }
         }
         if (!includeInteractionOverlays) return
-        val selectionPreview = selectionPolygon()
+        marqueeTurn.draw(canvas, activeTool == EditorTool.SELECT || activeTool == EditorTool.CORRECT_LINE, width, height, if (activeTool == EditorTool.CORRECT_LINE) dustAreaPaint else liveSelectionOutlinePaint.apply { pathEffect = null; color = Color.BLACK; alpha = 255; strokeWidth = 1.5f / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) }); val selectionPreview = selectionPolygon()
         if (selectionPreview.isNotEmpty()) {
             val overlayScale = viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
             lassoPath.reset()
@@ -3293,6 +3293,7 @@ class InkCanvasView(context: Context) : View(context) {
                     lightTableHandleSize(), onKeyframeChanged)) { invalidate(); return true }
         }
         editTimelineStep?.takeIf { !forceNavigation && event.pointerCount == 1 }?.let { if (editTimelineGesture.touch(event, this, ActiveCanvasPreferences.value.animation.menu, it)) return true }
+        if (marqueeTurn.active && !forceNavigation && event.pointerCount == 1 && marqueeTurn.touch(event, activeTool == EditorTool.SELECT || activeTool == EditorTool.CORRECT_LINE, inputPoint.first / width.coerceAtLeast(1), inputPoint.second / height.coerceAtLeast(1), 10f * resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f) / width.coerceAtLeast(1))) { invalidate(); return true }
         if (lightTableToolOn && !forceNavigation && event.pointerCount == 1 && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
                 lightTableImages, lightTableSelected, width, height, pageModelWidth, lightTableHandleSize(), onLightTableSelected, onLightTableChanged)) {
             invalidate()
@@ -4104,7 +4105,7 @@ class InkCanvasView(context: Context) : View(context) {
                     } else {
                         appendSelectionPoint(normalizedX, normalizedY)
                         if (selectionShape == SelectionShape.SHRINK) selectShrunkToContent(lassoPoints.toList())
-                        else selectWithLasso(selectionPolygon())
+                        else selectionPolygon().let { outline -> if (!marqueeTurn.hold(app.inkloom.settings.FigureInputTool.SELECTION_MARQUEE, outline.takeIf { selectionShape == SelectionShape.RECTANGLE || selectionShape == SelectionShape.ELLIPSE }.orEmpty(), pageModelWidth, pageModelHeight, ::selectWithLasso)) selectWithLasso(outline) }
                     }
                     if (selectionShape != SelectionShape.FREEFORM && selectionShape != SelectionShape.POLYLINE) clearLassoInput()
                 } else if (activeTool == EditorTool.SHAPE && pixelArt) {
@@ -8294,8 +8295,9 @@ class InkCanvasView(context: Context) : View(context) {
             else DustArea.of(outline, closed = true, penRadius = 0f, pageAspect = 1f)
         } else SelectionFigureInput.dustBox(area[0], area[1], x, y, pageModelWidth, pageModelHeight)
             .let { android.graphics.RectF(it[0], it[1], it[2], it[3]) }.takeIf { it.width() > 0f && it.height() > 0f }?.let { DustArea(it) }
-        if (shape != null) {
-            if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, shape) else onRemoveDust(activeLayerId, shape)
+        val apply = { area: DustArea -> if (correctLineMode == CorrectLineMode.SELECT_DUST) selectDust(activeLayerId, area) else onRemoveDust(activeLayerId, area) }
+        if (shape != null && !(outline == null && marqueeTurn.hold(app.inkloom.settings.FigureInputTool.DUST, MarqueeTurn.corners(shape.box), pageModelWidth, pageModelHeight) { turned -> DustArea.of(turned.flatMap { listOf(it.x, it.y) }, closed = true, penRadius = 0f, pageAspect = 1f)?.let(apply) })) {
+            apply(shape)
         }
         parent?.requestDisallowInterceptTouchEvent(false)
         invalidate()

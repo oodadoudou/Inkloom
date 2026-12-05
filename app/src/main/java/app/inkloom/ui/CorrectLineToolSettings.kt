@@ -144,7 +144,7 @@ private fun dustAreaRows(input: ToolSettingsInput, options: VectorEditOptions, c
     val kind = choiceSetting("correct.dustArea", language.text("Area", "范围"), listOf(language.text("Figure", "图形"), language.text("Lasso", "套索"), language.text("Pen", "画笔")),
         kinds.indexOf(options.dustArea)) { index -> change { copy(dustArea = kinds[index]) } }
     return listOf(kind) + when (options.dustArea) {
-        app.inkloom.settings.DustAreaKind.FIGURE -> figureInputSettings(app.inkloom.settings.FigureInputTool.DUST, input, setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))
+        app.inkloom.settings.DustAreaKind.FIGURE -> figureInputSettings(app.inkloom.settings.FigureInputTool.DUST, input, setOf(FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE))
         app.inkloom.settings.DustAreaKind.LASSO -> emptyList()
         app.inkloom.settings.DustAreaKind.PEN -> listOf(sizeSetting(input)) + strokeInputSettings(app.inkloom.settings.StrokeInputTool.DUST_PEN, input)
     }

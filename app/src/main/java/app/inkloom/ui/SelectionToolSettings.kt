@@ -64,7 +64,7 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     if (shape == SelectionShape.BRUSH) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.SELECTION_PEN, input, postCorrection = false)
     // CSP's Figure, Shape operation and Continuous curve for the marquee and the polyline.
     if (shape == SelectionShape.RECTANGLE || shape == SelectionShape.ELLIPSE) result += figureInputSettings(FigureInputTool.SELECTION_MARQUEE, input,
-        setOfNotNull(FigureInputRow.CORNERS.takeIf { shape == SelectionShape.RECTANGLE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT))
+        setOfNotNull(FigureInputRow.CORNERS.takeIf { shape == SelectionShape.RECTANGLE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE))
     if (shape == SelectionShape.POLYLINE) result += figureInputSettings(FigureInputTool.SELECTION_POLYLINE, input,
         setOf(FigureInputRow.CURVE, FigureInputRow.LINE_SNAP), listOf(PolylineCurve.STRAIGHT, PolylineCurve.SPLINE, PolylineCurve.QUADRATIC))
     if (shape == SelectionShape.MAGIC_WAND) result += switchSetting("select.contiguous", language.text("Contiguous", "连续"), s.selectionContiguous) {
