@@ -141,8 +141,12 @@ object EffectLines {
     fun coverage(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray {
         val out = ByteArray(width * height)
         segments(lines, width, height).forEach { draw(out, width, height, it) }
-        // CSP's Anti-aliasing None: every pixel is in or out.
-        if (lines.csp?.antiAlias == false) for (i in out.indices) out[i] = if ((out[i].toInt() and 255) >= 128) -1 else 0
+        // CSP's Anti-aliasing: None puts every pixel in or out, Weak hardens the edge and Strong softens it.
+        val mode = lines.csp?.antiAliasMode ?: CspAntiAlias.MEDIUM
+        if (mode != CspAntiAlias.MEDIUM) for (i in out.indices) {
+            val c = out[i].toInt() and 255
+            if (c != 0 && c != 255) out[i] = (CspAntiAlias.shapeCoverage(c / 255f, mode) * 255f).roundToInt().coerceIn(0, 255).toByte()
+        }
         return out
     }
 

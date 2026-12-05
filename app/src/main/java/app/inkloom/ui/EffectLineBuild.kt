@@ -36,7 +36,7 @@ internal object EffectLineBuild {
         csp = EffectLineShape(points = placement.points, smooth = placement.smooth, bezierOrder = placement.bezierOrder, gapAngle = if (v.gapByDistance || kind == EffectLineKind.SPEED) null else v.gapAngle,
             gapDistance = v.gapDistance, maxLines = v.maxLines, length = v.length, sizeDisarray = pct(v.sizeDisarrayOn, v.sizeDisarray),
             startGap = if (v.startGapOn) v.startGap else 0f, taperIn = pct(v.taperInOn, v.taperIn), taperOut = pct(v.taperOutOn, v.taperOut),
-            jagHeight = v.jagLength, makeCurve = v.makeCurve, bend = bend, antiAlias = v.antiAlias > 0),
+            jagHeight = v.jagLength, makeCurve = v.makeCurve, bend = bend, antiAlias = v.antiAlias > 0, antiAliasLevel = v.antiAlias),
     )
 
     fun placement(g: LayerGenerator.EffectLines) = EffectLinePlacement(g.centerX, g.centerY, g.innerWidth, g.innerHeight, g.csp?.points, g.csp?.smooth == true,
@@ -56,7 +56,7 @@ internal object EffectLineBuild {
         return base.copy(
             brushSize = g.thickness, sizeDisarrayOn = on(s.sizeDisarray), sizeDisarray = percent(s.sizeDisarray, base.sizeDisarray),
             taperInOn = on(s.taperIn), taperIn = percent(s.taperIn, base.taperIn), taperOutOn = on(s.taperOut), taperOut = percent(s.taperOut, base.taperOut),
-            antiAlias = if (s.antiAlias) 2 else 0, gapByDistance = s.gapAngle == null, gapAngle = s.gapAngle ?: base.gapAngle, gapDistance = s.gapDistance,
+            antiAlias = s.antiAliasMode, gapByDistance = s.gapAngle == null, gapAngle = s.gapAngle ?: base.gapAngle, gapDistance = s.gapDistance,
             gapDisarrayOn = on(g.gapDisarray), gapDisarray = percent(g.gapDisarray, base.gapDisarray),
             groupOn = g.grouping > 0, groupSize = g.grouping.takeIf { it > 0 } ?: base.groupSize,
             groupDisarrayOn = on(g.groupingDisarray), groupDisarray = percent(g.groupingDisarray, base.groupDisarray), groupGap = g.groupGap,

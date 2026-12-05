@@ -145,4 +145,13 @@ class EffectLineToolTest {
         val restyled = EffectLineBuild.restyled(drawn, EffectLineValues.defaults(speed).copy(brushSize = 9f))
         assertEquals(3, restyled.csp!!.bezierOrder)
     }
+
+    @Test
+    fun antiAliasingNoneWeakMediumAndStrongDrawDifferentEdgesAndReadBack() {
+        val focus = EffectLineTool.entries.first { it.kind == app.inkloom.document.EffectLineKind.FOCUS }
+        val drawn = (0..3).map { level -> draw(focus, EffectLineGesture.Ellipse(.5f, .5f, .2f, .2f)) { it.copy(antiAlias = level, brushSize = 6f) } }
+        val edges = drawn.map { lines -> EffectLines.coverage(lines, 300, 240).sumOf { it.toInt() and 255 } }
+        assertEquals(4, edges.toSet().size)
+        drawn.forEachIndexed { level, lines -> assertEquals(level, EffectLineBuild.values(lines, EffectLineValues.defaults(focus)).antiAlias) }
+    }
 }
