@@ -216,6 +216,13 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.LAYER_TO_BACK -> LayerOrderTargets.toBack(h.page(), h.activeLayerId())?.let { h.moveLayer(h.activeLayerId(), it) }
             id == c.LAYER_FORWARD || id == c.LAYER_BACKWARD ->
                 LayerOrderTargets.step(h.page(), h.activeLayerId(), if (id == c.LAYER_FORWARD) 1 else -1)?.let { h.moveLayer(h.activeLayerId(), it) }
+            id == c.PALETTE_COLOR_ON_FOLDER || id == c.PALETTE_COLOR_ON_CANVAS -> {
+                val target = layer() ?: return
+                val folder = id == c.PALETTE_COLOR_ON_FOLDER
+                if (folder && target.parentId == null) return
+                h.applyPageEdit { page -> page.copy(layers = page.layers.map { if (it.id != target.id) it
+                    else if (folder) it.copy(paletteColorOnFolder = !it.paletteColorOnFolder) else it.copy(paletteColorOnCanvas = !it.paletteColorOnCanvas) }) }
+            }
             id in c.viewRotations -> h.rotateViewTo(c.viewRotations.getValue(id))
             id == c.VIEW_RESET_ROTATE_FLIP -> h.resetRotateFlip()
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.applyPageEdit { TimelineSteps.stepped(it, if (id == c.NEXT_TIMELINE) 1 else -1) }
@@ -246,6 +253,8 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.LAYER_FORWARD || id == c.LAYER_BACKWARD ->
                 LayerOrderTargets.step(h.page(), h.activeLayerId(), if (id == c.LAYER_FORWARD) 1 else -1) != null
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.page().timelines.others.isNotEmpty()
+            id == c.PALETTE_COLOR_ON_FOLDER -> layer?.parentId != null
+            id == c.PALETTE_COLOR_ON_CANVAS -> layer != null
             id == c.DELETE_ALL_KEYFRAMES -> layer?.motion?.let { it.keys.isNotEmpty() || it.maskKeys.isNotEmpty() } == true
             id == c.VECTOR_ERASER -> presetSwitch(apply = false, ::vectorEraserSwitched)
             id == c.REFER_LAYER -> presetSwitch(apply = false, ::referLayerSwitched)
@@ -280,6 +289,8 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.REFER_LAYER -> brush?.let(::preset)?.takeIf { it.output != BrushOutput.ERASE }?.antiOverflow?.enabled == true
             id in c.tabletModes -> canvasPreferences().tabletInput == c.tabletModes.getValue(id)
             id == c.GESTURE_TOGGLE -> !settings.fingerDrawing
+            id == c.PALETTE_COLOR_ON_FOLDER -> layer()?.paletteColorOnFolder == true
+            id == c.PALETTE_COLOR_ON_CANVAS -> layer()?.paletteColorOnCanvas == true
             id in c.viewRotations -> Math.floorMod(h.viewRotation().toInt(), 360) == c.viewRotations.getValue(id).toInt()
             id in c.vanishingSnaps -> {
                 val (index, exclusive) = c.vanishingSnaps.getValue(id)

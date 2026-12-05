@@ -34,6 +34,8 @@ object CspCommandCatalog {
     val LAYER_TO_FRONT = "layer.toFront"
     val LAYER_TO_BACK = "layer.toBack"
     val LAYER_FORWARD = "layer.forward"
+    val PALETTE_COLOR_ON_FOLDER = "layer.paletteColorOnFolder"
+    val PALETTE_COLOR_ON_CANVAS = "layer.paletteColorOnCanvas"
     val LAYER_BACKWARD = "layer.backward"
     val VIEW_ROTATE_90 = "view.rotate90"
     val VIEW_ROTATE_180 = "view.rotate180"
@@ -208,6 +210,8 @@ object CspCommandCatalog {
         add(spec(LAYER_TO_BACK, l, "Send to back", "移到最后面"))
         add(spec(LAYER_FORWARD, l, "Bring forward", "上移一层"))
         add(spec(LAYER_BACKWARD, l, "Send backward", "下移一层"))
+        add(spec(PALETTE_COLOR_ON_FOLDER, l, "Display palette color in parent folder", "在父文件夹中显示图层颜色标签"))
+        add(spec(PALETTE_COLOR_ON_CANVAS, l, "Display palette color on canvas", "在画布上显示图层颜色标签"))
         add(spec(LAYER_PROPERTY_DEFAULT, l, "Register layer property as default", "将图层属性登录为默认设置"))
         val a = ShortcutCategory.ANIMATION
         add(spec(PREVIOUS_TIMELINE, a, "Previous timeline", "上一个时间轴"))
