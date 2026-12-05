@@ -1843,7 +1843,7 @@ private fun EditorScreen(
     var insertShape by remember { mutableStateOf(ShapeKind.RECTANGLE) }
     var selectedElementId by remember(selectedPage.id) { mutableStateOf<String?>(null) }
     val elementSelection = remember(selectedPage.id) { ElementSelection() }; ElementSelectionSync(elementSelection, selectedElementId)
-    fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, elementSelection.all(selectedElementId), listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> moved.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
+    fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, elementSelection.all(selectedElementId), listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> ElementGroupMove.apply(PageCropTransform.project(selectedPage), moved, canvasView) { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
     // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
     SideEffect { canvasView?.objectArea?.onArea = { rect, adding -> val o = ActiveCanvasPreferences.value.objectTool; val view = canvasView
         if (rect != null && view != null && o.areaDragTarget == app.inkloom.settings.ObjectAreaTarget.LAYER) ObjectAreaLayers.selected(o.selectionMode, secondaryLayers + activeLayerId, ObjectAreaLayers.touched(view, selectedPage, rect), adding).takeIf { it.isNotEmpty() }?.let { ids -> activeLayerId = ids.first(); view.selectLayerContent(ids.first()); secondaryLayers = ids.toSet() }
@@ -3764,7 +3764,7 @@ private fun EditorScreen(
                                 canvasHeightPx = interactionHeightPx,
                                 onSelect = { selectedElementId = elementSelection.press(selectedElementId, element.id) }, onTap = { selectedElementId = elementSelection.tap(selectedElementId, element.id) },
                                 onChange = { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) },
-                                onMove = { dx, dy -> elementSelection.moved(interactionPage, selectedElementId, element.id) { moveElement(it, dx, dy) }.forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } },
+                                onMove = { dx, dy -> ElementGroupMove.apply(interactionPage, elementSelection.moved(interactionPage, selectedElementId, element.id) { moveElement(it, dx, dy) }, canvasView) { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } },
                                 onDuplicate = { onDuplicateElement(document.id, selectedPage.id, element.id) },
                                 onDelete = { onRemoveElement(document.id, selectedPage.id, element.id); selectedElementId = null },
                                 internalLinkLabel = (element as? PageElement.Link)?.takeIf(InternalLinkTarget::isInternal)?.let { InternalLinkTarget.label(it, documents) },
