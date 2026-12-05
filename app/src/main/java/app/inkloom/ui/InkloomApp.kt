@@ -1595,16 +1595,19 @@ private fun EditorScreen(
     fun changeBrushColor(value: Int) =
         commitDrawingColors(if (modes.editSecondaryColor) drawingColors.copy(background = value) else drawingColors.copy(foreground = value), value)
     fun changeMainColor(value: Int) = commitDrawingColors(drawingColors.copy(foreground = value), value)
-    /** CSP's main / sub colour icons: which one draws. */
+    /** CSP's main / sub colour icons: which one draws; choosing one leaves the transparent colour. */
     fun selectDrawingSlot(sub: Boolean) {
         modes.editSecondaryColor = sub
-        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (sub) drawingColors.background else drawingColors.foreground, transparentDrawing)
+        transparentDrawing = false
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (sub) drawingColors.background else drawingColors.foreground, false)
     }
     fun changeBackgroundColor(value: Int) = commitDrawingColors(drawingColors.copy(background = value), value, keepTransparent = true)
     fun toggleTransparentDrawing() {
         colorPreview.clear()
         transparentDrawing = !transparentDrawing
-        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(brushColor, transparentDrawing)
+        // CSP's transparent colour is its own icon: choosing it leaves the sub colour.
+        if (transparentDrawing) modes.editSecondaryColor = false
+        canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (modes.editSecondaryColor) drawingColors.background else drawingColors.foreground, transparentDrawing)
     }
     var fileObjectLayerId by remember(document.id) { mutableStateOf<String?>(null) }
     val fileObjectSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
@@ -4731,8 +4734,8 @@ private fun EditorScreen(
                             }
                         },
                         availableHeight = maxHeight,
-                        transparentSelected = transparentDrawing && !modes.editSecondaryColor,
-                        onTransparent = if (modes.editSecondaryColor) null else ::toggleTransparentDrawing,
+                        transparentSelected = transparentDrawing,
+                        onTransparent = ::toggleTransparentDrawing,
                         appWideHistory = appWideColorHistory,
                         onAppWideHistory = { appWide ->
                             drawingColorStore.appWideHistory = appWide
