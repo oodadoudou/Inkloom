@@ -148,7 +148,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                         RasterFileFormat.JPEG -> CmykJpegWriter.write(output, width, height, options.quality, dpi, embedded, ::inks)
                         RasterFileFormat.PSD, RasterFileFormat.PSB ->
                             PsdCmykWriter.write(output, width, height, options.format == RasterFileFormat.PSB, dpi, embedded, context.cacheDir, ::inks)
-                        else -> TiffRasterCodec.writeCmyk(output, width, height, dpi, profile, ::inks)
+                        else -> TiffRasterCodec.writeCmyk(output, width, height, dpi, embedded, ::inks)
                     }
                 } ?: error("Could not open export destination")
             }
