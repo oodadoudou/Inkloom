@@ -55,6 +55,7 @@ class LargePageFillCanvasTest {
         stylus(MotionEvent.ACTION_DOWN, 10L)
         stylus(MotionEvent.ACTION_UP, 30L)
         shadowOf(Looper.getMainLooper()).idle()
+        view.finishPendingFill()
     }
 
     @Test fun aMagicWandTapOnA4096PageStopsAtAOnePixelLine() {
@@ -324,5 +325,39 @@ class LargePageFillCanvasTest {
         assertEquals("outside, not connected", 255, mask.alphaAt(100, 100))
         assertEquals("on the line", 0, mask.alphaAt(centre + radius, centre))
         assertEquals("beside the line", 255, mask.alphaAt(centre + radius + 2, centre))
+    }
+
+    @Test fun aBucketTapOnA4096PageLandsItsFillAfterThePenLiftAndBeforeTheNextContact() {
+        var committed: MaskTileSurfaceSnapshot? = null
+        val queued = ArrayDeque<Runnable>()
+        val view = ringView().apply {
+            tool = EditorTool.FILL
+            fillWorker = java.util.concurrent.Executor { queued.addLast(it) }
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        fun stylus(action: Int, time: Long) {
+            val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val c = MotionEvent.PointerCoords().apply { x = 200f; y = 200f; pressure = 1f; size = .01f }
+            MotionEvent.obtain(10L, time, action, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                .also { try { view.onTouchEvent(it) } finally { it.recycle() } }
+        }
+        stylus(MotionEvent.ACTION_DOWN, 10L)
+        stylus(MotionEvent.ACTION_UP, 30L)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the flood waits for the worker, not the pen lift", null, committed)
+        assertEquals(1, queued.size)
+        queued.removeFirst().run()
+        shadowOf(Looper.getMainLooper()).idle()
+        val mask = requireNotNull(committed) { "the fill did not land" }
+        assertEquals("inside the line", 255, mask.alphaAt(centre + radius - 4, centre))
+        assertEquals("beyond the line", 0, mask.alphaAt(centre + radius + 4, centre))
+        // A fill still being worked out lands before the next contact starts.
+        committed = null
+        stylus(MotionEvent.ACTION_DOWN, 50L)
+        stylus(MotionEvent.ACTION_UP, 70L)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(null, committed)
+        stylus(MotionEvent.ACTION_DOWN, 90L)
+        assertEquals("the pending fill lands on the next contact", 255, requireNotNull(committed).alphaAt(centre, centre))
     }
 }

@@ -7,12 +7,16 @@ import app.inkloom.engine.v5.surface.PixelRect
 
 /**
  * The paint bucket in page pixels on a page too large to read as one bitmap. The page is rendered
- * in bands of rows; each pixel becomes one bit ("fills or not"), the flood runs on those bits, and
- * the coverage goes straight into sparse mask tiles. Working memory is three page bitsets and one
- * band: about 40 MiB on an 8192 px square page, where one whole-page bitmap alone is 256 MiB.
+ * in bands of rows; each pixel keeps one byte, its difference from the target colour, the flood runs
+ * on those bytes, and the coverage goes straight into sparse mask tiles. Working memory is one byte
+ * and one bit a pixel and one band: about 90 MiB on an 8192 px square page, where one whole-page
+ * bitmap alone is 256 MiB.
  *
  * Which pixels fill, and the soft edge, are the native fill's own rules (per-channel difference
  * from the target colour within the tolerance; an anti-aliased rim only on a real transition).
+ *
+ * Drawing the bands needs the UI thread; [Differences] can be filled one band at a time, and
+ * [coverage] on finished differences touches no view state, so it may run on a worker.
  */
 object PageFill {
     const val BAND_ROWS = 256
@@ -24,7 +28,68 @@ object PageFill {
     fun interface Renderer { fun render(band: Bitmap, top: Int): Boolean }
 
     fun workingBytes(width: Int, height: Int): Long =
-        3L * bitWords(width, height) * 8 + 8L * width * (BAND_ROWS + 2)
+        width.toLong() * height + bitWords(width, height) * 8L + 8L * width * BAND_ROWS
+
+    /**
+     * Each pixel's difference from [target] (unpremultiplied ARGB), gathered band by band with [add]
+     * until [complete].
+     */
+    class Differences(val width: Int, val height: Int, val target: Int) {
+        internal val values = ByteArray(width * height)
+        /** Rows gathered so far, from the top. */
+        var rows = 0
+            private set
+        val complete: Boolean get() = rows == height
+
+        /** The next [count] rows' unpremultiplied colours, row-major, [width] a row. */
+        fun add(pixels: IntArray, count: Int) {
+            require(count in 1..height - rows && pixels.size >= count * width)
+            val start = rows * width
+            for (index in 0 until count * width) values[start + index] = BucketRegion.difference(pixels[index], target).toByte()
+            rows += count
+        }
+    }
+
+    /**
+     * The page drawn in bands by [render] into a [Bitmap] it owns; [next] draws the next band into
+     * [differences]. One band at a time lets the drawing share the UI thread.
+     */
+    class BandReader(private val differences: Differences, private val render: Renderer) : AutoCloseable {
+        private val width = differences.width
+        private val bitmap = Bitmap.createBitmap(width, minOf(BAND_ROWS, differences.height), Bitmap.Config.ARGB_8888)
+        private val pixels = IntArray(width * bitmap.height)
+
+        /** Draws and gathers the next band; false when the page cannot be drawn. */
+        fun next(): Boolean {
+            val top = differences.rows
+            val rows = minOf(bitmap.height, differences.height - top)
+            bitmap.eraseColor(0)
+            if (!render.render(bitmap, top)) return false
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, rows)
+            differences.add(pixels, rows)
+            return true
+        }
+
+        override fun close() = bitmap.recycle()
+    }
+
+    /** The unpremultiplied colour at ([x], [y]) of a [width] wide page drawn by [render], or null. */
+    fun colourAt(width: Int, x: Int, y: Int, render: Renderer): Int? {
+        val row = Bitmap.createBitmap(width, 1, Bitmap.Config.ARGB_8888)
+        try {
+            row.eraseColor(0)
+            return if (render.render(row, y)) row.getPixel(x, 0) else null
+        } finally {
+            row.recycle()
+        }
+    }
+
+    /**
+     * The target colour of a fill at [seeds]: [targetColor], or the one colour the seeds touch;
+     * null when they touch different colours or the page cannot be drawn.
+     */
+    fun target(width: Int, seeds: List<Long>, targetColor: Int?, render: Renderer): Int? =
+        targetColor ?: seeds.map { colourAt(width, x(it), y(it), render) ?: return null }.distinct().singleOrNull()
 
     /**
      * The areas at [seeds] (page pixels, packed by [seed]) as one coverage mask of [width] × [height],
@@ -43,34 +108,31 @@ object PageFill {
         render: Renderer,
     ): MaskTileSurface? {
         require(width > 0 && height > 0)
-        val inside = seeds.filter { x(it) in 0 until width && y(it) in 0 until height }
+        val inside = inside(seeds, width, height)
         if (inside.isEmpty() || workingBytes(width, height) > BUDGET_BYTES) return null
+        val differences = Differences(width, height, target(width, inside, targetColor, render) ?: return null)
+        BandReader(differences, render).use { reader -> while (!differences.complete) if (!reader.next()) return null }
+        return coverage(differences, inside, tolerance, antiAlias, connectedOnly)
+    }
+
+    /** The seeds inside a [width] × [height] page. */
+    fun inside(seeds: List<Long>, width: Int, height: Int): List<Long> =
+        seeds.filter { x(it) in 0 until width && y(it) in 0 until height }
+
+    /** The fill on gathered [differences]; reads no view state, so it may run on a worker. */
+    fun coverage(differences: Differences, seeds: List<Long>, tolerance: Int, antiAlias: Boolean, connectedOnly: Boolean = true): MaskTileSurface? {
+        check(differences.complete) { "the page is not fully read" }
+        val width = differences.width; val height = differences.height
+        val inside = inside(seeds, width, height)
+        if (inside.isEmpty()) return null
         val limit = tolerance.coerceIn(0, 255)
-        val bands = Bands(width, height, render)
-        try {
-            val target = targetColor ?: run {
-                val colours = inside.map { bands.pixel(x(it), y(it)) ?: return null }.distinct()
-                colours.singleOrNull() ?: return null
-            }
-            val fillable = LongArray(bitWords(width, height))
-            var top = 0
-            while (top < height) {
-                val rows = minOf(BAND_ROWS, height - top)
-                val pixels = bands.rows(top, rows) ?: return null
-                for (index in 0 until rows * width) {
-                    if (BucketRegion.difference(pixels[index], target) <= limit) fillable.setBit(top * width + index)
-                }
-                top += rows
-            }
-            val covered = LongArray(fillable.size)
-            val area = Flood(width, height, fillable, covered)
-            if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
-            else if (inside.any { fillable.bit(y(it) * width + x(it)) }) area.everything()
-            if (area.isEmpty) return null
-            return write(width, height, area, covered, bands.takeIf { antiAlias && connectedOnly }, target, limit)
-        } finally {
-            bands.recycle()
-        }
+        val values = differences.values
+        val covered = LongArray(bitWords(width, height))
+        val area = Flood(width, height, values, limit, covered)
+        if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
+        else if (inside.any { (values[y(it) * width + x(it)].toInt() and 255) <= limit }) area.everything()
+        if (area.isEmpty) return null
+        return write(width, height, area, covered, values.takeIf { antiAlias && connectedOnly }, limit)
     }
 
     fun seed(x: Int, y: Int): Long = (x.toLong() shl 32) or (y.toLong() and 0xffffffffL)
@@ -81,33 +143,15 @@ object PageFill {
     private fun LongArray.setBit(index: Int) { this[index ushr 6] = this[index ushr 6] or (1L shl index) }
     private fun LongArray.bit(index: Int) = this[index ushr 6] and (1L shl index) != 0L
 
-    /** The page in bands of rows, each rendered once into one reused bitmap. */
-    private class Bands(val width: Int, val height: Int, val render: Renderer) {
-        private val bitmap = Bitmap.createBitmap(width, BAND_ROWS + 2, Bitmap.Config.ARGB_8888)
-        private val pixels = IntArray(width * (BAND_ROWS + 2))
-
-        /** Unpremultiplied colours of rows [top] until [top] + [rows] (inside the page), row-major. */
-        fun rows(top: Int, rows: Int): IntArray? {
-            require(rows in 1..BAND_ROWS + 2 && top >= 0 && top + rows <= height)
-            bitmap.eraseColor(0)
-            if (!render.render(bitmap, top)) return null
-            bitmap.getPixels(pixels, 0, width, 0, 0, width, rows)
-            return pixels
-        }
-
-        fun pixel(x: Int, y: Int): Int? = rows(y, 1)?.get(x)
-
-        fun recycle() = bitmap.recycle()
-    }
-
-    /** Scanline flood on page bits; [covered] gathers every area reached. */
-    private class Flood(val width: Int, val height: Int, val fillable: LongArray, val covered: LongArray) {
+    /** Scanline flood on page differences; [covered] gathers every area reached. */
+    private class Flood(val width: Int, val height: Int, val values: ByteArray, val limit: Int, val covered: LongArray) {
         var left = width; var top = height; var right = -1; var bottom = -1
         val isEmpty: Boolean get() = right < left
         private var stack = IntArray(1024)
         private var size = 0
 
-        private fun open(index: Int) = fillable.bit(index) && !covered.bit(index)
+        private fun fillable(index: Int) = (values[index].toInt() and 255) <= limit
+        private fun open(index: Int) = fillable(index) && !covered.bit(index)
 
         private fun push(index: Int) {
             if (size == stack.size) stack = stack.copyOf(size * 2)
@@ -116,11 +160,10 @@ object PageFill {
 
         /** Every fillable pixel, connected or not. */
         fun everything() {
-            fillable.copyInto(covered)
             for (y in 0 until height) {
                 val row = y * width
                 var first = -1; var last = -1
-                for (x in 0 until width) if (fillable.bit(row + x)) { if (first < 0) first = x; last = x }
+                for (x in 0 until width) if (fillable(row + x)) { covered.setBit(row + x); if (first < 0) first = x; last = x }
                 if (first < 0) continue
                 if (first < left) left = first; if (last > right) right = last
                 if (y < top) top = y; bottom = y
@@ -159,10 +202,10 @@ object PageFill {
         }
     }
 
-    private fun write(width: Int, height: Int, area: Flood, covered: LongArray, bands: Bands?, target: Int, limit: Int): MaskTileSurface {
+    private fun write(width: Int, height: Int, area: Flood, covered: LongArray, values: ByteArray?, limit: Int): MaskTileSurface {
         val surface = MaskTileSurface(width, height)
         // The soft rim reaches one pixel beyond the covered pixels.
-        val rim = if (bands == null) 0 else 1
+        val rim = if (values == null) 0 else 1
         val left = (area.left - rim).coerceAtLeast(0); val right = (area.right + rim).coerceAtMost(width - 1)
         val top = (area.top - rim).coerceAtLeast(0); val bottom = (area.bottom + rim).coerceAtMost(height - 1)
         val outWidth = right - left + 1
@@ -171,13 +214,11 @@ object PageFill {
             while (bandTop <= bottom) {
                 val rows = minOf(BAND_ROWS, bottom - bandTop + 1)
                 val alpha = ByteArray(outWidth * rows)
-                val above = (bandTop - 1).coerceAtLeast(0)
-                val pixels = bands?.rows(above, minOf(rows + 2, height - above))
                 for (ry in 0 until rows) {
                     val y = bandTop + ry
                     for (x in left..right) {
                         val value = if (covered.bit(y * width + x)) 255
-                            else if (pixels != null) rimAlpha(pixels, width, height, x, y, above, covered, target, limit) else 0
+                            else if (values != null) rimAlpha(values, width, height, x, y, covered, limit) else 0
                         alpha[ry * outWidth + x - left] = value.toByte()
                     }
                 }
@@ -190,16 +231,15 @@ object PageFill {
     }
 
     /** The native fill's anti-aliased rim: a pixel between the fill and something clearly further from its colour. */
-    private fun rimAlpha(pixels: IntArray, width: Int, height: Int, x: Int, y: Int, above: Int,
-                         covered: LongArray, target: Int, limit: Int): Int {
-        val difference = BucketRegion.difference(pixels[(y - above) * width + x], target)
+    private fun rimAlpha(values: ByteArray, width: Int, height: Int, x: Int, y: Int, covered: LongArray, limit: Int): Int {
+        val difference = values[y * width + x].toInt() and 255
         if (difference <= limit || difference >= 255) return 0
         for (dy in -1..1) for (dx in -1..1) {
             if (dx == 0 && dy == 0) continue
             val ix = x + dx; val iy = y + dy; val ox = x - dx; val oy = y - dy
             if (ix !in 0 until width || iy !in 0 until height || ox !in 0 until width || oy !in 0 until height) continue
             if (!covered.bit(iy * width + ix)) continue
-            if (BucketRegion.difference(pixels[(oy - above) * width + ox], target) >= difference + 32)
+            if ((values[oy * width + ox].toInt() and 255) >= difference + 32)
                 return 255 * (255 - difference) / (255 - limit)
         }
         return 0

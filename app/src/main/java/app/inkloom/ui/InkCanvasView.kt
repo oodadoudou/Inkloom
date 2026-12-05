@@ -353,6 +353,19 @@ class InkCanvasView(context: Context) : View(context) {
     private var fillPreviewTolerance = -1
     private var fillPreviewComputedAt = 0L
     private var fillPreviewMask: Bitmap? = null
+    /** The bucket's fill after pen lift while it is worked out; its preview stays shown until it lands. */
+    private var pendingBucketFill: BucketFillJob? = null
+    /** Where the pen-lift fill's flood runs. */
+    internal var fillWorker: java.util.concurrent.Executor = bucketFillWorker
+
+    /** Lands the pen-lift fill now, if one is still being worked out, so nothing overtakes it. */
+    internal fun finishPendingFill() { pendingBucketFill?.finishNow() }
+
+    /** Waits for the stroke worker and the pen-lift fill before another raster edit. */
+    private fun awaitRasterIdle() {
+        finishPendingFill()
+        v5StrokeController.awaitIdle()
+    }
     private var fillPreviewLeft = 0f
     private var fillPreviewTop = 0f
     private var fillPreviewWidth = 0f
@@ -381,7 +394,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val pendingMaskCompletions = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
     internal fun flushPendingMaskPublications() {
         if (pendingMaskPublications == 0) return
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         drainMaskCompletions()
     }
     private fun drainMaskCompletions() { while (true) (pendingMaskCompletions.poll() ?: break).invoke() }
@@ -420,7 +433,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
     @VisibleForTesting internal fun currentStrokeIdForTest(): String = currentStrokeId
     @VisibleForTesting
-    internal fun awaitV5StrokeWorkerIdleForTest() = v5StrokeController.awaitIdle()
+    internal fun awaitV5StrokeWorkerIdleForTest() = awaitRasterIdle()
     @VisibleForTesting
     internal fun activeRasterSnapshotForTest() = rasterTileSurfaceFor(activeLayerId)?.snapshot()
     /** The active vector layer's lines rendered afresh, to compare with its live pixels. */
@@ -922,6 +935,7 @@ class InkCanvasView(context: Context) : View(context) {
     var tool: EditorTool = EditorTool.PEN
         set(value) {
             if (field == value) return
+            finishPendingFill()
             if (field == EditorTool.LIQUIFY) clearLiquifyReconstruction()
             // A figure still waiting to be turned keeps a preview stroke open; it goes with the tool.
             if (field == EditorTool.SHAPE) { figureTool.reset(); figureFillPreview = null; dropFigureStroke() }
@@ -984,6 +998,7 @@ class InkCanvasView(context: Context) : View(context) {
     var activeLayerId: String = app.inkloom.document.LayerIds.INK
         set(value) {
             if (field != value) {
+                finishPendingFill()
                 if (activeTool != null) cancelActiveGestureForNavigation()
                 stopLayerMaskEditing()
                 clearLiquifyReconstruction()
@@ -2615,6 +2630,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     override fun onDetachedFromWindow() {
+        // A pen-lift fill still being worked out lands while the document is still bound.
+        finishPendingFill()
         fingerGestures.cancel()
         endEyedropperContact()
         colorPreview?.close();colorPreview=null
@@ -3176,7 +3193,7 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val masked = event.actionMasked
         if (!CanvasInputGate.admits(event, width, height)) return false
-        if (masked == MotionEvent.ACTION_DOWN) { modifierContactCounted = false; modifierContactMultiTouch = false }
+        if (masked == MotionEvent.ACTION_DOWN) { finishPendingFill(); modifierContactCounted = false; modifierContactMultiTouch = false }
         if (masked == MotionEvent.ACTION_POINTER_DOWN && !event.hasStylusPointer()) modifierContactMultiTouch = true
         val handled = handleTouchEvent(event)
         // A drawing or selecting drag at the canvas's edge scrolls the canvas toward it.
@@ -5791,7 +5808,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         if (rejectLayerContentEdit()) return false
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return false
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val options = request.mask
         val colorArgb = request.colorArgb
         advancedFillBlend = request.blendMode
@@ -6027,6 +6044,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** The bucket's pen down: the area under it, and with [extendFillGesture] every area the drag passes. */
     @Suppress("UNUSED_PARAMETER")
     private fun beginFillGesture(normalizedX: Float, normalizedY: Float, rawX: Float) {
+        finishPendingFill()
         fillGestureUsesSelection = hasSelection()
         fillSensitivityNow = fillSensitivity
         fillDrag = null
@@ -6150,30 +6168,49 @@ class InkCanvasView(context: Context) : View(context) {
 
     /**
      * The bucket in canvas pixels, as CSP: the areas the gesture found on the screen-sized preview,
-     * filled again from the page rendered in bands at the canvas's size. Close gap and Area scaling go
-     * to [publishRegionFill].
+     * filled again from the page rendered in bands at the canvas's size, a band per turn of the UI
+     * thread, the flood on [fillWorker]. Close gap and Area scaling go to [regionFillJob].
      */
-    private fun publishPageFill(edgeUnderpaintPixels: Int): Boolean {
-        if (fillPageSeeds.isEmpty() || fillCloseGapPixels != 0f || fillGrowPixels != 0f) return false
-        val size = fillCanvasSize() ?: return false
-        val fill = onSparseFillCommitted ?: return false
-        val seeds = fillPageSeeds.map { (x, y) ->
+    private fun pageFillJob(sampled: SampledFill): BucketFillJob? {
+        if (fillPageSeeds.isEmpty() || fillCloseGapPixels != 0f || fillGrowPixels != 0f) return null
+        val size = fillCanvasSize() ?: return null
+        if (onSparseFillCommitted == null) return null
+        if (app.inkloom.engine.v5.fill.PageFill.workingBytes(size.width, size.height) > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return null
+        val seeds = app.inkloom.engine.v5.fill.PageFill.inside(fillPageSeeds.map { (x, y) ->
             app.inkloom.engine.v5.fill.PageFill.seed((x * size.width).toInt().coerceIn(0, size.width - 1), (y * size.height).toInt().coerceIn(0, size.height - 1))
-        }
+        }, size.width, size.height)
         val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-        val mask = ReferenceParts(size.width, size.height, includePaper).use { parts -> app.inkloom.engine.v5.fill.PageFill.coverage(
-            size.width, size.height, seeds,
-            tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
-            targetColor = when (fillTargetMode) {
-                app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-                app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-                app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-            },
-            antiAlias = fillSmooth,
-            connectedOnly = fillConnectedOnly,
-        ) { band, top -> parts.draw(band, 0, top); true } } ?: return false
-        fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
-        return true
+        val tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
+        val targetColor = when (fillTargetMode) {
+            app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+            app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+            app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+        }
+        val antiAlias = fillSmooth; val connectedOnly = fillConnectedOnly
+        val parts = ReferenceParts(size.width, size.height, includePaper)
+        val render = app.inkloom.engine.v5.fill.PageFill.Renderer { band, top -> parts.draw(band, 0, top); true }
+        var reader: app.inkloom.engine.v5.fill.PageFill.BandReader? = null
+        fun release() { reader?.close(); reader = null; parts.close() }
+        lateinit var band: () -> BucketFillJob.Step
+        fun start(): BucketFillJob.Step {
+            val target = app.inkloom.engine.v5.fill.PageFill.target(size.width, seeds, targetColor, render)
+                ?: return BucketFillJob.Step.Done(null)
+            val differences = app.inkloom.engine.v5.fill.PageFill.Differences(size.width, size.height, target)
+            reader = app.inkloom.engine.v5.fill.PageFill.BandReader(differences, render)
+            band = {
+                val current = checkNotNull(reader)
+                if (!current.next()) BucketFillJob.Step.Done(null)
+                else if (!differences.complete) BucketFillJob.Step.Ui(band)
+                else {
+                    release()
+                    BucketFillJob.Step.Work {
+                        BucketFillJob.Step.Done(app.inkloom.engine.v5.fill.PageFill.coverage(differences, seeds, tolerance, antiAlias, connectedOnly))
+                    }
+                }
+            }
+            return BucketFillJob.Step.Ui(band)
+        }
+        return BucketFillJob(BucketFillJob.Step.Ui(::start), v5MainHandler, fillWorker) { mask -> release(); sampled.land(mask) }
     }
 
     /** The canvas a fill works in: the editing layer's own pixels, or the page's where it has none. */
@@ -6183,14 +6220,14 @@ class InkCanvasView(context: Context) : View(context) {
 
     /**
      * The bucket with Close gap or Area scaling in canvas pixels: the fill run on a part of the page
-     * around the tapped points, doubled until every area lies well
-     * inside it (lines beyond its edge could otherwise change the result). Falls back to the sampled
-     * fill once that part would pass the working budget.
+     * around the tapped points, doubled until every area lies well inside it (lines beyond its edge
+     * could otherwise change the result). Each part is drawn on the UI thread and flooded on
+     * [fillWorker]. The preview's own fill stays once that part would pass the working budget.
      */
-    private fun publishRegionFill(edgeUnderpaintPixels: Int): Boolean {
-        if (fillPageSeeds.isEmpty() || !fillConnectedOnly) return false
-        val size = fillCanvasSize() ?: return false
-        val fill = onSparseFillCommitted ?: return false
+    private fun regionFillJob(sampled: SampledFill): BucketFillJob? {
+        if (fillPageSeeds.isEmpty() || !fillConnectedOnly) return null
+        val size = fillCanvasSize() ?: return null
+        if (onSparseFillCommitted == null) return null
         val modelToPage = size.width / pageModelWidth.coerceAtLeast(1f)
         val gap = FloodFill.samplePixels(fillCloseGapPixels, modelToPage).coerceIn(0, 64)
         val scaling = FloodFill.samplePixels(fillGrowPixels, modelToPage).coerceIn(-64, 64)
@@ -6204,14 +6241,62 @@ class InkCanvasView(context: Context) : View(context) {
             app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
             app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
         }
-        val mask = ReferenceParts(size.width, size.height, includePaper).use { parts ->
-            regionFloodGrowing(parts, size, seeds, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
-                FloodFill.fill(region, x, y, tolerance, closeGapPixels = gap, areaScalingPixels = scaling, targetColor = target,
-                    expansionShape = fillExpansionShape, antiAlias = fillSmooth, connectedOnly = true, narrowAreas = fillNarrowAreas)
+        val shape = fillExpansionShape; val smooth = fillSmooth; val narrow = fillNarrowAreas
+        val parts = ReferenceParts(size.width, size.height, includePaper)
+        val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
+            FloodFill.fill(region, x, y, tolerance, closeGapPixels = gap, areaScalingPixels = scaling, targetColor = target,
+                expansionShape = shape, antiAlias = smooth, connectedOnly = true, narrowAreas = narrow)
+        }
+        fun draw(): BucketFillJob.Step {
+            val region = growth.draw(parts) ?: return BucketFillJob.Step.Done(null)
+            return BucketFillJob.Step.Work {
+                when (val found = growth.flood(region)) {
+                    null -> BucketFillJob.Step.Ui(::draw)
+                    else -> BucketFillJob.Step.Done(found.getOrNull())
+                }
             }
-        } ?: return false
-        fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
-        return true
+        }
+        return BucketFillJob(BucketFillJob.Step.Ui(::draw), v5MainHandler, fillWorker) { mask -> growth.close(); parts.close(); sampled.land(mask) }
+    }
+
+    /**
+     * [regionFloodGrowing] in steps, for the pen-lift fill: [draw] the next part of the page on the UI
+     * thread, [flood] it anywhere. A part is drawn once and recycled by [flood] or [close].
+     */
+    private inner class RegionFloodGrowth(val size: SelectionMaskCompositor.MaskSize, val seeds: List<Pair<Int, Int>>, val margin: Int,
+                                          val flood: (Bitmap, Int, Int) -> FloodFill.Result) : AutoCloseable {
+        private val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
+        private var reach = REGION_FILL_FIRST_REACH
+        private var drawn: Pair<PixelRect, Bitmap>? = null
+
+        /** The next part of the page drawn, or null past the working budget. */
+        fun draw(parts: ReferenceParts): Pair<PixelRect, Bitmap>? {
+            val area = PixelRect(around.left - reach, around.top - reach, around.right + reach, around.bottom + reach)
+                .intersect(PixelRect(0, 0, size.width, size.height))
+            if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return null
+            val region = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
+            parts.draw(region, area.left, area.top)
+            return (area to region).also { drawn = it }
+        }
+
+        /** The areas on [part]: the mask (null when nothing fills), or null when the part must grow. */
+        fun flood(part: Pair<PixelRect, Bitmap>): Result<app.inkloom.engine.v5.surface.MaskTileSurface?>? {
+            val (area, region) = part
+            val union = try { regionFlood(region, area, size.width, size.height, seeds, margin, flood) } finally {
+                region.recycle()
+                synchronized(this) { if (drawn === part) drawn = null }
+            }
+            if (union.isEmpty()) { reach *= 2; return null }
+            if (union.all { it.toInt() == 0 }) return Result.success(null)
+            val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
+            surface.beginWrite("region flood").use { write ->
+                write.replaceAlpha(area, union)
+                write.commit().close()
+            }
+            return Result.success(surface)
+        }
+
+        override fun close() { synchronized(this) { drawn?.second?.recycle(); drawn = null } }
     }
 
     /**
@@ -6228,7 +6313,11 @@ class InkCanvasView(context: Context) : View(context) {
             val area = PixelRect(around.left - reach, around.top - reach, around.right + reach, around.bottom + reach)
                 .intersect(PixelRect(0, 0, size.width, size.height))
             if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return null
-            val union = regionFlood(parts, area, size.width, size.height, seeds, margin, flood)
+            val region = Bitmap.createBitmap(area.width, area.height, Bitmap.Config.ARGB_8888)
+            val union = try {
+                parts.draw(region, area.left, area.top)
+                regionFlood(region, area, size.width, size.height, seeds, margin, flood)
+            } finally { region.recycle() }
             if (union.isEmpty()) { reach *= 2; continue }
             if (union.all { it.toInt() == 0 }) return null
             val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
@@ -6241,15 +6330,14 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * The areas [flood] finds from [seeds] within [area] of the page, as alpha over [area]; empty when
-     * an area comes within [margin] of [area]'s edge inside the page.
+     * The areas [flood] finds from [seeds] on [region], the [area] part of the page, as alpha over
+     * [area]; empty when an area comes within [margin] of [area]'s edge inside the page. Reads no view
+     * state, so it may run on a worker.
      */
-    private fun regionFlood(parts: ReferenceParts, area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, margin: Int,
+    private fun regionFlood(region: Bitmap, area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, margin: Int,
                             flood: (Bitmap, Int, Int) -> FloodFill.Result): ByteArray {
         val w = area.width; val h = area.height
-        val region = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            parts.draw(region, area.left, area.top)
+        run {
             val union = ByteArray(w * h)
             for ((px, py) in seeds) {
                 val x = px - area.left; val y = py - area.top
@@ -6274,8 +6362,6 @@ class InkCanvasView(context: Context) : View(context) {
                 }
             }
             return union
-        } finally {
-            region.recycle()
         }
     }
 
@@ -6384,28 +6470,53 @@ class InkCanvasView(context: Context) : View(context) {
             return
         }
         val mask = fillPreviewMask
+        val underpaint = if (fillGrowPixels == 0f && !pixelArt) 2 else 0
+        val sampled = mask?.takeIf { fillPreviewWidth > 0f && fillPreviewHeight > 0f }?.let {
+            SampledFill(it, fillPreviewLeft, fillPreviewTop, fillPreviewWidth, fillPreviewHeight, underpaint, fillSmooth, inkColor, inkOpacity)
+        }
+        val job = sampled?.let { pageFillJob(it) ?: regionFillJob(it) }
+        fillDrag = null
+        fillPageSeeds.clear()
+        fillSourceBitmap?.recycle()
+        fillSourceBitmap = null
+        fillGestureUsesSelection = false
+        if (job != null) {
+            // The preview stays shown until the fill lands; the drawing goes on meanwhile.
+            pendingBucketFill = job
+            job.start()
+            return
+        }
         try {
-            val underpaint = if (fillGrowPixels == 0f && !pixelArt) 2 else 0
-            if (mask != null && fillPreviewWidth > 0f && fillPreviewHeight > 0f && !publishPageFill(underpaint) && !publishRegionFill(underpaint)) {
-                publishBoundedFillMask(
-                    mask,
-                    fillPreviewLeft,
-                    fillPreviewTop,
-                    fillPreviewWidth,
-                    fillPreviewHeight,
-                    edgeUnderpaintPixels = underpaint,
-                    filterBitmap = fillSmooth,
-                )
-            }
+            sampled?.publish()
         } finally {
             mask?.recycle()
-            fillDrag = null
-            fillPageSeeds.clear()
             fillPreviewMask = null
-            fillSourceBitmap?.recycle()
-            fillSourceBitmap = null
-            fillGestureUsesSelection = false
             invalidate()
+        }
+    }
+
+    /** The bucket's fill as the screen-sized preview found it, with the colour and options of its pen lift. */
+    private inner class SampledFill(val mask: Bitmap, val left: Float, val top: Float, val width: Float, val height: Float,
+                                    val underpaint: Int, val smooth: Boolean, val color: Int, val opacity: Float) {
+        /** The preview's own fill, scaled to the canvas. */
+        fun publish() {
+            val savedColor = inkColor; val savedOpacity = inkOpacity
+            inkColor = color; inkOpacity = opacity
+            try { publishBoundedFillMask(mask, left, top, width, height, edgeUnderpaintPixels = underpaint, filterBitmap = smooth) }
+            finally { inkColor = savedColor; inkOpacity = savedOpacity }
+        }
+
+        /** The fill worked out in canvas pixels, or the preview's own when there is none; the preview then goes. */
+        fun land(canvasMask: app.inkloom.engine.v5.surface.MaskTileSurface?) {
+            pendingBucketFill = null
+            try {
+                if (canvasMask == null) publish()
+                else onSparseFillCommitted?.invoke(canvasMask.snapshot(), color.toUInt().toLong(), opacity, underpaint)
+            } finally {
+                if (fillPreviewMask === mask) fillPreviewMask = null
+                mask.recycle()
+                invalidate()
+            }
         }
     }
 
@@ -6635,7 +6746,7 @@ class InkCanvasView(context: Context) : View(context) {
             onPaintCapabilityRejected("Select an unlocked paint layer before filling")
             return false
         }
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val alphaLocked = layerId in alphaLockedLayers
         // A part in the transparent drawing colour clears instead of painting.
         fun part(mask: MaskTileSurfaceSnapshot, color: Int) = when {
@@ -6713,6 +6824,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private fun cancelFillGesture() {
+        finishPendingFill()
         fillDrag = null
         fillPreviewMask?.recycle()
         fillPreviewMask = null
@@ -7190,7 +7302,7 @@ class InkCanvasView(context: Context) : View(context) {
         rasterTransformWholeLayer = wholeLayer
         return runCatching {
             selectionLayerOffsets.clear()
-            v5StrokeController.awaitIdle()
+            awaitRasterIdle()
             layerIds.forEach { layerId ->
                 val target = requireNotNull(rasterTileSurfaceFor(layerId))
                 if (!pixelLayersOnly && (!mixedElementOverrides.containsKey(layerId) || mixedElementOverrides[layerId] != null)) {
@@ -8077,7 +8189,7 @@ class InkCanvasView(context: Context) : View(context) {
         val vector = vectorContent() != null
         if (layerContentRejection(allowVector = true)?.let(::reportLayerEditRejection) == true) return false
         val surface = rasterTileSurfaceFor(activeLayerId)?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 } ?: return false
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val frame = app.inkloom.document.VectorFrame(surface.logicalWidth, surface.logicalHeight,
             surface.logicalWidth / pageModelWidth.coerceAtLeast(1f), rulerPageCrop)
         val w = surface.logicalWidth.toFloat(); val h = surface.logicalHeight.toFloat()
@@ -8141,7 +8253,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (!figureTool.paintsFill) return paintFigure(surface, outline, commit = true)
         // The preview line goes first, so the fill lands on the layer as it was; the line is painted again over it.
         dropFigureStroke()
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val fill = figureFill(surface, outline)
         if (figureTool.paintsLine) return paintFigure(surface, outline, commit = true, underneath = fill)
         fill?.let { recordRasterToolTransaction(it.layerId, surface, it.record, Rect(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom),
@@ -8449,7 +8561,7 @@ class InkCanvasView(context: Context) : View(context) {
         edit: (app.inkloom.document.VectorLayerContent, app.inkloom.document.VectorFrame) -> app.inkloom.document.VectorLayerContent,
     ): Boolean {
         if (selectionLayerTransferPending || hasActivePaintContact()) return false
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val change = vectorLayerChange(layerId, edit) ?: return false
         recordExternalEdit(undo = change.undo, redo = change.redo, dispose = change.dispose, step = HistoryStep.VECTOR)
         return true
@@ -8537,7 +8649,7 @@ class InkCanvasView(context: Context) : View(context) {
         val area = dustArea.box
         val state = documentSelectionState ?: return
         val source = rasterTileSurfaceFor(layerId)?.snapshot() ?: return
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val left = (area.left * source.logicalWidth).toInt().coerceIn(0, source.logicalWidth)
         val top = (area.top * source.logicalHeight).toInt().coerceIn(0, source.logicalHeight)
         val right = kotlin.math.ceil(area.right * source.logicalWidth).toInt().coerceIn(left, source.logicalWidth)
@@ -8642,7 +8754,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** A raster layer's published pixels, to trace at most [maximumDimension] wide or high, with the vector frame they map to. */
     internal fun vectorTraceSource(layerId: String, maximumDimension: Int): VectorTraceSource? {
         val surface = rasterTileSurfaceFor(layerId)?.takeIf { vectorContent(layerId) == null } ?: return null
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val scale = minOf(1f, maximumDimension / maxOf(surface.logicalWidth, surface.logicalHeight).toFloat())
         val w = (surface.logicalWidth * scale).toInt().coerceAtLeast(1); val h = (surface.logicalHeight * scale).toInt().coerceAtLeast(1)
         return VectorTraceSource(surface.snapshot(), app.inkloom.document.VectorFrame(w, h, w / pageModelWidth.coerceAtLeast(1f), vectorPageCrop))
@@ -8710,7 +8822,7 @@ class InkCanvasView(context: Context) : View(context) {
         vectorCorrection = null
         if (!vectorEditOptions.allLayers) editVectorLayer(contact.layerId) { content, frame -> contact.applyTo(content, frame) }
         else if (!selectionLayerTransferPending && !hasActivePaintContact()) {
-            v5StrokeController.awaitIdle()
+            awaitRasterIdle()
             val layers = listOf(contact.layerId) + correctLineLayers().filter { it != contact.layerId }
             // A mode that picks one line takes the first layer it changes; the others work on every layer.
             val changes = if (correctLineMode.picksOneLine) layers.asSequence().mapNotNull { id -> vectorLayerChange(id) { c, f -> contact.applyTo(c, f) } }.take(1).toList()
@@ -8754,7 +8866,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** A studio replay must wait for its previous live stroke before replacing the isolated surface. */
-    internal fun awaitStudioPaintIdle() = v5StrokeController.awaitIdle()
+    internal fun awaitStudioPaintIdle() = awaitRasterIdle()
 
     /** Resolves every resource and scalar before contact work starts. Null means explicitly
      * unsupported by V5; callers must consume the gesture instead of invoking an obsolete engine. */
@@ -9748,7 +9860,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
     internal fun prepareSelectionLayerTransfer(cut: Boolean): app.inkloom.engine.v5.tools.SelectionLayerTransfer? {
         if (cut && rejectLayerContentEdit()) return null
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val source = rasterTileSurfaceFor(activeLayerId) ?: return null
         val mask = selectionMaskForRasterTools() ?: return null
         return app.inkloom.engine.v5.tools.SelectionLayerTransfer.create(source, mask, cut)
@@ -9781,7 +9893,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return null
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return null
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val copied = RasterSelectionContent.copy(surface.snapshot(), selection) ?: return null
         val alpha = RasterSelectionContent.alphaPlane(copied)
         val ink = HandwritingImage.inkBounds(alpha, copied.width, copied.height) ?: return null
@@ -9798,7 +9910,7 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionTransform(apply = true)
         val selection = selectionMaskForRasterTools()?.takeUnless { it.isEmpty } ?: return null
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return null
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         return RasterSelectionContent.copy(surface.snapshot(), selection)?.let(RasterSelectionContent::toBitmap)
     }
 
@@ -9819,7 +9931,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         finishSelectionColorFill(true)
         finishSelectionTransform(apply = true)
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val rasterSurface = rasterTileSurfaceFor(activeLayerId) ?: return false
         // Our live native payload is lossless; avoid re-decoding its exported PNG on every paste.
         val capturedClipboard = if (TransparentImageClipboard.ownsPrimaryClip(context) && rasterSelectionClipboard != null)
@@ -9965,7 +10077,7 @@ class InkCanvasView(context: Context) : View(context) {
             return false
         }
         finishSelectionTransform(apply = true)
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val regions = mutableListOf<PixelRect>()
         fun include(surface: PixelTileSurfaceSnapshot?) {
             surface ?: return
@@ -10047,7 +10159,7 @@ class InkCanvasView(context: Context) : View(context) {
             onPaintCapabilityRejected("Transparency is locked on this layer")
             return false
         }
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val edit = RasterSelectionContent.clear(surface, wholePixelMask(mask, surface))
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()
@@ -10208,7 +10320,7 @@ class InkCanvasView(context: Context) : View(context) {
         val layerId = activeLayerId
         val surface = rasterTileSurfaceFor(layerId) ?: return false
         if (layerId in protectedLayerIds || editingLayerMaskId != null) { onPaintCapabilityRejected("Select an unlocked paint layer before placing tiles"); return false }
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val w = surface.logicalWidth; val h = surface.logicalHeight
         var left = w; var top = h; var right = 0; var bottom = 0
         val record = surface.beginWrite("tile stamp").run {
@@ -10252,7 +10364,7 @@ class InkCanvasView(context: Context) : View(context) {
             contour.options(toSample))
             ?: return onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE)
                 "请在闭合的轮廓线内点按" else "Tap inside an area closed by contour lines")
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val edit = RasterGradientPaint.paintColors(surface, result, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers)
         if (edit == null || edit.record.changedTileCount == 0) { edit?.record?.close(); return }
         val bounds = edit.dirtyBounds
@@ -10275,7 +10387,7 @@ class InkCanvasView(context: Context) : View(context) {
             onPaintCapabilityRejected("Transparency is locked on this layer")
             return true
         }
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val width = surface.logicalWidth.toFloat()
         val height = surface.logicalHeight.toFloat()
         val edit = RasterGradientPaint.paint(surface, gradientDefinition.normalized(), startX * width, startY * height,
@@ -10301,7 +10413,7 @@ class InkCanvasView(context: Context) : View(context) {
             return false
         }
         // The fill command follows any queued pen-up on the single stroke owner.
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val edit = RasterSelectionContent.fill(surface, wholePixelMask(mask, surface), colorArgb.toInt(), opacity,
             edgeUnderpaintPixels = if (hasActiveSelection() || pixelArt) 0 else edgeUnderpaintPixels,
             preserveAlpha = layerId in alphaLockedLayers, blendMode = activeFillBlendMode)
@@ -10341,7 +10453,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (mask == null) { finishSelectionColorFill(false); return }
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return
         if (layerContentRejection() != null || editingLayerMaskId != null) return
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         if (selectionColorFillDraft?.surface?.let { it !== surface } == true) finishSelectionColorFill(true)
         val draft = selectionColorFillDraft ?: SelectionColorFillDraft(activeLayerId, surface).also { selectionColorFillDraft = it }
         val previousBounds = draft.edit?.dirtyBounds
@@ -10940,7 +11052,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         if (selectionLayerTransferPending || layerContentRejection(layerId)?.let(::reportLayerEditRejection) == true) return false
         if (layerId in alphaLockedLayers) return refuse("Unlock transparency first", "请先关闭锁定透明度")
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val surface = rasterTileSurfaceFor(layerId) ?: return refuse("This layer has no pixels to clear", "此图层没有可清除的像素")
         val edit = RasterSelectionContent.clearAll(surface) ?: return refuse("This layer is already empty", "此图层已经是空的")
         recordRasterToolTransaction(layerId, surface, edit.record,
@@ -10976,7 +11088,7 @@ class InkCanvasView(context: Context) : View(context) {
                 "请先创建选区" else "Create a selection first")
             return false
         }
-        v5StrokeController.awaitIdle()
+        awaitRasterIdle()
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return false
         val edit = RasterSelectionContent.clear(surface, wholePixelMask(selection, surface), outside = true) ?: return false
         if (edit.record.changedTileCount == 0) {
@@ -11015,6 +11127,9 @@ class InkCanvasView(context: Context) : View(context) {
         @Volatile var rasterSelectionClipboard: RasterSelectionClipboard? = null
         val brushFingerprintWorker = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "Inkloom-Brush-Fingerprint").apply { isDaemon = true }
+        }
+        val bucketFillWorker: java.util.concurrent.Executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "Inkloom-Bucket-Fill").apply { isDaemon = true }
         }
         const val REFERENCE_WIDTH = 1600f
         /** View > Show tone area's colour: a translucent blue. */
