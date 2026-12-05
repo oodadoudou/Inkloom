@@ -10214,15 +10214,13 @@ class InkCanvasView(context: Context) : View(context) {
         val surface = rasterTileSurfaceFor(layerId) ?: return onPaintCapabilityRejected("Select a paint layer first")
         if (rejectLayerContentEdit()) return
         if (layerId in protectedLayerIds || editingLayerMaskId != null) return onPaintCapabilityRejected("Select an unlocked paint layer before filling")
-        val scale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(width, height).coerceAtLeast(1).toFloat())
-        val sampleWidth = (width * scale).toInt().coerceAtLeast(1)
-        val sampleHeight = (height * scale).toInt().coerceAtLeast(1)
+        // Canvas pixels, or as close as the working budget allows on a very large canvas.
+        val (sampleWidth, sampleHeight) = regionToolSample(1f, 1f, 0, CONTOUR_BYTES_PER_PIXEL) ?: return
         val contour = ActiveCanvasPreferences.value.contour
         val previousReference = referenceTargetOverride
         referenceTargetOverride = referenceTargetOverride ?: contour.refer
-        val reference = try { renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = false) } finally { referenceTargetOverride = previousReference }
-        val pixels = IntArray(sampleWidth * sampleHeight)
-        try { reference.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight) } finally { reference.recycle() }
+        val pixels = try { referenceRegion(sampleWidth, sampleHeight, 0, 0, sampleWidth, sampleHeight, includePaper = false) }
+            finally { referenceTargetOverride = previousReference }
         val toSample = sampleWidth / (surface.logicalWidth.coerceAtLeast(1)).toFloat()
         val result = app.inkloom.engine.v5.fill.ContourLinePaint.paint(pixels, sampleWidth, sampleHeight,
             (normalizedX * sampleWidth).toInt().coerceIn(0, sampleWidth - 1), (normalizedY * sampleHeight).toInt().coerceIn(0, sampleHeight - 1),
@@ -11005,6 +11003,8 @@ class InkCanvasView(context: Context) : View(context) {
         private const val REGION_TOOL_BYTES_PER_PIXEL = 32.0
         /** Gap check's working memory per pixel: the reference, line and area labels, and the growth front. */
         private const val GAP_CHECK_BYTES_PER_PIXEL = 20.0
+        /** Contour line paint's working memory per pixel: the reference, area and line labels, two distance fields and the colours. */
+        private const val CONTOUR_BYTES_PER_PIXEL = 44.0
         /** Page pixels around the tapped points a region fill first looks at. */
         private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */

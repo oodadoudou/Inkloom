@@ -254,4 +254,27 @@ class LargePageFillCanvasTest {
             "no gap at the ring's opening: $gaps"
         }
     }
+
+    @Test fun contourLinePaintOnASmallPageClosesTheAreaOfAOnePixelLine() {
+        // A red contour on a 1200 px canvas seen through a 300 px view: the line is a quarter pixel there.
+        val surface = PixelTileSurface(1200, 1200)
+        surface.beginWrite("ring").use { write ->
+            for (y in 600 - radius - 2..600 + radius + 2) for (x in 600 - radius - 2..600 + radius + 2)
+                if (abs(hypot((x - 600).toDouble(), (y - 600).toDouble()) - radius) < .75) write.setPixel(x, y, Color.rgb(200, 40, 40))
+            write.commit().close()
+        }
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 300, 300)
+            pageModelWidth = 1200f; pageModelHeight = 1200f
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            tool = EditorTool.GRADIENT
+            gradientContourPaint = true
+        }
+        val rejected = mutableListOf<String>()
+        view.onPaintCapabilityRejected = { rejected += it }
+        stroke(view, 150f, 150f, 150f, 150f)
+        assert(surface.snapshot().pixelAt(600, 600) ushr 24 != 0) { "the closed area was not painted $rejected" }
+        assertEquals("outside the line", 0, surface.snapshot().pixelAt(600 + radius + 20, 600) ushr 24)
+    }
 }
