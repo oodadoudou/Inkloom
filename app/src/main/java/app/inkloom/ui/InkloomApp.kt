@@ -2671,8 +2671,10 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream")) })
                         StudioMenuItem(text = { Text(tr("Register workspace as material…", "将工作区登记为素材…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.REGISTER_WORKSPACE_MATERIAL) })
                         StudioMenuItem(text = { Text(tr("Item Bank", "素材库")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.ITEM_BANK) })
+                        // As CSP, Reload workspace is greyed out once the workspace in use has been deleted.
                         if (panelState.currentWorkspace != null) StudioMenuItem(text = { Text(tr("Reload workspace", "重新载入工作区")) },
                             leadingIcon = { Icon(InkloomIcons.Reset, null) },
+                            enabled = app.inkloom.settings.WorkspaceCarry.reloadTarget(panelState.currentWorkspace, panelState.namedLayouts) != null,
                             onClick = { overlays.workspaceMenu = false; panelState.reload()?.let(::syncRestoredPanelSettings) })
                         panelState.namedLayouts.entries.forEach { saved ->
                             StudioMenuItem(text = { Text(saved.name) },
