@@ -114,7 +114,7 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
 /** CSP's Extract line as a layer property: on / off and the line settings of Convert to lines and tones. */
 @Composable
 private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, onChange: (app.inkloom.document.LayerLineExtract?) -> Unit) {
-    PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: app.inkloom.document.LayerLineExtract() else null) })
+    PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: ActiveCanvasPreferences.value.layerPropertyDefaults.linesOrCsp else null) })
     if (lines == null) return
     LineExtractionRows(lines.parameters()) { onChange(app.inkloom.document.LayerLineExtract.of(it)) }
 }

@@ -129,7 +129,7 @@ object LayerPropertyToggle {
         Kind.TONE -> effects.copy(tone = if (effects.tone == null) defaults.toneOrCsp else null)
         Kind.REDUCE_COLORS -> effects.copy(decrease = if (effects.decrease == null) defaults.decrease ?: LayerExpressionColor(mode = LayerExpressionMode.GRAY) else null)
         Kind.TEXTURE -> effects.copy(texture = if (effects.texture == null) defaults.textureOrDefault else null)
-        Kind.LINES -> effects.copy(lines = if (effects.lines == null) LayerLineExtract() else null)
+        Kind.LINES -> effects.copy(lines = if (effects.lines == null) defaults.linesOrCsp else null)
     }
 
     fun isOn(effects: LayerPropertyEffects?, kind: Kind): Boolean = when (kind) {

@@ -24,6 +24,15 @@ class LayerPropertyDefaultsTest {
     }
 
     @Test
+    fun registeredExtractLineSettingsComeBackWhenSwitchedOn() {
+        val lines = LayerLineExtract(edge = 70f, widthPx = 3f, noisePx = 5)
+        val defaults = LayerPropertyDefaults().registered(LayerPropertyEffects(lines = lines))
+        val stored = CanvasPreferences.decode(CanvasPreferences(layerPropertyDefaults = defaults).encode()).layerPropertyDefaults
+        assertEquals(lines, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.LINES, stored).lines)
+        assertEquals(LayerLineExtract(), LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.LINES).lines)
+    }
+
+    @Test
     fun registeringAWatercolorBorderKeepsTheEdgeDefault() {
         val edge = LayerBorderEffect.Edge(widthPx = 9f)
         val defaults = LayerPropertyDefaults().registered(LayerPropertyEffects(border = edge))

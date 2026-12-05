@@ -14,16 +14,19 @@ data class LayerPropertyDefaults(
     val expression: LayerExpressionColor? = null,
     val decrease: LayerExpressionColor? = null,
     val texture: LayerTextureOverlay? = null,
+    /** Extract line's line settings. */
+    val lines: LayerLineExtract? = null,
 ) {
     val edge: LayerBorderEffect.Edge get() = edgeBorder ?: LayerBorderEffect.Edge.CSP
     val watercolor: LayerBorderEffect.Watercolor get() = watercolorBorder ?: LayerBorderEffect.Watercolor.CSP
     val toneOrCsp: LayerToneEffect get() = tone ?: LayerToneEffect.CSP
     val textureOrDefault: LayerTextureOverlay get() = texture ?: LayerTextureOverlay()
+    val linesOrCsp: LayerLineExtract get() = lines ?: LayerLineExtract()
 
     /** These defaults with every effect that is on in [effects] registered. */
     fun registered(effects: LayerPropertyEffects): LayerPropertyDefaults = LayerPropertyDefaults(
         edgeBorder = effects.border as? LayerBorderEffect.Edge ?: edgeBorder,
         watercolorBorder = effects.border as? LayerBorderEffect.Watercolor ?: watercolorBorder, tone = effects.tone ?: tone, expression = effects.expression ?: expression,
-        decrease = effects.decrease ?: decrease, texture = effects.texture ?: texture,
+        decrease = effects.decrease ?: decrease, texture = effects.texture ?: texture, lines = effects.lines ?: lines,
     )
 }
