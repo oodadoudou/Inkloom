@@ -213,14 +213,29 @@ internal fun PictureCreateFields(
 @Composable
 internal fun DocumentKindDialog(document: InkDocument, onDismiss: () -> Unit, onChange: (DocumentKind, Boolean) -> Unit) {
     var chosen by remember { mutableStateOf<DocumentKind?>(null) }
+    // A pixel file's pages are whole sizes up to 1024 px: say what they become before switching.
+    var resizing by remember { mutableStateOf<Pair<DocumentKind, Boolean>?>(null) }
+    fun proceed(kind: DocumentKind, split: Boolean) {
+        if (kind == DocumentKind.PIXEL && DocumentKinds.pixelResizes(document).isNotEmpty()) resizing = kind to split
+        else { onChange(kind, split); onDismiss() }
+    }
     val pending = chosen
+    resizing?.let { (kind, split) ->
+        val sizes = DocumentKinds.pixelResizes(document).values.distinct()
+        StudioDialog(onDismissRequest = onDismiss,
+            title = { Text(sizes.singleOrNull()?.let { (w, h) -> tr("Resize to $w × $h px?", "调整为 $w × $h 像素？") }
+                ?: tr("Resize pages to at most 1024 px a side?", "把页面调整为每边最多 1024 像素？")) },
+            confirmButton = { TextButton({ onChange(kind, split); onDismiss() }) { Text(tr("Resize", "调整")) } },
+            dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
+        return
+    }
     if (pending == null) StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Type", "类型")) }, text = {
         Column {
             DocumentKind.entries.forEach { kind ->
                 Row(Modifier.fillMaxWidth().height(44.dp).clickable {
                     if (kind == document.kind) onDismiss()
                     else if (DocumentKinds.asksToSplit(document, kind)) chosen = kind
-                    else { onChange(kind, false); onDismiss() }
+                    else proceed(kind, false)
                 }, verticalAlignment = Alignment.CenterVertically) {
                     StudioRadioButton(kind == document.kind, null)
                     Text(documentKindLabel(kind), Modifier.width(200.dp))
@@ -230,6 +245,6 @@ internal fun DocumentKindDialog(document: InkDocument, onDismiss: () -> Unit, on
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
     else StudioDialog(onDismissRequest = onDismiss,
         title = { Text(tr("Split ${document.pages.size} pages into separate pictures?", "把 ${document.pages.size} 页拆成单独的图片？")) },
-        confirmButton = { TextButton({ onChange(pending, true); onDismiss() }) { Text(tr("Split", "拆分")) } },
-        dismissButton = { TextButton({ onChange(pending, false); onDismiss() }) { Text(tr("Keep together", "保持一个文件")) } })
+        confirmButton = { TextButton({ proceed(pending, true) }) { Text(tr("Split", "拆分")) } },
+        dismissButton = { TextButton({ proceed(pending, false) }) { Text(tr("Keep together", "保持一个文件")) } })
 }

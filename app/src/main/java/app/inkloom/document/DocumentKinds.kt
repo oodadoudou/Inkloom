@@ -66,6 +66,25 @@ object DocumentKinds {
         return listOf(original) + rest
     }
 
+    /**
+     * The whole size in pixels [page] takes in a pixel file, or null when its visible page already fits:
+     * scaled down to [pixelSides]' largest side, keeping its shape, and rounded.
+     */
+    fun pixelSize(page: InkPage): Pair<Int, Int>? {
+        val width = PageCropTransform.visibleWidth(page)
+        val height = PageCropTransform.visibleHeight(page)
+        fun fits(side: Float) = side == kotlin.math.floor(side) && side.toInt() in pixelSides
+        if (fits(width) && fits(height)) return null
+        val scale = minOf(1f, pixelSides.last / width, pixelSides.last / height)
+        // Resizing keeps at least the 32 px a canvas needs.
+        fun side(value: Float) = kotlin.math.round(value * scale).toInt().coerceIn(maxOf(pixelSides.first, 32), pixelSides.last)
+        return side(width) to side(height)
+    }
+
+    /** The pages of [document] that switching to a pixel file resizes, with their new sizes. */
+    fun pixelResizes(document: InkDocument): Map<String, Pair<Int, Int>> =
+        document.pages.mapNotNull { page -> pixelSize(page)?.let { page.id to it } }.toMap()
+
     private const val PIXEL_DPI = 72f
     private const val CANVAS_DPI = 300f
 }

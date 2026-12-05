@@ -586,10 +586,28 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             if (results.single { it.id == documentId } == document) return@exclusive false
             results.drop(1).forEach(store::save)
             store.save(results.first())
+            if (kind == app.inkloom.document.DocumentKind.PIXEL) resizeForPixel(results.map { it.id })
             true
         }
         if (changed) refresh()
         return changed
+    }
+
+    /** A pixel file's pages at whole sizes within its range, scaled in the background as the switch asked. */
+    private fun resizeForPixel(documentIds: List<String>) {
+        viewModelScope.launch {
+            documentIds.forEach { documentId ->
+                store.get(documentId)?.pages?.forEach { page ->
+                    val (width, height) = app.inkloom.document.DocumentKinds.pixelSize(page) ?: return@forEach
+                    runCatching { withContext(Dispatchers.Default) {
+                        assets.prepareCanvasSize(page, app.inkloom.document.CanvasSizeRequest(width.toFloat(), height.toFloat(), page.dpi,
+                            mode = app.inkloom.document.CanvasResizeMode.RESAMPLE))
+                    } }.onSuccess { prepared ->
+                        prepared.use { updatePage(documentId, page.id) { current -> if (current == page) it.edit.after else current } }
+                    }.onFailure { android.util.Log.w("Inkloom", "Page ${page.id} could not be resized for pixel art", it) }
+                }
+            }
+        }
     }
 
     fun duplicateDocument(documentId: String) {
