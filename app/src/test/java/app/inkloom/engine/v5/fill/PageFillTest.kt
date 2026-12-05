@@ -64,7 +64,7 @@ class PageFillTest {
             val expected = reference(source, seed.first, seed.second, tolerance, target, antiAlias)
             if (antiAlias && seed == 150 to 330 && tolerance == 20) assert(expected.any { it in 1..254 }) { "the ring's soft edge is part of the case" }
             val mask = PageFill.coverage(width, height, listOf(PageFill.seed(seed.first, seed.second)), tolerance, target, antiAlias,
-                renderer(width, ::colourAt))
+                render = renderer(width, ::colourAt))
             val actual = IntArray(width * height) { mask?.alphaAt(it % width, it / width) ?: 0 }
             assertEquals("seed $seed tolerance $tolerance anti-alias $antiAlias", expected.toList(), actual.toList())
         }
@@ -74,7 +74,7 @@ class PageFillTest {
         val size = 4096
         // A one-pixel ring a 1600 px sample of this page would lose.
         fun colour(x: Int, y: Int) = if (abs(hypot(x - 2000.0, y - 2100.0) - 150.0) < .75) Color.BLACK else Color.WHITE
-        val mask = requireNotNull(PageFill.coverage(size, size, listOf(PageFill.seed(2000, 2100)), 20, null, true, renderer(size, ::colour)))
+        val mask = requireNotNull(PageFill.coverage(size, size, listOf(PageFill.seed(2000, 2100)), 20, null, true, render = renderer(size, ::colour)))
         val left = 1800; val top = 1900; val regionSize = 400
         val expected = reference(page(regionSize, regionSize, left, top, ::colour), 200, 200, 20, null, true)
         val actual = IntArray(regionSize * regionSize) { mask.alphaAt(left + it % regionSize, top + it / regionSize) }
@@ -85,6 +85,22 @@ class PageFillTest {
             assert(x + snapshot.tileSize > left && x < left + regionSize && y + snapshot.tileSize > top && y < top + regionSize) {
                 "fill outside the ring at tile $x, $y"
             }
+        }
+    }
+
+    @Test fun withConnectedPixelsOnlyOffEveryPixelOfTheColourFillsAsTheFullResolutionFill() {
+        val width = 300; val height = 700
+        val source = page(width, height, colour = ::colourAt)
+        for ((seed, tolerance) in listOf((10 to 10) to 20, (150 to 330) to 60, (240 to 560) to 30)) {
+            val result = FloodFill.fill(source, seed.first, seed.second, tolerance, connectedOnly = false)
+            val expected = IntArray(width * height)
+            val pixels = IntArray(result.width * result.height)
+            result.mask.getPixels(pixels, 0, result.width, 0, 0, result.width, result.height)
+            for (row in 0 until result.height) for (column in 0 until result.width)
+                expected[(result.top + row) * width + result.left + column] = pixels[row * result.width + column] ushr 24
+            val mask = PageFill.coverage(width, height, listOf(PageFill.seed(seed.first, seed.second)), tolerance, null, antiAlias = true,
+                connectedOnly = false, render = renderer(width, ::colourAt))
+            assertEquals("seed $seed", expected.toList(), IntArray(width * height) { mask?.alphaAt(it % width, it / width) ?: 0 }.toList())
         }
     }
 }

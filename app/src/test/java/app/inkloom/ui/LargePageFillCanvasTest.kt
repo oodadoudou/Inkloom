@@ -110,4 +110,18 @@ class LargePageFillCanvasTest {
         assertEquals(expected.toList(), actual.toList())
         assertEquals("far outside", 0, mask.alphaAt(100, 100))
     }
+
+    @Test fun aBucketTapWithConnectedPixelsOnlyOffOnA4096PageLeavesAOnePixelLineUnfilled() {
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = ringView().apply {
+            tool = EditorTool.FILL
+            fillConnectedOnly = false
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        tapCentre(view)
+        val mask = requireNotNull(committed) { "the tap filled nothing" }
+        assertEquals("inside", 255, mask.alphaAt(centre, centre))
+        assertEquals("outside, not connected", 255, mask.alphaAt(100, 100))
+        assertEquals("on the line", 0, mask.alphaAt(centre + radius, centre))
+    }
 }

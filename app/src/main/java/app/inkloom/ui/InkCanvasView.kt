@@ -6142,12 +6142,12 @@ class InkCanvasView(context: Context) : View(context) {
 
     /**
      * The bucket on a page larger than its sample: the areas the gesture found, filled again in page
-     * pixels (the selection's size) from the page rendered in bands. Options that still need the whole
-     * page as one bitmap (Close gap, Area scaling, not connected only, centre lines, text left out of
-     * the reference) and pages within the sample keep the sampled fill.
+     * pixels (the selection's size) from the page rendered in bands. Close gap and Area scaling go to
+     * [publishRegionFill]; centre lines, text left out of the reference and pages within the sample
+     * keep the sampled fill.
      */
     private fun publishPageFill(edgeUnderpaintPixels: Int): Boolean {
-        if (fillPageSeeds.isEmpty() || !fillConnectedOnly || fillCloseGapPixels != 0f || fillGrowPixels != 0f || pixelArt) return false
+        if (fillPageSeeds.isEmpty() || fillCloseGapPixels != 0f || fillGrowPixels != 0f || pixelArt) return false
         val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return false
         if (maxOf(size.width, size.height) <= FILL_MAX_SAMPLE_DIMENSION) return false
         val fill = onSparseFillCommitted ?: return false
@@ -6164,6 +6164,7 @@ class InkCanvasView(context: Context) : View(context) {
                 app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
             },
             antiAlias = fillSmooth,
+            connectedOnly = fillConnectedOnly,
         ) { band, top -> renderDocumentPageBand(band, size.width, size.height, top, includePaper) } ?: return false
         fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
         return true

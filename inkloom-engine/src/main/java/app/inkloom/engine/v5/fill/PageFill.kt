@@ -29,6 +29,8 @@ object PageFill {
     /**
      * The areas at [seeds] (page pixels, packed by [seed]) as one coverage mask of [width] × [height],
      * or null when nothing fills, the seeds touch different colours, or the page cannot be rendered.
+     * With [connectedOnly] off every pixel of the touched colour fills, with a hard edge, as the
+     * sampled fill does.
      */
     fun coverage(
         width: Int,
@@ -37,6 +39,7 @@ object PageFill {
         tolerance: Int,
         targetColor: Int?,
         antiAlias: Boolean,
+        connectedOnly: Boolean = true,
         render: Renderer,
     ): MaskTileSurface? {
         require(width > 0 && height > 0)
@@ -61,9 +64,10 @@ object PageFill {
             }
             val covered = LongArray(fillable.size)
             val area = Flood(width, height, fillable, covered)
-            inside.forEach { area.from(x(it), y(it)) }
+            if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
+            else if (inside.any { fillable.bit(y(it) * width + x(it)) }) area.everything()
             if (area.isEmpty) return null
-            return write(width, height, area, covered, bands.takeIf { antiAlias }, target, limit)
+            return write(width, height, area, covered, bands.takeIf { antiAlias && connectedOnly }, target, limit)
         } finally {
             bands.recycle()
         }
@@ -108,6 +112,19 @@ object PageFill {
         private fun push(index: Int) {
             if (size == stack.size) stack = stack.copyOf(size * 2)
             stack[size++] = index
+        }
+
+        /** Every fillable pixel, connected or not. */
+        fun everything() {
+            fillable.copyInto(covered)
+            for (y in 0 until height) {
+                val row = y * width
+                var first = -1; var last = -1
+                for (x in 0 until width) if (fillable.bit(row + x)) { if (first < 0) first = x; last = x }
+                if (first < 0) continue
+                if (first < left) left = first; if (last > right) right = last
+                if (y < top) top = y; bottom = y
+            }
         }
 
         fun from(seedX: Int, seedY: Int) {
