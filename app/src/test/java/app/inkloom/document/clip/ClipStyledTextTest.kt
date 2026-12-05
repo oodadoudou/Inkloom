@@ -1,6 +1,8 @@
 package app.inkloom.document.clip
 
 import app.inkloom.document.PageElement
+import app.inkloom.document.TextJustify
+import app.inkloom.document.TextLook
 import app.inkloom.document.TextStyleSpan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,5 +26,13 @@ class ClipStyledTextTest {
         val text = PageElement.Text(x = 0f, y = 0f, width = 100f, height = 50f, layerId = "l", text = "Abc",
             styles = listOf(TextStyleSpan(0, 1, fontFamily = "Serif")))
         assertFalse(ClipText.writable(text))
+    }
+
+    /** CSP would lay these out without the setting, so they go into the layer's pixels. */
+    @Test fun kerningJustifyAndSkewStayPixels() {
+        val text = PageElement.Text(x = 0f, y = 0f, width = 100f, height = 50f, layerId = "l", text = "Abc")
+        assertFalse(ClipText.writable(text.copy(styles = listOf(TextStyleSpan(0, 1, kern = .2f)))))
+        assertFalse(ClipText.writable(text.copy(look = TextLook(justify = TextJustify.values().last()))))
+        assertFalse(ClipText.writable(text.copy(skewDegrees = 10f)))
     }
 }

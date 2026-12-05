@@ -55,11 +55,12 @@ internal class RasterFormatService(private val context: Context, private val ass
         }
         val options = requested.copy(colorMode = chosen)
         // Inkloom's own layered package and Clip Studio files keep drafts as drafts; other outputs follow the option.
-        val page = when {
+        // Movie layers show the frame the canvas shows, not their first frame.
+        val page = MovieFrames.shown(assets, source).let { source -> when {
             options.format in DRAFT_KEEPING_FORMATS -> source
             options.includeDraftLayers -> DraftLayerOutput.asOrdinaryLayers(source)
             else -> DraftLayerOutput.withoutDrafts(source)
-        }
+        } }
         if(options.format == RasterFileFormat.PNG) { assets.exportPagePng(page, uri, options); return }
         // Pixel layer formats keep each layer's own numbers, as PSD does; the file says which profile they are in.
         val layerProfile = page.colorManagement.assignedProfile?.takeIf { options.embedProfile }?.let(app.inkloom.color.IccColorPipeline::profile)

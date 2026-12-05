@@ -259,7 +259,9 @@ object ClipText {
     fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.circle == null && text.rotationDegrees == 0f && text.deformation == null &&
         text.opacity >= 1f && text.ruby.isEmpty() && !text.wrap && !text.centered && text.listStyle == app.inkloom.document.TextListStyle.NONE &&
         text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == CSP_ACROSS && text.fontFamily == null &&
-        text.styles.none { it.fontFamily != null } &&
+        text.styles.none { it.fontFamily != null || (it.kern ?: 0f) != 0f } &&
+        // Skew, Justify, Manual kerning, outline, flips and the OpenType switches have no record Inkloom has seen CSP write.
+        text.skewDegrees == 0f && text.look.normalized() == app.inkloom.document.TextLook() &&
         text.lineSpacing in LINE_SPACE_RANGE && text.horizontalRatio in RATIO_RANGE && text.verticalRatio in RATIO_RANGE
 
     /** `TextLayerString`: UTF-8 with CRLF line breaks, as CSP stores it. */

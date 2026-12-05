@@ -64,6 +64,14 @@ object MovieFrames {
     fun staged(assets: DocumentAssetService, page: InkPage, state: FrameState): InkPage =
         staged(page, state.movieTimes) { movie, ms -> frameFile(assets.mediaCacheDirectory, movie.assetPath, ms) }
 
+    /** [page] as the canvas shows it at its current frame, for still exports: each movie layer at its frame there. */
+    fun shown(assets: DocumentAssetService, page: InkPage): InkPage =
+        shown(page) { movie, ms -> frameFile(assets.mediaCacheDirectory, movie.assetPath, ms) }
+
+    fun shown(page: InkPage, frame: (MovieSource, Long) -> File?): InkPage =
+        if (MediaTracks.movies(page).isEmpty()) page
+        else staged(page, MediaTracks.movieTimes(page, AnimationFrames.current(page), AnimationClock.frameRate(page, AnimationClock.WHOLE_PAGE)), frame)
+
     /** [page] with each movie image showing the file [frame] gives for its time ([page]'s own picture where it gives null). */
     fun staged(page: InkPage, movieTimes: Map<String, Long>, frame: (MovieSource, Long) -> File?): InkPage {
         if (movieTimes.isEmpty()) return page

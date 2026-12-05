@@ -39,6 +39,14 @@ class MediaTracksTest {
         assertNull("not inside the animation folder", withMovie.layers.first { it.id == image.layerId }.parentId)
     }
 
+    @Test fun aStillExportShowsTheMovieFrameOfTheCurrentFrame() {
+        val withMovie = MediaImports.addMovieLayer(page, "w1", "Movie", "/poster.png", MovieSource("/m.mp4", 2000, startFrame = 2, lengthMs = 500), 1920, 1080)
+        val at3 = MovieFrames.shown(withMovie.copy(transport = AnimationTransport(frame = 3))) { _, ms -> java.io.File("/frames/$ms.png") }
+        assertEquals("/frames/83.png", MediaTracks.movies(at3).single().assetPath)
+        val before = MovieFrames.shown(withMovie.copy(transport = AnimationTransport(frame = 1))) { _, ms -> java.io.File("/frames/$ms.png") }
+        assertEquals("nothing shows before the clip starts", 0, MediaTracks.movies(before).size)
+    }
+
     @Test fun trimmingTheStartKeepsTheEndWhereItWas() {
         val clip = AudioClip(name = "Voice", assetPath = "/a.wav", sourceMs = 5000, inMs = 1000, lengthMs = 2000)
         val trimmed = MediaTracks.trimmedIn(clip, 1500)
