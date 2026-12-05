@@ -51,16 +51,21 @@ object MaterialPlacement {
     fun pasteArea(page: InkPage, material: Material, at: PagePoint): Pair<Material, FloatArray> {
         val w = PageCropTransform.visibleWidth(page); val h = PageCropTransform.visibleHeight(page)
         val whole = floatArrayOf(w / 2f, h / 2f, w, h)
-        fun box(left: Float, top: Float, right: Float, bottom: Float) = floatArrayOf((left + right) / 2f * w, (top + bottom) / 2f * h, (right - left) * w, (bottom - top) * h)
+        // Frames and texts are kept on the whole page; [at] and the area are on the visible page.
+        val crop = PageCropTransform.normalized(page.crop)
+        val px = crop.left + at.x * (crop.right - crop.left); val py = crop.top + at.y * (crop.bottom - crop.top)
+        fun box(left: Float, top: Float, right: Float, bottom: Float) = floatArrayOf(((left + right) / 2f - crop.left) * page.width,
+            ((top + bottom) / 2f - crop.top) * page.height, (right - left) * page.width, (bottom - top) * page.height)
+        val tw = page.width; val th = page.height
         return when (material.paste) {
             MaterialPaste.ADJUST_TO_DESTINATION -> page.layers.mapNotNull { it.frame }.flatMap { it.frames }
-                .firstOrNull { FrameGeometry.contains(it, at.x, at.y) }?.let { frame ->
+                .firstOrNull { FrameGeometry.contains(it, px, py) }?.let { frame ->
                     val xs = (0 until frame.count).map(frame::x); val ys = (0 until frame.count).map(frame::y)
                     material to box(xs.min(), ys.min(), xs.max(), ys.max())
                 } ?: (material.copy(paste = MaterialPaste.ADJUST_AFTER_PASTING) to whole)
             MaterialPaste.FIT_TO_TEXT -> page.elements.filterIsInstance<PageElement.Text>().lastOrNull { text ->
-                    at.x in text.x..text.x + text.width / w && at.y in text.y..text.y + text.height / h
-                }?.let { text -> material to box(text.x, text.y, text.x + text.width / w, text.y + text.height / h) }
+                    px in text.x..text.x + text.width / tw && py in text.y..text.y + text.height / th
+                }?.let { text -> material to box(text.x, text.y, text.x + text.width / tw, text.y + text.height / th) }
                 ?: (material.copy(paste = MaterialPaste.ADJUST_AFTER_PASTING) to whole)
             else -> material to whole
         }
