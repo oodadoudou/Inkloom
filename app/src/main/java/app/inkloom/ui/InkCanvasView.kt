@@ -4892,6 +4892,8 @@ class InkCanvasView(context: Context) : View(context) {
                 (!isStylus && event.getTouchMajor(event.actionIndex) >= StylusInputClassifier.PALM_TOUCH_MAJOR_PX)
             ) return false
             if (!specialRulers.down(canvasX, canvasY, width.toFloat(), height.toFloat(), unit, rulerScale())) return false
+            // The rulers being edited are the editing layer's: a locked layer keeps them where they are.
+            if (rejectRulerEdit()) { specialRulers.cancel(); invalidate(); return true }
             parent?.requestDisallowInterceptTouchEvent(true)
             invalidate()
             return true
