@@ -54,6 +54,8 @@ internal class SelectionCanvasTransform(
 
     fun replace(next: SelectionTransformPose) {
         if (next == pose) return
+        // Pins are mesh node numbers: a mesh of another size has other nodes under them.
+        if (next.meshColumns != pose.meshColumns || next.meshRows != pose.meshRows) puppetPins.clear()
         pose = next
         changed(next)
     }
