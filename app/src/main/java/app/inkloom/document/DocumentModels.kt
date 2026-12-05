@@ -272,6 +272,10 @@ data class InkLayer(
     /** Folder-only: child blending participates in the parent backdrop. */
     val passThrough: Boolean = false,
     val paletteColor: LayerPaletteColor = LayerPaletteColor.NONE,
+    /** CSP's Layer settings > Display palette color in parent folder: a folder without its own colour shows the topmost such child's. */
+    val paletteColorOnFolder: Boolean = false,
+    /** CSP's Layer settings > Display palette color on canvas: a semi-transparent overlay of the colour over the canvas (the uppermost such layer's). */
+    val paletteColorOnCanvas: Boolean = false,
     val colorReplacement: LayerColorReplacement? = null,
     /** Non-destructive color operation applied to the composited siblings below this layer. */
     val adjustment: LayerAdjustment? = null,
@@ -646,7 +650,9 @@ sealed interface PageElement {
         /** [BalloonShape.ROUNDED]: roundness of corner, 0..1 of the shorter half side; null keeps the default. */
         val cornerRoundness: Float? = null,
         /** CSP's anti-aliasing for the balloon line: 0 none to 3 strong. */
-        val antiAlias: Int = 2) : PageElement
+        val antiAlias: Int = 2,
+        /** CSP's Rough rounded balloon: the line is painted along the outline by a rough brush instead of a clean pen. */
+        val roughLine: Boolean = false) : PageElement
 
     @Serializable @SerialName("link")
     data class Link(

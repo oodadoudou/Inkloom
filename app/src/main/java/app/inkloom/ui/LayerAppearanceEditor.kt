@@ -124,6 +124,14 @@ internal class LayerAppearanceEditor(
         rejectedGesture = false
     }
 
+    fun setPaletteDisplay(layerId: String, onFolder: Boolean, onCanvas: Boolean) {
+        if (closed || finishing || preview != null) { rejected(); return }
+        if (begin(layerId, allowBackground = true, allowLocked = true) { layer ->
+                app.inkloom.document.LayerPaletteDisplayEdit(layerId, layer.paletteColorOnFolder, layer.paletteColorOnCanvas, onFolder, onCanvas)
+            }) commit()
+        rejectedGesture = false
+    }
+
     fun setColorReplacement(layerId: String, replacement: LayerColorReplacement?) {
         if (closed || finishing || preview != null) { rejected(); return }
         if (begin(layerId) { layer -> several(layerId, { it.isPaintSurfaceLayer() }) { LayerColorReplacementEdit(it.id, it.colorReplacement, replacement) }

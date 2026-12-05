@@ -1296,6 +1296,11 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawLines(lines, 0, index, pixelGridPaint)
     }
 
+    /** CSP's Display palette color on canvas: this colour laid semi-transparently over the whole page; null for none. */
+    internal var paletteOverlayArgb: Int? = null
+        set(value) { if (field == value) return; field = value; paletteOverlayPaint.color = value ?: 0; invalidate() }
+    private val paletteOverlayPaint = Paint()
+
     /** Comic trim, bleed and safe-area guides, in fractions of the visible page; null for none. */
     internal var comicGuides: app.inkloom.document.ComicPageFrames? = null
         set(value) { if (field == value) return; field = value; invalidate() }
@@ -2224,6 +2229,7 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         synchronized(renderLock) { drawPageContent(canvas) }
+        if (paletteOverlayArgb != null) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paletteOverlayPaint)
         assistPainter.draw(canvas, assistOverlay, width.toFloat(), height.toFloat(), resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f))
         drawPixelGrid(canvas)
         drawPixelGuideGrid(canvas)

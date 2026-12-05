@@ -221,6 +221,7 @@ internal fun LayerPanel(
     onBlendMode: (String, LayerBlendMode) -> Unit,
     onThrough: (String) -> Unit,
     onPaletteColor: (String, LayerPaletteColor) -> Unit,
+    onPaletteDisplay: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
     onLayerColor: (String, app.inkloom.document.LayerColorReplacement?) -> Unit,
     onLayerEffects: (String, app.inkloom.document.LayerPropertyEffects) -> Unit = { _, _ -> },
     onToggleAlphaLock: (String) -> Unit,
@@ -287,6 +288,7 @@ internal fun LayerPanel(
             onBlendMode = onBlendMode,
             onThrough = onThrough,
             onPaletteColor = onPaletteColor,
+            onPaletteDisplay = onPaletteDisplay,
             onLayerColor = onLayerColor,
             onLayerEffects = onLayerEffects,
             onToggleAlphaLock = onToggleAlphaLock,
@@ -369,6 +371,7 @@ private fun PaintingLayerPanel(
     onBlendMode: (String, LayerBlendMode) -> Unit,
     onThrough: (String) -> Unit,
     onPaletteColor: (String, LayerPaletteColor) -> Unit,
+    onPaletteDisplay: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
     onLayerColor: (String, app.inkloom.document.LayerColorReplacement?) -> Unit,
     onLayerEffects: (String, app.inkloom.document.LayerPropertyEffects) -> Unit = { _, _ -> },
     onToggleAlphaLock: (String) -> Unit,
@@ -548,7 +551,7 @@ private fun PaintingLayerPanel(
                         ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.width(4.dp).fillMaxHeight().background(layerPaletteColor(layer.paletteColor)))
+                        Box(Modifier.width(4.dp).fillMaxHeight().background(layerPaletteColor(app.inkloom.document.LayerPaletteDisplay.rowColor(page.layers, layer))))
                         LayerEyeColumn(layer, switchColumns)
                         LayerSelectColumn(layer, checked = selected, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND,
                             onToggle = {
@@ -675,6 +678,14 @@ private fun PaintingLayerPanel(
                                         onClick = { paletteColorMenu = false; onPaletteColor(layer.id, color) },
                                     )
                                 }
+                                HorizontalDivider(color = OutlineSoft)
+                                StudioMenuItem(text = { Text(tr("Display palette color in parent folder", "在父文件夹中显示图层颜色标签")) },
+                                    enabled = layer.parentId != null,
+                                    trailingIcon = { if (layer.paletteColorOnFolder) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
+                                    onClick = { paletteColorMenu = false; onPaletteDisplay(layer.id, !layer.paletteColorOnFolder, layer.paletteColorOnCanvas) })
+                                StudioMenuItem(text = { Text(tr("Display palette color on canvas", "在画布上显示图层颜色标签")) },
+                                    trailingIcon = { if (layer.paletteColorOnCanvas) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
+                                    onClick = { paletteColorMenu = false; onPaletteDisplay(layer.id, layer.paletteColorOnFolder, !layer.paletteColorOnCanvas) })
                             }
                             DropdownMenu(contentsMenu, { contentsMenu = false }) {
                                 listOf(

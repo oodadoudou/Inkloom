@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import androidx.compose.ui.graphics.toArgb
 import app.inkloom.engine.v5.history.HistoryStep
 import android.content.Intent
 import android.graphics.Color as AndroidColor
@@ -707,6 +708,9 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pixelGuideGrid = settings.pixelGuideGrid
                 view.pixelLinkedTiles = settings.pixelLinkedTiles
                 view.comicGuides = comicGuides
+                view.paletteOverlayArgb = app.inkloom.document.LayerPaletteDisplay.canvasColor(page.layers)?.let {
+                    layerPaletteColor(it).copy(alpha = app.inkloom.document.LayerPaletteDisplay.CANVAS_OVERLAY_ALPHA).toArgb()
+                }
                 view.cameraFrame = cameraFrame?.takeIf { app.inkloom.settings.ViewSnapCodec.decode(settings.viewSnap, settings.gridSnapEnabled).cameraFrame }
                 view.pixelPageSize = kotlin.math.ceil(renderedPage.width).toInt() to kotlin.math.ceil(renderedPage.height).toInt()
                 // View > Transparent area shows the checkerboard where the hidden paper was; otherwise it stays white.
