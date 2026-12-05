@@ -594,20 +594,20 @@ fun InkloomApp(initialIntent: Intent?) {
                 name.endsWith(".pdf", true) -> {
                     viewModel.importPdfAsync(uri, name) { result ->
                         result.onSuccess { destination = AppDestination.EDITOR }
-                            .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
+                            .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = ImportFailure.opening(it, settings.language) }
                     }
                     return@runCatching
                 }
                 name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "aseprite", "ase", "clip") || isClipFile(context, uri) -> {
                     viewModel.importArtworkAsync(uri, name) { result ->
-                        result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = importFailureMessage(it, settings.language) }
+                        result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
                     }
                     return@runCatching
                 }
                 else -> viewModel.importImage(uri, name)
             }
             destination = AppDestination.EDITOR
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     // Export and share report in their own words; the import dialog used to announce export errors.
     fun exportFinished(result: Result<Unit>, onSuccess: () -> Unit = {
@@ -705,10 +705,10 @@ fun InkloomApp(initialIntent: Intent?) {
     val libraryBackupExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
             val preferences = runCatching { AppSettingsBackupCodec.encode(settings, colorSetLibrary = colorPaletteStore.load(settings.language.text("Saved colors", "已存颜色")), panelWorkspace = panelState.backup()) }
-                .getOrElse { error -> importError = error.message; return@rememberLauncherForActivityResult }
+                .getOrElse { error -> importError = ImportFailure.saving(error, settings.language); return@rememberLauncherForActivityResult }
             viewModel.exportLibraryBackup(uri, importedBrushes, brushGroups, preferences) { result ->
                 result.onSuccess { Toast.makeText(context, settings.language.text("Library backup saved.", "资料库备份已保存。"), Toast.LENGTH_LONG).show() }
-                    .onFailure { importError = it.message }
+                    .onFailure { importError = ImportFailure.saving(it, settings.language) }
             }
         }
     }
@@ -755,7 +755,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     damagedBackupIssues = error.issues
                 } else {
                     damagedBackupUri = null
-                    importError = error.message
+                    importError = ImportFailure.opening(error, settings.language)
                 }
             }
     }
@@ -770,7 +770,7 @@ fun InkloomApp(initialIntent: Intent?) {
             context.contentResolver.openOutputStream(uri, "wt")?.use { output -> output.write(ShortcutProfileCodec.encode(profile)) }
                 ?: error("Unable to open the shortcut profile destination.")
             Toast.makeText(context, settings.language.text("Shortcut profile saved.", "快捷键配置已保存。"), Toast.LENGTH_LONG).show()
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.saving(it, settings.language) }
     }
     val shortcutProfileImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
@@ -778,12 +778,12 @@ fun InkloomApp(initialIntent: Intent?) {
                 ?: error("Unable to open the shortcut profile.")
             updateSettings(settings.copy(shortcutBindings = imported.bindings, shortcutAxisBindings = imported.axisBindings, shortcutButtonBindings = imported.buttonBindings, shortcutBrushGroupTargets = imported.brushGroupTargets, toolboxQuickSlots = imported.quickSlots))
             Toast.makeText(context, settings.language.text("Shortcut profile restored.", "快捷键配置已恢复。"), Toast.LENGTH_LONG).show()
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     val brushExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.inkloom.brush+zip")) { uri ->
         val brush = pendingBrushExport
         pendingBrushExport = null
-        if (uri != null && brush != null) repository.export(brush, uri).onFailure { importError = it.message }
+        if (uri != null && brush != null) repository.export(brush, uri).onFailure { importError = ImportFailure.saving(it, settings.language) }
     }
     // Export sub tool as CSP's .sut: written to a cache file, then copied to the picked file.
     val sutExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -795,7 +795,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 app.inkloom.importer.SutBrushWriter.write(brush, temporary)
                 context.contentResolver.openOutputStream(uri)?.use { out -> temporary.inputStream().use { it.copyTo(out) } } ?: error("Could not write the file")
             } finally { temporary.delete() }
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.saving(it, settings.language) }
     }
     LaunchedEffect(BrushSutExport.pending) {
         BrushSutExport.pending?.let { brush -> sutExportPicker.launch("${brush.name.replace(Regex("[\\/:*?\"<>|]"), "_").ifBlank { "Sub tool" }}.sut") }
@@ -804,7 +804,7 @@ fun InkloomApp(initialIntent: Intent?) {
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             viewModel.insertImage(uri)
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     // Materials: opened from the editor with the layer that "Current layer" registers.
     var materialsLayerId by remember { mutableStateOf<String?>(null) }
@@ -826,7 +826,7 @@ fun InkloomApp(initialIntent: Intent?) {
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             viewModel.insertFileObject(uri) { importError = it }
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     fun updateFileObjects() {
         val documentId = libraryState.selectedDocumentId ?: return
@@ -850,9 +850,9 @@ fun InkloomApp(initialIntent: Intent?) {
                 uri to name
             }
             viewModel.appendFilesAsync(targetId, files) { result ->
-                result.onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = importFailureMessage(it, settings.language) }
+                result.onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = ImportFailure.opening(it, settings.language) }
             }
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     fun launchAppendPageFiles(documentId: String) {
         pendingAppendDocumentId = documentId
@@ -862,7 +862,7 @@ fun InkloomApp(initialIntent: Intent?) {
     val pageScanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
         val pending = pendingPageScan
         pendingPageScan = null
-        if (captured && pending != null) runCatching { viewModel.insertImage(pending.first) }.onFailure { importError = it.message }
+        if (captured && pending != null) runCatching { viewModel.insertImage(pending.first) }.onFailure { importError = ImportFailure.opening(it, settings.language) }
         pending?.second?.delete()
     }
     fun launchPageScanner() {
@@ -872,7 +872,7 @@ fun InkloomApp(initialIntent: Intent?) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             pendingPageScan = uri to file
             pageScanLauncher.launch(uri)
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     val pageTemplatePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
@@ -886,7 +886,7 @@ fun InkloomApp(initialIntent: Intent?) {
                 settings.language.text("Imported ${imported.size} page template(s).", "已导入 ${imported.size} 个页面模板。"),
                 Toast.LENGTH_SHORT,
             ).show()
-        }.onFailure { importError = it.message }
+        }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     FilesPrintHost(viewModel, panelState, settings, materialPayloads)
     MediaHost(viewModel, settings, ::updateSettings)
@@ -911,18 +911,18 @@ fun InkloomApp(initialIntent: Intent?) {
                         name.endsWith(".inkloom.zip", true) || name.endsWith(".inkloom", true) -> { viewModel.importBundle(uri); destination = AppDestination.EDITOR }
                         type == "application/pdf" || name.endsWith(".pdf", true) -> viewModel.importPdfAsync(uri, name) { result ->
                             result.onSuccess { destination = AppDestination.EDITOR }
-                                .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = it.message }
+                                .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = ImportFailure.opening(it, settings.language) }
                         }
                         // Clip Studio files arrive as image/vnd.clip or application/octet-stream; the magic decides.
                         type == "image/vnd.clip" || name.endsWith(".clip", true) || isClipFile(context, uri) ->
                             viewModel.importArtworkAsync(uri, name) { result ->
-                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = importFailureMessage(it, settings.language) }
+                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
                             }
                         // A pixel canvas from 豆豆速写 or 像素, or layered artwork: opened as a file, not as brushes.
                         // Checked before plain images, since Photoshop files are shared as image/vnd.adobe.photoshop.
                         isPixelProjectZip(context, uri) || type in LAYERED_ARTWORK_TYPES || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "psb", "aseprite", "ase") ->
                             viewModel.importArtworkAsync(uri, layeredArtworkName(name, type)) { result ->
-                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = it.message }
+                                result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
                             }
                         type.startsWith("image/") -> { viewModel.importImage(uri, name); destination = AppDestination.EDITOR }
                         else -> repository.importAll(uri).getOrThrow().let { brushes ->
@@ -933,7 +933,7 @@ fun InkloomApp(initialIntent: Intent?) {
                             panelState.show(EditorPanel.BRUSHES, true)
                         }
                     }
-                }.onFailure { importError = it.message ?: settings.language.text("This file could not be imported.", "无法导入此文件。") }
+                }.onFailure { importError = ImportFailure.opening(it, settings.language) }
             }
         }
     }
@@ -5115,11 +5115,6 @@ private fun isClipFile(context: android.content.Context, uri: Uri): Boolean = ru
         app.inkloom.document.clip.ClipContainer.isClipHeader(head.copyOf(read))
     }
 }.getOrDefault(false)
-
-/** An import failure in the reader's language when the importer gave both wordings. */
-private fun importFailureMessage(error: Throwable, language: app.inkloom.settings.UiLanguage): String? =
-    generateSequence(error) { it.cause }.take(4).filterIsInstance<app.inkloom.document.clip.ClipImportException>().firstOrNull()
-        ?.let { language.text(it.english, it.chinese) } ?: error.message
 
 /** True when [uri] is a zip holding a pixel canvas's project.json (豆豆速写's and 像素's hand-over format). */
 private fun isPixelProjectZip(context: android.content.Context, uri: Uri): Boolean = runCatching {
