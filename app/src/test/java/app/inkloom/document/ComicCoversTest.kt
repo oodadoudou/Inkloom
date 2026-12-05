@@ -62,4 +62,26 @@ class ComicCoversTest {
         assertEquals(false, ComicCovers.resizes(setup, null))
         assertEquals(false, ComicCovers.resizes(setup, setup.copy(binding = ComicBinding.RIGHT)))
     }
+
+    @Test fun `switching between a spread cover and separate covers rebuilds the covers in place`() {
+        val spreadSetup = setup.copy(cover = ComicCover(CoverLayout.SPREAD, specifySpine = true, spineWidth = 8f))
+        val separateSetup = setup.copy(cover = ComicCover(CoverLayout.SEPARATE))
+        val spread = ComicCovers.applied(book.copy(comic = spreadSetup), spreadSetup, 25.4f, ::blank)
+        val document = book.copy(comic = spreadSetup, pages = spread)
+        assertEquals(true, ComicCovers.relayouts(document, spreadSetup, separateSetup))
+        assertEquals(false, ComicCovers.relayouts(document, spreadSetup, spreadSetup.copy(bleed = 4f)))
+        // Each half is a whole cover with its bleed from its outer edge; the 8 mm spine is left out.
+        val (left, right) = ComicCovers.coverHalves(spreadSetup, 25.4f, spread.first().width)
+        assertEquals(110f / 218f, left.right, 1e-4f)
+        assertEquals(1f - 110f / 218f, right.left, 1e-4f)
+        // A left-bound book shows the front cover on the right; it takes the spread's place, the back follows the inside back cover.
+        assertEquals(true, ComicCovers.frontOnRight(document))
+        val separate = ComicCovers.separated(spread, "SPREAD", page(9).copy(id = "SPREAD"), page(10).copy(id = "back"))
+        assertEquals(listOf(CoverPage.FRONT, CoverPage.INSIDE_FRONT, null, null, null, null, CoverPage.INSIDE_BACK, CoverPage.BACK), separate.map { it.cover })
+        // Back again: the front and back join into one spread cover with the spine, in the front's place.
+        assertEquals(2 * 110f - 2 * 5f + 8f, ComicCovers.joinedWidth(separate.first(), separate.last(), separateSetup, spreadSetup, 4))
+        val joined = ComicCovers.joined(separate, "SPREAD", "back", separate.first())
+        assertEquals(listOf(CoverPage.SPREAD, CoverPage.INSIDE_FRONT, null, null, null, null, CoverPage.INSIDE_BACK), joined.map { it.cover })
+        assertEquals(true, joined.first().spread)
+    }
 }

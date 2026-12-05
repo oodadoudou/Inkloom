@@ -552,15 +552,24 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
      */
     fun setComicSetup(documentId: String, setup: app.inkloom.document.ComicSetup?) {
         var resize = false
+        var relayoutFrom: app.inkloom.document.ComicSetup? = null
         update(documentId) { document ->
             if (document.comic == setup) return@update document
             resize = app.inkloom.document.ComicCovers.resizes(document.comic, setup)
+            if (app.inkloom.document.ComicCovers.relayouts(document, document.comic, setup)) relayoutFrom = document.comic
             val dpi = document.pages.firstOrNull { it.cover == null }?.dpi ?: 350f
             val template = mutablePageTemplates.value.defaultFor(documentId)
             val pages = app.inkloom.document.ComicCovers.applied(document, setup, dpi) { title, _ -> PageTemplateOperations.newPage(template, title) }
             document.copy(comic = setup, pages = pages, updatedAt = System.currentTimeMillis())
         }
-        if (resize && setup != null) resizeComicPages(documentId, setup)
+        if (setup == null) return
+        // Switching between a spread cover and separate covers rebuilds the covers first, as CSP does.
+        val before = relayoutFrom
+        if (before != null) editSpread(documentId, { failure ->
+            failure?.let { android.util.Log.w("Inkloom", "Could not rebuild the covers", it) }
+            resizeComicPages(documentId, setup)
+        }) { app.inkloom.document.SpreadEdits.relayoutCovers(assets, it, before, setup) }
+        else if (resize) resizeComicPages(documentId, setup)
     }
 
     private fun resizeComicPages(documentId: String, setup: app.inkloom.document.ComicSetup) {

@@ -41,6 +41,52 @@ object ComicCovers {
         CoverPage.BACK -> "Back cover"
     }
 
+    /**
+     * Whether going from [before] to [after] switches the covers of [document] between one spread
+     * cover and separate front and back covers, which CSP rebuilds from the covers already drawn.
+     */
+    fun relayouts(document: InkDocument, before: ComicSetup?, after: ComicSetup?): Boolean {
+        val from = before?.cover?.layout ?: return false
+        val to = after?.cover?.layout ?: return false
+        val shown = document.pages.mapNotNullTo(hashSetOf()) { it.cover }
+        return from != to && (if (to == CoverLayout.SEPARATE) CoverPage.SPREAD in shown else CoverPage.FRONT in shown)
+    }
+
+    /** The front cover lies on the right of a spread cover in a left-bound book, on the left in a right-bound one. */
+    fun frontOnRight(document: InkDocument): Boolean = PageSpreads.binding(document).first == ComicBinding.LEFT
+
+    /**
+     * The left and right halves of a spread cover [width] px wide made under [setup]: each a whole cover
+     * with its bleed, measured from its outer edge, so the spine between them is left out.
+     */
+    fun coverHalves(setup: ComicSetup, dpi: Float, width: Float): Pair<PageCrop, PageCrop> {
+        val half = (ComicPageLayout.pageSize(setup, dpi).first / width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        return PageCrop(right = half) to PageCrop(left = 1f - half)
+    }
+
+    /** The spread cover's width when [front] and [back] join, made under [before], with [after]'s spine for [bodies] pages. */
+    fun joinedWidth(front: InkPage, back: InkPage?, before: ComicSetup, after: ComicSetup, bodies: Int): Float {
+        val bleed = ComicPageLayout.mmToPx(before.bleed, front.dpi)
+        val spine = ComicPageLayout.mmToPx(after.cover?.spine(bodies) ?: 0f, front.dpi)
+        return kotlin.math.round(front.width + (back?.width ?: front.width) - 2 * bleed + spine)
+    }
+
+    /** [pages] with the spread cover [spreadId] replaced by [front] in its place and [back] after the inside back cover. */
+    fun separated(pages: List<InkPage>, spreadId: String, front: InkPage, back: InkPage): List<InkPage> {
+        val rest = pages.map { if (it.id == spreadId) front.copy(cover = CoverPage.FRONT, spread = false, title = title(CoverPage.FRONT)) else it }
+        val at = rest.indexOfLast { it.cover == CoverPage.INSIDE_BACK }.let { if (it < 0) rest.size else it + 1 }
+        return rest.toMutableList().apply { add(at, back.copy(cover = CoverPage.BACK, spread = false, title = title(CoverPage.BACK))) }
+    }
+
+    /** [pages] with the front cover [frontId] replaced by [spread] and the back cover [backId] gone. */
+    fun joined(pages: List<InkPage>, frontId: String, backId: String?, spread: InkPage): List<InkPage> = pages.mapNotNull { page ->
+        when (page.id) {
+            frontId -> spread.copy(cover = CoverPage.SPREAD, spread = true, title = title(CoverPage.SPREAD))
+            backId -> null
+            else -> page
+        }
+    }
+
     /** Whether going from [before] to [after] changes the size pages are made at: trim, bleed or spine, or a plain file made a comic. */
     fun resizes(before: ComicSetup?, after: ComicSetup?): Boolean = after != null && (before == null ||
         before.trimWidth != after.trimWidth || before.trimHeight != after.trimHeight || before.bleed != after.bleed || before.cover != after.cover)
