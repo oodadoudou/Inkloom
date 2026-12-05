@@ -48,37 +48,56 @@ object AudioMix {
      * silence where no clip plays. Only one piece is held at a time.
      */
     fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, consume: (FloatArray) -> Unit) =
-        stream(page, frameRate, fromFrame, frames, ::decode, consume)
+        streamClips(page, frameRate, fromFrame, frames, { path -> StreamingClipReader { fromMs -> CodecPcmSource(path, fromMs) } }, consume)
 
-    /** [stream] with [decoder] reading a file's sound: path, from and to ms, and the stereo samples wanted. */
+    /** [stream] with [decoder] reading a file's sound anew for each piece: path, from and to ms, and the stereo samples wanted. */
     internal fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, decoder: (String, Long, Long, Int) -> FloatArray,
-                        consume: (FloatArray) -> Unit) {
+                        consume: (FloatArray) -> Unit) = streamClips(page, frameRate, fromFrame, frames, { pieceByPiece(it, decoder) }, consume)
+
+    /** [stream] with [reader] opening a reader for a clip's file, kept for the clip's pieces until it ends. */
+    internal fun streamClips(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, reader: (String) -> AudioClipReader,
+                             consume: (FloatArray) -> Unit) {
         val rate = frameRate.coerceIn(1, 60)
         val totalMs = lengthMs(rate, frames)
         val clips = page.audioTracks.filter(AudioVolumeKeys::heard)
-        var chunkStart = 0L
-        while (chunkStart < totalMs) {
-            val chunkEnd = minOf(totalMs, chunkStart + CHUNK_MS)
-            // Sample positions from the range's start, so pieces join without a gap or overlap.
-            val first = chunkStart * RATE / 1000L
-            val out = FloatArray(((chunkEnd * RATE / 1000L) - first).toInt() * CHANNELS)
-            clips.forEach { clip ->
-                // The clip's part inside this piece, in ms from the range's start and in the source.
-                val clipStartMs = (clip.startFrame - fromFrame) * 1000L / rate
-                val fromMs = maxOf(chunkStart, clipStartMs)
-                val toMs = minOf(chunkEnd, clipStartMs + clip.lengthMs)
-                if (toMs <= fromMs) return@forEach
-                val sourceFrom = clip.inMs + (fromMs - clipStartMs)
-                // Counted from the same sample positions as the piece, so the clip fills it to its last sample.
-                val offset = ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS
-                val wanted = ((toMs * RATE / 1000L) - (fromMs * RATE / 1000L)).toInt()
-                val samples = runCatching { decoder(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs), wanted) }.getOrNull() ?: return@forEach
-                if (clip.volumeKeys.isEmpty()) add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
-                else addKeyed(out, samples, offset) { at -> AudioVolumeKeys.volumeAt(clip, fromFrame + (fromMs + at * 1000.0 / RATE) * rate / 1000.0) }
+        val open = HashMap<Int, AudioClipReader>()
+        try {
+            var chunkStart = 0L
+            while (chunkStart < totalMs) {
+                val chunkEnd = minOf(totalMs, chunkStart + CHUNK_MS)
+                consume(piece(clips, rate, fromFrame, chunkStart, chunkEnd, open, reader))
+                chunkStart = chunkEnd
             }
-            consume(out)
-            chunkStart = chunkEnd
+        } finally { open.values.forEach { runCatching { it.close() } } }
+    }
+
+    /** One piece of [streamClips] from [chunkStart] to [chunkEnd] ms; [open] holds each clip's reader by its index in [clips]. */
+    private fun piece(clips: List<AudioClip>, rate: Int, fromFrame: Int, chunkStart: Long, chunkEnd: Long,
+                      open: HashMap<Int, AudioClipReader>, reader: (String) -> AudioClipReader): FloatArray {
+        // Sample positions from the range's start, so pieces join without a gap or overlap.
+        val first = chunkStart * RATE / 1000L
+        val out = FloatArray(((chunkEnd * RATE / 1000L) - first).toInt() * CHANNELS)
+        clips.forEachIndexed { index, clip ->
+            // The clip's part inside this piece, in ms from the range's start and in the source.
+            val clipStartMs = (clip.startFrame - fromFrame) * 1000L / rate
+            val clipEndMs = clipStartMs + clip.lengthMs
+            val fromMs = maxOf(chunkStart, clipStartMs)
+            val toMs = minOf(chunkEnd, clipEndMs)
+            if (toMs <= fromMs) return@forEachIndexed
+            val sourceFrom = clip.inMs + (fromMs - clipStartMs)
+            // Counted from the same sample positions as the piece, so the clip fills it to its last sample.
+            val offset = ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS
+            val wanted = ((toMs * RATE / 1000L) - (fromMs * RATE / 1000L)).toInt()
+            val samples = runCatching {
+                open.getOrPut(index) { reader(clip.assetPath) }.read(sourceFrom, sourceFrom + (toMs - fromMs), wanted)
+            }.onFailure { open.remove(index)?.let { r -> runCatching { r.close() } } }.getOrNull()
+            // A clip that ends in this piece gives its decoder back at once.
+            if (toMs >= clipEndMs) open.remove(index)?.let { r -> runCatching { r.close() } }
+            if (samples == null) return@forEachIndexed
+            if (clip.volumeKeys.isEmpty()) add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
+            else addKeyed(out, samples, offset) { at -> AudioVolumeKeys.volumeAt(clip, fromFrame + (fromMs + at * 1000.0 / RATE) * rate / 1000.0) }
         }
+        return out
     }
 
     /** The whole of [stream] in one array, for short ranges. */

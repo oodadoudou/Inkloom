@@ -118,6 +118,30 @@ class MediaTracksTest {
         assertEquals(emptyList<Int>(), silent)
     }
 
+    @Test fun aSongPlayingAcrossAPieceJoinIsNotRestartedThere() {
+        // A decoder gives warm-up silence after each start (as AAC priming or an MP3 bit reservoir do); a song running across
+        // the 10 s piece join must be decoded on, not restarted there with a gap.
+        var opens = 0
+        val warmUp = 1000
+        fun source() = object : PcmSource {
+            override val rate = AudioMix.RATE
+            override val channels = 1
+            private var given = 0
+            override fun next(): FloatArray? {
+                if (given >= 20 * AudioMix.RATE) return null
+                return FloatArray(4410) { if (given + it < warmUp) 0f else 1f }.also { given += it.size }
+            }
+            override fun close() = Unit
+        }
+        val clip = AudioClip(name = "Song", assetPath = "/s.m4a", sourceMs = 20_000, startFrame = 0, lengthMs = 15_000)
+        val pieces = ArrayList<FloatArray>()
+        AudioMix.streamClips(InkPage(audioTracks = listOf(clip)), 24, 0, 360, { StreamingClipReader { opens++; source() } }) { pieces += it }
+        val mixed = FloatArray(pieces.sumOf { it.size }).also { out -> var at = 0; pieces.forEach { it.copyInto(out, at); at += it.size } }
+        val silent = (warmUp until mixed.size / 2).filter { mixed[it * 2] == 0f }
+        assertEquals(emptyList<Int>(), silent)
+        assertEquals(1, opens)
+    }
+
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
 
     @Test fun deletingASoundOrMovieKeepsItsFileForUndo() {
