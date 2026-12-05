@@ -124,4 +124,30 @@ class LargePageFillCanvasTest {
         assertEquals("outside, not connected", 255, mask.alphaAt(100, 100))
         assertEquals("on the line", 0, mask.alphaAt(centre + radius, centre))
     }
+
+    @Test fun aBucketTapOnASmallPageFillsInCanvasPixelsAndStopsAtAOnePixelLine() {
+        // A 1200 px page draws on a 1600 px canvas; the 400 px view sees the line at a quarter pixel.
+        val canvas = 1600; val middle = 800
+        val surface = PixelTileSurface(canvas, canvas)
+        surface.beginWrite("ring").use { write ->
+            for (y in middle - radius - 2..middle + radius + 2) for (x in middle - radius - 2..middle + radius + 2)
+                if (abs(hypot((x - middle).toDouble(), (y - middle).toDouble()) - radius) < .75) write.setPixel(x, y, Color.BLACK)
+            write.commit().close()
+        }
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400)
+            pageModelWidth = 1200f; pageModelHeight = 1200f
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            tool = EditorTool.FILL
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        tapCentre(view)
+        val mask = requireNotNull(committed) { "the tap filled nothing" }
+        fun alpha(x: Int, y: Int) = mask.alphaAt(x * mask.logicalWidth / canvas, y * mask.logicalHeight / canvas)
+        assertEquals("inside the line", 255, alpha(middle + radius - 3, middle))
+        assertEquals("beyond the line", 0, alpha(middle + radius + 3, middle))
+        assertEquals("far outside", 0, alpha(50, 50))
+    }
 }

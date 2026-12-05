@@ -6141,15 +6141,13 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * The bucket on a page larger than its sample: the areas the gesture found, filled again in page
-     * pixels (the selection's size) from the page rendered in bands. Close gap and Area scaling go to
-     * [publishRegionFill]; centre lines, text left out of the reference and pages within the sample
-     * keep the sampled fill.
+     * The bucket in canvas pixels, as CSP: the areas the gesture found on the screen-sized preview,
+     * filled again from the page rendered in bands at the canvas's size. Close gap and Area scaling go
+     * to [publishRegionFill].
      */
     private fun publishPageFill(edgeUnderpaintPixels: Int): Boolean {
-        if (fillPageSeeds.isEmpty() || fillCloseGapPixels != 0f || fillGrowPixels != 0f || pixelArt) return false
-        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return false
-        if (maxOf(size.width, size.height) <= FILL_MAX_SAMPLE_DIMENSION) return false
+        if (fillPageSeeds.isEmpty() || fillCloseGapPixels != 0f || fillGrowPixels != 0f) return false
+        val size = fillCanvasSize() ?: return false
         val fill = onSparseFillCommitted ?: return false
         val seeds = fillPageSeeds.map { (x, y) ->
             app.inkloom.engine.v5.fill.PageFill.seed((x * size.width).toInt().coerceIn(0, size.width - 1), (y * size.height).toInt().coerceIn(0, size.height - 1))
@@ -6170,16 +6168,20 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
+    /** The canvas a fill works in: the editing layer's own pixels, or the page's where it has none. */
+    private fun fillCanvasSize(): SelectionMaskCompositor.MaskSize? =
+        rasterTileSurfaceFor(activeLayerId)?.let { SelectionMaskCompositor.MaskSize(it.logicalWidth, it.logicalHeight) }
+            ?: SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)
+
     /**
-     * The bucket with Close gap or Area scaling on a page larger than its sample: today's fill run in
-     * page pixels on a part of the page around the tapped points, doubled until every area lies well
+     * The bucket with Close gap or Area scaling in canvas pixels: the fill run on a part of the page
+     * around the tapped points, doubled until every area lies well
      * inside it (lines beyond its edge could otherwise change the result). Falls back to the sampled
      * fill once that part would pass the working budget.
      */
     private fun publishRegionFill(edgeUnderpaintPixels: Int): Boolean {
-        if (fillPageSeeds.isEmpty() || !fillConnectedOnly || pixelArt) return false
-        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return false
-        if (maxOf(size.width, size.height) <= FILL_MAX_SAMPLE_DIMENSION) return false
+        if (fillPageSeeds.isEmpty() || !fillConnectedOnly) return false
+        val size = fillCanvasSize() ?: return false
         val fill = onSparseFillCommitted ?: return false
         val modelToPage = size.width / pageModelWidth.coerceAtLeast(1f)
         val gap = FloodFill.samplePixels(fillCloseGapPixels, modelToPage).coerceIn(0, 64)
