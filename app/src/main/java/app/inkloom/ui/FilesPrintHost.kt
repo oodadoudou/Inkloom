@@ -79,6 +79,9 @@ internal fun FilesPrintHost(viewModel: InkloomViewModel, panelState: EditorPanel
             }
             FilesPrintCommands.PATTERN_FROM_IMAGE -> patternPicker.launch(arrayOf("image/*"))
             FilesPrintCommands.PRINT -> print(PrintSettingsState.settings)
+            FilesPrintCommands.NEXT_CANVAS, FilesPrintCommands.PREVIOUS_CANVAS -> viewModel.state.value.let { state ->
+                app.inkloom.document.CanvasCycle.adjacent(state.documents, state.selectedDocumentId, if (id == FilesPrintCommands.NEXT_CANVAS) 1 else -1)
+            }?.let(viewModel::select)
             else -> dialog = id
         }
     }

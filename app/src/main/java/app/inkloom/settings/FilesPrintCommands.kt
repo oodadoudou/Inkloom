@@ -13,6 +13,8 @@ object FilesPrintCommands {
     const val HELP_SUPPORT = "help.support"
     const val HELP_WHATS_NEW = "help.whatsNew"
     const val HELP_TUTORIALS = "help.tutorials"
+    const val NEXT_CANVAS = "window.nextCanvas"
+    const val PREVIOUS_CANVAS = "window.previousCanvas"
     /** CSP's about and version: About Clip Studio Paint and Version information. */
     const val HELP_ABOUT = "csp.about"
     const val HELP_VERSION = "csp.version"
@@ -35,5 +37,7 @@ object FilesPrintCommands {
         CommandSpec(PRINT, ShortcutCategory.FILE, "Print", "打印"),
         CommandSpec(REGISTER_WORKSPACE_MATERIAL, ShortcutCategory.PANELS, "Register workspace as material", "将工作区登录为素材"),
         CommandSpec(ITEM_BANK, ShortcutCategory.PANELS, "Item Bank", "物品库"),
+        CommandSpec(NEXT_CANVAS, ShortcutCategory.PANELS, "Next canvas", "下一个画布"),
+        CommandSpec(PREVIOUS_CANVAS, ShortcutCategory.PANELS, "Previous canvas", "上一个画布"),
     ) + helpMenu.map { (id, en, zh) -> CommandSpec(id, ShortcutCategory.PANELS, en, zh) }
 }
