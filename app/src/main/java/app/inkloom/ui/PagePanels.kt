@@ -375,7 +375,7 @@ internal fun PageRail(
                         Modifier.size(36.dp).padding(6.dp).onGloballyPositioned { pagePointerCoordinates[page.id + ":handle"] = it }.pageHandleDrag(),
                         tint = MutedInk,
                     )
-                    Text(PageSpreads.label(document.pages, pageIndex), color = if (page.id == selectedPageId) Ink else MutedInk, fontWeight = if (page.id == selectedPageId) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (page.id == selectedPageId) SageContainer else Color.Transparent).clickable { onSelect(page.id) }.padding(vertical = 6.dp), maxLines = 1)
+                    Text(pageNumberLabel(document, pageIndex, LocalUiLanguage.current::text), color = if (page.id == selectedPageId) Ink else MutedInk, fontWeight = if (page.id == selectedPageId) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(if (page.id == selectedPageId) SageContainer else Color.Transparent).clickable { onSelect(page.id) }.padding(vertical = 6.dp), maxLines = 1)
                     if (page.id == selectedPageId) {
                         Box(Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)).background(Workspace).clickable { menu = true }, contentAlignment = Alignment.Center) { Icon(InkloomIcons.MoreVertical, tr("Page menu", "页面菜单"), modifier = Modifier.size(16.dp)) }
                     } else {

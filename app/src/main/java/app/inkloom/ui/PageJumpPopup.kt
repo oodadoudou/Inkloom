@@ -50,8 +50,9 @@ internal class PageJumpPosition(private val navigator: IntRect, private val gap:
 }
 
 @Composable
-internal fun PageJumpPopup(pages: List<InkPage>, selectedPageId: String, navigator: IntRect,
+internal fun PageJumpPopup(document: app.inkloom.document.InkDocument, selectedPageId: String, navigator: IntRect,
     language: UiLanguage, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val pages = document.pages
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.roundToPx() }
     val top = WindowInsets.safeDrawing.getTop(density)
@@ -82,10 +83,10 @@ internal fun PageJumpPopup(pages: List<InkPage>, selectedPageId: String, navigat
                         Icon(InkloomIcons.Close, language.text("Close page jump", "关闭页面跳转"), Modifier.size(17.dp))
                     }
                 }
-                PageNumberField(pages, language, onSelect)
+                PageNumberField(document, language, onSelect)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = height), state = list) {
                     itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
-                        val label = PageNumberLookup.label(pages, index)
+                        val label = pageNumberLabel(document, index, language::text)
                         Row(Modifier.fillMaxWidth().background(if (page.id == selectedPageId) SageContainer else Paper, RoundedCornerShape(4.dp))
                                 .semantics(mergeDescendants = true) { contentDescription = language.text("Go to page ${index + 1}", "跳转到第 ${index + 1}"); selected = page.id == selectedPageId }
                                 .clickable { onSelect(page.id) }.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -104,14 +105,15 @@ internal fun PageJumpPopup(pages: List<InkPage>, selectedPageId: String, navigat
 
 /** Type a page number (or a custom page label) and press Go, as in the page lists of other note apps. */
 @Composable
-private fun PageNumberField(pages: List<InkPage>, language: UiLanguage, onSelect: (String) -> Unit) {
+private fun PageNumberField(document: app.inkloom.document.InkDocument, language: UiLanguage, onSelect: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var missing by remember { mutableStateOf(false) }
+    val numbered = if (document.comic != null) app.inkloom.document.BookPageNumbers.count(document) else document.pages.size
     // The panel closes after a jump; the keyboard must not stay up over the canvas.
     val keyboard = LocalSoftwareKeyboardController.current
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
     fun submit() {
-        val target = PageNumberLookup.resolve(pages, query)
+        val target = PageNumberLookup.resolve(document, query)
         if (target == null) missing = query.isNotBlank()
         else { keyboard?.hide(); onSelect(target) }
     }
@@ -120,7 +122,7 @@ private fun PageNumberField(pages: List<InkPage>, language: UiLanguage, onSelect
         singleLine = true, isError = missing,
         label = { Text(language.text("Page number", "页码")) },
         supportingText = if (missing) {
-            { Text(language.text("No page ${query.trim()} (1–${pages.size})", "没有第 ${query.trim()} 页（1–${pages.size}）")) }
+            { Text(language.text("No page ${query.trim()} (1–$numbered)", "没有第 ${query.trim()} 页（1–$numbered）")) }
         } else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { submit() }, onDone = { submit() }))

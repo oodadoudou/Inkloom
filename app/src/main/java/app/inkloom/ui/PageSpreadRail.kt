@@ -114,7 +114,7 @@ private fun RowScope.SpreadSide(document: InkDocument, page: InkPage?, selectedP
 private fun RowScope.SpreadThumbnail(document: InkDocument, page: InkPage, weight: Float, selectedPageId: String,
                                      assets: DocumentAssetService, onSelect: (String) -> Unit, onMenu: () -> Unit) {
     val index = document.pages.indexOf(page)
-    val label = PageSpreads.label(document.pages, index)
+    val label = pageNumberLabel(document, index, LocalUiLanguage.current::text)
     val description = if (page.spread) tr("Spread $label", "跨页 $label") else tr("Page $label", "第 $label 页")
     val current = page.id == selectedPageId
     val shape = RoundedCornerShape(5.dp)
@@ -137,7 +137,7 @@ private fun RowScope.SpreadThumbnail(document: InkDocument, page: InkPage, weigh
 @Composable
 private fun RowScope.SpreadLabel(document: InkDocument, index: Int?, selectedPageId: String, weight: Float) {
     val page = index?.let(document.pages::getOrNull)
-    Text(page?.let { PageSpreads.label(document.pages, index) }.orEmpty(), Modifier.weight(weight).padding(top = 2.dp),
+    Text(page?.let { pageNumberLabel(document, index!!, LocalUiLanguage.current::text) }.orEmpty(), Modifier.weight(weight).padding(top = 2.dp),
         color = if (page?.id == selectedPageId) Ink else MutedInk, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1)
 }
 

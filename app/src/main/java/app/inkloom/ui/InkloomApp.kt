@@ -3863,7 +3863,8 @@ private fun EditorScreen(
                     Row(Modifier.heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Back and Forward appear only after a jump, and name the page they lead to.
                         val existingPageIds = document.pages.map(InkPage::id).toSet()
-                        fun pageLabel(pageId: String) = app.inkloom.document.PageNumberLookup.label(document.pages, document.pages.indexOfFirst { it.id == pageId })
+                        val pageLanguage = LocalUiLanguage.current
+                        fun pageLabel(pageId: String) = pageNumberLabel(document, document.pages.indexOfFirst { it.id == pageId }, pageLanguage::text)
                         val backTarget = pageHistory.backTarget(selectedPage.id, existingPageIds)
                         val forwardTarget = pageHistory.forwardTarget(selectedPage.id, existingPageIds)
                         if (backTarget != null) {
@@ -3945,7 +3946,7 @@ private fun EditorScreen(
                         }
                     }
                 }
-                if (pageJumpOpen && !pictureFile) PageJumpPopup(document.pages, selectedPage.id, navigatorBounds, LocalUiLanguage.current,
+                if (pageJumpOpen && !pictureFile) PageJumpPopup(document, selectedPage.id, navigatorBounds, LocalUiLanguage.current,
                     onSelect = { jumpToPage(it); pageJumpOpen = false }, onDismiss = { pageJumpOpen = false })
                 val dockAlignment = when (settings.toolbarDock) {
                     ToolbarDock.TOP -> Alignment.TopStart

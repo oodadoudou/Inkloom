@@ -35,4 +35,13 @@ class PageNumberLookupTest {
         assertEquals("2", PageNumberLookup.label(pages, 1))
         assertEquals("A-2", PageNumberLookup.label(pages, 2))
     }
+
+    @Test fun aComicsPageNumbersSkipItsCovers() {
+        val comic = InkDocument(title = "Comic", comic = ComicSetup(100f, 200f, 5f, ComicMargins(10f, 20f, 15f, 5f)),
+            pages = listOf(InkPage(id = "front", cover = CoverPage.FRONT), InkPage(id = "one"), InkPage(id = "two"), InkPage(id = "back", cover = CoverPage.BACK)))
+
+        assertEquals("one", PageNumberLookup.resolve(comic, "1"))
+        assertEquals("1", PageNumberLookup.label(comic, 1) { it.name })
+        assertEquals("FRONT", PageNumberLookup.label(comic, 0) { it.name })
+    }
 }
