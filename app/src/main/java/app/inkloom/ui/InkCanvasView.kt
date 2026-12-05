@@ -11100,6 +11100,10 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun deleteSelection() {
+        // Lines picked with the Object tool are what Delete removes, as CSP deletes the selected lines.
+        if (!hasSelection() && selectionCanvasTransform == null && editingLayerMaskId == null && pickedVectorLineIds().isNotEmpty()) {
+            editPickedVectorLines { content, ids -> app.inkloom.document.VectorLinePick.deleted(content, ids) }; return
+        }
         // CSP's Edit > Clear and Photoshop's Delete: with nothing selected the whole layer is cleared.
         if (!hasSelection() && selectionCanvasTransform == null) { clearLayerContents(); return }
         if (editingLayerMaskId == null && vectorContent() != null) { eraseVectorsBySelection(selected = true); return }
