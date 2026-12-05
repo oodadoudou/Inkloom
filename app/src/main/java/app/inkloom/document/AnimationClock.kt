@@ -9,7 +9,9 @@ data class PageTimeline(val frameRate: Int = 12, val frames: Int = 24)
 /** What one frame of playback shows: each animation folder's cel, each keyframed layer's pose, and the camera. */
 data class FrameState(val cels: Map<String, String> = emptyMap(), val poses: Map<String, LayerPose> = emptyMap(), val camera: CameraPose? = null,
     /** Unlinked layer masks' own poses (CSP's mask keyframes). */
-    val maskPoses: Map<String, LayerPose> = emptyMap())
+    val maskPoses: Map<String, LayerPose> = emptyMap(),
+    /** Each movie image's source time in ms ([MediaTracks.movieTimes]), -1 where it shows nothing. */
+    val movieTimes: Map<String, Long> = emptyMap())
 
 /** [frames] frames in a row that look the same. */
 data class FrameRun(val state: FrameState, val frames: Int)
@@ -61,7 +63,7 @@ object AnimationClock {
     fun length(page: InkPage, clip: String): Int {
         val loops = clipFolders(page, clip).map { folder -> playable(page, requireNotNull(folder.animation)).sumOf { it.frames } }
         val keys = keyExtent(page)
-        val frames = if (clip == WHOLE_PAGE) page.timeline?.frames ?: maxOf(loops.maxOrNull() ?: 0, keys)
+        val frames = if (clip == WHOLE_PAGE) page.timeline?.frames ?: maxOf(loops.maxOrNull() ?: 0, keys, MediaTracks.extent(page, frameRate(page, clip)))
             else loops.firstOrNull()?.takeIf { it > 0 }?.let { loop -> if (keys == 0) loop else maxOf(loop, keys, page.timeline?.frames ?: 0) } ?: 0
         return frames.coerceIn(0, MAX_FRAMES)
     }
@@ -75,7 +77,7 @@ object AnimationClock {
         }.toMap()
         val camera = page.camera?.takeIf { it.keys.isNotEmpty() }?.at(frame)?.takeIf { it != CameraPose.IDENTITY }
         val maskPoses = page.layers.mapNotNull { layer -> layer.motion?.maskAt(frame)?.takeIf { it != LayerPose.IDENTITY }?.let { layer.id to it } }.toMap()
-        return FrameState(cels, poses, camera, maskPoses)
+        return FrameState(cels, poses, camera, maskPoses, MediaTracks.movieTimes(page, frame, frameRate(page, clip)))
     }
 
     fun states(page: InkPage, clip: String): List<FrameState> = List(length(page, clip)) { stateAt(page, clip, it) }

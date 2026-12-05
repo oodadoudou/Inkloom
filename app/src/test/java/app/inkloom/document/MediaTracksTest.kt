@@ -1,0 +1,73 @@
+package app.inkloom.document
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MediaTracksTest {
+    private val folder = InkLayer(id = "walk", name = "Walk", role = LayerRole.FOLDER,
+        animation = AnimationFolder(frameRate = 12, cels = listOf(AnimationCel("w1", 2)), current = "w1"))
+    private val page = InkPage(layers = listOf(folder, InkLayer(id = "w1", name = "W1", parentId = "walk")))
+
+    @Test fun aClipIsHeardOnlyFromItsStartFrameForItsLength() {
+        val clip = AudioClip(name = "Voice", assetPath = "/a.wav", sourceMs = 5000, startFrame = 12, inMs = 1000, lengthMs = 1000)
+        assertNull(MediaTracks.sourceMsAt(clip, 11, 12))
+        assertEquals(1000L, MediaTracks.sourceMsAt(clip, 12, 12))
+        assertEquals(1500L, MediaTracks.sourceMsAt(clip, 18, 12))
+        assertNull("one second at 12 fps ends before frame 24", MediaTracks.sourceMsAt(clip, 24, 12))
+    }
+
+    @Test fun theWholePageTimelineRunsUntilTheSoundEnds() {
+        val withSound = MediaImports.addAudio(page, AudioClip(name = "Song", assetPath = "/s.wav", sourceMs = 3000, startFrame = 6))
+        assertEquals("6 frames before the sound, 3 s of it at 12 fps", 42, AnimationClock.length(withSound, AnimationClock.WHOLE_PAGE))
+    }
+
+    @Test fun aMovieLayerShowsItsFrameForEachTimelineFrameAndNothingOutsideItsClip() {
+        val withMovie = MediaImports.addMovieLayer(page, "w1", "Movie", "/poster.png", MovieSource("/m.mp4", 2000, startFrame = 2, lengthMs = 500), 1920, 1080)
+        val image = MediaTracks.movies(withMovie).single()
+        val states = (0 until 8).map { AnimationClock.stateAt(withMovie, AnimationClock.WHOLE_PAGE, it) }
+        assertEquals(-1L, states[1].movieTimes[image.id])
+        assertEquals(0L, states[2].movieTimes[image.id])
+        assertEquals(83L, states[3].movieTimes[image.id])
+        assertEquals("half a second at 12 fps is 6 frames", -1L, MediaTracks.movieTimes(withMovie, 8, 12)[image.id])
+        assertEquals("the timeline reaches the movie's end", 8, AnimationClock.length(withMovie, AnimationClock.WHOLE_PAGE))
+        assert(states[2] != states[3]) { "each movie frame is a frame of its own in exports" }
+        val hidden = MovieFrames.staged(withMovie, states[1].movieTimes) { _, _ -> null }
+        assertEquals(0, MediaTracks.movies(hidden).size)
+        assertEquals("the movie layer sits above the target", "Movie", withMovie.layers[withMovie.layers.indexOfFirst { it.id == "w1" } + 1].name)
+        assertNull("not inside the animation folder", withMovie.layers.first { it.id == image.layerId }.parentId)
+    }
+
+    @Test fun trimmingTheStartKeepsTheEndWhereItWas() {
+        val clip = AudioClip(name = "Voice", assetPath = "/a.wav", sourceMs = 5000, inMs = 1000, lengthMs = 2000)
+        val trimmed = MediaTracks.trimmedIn(clip, 1500)
+        assertEquals(1500L, trimmed.inMs)
+        assertEquals(3000L, trimmed.inMs + trimmed.lengthMs)
+    }
+
+    @Test fun newFromVideoTakesFramesAtTheChosenRate() {
+        val times = MediaExport.frameTimes(1000, 3000, 12)
+        assertEquals(24, times.size)
+        assertEquals(1000L, times.first())
+        assertEquals(1083L, times[1])
+    }
+
+    @Test fun repeatedVideoFramesLengthenACelUpToItsLimit() {
+        val a = surface("a"); val b = surface("b")
+        val video = MediaExport.videoPage(320, 240, 12, listOf(a, null, null, b) + List(300) { null }, AnimationNames())
+        val cels = video.layers.first { it.animation != null }.animation!!.cels
+        assertEquals("every video frame is a timeline frame", 304, cels.sumOf { it.frames })
+        assertEquals(3, cels.first().frames)
+        assertEquals(240, cels[1].frames)
+        assertEquals("the rest continues on a new cel of the same picture", b, video.layers.first { it.id == cels[2].layerId }.rasterTileSurface)
+    }
+
+    @Test fun monoSoundIsHeardOnBothSidesAtTheMixRate() {
+        val mono = floatArrayOf(0f, 1f, 0f, -1f)
+        val out = AudioMix.resampleStereo(mono, 1, AudioMix.RATE / 2, 8)
+        assertArrayEquals(floatArrayOf(0f, 0f, .5f, .5f, 1f, 1f, .5f, .5f, 0f, 0f, -.5f, -.5f, -1f, -1f, -1f, -1f), out, 1e-4f)
+    }
+
+    private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
+}

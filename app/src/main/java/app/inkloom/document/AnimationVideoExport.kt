@@ -47,7 +47,7 @@ object AnimationVideoExport {
             if (rendered.size >= YUV_CACHE) rendered.clear()
             rendered.getOrPut(state) { frameYuv(assets, page, state, w, h) }
         }
-        H264VideoWriter.write(w, h, rate, states.size, output, { yuv(states[it]) }, onProgress)
+        H264VideoWriter.write(w, h, rate, states.size, output, { yuv(states[it]) }, onProgress, audio = MediaExport.movieSound(page, clip, options))
     }
 }
 

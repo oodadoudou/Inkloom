@@ -30,6 +30,7 @@ object DocumentAssetGarbageCollector {
                     is PageBackground.Paper -> Unit
                 }
                 page.savedSelections.forEach { retain(it.surface.assetPath) }
+                MediaTracks.assetPaths(page).forEach(::retain)
                 page.layers.forEach { layer ->
                     retain(layer.mask?.surface?.assetPath)
                     retain(layer.materialAssetPath)

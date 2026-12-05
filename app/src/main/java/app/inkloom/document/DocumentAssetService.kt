@@ -1142,11 +1142,13 @@ class DocumentAssetService(private val context: Context) {
                     }),
                 ) },
                 elements = page.elements.map { element -> when (element) {
-                    is PageElement.Image -> element.copy(assetPath = "assets/${File(element.assetPath).name}")
+                    is PageElement.Image -> element.copy(assetPath = "assets/${File(element.assetPath).name}",
+                        movie = element.movie?.let { it.copy(assetPath = "assets/${File(it.assetPath).name}") })
                     is PageElement.Fill -> element.copy(maskAssetPath = "assets/${File(element.maskAssetPath).name}")
                     is PageElement.Shape -> element.copy(maskAssetPath = element.maskAssetPath?.let { "assets/${File(it).name}" })
                     else -> element
                 } },
+                audioTracks = page.audioTracks.map { it.copy(assetPath = "assets/${File(it.assetPath).name}") },
                 ) },
             )
             zip.putNextEntry(ZipEntry("manifest.json")); zip.write(DocumentCheckpointCodec.encode(portable).encodeToByteArray()); zip.closeEntry()
@@ -1155,7 +1157,8 @@ class DocumentAssetService(private val context: Context) {
                 document.pages.flatMap { it.savedSelections }.map { it.surface.assetPath } +
                 document.pages.flatMap(InkPage::layers).mapNotNull { it.mask?.surface?.assetPath } +
                 document.pages.flatMap(InkPage::layers).mapNotNull { it.materialAssetPath } +
-                document.pages.flatMap { it.elements }.mapNotNull { element -> when (element) { is PageElement.Image -> element.assetPath; is PageElement.Fill -> element.maskAssetPath; is PageElement.Shape -> element.maskAssetPath; else -> null } }
+                document.pages.flatMap { it.elements }.mapNotNull { element -> when (element) { is PageElement.Image -> element.assetPath; is PageElement.Fill -> element.maskAssetPath; is PageElement.Shape -> element.maskAssetPath; else -> null } } +
+                document.pages.flatMap(MediaTracks::assetPaths)
             writeDistinctFiles(zip, "assets", assets)
             writeRasterTileFiles(
                 zip,
@@ -1259,11 +1262,12 @@ class DocumentAssetService(private val context: Context) {
                         }),
                     ) },
                     elements = page.elements.map { element -> when (element) {
-                        is PageElement.Image -> element.copy(assetPath = retained(element.assetPath))
+                        is PageElement.Image -> element.copy(assetPath = retained(element.assetPath), movie = element.movie?.let { it.copy(assetPath = retained(it.assetPath)) })
                         is PageElement.Fill -> element.copy(maskAssetPath = retained(element.maskAssetPath))
                         is PageElement.Shape -> element.copy(maskAssetPath = element.maskAssetPath?.let { retained(it) })
                         else -> element
                     } },
+                    audioTracks = page.audioTracks.map { it.copy(assetPath = retained(it.assetPath)) },
                 ) },
             )
         } finally {
@@ -1847,6 +1851,12 @@ class DocumentAssetService(private val context: Context) {
         } finally { bitmap.recycle() }
         return converted
     }
+
+    /** Copies a sound or movie into the document assets (content-addressed, so a repeat import shares it); its path. */
+    fun importMediaAsset(uri: Uri, extension: String): String = copyAsset(uri, extension).absolutePath
+
+    /** Where decoded movie frames are cached; they are made again whenever they are missing. */
+    internal val mediaCacheDirectory: File get() = File(context.cacheDir, "media-frames").apply { mkdirs() }
 
     private fun copyAsset(uri: Uri, extension: String, checkCancelled: () -> Unit = {}): File {
         val digest = MessageDigest.getInstance("SHA-256")

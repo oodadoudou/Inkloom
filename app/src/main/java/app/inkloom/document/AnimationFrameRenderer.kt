@@ -11,7 +11,7 @@ internal fun Affine2D.toMatrix(): Matrix = Matrix().apply { setValues(floatArray
 object AnimationFrameRenderer {
     /** The page at [state], [width] pixels wide (the page's proportions); the caller recycles it. */
     fun bitmap(assets: DocumentAssetService, page: InkPage, state: FrameState, width: Int, transparent: Boolean = false): Bitmap {
-        val shown = AnimationClock.pageAt(page, state)
+        val shown = MovieFrames.staged(assets, AnimationClock.pageAt(page, state), state)
         val pageWidth = PageCropTransform.visibleWidth(shown).coerceAtLeast(1f)
         val height = (width * PageCropTransform.visibleHeight(shown) / pageWidth).toInt().coerceAtLeast(1)
         val moved = LayerMotionEdits.transforms(shown, state.poses, width / pageWidth, width / 2f, height / 2f)

@@ -1,0 +1,235 @@
+package app.inkloom.document
+
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.roundToInt
+
+/**
+ * The page's audio tracks mixed into one stereo sound at [RATE] Hz, decoded with Android's
+ * MediaExtractor and MediaCodec: for Export animation > Audio (a WAV file) and the sound of the
+ * movie export (AAC through [aac]).
+ */
+object AudioMix {
+    const val RATE = 44_100
+    private const val CHANNELS = 2
+    /** The longest mix written, 10 minutes. */
+    private const val MAX_MS = 10L * 60L * 1000L
+    private const val TIMEOUT_US = 10_000L
+
+    /** The length of a sound file in ms. */
+    fun durationMs(path: String): Long = extractor(path) { extractor, track ->
+        val duration = extractor.getTrackFormat(track).takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION) ?: 0L
+        require(duration > 0L) { "This file has no sound to play" }
+        duration / 1000L
+    }
+
+    /** Whether the page has a sound to hear. */
+    fun audible(page: InkPage): Boolean = page.audioTracks.any { !it.muted && it.volume > 0f }
+
+    /**
+     * The tracks of [page] from timeline frame [fromFrame] for [frames] frames at [frameRate], as
+     * interleaved stereo samples (-1..1); silence where no clip plays.
+     */
+    fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): FloatArray {
+        val rate = frameRate.coerceIn(1, 60)
+        val totalMs = (frames * 1000L / rate).coerceIn(0L, MAX_MS)
+        val out = FloatArray((totalMs * RATE / 1000L).toInt() * CHANNELS)
+        page.audioTracks.filter { !it.muted && it.volume > 0f }.forEach { clip ->
+            // The clip's part inside the range, in ms from the range's start and in the source.
+            val clipStartMs = (clip.startFrame - fromFrame) * 1000L / rate
+            val fromMs = maxOf(0L, clipStartMs)
+            val toMs = minOf(totalMs, clipStartMs + clip.lengthMs)
+            if (toMs <= fromMs) return@forEach
+            val sourceFrom = clip.inMs + (fromMs - clipStartMs)
+            val samples = runCatching { decode(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs)) }.getOrNull() ?: return@forEach
+            val offset = (fromMs * RATE / 1000L).toInt() * CHANNELS
+            add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
+        }
+        return out
+    }
+
+    /** Adds [samples] times [volume] into [out] from [offset]. */
+    fun add(out: FloatArray, samples: FloatArray, offset: Int, volume: Float) {
+        val count = minOf(samples.size, out.size - offset)
+        for (i in 0 until count) out[offset + i] += samples[i] * volume
+    }
+
+    /** [samples] as a 16-bit stereo WAV file. */
+    fun writeWav(samples: FloatArray, output: OutputStream) {
+        val data = pcm16(samples)
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + data.size); put("WAVE".toByteArray())
+            put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(CHANNELS.toShort()); putInt(RATE)
+            putInt(RATE * CHANNELS * 2); putShort((CHANNELS * 2).toShort()); putShort(16)
+            put("data".toByteArray()); putInt(data.size)
+        }
+        output.write(header.array()); output.write(data)
+    }
+
+    /** Samples clipped to 16 bits, little-endian. */
+    fun pcm16(samples: FloatArray): ByteArray {
+        val bytes = ByteArray(samples.size * 2)
+        samples.forEachIndexed { i, sample ->
+            val v = (sample.coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt()
+            bytes[2 * i] = (v and 0xFF).toByte(); bytes[2 * i + 1] = (v shr 8 and 0xFF).toByte()
+        }
+        return bytes
+    }
+
+    /** Encoded AAC samples for a muxer: their format and each sample's bytes and time. */
+    class Encoded(val format: MediaFormat, val samples: List<Pair<ByteArray, MediaCodec.BufferInfo>>)
+
+    /** [samples] encoded as AAC-LC, 128 kbit/s stereo. */
+    fun aac(samples: FloatArray): Encoded {
+        val pcm = pcm16(samples)
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, CHANNELS).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
+        }
+        val out = ArrayList<Pair<ByteArray, MediaCodec.BufferInfo>>()
+        var outputFormat: MediaFormat? = null
+        try {
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            var position = 0
+            var inputDone = false
+            val info = MediaCodec.BufferInfo()
+            var stalls = 0
+            while (true) {
+                if (!inputDone) {
+                    val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                    if (index >= 0) {
+                        val buffer = requireNotNull(codec.getInputBuffer(index)).apply { clear() }
+                        val count = minOf(buffer.remaining(), pcm.size - position) / 4 * 4
+                        val pts = position / 4L * 1_000_000L / RATE
+                        if (count <= 0) { codec.queueInputBuffer(index, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+                        else { buffer.put(pcm, position, count); codec.queueInputBuffer(index, 0, count, pts, 0); position += count }
+                    }
+                }
+                val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+                when {
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> outputFormat = codec.outputFormat
+                    index >= 0 -> {
+                        stalls = 0
+                        val buffer = requireNotNull(codec.getOutputBuffer(index))
+                        if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                            val bytes = ByteArray(info.size).also { buffer.position(info.offset); buffer.get(it) }
+                            out += bytes to MediaCodec.BufferInfo().apply { set(0, info.size, info.presentationTimeUs, info.flags) }
+                        }
+                        codec.releaseOutputBuffer(index, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    }
+                    inputDone -> check(++stalls < STALLS) { "The audio encoder stopped responding" }
+                }
+            }
+        } finally { runCatching { codec.stop() }; codec.release() }
+        return Encoded(requireNotNull(outputFormat) { "The audio encoder produced no output" }, out)
+    }
+
+    /** [path]'s sound from [fromMs] to [toMs] as interleaved stereo samples at [RATE] Hz. */
+    fun decode(path: String, fromMs: Long, toMs: Long): FloatArray = extractor(path) { extractor, track ->
+        val format = extractor.getTrackFormat(track)
+        extractor.selectTrack(track)
+        extractor.seekTo(fromMs * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
+        var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        var float = false
+        val decoded = FloatArrayBuilder()
+        try {
+            codec.configure(format, null, null, 0)
+            codec.start()
+            val info = MediaCodec.BufferInfo()
+            var inputDone = false
+            var stalls = 0
+            while (true) {
+                if (!inputDone) {
+                    val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                    if (index >= 0) {
+                        val buffer = requireNotNull(codec.getInputBuffer(index))
+                        val size = extractor.readSampleData(buffer, 0)
+                        if (size < 0 || extractor.sampleTime > toMs * 1000L) {
+                            codec.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true
+                        } else { codec.queueInputBuffer(index, 0, size, extractor.sampleTime, 0); extractor.advance() }
+                    }
+                }
+                val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+                when {
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> codec.outputFormat.let { out ->
+                        rate = out.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels = out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        float = out.containsKey(MediaFormat.KEY_PCM_ENCODING) && out.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                    }
+                    index >= 0 -> {
+                        stalls = 0
+                        val buffer = requireNotNull(codec.getOutputBuffer(index)).order(ByteOrder.LITTLE_ENDIAN)
+                        buffer.position(info.offset); buffer.limit(info.offset + info.size)
+                        // Samples before the start (from the sync frame the seek landed on) are skipped.
+                        val skip = ((fromMs * 1000L - info.presentationTimeUs).coerceAtLeast(0L) * rate / 1_000_000L).toInt() * channels
+                        var n = 0
+                        while (buffer.hasRemaining()) {
+                            val sample = if (float) buffer.float else buffer.short / 32768f
+                            if (n++ >= skip) decoded.add(sample)
+                        }
+                        codec.releaseOutputBuffer(index, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    }
+                    inputDone -> check(++stalls < STALLS) { "The audio decoder stopped responding" }
+                }
+            }
+        } finally { runCatching { codec.stop() }; codec.release() }
+        val wanted = ((toMs - fromMs) * RATE / 1000L).toInt()
+        resampleStereo(decoded.toArray(), channels, rate, wanted)
+    }
+
+    /**
+     * Interleaved [source] with [channels] channels at [sourceRate] Hz as [frames] stereo frames at
+     * [RATE] Hz: mono is doubled, more channels keep the first two, the rate changes linearly.
+     */
+    fun resampleStereo(source: FloatArray, channels: Int, sourceRate: Int, frames: Int): FloatArray {
+        val c = channels.coerceAtLeast(1)
+        val available = source.size / c
+        val out = FloatArray(frames * CHANNELS)
+        if (available == 0) return out
+        val step = sourceRate.toDouble() / RATE
+        for (i in 0 until frames) {
+            val at = i * step
+            val left = at.toInt()
+            if (left >= available) break
+            val right = minOf(left + 1, available - 1)
+            val t = (at - left).toFloat()
+            for (channel in 0 until CHANNELS) {
+                val from = if (c == 1) 0 else channel
+                out[i * CHANNELS + channel] = source[left * c + from] * (1 - t) + source[right * c + from] * t
+            }
+        }
+        return out
+    }
+
+    private fun <T> extractor(path: String, read: (MediaExtractor, Int) -> T): T {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(path)
+            val track = (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IllegalArgumentException("This file has no sound to play")
+            return read(extractor, track)
+        } finally { extractor.release() }
+    }
+
+    private const val STALLS = 2000
+
+    private class FloatArrayBuilder {
+        private var data = FloatArray(1 shl 16)
+        private var size = 0
+        fun add(value: Float) { if (size == data.size) data = data.copyOf(size * 2); data[size++] = value }
+        fun toArray(): FloatArray = data.copyOf(size)
+    }
+}

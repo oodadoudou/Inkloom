@@ -118,6 +118,8 @@ data class InkPage(
     val timelineLabels: List<TimelineLabel> = emptyList(),
     /** The 2D camera that frames every exported frame; null for none. */
     val camera: CameraTrack? = null,
+    /** CSP's audio tracks on the timeline ([MediaTracks]). */
+    val audioTracks: List<AudioClip> = emptyList(),
     /** A two-page spread: both facing pages in one, counted as two page numbers. */
     val spread: Boolean = false,
     /** CSP's cover pages: which cover this page is; null is a body page. */
@@ -630,7 +632,9 @@ sealed interface PageElement {
     @Serializable @SerialName("image")
     data class Image(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float, override val height: Float, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null, val assetPath: String, val crop: ImageCrop = ImageCrop(), val mask: ImageMask = ImageMask.RECTANGLE, val cornerRadius: Float = 24f,
         /** CSP file object: the linked file this image was last read from; null for a plain imported image. */
-        val source: FileObjectSource? = null) : PageElement
+        val source: FileObjectSource? = null,
+        /** CSP's movie layer: the movie this image shows a frame of, by the current frame ([MediaTracks]); [assetPath] is its first frame. */
+        val movie: MovieSource? = null) : PageElement
 
     @Serializable @SerialName("fill")
     data class Fill(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float, override val height: Float, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null, val colorArgb: Long = 0xFF111111, val maskAssetPath: String) : PageElement

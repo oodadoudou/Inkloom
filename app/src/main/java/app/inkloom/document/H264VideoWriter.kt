@@ -14,9 +14,9 @@ import java.io.FileDescriptor
 object H264VideoWriter {
     private const val STALL_NANOS = 20_000_000_000L
 
-    /** Writes [frameCount] frames, asking [frame] for each one's I420 planes in order. */
+    /** Writes [frameCount] frames, asking [frame] for each one's I420 planes in order; [audio] is muxed in as the sound. */
     fun write(width: Int, height: Int, fps: Int, frameCount: Int, output: FileDescriptor, frame: (Int) -> ByteArray,
-              onProgress: (Int, Int) -> Unit = { _, _ -> }) {
+              onProgress: (Int, Int) -> Unit = { _, _ -> }, audio: AudioMix.Encoded? = null) {
         require(frameCount > 0) { "The video has no frames" }
         require(width % 2 == 0 && height % 2 == 0 && fps > 0) { "Invalid video size or rate" }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -32,7 +32,7 @@ object H264VideoWriter {
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         val muxer = MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        val session = Session(codec, muxer)
+        val session = Session(codec, muxer, audio)
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
@@ -72,7 +72,7 @@ object H264VideoWriter {
     }
 
     /** The encoder's output side: moves encoded samples into the muxer. */
-    private class Session(private val codec: MediaCodec, private val muxer: MediaMuxer) {
+    private class Session(private val codec: MediaCodec, private val muxer: MediaMuxer, private val audio: AudioMix.Encoded?) {
         private val info = MediaCodec.BufferInfo()
         private var track = -1
         private var finished = false
@@ -92,7 +92,13 @@ object H264VideoWriter {
                 if (index >= 0 || index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) progressed()
                 when {
                     index == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) return
-                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { check(!muxing); track = muxer.addTrack(codec.outputFormat); muxer.start(); muxing = true }
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        check(!muxing); track = muxer.addTrack(codec.outputFormat)
+                        val sound = audio?.takeIf { it.samples.isNotEmpty() }?.let { muxer.addTrack(it.format) }
+                        muxer.start(); muxing = true
+                        // The sound is encoded beforehand; its samples go in as soon as the muxer runs.
+                        if (sound != null) audio?.samples?.forEach { (bytes, info) -> muxer.writeSampleData(sound, java.nio.ByteBuffer.wrap(bytes), info) }
+                    }
                     index >= 0 -> write(index)
                 }
             }

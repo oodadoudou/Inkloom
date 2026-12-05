@@ -20,6 +20,7 @@ internal object PageAssetPaths {
                 mask = layer.mask?.copy(surface = layer.mask.surface?.let { it.copy(assetPath = file(it.assetPath)) }))
         },
         elements = page.elements.map { element(it, file) },
+        audioTracks = page.audioTracks.map { it.copy(assetPath = file(it.assetPath)) },
     )
 
     fun background(background: PageBackground, file: (String) -> String): PageBackground = when (background) {
@@ -29,7 +30,7 @@ internal object PageAssetPaths {
     }
 
     fun element(element: PageElement, file: (String) -> String): PageElement = when (element) {
-        is PageElement.Image -> element.copy(assetPath = file(element.assetPath))
+        is PageElement.Image -> element.copy(assetPath = file(element.assetPath), movie = element.movie?.let { it.copy(assetPath = file(it.assetPath)) })
         is PageElement.Fill -> element.copy(maskAssetPath = file(element.maskAssetPath))
         is PageElement.Shape -> element.copy(maskAssetPath = element.maskAssetPath?.let(file))
         else -> element
