@@ -16,6 +16,12 @@ object BalloonLinks {
             autoFit = false, centered = true)
     }
 
+    /** [elements] without the texts whose balloon is among them: the balloon carries its text, so moving both moves it twice. */
+    fun withoutCarriedTexts(elements: List<PageElement>): List<PageElement> {
+        val carried = elements.mapNotNullTo(hashSetOf()) { (it as? PageElement.Balloon)?.textId }
+        return elements.filterNot { it is PageElement.Text && it.id in carried }
+    }
+
     /**
      * What to store when [element] is saved on [page]: a balloon brings its text along; dragging the
      * text drags its balloon; any other text is fitted by [fitText].

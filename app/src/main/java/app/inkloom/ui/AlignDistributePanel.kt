@@ -19,6 +19,7 @@ import app.inkloom.document.AlignOperation
 import app.inkloom.document.AlignReference
 import app.inkloom.document.InkLayer
 import app.inkloom.document.InkPage
+import app.inkloom.document.BalloonLinks
 import app.inkloom.document.ObjectAlignment
 import app.inkloom.document.PageElement
 import app.inkloom.document.SnapBox
@@ -101,7 +102,7 @@ internal fun alignDistribute(operation: AlignOperation, palette: AlignPalette, h
     val selection = host.canvas?.selectionPageBounds()?.let { SnapBox(it.left, it.top, it.right, it.bottom) }
     val guides = host.canvas?.canvasGuideState?.takeIf { it.alignmentGuidesEnabled }
     if (palette.target == AlignTarget.OBJECTS) {
-        val chosen = page.elements.filter { it.id in host.selectedElementIds }.ifEmpty { page.elements.filter { it.layerId in host.layerIds } }
+        val chosen = BalloonLinks.withoutCarriedTexts(page.elements.filter { it.id in host.selectedElementIds }.ifEmpty { page.elements.filter { it.layerId in host.layerIds } })
         if (chosen.isEmpty()) return
         val boxes = chosen.map { objectBox(it, page, palette.textBounds, fontsRoot) }
         val offsets = offsetsFor(boxes, operation, palette.reference, selection, guides?.verticalGuideX, guides?.horizontalGuideY)

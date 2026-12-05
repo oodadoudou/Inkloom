@@ -13,7 +13,8 @@ internal object ElementGroupMove {
     }
 
     /** Writes [moved] (objects of [page]) with [write] and records one step that puts them back. */
-    fun apply(page: InkPage, moved: List<PageElement>, view: InkCanvasView?, write: (PageElement) -> Unit) {
+    fun apply(page: InkPage, group: List<PageElement>, view: InkCanvasView?, write: (PageElement) -> Unit) {
+        val moved = app.inkloom.document.BalloonLinks.withoutCarriedTexts(group)
         val before = originals(page, moved).takeIf { it.isNotEmpty() && it != moved } ?: return
         moved.forEach(write)
         view?.recordExternalEdit(undo = { before.forEach(write) }, redo = { moved.forEach(write) }, step = HistoryStep.EDIT)
