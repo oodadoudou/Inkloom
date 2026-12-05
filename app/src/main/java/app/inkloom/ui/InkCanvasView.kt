@@ -7140,7 +7140,7 @@ class InkCanvasView(context: Context) : View(context) {
             val offset = offsets[layerId] ?: (0f to 0f)
             val layerAffine = affine?.copy(translateX = affine.translateX + offset.first, translateY = affine.translateY + offset.second)
             val replacement = if (draft != null && useAfter) draft.transformed(layerAffine ?: finalTransform, surface.logicalWidth,
-                surface.logicalHeight, pageModelWidth, pageModelHeight, objectToolActive() && ActiveCanvasPreferences.value.objectTool.changeLineWidth) else draft?.source?.elements
+                surface.logicalHeight, pageModelWidth, pageModelHeight, objectToolActive() && ActiveCanvasPreferences.value.objectTool.changeLineWidth, vectorPageCrop) else draft?.source?.elements
             val edit = draft?.let { app.inkloom.document.LayerElementEdit(it.source.elements.mapTo(mutableSetOf(), PageElement::id), replacement.orEmpty()) }
             if (edit != null) mixedElementExpected[layerId] = edit
             onRasterLayerCommitted?.invoke(RasterLayerCommit(layerId, surface.snapshot(), result.dirtyBounds, edit))

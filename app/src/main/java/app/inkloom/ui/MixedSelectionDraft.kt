@@ -35,9 +35,22 @@ internal class MixedSelectionDraft(val source: MixedSelectionSource) : AutoClose
         canvas.drawBitmapMesh(source.bitmap, columns, rows, vertices, 0, null, 0, paint)
     }
 
+    /**
+     * The source objects moved with the layer's pixels. The raster and [pageWidth] × [pageHeight] are the visible page cut by
+     * [crop], while the objects keep whole-page positions: they are moved on the visible page and stored back.
+     */
     fun transformed(transform: SelectionRasterTransform, rasterWidth: Int, rasterHeight: Int,
-                    pageWidth: Float, pageHeight: Float, scaleLines: Boolean = false): List<PageElement> = source.elements.map {
-        StructuredElementTransform.map(it, transform, rasterWidth, rasterHeight, pageWidth, pageHeight, scaleLines)
+                    pageWidth: Float, pageHeight: Float, scaleLines: Boolean = false,
+                    crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()): List<PageElement> =
+        moved(source.elements, transform, rasterWidth, rasterHeight, pageWidth, pageHeight, scaleLines, crop)
+
+    companion object {
+        /** [elements] (whole-page positions) moved by [transform] on the visible page cut by [crop], stored back in whole-page positions. */
+        fun moved(elements: List<PageElement>, transform: SelectionRasterTransform, rasterWidth: Int, rasterHeight: Int,
+                  pageWidth: Float, pageHeight: Float, scaleLines: Boolean, crop: app.inkloom.document.PageCrop): List<PageElement> = elements.map {
+            val shown = app.inkloom.document.PageCropTransform.projected(it, crop)
+            app.inkloom.document.PageCropTransform.unproject(StructuredElementTransform.map(shown, transform, rasterWidth, rasterHeight, pageWidth, pageHeight, scaleLines), crop)
+        }
     }
 
     override fun close() {

@@ -30,6 +30,9 @@ object PageCropTransform {
         )
     }
 
+    /** [element]'s position on the visible page cut by [cropValue]; [unproject] puts it back. */
+    fun projected(element: PageElement, cropValue: PageCrop): PageElement = project(element, normalized(cropValue))
+
     fun unproject(element: PageElement, cropValue: PageCrop): PageElement {
         val crop = normalized(cropValue)
         val x = crop.left + element.x * width(crop)
