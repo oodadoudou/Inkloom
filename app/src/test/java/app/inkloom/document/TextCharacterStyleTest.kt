@@ -26,6 +26,17 @@ class TextCharacterStyleTest {
         assertEquals("runs follow on at their own widths", 20f + 40f, runs[2].x, .01f)
     }
 
+    @Test fun verticalTextKeepsItsRubyWhenALetterHasItsOwnStyle() {
+        val text = "漢字です"
+        val styles = TextStyleSpans.apply(text, emptyList(), 2, 3) { it.copy(colorArgb = 0xFFFF0000) }
+        val spec = TextLayoutSpec(listOf(text), listOf(LineRuby(0, 0, 2, "かんじ")), size = 20f, boxWidth = 200f, boxHeight = 500f, vertical = true,
+            styles = TextStyleSpans.lineStyles(text, TextListStyle.NONE, styles))
+
+        val ruby = TextLayoutEngine.layout(spec, measure).runs.filter { it.ruby }
+
+        assertEquals(listOf("か", "ん", "じ"), ruby.map { it.text })
+    }
+
     @Test fun typingInsideAStyledRunKeepsTheStyleAndEditsElsewhereShiftIt() {
         val spans = listOf(TextStyleSpan(2, 4, colorArgb = 0xFF00FF00))
         assertEquals(listOf(TextStyleSpan(2, 5, colorArgb = 0xFF00FF00)), TextStyleSpans.reconcile("abcdef", "abcXdef", spans))

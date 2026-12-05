@@ -140,8 +140,15 @@ object TextLayoutEngine {
             if (piece.kind != PieceKind.SPACE) runs += cell(line.substring(piece.start, piece.end), piece.kind, center, y, spec.size, measure, index)
             y += piece.advance + gap
         }
-        val rubySize = spec.size * spec.rubyScale
         val bottoms = visible.associate { it.end to (tops.getValue(it.start) + it.advance) }
+        return runs + rubyColumn(spec, measure, ruby, tops, bottoms, center + spec.size / 2f, index)
+    }
+
+    /** Ruby beside a column: each mark's letters along its base letters from [tops] to [bottoms], right of [edge]. */
+    private fun rubyColumn(spec: TextLayoutSpec, measure: TextMeasure, ruby: List<LineRuby>, tops: Map<Int, Float>, bottoms: Map<Int, Float>,
+                           edge: Float, index: Int): List<PlacedRun> {
+        val rubySize = spec.size * spec.rubyScale
+        val runs = mutableListOf<PlacedRun>()
         ruby.forEach { mark ->
             val top = tops[mark.start] ?: return@forEach
             val bottom = bottoms[mark.end] ?: return@forEach
@@ -155,7 +162,7 @@ object TextLayoutEngine {
                     VerticalForm.SMALL -> PieceKind.SMALL
                     VerticalForm.SIDEWAYS -> PieceKind.SIDEWAYS
                 }
-                runs += cell(character, kind, center + spec.size / 2f + rubySize / 2f + spec.rubyLift, rubyY, rubySize, measure, index).copy(ruby = true, font = spec.rubyFont)
+                runs += cell(character, kind, edge + rubySize / 2f + spec.rubyLift, rubyY, rubySize, measure, index).copy(ruby = true, font = spec.rubyFont)
                 rubyY += rubyStep
             }
         }
@@ -202,7 +209,8 @@ object TextLayoutEngine {
         val offset = framed(spec, across, extent)
         val runs = kept.flatMapIndexed { index, (hardLine, line, pieces) ->
             val last = kept.getOrNull(index + 1)?.first != hardLine
-            if (spec.vertical) styledColumn(spec, measure, line, pieces, index, spec.boxWidth - offset - rubyLane - tallest[index] / 2f - starts[index], last,
+            if (spec.vertical) styledColumn(spec, measure, line, pieces, spec.ruby.filter { it.line == hardLine }, index,
+                spec.boxWidth - offset - rubyLane - tallest[index] / 2f - starts[index], tallest[index], last,
                 { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
             else styledRow(spec, measure, line, pieces, spec.ruby.filter { it.line == hardLine }, index,
                 offset + rubyLane + tallest[index] + starts[index], last, { styleAt(hardLine, it) }, { sizeAt(hardLine, it) })
@@ -245,8 +253,8 @@ object TextLayoutEngine {
         return runs + furigana
     }
 
-    private fun styledColumn(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>, index: Int, center: Float, last: Boolean,
-                             styleAt: (Int) -> LineStyle?, sizeAt: (Int) -> Float): List<PlacedRun> {
+    private fun styledColumn(spec: TextLayoutSpec, measure: TextMeasure, line: String, pieces: List<TextPiece>, ruby: List<LineRuby>, index: Int,
+                             center: Float, tallest: Float, last: Boolean, styleAt: (Int) -> LineStyle?, sizeAt: (Int) -> Float): List<PlacedRun> {
         val visible = pieces.dropLastWhile { it.kind == PieceKind.SPACE }
         if (visible.isEmpty()) return emptyList()
         val base = spec.size.coerceAtLeast(.01f)
@@ -259,13 +267,17 @@ object TextLayoutEngine {
             InkTextAlignment.END -> spec.boxHeight - length
         }
         val runs = mutableListOf<PlacedRun>()
+        val tops = HashMap<Int, Float>(); val bottoms = HashMap<Int, Float>()
         visible.forEach { piece ->
             val style = styleAt(piece.start)
+            tops[piece.start] = y
             if (piece.kind != PieceKind.SPACE) runs += cell(line.substring(piece.start, piece.end), piece.kind, center, y, sizeAt(piece.start), measure, index)
                 .copy(colorArgb = style?.colorArgb, font = style?.fontFamily)
+            bottoms[piece.end] = y + advance(piece)
             y += advance(piece) + gap
         }
-        return runs
+        // Ruby stays beside the column, right of its largest letters.
+        return runs + rubyColumn(spec, measure, ruby, tops, bottoms, center + tallest / 2f, index)
     }
 
     /** CSP's Manual kerning after one letter of [style] in letters [size] tall. */
