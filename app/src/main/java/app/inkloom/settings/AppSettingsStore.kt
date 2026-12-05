@@ -233,6 +233,8 @@ data class AppSettings(
     val selectionMode: SelectionMode = SelectionMode.REPLACE,
     val selectionFilter: SelectionFilter = SelectionFilter.ALL,
     val referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
+    /** The kind Refer multiple had when last switched off, so switching it on again brings it back. */
+    val referenceMultipleTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
     val excludeDraftLayersFromReference: Boolean = true,
     /** CSP "Exclude locked layers" for Fill/automatic selection references; off by default. */
     val excludeLockedLayersFromReference: Boolean = false,
@@ -529,6 +531,7 @@ class AppSettingsStore(context: Context) {
             excludeImportedBackgroundFromReference = preferences.getBoolean("excludeImportedBackgroundFromReference", false),
             excludeTextFromReference = preferences.getBoolean("excludeTextFromReference", false),
             referenceTarget = enumValue(preferences.getString("referenceTarget", null), ReferenceTarget.ALL_VISIBLE),
+            referenceMultipleTarget = enumValue(preferences.getString("referenceMultipleTarget", null), ReferenceTarget.ALL_VISIBLE),
             eyedropperReferenceTarget = enumValue(preferences.getString("eyedropperReferenceTarget", null), ReferenceTarget.ALL_VISIBLE),
             eyedropperIncludePaper = preferences.getBoolean("eyedropperIncludePaper", true),
             correctLineMode = enumValue(preferences.getString("correctLineMode", null), CorrectLineMode.SMOOTH),
@@ -760,6 +763,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("excludeImportedBackgroundFromReference", persisted.excludeImportedBackgroundFromReference)
             .putBoolean("excludeTextFromReference", persisted.excludeTextFromReference)
             .putString("referenceTarget", persisted.referenceTarget.name)
+            .putString("referenceMultipleTarget", persisted.referenceMultipleTarget.name)
             .putString("eyedropperReferenceTarget", persisted.eyedropperReferenceTarget.name)
             .putBoolean("eyedropperIncludePaper", persisted.eyedropperIncludePaper)
             .putString("correctLineMode", persisted.correctLineMode.name)

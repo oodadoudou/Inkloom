@@ -160,7 +160,7 @@ internal class EditorCommandWiring(
                 BrushToolKind.AIRBRUSH -> BrushToolKind.DECORATION
                 else -> BrushToolKind.BRUSH
             })
-            CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { it.copy(referenceTarget = CanvasModifierMap.toggledReference(it.referenceTarget)) }
+            CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { CanvasModifierMap.toggledReference(it) }
             // CSP's "Switch using layer color": on with CSP's layer colour, as the Layer property button; selected layers follow.
             CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> canvas()?.toggleSpecialRulerSnap()
             in app.inkloom.settings.FigureInputCommands.ids -> bridge?.changeSettings { app.inkloom.settings.FigureInputCommands.toggled(id, it, editor.tool()) ?: it }

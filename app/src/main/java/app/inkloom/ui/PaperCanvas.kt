@@ -987,6 +987,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     selectionMode = settings.selectionMode
     selectionFilter = settings.selectionFilter
     referenceTarget = settings.referenceTarget
+    referenceMultipleTarget = settings.referenceMultipleTarget
     excludeDraftLayersFromReference = settings.excludeDraftLayersFromReference
     excludeLockedLayersFromReference = settings.excludeLockedLayersFromReference
     excludeActiveLayerFromReference = settings.excludeActiveLayerFromReference

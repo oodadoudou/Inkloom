@@ -155,4 +155,14 @@ class CanvasModifierMapTest {
         assertEquals(ReferenceTarget.ACTIVE_LAYER, CanvasModifierMap.toggledReference(ReferenceTarget.REFERENCE_LAYERS))
         assertEquals(ReferenceTarget.ALL_VISIBLE, CanvasModifierMap.toggledReference(ReferenceTarget.ACTIVE_LAYER))
     }
+
+    @Test fun referMultipleSwitchedTwiceKeepsTheChosenKind() {
+        listOf(ReferenceTarget.SELECTED_LAYERS, ReferenceTarget.FOLDER_LAYERS, ReferenceTarget.REFERENCE_LAYERS).forEach { kind ->
+            val off = CanvasModifierMap.toggledReference(app.inkloom.settings.AppSettings(referenceTarget = kind))
+            assertEquals(ReferenceTarget.ACTIVE_LAYER, off.referenceTarget)
+            assertEquals(kind, CanvasModifierMap.toggledReference(off).referenceTarget)
+            // A held modifier switches it the same way.
+            assertEquals(kind, CanvasModifierMap.toggledReference(off.referenceTarget, off.referenceMultipleTarget))
+        }
+    }
 }

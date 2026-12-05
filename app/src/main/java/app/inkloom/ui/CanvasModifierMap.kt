@@ -205,7 +205,16 @@ internal object CanvasModifierMap {
         else -> mode
     }
 
-    /** Fill's reference with "multiple referring" switched: the editing layer alone, or every layer. */
-    fun toggledReference(target: ReferenceTarget): ReferenceTarget =
-        if (target == ReferenceTarget.ACTIVE_LAYER) ReferenceTarget.ALL_VISIBLE else ReferenceTarget.ACTIVE_LAYER
+    /**
+     * The reference with "multiple referring" switched: off refers to the editing layer alone; on
+     * again comes back as [remembered], the kind it had when switched off (All layers at first).
+     */
+    fun toggledReference(target: ReferenceTarget, remembered: ReferenceTarget = ReferenceTarget.ALL_VISIBLE): ReferenceTarget =
+        if (target == ReferenceTarget.ACTIVE_LAYER) remembered.takeIf { it != ReferenceTarget.ACTIVE_LAYER } ?: ReferenceTarget.ALL_VISIBLE
+        else ReferenceTarget.ACTIVE_LAYER
+
+    /** [settings] after the Refer multiple command: switched, remembering the kind it had when switched off. */
+    fun toggledReference(settings: app.inkloom.settings.AppSettings): app.inkloom.settings.AppSettings = settings.copy(
+        referenceTarget = toggledReference(settings.referenceTarget, settings.referenceMultipleTarget),
+        referenceMultipleTarget = settings.referenceTarget.takeIf { it != ReferenceTarget.ACTIVE_LAYER } ?: settings.referenceMultipleTarget)
 }

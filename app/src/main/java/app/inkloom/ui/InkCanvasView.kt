@@ -1452,6 +1452,8 @@ class InkCanvasView(context: Context) : View(context) {
     var selectionMode: SelectionMode = SelectionMode.REPLACE
     var selectionFilter: SelectionFilter = SelectionFilter.ALL
     var referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE
+    /** The kind multiple referring had when last switched off ([CanvasModifierMap.toggledReference]). */
+    var referenceMultipleTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE
     var eyedropperReferenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE
     var eyedropperIncludePaper: Boolean = true
     var referenceLayerIds: Set<String> = emptySet()
@@ -3839,7 +3841,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool == EditorTool.FILL) {
                     parent?.requestDisallowInterceptTouchEvent(true)
                     referenceTargetOverride = referenceTarget.takeIf { contactModifierAction == ModifierAction.TOGGLE_MULTIPLE_REFERRING }
-                        ?.let(CanvasModifierMap::toggledReference)
+                        ?.let { CanvasModifierMap.toggledReference(it, referenceMultipleTarget) }
                     if (fillSubTool == FillSubTool.BUCKET) beginFillGesture(normalizedX, normalizedY, event.x)
                     else {
                         fillGesturePoints.clear(); penStroke.begin(width * viewportScale, viewportScale, app.inkloom.settings.StrokeInputTool.FILL,
