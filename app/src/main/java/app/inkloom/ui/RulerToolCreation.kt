@@ -74,7 +74,9 @@ internal object RulerCreation {
     /** The special curve ruler through tapped [points] (x, y visible-page fractions), joined by its Curve; null with fewer than two. */
     fun specialCurve(e: RulerToolExtras, points: List<Float>): SpecialRuler? {
         val mode = e.special.mode?.takeIf { it in app.inkloom.document.SpecialCurveRulers.CURVE_MODES } ?: return null
-        if (points.size < 4) return null
+        // A Bezier curve needs one whole segment (anchor, control points, anchor), or it would neither snap nor show.
+        val fewest = when (e.specialCurve) { app.inkloom.settings.PolylineCurve.QUADRATIC -> 3; app.inkloom.settings.PolylineCurve.CUBIC -> 4; else -> 2 }
+        if (points.size < fewest * 2) return null
         val ruler = SpecialRuler(mode = mode, centerX = points[0], centerY = points[1], curve = points, curveKind = e.specialCurve)
         return ruler.placed(ruler.state())
     }
