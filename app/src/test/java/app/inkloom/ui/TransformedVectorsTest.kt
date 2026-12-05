@@ -49,7 +49,11 @@ class TransformedVectorsTest {
     }
 
     @Test fun textFramesIncludeRotation() {
-        val text = PageElement.Text(x = 10f, y = 10f, width = 20f, height = 10f, rotationDegrees = 90f, text = "Hi")
-        assertEquals(PixelRect(15, 5, 25, 25), TransformedVectors.frameBounds(listOf(text), 1f, 1f))
+        // Positions are page fractions: .25 of a 40-unit page is 10 units across.
+        val text = PageElement.Text(x = .25f, y = .25f, width = 20f, height = 10f, rotationDegrees = 90f, text = "Hi")
+        assertEquals(PixelRect(15, 5, 25, 25), TransformedVectors.frameBounds(listOf(text), 1f, 1f, 40f, 40f))
+        // On a page cut to its right half, .625 of the whole page is .25 of the 40-unit visible page.
+        assertEquals(PixelRect(15, 5, 25, 25), TransformedVectors.frameBounds(listOf(text.copy(x = .625f)), 1f, 1f, 40f, 40f,
+            app.inkloom.document.PageCrop(left = .5f, top = 0f, right = 1f, bottom = 1f)))
     }
 }

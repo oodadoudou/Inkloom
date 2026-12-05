@@ -45,11 +45,16 @@ internal object TransformedVectors {
         return PixelRect(l, t, maxOf(l + 1, ceil(right - EPSILON).toInt()), maxOf(t + 1, ceil(bottom - EPSILON).toInt()))
     }
 
-    /** Pixel bounds of objects' frames, rotation included (text aligned by its frame, not its glyphs). */
-    fun frameBounds(elements: List<PageElement>, pixelsPerUnitX: Float, pixelsPerUnitY: Float): PixelRect? {
+    /**
+     * Pixel bounds of objects' frames, rotation included (text aligned by its frame, not its glyphs). Positions are
+     * whole-page fractions, sizes page units of the [pageWidth] × [pageHeight] visible page cut by [crop].
+     */
+    fun frameBounds(elements: List<PageElement>, pixelsPerUnitX: Float, pixelsPerUnitY: Float, pageWidth: Float, pageHeight: Float,
+                    crop: app.inkloom.document.PageCrop = app.inkloom.document.PageCrop()): PixelRect? {
         var left = Float.MAX_VALUE; var top = Float.MAX_VALUE; var right = -Float.MAX_VALUE; var bottom = -Float.MAX_VALUE
         elements.forEach { element ->
-            val cx = element.x + element.width / 2f; val cy = element.y + element.height / 2f
+            val cx = app.inkloom.document.FrameCrop.projectX(element.x, crop) * pageWidth + element.width / 2f
+            val cy = app.inkloom.document.FrameCrop.projectY(element.y, crop) * pageHeight + element.height / 2f
             val radians = Math.toRadians(element.rotationDegrees.toDouble())
             val c = cos(radians).toFloat(); val s = sin(radians).toFloat()
             for ((dx, dy) in listOf(-1f to -1f, 1f to -1f, 1f to 1f, -1f to 1f)) {

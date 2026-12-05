@@ -10363,7 +10363,7 @@ class InkCanvasView(context: Context) : View(context) {
         val draftSource = mixedSelectionDrafts[layerId]?.source
         val structured = if (!alignToTextPixels && draftSource?.elements?.any { it is PageElement.Text } == true)
             TransformedVectors.frameBounds(draftSource.elements, surface.logicalWidth / pageModelWidth.coerceAtLeast(1f),
-                surface.logicalHeight / pageModelHeight.coerceAtLeast(1f))
+                surface.logicalHeight / pageModelHeight.coerceAtLeast(1f), pageModelWidth, pageModelHeight, vectorPageCrop)
         else draftSource?.bitmap
             ?.takeUnless(Bitmap::isRecycled)
             ?.let(NativeRasterOps::alphaBounds)
