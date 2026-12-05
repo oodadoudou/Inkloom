@@ -6744,8 +6744,11 @@ class InkCanvasView(context: Context) : View(context) {
      * colour with an edge of brush width in the sub colour, as one stroke and one undo.
      */
     private fun commitLassoEdgeGesture() {
-        val bitmapWidth = width.coerceAtLeast(1)
-        val bitmapHeight = height.coerceAtLeast(1)
+        // Canvas pixels over the lasso and its edge, or as close as the working budget allows.
+        val brushPixels = (gestureBrushSize.coerceAtLeast(.1f) * (fillCanvasSize()?.width ?: width) / pageModelWidth.coerceAtLeast(1f)).toInt() + 4
+        val (bitmapWidth, bitmapHeight) = regionToolSample(fillGesturePoints.maxOf(StrokePoint::x) - fillGesturePoints.minOf(StrokePoint::x),
+            fillGesturePoints.maxOf(StrokePoint::y) - fillGesturePoints.minOf(StrokePoint::y), brushPixels, LASSO_EDGE_BYTES_PER_PIXEL)
+            ?: (width.coerceAtLeast(1) to height.coerceAtLeast(1))
         val edgeWidth = gestureBrushSize.coerceAtLeast(.1f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)
         val padding = edgeWidth / 2f + 2f
         val left = kotlin.math.floor(fillGesturePoints.minOf(StrokePoint::x) * bitmapWidth - padding).toInt().coerceIn(0, bitmapWidth - 1)
@@ -11238,6 +11241,8 @@ class InkCanvasView(context: Context) : View(context) {
         private const val CONTOUR_BYTES_PER_PIXEL = 44.0
         /** A lasso fill's mask and its trip to the page's tiles. */
         private const val LASSO_FILL_BYTES_PER_PIXEL = 8.0
+        /** Lasso with edge: its fill and edge masks and their trips to the page's tiles. */
+        private const val LASSO_EDGE_BYTES_PER_PIXEL = 16.0
         /** Shrink selection's reference, lasso, coverage and mask over the lasso's bounds. */
         private const val SHRINK_SELECTION_BYTES_PER_PIXEL = 44.0
         /** The leftover pen's mask, the reference under it and the unfilled-area working arrays. */

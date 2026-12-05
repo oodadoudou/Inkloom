@@ -106,4 +106,15 @@ class LargePageLassoToolsTest {
         assertEquals("on the ring", 255, alpha(2048 + radius, 2048))
         assertEquals("just outside the ring", 0, alpha(2048 + radius + 3, 2048))
     }
+
+    @Test fun aLassoWithEdgeDrawsItsEdgeOnTheLassoInPagePixels() {
+        val (canvas, surface) = canvas { _, _ -> null }
+        canvas.tool = EditorTool.FILL
+        canvas.fillSubTool = FillSubTool.LASSO_EDGE
+        stroke(canvas, *square(1000, 1000, 3000, 3000))
+        val pixels = surface.snapshot()
+        assert(pixels.pixelAt(2000, 2000) ushr 24 != 0) { "the lasso was not filled" }
+        assertEquals("on the lasso, under its edge", 255, pixels.pixelAt(999, 2000) ushr 24)
+        assertEquals("well outside the edge", 0, pixels.pixelAt(980, 2000) ushr 24)
+    }
 }
