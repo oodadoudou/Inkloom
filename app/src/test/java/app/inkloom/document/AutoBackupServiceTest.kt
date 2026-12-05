@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoBackupServiceTest {
+    @Test fun filesChangedBeforeAKillAreStillBackedUpAfterIt() = withRoot { root ->
+        val export: (InkDocument, java.io.OutputStream) -> Unit = { written, output -> output.write(written.title.toByteArray()) }
+        AutoBackupService(root, export).markChanged("doc")
+        // The app is killed before the next run; the next start still knows the file changed.
+        val restarted = AutoBackupService(root, export)
+        assertEquals(setOf("doc"), restarted.pending)
+        assertEquals(1, restarted.backUpChanged({ InkDocument(id = "doc", title = "Story") }, keep = 2).size)
+        assertTrue(AutoBackupService(root, export).pending.isEmpty())
+    }
+
     private fun withRoot(block: (File) -> Unit) {
         val root = Files.createTempDirectory("auto-backup").toFile()
         try { block(root) } finally { root.deleteRecursively() }

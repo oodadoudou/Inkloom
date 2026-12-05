@@ -13,9 +13,22 @@ data class AutoBackupEntry(val documentId: String, val title: String, val create
  * generations of each. A failed backup leaves the file marked so the next run tries again.
  */
 class AutoBackupService(private val root: File, private val export: (InkDocument, OutputStream) -> Unit) {
-    private val changed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val changed: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply {
+        // Files changed before a kill are still owed a backup.
+        runCatching { File(root, PENDING).takeIf(File::isFile)?.readLines()?.filter(SAFE_ID::matches)?.let(::addAll) }
+    }
 
-    fun markChanged(documentId: String) { changed += documentId }
+    fun markChanged(documentId: String) { if (changed.add(documentId)) savePending() }
+
+    /** The changed list on disk, so a kill before the next run does not forget it. */
+    @Synchronized private fun savePending() {
+        runCatching {
+            root.mkdirs()
+            val temporary = File(root, "$PENDING.tmp")
+            temporary.writeText(changed.joinToString("\n"))
+            check(temporary.renameTo(File(root, PENDING)))
+        }
+    }
 
     val pending: Set<String> get() = changed.toSet()
 
@@ -29,7 +42,7 @@ class AutoBackupService(private val root: File, private val export: (InkDocument
         val current = document(id) ?: return@mapNotNull null
         if (current.trashedAt != null) { changed += id; return@mapNotNull null }
         runCatching { backUp(current, keep, now()) }.onFailure { changed += id; onError(id, it) }.getOrNull()
-    }
+    }.also { savePending() }
 
     fun backUp(document: InkDocument, keep: Int, now: Long): AutoBackupEntry {
         require(keep >= 1) { "Keep at least one backup" }
@@ -85,6 +98,7 @@ class AutoBackupService(private val root: File, private val export: (InkDocument
         val GENERATIONS = listOf(1, 3, 5, 10)
         private const val EXTENSION = ".zip"
         private const val TITLE = "title.txt"
+        private const val PENDING = "changed.txt"
         private const val MAX_TITLE = 200
         private val SAFE_ID = Regex("[A-Za-z0-9._-]{1,128}")
         private val FILE = Regex("\\d{1,19}\\.zip")
