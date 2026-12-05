@@ -70,6 +70,16 @@ class StoryTextTest {
         assertEquals("middle", upserts.first().second.id)
     }
 
+    @Test fun aStoryEditKeepsEachCharacterStyleOnItsOwnLetters() {
+        val red = 0xFFFF0000
+        val styled = PageElement.Text(id = "styled", x = .1f, y = .1f, text = "Hello World", styles = listOf(TextStyleSpan(6, 11, colorArgb = red)))
+        val document = InkDocument(title = "Book", pages = listOf(InkPage(id = "p", elements = listOf(styled))))
+
+        val written = StoryText.upserts(document, StoryEdits(texts = mapOf("styled" to "Hi World"))).single().second
+
+        assertEquals(listOf(TextStyleSpan(3, 8, colorArgb = red)), written.styles)
+    }
+
     @Test fun lockedOrHiddenLayersNeverReceiveNewText() {
         val locked = page.copy(layers = page.layers.map { it.copy(locked = true) })
         assertNull(StoryText.textLayerId(locked))

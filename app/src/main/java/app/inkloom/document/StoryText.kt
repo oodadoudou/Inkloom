@@ -81,7 +81,8 @@ object StoryText {
                 val next = edits.texts[text.id]?.takeIf { it != text.text }
                 val restyle = style != null && text.id in edits.styled
                 if (next == null && !restyle) return@mapNotNull null
-                val written = if (next == null) text else text.copy(text = next, ruby = RubySpans.reconcile(text.text, next, text.ruby))
+                val written = if (next == null) text else text.copy(text = next, ruby = RubySpans.reconcile(text.text, next, text.ruby),
+                    styles = TextStyleSpans.reconcile(text.text, next, text.styles))
                 page.id to if (restyle) requireNotNull(style)(written) else written
             }
         }
