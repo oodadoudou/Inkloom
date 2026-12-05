@@ -132,12 +132,21 @@ object AnimationTimelineEdits {
         return if (keepTime) mediaKeptInTime(page, changed, fps) else changed
     }
 
-    /** Audio and movie clips (timed in the page timeline's frames) start at the same time at [fps], as the cels do. */
+    /**
+     * Audio and movie clips, layer keyframes and camera keys (timed in the page timeline's frames) fall at the
+     * same time at [fps], as the cels do. Keys that land on one frame keep the later one.
+     */
     private fun mediaKeptInTime(before: InkPage, page: InkPage, fps: Int): InkPage {
         val ratio = fps / AnimationClock.frameRate(before, AnimationClock.WHOLE_PAGE).toFloat()
         if (ratio == 1f) return page
         fun frame(at: Int) = (at * ratio).roundToInt().coerceAtLeast(0)
+        fun motionKeys(keys: List<MotionKey>) = keys.sortedBy { it.frame }.map { it.copy(frame = frame(it.frame)) }.associateBy { it.frame }.values.toList()
         return page.copy(
+            layers = page.layers.map { layer ->
+                val motion = layer.motion ?: return@map layer
+                layer.copy(motion = motion.copy(keys = motionKeys(motion.keys), maskKeys = motionKeys(motion.maskKeys)))
+            },
+            camera = page.camera?.let { camera -> camera.copy(keys = camera.keys.sortedBy { it.frame }.map { it.copy(frame = frame(it.frame)) }.associateBy { it.frame }.values.toList()) },
             timeline = page.timeline?.let { it.copy(frames = frame(it.frames).coerceAtLeast(1)) },
             audioTracks = page.audioTracks.map { clip -> clip.copy(startFrame = frame(clip.startFrame), volumeKeys = clip.volumeKeys.map { it.copy(frame = frame(it.frame)) }) },
             elements = page.elements.map { element ->

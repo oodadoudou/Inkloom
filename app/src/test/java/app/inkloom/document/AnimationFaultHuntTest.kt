@@ -24,6 +24,17 @@ class AnimationFaultHuntTest {
         assertEquals(24, AnimationTimelineEdits.changeFrameRate(withSound, 24, keepTime = false).audioTracks.single().startFrame)
     }
 
+    @Test fun changingTheFrameRateKeepingTimeKeepsLayerAndCameraKeysInStep() {
+        val keyed = page.copy(layers = page.layers.map { if (it.id != "w1") it else it.copy(motion = LayerMotion(listOf(MotionKey(0), MotionKey(6, x = .2f)), maskKeys = listOf(MotionKey(3)))) },
+            camera = CameraTrack(listOf(CameraKey(0), CameraKey(9, zoom = 2f))))
+        val faster = AnimationTimelineEdits.changeFrameRate(keyed, 24, keepTime = true)
+        val motion = faster.layers.first { it.id == "w1" }.motion!!
+        assertEquals(listOf(0, 12), motion.keys.map { it.frame })
+        assertEquals(listOf(6), motion.maskKeys.map { it.frame })
+        assertEquals(listOf(0, 18), faster.camera!!.keys.map { it.frame })
+        assertEquals(.2f, motion.at(12).x, 1e-6f)
+    }
+
     @Test fun clipSplitsBelongToTheirTimeline() {
         val split = AnimationEdits.update(page, "walk") { it.copy(clipSplits = listOf(1)) }
         val second = AnimationTimelineEdits.duplicate(split, "Timeline 2", "t2")
