@@ -3118,6 +3118,8 @@ private fun EditorScreen(
             quickMaskActive = !quickMaskActive
             canvasView?.quickMaskActive = quickMaskActive
             if (quickMaskActive) {
+                // Quick mask is drawn with the selection pen; from another tool the canvas would go back to it and paint the layer.
+                if (tool != EditorTool.SELECT) { rememberSelectionReturnTarget(); tool = EditorTool.SELECT }
                 canvasView?.beginSelectionInput(SelectionShape.BRUSH)
                 canvasView?.selectionMode = SelectionMode.ADD
                 onSettingsChange(settings.copy(selectionShape = SelectionShape.BRUSH, selectionMode = SelectionMode.ADD))
