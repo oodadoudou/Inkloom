@@ -63,7 +63,14 @@ enum class AnimationPlayOrder { FORWARD, REVERSE, PING_PONG }
 
 /** A named run of cels [from]..[to] (positions in the timeline, from 0) and how it plays. */
 @Serializable
-data class AnimationTag(val name: String, val from: Int, val to: Int, val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD)
+data class AnimationTag(val name: String, val from: Int, val to: Int, val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD) {
+    /** This tag over cels [from]..[to] within a track of [count] cels; with no cels it stays as it is. */
+    fun spanning(from: Int, to: Int, count: Int): AnimationTag {
+        if (count <= 0) return this
+        val start = from.coerceIn(0, count - 1)
+        return copy(from = start, to = to.coerceIn(start, count - 1))
+    }
+}
 
 /** CSP's colour modes for onion skin and light table layers. */
 @Serializable

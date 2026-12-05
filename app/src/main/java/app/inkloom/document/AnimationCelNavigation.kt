@@ -6,10 +6,11 @@ enum class CelCommand { PREVIOUS, NEXT, NEW }
 object AnimationCelNavigation {
     /**
      * The drawing [by] steps from the shown one in timeline order, wrapping at the ends. A linked cel
-     * (one drawing in several places) counts once, so stepping always reaches every drawing.
+     * (one drawing in several places) counts once, so stepping always reaches every drawing. A cel
+     * pasted by name only has no layer yet and is passed over.
      */
     fun step(folder: AnimationFolder, by: Int): String? {
-        val drawings = folder.cels.filterNot { it.isEmpty }.map { it.layerId }.distinct()
+        val drawings = folder.cels.filterNot { it.isEmpty || AnimationClips.pendingName(it.layerId) != null }.map { it.layerId }.distinct()
         if (drawings.isEmpty()) return null
         val index = drawings.indexOf(folder.current)
         if (index < 0) return drawings.first()

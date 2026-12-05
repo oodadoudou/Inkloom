@@ -55,7 +55,9 @@ enum class TrackLabelKind { TEXT, INBETWEEN_OPEN, INBETWEEN_FILLED }
 /** One of the page's timelines (CSP's Manage timeline): its name and, for each animation folder, its cels. */
 @Serializable
 data class StoredTimeline(val id: String, val name: String, val cels: Map<String, List<AnimationCel>> = emptyMap(),
-                          val frameRates: Map<String, Int> = emptyMap())
+                          val frameRates: Map<String, Int> = emptyMap(),
+                          /** Each folder's Split clip frames, which belong to this timeline's cels. */
+                          val clipSplits: Map<String, List<Int>> = emptyMap())
 
 /** The page's timelines: the one in use lives in the folders themselves; the others are stored. */
 @Serializable
@@ -68,7 +70,8 @@ object AnimationTimelineEdits {
 
     /** The timeline in use, captured from the folders. */
     private fun captured(page: InkPage): StoredTimeline = StoredTimeline(page.timelines.currentId, page.timelines.currentName,
-        AnimationClock.folders(page).associate { it.id to it.animation!!.cels }, AnimationClock.folders(page).associate { it.id to it.animation!!.frameRate })
+        AnimationClock.folders(page).associate { it.id to it.animation!!.cels }, AnimationClock.folders(page).associate { it.id to it.animation!!.frameRate },
+        AnimationClock.folders(page).filter { it.animation!!.clipSplits.isNotEmpty() }.associate { it.id to it.animation!!.clipSplits })
 
     /** Switches to timeline [id]: the folders take its cels and frame rates; the one in use is stored. */
     fun switchTo(page: InkPage, id: String): InkPage {
@@ -79,7 +82,7 @@ object AnimationTimelineEdits {
             val animation = layer.animation ?: return@map layer
             val cels = next.cels[layer.id].orEmpty()
             layer.copy(animation = animation.copy(cels = cels, frameRate = next.frameRates[layer.id] ?: animation.frameRate,
-                current = cels.firstOrNull { !it.isEmpty }?.layerId))
+                current = cels.firstOrNull { !it.isEmpty }?.layerId, clipSplits = next.clipSplits[layer.id].orEmpty()))
         }, timelines = AnimationTimelines(next.id, next.name, stored), transport = page.transport.copy(frame = 0))
         return AnimationFrames.goTo(switched, 0)
     }
@@ -120,12 +123,27 @@ object AnimationTimelineEdits {
      */
     fun changeFrameRate(page: InkPage, rate: Int, keepTime: Boolean): InkPage {
         val fps = rate.coerceIn(1, 60)
-        return page.copy(layers = page.layers.map { layer ->
+        val changed = page.copy(layers = page.layers.map { layer ->
             val animation = layer.animation ?: return@map layer
             val ratio = fps / animation.frameRate.toFloat()
             layer.copy(animation = animation.copy(frameRate = fps, cels = if (!keepTime) animation.cels else
                 animation.cels.map { it.copy(frames = (it.frames * ratio).roundToInt().coerceIn(1, 240)) }))
         }, timeline = page.timeline?.copy(frameRate = fps))
+        return if (keepTime) mediaKeptInTime(page, changed, fps) else changed
+    }
+
+    /** Audio and movie clips (timed in the page timeline's frames) start at the same time at [fps], as the cels do. */
+    private fun mediaKeptInTime(before: InkPage, page: InkPage, fps: Int): InkPage {
+        val ratio = fps / AnimationClock.frameRate(before, AnimationClock.WHOLE_PAGE).toFloat()
+        if (ratio == 1f) return page
+        fun frame(at: Int) = (at * ratio).roundToInt().coerceAtLeast(0)
+        return page.copy(
+            timeline = page.timeline?.let { it.copy(frames = frame(it.frames).coerceAtLeast(1)) },
+            audioTracks = page.audioTracks.map { clip -> clip.copy(startFrame = frame(clip.startFrame), volumeKeys = clip.volumeKeys.map { it.copy(frame = frame(it.frame)) }) },
+            elements = page.elements.map { element ->
+                val movie = (element as? PageElement.Image)?.movie ?: return@map element
+                element.copy(movie = movie.copy(startFrame = frame(movie.startFrame)))
+            })
     }
 }
 

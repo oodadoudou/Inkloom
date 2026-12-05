@@ -123,7 +123,8 @@ object MediaClipEdits {
         val earliest = maxOf(-startFrame, -floor(inMs * r / 1000.0).toInt())
         val latest = floor((lengthMs - MediaTracks.MIN_LENGTH_MS) * r / 1000.0).toInt().coerceAtLeast(0)
         val d = frames.coerceIn(minOf(earliest, 0), latest)
-        val newIn = (inMs + ms(d, r)).coerceAtLeast(0L)
+        // Rounded up, so the shorter or longer clip still ends on the frame it ended on.
+        val newIn = (inMs + ceil(d * 1000.0 / r).toLong()).coerceAtLeast(0L)
         // The end stays put; [latest] already keeps the shortest length where the clip is that long.
         return Triple(startFrame + d, newIn, inMs + lengthMs - newIn)
     }

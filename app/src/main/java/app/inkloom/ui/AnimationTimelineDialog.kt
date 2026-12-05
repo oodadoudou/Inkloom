@@ -214,7 +214,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                     Text(tag.name, Modifier.weight(1f), fontSize = 13.sp)
                     val last = animation.cels.size
                     fun set(from: Int = tag.from, to: Int = tag.to, order: app.inkloom.document.AnimationPlayOrder = tag.playOrder) =
-                        tags { list -> list.mapIndexed { i, t -> if (i == index) t.copy(from = from.coerceIn(0, last - 1), to = to.coerceIn(from.coerceIn(0, last - 1), last - 1), playOrder = order) else t } }
+                        tags { list -> list.mapIndexed { i, t -> if (i == index) t.spanning(from, to, last).copy(playOrder = order) else t } }
                     // Cel numbers from 1, as the timeline shows them.
                     StudioButton("−", { set(from = tag.from - 1) }); Text("${tag.from + 1}", fontSize = 13.sp); StudioButton("+", { set(from = tag.from + 1, to = maxOf(tag.to, tag.from + 1)) })
                     Text("–", fontSize = 13.sp)
