@@ -161,6 +161,10 @@ private fun operationRows(m: TextToolMore, language: UiLanguage, more: (TextTool
         choiceSetting("text.drag", language.text("Drag", "拖动"),
             listOf(language.text("Create text box", "创建文本框"), language.text("Select text", "选择文本"), language.text("None", "无")),
             drags.indexOf(m.dragOperation)) { more(m.copy(dragOperation = drags[it])) },
+        choiceSetting("text.selectionMode", language.text("Selection mode", "选择模式"),
+            listOf(language.text("New selection", "新建选择"), language.text("Add to selection", "添加到选择"),
+                language.text("Remove from selection", "从选择中删除"), language.text("Toggle selection", "切换选择")),
+            m.selectionMode.ordinal) { more(m.copy(selectionMode = app.inkloom.settings.ObjectSelectionMode.entries[it])) },
         switchSetting("text.objectSnap", language.text("Snap", "吸附"), m.objectSnap) { more(m.copy(objectSnap = it)) },
         choiceSetting("text.applyTo", language.text("Apply to", "应用到"),
             listOf(language.text("New only", "仅新文本"), language.text("Selected text", "所选文本")), targets.indexOf(m.applyTo)) {

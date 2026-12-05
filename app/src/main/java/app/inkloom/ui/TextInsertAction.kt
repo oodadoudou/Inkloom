@@ -16,7 +16,7 @@ internal data class TextPlacement(val x: Float, val y: Float, val width: Float =
 /** What a Text tool tap or drag does, as CSP's Drag setting says. */
 internal sealed interface TextToolGesture {
     data class Place(val at: TextPlacement) : TextToolGesture
-    data class Select(val id: String) : TextToolGesture
+    data class Select(val id: String, val ids: Set<String> = setOf(id)) : TextToolGesture
     data object Ignore : TextToolGesture
 }
 
@@ -35,9 +35,9 @@ internal fun textToolGesture(settings: TextToolSettings, page: InkPage, x0: Floa
             val projected = PageCropTransform.project(page)
             val pageWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
             val pageHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
-            projected.elements.filterIsInstance<PageElement.Text>().lastOrNull { text ->
+            projected.elements.filterIsInstance<PageElement.Text>().filter { text ->
                 text.x < left + width && left < text.x + text.width / pageWidth && text.y < top + height && top < text.y + text.height / pageHeight
-            }?.let { TextToolGesture.Select(it.id) } ?: TextToolGesture.Ignore
+            }.takeIf { it.isNotEmpty() }?.let { hit -> TextToolGesture.Select(hit.last().id, hit.mapTo(linkedSetOf()) { it.id }) } ?: TextToolGesture.Ignore
         }
     }
 }

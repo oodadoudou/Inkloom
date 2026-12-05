@@ -23,7 +23,10 @@ internal class ElementSelection {
 
     fun all(primary: String?): Set<String> = others + setOfNotNull(primary)
 
-    private fun mode() = ActiveCanvasPreferences.value.objectTool.selectionMode
+    /** The Text tool's own Selection mode while the Text tool selects; null leaves the Object tool's. */
+    var textToolMode: ObjectSelectionMode? = null
+
+    private fun mode() = textToolMode ?: ActiveCanvasPreferences.value.objectTool.selectionMode
 
     /** A contact on [id] begins; returns the primary to show. */
     fun press(primary: String?, id: String): String? {
@@ -36,6 +39,10 @@ internal class ElementSelection {
     /** A contact on [id] ended without moving. */
     fun tap(primary: String?, id: String): String? =
         if (pressChanged) primary else set(ObjectPick.tapped(all(primary), id, mode()), id)
+
+    /** The Text tool's Select text drag over the texts [hit], as its Selection mode says. */
+    fun texts(primary: String?, hit: Set<String>): String? =
+        set(mode().applied(all(primary), hit), primary?.takeIf { it in hit } ?: hit.lastOrNull())
 
     /** Select area by dragging over page objects ([hit]); [adding] is the add-to-pick modifier. */
     fun area(primary: String?, hit: Set<String>, adding: Boolean): String? =

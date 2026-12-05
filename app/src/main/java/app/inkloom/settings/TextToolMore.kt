@@ -49,6 +49,8 @@ data class TextToolMore(
     val antiAlias: TextAntiAlias = TextAntiAlias.CANVAS,
     val applyTo: TextApplyTo = TextApplyTo.SELECTED,
     val dragOperation: TextDragOperation = TextDragOperation.CREATE_BOX,
+    /** CSP's Selection mode of the Text tool: how a tap or Select text drag changes the selected texts (New selection). */
+    val selectionMode: ObjectSelectionMode = ObjectSelectionMode.NEW,
     /** CSP's ObjectUseSnap: text being moved snaps to other objects. */
     val objectSnap: Boolean = true,
     /** CSP's Transform: Show resize handle (TextEnableHandle), Mode (TextTransformType) and Keep aspect ratio (TextFixAspect). */
