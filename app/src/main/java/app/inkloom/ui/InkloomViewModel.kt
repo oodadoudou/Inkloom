@@ -117,8 +117,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     fun changeNotebookCover(documentId: String, style: CoverStyle, coverId: String?): Boolean {
         val path = if (style == CoverStyle.CUSTOM_IMAGE) {
-            val cover = mutablePageTemplates.value.customCovers.firstOrNull { it.id == coverId } ?: return false
-            cover.assetPath.takeIf { File(it).isFile } ?: return false
+            val cover = mutablePageTemplates.value.customCovers.firstOrNull { it.id == coverId }
+            // A cover deleted from the list still dresses the file that wears it, so Apply keeps it.
+            (cover?.assetPath ?: store.get(documentId)?.coverImagePath?.takeIf { coverId == null })?.takeIf { File(it).isFile } ?: return false
         } else null
         if (store.get(documentId) == null) return false
         update(documentId) { document ->
