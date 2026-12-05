@@ -153,6 +153,9 @@ private fun HandleKnob(handle: ImageMaterialHandle, at: Offset, size: Float, toP
         ImageMaterialHandle.ROTATE -> tr("Rotate", "旋转")
     }
     val position by rememberUpdatedState(at)
+    // The drag runs in one coroutine per handle: it must reach the latest layer and draft, not the first ones.
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
     val shape = RoundedCornerShape(3.dp)
     Box(Modifier.offset { IntOffset((at.x - size / 2f).roundToInt(), (at.y - size / 2f).roundToInt()) }
         .size(with(LocalDensity.current) { size.toDp() })
@@ -165,10 +168,10 @@ private fun HandleKnob(handle: ImageMaterialHandle, at: Offset, size: Float, toP
                 onDrag = { change, amount ->
                     change.consume(); current += amount
                     val from = toPage(start); val to = toPage(current)
-                    if (from != null && to != null) onDrag(from, to)
+                    if (from != null && to != null) drag(from, to)
                 },
-                onDragEnd = onEnd,
-                onDragCancel = onEnd,
+                onDragEnd = { end() },
+                onDragCancel = { end() },
             )
         })
 }

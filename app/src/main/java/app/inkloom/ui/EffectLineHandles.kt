@@ -167,6 +167,9 @@ private fun EffectLineKnob(handle: EffectLineHandle, at: Offset, size: Float, to
         is EffectLineHandle.Bend -> tr("Make curve", "曲线化")
     }
     val position by rememberUpdatedState(at)
+    // The drag runs in one coroutine per handle: it must reach the latest layer and draft, not the first ones.
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
     val shape = if (handle is EffectLineHandle.Point || handle is EffectLineHandle.Bend) RoundedCornerShape(50) else RoundedCornerShape(3.dp)
     val side = when (handle) { is EffectLineHandle.Point -> size * .7f; is EffectLineHandle.Bend -> size * .5f; else -> size }
     Box(Modifier.offset { IntOffset((at.x - side / 2f).roundToInt(), (at.y - side / 2f).roundToInt()) }
@@ -180,10 +183,10 @@ private fun EffectLineKnob(handle: EffectLineHandle, at: Offset, size: Float, to
                 onDrag = { change, amount ->
                     change.consume(); current += amount
                     val from = toPage(start); val to = toPage(current)
-                    if (from != null && to != null) onDrag(from, to)
+                    if (from != null && to != null) drag(from, to)
                 },
-                onDragEnd = onEnd,
-                onDragCancel = onEnd,
+                onDragEnd = { end() },
+                onDragCancel = { end() },
             )
         })
 }
