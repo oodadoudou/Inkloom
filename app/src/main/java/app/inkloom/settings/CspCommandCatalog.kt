@@ -40,6 +40,18 @@ object CspCommandCatalog {
     val PREVIOUS_TIMELINE = "animation.previousTimeline"
     val NEXT_TIMELINE = "animation.nextTimeline"
     val DELETE_ALL_KEYFRAMES = "animation.deleteAllKeyframes"
+    val VECTOR_ERASER = id("toolbrushusevectoreraser")
+    val REFER_LAYER = id("toolbrushusereferlayer")
+    val GESTURE_TOGGLE = id("applicationtogglegesture")
+    val RULER_ROTATE_CENTER = id("canvasrulersetrotatecenter")
+    val LAYER_PROPERTY_DEFAULT = id("layerpropertyregistdefault")
+
+    /** CSP's Tablet and gesture / Tablet only / Gesture only. */
+    val tabletModes: Map<String, TabletInputMode> = mapOf(
+        id("applicationtabletandgesture") to TabletInputMode.TABLET_AND_GESTURE,
+        id("applicationtabletonly") to TabletInputMode.TABLET_ONLY,
+        id("applicationgestureonly") to TabletInputMode.GESTURE_ONLY,
+    )
 
     /** CSP's Opacity 10% … 100%: the command id to the opacity it sets. */
     val opacities: Map<String, Float> = (10..100 step 10).associate { id("toolopacity$it") to it / 100f }
@@ -136,6 +148,8 @@ object CspCommandCatalog {
         listOf("Touched area" to "接触部分", "Up to intersection" to "到交点", "Whole line" to "整条线").zip(vectorEraseModes.keys).forEach { (names, id) ->
             add(spec(id, b, "Vector eraser: ${names.first}", "矢量橡皮擦：${names.second}"))
         }
+        add(spec(VECTOR_ERASER, b, "Vector eraser", "矢量橡皮擦"))
+        add(spec(REFER_LAYER, b, "Refer other layers", "参照其他图层"))
         val e = ShortcutCategory.EDITING
         add(spec(FILL_ANTI_ALIAS, e, "Fill anti-aliasing", "填充抗锯齿"))
         add(spec(FILL_CONTIGUOUS, e, "Contiguous pixels", "仅参照连续像素"))
@@ -180,11 +194,16 @@ object CspCommandCatalog {
         add(spec(VIEW_ROTATE_180, c, "Rotate view 180°", "视图旋转 180°"))
         add(spec(VIEW_ROTATE_270, c, "Rotate view 270°", "视图旋转 270°"))
         add(spec(VIEW_RESET_ROTATE_FLIP, c, "Reset rotate/flip", "复位旋转/翻转"))
+        add(spec(RULER_ROTATE_CENTER, c, "Set rotation center of ruler", "设置尺规的旋转中心"))
+        listOf("Tablet and gesture" to "数位板和手势", "Tablet only" to "仅数位板", "Gesture only" to "仅手势")
+            .zip(tabletModes.keys).forEach { (names, id) -> add(spec(id, c, names.first, names.second)) }
+        add(spec(GESTURE_TOGGLE, c, "Touch gesture", "触控手势"))
         val l = ShortcutCategory.LAYERS
         listOf("Border effect" to "边缘效果", "Tone" to "网点", "Reduce colors" to "减色", "Texture" to "纹理")
             .zip(layerProperties.keys).forEach { (names, id) -> add(spec(id, l, "Layer property: ${names.first}", "图层属性：${names.second}")) }
         add(spec(LAYER_TO_FRONT, l, "Bring to front", "移到最前面"))
         add(spec(LAYER_TO_BACK, l, "Send to back", "移到最后面"))
+        add(spec(LAYER_PROPERTY_DEFAULT, l, "Register layer property as default", "将图层属性登录为默认设置"))
         val a = ShortcutCategory.ANIMATION
         add(spec(PREVIOUS_TIMELINE, a, "Previous timeline", "上一个时间轴"))
         add(spec(NEXT_TIMELINE, a, "Next timeline", "下一个时间轴"))

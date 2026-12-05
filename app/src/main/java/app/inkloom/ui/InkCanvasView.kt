@@ -3154,6 +3154,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val masked = event.actionMasked
+        if (!CanvasInputGate.admits(event, width, height)) return false
         if (masked == MotionEvent.ACTION_DOWN) { modifierContactCounted = false; modifierContactMultiTouch = false }
         if (masked == MotionEvent.ACTION_POINTER_DOWN && !event.hasStylusPointer()) modifierContactMultiTouch = true
         val handled = handleTouchEvent(event)
@@ -4489,7 +4490,7 @@ class InkCanvasView(context: Context) : View(context) {
         hoverCursorHasDirection = direction != null
         hoverCursorDirectionDegrees = direction ?: 0f
         hoverCursorLastX = x
-        hoverCursorLastY = y
+        hoverCursorLastY = y; PenPagePosition.update(x, y, width, height)
         hoverCursorX = x
         hoverCursorY = y
         hoverCursorUsesEraser = usesEraser

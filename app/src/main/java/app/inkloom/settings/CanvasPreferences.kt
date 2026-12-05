@@ -199,6 +199,10 @@ data class CanvasPreferences(
     val contour: ContourPaintSettings = ContourPaintSettings(),
     /** The other Contour line paint sub tools' own settings, kept while another one is chosen (each sub tool keeps its own, as CSP). */
     val contourSubTools: Map<app.inkloom.engine.v5.fill.ContourShade, ContourPaintSettings> = emptyMap(),
+    /** CSP's Tablet and gesture / Tablet only / Gesture only. */
+    val tabletInput: TabletInputMode = TabletInputMode.TABLET_AND_GESTURE,
+    /** CSP's Layer Property > Register as default. */
+    val layerPropertyDefaults: app.inkloom.document.LayerPropertyDefaults = app.inkloom.document.LayerPropertyDefaults(),
 ) {
     /** Chooses the Contour line paint sub tool [shade]: the current one's settings are kept and [shade]'s own come back. */
     fun withContourSubTool(shade: app.inkloom.engine.v5.fill.ContourShade): CanvasPreferences {

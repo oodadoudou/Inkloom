@@ -2703,10 +2703,8 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                         StudioMenuItem(text = { Text(tr("Modifier key settings…", "修饰键设置…")) }, onClick = { overlays.workspaceMenu = false; ModifierKeySettingsState.open = true })
                         HorizontalDivider(color = OutlineSoft)
-                        StudioMenuItem(text = { Text(tr("Instruction manual", "使用说明书")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_MANUAL) })
-                        StudioMenuItem(text = { Text(tr("Getting started", "入门")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_GETTING_STARTED) })
-                        StudioMenuItem(text = { Text(tr("Support", "支持")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_SUPPORT) })
-                        StudioMenuItem(text = { Text(tr("What's new", "新功能")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.HELP_WHATS_NEW) })
+                        FilesPrintCommands.helpMenu.forEach { (id, en, zh) ->
+                            StudioMenuItem(text = { Text(tr(en, zh)) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(id) }) }
                     }
                 }
             }

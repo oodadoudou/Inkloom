@@ -12,6 +12,21 @@ object FilesPrintCommands {
     const val HELP_GETTING_STARTED = "help.gettingStarted"
     const val HELP_SUPPORT = "help.support"
     const val HELP_WHATS_NEW = "help.whatsNew"
+    const val HELP_TUTORIALS = "help.tutorials"
+    /** CSP's about and version: About Clip Studio Paint and Version information. */
+    const val HELP_ABOUT = "csp.about"
+    const val HELP_VERSION = "csp.version"
+
+    /** The Help menu, in CSP's order: the command id, English and Chinese names. */
+    val helpMenu: List<Triple<String, String, String>> = listOf(
+        Triple(HELP_MANUAL, "Instruction manual", "使用说明书"),
+        Triple(HELP_GETTING_STARTED, "Getting started", "入门"),
+        Triple(HELP_TUTORIALS, "Tutorials", "教程"),
+        Triple(HELP_SUPPORT, "Support", "支持"),
+        Triple(HELP_WHATS_NEW, "What's new", "新功能"),
+        Triple(HELP_VERSION, "Version information", "版本信息"),
+        Triple(HELP_ABOUT, "About Inkloom", "关于 Inkloom"),
+    )
 
     val specs: List<CommandSpec> = listOf(
         CommandSpec(PASTE_FILE_OBJECT, ShortcutCategory.LAYERS, "Paste as file object", "作为文件对象粘贴"),
@@ -20,9 +35,5 @@ object FilesPrintCommands {
         CommandSpec(PRINT, ShortcutCategory.FILE, "Print", "打印"),
         CommandSpec(REGISTER_WORKSPACE_MATERIAL, ShortcutCategory.PANELS, "Register workspace as material", "将工作区登录为素材"),
         CommandSpec(ITEM_BANK, ShortcutCategory.PANELS, "Item Bank", "物品库"),
-        CommandSpec(HELP_MANUAL, ShortcutCategory.PANELS, "Instruction manual", "使用说明书"),
-        CommandSpec(HELP_GETTING_STARTED, ShortcutCategory.PANELS, "Getting started", "入门"),
-        CommandSpec(HELP_SUPPORT, ShortcutCategory.PANELS, "Support", "支持"),
-        CommandSpec(HELP_WHATS_NEW, ShortcutCategory.PANELS, "What's new", "新功能"),
-    )
+    ) + helpMenu.map { (id, en, zh) -> CommandSpec(id, ShortcutCategory.PANELS, en, zh) }
 }

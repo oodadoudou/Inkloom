@@ -1,6 +1,10 @@
 package app.inkloom.ui
 
+import app.inkloom.brushpresetv5.AntiOverflowSettings
 import app.inkloom.brushpresetv5.BrushOptionCommands
+import app.inkloom.brushpresetv5.BrushOutput
+import app.inkloom.brushpresetv5.EraseSettings
+import app.inkloom.brushpresetv5.VectorEraseKind
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.BrushPresetV5Codec
 import app.inkloom.document.InkPage
@@ -88,7 +92,7 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
     private fun rulerEdit(step: RulerNudge.Step): (InkPage) -> InkPage? = { page ->
         val layerId = h.activeLayerId()
         val layer = page.layers.firstOrNull { it.id == layerId }
-        RulerNudge.stepped(layer?.rulers, step, page.width.toFloat(), page.height.toFloat())?.let { moved ->
+        RulerNudge.stepped(layer?.rulers, step, page.width.toFloat(), page.height.toFloat(), rulerCenter)?.let { moved ->
             page.copy(layers = page.layers.map { if (it.id == layerId) it.copy(rulers = moved) else it })
         }
     }
@@ -117,6 +121,45 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
     }
 
     private fun layer() = h.activeLayerId().let { id -> h.page().layers.firstOrNull { it.id == id } }
+
+    private fun canvasPreferences() = app.inkloom.settings.CanvasPreferences.decode(h.settings().canvasPreferences)
+
+    private fun changeCanvas(change: (app.inkloom.settings.CanvasPreferences) -> app.inkloom.settings.CanvasPreferences) =
+        h.changeSettings { it.copy(canvasPreferences = change(app.inkloom.settings.CanvasPreferences.decode(it.canvasPreferences)).encode()) }
+
+    /** Where Set rotation center of ruler put the centre the ruler turn and scale commands go round (page fractions). */
+    private var rulerCenter: Pair<Float, Float>? = null
+
+    /** The active brush's preset changed by [change] (null when it does not apply); false when nothing changed. */
+    private fun presetSwitch(apply: Boolean, change: (BrushPresetV5) -> BrushPresetV5?): Boolean {
+        val brush = h.activeBrush() ?: return false
+        val next = preset(brush)?.let(change) ?: return false
+        if (apply) h.saveBrushInPlace(brush, next)
+        return true
+    }
+
+    private fun vectorEraserSwitched(preset: BrushPresetV5): BrushPresetV5? = preset.takeIf { it.output == BrushOutput.ERASE }?.let {
+        val erase = it.erase ?: EraseSettings()
+        it.copy(erase = erase.copy(vector = if (erase.vector == null) VectorEraseKind.TOUCHED_AREA else null))
+    }
+
+    private fun referLayerSwitched(preset: BrushPresetV5): BrushPresetV5? = preset.takeIf { it.output != BrushOutput.ERASE }?.let {
+        val settings = it.antiOverflow ?: AntiOverflowSettings()
+        it.copy(antiOverflow = settings.copy(enabled = !settings.enabled))
+    }
+
+    private fun runInputOrRuler(id: String) {
+        val c = CspCommandCatalog
+        when {
+            id == c.VECTOR_ERASER -> presetSwitch(apply = true, ::vectorEraserSwitched)
+            id == c.REFER_LAYER -> presetSwitch(apply = true, ::referLayerSwitched)
+            id in c.tabletModes -> changeCanvas { it.copy(tabletInput = c.tabletModes.getValue(id)) }
+            // CSP's touch gesture icon: on, a finger works the canvas by the gestures; off, it uses the tool.
+            id == c.GESTURE_TOGGLE -> h.changeSettings { it.copy(fingerDrawing = !it.fingerDrawing) }
+            id == c.RULER_ROTATE_CENTER -> PenPagePosition.point?.let { rulerCenter = it }
+            id == c.LAYER_PROPERTY_DEFAULT -> layer()?.let { layer -> changeCanvas { it.copy(layerPropertyDefaults = it.layerPropertyDefaults.registered(layer.propertyEffects)) } }
+        }
+    }
 
     override fun run(id: String, editor: EditorCommandHandlers) {
         val c = CspCommandCatalog
@@ -167,7 +210,7 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id in c.vanishingSnaps -> c.vanishingSnaps.getValue(id).let { (index, exclusive) -> h.applyPageEdit(vanishEdit(index, exclusive)) }
             id in c.layerProperties -> {
                 val layer = layer() ?: return
-                h.setPropertyEffects(layer.id, LayerPropertyToggle.toggled(layer.propertyEffects, layerProperty(id) ?: return))
+                h.setPropertyEffects(layer.id, LayerPropertyToggle.toggled(layer.propertyEffects, layerProperty(id) ?: return, canvasPreferences().layerPropertyDefaults))
             }
             id == c.LAYER_TO_FRONT -> LayerOrderTargets.toFront(h.page(), h.activeLayerId())?.let { h.moveLayer(h.activeLayerId(), it) }
             id == c.LAYER_TO_BACK -> LayerOrderTargets.toBack(h.page(), h.activeLayerId())?.let { h.moveLayer(h.activeLayerId(), it) }
@@ -175,6 +218,7 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.VIEW_RESET_ROTATE_FLIP -> h.resetRotateFlip()
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.applyPageEdit { TimelineSteps.stepped(it, if (id == c.NEXT_TIMELINE) 1 else -1) }
             id == c.DELETE_ALL_KEYFRAMES -> h.applyPageEdit { KeyframeEdits.deleteAll(it, h.activeLayerId()) }
+            else -> runInputOrRuler(id)
         }
     }
 
@@ -199,6 +243,10 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.LAYER_TO_BACK -> LayerOrderTargets.toBack(h.page(), h.activeLayerId()) != null
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.page().timelines.others.isNotEmpty()
             id == c.DELETE_ALL_KEYFRAMES -> layer?.motion?.let { it.keys.isNotEmpty() || it.maskKeys.isNotEmpty() } == true
+            id == c.VECTOR_ERASER -> presetSwitch(apply = false, ::vectorEraserSwitched)
+            id == c.REFER_LAYER -> presetSwitch(apply = false, ::referLayerSwitched)
+            id == c.RULER_ROTATE_CENTER -> layer?.rulers?.isEmpty == false && PenPagePosition.point != null
+            id == c.LAYER_PROPERTY_DEFAULT -> layer?.propertyEffects?.isEmpty == false
             else -> true
         }
     }
@@ -224,6 +272,10 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id == c.MAIN_COLOR -> !h.transparent() && !h.subColorCurrent()
             id == c.SUB_COLOR -> !h.transparent() && h.subColorCurrent()
             id in c.layerProperties -> layerProperty(id)?.let { LayerPropertyToggle.isOn(layer()?.propertyEffects, it) } == true
+            id == c.VECTOR_ERASER -> brush?.let(::preset)?.takeIf { it.output == BrushOutput.ERASE }?.erase?.vector != null
+            id == c.REFER_LAYER -> brush?.let(::preset)?.takeIf { it.output != BrushOutput.ERASE }?.antiOverflow?.enabled == true
+            id in c.tabletModes -> canvasPreferences().tabletInput == c.tabletModes.getValue(id)
+            id == c.GESTURE_TOGGLE -> !settings.fingerDrawing
             id in c.viewRotations -> Math.floorMod(h.viewRotation().toInt(), 360) == c.viewRotations.getValue(id).toInt()
             id in c.vanishingSnaps -> {
                 val (index, exclusive) = c.vanishingSnaps.getValue(id)

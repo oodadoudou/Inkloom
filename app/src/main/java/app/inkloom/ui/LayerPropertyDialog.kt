@@ -72,9 +72,9 @@ internal fun LayerPropertyDialog(initial: LayerPropertyEffects, layerColor: Laye
                 LayerColorControls(color, drawingColor, subDrawingColor, { color = it }, { picking = it })
             }
             HorizontalDivider()
-            ColorViewControls(tr("Expression color", "表现色"), value.expression) { value = value.copy(expression = it) }
+            ColorViewControls(tr("Expression color", "表现色"), value.expression, ActiveCanvasPreferences.value.layerPropertyDefaults.expression) { value = value.copy(expression = it) }
             HorizontalDivider()
-            ColorViewControls(tr("Display decrease color", "减色显示"), value.decrease) { value = value.copy(decrease = it) }
+            ColorViewControls(tr("Display decrease color", "减色显示"), value.decrease, ActiveCanvasPreferences.value.layerPropertyDefaults.decrease) { value = value.copy(decrease = it) }
             if (allowTexture) {
                 HorizontalDivider()
                 TextureOverlayControls(value.texture) { value = value.copy(texture = it) }
@@ -89,8 +89,9 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
     val max = LayerPropertyEffects.MAX_BORDER_PX
     val selected = when (border) { null -> 0; is LayerBorderEffect.Edge -> 1; is LayerBorderEffect.Watercolor -> 2 }
     StudioSegmented(listOf(tr("Off", "无"), tr("Edge", "边缘"), tr("Watercolor", "水彩边界")), selected, {
-        onChange(when (it) { 1 -> border as? LayerBorderEffect.Edge ?: LayerBorderEffect.Edge.CSP
-            2 -> border as? LayerBorderEffect.Watercolor ?: LayerBorderEffect.Watercolor.CSP; else -> null })
+        val defaults = ActiveCanvasPreferences.value.layerPropertyDefaults
+        onChange(when (it) { 1 -> border as? LayerBorderEffect.Edge ?: defaults.edge
+            2 -> border as? LayerBorderEffect.Watercolor ?: defaults.watercolor; else -> null })
     }, label = tr("Border", "边界效果"))
     when (border) {
         is LayerBorderEffect.Edge -> {
@@ -130,11 +131,11 @@ private fun LayerColorControls(color: LayerColorReplacement?, drawingColor: Int,
 
 /** Color / Gray / Monochrome with CSP's colour and alpha thresholds; used by Expression color and Display decrease color. */
 @Composable
-private fun ColorViewControls(label: String, expression: LayerExpressionColor?, onChange: (LayerExpressionColor?) -> Unit) {
+private fun ColorViewControls(label: String, expression: LayerExpressionColor?, registered: LayerExpressionColor?, onChange: (LayerExpressionColor?) -> Unit) {
     val selected = when (expression?.mode) { null -> 0; LayerExpressionMode.GRAY -> 1; LayerExpressionMode.MONOCHROME -> 2 }
     StudioSegmented(listOf(tr("Color", "彩色"), tr("Gray", "灰色"), tr("Mono", "黑白")), selected, {
-        onChange(when (it) { 1 -> (expression ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.GRAY)
-            2 -> (expression ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.MONOCHROME); else -> null })
+        onChange(when (it) { 1 -> (expression ?: registered ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.GRAY)
+            2 -> (expression ?: registered ?: LayerExpressionColor()).copy(mode = LayerExpressionMode.MONOCHROME); else -> null })
     }, label = label)
     if (expression?.mode != LayerExpressionMode.MONOCHROME) return
     StudioSliderRow(tr("Color threshold", "颜色阈值"), expression.threshold * 100f, 0f..100f, { onChange(expression.copy(threshold = it / 100f)) }, unit = "%")
@@ -146,7 +147,7 @@ private fun ColorViewControls(label: String, expression: LayerExpressionColor?, 
 
 @Composable
 private fun TextureOverlayControls(texture: LayerTextureOverlay?, onChange: (LayerTextureOverlay?) -> Unit) {
-    PropertySwitch(tr("Texture overlay", "纹理合成"), texture != null, { onChange(if (it) texture ?: LayerTextureOverlay() else null) })
+    PropertySwitch(tr("Texture overlay", "纹理合成"), texture != null, { onChange(if (it) texture ?: ActiveCanvasPreferences.value.layerPropertyDefaults.textureOrDefault else null) })
     if (texture == null) return
     PropertyBar(tr("Strength", "强度"), texture.strength * 100f, 0f..100f,
         { onChange(texture.copy(strength = it / 100f)) }, {}, { "${it.roundToInt()}%" })

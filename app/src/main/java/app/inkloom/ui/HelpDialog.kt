@@ -26,6 +26,7 @@ internal object HelpPages {
         FilesPrintCommands.HELP_GETTING_STARTED -> "getting-started"
         FilesPrintCommands.HELP_SUPPORT -> "support"
         FilesPrintCommands.HELP_WHATS_NEW -> "whats-new"
+        FilesPrintCommands.HELP_TUTORIALS -> "tutorials"
         else -> null
     }
 
@@ -44,7 +45,7 @@ internal object HelpPages {
     }
 }
 
-/** Help > Instruction manual / Getting started / Support / What's new. What's new shows this version's notes; it offers no update. */
+/** Help > Instruction manual / Getting started / Tutorials / Support / What's new. What's new shows this version's notes; it offers no update. */
 @Composable
 internal fun HelpDialog(id: String, language: UiLanguage, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -60,6 +61,7 @@ internal fun HelpDialog(id: String, language: UiLanguage, onDismiss: () -> Unit)
         FilesPrintCommands.HELP_MANUAL -> tr("Instruction manual", "使用说明书")
         FilesPrintCommands.HELP_GETTING_STARTED -> tr("Getting started", "入门")
         FilesPrintCommands.HELP_SUPPORT -> tr("Support", "支持")
+        FilesPrintCommands.HELP_TUTORIALS -> tr("Tutorials", "教程")
         else -> tr("What's new", "新功能")
     }
     StudioDialog(onDismissRequest = onDismiss, wide = true, title = { Text(title) }, text = {

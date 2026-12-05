@@ -96,8 +96,9 @@ internal fun FilesPrintHost(viewModel: InkloomViewModel, panelState: EditorPanel
                 .onFailure { toast(it.message ?: tr("Could not register the material", "无法登记素材")) }
         }
         FilesPrintCommands.ITEM_BANK -> ItemBankDialog(viewModel.materialLibrary, payloads, language) { dialog = null }
-        FilesPrintCommands.HELP_MANUAL, FilesPrintCommands.HELP_GETTING_STARTED, FilesPrintCommands.HELP_SUPPORT, FilesPrintCommands.HELP_WHATS_NEW ->
-            HelpDialog(dialog!!, language) { dialog = null }
+        FilesPrintCommands.HELP_MANUAL, FilesPrintCommands.HELP_GETTING_STARTED, FilesPrintCommands.HELP_SUPPORT, FilesPrintCommands.HELP_WHATS_NEW,
+        FilesPrintCommands.HELP_TUTORIALS -> HelpDialog(dialog!!, language) { dialog = null }
+        FilesPrintCommands.HELP_ABOUT, FilesPrintCommands.HELP_VERSION -> AboutDialog(language) { dialog = null }
     }
 }
 

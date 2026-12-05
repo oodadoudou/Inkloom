@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 /** CSP's Tone layer property: frequency, density source, reflect layer opacity, posterization, dot and angle. */
 @Composable
 internal fun LayerToneControls(tone: LayerToneEffect?, onChange: (LayerToneEffect?) -> Unit) {
-    PropertySwitch(tr("Tone", "网点"), tone != null, { onChange(if (it) tone ?: LayerToneEffect.CSP else null) })
+    PropertySwitch(tr("Tone", "网点"), tone != null, { onChange(if (it) tone ?: ActiveCanvasPreferences.value.layerPropertyDefaults.toneOrCsp else null) })
     if (tone == null) return
     StudioSliderRow(tr("Frequency", "网点线数"), tone.linesPerInch, LayerPropertyEffects.MIN_LPI..LayerPropertyEffects.MAX_LPI,
         { onChange(tone.copy(linesPerInch = (it * 10f).roundToInt() / 10f)) }, unit = "lpi", decimals = 1)
