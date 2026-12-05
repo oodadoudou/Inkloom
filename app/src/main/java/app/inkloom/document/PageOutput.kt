@@ -21,7 +21,8 @@ data class PageOutputOptions(
 object PageOutput {
     /** The pages [options] picks from [document], each with the folio, story information and [marks] it asks for, and without text when it is off. */
     fun pages(document: InkDocument, options: PageOutputOptions, marks: ComicMarks = ComicMarks.NONE): List<InkPage> =
-        document.pages.filter { page -> when (options.range) {
+        // A range kept from a file with covers means every page in a file without them, where the row is hidden.
+        document.pages.filter { page -> document.pages.none { it.cover != null } || when (options.range) {
             PageRange.ALL -> true
             PageRange.COVERS -> page.cover != null
             PageRange.BODY -> page.cover == null
