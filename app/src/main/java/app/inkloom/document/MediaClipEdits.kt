@@ -27,7 +27,7 @@ object MediaClipEdits {
 
     /** The clip's end dragged by [frames], within its sound. */
     fun trimAudioEnd(page: InkPage, clipId: String, frames: Int, rate: Int): InkPage = MediaTracks.update(page, clipId) { clip ->
-        clip.copy(lengthMs = (clip.lengthMs + ms(frames, rate)).coerceIn(MediaTracks.MIN_LENGTH_MS, clip.sourceMs - clip.inMs))
+        clip.copy(lengthMs = MediaTracks.clampedLength(clip.lengthMs + ms(frames, rate), clip.sourceMs - clip.inMs))
     }
 
     /** The clip split in two at timeline [frame]; null when the frame is not inside it with room on both sides. */
@@ -80,7 +80,7 @@ object MediaClipEdits {
     }
 
     fun trimMovieEnd(page: InkPage, imageId: String, frames: Int, rate: Int): InkPage = MediaTracks.updateMovie(page, imageId) { m ->
-        m.copy(lengthMs = (m.lengthMs + ms(frames, rate)).coerceIn(MediaTracks.MIN_LENGTH_MS, m.sourceMs - m.inMs))
+        m.copy(lengthMs = MediaTracks.clampedLength(m.lengthMs + ms(frames, rate), m.sourceMs - m.inMs))
     }
 
     /** The movie split at [frame] into two movie images on its layer. */
@@ -124,7 +124,8 @@ object MediaClipEdits {
         val latest = floor((lengthMs - MediaTracks.MIN_LENGTH_MS) * r / 1000.0).toInt().coerceAtLeast(0)
         val d = frames.coerceIn(minOf(earliest, 0), latest)
         val newIn = (inMs + ms(d, r)).coerceAtLeast(0L)
-        return Triple(startFrame + d, newIn, (inMs + lengthMs - newIn).coerceAtLeast(MediaTracks.MIN_LENGTH_MS))
+        // The end stays put; [latest] already keeps the shortest length where the clip is that long.
+        return Triple(startFrame + d, newIn, inMs + lengthMs - newIn)
     }
 
     /** Ms into a clip at timeline [frame], when both halves keep at least the shortest length. */

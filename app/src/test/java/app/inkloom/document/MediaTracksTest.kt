@@ -94,5 +94,20 @@ class MediaTracksTest {
         assertEquals("every second of the timeline is there", frames * AudioMix.RATE * 4L, declared)
     }
 
+    @Test fun aClipShorterThanTheShortestLengthCanBeTrimmedWithoutACrash() {
+        val clip = AudioClip(name = "Tick", assetPath = "/t.wav", sourceMs = 30)
+        val page = InkPage(audioTracks = listOf(clip))
+        for (frames in listOf(-3, -1, 1, 3)) {
+            assertEquals(30L, MediaClipEdits.trimAudioEnd(page, clip.id, frames, 24).audioTracks.single().let { it.inMs + it.lengthMs }.coerceAtMost(30L))
+            MediaClipEdits.trimAudioStart(page, clip.id, frames, 24)
+        }
+        assertEquals(30L, MediaTracks.withLength(clip, 40).lengthMs)
+        assertEquals(30L, MediaTracks.trimmedIn(clip, 10).lengthMs)
+        val withMovie = MediaImports.addMovieLayer(InkPage(), "w1", "Movie", "/poster.png", MovieSource("/m.mp4", 33), 1920, 1080)
+        val image = MediaTracks.movies(withMovie).single()
+        MediaClipEdits.trimMovieEnd(withMovie, image.id, 1, 24)
+        MediaClipEdits.trimMovieStart(withMovie, image.id, 1, 24)
+    }
+
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
 }
