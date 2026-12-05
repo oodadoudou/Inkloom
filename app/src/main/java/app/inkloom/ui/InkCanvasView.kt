@@ -5370,6 +5370,7 @@ class InkCanvasView(context: Context) : View(context) {
                 documentWidth = pageModelWidth.coerceAtLeast(1f),
                 documentHeight = pageModelHeight.coerceAtLeast(1f),
             ).also { v5LassoSession = it }
+            session.joinStart?.let { j -> penStroke.join(j.x / pageModelWidth.coerceAtLeast(1f), j.y / pageModelHeight.coerceAtLeast(1f), x, y).forEach { (jx, jy) -> session.append(DocumentPoint(jx.coerceIn(0f, 1f) * pageModelWidth.coerceAtLeast(1f), jy.coerceIn(0f, 1f) * pageModelHeight.coerceAtLeast(1f))) } }
             if (session.append(DocumentPoint(
                     x.coerceIn(0f, 1f) * pageModelWidth.coerceAtLeast(1f),
                     y.coerceIn(0f, 1f) * pageModelHeight.coerceAtLeast(1f),

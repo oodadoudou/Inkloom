@@ -39,6 +39,8 @@ class LassoSession(
     private val redoContacts = ArrayList<List<DocumentPoint>>()
 
     fun beginContact() { contactStart = captured.toList() }
+    /** The last point before this contact, while the contact has added none: where a join to its first point starts. */
+    val joinStart: DocumentPoint? get() = contactStart?.takeIf { it.size == captured.size }?.lastOrNull()
     fun endContact() {
         val before = contactStart ?: return
         contactStart = null

@@ -35,8 +35,27 @@ internal class PenStrokeInput(private var tool: StrokeInputTool) {
     /** The pen's point where the steadied line draws it. */
     fun steady(x: Float, y: Float): Pair<Float, Float> {
         val (sx, sy) = steadier?.next(x, y) ?: (x to y)
-        val pull = magnet ?: return sx to sy
+        val pull = magnet?.takeIf { it.target.freehand } ?: return sx to sy
         return pull.magnet.snap(sx, sy, pull.reachPx / pxPerUnit)
+    }
+
+    /**
+     * The points a lasso's straight join from ([fromX], [fromY]) to ([toX], [toY]) runs through: with
+     * the magnet on for Polyline, along the line art it passes; otherwise none, the join stays straight.
+     */
+    fun join(fromX: Float, fromY: Float, toX: Float, toY: Float): List<Pair<Float, Float>> {
+        val pull = magnet?.takeIf { it.target.polyline } ?: return emptyList()
+        val steps = (kotlin.math.hypot(toX - fromX, toY - fromY) * pxPerUnit / JOIN_STEP_PX).toInt().coerceIn(0, MAX_JOIN_STEPS)
+        return (1 until steps).map { i ->
+            val t = i.toFloat() / steps
+            pull.magnet.snap(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, pull.reachPx / pxPerUnit)
+        }
+    }
+
+    private companion object {
+        /** How far apart, in screen pixels, a magnetic join is sampled. */
+        const val JOIN_STEP_PX = 4f
+        const val MAX_JOIN_STEPS = 2000
     }
 
     fun steady(point: StrokePoint): StrokePoint = steady(point.x, point.y).let { (x, y) -> point.copy(x = x, y = y) }

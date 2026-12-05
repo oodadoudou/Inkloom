@@ -3,6 +3,16 @@ package app.inkloom.settings
 import app.inkloom.document.FillSubTool
 import kotlinx.serialization.Serializable
 
+/**
+ * CSP's Magnet settings: what the magnet pulls onto line art, the line drawn with the pen (Freehand),
+ * the straight joins between contacts and taps (Polyline), or both (All).
+ */
+@Serializable
+enum class LassoMagnetTarget { ALL, FREEHAND, POLYLINE;
+    val freehand: Boolean get() = this != POLYLINE
+    val polyline: Boolean get() = this != FREEHAND
+}
+
 /** The lasso-drawn tools that keep their own CSP Lasso settings. */
 @Serializable
 enum class LassoMagnetTool { LASSO, MAGNETIC_LASSO, LASSO_FILL, ENCLOSE_FILL }
@@ -12,7 +22,8 @@ enum class LassoMagnetTool { LASSO, MAGNETIC_LASSO, LASSO_FILL, ENCLOSE_FILL }
  * the farther a line it snaps to) and Snap to vector paths (SelectSnapToVectorCenter).
  */
 @Serializable
-data class LassoMagnet(val on: Boolean = false, val strength: Float = DEFAULT_STRENGTH, val vectorPaths: Boolean = false) {
+data class LassoMagnet(val on: Boolean = false, val strength: Float = DEFAULT_STRENGTH, val vectorPaths: Boolean = false,
+    val target: LassoMagnetTarget = LassoMagnetTarget.ALL) {
     fun normalized(): LassoMagnet = copy(strength = strength.coerceIn(0f, MAX_STRENGTH))
 
     /** How far from the pen a line is still caught, in screen pixels. CSP's scale of the value is not measured. */

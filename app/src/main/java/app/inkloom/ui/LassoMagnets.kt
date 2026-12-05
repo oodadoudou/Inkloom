@@ -10,7 +10,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** One stroke's Magnetic lasso: the line art to snap to and how far it reaches, in screen pixels. */
-internal class LassoMagnetSnap(val magnet: LineArtMagnet, val reachPx: Float)
+internal class LassoMagnetSnap(val magnet: LineArtMagnet, val reachPx: Float,
+    val target: app.inkloom.settings.LassoMagnetTarget = app.inkloom.settings.LassoMagnetTarget.ALL)
 
 /** The line art a magnetic lasso snaps to, kept until the layers it was made from change. */
 internal object LassoMagnets {
@@ -74,5 +75,5 @@ internal object LassoMagnets {
 internal fun InkCanvasView.lassoMagnetFor(tool: LassoMagnetTool?): LassoMagnetSnap? {
     val settings = ActiveCanvasPreferences.value.lassoMagnet(tool ?: return null)
     if (!settings.on) return null
-    return LassoMagnets.of(this, settings.vectorPaths)?.let { LassoMagnetSnap(it, settings.reachPx) }
+    return LassoMagnets.of(this, settings.vectorPaths)?.let { LassoMagnetSnap(it, settings.reachPx, settings.target) }
 }

@@ -17,6 +17,10 @@ internal fun lassoMagnetSettings(tool: LassoMagnetTool, input: ToolSettingsInput
     val rows = mutableListOf(switchSetting("$prefix.on", language.text("Magnetic lasso", "磁性套索"), m.on) { set(m.copy(on = it)) })
     if (m.on) rows += barSetting("$prefix.strength", language.text("Magnet strength", "磁性强度"),
         ToolSettingValue(m.strength, 0f..LassoMagnet.MAX_STRENGTH, { "${it.roundToInt()}" }, { set(m.copy(strength = it.roundToInt().toFloat())) }))
+    if (m.on) rows += choiceSetting("$prefix.target", language.text("Magnet settings", "磁铁设置"),
+        listOf(language.text("All", "全部"), language.text("Freehand", "手绘"), language.text("Polyline", "折线")), m.target.ordinal) {
+        set(m.copy(target = app.inkloom.settings.LassoMagnetTarget.entries[it]))
+    }
     rows += switchSetting("$prefix.vectorPaths", language.text("Snap to vector paths", "吸附到矢量路径"), m.vectorPaths) { set(m.copy(vectorPaths = it)) }
     return rows
 }
