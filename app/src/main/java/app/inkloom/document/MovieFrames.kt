@@ -13,6 +13,11 @@ object MovieFrames {
     /** Longest side of a cached frame; movie layers are shown on the page, not at the movie's full size. */
     private const val MAX_SIDE = 1920
     private val lock = Any()
+    /** The frame cache is kept under this size; the frames used longest ago go first. */
+    private const val MAX_CACHE_BYTES = 1L shl 30
+    /** The cache is measured once every this many new frames, not on every one. */
+    private const val TRIM_EVERY = 64
+    private var written = 0
 
     /** What a movie file holds: its length in ms and the frame size (rotation applied). */
     data class Info(val durationMs: Long, val width: Int, val height: Int)
@@ -33,9 +38,10 @@ object MovieFrames {
     /** The cached PNG of [path]'s frame at [ms], decoded now if it is not cached yet. */
     fun frameFile(directory: File, path: String, ms: Long): File {
         val file = File(directory, "${key(path)}-$ms.png")
-        if (file.isFile) return file
+        if (file.isFile) return file.also { it.setLastModified(System.currentTimeMillis()) }
         synchronized(lock) {
             if (file.isFile) return file
+            if (++written % TRIM_EVERY == 0) trim(directory, MAX_CACHE_BYTES)
             val bitmap = decode(path, ms)
             try {
                 val temporary = File(directory, ".${System.nanoTime()}.tmp")
@@ -46,6 +52,21 @@ object MovieFrames {
             } finally { bitmap.recycle() }
         }
         return file
+    }
+
+    /**
+     * Deletes the cached frames in [directory] used longest ago until it holds at most three
+     * quarters of [maxBytes]; nothing when it is within [maxBytes]. A deleted frame is decoded again when next shown.
+     */
+    fun trim(directory: File, maxBytes: Long) {
+        val frames = directory.listFiles { file -> file.isFile && file.name.endsWith(".png") }.orEmpty()
+        var total = frames.sumOf(File::length)
+        if (total <= maxBytes) return
+        for (frame in frames.sortedBy(File::lastModified)) {
+            if (total <= maxBytes / 4 * 3) break
+            val size = frame.length()
+            if (frame.delete()) total -= size
+        }
     }
 
     /** [path]'s frame closest to [ms], at most [MAX_SIDE] pixels a side; the caller recycles it. */
