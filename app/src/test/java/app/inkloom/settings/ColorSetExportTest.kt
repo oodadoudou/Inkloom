@@ -25,6 +25,14 @@ class ColorSetExportTest {
         assertEquals(set.swatches.map { it.color to it.name }, colours(imported))
     }
 
+    @Test fun `a set holding the same unnamed colour twice keeps both tiles through cls and aco`() {
+        val repeated = NamedColorSet("r", "Repeats", listOf(ColorSetSwatch("1", 0xff102030.toInt()), ColorSetSwatch("2", 0xffffffff.toInt()),
+            ColorSetSwatch("3", 0xff102030.toInt())))
+        val expected = repeated.swatches.map { it.color to it.name }
+        assertEquals(expected, colours(ColorSetImport.decode("Repeats.cls", ColorSetExport.cls(repeated))))
+        assertEquals(expected, colours(ColorSetImport.decode("Repeats.aco", ColorSetExport.aco(repeated))))
+    }
+
     /** The start of CSP's own "Default color set" (shipped with CSP 1.5): Black, White and one unnamed colour. */
     private val cspDefault = hex(
         "534c4343 0001 2a000000 1100 44656661756c7420636f6c6f7220736574 00000000 1100 44656661756c7420636f6c6f7220736574" +
