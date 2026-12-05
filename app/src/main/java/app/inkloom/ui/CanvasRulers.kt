@@ -178,9 +178,13 @@ internal class RulerToolController(private val density: Float) {
         val doubleTap = draft.size >= 4 && ActiveCanvasPreferences.value.tool.figureDoubleTapConfirm && timeMillis - lastTapTime <= DOUBLE_TAP_MS &&
             hypot(x - draft[draft.size - 2], y - draft[draft.size - 1]) <= near
         lastTapTime = timeMillis
+        // Add/delete control points while drawing: the special curve rulers' own setting, the curve and polyline rulers' Continuous curve.
+        val addDelete = if (mode == RulerToolMode.SPECIAL) RulerCreation.extras.specialAddDeletePoints else figureInput.addDeletePoints
+        val edited = if (!closesShape && !doubleTap && addDelete) app.inkloom.document.FigureInputGeometry.addOrDelete(draft.toFloatArray(), dragX, dragY, near) else null
         when {
             closesShape -> finish(width, height, closed = true)
             doubleTap -> finish(width, height, closed = figureInput.closeLine && draft.size >= 6)
+            edited != null -> { draft.clear(); edited.forEach { draft += it }; lastTapTime = 0L }
             else -> { draft += dragX; draft += dragY }
         }
     }

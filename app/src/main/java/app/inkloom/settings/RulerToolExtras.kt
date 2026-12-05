@@ -39,6 +39,8 @@ data class RulerToolExtras(
     val concentricAdjustAngle: Boolean = true,
     /** CSP's Curve for the parallel, multiple and radial curve rulers (SpecialRulerCurveKind, default spline). */
     val specialCurve: PolylineCurve = PolylineCurve.SPLINE,
+    /** Add/delete control points while drawing a curve ruler: a tap on a placed point removes it, a tap on the line adds one. */
+    val specialAddDeletePoints: Boolean = true,
 ) {
     fun normalized(): RulerToolExtras = copy(
         divisions = divisions.coerceIn(RulerScale.MIN_DIVISIONS, RulerScale.MAX_DIVISIONS),

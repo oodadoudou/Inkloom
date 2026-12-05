@@ -100,6 +100,8 @@ private fun specialCurveRows(e: RulerToolExtras, language: UiLanguage, set: (Rul
     val curves = PolylineCurve.entries
     return listOf(choiceSetting("ruler.specialCurve", language.text("Curve", "曲线"), curves.map { curveLabel(it, language) }, curves.indexOf(e.specialCurve)) {
         set(e.copy(specialCurve = curves[it]))
+    }, switchSetting("ruler.specialAddDelete", language.text("Add/delete points", "追加/删除控制点"), e.specialAddDeletePoints) {
+        set(e.copy(specialAddDeletePoints = it))
     })
 }
 
