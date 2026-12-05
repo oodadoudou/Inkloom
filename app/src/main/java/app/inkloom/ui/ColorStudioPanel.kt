@@ -289,7 +289,11 @@ private fun IntermediateColorPalette(draft: ColorPickerDraft, language: UiLangua
         0xff151515.toInt(),
         0xfff2f2f2.toInt(),
     )
-    var corners by remember { mutableStateOf(defaults()) }
+    val context = LocalContext.current
+    val memory = remember(context) { PanelMemory(context) }
+    // CSP keeps the corners after the palette closes and across a restart.
+    var corners by remember { mutableStateOf(memory.intermediateCorners ?: defaults()) }
+    androidx.compose.runtime.LaunchedEffect(corners) { memory.intermediateCorners = corners }
     var cornerToEdit by remember { mutableStateOf<Int?>(null) }
     fun tr(en: String, zh: String) = language.text(en, zh)
     Column {

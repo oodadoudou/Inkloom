@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,12 +40,24 @@ internal object SelectionDialogState {
     var modify by mutableStateOf<SelectionModify?>(null)
     var colorGamut by mutableStateOf(false)
     var advancedFill by mutableStateOf(false)
+    private var memory: PanelMemory? = null
+    private var values by mutableStateOf(SelectionDialogMemory())
+    private fun change(next: SelectionDialogMemory) { values = next; memory?.selectionDialogs = next }
+
+    /** Loads what the dialogs last used, before a restart too. */
+    fun attach(context: android.content.Context) {
+        if (memory != null) return
+        val loaded = PanelMemory(context)
+        values = loaded.selectionDialogs.let { it.copy(modifyWidth = it.modifyWidth.coerceIn(.1f, MAX_MODIFY_PX)) }
+        memory = loaded
+    }
+
     /** Expand / Shrink selected area: width in page pixels and corner shape. */
-    var modifyWidth by mutableFloatStateOf(5f)
-    var modifyRounded by mutableStateOf(true)
-    var gamutMargin by mutableFloatStateOf(.1f)
-    var gamutMode by mutableStateOf(SelectionMode.REPLACE)
-    var gamutReferMultiple by mutableStateOf(false)
+    var modifyWidth: Float get() = values.modifyWidth; set(value) = change(values.copy(modifyWidth = value))
+    var modifyRounded: Boolean get() = values.modifyRounded; set(value) = change(values.copy(modifyRounded = value))
+    var gamutMargin: Float get() = values.gamutMargin; set(value) = change(values.copy(gamutMargin = value))
+    var gamutMode: SelectionMode get() = values.gamutMode; set(value) = change(values.copy(gamutMode = value))
+    var gamutReferMultiple: Boolean get() = values.gamutReferMultiple; set(value) = change(values.copy(gamutReferMultiple = value))
 }
 
 /**
@@ -56,6 +67,7 @@ internal object SelectionDialogState {
 @Composable
 internal fun SelectionDialogLayer(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, canvas: InkCanvasView?,
     mainColor: Int, modifier: Modifier = Modifier) {
+    SelectionDialogState.attach(androidx.compose.ui.platform.LocalContext.current)
     SelectionDialogState.modify?.let { modify ->
         ModifySelectionDialog(modify, onApply = { width, rounded ->
             if (modify == SelectionModify.EXPAND) canvas?.expandSelection(width, rounded) else canvas?.shrinkSelection(width, rounded)
@@ -72,6 +84,7 @@ internal fun SelectionDialogLayer(settings: AppSettings, onSettingsChange: (AppS
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ModifySelectionFields() {
+    SelectionDialogState.attach(androidx.compose.ui.platform.LocalContext.current)
     GridNumberField(tr("Width", "宽度"), SelectionDialogState.modifyWidth, "px", .1f..MAX_MODIFY_PX) { SelectionDialogState.modifyWidth = it }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StudioFilterChip(selected = SelectionDialogState.modifyRounded, onClick = { SelectionDialogState.modifyRounded = true },
