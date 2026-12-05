@@ -889,6 +889,7 @@ fun InkloomApp(initialIntent: Intent?) {
         }.onFailure { importError = it.message }
     }
     FilesPrintHost(viewModel, panelState, settings, materialPayloads)
+    MediaHost(viewModel, settings, ::updateSettings)
     var deletionFailed by remember { mutableStateOf(false) }
 
     // The activity keeps its intent across recreation (rotation, interface size); import it once.
@@ -2692,6 +2693,10 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Save duplicate…", "保存副本…")) }, onClick = { overlays.workspaceMenu = false; SaveAsState.duplicate = true })
                         StudioMenuItem(text = { Text(tr("Revert…", "复原…")) }, onClick = { overlays.workspaceMenu = false; RevertState.open = true })
                         StudioMenuItem(text = { Text(tr("Import vector (SVG)…", "导入矢量 (SVG)…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.importRequests++ })
+                        StudioMenuItem(text = { Text(tr("Import audio…", "导入音频…")) }, onClick = { overlays.workspaceMenu = false; MediaState.request(app.inkloom.settings.MediaCommands.IMPORT_AUDIO) })
+                        StudioMenuItem(text = { Text(tr("Import movie…", "导入影片…")) }, onClick = { overlays.workspaceMenu = false; MediaState.request(app.inkloom.settings.MediaCommands.IMPORT_MOVIE) })
+                        StudioMenuItem(text = { Text(tr("New from video…", "从视频新建…")) }, onClick = { overlays.workspaceMenu = false; MediaState.request(app.inkloom.settings.MediaCommands.NEW_FROM_VIDEO) })
+                        if (document.pages.any { it.audioTracks.isNotEmpty() }) StudioMenuItem(text = { Text(tr("Export audio…", "导出音频…")) }, onClick = { overlays.workspaceMenu = false; MediaState.request(app.inkloom.settings.MediaCommands.EXPORT_AUDIO) })
                         StudioMenuItem(text = { Text(tr("Export vector layer as SVG…", "将矢量图层导出为 SVG…")) }, onClick = { overlays.workspaceMenu = false; VectorSvgState.exportRequests++ })
                         StudioMenuItem(text = { Text(tr("Export editable Inkloom package", "导出可编辑 Inkloom 文件")) }, onClick = { overlays.workspaceMenu = false; onExportBundle() })
                         StudioMenuItem(text = { Text(tr("Modifier key settings…", "修饰键设置…")) }, onClick = { overlays.workspaceMenu = false; ModifierKeySettingsState.open = true })

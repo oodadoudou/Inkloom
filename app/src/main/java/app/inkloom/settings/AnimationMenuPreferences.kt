@@ -34,4 +34,6 @@ data class AnimationMenuPreferences(
     val pathFinalColor: Long = 0xFF2F62E0L,
     /** Show lines: the field guides' corners joined frame to frame. */
     val pathLines: Boolean = true,
+    /** CSP's Animation > Play audio when moving frames: moving to a frame plays that frame's sound. */
+    val playAudioWhenMovingFrames: Boolean = false,
 )

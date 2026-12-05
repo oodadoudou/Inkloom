@@ -468,14 +468,16 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val layerBorders = remember(page.layers, keyedPoses, page.width, page.height, guideLook.showAllLayerBorders) {
         if (guideLook.showAllLayerBorders) app.inkloom.document.AnimationGuides.layerBorders(page, keyedPoses) else emptyList()
     }
-    val layerElementBitmaps = remember(page.id, page.width, page.height, page.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
-        page.layers.mapNotNull { layer ->
-            val elementIds = page.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
+    // Movie layers show their frame at the current frame (Package K media hook).
+    val elementPage = rememberMovieFramePage(page, keyFrame, assets)
+    val layerElementBitmaps = remember(page.id, page.width, page.height, elementPage.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
+        elementPage.layers.mapNotNull { layer ->
+            val elementIds = elementPage.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
             val onion = layer.id in onionSkin
-            if (elementIds.isEmpty() || !(onion || LayerHierarchy.effectiveVisible(page.layers, layer))) return@mapNotNull null
+            if (elementIds.isEmpty() || !(onion || LayerHierarchy.effectiveVisible(elementPage.layers, layer))) return@mapNotNull null
             // An onion-skin cel is a hidden layer: draw its objects as if it were shown.
             val shown = if (onion) layer.copy(visible = true) else layer
-            val source = if (onion) page.copy(layers = page.layers.map { if (it.id == layer.id) shown else it }) else page
+            val source = if (onion) elementPage.copy(layers = elementPage.layers.map { if (it.id == layer.id) shown else it }) else elementPage
             layer.id to renderRetainedLayerElements(assets, source, shown, rasterRenderWidth)
         }.toMap()
     }

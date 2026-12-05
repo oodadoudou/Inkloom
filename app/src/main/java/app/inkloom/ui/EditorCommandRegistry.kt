@@ -65,7 +65,7 @@ internal class EditorCommandHandlers(
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + filesPrintCommands(handlers.fileSave != null) + cspCommands(handlers) + alignCommands(handlers.align) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + filesPrintCommands(handlers.fileSave != null) + mediaCommands(handlers.fileSave != null) + cspCommands(handlers) + alignCommands(handlers.align) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 

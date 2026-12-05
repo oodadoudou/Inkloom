@@ -56,6 +56,7 @@ internal fun PlaybackSettingsRows(page: InkPage, tr: (String, String) -> String)
         commands.run(if (i == 1) app.inkloom.settings.AnimationMenuCatalog.PRIORITIZE_QUALITY else app.inkloom.settings.AnimationMenuCatalog.PRIORITIZE_SPEED)
     })
     StudioCheckRow(tr("Render before starting playback", "播放前渲染"), menu.renderBeforePlayback, { commands.run(app.inkloom.settings.AnimationMenuCatalog.RENDER_BEFORE_PLAYBACK) })
+    if (page.audioTracks.isNotEmpty()) PlayAudioWhenMovingRow(menu.playAudioWhenMovingFrames, tr)
 }
 
 /** Icons of the Animation menu items in [app.inkloom.settings.AnimationMenuCatalog], for Quick Access and the command list. */

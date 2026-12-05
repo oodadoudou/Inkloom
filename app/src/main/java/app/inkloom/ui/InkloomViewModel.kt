@@ -400,6 +400,55 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** CSP's File > Import > Audio and New animation layer > Audio: [uri]'s sound as a new audio track from the current frame. */
+    fun importAudio(uri: Uri, name: String, onDone: (String?) -> Unit) {
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val path = assets.importMediaAsset(uri, uri.lastPathSegment?.substringAfterLast('.', "audio")?.take(5) ?: "audio")
+                path to app.inkloom.document.AudioMix.durationMs(path)
+            } }.onSuccess { (path, duration) ->
+                updatePage(documentId, pageId) { page -> app.inkloom.document.MediaImports.addAudio(page,
+                    app.inkloom.document.AudioClip(name = name, assetPath = path, sourceMs = duration, startFrame = app.inkloom.document.AnimationFrames.current(page))) }
+                onDone(null)
+            }.onFailure { onDone(it.message ?: "Could not read the sound") }
+        }
+    }
+
+    /** CSP's File > Import > Movie: a movie layer above [layerId], its frames decoded as the timeline shows them. */
+    fun importMovie(uri: Uri, name: String, layerId: String?, onDone: (String?) -> Unit) {
+        val documentId = mutableState.value.selectedDocumentId ?: return
+        val pageId = mutableState.value.selectedPageId ?: return
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) {
+                val path = assets.importMediaAsset(uri, "mp4")
+                val info = app.inkloom.document.MovieFrames.info(path)
+                val poster = assets.importPageImage(Uri.fromFile(app.inkloom.document.MovieFrames.frameFile(assets.mediaCacheDirectory, path, 0L))).assetPath
+                Triple(path, info, poster)
+            } }.onSuccess { (path, info, poster) ->
+                updatePage(documentId, pageId) { page ->
+                    val movie = app.inkloom.document.MovieSource(path, info.durationMs, startFrame = app.inkloom.document.AnimationFrames.current(page))
+                    app.inkloom.document.MediaImports.addMovieLayer(page, layerId, name, poster, movie, info.width, info.height)
+                }
+                onDone(null)
+            }.onFailure { onDone(it.message ?: "Could not read the movie") }
+        }
+    }
+
+    /** CSP's File > New from video: a new canvas whose animation folder holds [uri]'s frames at [frameRate] from [fromMs] to [toMs]. */
+    fun newFromVideo(uri: Uri, title: String, frameRate: Int, fromMs: Long, toMs: Long, names: app.inkloom.document.AnimationNames,
+                     onProgress: (Int, Int) -> Unit, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { MediaVideoImport.document(assets, uri, title, frameRate, fromMs, toMs, names, onProgress) } }
+                .onSuccess { (document, frames) ->
+                    try { store.save(document) } finally { frames.forEach(assets::releaseRasterTileReservation) }
+                    refresh(); select(document.id); onDone(null)
+                }
+                .onFailure { onDone(it.message ?: "Could not read the video") }
+        }
+    }
+
     /** CSP Update file objects: re-reads every changed linked file on the page; returns the updated count and missing names. */
     fun updateFileObjects(documentId: String, pageId: String, onDone: (Int, List<String>) -> Unit) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return onDone(0, emptyList())

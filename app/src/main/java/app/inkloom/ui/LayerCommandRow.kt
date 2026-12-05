@@ -148,6 +148,7 @@ private fun NewLayerItems(commands: LayerCommands, close: () -> Unit) {
     StudioMenuItem(text = { Text(tr("Frame border folder…", "分格文件夹…")) }, onClick = { close(); commands.onFrameFolder() })
     StudioMenuItem(text = { Text(tr("3D drawing figure…", "3D 素描人偶…")) }, onClick = { close(); commands.onFigure() })
     StudioMenuItem(text = { Text(tr("Animation folder", "动画文件夹")) }, onClick = { close(); commands.onAnimation() })
+    StudioMenuItem(text = { Text(tr("Audio…", "音频…")) }, onClick = { close(); MediaState.request(app.inkloom.settings.MediaCommands.NEW_AUDIO_LAYER) })
 }
 
 /** "…": every other layer command, grouped, one level deep. */

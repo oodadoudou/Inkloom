@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.AnimationClock
+import app.inkloom.document.MediaTracks
 import app.inkloom.document.AnimationEdits
 import app.inkloom.document.AnimationFrames
 import app.inkloom.document.CameraFraming
@@ -97,7 +98,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     val length = AnimationClock.length(page, clip)
     val rate = AnimationClock.frameRate(page, clip)
     // The whole page, keyframes and the camera preview as exports render them.
-    val staged = wholePage || AnimationClock.hasMotion(page)
+    val staged = wholePage || AnimationClock.hasMotion(page) || MediaTracks.movies(page).isNotEmpty()
     LaunchedEffect(page.camera, frame, page.width, page.height, page.crop) {
         onCameraFrame(page.camera?.takeIf { it.keys.isNotEmpty() }?.let {
             CameraFraming.frameCorners(it.at(frame), PageCropTransform.visibleWidth(page), PageCropTransform.visibleHeight(page))
@@ -142,6 +143,8 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
         }
         play.playing = false
     }
+    // Audio tracks follow real-time playback (Package K media hook).
+    AudioPlaybackSync(page, frame, if (staged) rate else animation.frameRate, play.playing, !playback.playAllFrames, playback.playAudioWhenMovingFrames)
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.SIDE, title = { Text(tr("Animation timeline — ${folder.name}", "动画时间轴 — ${folder.name}")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StudioSegmented(listOf(folder.name, tr("Whole page", "整页")), if (wholePage) 1 else 0, { wholePage = it == 1; frame = 0 })
@@ -251,6 +254,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             // CSP's Timeline tracks: a row of frames per animation folder.
             TimelineThumbnailRows(::tr)
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
+            MediaTrackRows(page, rate, onEdit, ::tr)
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
             if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit, play.keyCheckSurrounding) { play.keyCheck = null }
             // CSP's keyframes for the folder or the selected layer, and the 2D camera.
