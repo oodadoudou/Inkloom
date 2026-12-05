@@ -6169,11 +6169,95 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** Rows from [top] of the page rendered at [pageWidth] × [pageHeight] into [band]; false where the reference cannot be drawn in bands. */
+    /**
+     * The bucket with Close gap or Area scaling on a page larger than its sample: today's fill run in
+     * page pixels on a part of the page around the tapped points, doubled until every area lies well
+     * inside it (lines beyond its edge could otherwise change the result). Falls back to the sampled
+     * fill once that part would pass the working budget.
+     */
+    private fun publishRegionFill(edgeUnderpaintPixels: Int): Boolean {
+        if (fillPageSeeds.isEmpty() || !fillConnectedOnly || pixelArt) return false
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return false
+        if (maxOf(size.width, size.height) <= FILL_MAX_SAMPLE_DIMENSION) return false
+        val fill = onSparseFillCommitted ?: return false
+        val modelToPage = size.width / pageModelWidth.coerceAtLeast(1f)
+        val gap = FloodFill.samplePixels(fillCloseGapPixels, modelToPage).coerceIn(0, 64)
+        val scaling = FloodFill.samplePixels(fillGrowPixels, modelToPage).coerceIn(-64, 64)
+        val seeds = fillPageSeeds.map { (x, y) ->
+            (x * size.width).toInt().coerceIn(0, size.width - 1) to (y * size.height).toInt().coerceIn(0, size.height - 1)
+        }
+        val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
+        var reach = REGION_FILL_FIRST_REACH
+        while (true) {
+            val area = PixelRect(around.left - reach, around.top - reach, around.right + reach, around.bottom + reach)
+                .intersect(PixelRect(0, 0, size.width, size.height))
+            if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return false
+            val union = regionFill(area, size.width, size.height, seeds, gap, scaling) ?: return false
+            if (union.isEmpty()) { reach *= 2; continue }
+            if (union.all { it.toInt() == 0 }) return false
+            val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
+            surface.beginWrite("region fill").use { write ->
+                write.replaceAlpha(area, union)
+                write.commit().close()
+            }
+            fill(surface.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
+            return true
+        }
+    }
+
+    /**
+     * The fill from [seeds] within [area] of the page, as alpha over [area]; empty when an area comes
+     * within reach of the lines beyond [area]'s edge, null when the page cannot be drawn in parts.
+     */
+    private fun regionFill(area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, gap: Int, scaling: Int): ByteArray? {
+        val w = area.width; val h = area.height
+        // Lines within twice the gap and scaling of an area can change it.
+        val margin = 2 * (gap + kotlin.math.abs(scaling)) + 2
+        val region = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        try {
+            val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
+            if (!renderDocumentPageBand(region, pageWidth, pageHeight, area.top, includePaper, left = area.left)) return null
+            val union = ByteArray(w * h)
+            for ((px, py) in seeds) {
+                val x = px - area.left; val y = py - area.top
+                if (union[y * w + x].toInt() != 0) continue
+                val result = FloodFill.fill(region, x, y, (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
+                    closeGapPixels = gap, areaScalingPixels = scaling,
+                    targetColor = when (fillTargetMode) {
+                        app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+                        app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+                        app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+                    },
+                    expansionShape = fillExpansionShape, antiAlias = fillSmooth, connectedOnly = true, narrowAreas = fillNarrowAreas)
+                try {
+                    if (result.isEmpty) continue
+                    val nearEdge = (area.left > 0 && result.left < margin) || (area.top > 0 && result.top < margin) ||
+                        (area.right < pageWidth && result.right >= w - margin) || (area.bottom < pageHeight && result.bottom >= h - margin)
+                    if (nearEdge) return ByteArray(0)
+                    val row = IntArray(result.width)
+                    for (ry in 0 until result.height) {
+                        result.mask.getPixels(row, 0, result.width, 0, ry, result.width, 1)
+                        for (rx in 0 until result.width) {
+                            val index = (result.top + ry) * w + result.left + rx
+                            val alpha = row[rx] ushr 24
+                            if (alpha > (union[index].toInt() and 0xff)) union[index] = alpha.toByte()
+                        }
+                    }
+                } finally {
+                    result.mask.recycle()
+                }
+            }
+            return union
+        } finally {
+            region.recycle()
+        }
+    }
+
+    /** Rows from [top] (columns from [left]) of the page rendered at [pageWidth] × [pageHeight] into [band]; false where the reference cannot be drawn in parts. */
     internal fun renderDocumentPageBand(band: Bitmap, pageWidth: Int, pageHeight: Int, top: Int, includePaper: Boolean,
-        centerLines: Boolean = fillVectorCenterLines): Boolean {
+        centerLines: Boolean = fillVectorCenterLines, left: Int = 0): Boolean {
         val canvas = Canvas(band)
-        canvas.translate(0f, -top.toFloat())
+        canvas.translate(-left.toFloat(), -top.toFloat())
         canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
         return drawDocumentReference(canvas, null, pageWidth, pageHeight, includePaper, emptySet(), centerLines)
     }
@@ -6271,7 +6355,7 @@ class InkCanvasView(context: Context) : View(context) {
         val mask = fillPreviewMask
         try {
             val underpaint = if (fillGrowPixels == 0f && !pixelArt) 2 else 0
-            if (mask != null && fillPreviewWidth > 0f && fillPreviewHeight > 0f && !publishPageFill(underpaint)) {
+            if (mask != null && fillPreviewWidth > 0f && fillPreviewHeight > 0f && !publishPageFill(underpaint) && !publishRegionFill(underpaint)) {
                 publishBoundedFillMask(
                     mask,
                     fillPreviewLeft,
@@ -10875,6 +10959,10 @@ class InkCanvasView(context: Context) : View(context) {
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
+        /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
+        private const val REGION_FILL_BYTES_PER_PIXEL = 24L
+        /** Page pixels around the tapped points a region fill first looks at. */
+        private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */
         private const val REFERENCE_BAND_ROWS = 256
         /** How far enclose-and-fill spreads under neighbouring lines when area scaling is 0. */

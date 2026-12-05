@@ -25,12 +25,16 @@ import kotlin.math.hypot
 class LargePageFillCanvasTest {
     private val page = 4096; private val centre = 2048; private val radius = 300
 
-    /** A 400 px view of a 4096 px page holding one black ring a pixel wide around its centre. */
-    private fun ringView(): InkCanvasView {
+    /** The ring: black a pixel wide, open on the right over [gap] rows. */
+    private fun onRing(x: Int, y: Int, gap: Int) = abs(hypot((x - centre).toDouble(), (y - centre).toDouble()) - radius) < .75 &&
+        !(x > centre && abs(y - centre) * 2 < gap)
+
+    /** A 400 px view of a 4096 px page holding the ring around its centre. */
+    private fun ringView(gap: Int = 0): InkCanvasView {
         val surface = PixelTileSurface(page, page)
         surface.beginWrite("ring").use { write ->
             for (y in centre - radius - 2..centre + radius + 2) for (x in centre - radius - 2..centre + radius + 2)
-                if (abs(hypot((x - centre).toDouble(), (y - centre).toDouble()) - radius) < .75) write.setPixel(x, y, Color.BLACK)
+                if (onRing(x, y, gap)) write.setPixel(x, y, Color.BLACK)
             write.commit().close()
         }
         return InkCanvasView(RuntimeEnvironment.getApplication()).apply {
@@ -78,6 +82,32 @@ class LargePageFillCanvasTest {
         assertEquals(page to page, mask.logicalWidth to mask.logicalHeight)
         assertEquals("inside the line", 255, mask.alphaAt(centre + radius - 4, centre))
         assertEquals("beyond the line", 0, mask.alphaAt(centre + radius + 4, centre))
+        assertEquals("far outside", 0, mask.alphaAt(100, 100))
+    }
+
+    @Test fun aBucketTapWithCloseGapOnA4096PageFillsAsTheFullResolutionFill() {
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = ringView(gap = 3).apply {
+            tool = EditorTool.FILL
+            fillCloseGapPixels = 6f
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        tapCentre(view)
+        val mask = requireNotNull(committed) { "the tap filled nothing" }
+        // Full-resolution reference: today's fill on the page's own pixels around the ring.
+        val left = centre - radius - 60; val crop = 2 * radius + 120
+        val pixels = IntArray(crop * crop) { if (onRing(left + it % crop, left + it / crop, 3)) Color.BLACK else Color.TRANSPARENT }
+        val source = android.graphics.Bitmap.createBitmap(pixels, crop, crop, android.graphics.Bitmap.Config.ARGB_8888)
+        val result = app.inkloom.document.FloodFill.fill(source, crop / 2, crop / 2, 50, closeGapPixels = 6)
+        val expected = IntArray(crop * crop)
+        val row = IntArray(result.width)
+        for (y in 0 until result.height) {
+            result.mask.getPixels(row, 0, result.width, 0, y, result.width, 1)
+            for (x in 0 until result.width) expected[(result.top + y) * crop + result.left + x] = row[x] ushr 24
+        }
+        assertEquals("the gap is closed", 0, expected[(crop / 2) * crop + crop - 10])
+        val actual = IntArray(crop * crop) { mask.alphaAt(left + it % crop, left + it / crop) }
+        assertEquals(expected.toList(), actual.toList())
         assertEquals("far outside", 0, mask.alphaAt(100, 100))
     }
 }
