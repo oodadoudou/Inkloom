@@ -77,10 +77,10 @@ private fun shapeRows(input: ToolSettingsInput, b: BalloonToolSettings, language
                       set: (BalloonToolSettings.() -> BalloonToolSettings) -> Unit): List<ToolSetting> {
     val rows = mutableListOf<ToolSetting>()
     val tool = b.tool
-    if (tool == BalloonTool.ROUNDED || tool == BalloonTool.RECTANGLE) {
-        val value = if (tool == BalloonTool.ROUNDED) b.roundedCorner else b.rectangleCorner
+    if (tool == BalloonTool.ROUNDED || tool == BalloonTool.ROUGH_ROUNDED || tool == BalloonTool.RECTANGLE) {
+        val value = if (tool != BalloonTool.RECTANGLE) b.roundedCorner else b.rectangleCorner
         rows += percentSetting("balloon.corner", language.text("Roundness of corner", "角的圆度"), value, 0f..1f) {
-            set { if (tool == BalloonTool.ROUNDED) copy(roundedCorner = it) else copy(rectangleCorner = it) }
+            set { if (tool != BalloonTool.RECTANGLE) copy(roundedCorner = it) else copy(rectangleCorner = it) }
         }
     }
     when {

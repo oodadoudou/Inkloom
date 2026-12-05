@@ -9,7 +9,7 @@ import android.os.Build
 /**
  * Draws a balloon's merged outline: the fill, then one line around body and tails together. With
  * [page], balloons overlapping it on the same layer combine as in CSP: its line is left out inside
- * them, so the balloons read as one.
+ * them, so the balloons read as one. A Rough rounded balloon's line is painted by [RoughBalloonLine].
  */
 object BalloonRenderer {
     fun draw(canvas: Canvas, balloon: PageElement.Balloon, left: Float, top: Float, width: Float, height: Float, scale: Float, page: InkPage? = null) {
@@ -27,13 +27,18 @@ object BalloonRenderer {
         paint.strokeWidth = balloon.lineWidth * scale
         paint.color = balloon.lineArgb.toInt()
         paint.alpha = (paint.alpha * alpha).toInt()
+        val rough = if (balloon.roughLine) runCatching { RoughBalloonLine.bitmap(balloon, outlines, width, height, scale) }.getOrNull() else null
+        fun line() {
+            if (rough == null) canvas.drawPath(path, paint)
+            else canvas.drawBitmap(rough.first, left - rough.second, top - rough.second, Paint(Paint.FILTER_BITMAP_FLAG).apply { this.alpha = (255 * alpha).toInt() })
+        }
         val others = page?.let { BalloonGeometry.neighbours(it, balloon) }.orEmpty().filter { it.size >= 3 }
-        if (others.isEmpty()) { canvas.drawPath(path, paint); return }
+        if (others.isEmpty()) { line(); return }
         canvas.save()
         val inside = path(others, left, top, width / balloon.width.coerceAtLeast(1f), height / balloon.height.coerceAtLeast(1f))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) canvas.clipOutPath(inside)
         else @Suppress("DEPRECATION") canvas.clipPath(inside, Region.Op.DIFFERENCE)
-        canvas.drawPath(path, paint)
+        line()
         canvas.restore()
     }
 

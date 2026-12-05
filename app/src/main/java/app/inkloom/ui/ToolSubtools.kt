@@ -100,7 +100,7 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
             ToolSubtool(id, InkloomIcons.ContourLines, contourShadeLabel(shade, language), settings.gradientContourPaint && prefs.contour.shade == shade) {
                 change {
                     val current = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences)
-                    copy(gradientContourPaint = true, canvasPreferences = current.copy(contour = current.contour.copy(shade = shade)).encode())
+                    copy(gradientContourPaint = true, canvasPreferences = current.withContourSubTool(shade).encode())
                 }
             }
         }
@@ -299,6 +299,7 @@ private fun rulerModeIcon(mode: RulerToolMode): ImageVector = when (mode) {
 
 internal fun balloonToolLabel(tool: app.inkloom.settings.BalloonTool, language: UiLanguage): String = when (tool) {
     app.inkloom.settings.BalloonTool.ROUNDED -> language.text("Rounded balloon", "圆角对白框")
+    app.inkloom.settings.BalloonTool.ROUGH_ROUNDED -> language.text("Rough rounded balloon", "粗糙圆角对白框")
     app.inkloom.settings.BalloonTool.ELLIPSE -> language.text("Ellipse balloon", "椭圆对白框")
     app.inkloom.settings.BalloonTool.CURVE -> language.text("Curve balloon", "曲线对白框")
     app.inkloom.settings.BalloonTool.RECTANGLE -> language.text("Rectangle balloon", "矩形对白框")
@@ -308,7 +309,7 @@ internal fun balloonToolLabel(tool: app.inkloom.settings.BalloonTool, language: 
 }
 
 private fun balloonToolIcon(tool: app.inkloom.settings.BalloonTool): ImageVector = when (tool) {
-    app.inkloom.settings.BalloonTool.ROUNDED -> InkloomIcons.BalloonRounded
+    app.inkloom.settings.BalloonTool.ROUNDED, app.inkloom.settings.BalloonTool.ROUGH_ROUNDED -> InkloomIcons.BalloonRounded
     app.inkloom.settings.BalloonTool.ELLIPSE -> InkloomIcons.BalloonEllipse
     app.inkloom.settings.BalloonTool.CURVE -> InkloomIcons.BalloonCloud
     app.inkloom.settings.BalloonTool.RECTANGLE -> InkloomIcons.BalloonRectangle

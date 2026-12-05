@@ -3,13 +3,15 @@ package app.inkloom.settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The Comic tool's balloon sub tools, as CSP's Balloon tool group has them (Rough rounded balloon left out). */
+/** The Comic tool's balloon sub tools, as CSP's Balloon tool group has them. */
 @Serializable
 enum class BalloonTool {
-    ROUNDED, ELLIPSE, CURVE, RECTANGLE, PEN, TAIL, ROUND_TAIL;
+    ROUNDED, ELLIPSE, CURVE, RECTANGLE, PEN, TAIL, ROUND_TAIL,
+    /** CSP's Rough rounded balloon: a rounded box whose line a rough brush paints. */
+    ROUGH_ROUNDED;
 
     /** The balloons drawn by dragging a box. */
-    val box: Boolean get() = this == ROUNDED || this == ELLIPSE || this == RECTANGLE
+    val box: Boolean get() = this == ROUNDED || this == ELLIPSE || this == RECTANGLE || this == ROUGH_ROUNDED
     val tail: Boolean get() = this == TAIL || this == ROUND_TAIL
 }
 
@@ -79,7 +81,7 @@ data class BalloonToolSettings(
 
     /** The box balloon [tool]'s Roundness of corner, or null for square corners or an ellipse. */
     fun corner(tool: BalloonTool?): Float? = when (tool) {
-        BalloonTool.ROUNDED -> roundedCorner
+        BalloonTool.ROUNDED, BalloonTool.ROUGH_ROUNDED -> roundedCorner
         BalloonTool.RECTANGLE -> rectangleCorner
         else -> null
     }?.takeIf { it > 0f }

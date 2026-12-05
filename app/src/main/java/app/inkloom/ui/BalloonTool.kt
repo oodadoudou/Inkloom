@@ -92,7 +92,7 @@ internal class BalloonToolController(private val density: Float) {
         val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
-            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE -> if (!tap) ellipseBox().let { b ->
+            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE, BalloonTool.ROUGH_ROUNDED -> if (!tap) ellipseBox().let { b ->
                 if (figureInput.adjustAngle) turn.begin(b) else emitBox(b, width, height, 0f)
             }
             BalloonTool.PEN -> if (!tap) {
@@ -120,12 +120,12 @@ internal class BalloonToolController(private val density: Float) {
 
     private fun emitBox(b: FloatArray, width: Float, height: Float, degrees: Float) {
         val shape = when (tool) {
-            BalloonTool.ROUNDED -> app.inkloom.document.BalloonShape.ROUNDED
+            BalloonTool.ROUNDED, BalloonTool.ROUGH_ROUNDED -> app.inkloom.document.BalloonShape.ROUNDED
             BalloonTool.RECTANGLE -> app.inkloom.document.BalloonShape.RECTANGLE
             else -> app.inkloom.document.BalloonShape.ELLIPSE
         }
         onGesture(BalloonGesture.Ellipse(b[0] / width * pageWidth, b[1] / height * pageHeight, b[2] / width * pageWidth, b[3] / height * pageHeight,
-            shape, corner, degrees))
+            shape, corner, degrees, rough = tool == BalloonTool.ROUGH_ROUNDED))
     }
 
     private var viewWidth = 1f
@@ -158,7 +158,7 @@ internal class BalloonToolController(private val density: Float) {
         }
         turn.box?.let { b -> BalloonBoxTurn.drawBox(canvas, b, tool, corner, turn.degrees, paint) }
         if (dragging && !turn.active) when (tool) {
-            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE -> BalloonBoxTurn.drawBox(canvas, ellipseBox(), tool, corner, 0f, paint)
+            BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE, BalloonTool.ROUGH_ROUNDED -> BalloonBoxTurn.drawBox(canvas, ellipseBox(), tool, corner, 0f, paint)
             BalloonTool.PEN, BalloonTool.TAIL, BalloonTool.ROUND_TAIL -> {
                 path.reset(); path.moveTo(stroke.first().first, stroke.first().second)
                 stroke.drop(1).forEach { (px, py) -> path.lineTo(px, py) }

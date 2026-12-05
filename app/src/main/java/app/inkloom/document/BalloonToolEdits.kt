@@ -15,7 +15,8 @@ sealed interface BalloonGesture {
      * ([corner], 0..1) and the angle Adjust angle after fixed turned it by.
      */
     data class Ellipse(val left: Float, val top: Float, val right: Float, val bottom: Float,
-                       val shape: BalloonShape = BalloonShape.ELLIPSE, val corner: Float? = null, val angleDegrees: Float = 0f) : BalloonGesture
+                       val shape: BalloonShape = BalloonShape.ELLIPSE, val corner: Float? = null, val angleDegrees: Float = 0f,
+                       /** Rough rounded balloon: the line is painted by a rough brush. */ val rough: Boolean = false) : BalloonGesture
     /** Curve balloon (a spline through the points, [smooth]) or Balloon pen (the drawn outline). */
     data class Outline(val points: List<ShapeVertex>, val smooth: Boolean) : BalloonGesture
     /** Balloon tail: from inside [balloonId] along [path] to its tip. */
@@ -64,7 +65,7 @@ object BalloonToolEdits {
             // CSP's Create fill fills with the drawing colour and draws no line.
             fillArgb = if (!fill) 0x00FFFFFF else if (!line) (main.toLong() and 0xFFFFFFFFL) or 0xFF000000L else settings.fillArgb(main, sub),
             lineArgb = settings.lineArgb(main, sub), lineWidth = if (line) settings.lineWidth else 0f,
-            textId = text?.id, outline = outline, smooth = (gesture as? BalloonGesture.Outline)?.smooth == true)
+            textId = text?.id, outline = outline, smooth = (gesture as? BalloonGesture.Outline)?.smooth == true, roughLine = box?.rough == true)
         return listOf(balloon)
     }
 
