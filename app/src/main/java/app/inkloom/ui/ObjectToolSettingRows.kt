@@ -91,8 +91,8 @@ internal fun selectLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
 /** The Text tool's rows showing [selected]'s own settings; a change reaches [selected] only, never the Text tool. */
 private fun selectedTextRows(input: ToolSettingsInput, selected: PageElement.Text): List<ToolSetting> {
     val shown = SelectedTextSettings.of(selected, input.settings.textTool)
-    val view = ToolSettingsInput(input.settings.copy(textTool = shown), onSettings = { next ->
-        next.textTool.changes(shown, selected).takeIf { it != selected }?.let(input.onSelectedText)
+    val view = ToolSettingsInput(input.settings.copy(textTool = shown), expression = input.expression, onSettings = { next ->
+        next.textTool.changes(shown, selected, input.expression).takeIf { it != selected }?.let(input.onSelectedText)
     })
     return textToolSettings(view).filterNot { it.id in TOOL_ONLY_ROWS }
 }

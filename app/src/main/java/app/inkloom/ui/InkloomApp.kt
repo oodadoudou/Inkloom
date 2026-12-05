@@ -3094,7 +3094,7 @@ private fun EditorScreen(
         /** What a non-brush tool's settings read and change, for its pop-up, its palette and the context bar. */
         val editorBridge = LocalEditorBridge.current
         fun toolSettingsInput() = ToolSettingsInput(
-            settings = settings, onSettings = onSettingsChange,
+            settings = settings, onSettings = onSettingsChange, expression = document.expression,
             brushSize = brushSize, onBrushSize = ::changeCurrentBrushSize,
             brushOpacity = brushOpacity, onBrushOpacity = ::changeCurrentBrushOpacity,
             pixelSizes = pixelSizes, pictureFile = document.kind.isPicture,
@@ -4727,7 +4727,7 @@ private fun EditorScreen(
             else if (insertText.isNotBlank()) {
                 if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
                 else typedTextElements(selectedPage, insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement,
-                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
+                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
             }
             overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
         }

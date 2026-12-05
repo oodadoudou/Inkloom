@@ -47,8 +47,14 @@ data class TextToolSettings(
     val look: app.inkloom.document.TextLook = app.inkloom.document.TextLook(),
     val more: TextToolMore = TextToolMore(),
 ) {
-    /** [look] with the anti-aliasing [more] asks for. */
-    val drawnLook: app.inkloom.document.TextLook get() = look.normalized().copy(antiAlias = more.antiAlias != TextAntiAlias.OFF)
+    /** [look] with the anti-aliasing [more] asks for: Canvas is smooth unless the canvas's expression colour is monochrome. */
+    val drawnLook: app.inkloom.document.TextLook get() = drawnLook(null)
+
+    fun drawnLook(expression: app.inkloom.document.LayerExpressionMode?): app.inkloom.document.TextLook = look.normalized().copy(antiAlias = when (more.antiAlias) {
+        TextAntiAlias.OFF -> false
+        TextAntiAlias.ON -> true
+        TextAntiAlias.CANVAS -> expression != app.inkloom.document.LayerExpressionMode.MONOCHROME
+    })
 
     /** These settings within their ranges. */
     fun normalized(): TextToolSettings = copy(
@@ -64,8 +70,9 @@ data class TextToolSettings(
         more = more.normalized(),
     )
 
-    /** [text] set in these settings. */
-    fun applied(text: PageElement.Text, colorArgb: Long, subArgb: Long = colorArgb): PageElement.Text = normalized().let { settings ->
+    /** [text] set in these settings, on a canvas of [expression]. */
+    fun applied(text: PageElement.Text, colorArgb: Long, subArgb: Long = colorArgb,
+                expression: app.inkloom.document.LayerExpressionMode? = null): PageElement.Text = normalized().let { settings ->
         val more = settings.more
         text.copy(fontFamily = settings.font, textSize = settings.size, bold = settings.bold, italic = settings.italic,
             underline = settings.underline, alignment = settings.alignment, vertical = settings.vertical,
@@ -73,7 +80,7 @@ data class TextToolSettings(
             letterSpacing = more.letterSpacing(settings.letterSpacing),
             horizontalRatio = settings.horizontalRatio, verticalRatio = settings.verticalRatio, backgroundArgb = settings.background,
             tateChuYoko = settings.tateChuYoko, circle = settings.circle, edgeArgb = more.edgeColor, wrap = more.wrap || text.wrap,
-            rotationDegrees = more.rotation, skewDegrees = more.skew, look = settings.drawnLook).let { set ->
+            rotationDegrees = more.rotation, skewDegrees = more.skew, look = settings.drawnLook(expression)).let { set ->
             // A circular text's box holds the whole circle.
             settings.circle?.let { circle -> val side = app.inkloom.document.CircularTextLayout.boxSize(circle, settings.size)
                 set.copy(width = side, height = side, wrap = false, autoFit = false, vertical = false) } ?: set
@@ -81,7 +88,7 @@ data class TextToolSettings(
     }
 
     /** [text] with only what changed from [old] to these settings, as CSP applies a tool change to the selected text. */
-    fun changes(old: TextToolSettings, text: PageElement.Text): PageElement.Text {
+    fun changes(old: TextToolSettings, text: PageElement.Text, expression: app.inkloom.document.LayerExpressionMode? = null): PageElement.Text {
         val new = normalized()
         val before = old.normalized()
         var result = text
@@ -102,7 +109,7 @@ data class TextToolSettings(
         on({ it.verticalRatio }) { copy(verticalRatio = it) }
         on({ it.background }) { copy(backgroundArgb = it) }
         on({ it.tateChuYoko }) { copy(tateChuYoko = it) }
-        if (new.drawnLook != before.drawnLook) result = result.copy(look = new.drawnLook.changedFrom(before.drawnLook, result.look))
+        if (new.drawnLook(expression) != before.drawnLook(expression)) result = result.copy(look = new.drawnLook(expression).changedFrom(before.drawnLook(expression), result.look))
         result = new.more.changedFrom(before.more, result)
         // Switching between Text and Circular text never reshapes the selected text; the circle's settings change a circular one.
         if (new.circle != null && before.circle != null && text.circle != null && new.circle != before.circle) result = result.copy(circle = new.circle)

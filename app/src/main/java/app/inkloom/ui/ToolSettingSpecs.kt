@@ -43,6 +43,8 @@ import kotlin.math.roundToInt
 internal class ToolSettingsInput(
     val settings: AppSettings,
     val onSettings: (AppSettings) -> Unit,
+    /** The canvas's expression colour, which text Anti-aliasing Canvas follows. */
+    val expression: app.inkloom.document.LayerExpressionMode? = null,
     val brushSize: Float = 12f,
     val onBrushSize: (Float) -> Unit = {},
     val brushOpacity: Float = 1f,

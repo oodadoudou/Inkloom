@@ -69,7 +69,7 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         StoryEditorDialog(document, language, onDismiss = { tools.storyDocumentId = null }) { edits ->
             tools.storyDocumentId = null
             // Apply Tool Settings to text: the Text tool's settings, each text keeping its colour.
-            viewModel.applyStoryEdits(document.id, edits) { text -> settings.textTool.applied(text, text.colorArgb).copy(text = text.text, x = text.x, y = text.y) }
+            viewModel.applyStoryEdits(document.id, edits) { text -> settings.textTool.applied(text, text.colorArgb, expression = document.expression).copy(text = text.text, x = text.x, y = text.y) }
         }
     }
     document(tools.webtoonDocumentId)?.let { document ->

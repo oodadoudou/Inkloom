@@ -51,7 +51,8 @@ internal fun textToolGesture(settings: TextToolSettings, page: InkPage, x0: Floa
  * a line, as the tool's How to add says.
  */
 internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId: String?, typed: String,
-                          tap: TextPlacement?, colorArgb: Long, subArgb: Long = colorArgb): PageElement {
+                          tap: TextPlacement?, colorArgb: Long, subArgb: Long = colorArgb,
+                          expression: app.inkloom.document.LayerExpressionMode? = null): PageElement {
     val projected = PageCropTransform.project(page)
     val selected = projected.elements.firstOrNull { it.id == selectedId } as? PageElement.Text
     val pageWidth = PageCropTransform.visibleWidth(page)
@@ -59,7 +60,7 @@ internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId:
     val start = PageElement.Text(x = tap?.x ?: .18f, y = tap?.y ?: .2f, text = typed).let { text ->
         if (tap?.box == true) text.copy(width = tap.width * pageWidth, height = tap.height * pageHeight, wrap = true) else text
     }
-    val fresh = settings.applied(start, colorArgb, subArgb)
+    val fresh = settings.applied(start, colorArgb, subArgb, expression)
     val joined = TextInsertion.place(settings.howToAdd, selected, typed, fresh, tap?.x, tap?.y, pageWidth, pageHeight)
     val placed = settings.more.activeMixingFont?.let { mixing ->
         app.inkloom.document.MixingFonts.applied(joined, if (joined.id == fresh.id) 0 else joined.text.length - typed.length, mixing)

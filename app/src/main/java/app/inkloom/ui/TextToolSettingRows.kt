@@ -44,7 +44,7 @@ internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val language = input.language
     fun change(next: TextToolSettings) {
         if (next.more.applyTo == app.inkloom.settings.TextApplyTo.SELECTED)
-            input.selectedText?.let { selected -> next.changes(text, selected).takeIf { it != selected }?.let(input.onSelectedText) }
+            input.selectedText?.let { selected -> next.changes(text, selected, input.expression).takeIf { it != selected }?.let(input.onSelectedText) }
         input.change { copy(textTool = next.normalized()) }
     }
     val alignments = InkTextAlignment.entries
