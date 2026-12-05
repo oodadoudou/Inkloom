@@ -215,6 +215,9 @@ data class StrokeShapingProgram(
                 taperStartMinimum = sizeMinimum, taperEndMinimum = sizeMinimum,
                 taperSize = pressure.widthEnabled,
                 taperOpacity = if (pressure.depositionEnabled) (1f - pressure.depositionMinimum).coerceIn(0f, 1f) else 0f,
+                // The brush's own Starting and ending targets are for its own ends, which it has none of here.
+                taperOpacityMinimum = null, taperDensityMinimum = null, taperThicknessMinimum = null, taperGapMinimum = null,
+                taperParticleSizeMinimum = null, taperParticleDensityMinimum = null, taperTextureDensityMinimum = null, taperDual = null,
             )
         }
     }

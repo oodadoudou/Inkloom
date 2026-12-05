@@ -218,4 +218,14 @@ class StrokeShaperTest {
         val untouched = StrokeShapingProgram.withFingerTaper(StrokeShapingProgram(), pressure(false), 1f)
         assertEquals(0f, untouched.taperStartLength, 0f)
     }
+
+    @Test fun aFingerStrokeEndsAtThePressureMinimumWhateverTheBrushsOwnEndTargets() {
+        // A brush whose Starting and ending is off but would fade density to nothing at its ends.
+        val brush = StrokeShapingProgram(taperDensityMinimum = 0f, taperGapMinimum = 0f)
+        val pressure = app.inkloom.brushpresetv5.CompiledBrushProgramV5.CompiledPressure(false, 1f, emptyList(), true, .5f, emptyList(), false, 1f, emptyList())
+        val tapered = StrokeShapingProgram.withFingerTaper(brush, pressure, 1f)
+        val shaped = StrokeShaper(tapered, 400f).let { shaper -> line(count = 100, step = 4f).map(shaper::next) }
+        assertEquals(.5f, shaped.first().opacityScale, 1e-3f)
+        assertEquals(1f, shaped[50].opacityScale, 1e-3f)
+    }
 }
