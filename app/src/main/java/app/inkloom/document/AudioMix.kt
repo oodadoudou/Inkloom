@@ -20,6 +20,8 @@ object AudioMix {
     private const val CHANNELS = 2
     /** How much sound is mixed at a time; the mix streams in pieces this long, so its length is the timeline's. */
     private const val CHUNK_MS = 10_000L
+    /** How many stereo samples apart a keyed volume is asked; mixed linearly between. */
+    private const val GAIN_STEP = 64
     /** The longest WAV file 32-bit sizes allow, about 6 hours (the timeline itself is far shorter). */
     private const val MAX_WAV_MS = 6L * 60L * 60L * 1000L
     private const val TIMEOUT_US = 10_000L
@@ -32,7 +34,7 @@ object AudioMix {
     }
 
     /** Whether the page has a sound to hear. */
-    fun audible(page: InkPage): Boolean = page.audioTracks.any { !it.muted && it.volume > 0f }
+    fun audible(page: InkPage): Boolean = page.audioTracks.any(AudioVolumeKeys::heard)
 
     /** The length in ms of [frames] timeline frames at [frameRate]. */
     fun lengthMs(frameRate: Int, frames: Int): Long = frames.coerceAtLeast(0) * 1000L / frameRate.coerceIn(1, 60)
@@ -45,7 +47,7 @@ object AudioMix {
     fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, consume: (FloatArray) -> Unit) {
         val rate = frameRate.coerceIn(1, 60)
         val totalMs = lengthMs(rate, frames)
-        val clips = page.audioTracks.filter { !it.muted && it.volume > 0f }
+        val clips = page.audioTracks.filter(AudioVolumeKeys::heard)
         var chunkStart = 0L
         while (chunkStart < totalMs) {
             val chunkEnd = minOf(totalMs, chunkStart + CHUNK_MS)
@@ -60,7 +62,9 @@ object AudioMix {
                 if (toMs <= fromMs) return@forEach
                 val sourceFrom = clip.inMs + (fromMs - clipStartMs)
                 val samples = runCatching { decode(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs)) }.getOrNull() ?: return@forEach
-                add(out, samples, ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS, clip.volume.coerceIn(0f, 1f))
+                val offset = ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS
+                if (clip.volumeKeys.isEmpty()) add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
+                else addKeyed(out, samples, offset) { at -> AudioVolumeKeys.volumeAt(clip, fromFrame + (fromMs + at * 1000.0 / RATE) * rate / 1000.0) }
             }
             consume(out)
             chunkStart = chunkEnd
@@ -82,6 +86,26 @@ object AudioMix {
         if (offset < 0) return
         val count = minOf(samples.size, out.size - offset)
         for (i in 0 until count) out[offset + i] += samples[i] * volume
+    }
+
+    /**
+     * Adds [samples] into [out] from [offset], each sample times [gainAt] its stereo sample index,
+     * asked once every [GAIN_STEP] samples and mixed linearly between.
+     */
+    fun addKeyed(out: FloatArray, samples: FloatArray, offset: Int, gainAt: (Int) -> Float) {
+        if (offset < 0) return
+        val frames = minOf(samples.size, out.size - offset) / CHANNELS
+        var at = 0
+        var gain = gainAt(0)
+        while (at < frames) {
+            val end = minOf(frames, at + GAIN_STEP)
+            val endGain = gainAt(end)
+            for (f in at until end) {
+                val g = gain + (endGain - gain) * (f - at) / (end - at)
+                for (c in 0 until CHANNELS) { val i = f * CHANNELS + c; out[offset + i] += samples[i] * g }
+            }
+            at = end; gain = endGain
+        }
     }
 
     /** [samples] as a 16-bit stereo WAV file. */

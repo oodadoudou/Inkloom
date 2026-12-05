@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.inkloom.document.AnimationFrames
 import app.inkloom.document.AudioClip
+import app.inkloom.document.AudioVolumeKeys
 import app.inkloom.document.InkPage
 import app.inkloom.document.MediaClipEdits
 import app.inkloom.document.MediaTracks
@@ -99,15 +102,38 @@ private fun AudioSettings(page: InkPage, clip: AudioClip, change: ((InkPage) -> 
     val rate = MediaTimeline.rate(page)
     val inFrames = (clip.inMs * rate / 1000L).toInt()
     var start by remember(inFrames) { mutableFloatStateOf(inFrames.toFloat()) }
-    var volume by remember(clip.volume) { mutableFloatStateOf(clip.volume) }
+    val frame = AnimationFrames.current(page)
+    val volumeNow = AudioVolumeKeys.volumeAt(clip, frame.toDouble())
+    var volume by remember(volumeNow) { mutableFloatStateOf(volumeNow) }
     val last = ((clip.sourceMs - MediaTracks.MIN_LENGTH_MS) * rate / 1000L).toFloat().coerceAtLeast(1f)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         PropertyBar(tr("Start time", "开始时间"), start, 0f..last, onValue = { start = it },
             onFinished = { start.roundToInt().takeIf { it != inFrames }?.let { f -> change { MediaTracks.update(it, clip.id) { c -> MediaTracks.trimmedIn(c, f * 1000L / rate) } } } },
             format = { "${it.roundToInt()}" }, step = 1f)
         PropertyBar(tr("Volume", "音量"), volume, 0f..1f, onValue = { volume = it },
-            onFinished = { if (volume != clip.volume) change { MediaClipEdits.setTrackVolume(it, clip.track, volume) } },
+            onFinished = { if (volume != volumeNow) change { AudioVolumeKeys.set(it, clip.track, frame, volume) } },
             format = { "${(it * 100).roundToInt()}%" }, step = .01f)
+        VolumeKeyRow(page, clip.track, frame, change)
+    }
+}
+
+/** CSP's previous keyframe, add/delete keyframe and next keyframe for the layer's volume. */
+@Composable
+private fun VolumeKeyRow(page: InkPage, track: String, frame: Int, change: ((InkPage) -> InkPage?) -> Unit) {
+    val previous = AudioVolumeKeys.previous(page, track, frame)
+    val next = AudioVolumeKeys.next(page, track, frame)
+    val keyed = AudioVolumeKeys.keyAt(page, track, frame) != null
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        TimelineIconButton(InkloomIcons.KeyframePrevious, tr("Previous keyframe", "上一个关键帧"), previous != null) {
+            previous?.let { f -> change { AnimationFrames.goTo(it, f) } }
+        }
+        androidx.compose.material3.IconButton({ change { AudioVolumeKeys.toggle(it, track, frame) } }, Modifier.size(32.dp)) {
+            Icon(InkloomIcons.Keyframe, if (keyed) tr("Delete keyframe", "删除关键帧") else tr("Add keyframe", "添加关键帧"), Modifier.size(18.dp),
+                tint = if (keyed) Sage else androidx.compose.material3.LocalContentColor.current)
+        }
+        TimelineIconButton(InkloomIcons.KeyframeNext, tr("Next keyframe", "下一个关键帧"), next != null) {
+            next?.let { f -> change { AnimationFrames.goTo(it, f) } }
+        }
     }
 }
 

@@ -21,6 +21,8 @@ data class AudioClip(
     val muted: Boolean = false,
     /** The audio layer (track) the clip is on; null is a track of its own, keyed by [id]. A split keeps both halves on one track. */
     val trackId: String? = null,
+    /** The audio layer's volume keyframes (AudioVolumeKeys); empty, the layer plays at [volume]. */
+    val volumeKeys: List<VolumeKey> = emptyList(),
 ) {
     init { require(sourceMs > 0L && inMs >= 0L && lengthMs > 0L && inMs + lengthMs <= sourceMs) { "The clip lies outside its sound" } }
 

@@ -1,5 +1,6 @@
 package app.inkloom.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -43,8 +45,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.document.AnimationClock
+import app.inkloom.document.AnimationFrames
 import app.inkloom.document.AudioClip
 import app.inkloom.document.AudioPeaks
+import app.inkloom.document.AudioVolumeKeys
 import app.inkloom.document.InkPage
 import app.inkloom.document.MediaClipEdits
 import app.inkloom.document.MediaTracks
@@ -69,7 +73,8 @@ internal object MediaTimeline {
 /** The track names beside the grid: each audio layer with its mute and a menu (Volume, Rename, Delete); each movie layer. */
 @Composable
 internal fun MediaTrackHeaders(page: InkPage, trackHeight: Dp, onEdit: TimelineEdit, tr: (String, String) -> String) {
-    MediaClipEdits.audioTracks(page).forEach { clips -> AudioTrackHeader(clips.first(), trackHeight, onEdit, tr) }
+    val frame = AnimationFrames.current(page)
+    MediaClipEdits.audioTracks(page).forEach { clips -> AudioTrackHeader(clips.first(), AudioVolumeKeys.volumeAt(clips.first(), frame.toDouble()), trackHeight, onEdit, tr) }
     MediaTimeline.movieTracks(page).forEach { (layerId, _) ->
         Box(Modifier.height(trackHeight).fillMaxWidth().padding(end = 4.dp), contentAlignment = Alignment.CenterStart) {
             Text(page.layers.firstOrNull { it.id == layerId }?.name.orEmpty(), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -78,16 +83,16 @@ internal fun MediaTrackHeaders(page: InkPage, trackHeight: Dp, onEdit: TimelineE
 }
 
 @Composable
-private fun AudioTrackHeader(clip: AudioClip, trackHeight: Dp, onEdit: TimelineEdit, tr: (String, String) -> String) {
+private fun AudioTrackHeader(clip: AudioClip, volumeNow: Float, trackHeight: Dp, onEdit: TimelineEdit, tr: (String, String) -> String) {
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     Row(Modifier.height(trackHeight).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             Text(clip.name, Modifier.fillMaxWidth().clickable { menu = true }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(10.dp)) {
-                var volume by remember(clip.volume) { mutableFloatStateOf(clip.volume) }
+                var volume by remember(volumeNow) { mutableFloatStateOf(volumeNow) }
                 PropertyBar(tr("Volume", "音量"), volume, 0f..1f, onValue = { volume = it },
-                    onFinished = { if (volume != clip.volume) onEdit { MediaClipEdits.setTrackVolume(it, clip.track, volume) } },
+                    onFinished = { if (volume != volumeNow) onEdit { AudioVolumeKeys.set(it, clip.track, AnimationFrames.current(it), volume) } },
                     format = { "${(it * 100).roundToInt()}%" }, step = .01f, modifier = Modifier.width(220.dp).padding(horizontal = 12.dp))
                 StudioMenuItem(text = { Text(tr("Rename…", "重命名…")) }, onClick = { menu = false; renaming = true })
                 StudioMenuItem(text = { Text(tr("Delete", "删除")) }, onClick = { menu = false; onEdit { MediaClipEdits.deleteTrack(it, clip.track) } })
@@ -106,7 +111,7 @@ internal fun MediaClipTracks(page: InkPage, count: Int, frame: Int, frameWidth: 
                              tr: (String, String) -> String, onFrame: (Int) -> Unit) {
     val rate = MediaTimeline.rate(page)
     MediaClipEdits.audioTracks(page).forEach { clips ->
-        TrackRow(count, frame, frameWidth, trackHeight, clips.first().name, onFrame) {
+        TrackRow(count, frame, frameWidth, trackHeight, clips.first().name, onFrame, keys = clips.first().volumeKeys.map { it.frame }) {
             clips.forEach { clip ->
                 val peaks = rememberPeaks(clip)
                 ClipBlock(clip.startFrame, MediaClipEdits.frames(clip.lengthMs, rate), clip.name, frameWidth, clip.muted, frame, tr,
@@ -147,7 +152,8 @@ private fun rememberPeaks(clip: AudioClip): FloatArray? = produceState(AudioPeak
 private class Waveform(val peaks: FloatArray, val inMs: Long, val lengthMs: Long)
 
 @Composable
-private fun TrackRow(count: Int, frame: Int, frameWidth: Dp, trackHeight: Dp, name: String, onFrame: (Int) -> Unit, content: @Composable () -> Unit) {
+private fun TrackRow(count: Int, frame: Int, frameWidth: Dp, trackHeight: Dp, name: String, onFrame: (Int) -> Unit, keys: List<Int> = emptyList(),
+                     content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val framePx = with(LocalDensity.current) { frameWidth.toPx() }
     Box(Modifier.width(frameWidth * count).height(trackHeight)
@@ -157,7 +163,18 @@ private fun TrackRow(count: Int, frame: Int, frameWidth: Dp, trackHeight: Dp, na
             for (f in 1 until count) drawLine(colors.onSurface.copy(alpha = .10f), Offset(w * f, 0f), Offset(w * f, size.height), 1f)
         }
         .semantics { contentDescription = name }
-        .pointerInput(count) { detectTapGestures(onTap = { onFrame((it.x / framePx).toInt().coerceIn(0, count - 1)) }) }) { content() }
+        .pointerInput(count) { detectTapGestures(onTap = { onFrame((it.x / framePx).toInt().coerceIn(0, count - 1)) }) }) {
+        content()
+        // The layer's volume keyframes, drawn over its clips.
+        if (keys.isNotEmpty()) Canvas(Modifier.matchParentSize()) {
+            val w = size.width / count
+            val r = minOf(w, size.height) * .3f
+            keys.filter { it in 0 until count }.forEach { f ->
+                val cx = w * f + w / 2f; val cy = size.height / 2f
+                drawPath(Path().apply { moveTo(cx, cy - r); lineTo(cx + r, cy); lineTo(cx, cy + r); lineTo(cx - r, cy); close() }, colors.onSurface)
+            }
+        }
+    }
 }
 
 /**

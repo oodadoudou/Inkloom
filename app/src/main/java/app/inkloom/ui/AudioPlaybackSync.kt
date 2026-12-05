@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import app.inkloom.document.AudioClip
+import app.inkloom.document.AudioVolumeKeys
 import app.inkloom.document.InkPage
 import app.inkloom.document.MediaTracks
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,7 @@ internal fun AudioPlaybackSync(page: InkPage, frame: Int, frameRate: Int, playin
         if (playing && realTime) {
             atFrame.forEach { (clip, player, ms) ->
                 runCatching {
-                    player.setVolume(clip.volume, clip.volume)
+                    val volume = AudioVolumeKeys.volumeAt(clip, frame.toDouble()); player.setVolume(volume, volume)
                     if (!player.isPlaying || abs(player.currentPosition - ms) > DRIFT_MS) player.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
                     if (!player.isPlaying) player.start()
                 }
@@ -64,7 +65,7 @@ internal fun AudioPlaybackSync(page: InkPage, frame: Int, frameRate: Int, playin
         if (!scrub || atFrame.isEmpty()) return@LaunchedEffect
         // One frame's sound, then quiet until the next frame is reached.
         atFrame.forEach { (clip, player, ms) ->
-            runCatching { player.setVolume(clip.volume, clip.volume); player.seekTo(ms, MediaPlayer.SEEK_CLOSEST); player.start() }
+            runCatching { val volume = AudioVolumeKeys.volumeAt(clip, frame.toDouble()); player.setVolume(volume, volume); player.seekTo(ms, MediaPlayer.SEEK_CLOSEST); player.start() }
         }
         delay(maxOf(SCRUB_MS, 1000L / frameRate.coerceIn(1, 60)))
         atFrame.forEach { (_, player, _) -> runCatching { if (player.isPlaying) player.pause() } }
