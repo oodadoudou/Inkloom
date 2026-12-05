@@ -8157,6 +8157,15 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
+    /** Several layers' rulers changed together (a new snapping ruler turns the others' snap off), as one undo step. */
+    private fun editLayersRulers(changed: Map<String, app.inkloom.document.LayerRulers>): Boolean {
+        val applied = changed.mapNotNull { (layerId, rulers) -> changeLayerRulers(layerId) { rulers }?.let { (before, after) -> Triple(layerId, before, after) } }
+        if (applied.isEmpty()) return false
+        recordExternalEdit(undo = { applied.asReversed().forEach { (id, before, _) -> changeLayerRulers(id) { before } } },
+            redo = { applied.forEach { (id, _, after) -> changeLayerRulers(id) { after } } }, step = HistoryStep.RULER)
+        return true
+    }
+
     /** The app-wide rulers of earlier versions have been moved onto a layer ([moveAppWideRulers]). */
     internal var appWideRulersMoved = false
 
@@ -8176,7 +8185,7 @@ class InkCanvasView(context: Context) : View(context) {
         val ruler = app.inkloom.document.SpecialRuler.create(mode)
         val own = (documentRulers[activeLayerId] ?: app.inkloom.document.LayerRulers()).let { it.copy(specials = it.specials + ruler, visible = true) }
         val changed = app.inkloom.document.SpecialRulerSnap.only(documentRulers + (activeLayerId to own), ruler.id).filter { (id, next) -> documentRulers[id] != next }
-        changed.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+        editLayersRulers(changed)
         return changed.isNotEmpty()
     }
 
@@ -8184,13 +8193,13 @@ class InkCanvasView(context: Context) : View(context) {
     internal fun setSpecialRulerSnap(id: String, on: Boolean) {
         val next = if (on) app.inkloom.document.SpecialRulerSnap.only(documentRulers, id)
             else documentRulers.mapValues { (_, r) -> r.copy(specials = r.specials.map { if (it.id == id) it.copy(snap = false) else it }) }
-        next.filter { (layerId, rulers) -> documentRulers[layerId] != rulers }.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+        editLayersRulers(next.filter { (layerId, rulers) -> documentRulers[layerId] != rulers })
     }
 
     /** CSP's Toggle special ruler snapping: the snap moves on to the next special ruler shown. */
     internal fun toggleSpecialRulerSnap(): Boolean {
         val changed = app.inkloom.document.SpecialRulerSnap.next(specialRulers.rulers, documentRulers)
-        changed.forEach { (layerId, rulers) -> editLayerRulers(layerId) { rulers } }
+        editLayersRulers(changed)
         return changed.isNotEmpty()
     }
 
