@@ -19,7 +19,6 @@ import app.inkloom.document.LayerOrderTargets
 import app.inkloom.document.propertyEffects
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.AppSettings
-import app.inkloom.settings.BrushSizePresets
 import app.inkloom.settings.CspCommandCatalog
 import app.inkloom.settings.vectorEraseMode
 import app.inkloom.settings.withVectorEraseMode
@@ -85,8 +84,8 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
     private fun sizeStep(id: String): Float? {
         if (!h.sized()) return null
         val pixel = h.pixelSizes()
-        val presets = with(h.settings()) { if (pixel) contextBarPixelSizePresets else contextBarSizePresets }
-        return BrushSizePresets.step(presets, h.brushSize(), up = id == CspCommandCatalog.SIZE_NEXT, pixel = pixel)
+        val palette = app.inkloom.settings.CanvasPreferences.decode(h.settings().canvasPreferences).brushSizePalette
+        return app.inkloom.settings.BrushSizeList.step(palette, h.brushSize(), up = id == CspCommandCatalog.SIZE_NEXT, pixel = pixel)
     }
 
     private fun rulerEdit(step: RulerNudge.Step): (InkPage) -> InkPage? = { page ->

@@ -16,6 +16,13 @@ object BrushSizeList {
         else (values + BrushSizePresets.rounded(size, false)).sorted()
 
     fun removed(values: List<Float>, size: Float): List<Float> = values.filterNot { BrushSizePresets.matches(it, size, false) }
+
+    /** CSP's [ and ] (Previous / Next brush size): the next smaller or larger size of the palette; null at either end. */
+    fun step(values: List<Float>, size: Float, up: Boolean, pixel: Boolean): Float? {
+        val list = shown(values, pixel)
+        val now = BrushSizePresets.rounded(size, pixel)
+        return if (up) list.firstOrNull { it > now } else list.lastOrNull { it < now }
+    }
 }
 
 /** CSP's Command Bar: the commands it shows, in order. */

@@ -18,4 +18,17 @@ class BrushSizeListTest {
         assertTrue(shown.all { it >= 1f && it == kotlin.math.round(it) })
         assertEquals(shown.distinct(), shown)
     }
+
+    @Test fun bracketKeysStepThroughTheWholePalette() {
+        // ] goes past the context bar's 48 to the palette's 50, and on up to 400.
+        assertEquals(50f, BrushSizeList.step(BrushSizeList.CSP, 48f, up = true, pixel = false))
+        assertEquals(400f, BrushSizeList.step(BrushSizeList.CSP, 300f, up = true, pixel = false))
+        assertEquals(null, BrushSizeList.step(BrushSizeList.CSP, 400f, up = true, pixel = false))
+        // A size added to the palette is reached.
+        val added = BrushSizeList.added(BrushSizeList.CSP, 13f)
+        assertEquals(13f, BrushSizeList.step(added, 12f, up = true, pixel = false))
+        assertEquals(12f, BrushSizeList.step(added, 13f, up = false, pixel = false))
+        // Pixel pages step whole pixels up to 32.
+        assertEquals(30f, BrushSizeList.step(BrushSizeList.CSP, 25f, up = true, pixel = true))
+    }
 }
