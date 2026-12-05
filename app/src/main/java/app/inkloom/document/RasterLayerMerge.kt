@@ -86,15 +86,19 @@ object RasterLayerMerge {
         if (initial.any { it !in byId }) return rejected(Rejection.INVALID_SELECTION)
 
         val expanded = expandFolders(page.layers, initial).toMutableSet()
+        val visibleOnly = request.operation == RasterLayerMergeOperation.MERGE_VISIBLE || request.operation == RasterLayerMergeOperation.MERGE_VISIBLE_COPY
         // A clipped layer cannot be baked without its clipping base. Consume that dependency too,
         // so the result does not duplicate the base or silently lose the clipped pixels.
         var changed: Boolean
         do {
             changed = false
             page.layers.filter { it.id in expanded && it.clippedToBelow }.forEach { clipped ->
+                // Apply mask bakes the layer's own mask and keeps it clipped; a merge of visible layers leaves a hidden base alone.
+                if (request.operation == RasterLayerMergeOperation.APPLY_MASK) return@forEach
                 val siblings = page.layers.filter { it.parentId == clipped.parentId && it.role != LayerRole.BACKGROUND }
                 val index = siblings.indexOfFirst { it.id == clipped.id }
                 val base = (index - 1 downTo 0).map(siblings::get).firstOrNull { !it.clippedToBelow }
+                    ?.takeUnless { visibleOnly && !LayerHierarchy.effectiveVisible(page.layers, it) }
                 if (base != null && expanded.addAll(expandFolders(page.layers, setOf(base.id)))) changed = true
             }
         } while (changed)
@@ -116,8 +120,10 @@ object RasterLayerMerge {
             RasterLayerMergeOperation.APPLY_MASK -> commonParent
             else -> null
         }
-        val bottom = expanded.mapNotNull { id ->
-            page.layers.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { it to page.layers[it] }
+        // The lowest of the merged roots: a folder's children may sit anywhere below it in the list, and the
+        // result takes the folder's place among its siblings, not a child's.
+        val bottom = selectedRoots.mapNotNull { root ->
+            page.layers.indexOfFirst { it.id == root.id }.takeIf { it >= 0 }?.let { it to page.layers[it] }
         }.minByOrNull { it.first } ?: return rejected(Rejection.INVALID_SELECTION)
         val resultId = if (copy) UUID.randomUUID().toString() else bottom.second.id
         val resultName = when (request.operation) {
@@ -134,8 +140,10 @@ object RasterLayerMerge {
             )) page.layers.count { it.id !in removed }
             else page.layers.take(bottom.first).count { it.id !in removed }
 
+        val applyMask = request.operation == RasterLayerMergeOperation.APPLY_MASK
         val isolatedLayers = page.layers.filter { it.id in expanded }.map { layer ->
-            layer.copy(parentId = layer.parentId.takeIf { it in expanded })
+            // A clipped layer whose mask is applied is drawn on its own; it stays clipped afterwards.
+            layer.copy(parentId = layer.parentId.takeIf { it in expanded }, clippedToBelow = layer.clippedToBelow && !(applyMask && layer.id == request.primaryLayerId))
         }
         val renderPage = when (request.operation) {
             RasterLayerMergeOperation.MERGE_VISIBLE,
@@ -166,7 +174,7 @@ object RasterLayerMerge {
             blendMode = LayerBlendMode.NORMAL,
             alphaLock = false,
             alphaLockBaseContentIds = emptyList(),
-            clippedToBelow = false,
+            clippedToBelow = applyMask && bottom.second.clippedToBelow,
             mask = null,
             parentId = resultParent,
             collapsed = false,

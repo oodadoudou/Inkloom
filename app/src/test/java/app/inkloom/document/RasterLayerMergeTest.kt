@@ -211,4 +211,35 @@ class RasterLayerMergeTest {
         assertEquals(elsewhere, restored.layers.last())
         assertTrue(objectElsewhere in restored.elements)
     }
+
+    @Test fun mergingDownOntoAFolderPutsTheResultWhereTheFolderIs() {
+        // Raw order A(F), B, C(F), F, D after grouping A and C: drawn as B, F{A, C}, D.
+        val folder = InkLayer(id = "f", name = "Folder", role = LayerRole.FOLDER)
+        val a = lower.copy(id = "a", parentId = "f"); val b = lower.copy(id = "b"); val c = lower.copy(id = "c", parentId = "f")
+        val d = upper.copy(id = "d")
+        val original = page.copy(layers = defaultInkLayers() + a + b + c + folder + d)
+        val plan = requireNotNull(mergeDown(original, "d").plan)
+        val merged = RasterLayerMerge.edit(original, plan, reference).apply(original, false)
+        val order = merged.layers.map { it.id }
+        assertTrue(order.indexOf(plan.resultPrototype.id) > order.indexOf("b"))
+        assertEquals("f", plan.resultPrototype.id)
+    }
+
+    @Test fun applyingTheMaskOfAClippedLayerKeepsItClippedAndLeavesItsBase() {
+        val base = lower.copy(id = "base")
+        val clipped = upper.copy(id = "clipped", clippedToBelow = true, mask = LayerMask())
+        val original = page.copy(layers = defaultInkLayers() + base + clipped)
+        val plan = requireNotNull(RasterLayerMerge.plan(original, RasterLayerMergeRequest(RasterLayerMergeOperation.APPLY_MASK, clipped.id)).plan)
+        assertEquals(setOf(clipped.id), plan.removedLayerIds)
+        assertTrue(plan.resultPrototype.clippedToBelow)
+        assertEquals(clipped.id, plan.resultPrototype.id)
+    }
+
+    @Test fun mergingVisibleLayersLeavesAHiddenClippingBase() {
+        val base = lower.copy(id = "base", visible = false, rasterTileSurface = reference)
+        val clipped = upper.copy(id = "clipped", clippedToBelow = true)
+        val original = page.copy(layers = defaultInkLayers() + base + clipped)
+        val plan = requireNotNull(RasterLayerMerge.plan(original, RasterLayerMergeRequest(RasterLayerMergeOperation.MERGE_VISIBLE)).plan)
+        assertFalse(base.id in plan.removedLayerIds)
+    }
 }
