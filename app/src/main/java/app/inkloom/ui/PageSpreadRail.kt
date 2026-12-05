@@ -151,6 +151,8 @@ internal fun spreadErrorMessage(error: Throwable, language: app.inkloom.settings
         app.inkloom.document.SpreadProblem.CROPPED -> tr("Remove the page crop first", "请先取消页面裁剪")
         app.inkloom.document.SpreadProblem.BACKGROUND -> tr("Pages with PDF or image backgrounds cannot be combined", "PDF 或图片背景的页面无法合并")
         app.inkloom.document.SpreadProblem.SIZE -> tr("The pages differ in height or resolution", "两页的高度或分辨率不同")
+        app.inkloom.document.SpreadProblem.NOT_FACING -> tr("Choose two facing pages", "请选择相对的两页")
+        app.inkloom.document.SpreadProblem.COVER -> tr("Cover pages cannot be combined or split", "封面页无法合并或拆分")
         null -> if (error is app.inkloom.document.SpreadException) tr("The spread is too large for the canvas", "跨页超出画布尺寸上限")
             else tr("The notebook changed; try again", "笔记已更改，请重试")
     }

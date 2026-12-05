@@ -385,7 +385,8 @@ internal fun PageRail(
                         StudioMenuItem(text = { Text(tr("Insert page before", "在此页前插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, false) })
                         StudioMenuItem(text = { Text(tr("Insert page after", "在此页后插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, true) })
                         StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(document.id, page.id) })
-                        if (page.spread) StudioMenuItem(text = { Text(tr("Split spread", "拆分跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Split(page.id)) })
+                        if (page.spread && page.cover != null) Unit
+                        else if (page.spread) StudioMenuItem(text = { Text(tr("Split spread", "拆分跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Split(page.id)) })
                         else PageSpreads.partner(document, page.id)?.let { next ->
                             StudioMenuItem(text = { Text(tr("Combine into spread", "合并为跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Combine(page.id, next)) })
                         }

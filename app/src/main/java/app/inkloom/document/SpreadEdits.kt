@@ -39,6 +39,7 @@ internal object SpreadEdits {
     fun split(assets: DocumentAssetService, document: InkDocument, pageId: String): Prepared {
         val spread = document.pages.firstOrNull { it.id == pageId } ?: throw SpreadException(SpreadProblem.NOT_SPREAD)
         if (!spread.spread) throw SpreadException(SpreadProblem.NOT_SPREAD)
+        if (spread.cover != null) throw SpreadException(SpreadProblem.COVER)
         if (spread.crop != PageCrop()) throw SpreadException(SpreadProblem.CROPPED)
         val (leftCrop, rightCrop) = PageSpreads.halfCrops(spread.width, PageSpreads.overlap(document, spread))
         val leftFirst = PageSpreads.binding(document).first == ComicBinding.LEFT

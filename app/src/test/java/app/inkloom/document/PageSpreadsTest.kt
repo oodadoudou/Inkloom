@@ -43,18 +43,19 @@ class PageSpreadsTest {
     }
 
     @Test fun onlyNeighbouringPlainPagesCombine() {
-        val document = InkDocument(title = "Book", pages = pages(false, false, true, false))
-        assertNull(PageSpreads.combineProblem(document, "p0", "p1"))
-        assertEquals("p1", PageSpreads.partner(document, "p0"))
-        assertNull(PageSpreads.partner(document, "p1"))
-        assertEquals(SpreadProblem.NOT_ADJACENT, PageSpreads.combineProblem(document, "p0", "p3"))
-        assertEquals(SpreadProblem.ALREADY_SPREAD, PageSpreads.combineProblem(document, "p1", "p2"))
-        val cropped = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 1) p.copy(crop = PageCrop(left = .1f)) else p })
-        assertEquals(SpreadProblem.CROPPED, PageSpreads.combineProblem(cropped, "p0", "p1"))
-        val pdf = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 1) p.copy(background = PageBackground.Pdf("a.pdf", 0)) else p })
-        assertEquals(SpreadProblem.BACKGROUND, PageSpreads.combineProblem(pdf, "p0", "p1"))
-        val taller = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 1) p.copy(height = p.height + 10f) else p })
-        assertEquals(SpreadProblem.SIZE, PageSpreads.combineProblem(taller, "p0", "p1"))
+        // Openings: [–, p0], [p1, p2], [p3 spread], [p4, –].
+        val document = InkDocument(title = "Book", pages = pages(false, false, false, true, false))
+        assertNull(PageSpreads.combineProblem(document, "p1", "p2"))
+        assertEquals("p2", PageSpreads.partner(document, "p1"))
+        assertNull(PageSpreads.partner(document, "p2"))
+        assertEquals(SpreadProblem.NOT_ADJACENT, PageSpreads.combineProblem(document, "p1", "p4"))
+        assertEquals(SpreadProblem.ALREADY_SPREAD, PageSpreads.combineProblem(document, "p2", "p3"))
+        val cropped = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 2) p.copy(crop = PageCrop(left = .1f)) else p })
+        assertEquals(SpreadProblem.CROPPED, PageSpreads.combineProblem(cropped, "p1", "p2"))
+        val pdf = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 2) p.copy(background = PageBackground.Pdf("a.pdf", 0)) else p })
+        assertEquals(SpreadProblem.BACKGROUND, PageSpreads.combineProblem(pdf, "p1", "p2"))
+        val taller = document.copy(pages = document.pages.mapIndexed { i, p -> if (i == 2) p.copy(height = p.height + 10f) else p })
+        assertEquals(SpreadProblem.SIZE, PageSpreads.combineProblem(taller, "p1", "p2"))
     }
 
     @Test fun bindingDecidesWhichPageGoesLeft() {

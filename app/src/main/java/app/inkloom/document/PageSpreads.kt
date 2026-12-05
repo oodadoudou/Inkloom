@@ -8,7 +8,7 @@ data class SpreadOpening(val left: Int?, val right: Int?) {
 }
 
 /** Why two pages cannot become a spread, or a page cannot be split. */
-enum class SpreadProblem { NOT_ADJACENT, ALREADY_SPREAD, NOT_SPREAD, CROPPED, BACKGROUND, SIZE }
+enum class SpreadProblem { NOT_ADJACENT, ALREADY_SPREAD, NOT_SPREAD, CROPPED, BACKGROUND, SIZE, NOT_FACING, COVER }
 
 /**
  * Two-page spreads (CSP's Combine into spread): a spread page is both facing pages side by side,
@@ -90,6 +90,9 @@ object PageSpreads {
         val a = document.pages[i]; val b = document.pages[j]
         return when {
             a.spread || b.spread -> SpreadProblem.ALREADY_SPREAD
+            // As in CSP: covers have their own spread layout, and only the two pages of one opening combine.
+            a.cover != null || b.cover != null -> SpreadProblem.COVER
+            openings(document).none { setOf(it.left, it.right) == setOf(i, j) } -> SpreadProblem.NOT_FACING
             a.crop != PageCrop() || b.crop != PageCrop() -> SpreadProblem.CROPPED
             a.background !is PageBackground.Paper || b.background !is PageBackground.Paper -> SpreadProblem.BACKGROUND
             kotlin.math.abs(a.height - b.height) > .5f || a.dpi != b.dpi || a.pixelArt || b.pixelArt -> SpreadProblem.SIZE
