@@ -5518,7 +5518,12 @@ class InkCanvasView(context: Context) : View(context) {
     /** Shrink selection: the lasso closes onto the drawn content of the reference inside it. */
     private fun selectShrunkToContent(polygon: List<StrokePoint>) {
         if (polygon.size < 3) return
-        val size = SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight) ?: return
+        // Canvas pixels over the lasso, or as close as the working budget allows.
+        val canvasWidth = fillCanvasSize()?.width ?: return
+        val margin = kotlin.math.abs(shrinkSelectionGrow(canvasWidth / pageModelWidth.coerceAtLeast(1f))) + 2
+        val (sampleWidth, sampleHeight) = regionToolSample(polygon.maxOf(StrokePoint::x) - polygon.minOf(StrokePoint::x),
+            polygon.maxOf(StrokePoint::y) - polygon.minOf(StrokePoint::y), margin, SHRINK_SELECTION_BYTES_PER_PIXEL) ?: return
+        val size = SelectionMaskCompositor.MaskSize(sampleWidth, sampleHeight)
         val xs = FloatArray(polygon.size) { polygon[it].x * size.width }
         val ys = FloatArray(polygon.size) { polygon[it].y * size.height }; val grow = kotlin.math.abs(shrinkSelectionGrow(size.width / pageModelWidth.coerceAtLeast(1f)))
         // Empty pixels around the lasso let open space reach past it.
@@ -5528,9 +5533,8 @@ class InkCanvasView(context: Context) : View(context) {
         val bottom = (kotlin.math.ceil(ys.max()).toInt() + grow + 2).coerceIn(top + 1, size.height)
         val cropWidth = right - left; val cropHeight = bottom - top
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val reference = renderDocumentPageBitmap(size.width, size.height, includePaper = scanned, centerLines = ActiveCanvasPreferences.value.autoSelect.shrinkVectorPath)
-        val pixels = IntArray(cropWidth * cropHeight)
-        try { reference.getPixels(pixels, 0, cropWidth, left, top, cropWidth, cropHeight) } finally { reference.recycle() }
+        val pixels = referenceRegion(size.width, size.height, left, top, cropWidth, cropHeight, includePaper = scanned,
+            centerLines = ActiveCanvasPreferences.value.autoSelect.shrinkVectorPath)
         for (at in xs.indices) { xs[at] -= left; ys[at] -= top }
         val gap = (ActiveCanvasPreferences.value.autoSelect.closeGap(selectionCloseGapLevel) * size.width / pageModelWidth.coerceAtLeast(1f)).toInt()
             .coerceIn(0, EncloseFill.MAX_PIXELS)
@@ -6573,8 +6577,16 @@ class InkCanvasView(context: Context) : View(context) {
             }
             return
         }
-        val bitmapWidth = width.coerceAtLeast(1)
-        val bitmapHeight = height.coerceAtLeast(1)
+        // Canvas pixels over the gesture's bounds, or as close as the working budget allows.
+        val leftover = fillSubTool == FillSubTool.LEFTOVER_PEN
+        val gestureWidth = fillGesturePoints.maxOf(StrokePoint::x) - fillGesturePoints.minOf(StrokePoint::x)
+        val gestureHeight = fillGesturePoints.maxOf(StrokePoint::y) - fillGesturePoints.minOf(StrokePoint::y)
+        val brushPixels = (gestureBrushSize.coerceAtLeast(.1f) * (fillCanvasSize()?.width ?: width) / pageModelWidth.coerceAtLeast(1f)).toInt() + 4
+        // Symmetry copies may spread the gesture over the whole page.
+        val spread = symmetryCopies(1f, 1f, EditorTool.FILL).size > 1
+        val (bitmapWidth, bitmapHeight) = regionToolSample(if (spread) 1f else gestureWidth, if (spread) 1f else gestureHeight, brushPixels,
+            if (leftover) LEFTOVER_PEN_BYTES_PER_PIXEL else LASSO_FILL_BYTES_PER_PIXEL)
+            ?: (width.coerceAtLeast(1) to height.coerceAtLeast(1))
         val strokePadding = if (fillSubTool == FillSubTool.LEFTOVER_PEN) {
             gestureBrushSize.coerceAtLeast(.1f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f) / 2f + 2f
         } else 2f
@@ -6610,7 +6622,14 @@ class InkCanvasView(context: Context) : View(context) {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        maskCanvas.drawPath(path, maskPaint); if (fillSubTool == FillSubTool.LEFTOVER_PEN) UnfilledAreaMask.keepUnfilled(drawnMask, renderDocumentPageBitmap(bitmapWidth, bitmapHeight), left, top, fillSensitivity, (maxOf(fillGrowPixels, 2f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).toInt(), (fillCloseGapPixels * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).roundToInt())
+        maskCanvas.drawPath(path, maskPaint)
+        if (leftover) {
+            finishPendingFill()
+            // Only the traced part of the reference, not the whole page.
+            val reference = referenceRegion(bitmapWidth, bitmapHeight, left, top, right - left, bottom - top, includePaper = true)
+            UnfilledAreaMask.keepUnfilled(drawnMask, reference, fillSensitivity, (maxOf(fillGrowPixels, 2f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).toInt(),
+                (fillCloseGapPixels * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).roundToInt())
+        }
         selectionMaskForRasterTools()?.let { selection ->
             RasterSelectionMask(selection, bitmapWidth, bitmapHeight).apply(drawnMask, Rect(left, top, right, bottom))
         }
@@ -11217,6 +11236,12 @@ class InkCanvasView(context: Context) : View(context) {
         private const val GAP_CHECK_BYTES_PER_PIXEL = 20.0
         /** Contour line paint's working memory per pixel: the reference, area and line labels, two distance fields and the colours. */
         private const val CONTOUR_BYTES_PER_PIXEL = 44.0
+        /** A lasso fill's mask and its trip to the page's tiles. */
+        private const val LASSO_FILL_BYTES_PER_PIXEL = 8.0
+        /** Shrink selection's reference, lasso, coverage and mask over the lasso's bounds. */
+        private const val SHRINK_SELECTION_BYTES_PER_PIXEL = 44.0
+        /** The leftover pen's mask, the reference under it and the unfilled-area working arrays. */
+        private const val LEFTOVER_PEN_BYTES_PER_PIXEL = 28.0
         /** Page pixels around the tapped points a region fill first looks at. */
         private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */
