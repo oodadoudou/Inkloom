@@ -80,11 +80,12 @@ private fun aspectRows(prefix: String, o: FigureOptions, language: UiLanguage, s
     }, aspects.indexOf(o.aspect)) { set(o.copy(aspect = aspects[it])) })
     if (o.aspect != FigureAspect.FREE) {
         val range = if (o.aspect == FigureAspect.RATIO) 1f..100f else FigureOptions.MINIMUM_ASPECT..FigureOptions.MAXIMUM_ASPECT
-        val unit = if (o.aspect == FigureAspect.SIZE) " px" else ""
+        // Size is a length: it shows in Unit of length.
+        fun shown(v: Float) = if (o.aspect == FigureAspect.SIZE) DisplayUnits.wholeLength(v) else "${v.roundToInt()}"
         result += barSetting("$prefix.width", language.text("Width", "宽"), ToolSettingValue(o.aspectWidth.coerceIn(range), range,
-            { "${it.roundToInt()}$unit" }, { set(o.copy(aspectWidth = it.roundToInt().toFloat())) }))
+            ::shown, { set(o.copy(aspectWidth = it.roundToInt().toFloat())) }))
         result += barSetting("$prefix.height", language.text("Height", "高"), ToolSettingValue(o.aspectHeight.coerceIn(range), range,
-            { "${it.roundToInt()}$unit" }, { set(o.copy(aspectHeight = it.roundToInt().toFloat())) }))
+            ::shown, { set(o.copy(aspectHeight = it.roundToInt().toFloat())) }))
     }
     return result
 }

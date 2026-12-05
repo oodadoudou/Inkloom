@@ -20,6 +20,17 @@ class DisplayUnitsTest {
         assertEquals("7", DisplayUnits.typed("7", "3 px"))
     }
 
+    @Test fun pixelSettingsAndBrushSizesShowInMillimetresWithUnitOfLength() {
+        DisplayUnits.dpi = 254f
+        ActiveCanvasPreferences.value = CanvasPreferences(lengthUnit = "mm")
+        assertEquals("mm", DisplayUnits.lengthUnit())
+        assertEquals(.1f, DisplayUnits.lengthScale(), 1e-6f)
+        assertEquals("1.20 mm", sizePresetLabel(12f))
+        ActiveCanvasPreferences.value = CanvasPreferences()
+        assertEquals(1f, DisplayUnits.lengthScale(), 0f)
+        assertEquals("2.5 px", sizePresetLabel(2.5f))
+    }
+
     @Test fun textSizesShowInPointsOrQ() {
         DisplayUnits.dpi = 72f
         assertEquals("12 pt", DisplayUnits.textSize(12f))

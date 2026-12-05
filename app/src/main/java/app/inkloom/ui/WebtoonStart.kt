@@ -31,5 +31,5 @@ internal fun WebtoonStartFields() {
         GridNumberField(tr("Number of pages", "页数"), WebtoonStart.pages.toFloat(), "",
             WebtoonStart.PAGE_RANGE.first.toFloat()..WebtoonStart.PAGE_RANGE.last.toFloat(), whole = true) { WebtoonStart.pages = it.toInt() }
     }
-    GridNumberField(tr("Page height", "页面高度"), WebtoonStart.pageHeight, "px", WebtoonStart.HEIGHT_RANGE, whole = true) { WebtoonStart.pageHeight = it }
+    GridNumberField(tr("Page height", "页面高度"), WebtoonStart.pageHeight, "px", WebtoonStart.HEIGHT_RANGE, whole = true, length = false) { WebtoonStart.pageHeight = it }
 }

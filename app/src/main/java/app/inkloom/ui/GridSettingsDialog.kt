@@ -65,13 +65,18 @@ private fun originLabel(origin: GridOrigin): String = when (origin) {
 @Composable
 internal fun GridNumberField(
     label: String, value: Float, unit: String, range: ClosedFloatingPointRange<Float>,
-    whole: Boolean = false, signed: Boolean = false, onValue: (Float) -> Unit,
+    whole: Boolean = false, signed: Boolean = false,
+    /** A length in page pixels, shown in Preferences > Ruler/Unit's Unit of length. */
+    length: Boolean = unit == DisplayUnits.PX, onValue: (Float) -> Unit,
 ) {
-    var text by remember(label) { mutableStateOf(format(value, whole)) }
+    val scale = if (length) DisplayUnits.lengthScale() else 1f
+    val wholeShown = whole && scale == 1f
+    var text by remember(label, scale) { mutableStateOf(format(value * scale, wholeShown)) }
     StudioOutlinedTextField(text, { next ->
-        text = next.filterIndexed { i, c -> c.isDigit() || (!whole && c == '.') || (signed && c == '-' && i == 0) }.take(8)
-        text.toFloatOrNull()?.takeIf { it.isFinite() && it in range }?.let(onValue)
-    }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) }, suffix = if (unit.isEmpty()) null else ({ Text(unit) }),
+        text = next.filterIndexed { i, c -> c.isDigit() || (!wholeShown && c == '.') || (signed && c == '-' && i == 0) }.take(8)
+        text.toFloatOrNull()?.let { it / scale }?.let { if (whole) kotlin.math.round(it) else it }?.takeIf { it.isFinite() && it in range }?.let(onValue)
+    }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) },
+        suffix = if (unit.isEmpty()) null else ({ Text(if (length) DisplayUnits.lengthUnit() else unit) }),
         inlineLabelWidth = 72.dp)
 }
 

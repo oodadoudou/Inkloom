@@ -77,9 +77,13 @@ internal fun StudioSliderRow(label: String, value: Float, range: ClosedFloatingP
                 colors = SliderDefaults.colors(activeTrackColor = colors.onSurface, inactiveTrackColor = colors.outline,
                     activeTickColor = androidx.compose.ui.graphics.Color.Transparent, inactiveTickColor = androidx.compose.ui.graphics.Color.Transparent),
                 thumbTrackGapSize = 0.dp, drawStopIndicator = null) })
-        StudioNumberField(value, range, onValueChange, Modifier.padding(start = 8.dp), decimals, label, enabled)
+        // A length in pixels shows in Preferences > Ruler/Unit's Unit of length.
+        val scale = if (unit == DisplayUnits.PX) DisplayUnits.lengthScale() else 1f
+        if (scale == 1f) StudioNumberField(value, range, onValueChange, Modifier.padding(start = 8.dp), decimals, label, enabled)
+        else StudioNumberField(value * scale, range.start * scale..range.endInclusive * scale, { onValueChange(it / scale) },
+            Modifier.padding(start = 8.dp), 2, label, enabled)
         // The unit column is always reserved, so number boxes line up in one column.
-        Text(unit, Modifier.padding(start = 3.dp).width(18.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        Text(if (unit == DisplayUnits.PX) DisplayUnits.lengthUnit() else unit, Modifier.padding(start = 3.dp).width(18.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
     }
 }
 

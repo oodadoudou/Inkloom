@@ -23,6 +23,12 @@ internal object DisplayUnits {
     /** A whole-pixel length, as the pixel settings show it. */
     fun wholeLength(px: Float): String = if (mm) length(px) else "${kotlin.math.round(px).toInt()} px"
 
+    /** Millimetres or pixels (as [lengthUnit] names) per page pixel. */
+    fun lengthScale(): Float = if (mm) MM_PER_INCH / ppi else 1f
+
+    /** The unit lengths are shown in: "mm" or "px". */
+    fun lengthUnit(): String = if (mm) MM else PX
+
     /** A text size of [px] page pixels as the Text tool shows it. */
     fun textSize(px: Float): String {
         val points = px / ppi * POINTS_PER_INCH
@@ -43,6 +49,7 @@ internal object DisplayUnits {
     }
 
     const val MM = "mm"
+    const val PX = "px"
     const val Q = "Q"
     private const val MM_PER_INCH = 25.4f
     private const val POINTS_PER_INCH = 72f

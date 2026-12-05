@@ -163,9 +163,9 @@ internal fun ContextBar(
     }
 }
 
-/** "12 px", or "2.5 px" for a size between whole pixels. */
-internal fun sizePresetLabel(preset: Float): String =
-    (if (preset % 1f == 0f) preset.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, preset)) + " px"
+/** "12 px", or "2.5 px" for a size between whole pixels; in millimetres when Unit of length is mm. */
+internal fun sizePresetLabel(preset: Float): String = if (DisplayUnits.lengthUnit() == DisplayUnits.MM) DisplayUnits.length(preset)
+    else (if (preset % 1f == 0f) preset.toInt().toString() else "%.1f".format(java.util.Locale.ROOT, preset)) + " px"
 
 /**
  * The one-tap sizes: a tap sets the size; a long press offers Set to current size and Remove; a
