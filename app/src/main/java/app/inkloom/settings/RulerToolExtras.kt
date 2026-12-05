@@ -32,13 +32,27 @@ data class RulerToolExtras(
     val lineSymmetry: Boolean = true,
     val symmetrySnapAngle: Boolean = false,
     val symmetryAngleStep: Float = 45f,
+    /** Concentric circle: Keep aspect ratio with its Width (W) and Height (H), and Adjust angle after fixed. */
+    val concentricKeepAspect: Boolean = false,
+    val concentricWidth: Float = 1f,
+    val concentricHeight: Float = 1f,
+    val concentricAdjustAngle: Boolean = true,
+    /** CSP's Curve for the parallel, multiple and radial curve rulers (SpecialRulerCurveKind, default spline). */
+    val specialCurve: PolylineCurve = PolylineCurve.SPLINE,
 ) {
     fun normalized(): RulerToolExtras = copy(
         divisions = divisions.coerceIn(RulerScale.MIN_DIVISIONS, RulerScale.MAX_DIVISIONS),
         specialAngleStep = specialAngleStep.takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f,
         symmetryLines = symmetryLines.coerceIn(2, 32),
         symmetryAngleStep = symmetryAngleStep.takeIf(Float::isFinite)?.coerceIn(1f, 90f) ?: 45f,
+        concentricWidth = concentricWidth.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
+        concentricHeight = concentricHeight.takeIf(Float::isFinite)?.coerceIn(RATIO_RANGE) ?: 1f,
     )
+
+    companion object {
+        /** Concentric circle Width (W) and Height (H). */
+        val RATIO_RANGE = .1f..10f
+    }
 
     /** The scale a new ruler carries, or null when Scale is off. */
     val newScale: RulerScale? get() = if (scale) RulerScale(scaleUnit, divisions).normalized() else null

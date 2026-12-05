@@ -94,8 +94,14 @@ internal class LayerSpecialRulerCanvas(private val density: Float) {
                 canvas.drawLine(centerX - dx, centerY - dy, centerX + dx, centerY + dy, guidePaint)
             }
             SpecialRulerMode.CONCENTRIC -> {
+                val checkpoint = canvas.save()
+                canvas.rotate(state.angleDegrees, centerX, centerY)
                 var radius = spacingPx
-                while (radius <= reach) { canvas.drawCircle(centerX, centerY, radius, guidePaint); radius += spacingPx }
+                val aspect = state.aspect
+                while (radius * minOf(1f, aspect) <= reach) {
+                    canvas.drawOval(centerX - radius * aspect, centerY - radius, centerX + radius * aspect, centerY + radius, guidePaint); radius += spacingPx
+                }
+                canvas.restoreToCount(checkpoint)
             }
             SpecialRulerMode.ISOMETRIC -> listOf(30f, 90f, 150f).forEach { parallel(canvas, centerX, centerY, state.angleDegrees + it, spacingPx, reach) }
         }
@@ -116,7 +122,7 @@ internal class LayerSpecialRulerCanvas(private val density: Float) {
         fun handle(x: Float, y: Float) { canvas.drawCircle(x, y, radius, fillPaint); canvas.drawCircle(x, y, radius, handlePaint) }
         if (state.mode in SpecialCurveRulers.CURVE_MODES) {
             canvas.drawPath(android.graphics.Path().apply {
-                SpecialCurveRulers.reference(state.curve, width, height).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+                SpecialCurveRulers.reference(state.curve, width, height, state.curveKind).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
             }, handlePaint)
             state.curve.forEach { handle(it.x * width, it.y * height) }
         }

@@ -35,6 +35,10 @@ data class SpecialRulerState(
     val spacing: Float = 64f,
     /** Curve rulers: start, middle and end of the reference curve, in page fractions. */
     val curve: List<SpecialRulerPoint> = emptyList(),
+    /** Concentric rulers: width over height of the rings. */
+    val aspect: Float = 1f,
+    /** Curve rulers: CSP's Curve joining the placed points; null is the curve through start, middle and end. */
+    val curveKind: app.inkloom.settings.PolylineCurve? = null,
 ) {
     fun normalized(): SpecialRulerState {
         val x = centerX.takeIf(Float::isFinite)?.coerceIn(-2f, 3f) ?: .5f
@@ -44,11 +48,13 @@ data class SpecialRulerState(
             centerY = y,
             angleDegrees = RulerGuideState.normalizeAngle(angleDegrees),
             spacing = spacing.takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
-            curve = SpecialCurveRulers.normalizedCurve(curve, x, y),
+            curve = SpecialCurveRulers.normalizedCurve(curve, x, y, curveKind),
+            aspect = aspect.takeIf { it.isFinite() && it > 0f }?.coerceIn(ASPECT_RANGE) ?: 1f,
         )
     }
 
     companion object {
+        val ASPECT_RANGE = .05f..20f
         fun defaultFor(mode: SpecialRulerMode) = SpecialRulerState(mode = mode, editing = mode != SpecialRulerMode.NONE)
     }
 }
@@ -79,6 +85,7 @@ private class DirectionConstraint(
     }
 }
 
+/** Keeps a stroke on the ring through its start: rings are ellipses of [aspect] (width over height) turned by [angleDegrees]. */
 private class ConcentricConstraint(
     startX: Float,
     startY: Float,
@@ -86,18 +93,27 @@ private class ConcentricConstraint(
     private val centerY: Float,
     private val pageWidth: Float,
     private val pageHeight: Float,
+    angleDegrees: Float = 0f,
+    private val aspect: Float = 1f,
 ) : SpecialRulerConstraint {
-    private val radius = hypot(((startX - centerX) * pageWidth).toDouble(), ((startY - centerY) * pageHeight).toDouble()).toFloat()
+    private val cos = cos(Math.toRadians(angleDegrees.toDouble())).toFloat()
+    private val sin = sin(Math.toRadians(angleDegrees.toDouble())).toFloat()
+    private val radius = local(startX, startY).let { (u, v) -> hypot(u, v) }
+
+    /** The point in ring space, where the rings are circles. */
+    private fun local(x: Float, y: Float): Pair<Float, Float> {
+        val dx = (x - centerX) * pageWidth; val dy = (y - centerY) * pageHeight
+        return (dx * cos + dy * sin) / aspect to (-dx * sin + dy * cos)
+    }
 
     override fun apply(x: Float, y: Float): RulerGuidePoint {
-        val dx = (x - centerX) * pageWidth
-        val dy = (y - centerY) * pageHeight
-        val distance = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        val (u, v) = local(x, y)
+        val distance = hypot(u, v)
         if (distance <= .000001f || radius <= .000001f) return RulerGuidePoint(centerX, centerY)
-        val scale = radius / distance
+        val su = u * radius / distance * aspect; val sv = v * radius / distance
         return RulerGuidePoint(
-            (centerX + dx * scale / pageWidth).coerceIn(0f, 1f),
-            (centerY + dy * scale / pageHeight).coerceIn(0f, 1f),
+            (centerX + (su * cos - sv * sin) / pageWidth).coerceIn(0f, 1f),
+            (centerY + (su * sin + sv * cos) / pageHeight).coerceIn(0f, 1f),
         )
     }
 }
@@ -130,7 +146,7 @@ object SpecialRulers {
                 pageWidth,
                 pageHeight,
             )
-            SpecialRulerMode.CONCENTRIC -> ConcentricConstraint(startX, startY, normalized.centerX, normalized.centerY, pageWidth, pageHeight)
+            SpecialRulerMode.CONCENTRIC -> ConcentricConstraint(startX, startY, normalized.centerX, normalized.centerY, pageWidth, pageHeight, normalized.angleDegrees, normalized.aspect)
             SpecialRulerMode.PARALLEL_CURVE, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.RADIAL_CURVE ->
                 SpecialCurveRulers.constraint(normalized, startX, startY, pageWidth, pageHeight)
             SpecialRulerMode.ISOMETRIC -> {
@@ -161,7 +177,7 @@ object SpecialRulers {
         val centerX = state.centerX * width
         val centerY = state.centerY * height
         if (hypot((x - centerX).toDouble(), (y - centerY).toDouble()) <= radiusPx) return SpecialRulerHandle.CENTER
-        if (state.mode == SpecialRulerMode.RADIAL || state.mode == SpecialRulerMode.CONCENTRIC) return null
+        if (state.mode == SpecialRulerMode.RADIAL) return null
         val rotation = rotationHandle(state, width, height, rotationDistancePx)
         return SpecialRulerHandle.ROTATION.takeIf { hypot((x - rotation.x).toDouble(), (y - rotation.y).toDouble()) <= radiusPx }
     }

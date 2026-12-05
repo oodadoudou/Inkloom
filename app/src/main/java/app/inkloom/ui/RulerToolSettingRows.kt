@@ -14,8 +14,8 @@ import app.inkloom.settings.withFigureInput
 import kotlin.math.roundToInt
 
 private val EDITING_LAYER_MODES = setOf(RulerToolMode.STRAIGHT, RulerToolMode.CURVE, RulerToolMode.POLYLINE, RulerToolMode.RECTANGLE,
-    RulerToolMode.ELLIPSE, RulerToolMode.POLYGON, RulerToolMode.PEN, RulerToolMode.SPECIAL, RulerToolMode.GUIDE)
-private val SCALE_MODES = EDITING_LAYER_MODES - setOf(RulerToolMode.SPECIAL, RulerToolMode.GUIDE)
+    RulerToolMode.ELLIPSE, RulerToolMode.POLYGON, RulerToolMode.PEN, RulerToolMode.SPECIAL, RulerToolMode.GUIDE, RulerToolMode.SYMMETRY, RulerToolMode.PERSPECTIVE)
+private val SCALE_MODES = EDITING_LAYER_MODES - setOf(RulerToolMode.SPECIAL, RulerToolMode.GUIDE, RulerToolMode.SYMMETRY, RulerToolMode.PERSPECTIVE)
 
 /** CSP's Create ruler, Create special ruler and Create symmetrical ruler rows, and the curve ruler's Curve. */
 internal fun rulerCreateRows(input: ToolSettingsInput): List<ToolSetting> {
@@ -90,8 +90,32 @@ private fun specialRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToo
             SpecialRulerKind.CONCENTRIC -> language.text("Concentric circle", "同心圆")
             SpecialRulerKind.GUIDE -> language.text("Guide", "参考线")
         }
-    }, kinds.indexOf(e.special)) { set(e.copy(special = kinds[it])) }) +
+    }, kinds.indexOf(e.special)) { set(e.copy(special = kinds[it])) }) + specialCurveRows(e, language, set) + concentricRows(e, language, set) +
         angleRows("ruler.special", e.specialSnapAngle, e.specialAngleStep, language) { on, step -> set(e.copy(specialSnapAngle = on, specialAngleStep = step)) }
+}
+
+/** CSP's Curve for the parallel, multiple and radial curve rulers. */
+private fun specialCurveRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {
+    if (!RulerCreation.placesCurve(e)) return emptyList()
+    val curves = PolylineCurve.entries
+    return listOf(choiceSetting("ruler.specialCurve", language.text("Curve", "曲线"), curves.map { curveLabel(it, language) }, curves.indexOf(e.specialCurve)) {
+        set(e.copy(specialCurve = curves[it]))
+    })
+}
+
+/** CSP's Keep aspect ratio, Width (W), Height (H) and Adjust angle after fixed for the concentric circle ruler. */
+private fun concentricRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {
+    if (e.special != SpecialRulerKind.CONCENTRIC) return emptyList()
+    val rows = mutableListOf(switchSetting("ruler.concentricAspect", language.text("Keep aspect ratio", "保持长宽比"), e.concentricKeepAspect) { set(e.copy(concentricKeepAspect = it)) })
+    if (e.concentricKeepAspect) {
+        fun ratio(v: Float) = String.format(java.util.Locale.ROOT, "%.1f", v)
+        rows += barSetting("ruler.concentricW", language.text("Width (W)", "宽 (W)"), ToolSettingValue(e.concentricWidth, RulerToolExtras.RATIO_RANGE,
+            ::ratio, { set(e.copy(concentricWidth = (it * 10f).roundToInt() / 10f)) }))
+        rows += barSetting("ruler.concentricH", language.text("Height (H)", "高 (H)"), ToolSettingValue(e.concentricHeight, RulerToolExtras.RATIO_RANGE,
+            ::ratio, { set(e.copy(concentricHeight = (it * 10f).roundToInt() / 10f)) }))
+    }
+    rows += switchSetting("ruler.concentricAdjust", language.text("Adjust angle after fixed", "确定后调整角度"), e.concentricAdjustAngle) { set(e.copy(concentricAdjustAngle = it)) }
+    return rows
 }
 
 private fun symmetryRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {

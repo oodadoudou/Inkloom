@@ -58,9 +58,44 @@ internal object RulerCreation {
             val vertical = kotlin.math.abs((y1 - y0) * height) > kotlin.math.abs((x1 - x0) * width)
             return RulerShape.Guide(vertical = vertical, position = if (vertical) x1 else y1)
         }
-        val curve = if (mode in app.inkloom.document.SpecialCurveRulers.CURVE_MODES) listOf(x0, y0, (x0 + x1) / 2f, (y0 + y1) / 2f, x1, y1) else emptyList()
-        val ruler = SpecialRuler(mode = mode, centerX = x0, centerY = y0, angleDegrees = angle(x0, y0, x1, y1, width, height, step), curve = curve)
+        val curveRuler = mode in app.inkloom.document.SpecialCurveRulers.CURVE_MODES
+        // A drag gives the curve's ends with evenly spaced points between them (a cubic Bezier needs two).
+        val between = if (extras.specialCurve == PolylineCurve.CUBIC) listOf(1f / 3f, 2f / 3f) else listOf(.5f)
+        val curve = if (curveRuler) listOf(x0, y0) + between.flatMap { t -> listOf(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) } + listOf(x1, y1) else emptyList()
+        if (mode == app.inkloom.document.SpecialRulerMode.CONCENTRIC) return concentric(x0, y0, x1, y1, width, height)
+        val ruler = SpecialRuler(mode = mode, centerX = x0, centerY = y0, angleDegrees = angle(x0, y0, x1, y1, width, height, step), curve = curve,
+            curveKind = extras.specialCurve.takeIf { curveRuler })
         return ruler.placed(ruler.state())
+    }
+
+    /** Whether the special ruler chosen is placed point by point (the curve rulers). */
+    fun placesCurve(e: RulerToolExtras): Boolean = e.special.mode in app.inkloom.document.SpecialCurveRulers.CURVE_MODES
+
+    /** The special curve ruler through tapped [points] (x, y visible-page fractions), joined by its Curve; null with fewer than two. */
+    fun specialCurve(e: RulerToolExtras, points: List<Float>): SpecialRuler? {
+        val mode = e.special.mode?.takeIf { it in app.inkloom.document.SpecialCurveRulers.CURVE_MODES } ?: return null
+        if (points.size < 4) return null
+        val ruler = SpecialRuler(mode = mode, centerX = points[0], centerY = points[1], curve = points, curveKind = e.specialCurve)
+        return ruler.placed(ruler.state())
+    }
+
+    /**
+     * The concentric circle ruler a drag from its centre makes: rings shaped as the drag's box, or as
+     * Width (W) to Height (H) with Keep aspect ratio.
+     */
+    fun concentric(x0: Float, y0: Float, x1: Float, y1: Float, width: Float, height: Float, e: RulerToolExtras = extras): SpecialRuler {
+        val dx = kotlin.math.abs((x1 - x0) * width); val dy = kotlin.math.abs((y1 - y0) * height)
+        val aspect = if (e.concentricKeepAspect) e.concentricWidth / e.concentricHeight else if (dx < 1f || dy < 1f) 1f else dx / dy
+        val ruler = SpecialRuler(mode = app.inkloom.document.SpecialRulerMode.CONCENTRIC, centerX = x0, centerY = y0, aspect = aspect)
+        return ruler.placed(ruler.state())
+    }
+
+    /** The ring a concentric drag drew, as an outline to turn with Adjust angle after fixed (view pixels → visible-page fractions). */
+    fun concentricOutline(ruler: SpecialRuler, x1: Float, y1: Float, width: Float, height: Float): RulerShape.Path {
+        val cx = ruler.centerX * width; val cy = ruler.centerY * height
+        val ry = maxOf(kotlin.math.abs(y1 * height - cy), kotlin.math.abs(x1 * width - cx) / ruler.aspect, 4f)
+        val rx = ry * ruler.aspect
+        return RulerGeometry.figure(RulerPathKind.ELLIPSE, (cx - rx) / width, (cy - ry) / height, (cx + rx) / width, (cy + ry) / height, width, height, 6)
     }
 
     /** The symmetrical ruler a drag makes: its centre where the drag began, its axis along it. */
@@ -76,6 +111,8 @@ internal class RulerTurn {
     private var angle = 0f
     private var base = 0f
     private var start = 0f
+
+    val degrees: Float get() = Math.toDegrees(angle.toDouble()).toFloat()
 
     fun begin(shape: RulerShape.Path) { this.shape = shape; angle = 0f }
     fun clear() { shape = null; angle = 0f }

@@ -22,14 +22,18 @@ data class SpecialRuler(
     /** Curve rulers: x, y of the reference curve's start, middle and end; empty is the default curve. */
     val curve: List<Float> = emptyList(),
     val snap: Boolean = true,
+    /** Concentric rulers: width over height of the rings (1 is circles), before [angleDegrees] turns them. */
+    val aspect: Float = 1f,
+    /** Curve rulers: CSP's Curve joining the points of [curve]; null is the curve through start, middle and end. */
+    val curveKind: app.inkloom.settings.PolylineCurve? = null,
 ) {
     /** As the canvas's snapping and drawing state. */
     fun state(editing: Boolean = false, assisted: Boolean = snap): SpecialRulerState =
-        SpecialRulerState(mode, assisted, editing, centerX, centerY, angleDegrees, spacing, SpecialCurveRulers.unflatten(curve)).normalized()
+        SpecialRulerState(mode, assisted, editing, centerX, centerY, angleDegrees, spacing, SpecialCurveRulers.unflatten(curve), aspect, curveKind).normalized()
 
     /** This ruler taking [state]'s placement. */
     fun placed(state: SpecialRulerState): SpecialRuler = state.normalized().let {
-        copy(centerX = it.centerX, centerY = it.centerY, angleDegrees = it.angleDegrees, spacing = it.spacing,
+        copy(centerX = it.centerX, centerY = it.centerY, angleDegrees = it.angleDegrees, spacing = it.spacing, aspect = it.aspect,
             curve = if (mode in SpecialCurveRulers.CURVE_MODES) SpecialCurveRulers.flatten(it.curve) else curve)
     }
 
@@ -81,7 +85,7 @@ object SpecialRulerSnap {
 object SpecialRulerTransforms {
     private const val ROTATION_REACH = 72f
 
-    fun canRotate(mode: SpecialRulerMode) = mode !in setOf(SpecialRulerMode.RADIAL, SpecialRulerMode.CONCENTRIC, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.NONE)
+    fun canRotate(mode: SpecialRulerMode) = mode !in setOf(SpecialRulerMode.RADIAL, SpecialRulerMode.MULTIPLE_CURVE, SpecialRulerMode.NONE)
 
     /** The rotation handle, [reach] view pixels out along the ruler's angle. */
     fun rotationHandle(state: SpecialRulerState, width: Float, height: Float, reach: Float = ROTATION_REACH): SpecialRulerPoint =

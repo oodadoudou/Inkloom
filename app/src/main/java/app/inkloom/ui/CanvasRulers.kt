@@ -8,6 +8,7 @@ import android.graphics.Path
 import app.inkloom.document.ApplicableRuler
 import app.inkloom.document.FigureInputGeometry
 import app.inkloom.settings.FigureInputTool
+import app.inkloom.settings.PolylineCurve
 import app.inkloom.settings.figureInput
 import app.inkloom.document.LayerRulers
 import app.inkloom.document.PageCrop
@@ -59,6 +60,8 @@ internal class RulerToolController(private val density: Float) {
     /** The page's resolution, for scales in length units. */
     var pageDpi = 300f
     private val turn = RulerTurn()
+    /** A concentric circle ruler waiting for Adjust angle after fixed. */
+    private var turningSpecial: app.inkloom.document.SpecialRuler? = null
     private var drawUnit = 1f
 
     private val draft = mutableListOf<Float>()
@@ -104,7 +107,7 @@ internal class RulerToolController(private val density: Float) {
     fun move(x: Float, y: Float, width: Float, height: Float) {
         if (!dragging) return
         dragX = x; dragY = y
-        if (turn.shape != null) { turn.drag(x, y, width, height, figureInput.snapAngleDegrees); onChanged(); return }
+        if (turn.shape != null) { turn.drag(x, y, width, height, if (turningSpecial == null) figureInput.snapAngleDegrees else RulerCreation.extras.let { if (it.specialSnapAngle) it.specialAngleStep else 0f }); onChanged(); return }
         snapToAngle()
         if (mode == RulerToolMode.PEN) pen.steady(x, y).let { (px, py) -> draft += px; draft += py }
         if (mode == RulerToolMode.EDIT) editOriginal?.let { original -> replace(edited(original, width, height)) }
@@ -121,7 +124,7 @@ internal class RulerToolController(private val density: Float) {
         move(x, y, width, height)
         dragging = false
         val tap = hypot(x - dragStartX, y - dragStartY) < cspDragStartPx() / scale
-        if (turn.shape != null) { if (tap) turn.current(width, height)?.let { turn.clear(); add(it) }; onChanged(); return }
+        if (turn.shape != null) { if (tap) turn.current(width, height)?.let { val degrees = turn.degrees; turn.clear(); turningSpecial?.let { s -> turningSpecial = null; addSpecial(s.copy(angleDegrees = degrees).let { r -> r.placed(r.state()) }) } ?: add(it) }; onChanged(); return }
         when (mode) {
             RulerToolMode.EDIT -> {
                 editOriginal?.let { original ->
@@ -136,11 +139,21 @@ internal class RulerToolController(private val density: Float) {
             }
             RulerToolMode.STRAIGHT -> if (!tap) add(RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height))
             RulerToolMode.RECTANGLE, RulerToolMode.ELLIPSE, RulerToolMode.POLYGON -> if (!tap) figureRuler(width, height).let { if (figureInput.adjustAngle) turn.begin(it) else add(it) }
-            RulerToolMode.SPECIAL -> if (!tap) RulerCreation.extras.let { e ->
+            RulerToolMode.SPECIAL -> if (tap && RulerCreation.placesCurve(RulerCreation.extras)) tapDraft(x, y, width, height, scale, timeMillis)
+            else if (!tap && draft.isEmpty()) RulerCreation.extras.let { e ->
                 when (val made = RulerCreation.special(e.special, dragStartX / width, dragStartY / height, x / width, y / height, width, height,
-                    e.specialAngleStep.takeIf { e.specialSnapAngle })) { is app.inkloom.document.SpecialRuler -> addSpecial(made); is RulerShape -> add(made) }
+                    e.specialAngleStep.takeIf { e.specialSnapAngle })) {
+                    is app.inkloom.document.SpecialRuler -> if (made.mode == app.inkloom.document.SpecialRulerMode.CONCENTRIC && e.concentricAdjustAngle) {
+                        turningSpecial = made; turn.begin(RulerCreation.concentricOutline(made, x / width, y / height, width, height))
+                    } else addSpecial(made)
+                    is RulerShape -> add(made)
+                }
             }
-            RulerToolMode.SYMMETRY -> if (!tap) onSymmetry(RulerCreation.symmetry(dragStartX / width, dragStartY / height, x / width, y / height, width, height, RulerCreation.extras))
+            RulerToolMode.SYMMETRY -> if (!tap) {
+                // Create at editing layer off: the symmetrical ruler comes with a new layer of its own.
+                if (!RulerCreation.extras.createsAtEditingLayer(mode.name)) onCommitNewLayer(LayerRulers())
+                onSymmetry(RulerCreation.symmetry(dragStartX / width, dragStartY / height, x / width, y / height, width, height, RulerCreation.extras))
+            }
             RulerToolMode.PEN -> {
                 val simplified = RulerGeometry.simplify(pen.corrected(draft.toFloatArray()), PEN_TOLERANCE_PX)
                 draft.clear()
@@ -153,20 +166,23 @@ internal class RulerToolController(private val density: Float) {
                 val vertical = abs(y - dragStartY) > abs(x - dragStartX)
                 add(RulerShape.Guide(vertical = vertical, position = if (vertical) x / width else y / height))
             }
-            RulerToolMode.CURVE, RulerToolMode.POLYLINE -> if (tap) {
-                val near = TAP_DP * 2 * density / scale
-                val closesShape = draft.size >= 6 && hypot(x - draft[0], y - draft[1]) <= near
-                val doubleTap = draft.size >= 4 && ActiveCanvasPreferences.value.tool.figureDoubleTapConfirm && timeMillis - lastTapTime <= DOUBLE_TAP_MS &&
-                    hypot(x - draft[draft.size - 2], y - draft[draft.size - 1]) <= near
-                lastTapTime = timeMillis
-                when {
-                    closesShape -> finish(width, height, closed = true)
-                    doubleTap -> finish(width, height, closed = figureInput.closeLine && draft.size >= 6)
-                    else -> { draft += dragX; draft += dragY }
-                }
-            }
+            RulerToolMode.CURVE, RulerToolMode.POLYLINE -> if (tap) tapDraft(x, y, width, height, scale, timeMillis)
         }
         onChanged()
+    }
+
+    /** A tap of the curve, polyline or special curve ruler: places a point, or closes or finishes the line. */
+    private fun tapDraft(x: Float, y: Float, width: Float, height: Float, scale: Float, timeMillis: Long) {
+        val near = TAP_DP * 2 * density / scale
+        val closesShape = draft.size >= 6 && hypot(x - draft[0], y - draft[1]) <= near
+        val doubleTap = draft.size >= 4 && ActiveCanvasPreferences.value.tool.figureDoubleTapConfirm && timeMillis - lastTapTime <= DOUBLE_TAP_MS &&
+            hypot(x - draft[draft.size - 2], y - draft[draft.size - 1]) <= near
+        lastTapTime = timeMillis
+        when {
+            closesShape -> finish(width, height, closed = true)
+            doubleTap -> finish(width, height, closed = figureInput.closeLine && draft.size >= 6)
+            else -> { draft += dragX; draft += dragY }
+        }
     }
 
     fun cancel() {
@@ -174,7 +190,7 @@ internal class RulerToolController(private val density: Float) {
         if (mode == RulerToolMode.EDIT) editPerspective?.let { rulers = rulers?.copy(perspective = it) }
         editOriginal = null; editPerspective = null; editLensCenter = false; dragging = false
         if (mode == RulerToolMode.PEN) draft.clear()
-        turn.clear()
+        turn.clear(); turningSpecial = null
         onChanged()
     }
 
@@ -202,7 +218,7 @@ internal class RulerToolController(private val density: Float) {
             width, height, polygonSides), figureInput, width, height)
     }
 
-    fun cancelDraft() { draft.clear(); pendingGuide = null; turn.clear(); onChanged() }
+    fun cancelDraft() { draft.clear(); pendingGuide = null; turn.clear(); turningSpecial = null; onChanged() }
 
     /** The Perspective ruler sub tool: drags draw guides, taps pick a vanishing point or guide. */
     private fun perspectiveUp(x: Float, y: Float, width: Float, height: Float, scale: Float, tap: Boolean) {
@@ -231,6 +247,8 @@ internal class RulerToolController(private val density: Float) {
             }
         }
         if (next == perspective) return
+        // Create at editing layer off: a new perspective ruler goes on a layer of its own.
+        if (perspective == null && next != null && !RulerCreation.extras.createsAtEditingLayer(mode.name)) { onCommitNewLayer(LayerRulers(perspective = next)); return }
         val updated = current.copy(perspective = next, visible = true)
         rulers = updated
         onCommit(updated)
@@ -375,13 +393,22 @@ internal class RulerToolController(private val density: Float) {
         } else null
         RulerToolMode.CURVE, RulerToolMode.POLYLINE -> if (draft.size >= 4) RulerShape.Path(points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height },
             kind = pathKind()) else null
-        RulerToolMode.PERSPECTIVE, RulerToolMode.SPECIAL, RulerToolMode.SYMMETRY -> if (dragging && hypot(dragX - dragStartX, dragY - dragStartY) > 1f && (mode != RulerToolMode.PERSPECTIVE ||
+        RulerToolMode.SPECIAL -> if (draft.size >= 4) RulerShape.Path(points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height },
+            kind = RulerCreation.extras.specialCurve.let { if (it == PolylineCurve.STRAIGHT) RulerPathKind.POLYLINE else RulerCreation.curveKind(it) })
+            else if (dragging && hypot(dragX - dragStartX, dragY - dragStartY) > 1f) RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height) else null
+        RulerToolMode.PERSPECTIVE, RulerToolMode.SYMMETRY -> if (dragging && hypot(dragX - dragStartX, dragY - dragStartY) > 1f && (mode != RulerToolMode.PERSPECTIVE ||
             perspectiveProcess in setOf(app.inkloom.document.PerspectiveProcess.ADD_VANISHING_POINT, app.inkloom.document.PerspectiveProcess.ADD_GUIDE)))
             RulerShape.Straight(x1 = dragStartX / width, y1 = dragStartY / height, x2 = dragX / width, y2 = dragY / height) else null
         RulerToolMode.EDIT -> null
     }
 
     private fun finish(width: Float, height: Float, closed: Boolean): Boolean {
+        if (mode == RulerToolMode.SPECIAL) {
+            val points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height }
+            draft.clear()
+            RulerCreation.specialCurve(RulerCreation.extras, points)?.let(::addSpecial) ?: onChanged()
+            return points.size >= 4
+        }
         if (draft.size < 4 || (closed && draft.size < 6)) { draft.clear(); onChanged(); return false }
         val shape = RulerShape.Path(points = draft.mapIndexed { i, v -> v / if (i % 2 == 0) width else height }, closed = closed, kind = pathKind())
         draft.clear()

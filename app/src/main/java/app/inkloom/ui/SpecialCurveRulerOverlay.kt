@@ -21,7 +21,7 @@ internal fun drawSpecialCurveRuler(
 ) {
     SpecialCurveRulers.guideFamily(state, width, height, spacingPx).forEach { canvas.drawPath(polylinePath(it), guidePaint) }
     if (!state.editing) return
-    val reference = SpecialCurveRulers.reference(state.curve, width, height)
+    val reference = SpecialCurveRulers.reference(state.curve, width, height, state.curveKind)
     val width0 = guidePaint.strokeWidth
     guidePaint.strokeWidth = width0 * 2f
     canvas.drawPath(polylinePath(reference), guidePaint)

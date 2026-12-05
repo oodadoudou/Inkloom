@@ -1,5 +1,6 @@
 package app.inkloom.document
 
+import app.inkloom.settings.PolylineCurve
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -23,24 +24,35 @@ object SpecialCurveRulers {
         SpecialRulerPoint(centerX + .25f, centerY + .06f),
     )
 
-    /** Three finite points kept near the page; anything else becomes the default curve. */
-    fun normalizedCurve(curve: List<SpecialRulerPoint>, centerX: Float, centerY: Float): List<SpecialRulerPoint> =
-        if (curve.size != 3 || curve.any { !it.x.isFinite() || !it.y.isFinite() }) defaultCurve(centerX, centerY)
+    /**
+     * Finite points kept near the page: three for the curve through start, middle and end ([kind] null),
+     * two or more placed with a Curve; anything else becomes the default curve.
+     */
+    fun normalizedCurve(curve: List<SpecialRulerPoint>, centerX: Float, centerY: Float, kind: PolylineCurve? = null): List<SpecialRulerPoint> =
+        if ((if (kind == null) curve.size != 3 else curve.size < 2) || curve.any { !it.x.isFinite() || !it.y.isFinite() }) defaultCurve(centerX, centerY)
         else curve.map { SpecialRulerPoint(it.x.coerceIn(-2f, 3f), it.y.coerceIn(-2f, 3f)) }
 
     /** Stored form: x and y of each point in turn. */
     fun flatten(curve: List<SpecialRulerPoint>): List<Float> = curve.flatMap { listOf(it.x, it.y) }
 
     fun unflatten(values: List<Float>): List<SpecialRulerPoint> =
-        if (values.size != 6) emptyList() else values.chunked(2).map { SpecialRulerPoint(it[0], it[1]) }
+        if (values.size < 4 || values.size % 2 != 0) emptyList() else values.chunked(2).map { SpecialRulerPoint(it[0], it[1]) }
 
     fun encode(values: List<Float>): String = values.joinToString(",")
 
     fun decode(text: String?): List<Float> =
-        text?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 6 && it.all(Float::isFinite) } ?: emptyList()
+        text?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size >= 4 && it.size % 2 == 0 && it.all(Float::isFinite) } ?: emptyList()
 
-    /** The reference curve in pixels: a quadratic whose middle point lies on the curve. */
-    fun reference(curve: List<SpecialRulerPoint>, width: Float, height: Float): List<SpecialRulerPoint> {
+    /**
+     * The reference curve in pixels: the placed points joined by CSP's Curve ([kind]), or without one
+     * a quadratic whose middle point lies on the curve.
+     */
+    fun reference(curve: List<SpecialRulerPoint>, width: Float, height: Float, kind: PolylineCurve? = null): List<SpecialRulerPoint> {
+        if (kind != null || curve.size != 3) {
+            val px = FloatArray(curve.size * 2) { i -> if (i % 2 == 0) curve[i / 2].x * width else curve[i / 2].y * height }
+            val line = FigureInputGeometry.joined(px, kind ?: PolylineCurve.SPLINE, closed = false)
+            return List(line.size / 2) { SpecialRulerPoint(line[it * 2], line[it * 2 + 1]) }
+        }
         val (a, m, b) = curve.map { SpecialRulerPoint(it.x * width, it.y * height) }
         val cx = 2f * m.x - (a.x + b.x) / 2f
         val cy = 2f * m.y - (a.y + b.y) / 2f
@@ -106,7 +118,7 @@ object SpecialCurveRulers {
     /** The member of the family through ([x], [y]), in pixels, or null when none exists. */
     fun familyCurve(state: SpecialRulerState, x: Float, y: Float, width: Float, height: Float): List<SpecialRulerPoint>? {
         val normalized = state.normalized()
-        val reference = reference(normalized.curve, width, height)
+        val reference = reference(normalized.curve, width, height, normalized.curveKind)
         val line = extended(reference, (width + height) * 4f)
         return when (normalized.mode) {
             SpecialRulerMode.PARALLEL_CURVE -> nearest(line, x, y)?.let { translated(line, x - it.point.x, y - it.point.y) }
@@ -156,7 +168,7 @@ object SpecialCurveRulers {
     fun guideFamily(state: SpecialRulerState, width: Float, height: Float, spacingPx: Float): List<List<SpecialRulerPoint>> {
         val normalized = state.normalized()
         if (width <= 0f || height <= 0f) return emptyList()
-        val reference = reference(normalized.curve, width, height)
+        val reference = reference(normalized.curve, width, height, normalized.curveKind)
         val line = extended(reference, (width + height) * 1.5f)
         val spacing = spacingPx.coerceAtLeast(8f)
         val count = ((width + height) / spacing).toInt().coerceIn(1, MAX_GUIDES)
@@ -175,20 +187,24 @@ object SpecialCurveRulers {
         }
     }
 
+    /** The handle of a curve point: its start, its end, or one of the points between them. */
+    private fun handleOf(index: Int, count: Int) = when (index) { 0 -> SpecialRulerHandle.CURVE_START; count - 1 -> SpecialRulerHandle.CURVE_END; else -> SpecialRulerHandle.CURVE_MIDDLE }
+
     fun hitHandle(state: SpecialRulerState, x: Float, y: Float, width: Float, height: Float, radiusPx: Float): SpecialRulerHandle? {
-        val handles = listOf(SpecialRulerHandle.CURVE_START, SpecialRulerHandle.CURVE_MIDDLE, SpecialRulerHandle.CURVE_END)
-        handles.zip(state.curve).forEach { (handle, point) ->
-            if (hypot(x - point.x * width, y - point.y * height) <= radiusPx) return handle
+        state.curve.forEachIndexed { index, point ->
+            if (hypot(x - point.x * width, y - point.y * height) <= radiusPx) return handleOf(index, state.curve.size)
         }
         if (state.mode != SpecialRulerMode.RADIAL_CURVE) return null
         return SpecialRulerHandle.CENTER.takeIf { hypot(x - state.centerX * width, y - state.centerY * height) <= radiusPx }
     }
 
     fun moveCurveHandle(state: SpecialRulerState, handle: SpecialRulerHandle, x: Float, y: Float): SpecialRulerState {
+        val last = state.curve.lastIndex
         val index = when (handle) {
             SpecialRulerHandle.CURVE_START -> 0
-            SpecialRulerHandle.CURVE_MIDDLE -> 1
-            SpecialRulerHandle.CURVE_END -> 2
+            // Of the points between the ends, the one under the pen (it moves with the pen).
+            SpecialRulerHandle.CURVE_MIDDLE -> (1 until last).minByOrNull { hypot(state.curve[it].x - x, state.curve[it].y - y) } ?: return state
+            SpecialRulerHandle.CURVE_END -> last
             else -> return state
         }
         return state.copy(curve = state.curve.mapIndexed { i, p -> if (i == index) SpecialRulerPoint(x, y) else p }).normalized()
