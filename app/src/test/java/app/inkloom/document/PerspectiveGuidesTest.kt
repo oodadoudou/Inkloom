@@ -17,6 +17,15 @@ class PerspectiveGuidesTest {
         assertEquals(.2f, vertical!!.apply(.7f, .3f).x, .001f)
     }
 
+    @Test fun aFarVanishingPointIsSnappedToWhereItIs() {
+        val far = PerspectiveGuideState.defaultFor(PerspectiveGuideMode.ONE_POINT).copy(points = listOf(PerspectiveGuidePoint(8f, -6f)))
+        val constraint = PerspectiveGuides.constraintAt(far, .2f, .8f, .3f, .713f, 1000f, 1000f)!!
+
+        val snapped = constraint.apply(.6f, .3f)
+
+        assertEquals(.8f + (snapped.x - .2f) * (-6.8f / 7.8f), snapped.y, .002f)
+    }
+
     @Test fun twoPointGuideChoosesOneVanishingDirectionAndNeverSwitchesMidStroke() {
         val state = PerspectiveGuideState.defaultFor(PerspectiveGuideMode.TWO_POINT)
         val constraint = PerspectiveGuides.constraintAt(state, .5f, .8f, .65f, .62f, 1200f, 800f)!!

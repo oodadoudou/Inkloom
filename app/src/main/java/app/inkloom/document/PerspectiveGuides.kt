@@ -25,8 +25,9 @@ data class PerspectiveGuideState(
         val safe = List(3) { index ->
             val source = points.getOrNull(index) ?: defaults[index]
             PerspectiveGuidePoint(
-                source.x.takeIf(Float::isFinite)?.coerceIn(-4f, 5f) ?: defaults[index].x,
-                source.y.takeIf(Float::isFinite)?.coerceIn(-4f, 5f) ?: defaults[index].y,
+                // Far points stay where they are: the snap must follow the guides drawn to them.
+                source.x.takeIf(Float::isFinite) ?: defaults[index].x,
+                source.y.takeIf(Float::isFinite) ?: defaults[index].y,
             )
         }
         return copy(points = safe)
