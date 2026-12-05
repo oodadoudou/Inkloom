@@ -20,3 +20,6 @@ internal inline fun <T> readingFile(kind: String, read: () -> T): T = try {
 } catch (e: NegativeArraySizeException) {
     throw IllegalArgumentException(damagedFileMessage(kind), e)
 }
+
+/** A file that opened but not wholly as saved, in the user's two languages. */
+data class ImportWarning(val english: String, val chinese: String)

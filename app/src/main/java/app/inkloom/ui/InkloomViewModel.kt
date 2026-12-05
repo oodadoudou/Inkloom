@@ -186,12 +186,14 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
     fun cancelPdfImport() { if (mutablePdfImportProgress.value?.committing != true) pdfImportJob?.cancel(CancellationException("PDF import cancelled")) }
-    fun importArtworkAsync(uri: Uri, title: String, onComplete: (Result<InkDocument>) -> Unit) {
+    fun importArtworkAsync(uri: Uri, title: String, onWarning: (app.inkloom.document.ImportWarning) -> Unit = {},
+        onComplete: (Result<InkDocument>) -> Unit) {
         if (pdfImportJob?.isActive == true) return
         mutablePdfImportProgress.value = PdfImportProgress(0, 0)
         pdfImportJob = viewModelScope.launch {
+            var warning: app.inkloom.document.ImportWarning? = null
             val result = runCatching { withContext(Dispatchers.IO) {
-                val document = assets.importArtwork(uri, title)
+                val document = assets.importArtwork(uri, title) { warning = it }
                 coroutineContext.ensureActive()
                 store.save(document)
                 document
@@ -199,6 +201,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             result.getOrNull()?.let { refresh(); select(it.id) }
             mutablePdfImportProgress.value = null
             onComplete(result)
+            if (result.isSuccess) warning?.let(onWarning)
         }
     }
 

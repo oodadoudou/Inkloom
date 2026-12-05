@@ -467,7 +467,8 @@ class DocumentAssetService(private val context: Context) {
             LayerCompExport(context.cacheDir) { comp, file, options -> exportPageRaster(comp, Uri.fromFile(file), options) }.write(page, output)
         } ?: error("Could not open export destination")
     }
-    fun importArtwork(uri: Uri, name: String): InkDocument = RasterFormatService(context, this).import(uri, name)
+    fun importArtwork(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}): InkDocument =
+        RasterFormatService(context, this).import(uri, name, onWarning)
 
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
         val width=options.width ?: PagePngExportSize.from(page).width

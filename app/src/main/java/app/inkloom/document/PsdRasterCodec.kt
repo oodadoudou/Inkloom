@@ -40,7 +40,9 @@ object PsdRasterCodec {
      * [Layer.inks], for converting through it.
      */
     data class Image(val width: Int, val height: Int, val layers: List<Layer>, val dpi: Float = 72f,
-        val profile: ByteArray? = null, val cmyk: ByteArray? = null)
+        val profile: ByteArray? = null, val cmyk: ByteArray? = null,
+        /** Opened, but with something to tell the user (a merged image cut short after intact layers). */
+        val warning: ImportWarning? = null)
 
     /** Writes [layers] from their pixel arrays, PackBits-compressed, in [format]; [row] fills the merged image. */
     fun write(output: OutputStream, width: Int, height: Int, layers: List<Layer>, format: PsdFormat = PsdFormat(), row: (Int, IntArray) -> Unit) {

@@ -161,7 +161,8 @@ internal class RasterFormatService(private val context: Context, private val ass
         try { export(page, Uri.fromFile(file), options); return file.length() } finally { file.delete() }
     }
 
-    fun import(uri: Uri, name: String): InkDocument {
+    /** [onWarning] hears of a file that opened but not wholly as saved. */
+    fun import(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}): InkDocument {
         val extension = name.substringAfterLast('.').lowercase()
         val temporary = File.createTempFile("artwork-import-", ".$extension", context.cacheDir)
         val reservations = mutableListOf<RasterTileSurfaceRef>(); val masks = mutableListOf<String>()
@@ -184,6 +185,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                         colorManagement=keptProfile(image.profile.takeIf { image.cmyk == null }))
                 }
                 "psd", "psb" -> listOf(PsdRasterCodec.read(temporary).let { read ->
+                    read.warning?.let(onWarning)
                     // CMYK layers open as RGB through the file's profile (or the default CMYK profile), each from its own inks.
                     val cmyk = read.layers.any { it.inks != null }
                     val image = if (!cmyk) read else read.copy(layers = read.layers.map { layer ->

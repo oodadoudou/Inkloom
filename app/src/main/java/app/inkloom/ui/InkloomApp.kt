@@ -599,7 +599,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     return@runCatching
                 }
                 name.substringAfterLast('.').lowercase() in setOf("psd", "psb", "ora", "tif", "tiff", "zip", "aseprite", "ase", "clip") || isClipFile(context, uri) -> {
-                    viewModel.importArtworkAsync(uri, name) { result ->
+                    viewModel.importArtworkAsync(uri, name, onWarning = { importError = settings.language.text(it.english, it.chinese) }) { result ->
                         result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
                     }
                     return@runCatching
@@ -921,7 +921,8 @@ fun InkloomApp(initialIntent: Intent?) {
                         // A pixel canvas from 豆豆速写 or 像素, or layered artwork: opened as a file, not as brushes.
                         // Checked before plain images, since Photoshop files are shared as image/vnd.adobe.photoshop.
                         isPixelProjectZip(context, uri) || type in LAYERED_ARTWORK_TYPES || name.substringAfterLast('.').lowercase() in setOf("ora", "psd", "psb", "aseprite", "ase") ->
-                            viewModel.importArtworkAsync(uri, layeredArtworkName(name, type)) { result ->
+                            viewModel.importArtworkAsync(uri, layeredArtworkName(name, type),
+                                onWarning = { importError = settings.language.text(it.english, it.chinese) }) { result ->
                                 result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
                             }
                         type.startsWith("image/") -> { viewModel.importImage(uri, name); destination = AppDestination.EDITOR }

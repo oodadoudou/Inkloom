@@ -41,8 +41,29 @@ internal class PsdReader(private val input: RandomAccessFile) {
             val merged = readMerged(channels, inks)
             return PsdRasterCodec.Image(width, height, listOf(merged.copy(inks = inks)), dpi, profile, inks)
         }
-        return PsdRasterCodec.Image(width, height, records.map(Record::layer), dpi, profile)
+        val warning = if (mergedImageComplete(sectionEnd, channels)) null else MERGED_IMAGE_CUT
+        return PsdRasterCodec.Image(width, height, records.map(Record::layer), dpi, profile, warning = warning)
     }
+
+    /** True when the merged image after the layers is all there, as Photoshop checks on opening. */
+    private fun mergedImageComplete(sectionEnd: Long, channels: Int): Boolean = runCatching {
+        val total = input.length()
+        if (sectionEnd + 2 > total) return@runCatching false
+        input.seek(sectionEnd)
+        val rows = height.toLong() * channels
+        val needed = when (input.readUnsignedShort()) {
+            0 -> rows * format.rowBytes(width)
+            1 -> {
+                val countBytes = rows * (if (format.large) 4 else 2)
+                if (input.filePointer + countBytes > total) return@runCatching false
+                // Read in one go: a 16-bit count per row would be thousands of small reads.
+                val counts = java.nio.ByteBuffer.wrap(ByteArray(countBytes.toInt()).also(input::readFully))
+                countBytes + (0 until rows).sumOf { if (format.large) counts.int.toLong() and 0xffffffffL else counts.short.toLong() and 0xffffL }
+            }
+            else -> return@runCatching true // ZIP merged images are not Photoshop's; the layers decide.
+        }
+        sectionEnd + 2 + needed <= total
+    }.getOrDefault(false)
 
     private fun readLayerSection(sectionEnd: Long): List<Record> {
         val infoLength = length(); val infoEnd = input.filePointer + infoLength
@@ -234,3 +255,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
         val LARGE_KEYS = setOf("LMsk", "Lr16", "Lr32", "Layr", "Mt16", "Mt32", "Mtrn", "Alph", "FMsk", "lnk2", "FEid", "FXid", "PxSD")
     }
 }
+
+private val MERGED_IMAGE_CUT = ImportWarning(
+    "This Photoshop file is truncated: its layers opened, but its merged image is incomplete.",
+    "此 Photoshop 文件不完整：图层已打开，但合并图像缺失。")
