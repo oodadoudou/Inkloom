@@ -84,4 +84,20 @@ class ComicCoversTest {
         assertEquals(listOf(CoverPage.SPREAD, CoverPage.INSIDE_FRONT, null, null, null, null, CoverPage.INSIDE_BACK), joined.map { it.cover })
         assertEquals(true, joined.first().spread)
     }
+
+    @Test fun `covers stay at the ends when pages are added after the back cover, moved past a cover or a cover is copied`() {
+        val covers = listOf(CoverPage.FRONT, CoverPage.INSIDE_FRONT, null, null, CoverPage.INSIDE_BACK, CoverPage.BACK)
+        val pages = covers.mapIndexed { i, role -> page(i).copy(cover = role) }
+        // A page from a template added after the back cover goes before the inside back cover.
+        val added = ComicCovers.ordered(pages + page(9))
+        assertEquals(listOf("p0", "p1", "p2", "p3", "p9", "p4", "p5"), added.map { it.id })
+        // A body page moved in front of the cover goes back to the first body place.
+        val moved = ComicCovers.ordered(listOf(pages[3]) + pages.filterNot { it.id == "p3" })
+        assertEquals(listOf("p0", "p1", "p3", "p2", "p4", "p5"), moved.map { it.id })
+        // A copy of the front cover is a body page, after the inside cover.
+        val copied = ComicCovers.ordered(listOf(pages[0], pages[0].copy(id = "copy")) + pages.drop(1))
+        assertEquals(listOf("p0", "p1", "copy", "p2", "p3", "p4", "p5"), copied.map { it.id })
+        assertNull(copied.first { it.id == "copy" }.cover)
+        assertSame(pages, ComicCovers.ordered(pages))
+    }
 }

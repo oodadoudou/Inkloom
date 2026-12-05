@@ -1506,7 +1506,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private fun update(id: String, transform: (InkDocument) -> InkDocument) {
         val changed = store.exclusive {
             val document = store.get(id) ?: return@exclusive false
-            val updated = transform(document)
+            // However pages were added, moved or copied, a comic's covers stay at its ends.
+            val updated = transform(document).let { next ->
+                if (next.pages === document.pages) next else next.copy(pages = app.inkloom.document.ComicCovers.ordered(next.pages))
+            }
             if (updated != document) store.save(updated)
             updated != document
         }

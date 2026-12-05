@@ -35,7 +35,8 @@ object PageTransfer {
                 recognizedTextBlocks = page.recognizedTextBlocks.map { it.copy(id = nextId()) },
             ) else page
         }.let { PdfGotoLinkNavigation.remapDestinations(it, idMap) }
-        val updatedTarget = target.copy(pages = target.pages + transferred, updatedAt = now)
+        // Moved or copied pages arrive as body pages, before the target's back covers.
+        val updatedTarget = target.copy(pages = ComicCovers.ordered(target.pages + transferred.map { if (target.comic == null) it else it.copy(cover = null) }), updatedAt = now)
         val updatedSource = if (copy) source else source.copy(
             pages = source.pages.filterNot { it.id in pageIds }.ifEmpty { listOf(InkPage(id = nextId(), title = "Page 1")) },
             updatedAt = now,

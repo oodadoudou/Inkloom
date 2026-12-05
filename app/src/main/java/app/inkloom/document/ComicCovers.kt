@@ -27,6 +27,24 @@ object ComicCovers {
         return before.map(::made) + document.pages + after.map(::made)
     }
 
+    private val leading = listOf(CoverPage.SPREAD, CoverPage.FRONT, CoverPage.INSIDE_FRONT)
+    private val trailing = listOf(CoverPage.INSIDE_BACK, CoverPage.BACK)
+
+    /**
+     * [pages] with the covers in their places, as CSP's page manager keeps them: the front covers
+     * first, the back covers last and every body page between, in its order. A second page with
+     * a cover role already taken (a duplicated cover) is a body page.
+     */
+    fun ordered(pages: List<InkPage>): List<InkPage> {
+        if (pages.none { it.cover != null }) return pages
+        val taken = hashSetOf<CoverPage>()
+        val roled = pages.map { page -> page.cover?.takeUnless(taken::add)?.let { page.copy(cover = null) } ?: page }
+        val front = roled.filter { it.cover in leading }.sortedBy { leading.indexOf(it.cover) }
+        val back = roled.filter { it.cover in trailing }.sortedBy { trailing.indexOf(it.cover) }
+        val result = front + roled.filter { it.cover == null } + back
+        return if (result == pages) pages else result
+    }
+
     /** The cover pages for the 3D preview, by page index. */
     fun bookCovers(pages: List<InkPage>): BookCoverPages {
         fun index(role: CoverPage) = pages.indexOfFirst { it.cover == role }.takeIf { it >= 0 }

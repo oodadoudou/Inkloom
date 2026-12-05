@@ -11,6 +11,7 @@ object AppendImportedPages {
         require(document.pages.size.toLong() + imported.size <= MAX_NOTEBOOK_PAGES) {
             "Notebook exceeds the supported page limit"
         }
-        return document.copy(pages = document.pages + imported, updatedAt = now)
+        // Imported pages are body pages, before a comic's back covers.
+        return document.copy(pages = ComicCovers.ordered(document.pages + imported.map { if (document.comic == null) it else it.copy(cover = null) }), updatedAt = now)
     }
 }
