@@ -34,6 +34,8 @@ class AutoBackupService(private val root: File, private val export: (InkDocument
     fun backUp(document: InkDocument, keep: Int, now: Long): AutoBackupEntry {
         require(keep >= 1) { "Keep at least one backup" }
         val folder = folder(document.id).apply { mkdirs() }
+        // A backup cut short by a kill left its part-written file; nothing else writes here.
+        folder.listFiles { file -> file.isFile && file.name.endsWith("$EXTENSION.part") }.orEmpty().forEach(File::delete)
         var stamp = now
         while (File(folder, "$stamp$EXTENSION").exists()) stamp++
         val target = File(folder, "$stamp$EXTENSION")

@@ -69,4 +69,13 @@ class AutoBackupServiceTest {
         val service = AutoBackupService(root) { _, output -> output.write(1) }
         service.delete(AutoBackupEntry("doc", "A", 1L, File(root, "elsewhere.zip")))
     }
+
+    @Test fun aBackupCutShortByAKillIsClearedByTheNext() = withRoot { root ->
+        // The app killed while writing a backup leaves its part-written file behind; the next backup clears it.
+        root.resolve("doc").mkdirs()
+        val stale = root.resolve("doc/5.zip.part").apply { writeBytes(ByteArray(1000)) }
+        val service = AutoBackupService(root) { written, output -> output.write(written.title.toByteArray()) }
+        service.backUp(InkDocument(id = "doc", title = "Story"), keep = 2, now = 9L)
+        assertFalse(stale.exists())
+    }
 }
