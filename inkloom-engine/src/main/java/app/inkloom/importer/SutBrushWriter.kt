@@ -203,5 +203,37 @@ object SutBrushWriter {
         "TextureRotate" to brush.grainRotationDegrees.toDouble(), "TextureBrightness" to brush.grainBrightness.toDouble(),
         "TextureContrast" to brush.grainContrast.toDouble(), "TextureReverseDensity" to flag(brush.grainReversed),
         "TextureCompositeMode" to brush.grainCompositeMode.toDouble(), "TextureForPlot" to flag(brush.grainApplyPerPlot),
-    )
+    ).apply { putAll(references(brush)) }
+
+    /**
+     * Anti-overflow and Erase as CSP stores them ([SutReferenceDecoder] reads them back), from the
+     * brush's V5 preset; none when it has neither. Refer all layers has no column Inkloom has seen, so it is not written.
+     */
+    private fun references(brush: ImportedBrush): Map<String, Double> {
+        val preset = app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson) ?: return emptyMap()
+        val out = linkedMapOf<String, Double>()
+        preset.antiOverflow?.let { a ->
+            out["BrushUseReferLayer"] = flag(a.enabled)
+            out["FillReferVectorCenter"] = flag(a.vectorPath)
+            out["FillColorMargin"] = a.colorMargin * 100.0
+            out["FillUseExpand"] = flag(a.areaScaling)
+            out["FillExpandLength"] = a.areaScalingPixels.toDouble()
+            out["FillExpandLengthUnit"] = 0.0
+            out["FillExpandType"] = when (a.scalingMode) {
+                app.inkloom.brushpresetv5.AntiOverflowScaling.RECTANGLE -> 1.0
+                app.inkloom.brushpresetv5.AntiOverflowScaling.DARKEST -> 2.0
+                else -> 0.0
+            }
+        }
+        preset.erase?.let { e ->
+            out["BrushEraseAllLayer"] = flag(e.allLayers)
+            out["BrushUseVectorEraser"] = flag(e.vector != null)
+            out["BrushVectorEraserType"] = when (e.vector) {
+                app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION -> 1.0
+                app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE -> 2.0
+                else -> 0.0
+            }
+        }
+        return out
+    }
 }

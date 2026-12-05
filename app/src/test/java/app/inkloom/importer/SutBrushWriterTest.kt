@@ -98,6 +98,16 @@ class SutBrushWriterTest {
         assertEquals(1.0, values.getValue("BrushUseRevision"), 0.0)
     }
 
+    @Test fun eraserAndReferOtherLayersSettingsAreExported() {
+        val erase = app.inkloom.brushpresetv5.EraseSettings(allLayers = true, vector = app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE)
+        val overflow = app.inkloom.brushpresetv5.AntiOverflowSettings(enabled = true, colorMargin = .25f, areaScaling = true, areaScalingPixels = 3f,
+            scalingMode = app.inkloom.brushpresetv5.AntiOverflowScaling.RECTANGLE)
+        val values = studio { it.copy(erase = erase, antiOverflow = overflow) }
+        fun read(name: String, default: Float) = values[name]?.toFloat() ?: default
+        assertEquals(erase, SutReferenceDecoder.erase(::read))
+        assertEquals(overflow, SutReferenceDecoder.antiOverflow(::read))
+    }
+
     private fun png(color: Int): ByteArray {
         val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         return java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
