@@ -97,4 +97,12 @@ class AnimationLeftoversTest {
         assertEquals(20f, frame.cx, 0f); assertEquals(40f, frame.cy, 0f)
         assertEquals(10f, frame.halfWidth, 0f); assertEquals(20f, frame.halfHeight, 0f)
     }
+
+    @Test fun aKeyDraggedInTheGraphStopsShortOfItsNeighbours() {
+        // Keys at 0, 5 and 10: the middle one dragged onto 10 lands on 9 and the key at 10 stays.
+        assertEquals(9, KeyframeGraphCurves.between(listOf(0, 5, 10), 5, 10))
+        assertEquals(1, KeyframeGraphCurves.between(listOf(0, 5, 10), 5, -3))
+        assertEquals(7, KeyframeGraphCurves.between(listOf(0, 5, 10), 5, 7))
+        assertEquals(0, KeyframeGraphCurves.between(listOf(5), 5, -2))
+    }
 }

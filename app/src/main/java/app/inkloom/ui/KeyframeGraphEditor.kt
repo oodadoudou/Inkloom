@@ -93,7 +93,7 @@ internal fun KeyframeGraph(label: String, frames: Int, keys: List<Pair<Int, Floa
                     }
                     handle = null
                     dragged?.let { (from, p) ->
-                        val to = (p.x / size.width * (count - 1)).roundToInt().coerceAtLeast(0)
+                        val to = KeyframeGraphCurves.between(latest.map { it.first }, from, (p.x / size.width * (count - 1)).roundToInt())
                         val value = snapped(bottom + (1f - p.y / size.height) * (top - bottom))
                         move(from, to, value)
                     }
@@ -128,6 +128,16 @@ internal fun KeyframeGraph(label: String, frames: Int, keys: List<Pair<Int, Floa
 
 /** The graph editor's Bezier handles: where they sit for a key's segment, and the curve a dragged handle gives. */
 internal object KeyframeGraphCurves {
+    /**
+     * The frame a key dragged from [from] towards [to] lands on: between its neighbours, as in CSP's
+     * graph editor, so it never lands on another key and replaces it.
+     */
+    fun between(frames: List<Int>, from: Int, to: Int): Int {
+        val before = frames.filter { it < from }.maxOrNull()?.plus(1) ?: 0
+        val after = frames.filter { it > from }.minOrNull()?.minus(1) ?: Int.MAX_VALUE
+        return to.coerceIn(before, maxOf(before, after))
+    }
+
     /** The curve a key's interpolation stands for when it has no handles of its own. */
     fun default(ease: app.inkloom.document.KeyEase): List<Float>? = when (ease) {
         app.inkloom.document.KeyEase.LINEAR -> listOf(1f / 3f, 1f / 3f, 2f / 3f, 2f / 3f)
