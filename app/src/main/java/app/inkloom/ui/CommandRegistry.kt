@@ -66,7 +66,7 @@ internal class AutoActionPlayer(
 ) {
     private var queue: ArrayDeque<AutoActionStep>? = null
 
-    /** Runs a step that carries recorded settings or asks for them; null runs every step by its id alone. */
+    /** Runs each step, so one that opens a dialog (a filter recorded without settings too) can make the replay wait; null runs every step by its id alone. */
     var runStep: ((AutoActionStep) -> Boolean)? = null
 
     val isPlaying: Boolean get() = queue != null
@@ -90,8 +90,7 @@ internal class AutoActionPlayer(
             if (steps.isEmpty()) { queue = null; return ran }
             if (!settled()) { pacer.then({ advance() }, ::stop); return ran }
             val step = steps.removeFirst()
-            val special = runStep.takeIf { step.settings != null || step.ask }
-            if (special?.invoke(step) ?: run(step.id)) ran++
+            if (runStep?.invoke(step) ?: run(step.id)) ran++
         }
     }
 
