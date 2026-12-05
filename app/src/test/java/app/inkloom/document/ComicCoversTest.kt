@@ -56,4 +56,10 @@ class ComicCoversTest {
         val story = StoryInformation(show = true, storyName = "Moon", episode = "3", author = "A. Writer")
         assertEquals("Moon  3  A. Writer  12", story.text("12"))
     }
+
+    @Test fun `making a plain file a comic sizes its pages for the comic`() {
+        assertEquals(true, ComicCovers.resizes(null, setup))
+        assertEquals(false, ComicCovers.resizes(setup, null))
+        assertEquals(false, ComicCovers.resizes(setup, setup.copy(binding = ComicBinding.RIGHT)))
+    }
 }

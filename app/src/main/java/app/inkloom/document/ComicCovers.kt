@@ -41,7 +41,7 @@ object ComicCovers {
         CoverPage.BACK -> "Back cover"
     }
 
-    /** Whether going from [before] to [after] changes the size pages are made at (trim, bleed or spine). */
-    fun resizes(before: ComicSetup?, after: ComicSetup?): Boolean = before != null && after != null &&
-        (before.trimWidth != after.trimWidth || before.trimHeight != after.trimHeight || before.bleed != after.bleed || before.cover != after.cover)
+    /** Whether going from [before] to [after] changes the size pages are made at: trim, bleed or spine, or a plain file made a comic. */
+    fun resizes(before: ComicSetup?, after: ComicSetup?): Boolean = after != null && (before == null ||
+        before.trimWidth != after.trimWidth || before.trimHeight != after.trimHeight || before.bleed != after.bleed || before.cover != after.cover)
 }
