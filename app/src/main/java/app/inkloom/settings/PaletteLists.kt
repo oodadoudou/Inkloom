@@ -7,9 +7,15 @@ object BrushSizeList {
         60f, 70f, 80f, 100f, 120f, 150f, 170f, 200f, 250f, 300f, 400f)
     const val MAX = 60
 
-    /** The sizes [pixel] pages can use, rounded as the size bar shows them, sorted and distinct. */
+    /**
+     * The sizes [pixel] pages can use, rounded as the size bar shows them, sorted and distinct. A pixel
+     * page shows only the whole sizes it can draw (1 to 32), so each tile is one size of the list and
+     * deleting it takes it away.
+     */
     fun shown(values: List<Float>, pixel: Boolean): List<Float> =
-        values.filter { it.isFinite() && it > 0f && (!pixel || it >= 1f) }.map { BrushSizePresets.rounded(it, pixel) }.distinct().sorted()
+        values.filter { it.isFinite() && it > 0f && (!pixel || (it in 1f..PIXEL_MAX && it % 1f == 0f)) }.map { BrushSizePresets.rounded(it, pixel) }.distinct().sorted()
+
+    private const val PIXEL_MAX = 32f
 
     fun added(values: List<Float>, size: Float): List<Float> =
         if (!size.isFinite() || size <= 0f || values.size >= MAX || values.any { BrushSizePresets.matches(size, it, false) }) values

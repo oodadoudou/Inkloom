@@ -31,4 +31,10 @@ class BrushSizeListTest {
         // Pixel pages step whole pixels up to 32.
         assertEquals(30f, BrushSizeList.step(BrushSizeList.CSP, 25f, up = true, pixel = true))
     }
+
+    @Test fun deletingATileOnAPixelPageTakesItAway() {
+        BrushSizeList.shown(BrushSizeList.CSP, pixel = true).forEach { size ->
+            assertTrue("$size", size !in BrushSizeList.shown(BrushSizeList.removed(BrushSizeList.CSP, size), pixel = true))
+        }
+    }
 }
