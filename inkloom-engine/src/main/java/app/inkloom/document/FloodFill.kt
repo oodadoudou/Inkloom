@@ -14,6 +14,17 @@ object FloodFill {
         val isEmpty: Boolean get() = width <= 0 || height <= 0
     }
 
+    /**
+     * [pagePixels] (close gap, area scaling) in sample pixels at [scale] sample pixels per page pixel,
+     * rounded, and never rounded away: a large page samples at a fifth of its size, where a few
+     * pixels' setting truncated to 0 and switched the option off.
+     */
+    fun samplePixels(pagePixels: Float, scale: Float): Int {
+        if (!pagePixels.isFinite() || pagePixels == 0f || !(scale > 0f)) return 0
+        val magnitude = kotlin.math.round(kotlin.math.abs(pagePixels) * scale).toInt().coerceAtLeast(1)
+        return if (pagePixels < 0f) -magnitude else magnitude
+    }
+
     fun fill(
         source: Bitmap,
         startX: Int,

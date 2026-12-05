@@ -6041,8 +6041,8 @@ class InkCanvasView(context: Context) : View(context) {
             seedX,
             seedY,
             (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
-            closeGapPixels = (fillCloseGapPixels * modelToSample).toInt(),
-            areaScalingPixels = (fillGrowPixels * modelToSample).toInt(),
+            closeGapPixels = FloodFill.samplePixels(fillCloseGapPixels, modelToSample),
+            areaScalingPixels = FloodFill.samplePixels(fillGrowPixels, modelToSample),
             targetColor = when (fillTargetMode) {
                 app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
                 app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT

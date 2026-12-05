@@ -32,8 +32,8 @@ internal object AutoSelectFlood {
              extras: AutoSelectExtras = ActiveCanvasPreferences.value.autoSelect): app.inkloom.document.FloodFill.Result =
         if (smartBorder) app.inkloom.document.FloodFill.fill(page, x, y, tolerance)
         else app.inkloom.document.FloodFill.fill(page, x, y, tolerance,
-            closeGapPixels = (extras.closeGap(gapLevel) * pageScale).toInt(),
-            areaScalingPixels = kotlin.math.round(extras.areaScalingPixels * pageScale).toInt(),
+            closeGapPixels = app.inkloom.document.FloodFill.samplePixels(extras.closeGap(gapLevel), pageScale),
+            areaScalingPixels = app.inkloom.document.FloodFill.samplePixels(extras.areaScalingPixels, pageScale),
             expansionShape = extras.scalingMode, antiAlias = extras.antiAlias, narrowAreas = extras.narrowAreas)
 }
 
