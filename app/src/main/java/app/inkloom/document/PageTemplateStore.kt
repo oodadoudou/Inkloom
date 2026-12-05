@@ -211,6 +211,15 @@ class PageTemplateStore(private val root: File) {
         return save(current.copy(notebookDefaults = defaults))
     }
 
+    /** A duplicated notebook starts with the original's default page template and paper colour. */
+    @Synchronized
+    fun copyNotebookSettings(fromDocumentId: String, toDocumentId: String): PageTemplateLibrary {
+        val current = load()
+        val defaults = current.notebookDefaults[fromDocumentId]?.let { current.notebookDefaults + (toDocumentId to it) } ?: current.notebookDefaults
+        val colors = current.notebookPaperColors[fromDocumentId]?.let { current.notebookPaperColors + (toDocumentId to it) } ?: current.notebookPaperColors
+        return save(current.copy(notebookDefaults = defaults, notebookPaperColors = colors))
+    }
+
     @Synchronized
     fun setNotebookPaperColor(documentId: String, colorArgb: Long?): PageTemplateLibrary {
         val current = load()

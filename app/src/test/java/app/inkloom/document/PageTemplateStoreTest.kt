@@ -77,6 +77,26 @@ class PageTemplateStoreTest {
     }
 
     @Test
+    fun `a duplicated notebook keeps its default template and paper colour`() {
+        val root = Files.createTempDirectory("inkloom-page-templates").toFile()
+        try {
+            val store = PageTemplateStore(root)
+            val custom = PageTemplate(name = "Lecture PDF", width = 1200f, height = 1800f, background = PageBackground.Pdf("/safe/template.pdf", 2))
+            store.add(listOf(custom))
+            store.setNotebookDefault("notebook-1", custom.id)
+            store.setNotebookPaperColor("notebook-1", PaperColorCatalog.SOFT_GREEN)
+
+            store.copyNotebookSettings("notebook-1", "copy")
+
+            val restored = PageTemplateStore(root).load()
+            assertEquals(custom.id, restored.notebookDefaults["copy"])
+            assertEquals(PaperColorCatalog.SOFT_GREEN, restored.notebookPaperColors["copy"])
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `deleting custom template removes favorites and defaults`() {
         val root = Files.createTempDirectory("inkloom-page-templates").toFile()
         try {

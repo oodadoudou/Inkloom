@@ -627,7 +627,9 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val pageIds = source.pages.associate { it.id to java.util.UUID.randomUUID().toString() }
         val copiedPages = source.pages.map { page -> page.copy(id = pageIds.getValue(page.id), elements = copiedElements(page.elements)) }
         val copy = source.copy(id = java.util.UUID.randomUUID().toString(), title = "${source.title} copy", createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(), pages = PdfGotoLinkNavigation.remapDestinations(copiedPages, pageIds))
-        store.save(copy); refresh()
+        store.save(copy)
+        mutablePageTemplates.value = pageTemplateStore.copyNotebookSettings(source.id, copy.id)
+        refresh()
     }
     fun moveToFolder(documentId: String, folderId: String?) = update(documentId) {
         LibraryFolderOperations.moveDocument(it, mutableState.value.folders, folderId)
