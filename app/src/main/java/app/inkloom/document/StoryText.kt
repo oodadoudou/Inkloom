@@ -20,7 +20,8 @@ object StoryText {
     fun pages(document: InkDocument): List<StoryPage> {
         val rtl = rightToLeft(document)
         return document.pages.mapIndexed { index, page ->
-            val number = document.comic?.let { ComicPageLayout.numberText(it, index, page.customNumber) }
+            // Covers are not numbered: a comic's numbers count its body pages, as the page marks do.
+            val number = ComicPageLayout.bodySlot(document, index)?.let { slot -> document.comic?.let { ComicPageLayout.numberText(it, slot, page.customNumber) } }
                 ?: page.customNumber?.trim()?.takeIf(String::isNotEmpty) ?: (index + 1).toString()
             StoryPage(index, page, number, readingOrder(page.elements.filterIsInstance<PageElement.Text>(), page.width, page.height, rtl))
         }
@@ -57,7 +58,7 @@ object StoryText {
         val base = PageElement.Text(x = 0f, y = 0f, text = text, layerId = layerId)
         val width = minOf(base.width, page.width * .8f)
         val step = base.textSize * base.lineSpacing * NEW_LINE_GAP * placed
-        val area = document.comic?.let { ComicPageLayout.frames(it, page, index).safe }
+        val area = document.comic?.let { ComicPageLayout.frames(it, page, ComicPageLayout.bodySlot(document, index) ?: 0).safe }
         val left = when {
             area == null -> (page.width - width) / 2f
             rightToLeft(document) -> area.right - width

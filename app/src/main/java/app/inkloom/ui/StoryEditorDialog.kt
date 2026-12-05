@@ -121,11 +121,17 @@ internal fun StoryEditorDialog(document: InkDocument, language: UiLanguage, onDi
 
 @Composable
 private fun StoryPageHeader(story: StoryPage, language: UiLanguage, enabled: Boolean, onAdd: () -> Unit) {
-    val label = language.text("Page ${story.number}", "第 ${story.number} 页")
+    val label = when (story.page.cover) {
+        app.inkloom.document.CoverPage.FRONT, app.inkloom.document.CoverPage.SPREAD -> language.text("Cover", "封面")
+        app.inkloom.document.CoverPage.INSIDE_FRONT -> language.text("Inside cover", "封面内页")
+        app.inkloom.document.CoverPage.INSIDE_BACK -> language.text("Inside back cover", "封底内页")
+        app.inkloom.document.CoverPage.BACK -> language.text("Back cover", "封底")
+        null -> language.text("Page ${story.number}", "第 ${story.number} 页")
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onAdd, Modifier.size(36.dp), enabled = enabled) {
-            Icon(InkloomIcons.Plus, language.text("Add text to page ${story.number}", "在第 ${story.number} 页添加文字"))
+            Icon(InkloomIcons.Plus, language.text("Add text: $label", "添加文字：$label"))
         }
     }
 }

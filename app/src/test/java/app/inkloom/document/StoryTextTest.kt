@@ -74,4 +74,12 @@ class StoryTextTest {
         val locked = page.copy(layers = page.layers.map { it.copy(locked = true) })
         assertNull(StoryText.textLayerId(locked))
     }
+
+    @Test fun aComicsCoversAreNotCountedInItsPageNumbers() {
+        val setup = ComicSetup(100f, 200f, 5f, ComicMargins(10f, 20f, 15f, 5f), cover = ComicCover(CoverLayout.SEPARATE))
+        fun body(id: String) = InkPage(id = id, width = 110f, height = 210f, dpi = 25.4f)
+        val book = InkDocument(title = "Book", comic = setup, pages = listOf(
+            body("front").copy(cover = CoverPage.FRONT), body("one"), body("two"), body("back").copy(cover = CoverPage.BACK)))
+        assertEquals(listOf("1", "2"), StoryText.pages(book).filter { it.page.cover == null }.map { it.number })
+    }
 }
