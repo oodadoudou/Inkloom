@@ -66,6 +66,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     internal val automation = DocumentAutomation(application, store, assets, viewModelScope)
     val selectionRuntime = DocumentSelectionRuntime()
     private val textRecognition = OnDeviceTextRecognitionService(application)
+    /** Export settings waiting for the file picker; see [RetainedStates]. */
+    internal val retained = RetainedStates()
     private val mutableState = MutableStateFlow(LibraryUiState())
     val state = mutableState.asStateFlow()
     private val mutablePageTemplates = MutableStateFlow(pageTemplateStore.load())

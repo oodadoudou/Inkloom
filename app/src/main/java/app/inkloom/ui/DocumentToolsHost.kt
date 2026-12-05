@@ -45,19 +45,19 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         automation.scheduleBackups(settings.autoBackup, settings.autoBackupMinutes, settings.autoBackupKeep)
     }
     fun started() = Toast.makeText(context, language.text("Exporting…", "正在导出…"), Toast.LENGTH_SHORT).show()
-    var pendingWebtoon by remember { mutableStateOf<Pair<String, app.inkloom.document.WebtoonExportOptions>?>(null) }
+    var pendingWebtoon by remember { viewModel.retained.state<Pair<String, app.inkloom.document.WebtoonExportOptions>?>("webtoon") { null } }
     val webtoonPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         val (documentId, options) = pendingWebtoon ?: return@rememberLauncherForActivityResult
         pendingWebtoon = null
         if (uri != null) { started(); viewModel.exportWebtoon(documentId, uri, options, exportFinished) }
     }
-    var pendingEpub by remember { mutableStateOf<Pair<String, app.inkloom.document.EpubExportOptions>?>(null) }
+    var pendingEpub by remember { viewModel.retained.state<Pair<String, app.inkloom.document.EpubExportOptions>?>("epub") { null } }
     val epubPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri: Uri? ->
         val (documentId, options) = pendingEpub ?: return@rememberLauncherForActivityResult
         pendingEpub = null
         if (uri != null) { started(); viewModel.exportDocumentEpub(documentId, uri, options, language.text("Cover", "封面"), exportFinished) }
     }
-    var pendingTimelapse by remember { mutableStateOf<Pair<String, app.inkloom.document.TimelapseExportOptions>?>(null) }
+    var pendingTimelapse by remember { viewModel.retained.state<Pair<String, app.inkloom.document.TimelapseExportOptions>?>("timelapse") { null } }
     val timelapsePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri: Uri? ->
         val (documentId, options) = pendingTimelapse ?: return@rememberLauncherForActivityResult
         pendingTimelapse = null

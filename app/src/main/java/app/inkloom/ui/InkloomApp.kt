@@ -623,7 +623,7 @@ fun InkloomApp(initialIntent: Intent?) {
     var pendingExportDocumentId by rememberSaveable { mutableStateOf<String?>(null) }
     var bookPreview by remember { mutableStateOf<Pair<InkDocument, Int?>?>(null) }
     // Animation export: the folder and width chosen in the timeline, until the file is picked.
-    var pendingAnimationExport by remember { mutableStateOf<Pair<String, app.inkloom.document.AnimationExportOptions>?>(null) }
+    var pendingAnimationExport by remember { viewModel.retained.state<Pair<String, app.inkloom.document.AnimationExportOptions>?>("animation") { null } }
     val documentTools = remember { DocumentTools().apply { applyWork = viewModel::setWorkSettings } }
     val editorBridge = remember(viewModel) {
         EditorBridge(
@@ -659,8 +659,8 @@ fun InkloomApp(initialIntent: Intent?) {
     fun takeExportDocumentId(): String? = (pendingExportDocumentId ?: viewModel.currentDocument()?.id).also { pendingExportDocumentId = null }
     // PDF resolution and page batch settings are chosen in a dialog before the file picker opens.
     var printExportDialog by remember { mutableStateOf<Pair<InkDocument, NotebookOutput>?>(null) }
-    var pendingPdfExport by remember { mutableStateOf(app.inkloom.document.PdfExportOptions()) }
-    var pendingPagesExport by remember { mutableStateOf(PageRasterExportOptions()) }
+    var pendingPdfExport by remember { viewModel.retained.state("pdf") { app.inkloom.document.PdfExportOptions() } }
+    var pendingPagesExport by remember { viewModel.retained.state("pages") { PageRasterExportOptions() } }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val documentId = takeExportDocumentId()
         if (uri != null && documentId != null) viewModel.exportDocumentPdf(documentId, uri, pendingPdfExport) { exportFinished(it) }
@@ -672,7 +672,7 @@ fun InkloomApp(initialIntent: Intent?) {
             viewModel.exportDocumentPages(documentId, uri, pendingPagesExport) { exportFinished(it) }
         }
     }
-    var pendingRasterExport by remember { mutableStateOf(PageRasterExportOptions()) }
+    var pendingRasterExport by remember { viewModel.retained.state("page") { PageRasterExportOptions() } }
     val imageExportPicker = rememberLauncherForActivityResult(RasterExportContract()) { uri ->
         if (uri != null) viewModel.exportCurrentPage(uri, pendingRasterExport) { exportFinished(it) }
     }
