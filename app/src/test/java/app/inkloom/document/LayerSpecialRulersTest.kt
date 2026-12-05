@@ -89,4 +89,20 @@ class LayerSpecialRulersTest {
         assertFalse("the layer's ruler keeps the snap", moved.specials.last().snap)
         assertEquals("the layer's own perspective ruler stays", 1, moved.perspective!!.count)
     }
+
+    @Test fun aParallelRulerTurnsByExactlyOneStepOnAPageThatIsNotSquare() {
+        val rulers = LayerRulers(specials = listOf(SpecialRuler(mode = SpecialRulerMode.PARALLEL, angleDegrees = 45f)))
+
+        val turned = RulerNudge.stepped(rulers, RulerNudge.Step.CLOCKWISE, 1000f, 2000f, .5f to .5f)!!
+
+        assertEquals(46f, turned.specials.single().angleDegrees, .01f)
+    }
+
+    @Test fun aParallelRulerKeepsItsAngleWhenThePageIsResizedOnOneSide() {
+        val rulers = LayerRulers(specials = listOf(SpecialRuler(mode = SpecialRulerMode.PARALLEL, angleDegrees = 45f)))
+        // A 1000 × 2000 page made 2000 wide, the art kept at its size on the left.
+        val widened = RulerGeometry.mapped(rulers, { x, y -> x / 2f to y }, sourceAspect = .5f, targetAspect = 1f)
+
+        assertEquals(45f, widened.specials.single().angleDegrees, .01f)
+    }
 }

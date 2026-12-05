@@ -654,7 +654,7 @@ class DocumentAssetService(private val context: Context) {
                 }
                 val vector = layer.vector?.let { content -> VectorGeometry.mapped(content, sx, toNewPage) }
                 layer.copy(rasterTileSurface = raster, rasterRotationQuarterTurns = 0, vector = vector,
-                    rulers = layer.rulers?.let { RulerGeometry.mapped(it, toNewPage) },
+                    rulers = layer.rulers?.let { RulerGeometry.mapped(it, toNewPage, sourceAspect = page.width / page.height.coerceAtLeast(1f), targetAspect = width.toFloat() / height.coerceAtLeast(1).toFloat()) },
                     mask = layer.mask?.let { it.copy(surface = it.surface?.let { ref -> resizedMask(ref) }) })
             }
             val transform = app.inkloom.engine.v5.tools.SelectionAffineTransform(0f, 0f, sx, sy, 0f, offset.first, offset.second)

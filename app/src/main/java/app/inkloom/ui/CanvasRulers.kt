@@ -25,13 +25,15 @@ internal object RulerCrop {
     fun project(rulers: LayerRulers, crop: PageCrop): LayerRulers {
         val c = PageCropTransform.normalized(crop)
         if (c == PageCrop()) return rulers
-        return RulerGeometry.mapped(rulers, { x, y -> (x - c.left) / (c.right - c.left) to (y - c.top) / (c.bottom - c.top) })
+        return RulerGeometry.mapped(rulers, { x, y -> (x - c.left) / (c.right - c.left) to (y - c.top) / (c.bottom - c.top) },
+            sourceAspect = 1f, targetAspect = (c.right - c.left) / (c.bottom - c.top))
     }
 
     fun unproject(rulers: LayerRulers, crop: PageCrop): LayerRulers {
         val c = PageCropTransform.normalized(crop)
         if (c == PageCrop()) return rulers
-        return RulerGeometry.mapped(rulers, { x, y -> c.left + x * (c.right - c.left) to c.top + y * (c.bottom - c.top) })
+        return RulerGeometry.mapped(rulers, { x, y -> c.left + x * (c.right - c.left) to c.top + y * (c.bottom - c.top) },
+            sourceAspect = (c.right - c.left) / (c.bottom - c.top), targetAspect = 1f)
     }
 }
 

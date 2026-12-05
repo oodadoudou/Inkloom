@@ -217,7 +217,9 @@ object RulerGeometry {
     }
 
     /** Ruler points (in page fractions) moved by [transform]; guides keep their direction. */
-    fun mapped(rulers: LayerRulers, transform: (Float, Float) -> Pair<Float, Float>, includeGuides: Boolean = true): LayerRulers {
+    /** [rulers] moved by [transform] (page fractions); [sourceAspect] and [targetAspect] are the page's width over height before and after, for angles. */
+    fun mapped(rulers: LayerRulers, transform: (Float, Float) -> Pair<Float, Float>, includeGuides: Boolean = true,
+               sourceAspect: Float = 1f, targetAspect: Float = sourceAspect): LayerRulers {
         fun pairs(values: List<Float>) = values.chunked(2).flatMap { (x, y) -> transform(x, y).toList() }
         return rulers.copy(
             shapes = rulers.shapes.map { shape ->
@@ -239,7 +241,7 @@ object RulerGeometry {
                 }
                 it.copy(vanishingPoints = points, centerX = cx, centerY = cy, guides = it.guides.map(::pairs))
             },
-            specials = rulers.specials.map { special -> special.mapped(transform) },
+            specials = rulers.specials.map { special -> special.mapped(transform, sourceAspect, targetAspect) },
         )
     }
 

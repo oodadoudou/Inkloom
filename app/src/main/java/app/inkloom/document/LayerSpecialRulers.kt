@@ -37,15 +37,18 @@ data class SpecialRuler(
             curve = if (mode in SpecialCurveRulers.CURVE_MODES) SpecialCurveRulers.flatten(it.curve) else curve)
     }
 
-    /** Points moved by [transform] (page fractions), as rulers move with their layer. */
-    fun mapped(transform: (Float, Float) -> Pair<Float, Float>): SpecialRuler {
+    /**
+     * Points moved by [transform] (page fractions), as rulers move with their layer. The angle is in
+     * pixels: [sourceAspect] and [targetAspect] are the width over height of the page before and after.
+     */
+    fun mapped(transform: (Float, Float) -> Pair<Float, Float>, sourceAspect: Float = 1f, targetAspect: Float = sourceAspect): SpecialRuler {
         val (cx, cy) = transform(centerX, centerY)
         val points = (if (mode in SpecialCurveRulers.CURVE_MODES) SpecialCurveRulers.flatten(state().curve) else emptyList())
             .chunked(2).flatMap { (x, y) -> transform(x, y).toList() }
         // The angle follows a point one step along it.
         val radians = Math.toRadians(angleDegrees.toDouble())
-        val (ax, ay) = transform(centerX + cos(radians).toFloat() * .01f, centerY + sin(radians).toFloat() * .01f)
-        val angle = Math.toDegrees(atan2((ay - cy).toDouble(), (ax - cx).toDouble())).toFloat()
+        val (ax, ay) = transform(centerX + cos(radians).toFloat() * .01f, centerY + sin(radians).toFloat() * .01f * sourceAspect)
+        val angle = Math.toDegrees(atan2((ay - cy).toDouble(), ((ax - cx) * targetAspect).toDouble())).toFloat()
         return copy(centerX = cx, centerY = cy, angleDegrees = RulerGuideState.normalizeAngle(angle), curve = points)
     }
 

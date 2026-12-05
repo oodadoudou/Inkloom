@@ -7595,7 +7595,7 @@ class InkCanvasView(context: Context) : View(context) {
             val offset = selectionLayerOffsets[layerId] ?: (0f to 0f)
             val layerTransform = affine?.copy(translateX = affine.translateX + offset.first, translateY = affine.translateY + offset.second) ?: transform
             val moved = app.inkloom.document.RulerGeometry.mapped(RulerCrop.project(rulers, rulerPageCrop),
-                { x, y -> layerTransform.forward(x * w, y * h).let { (px, py) -> px / w to py / h } }, includeGuides = rulers.linkGuides)
+                { x, y -> layerTransform.forward(x * w, y * h).let { (px, py) -> px / w to py / h } }, includeGuides = rulers.linkGuides, sourceAspect = w / h.coerceAtLeast(1f))
             Triple(layerId, rulers, RulerCrop.unproject(moved, rulerPageCrop))
         }
     }

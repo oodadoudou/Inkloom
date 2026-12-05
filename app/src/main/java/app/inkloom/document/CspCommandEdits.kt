@@ -31,7 +31,7 @@ object RulerNudge {
             }
             Step.CLOCKWISE, Step.COUNTERCLOCKWISE -> turn(if (step == Step.CLOCKWISE) ROTATE_DEGREES else -ROTATE_DEGREES, cx, cy, width, height)
         }
-        return RulerGeometry.mapped(rulers, transform, includeGuides = step in setOf(Step.LEFT, Step.RIGHT, Step.UP, Step.DOWN))
+        return RulerGeometry.mapped(rulers, transform, includeGuides = step in setOf(Step.LEFT, Step.RIGHT, Step.UP, Step.DOWN), sourceAspect = width / height)
     }
 
     /** A turn by [degrees] round ([cx], [cy]), in page pixels so it keeps its shape on a page that is not square. */
