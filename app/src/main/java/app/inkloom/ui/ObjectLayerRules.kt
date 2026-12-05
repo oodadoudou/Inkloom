@@ -53,10 +53,12 @@ internal object ObjectLayerRules {
         objectTakes = { id -> kinds[id]?.let { it in o.selectable } ?: true }
         // A frame border's line layer stands for its frame border folder.
         pickedFor = { id -> byId[id]?.takeIf { o.selectFolders }?.let { LayerHierarchy.ancestors(layers, it).lastOrNull()?.id } ?: byId[id]?.frameBorderOf ?: id }
-        val ruled = layers.filter { it.visible && it.rulers?.visible == true && it.rulers.shapes.isNotEmpty() }.asReversed()
-        val width = page.width; val height = page.height
+        // Taps come in fractions of the visible (cropped) page; rulers keep whole-page fractions.
+        val ruled = layers.filter { LayerHierarchy.effectiveVisible(layers, it) && it.rulers?.visible == true && it.rulers.shapes.isNotEmpty() }.asReversed()
+            .map { it.id to RulerCrop.project(it.rulers!!, page.crop).shapes }
+        val width = app.inkloom.document.PageCropTransform.visibleWidth(page); val height = app.inkloom.document.PageCropTransform.visibleHeight(page)
         pageWidth = width
-        rulerAt = { x, y, reach -> ruled.firstNotNullOfOrNull { layer -> ObjectRulerHit.index(layer.rulers!!.shapes, x * width, y * height, reach, width, height)?.let { layer.id to it } } }
+        rulerAt = { x, y, reach -> ruled.firstNotNullOfOrNull { (id, shapes) -> ObjectRulerHit.index(shapes, x * width, y * height, reach, width, height)?.let { id to it } } }
     }
 }
 
