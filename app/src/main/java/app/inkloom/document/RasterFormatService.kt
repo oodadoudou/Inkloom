@@ -194,8 +194,9 @@ internal class RasterFormatService(private val context: Context, private val ass
                     importPsd(image, ::save, masks).copy(colorManagement = keptProfile(read.profile.takeIf { !cmyk }))
                 })
                 "clip" -> listOf(importClip(temporary, ::save, masks))
-                "ora", "zip" -> listOf(if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save)
-                    else importStack(temporary, ::save, masks))
+                "ora", "zip" -> listOf(readingFile(if (extension == "ora") "OpenRaster" else "layered") {
+                    if (extension == "zip" && isPixelProject(temporary)) importPixelProject(temporary, ::save) else importStack(temporary, ::save, masks)
+                })
                 "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
                 else -> error("Unsupported layered artwork extension")
             }
