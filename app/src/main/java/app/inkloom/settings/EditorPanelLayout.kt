@@ -10,7 +10,7 @@ import kotlin.math.abs
  */
 /** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
 /** The colour palettes stay last (WHEEL onwards); CSP's Timeline, Animation Cels and Auto Action come before them. */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -68,6 +68,8 @@ data class EditorPanelLayout(
         FloatingPanels(PanelNode.Tabs("subview", listOf(EditorPanel.SUBVIEW)), PanelRect(128f, 180f, 296f, 380f)),
         FloatingPanels(PanelNode.Tabs("materials", listOf(EditorPanel.MATERIALS)), PanelRect(128f, 120f, 340f, 480f)),
         FloatingPanels(PanelNode.Tabs("align", listOf(EditorPanel.ALIGN)), PanelRect(128f, 120f, 280f, 340f)),
+        FloatingPanels(PanelNode.Tabs("brush-size", listOf(EditorPanel.BRUSH_SIZE)), PanelRect(128f, 120f, 240f, 300f)),
+        FloatingPanels(PanelNode.Tabs("command-bar", listOf(EditorPanel.COMMAND_BAR)), PanelRect(128f, 12f, 520f, 56f)),
         FloatingPanels(PanelNode.Tabs("timeline", listOf(EditorPanel.TIMELINE)), PanelRect(128f, 360f, 640f, 320f)),
         FloatingPanels(PanelNode.Tabs("animation-cels", listOf(EditorPanel.ANIMATION_CELS)), PanelRect(880f, 120f, 300f, 420f)),
         FloatingPanels(PanelNode.Tabs("auto-actions", listOf(EditorPanel.AUTO_ACTIONS)), PanelRect(880f, 120f, 300f, 420f)),
@@ -142,7 +144,7 @@ object EditorPanelLayouts {
         EditorPanel.BRUSHES -> 160f
         EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES -> 140f
         EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
-        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> 110f
+        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> 110f
         EditorPanel.MATERIALS, EditorPanel.ALIGN, EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> 160f
         EditorPanel.BRUSH_DETAIL -> 200f
     }

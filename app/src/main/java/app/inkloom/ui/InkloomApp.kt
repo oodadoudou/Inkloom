@@ -2775,7 +2775,7 @@ private fun EditorScreen(
                         }
                     }
             }
-            LocalEditorBridge.current?.let { b -> SideEffect { b.effectLines = EffectLinesSink { lines, id, opacity, blend -> applyGenerated(lines, id, opacity, blend) } } }
+            LocalEditorBridge.current?.let { b -> SideEffect { b.effectLines = EffectLinesSink { lines, id, opacity, blend -> applyGenerated(lines, id, opacity, blend) }; b.brushSize = BrushSizeAccess({ brushSize }, { changeCurrentBrushSize(it) }, pixelSizes && tool != EditorTool.SMUDGE) } }
             generatedLayerEditor?.let { (initial, editingId) ->
                 GeneratedLayerDialog(initial, editingId != null, settings.language, modes.canvasSizeBusy,
                     onDismiss = { generatedLayerEditor = null }) { generator -> applyGenerated(generator, editingId) { generatedLayerEditor = null } }
@@ -3030,7 +3030,7 @@ private fun EditorScreen(
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
                 EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY, EditorPanel.ALIGN,
-                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> Unit
+                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -4638,7 +4638,7 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
-                    EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
+                    EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
                     EditorPanel.MATERIALS -> materialsPanel(); EditorPanel.ALIGN -> AlignDistributePanel(settings, onSettingsChange, alignHost())
                     EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> AnimationPalette(panel, AnimationPaletteHost(selectedPage, maskAssets,
                         activeLayerId, commandHost, settings, onSettingsChange, { change -> applyPlainPageEdit(change) }, ::selectLayerTarget, { animationCameraFrame = it }) { prepare ->

@@ -28,6 +28,8 @@ internal class EditorBridge(
 
     /** Makes the lines layers the effect line sub tools draw, registered by the editor. */
     var effectLines: EffectLinesSink? = null
+    /** The current brush size for the Brush Size palette. */
+    var brushSize: BrushSizeAccess? = null
 
     val appSettings: AppSettings get() = settings()
 

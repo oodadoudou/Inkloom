@@ -203,6 +203,10 @@ data class CanvasPreferences(
     val tabletInput: TabletInputMode = TabletInputMode.TABLET_AND_GESTURE,
     /** CSP's Layer Property > Register as default. */
     val layerPropertyDefaults: app.inkloom.document.LayerPropertyDefaults = app.inkloom.document.LayerPropertyDefaults(),
+    /** CSP's Brush Size palette sizes (px). */
+    val brushSizePalette: List<Float> = BrushSizeList.CSP,
+    /** CSP's Command Bar: command ids in order. */
+    val commandBar: List<String> = CommandBarItems.DEFAULT,
 ) {
     /** Chooses the Contour line paint sub tool [shade]: the current one's settings are kept and [shade]'s own come back. */
     fun withContourSubTool(shade: app.inkloom.engine.v5.fill.ContourShade): CanvasPreferences {

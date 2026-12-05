@@ -39,6 +39,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.BRUSH_DETAIL -> "Brush detail"; EditorPanel.HISTORY -> "History"
         EditorPanel.QUICK_ACCESS -> "Quick access"; EditorPanel.INFORMATION -> "Information"; EditorPanel.ALIGN -> "Align/Distribute"
         EditorPanel.TIMELINE -> "Timeline"; EditorPanel.ANIMATION_CELS -> "Animation cels"; EditorPanel.AUTO_ACTIONS -> "Auto action"
+        EditorPanel.BRUSH_SIZE -> "Brush Size"; EditorPanel.COMMAND_BAR -> "Command Bar"
         EditorPanel.WHEEL -> "Wheel"; EditorPanel.PALETTES -> "Palettes"
         EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"; EditorPanel.SLIDERS -> "Sliders"
     },
@@ -48,6 +49,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.BRUSH_DETAIL -> "笔刷详细"; EditorPanel.HISTORY -> "历史记录"
         EditorPanel.QUICK_ACCESS -> "快速访问"; EditorPanel.INFORMATION -> "信息"; EditorPanel.ALIGN -> "对齐/均分"
         EditorPanel.TIMELINE -> "时间轴"; EditorPanel.ANIMATION_CELS -> "动画赛璐"; EditorPanel.AUTO_ACTIONS -> "自动动作"
+        EditorPanel.BRUSH_SIZE -> "笔刷尺寸"; EditorPanel.COMMAND_BAR -> "命令栏"
         EditorPanel.WHEEL -> "色环"; EditorPanel.PALETTES -> "色板"
         EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"; EditorPanel.SLIDERS -> "滑块"
     },
@@ -70,6 +72,8 @@ internal fun editorPanelIcon(panel: EditorPanel): ImageVector = when (panel) {
     EditorPanel.TIMELINE -> InkloomIcons.Timeline
     EditorPanel.ANIMATION_CELS -> InkloomIcons.Bulb
     EditorPanel.AUTO_ACTIONS -> InkloomIcons.Actions
+    EditorPanel.BRUSH_SIZE -> InkloomIcons.Circle
+    EditorPanel.COMMAND_BAR -> InkloomIcons.More
     EditorPanel.WHEEL -> InkloomIcons.Wheel
     EditorPanel.PALETTES -> InkloomIcons.Colors
     EditorPanel.MIX -> InkloomIcons.Mix
@@ -125,8 +129,8 @@ internal fun EditorViewManagerDialog(
                 bars.forEach { bar -> row(bar.name, bar.icon, bar.shown) { bar.onToggle(!bar.shown) } }
                 HorizontalDivider(Modifier.padding(vertical = 7.dp), color = OutlineSoft)
                 listOf(
-                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION),
-                    tr("Painting", "绘画") to listOf(EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.BRUSH_DETAIL, EditorPanel.ALIGN),
+                    tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.COMMAND_BAR, EditorPanel.INFORMATION),
+                    tr("Painting", "绘画") to listOf(EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.BRUSH_DETAIL, EditorPanel.ALIGN, EditorPanel.BRUSH_SIZE),
                     tr("Animation", "动画") to listOf(EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS),
                     tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS),
                 ).forEachIndexed { index, (group, panels) ->

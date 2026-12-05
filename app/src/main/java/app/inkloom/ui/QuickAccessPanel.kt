@@ -80,6 +80,8 @@ internal fun UtilityPanel(panel: app.inkloom.settings.EditorPanel, history: app.
     when (panel) {
         app.inkloom.settings.EditorPanel.QUICK_ACCESS -> QuickAccessPanel()
         app.inkloom.settings.EditorPanel.INFORMATION -> InformationPanel()
+        app.inkloom.settings.EditorPanel.BRUSH_SIZE -> BrushSizePalette()
+        app.inkloom.settings.EditorPanel.COMMAND_BAR -> CommandBarPanel()
         else -> HistoryPanel(history, language, onJump = onJump)
     }
 }
