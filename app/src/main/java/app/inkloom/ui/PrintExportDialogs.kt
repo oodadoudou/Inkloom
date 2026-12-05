@@ -126,7 +126,7 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
     val formats = PageBatchExport.FORMATS
     val colored = format in RasterFormatService.COLOR_MODE_FORMATS
     StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Export pages", "导出全部页面")) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PropertyChoice(tr("Format", "格式"), formats.map { it.label }, formats.indexOf(format), { format = formats[it] })
             ExportColorSection(format, colorMode, mono, deep, language, { colorMode = it }, { mono = it }, { deep = it })
             StudioCheckRow(tr("Include paper", "包含纸张背景"), background || format == RasterFileFormat.JPEG, { background = it },
