@@ -9,7 +9,8 @@ import kotlin.math.abs
  * stored by name, so a new one joins before [WHEEL].
  */
 /** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+/** The colour palettes stay last (WHEEL onwards); CSP's Timeline, Animation Cels and Auto Action come before them. */
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -67,6 +68,9 @@ data class EditorPanelLayout(
         FloatingPanels(PanelNode.Tabs("subview", listOf(EditorPanel.SUBVIEW)), PanelRect(128f, 180f, 296f, 380f)),
         FloatingPanels(PanelNode.Tabs("materials", listOf(EditorPanel.MATERIALS)), PanelRect(128f, 120f, 340f, 480f)),
         FloatingPanels(PanelNode.Tabs("align", listOf(EditorPanel.ALIGN)), PanelRect(128f, 120f, 280f, 340f)),
+        FloatingPanels(PanelNode.Tabs("timeline", listOf(EditorPanel.TIMELINE)), PanelRect(128f, 360f, 640f, 320f)),
+        FloatingPanels(PanelNode.Tabs("animation-cels", listOf(EditorPanel.ANIMATION_CELS)), PanelRect(880f, 120f, 300f, 420f)),
+        FloatingPanels(PanelNode.Tabs("auto-actions", listOf(EditorPanel.AUTO_ACTIONS)), PanelRect(880f, 120f, 300f, 420f)),
         // Every setting of the current brush, beside the left tool rail so the page stays drawable.
         FloatingPanels(PanelNode.Tabs(BRUSH_DETAIL_ID, listOf(EditorPanel.BRUSH_DETAIL)), PanelRect(128f, 12f, 520f, 620f)),
         FloatingPanels(PanelNode.Tabs("colors", listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS)), PanelRect(850f, 12f, 324f, 340f)),
@@ -137,7 +141,7 @@ object EditorPanelLayouts {
         EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES -> 140f
         EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
         EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION -> 110f
-        EditorPanel.MATERIALS, EditorPanel.ALIGN -> 160f
+        EditorPanel.MATERIALS, EditorPanel.ALIGN, EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> 160f
         EditorPanel.BRUSH_DETAIL -> 200f
     }
 

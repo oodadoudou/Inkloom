@@ -1155,6 +1155,9 @@ class InkCanvasView(context: Context) : View(context) {
     private var drawMaskTransforms: Map<String, android.graphics.Matrix> = emptyMap()
     private var drawingMotion = false
 
+    private val objectFrameGuide = ObjectFrameGuide()
+    private fun objectToolActive() = tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT
+
     /** The Object tool's keyframe frame: the camera for a 2D camera folder, else the selected layer when its keyframes are on. */
     private fun keyframeTarget(): KeyframeTarget? {
         if (tool != EditorTool.SELECT || selectionShape != SelectionShape.OBJECT) return null
@@ -4583,6 +4586,9 @@ class InkCanvasView(context: Context) : View(context) {
             if (!output.isWhole) canvas.drawRect(output.left * width, output.top * height, output.right * width, output.bottom * height, paint)
             safe?.let { paint.color = android.graphics.Color.GRAY; canvas.drawRect(it.left * width, it.top * height, it.right * width, it.bottom * height, paint) }
         }
+        // CSP's Object tool > Always show frame.
+        if (objectToolActive() && ActiveCanvasPreferences.value.objectTool.alwaysShowFrame)
+            objectFrameGuide.bounds(selectionTransformLayerIds + activeLayerId, ::rasterTileSurfaceFor, width, height)?.let { objectFrameGuide.draw(canvas, it, lightTableHandleSize() / 6f) }
         val target = keyframeTool.preview ?: keyframeTarget() ?: return
         LightTableOverlay.drawHandles(canvas, keyframeTool.frame(target, width, height, width / pageModelWidth.coerceAtLeast(1f)), lightTableHandleSize())
     }
@@ -7059,7 +7065,7 @@ class InkCanvasView(context: Context) : View(context) {
             val transform = affine?.copy(translateX = affine.translateX + offset.first, translateY = affine.translateY + offset.second) ?: finalTransform
             val (before, selected) = source
             val frame = vectorFrame(surface)
-            val after = TransformedVectors.apply(before, selected, frame, transform)
+            val after = TransformedVectors.apply(before, selected, frame, transform, scaleWidth = !objectToolActive() || ActiveCanvasPreferences.value.objectTool.changeLineWidth)
             var region = result.dirtyBounds
             (before.strokes + after.strokes).filter { it.id in selected }.forEach { stroke ->
                 app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(stroke, frame, vectorBrushes)?.let { region = region.union(it) }
@@ -7081,7 +7087,7 @@ class InkCanvasView(context: Context) : View(context) {
             val offset = offsets[layerId] ?: (0f to 0f)
             val layerAffine = affine?.copy(translateX = affine.translateX + offset.first, translateY = affine.translateY + offset.second)
             val replacement = if (draft != null && useAfter) draft.transformed(layerAffine ?: finalTransform, surface.logicalWidth,
-                surface.logicalHeight, pageModelWidth, pageModelHeight) else draft?.source?.elements
+                surface.logicalHeight, pageModelWidth, pageModelHeight, objectToolActive() && ActiveCanvasPreferences.value.objectTool.changeLineWidth) else draft?.source?.elements
             val edit = draft?.let { app.inkloom.document.LayerElementEdit(it.source.elements.mapTo(mutableSetOf(), PageElement::id), replacement.orEmpty()) }
             if (edit != null) mixedElementExpected[layerId] = edit
             onRasterLayerCommitted?.invoke(RasterLayerCommit(layerId, surface.snapshot(), result.dirtyBounds, edit))

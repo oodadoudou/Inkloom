@@ -36,8 +36,8 @@ internal class MixedSelectionDraft(val source: MixedSelectionSource) : AutoClose
     }
 
     fun transformed(transform: SelectionRasterTransform, rasterWidth: Int, rasterHeight: Int,
-                    pageWidth: Float, pageHeight: Float): List<PageElement> = source.elements.map {
-        StructuredElementTransform.map(it, transform, rasterWidth, rasterHeight, pageWidth, pageHeight)
+                    pageWidth: Float, pageHeight: Float, scaleLines: Boolean = false): List<PageElement> = source.elements.map {
+        StructuredElementTransform.map(it, transform, rasterWidth, rasterHeight, pageWidth, pageHeight, scaleLines)
     }
 
     override fun close() {

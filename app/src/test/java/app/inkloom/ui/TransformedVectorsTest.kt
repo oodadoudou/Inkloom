@@ -1,6 +1,7 @@
 package app.inkloom.ui
 
 import app.inkloom.document.PageElement
+import app.inkloom.document.StructuredElementTransform
 import app.inkloom.document.VectorFrame
 import app.inkloom.document.VectorLayerContent
 import app.inkloom.document.VectorStroke
@@ -24,6 +25,23 @@ class TransformedVectorsTest {
         assertEquals(.05f, a.x(0), 1e-4f); assertEquals(.45f, a.x(1), 1e-4f); assertEquals(.5f, a.y(0), 1e-4f)
         assertEquals(20f, a.diameter, 1e-3f)
         assertSame("unselected lines are untouched", other, moved.strokes[1])
+    }
+
+    @Test fun withoutChangeLineWidthScaledLinesKeepTheirWidth() {
+        val doubled = SelectionAffineTransform(centerX = 40f, centerY = 50f, scaleX = 2f, scaleY = 2f)
+        val moved = TransformedVectors.apply(VectorLayerContent(listOf(line)), setOf("a"), frame, doubled, scaleWidth = false).strokes[0]
+        assertEquals(10f, moved.diameter, 1e-3f)
+        assertEquals(0f, moved.x(0), 1e-4f)
+    }
+
+    @Test fun changeLineWidthWidensAShapesLineWithTheObject() {
+        val shape = PageElement.Shape(x = 10f, y = 10f, width = 20f, height = 20f, strokeWidth = 3f)
+        val doubled = SelectionAffineTransform(centerX = 20f, centerY = 20f, scaleX = 2f, scaleY = 2f)
+        val kept = StructuredElementTransform.map(shape, doubled, 100, 100, 100f, 100f) as PageElement.Shape
+        val widened = StructuredElementTransform.map(shape, doubled, 100, 100, 100f, 100f, scaleLines = true) as PageElement.Shape
+        assertEquals(3f, kept.strokeWidth, 1e-4f)
+        assertEquals(6f, widened.strokeWidth, 1e-4f)
+        assertEquals(40f, widened.width, 1e-3f)
     }
 
     @Test fun pathBoundsUseTheCentreLineOnly() {

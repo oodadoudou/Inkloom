@@ -15,8 +15,8 @@ import kotlin.math.sqrt
 /** Selection transforms on vector layers move the lines themselves. */
 internal object TransformedVectors {
     private const val EPSILON = 1e-3f
-    /** The [selected] lines mapped through [transform]; widths follow the transform's local scale. */
-    fun apply(content: VectorLayerContent, selected: Set<String>, frame: VectorFrame, transform: SelectionRasterTransform): VectorLayerContent =
+    /** The [selected] lines mapped through [transform]; with [scaleWidth], widths follow the transform's local scale. */
+    fun apply(content: VectorLayerContent, selected: Set<String>, frame: VectorFrame, transform: SelectionRasterTransform, scaleWidth: Boolean = true): VectorLayerContent =
         content.copy(strokes = content.strokes.map { stroke ->
             if (stroke.id !in selected) return@map stroke
             val points = ArrayList<Float>(stroke.points.size)
@@ -27,7 +27,7 @@ internal object TransformedVectors {
             val ox = frame.pixelX(stroke.x(0)); val oy = frame.pixelY(stroke.y(0))
             val o = transform.forward(ox, oy); val a = transform.forward(ox + 1f, oy); val b = transform.forward(ox, oy + 1f)
             val area = abs((a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first))
-            stroke.copy(points = points, diameter = (stroke.diameter * sqrt(area)).coerceIn(.01f, 2000f))
+            stroke.copy(points = points, diameter = if (scaleWidth) (stroke.diameter * sqrt(area)).coerceIn(.01f, 2000f) else stroke.diameter)
         })
 
     /** Pixel bounds of the [selected] lines' centre lines (CSP's Align to vector paths). */

@@ -88,6 +88,8 @@ internal fun StudioDialog(
     placement: StudioDialogPlacement = StudioDialogPlacement.CENTER,
     wide: Boolean = false,
 ) {
+    // A dialog shown as a docked palette (Timeline, Auto Action) lays its body out in the palette instead.
+    if (LocalDialogInPalette.current) { PaletteDialogBody(text); return }
     Dialog(onDismissRequest, DialogProperties(dismissOnBackPress = properties.dismissOnBackPress,
         dismissOnClickOutside = properties.dismissOnClickOutside, securePolicy = properties.securePolicy,
         usePlatformDefaultWidth = false, decorFitsSystemWindows = properties.decorFitsSystemWindows)) {

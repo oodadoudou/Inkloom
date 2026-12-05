@@ -50,6 +50,12 @@ internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
         switchSetting("object.selectFolders", language.text("Select folders", "选择文件夹"), o.selectFolders) {
             input.setObjectTool(o.copy(selectFolders = it))
         },
+        switchSetting("object.alwaysShowFrame", language.text("Always show frame", "始终显示框"), o.alwaysShowFrame) {
+            input.setObjectTool(o.copy(alwaysShowFrame = it))
+        },
+        switchSetting("object.changeLineWidth", language.text("Change line width with scale", "缩放时改变线宽"), o.changeLineWidth) {
+            input.setObjectTool(o.copy(changeLineWidth = it))
+        },
     )
     input.selectedText?.let { selected -> rows += selectedTextRows(input, selected) }
     rows += objectKindRows(input)

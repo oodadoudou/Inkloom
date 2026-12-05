@@ -9,12 +9,14 @@ import kotlin.math.sin
 /** Non-destructive affine group transform for editable text, images, shapes and notebook objects. */
 object StructuredElementTransform {
     fun map(element: PageElement, transform: SelectionRasterTransform, rasterWidth: Int,
-            rasterHeight: Int, pageWidth: Float, pageHeight: Float): PageElement {
+            rasterHeight: Int, pageWidth: Float, pageHeight: Float, scaleLines: Boolean = false): PageElement {
         require(rasterWidth > 0 && rasterHeight > 0 && pageWidth > 0 && pageHeight > 0)
         if (transform is SelectionAffineTransform && element.deformation == null &&
             transform.scaleX > 0 && transform.scaleY > 0 &&
             (element.rotationDegrees == 0f || abs(transform.scaleX - transform.scaleY) < .0001f)) {
-            return affine(element, transform, rasterWidth, rasterHeight, pageWidth, pageHeight)
+            return affine(element, transform, rasterWidth, rasterHeight, pageWidth, pageHeight).let {
+                if (scaleLines) lineScaled(it, kotlin.math.sqrt(abs(transform.scaleX * transform.scaleY))) else it
+            }
         }
         val angle = Math.toRadians(-element.rotationDegrees.toDouble())
         val c = cos(angle).toFloat(); val s = sin(angle).toFloat()
@@ -44,6 +46,13 @@ object StructuredElementTransform {
         val y = (mapped.second / rasterHeight * pageHeight - height / 2f) / pageHeight
         val rotation = (element.rotationDegrees + transform.rotationDegrees).mod(360f)
         return element.withGeometry(x, y, width, height, rotation)
+    }
+
+    /** CSP's Change line width with scale: a shape's or balloon's line widened as the object is. */
+    fun lineScaled(element: PageElement, factor: Float): PageElement = when (element) {
+        is PageElement.Shape -> element.copy(strokeWidth = (element.strokeWidth * factor).coerceIn(0f, 2000f))
+        is PageElement.Balloon -> element.copy(lineWidth = (element.lineWidth * factor).coerceIn(0f, 2000f))
+        else -> element
     }
 
     private fun PageElement.withGeometry(x: Float, y: Float, width: Float, height: Float, rotation: Float): PageElement = when (this) {

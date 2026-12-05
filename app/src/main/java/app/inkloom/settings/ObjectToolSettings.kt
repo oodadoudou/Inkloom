@@ -27,6 +27,10 @@ data class ObjectToolSettings(
     val skipFill: Boolean = true,
     /** When a frame border folder is selected: Snap to other frame borders (CSP's ObjectComicFrameSnap). */
     val frameSnap: Boolean = true,
+    /** Always show frame: a guide frame around the drawn area of the selected layers. */
+    val alwaysShowFrame: Boolean = false,
+    /** Change line width with scale: scaling lines and objects with the Object tool scales their line width too (CSP's ObjectVectorChangeWidth, off). */
+    val changeLineWidth: Boolean = false,
 )
 
 /** Which [SelectableObject] a layer or an object is, as CSP's Selectable object sorts them. */

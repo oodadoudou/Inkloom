@@ -90,7 +90,7 @@ internal fun AutoActionsHost(host: EditorCommandHost, settings: AppSettings, onS
 }
 
 @Composable
-private fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String) -> Unit, onChange: (List<AutoAction>, List<AutoActionSet>) -> Unit,
+internal fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (String) -> Unit, onChange: (List<AutoAction>, List<AutoActionSet>) -> Unit,
     onPlay: (String, Int) -> Unit, onRecord: () -> Unit, onDismiss: () -> Unit) {
     val language = LocalUiLanguage.current
     val context = LocalContext.current
