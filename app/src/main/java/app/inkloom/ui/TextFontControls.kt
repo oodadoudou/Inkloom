@@ -42,6 +42,10 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
     var fonts by remember { mutableStateOf(library.list()) }
     val favoriteStore = remember(context) { app.inkloom.document.FontFavorites(context.filesDir) }
     var favorites by remember { mutableStateOf(favoriteStore.list()) }
+    val listStore = remember(context) { app.inkloom.document.FontLists(context.filesDir) }
+    var lists by remember { mutableStateOf(listStore.list()) }
+    var shownList by remember { mutableStateOf<String?>(null) }
+    var editingList by remember { mutableStateOf<app.inkloom.document.FontList?>(null) }
     var open by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -90,6 +94,18 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
                 reference.startsWith(TextFonts.SYSTEM) -> systemFontName(reference.removePrefix(TextFonts.SYSTEM), language)
                 else -> fonts.firstOrNull { TextFonts.IMPORTED + it.id == reference }?.name
             }
+            // CSP's font lists: All, or one list's fonts.
+            FontListTabs(lists, shownList, { shownList = it }) { listName -> lists = listStore.create(listName); shownList = lists.lastOrNull()?.name }
+            lists.firstOrNull { it.name == shownList }?.let { list ->
+                list.entries.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { listed ->
+                    StudioMenuItem(text = { Text(name(listed).orEmpty(), fontFamily = TextTypefaces.base(context.filesDir, listed)?.let { FontFamily(it) }) },
+                        onClick = { onReference(listed); open = false })
+                }
+                androidx.compose.material3.HorizontalDivider()
+                StudioMenuItem(text = { Text(tr("Edit list…", "编辑列表…")) }, onClick = { editingList = list; open = false })
+                StudioMenuItem(text = { Text(tr("Delete list", "删除列表")) }, onClick = { lists = listStore.delete(list.name); shownList = null })
+                return@StudioDropdownField
+            }
             favorites.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { reference ->
                 StudioMenuItem(text = { Text(name(reference).orEmpty(), fontFamily = TextTypefaces.base(context.filesDir, reference)?.let { FontFamily(it) }) },
                     onClick = { onReference(reference); open = false }, trailingIcon = star(reference))
@@ -115,6 +131,12 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
                 open = false
                 importer.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream"))
             })
+        }
+        editingList?.let { list ->
+            val all = (listOf<String?>(null) + TextFonts.systemFamilies.drop(1)).map { family ->
+                (family?.let { TextFonts.SYSTEM + it } ?: app.inkloom.document.FontFavorites.DEFAULT) to systemFontName(family, language)
+            } + fonts.map { TextFonts.IMPORTED + it.id to it.name }
+            FontListEditDialog(list, all) { entries -> entries?.let { lists = listStore.setEntries(list.name, it) }; editingList = null }
         }
         if (missing) StudioNote(tr("Font not on this device; showing the default.", "此设备没有该字体，以默认字体显示。"))
         message?.let { StudioNote(it) }
