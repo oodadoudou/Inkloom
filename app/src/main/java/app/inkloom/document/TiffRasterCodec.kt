@@ -84,7 +84,9 @@ object TiffRasterCodec {
         val bytes=ByteArray(width*4);for(y in 0 until height){row(y,bytes);out.write(bytes)};out.flush()
     }
 
-    fun read(file: File): List<Image> = RandomAccessFile(file, "r").use { input ->
+    fun read(file: File): List<Image> = readingFile("TIFF") { readTiff(file) }
+
+    private fun readTiff(file: File): List<Image> = RandomAccessFile(file, "r").use { input ->
         val signature = input.readUnsignedShort(); require(signature == 0x4949 || signature == 0x4d4d) { "Invalid TIFF byte order" }
         val little = signature == 0x4949
         fun short(): Int = input.readUnsignedShort().let { if (little) java.lang.Short.reverseBytes(it.toShort()).toInt().and(65535) else it }

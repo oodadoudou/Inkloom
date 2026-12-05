@@ -61,7 +61,7 @@ object PsdRasterCodec {
         }
     }
 
-    fun read(file: File): Image = RandomAccessFile(file, "r").use { PsdReader(it).read() }
+    fun read(file: File): Image = readingFile("Photoshop") { RandomAccessFile(file, "r").use { PsdReader(it).read() } }
 
     /**
      * A deflated channel of [width] bytes × [height] rows; [predicted] undoes the per-row deltas,

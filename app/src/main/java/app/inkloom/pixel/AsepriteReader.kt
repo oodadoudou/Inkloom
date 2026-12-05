@@ -61,7 +61,19 @@ object AsepriteReader {
 
     private class Cel(val x: Int, val y: Int, val w: Int, val h: Int, val pixels: IntArray?, val linkTo: Int)
 
-    fun read(bytes: ByteArray): File {
+    fun read(bytes: ByteArray): File = try {
+        readChecked(bytes)
+    } catch (e: FormatError) {
+        throw e
+    } catch (e: java.util.zip.DataFormatException) {
+        throw FormatError("The Aseprite file is truncated or damaged")
+    } catch (e: RuntimeException) {
+        // A read past the end of a cut file: buffer underflow, a position past the limit, an index outside an array.
+        if (e is java.nio.BufferUnderflowException || e is IndexOutOfBoundsException || e is IllegalArgumentException || e is NegativeArraySizeException)
+            throw FormatError("The Aseprite file is truncated or damaged") else throw e
+    }
+
+    private fun readChecked(bytes: ByteArray): File {
         if (!isAseprite(bytes)) throw FormatError("Not an Aseprite file")
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         b.position(6)
