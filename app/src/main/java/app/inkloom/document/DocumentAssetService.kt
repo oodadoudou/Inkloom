@@ -1174,7 +1174,9 @@ class DocumentAssetService(private val context: Context) {
             ?: error("Selected bundle is unreadable")
     }
 
-    fun importBundle(input: InputStream): InkDocument {
+    fun importBundle(input: InputStream): InkDocument = readingFile("Inkloom package") { importBundleEntries(input) }
+
+    private fun importBundleEntries(input: InputStream): InkDocument {
         val temporaryRoot = File(context.cacheDir, "bundle-import-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             var entries = 0

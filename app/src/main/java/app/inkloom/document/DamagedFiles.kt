@@ -11,6 +11,8 @@ internal inline fun <T> readingFile(kind: String, read: () -> T): T = try {
     read()
 } catch (e: java.io.EOFException) {
     throw IllegalArgumentException(damagedFileMessage(kind), e)
+} catch (e: java.util.zip.ZipException) {
+    throw IllegalArgumentException(damagedFileMessage(kind), e)
 } catch (e: java.nio.BufferUnderflowException) {
     throw IllegalArgumentException(damagedFileMessage(kind), e)
 } catch (e: IndexOutOfBoundsException) {
