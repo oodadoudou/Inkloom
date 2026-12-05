@@ -127,4 +127,14 @@ class EffectLineToolTest {
         assertEquals(0xFF336699, dense.colorArgb)
         assertEquals(36, dense.unevenCount)
     }
+
+    @Test
+    fun objectToolRowsKeepABezierSpeedLineCurved() {
+        val speed = EffectLineTool.entries.first { it.kind == app.inkloom.document.EffectLineKind.SPEED }
+        val drawn = EffectLineToolDraw.lines(speed, EffectLineValues.defaults(speed).copy(curve = app.inkloom.settings.EffectLineCurve.CUBIC),
+            EffectLineGesture.Spline(listOf(.1f, .5f, .3f, .2f, .6f, .8f, .9f, .5f)), InkPage(), 0, 0, 1)
+        assertEquals(3, drawn.csp!!.bezierOrder)
+        val restyled = EffectLineBuild.restyled(drawn, EffectLineValues.defaults(speed).copy(brushSize = 9f))
+        assertEquals(3, restyled.csp!!.bezierOrder)
+    }
 }

@@ -39,7 +39,8 @@ internal object EffectLineBuild {
             jagHeight = v.jagLength, makeCurve = v.makeCurve, bend = bend, antiAlias = v.antiAlias > 0),
     )
 
-    fun placement(g: LayerGenerator.EffectLines) = EffectLinePlacement(g.centerX, g.centerY, g.innerWidth, g.innerHeight, g.csp?.points, g.csp?.smooth == true)
+    fun placement(g: LayerGenerator.EffectLines) = EffectLinePlacement(g.centerX, g.centerY, g.innerWidth, g.innerHeight, g.csp?.points, g.csp?.smooth == true,
+        g.csp?.bezierOrder ?: 0)
 
     /** [g] with [v]'s settings, keeping where it is, its colours and its seed (the Object tool's rows). */
     fun restyled(g: LayerGenerator.EffectLines, v: EffectLineValues): LayerGenerator.EffectLines =
