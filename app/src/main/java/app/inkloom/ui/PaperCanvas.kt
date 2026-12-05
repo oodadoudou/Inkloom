@@ -1459,14 +1459,17 @@ internal fun ElementEditorDialog(element: PageElement, onDismiss: () -> Unit, on
     )
 }
 
+/** How far past the page edge an object may be dragged, as a share of the page, the same either side. */
+private const val OFF_PAGE = .98f
+
 internal fun moveElement(element: PageElement, dx: Float, dy: Float): PageElement = when (element) {
-    is PageElement.Text -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Sticky -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Shape -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Image -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Fill -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Link -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
-    is PageElement.Balloon -> element.copy(x = (element.x + dx).coerceIn(0f, .98f), y = (element.y + dy).coerceIn(0f, .98f))
+    is PageElement.Text -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Sticky -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Shape -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Image -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Fill -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Link -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
+    is PageElement.Balloon -> element.copy(x = (element.x + dx).coerceIn(-OFF_PAGE, OFF_PAGE), y = (element.y + dy).coerceIn(-OFF_PAGE, OFF_PAGE))
 }
 
 private fun setElementSize(element: PageElement, width: Float, height: Float): PageElement = when (element) { is PageElement.Text -> element.copy(width = width, height = height); is PageElement.Sticky -> element.copy(width = width, height = height); is PageElement.Shape -> element.copy(width = width, height = height); is PageElement.Image -> element.copy(width = width, height = height); is PageElement.Fill -> element.copy(width = width, height = height); is PageElement.Link -> element.copy(width = width, height = height); is PageElement.Balloon -> element.copy(width = width, height = height) }
