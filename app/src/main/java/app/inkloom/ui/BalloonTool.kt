@@ -197,17 +197,14 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
         controller.tool = tool
         controller.curveKind = settings.balloonTool.curve
         controller.corner = settings.balloonTool.corner(tool)
-        controller.pageWidth = page.width
-        controller.pageHeight = page.height
-        controller.balloonAt = { x, y -> BalloonToolEdits.balloonAt(page, x, y)?.id }
+        // Gestures come in page units of the visible (cropped) page.
+        val shown = PageCropTransform.project(page)
+        controller.pageWidth = shown.width
+        controller.pageHeight = shown.height
+        controller.balloonAt = { x, y -> BalloonToolPlacement.tailBalloonAt(shown, x, y)?.id }
         controller.onGesture = { gesture ->
-            val elements = when (gesture) {
-                is BalloonGesture.Tail -> page.elements.firstOrNull { it.id == gesture.balloonId }
-                    ?.let { it as? app.inkloom.document.PageElement.Balloon }
-                    ?.let { BalloonToolEdits.withTail(page, it, gesture.path, settings.balloonTool) }?.let(::listOf).orEmpty()
-                else -> BalloonToolEdits.create(page, gesture, settings.balloonTool, drawingColor, view.secondaryInkColor, activeLayerId)
-            }
-            fun put(element: app.inkloom.document.PageElement) { bridge.value?.putElement?.invoke(PageCropTransform.unproject(element, page.crop)) }
+            val elements = BalloonToolPlacement.elements(page, gesture, settings.balloonTool, drawingColor, view.secondaryInkColor, activeLayerId)
+            fun put(element: app.inkloom.document.PageElement) { bridge.value?.putElement?.invoke(element) }
             val made = elements.singleOrNull() as? app.inkloom.document.PageElement.Balloon
             val create = view.onStyledLayerCreationRequested
             // CSP's How to add: a new balloon layer unless the selected layer is one (or Create new layer is chosen).
@@ -215,5 +212,28 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
                 create(activeLayerId, BalloonLayerInsert.style(settings.balloonTool, settings.language, view.basicExpression)) { id -> view.post { put(made.copy(layerId = id)) } }
             } else elements.forEach(::put)
         }
+    }
+}
+
+/** Balloon tool gestures, drawn on the visible (cropped) page, as elements kept in whole-page fractions. */
+internal object BalloonToolPlacement {
+    /**
+     * The balloon a tail drawn from ([x], [y]) on [shown], the visible page, attaches to: one on a shown,
+     * unlocked layer, and not a flash, which draws no tails.
+     */
+    fun tailBalloonAt(shown: InkPage, x: Float, y: Float): app.inkloom.document.PageElement.Balloon? {
+        val open = shown.layers.filter { it.visible && !it.locked }.mapTo(hashSetOf()) { it.id }
+        return BalloonToolEdits.balloonAt(shown.copy(elements = shown.elements.filter { it !is app.inkloom.document.PageElement.Balloon || (it.layerId in open && it.flash == null) }), x, y)
+    }
+
+    /** What [gesture] (page units of the visible page) stores on [page], in whole-page fractions. */
+    fun elements(page: InkPage, gesture: BalloonGesture, settings: app.inkloom.settings.BalloonToolSettings, main: Int, sub: Int, layerId: String): List<app.inkloom.document.PageElement> {
+        val shown = PageCropTransform.project(page)
+        val made = when (gesture) {
+            is BalloonGesture.Tail -> (shown.elements.firstOrNull { it.id == gesture.balloonId } as? app.inkloom.document.PageElement.Balloon)
+                ?.let { BalloonToolEdits.withTail(shown, it, gesture.path, settings) }?.let(::listOf).orEmpty()
+            else -> BalloonToolEdits.create(shown, gesture, settings, main, sub, layerId)
+        }
+        return made.map { PageCropTransform.unproject(it, page.crop) }
     }
 }

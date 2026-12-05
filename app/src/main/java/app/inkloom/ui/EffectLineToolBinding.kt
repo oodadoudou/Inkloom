@@ -47,10 +47,9 @@ internal fun EffectLineToolBinding(view: InkCanvasView, page: InkPage, activeLay
                 val seed = (System.nanoTime() % 1000).toInt()
                 // Lines layers cover the whole page: the gesture, drawn on the visible (cropped) page, is placed on it.
                 val made = EffectLineToolDraw.lines(tool, values, gesture.uncropped(page.crop), page, drawingColor, view.secondaryInkColor, seed)
-                // Flash makes a flash balloon, except when redrawing a flash lines layer made before; the balloon places itself on the cropped page.
+                // Flash makes a flash balloon, except when redrawing a flash lines layer made before.
                 if (tool.kind == EffectLineKind.FLASH && !(values.destination == EffectLineDestination.LINES_LAYER && active?.kind == EffectLineKind.FLASH))
-                    FlashBalloonPlacement.put(view, page, activeLayerId, settings,
-                        EffectLineToolDraw.lines(tool, values, gesture, page, drawingColor, view.secondaryInkColor, seed), values.opacity / 100f, bridge.value)
+                    FlashBalloonPlacement.put(view, page, activeLayerId, settings, made, values.opacity / 100f, bridge.value)
                 else if (values.destination == EffectLineDestination.LINES_LAYER && active != null && active.kind == tool.kind) {
                     sink.draw(EffectLineToolDraw.redrawn(active, made), activeLayerId, values.opacity / 100f, values.blend)
                 } else sink.draw(made, null, values.opacity / 100f, values.blend)
