@@ -39,4 +39,11 @@ class AppReleaseTest {
     @Test fun `an asset served over plain http is refused`() {
         assertNull(GitHubReleaseParser.parse(release("v0.253.0", apk.replace("https://", "http://"))))
     }
+
+    @Test fun `the release apk is picked by its name, not by being first`() {
+        val debug = """{"name":"Inkloom-Debug-0.253.0-abc1234.apk","size":99,"browser_download_url":"https://github.com/oodadoudou/Inkloom/releases/download/v0.253.0/Inkloom-Debug-0.253.0-abc1234.apk"}"""
+        val parsed = GitHubReleaseParser.parse(release("v0.253.0", "$debug,$apk"))!!
+        assertTrue(parsed.apkUrl.endsWith("/Inkloom-0.253.0.apk"))
+        assertEquals(1234L, parsed.apkSize)
+    }
 }

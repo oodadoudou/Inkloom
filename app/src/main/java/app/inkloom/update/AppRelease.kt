@@ -62,8 +62,9 @@ object GitHubReleaseParser {
         val release = runCatching { json.decodeFromString(Release.serializer(), text) }.getOrNull() ?: return null
         if (release.draft || release.prerelease) return null
         val version = AppVersion.parse(release.tag) ?: return null
-        val apk = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) && it.url.startsWith("https://") }
-            ?: return null
+        val apks = release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) && it.url.startsWith("https://") }
+        // The release's own APK by its name (another APK, such as a debug build, may sit beside it).
+        val apk = apks.firstOrNull { it.name.equals("Inkloom-$version.apk", ignoreCase = true) } ?: apks.singleOrNull() ?: return null
         return AppRelease(version, release.body.orEmpty().trim(), release.pageUrl, apk.url, apk.size,
             apk.digest?.lowercase()?.let { SHA256.find(it)?.groupValues?.get(1) })
     }
