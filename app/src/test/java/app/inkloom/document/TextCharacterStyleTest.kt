@@ -37,6 +37,19 @@ class TextCharacterStyleTest {
         assertEquals(listOf("か", "ん", "じ"), ruby.map { it.text })
     }
 
+    @Test fun wrappedTextBreaksWhereLargerLettersReachTheEdge() {
+        val text = "aaaa bbbb"
+        val styles = TextStyleSpans.apply(text, emptyList(), 5, 9) { it.copy(size = 40f) }
+        val spec = TextLayoutSpec(listOf(text), size = 20f, boxWidth = 100f, boxHeight = 300f, wrap = true,
+            styles = TextStyleSpans.lineStyles(text, TextListStyle.NONE, styles))
+
+        val runs = TextLayoutEngine.layout(spec, measure).runs
+        val large = runs.first { it.text == "bbbb" }
+
+        assertEquals("the large word starts the next line", 0f, large.x, .01f)
+        assertTrue(large.y > runs.first { it.text.startsWith("aaaa") }.y)
+    }
+
     @Test fun typingInsideAStyledRunKeepsTheStyleAndEditsElsewhereShiftIt() {
         val spans = listOf(TextStyleSpan(2, 4, colorArgb = 0xFF00FF00))
         assertEquals(listOf(TextStyleSpan(2, 5, colorArgb = 0xFF00FF00)), TextStyleSpans.reconcile("abcdef", "abcXdef", spans))

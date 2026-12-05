@@ -187,19 +187,25 @@ object TextLayoutEngine {
 
     /**
      * Text with CSP's style per character: each line as tall as its largest letters; each run in its own
-     * size, colour and font. Line breaks fall where the text object's own size puts them.
+     * size, colour and font. Lines wrap where the letters in their own sizes reach the edge.
      */
     private fun styled(spec: TextLayoutSpec, measure: TextMeasure): TextLayout {
         val size = spec.size.coerceAtLeast(.01f)
         val rubyLane = if (spec.ruby.isNotEmpty()) size * spec.rubyScale else 0f
         val limit = if (spec.wrap) (if (spec.vertical) spec.boxHeight else spec.boxWidth) else null
+        fun styleAt(hardLine: Int, index: Int) = spec.styles.lastOrNull { it.line == hardLine && index >= it.start && index < it.end }
+        fun sizeAt(hardLine: Int, index: Int) = styleAt(hardLine, index)?.size?.let { it * size / spec.size.coerceAtLeast(.01f) }?.takeIf { it > 0f } ?: size
         val laid = spec.lines.flatMapIndexed { lineIndex, line ->
             val ranges = spec.ruby.filter { it.line == lineIndex }.map { it.start until it.end }
             val pieces = TextLineBreaker.pieces(line, spec.vertical, size, spec.letterSpacing, measure, spec.tateChuYoko)
-            TextLineBreaker.breakLines(line, pieces, limit, ranges, size, measure).map { Triple(lineIndex, line, it) }
+            // Lines break where the letters really end: each in its own size, with its Manual kerning.
+            val sized = pieces.map { piece ->
+                val at = sizeAt(lineIndex, piece.start)
+                piece.copy(advance = piece.advance * at / size + kerning(styleAt(lineIndex, piece.start), at) * line.codePointCount(piece.start, piece.end))
+            }
+            val original = pieces.associateBy { it.start }
+            TextLineBreaker.breakLines(line, sized, limit, ranges, size, measure).map { broken -> Triple(lineIndex, line, broken.map { original.getValue(it.start) }) }
         }
-        fun styleAt(hardLine: Int, index: Int) = spec.styles.lastOrNull { it.line == hardLine && index >= it.start && index < it.end }
-        fun sizeAt(hardLine: Int, index: Int) = styleAt(hardLine, index)?.size?.let { it * size / spec.size.coerceAtLeast(.01f) }?.takeIf { it > 0f } ?: size
         val tallest = laid.map { (hardLine, _, pieces) -> pieces.filter { it.kind != PieceKind.SPACE }.flatMap { it.start until it.end }.maxOfOrNull { sizeAt(hardLine, it) } ?: size }
         val across = if (spec.vertical) spec.boxWidth else spec.boxHeight
         // Lines (or columns) step by their own largest letters.
