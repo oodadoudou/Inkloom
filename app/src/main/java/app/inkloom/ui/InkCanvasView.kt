@@ -5496,7 +5496,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** Shrink selection: the lasso closes onto the drawn content of the reference inside it. */
     private fun selectShrunkToContent(polygon: List<StrokePoint>) {
         if (polygon.size < 3) return
-        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
+        val size = SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight) ?: return
         val xs = FloatArray(polygon.size) { polygon[it].x * size.width }
         val ys = FloatArray(polygon.size) { polygon[it].y * size.height }; val grow = kotlin.math.abs(shrinkSelectionGrow(size.width / pageModelWidth.coerceAtLeast(1f)))
         // Empty pixels around the lasso let open space reach past it.
@@ -5536,8 +5536,8 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun beginAutomaticSelection(x: Float, y: Float, screenX: Float) {
         finishAutomaticSelection(false)
-        // Sample at the selection mask's own resolution, so the result is not resampled twice.
-        val maskSize = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight)
+        // The page is read as one sample at the old selection caps; the result is stretched onto the selection.
+        val maskSize = SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)
         val sampleWidth = maskSize?.width ?: width.coerceIn(1, 1024)
         val sampleHeight = maskSize?.height ?: (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
         val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
@@ -6442,13 +6442,8 @@ class InkCanvasView(context: Context) : View(context) {
         val top = kotlin.math.floor(normalizedTop.coerceIn(0f, 1f) * logicalHeight).toInt().coerceIn(0, logicalHeight - 1)
         val right = kotlin.math.ceil((normalizedLeft + normalizedWidth).coerceIn(0f, 1f) * logicalWidth).toInt().coerceIn(left + 1, logicalWidth)
         val bottom = kotlin.math.ceil((normalizedTop + normalizedHeight).coerceIn(0f, 1f) * logicalHeight).toInt().coerceIn(top + 1, logicalHeight)
-        val scaled = if (source.width == right - left && source.height == bottom - top) source else
-            Bitmap.createScaledBitmap(source, right - left, bottom - top, filterBitmap)
-        return try {
-            SparseAlphaMask.fromBitmapRegion(scaled, left, top, logicalWidth, logicalHeight)?.surface?.snapshot()
-        } finally {
-            if (scaled !== source) scaled.recycle()
-        }
+        return SparseAlphaMask.fromScaledBitmap(source, PixelRect(left, top, right, bottom), logicalWidth, logicalHeight, filterBitmap)
+            ?.surface?.snapshot()
     }
 
     /** Converts only the bounded operation mask into the document's authoritative sparse alpha. */
@@ -6475,16 +6470,10 @@ class InkCanvasView(context: Context) : View(context) {
         val top = kotlin.math.floor(normalizedTop.coerceIn(0f, 1f) * logicalHeight).toInt().coerceIn(0, logicalHeight - 1)
         val right = kotlin.math.ceil((normalizedLeft + normalizedWidth).coerceIn(0f, 1f) * logicalWidth).toInt().coerceIn(left + 1, logicalWidth)
         val bottom = kotlin.math.ceil((normalizedTop + normalizedHeight).coerceIn(0f, 1f) * logicalHeight).toInt().coerceIn(top + 1, logicalHeight)
-        val scaled = if (source.width == right - left && source.height == bottom - top) source else
-            Bitmap.createScaledBitmap(source, right - left, bottom - top, filterBitmap)
-        return try {
-            val snapshot = SparseAlphaMask.fromBitmapRegion(scaled, left, top, logicalWidth, logicalHeight)
-                ?.surface?.snapshot() ?: return false
-            callback(snapshot)
-            true
-        } finally {
-            if (scaled !== source) scaled.recycle()
-        }
+        val snapshot = SparseAlphaMask.fromScaledBitmap(source, PixelRect(left, top, right, bottom), logicalWidth, logicalHeight, filterBitmap)
+            ?.surface?.snapshot() ?: return false
+        callback(snapshot)
+        return true
     }
 
     private fun cancelFillGesture() {
@@ -9791,12 +9780,11 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    fun replaceSelectionFromMask(snapshot: MaskTileSurfaceSnapshot?): Boolean {
+    fun replaceSelectionFromMask(mask: MaskTileSurfaceSnapshot?): Boolean {
         finishSelectionTransform(apply = true)
         val documentState = documentSelectionState ?: return false
-        if (snapshot != null && (snapshot.logicalWidth != documentState.logicalWidth || snapshot.logicalHeight != documentState.logicalHeight)) {
-            return false
-        }
+        // A layer mask made at an older, smaller selection size is stretched to today's.
+        val snapshot = mask?.let { app.inkloom.document.SavedSelectionGeometry.resized(it, documentState.logicalWidth, documentState.logicalHeight) }
         documentState.replaceFrom(snapshot)
         selectionFeatherPixels = 0f
         selectionFeatherBase = null

@@ -16,10 +16,14 @@ object SavedSelectionGeometry {
         val cropWidth = (crop.right - crop.left).coerceAtLeast(.000001f)
         val cropHeight = (crop.bottom - crop.top).coerceAtLeast(.000001f)
         val row = ByteArray(width)
+        var rowSource = Int.MIN_VALUE
         output.beginWrite("project saved selection").use { write ->
             for (y in 0 until height) {
                 val fullY = currentCrop.top + (y + .5f) / height * (currentCrop.bottom - currentCrop.top)
                 val sy = kotlin.math.floor((fullY - crop.top) / cropHeight * rotated.logicalHeight).toInt()
+                // Enlarging repeats each source row; the projected row is the same.
+                if (sy == rowSource) { write.replaceAlpha(app.inkloom.engine.v5.surface.PixelRect(0, y, width, y + 1), row); continue }
+                rowSource = sy
                 for (x in 0 until width) {
                     val fullX = currentCrop.left + (x + .5f) / width * (currentCrop.right - currentCrop.left)
                     val sx = kotlin.math.floor((fullX - crop.left) / cropWidth * rotated.logicalWidth).toInt()
@@ -32,6 +36,11 @@ object SavedSelectionGeometry {
         }
         return output.snapshot()
     }
+
+    /** [source] stretched to [width] × [height]: a mask made at an older selection size, used with today's. */
+    fun resized(source: MaskTileSurfaceSnapshot, width: Int, height: Int): MaskTileSurfaceSnapshot =
+        if (source.logicalWidth == width && source.logicalHeight == height) source
+        else projected(source, 0, PageCrop(), PageCrop(), width, height)
 
     fun rotated(source: MaskTileSurfaceSnapshot, quarterTurns: Int): MaskTileSurfaceSnapshot {
         val turns = quarterTurns.mod(4)

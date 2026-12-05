@@ -20,10 +20,30 @@ object SelectionMaskCompositor {
     const val MAX_HEIGHT = 2_048
     const val MAX_PIXELS = 1_920_000
     private const val BASE_MASK_PIXELS = 1_200_000
+    private const val PAGE_MAX_SIDE = 8192
+    private const val PAGE_MAX_PIXELS = 67_108_864.0
 
     data class MaskSize(val width: Int, val height: Int)
 
+    /**
+     * The live selection's size: the page's own pixels, up to the largest raster (8192 a side,
+     * 64 MiB of one-byte mask). Every step that makes or changes a selection works in bounded
+     * pieces, so a page-sized selection never needs a page-sized bitmap. Pages within the old
+     * caps ([sampleSize]) get exactly the size they had.
+     */
     fun maskSize(pageWidth: Float, pageHeight: Float): MaskSize? {
+        if (!pageWidth.isFinite() || !pageHeight.isFinite() || pageWidth <= 0f || pageHeight <= 0f) return null
+        val scale = minOf(1.0, PAGE_MAX_SIDE / pageWidth.toDouble(), PAGE_MAX_SIDE / pageHeight.toDouble(),
+            sqrt(PAGE_MAX_PIXELS / (pageWidth.toDouble() * pageHeight)))
+        return MaskSize((pageWidth * scale).toInt().coerceIn(1, PAGE_MAX_SIDE), (pageHeight * scale).toInt().coerceIn(1, PAGE_MAX_SIDE))
+    }
+
+    /**
+     * A composite sample's size for the steps that still read the page as one bitmap (auto select's
+     * page, Shrink selection's reference): the old caps of 1600 × 2048 and 1.2 MP. Their results are
+     * stretched onto the page-sized selection in bands.
+     */
+    fun sampleSize(pageWidth: Float, pageHeight: Float): MaskSize? {
         if (!pageWidth.isFinite() || !pageHeight.isFinite() || pageWidth <= 0f || pageHeight <= 0f) return null
         val dimensionScale = minOf(1f, MAX_WIDTH / pageWidth, MAX_HEIGHT / pageHeight)
         val dimensionWidth = pageWidth * dimensionScale

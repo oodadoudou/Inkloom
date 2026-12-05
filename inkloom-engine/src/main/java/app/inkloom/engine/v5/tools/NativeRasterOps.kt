@@ -281,7 +281,22 @@ object NativeRasterOps {
     fun nonEmptyAlphaTiles(source: Bitmap, tileSize: Int): IntArray =
         nativeNonEmptyAlphaTiles(source, tileSize)
 
-    fun boundaryAlpha(source: Bitmap, destination: Bitmap): Boolean = nativeBoundaryAlpha(source, destination)
+    fun boundaryAlpha(source: Bitmap, destination: Bitmap): Boolean {
+        if (nativeLibraryLoaded) return nativeBoundaryAlpha(source, destination)
+        // Host-side tests: the native one-pixel inner edge, in Kotlin.
+        if (source.width != destination.width || source.height != destination.height) return false
+        val width = source.width; val height = source.height
+        val pixels = IntArray(width * height).also { source.getPixels(it, 0, width, 0, 0, width, height) }
+        fun selected(x: Int, y: Int) = x in 0 until width && y in 0 until height && (pixels[y * width + x] ushr 24) >= 128
+        var nonEmpty = false
+        val out = IntArray(pixels.size) { index ->
+            val x = index % width; val y = index / width
+            val edge = selected(x, y) && !(selected(x - 1, y) && selected(x + 1, y) && selected(x, y - 1) && selected(x, y + 1))
+            if (edge) { nonEmpty = true; -1 } else 0
+        }
+        destination.setPixels(out, 0, width, 0, 0, width, height)
+        return nonEmpty
+    }
 
     /** [shape] -1 grows by four neighbours, [MORPH_ROUND] with round corners, [MORPH_SQUARE] with square ones. */
     fun morphAlpha(source: Bitmap, destination: Bitmap, radius: Int, dilate: Boolean, shape: Int = -1): Boolean {

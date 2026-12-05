@@ -55,8 +55,8 @@ internal class LayerMaskCommandPlanner(private val assets: DocumentAssetService)
                     val size = SelectionMaskCompositor.maskSize(page.width, page.height) ?: reject(LayerMaskRejection.GEOMETRY)
                     MaskTileSurface(size.width, size.height, initialDefaultAlpha = if (before?.baseVisible != false) 255 else 0)
                 }
-                if (selection != null && command in setOf(LayerMaskCommand.HIDE_SELECTION, LayerMaskCommand.REVEAL_SELECTION) &&
-                    (selection.logicalWidth != surface.logicalWidth || selection.logicalHeight != surface.logicalHeight)) reject(LayerMaskRejection.GEOMETRY)
+                // A mask made at an older, smaller selection size takes the selection at its own size.
+                val selection = selection?.let { SavedSelectionGeometry.resized(it, surface.logicalWidth, surface.logicalHeight) }
                 var changed = false
                 val snapshot = LayerMaskRuntime(surface).use { runtime ->
                     changed = when (command) {

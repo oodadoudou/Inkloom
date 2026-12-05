@@ -226,6 +226,8 @@ internal class SparseAlphaMask private constructor(
         const val DEFAULT_TILE_SIZE = 256
         /** Pixels of one morphology or blur work area: 2048² ARGB in and out is 32 MiB. */
         const val WORK_PIXELS = 2048L * 2048L
+        /** Pixels of one band when a sample is stretched onto the selection: 4 MP of ARGB is 16 MiB. */
+        private const val BAND_PIXELS = 4L * 1024 * 1024
         private const val MIN_PIECE = 64
 
         fun fromFloodFill(
@@ -243,9 +245,40 @@ internal class SparseAlphaMask private constructor(
             val top = kotlin.math.floor(sourceTop.toFloat() / sourcePageHeight * size.height).toInt().coerceIn(0, size.height - 1)
             val right = ceil((sourceLeft + source.width).toFloat() / sourcePageWidth * size.width).toInt().coerceIn(left + 1, size.width)
             val bottom = ceil((sourceTop + source.height).toFloat() / sourcePageHeight * size.height).toInt().coerceIn(top + 1, size.height)
-            val scaled = Bitmap.createBitmap(right - left, bottom - top, Bitmap.Config.ARGB_8888)
-            Canvas(scaled).drawBitmap(source, null, RectF(0f, 0f, scaled.width.toFloat(), scaled.height.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-            return try { fromBitmapRegion(scaled, left, top, size.width, size.height) } finally { scaled.recycle() }
+            return fromScaledBitmap(source, PixelRect(left, top, right, bottom), size.width, size.height, filter = true)
+        }
+
+        /**
+         * [source] stretched over [area] of a [logicalWidth] × [logicalHeight] selection. A large area
+         * is drawn in bands of rows, each with the same placement as one whole drawing, so a
+         * page-sized area never needs a page-sized bitmap.
+         */
+        fun fromScaledBitmap(source: Bitmap, area: PixelRect, logicalWidth: Int, logicalHeight: Int, filter: Boolean): SparseAlphaMask? {
+            if (source.isRecycled || area.isEmpty) return null
+            val w = area.width; val h = area.height
+            if (source.width == w && source.height == h) return fromBitmapRegion(source, area.left, area.top, logicalWidth, logicalHeight)
+            val paint = Paint(if (filter) Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG else 0)
+            val placement = RectF(0f, 0f, w.toFloat(), h.toFloat())
+            if (w.toLong() * h <= BAND_PIXELS) {
+                val scaled = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                Canvas(scaled).drawBitmap(source, null, placement, paint)
+                return try { fromBitmapRegion(scaled, area.left, area.top, logicalWidth, logicalHeight) } finally { scaled.recycle() }
+            }
+            val rows = (BAND_PIXELS / w).toInt().coerceAtLeast(1)
+            val surface = MaskTileSurface(logicalWidth, logicalHeight, DEFAULT_TILE_SIZE)
+            surface.beginWrite("import stretched selection").run {
+                for (bandTop in 0 until h step rows) {
+                    val bandHeight = minOf(rows, h - bandTop)
+                    val band = Bitmap.createBitmap(w, bandHeight, Bitmap.Config.ARGB_8888)
+                    try {
+                        Canvas(band).apply { translate(0f, -bandTop.toFloat()) }.drawBitmap(source, null, placement, paint)
+                        composeAlpha(PixelRect(area.left, area.top + bandTop, area.right, area.top + bandTop + bandHeight), bitmapAlpha(band),
+                            mode = MaskComposeMode.ADD)
+                    } finally { band.recycle() }
+                }
+                commit().close()
+            }
+            return surface.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
         }
 
         /** Builds a non-contiguous color-range selection from a composite preview. */
