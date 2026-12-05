@@ -272,6 +272,9 @@ class LibraryBackupService(private val filesRoot: File) {
                 val restoredTemplateId = restoredTemplateId(templateId) ?: return@mapNotNull null
                 restoredDocumentId to restoredTemplateId
             }.toMap(),
+            notebookPaperColors = manifest.pageTemplates.notebookPaperColors.mapNotNull { (documentId, color) ->
+                documentIds[documentId]?.let { it to color }
+            }.toMap(),
         )
     }
 
