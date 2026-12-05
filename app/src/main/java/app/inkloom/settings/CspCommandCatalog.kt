@@ -33,6 +33,8 @@ object CspCommandCatalog {
     val FILL_AREA_SCALING = id("toolfilluseexpand")
     val LAYER_TO_FRONT = "layer.toFront"
     val LAYER_TO_BACK = "layer.toBack"
+    val LAYER_FORWARD = "layer.forward"
+    val LAYER_BACKWARD = "layer.backward"
     val VIEW_ROTATE_90 = "view.rotate90"
     val VIEW_ROTATE_180 = "view.rotate180"
     val VIEW_ROTATE_270 = "view.rotate270"
@@ -204,6 +206,8 @@ object CspCommandCatalog {
             .zip(layerProperties.keys).forEach { (names, id) -> add(spec(id, l, "Layer property: ${names.first}", "图层属性：${names.second}")) }
         add(spec(LAYER_TO_FRONT, l, "Bring to front", "移到最前面"))
         add(spec(LAYER_TO_BACK, l, "Send to back", "移到最后面"))
+        add(spec(LAYER_FORWARD, l, "Bring forward", "上移一层"))
+        add(spec(LAYER_BACKWARD, l, "Send backward", "下移一层"))
         add(spec(LAYER_PROPERTY_DEFAULT, l, "Register layer property as default", "将图层属性登录为默认设置"))
         val a = ShortcutCategory.ANIMATION
         add(spec(PREVIOUS_TIMELINE, a, "Previous timeline", "上一个时间轴"))

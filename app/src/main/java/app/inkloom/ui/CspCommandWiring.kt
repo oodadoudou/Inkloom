@@ -214,6 +214,8 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             }
             id == c.LAYER_TO_FRONT -> LayerOrderTargets.toFront(h.page(), h.activeLayerId())?.let { h.moveLayer(h.activeLayerId(), it) }
             id == c.LAYER_TO_BACK -> LayerOrderTargets.toBack(h.page(), h.activeLayerId())?.let { h.moveLayer(h.activeLayerId(), it) }
+            id == c.LAYER_FORWARD || id == c.LAYER_BACKWARD ->
+                LayerOrderTargets.step(h.page(), h.activeLayerId(), if (id == c.LAYER_FORWARD) 1 else -1)?.let { h.moveLayer(h.activeLayerId(), it) }
             id in c.viewRotations -> h.rotateViewTo(c.viewRotations.getValue(id))
             id == c.VIEW_RESET_ROTATE_FLIP -> h.resetRotateFlip()
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.applyPageEdit { TimelineSteps.stepped(it, if (id == c.NEXT_TIMELINE) 1 else -1) }
@@ -241,6 +243,8 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
             id in c.layerProperties -> layer != null
             id == c.LAYER_TO_FRONT -> LayerOrderTargets.toFront(h.page(), h.activeLayerId()) != null
             id == c.LAYER_TO_BACK -> LayerOrderTargets.toBack(h.page(), h.activeLayerId()) != null
+            id == c.LAYER_FORWARD || id == c.LAYER_BACKWARD ->
+                LayerOrderTargets.step(h.page(), h.activeLayerId(), if (id == c.LAYER_FORWARD) 1 else -1) != null
             id == c.PREVIOUS_TIMELINE || id == c.NEXT_TIMELINE -> h.page().timelines.others.isNotEmpty()
             id == c.DELETE_ALL_KEYFRAMES -> layer?.motion?.let { it.keys.isNotEmpty() || it.maskKeys.isNotEmpty() } == true
             id == c.VECTOR_ERASER -> presetSwitch(apply = false, ::vectorEraserSwitched)

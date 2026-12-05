@@ -118,6 +118,14 @@ object LayerOrderTargets {
         val bottom = siblings(page, layer).first()
         return if (bottom.id == layerId) null else LayerDrop(bottom.id, LayerDropPosition.BELOW)
     }
+
+    /** CSP's Bring forward / Send backward: one step past the layer beside it ([delta] 1 up, -1 down); null at the end. */
+    fun step(page: InkPage, layerId: String, delta: Int): LayerDrop? {
+        val layer = page.layers.firstOrNull { it.id == layerId }?.takeIf { it.role != LayerRole.BACKGROUND } ?: return null
+        val siblings = siblings(page, layer)
+        val target = siblings.getOrNull(siblings.indexOfFirst { it.id == layerId } + delta) ?: return null
+        return LayerDrop(target.id, if (delta > 0) LayerDropPosition.ABOVE else LayerDropPosition.BELOW)
+    }
 }
 
 /** CSP's layerpropuse… commands: one layer property effect switched on with the registered defaults (else CSP's), or off. */
