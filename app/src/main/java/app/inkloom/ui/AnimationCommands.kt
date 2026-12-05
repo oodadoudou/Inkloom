@@ -33,6 +33,8 @@ internal class AnimationPlayState {
     /** CSP's Light table tool is on, and the light table layer it acts on. */
     var lightTableTool by mutableStateOf(false)
     var lightTableEntry by mutableStateOf<String?>(null)
+    /** CSP's Edit timeline tool is on: a click or a drag on the canvas moves between frames. */
+    var editTimelineTool by mutableStateOf(false)
     /** CSP's Edit layers with active keyframes: this layer shows unmoved, the others half see-through. */
     var editingKeyedLayer by mutableStateOf<String?>(null)
     /** A keyframe copied or cut on the timeline, for Paste. */
@@ -60,9 +62,14 @@ internal class AnimationCommands(
     /** The layer selected in the Layer palette, which Register selected layer puts on the light table. */
     private val activeLayer: () -> String? = { null },
     /** Preferences > Animation's menu switches (Playback settings, graph snaps, Show all layer borders). */
-    menu: AnimationMenuAccess? = null,
+    private val menu: AnimationMenuAccess? = null,
 ) {
     private val more = AnimationMenuCommands(page, edit, play, openTimeline, activeLayer, menu)
+
+    /** Changes Preferences > Animation's menu switches (the Edit timeline tool's settings live there too). */
+    fun changeMenu(change: (app.inkloom.settings.AnimationMenuPreferences) -> app.inkloom.settings.AnimationMenuPreferences) {
+        menu?.let { it.set(change(it.get())) }
+    }
 
     fun run(id: String): Boolean {
         val folder = folderId() ?: return false

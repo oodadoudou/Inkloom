@@ -77,10 +77,10 @@ private data class CopiedBlock(val folderId: String, val layerId: String, val fr
 internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit,
                                 onSelectCel: (String) -> Unit, onAssignMultiple: (folderId: String, frame: Int) -> Unit) {
     val tracks = AnimationClock.folders(page)
-    if (tracks.isEmpty()) return
+    if (tracks.isEmpty() && !MediaTimeline.has(page)) return
     // CSP's Enable timeline off: the tracks cannot be edited.
     @Suppress("NAME_SHADOWING") val onEdit: TimelineEdit = if (page.transport.timelineEnabled) onEdit else { _ -> }
-    val count = (maxOf(AnimationFrames.lastFrame(page), AnimationFrames.end(page)) + 1 + ExtraFrames).coerceAtMost(AnimationClock.MAX_FRAMES)
+    val count = (maxOf(AnimationFrames.lastFrame(page), AnimationFrames.end(page), MediaTimeline.extent(page)) + 1 + ExtraFrames).coerceAtMost(AnimationClock.MAX_FRAMES)
     val scroll = rememberScrollState()
     var copied by remember { mutableStateOf<CopiedBlock?>(null) }
     // CSP's Thumbnail size and Display transparent area (Timeline palette menu).
@@ -107,6 +107,7 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
                     }
                 }
             }
+            MediaTrackHeaders(page, TrackHeight, onEdit, tr)
         }
         Column(Modifier.weight(1f).horizontalScroll(scroll)) {
             FrameRuler(page, count, frame, tr, onEdit) { show(it, null) }
@@ -114,6 +115,7 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
                 FrameTrack(page, folder, count, frame, tr, onEdit, copied, { copied = it }, { show(it, folder) },
                     { onAssignMultiple(folder.id, it) }, onSelectCel, trackHeight, thumbnail, look.timelineTransparent)
             }
+            MediaClipTracks(page, count, frame, FrameWidth, TrackHeight, onEdit, tr) { show(it, null) }
         }
     }
 }
@@ -207,7 +209,6 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
     val tapped by rememberUpdatedState(onFrame)
     Box(Modifier.width(FrameWidth * count).height(trackHeight)
         .frameBackground(count, frame, AnimationFrames.start(page), AnimationFrames.end(page), colors.primary, colors.onSurface)
-        .clipBars(animation, count, colors.primary.copy(alpha = .45f))
         .semantics { contentDescription = folder.name }
         .pointerInput(count) {
             detectTapGestures(onTap = { tapped((it.x / framePx).toInt().coerceIn(0, count - 1)) },
@@ -218,6 +219,7 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
             val name = page.layers.firstOrNull { it.id == block.cel.layerId }?.name ?: app.inkloom.document.AnimationClips.pendingName(block.cel.layerId) ?: return@forEach
             CelBlock(page, folder.id, block, name, framePx, onEdit, onFrame, thumbnail, transparent) { menuFrame = it }
         }
+        ClipHandles(folder.id, animation, FrameWidth, colors.primary.copy(alpha = .45f), onEdit)
         // CSP's track labels, at the top of the track over the frames they cover.
         animation.labels.forEach { label ->
             Text(label.shown, Modifier.offset(x = FrameWidth * label.frame).width(FrameWidth * label.length).padding(start = 2.dp)

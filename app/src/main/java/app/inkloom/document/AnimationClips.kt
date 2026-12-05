@@ -55,6 +55,8 @@ object AnimationClips {
         return AnimationEdits.update(held, folderId) { it.copy(clipSplits = live(it, it.clipSplits - second.first)) }
     }
 
+    internal fun liveSplits(folder: AnimationFolder, splits: List<Int>): List<Int> = live(folder, splits)
+
     /** Only splits inside a run of cels mean anything; the others are dropped. */
     private fun live(folder: AnimationFolder, splits: List<Int>): List<Int> = splits.distinct().sorted().filter { at ->
         at > 0 && AnimationFrames.celAt(folder, at) != AnimationCel.EMPTY && AnimationFrames.celAt(folder, at - 1) != AnimationCel.EMPTY

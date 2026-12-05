@@ -19,8 +19,12 @@ data class AudioClip(
     val lengthMs: Long = sourceMs,
     val volume: Float = 1f,
     val muted: Boolean = false,
+    /** The audio layer (track) the clip is on; null is a track of its own, keyed by [id]. A split keeps both halves on one track. */
+    val trackId: String? = null,
 ) {
     init { require(sourceMs > 0L && inMs >= 0L && lengthMs > 0L && inMs + lengthMs <= sourceMs) { "The clip lies outside its sound" } }
+
+    val track: String get() = trackId ?: id
 }
 
 /** CSP's movie layer: the movie at [assetPath] from [inMs] for [lengthMs], its first shown frame at timeline frame [startFrame]. */

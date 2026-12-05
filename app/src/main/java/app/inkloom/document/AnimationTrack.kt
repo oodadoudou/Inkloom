@@ -94,6 +94,26 @@ object AnimationTrack {
         }
     }
 
+    /** CSP's clip drag: the frames of [clip] move by [by] frames, overwriting what was there; the frames left behind show nothing. */
+    internal fun shiftFrames(page: InkPage, folderId: String, clip: IntRange, by: Int): InkPage = edit(page, folderId) { slots, _ ->
+        val moved = clip.map { slots.getOrElse(it) { Slot.EMPTY } }
+        clip.forEach { if (it < slots.size) slots[it] = Slot.EMPTY }
+        moved.forEachIndexed { i, slot -> write(slots, clip.first + by + i, 1, slot) }
+    }
+
+    /**
+     * CSP's clip end drags: [startBy] frames off the clip's start (negative holds its first cel from
+     * earlier) and [endBy] frames onto its end (negative leaves its last frames empty).
+     */
+    internal fun trimFrames(page: InkPage, folderId: String, clip: IntRange, startBy: Int, endBy: Int): InkPage = edit(page, folderId) { slots, _ ->
+        val first = slots.getOrElse(clip.first) { Slot.EMPTY }
+        val last = slots.getOrElse(clip.last) { Slot.EMPTY }
+        if (startBy > 0) (clip.first until clip.first + startBy).forEach { if (it < slots.size) slots[it] = Slot.EMPTY }
+        if (startBy < 0) write(slots, clip.first + startBy, -startBy, first)
+        if (endBy < 0) (clip.last + 1 + endBy..clip.last).forEach { if (it < slots.size) slots[it] = Slot.EMPTY }
+        if (endBy > 0) write(slots, clip.last + 1, endBy, last)
+    }
+
     /** The frames of the block at timeline entry [index], or null when it is not a block. */
     private fun span(folder: AnimationFolder, index: Int): IntRange? {
         val cel = folder.cels.getOrNull(index)?.takeUnless { it.isEmpty } ?: return null

@@ -1123,7 +1123,7 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { if (field != value) { field = value; invalidate() } }
     internal var lightTableSelected: String? = null
         set(value) { if (field != value) { field = value; invalidate() } }
-    internal var onLightTableSelected: (LightTableImage) -> Unit = {}
+    internal var onLightTableSelected: (LightTableImage) -> Unit = {}; internal var editTimelineStep: ((Int) -> Unit)? = null; private val editTimelineGesture = EditTimelineGesture()
     internal var onLightTableChanged: (LightTableImage) -> Unit = {}
     private val lightTableTool = LightTableTool()
     /** Keyframed layers' poses at the current frame: the canvas shows each layer where its keys put it. */
@@ -3292,6 +3292,7 @@ class InkCanvasView(context: Context) : View(context) {
             if (keyframeTool.touch(event, inputPoint.first, inputPoint.second, target, width, height, width / pageModelWidth.coerceAtLeast(1f),
                     lightTableHandleSize(), onKeyframeChanged)) { invalidate(); return true }
         }
+        editTimelineStep?.takeIf { !forceNavigation && event.pointerCount == 1 }?.let { if (editTimelineGesture.touch(event, this, ActiveCanvasPreferences.value.animation.menu, it)) return true }
         if (lightTableToolOn && !forceNavigation && event.pointerCount == 1 && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
                 lightTableImages, lightTableSelected, width, height, pageModelWidth, lightTableHandleSize(), onLightTableSelected, onLightTableChanged)) {
             invalidate()

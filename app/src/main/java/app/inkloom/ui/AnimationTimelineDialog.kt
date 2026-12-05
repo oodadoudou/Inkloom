@@ -249,7 +249,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
             PlaybackSettingsRows(page, ::tr)
             // CSP's light table: chosen drawings stay faintly under every cel.
-            AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit)
+            AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit); EditTimelineToolRows(play, ::tr)
             AnimationProjectSection(page, rate, ::tr, onEdit)
             // CSP's Timeline tracks: a row of frames per animation folder.
             TimelineThumbnailRows(::tr)

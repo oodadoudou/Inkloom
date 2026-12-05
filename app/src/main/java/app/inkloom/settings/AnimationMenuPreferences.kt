@@ -36,4 +36,8 @@ data class AnimationMenuPreferences(
     val pathLines: Boolean = true,
     /** CSP's Animation > Play audio when moving frames: moving to a frame plays that frame's sound. */
     val playAudioWhenMovingFrames: Boolean = false,
+    /** CSP's Edit timeline tool, Click: Next (TimeLineNext) or Previous. */
+    val editTimelineNext: Boolean = true,
+    /** CSP's Edit timeline tool, Drag: Left for previous, right for next (TimeLineDragType, on). */
+    val editTimelineDrag: Boolean = true,
 )

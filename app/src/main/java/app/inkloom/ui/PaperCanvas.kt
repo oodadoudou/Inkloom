@@ -692,6 +692,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 }
                 // The Light table tool acts on the light table layer the timeline's light table picked, or one picked on the canvas.
                 view.lightTableToolOn = animationPlay?.lightTableTool == true
+                view.editTimelineStep = if (animationPlay?.editTimelineTool == true) { by -> editorBridge?.commandHost?.animation?.pageEdit { app.inkloom.document.AnimationFrames.step(it, by) } } else null
                 view.lightTableSelected = animationPlay?.lightTableEntry
                 view.onLightTableSelected = { animationPlay?.lightTableEntry = it.entry.id }
                 view.onLightTableChanged = { image ->
