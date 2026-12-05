@@ -198,7 +198,8 @@ private fun SelectionActions(actions: SelectionLauncherActions, featherPixels: F
     // A feather preview still open when the bar goes away (tool change, transform) is cancelled.
     val finishFeather by rememberUpdatedState(actions.onFinishFeather)
     val featherPreviewing by rememberUpdatedState(featherMenu)
-    DisposableEffect(Unit) { onDispose { if (featherPreviewing) finishFeather(false) } }
+    DisposableEffect(Unit) { onDispose { if (featherPreviewing) finishFeather(false); SelectionLauncherRequests.featherOpen = false } }
+    SideEffect { SelectionLauncherRequests.featherOpen = featherMenu }
     var arranging by remember { mutableStateOf(false) }
     val saved = layout?.items ?: SelectionLauncherLayout.defaultItems
     var order by remember(saved) { mutableStateOf(saved) }

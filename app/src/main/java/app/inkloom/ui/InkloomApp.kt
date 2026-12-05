@@ -4190,7 +4190,7 @@ private fun EditorScreen(
                     confirmButton = { TextButton(onClick = { layerPickCandidates = emptyList() }) { Text(tr("Cancel", "取消")) } },
                 )
                 // CSP's selection launcher stays with the selection whatever the tool; the selection tool also keeps its menu and exit.
-                val launcherShown = settings.viewSnapSettings.selectionLauncher
+                val launcherShown = settings.viewSnapSettings.selectionLauncher || (selectionActive && SelectionLauncherRequests.needsLauncher)
                 if ((tool == EditorTool.SELECT || (selectionActive && launcherShown)) && imageCanvasTransform == null && selectionTransformState == null) SelectionStudioPanel(
                     hasSelection = selectionActive && launcherShown, selectionTool = tool == EditorTool.SELECT,
                     actions = SelectionLauncherActions(

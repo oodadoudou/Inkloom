@@ -37,6 +37,11 @@ internal enum class SelectionLauncherPopup { MODIFY, FEATHER }
 
 internal object SelectionLauncherRequests {
     var pending by mutableStateOf<SelectionLauncherPopup?>(null)
+    /** The feather pop-up is open: the launcher stays up for it even when View > Selection launcher is off. */
+    var featherOpen by mutableStateOf(false)
+
+    /** Select > Feather shows the launcher's feather pop-up whether or not the launcher is shown. */
+    val needsLauncher: Boolean get() = pending == SelectionLauncherPopup.FEATHER || featherOpen
 
     fun take(): SelectionLauncherPopup? = pending.also { pending = null }
 }
