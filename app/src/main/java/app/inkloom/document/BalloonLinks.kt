@@ -67,6 +67,15 @@ object BalloonLinks {
     }
 
     /** [copies] (index-aligned with [originals], with new IDs) with balloon links pointing at the copied texts. */
+    /** [elements] copied one by one with [copy] (which may drop a balloon's link), each balloon then linked to its own text's copy. */
+    fun copied(elements: List<PageElement>, copy: (PageElement) -> PageElement): List<PageElement> {
+        val copies = elements.map(copy)
+        val ids = elements.zip(copies).associate { (original, made) -> original.id to made.id }
+        return elements.zip(copies).map { (original, made) ->
+            if (original is PageElement.Balloon && made is PageElement.Balloon) made.copy(textId = original.textId?.let(ids::get)) else made
+        }
+    }
+
     fun relinked(originals: List<PageElement>, copies: List<PageElement>): List<PageElement> {
         val ids = originals.zip(copies).associate { (original, copy) -> original.id to copy.id }
         return copies.map { element ->

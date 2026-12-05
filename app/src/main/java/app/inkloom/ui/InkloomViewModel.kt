@@ -592,7 +592,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun duplicateDocument(documentId: String) {
         val source = store.get(documentId) ?: return
         val pageIds = source.pages.associate { it.id to java.util.UUID.randomUUID().toString() }
-        val copiedPages = source.pages.map { page -> page.copy(id = pageIds.getValue(page.id), elements = page.elements.map(::copyElement)) }
+        val copiedPages = source.pages.map { page -> page.copy(id = pageIds.getValue(page.id), elements = copiedElements(page.elements)) }
         val copy = source.copy(id = java.util.UUID.randomUUID().toString(), title = "${source.title} copy", createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(), pages = PdfGotoLinkNavigation.remapDestinations(copiedPages, pageIds))
         store.save(copy); refresh()
     }
@@ -726,7 +726,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val source = document.pages.firstOrNull { it.id == pageId } ?: return@update document
         val copiedPageId = java.util.UUID.randomUUID().toString()
         val copy = PdfGotoLinkNavigation.remapDestinations(
-            listOf(source.copy(id = copiedPageId, title = "${source.title} copy", elements = source.elements.map(::copyElement))),
+            listOf(source.copy(id = copiedPageId, title = "${source.title} copy", elements = copiedElements(source.elements))),
             mapOf(source.id to copiedPageId),
         ).single()
         val index = document.pages.indexOf(source) + 1
@@ -1539,6 +1539,10 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             }
         } finally { bitmap.recycle() }
     }
+
+    /** A page's objects copied with new ids, each balloon still holding its own text. */
+    private fun copiedElements(elements: List<PageElement>): List<PageElement> =
+        app.inkloom.document.BalloonLinks.copied(elements) { copyElement(it) }
 
     private fun copyElement(element: PageElement): PageElement = when (element) {
         is PageElement.Text -> element.copy(id = java.util.UUID.randomUUID().toString())
