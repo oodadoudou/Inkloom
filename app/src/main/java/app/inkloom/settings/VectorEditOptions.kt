@@ -56,6 +56,13 @@ data class VectorEditOptions(
     /** Select dust: 0 dust on transparency, 1 dust on white background, 2 transparent gaps. */
     val dustSelect: Int = 0,
     val dustSelectCreate: DustSelectCreate = DustSelectCreate.NEW,
+    /** Remove dust's Refer other layers: specks touching drawing on the other layers are not dust. */
+    val dustReferOthers: Boolean = false,
+    /** Redraw vector line: Fix end (VectorPinchOperation, CSP's default the far end), Connect lines, Simplify and its level. */
+    val redrawEnds: PinchEnds = PinchEnds.FIX_ONE,
+    val redrawConnect: Boolean = false,
+    val redrawSimplify: Boolean = false,
+    val redrawSimplifyLevel: Int = 5,
 ) {
     fun encode(): String = listOf(
         "point=${controlPoint.name}", "width=${widthProcess.name}", "whole=${bit(wholeLine)}", "all=${bit(allLayers)}",
@@ -65,7 +72,8 @@ data class VectorEditOptions(
         "different=${bit(connectDifferent)}", "add=$widthAdd", "subtract=$widthSubtract", "multiply=$widthMultiply",
         "divide=$widthDivide", "constant=$widthConstant", "widthPoints=${bit(widthAddPoints)}",
         "dust=$dustSize", "dustMode=${dustMode.name}", "dustSelect=$dustSelect",
-        "dustCreate=${dustSelectCreate.name}", "dustArea=${dustArea.name}",
+        "dustCreate=${dustSelectCreate.name}", "dustArea=${dustArea.name}", "dustOthers=${bit(dustReferOthers)}",
+        "redrawEnds=${redrawEnds.name}", "redrawConnect=${bit(redrawConnect)}", "redrawSimplify=${bit(redrawSimplify)}", "redrawLevel=$redrawSimplifyLevel",
     ).joinToString(",")
 
     companion object {
@@ -107,6 +115,11 @@ data class VectorEditOptions(
                 dustSelect = values["dustSelect"]?.toIntOrNull()?.coerceIn(0, 2) ?: d.dustSelect,
                 dustArea = DustAreaKind.entries.firstOrNull { it.name == values["dustArea"] } ?: d.dustArea,
                 dustSelectCreate = DustSelectCreate.entries.firstOrNull { it.name == values["dustCreate"] } ?: d.dustSelectCreate,
+                dustReferOthers = flag("dustOthers", d.dustReferOthers),
+                redrawEnds = PinchEnds.entries.firstOrNull { it.name == values["redrawEnds"] } ?: d.redrawEnds,
+                redrawConnect = flag("redrawConnect", d.redrawConnect),
+                redrawSimplify = flag("redrawSimplify", d.redrawSimplify),
+                redrawSimplifyLevel = values["redrawLevel"]?.toIntOrNull()?.coerceIn(1, 100) ?: d.redrawSimplifyLevel,
             )
         }
     }

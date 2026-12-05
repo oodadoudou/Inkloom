@@ -86,6 +86,21 @@ class VectorLineJoinTest {
         assertFalse(pixels(head).any { it.first < 99f && abs(it.second - 50f) < .01f })
     }
 
+    @Test fun redrawFixEndKeepsTheChosenEndsInPlace() {
+        val content = VectorLayerContent(listOf(dense(20f, 50f, 180f, 50f, step = 10f)))
+        val gesture = path(100f, 50f, 130f, 30f, 150f, 20f)
+        val either = VectorLineJoin.redraw(content, frame, gesture, 6f, app.inkloom.settings.PinchEnds.FIX_ONE).strokes.single()
+        assertNear(20f, px(either, 0)); assertNear(150f, px(either, either.pointCount - 1))
+        val both = VectorLineJoin.redraw(content, frame, gesture, 6f, app.inkloom.settings.PinchEnds.FIX_BOTH).strokes.single()
+        assertNear(20f, px(both, 0)); assertNear(180f, px(both, both.pointCount - 1)); assertNear(50f, py(both, both.pointCount - 1))
+        // Started at one end and drawn past the other: Fix either end keeps the far end, Free moves both.
+        val across = path(20f, 50f, 100f, 30f, 200f, 40f)
+        val far = VectorLineJoin.redraw(content, frame, across, 6f, app.inkloom.settings.PinchEnds.FIX_ONE).strokes.single()
+        assertNear(180f, px(far, far.pointCount - 1)); assertNear(50f, py(far, far.pointCount - 1))
+        val free = VectorLineJoin.redraw(content, frame, across, 6f, app.inkloom.settings.PinchEnds.FREE).strokes.single()
+        assertNear(200f, px(free, free.pointCount - 1))
+    }
+
     @Test fun redrawKeepsTheLineWidthAndIgnoresFarGestures() {
         val points = (0..16).flatMap { listOf((20f + it * 10f) / 200f, .5f, if (it < 8) .2f else 1f) }
         val stroke = VectorStroke(points = points, colorArgb = 0, diameter = 4f, minimumPressureScale = 0f)

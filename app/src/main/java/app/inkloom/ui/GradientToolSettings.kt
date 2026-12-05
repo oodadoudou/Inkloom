@@ -83,6 +83,7 @@ internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSe
         switchSetting(Ids.GRADIENT_REVERSE, language.text("Reverse", "反转"), s.gradientReverse) { input.change { copy(gradientReverse = it) } },
         blendSetting("gradient.blend", s.gradientBlendMode, language) { input.change { copy(gradientBlendMode = it) } },
         switchSetting("gradient.dither", language.text("Dither", "抖动"), s.gradientDither) { input.change { copy(gradientDither = it) } },
+        gradientAntiAliasSetting(input),
         switchSetting("gradient.layer", language.text("Create gradient layer", "创建渐变图层"), s.gradientCreatesLayer) { input.change { copy(gradientCreatesLayer = it) } },
         switchSetting("gradient.snap", language.text("Angle snap", "角度吸附"), s.gradientAngleSnapEnabled) { input.change { copy(gradientAngleSnapEnabled = it) } },
     )

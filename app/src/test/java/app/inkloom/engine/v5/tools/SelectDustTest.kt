@@ -25,6 +25,18 @@ class SelectDustTest {
         assertTrue("nothing is changed", before.contentEquals(rgba))
     }
 
+    @Test fun referOtherLayersKeepsASpeckThatTouchesTheirDrawing() {
+        // Two specks; the one at (3, 14) touches a line drawn on another layer along row 15.
+        val rgba = image { x, y -> (x in 3..4 && y == 3) || (x in 3..4 && y == 14) }
+        val others = BooleanArray(w * h) { it / w == 15 && it % w in 1..18 }
+        val rgbaCopy = rgba.copyOf()
+        assertEquals(4, RasterDustFilter.dustMask(rgba, w, h, size = 5, ink = true).count { it })
+        val referred = RasterDustFilter.dustMask(rgba, w, h, size = 5, ink = true, others = others)
+        assertTrue(referred[3 * w + 3]); assertFalse(referred[14 * w + 3]); assertEquals(2, referred.count { it })
+        RasterDustFilter.clean(rgbaCopy, w, h, size = 5, ink = true, fill = floatArrayOf(0f, 0f, 0f, 0f), others = others)
+        assertEquals(0f, rgbaCopy[(3 * w + 3) * 4 + 3]); assertEquals(1f, rgbaCopy[(14 * w + 3) * 4 + 3])
+    }
+
     @Test fun gapsAreSelectedInsideInk() {
         // Solid ink with a one-pixel hole at (10, 10).
         val rgba = image { x, y -> !(x == 10 && y == 10) }

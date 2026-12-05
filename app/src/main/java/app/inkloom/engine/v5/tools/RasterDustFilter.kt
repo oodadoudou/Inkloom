@@ -20,6 +20,21 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
  */
 enum class DustMode { TRANSPARENCY, WHITE_BACKGROUND, SURROUNDING, FOREGROUND }
 
+/**
+ * Remove dust's Refer other layers: where the other layers have drawing, as a [width] × [height]
+ * mask over a layer of [layerWidth] × [layerHeight] pixels (it may be smaller than the layer).
+ */
+class DustReference(val width: Int, val height: Int, val ink: BooleanArray, val layerWidth: Int, val layerHeight: Int) {
+    init { require(ink.size == width * height && width > 0 && height > 0 && layerWidth > 0 && layerHeight > 0) }
+
+    /** The mask over the layer pixels of a [w] × [h] region at ([left], [top]); outside the layer is empty. */
+    fun region(left: Int, top: Int, w: Int, h: Int): BooleanArray = BooleanArray(w * h) { at ->
+        val x = left + at % w; val y = top + at / w
+        if (x !in 0 until layerWidth || y !in 0 until layerHeight) false
+        else ink[(y.toLong() * height / layerHeight).toInt() * width + (x.toLong() * width / layerWidth).toInt()]
+    }
+}
+
 internal object RasterDustFilter {
     fun apply(source: PixelTileSurfaceSnapshot, effect: RasterImageFilter.Effect.RemoveDust, selection: MaskTileSurfaceSnapshot?,
               cancelled: () -> Boolean): PixelTileSurface {
@@ -34,7 +49,7 @@ internal object RasterDustFilter {
         return RasterEffectFilter.render(source, selection, RasterEffectFilter.haloKeys(source, 0), cancelled) { left, top, w, h, out ->
             val rw = w + reach * 2; val rh = h + reach * 2
             val rgba = RasterEffectFilter.region(source, left - reach, top - reach, rw, rh).rgba
-            clean(rgba, rw, rh, effect.size, ink = ink, fill = fill)
+            clean(rgba, rw, rh, effect.size, ink = ink, fill = fill, others = effect.reference?.region(left - reach, top - reach, rw, rh))
             for (y in 0 until h) rgba.copyInto(out, y * w * 4, ((y + reach) * rw + reach) * 4, ((y + reach) * rw + reach + w) * 4)
         }
     }
@@ -42,29 +57,41 @@ internal object RasterDustFilter {
     /**
      * Replaces, in place, every small area of ink ([ink]) or of paper with the mean colour of the
      * pixels bordering it. Ink joins on 8 neighbours and paper on 4, so a diagonal line still
-     * closes a hole.
+     * closes a hole. With [others] (Refer other layers), drawing there joins the ink (or is not paper)
+     * when judging an area's size, but only this layer's own pixels change.
      */
-    fun clean(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, fill: FloatArray? = null) {
-        search(rgba, width, height, size, ink) { members, found, wanted ->
-            if (fill == null) fillWithSurroundings(rgba, width, height, members, found, wanted)
-            else for (i in 0 until found) fill.copyInto(rgba, members[i] * 4)
+    fun clean(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, fill: FloatArray? = null, others: BooleanArray? = null) {
+        search(rgba, width, height, size, ink, others) { members, found, wanted ->
+            val own = ownOnly(rgba, members, found, ink, others)
+            if (fill == null) fillWithSurroundings(rgba, width, height, members, own, wanted)
+            else for (i in 0 until own) fill.copyInto(rgba, members[i] * 4)
         }
+    }
+
+    /** Moves the area's own pixels (not those only the other layers fill) to the front of [members]; returns how many. */
+    private fun ownOnly(rgba: FloatArray, members: IntArray, found: Int, ink: Boolean, others: BooleanArray?): Int {
+        if (others == null) return found
+        var own = 0
+        for (i in 0 until found) if (isPaper(rgba, members[i]) != ink) members[own++] = members[i]
+        return own
     }
 
     /**
      * CSP's Select dust: the pixels of every small area of ink ([ink]; on transparency or white)
      * or of transparent gaps, as a mask, without changing anything.
      */
-    fun dustMask(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean): BooleanArray {
+    fun dustMask(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, others: BooleanArray? = null): BooleanArray {
         val mask = BooleanArray(width * height)
-        search(rgba, width, height, size, ink) { members, found, _ -> for (i in 0 until found) mask[members[i]] = true }
+        search(rgba, width, height, size, ink, others) { members, found, _ ->
+            for (i in 0 until ownOnly(rgba, members, found, ink, others)) mask[members[i]] = true
+        }
         return mask
     }
 
-    private inline fun search(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean,
+    private inline fun search(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, others: BooleanArray?,
         onArea: (IntArray, Int, BooleanArray) -> Unit) {
         val count = width * height
-        val wanted = BooleanArray(count) { isPaper(rgba, it) != ink }
+        val wanted = BooleanArray(count) { (isPaper(rgba, it) != ink).let { own -> if (others == null) own else if (ink) own || others[it] else own && !others[it] } }
         val seen = BooleanArray(count)
         val members = IntArray(count)
         for (start in 0 until count) {

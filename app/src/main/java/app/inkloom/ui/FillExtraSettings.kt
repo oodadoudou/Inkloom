@@ -29,3 +29,11 @@ internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
         refer.indexOf(s.referenceTarget)) { input.change { copy(referenceTarget = refer[it]) } }
     return rows
 }
+
+/** The Gradient tool's Anti-aliasing (CSP's FillAntiAlias). */
+internal fun gradientAntiAliasSetting(input: ToolSettingsInput): ToolSetting {
+    val extras = CanvasPreferences.decode(input.settings.canvasPreferences).gradient
+    return switchSetting("gradient.antiAlias", input.language.text("Anti-aliasing", "抗锯齿"), extras.antiAlias) { on ->
+        input.change { copy(canvasPreferences = CanvasPreferences.decode(canvasPreferences).let { it.copy(gradient = it.gradient.copy(antiAlias = on)) }.encode()) }
+    }
+}

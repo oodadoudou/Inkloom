@@ -364,7 +364,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         view.onRemoveDust = { layerId, area ->
             val options = view.vectorEditOptions
             filterController.preview(view, setOf(layerId),
-                app.inkloom.engine.v5.tools.RasterImageFilter.Effect.RemoveDust(options.dustSize, options.dustMode, view.inkColor), area)
+                app.inkloom.engine.v5.tools.RasterImageFilter.Effect.RemoveDust(options.dustSize, options.dustMode, view.inkColor,
+                    if (options.dustReferOthers) DustReferenceLayers.of(view, layerId) else null), area)
             filterController.finish(view, true)
         }
         view.onLayerTreeRequested = { action, targetId, selectedIds ->

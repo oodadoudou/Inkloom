@@ -42,7 +42,7 @@ object VectorCorrection {
             // Connection level: ends at most the level (1..100, from the strength) in pixels apart are joined.
             CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach,
                 maxGap = connectGap(gesture.amount), different = gesture.options.connectDifferent)
-            CorrectLineMode.REDRAW_LINE -> return VectorLineJoin.redraw(content, frame, path, gesture.reach)
+            CorrectLineMode.REDRAW_LINE -> return redrawLine(content, frame, path, gesture.reach, gesture.options)
             CorrectLineMode.SMOOTH -> content.strokes.map { VectorLineShape.smooth(it, frame, path, reach, gesture.amount) }
             CorrectLineMode.SIMPLIFY -> content.strokes.mapNotNull {
                 val o = gesture.options
@@ -64,6 +64,20 @@ object VectorCorrection {
             }
         }
         return if (edited.size == content.strokes.size && edited.indices.all { edited[it] === content.strokes[it] }) content else content.copy(strokes = edited)
+    }
+
+    /** Redraw vector line with CSP's Fix end, then its Connect lines (ends the redraw left touching) and Simplify. */
+    private fun redrawLine(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float,
+                           o: app.inkloom.settings.VectorEditOptions): VectorLayerContent {
+        var edited = VectorLineJoin.redraw(content, frame, path, reach, o.redrawEnds)
+        if (edited === content) return content
+        val changed = edited.strokes.indices.firstOrNull { it >= content.strokes.size || edited.strokes[it] !== content.strokes[it] }
+        if (o.redrawSimplify && changed != null) {
+            val tolerance = simplifyTolerance(o.redrawSimplifyLevel / 100f)
+            edited = edited.copy(strokes = edited.strokes.mapIndexed { i, it -> if (i == changed) VectorLineShape.simplify(it, frame, path, reach, tolerance) else it })
+        }
+        if (o.redrawConnect) edited = VectorLineJoin.connect(edited, frame, path, reach, maxGap = reach, different = false)
+        return edited
     }
 
     /** Control point: the touch's operation (Move drags; the others act where the touch starts). */

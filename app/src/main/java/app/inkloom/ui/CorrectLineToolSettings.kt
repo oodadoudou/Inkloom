@@ -58,6 +58,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 },
                 pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
                     1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
+                dustReferRow(options, language, ::change),
             ) + dustAreaRows(input, options, ::change)
         }
         // CSP's Select dust sub tool: drag over an area; dust or gaps there become the selection.
@@ -71,6 +72,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 change { copy(dustSelectCreate = app.inkloom.settings.DustSelectCreate.entries[index]) } },
             pixelSetting("correct.dustSize", language.text("Dust size", "尘埃大小"), options.dustSize.toFloat(),
                 1f..app.inkloom.engine.v5.tools.RasterDustFilter.MAX_SIZE.toFloat()) { value -> change { copy(dustSize = value.toInt()) } },
+            dustReferRow(options, language, ::change),
         ) + dustAreaRows(input, options, ::change)
         CorrectLineMode.PINCH -> {
             val ends = app.inkloom.settings.PinchEnds.entries
@@ -104,11 +106,35 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
             percentSetting(Ids.CORRECT_STRENGTH, language.text("Connection level", "连接程度"), s.correctLineAmount, 0f..1f) { input.change { copy(correctLineAmount = it.coerceIn(0f, 1f)) } },
             switchSetting("correct.different", language.text("Connect different lines", "连接不同的线"), options.connectDifferent) { on -> change { copy(connectDifferent = on) } },
         ) + allLayersRow(options, language, ::change)
-        CorrectLineMode.REDRAW_LINE, CorrectLineMode.REDRAW_WIDTH -> listOf(sizeSetting(input)) +
+        CorrectLineMode.REDRAW_LINE -> listOf(sizeSetting(input)) + redrawRows(options, language, ::change) +
+            strokeInputSettings(app.inkloom.settings.StrokeInputTool.REDRAW, input) + allLayersRow(options, language, ::change)
+        CorrectLineMode.REDRAW_WIDTH -> listOf(sizeSetting(input)) +
             strokeInputSettings(app.inkloom.settings.StrokeInputTool.REDRAW, input) + allLayersRow(options, language, ::change)
         CorrectLineMode.SMOOTH -> listOf(sizeSetting(input), strength) + allLayersRow(options, language, ::change)
         else -> listOf(strength)
     }
+}
+
+/** Remove dust and Select dust: CSP's Refer other layers. */
+private fun dustReferRow(options: VectorEditOptions, language: app.inkloom.settings.UiLanguage, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit) =
+    switchSetting("correct.dustOthers", language.text("Refer other layers", "参照其他图层"), options.dustReferOthers) { on -> change { copy(dustReferOthers = on) } }
+
+/** Redraw vector line: CSP's Fix end, Connect lines and Simplify. */
+private fun redrawRows(options: VectorEditOptions, language: app.inkloom.settings.UiLanguage, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit): List<ToolSetting> {
+    val ends = app.inkloom.settings.PinchEnds.entries
+    return listOfNotNull(
+        choiceSetting("correct.redrawEnds", language.text("Fix end", "固定端点"), ends.map {
+            when (it) {
+                app.inkloom.settings.PinchEnds.FIX_BOTH -> language.text("Fix both ends", "固定两端")
+                app.inkloom.settings.PinchEnds.FIX_ONE -> language.text("Fix either end", "固定一端")
+                app.inkloom.settings.PinchEnds.FREE -> language.text("Free both ends", "不固定端点")
+            }
+        }, ends.indexOf(options.redrawEnds)) { index -> change { copy(redrawEnds = ends[index]) } },
+        switchSetting("correct.redrawConnect", language.text("Connect lines", "连接线条"), options.redrawConnect) { on -> change { copy(redrawConnect = on) } },
+        switchSetting("correct.redrawSimplify", language.text("Simplify", "简化"), options.redrawSimplify) { on -> change { copy(redrawSimplify = on) } },
+        if (options.redrawSimplify) barSetting("correct.redrawLevel", language.text("Level", "程度"), ToolSettingValue(options.redrawSimplifyLevel.toFloat(), 1f..100f,
+            { it.roundToInt().toString() }, { v -> change { copy(redrawSimplifyLevel = v.roundToInt().coerceIn(1, 100)) } })) else null,
+    )
 }
 
 /** CSP's Work on all layers (VectorAllLayer). */

@@ -87,7 +87,8 @@ internal object RasterImageFilter {
          * CSP Correction > Remove dust: specks no bigger than [size] px across made transparent or white,
          * or transparent gaps that small filled with the surrounding colour or [colorArgb] ([mode]).
          */
-        data class RemoveDust(val size: Int, val mode: DustMode = DustMode.TRANSPARENCY, val colorArgb: Int = 0xFF000000.toInt()) : Effect {
+        data class RemoveDust(val size: Int, val mode: DustMode = DustMode.TRANSPARENCY, val colorArgb: Int = 0xFF000000.toInt(),
+                              val reference: DustReference? = null) : Effect {
             override val sigma = 1f
             init { require(size in 1..RasterDustFilter.MAX_SIZE) { "Dust size must be between 1 and ${RasterDustFilter.MAX_SIZE} pixels" } }
         }

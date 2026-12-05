@@ -54,9 +54,12 @@ object VectorLineJoin {
     /**
      * Redraws the line nearest the start of [path] along [path]. When the path ends near the same
      * line, the part between the two spots is replaced; otherwise the line is redrawn from the
-     * start spot to the end it heads for. The new part keeps the line's widths.
+     * start spot to the end it heads for. The new part keeps the line's widths. [ends] is CSP's Fix end:
+     * both of the line's ends stay put, the far end (from the start spot) stays, or both may move; a
+     * pinned end that the new part replaced pulls the new part back onto it.
      */
-    fun redraw(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float): VectorLayerContent {
+    fun redraw(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float,
+               ends: app.inkloom.settings.PinchEnds = app.inkloom.settings.PinchEnds.FIX_ONE): VectorLayerContent {
         if (path.count < 2) return content
         val sx = path.x(0); val sy = path.y(0); val ex = path.x(path.count - 1); val ey = path.y(path.count - 1)
         val target = content.strokes.indices.map { it to PixelLine(content.strokes[it], frame) }
@@ -80,17 +83,48 @@ object VectorLineJoin {
                 listOf(frame.pageX(path.x(i)), frame.pageY(path.y(i)), from + (to - from) * t)
             }
         }
-        val points = if (line.distance(ex, ey) <= reach && e != s) {
+        val (head, middle, tail) = if (line.distance(ex, ey) <= reach && e != s) {
             val low = minOf(s, e); val high = maxOf(s, e)
-            kept(0 until low) + drawn(s < e, stroke.pressure(low), stroke.pressure(high)) + kept(high + 1 until line.count)
+            Triple(kept(0 until low), drawn(s < e, stroke.pressure(low), stroke.pressure(high)), kept(high + 1 until line.count))
         } else {
             val towardsLast = if (e != s) e > s else
                 hypot(ex - line.x[line.count - 1], ey - line.y[line.count - 1]) <= hypot(ex - line.x[0], ey - line.y[0])
             val pressure = stroke.pressure(s)
-            if (towardsLast) kept(0 until s) + drawn(true, pressure, pressure)
-            else drawn(false, pressure, pressure) + kept(s + 1 until line.count)
+            if (towardsLast) Triple(kept(0 until s), drawn(true, pressure, pressure), emptyList())
+            else Triple(emptyList(), drawn(false, pressure, pressure), kept(s + 1 until line.count))
         }
-        val redrawn = stroke.copy(points = points)
+        val farFirst = hypot(sx - line.x[0], sy - line.y[0]) >= hypot(sx - line.x[line.count - 1], sy - line.y[line.count - 1])
+        // Fix either end: when the new part replaced both ends, the one farther from the start spot goes back.
+        val both = ends == app.inkloom.settings.PinchEnds.FIX_BOTH
+        val one = ends == app.inkloom.settings.PinchEnds.FIX_ONE && head.isEmpty() && tail.isEmpty()
+        val pinFirst = head.isEmpty() && (both || (one && farFirst))
+        val pinLast = tail.isEmpty() && (both || (one && !farFirst))
+        val pinned = pinned(middle, if (pinFirst) stroke.x(0) to stroke.y(0) else null,
+            if (pinLast) stroke.x(line.count - 1) to stroke.y(line.count - 1) else null)
+        val redrawn = stroke.copy(points = head + pinned + tail)
         return content.copy(strokes = content.strokes.mapIndexed { i, it -> if (i == index) redrawn else it })
+    }
+
+    /**
+     * [points] (x, y, pressure triples) moved so the first lands on [first] and the last on [last]
+     * (either may be null), each pull fading out along the line towards the other end.
+     */
+    internal fun pinned(points: List<Float>, first: Pair<Float, Float>?, last: Pair<Float, Float>?): List<Float> {
+        val n = points.size / 3
+        if (n == 0 || (first == null && last == null)) return points
+        val along = FloatArray(n)
+        for (k in 1 until n) along[k] = along[k - 1] + hypot(points[k * 3] - points[k * 3 - 3], points[k * 3 + 1] - points[k * 3 - 2])
+        val total = along[n - 1]
+        val fx = first?.let { it.first - points[0] } ?: 0f; val fy = first?.let { it.second - points[1] } ?: 0f
+        val lx = last?.let { it.first - points[n * 3 - 3] } ?: 0f; val ly = last?.let { it.second - points[n * 3 - 2] } ?: 0f
+        return List(points.size) { i ->
+            val k = i / 3
+            val t = if (total <= 1e-6f) (if (n == 1) 0f else k / (n - 1f)) else along[k] / total
+            when (i % 3) {
+                0 -> points[i] + fx * (1f - t) + lx * t
+                1 -> points[i] + fy * (1f - t) + ly * t
+                else -> points[i]
+            }
+        }
     }
 }

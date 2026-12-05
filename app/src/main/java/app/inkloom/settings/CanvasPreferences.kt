@@ -166,6 +166,8 @@ data class CanvasPreferences(
     val magneticLasso: Boolean = false,
     /** The Fill tool's Include vector path and Enclose and fill's Target color. */
     val fill: FillExtras = FillExtras(),
+    /** The Gradient tool's Anti-aliasing. */
+    val gradient: GradientExtras = GradientExtras(),
     /** Auto select's and Shrink selection's Closed area and Area scaling settings. */
     val autoSelect: AutoSelectExtras = AutoSelectExtras(),
     /** The Eyedropper's draft / locked exclusions and its colour ring. */

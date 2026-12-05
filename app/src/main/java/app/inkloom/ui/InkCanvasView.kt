@@ -4070,7 +4070,7 @@ class InkCanvasView(context: Context) : View(context) {
                     else if (start != null && end != null && hypot((end.x - start.x).toDouble(), (end.y - start.y).toDouble()) > .002) {
                         if (layerRequest != null) layerRequest(app.inkloom.document.LayerGenerator.Gradient(gradientDefinition.normalized(), start.x, start.y, end.x, end.y))
                         else if (!paintGradientIntoActiveRaster(start.x, start.y, end.x, end.y))
-                            onGradientCommitted(start.x, start.y, end.x, end.y, gradientDefinition.normalized(), selectionMaskForRasterTools())
+                            onGradientCommitted(start.x, start.y, end.x, end.y, gradientDefinition.normalized(), app.inkloom.settings.GradientExtras.selection(selectionMaskForRasterTools(), ActiveCanvasPreferences.value.gradient.antiAlias))
                     }
                     gradientStart = null; gradientEnd = null
                     parent?.requestDisallowInterceptTouchEvent(false)
@@ -6063,7 +6063,7 @@ class InkCanvasView(context: Context) : View(context) {
         fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
     }
 
-    private fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
+    internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
         excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
         val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -6215,7 +6215,7 @@ class InkCanvasView(context: Context) : View(context) {
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
-        maskCanvas.drawPath(path, maskPaint); if (fillSubTool == FillSubTool.LEFTOVER_PEN) UnfilledAreaMask.keepUnfilled(drawnMask, renderDocumentPageBitmap(bitmapWidth, bitmapHeight), left, top, fillSensitivity, (maxOf(fillGrowPixels, 2f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).toInt())
+        maskCanvas.drawPath(path, maskPaint); if (fillSubTool == FillSubTool.LEFTOVER_PEN) UnfilledAreaMask.keepUnfilled(drawnMask, renderDocumentPageBitmap(bitmapWidth, bitmapHeight), left, top, fillSensitivity, (maxOf(fillGrowPixels, 2f) * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).toInt(), (fillCloseGapPixels * bitmapWidth / pageModelWidth.coerceAtLeast(1f)).roundToInt())
         selectionMaskForRasterTools()?.let { selection ->
             RasterSelectionMask(selection, bitmapWidth, bitmapHeight).apply(drawnMask, Rect(left, top, right, bottom))
         }
@@ -8265,7 +8265,7 @@ class InkCanvasView(context: Context) : View(context) {
         val rgba = app.inkloom.engine.v5.tools.RasterEffectFilter.region(source, left, top, w, h).rgba
         val gaps = vectorEditOptions.dustSelect == 2
         val within = dustArea.inside(left, top, w, h, source.logicalWidth, source.logicalHeight)
-        val dust = app.inkloom.engine.v5.tools.RasterDustFilter.dustMask(rgba, w, h, vectorEditOptions.dustSize, ink = !gaps)
+        val dust = app.inkloom.engine.v5.tools.RasterDustFilter.dustMask(rgba, w, h, vectorEditOptions.dustSize, ink = !gaps, others = if (vectorEditOptions.dustReferOthers) DustReferenceLayers.of(this, layerId)?.region(left, top, w, h) else null)
             .let { found -> BooleanArray(found.size) { found[it] && within[it] } }
         val mask = MaskTileSurface(state.logicalWidth, state.logicalHeight)
         val sx = state.logicalWidth.toFloat() / source.logicalWidth; val sy = state.logicalHeight.toFloat() / source.logicalHeight
@@ -9992,7 +9992,7 @@ class InkCanvasView(context: Context) : View(context) {
         val width = surface.logicalWidth.toFloat()
         val height = surface.logicalHeight.toFloat()
         val edit = RasterGradientPaint.paint(surface, gradientDefinition.normalized(), startX * width, startY * height,
-            endX * width, endY * height, gradientBlendMode, selectionMaskForRasterTools(), layerId in alphaLockedLayers,
+            endX * width, endY * height, gradientBlendMode, app.inkloom.settings.GradientExtras.selection(selectionMaskForRasterTools(), ActiveCanvasPreferences.value.gradient.antiAlias), layerId in alphaLockedLayers,
             replace = transparentInk)
         if (edit == null || edit.record.changedTileCount == 0) {
             edit?.record?.close()
