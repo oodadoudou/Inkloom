@@ -35,6 +35,18 @@ internal class RasterFormatService(private val context: Context, private val ass
         val PROFILE_FORMATS = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
         /** Formats with a quality setting, whose file size the export dialog shows. */
         val QUALITY_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.WEBP)
+
+        /**
+         * A layer as the layered PNG's Inkloom metadata keeps it beside its PNG: what the PNG already
+         * shows (vector lines, the figure, Edge, Tone, Extract line, expression and reduced colour,
+         * texture) is left out, so opening the file does not apply it a second time. Folders keep
+         * theirs: a folder's properties act on its children, which are not drawn with them.
+         */
+        fun layeredPngLayer(layer: InkLayer): InkLayer {
+            val stripped = layer.copy(rasterTileSurface = null, mask = layer.mask?.copy(surface = null))
+            return if (layer.role == LayerRole.FOLDER) stripped else stripped.copy(vector = null, figure = null, borderEffect = null,
+                toneEffect = null, lineExtract = null, expressionColor = null, decreaseColor = null, textureOverlay = null)
+        }
     }
     private val oraModes = mapOf(LayerBlendMode.NORMAL to "svg:src-over", LayerBlendMode.MULTIPLY to "svg:multiply",
         LayerBlendMode.SCREEN to "svg:screen", LayerBlendMode.ADD to "svg:plus", LayerBlendMode.OVERLAY to "svg:overlay",
@@ -412,7 +424,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                     } }; append(null); xml.endTag(null,"stack"); xml.endTag(null,"image"); xml.endDocument()
                     zip.putNextEntry(ZipEntry("stack.xml")); zip.write(writer.toString().toByteArray()); zip.closeEntry()
                     if(options.format == RasterFileFormat.LAYERED_PNG) {
-                        val metadata=Stack(width=width,height=height,dpi=page.dpi,layers=selected.map { it.copy(rasterTileSurface=null,mask=it.mask?.copy(surface=null)) },files=files,masks=maskFiles)
+                        val metadata=Stack(width=width,height=height,dpi=page.dpi,layers=selected.map(::layeredPngLayer),files=files,masks=maskFiles)
                         zip.putNextEntry(ZipEntry("inkloom-stack.json")); zip.write(json.encodeToString(metadata).toByteArray()); zip.closeEntry()
                     }
                     zip.putNextEntry(ZipEntry("mergedimage.png")); composite.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
