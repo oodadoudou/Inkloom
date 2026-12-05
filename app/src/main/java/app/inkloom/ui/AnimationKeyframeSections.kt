@@ -117,7 +117,7 @@ internal fun CameraKeyframeSection(page: InkPage, frame: Int, tr: (String, Strin
             .let { if (it.camera == null) CameraFraming.setPose(it, frame, CameraPose.IDENTITY) else it }
     } })
     StudioCheckRow(tr("Render 2D camera", "渲染 2D 摄像机"), page.transport.renderCamera, { on -> onEdit { it.copy(transport = it.transport.copy(renderCamera = on)) } })
-    StudioCheckRow(tr("Show camera path", "显示摄像机路径"), page.transport.showCameraPath, { on -> onEdit { it.copy(transport = it.transport.copy(showCameraPath = on)) } })
+    StudioCheckRow(tr("Show camera path", "显示摄像机路径"), page.transport.showCameraPath, { on -> onEdit { it.copy(transport = it.transport.copy(showCameraPath = on)) }; PerformedCommands.report(app.inkloom.settings.AnimationMenuCatalog.SHOW_CAMERA_PATH) })
     StudioSegmented(listOf(tr("Off", "关"), tr("Keyframes", "关键帧"), tr("All frames", "所有帧")), page.transport.fieldGuide.ordinal,
         { i -> onEdit { it.copy(transport = it.transport.copy(fieldGuide = app.inkloom.document.CameraFieldGuide.entries[i])) } }, label = tr("Field guide", "安全框"))
     StudioCheckRow(tr("Camera", "摄像机"), track != null, { on ->

@@ -59,6 +59,7 @@ internal class AnimationMenuCommands(
             AnimationMenuCatalog.SPLIT_CURVE -> activeLayer()?.let { layer -> edit { KeyframeSplitCurve.toggle(it, layer, frame) } }
             AnimationMenuCatalog.RENDER_CAMERA -> edit { it.copy(transport = it.transport.copy(renderCamera = !it.transport.renderCamera)) }
             AnimationMenuCatalog.ENABLE_TIMELINE -> edit(AnimationTimelineSwitch::toggle)
+            AnimationMenuCatalog.SHOW_CAMERA_PATH -> edit { it.copy(transport = it.transport.copy(showCameraPath = !it.transport.showCameraPath)) }
             // CSP's Set as first / last displayed frame: the playback range starts or ends at the current frame.
             AnimationMenuCatalog.SET_FIRST_FRAME -> edit { AnimationFrames.setStart(it, frame) }
             AnimationMenuCatalog.SET_LAST_FRAME -> edit { AnimationFrames.setEnd(it, frame) }
@@ -96,6 +97,7 @@ internal class AnimationMenuCommands(
             AnimationMenuCatalog.SHOW_ALL_LAYER_BORDERS -> m.showAllLayerBorders
             AnimationMenuCatalog.RENDER_CAMERA -> page().transport.renderCamera
             AnimationMenuCatalog.ENABLE_TIMELINE -> page().transport.timelineEnabled
+            AnimationMenuCatalog.SHOW_CAMERA_PATH -> page().transport.showCameraPath
             AnimationMenuCatalog.SPLIT_CURVE -> activeLayer()?.let { id -> page().layers.firstOrNull { it.id == id } }
                 ?.motion?.keyAt(AnimationFrames.current(page()))?.split == true
             else -> false

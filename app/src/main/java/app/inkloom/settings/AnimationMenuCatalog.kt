@@ -17,6 +17,7 @@ object AnimationMenuCatalog {
     const val ENABLE_TIMELINE = "animation.enableTimeline"
     const val SHOW_ALL_LAYER_BORDERS = "animation.showAllLayerBorders"
     const val CHECK_SURROUNDING_CELS = "animation.checkSurroundingCels"
+    const val SHOW_CAMERA_PATH = "animation.showCameraPath"
     const val SET_FIRST_FRAME = "animation.setFirstDisplayedFrame"
     const val SET_LAST_FRAME = "animation.setLastDisplayedFrame"
 
@@ -35,6 +36,7 @@ object AnimationMenuCatalog {
         CommandSpec(PRIORITIZE_QUALITY, ShortcutCategory.ANIMATION, "Prioritize quality", "画质优先"),
         CommandSpec(ENABLE_TIMELINE, ShortcutCategory.ANIMATION, "Enable timeline", "启用时间轴"),
         CommandSpec(SHOW_ALL_LAYER_BORDERS, ShortcutCategory.ANIMATION, "Show all layer borders", "显示所有图层的边框"),
+        CommandSpec(SHOW_CAMERA_PATH, ShortcutCategory.ANIMATION, "Show camera path", "显示摄像机路径"),
         CommandSpec(SET_FIRST_FRAME, ShortcutCategory.ANIMATION, "Set as first displayed frame", "设为开始帧"),
         CommandSpec(SET_LAST_FRAME, ShortcutCategory.ANIMATION, "Set as last displayed frame", "设为结束帧"),
         CommandSpec(CHECK_SURROUNDING_CELS, ShortcutCategory.ANIMATION, "Check previous and next cels with keys", "通过按键确认前后赛璐"),
