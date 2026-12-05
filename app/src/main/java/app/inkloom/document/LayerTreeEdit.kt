@@ -91,9 +91,11 @@ data class LayerTreeEdit(
                     if (target.role != LayerRole.FOLDER) reject(LayerTreeRejection.MISSING)
                     if (LayerHierarchy.effectiveLocked(original, target)) reject(LayerTreeRejection.LOCKED)
                     val children = original.filter { it.parentId == target.id }
-                    afterLayers = original.filterNot { it.id == target.id }.map {
-                        if (it.parentId == target.id) it.copy(parentId = target.parentId) else it
-                    }
+                    // The children take the folder's place among its siblings, in their order: in the list they
+                    // may sit anywhere below the folder, between layers drawn under it.
+                    val rest = original.filterNot { it.id == target.id || it.parentId == target.id }
+                    val at = original.take(original.indexOf(target)).count { it.id != target.id && it.parentId != target.id }
+                    afterLayers = rest.toMutableList().apply { addAll(at, children.map { it.copy(parentId = target.parentId) }) }
                     nextSelection = children.lastOrNull()?.id ?: target.parentId ?: LayerIds.INK
                 }
                 LayerTreeAction.DUPLICATE -> {
@@ -104,7 +106,8 @@ data class LayerTreeEdit(
                     val copies = original.filter { it.id in subtree }.map { source ->
                         source.copy(id = mapping.getValue(source.id),
                             name = if (source.id == targetId) copyName(source.name, original.map(InkLayer::name), copyName) else source.name,
-                            role = source.role,
+                            // A copy of Layer 1 is an ordinary layer, so it can be deleted.
+                            role = source.role.takeUnless { it == LayerRole.INK } ?: LayerRole.CUSTOM,
                             parentId = source.parentId?.let { mapping[it] ?: it })
                     }
                     afterLayers = original.toMutableList().apply { addAll(original.indexOf(target) + 1, copies) }

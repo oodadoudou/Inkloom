@@ -111,4 +111,25 @@ class LayerTreeEditTest {
         assertTrue(removed.layers.none { it.id == adjustment.id })
         assertEquals(source, delete.apply(removed, true))
     }
+
+    @Test fun `ungroup keeps the children where the folder was drawn`() {
+        // Raw A(F), C(F), B, F: drawn as B, F{A, C}.
+        val f = InkLayer(id = "F", name = "F", role = LayerRole.FOLDER)
+        val a = InkLayer(id = "A", name = "A", parentId = "F"); val c = InkLayer(id = "C", name = "C", parentId = "F")
+        val b = InkLayer(id = "B", name = "B")
+        val start = InkPage(layers = defaultInkLayers() + a + c + b + f)
+        val after = requireNotNull(LayerTreeEdit.create(start, LayerTreeAction.UNGROUP, "F").apply(start, false))
+        val order = after.layers.map { it.id }
+        assertTrue(order.indexOf("B") < order.indexOf("A"))
+        assertTrue(order.indexOf("A") < order.indexOf("C"))
+    }
+
+    @Test fun `a copy of Layer 1 can be deleted`() {
+        val start = InkPage(layers = defaultInkLayers())
+        var n = 0
+        val duplicated = requireNotNull(LayerTreeEdit.create(start, LayerTreeAction.DUPLICATE, LayerIds.INK, nextId = { "copy${n++}" }).apply(start, false))
+        val copy = duplicated.layers.last { it.id.startsWith("copy") }
+        val deleted = requireNotNull(LayerTreeEdit.create(duplicated, LayerTreeAction.DELETE, copy.id).apply(duplicated, false))
+        assertFalse(deleted.layers.any { it.id == copy.id })
+    }
 }
