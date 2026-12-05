@@ -234,4 +234,24 @@ class LargePageFillCanvasTest {
         assertEquals("inside the line", 255, alpha(800, 800))
         assertEquals("beyond the line", 0, alpha(800 + radius + 4, 800))
     }
+
+    @Test fun gapCheckOnASmallPageFindsTheGapInAOnePixelLine() {
+        val surface = PixelTileSurface(1600, 1600)
+        surface.beginWrite("ring").use { write ->
+            for (y in 800 - radius - 2..800 + radius + 2) for (x in 800 - radius - 2..800 + radius + 2)
+                if (abs(hypot((x - 800).toDouble(), (y - 800).toDouble()) - radius) < .75 && !(x > 800 && abs(y - 800) < 2)) write.setPixel(x, y, Color.BLACK)
+            write.commit().close()
+        }
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400)
+            pageModelWidth = 1200f; pageModelHeight = 1200f
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+        }
+        val reference = view.gapCheckReference()
+        val gaps = app.inkloom.engine.v5.fill.GapCheck.find(reference.pixels, reference.width, reference.height, reference.maxGapPixels)
+        assert(gaps.any { abs(it.x * 1600 / reference.width - (800 + radius)) < 8 && abs(it.y * 1600 / reference.height - 800) < 8 }) {
+            "no gap at the ring's opening: $gaps"
+        }
+    }
 }

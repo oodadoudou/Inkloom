@@ -1509,17 +1509,14 @@ class InkCanvasView(context: Context) : View(context) {
         private set
     private val gapMarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(226, 64, 64) }
 
-    /** The fill reference (unpremultiplied ARGB) for gap check, at the bucket's sample size: pixels, width, height, scanned. */
+    /**
+     * The fill reference (unpremultiplied ARGB) for gap check in canvas pixels, or as close as the
+     * working budget allows on a very large canvas: pixels, width, height, scanned.
+     */
     fun gapCheckReference(): GapCheckReference {
-        val safeWidth = width.coerceAtLeast(1)
-        val safeHeight = height.coerceAtLeast(1)
-        val sampleScale = minOf(1f, FILL_MAX_SAMPLE_DIMENSION / maxOf(safeWidth, safeHeight).toFloat())
-        val sampleWidth = (safeWidth * sampleScale).toInt().coerceAtLeast(1)
-        val sampleHeight = (safeHeight * sampleScale).toInt().coerceAtLeast(1)
+        val (sampleWidth, sampleHeight) = regionToolSample(1f, 1f, 0, GAP_CHECK_BYTES_PER_PIXEL) ?: (width.coerceAtLeast(1) to height.coerceAtLeast(1))
         val scanned = pageHasImportedBackground && !excludeImportedBackgroundFromReference
-        val bitmap = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = scanned)
-        val pixels = IntArray(sampleWidth * sampleHeight)
-        try { bitmap.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight) } finally { bitmap.recycle() }
+        val pixels = referenceRegion(sampleWidth, sampleHeight, 0, 0, sampleWidth, sampleHeight, includePaper = scanned)
         val maxGap = (GAP_CHECK_MODEL_PIXELS * sampleWidth / pageModelWidth.coerceAtLeast(1f)).roundToInt()
             .coerceIn(1, EncloseFill.MAX_PIXELS)
         return GapCheckReference(pixels, sampleWidth, sampleHeight, scanned, maxGap)
@@ -6480,11 +6477,12 @@ class InkCanvasView(context: Context) : View(context) {
      * the working budget needs for a region of [regionWidth] × [regionHeight] (fractions of the page)
      * plus [marginPixels] on each side. Past the budget the fill keeps its shape at a coarser scale.
      */
-    private fun regionToolSample(regionWidth: Float, regionHeight: Float, marginPixels: Int): Pair<Int, Int>? {
+    private fun regionToolSample(regionWidth: Float, regionHeight: Float, marginPixels: Int,
+                                 bytesPerPixel: Double = REGION_TOOL_BYTES_PER_PIXEL): Pair<Int, Int>? {
         val size = fillCanvasSize() ?: return null
         val pixels = (size.width * regionWidth.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.width.toDouble()) *
             (size.height * regionHeight.coerceIn(0f, 1f) + 2.0 * marginPixels).coerceAtMost(size.height.toDouble())
-        val scale = minOf(1.0, kotlin.math.sqrt(app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES / (maxOf(pixels, 1.0) * REGION_TOOL_BYTES_PER_PIXEL)))
+        val scale = minOf(1.0, kotlin.math.sqrt(app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES / (maxOf(pixels, 1.0) * bytesPerPixel)))
         return (size.width * scale).toInt().coerceAtLeast(1) to (size.height * scale).toInt().coerceAtLeast(1)
     }
 
@@ -11005,6 +11003,8 @@ class InkCanvasView(context: Context) : View(context) {
         private const val REGION_FILL_BYTES_PER_PIXEL = 24L
         /** Working memory per pixel of a lasso or selection fill: the reference, its masks and the fill's own buffers. */
         private const val REGION_TOOL_BYTES_PER_PIXEL = 32.0
+        /** Gap check's working memory per pixel: the reference, line and area labels, and the growth front. */
+        private const val GAP_CHECK_BYTES_PER_PIXEL = 20.0
         /** Page pixels around the tapped points a region fill first looks at. */
         private const val REGION_FILL_FIRST_REACH = 512
         /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */
