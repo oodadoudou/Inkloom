@@ -65,14 +65,16 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
             TextTypefaces.forget()
             fonts = library.list()
             result.onSuccess { font ->
-                onReference(TextFonts.IMPORTED + font.id)
+                onReference(TextFonts.imported(font))
                 message = if (font.embedding == FontEmbedding.RESTRICTED) tr("This font's licence restricts embedding it in documents. Check it before sharing PDFs; images are unaffected.",
                     "此字体的授权限制嵌入文档。分享 PDF 前请确认授权；导出图片不受影响。") else null
             }.onFailure { message = tr("This font could not be added: ${it.message}", "无法添加此字体：${it.message}") }
         }
     }
     val imported = remember(reference, fonts) { library.find(reference) }
-    val missing = reference != null && reference.startsWith(TextFonts.IMPORTED) && imported == null
+    val missing = TextFonts.importedId(reference) != null && imported == null
+    // A favourite or list entry names the font by ID; text keeps its name too.
+    fun pick(chosen: String?) = onReference(library.find(chosen)?.let(TextFonts::imported) ?: chosen)
     val current = when {
         reference == null -> systemFontName(null, language)
         reference.startsWith(TextFonts.SYSTEM) -> systemFontName(reference.removePrefix(TextFonts.SYSTEM), language)
@@ -99,7 +101,7 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
             lists.firstOrNull { it.name == shownList }?.let { list ->
                 list.entries.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { listed ->
                     StudioMenuItem(text = { Text(name(listed).orEmpty(), fontFamily = TextTypefaces.base(context.filesDir, listed)?.let { FontFamily(it) }) },
-                        onClick = { onReference(listed); open = false })
+                        onClick = { pick(listed); open = false })
                 }
                 androidx.compose.material3.HorizontalDivider()
                 StudioMenuItem(text = { Text(tr("Edit list…", "编辑列表…")) }, onClick = { editingList = list; open = false })
@@ -108,7 +110,7 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
             }
             favorites.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { reference ->
                 StudioMenuItem(text = { Text(name(reference).orEmpty(), fontFamily = TextTypefaces.base(context.filesDir, reference)?.let { FontFamily(it) }) },
-                    onClick = { onReference(reference); open = false }, trailingIcon = star(reference))
+                    onClick = { pick(reference); open = false }, trailingIcon = star(reference))
             }
             if (favorites.isNotEmpty()) androidx.compose.material3.HorizontalDivider()
             (listOf<String?>(null) + TextFonts.systemFamilies.drop(1)).forEach { family ->
@@ -118,12 +120,12 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
             fonts.forEach { font ->
                 StudioMenuItem(text = { Text("${font.name} · ${licenceName(font, language)}",
                     fontFamily = TextTypefaces.base(context.filesDir, TextFonts.IMPORTED + font.id)?.let { FontFamily(it) }) },
-                    onClick = { onReference(TextFonts.IMPORTED + font.id); open = false },
+                    onClick = { onReference(TextFonts.imported(font)); open = false },
                     trailingIcon = { androidx.compose.foundation.layout.Row {
                         star(TextFonts.IMPORTED + font.id)()
                         IconButton({
+                            // Text keeps the font's name, so importing it again brings it back.
                             fonts = library.remove(font.id); TextTypefaces.forget()
-                            if (reference == TextFonts.IMPORTED + font.id) onReference(null)
                         }) { Icon(InkloomIcons.Close, tr("Remove ${font.name}", "移除 ${font.name}")) }
                     } })
             }

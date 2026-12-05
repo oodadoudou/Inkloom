@@ -116,8 +116,12 @@ class FontLibrary(root: File) {
 
     fun file(font: ImportedFont): File = File(directory, font.file)
 
-    fun find(reference: String?): ImportedFont? =
-        reference?.removePrefix(TextFonts.IMPORTED)?.takeIf { reference.startsWith(TextFonts.IMPORTED) }?.let { id -> list().firstOrNull { it.id == id } }
+    /** The font [reference] names: by its ID, else (a font removed and imported again) by the name stored with it. */
+    fun find(reference: String?): ImportedFont? {
+        val id = TextFonts.importedId(reference) ?: return null
+        val fonts = list()
+        return fonts.firstOrNull { it.id == id } ?: TextFonts.importedName(reference)?.let { name -> fonts.firstOrNull { it.name == name } }
+    }
 
     private fun write(fonts: List<ImportedFont>) {
         directory.mkdirs()
@@ -136,6 +140,23 @@ class FontLibrary(root: File) {
 object TextFonts {
     const val SYSTEM = "system:"
     const val IMPORTED = "font:"
+    private const val NAME = '|'
+
+    /** The reference text stores for [font]: its ID, and its name to find it again after it is imported anew. */
+    fun imported(font: ImportedFont): String = IMPORTED + font.id + NAME + font.name
+
+    /** The imported font ID in [reference], or null when it is not an imported font. */
+    fun importedId(reference: String?): String? =
+        reference?.takeIf { it.startsWith(IMPORTED) }?.removePrefix(IMPORTED)?.substringBefore(NAME)
+
+    /** The font name stored in [reference], or null for an older reference that has none. */
+    fun importedName(reference: String?): String? =
+        reference?.takeIf { it.startsWith(IMPORTED) && NAME in it }?.substringAfter(NAME)?.takeIf { it.isNotEmpty() }
+
+    /** [reference] pointing at the imported font [id], keeping its stored name. */
+    fun withId(reference: String, id: String): String =
+        IMPORTED + id + (importedName(reference)?.let { "$NAME$it" } ?: "")
+
     /** Android's built-in families, in menu order; null is the default sans-serif. */
     val systemFamilies = listOf("sans-serif", "sans-serif-condensed", "serif", "monospace", "cursive")
 }

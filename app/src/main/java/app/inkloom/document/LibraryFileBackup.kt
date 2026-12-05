@@ -50,8 +50,8 @@ internal object LibraryFileBackup {
         if (element !is PageElement.Text) return@map element
         // The text's font, each character's own (Mixing fonts, styled text) and the ruby's.
         fun mapped(family: String?): String? {
-            val id = family?.takeIf { it.startsWith(TextFonts.IMPORTED) }?.removePrefix(TextFonts.IMPORTED)
-            return id?.let(ids::get)?.let { TextFonts.IMPORTED + it } ?: family
+            val id = TextFonts.importedId(family)
+            return if (family == null) null else id?.let(ids::get)?.let { TextFonts.withId(family, it) } ?: family
         }
         element.copy(fontFamily = mapped(element.fontFamily), styles = element.styles.map { it.copy(fontFamily = mapped(it.fontFamily)) },
             look = element.look.copy(ruby = element.look.ruby.copy(font = mapped(element.look.ruby.font))))

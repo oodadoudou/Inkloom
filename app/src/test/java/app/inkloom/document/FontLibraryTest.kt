@@ -56,4 +56,20 @@ class FontLibraryTest {
         assertNull(library.find(TextFonts.IMPORTED + added.id))
         assertEquals(emptyList<ImportedFont>(), library.list())
     }
+
+    @Test fun aFontRemovedAndImportedAgainIsFoundByItsName() {
+        val library = FontLibrary(folder.root)
+        val first = library.add("a.ttf", font("Brush Script", 0))
+        val reference = TextFonts.imported(first)
+        library.remove(first.id)
+        assertNull("missing while no font of that name exists", library.find(reference))
+        library.add("other.ttf", font("Other", 0))
+        assertNull(library.find(reference))
+        val again = library.add("a.ttf", font("Brush Script", 0))
+        assertEquals(again, library.find(reference))
+        // Older references carry no name and stay missing; the new font is still found by its own ID.
+        assertNull(library.find(TextFonts.IMPORTED + first.id))
+        assertEquals(again, library.find(TextFonts.imported(again)))
+        assertEquals(again.id, TextFonts.importedId(reference.let { TextFonts.withId(it, again.id) }))
+    }
 }
