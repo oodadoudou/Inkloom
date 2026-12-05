@@ -1127,6 +1127,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             // release one of that snapshot's immutable manifests before tracing begins. Treat
             // that as a stale collection attempt and retry on the next scheduled pass; asset GC
             // must never take down the editor process.
+            // A notebook that could not be read still owns its assets: collect nothing until it reads again.
+            if (runCatching { store.hasUnreadableCheckpoints() }.getOrDefault(true)) return@launch
             runCatching {
                 assets.garbageCollectUnreferencedAssets(store.list() + app.inkloom.document.MaterialStore.asDocument(materialLibrary.materials),
                     mutablePageTemplates.value)

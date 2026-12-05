@@ -34,6 +34,23 @@ class FileDocumentStoreTest {
         root.deleteRecursively()
     }
 
+    @Test fun `a notebook whose checkpoint cannot be read keeps its journaled ink and holds off asset cleanup`() {
+        val root = Files.createTempDirectory("inkloom-unreadable-checkpoint").toFile()
+        val document = InkDocument(title = "Unreadable for now", pages = listOf(InkPage(title = "One")))
+        FileDocumentStore(root).apply { save(document); replacePage(document.id, document.pages[0].copy(title = "One, inked"), 42L) }
+        val checkpoint = root.resolve("documents/${document.id}.json")
+        val good = checkpoint.readBytes()
+        checkpoint.writeBytes(good.copyOf(good.size / 2))
+        val opened = FileDocumentStore(root)
+        // Its pixels are referenced only from the checkpoint, so they must not be collected as unreferenced.
+        assertTrue(opened.hasUnreadableCheckpoints())
+        opened.recover()
+        // Once the checkpoint reads again (repaired, or by a newer version), the ink drawn before is there.
+        checkpoint.writeBytes(good)
+        assertEquals("One, inked", FileDocumentStore(root).get(document.id)?.pages?.single()?.title)
+        root.deleteRecursively()
+    }
+
     @Test fun `checkpoints use the exact v5 envelope and reload`() {
         val root = Files.createTempDirectory("inkloom-v5-checkpoint").toFile()
         val store = FileDocumentStore(root)

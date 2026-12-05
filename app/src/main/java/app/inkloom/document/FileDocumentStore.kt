@@ -42,6 +42,8 @@ class FileDocumentStore internal constructor(
     private val documents = linkedMapOf<String, InkDocument>()
     /** Notebooks with journal entries that their checkpoint does not include yet. */
     private val dirty = linkedSetOf<String>()
+    /** Checkpoint file names (without .json) that could not be read: their notebooks are not in [documents]. */
+    private val unreadable = linkedSetOf<String>()
     /** Checkpoint files the background writer is replacing right now. */
     private val ownWrites = mutableSetOf<String>()
     private var observedDocumentFiles = emptyMap<String, Pair<Long, Long>>()
@@ -75,6 +77,20 @@ class FileDocumentStore internal constructor(
         refreshExternalChanges()
         return documents[id]
     }
+
+    /**
+     * Whether a notebook's checkpoint could not be read (damaged, or written by a newer version).
+     * Its assets are referenced only from that file, so nothing may be collected as unreferenced.
+     */
+    @Synchronized
+    fun hasUnreadableCheckpoints(): Boolean {
+        refreshExternalChanges()
+        return unreadable.isNotEmpty()
+    }
+
+    /** Journal entries kept for notebooks whose checkpoint cannot be read now, so their ink comes back with it. */
+    private fun unreadableIds(records: List<JournalRecord>): Set<String> =
+        if (unreadable.isEmpty()) emptySet() else records.map { it.documentId }.filterTo(hashSetOf()) { id -> runCatching { safeId(id) }.getOrNull() in unreadable }
 
     /** Runs [block] holding both locks in the store's order, for read-modify-write sequences. */
     fun <T> exclusive(block: () -> T): T = synchronized(fileLock) { synchronized(this) { block() } }
@@ -194,7 +210,8 @@ class FileDocumentStore internal constructor(
             runCatching { atomicWrite(documentFile(document.id)) { DocumentCheckpointCodec.write(document, it, covered) } }.isSuccess
         }.mapTo(hashSetOf()) { it.id }
         dirty.retainAll(failed)
-        if (failed.isEmpty()) atomicWrite(journalFile) { } else dropJournalEntries { it.documentId !in failed }
+        val kept = failed + unreadableIds(readJournalRecords())
+        if (kept.isEmpty()) atomicWrite(journalFile) { } else dropJournalEntries { it.documentId !in kept }
         captureObservedFiles()
         return pending
     }
@@ -249,7 +266,10 @@ class FileDocumentStore internal constructor(
             }
             synchronized(this) {
                 written.forEach { document -> if (documents[document.id] === document) dirty -= document.id }
-                runCatching { dropJournalEntries { record -> record.sequence <= coveredSequence && record.documentId !in failed } }
+                runCatching {
+                    val kept = failed + unreadableIds(readJournalRecords())
+                    dropJournalEntries { record -> record.sequence <= coveredSequence && record.documentId !in kept }
+                }
                 captureObservedFiles()
             }
         }
@@ -297,9 +317,14 @@ class FileDocumentStore internal constructor(
     private fun loadFromDisk() {
         documents.clear()
         dirty.clear()
+        unreadable.clear()
         val checkpointSequences = hashMapOf<String, Long>()
         documentsDir.listFiles { file -> file.extension == "json" }
-            ?.mapNotNull { runCatching { DocumentCheckpointCodec.read(it) }.getOrNull() }
+            ?.mapNotNull { file ->
+                runCatching { DocumentCheckpointCodec.read(file) }
+                    .onFailure { unreadable += file.nameWithoutExtension }
+                    .getOrNull()
+            }
             ?.forEach { stored ->
                 documents[stored.document.id] = stored.document
                 checkpointSequences[stored.document.id] = stored.journalSequence
