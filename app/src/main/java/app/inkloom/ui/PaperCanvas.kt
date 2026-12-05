@@ -1106,6 +1106,14 @@ internal fun ObjectElementView(
     val objectWidth = (canvasWidth * (displayWidth / page.width)).coerceIn(54.dp, canvasWidth)
     val objectHeight = (canvasHeight * (displayHeight / page.height)).coerceIn(42.dp, canvasHeight)
     val gradientForHandles = (element as? PageElement.Shape)?.takeIf { selected && editable && it.gradientDefinition() != null }
+    // The gesture outlives recompositions: it reads the object, page and callbacks as they are now (a second drag starts from where the first ended).
+    val currentElement by rememberUpdatedState(element)
+    val currentPage by rememberUpdatedState(page)
+    val currentSettings by rememberUpdatedState(settings)
+    val currentOnMove by rememberUpdatedState(onMove)
+    val currentOnChange by rememberUpdatedState(onChange)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     val gestureModifier = if (editable) Modifier.pointerInput(element.id, canvasWidthPx, canvasHeightPx, gradientForHandles != null) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -1123,10 +1131,11 @@ internal fun ObjectElementView(
             if (passToCanvas) {
                 return@awaitEachGesture
             }
-            onSelect()
+            currentOnSelect()
             var dx = 0f
             var dy = 0f
             var single = true
+            var moved = false
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -1139,14 +1148,17 @@ internal fun ObjectElementView(
                 dy += change.positionChange().y
                 change.consume()
                 // View > Snap: the object snaps to the others and the canvas as it moves, with the guides shown.
-                val snap = snappedElementMove(element, page, dx / canvasWidthPx, dy / canvasHeightPx, settings, canvasWidthPx)
+                // Preferences > Tool > Movement before a drag starts: pen jitter on a tap moves nothing.
+                if (!moved && kotlin.math.hypot(dx, dy) <= cspDragStartPx()) { if (!change.pressed) break else continue }
+                moved = true
+                val snap = snappedElementMove(currentElement, currentPage, dx / canvasWidthPx, dy / canvasHeightPx, currentSettings, canvasWidthPx)
                 ActiveViewSnap.guideX = snap.guideX; ActiveViewSnap.guideY = snap.guideY
                 dragX = dx + snap.dx * canvasWidthPx; dragY = dy + snap.dy * canvasHeightPx
                 if (!change.pressed) break
             }
-            if (dx != 0f || dy != 0f) {
-                onMove?.invoke(dragX / canvasWidthPx, dragY / canvasHeightPx) ?: onChange(moveElement(element, dragX / canvasWidthPx, dragY / canvasHeightPx))
-            } else if (single) onTap()
+            if (moved) {
+                currentOnMove?.invoke(dragX / canvasWidthPx, dragY / canvasHeightPx) ?: currentOnChange(moveElement(currentElement, dragX / canvasWidthPx, dragY / canvasHeightPx))
+            } else if (single) currentOnTap()
             ActiveViewSnap.guideX = null; ActiveViewSnap.guideY = null
             dragX = 0f; dragY = 0f
         }
