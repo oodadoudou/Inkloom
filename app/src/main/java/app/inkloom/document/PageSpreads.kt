@@ -118,7 +118,9 @@ object PageSpreads {
     fun exportPages(document: InkDocument, page: InkPage): List<InkPage> {
         if (!page.spread) return listOf(page)
         val (left, right) = halfCrops(page.width, overlap(document, page))
-        val halves = listOf(page.copy(crop = left, spread = false), page.copy(crop = right, spread = false))
+        // Each half keeps the export range's crop (crop marks or bleed) on its side.
+        fun within(half: PageCrop) = PageCrop(maxOf(page.crop.left, half.left), page.crop.top, minOf(page.crop.right, half.right), page.crop.bottom)
+        val halves = listOf(page.copy(crop = within(left), spread = false), page.copy(crop = within(right), spread = false))
         return if (binding(document).first == ComicBinding.LEFT) halves else halves.asReversed()
     }
 
