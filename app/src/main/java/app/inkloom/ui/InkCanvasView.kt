@@ -8644,27 +8644,33 @@ class InkCanvasView(context: Context) : View(context) {
         } + System.identityHashCode(retainedElements))
         referenceBarrier?.takeIf { it.first == key }?.let { return it.second }
         val centreLines = if (vectorPath) referenced.mapNotNull { id -> vectorContent(id)?.let { id to it } }.toMap() else emptyMap()
-        val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
-        val ink = ByteArray(pageWidth * pageHeight)
+        // Drawn in bands of rows, so a large page never needs a page-sized bitmap.
+        val ink = app.inkloom.engine.v5.raster.ReferenceLineBarrier.Builder(pageWidth, pageHeight)
+        val bandRows = REFERENCE_BAND_ROWS.coerceAtMost(pageHeight)
+        val band = Bitmap.createBitmap(pageWidth, bandRows, Bitmap.Config.ARGB_8888)
         try {
-            val canvas = Canvas(bitmap)
-            canvas.scale(pageWidth / width.toFloat(), pageHeight / height.toFloat())
-            synchronized(renderLock) {
-                drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLines.keys, includePageBackground = false)
-            }
             val row = IntArray(pageWidth)
-            for (y in 0 until pageHeight) {
-                bitmap.getPixels(row, 0, pageWidth, 0, y, pageWidth, 1)
-                for (x in 0 until pageWidth) ink[y * pageWidth + x] = app.inkloom.engine.v5.raster.ReferenceLineBarrier.inkOf(row[x]).toByte()
+            for (top in 0 until pageHeight step bandRows) {
+                band.eraseColor(Color.TRANSPARENT)
+                val canvas = Canvas(band)
+                canvas.translate(0f, -top.toFloat())
+                canvas.scale(pageWidth / width.toFloat(), pageHeight / height.toFloat())
+                synchronized(renderLock) {
+                    drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLines.keys, includePageBackground = false)
+                }
+                for (y in 0 until minOf(bandRows, pageHeight - top)) {
+                    band.getPixels(row, 0, pageWidth, 0, y, pageWidth, 1)
+                    ink.argbRow(top + y, row)
+                }
             }
         } finally {
-            bitmap.recycle()
+            band.recycle()
         }
         // Fill up to vector path: a vector layer stops paint at its centre line, not its drawn edge.
         if (centreLines.isNotEmpty()) app.inkloom.document.VectorCenterLines.mask(centreLines.values.toList(),
             app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop), 0f)
-            .forEachIndexed { index, line -> if (line) ink[index] = 255.toByte() }
-        return app.inkloom.engine.v5.raster.ReferenceLineBarrier(pageWidth, pageHeight, ink).also { referenceBarrier = key to it }
+            .forEachIndexed { index, line -> if (line) ink.line(index % pageWidth, index / pageWidth) }
+        return ink.build().also { referenceBarrier = key to it }
     }
 
     /** An eraser with Erase on all layers also erases every other visible, unlocked raster layer. */
@@ -10839,6 +10845,8 @@ class InkCanvasView(context: Context) : View(context) {
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
+        /** Rows of the reference drawn at a time for Anti-overflow: 8192 × 256 ARGB is 8 MiB. */
+        private const val REFERENCE_BAND_ROWS = 256
         /** How far enclose-and-fill spreads under neighbouring lines when area scaling is 0. */
         const val ENCLOSE_UNDER_LINE_MODEL_PIXELS = 2f
         /** Gap check looks for breaks up to this wide, in page pixels. */

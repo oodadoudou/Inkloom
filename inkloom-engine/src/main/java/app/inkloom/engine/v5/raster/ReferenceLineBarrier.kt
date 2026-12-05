@@ -12,12 +12,44 @@ import kotlin.math.abs
  * the 4-connected pixels whose ink is within Color margin of the centre pixel's. Area scaling then
  * grows or shrinks that area. Areas found are kept, so a stroke that comes back to one, and later
  * strokes in it, cost nothing.
+ *
+ * On a large page the memory stays bounded: the ink is kept in 128 px tiles, only where there is
+ * some; areas are kept as one bit per pixel of their bounds, and at most [MAX_FOUND_BYTES] of them.
  */
-class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: ByteArray) {
-    init {
-        require(width > 0 && height > 0) { "empty reference" }
+class ReferenceLineBarrier private constructor(val width: Int, val height: Int, private val tiles: Array<ByteArray?>) {
+    constructor(width: Int, height: Int, ink: ByteArray) : this(width, height, Builder(width, height).apply {
         require(ink.size == width * height) { "ink does not match $width x $height" }
+        for (y in 0 until height) inkRow(y, ink, y * width)
+    }.tiles)
+
+    /** Builds the ink row by row, so no page-sized buffer is needed. */
+    class Builder(val width: Int, val height: Int) {
+        init { require(width > 0 && height > 0) { "empty reference" } }
+        private val columns = (width + TILE - 1) / TILE
+        internal val tiles = arrayOfNulls<ByteArray>(columns * ((height + TILE - 1) / TILE))
+
+        private fun put(x: Int, y: Int, value: Int) {
+            val key = (y / TILE) * columns + x / TILE
+            val tile = tiles[key] ?: ByteArray(TILE * TILE).also { tiles[key] = it }
+            tile[(y % TILE) * TILE + x % TILE] = value.toByte()
+        }
+
+        /** Row [y] from unpremultiplied ARGB colours. */
+        fun argbRow(y: Int, argb: IntArray) {
+            for (x in 0 until width) { val value = inkOf(argb[x]); if (value != 0) put(x, y, value) }
+        }
+
+        internal fun inkRow(y: Int, ink: ByteArray, offset: Int) {
+            for (x in 0 until width) { val value = ink[offset + x].toInt() and 0xff; if (value != 0) put(x, y, value) }
+        }
+
+        /** A solid line at ([x], [y]) (a vector centre line). */
+        fun line(x: Int, y: Int) = put(x, y, 255)
+
+        fun build() = ReferenceLineBarrier(width, height, tiles)
     }
+
+    private val columns = (width + TILE - 1) / TILE
 
     enum class Scaling { ROUND, RECTANGLE, DARKEST }
 
@@ -34,20 +66,23 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
         }
     }
 
-    /** The paintable area: 255 inside, 0 outside, row-major within [bounds]. */
-    class Area(val bounds: PixelRect, val alpha: ByteArray) {
-        fun alphaAt(x: Int, y: Int): Int =
-            if (x !in bounds.left until bounds.right || y !in bounds.top until bounds.bottom) 0
-            else alpha[(y - bounds.top) * bounds.width + x - bounds.left].toInt() and 0xff
-    }
-
-    private class Core(val bounds: PixelRect, val inside: BooleanArray, val tolerance: Int, val seedInk: Int) {
+    /** The paintable area within [bounds]: one bit per pixel, row-major. */
+    class Area internal constructor(val bounds: PixelRect, internal val bits: LongArray) {
         fun contains(x: Int, y: Int): Boolean =
             x in bounds.left until bounds.right && y in bounds.top until bounds.bottom &&
-                inside[(y - bounds.top) * bounds.width + x - bounds.left]
+                bits.bit((y - bounds.top) * bounds.width + x - bounds.left)
+
+        /** 255 inside, 0 outside. */
+        fun alphaAt(x: Int, y: Int): Int = if (contains(x, y)) 255 else 0
     }
 
-    private class Found(val core: Core, val options: Options, val area: Area)
+    private class Core(val area: Area, val tolerance: Int, val seedInk: Int) {
+        fun contains(x: Int, y: Int) = area.contains(x, y)
+    }
+
+    private class Found(val core: Core, val options: Options, val area: Area) {
+        val bytes: Long get() = area.bits.size * 8L + if (area === core.area) 0 else core.area.bits.size * 8L
+    }
     private val found = ArrayDeque<Found>()
 
     /** The area a dab centred at ([x], [y]) may paint; null when the point is off the page. */
@@ -61,7 +96,8 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
         val core = hit?.core ?: flood(x, y, tolerance)
         val area = scaled(core, options)
         found.addFirst(Found(core, options, area))
-        while (found.size > MAX_FOUND) found.removeLast()
+        // The newest area always stays; older ones go once the kept areas pass the byte budget.
+        while (found.size > 1 && (found.size > MAX_FOUND || found.sumOf { it.bytes } > MAX_FOUND_BYTES)) found.removeLast()
         return area
     }
 
@@ -86,7 +122,12 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
         }
     }
 
-    private fun inkAt(x: Int, y: Int) = ink[y * width + x].toInt() and 0xff
+    private fun inkAt(x: Int, y: Int): Int {
+        val tile = tiles[(y / TILE) * columns + x / TILE] ?: return 0
+        return tile[(y % TILE) * TILE + x % TILE].toInt() and 0xff
+    }
+
+    private fun inkAt(index: Int): Int { val y = index / width; return inkAt(index - y * width, y) }
 
     /** Scanline flood of the pixels within [tolerance] of the start pixel's ink. */
     private fun flood(startX: Int, startY: Int, tolerance: Int): Core {
@@ -94,7 +135,7 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
         val visited = LongArray((width * height + 63) / 64)
         fun seen(index: Int) = visited[index ushr 6] and (1L shl (index and 63)) != 0L
         fun mark(index: Int) { visited[index ushr 6] = visited[index ushr 6] or (1L shl (index and 63)) }
-        fun same(index: Int) = abs((ink[index].toInt() and 0xff) - seed) <= tolerance
+        fun same(index: Int) = abs(inkAt(index) - seed) <= tolerance
         var left = startX; var right = startX + 1; var top = startY; var bottom = startY + 1
         val stack = IntStack()
         stack.push(startY * width + startX)
@@ -128,23 +169,24 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
             }
         }
         val bounds = PixelRect(left, top, right, bottom)
-        val inside = BooleanArray(bounds.width * bounds.height)
+        val inside = LongArray(bitWords(bounds.width, bounds.height))
         for (y in top until bottom) for (x in left until right) {
-            if (seen(y * width + x)) inside[(y - top) * bounds.width + x - left] = true
+            if (seen(y * width + x)) inside.setBit((y - top) * bounds.width + x - left)
         }
-        return Core(bounds, inside, tolerance, seed)
+        return Core(Area(bounds, inside), tolerance, seed)
     }
 
     private fun scaled(core: Core, options: Options): Area {
         val steps = options.areaScalingPixels
-        if (steps == 0) return Area(core.bounds, toAlpha(core.inside))
+        if (steps == 0) return core.area
         val reach = abs(steps)
+        val coreBounds = core.area.bounds
         val bounds = PixelRect(
-            (core.bounds.left - reach).coerceAtLeast(0), (core.bounds.top - reach).coerceAtLeast(0),
-            (core.bounds.right + reach).coerceAtMost(width), (core.bounds.bottom + reach).coerceAtMost(height),
+            (coreBounds.left - reach).coerceAtLeast(0), (coreBounds.top - reach).coerceAtLeast(0),
+            (coreBounds.right + reach).coerceAtMost(width), (coreBounds.bottom + reach).coerceAtMost(height),
         )
         val area = BooleanArray(bounds.width * bounds.height)
-        for (y in core.bounds.top until core.bounds.bottom) for (x in core.bounds.left until core.bounds.right) {
+        for (y in coreBounds.top until coreBounds.bottom) for (x in coreBounds.left until coreBounds.right) {
             if (core.contains(x, y)) area[(y - bounds.top) * bounds.width + x - bounds.left] = true
         }
         if (steps > 0) grow(area, bounds, steps, options.scaling, into = false)
@@ -154,7 +196,9 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
             grow(area, bounds, reach, if (options.scaling == Scaling.DARKEST) Scaling.ROUND else options.scaling, into = true)
             for (index in area.indices) area[index] = !area[index]
         }
-        return Area(bounds, toAlpha(area))
+        return Area(bounds, LongArray(bitWords(bounds.width, bounds.height)).also { bits ->
+            for (index in area.indices) if (area[index]) bits.setBit(index)
+        })
     }
 
     /**
@@ -206,7 +250,6 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
         return false
     }
 
-    private fun toAlpha(set: BooleanArray) = ByteArray(set.size) { if (set[it]) 255.toByte() else 0 }
 
     private class IntStack {
         private var values = IntArray(256)
@@ -222,8 +265,14 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
 
     companion object {
         const val MAX_SCALING = 64
-        /** Areas kept between dabs and strokes. */
+        /** Areas kept between dabs and strokes, and the bytes they may hold together. */
         private const val MAX_FOUND = 16
+        private const val MAX_FOUND_BYTES = 32L shl 20
+        private const val TILE = 128
+
+        private fun bitWords(width: Int, height: Int) = ((width.toLong() * height + 63) / 64).toInt()
+        private fun LongArray.setBit(index: Int) { this[index ushr 6] = this[index ushr 6] or (1L shl index) }
+        private fun LongArray.bit(index: Int) = this[index ushr 6] and (1L shl index) != 0L
 
         /** Line strength of one unpremultiplied ARGB reference pixel: darkness times alpha. */
         fun inkOf(argb: Int): Int {
@@ -232,7 +281,10 @@ class ReferenceLineBarrier(val width: Int, val height: Int, private val ink: Byt
             return alpha * (255 - luma) / 255
         }
 
-        fun fromArgb(argb: IntArray, width: Int, height: Int): ReferenceLineBarrier =
-            ReferenceLineBarrier(width, height, ByteArray(width * height) { inkOf(argb[it]).toByte() })
+        fun fromArgb(argb: IntArray, width: Int, height: Int): ReferenceLineBarrier = Builder(width, height).apply {
+            require(argb.size == width * height) { "colours do not match $width x $height" }
+            val row = IntArray(width)
+            for (y in 0 until height) { argb.copyInto(row, 0, y * width, y * width + width); argbRow(y, row) }
+        }.build()
     }
 }
