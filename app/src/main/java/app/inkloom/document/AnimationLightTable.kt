@@ -26,9 +26,27 @@ data class LightTableLayer(
     val colorArgb: Long = CSP_LAYER_COLOR.darkArgb,
     /** CSP's sub colour: what the light parts become in Monochrome and Half color. */
     val subColorArgb: Long = 0xFFFFFFFFL,
+    /** The Light table tool's Move center: where it turns and flips about (offsets like [x] and [y]); null is its own centre. */
+    val pivotX: Float? = null,
+    val pivotY: Float? = null,
 ) {
     /** Back where it was registered: no move, turn, scale or flip. */
-    fun reset(): LightTableLayer = copy(x = 0f, y = 0f, rotation = 0f, scale = 1f, flipHorizontal = false, flipVertical = false)
+    fun reset(): LightTableLayer = copy(x = 0f, y = 0f, rotation = 0f, scale = 1f, flipHorizontal = false, flipVertical = false, pivotX = null, pivotY = null)
+
+    /** Turned by [degrees] about its pivot, on a page shown [width] × [height]. */
+    fun turned(degrees: Float, width: Float, height: Float): LightTableLayer {
+        val angle = ((rotation + degrees + 540f) % 360f) - 180f
+        val px = pivotX ?: return copy(rotation = angle)
+        val py = pivotY ?: return copy(rotation = angle)
+        val a = Math.toRadians(degrees.toDouble()); val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
+        val dx = (x - px) * width; val dy = (y - py) * height
+        return copy(x = px + (dx * c - dy * s) / width, y = py + (dx * s + dy * c) / height, rotation = angle)
+    }
+
+    /** Flipped across its pivot, left to right ([horizontal]) or top to bottom. */
+    fun flipped(horizontal: Boolean): LightTableLayer =
+        if (horizontal) copy(flipHorizontal = !flipHorizontal, x = pivotX?.let { 2f * it - x } ?: x)
+        else copy(flipVertical = !flipVertical, y = pivotY?.let { 2f * it - y } ?: y)
 }
 
 /**

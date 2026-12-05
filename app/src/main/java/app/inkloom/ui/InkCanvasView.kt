@@ -940,7 +940,7 @@ class InkCanvasView(context: Context) : View(context) {
     var rotateNavigation: Boolean = false
     /** CSP's Zoom tool held (Ctrl+Space): a one-contact drag right or up zooms in about where it started. */
     var zoomNavigation: Boolean = false
-    private val steppedRotation = SteppedRotation()
+    private val steppedRotation = SteppedRotation(); private val viewToolGestures = ViewToolGestures()
     var externalViewportGestures: Boolean = false
     var viewportScale: Float = 1f
         set(value) {
@@ -2381,7 +2381,7 @@ class InkCanvasView(context: Context) : View(context) {
             }
         }
         if (!includeInteractionOverlays) return
-        marqueeTurn.draw(canvas, activeTool == EditorTool.SELECT || activeTool == EditorTool.CORRECT_LINE, width, height, if (activeTool == EditorTool.CORRECT_LINE) dustAreaPaint else liveSelectionOutlinePaint.apply { pathEffect = null; color = Color.BLACK; alpha = 255; strokeWidth = 1.5f / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) }); val selectionPreview = selectionPolygon()
+        marqueeTurn.draw(canvas, activeTool == EditorTool.SELECT || activeTool == EditorTool.CORRECT_LINE, width, height, if (activeTool == EditorTool.CORRECT_LINE) dustAreaPaint else liveSelectionOutlinePaint.apply { pathEffect = null; color = Color.BLACK; alpha = 255; strokeWidth = 1.5f / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) }); if (zoomNavigation) viewToolGestures.draw(canvas, liveSelectionOutlinePaint); val selectionPreview = selectionPolygon()
         if (selectionPreview.isNotEmpty()) {
             val overlayScale = viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
             lassoPath.reset()
@@ -3294,7 +3294,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         editTimelineStep?.takeIf { !forceNavigation && event.pointerCount == 1 }?.let { if (editTimelineGesture.touch(event, this, ActiveCanvasPreferences.value.animation.menu, it)) return true }
         if (marqueeTurn.active && !forceNavigation && event.pointerCount == 1 && marqueeTurn.touch(event, activeTool == EditorTool.SELECT || activeTool == EditorTool.CORRECT_LINE, inputPoint.first / width.coerceAtLeast(1), inputPoint.second / height.coerceAtLeast(1), 10f * resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f) / width.coerceAtLeast(1))) { invalidate(); return true }
-        if (lightTableToolOn && !forceNavigation && event.pointerCount == 1 && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
+        if (lightTableToolOn && !forceNavigation && (event.pointerCount == 1 || lightTableTool.twoFingers()) && lightTableTool.touch(event, inputPoint.first, inputPoint.second,
                 lightTableImages, lightTableSelected, width, height, pageModelWidth, lightTableHandleSize(), onLightTableSelected, onLightTableChanged)) {
             invalidate()
             return true
@@ -3543,7 +3543,7 @@ class InkCanvasView(context: Context) : View(context) {
                     navigationMoved = true
                 } else if (zoomNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ZOOM) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
-                    val factor = ViewZoomDrag.factor(event.x - navigationX, event.y - navigationY)
+                    val factor = if (viewToolGestures.areaMove(navigationDownX, navigationDownY, event.x, event.y)) { invalidate(); 1f } else ViewZoomDrag.factor(event.x - navigationX, event.y - navigationY)
                     if (factor != 1f) onViewportScale(factor, navigationDownX, navigationDownY)
                     navigationX = event.x; navigationY = event.y
                     navigationMoved = true
@@ -3551,7 +3551,8 @@ class InkCanvasView(context: Context) : View(context) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
                     val delta = (event.x - navigationX) * VIEW_ROTATION_DEGREES_PER_PIXEL
                     // Shift turns the view in 15° steps, as CSP's Rotate tool does.
-                    val applied = if (shiftHeld(event)) steppedRotation.drag(viewportRotationDegrees, delta) else { steppedRotation.reset(); delta }
+                    val snap = viewToolGestures.rotateStep()
+                    val applied = if (shiftHeld(event) || snap != null) steppedRotation.drag(viewportRotationDegrees, delta, snap ?: 15f) else { steppedRotation.reset(); delta }
                     if (applied != 0f) onViewportRotate(applied)
                     navigationX = event.x; navigationY = event.y
                     navigationMoved = true
@@ -3595,9 +3596,10 @@ class InkCanvasView(context: Context) : View(context) {
                     if ((zoomNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ZOOM) && !viewportGestureActive &&
                         hypot(event.x - navigationDownX, event.y - navigationDownY) <= navigationTouchSlop) {
                         val held = modifiers(event)
-                        onViewportScale(ViewZoomDrag.tap(CanvasModifierMap.action(ToolFamily.OTHER, CanvasModifiers(ctrl = held.ctrl, alt = held.alt, space = true))),
-                            navigationDownX, navigationDownY)
-                    }
+                        onViewportScale(ViewZoomDrag.tap(CanvasModifierMap.action(ToolFamily.OTHER, CanvasModifiers(ctrl = held.ctrl, alt = held.alt, space = true)),
+                            ActiveCanvasPreferences.value.viewTools.zoomOut && fingerToolContact != app.inkloom.settings.FingerTool.ZOOM), navigationDownX, navigationDownY)
+                    } else viewToolGestures.areaFinish(width, height, navigationTouchSlop)?.let { (dx, dy, f) -> onViewportPan(dx, dy); onViewportScale(f, width / 2f, height / 2f); invalidate() }
+                    if (rotateNavigation && !movedFromDown && !viewportGestureActive && viewToolGestures.rotateTap(event.eventTime)) onViewportRotate(-viewportRotationDegrees)
                     if (navigationTapEligible && !movedFromDown && !viewportGestureActive) {
                         val link = PdfGotoLinkNavigation.hit(
                             pdfGotoLinks,
@@ -3628,7 +3630,7 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_CANCEL -> {
                     navigationTapEligible = false
                     navigationSwipeEligible = false
-                    singleFingerDoubleTapUndoGesture.cancel()
+                    singleFingerDoubleTapUndoGesture.cancel(); viewToolGestures.cancel()
                     twoFingerTapUndoGesture.cancel()
                     threeFingerTapRedoGesture.cancel()
                     fingerGestures.cancel()
@@ -4609,7 +4611,7 @@ class InkCanvasView(context: Context) : View(context) {
         val draft = lightTableTool.draft
         draft?.let { LightTableOverlay.draw(canvas, listOf(it), width, height, pageModelWidth) }
         val shown = draft ?: lightTableImages.firstOrNull { it.entry.id == lightTableSelected } ?: return
-        LightTableOverlay.drawHandles(canvas, LightTableOverlay.frame(shown, width, height, pageModelWidth), lightTableHandleSize())
+        LightTableOverlay.drawHandles(canvas, LightTableOverlay.frame(shown, width, height, pageModelWidth), lightTableHandleSize()); LightTableOverlay.drawPivot(canvas, shown.entry, width, height, lightTableHandleSize())
     }
 
     private fun canvasPoint(event: MotionEvent, pointerIndex: Int = event.actionIndex.coerceIn(0, event.pointerCount - 1)): Pair<Float, Float> {

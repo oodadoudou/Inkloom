@@ -80,6 +80,8 @@ internal class ToolSettingsInput(
 /** Every setting [tool] offers now, for its current sub tool, in palette order. */
 internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> =
     if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
+    else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ZOOM) zoomToolSettings(input)
+    else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ROTATE) rotateToolSettings(input)
     else if (input.layerPick) selectLayerSettings(input)
     else toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
 

@@ -73,6 +73,7 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
         }
     }
     if (!table.shown) return
+    if (play.lightTableTool) LightTableToolRows(tr)
     fun entries(general: Boolean) = if (general) table.generalLayers else cel?.let { table.perCel[it] }.orEmpty()
     if (centering) MoveCanvasToCenterDialog((entries(false) + entries(true)), tr) { centering = false }
     @Composable fun list(general: Boolean) {
@@ -120,9 +121,9 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
         fun entryChange(edit: (LightTableLayer) -> LightTableLayer) = selected?.let { s -> onEdit { AnimationLightTable.change(it, folderId, s.id, edit) } }
         TimelineIconButton(InkloomIcons.Reset, tr("Reset position of layers on light table", "重置透写台图层位置"), selected != null) { entryChange { it.reset() } }
         TimelineIconButton(InkloomIcons.Flip, tr("Reverse layers horizontally on light table", "左右翻转透写台图层"), selected != null) {
-            entryChange { it.copy(flipHorizontal = !it.flipHorizontal) } }
+            entryChange { it.flipped(horizontal = true) } }
         TimelineIconButton(InkloomIcons.FlipVertical, tr("Reverse layers vertically on light table", "上下翻转透写台图层"), selected != null) {
-            entryChange { it.copy(flipVertical = !it.flipVertical) } }
+            entryChange { it.flipped(horizontal = false) } }
         TimelineIconButton(InkloomIcons.Target, tr("Move canvas to center", "将画布移到中心"), (entries(false) + entries(true)).size >= 2) { centering = true }
         TimelineIconButton(InkloomIcons.Trash, tr("Deregister all images from light table", "从透写台取消登记所有图像"),
             table.generalLayers.isNotEmpty() || cel?.let { table.perCel[it] }.orEmpty().isNotEmpty()) {

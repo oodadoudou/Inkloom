@@ -99,6 +99,19 @@ internal object LightTableOverlay {
         }
     }
 
+    /** The centre the Light table tool's Move center set, as a small cross in a ring. */
+    fun drawPivot(canvas: Canvas, entry: app.inkloom.document.LightTableLayer, width: Int, height: Int, handle: Float) {
+        val px = entry.pivotX ?: return; val py = entry.pivotY ?: return
+        val x = width / 2f + px * width; val y = height / 2f + py * height
+        for (pass in 0..1) {
+            handlePaint.color = if (pass == 0) android.graphics.Color.WHITE else 0xFF2F62E0.toInt()
+            handlePaint.strokeWidth = if (pass == 0) handle / 3f else handle / 6f
+            canvas.drawCircle(x, y, handle * .6f, handlePaint)
+            canvas.drawLine(x - handle, y, x + handle, y, handlePaint)
+            canvas.drawLine(x, y - handle, x, y + handle, handlePaint)
+        }
+    }
+
     /** Draws [images] onto a page [width] × [height] on screen whose model is [pageWidth] pixels wide. */
     fun draw(canvas: Canvas, images: List<LightTableImage>, width: Int, height: Int, pageWidth: Float) {
         images.forEach { image ->

@@ -58,6 +58,8 @@ data class AnimationPreferences(
     val timelineTransparent: Boolean = true,
     /** The Animation menu's switches and the rest of Preferences > Animation. */
     val menu: AnimationMenuPreferences = AnimationMenuPreferences(),
+    /** The Light table tool's Drag, Click and Touch operations. */
+    val lightTableTool: LightTableToolOptions = LightTableToolOptions(),
 ) {
     /** How a newly registered light table layer looks. */
     fun lightTableLayer(): app.inkloom.document.LightTableLayer = app.inkloom.document.LightTableLayer(
@@ -166,6 +168,8 @@ data class CanvasPreferences(
     val magneticLasso: Boolean = false,
     /** The Fill tool's Include vector path and Enclose and fill's Target color. */
     val fill: FillExtras = FillExtras(),
+    /** The Zoom and Rotate tools' settings. */
+    val viewTools: ViewToolExtras = ViewToolExtras(),
     /** The Gradient tool's Anti-aliasing. */
     val gradient: GradientExtras = GradientExtras(),
     /** Auto select's and Shrink selection's Closed area and Area scaling settings. */
