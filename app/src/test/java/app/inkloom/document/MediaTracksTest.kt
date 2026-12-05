@@ -109,5 +109,14 @@ class MediaTracksTest {
         MediaClipEdits.trimMovieStart(withMovie, image.id, 1, 24)
     }
 
+    @Test fun theMixHasNoSilentSampleWhereItsPiecesJoin() {
+        // A clip starting part way into a sample (frame 1 at 24 fps is 41 ms) and running past the first 10 s piece.
+        val clip = AudioClip(name = "Song", assetPath = "/s.wav", sourceMs = 20_000, startFrame = 1, lengthMs = 15_000)
+        val mixed = AudioMix.mix(InkPage(audioTracks = listOf(clip)), 24, 0, 264) { _, _, _, wanted -> FloatArray(wanted * 2) { 1f } }
+        val first = 41 * AudioMix.RATE / 1000
+        val silent = (first until mixed.size / 2).filter { mixed[it * 2] == 0f }
+        assertEquals(emptyList<Int>(), silent)
+    }
+
     private fun surface(id: String) = RasterTileSurfaceRef(manifestAssetPath = "/tiles/$id.json", surfaceId = id, logicalWidth = 320, logicalHeight = 240, tileSize = 256, revision = 1)
 }

@@ -44,7 +44,12 @@ object AudioMix {
      * interleaved stereo samples (-1..1), handed to [consume] in pieces of [CHUNK_MS] in order;
      * silence where no clip plays. Only one piece is held at a time.
      */
-    fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, consume: (FloatArray) -> Unit) {
+    fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, consume: (FloatArray) -> Unit) =
+        stream(page, frameRate, fromFrame, frames, ::decode, consume)
+
+    /** [stream] with [decoder] reading a file's sound: path, from and to ms, and the stereo samples wanted. */
+    internal fun stream(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, decoder: (String, Long, Long, Int) -> FloatArray,
+                        consume: (FloatArray) -> Unit) {
         val rate = frameRate.coerceIn(1, 60)
         val totalMs = lengthMs(rate, frames)
         val clips = page.audioTracks.filter(AudioVolumeKeys::heard)
@@ -61,20 +66,24 @@ object AudioMix {
                 val toMs = minOf(chunkEnd, clipStartMs + clip.lengthMs)
                 if (toMs <= fromMs) return@forEach
                 val sourceFrom = clip.inMs + (fromMs - clipStartMs)
-                val samples = runCatching { decode(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs)) }.getOrNull() ?: return@forEach
+                // Counted from the same sample positions as the piece, so the clip fills it to its last sample.
                 val offset = ((fromMs * RATE / 1000L) - first).toInt() * CHANNELS
                 if (clip.volumeKeys.isEmpty()) add(out, samples, offset, clip.volume.coerceIn(0f, 1f))
                 else addKeyed(out, samples, offset) { at -> AudioVolumeKeys.volumeAt(clip, fromFrame + (fromMs + at * 1000.0 / RATE) * rate / 1000.0) }
             }
+                val wanted = ((toMs * RATE / 1000L) - (fromMs * RATE / 1000L)).toInt()
+                val samples = runCatching { decoder(clip.assetPath, sourceFrom, sourceFrom + (toMs - fromMs), wanted) }.getOrNull() ?: return@forEach
             consume(out)
             chunkStart = chunkEnd
         }
     }
 
     /** The whole of [stream] in one array, for short ranges. */
-    fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): FloatArray {
+    fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int): FloatArray = mix(page, frameRate, fromFrame, frames, ::decode)
+
+    internal fun mix(page: InkPage, frameRate: Int, fromFrame: Int, frames: Int, decoder: (String, Long, Long, Int) -> FloatArray): FloatArray {
         val pieces = ArrayList<FloatArray>()
-        stream(page, frameRate, fromFrame, frames) { pieces += it }
+        stream(page, frameRate, fromFrame, frames, decoder) { pieces += it }
         val out = FloatArray(pieces.sumOf { it.size })
         var at = 0
         pieces.forEach { it.copyInto(out, at); at += it.size }
@@ -247,7 +256,7 @@ object AudioMix {
     }
 
     /** [path]'s sound from [fromMs] to [toMs] as interleaved stereo samples at [RATE] Hz. */
-    fun decode(path: String, fromMs: Long, toMs: Long): FloatArray = extractor(path) { extractor, track ->
+    fun decode(path: String, fromMs: Long, toMs: Long, wanted: Int = ((toMs - fromMs) * RATE / 1000L).toInt()): FloatArray = extractor(path) { extractor, track ->
         val format = extractor.getTrackFormat(track)
         extractor.selectTrack(track)
         extractor.seekTo(fromMs * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -297,7 +306,6 @@ object AudioMix {
                 }
             }
         } finally { runCatching { codec.stop() }; codec.release() }
-        val wanted = ((toMs - fromMs) * RATE / 1000L).toInt()
         resampleStereo(decoded.toArray(), channels, rate, wanted)
     }
 
