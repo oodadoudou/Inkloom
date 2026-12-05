@@ -53,18 +53,19 @@ internal fun MediaTrackRows(page: InkPage, frameRate: Int, onEdit: ((InkPage) ->
             StudioSection(tr("Audio", "音频"), Modifier.weight(1f))
             TimelineIconButton(InkloomIcons.Download, tr("Export audio", "导出音频"), true) { MediaState.request(MediaCommands.EXPORT_AUDIO) }
         }
-        page.audioTracks.forEach { clip -> AudioClipRows(clip, lastFrame, onEdit, tr) }
+        page.audioTracks.forEach { clip -> AudioClipRows(clip, app.inkloom.document.AnimationFrames.current(page), lastFrame, onEdit, tr) }
     }
     movies.forEach { image -> MovieRows(page, image, lastFrame, onEdit, tr) }
 }
 
 @Composable
-private fun AudioClipRows(clip: AudioClip, lastFrame: Float, onEdit: ((InkPage) -> InkPage?) -> Unit, tr: (String, String) -> String) {
+private fun AudioClipRows(clip: AudioClip, frame: Int, lastFrame: Float, onEdit: ((InkPage) -> InkPage?) -> Unit, tr: (String, String) -> String) {
     fun change(edit: (AudioClip) -> AudioClip) = onEdit { MediaTracks.update(it, clip.id, edit) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(clip.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         TimelineIconButton(if (clip.muted) InkloomIcons.EyeOff else InkloomIcons.Eye, tr(if (clip.muted) "Unmute" else "Mute", if (clip.muted) "取消静音" else "静音"), true) {
-            change { it.copy(muted = !it.muted) }
+            // Mute is the audio layer's, as its header and the Layer palette show it.
+            onEdit { app.inkloom.document.MediaClipEdits.setTrackMuted(it, clip.track, !clip.muted) }
         }
         TimelineIconButton(InkloomIcons.Trash, tr("Delete", "删除"), true) { onEdit { page -> page.copy(audioTracks = page.audioTracks.filterNot { it.id == clip.id }) } }
     }
@@ -77,7 +78,10 @@ private fun AudioClipRows(clip: AudioClip, lastFrame: Float, onEdit: ((InkPage) 
     }
     if (MediaTracks.lengthAdjustable(clip.sourceMs - clip.inMs)) DraftBar(tr("Length", "长度"), clip.lengthMs.toFloat(),
         MediaTracks.MIN_LENGTH_MS.toFloat()..(clip.sourceMs - clip.inMs).toFloat(), ::seconds, 10f) { v -> change { MediaTracks.withLength(it, v.roundToLong()) } }
-    DraftBar(tr("Volume", "音量"), clip.volume, 0f..1f, { "${(it * 100).roundToInt()}%" }, .01f) { v -> change { it.copy(volume = v.coerceIn(0f, 1f)) } }
+    // The layer's Volume at this frame: with volume keyframes a change keys the frame, as in Audio settings.
+    DraftBar(tr("Volume", "音量"), app.inkloom.document.AudioVolumeKeys.volumeAt(clip, frame.toDouble()), 0f..1f, { "${(it * 100).roundToInt()}%" }, .01f) { v ->
+        onEdit { app.inkloom.document.AudioVolumeKeys.set(it, clip.track, frame, v) }
+    }
 }
 
 @Composable
