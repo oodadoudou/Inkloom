@@ -299,4 +299,30 @@ class LargePageFillCanvasTest {
         assertEquals("beside the line", 0, alpha(800 + radius + 3, 800))
         assertEquals("inside", 0, alpha(800, 800))
     }
+
+    private fun wandView(gap: Int = 0) = ringView(gap).apply {
+        bindDocumentSelectionState(app.inkloom.engine.v5.selection.DocumentSelectionRuntime().stateFor("doc", "page", page, page))
+        tool = EditorTool.SELECT
+        selectionShape = app.inkloom.settings.SelectionShape.MAGIC_WAND
+    }
+
+    @Test fun aMagicWandTapWithCloseGapOnA4096PageStopsAtAOnePixelLineAndClosesItsGap() {
+        val view = wandView(gap = 3).apply { selectionCloseGapLevel = 1 }
+        tapCentre(view)
+        val mask = requireNotNull(view.selectionMaskSurfaceSnapshot()) { "the tap selected nothing" }
+        assertEquals("inside the line", 255, mask.alphaAt(centre + radius - 8, centre - 40))
+        assertEquals("beyond the line", 0, mask.alphaAt(centre + radius + 4, centre - 40))
+        assertEquals("past the closed gap", 0, mask.alphaAt(centre + radius + 10, centre))
+        assertEquals("far outside", 0, mask.alphaAt(100, 100))
+    }
+
+    @Test fun aMagicWandTapWithContiguousOffOnA4096PageLeavesAOnePixelLineOut() {
+        val view = wandView().apply { selectionContiguous = false }
+        tapCentre(view)
+        val mask = requireNotNull(view.selectionMaskSurfaceSnapshot()) { "the tap selected nothing" }
+        assertEquals("inside", 255, mask.alphaAt(centre, centre))
+        assertEquals("outside, not connected", 255, mask.alphaAt(100, 100))
+        assertEquals("on the line", 0, mask.alphaAt(centre + radius, centre))
+        assertEquals("beside the line", 255, mask.alphaAt(centre + radius + 2, centre))
+    }
 }

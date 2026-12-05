@@ -289,9 +289,9 @@ internal class SparseAlphaMask private constructor(
         }
 
         /**
-         * A colour-range selection of a [width] × [height] mask, the reference drawn [BAND_ROWS] rows at
-         * a time by [render] (rows from its second argument), so no page-sized bitmap is needed: every
-         * pixel within [tolerance] of [targetColor] by RGB (and alpha) distance. Null when nothing matches.
+         * A colour-range selection of a [width] × [height] mask, the reference drawn in bands by
+         * [render]: every pixel within [tolerance] of [targetColor] by RGB (and alpha) distance. Null
+         * when nothing matches.
          */
         fun fromColorRangeBands(
             width: Int,
@@ -301,17 +301,32 @@ internal class SparseAlphaMask private constructor(
             includeAlpha: Boolean,
             render: (Bitmap, Int) -> Unit,
         ): SparseAlphaMask? {
-            require(width > 0 && height > 0)
             val tr = targetColor ushr 16 and 0xff
             val tg = targetColor ushr 8 and 0xff
             val tb = targetColor and 0xff
             val ta = targetColor ushr 24 and 0xff
             val limit = tolerance.coerceIn(0f, 1f) * if (includeAlpha) 510f else 441.673f
+            return fromMatchingBands(width, height, render) { color ->
+                val dr = (color ushr 16 and 0xff) - tr
+                val dg = (color ushr 8 and 0xff) - tg
+                val db = (color and 0xff) - tb
+                val da = if (includeAlpha) (color ushr 24 and 0xff) - ta else 0
+                kotlin.math.sqrt((dr * dr + dg * dg + db * db + da * da).toFloat()) <= limit
+            }
+        }
+
+        /**
+         * A selection of every pixel of a [width] × [height] mask whose unpremultiplied colour
+         * [matches], the reference drawn [BAND_ROWS] rows at a time by [render] (rows from its second
+         * argument), so no page-sized bitmap is needed. Null when nothing matches.
+         */
+        fun fromMatchingBands(width: Int, height: Int, render: (Bitmap, Int) -> Unit, matches: (Int) -> Boolean): SparseAlphaMask? {
+            require(width > 0 && height > 0)
             val surface = MaskTileSurface(width, height, DEFAULT_TILE_SIZE)
             val band = Bitmap.createBitmap(width, minOf(height, BAND_ROWS), Bitmap.Config.ARGB_8888)
             val pixels = IntArray(width * band.height)
             try {
-                surface.beginWrite("colour range").use { write ->
+                surface.beginWrite("matching colours").use { write ->
                     var top = 0
                     while (top < height) {
                         val rows = minOf(band.height, height - top)
@@ -320,12 +335,7 @@ internal class SparseAlphaMask private constructor(
                         band.getPixels(pixels, 0, width, 0, 0, width, rows)
                         var first = width; var last = -1
                         val alpha = ByteArray(width * rows) { index ->
-                            val color = pixels[index]
-                            val dr = (color ushr 16 and 0xff) - tr
-                            val dg = (color ushr 8 and 0xff) - tg
-                            val db = (color and 0xff) - tb
-                            val da = if (includeAlpha) (color ushr 24 and 0xff) - ta else 0
-                            if (kotlin.math.sqrt((dr * dr + dg * dg + db * db + da * da).toFloat()) <= limit) {
+                            if (matches(pixels[index])) {
                                 val x = index % width
                                 if (x < first) first = x; if (x > last) last = x
                                 255.toByte()
@@ -342,7 +352,7 @@ internal class SparseAlphaMask private constructor(
             return surface.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
         }
 
-        /** Rows of reference drawn at a time by [fromColorRangeBands]. */
+        /** Rows of reference drawn at a time by [fromMatchingBands]. */
         const val BAND_ROWS = 256
 
         fun full(pageWidth: Float, pageHeight: Float): SparseAlphaMask? {

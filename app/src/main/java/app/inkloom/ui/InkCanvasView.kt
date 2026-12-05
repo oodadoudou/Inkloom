@@ -5585,27 +5585,43 @@ class InkCanvasView(context: Context) : View(context) {
 
     /**
      * Auto select on a page larger than its sample: the applied selection is found again in page
-     * pixels, so a one-pixel line still bounds it and its edge is sharp. Options that still need the
-     * whole page as one bitmap (Close gap, Area scaling, not contiguous) keep the sampled selection.
+     * pixels, so a one-pixel line still bounds it and its edge is sharp. Not contiguous matches the
+     * colour band by band; Close gap and Area scaling run the flood on a part of the page around the
+     * touch, grown until the area lies well inside it, and keep the sampled selection past the budget.
      */
     private fun selectAutomaticallyInPagePixels(draft: AutomaticSelectionDraft) {
         val smartBorder = selectionShape == SelectionShape.SMART_BORDER
         val extras = ActiveCanvasPreferences.value.autoSelect
-        if (draft.lastTolerance < 0 || (!smartBorder && (!selectionContiguous || extras.closeGap(selectionCloseGapLevel) != 0f ||
-                extras.areaScalingPixels != 0f))) return
+        if (draft.lastTolerance < 0) return
         val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
         if (size == SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)) return
         val state = documentSelectionState ?: return
         if (state.logicalWidth != size.width || state.logicalHeight != size.height) return
         val seedX = (draft.seedX * (size.width - 1)).toInt().coerceIn(0, size.width - 1)
         val seedY = (draft.seedY * (size.height - 1)).toInt().coerceIn(0, size.height - 1)
-        // The symmetry copies join the touched area, as in the sampled selection.
-        val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
-            else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
-        val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
+        val pageScale = size.width / pageModelWidth.coerceAtLeast(1f)
+        val gap = if (smartBorder) 0 else FloodFill.samplePixels(extras.closeGap(selectionCloseGapLevel), pageScale)
+        val scaling = if (smartBorder) 0 else FloodFill.samplePixels(extras.areaScalingPixels, pageScale)
         val mask = ReferenceParts(size.width, size.height, includePaper = true, centerLines = extras.vectorPath).use { parts ->
-            app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
-                antiAlias = smartBorder || extras.antiAlias) { band, top -> parts.draw(band, 0, top); true }
+            if (!smartBorder && !selectionContiguous) {
+                val touched = Bitmap.createBitmap(size.width, 1, Bitmap.Config.ARGB_8888)
+                val seed = try { parts.draw(touched, 0, seedY); touched.getPixel(seedX, 0) } finally { touched.recycle() }
+                return@use SparseAlphaMask.fromMatchingBands(size.width, size.height, { band, top -> parts.draw(band, 0, top) }) {
+                    WandColorMatch.matches(it, seed, draft.lastTolerance)
+                }?.surface
+            }
+            // The symmetry copies join the touched area, as in the sampled selection.
+            val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
+                else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
+            if (gap != 0 || scaling != 0) {
+                regionFloodGrowing(parts, size, listOf(seedX to seedY) + copies, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
+                    AutoSelectFlood.fill(region, x, y, draft.lastTolerance, smartBorder = false, selectionCloseGapLevel, pageScale, extras)
+                }
+            } else {
+                val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
+                app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
+                    antiAlias = smartBorder || extras.antiAlias) { band, top -> parts.draw(band, 0, top); true }
+            }
         } ?: return
         state.replaceFrom(draft.before)
         composeSelectionAlpha(SparseAlphaMask.fromSurface(mask), draft.mode)
@@ -6181,39 +6197,56 @@ class InkCanvasView(context: Context) : View(context) {
         val seeds = fillPageSeeds.map { (x, y) ->
             (x * size.width).toInt().coerceIn(0, size.width - 1) to (y * size.height).toInt().coerceIn(0, size.height - 1)
         }
-        val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
         val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-        return ReferenceParts(size.width, size.height, includePaper).use { parts -> regionFillGrowing(parts, size, seeds, around, gap, scaling, fill, edgeUnderpaintPixels) }
+        val tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
+        val target = when (fillTargetMode) {
+            app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+            app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+            app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+        }
+        val mask = ReferenceParts(size.width, size.height, includePaper).use { parts ->
+            regionFloodGrowing(parts, size, seeds, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
+                FloodFill.fill(region, x, y, tolerance, closeGapPixels = gap, areaScalingPixels = scaling, targetColor = target,
+                    expansionShape = fillExpansionShape, antiAlias = fillSmooth, connectedOnly = true, narrowAreas = fillNarrowAreas)
+            }
+        } ?: return false
+        fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
+        return true
     }
 
-    private fun regionFillGrowing(parts: ReferenceParts, size: SelectionMaskCompositor.MaskSize, seeds: List<Pair<Int, Int>>, around: PixelRect,
-                                  gap: Int, scaling: Int, fill: (MaskTileSurfaceSnapshot, Long, Float, Int) -> Unit, edgeUnderpaintPixels: Int): Boolean {
+    /**
+     * The areas [flood] finds from [seeds] (canvas pixels of a [size] page), run on a part of the page
+     * around them that doubles until every area lies [margin] pixels inside it (lines beyond its edge
+     * could otherwise change the result). Null when nothing is found or that part would pass the
+     * working budget.
+     */
+    private fun regionFloodGrowing(parts: ReferenceParts, size: SelectionMaskCompositor.MaskSize, seeds: List<Pair<Int, Int>>, margin: Int,
+                                   flood: (Bitmap, Int, Int) -> FloodFill.Result): app.inkloom.engine.v5.surface.MaskTileSurface? {
+        val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
         var reach = REGION_FILL_FIRST_REACH
         while (true) {
             val area = PixelRect(around.left - reach, around.top - reach, around.right + reach, around.bottom + reach)
                 .intersect(PixelRect(0, 0, size.width, size.height))
-            if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return false
-            val union = regionFill(parts, area, size.width, size.height, seeds, gap, scaling)
+            if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return null
+            val union = regionFlood(parts, area, size.width, size.height, seeds, margin, flood)
             if (union.isEmpty()) { reach *= 2; continue }
-            if (union.all { it.toInt() == 0 }) return false
+            if (union.all { it.toInt() == 0 }) return null
             val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
-            surface.beginWrite("region fill").use { write ->
+            surface.beginWrite("region flood").use { write ->
                 write.replaceAlpha(area, union)
                 write.commit().close()
             }
-            fill(surface.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
-            return true
+            return surface
         }
     }
 
     /**
-     * The fill from [seeds] within [area] of the page, as alpha over [area]; empty when an area comes
-     * within reach of the lines beyond [area]'s edge.
+     * The areas [flood] finds from [seeds] within [area] of the page, as alpha over [area]; empty when
+     * an area comes within [margin] of [area]'s edge inside the page.
      */
-    private fun regionFill(parts: ReferenceParts, area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, gap: Int, scaling: Int): ByteArray {
+    private fun regionFlood(parts: ReferenceParts, area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, margin: Int,
+                            flood: (Bitmap, Int, Int) -> FloodFill.Result): ByteArray {
         val w = area.width; val h = area.height
-        // Lines within twice the gap and scaling of an area can change it.
-        val margin = 2 * (gap + kotlin.math.abs(scaling)) + 2
         val region = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         try {
             parts.draw(region, area.left, area.top)
@@ -6221,14 +6254,7 @@ class InkCanvasView(context: Context) : View(context) {
             for ((px, py) in seeds) {
                 val x = px - area.left; val y = py - area.top
                 if (union[y * w + x].toInt() != 0) continue
-                val result = FloodFill.fill(region, x, y, (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
-                    closeGapPixels = gap, areaScalingPixels = scaling,
-                    targetColor = when (fillTargetMode) {
-                        app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-                        app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-                        app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-                    },
-                    expansionShape = fillExpansionShape, antiAlias = fillSmooth, connectedOnly = true, narrowAreas = fillNarrowAreas)
+                val result = flood(region, x, y)
                 try {
                     if (result.isEmpty) continue
                     val nearEdge = (area.left > 0 && result.left < margin) || (area.top > 0 && result.top < margin) ||
