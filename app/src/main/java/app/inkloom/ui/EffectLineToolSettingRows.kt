@@ -146,7 +146,7 @@ internal fun effectLineValueRows(prefix: String, kind: EffectLineKind, curved: B
     rows += switchSetting("$prefix.curve", t("Make curve", "曲线化"), v.makeCurve) { set(v.copy(makeCurve = it)) }
     if (speed && !objectMode) {
         val curves = app.inkloom.settings.EffectLineCurve.entries
-        rows += choiceSetting("$prefix.curveKind", t("Curve", "曲线"), listOf(t("Straight line", "直线"), t("Spline", "样条")), curves.indexOf(v.curve)) {
+        rows += choiceSetting("$prefix.curveKind", t("Curve", "曲线"), listOf(t("Straight line", "直线"), t("Spline", "样条"), t("Quadratic Bezier", "二次贝塞尔"), t("Cubic Bezier", "三次贝塞尔")), curves.indexOf(v.curve)) {
             set(v.copy(curve = curves[it]))
         }
     }

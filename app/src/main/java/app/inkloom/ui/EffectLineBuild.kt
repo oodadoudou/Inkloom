@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 /** Where a drawn reference line puts the lines: the centre and ellipse (page fractions), or the drawn curve or line. */
 internal data class EffectLinePlacement(val centerX: Float = .5f, val centerY: Float = .5f, val innerWidth: Float = .5f,
-    val innerHeight: Float = .35f, val points: List<Float>? = null, val smooth: Boolean = false)
+    val innerHeight: Float = .35f, val points: List<Float>? = null, val smooth: Boolean = false, val bezierOrder: Int = 0)
 
 /** Turns an effect line sub tool's settings into a lines layer and back, for the tool and the Object tool. */
 internal object EffectLineBuild {
@@ -33,7 +33,7 @@ internal object EffectLineBuild {
         unevenCount = if (v.jagOn && kind != EffectLineKind.SPEED) v.jagNumber else 0, fillCenter = v.fillOn && kind != EffectLineKind.SPEED,
         fillArgb = fill, fillOpacity = v.fillOpacity / 100f, onEditingLayer = v.destination == EffectLineDestination.EDITING_LAYER,
         toning = v.toning && v.destination != EffectLineDestination.EDITING_LAYER,
-        csp = EffectLineShape(points = placement.points, smooth = placement.smooth, gapAngle = if (v.gapByDistance || kind == EffectLineKind.SPEED) null else v.gapAngle,
+        csp = EffectLineShape(points = placement.points, smooth = placement.smooth, bezierOrder = placement.bezierOrder, gapAngle = if (v.gapByDistance || kind == EffectLineKind.SPEED) null else v.gapAngle,
             gapDistance = v.gapDistance, maxLines = v.maxLines, length = v.length, sizeDisarray = pct(v.sizeDisarrayOn, v.sizeDisarray),
             startGap = if (v.startGapOn) v.startGap else 0f, taperIn = pct(v.taperInOn, v.taperIn), taperOut = pct(v.taperOutOn, v.taperOut),
             jagHeight = v.jagLength, makeCurve = v.makeCurve, bend = bend, antiAlias = v.antiAlias > 0),

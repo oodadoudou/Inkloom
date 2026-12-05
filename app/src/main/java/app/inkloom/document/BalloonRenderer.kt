@@ -13,6 +13,7 @@ import android.os.Build
  */
 object BalloonRenderer {
     fun draw(canvas: Canvas, balloon: PageElement.Balloon, left: Float, top: Float, width: Float, height: Float, scale: Float, page: InkPage? = null) {
+        balloon.flash?.let { FlashBalloon.draw(canvas, balloon, it, left, top, width, height); return }
         val outlines = BalloonGeometry.outlines(balloon, width, height).filter { it.size >= 3 }
         if (outlines.isEmpty()) return
         val path = path(outlines, left, top, 1f, 1f)

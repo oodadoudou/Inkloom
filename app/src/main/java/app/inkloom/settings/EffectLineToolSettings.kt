@@ -24,9 +24,9 @@ enum class EffectLineDestination { EDITING_LAYER, NEW_LAYER, LINES_LAYER }
 @Serializable
 enum class EffectLineBase { START, MIDDLE, END }
 
-/** CSP's Continuous curve > Curve for the speed lines' reference line: dragged straight, or tapped points joined as a spline. */
+/** CSP's Continuous curve > Curve for the speed lines' reference line: dragged straight, or tapped points joined as a spline or as quadratic / cubic Bezier segments. */
 @Serializable
-enum class EffectLineCurve { STRAIGHT, SPLINE }
+enum class EffectLineCurve { STRAIGHT, SPLINE, QUADRATIC, CUBIC }
 
 /** CSP's Line color and Fill color: Main color, Sub color or User color. */
 @Serializable

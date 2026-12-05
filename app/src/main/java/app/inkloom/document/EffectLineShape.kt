@@ -23,6 +23,8 @@ data class EffectLineShape(
     val points: List<Float>? = null,
     /** The reference curve runs smoothly through [points] (CSP's curve reference line) rather than straight between them. */
     val smooth: Boolean = false,
+    /** Speed lines: the reference joins [points] as quadratic (2) or cubic (3) Bezier segments (anchor, control…, anchor); 0 is none. */
+    val bezierOrder: Int = 0,
     /** Gap of line by angle (degrees about the centre), or by distance along the reference line when null. */
     val gapAngle: Float? = 2f,
     val gapDistance: Float = 10f,
@@ -189,6 +191,13 @@ internal object EffectLineShapes {
         } + points.last()
     }
 
+    /** The reference through placed [points] as CSP's Quadratic (order 2) or Cubic (3) Bezier curve. */
+    fun bezier(points: List<Pair<Float, Float>>, order: Int): List<Pair<Float, Float>> {
+        val flat = FloatArray(points.size * 2) { if (it % 2 == 0) points[it / 2].first else points[it / 2].second }
+        val line = FigureInputGeometry.joined(flat, if (order == 2) app.inkloom.settings.PolylineCurve.QUADRATIC else app.inkloom.settings.PolylineCurve.CUBIC, closed = false)
+        return List(line.size / 2) { line[it * 2] to line[it * 2 + 1] }
+    }
+
     /** The farthest point where the ray from the centre at [angle] crosses the outline. */
     fun rayHit(points: List<Pair<Float, Float>>, cx: Float, cy: Float, angle: Float): Pair<Float, Float>? {
         val dx = cos(angle); val dy = sin(angle)
@@ -242,7 +251,7 @@ internal object EffectLineShapes {
 
     /** The reference line in page pixels: the drawn one, or a line across the page's middle at right angles to the lines. */
     fun referenceLine(lines: LayerGenerator.EffectLines, shape: EffectLineShape, width: Float, height: Float): List<Pair<Float, Float>> =
-        shape.points?.takeIf { it.size >= 4 }?.chunked(2)?.map { (x, y) -> x * width to y * height }?.let { if (shape.smooth) openSpline(it) else it } ?: run {
+        shape.points?.takeIf { it.size >= 4 }?.chunked(2)?.map { (x, y) -> x * width to y * height }?.let { if (shape.bezierOrder in 2..3) bezier(it, shape.bezierOrder) else if (shape.smooth) openSpline(it) else it } ?: run {
             val r = (lines.angleDegrees + 90f) * PI.toFloat() / 180f
             val half = hypot(width, height) / 2f
             listOf(width / 2f - cos(r) * half to height / 2f - sin(r) * half, width / 2f + cos(r) * half to height / 2f + sin(r) * half)

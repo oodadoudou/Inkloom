@@ -100,7 +100,7 @@ class EffectLineToolTest {
     @Test
     fun speedLinesWithASplineReferenceSpreadAlongTheCurveThroughTheTappedPoints() {
         val lines = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Spline(listOf(.2f, .2f, .5f, .5f, .2f, .8f))) {
-            it.copy(angle = 0f, extend = false, base = EffectLineBase.START, startGapOn = false)
+            it.copy(angle = 0f, extend = false, base = EffectLineBase.START, startGapOn = false, curve = app.inkloom.settings.EffectLineCurve.SPLINE)
         }
         val reference = EffectLineShapes.referenceLine(lines, lines.csp!!, 1000f, 800f)
         assertTrue(reference.size > 3)

@@ -656,7 +656,8 @@ sealed interface PageElement {
         /** CSP's anti-aliasing for the balloon line: 0 none to 3 strong. */
         val antiAlias: Int = 2,
         /** CSP's Rough rounded balloon: the line is painted along the outline by a rough brush instead of a clean pen. */
-        val roughLine: Boolean = false) : PageElement
+        val roughLine: Boolean = false,
+        /** CSP's Flash balloon: these flash lines, laid out in the balloon's box, drawn instead of its outline and fill. */ val flash: LayerGenerator.EffectLines? = null) : PageElement
 
     @Serializable @SerialName("link")
     data class Link(
