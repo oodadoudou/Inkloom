@@ -105,6 +105,14 @@ class EffectLineToolTest {
         assertEquals(place, bowed.single().place, 3f * wider.csp!!.gapDistance / 480f)
         val shown = EffectLineHandles.handles(bent, 1000f, 800f).first { it.first == handle }.second
         assertEquals(at.y + 50f, shown.y, .5f)
+        // The layer's pixels, which the canvas and every export (PNG, PSD, .clip) show, bow there too.
+        fun inkNear(lines: app.inkloom.document.LayerGenerator.EffectLines, x: Float, y: Float): Int {
+            val pixels = app.inkloom.document.GeneratedLayerRenderer.render(lines, 1000, 800, 300f,
+                app.inkloom.engine.v5.surface.PixelTileFormat.PREMULTIPLIED_SRGB_8888).snapshot()
+            return (-2..2).maxOf { dy -> (-2..2).maxOf { dx -> pixels.pixelAt(x.toInt() + dx, y.toInt() + dy) ushr 24 } }
+        }
+        assertTrue(inkNear(bent, shown.x, shown.y) > 0)
+        assertEquals(0, inkNear(speed, shown.x, shown.y))
     }
 
     @Test
