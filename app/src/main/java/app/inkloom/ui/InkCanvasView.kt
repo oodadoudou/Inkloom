@@ -3703,6 +3703,15 @@ class InkCanvasView(context: Context) : View(context) {
         if (effectiveAction == MotionEvent.ACTION_DOWN &&
             (inputPoint.first !in 0f..width.toFloat() || inputPoint.second !in 0f..height.toFloat())
         ) {
+            // A selected frame's box handles and rotation knob work past the page edge, as CSP's do over the pasteboard.
+            if (!forceNavigation && tool == EditorTool.SELECT && frameObjectActive() &&
+                frameTool.objectHit(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())) {
+                activeTool = EditorTool.SELECT
+                frameTool.objectTool = true; frameObjectContact = true
+                frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
+                parent?.requestDisallowInterceptTouchEvent(true)
+                return true
+            }
             pageContactRejected = true
             return true
         }
