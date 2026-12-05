@@ -52,12 +52,13 @@ internal fun textToolGesture(settings: TextToolSettings, page: InkPage, x0: Floa
  */
 internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId: String?, typed: String,
                           tap: TextPlacement?, colorArgb: Long, subArgb: Long = colorArgb,
-                          expression: app.inkloom.document.LayerExpressionMode? = null): PageElement {
+                          expression: app.inkloom.document.LayerExpressionMode? = null,
+                          layerId: String = app.inkloom.document.LayerIds.INK): PageElement {
     val projected = PageCropTransform.project(page)
     val selected = projected.elements.firstOrNull { it.id == selectedId } as? PageElement.Text
     val pageWidth = PageCropTransform.visibleWidth(page)
     val pageHeight = PageCropTransform.visibleHeight(page)
-    val start = PageElement.Text(x = tap?.x ?: .18f, y = tap?.y ?: .2f, text = typed).let { text ->
+    val start = PageElement.Text(x = tap?.x ?: .18f, y = tap?.y ?: .2f, text = typed, layerId = layerId).let { text ->
         if (tap?.box == true) text.copy(width = tap.width * pageWidth, height = tap.height * pageHeight, wrap = true) else text
     }
     val fresh = settings.applied(start, colorArgb, subArgb, expression)
@@ -67,6 +68,17 @@ internal fun insertedText(settings: TextToolSettings, page: InkPage, selectedId:
     } ?: joined
     return PageCropTransform.unproject(placed, page.crop)
 }
+
+/**
+ * The balloon of [shape] the insert dialog saves for [typed] on [page]: at [tap] (or the default spot), on [layerId],
+ * its text in the Text tool's settings; stored in whole-page fractions.
+ */
+internal fun insertedBalloon(settings: TextToolSettings, page: InkPage, shape: app.inkloom.document.BalloonShape, typed: String,
+                             tap: TextPlacement?, colorArgb: Long, subArgb: Long, expression: app.inkloom.document.LayerExpressionMode?,
+                             layerId: String): List<PageElement> =
+    app.inkloom.document.BalloonLinks.create(shape, typed, tap?.x ?: .18f, tap?.y ?: .2f, PageCropTransform.visibleWidth(page),
+        PageCropTransform.visibleHeight(page), layerId) { settings.applied(it, colorArgb, subArgb, expression) }
+        .map { PageCropTransform.unproject(it, page.crop) }
 
 /** What to store for the Text tool's [element]: typed at a point inside a balloon, it goes into the balloon. */
 internal fun typedTextElements(page: InkPage, element: PageElement, tap: TextPlacement?): List<PageElement> =

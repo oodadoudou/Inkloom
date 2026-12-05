@@ -50,13 +50,18 @@ object BalloonLinks {
         return listOf(balloon.copy(textId = inside.id), fit(inside, balloon, page.width, page.height))
     }
 
-    /** A new balloon with one tail and, when [text] is not blank, a centred text linked inside it. */
-    fun create(shape: BalloonShape, text: String, x: Float, y: Float, pageWidth: Float, pageHeight: Float): List<PageElement> {
+    /**
+     * A new balloon on [layerId] with one tail and, when [text] is not blank, a centred text linked inside it,
+     * set in [style] (the Text tool's settings).
+     */
+    fun create(shape: BalloonShape, text: String, x: Float, y: Float, pageWidth: Float, pageHeight: Float,
+               layerId: String = LayerIds.INK, style: (PageElement.Text) -> PageElement.Text = { it }): List<PageElement> {
         val content = text.trim()
         val inside = content.takeIf(String::isNotEmpty)?.let {
-            PageElement.Text(x = x, y = y, text = it, alignment = InkTextAlignment.CENTER, wrap = true, centered = true)
+            val plain = PageElement.Text(x = x, y = y, text = it, layerId = layerId)
+            style(plain).copy(id = plain.id, text = it, layerId = layerId, alignment = InkTextAlignment.CENTER, wrap = true, centered = true, circle = null)
         }
-        val balloon = PageElement.Balloon(x = x, y = y, shape = shape, tails = listOf(BalloonTail(.28f, 1.35f)), textId = inside?.id)
+        val balloon = PageElement.Balloon(x = x, y = y, shape = shape, tails = listOf(BalloonTail(.28f, 1.35f)), textId = inside?.id, layerId = layerId)
         return listOfNotNull(balloon, inside?.let { fit(it, balloon, pageWidth, pageHeight) })
     }
 

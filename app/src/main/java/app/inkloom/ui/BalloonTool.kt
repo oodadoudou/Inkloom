@@ -230,14 +230,7 @@ internal object BalloonToolPlacement {
     }
 
     /** Why a balloon cannot go on [layerId] of [page]: the layer, or a folder it is in, is locked or hidden. */
-    fun refusal(page: InkPage, layerId: String): app.inkloom.document.LayerEditingTarget.Rejection? {
-        val layer = page.layers.firstOrNull { it.id == layerId } ?: return app.inkloom.document.LayerEditingTarget.Rejection.MISSING
-        return when {
-            app.inkloom.document.LayerHierarchy.effectiveLocked(page.layers, layer) -> app.inkloom.document.LayerEditingTarget.Rejection.LOCKED
-            !app.inkloom.document.LayerHierarchy.effectiveVisible(page.layers, layer) -> app.inkloom.document.LayerEditingTarget.Rejection.HIDDEN
-            else -> null
-        }
-    }
+    fun refusal(page: InkPage, layerId: String): app.inkloom.document.LayerEditingTarget.Rejection? = ElementLayerTarget.refusal(page, layerId)
 
     /** What [gesture] (page units of the visible page) stores on [page], in whole-page fractions. */
     fun elements(page: InkPage, gesture: BalloonGesture, settings: app.inkloom.settings.BalloonToolSettings, main: Int, sub: Int, layerId: String): List<app.inkloom.document.PageElement> {

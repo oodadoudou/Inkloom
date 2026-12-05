@@ -4722,12 +4722,16 @@ private fun EditorScreen(
             // Pixel art gets its text as hard pixels on the layer; other pages a text object,
             // or a balloon holding it when the Text tool has a balloon shape.
             val balloonShape = overlays.textInsertBalloon.takeUnless { selectedPage.pixelArt }
-            if (balloonShape != null) app.inkloom.document.BalloonLinks.create(balloonShape, insertText, .18f, .2f, selectedPage.width, selectedPage.height)
-                .forEach { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) }
+            // New objects go on the editing layer, as shapes and balloons do; one that cannot take them says why.
+            val refused = if (selectedPage.pixelArt) null else ElementLayerTarget.refusal(selectedPage, activeLayerId)
+            if (refused != null) canvasView?.reportLayerEditRejection(refused)
+            else if (balloonShape != null) insertedBalloon(settings.textTool, selectedPage, balloonShape, insertText, textPlacement,
+                brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression, activeLayerId)
+                .forEach { onElement(document.id, selectedPage.id, it) }
             else if (insertText.isNotBlank()) {
                 if (selectedPage.pixelArt) canvasView?.stampPixelText(insertText.trim())
                 else typedTextElements(selectedPage, insertedText(settings.textTool, selectedPage, selectedElementId, insertText.trim(), textPlacement,
-                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
+                    brushColor.toLong() and 0xFFFFFFFFL, backgroundColor.toLong() and 0xFFFFFFFFL, document.expression, activeLayerId), textPlacement).forEach { onElement(document.id, selectedPage.id, it) }
             }
             overlays.textInsertOpen = false; textPlacement = null; tool = EditorTool.SELECT
         }
@@ -4747,7 +4751,7 @@ private fun EditorScreen(
             onDismissRequest = { overlays.stickyInsertOpen = false },
             title = { Text(tr("New sticky note", "新建便签")) },
             text = { StudioOutlinedTextField(insertText, { insertText = it }, minLines = 4, label = { Text(tr("Note", "便签")) }) },
-            confirmButton = { Button(onClick = { onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Sticky(x = .55f, y = .25f, text = insertText.trim().ifBlank { defaultStickyText }), selectedPage.crop)); overlays.stickyInsertOpen = false; tool = EditorTool.SELECT }) { Text(tr("Insert", "插入")) } },
+            confirmButton = { Button(onClick = { ElementLayerTarget.refusal(selectedPage, activeLayerId)?.let { canvasView?.reportLayerEditRejection(it) } ?: onElement(document.id, selectedPage.id, PageCropTransform.unproject(PageElement.Sticky(x = .55f, y = .25f, text = insertText.trim().ifBlank { defaultStickyText }, layerId = activeLayerId), selectedPage.crop)); overlays.stickyInsertOpen = false; tool = EditorTool.SELECT }) { Text(tr("Insert", "插入")) } },
             dismissButton = { TextButton(onClick = { overlays.stickyInsertOpen = false }) { Text(tr("Cancel", "取消")) } },
         )
         if (overlays.linkInsertOpen) {
@@ -4807,11 +4811,13 @@ private fun EditorScreen(
                             title = insertLinkTitle.trim().ifBlank { page.title },
                             targetDocumentId = targetDocument.id,
                             targetPageId = page.id,
+                            layerId = activeLayerId,
                         )
                     } else {
                         val url = normalizedLink ?: return@Button
-                        PageElement.Link(x = .18f, y = .2f, title = insertLinkTitle.trim().ifBlank { LinkTarget.displayDestination(url, 48) }, url = url)
+                        PageElement.Link(x = .18f, y = .2f, title = insertLinkTitle.trim().ifBlank { LinkTarget.displayDestination(url, 48) }, url = url, layerId = activeLayerId)
                     }
+                    ElementLayerTarget.refusal(selectedPage, activeLayerId)?.let { canvasView?.reportLayerEditRejection(it); return@Button }
                     onElement(document.id, selectedPage.id, PageCropTransform.unproject(link, selectedPage.crop))
                     overlays.linkInsertOpen = false
                     tool = EditorTool.SELECT
