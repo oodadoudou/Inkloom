@@ -151,7 +151,8 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
             importBusy = false
         }
     }
-    var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // Survives the activity being recreated while the system file picker is open.
+    var pendingExport by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val request = pendingExport.also { pendingExport = null }
         val target = request?.let { (setId, _) -> library.sets.firstOrNull { it.id == setId } }
