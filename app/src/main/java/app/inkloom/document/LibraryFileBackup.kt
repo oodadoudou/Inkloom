@@ -38,9 +38,13 @@ internal object LibraryFileBackup {
         if (ids.isEmpty()) page else page.copy(elements = remapFonts(page.elements, ids))
 
     fun remapFonts(elements: List<PageElement>, ids: Map<String, String>): List<PageElement> = if (ids.isEmpty()) elements else elements.map { element ->
-        val family = (element as? PageElement.Text)?.fontFamily
-        val id = family?.takeIf { it.startsWith(TextFonts.IMPORTED) }?.removePrefix(TextFonts.IMPORTED)
-        val mapped = id?.let(ids::get)
-        if (element is PageElement.Text && mapped != null) element.copy(fontFamily = TextFonts.IMPORTED + mapped) else element
+        if (element !is PageElement.Text) return@map element
+        // The text's font, each character's own (Mixing fonts, styled text) and the ruby's.
+        fun mapped(family: String?): String? {
+            val id = family?.takeIf { it.startsWith(TextFonts.IMPORTED) }?.removePrefix(TextFonts.IMPORTED)
+            return id?.let(ids::get)?.let { TextFonts.IMPORTED + it } ?: family
+        }
+        element.copy(fontFamily = mapped(element.fontFamily), styles = element.styles.map { it.copy(fontFamily = mapped(it.fontFamily)) },
+            look = element.look.copy(ruby = element.look.ruby.copy(font = mapped(element.look.ruby.font))))
     }
 }
