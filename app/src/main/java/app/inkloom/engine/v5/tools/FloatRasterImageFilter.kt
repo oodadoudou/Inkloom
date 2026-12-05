@@ -84,7 +84,10 @@ internal object FloatRasterImageFilter {
                             val i=((y-key.row*tile)*w+x-key.column*tile)*4;val p=requireNotNull(blurred)
                             if(effect is RasterImageFilter.Effect.UnsharpMask) {
                                 val edge=maxOf(abs(old.red-p[i]),abs(old.green-p[i+1]),abs(old.blue-p[i+2]))
-                                if(edge<effect.threshold)old else LinearRgba(old.red+(old.red-p[i])*effect.amount,old.green+(old.green-p[i+1])*effect.amount,old.blue+(old.blue-p[i+2])*effect.amount,old.alpha)
+                                // Transparent pixels stay empty and colour never goes below zero: a negative
+                                // premultiplied colour composites as a dark ring around light ink.
+                                fun sharpen(c:Float,blurred:Float)=(c+(c-blurred)*effect.amount).coerceAtLeast(0f)
+                                if(edge<effect.threshold || old.alpha<=0f)old else LinearRgba(sharpen(old.red,p[i]),sharpen(old.green,p[i+1]),sharpen(old.blue,p[i+2]),old.alpha)
                             } else LinearRgba(p[i],p[i+1],p[i+2],p[i+3])
                         }
                         is RasterImageFilter.Effect.MotionBlur,is RasterImageFilter.Effect.LensBlur -> mean(taps,x,y)
