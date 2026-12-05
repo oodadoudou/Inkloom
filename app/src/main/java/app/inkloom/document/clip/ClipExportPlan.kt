@@ -135,7 +135,7 @@ object ClipExportPlanner {
     private fun onlyElements(layer: InkLayer): Boolean = layer.role !in setOf(LayerRole.FOLDER, LayerRole.ADJUSTMENT, LayerRole.BACKGROUND) &&
         layer.rasterTileSurface == null && layer.vector == null && layer.generator == null && layer.figure == null &&
         layer.colorReplacement == null && layer.borderEffect == null && layer.toneEffect == null && layer.expressionColor == null && layer.decreaseColor == null &&
-        layer.textureOverlay == null && layer.frame == null
+        layer.lineExtract == null && layer.textureOverlay == null && layer.frame == null
 
     /** Border, tone and layer colour as CSP layer properties where CSP can model them. */
     private fun properties(plan: ClipLayerPlan, dpi: Float, canvasPerPage: Float): ClipLayerPlan {
