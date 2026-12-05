@@ -1103,7 +1103,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     fun addElement(documentId: String, pageId: String, element: PageElement) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return
-        if (page.layers.none { it.id == element.layerId && it.visible && !it.locked }) return
+        // A layer inside a hidden or locked folder takes nothing either, as the tools say.
+        if (page.layers.none { it.id == element.layerId && app.inkloom.document.LayerHierarchy.effectiveVisible(page.layers, it) && !app.inkloom.document.LayerHierarchy.effectiveLocked(page.layers, it) }) return
         val fontsRoot = getApplication<Application>().filesDir
         app.inkloom.document.BalloonLinks.upserts(page, element) { text ->
             if (!text.autoFit) text else app.inkloom.document.TextElementLayout.fitted(text, page.width,
@@ -1473,8 +1474,8 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     private fun refresh(recovered: Int = mutableState.value.recoveredOperations) {
         val documents=store.list()
         queueDocumentUpgrades(documents)
-        mutableState.value=mutableState.value.copy(documents=documents,folders=loadFolders(),recoveredOperations=recovered,
         val unreadable = !unreadableNoticeDismissed && runCatching { store.hasUnreadableCheckpoints() }.getOrDefault(false)
+        mutableState.value=mutableState.value.copy(documents=documents,folders=loadFolders(),recoveredOperations=recovered,
             migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades, unreadableNotebooks = unreadable)
     }
 

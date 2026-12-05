@@ -210,7 +210,10 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
             // CSP's How to add: a new balloon layer unless the selected layer is one (or Create new layer is chosen).
             if (gesture !is BalloonGesture.Tail && made != null && create != null && BalloonLayerInsert.needsNewLayer(page, made, activeLayerId, settings.balloonTool)) {
                 create(activeLayerId, BalloonLayerInsert.style(settings.balloonTool, settings.language, view.basicExpression)) { id -> view.post { put(made.copy(layerId = id)) } }
-            } else elements.forEach(::put)
+            } else {
+                val refused = elements.firstNotNullOfOrNull { BalloonToolPlacement.refusal(page, it.layerId) }
+                if (refused != null) view.reportLayerEditRejection(refused) else elements.forEach(::put)
+            }
         }
     }
 }
@@ -224,6 +227,16 @@ internal object BalloonToolPlacement {
     fun tailBalloonAt(shown: InkPage, x: Float, y: Float): app.inkloom.document.PageElement.Balloon? {
         val open = shown.layers.filter { it.visible && !it.locked }.mapTo(hashSetOf()) { it.id }
         return BalloonToolEdits.balloonAt(shown.copy(elements = shown.elements.filter { it !is app.inkloom.document.PageElement.Balloon || (it.layerId in open && it.flash == null) }), x, y)
+    }
+
+    /** Why a balloon cannot go on [layerId] of [page]: the layer, or a folder it is in, is locked or hidden. */
+    fun refusal(page: InkPage, layerId: String): app.inkloom.document.LayerEditingTarget.Rejection? {
+        val layer = page.layers.firstOrNull { it.id == layerId } ?: return app.inkloom.document.LayerEditingTarget.Rejection.MISSING
+        return when {
+            app.inkloom.document.LayerHierarchy.effectiveLocked(page.layers, layer) -> app.inkloom.document.LayerEditingTarget.Rejection.LOCKED
+            !app.inkloom.document.LayerHierarchy.effectiveVisible(page.layers, layer) -> app.inkloom.document.LayerEditingTarget.Rejection.HIDDEN
+            else -> null
+        }
     }
 
     /** What [gesture] (page units of the visible page) stores on [page], in whole-page fractions. */

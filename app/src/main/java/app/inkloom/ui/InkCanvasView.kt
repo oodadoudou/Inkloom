@@ -1906,7 +1906,7 @@ class InkCanvasView(context: Context) : View(context) {
         return reportLayerEditRejection(reason)
     }
 
-    private fun reportLayerEditRejection(reason: app.inkloom.document.LayerEditingTarget.Rejection): Boolean {
+    internal fun reportLayerEditRejection(reason: app.inkloom.document.LayerEditingTarget.Rejection): Boolean {
         val chinese = feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
         onPaintCapabilityRejected(when (reason) {
             app.inkloom.document.LayerEditingTarget.Rejection.MISSING -> if (chinese) "此图层已不存在，请选择图层" else "This layer no longer exists. Select a layer."
