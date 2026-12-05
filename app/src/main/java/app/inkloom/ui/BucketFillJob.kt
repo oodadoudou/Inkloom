@@ -28,6 +28,8 @@ internal class BucketFillJob(
 
     private var next: Step = first
     private var running: FutureTask<Step>? = null
+    /** A step running on the UI thread: anything it calls that would finish the job leaves it to the step. */
+    private var stepping = false
     var finished = false
         private set
 
@@ -36,7 +38,12 @@ internal class BucketFillJob(
 
     /** Runs everything left on the UI thread now, waiting for the worker if it is busy, and publishes. */
     fun finishNow() {
-        if (finished) return
+        if (finished || stepping) return
+        stepping = true
+        try { finishSteps() } finally { stepping = false }
+    }
+
+    private fun finishSteps() {
         running?.let { task ->
             running = null
             // Runs here if the worker has not started it; otherwise waits for the worker.
@@ -54,7 +61,9 @@ internal class BucketFillJob(
         if (finished || running != null) return
         when (val step = next) {
             is Step.Ui -> {
-                next = attempt(step.run) ?: return complete(null)
+                stepping = true
+                val after = try { attempt(step.run) } finally { stepping = false }
+                next = after ?: return complete(null)
                 handler.post(::advance)
             }
             is Step.Work -> {

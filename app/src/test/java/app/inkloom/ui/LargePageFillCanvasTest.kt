@@ -420,4 +420,30 @@ class LargePageFillCanvasTest {
         assertEquals("just outside the line", 0, pixels.pixelAt(800 + radius + 2, 1100) ushr 24)
         assertEquals("far outside", 0, pixels.pixelAt(50, 50) ushr 24)
     }
+
+    @Test fun undoRightAfterABucketTapTakesBackItsFillAndRedoBringsItBack() {
+        val queued = ArrayDeque<Runnable>()
+        val view = ringView().apply {
+            tool = EditorTool.FILL
+            fillWorker = java.util.concurrent.Executor { queued.addLast(it) }
+            onSparseFillCommitted = { mask, colour, opacity, edge -> paintFillIntoActiveRaster(mask, colour, opacity, edge) }
+        }
+        val surface = requireNotNull(view.rasterTileSurfaceFor("ink"))
+        fun stylus(action: Int, time: Long) {
+            val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val c = MotionEvent.PointerCoords().apply { x = 200f; y = 200f; pressure = 1f; size = .01f }
+            MotionEvent.obtain(10L, time, action, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+                .also { try { view.onTouchEvent(it) } finally { it.recycle() } }
+        }
+        stylus(MotionEvent.ACTION_DOWN, 10L)
+        stylus(MotionEvent.ACTION_UP, 30L)
+        // Undo before the fill has been worked out.
+        view.undo()
+        do { shadowOf(Looper.getMainLooper()).idle(); queued.removeFirstOrNull()?.run() } while (queued.isNotEmpty() || shadowOf(Looper.getMainLooper()).isIdle.not())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("undo takes back the fill", 0, surface.snapshot().pixelAt(centre, centre) ushr 24)
+        view.redo()
+        shadowOf(Looper.getMainLooper()).idle()
+        assert(surface.snapshot().pixelAt(centre, centre) ushr 24 != 0) { "redo brings the fill back" }
+    }
 }

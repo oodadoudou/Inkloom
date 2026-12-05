@@ -1846,6 +1846,8 @@ class InkCanvasView(context: Context) : View(context) {
     /** Binds selection alpha to the document runtime before any page content is installed. */
     internal fun bindDocumentSelectionState(state: DocumentSelectionState) {
         if (documentSelectionState === state) return
+        // A pending fill lands on the page it was made on, before another page is bound.
+        finishPendingFill()
         if (layerMaskGesture != null) cancelActiveGestureForNavigation()
         flushPendingMaskPublications()
         clearLiquifyReconstruction()
@@ -1884,6 +1886,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** A selected folder/hidden/locked node remains selected, with no substitute paint target. */
     fun setDocumentLayers(layers: List<app.inkloom.document.InkLayer>) {
         if (boundDocumentLayers == layers) return
+        finishPendingFill()
         boundDocumentLayers = layers
         referenceLayerIds = layers.filter { app.inkloom.document.LayerHierarchy.effectiveReference(layers, it) }.mapTo(hashSetOf()) { it.id }
         draftLayerIds = layers.filter { app.inkloom.document.LayerHierarchy.effectiveDraft(layers, it) }.mapTo(hashSetOf()) { it.id }
@@ -1978,6 +1981,7 @@ class InkCanvasView(context: Context) : View(context) {
         referenceElementOverrides[layerId] ?: if (mixedElementOverrides.containsKey(layerId)) mixedElementOverrides[layerId] else layerElementBitmaps[layerId]
 
     fun setLayerElementBitmaps(value: Map<String, LayerElementBitmaps>, elements: List<PageElement>? = null) {
+        finishPendingFill()
         if (elements != null) retainedElements = elements
         if(elements != null) mixedElementExpected.toMap().forEach { (layer,edit) ->
             if(elements.filter { it.id in edit.sourceIds } == edit.replacement) {
@@ -2001,6 +2005,8 @@ class InkCanvasView(context: Context) : View(context) {
     @VisibleForTesting internal var lastRasterProjectionRecomposedTileCount: Int = 0
 
     fun setRasterLayerSurfaces(value: Map<String, PixelTileSurface>) {
+        // The layers it would land in are being replaced.
+        finishPendingFill()
         val changedLayerIds = (rasterLayerTileSurfaces.keys + value.keys).filterTo(mutableSetOf()) { layerId ->
             rasterLayerTileSurfaces[layerId] !== value[layerId]
         }
@@ -6396,12 +6402,14 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
-        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap =
-        ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { parts ->
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
+        finishPendingFill()
+        return ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { parts ->
             Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888).also { bitmap ->
                 try { parts.draw(bitmap, 0, 0) } catch (failure: Throwable) { bitmap.recycle(); throw failure }
             }
         }
+    }
 
     /**
      * The fill and auto select reference, prepared once (which layers, vector centre lines, layers
@@ -8936,6 +8944,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Draws only [layerIds] (no paper, no overlays) into [canvas] at [w] × [h], for tools that read line art. */
     internal fun drawLayersOnly(canvas: Canvas, layerIds: Set<String>, w: Int, h: Int) {
+        finishPendingFill()
         canvas.scale(w / width.coerceAtLeast(1).toFloat(), h / height.coerceAtLeast(1).toFloat())
         synchronized(renderLock) { drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = layerIds, includePageBackground = false) }
     }
@@ -9663,6 +9672,8 @@ class InkCanvasView(context: Context) : View(context) {
     fun undo() {
         shapeEditor?.takeIf { !it.dragging }?.let { shapeEditor = null; invalidate() }
         if (selectionLayerTransferPending) return
+        // A fill still being worked out after its pen lift is the last step: it lands first.
+        finishPendingFill()
         if (layerMaskGesture != null) { cancelActiveGestureForNavigation(); return }
         flushPendingMaskPublications()
         clearLiquifyReconstruction()
@@ -9677,6 +9688,7 @@ class InkCanvasView(context: Context) : View(context) {
     fun redo() {
         shapeEditor?.takeIf { !it.dragging }?.let { shapeEditor = null; invalidate() }
         if (selectionLayerTransferPending) return
+        finishPendingFill()
         if (layerMaskGesture != null) { cancelActiveGestureForNavigation(); return }
         flushPendingMaskPublications()
         clearLiquifyReconstruction()
@@ -9801,7 +9813,8 @@ class InkCanvasView(context: Context) : View(context) {
     internal var onRasterFilterFinished: (Boolean) -> Unit = {}
     var onLayerTreeRequested: (app.inkloom.document.LayerTreeAction, String, Set<String>) -> Unit = { _, _, _ -> }
     private var pendingPaintPublicationsForMerge = 0
-    internal fun hasPendingPaintPublicationForMerge() = pendingPaintPublicationsForMerge > 0 || pendingMaskPublications > 0 || hasActivePaintContact()
+    internal fun hasPendingPaintPublicationForMerge() = pendingPaintPublicationsForMerge > 0 || pendingMaskPublications > 0 || hasActivePaintContact() ||
+        pendingBucketFill?.finished == false
     internal fun hasActivePaintContact() = v5StrokeController.isActive || layerMaskGesture != null
     fun requestLayerMerge(layerId: String) {
         requestLayerMerge(app.inkloom.document.RasterLayerMergeRequest(
@@ -10293,7 +10306,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    internal fun activeLayerPixels(): Triple<IntArray, Int, Int>? = rasterTileSurfaceFor(activeLayerId)?.snapshot()?.let {
+    internal fun activeLayerPixels(): Triple<IntArray, Int, Int>? = rasterTileSurfaceFor(activeLayerId.also { finishPendingFill() })?.snapshot()?.let {
         Triple(app.inkloom.pixel.PixelSurfaces.straight(it), it.logicalWidth, it.logicalHeight)
     }
 
@@ -11095,6 +11108,7 @@ class InkCanvasView(context: Context) : View(context) {
      */
     fun clearLayerContents(layerId: String = activeLayerId): Boolean {
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.CLEAR_LAYER)
+        finishPendingFill()
         val chinese = feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
         fun refuse(english: String, simplifiedChinese: String): Boolean {
             onPaintCapabilityRejected(if (chinese) simplifiedChinese else english)
