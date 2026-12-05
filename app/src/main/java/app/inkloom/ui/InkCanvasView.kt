@@ -1175,7 +1175,11 @@ class InkCanvasView(context: Context) : View(context) {
     private val objectFrameGuide = ObjectFrameGuide()
     private fun objectToolActive() = tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT
     /** The Object tool on a frame border folder edits and turns its frames (CSP's Object tool on frames). */
-    private fun frameObjectActive() = objectToolActive() && frameTool.folderId?.let(ObjectLayerRules.objectTakes) == true
+    private fun frameObjectActive() = objectToolActive() && frameTool.folderId?.let { folder ->
+        // Only while the frame border folder (or its border line layer) is the editing layer: a drawing layer inside it picks its own lines.
+        val editing = boundDocumentLayers?.firstOrNull { it.id == activeLayerId }
+        (activeLayerId == folder || editing?.frameBorderOf == folder) && ObjectLayerRules.objectTakes(folder)
+    } == true
     private var frameObjectContact = false
 
     /** The Object tool's keyframe frame: the camera for a 2D camera folder, else the selected layer when its keyframes are on. */
