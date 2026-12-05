@@ -35,6 +35,8 @@ data class LibraryUiState(
     val textRecognitionDocumentIds: Set<String> = emptySet(),
     val migratingLegacyFills: Boolean = false,
     val legacyFillMigrationError: String? = null,
+    /** A notebook's file could not be read (damaged, or from a newer Inkloom): it is kept as it is, and the library says so once. */
+    val unreadableNotebooks: Boolean = false,
 )
 
 data class PdfImportProgress(
@@ -1472,7 +1474,15 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         val documents=store.list()
         queueDocumentUpgrades(documents)
         mutableState.value=mutableState.value.copy(documents=documents,folders=loadFolders(),recoveredOperations=recovered,
-            migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades)
+        val unreadable = !unreadableNoticeDismissed && runCatching { store.hasUnreadableCheckpoints() }.getOrDefault(false)
+            migratingLegacyFills=mutableState.value.selectedDocumentId in pendingDocumentUpgrades, unreadableNotebooks = unreadable)
+    }
+
+    private var unreadableNoticeDismissed = false
+
+    fun dismissUnreadableNotice() {
+        unreadableNoticeDismissed = true
+        mutableState.value = mutableState.value.copy(unreadableNotebooks = false)
     }
     private fun refreshSelection() {
         refresh()
