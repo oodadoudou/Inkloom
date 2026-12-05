@@ -41,18 +41,25 @@ internal class AnimationMenuCommands(
 ) {
     private val ids = AnimationMenuCatalog.commands.mapTo(hashSetOf()) { it.id }
 
+    private companion object {
+        val FOLDER_COMMANDS = setOf(AnimationMenuCatalog.CREATE_CELS, AnimationMenuCatalog.MERGE_CLIPS, AnimationMenuCatalog.SPLIT_CLIP,
+            AnimationMenuCatalog.CHECK_SURROUNDING_CELS)
+    }
+
     fun handles(id: String) = id in ids
 
-    fun run(id: String, folder: String): Boolean {
+    /** Runs [id] on [folder]; the clip edits and Check surrounding cels need one, the switches do not. */
+    fun run(id: String, folder: String?): Boolean {
         val frame = AnimationFrames.current(page())
+        if (folder == null && id in FOLDER_COMMANDS) return false
         when (id) {
-            AnimationMenuCatalog.CREATE_CELS -> edit { AnimationClips.createCorrespondingCels(it, folder) }
-            AnimationMenuCatalog.MERGE_CLIPS -> edit { AnimationClips.merge(it, folder, frame) }
-            AnimationMenuCatalog.SPLIT_CLIP -> edit { AnimationClips.split(it, folder, frame) }
+            AnimationMenuCatalog.CREATE_CELS -> edit { AnimationClips.createCorrespondingCels(it, folder!!) }
+            AnimationMenuCatalog.MERGE_CLIPS -> edit { AnimationClips.merge(it, folder!!, frame) }
+            AnimationMenuCatalog.SPLIT_CLIP -> edit { AnimationClips.split(it, folder!!, frame) }
             AnimationMenuCatalog.SPLIT_CURVE -> activeLayer()?.let { layer -> edit { KeyframeSplitCurve.toggle(it, layer, frame) } }
             AnimationMenuCatalog.RENDER_CAMERA -> edit { it.copy(transport = it.transport.copy(renderCamera = !it.transport.renderCamera)) }
             AnimationMenuCatalog.ENABLE_TIMELINE -> edit(AnimationTimelineSwitch::toggle)
-            AnimationMenuCatalog.CHECK_SURROUNDING_CELS -> { play.keyCheckSurrounding = true; play.keyCheck = folder; openTimeline(folder) }
+            AnimationMenuCatalog.CHECK_SURROUNDING_CELS -> { play.keyCheckSurrounding = true; play.keyCheck = folder; openTimeline(folder!!) }
             else -> {
                 val access = menu ?: return false
                 val m = access.get()

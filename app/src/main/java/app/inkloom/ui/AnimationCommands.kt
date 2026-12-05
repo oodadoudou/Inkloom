@@ -80,8 +80,10 @@ internal class AnimationCommands(
     fun run(id: String): Boolean {
         // The Edit timeline tool also steps through a page that has only audio and movie layers.
         if (id == CommandCatalog.ANIMATION_EDIT_TIMELINE_TOOL) { play.editTimelineTool = !play.editTimelineTool; PerformedCommands.report(id); return true }
-        val folder = folderId() ?: return false
+        val folder = folderId()
+        // The playback settings and Enable timeline also serve a page with only audio and movie layers.
         if (more.handles(id)) return more.run(id, folder).also { if (it) PerformedCommands.report(id) }
+        if (folder == null) return false
         when (id) {
             CommandCatalog.ANIMATION_PLAY_STOP -> {
                 play.playing = !play.playing
