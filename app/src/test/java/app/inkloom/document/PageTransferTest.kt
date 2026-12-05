@@ -93,4 +93,15 @@ class PageTransferTest {
         assertEquals("copy-b", copied.target.pages[1].pdfGotoLinks.single().destinationPageId)
         assertNull(PageTransfer.applyMany(source, target, setOf("a", "missing"), copy = false))
     }
+
+    @Test fun aCoverMovedToAPlainNotebookIsAnOrdinaryPageThere() {
+        val cover = InkPage(id = "cover", cover = CoverPage.FRONT)
+        val source = InkDocument(id = "source", title = "Comic", pages = listOf(cover, InkPage(id = "body")))
+        val target = InkDocument(id = "target", title = "Notes", pages = listOf(InkPage(id = "a"), InkPage(id = "b")))
+
+        val result = PageTransfer.apply(source, target, cover.id, copy = false, nextId = { "new" })!!
+
+        assertEquals(listOf("a", "b", "cover"), result.target.pages.map(InkPage::id))
+        assertNull(result.target.pages.last().cover)
+    }
 }

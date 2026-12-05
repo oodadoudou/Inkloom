@@ -12,6 +12,6 @@ object AppendImportedPages {
             "Notebook exceeds the supported page limit"
         }
         // Imported pages are body pages, before a comic's back covers.
-        return document.copy(pages = ComicCovers.ordered(document.pages + imported.map { if (document.comic == null) it else it.copy(cover = null) }), updatedAt = now)
+        return document.copy(pages = ComicCovers.ordered(document.pages + imported.map { it.copy(cover = null) }), updatedAt = now)
     }
 }
