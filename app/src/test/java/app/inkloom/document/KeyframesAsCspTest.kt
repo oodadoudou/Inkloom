@@ -57,4 +57,12 @@ class KeyframesAsCspTest {
         val off = AnimationKeyCommands.run(held, "a", CommandCatalog.ANIMATION_ENABLE_KEYFRAMES)
         assertTrue(!off.layers.single().motion!!.enabled)
     }
+
+    @Test fun addKeyframeWithTheLayersKeyframesOffChangesNothing() {
+        // A key at frame 0 moved 40 px; keyframes then turned off. An auto action's Add keyframe at frame 5 must not key the layer back to rest.
+        val page = InkPage(layers = listOf(InkLayer(id = "a", name = "A", motion = LayerMotion(listOf(MotionKey(0, x = 40f)), enabled = false))),
+            transport = AnimationTransport(frame = 5))
+        assertEquals(page, AnimationKeyCommands.run(page, "a", CommandCatalog.ANIMATION_ADD_KEYFRAME))
+        assertEquals(page, AnimationKeyCommands.run(page, "a", CommandCatalog.ANIMATION_DELETE_KEYFRAME))
+    }
 }

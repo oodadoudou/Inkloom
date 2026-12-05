@@ -175,6 +175,8 @@ internal object AnimationKeyCommands {
         fun ease(ease: app.inkloom.document.KeyEase) = motion?.keyAt(frame)?.let { key ->
             app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.with(key.copy(ease = ease)) }
         } ?: page
+        // As in CSP and the timeline's keyframe section, keys are edited only while the layer's keyframes are on.
+        if (id != CommandCatalog.ANIMATION_ENABLE_KEYFRAMES && motion?.enabled == false) return page
         return when (id) {
             CommandCatalog.ANIMATION_ENABLE_KEYFRAMES -> if (motion == null) app.inkloom.document.LayerMotionEdits.setPose(page, layerId, frame, app.inkloom.document.LayerPose.IDENTITY)
                 else app.inkloom.document.LayerMotionEdits.update(page, layerId) { it.copy(enabled = !it.enabled) }
