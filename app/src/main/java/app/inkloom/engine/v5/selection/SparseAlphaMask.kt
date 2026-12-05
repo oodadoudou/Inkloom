@@ -102,7 +102,14 @@ internal class SparseAlphaMask private constructor(
             commit().close()
         }
         // A page-wide selection shrunk past its size is rewritten over the whole page; nothing left is no selection.
-        val emptied = source.defaultAlpha != 0 && logical in regions && result.snapshot().copyAlpha(logical).all { it.toInt() == 0 }
+        // Every tile was rewritten, so the page is empty when every tile is held and none has alpha (no page-sized copy).
+        val emptied = source.defaultAlpha != 0 && logical in regions && result.snapshot().let { snapshot ->
+            val columns = (width + snapshot.tileSize - 1) / snapshot.tileSize; val rows = (height + snapshot.tileSize - 1) / snapshot.tileSize
+            // A tile's count includes its padding beyond the page edge; such a tile is read inside the page only.
+            snapshot.tileCount == columns * rows && snapshot.tileInfo.all { info ->
+                info.nonZeroAlphaCount == 0 || snapshot.copyAlpha(tileRect(info.key)).all { it.toInt() == 0 }
+            }
+        }
         return result.takeUnless { it.isEmpty || emptied }?.let(::SparseAlphaMask)
     }
 
