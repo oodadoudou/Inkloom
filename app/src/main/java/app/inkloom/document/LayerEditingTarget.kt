@@ -22,6 +22,20 @@ object LayerEditingTarget {
         }
     }
 
+    /**
+     * Free transform, mesh and puppet warp and Move layer: as CSP, a folder takes them, and every layer inside goes with it;
+     * other layers as [rejection], vector layers included.
+     */
+    fun transformRejection(layers: List<InkLayer>, layerId: String): Rejection? {
+        val layer = layers.firstOrNull { it.id == layerId } ?: return Rejection.MISSING
+        if (layer.role != LayerRole.FOLDER) return rejection(layers, layerId).takeUnless { it == Rejection.VECTOR }
+        return when {
+            LayerHierarchy.effectiveLocked(layers, layer) -> Rejection.LOCKED
+            !LayerHierarchy.effectiveVisible(layers, layer) -> Rejection.HIDDEN
+            else -> null
+        }
+    }
+
     /** A folder mask is paintable; folder content itself remains a structural target. */
     fun maskRejection(layers: List<InkLayer>, layerId: String): Rejection? {
         val layer = layers.firstOrNull { it.id == layerId } ?: return Rejection.MISSING

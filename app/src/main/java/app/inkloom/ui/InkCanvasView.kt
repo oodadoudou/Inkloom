@@ -1882,8 +1882,9 @@ class InkCanvasView(context: Context) : View(context) {
             if (activeTool != null) cancelActiveGestureForNavigation()
             cancelLayerMaskGesture()
             finishSelectionColorFill(false)
-            finishSelectionTransform(false)
         }
+        // A folder's transform carries on: it moves the layers inside.
+        if (transformTargetRejection() != null) finishSelectionTransform(false)
     }
 
     private fun layerContentRejection(layerId: String = activeLayerId, allowVector: Boolean = false): app.inkloom.document.LayerEditingTarget.Rejection? {
@@ -10232,9 +10233,24 @@ class InkCanvasView(context: Context) : View(context) {
         return hasSelection()
     }
 
+    /** Why the editing layer cannot be transformed; a folder can, with the layers inside it. */
+    private fun transformTargetRejection(): app.inkloom.document.LayerEditingTarget.Rejection? {
+        val layers = boundDocumentLayers
+        if (editingLayerMaskId == activeLayerId || layers == null) return currentPaintTargetRejection(allowVector = true)
+        return app.inkloom.document.LayerEditingTarget.transformRejection(layers, activeLayerId)
+    }
+
+    /** The editing folder's layers with pixels, all the way down; empty for a layer that is not a folder. */
+    private fun folderTransformLayers(): List<String> {
+        val layers = boundDocumentLayers ?: return emptyList()
+        if (layers.firstOrNull { it.id == activeLayerId }?.role != app.inkloom.document.LayerRole.FOLDER) return emptyList()
+        return layers.filter { layer -> app.inkloom.document.LayerHierarchy.ancestors(layers, layer).any { it.id == activeLayerId } }
+            .map { it.id }.filter { it !in protectedLayerIds && rasterTileSurfaceFor(it) != null }
+    }
+
     private fun validateRasterSelectionTransform(): Boolean {
-        if (rejectLayerContentEdit(allowVector = true)) return false
-        val surface = rasterTileSurfaceFor(activeLayerId)
+        transformTargetRejection()?.let { reportLayerEditRejection(it); return false }
+        val surface = rasterTileSurfaceFor(activeLayerId) ?: folderTransformLayers().firstNotNullOfOrNull(::rasterTileSurfaceFor)
         val mask = editingLayerMaskId?.let(layerMaskSurfaces::get)
         val rejection = when {
             activeLayerId in protectedLayerIds -> "Unlock the active layer before transforming its selection"
