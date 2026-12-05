@@ -59,6 +59,9 @@ internal class AnimationMenuCommands(
             AnimationMenuCatalog.SPLIT_CURVE -> activeLayer()?.let { layer -> edit { KeyframeSplitCurve.toggle(it, layer, frame) } }
             AnimationMenuCatalog.RENDER_CAMERA -> edit { it.copy(transport = it.transport.copy(renderCamera = !it.transport.renderCamera)) }
             AnimationMenuCatalog.ENABLE_TIMELINE -> edit(AnimationTimelineSwitch::toggle)
+            // CSP's Set as first / last displayed frame: the playback range starts or ends at the current frame.
+            AnimationMenuCatalog.SET_FIRST_FRAME -> edit { AnimationFrames.setStart(it, frame) }
+            AnimationMenuCatalog.SET_LAST_FRAME -> edit { AnimationFrames.setEnd(it, frame) }
             AnimationMenuCatalog.CHECK_SURROUNDING_CELS -> { play.keyCheckSurrounding = true; play.keyCheck = folder; openTimeline(folder!!) }
             else -> {
                 val access = menu ?: return false

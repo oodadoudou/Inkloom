@@ -74,5 +74,7 @@ internal fun animationMenuIcon(id: String): androidx.compose.ui.graphics.vector.
     app.inkloom.settings.AnimationMenuCatalog.ENABLE_TIMELINE -> InkloomIcons.Timeline
     app.inkloom.settings.AnimationMenuCatalog.SHOW_ALL_LAYER_BORDERS -> InkloomIcons.Square
     app.inkloom.settings.AnimationMenuCatalog.CHECK_SURROUNDING_CELS -> InkloomIcons.Keyboard
+    app.inkloom.settings.AnimationMenuCatalog.SET_FIRST_FRAME -> InkloomIcons.SkipStart
+    app.inkloom.settings.AnimationMenuCatalog.SET_LAST_FRAME -> InkloomIcons.SkipEnd
     else -> null
 }
