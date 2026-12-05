@@ -69,7 +69,9 @@ internal fun DocumentToolsHost(tools: DocumentTools, viewModel: InkloomViewModel
         StoryEditorDialog(document, language, onDismiss = { tools.storyDocumentId = null }) { edits ->
             tools.storyDocumentId = null
             // Apply Tool Settings to text: the Text tool's settings, each text keeping its colour.
-            viewModel.applyStoryEdits(document.id, edits) { text -> settings.textTool.applied(text, text.colorArgb, expression = document.expression).copy(text = text.text, x = text.x, y = text.y) }
+            val kept = viewModel.applyStoryEdits(document.id, edits) { text -> settings.textTool.applied(text, text.colorArgb, expression = document.expression).copy(text = text.text, x = text.x, y = text.y) }
+            if (kept > 0) Toast.makeText(context, language.text("$kept texts on locked or hidden layers were not changed",
+                "$kept 个文字在锁定或隐藏的图层上，未更改"), Toast.LENGTH_LONG).show()
         }
     }
     document(tools.webtoonDocumentId)?.let { document ->

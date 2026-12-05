@@ -42,10 +42,12 @@ object StoryText {
 
     /** The layer new text on [page] goes to: where its text already is, else the ink layer, else the top drawable layer. */
     fun textLayerId(page: InkPage): String? {
-        fun usable(id: String?) = page.layers.firstOrNull { it.id == id && it.visible && !it.locked && it.isPaintSurfaceLayer() }?.id
+        // A layer in a hidden or locked folder takes no text either.
+        fun open(layer: InkLayer) = LayerHierarchy.effectiveVisible(page.layers, layer) && !LayerHierarchy.effectiveLocked(page.layers, layer) && layer.isPaintSurfaceLayer()
+        fun usable(id: String?) = page.layers.firstOrNull { it.id == id && open(it) }?.id
         return page.elements.filterIsInstance<PageElement.Text>().firstNotNullOfOrNull { usable(it.layerId) }
             ?: usable(LayerIds.INK)
-            ?: page.layers.lastOrNull { it.visible && !it.locked && it.isPaintSurfaceLayer() }?.id
+            ?: page.layers.lastOrNull(::open)?.id
     }
 
     /**

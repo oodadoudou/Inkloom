@@ -1235,10 +1235,17 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-    /** The story editor's changes: edited text objects rewritten, new lines added as text objects. */
-    fun applyStoryEdits(documentId: String, edits: StoryEdits, style: ((app.inkloom.document.PageElement.Text) -> app.inkloom.document.PageElement.Text)? = null) {
-        val document = store.get(documentId) ?: return
-        StoryText.upserts(document, edits, style).forEach { (pageId, text) -> addElement(documentId, pageId, text) }
+    /**
+     * The story editor's changes: edited text objects rewritten, new lines added as text objects.
+     * Returns how many texts were left as they were because their layer, or a folder it is in, is locked or hidden.
+     */
+    fun applyStoryEdits(documentId: String, edits: StoryEdits, style: ((app.inkloom.document.PageElement.Text) -> app.inkloom.document.PageElement.Text)? = null): Int {
+        val document = store.get(documentId) ?: return 0
+        val upserts = StoryText.upserts(document, edits, style)
+        upserts.forEach { (pageId, text) -> addElement(documentId, pageId, text) }
+        return upserts.count { (pageId, text) ->
+            document.pages.firstOrNull { it.id == pageId }?.let { ElementLayerTarget.refusal(it, text.layerId) } != null
+        }
     }
 
     /** Restores an automatic backup as a new file in the library and opens it. */
