@@ -171,4 +171,13 @@ class PageTemplateStoreTest {
         val template = PageTemplate(name = "Dots", width = 2048f, height = 2048f, background = PageBackground.Paper(pattern = PaperPattern.DOT))
         assertEquals(crop, PageTemplateOperations.apply(InkPage(crop = crop), template).crop)
     }
+
+    @Test
+    fun `a page inserted beside another keeps its resolution and a single page size`() {
+        val source = InkPage(width = 4962f, height = 3508f, dpi = 600f, spread = true)
+        val page = PageTemplateOperations.newBlankPageBeside(source, "Page 2")
+        assertEquals(600f, page.dpi)
+        assertEquals(2481f, page.width)
+        assertFalse(page.spread)
+    }
 }

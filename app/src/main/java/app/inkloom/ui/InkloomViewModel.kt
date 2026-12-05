@@ -718,27 +718,33 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     fun appendPageUsingTemplate(documentId: String, pageId: String) = update(documentId) { document ->
         val source = document.pages.firstOrNull { it.id == pageId } ?: return@update document
-        val page = InkPage(
+        val page = app.inkloom.document.ComicPageLayout.newPage(document, InkPage(
             title = "Page ${document.pages.size + 1}",
             width = source.width,
             height = source.height,
+            dpi = source.dpi,
             background = source.background,
             backgroundRotationQuarterTurns = source.backgroundRotationQuarterTurns,
             crop = source.crop,
-        )
+        ))
         showNewPage(documentId, page.id)
         document.copy(pages = document.pages + page, updatedAt = System.currentTimeMillis())
     }
 
-    fun insertPageNextTo(documentId: String, pageId: String, after: Boolean) = update(documentId) { document ->
+    fun insertPageNextTo(documentId: String, pageId: String, after: Boolean) = insertPagesNextTo(documentId, pageId, after, 1)
+
+    /** [count] blank pages beside [pageId], in order; on a comic each takes the page setup's size. */
+    fun insertPagesNextTo(documentId: String, pageId: String, after: Boolean, count: Int) = update(documentId) { document ->
         val sourceIndex = document.pages.indexOfFirst { it.id == pageId }
-        if (sourceIndex < 0) return@update document
+        if (sourceIndex < 0 || count < 1) return@update document
         val source = document.pages[sourceIndex]
-        val page = PageTemplateOperations.newBlankPageBeside(source, "Page ${document.pages.size + 1}")
+        val pages = (1..count).map { n ->
+            app.inkloom.document.ComicPageLayout.newPage(document, PageTemplateOperations.newBlankPageBeside(source, "Page ${document.pages.size + n}"))
+        }
         val insertionIndex = sourceIndex + if (after) 1 else 0
-        showNewPage(documentId, page.id)
+        showNewPage(documentId, pages.last().id)
         document.copy(
-            pages = document.pages.toMutableList().apply { add(insertionIndex, page) },
+            pages = document.pages.toMutableList().apply { addAll(insertionIndex, pages) },
             updatedAt = System.currentTimeMillis(),
         )
     }

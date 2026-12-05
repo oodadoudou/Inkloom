@@ -107,10 +107,12 @@ object PageTemplateOperations {
         background = template.background,
     )
 
+    /** A blank single page like [source]: its size (half a spread's) and resolution, on its paper. */
     fun newBlankPageBeside(source: InkPage, title: String): InkPage = InkPage(
         title = title,
-        width = source.width,
+        width = if (source.spread) (source.width / 2f).let { kotlin.math.round(it) } else source.width,
         height = source.height,
+        dpi = source.dpi,
         background = source.background as? PageBackground.Paper ?: PageBackground.Paper(),
     )
 

@@ -72,7 +72,7 @@ internal fun PageRail(
     onSelect: (String) -> Unit,
     onOpenLayers: (String) -> Unit,
     onAdd: (String, Long?) -> Unit,
-    onInsertNextTo: (String, String, Boolean) -> Unit,
+    onInsertNextTo: (String, String, Boolean, Int) -> Unit,
     onAppendFiles: () -> Unit,
     onDuplicate: (String, String) -> Unit,
     onDelete: (String, String) -> Unit,
@@ -135,7 +135,7 @@ internal fun PageRail(
         if (uri != null && pageId != null) pageViewModel.replacePage(document.id, pageId, uri)
     }
     if (pageManagerOpen) PageManagerDialog(document, selectedPageId, assets, language, onSelect, { pageManagerOpen = false })
-    if (addPagesOpen) AddPagesDialog(language, { addPagesOpen = false }) { count -> repeat(count) { onInsertNextTo(document.id, selectedPageId, true) } }
+    if (addPagesOpen) AddPagesDialog(language, { addPagesOpen = false }) { count -> onInsertNextTo(document.id, selectedPageId, true, count) }
     var batchTemplateOpen by remember(document.id) { mutableStateOf(false) }
     var batchTransferOpen by remember(document.id) { mutableStateOf(false) }
     var managingPages by remember(document.id) { mutableStateOf(false) }
@@ -200,9 +200,9 @@ internal fun PageRail(
             }
             DropdownMenu(addMenu, { addMenu = false }) {
                 StudioMenuItem(text = { Text(tr("Insert page after current", "在当前页后插入页面")) }, leadingIcon = { PageInsertionIcon(true, "") },
-                    onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, true) })
+                    onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, true, 1) })
                 StudioMenuItem(text = { Text(tr("Insert page before current", "在当前页前插入页面")) }, leadingIcon = { PageInsertionIcon(false, "") },
-                    onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, false) })
+                    onClick = { addMenu = false; onInsertNextTo(document.id, selectedPageId, false, 1) })
                 StudioMenuItem(text = { Text(tr("From template…", "从模板添加…")) }, leadingIcon = { Icon(InkloomIcons.Document, null) },
                     onClick = { addMenu = false; addTemplateOpen = true })
                 StudioMenuItem(text = { Text(tr("Add page (Advanced)…", "添加页面（详细）…")) }, leadingIcon = { Icon(InkloomIcons.Plus, null) },
@@ -382,8 +382,8 @@ internal fun PageRail(
                         Spacer(Modifier.size(26.dp))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        StudioMenuItem(text = { Text(tr("Insert page before", "在此页前插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, false) })
-                        StudioMenuItem(text = { Text(tr("Insert page after", "在此页后插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, true) })
+                        StudioMenuItem(text = { Text(tr("Insert page before", "在此页前插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, false, 1) })
+                        StudioMenuItem(text = { Text(tr("Insert page after", "在此页后插入页面")) }, onClick = { menu = false; onInsertNextTo(document.id, page.id, true, 1) })
                         StudioMenuItem(text = { Text(tr("Duplicate", "复制")) }, onClick = { menu = false; onDuplicate(document.id, page.id) })
                         if (page.spread && page.cover != null) Unit
                         else if (page.spread) StudioMenuItem(text = { Text(tr("Split spread", "拆分跨页")) }, onClick = { menu = false; onSpread(document.id, SpreadRequest.Split(page.id)) })
