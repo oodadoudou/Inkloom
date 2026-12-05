@@ -78,7 +78,7 @@ object WorkspaceCarry {
         val railed = saved.toolRail?.applyTo(settings) ?: settings
         val keyed = saved.shortcuts?.takeIf { shortcuts }?.let { text ->
             val bindings = ShortcutBindingCodec.decode(text)
-            railed.copy(shortcutBindings = if (saved.shortcutDefaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings) else bindings)
+            railed.copy(shortcutBindings = if (saved.shortcutDefaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings, saved.shortcutDefaults) else bindings)
         } ?: railed
         return saved.commandBar?.takeIf { commandBar }?.let { keyed.copy(quickAccess = QuickAccessCodec.decode(it)) } ?: keyed
     }

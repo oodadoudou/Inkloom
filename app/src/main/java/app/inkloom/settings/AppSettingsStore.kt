@@ -349,9 +349,10 @@ class AppSettingsStore(context: Context) {
     private var lastToolRail: ToolRailLayout? = null
 
     fun load(): AppSettings {
-        if (preferences.getInt("shortcutDefaultsMigrationVersion",0) < SHORTCUT_DEFAULTS_VERSION) {
+        val savedShortcutVersion = preferences.getInt("shortcutDefaultsMigrationVersion",0)
+        if (savedShortcutVersion < SHORTCUT_DEFAULTS_VERSION) {
             val bindings=ShortcutBindingCodec.decode(preferences.getString("shortcutBindings",null))
-            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.migrated(bindings)))
+            check(preferences.edit().putString("shortcutBindings",ShortcutBindingCodec.encode(LegacyShortcutImport.migrated(bindings, savedShortcutVersion)))
                 .putInt("shortcutDefaultsMigrationVersion",SHORTCUT_DEFAULTS_VERSION).commit()) { "Could not migrate shortcuts" }
         }
         val savedInputVersion = preferences.getInt(INPUT_GESTURES_VERSION_KEY, 0)

@@ -177,7 +177,7 @@ object ShortcutProfileCodec {
             ).normalized()
         }?.distinct().orEmpty() else emptyList()
         val defaults = root["defaults"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-        ShortcutProfile(if (defaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings) else bindings,
+        ShortcutProfile(if (defaults < LegacyShortcutImport.DEFAULTS_VERSION) LegacyShortcutImport.migrated(bindings, defaults) else bindings,
             targets, quickSlots, axisBindings, buttonBindings)
     }
 

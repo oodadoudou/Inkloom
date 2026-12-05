@@ -52,7 +52,14 @@ object LegacyShortcutImport {
     }
 
     /** A list from an older version, stored or imported, brought up to today's defaults. */
-    fun migrated(bindings: List<ShortcutBinding>): List<ShortcutBinding> = withCommandKeys(withBlendKey(migrateLegacyDefaults(bindings)))
+    fun migrated(bindings: List<ShortcutBinding>, fromVersion: Int = 0): List<ShortcutBinding> {
+        val defaults = migrateLegacyDefaults(bindings)
+        // J for the Blend tool came before the first numbered version; a list saved since has had its chance at it.
+        return withCommandKeys(if (fromVersion < FIRST_VERSION) withBlendKey(defaults) else defaults, fromVersion)
+    }
+
+    /** The first numbered defaults version; lists saved before it carry 0. */
+    private const val FIRST_VERSION = 5
 
     private val formerSelectionOnO = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_O))
     private val selectionOnM = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M))
@@ -202,7 +209,7 @@ object LegacyShortcutImport {
      * is the old default and not a choice; in the same way [ and ], U and B change only where
      * they are still what the defaults used to be.
      */
-    fun withCommandKeys(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
+    fun withCommandKeys(bindings: List<ShortcutBinding>, fromVersion: Int = 0): List<ShortcutBinding> {
         if (bindings == CspShortcutResolver.defaultBindings) return bindings
         val moved = if (formerSelectionOnO in bindings && selectionOnM in bindings)
             bindings.map { if (it == formerSelectionOnO) CspShortcutResolver.objectToolKey else it } else bindings
@@ -218,8 +225,12 @@ object LegacyShortcutImport {
                 else -> formerSnapKeys.entries.firstOrNull { it.value == binding }?.key ?: binding
             }
         }
-        return (CspShortcutResolver.commandKeyDefaults + CspShortcutResolver.snapKeys + CspShortcutResolver.viewToolKeyDefaults + CspShortcutResolver.cspExactKeyDefaults +
-            CspShortcutResolver.rulerKeyDefaults).fold(withVersion11Keys(exact)) { list, default ->
+        // Only the keys added after the version the list was saved at: one the user deleted since stays deleted.
+        val (saveAs, commands) = CspShortcutResolver.commandKeyDefaults.partition { it.command == CommandCatalog.SAVE_AS }
+        val added = listOf(FIRST_VERSION to commands, FIRST_VERSION to CspShortcutResolver.viewToolKeyDefaults,
+            6 to CspShortcutResolver.cspExactKeyDefaults, 8 to CspShortcutResolver.rulerKeyDefaults, 9 to CspShortcutResolver.snapKeys, 10 to saveAs)
+            .filter { (version, _) -> version > fromVersion }.flatMap { it.second }
+        return added.fold(withVersion11Keys(exact)) { list, default ->
             val taken = list.any { it.deviceDescriptor == null && CspShortcutResolver.sameInput(it.chord, default.chord) }
             if (taken) list else list + default
         }
