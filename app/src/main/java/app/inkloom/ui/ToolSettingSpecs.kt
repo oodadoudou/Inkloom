@@ -68,6 +68,8 @@ internal class ToolSettingsInput(
     val onEditGenerated: (String) -> Unit = {},
     val onFrameEdit: (String, FrameEditRequest) -> Unit = { _, _ -> },
     val onLayerRulers: (String, (app.inkloom.document.LayerRulers) -> app.inkloom.document.LayerRulers) -> Unit = { _, _ -> },
+    /** Gives a focus, speed or flash lines layer new settings (the Object tool's rows). */
+    val onEffectLines: (String, app.inkloom.document.LayerGenerator.EffectLines) -> Unit = { _, _ -> },
 ) {
     val selectedText: app.inkloom.document.PageElement.Text? get() = selectedElement as? app.inkloom.document.PageElement.Text
     val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit get() = onSelectedElement
@@ -121,7 +123,7 @@ private fun toolOwnSettings(tool: EditorTool, input: ToolSettingsInput): List<To
     EditorTool.EYEDROPPER -> eyedropperSettings(input)
     EditorTool.PEN -> if (input.pixelSizes) pixelPenSettings(input) else emptyList()
     EditorTool.CORRECT_LINE -> correctLineSettings(input)
-    EditorTool.FRAME -> if (input.settings.balloonTool.tool != null) balloonSettings(input) else frameSettings(input)
+    EditorTool.FRAME -> if (effectLineTool(input.settings) != null) effectLineSettings(input) else if (input.settings.balloonTool.tool != null) balloonSettings(input) else frameSettings(input)
     EditorTool.SHAPE -> shapeSettings(input)
     EditorTool.LIQUIFY -> listOf(sizeSetting(input)) + liquifySettings(input)
     EditorTool.HIGHLIGHTER, EditorTool.SMUDGE -> listOf(sizeSetting(input), opacitySetting(input)) + cloneSettings(input)

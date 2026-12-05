@@ -2418,7 +2418,7 @@ class InkCanvasView(context: Context) : View(context) {
         specialRulers.draw(canvas, width.toFloat(), height.toFloat(), width / pageModelWidth.coerceAtLeast(1f), rulerScale())
         drawRulerGuide(canvas)
         rulerTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale(), applicableRulers, activeLayerId, tool == EditorTool.RULER, layerPerspective)
-        if (tool == EditorTool.FRAME) { if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
+        if (tool == EditorTool.FRAME) { if (effectLineTool.active) effectLineTool.draw(canvas, rulerScale()) else if (balloonTool.active) balloonTool.draw(canvas, rulerScale()) else frameTool.draw(canvas, width.toFloat(), height.toFloat(), rulerScale()) }
         drawShapeHandles(canvas)
         if (tool == EditorTool.SMUDGE) cloneStamp.drawOverlay(canvas, width.toFloat(), height.toFloat(), viewportScale, cloneOverlayPaint)
         drawLaserTrail(canvas, SystemClock.uptimeMillis())
@@ -3715,7 +3715,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    if (balloonTool.active) balloonTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
+                    if (effectLineTool.active) effectLineTool.down(inputPoint.first, inputPoint.second)
+                    else if (balloonTool.active) balloonTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     else frameTool.down(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     return true
                 }
@@ -3877,7 +3878,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
+                    if (effectLineTool.active) effectLineTool.move(inputPoint.first, inputPoint.second) else if (balloonTool.active) balloonTool.move(inputPoint.first, inputPoint.second, rulerScale()) else frameTool.move(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat())
                     return true
                 }
                 if (activeTool == EditorTool.SHAPE && shapeFigure != null) {
@@ -3982,7 +3983,8 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.FRAME) {
-                    if (balloonTool.active) { if (contactCanceled) balloonTool.cancel() else balloonTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale()) }
+                    if (effectLineTool.active) { if (contactCanceled) effectLineTool.cancel() else effectLineTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale()) }
+                    else if (balloonTool.active) { if (contactCanceled) balloonTool.cancel() else balloonTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale()) }
                     else if (contactCanceled) frameTool.cancel()
                     else frameTool.up(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())
                     endContact()
@@ -7966,6 +7968,8 @@ class InkCanvasView(context: Context) : View(context) {
                 "请先选择漫画分格文件夹或其中的图层" else "Select a frame border folder or a layer inside it first.")
         }
     }
+    /** The Comic tool's effect line sub tools; while one is chosen it takes the Comic tool's input. */
+    internal val effectLineTool = EffectLineToolController(resources.displayMetrics.density).apply { onChanged = { invalidate() } }
     /** The Comic tool's balloon sub tools; while one is chosen it takes the Comic tool's input. */
     internal val balloonTool = BalloonToolController(resources.displayMetrics.density).apply {
         onChanged = { invalidate() }

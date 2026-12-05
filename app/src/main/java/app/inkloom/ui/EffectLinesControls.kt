@@ -3,9 +3,10 @@ package app.inkloom.ui
 import androidx.compose.runtime.Composable
 import app.inkloom.document.EffectLineKind
 import app.inkloom.document.EffectLineReference
-import app.inkloom.document.EffectLineSubTools
 import app.inkloom.document.EffectLines
 import app.inkloom.document.LayerGenerator
+import app.inkloom.settings.EffectLineTool
+import app.inkloom.settings.EffectLineValues
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
@@ -16,11 +17,12 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
     fun tr(en: String, zh: String) = language.text(en, zh)
     StudioSegmented(listOf(tr("Focus", "集中线"), tr("Speed", "速度线"), tr("Flash", "闪光")),
         EffectLineKind.entries.indexOf(current.kind), { onChange(current.copy(kind = EffectLineKind.entries[it])) }, label = tr("Kind", "类型"))
-    // CSP's sub tools: each sets the lines' interval, length and look; the place and colour stay.
-    val subTools = EffectLineSubTools.forKind(current.kind)
-    PropertyChoice(tr("Sub tool", "辅助工具"), listOf(tr("Custom", "自定义")) + subTools.map { tr(it.english, it.chinese) },
-        subTools.indexOfFirst { it.matches(current) } + 1, { index -> subTools.getOrNull(index - 1)?.let { onChange(it.applied(current)) } })
-    StudioSliderRow(tr("Count", "数量"), current.count.toFloat(), 4f..EffectLines.MAX_COUNT.toFloat() / 2f,
+    // CSP's sub tools with their initial settings; the place and colour stay.
+    val subTools = EffectLineTool.entries.filter { it.kind == current.kind }
+    fun applied(tool: EffectLineTool) = EffectLineBuild.restyled(current, EffectLineValues.defaults(tool))
+    PropertyChoice(tr("Sub tool", "辅助工具"), listOf(tr("Custom", "自定义")) + subTools.map { effectLineToolLabel(it, language) },
+        subTools.indexOfFirst { applied(it) == current } + 1, { index -> subTools.getOrNull(index - 1)?.let { onChange(applied(it)) } })
+    if (current.csp == null) StudioSliderRow(tr("Count", "数量"), current.count.toFloat(), 4f..EffectLines.MAX_COUNT.toFloat() / 2f,
         { onChange(current.copy(count = it.roundToInt())) })
     StudioSliderRow(tr("Thickness", "粗细"), current.thickness, 1f..60f, { onChange(current.copy(thickness = it)) }, unit = "px")
     StudioSliderRow(tr("Length jitter", "长度随机"), current.lengthJitter * 100f, 0f..100f, { onChange(current.copy(lengthJitter = it / 100f)) }, unit = "%")

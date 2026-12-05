@@ -93,12 +93,4 @@ class EffectLinesTest {
         val centre = snapshot.pixelAt(w / 2, h / 2)
         assertEquals(0xFFFF0000.toInt(), centre)
     }
-
-    @Test fun aSubToolKeepsWhereTheLinesAre() {
-        val placed = LayerGenerator.EffectLines(EffectLineKind.FOCUS, centerX = .3f, centerY = .7f, colorArgb = 0xFF336699)
-        val dense = EffectLineSubTools.forKind(EffectLineKind.FOCUS).first { it.key == "dense" }.applied(placed)
-        assertEquals(.3f to .7f, dense.centerX to dense.centerY)
-        assertEquals(0xFF336699, dense.colorArgb)
-        assertTrue(EffectLineSubTools.forKind(EffectLineKind.FOCUS).first { it.key == "dense" }.matches(dense))
-    }
 }

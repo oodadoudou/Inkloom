@@ -94,13 +94,13 @@ internal object GeneratedLayerRenderer {
         val color = generator.colorArgb.toInt() and 0xFFFFFF
         val baseAlpha = (generator.colorArgb ushr 24 and 255).toInt()
         // Fill center sits under the lines (focus and flash only).
-        val fill = generator.takeIf { it.fillCenter && it.kind != EffectLineKind.SPEED }
+        val fill = EffectLines.fillMask(generator, width, height)
         val fillAlpha = ((generator.fillArgb ushr 24 and 255) * generator.fillOpacity.coerceIn(0f, 1f)).toInt()
         val fillColor = generator.fillArgb.toInt() and 0xFFFFFF
         return { x, y ->
             val index = y.toInt().coerceIn(0, height - 1) * width + x.toInt().coerceIn(0, width - 1)
             val alpha = ((coverage[index].toInt() and 255) * baseAlpha + 127) / 255
-            val under = if (fill != null && fillAlpha > 0 && EffectLines.insideCenter(fill, width, height, x + .5f, y + .5f)) fillAlpha else 0
+            val under = if (fill != null && fillAlpha > 0 && fill[index] != 0.toByte()) fillAlpha else 0
             when {
                 under == 0 -> if (alpha == 0) 0 else (alpha shl 24) or color
                 alpha == 0 -> (under shl 24) or fillColor

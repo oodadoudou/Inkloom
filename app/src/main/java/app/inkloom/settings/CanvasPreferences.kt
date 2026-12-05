@@ -176,6 +176,8 @@ data class CanvasPreferences(
     /** CSP's Create ruler, Create special ruler and Create symmetrical ruler settings. */
     val rulerTool: RulerToolExtras = RulerToolExtras(),
     val frameTool: FrameToolExtras = FrameToolExtras(),
+    /** The Comic tool's Effect lines, Focus lines and Speed lines sub tools. */
+    val effectLines: EffectLineToolSettings = EffectLineToolSettings(),
     /** Contour line paint's Tool property. */
     val contour: ContourPaintSettings = ContourPaintSettings(),
 ) {

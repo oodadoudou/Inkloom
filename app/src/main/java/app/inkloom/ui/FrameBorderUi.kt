@@ -70,6 +70,7 @@ internal fun FrameBorderHost(view: InkCanvasView, page: InkPage, activeLayerId: 
         }
     }
     BalloonToolBinding(view, page, activeLayerId, settings, drawingColor)
+    EffectLineToolBinding(view, page, activeLayerId, settings, drawingColor)
     val target = folder
     // Two or more frame border folders chosen in the layer palette combine as folders.
     val combinedFolders = (selectedLayerIds + activeLayerId).filter { id -> page.layers.any { it.id == id && it.frame != null } }

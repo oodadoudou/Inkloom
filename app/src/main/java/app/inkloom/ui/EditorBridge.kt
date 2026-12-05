@@ -26,6 +26,9 @@ internal class EditorBridge(
     /** The editor's commands, registered by its command wiring, for palettes that run them. */
     var commandHost: EditorCommandHost? = null
 
+    /** Makes the lines layers the effect line sub tools draw, registered by the editor. */
+    var effectLines: EffectLinesSink? = null
+
     val appSettings: AppSettings get() = settings()
 
     fun changeSettings(change: (AppSettings) -> AppSettings) = updateSettings(change(settings()))

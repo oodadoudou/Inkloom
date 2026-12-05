@@ -82,6 +82,8 @@ internal object InkloomIcons {
     val BalloonTail by lazy { icon("BalloonTail", "M4 6.5c0-1.4 2.7-2.5 6-2.5s6 1.1 6 2.5S13.3 9 10 9 4 7.9 4 6.5Z", "M8.5 9 18.5 20 12 8.8") }
     val BalloonRoundTail by lazy { icon("BalloonRoundTail", "M4 6.5c0-1.4 2.7-2.5 6-2.5s6 1.1 6 2.5S13.3 9 10 9 4 7.9 4 6.5Z", "M14 13a1.5 1.5 0 1 0 0 .01Z", "M18 18a1 1 0 1 0 0 .01Z") }
     val BalloonFlash by lazy { icon("BalloonFlash", "M12 3l1.8 3.6 3.9-1.6-.9 4.1 4.2 1.2-3.4 2.6 2.4 3.5-4.2-.2-.3 4.2L12 17.5l-3.5 2.4-.3-4.2-4.2.2 2.4-3.5L3 9.9l4.2-1.2-.9-4.1 3.9 1.6Z") }
+    val FocusLines by lazy { icon("FocusLines", "M12 9.5a2.5 2 0 1 0 0 .01Z", "M12 3v3.5", "M12 15.5V21", "M3 12h5.5", "M15.5 12H21", "M5.5 5.5l3.5 3.5", "M15 15l3.5 3.5", "M18.5 5.5 15 9", "M9 15l-3.5 3.5") }
+    val SpeedLines by lazy { icon("SpeedLines", "M3 6h14", "M7 10h14", "M3 14h11", "M9 18h12") }
     val Note by lazy { icon("Note", "M5 4.5h14V14l-5.5 5.5H5Z", "M13.5 19.5V14H19") }
     val Link by lazy { icon("Link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1") }
     val Image by lazy { icon("Image", "M4 5h16v14H4Z", "M4 16l5-5 4 4 3-3 4 4", "M15 9h.01") }

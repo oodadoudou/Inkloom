@@ -2720,10 +2720,10 @@ private fun EditorScreen(
                         }
                     }
                 })
-            generatedLayerEditor?.let { (initial, editingId) ->
-                GeneratedLayerDialog(initial, editingId != null, settings.language, modes.canvasSizeBusy,
-                    onDismiss = { generatedLayerEditor = null }) { generator ->
-                    val view = canvasView ?: return@GeneratedLayerDialog
+            // A generated layer made or changed, by its dialog or (effect lines) by the Comic tool's sub tools.
+            fun applyGenerated(generator: LayerGenerator, editingId: String?, opacity: Float = 1f,
+                               blend: app.inkloom.document.LayerBlendMode = app.inkloom.document.LayerBlendMode.NORMAL, done: () -> Unit = {}) {
+                    val view = canvasView ?: return
                     var createdId: String? = null
                     val baseName = generatedLayerName(generator, settings.language)
                     applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
@@ -2734,23 +2734,28 @@ private fun EditorScreen(
                             app.inkloom.document.GeneratedLayerEdits.create(maskAssets, page, activeLayerId, generator, name,
                                 view.selectionMaskSurfaceSnapshot()).let { prepared ->
                                 createdId = prepared.edit.after.layers.firstOrNull { layer -> page.layers.none { it.id == layer.id } }?.id
-                                // CSP's Toning: the new lines layer shows as tone dots at the work's default frequency.
-                                if ((generator as? LayerGenerator.EffectLines)?.toning == true) {
-                                    val tone = app.inkloom.document.LayerToneEffect.CSP.copy(linesPerInch = document.toneFrequency)
+                                // CSP's Toning: the new lines layer shows as tone dots at the work's default frequency; the sub tool's Ink sets its opacity and blending.
+                                val tone = app.inkloom.document.LayerToneEffect.CSP.copy(linesPerInch = document.toneFrequency)
+                                    .takeIf { (generator as? LayerGenerator.EffectLines)?.toning == true }
+                                if (tone != null || opacity < 1f || blend != app.inkloom.document.LayerBlendMode.NORMAL) {
                                     val after = prepared.edit.after.copy(layers = prepared.edit.after.layers.map {
-                                        if (it.id == createdId) it.copy(toneEffect = tone) else it })
+                                        if (it.id == createdId) it.copy(toneEffect = tone ?: it.toneEffect, opacity = opacity, blendMode = blend) else it })
                                     PreparedPageGeometry(app.inkloom.document.PageGeometryEdit(prepared.edit.before, after)) { prepared.close() }
                                 } else prepared
                             }
                         }
                     }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
-                        generatedLayerEditor = null
+                        done()
                         createdId?.let { id -> view.clearSelection(); selectLayerTarget(id)
                             // CSP's Draw on editing layer: the new lines go down onto the layer that was being edited.
                             if ((generator as? LayerGenerator.EffectLines)?.onEditingLayer == true) view.post { view.requestLayerMerge(id) }
                         }
                     }
-                }
+            }
+            LocalEditorBridge.current?.let { b -> SideEffect { b.effectLines = EffectLinesSink { lines, id, opacity, blend -> applyGenerated(lines, id, opacity, blend) } } }
+            generatedLayerEditor?.let { (initial, editingId) ->
+                GeneratedLayerDialog(initial, editingId != null, settings.language, modes.canvasSizeBusy,
+                    onDismiss = { generatedLayerEditor = null }) { generator -> applyGenerated(generator, editingId) { generatedLayerEditor = null } }
             }
             lineToneLayerId?.let { sourceId ->
                 val names = app.inkloom.document.LineToneNames(tr("LT conversion", "LT 转换"), tr("Lines", "线条"), tr("Tone", "网点"))
@@ -3053,6 +3058,7 @@ private fun EditorScreen(
             )
         }
         /** What a non-brush tool's settings read and change, for its pop-up, its palette and the context bar. */
+        val editorBridge = LocalEditorBridge.current
         fun toolSettingsInput() = ToolSettingsInput(
             settings = settings, onSettings = onSettingsChange,
             brushSize = brushSize, onBrushSize = ::changeCurrentBrushSize,
@@ -3071,7 +3077,7 @@ private fun EditorScreen(
             onSelectedElement = { onElement(document.id, selectedPage.id, it) }, layerPick = layerPickMode,
             page = selectedPage, activeLayerId = activeLayerId, onEditGenerated = ::editGeneratedLayer,
             onFrameEdit = { id, request -> canvasView?.onFrameEdit?.invoke(id, request) },
-            onLayerRulers = { id, change -> canvasView?.editLayerRulers(id) { it?.let(change) } },
+            onLayerRulers = { id, change -> canvasView?.editLayerRulers(id) { it?.let(change) } }, onEffectLines = { id, lines -> editorBridge?.effectLines?.draw(lines, id, 1f, app.inkloom.document.LayerBlendMode.NORMAL) },
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -4454,10 +4460,10 @@ private fun EditorScreen(
                             app.inkloom.document.LayerConvert.toRaster(page, request.layerId, request.style, request.keepOriginal))) {}
                     }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {}
                 }
-                // The Object tool on an image material layer: handles for its size, angle and tile offset.
-                val materialLayer = selectedPage.layers.firstOrNull { it.id == activeLayerId }?.generator as? app.inkloom.document.LayerGenerator.ImageMaterial
-                if (materialLayer != null && tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT) canvasView?.let { view ->
-                    ImageMaterialHandleLayer(materialLayer, selectedPage.width, selectedPage.height, onCommit = { generator ->
+                // The Object tool on an image material or lines layer: handles for its size, angle and tile offset, or its reference line.
+                val handledGenerator = selectedPage.layers.firstOrNull { it.id == activeLayerId }?.generator
+                if (handledGenerator != null && tool == EditorTool.SELECT && settings.selectionShape == SelectionShape.OBJECT) canvasView?.let { view ->
+                    GeneratedLayerHandles(handledGenerator, selectedPage.width, selectedPage.height, onCommit = { generator ->
                         val layerId = activeLayerId
                         applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, { page ->
                             app.inkloom.document.GeneratedLayerEdits.update(maskAssets, page, layerId, generator)

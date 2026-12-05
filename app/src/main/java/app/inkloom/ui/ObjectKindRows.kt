@@ -36,6 +36,7 @@ internal fun objectKindRows(input: ToolSettingsInput): List<ToolSetting> {
         listOf(input.language.text("Image material property…", "图像素材属性…") to { input.onEditGenerated(layerId) }))
     val selectable = CanvasPreferences.decode(input.settings.canvasPreferences).objectTool.selectable
     layer.rulers?.takeIf { SelectableObject.RULER in selectable }?.let { rows += rulerRows(input, layerId, it) }
+    (layer.generator as? LayerGenerator.EffectLines)?.takeIf { SelectableObject.EFFECT_LINES in selectable }?.let { rows += effectLineObjectRows(input, layerId, it) }
     return rows
 }
 

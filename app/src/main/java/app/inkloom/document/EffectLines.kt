@@ -21,6 +21,7 @@ object EffectLines {
     const val MAX_COUNT = 1000
 
     fun segments(lines: LayerGenerator.EffectLines, width: Int, height: Int): List<TaperedSegment> {
+        lines.csp?.let { return EffectLineShapes.segments(lines, it, width, height) }
         val random = Random(lines.seed)
         val count = lines.count.coerceIn(1, MAX_COUNT)
         val jitter = lines.lengthJitter.coerceIn(0f, 1f)
@@ -140,6 +141,41 @@ object EffectLines {
     fun coverage(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray {
         val out = ByteArray(width * height)
         segments(lines, width, height).forEach { draw(out, width, height, it) }
+        // CSP's Anti-aliasing None: every pixel is in or out.
+        if (lines.csp?.antiAlias == false) for (i in out.indices) out[i] = if ((out[i].toInt() and 255) >= 128) -1 else 0
+        return out
+    }
+
+    /**
+     * Fill center as coverage 0/255, or null when there is none: the reference ellipse, or with CSP's
+     * settings the drawn reference curve with its spikes.
+     */
+    fun fillMask(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray? {
+        if (!lines.fillCenter || lines.kind == EffectLineKind.SPEED) return null
+        val shape = lines.csp
+        val out = ByteArray(width * height)
+        if (shape == null) {
+            for (y in 0 until height) for (x in 0 until width) if (insideCenter(lines, width, height, x + .5f, y + .5f)) out[y * width + x] = -1
+            return out
+        }
+        // Even-odd scanlines through the outline.
+        val outline = EffectLineShapes.outline(lines, shape, width.toFloat(), height.toFloat())
+        val edges = (outline + outline.first()).zipWithNext()
+        val crossings = ArrayList<Float>()
+        for (y in 0 until height) {
+            val py = y + .5f
+            crossings.clear()
+            edges.forEach { (a, b) ->
+                if ((a.second <= py) != (b.second <= py)) crossings += a.first + (py - a.second) / (b.second - a.second) * (b.first - a.first)
+            }
+            crossings.sort()
+            var i = 0
+            while (i + 1 < crossings.size) {
+                val from = ceil(crossings[i] - .5f).toInt().coerceIn(0, width); val to = floor(crossings[i + 1] - .5f).toInt().coerceIn(-1, width - 1)
+                for (x in from..to) out[y * width + x] = -1
+                i += 2
+            }
+        }
         return out
     }
 

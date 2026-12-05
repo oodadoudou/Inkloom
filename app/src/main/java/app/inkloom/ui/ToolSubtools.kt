@@ -112,14 +112,15 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
         }
         // CSP's Comic tool: the frame border sub tools, then the Balloon group.
         EditorTool.FRAME -> FrameToolMode.entries.map { mode ->
-            ToolSubtool(mode.name, frameModeIcon(mode), frameToolModeLabel(mode, language), settings.frameToolMode == mode && settings.balloonTool.tool == null) {
-                change { copy(frameToolMode = mode, balloonTool = balloonTool.copy(tool = null)) }
+            ToolSubtool(mode.name, frameModeIcon(mode), frameToolModeLabel(mode, language),
+                settings.frameToolMode == mode && settings.balloonTool.tool == null && effectLineTool(settings) == null) {
+                change { withEffectLineTool(null).copy(frameToolMode = mode, balloonTool = balloonTool.copy(tool = null)) }
             }
         } + app.inkloom.settings.BalloonTool.entries.map { balloon ->
-            ToolSubtool("BALLOON_${balloon.name}", balloonToolIcon(balloon), balloonToolLabel(balloon, language), settings.balloonTool.tool == balloon) {
-                change { copy(balloonTool = balloonTool.copy(tool = balloon)) }
+            ToolSubtool("BALLOON_${balloon.name}", balloonToolIcon(balloon), balloonToolLabel(balloon, language), settings.balloonTool.tool == balloon && effectLineTool(settings) == null) {
+                change { withEffectLineTool(null).copy(balloonTool = balloonTool.copy(tool = balloon)) }
             }
-        }
+        } + effectLineSubtools(settings, onSettings)
         // CSP's Text tool: Text, and Circular text (Circular arrangement on, centred alignment).
         EditorTool.TEXT -> listOf(
             ToolSubtool("TEXT", InkloomIcons.Text, language.text("Text", "文字"), settings.textTool.circle == null) {
