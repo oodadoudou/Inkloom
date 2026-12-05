@@ -35,7 +35,10 @@ internal fun textToolGesture(settings: TextToolSettings, page: InkPage, x0: Floa
             val projected = PageCropTransform.project(page)
             val pageWidth = PageCropTransform.visibleWidth(page).coerceAtLeast(1f)
             val pageHeight = PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
-            projected.elements.filterIsInstance<PageElement.Text>().filter { text ->
+            // Only texts on shown, unlocked layers can be picked, as the Object tool's area drag takes them.
+            val open = page.layers.filter { app.inkloom.document.LayerHierarchy.effectiveVisible(page.layers, it) && !app.inkloom.document.LayerHierarchy.effectiveLocked(page.layers, it) }
+                .mapTo(hashSetOf()) { it.id }
+            projected.elements.filterIsInstance<PageElement.Text>().filter { it.layerId in open }.filter { text ->
                 text.x < left + width && left < text.x + text.width / pageWidth && text.y < top + height && top < text.y + text.height / pageHeight
             }.takeIf { it.isNotEmpty() }?.let { hit -> TextToolGesture.Select(hit.last().id, hit.mapTo(linkedSetOf()) { it.id }) } ?: TextToolGesture.Ignore
         }
