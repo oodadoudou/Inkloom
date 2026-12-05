@@ -277,4 +277,26 @@ class LargePageFillCanvasTest {
         assert(surface.snapshot().pixelAt(600, 600) ushr 24 != 0) { "the closed area was not painted $rejected" }
         assertEquals("outside the line", 0, surface.snapshot().pixelAt(600 + radius + 20, 600) ushr 24)
     }
+
+    @Test fun colorRangeSelectsAOnePixelLineInTheSelectionsOwnPixels() {
+        val surface = PixelTileSurface(1600, 1600)
+        surface.beginWrite("ring").use { write ->
+            for (y in 800 - radius - 2..800 + radius + 2) for (x in 800 - radius - 2..800 + radius + 2)
+                if (abs(hypot((x - 800).toDouble(), (y - 800).toDouble()) - radius) < .75) write.setPixel(x, y, Color.BLACK)
+            write.commit().close()
+        }
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400)
+            pageModelWidth = 1600f; pageModelHeight = 1600f
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to surface))
+            bindDocumentSelectionState(app.inkloom.engine.v5.selection.DocumentSelectionRuntime().stateFor("doc", "page", 1600, 1600))
+        }
+        view.selectColorRange(Color.BLACK, .2f, includeAlpha = true)
+        val mask = requireNotNull(view.selectionMaskSurfaceSnapshot()) { "nothing was selected" }
+        fun alpha(x: Int, y: Int) = mask.alphaAt(x * mask.logicalWidth / 1600, y * mask.logicalHeight / 1600)
+        assertEquals("on the line", 255, alpha(800 + radius, 800))
+        assertEquals("beside the line", 0, alpha(800 + radius + 3, 800))
+        assertEquals("inside", 0, alpha(800, 800))
+    }
 }

@@ -82,13 +82,16 @@ class SelectionClipboardAndColorRangeTest {
             setPixel(2, 0, Color.RED)
             setPixel(3, 0, 0x40ff0000)
         }
-        val rgb = requireNotNull(SparseAlphaMask.fromColorRange(bitmap, Color.RED, .01f, false, 4f, 1f))
+        fun range(includeAlpha: Boolean) = SparseAlphaMask.fromColorRangeBands(4, 1, Color.RED, .01f, includeAlpha) { band, top ->
+            android.graphics.Canvas(band).drawBitmap(bitmap, 0f, -top.toFloat(), null)
+        }
+        val rgb = requireNotNull(range(includeAlpha = false))
         assertNotNull(rgb.surface.snapshot().nonZeroBounds())
         assertEquals(255, rgb.surface.alphaAt(0, 0))
         assertEquals(0, rgb.surface.alphaAt(1, 0))
         assertEquals(255, rgb.surface.alphaAt(2, 0))
         assertEquals(255, rgb.surface.alphaAt(3, 0))
-        val rgba = requireNotNull(SparseAlphaMask.fromColorRange(bitmap, Color.RED, .01f, true, 4f, 1f))
+        val rgba = requireNotNull(range(includeAlpha = true))
         assertEquals(0, rgba.surface.alphaAt(3, 0))
         bitmap.recycle()
     }

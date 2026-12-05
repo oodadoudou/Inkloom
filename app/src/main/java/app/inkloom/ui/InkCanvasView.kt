@@ -5633,22 +5633,31 @@ class InkCanvasView(context: Context) : View(context) {
     fun selectColorRange(targetColor: Int, tolerance: Float, includeAlpha: Boolean): Boolean {
         commitSelectionContour()
         finishAutomaticSelection(false)
-        val sampleWidth = width.coerceIn(1, 1024)
-        val sampleHeight = (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
-        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = false)
-        return try {
-            val exactMask = SparseAlphaMask.fromColorRange(
-                source, targetColor, tolerance, includeAlpha, pageModelWidth, pageModelHeight,
-            ) ?: return false
-            val selectionState = documentSelectionState
-            val beforeAlpha = selectionState?.snapshot()
-            composeSelectionAlpha(exactMask, selectionMode)
-            if (selectionMode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
-            recordSelectionHistory(selectionState, beforeAlpha)
-            invalidate()
-            true
-        } finally {
-            source.recycle()
+        val exactMask = colorRangeMask(null, null, targetColor, tolerance, includeAlpha, includePaper = true) ?: return false
+        val selectionState = documentSelectionState
+        val beforeAlpha = selectionState?.snapshot()
+        composeSelectionAlpha(exactMask, selectionMode)
+        if (selectionMode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
+        recordSelectionHistory(selectionState, beforeAlpha)
+        invalidate()
+        return true
+    }
+
+    /**
+     * A colour-range selection in the selection's own pixels, the reference drawn in bands: every
+     * pixel within [tolerance] of [targetColor], or of the colour at ([pageX], [pageY]) when it is null.
+     */
+    private fun colorRangeMask(pageX: Float?, pageY: Float?, targetColor: Int?, tolerance: Float, includeAlpha: Boolean,
+                               includePaper: Boolean): SparseAlphaMask? {
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return null
+        return ReferenceParts(size.width, size.height, includePaper, centerLines = false).use { parts ->
+            val target = targetColor ?: run {
+                val x = ((pageX ?: 0f).coerceIn(0f, 1f) * size.width).toInt().coerceIn(0, size.width - 1)
+                val y = ((pageY ?: 0f).coerceIn(0f, 1f) * size.height).toInt().coerceIn(0, size.height - 1)
+                val row = Bitmap.createBitmap(size.width, 1, Bitmap.Config.ARGB_8888)
+                try { parts.draw(row, 0, y); row.getPixel(x, 0) } finally { row.recycle() }
+            }
+            SparseAlphaMask.fromColorRangeBands(size.width, size.height, target, tolerance, includeAlpha) { band, top -> parts.draw(band, 0, top) }
         }
     }
 
@@ -5662,28 +5671,18 @@ class InkCanvasView(context: Context) : View(context) {
         commitSelectionContour()
         finishAutomaticSelection(false)
         finishSelectionTransform(apply = true)
-        val sampleWidth = width.coerceIn(1, 1024)
-        val sampleHeight = (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
         val previous = referenceTargetOverride
         referenceTargetOverride = reference ?: ReferenceTarget.ACTIVE_LAYER
-        val source = try {
-            renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = reference != null, centerLines = false)
-        } finally { referenceTargetOverride = previous }
-        return try {
-            val x = (pageX.coerceIn(0f, 1f) * sampleWidth).toInt().coerceIn(0, sampleWidth - 1)
-            val y = (pageY.coerceIn(0f, 1f) * sampleHeight).toInt().coerceIn(0, sampleHeight - 1)
-            val gamut = SparseAlphaMask.fromColorRange(source, source.getPixel(x, y), errorMargin, true, pageModelWidth, pageModelHeight)
-            if (gamut == null && mode != SelectionMode.REPLACE) return false
-            val selectionState = documentSelectionState
-            val beforeAlpha = selectionState?.snapshot()
-            composeSelectionAlpha(gamut, mode)
-            if (mode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
-            recordSelectionHistory(selectionState, beforeAlpha)
-            invalidate()
-            true
-        } finally {
-            source.recycle()
-        }
+        val gamut = try { colorRangeMask(pageX, pageY, null, errorMargin, true, includePaper = reference != null) }
+            finally { referenceTargetOverride = previous }
+        if (gamut == null && mode != SelectionMode.REPLACE) return false
+        val selectionState = documentSelectionState
+        val beforeAlpha = selectionState?.snapshot()
+        composeSelectionAlpha(gamut, mode)
+        if (mode == SelectionMode.REPLACE) selectionFeatherPixels = 0f
+        recordSelectionHistory(selectionState, beforeAlpha)
+        invalidate()
+        return true
     }
 
     /** The selection as it is now, to put back with [restoreSelection]. */

@@ -288,40 +288,62 @@ internal class SparseAlphaMask private constructor(
             return surface.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
         }
 
-        /** Builds a non-contiguous color-range selection from a composite preview. */
-        fun fromColorRange(
-            source: Bitmap,
+        /**
+         * A colour-range selection of a [width] × [height] mask, the reference drawn [BAND_ROWS] rows at
+         * a time by [render] (rows from its second argument), so no page-sized bitmap is needed: every
+         * pixel within [tolerance] of [targetColor] by RGB (and alpha) distance. Null when nothing matches.
+         */
+        fun fromColorRangeBands(
+            width: Int,
+            height: Int,
             targetColor: Int,
             tolerance: Float,
             includeAlpha: Boolean,
-            pageWidth: Float,
-            pageHeight: Float,
+            render: (Bitmap, Int) -> Unit,
         ): SparseAlphaMask? {
-            if (source.isRecycled || source.width <= 0 || source.height <= 0) return null
-            val pixels = IntArray(source.width * source.height)
-            source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+            require(width > 0 && height > 0)
             val tr = targetColor ushr 16 and 0xff
             val tg = targetColor ushr 8 and 0xff
             val tb = targetColor and 0xff
             val ta = targetColor ushr 24 and 0xff
             val limit = tolerance.coerceIn(0f, 1f) * if (includeAlpha) 510f else 441.673f
-            val maskPixels = IntArray(pixels.size) { index ->
-                val color = pixels[index]
-                val dr = (color ushr 16 and 0xff) - tr
-                val dg = (color ushr 8 and 0xff) - tg
-                val db = (color and 0xff) - tb
-                val da = if (includeAlpha) (color ushr 24 and 0xff) - ta else 0
-                val distance = kotlin.math.sqrt((dr * dr + dg * dg + db * db + da * da).toFloat())
-                if (distance <= limit) Color.WHITE else Color.TRANSPARENT
-            }
-            val bitmap = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-            bitmap.setPixels(maskPixels, 0, source.width, 0, 0, source.width, source.height)
-            return try {
-                fromFloodFill(bitmap, 0, 0, source.width, source.height, pageWidth, pageHeight)
+            val surface = MaskTileSurface(width, height, DEFAULT_TILE_SIZE)
+            val band = Bitmap.createBitmap(width, minOf(height, BAND_ROWS), Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(width * band.height)
+            try {
+                surface.beginWrite("colour range").use { write ->
+                    var top = 0
+                    while (top < height) {
+                        val rows = minOf(band.height, height - top)
+                        band.eraseColor(Color.TRANSPARENT)
+                        render(band, top)
+                        band.getPixels(pixels, 0, width, 0, 0, width, rows)
+                        var first = width; var last = -1
+                        val alpha = ByteArray(width * rows) { index ->
+                            val color = pixels[index]
+                            val dr = (color ushr 16 and 0xff) - tr
+                            val dg = (color ushr 8 and 0xff) - tg
+                            val db = (color and 0xff) - tb
+                            val da = if (includeAlpha) (color ushr 24 and 0xff) - ta else 0
+                            if (kotlin.math.sqrt((dr * dr + dg * dg + db * db + da * da).toFloat()) <= limit) {
+                                val x = index % width
+                                if (x < first) first = x; if (x > last) last = x
+                                255.toByte()
+                            } else 0
+                        }
+                        if (last >= first) write.replaceAlpha(PixelRect(first, top, last + 1, top + rows), alpha.copyOfRange(first, alpha.size), rowStride = width)
+                        top += rows
+                    }
+                    write.commit().close()
+                }
             } finally {
-                bitmap.recycle()
+                band.recycle()
             }
+            return surface.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
         }
+
+        /** Rows of reference drawn at a time by [fromColorRangeBands]. */
+        const val BAND_ROWS = 256
 
         fun full(pageWidth: Float, pageHeight: Float): SparseAlphaMask? {
             val size = SelectionMaskCompositor.maskSize(pageWidth, pageHeight) ?: return null
