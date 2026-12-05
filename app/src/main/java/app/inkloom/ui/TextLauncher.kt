@@ -46,7 +46,8 @@ internal class TextEditHistory(first: TextFieldValue) {
     val canRedo: Boolean get() = ahead.isNotEmpty()
 
     fun edit(next: TextFieldValue) {
-        if (next.text != value.text) { back += value; ahead.clear() }
+        // An input method's word in progress is one step: only the text before it began is kept, without its composition.
+        if (next.text != value.text && value.composition == null) { back += value; ahead.clear() }
         value = next
     }
 
