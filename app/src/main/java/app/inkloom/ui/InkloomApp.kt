@@ -1458,8 +1458,19 @@ private fun EditorScreen(
     var selectionFeather by remember { mutableFloatStateOf(0f) }
     var selectionColorFill by remember(selectedPage.id) { mutableStateOf(false) }
     var quickMaskActive by remember(selectedPage.id) { mutableStateOf(false) }
+    // The selection tool's shape and mode before Quick mask set the selection pen; leaving it puts them back.
+    var quickMaskReturn by remember { mutableStateOf<Pair<SelectionShape, SelectionMode>?>(null) }
+    val latestSettings by rememberUpdatedState(settings)
+    fun leaveQuickMask(restoreCanvas: Boolean) {
+        quickMaskActive = false
+        canvasView?.quickMaskActive = false
+        val (shape, mode) = quickMaskReturn ?: return
+        quickMaskReturn = null
+        if (restoreCanvas) { canvasView?.beginSelectionInput(shape); canvasView?.selectionMode = mode }
+        onSettingsChange(latestSettings.copy(selectionShape = shape, selectionMode = mode))
+    }
     LaunchedEffect(tool, selectedPage.id) {
-        if (tool != EditorTool.SELECT) { quickMaskActive = false; canvasView?.quickMaskActive = false }
+        if (tool != EditorTool.SELECT && (quickMaskActive || quickMaskReturn != null)) leaveQuickMask(restoreCanvas = false)
     }
     SideEffect { canvasView?.onSelectionThresholdChanged = { value -> onSettingsChange(settings.copy(selectionThreshold = value)) } }
     var savedSelectionsOpen by remember(selectedPage.id) { mutableStateOf(false) }
@@ -1934,8 +1945,7 @@ private fun EditorScreen(
         syncCanvasInput(prepareAssets = target.brush != null)
     }
     fun finishSelectionTool(deselect: Boolean) {
-        quickMaskActive = false
-        canvasView?.quickMaskActive = false
+        leaveQuickMask(restoreCanvas = false)
         if (!deselect) canvasView?.commitSelectionContour()
         canvasView?.cancelSelectionInput()
         if (deselect) {
@@ -3119,9 +3129,11 @@ private fun EditorScreen(
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
-            quickMaskActive = !quickMaskActive
-            canvasView?.quickMaskActive = quickMaskActive
-            if (quickMaskActive) {
+            if (quickMaskActive) { leaveQuickMask(restoreCanvas = tool == EditorTool.SELECT); return }
+            quickMaskActive = true
+            canvasView?.quickMaskActive = true
+            run {
+                if (quickMaskReturn == null) quickMaskReturn = settings.selectionShape to settings.selectionMode
                 // Quick mask is drawn with the selection pen; from another tool the canvas would go back to it and paint the layer.
                 if (tool != EditorTool.SELECT) { rememberSelectionReturnTarget(); tool = EditorTool.SELECT }
                 canvasView?.beginSelectionInput(SelectionShape.BRUSH)
