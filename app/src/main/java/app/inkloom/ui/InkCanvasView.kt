@@ -8060,7 +8060,8 @@ class InkCanvasView(context: Context) : View(context) {
     var alignToVectorPaths = true
     /** Lines committed here whose save has not reached the document yet. */
     private val vectorExpected = mutableMapOf<String, app.inkloom.document.VectorLayerContent>()
-    private var vectorPageCrop = app.inkloom.document.PageCrop()
+    internal var vectorPageCrop = app.inkloom.document.PageCrop()
+        private set
     private var activeVectorGesture: VectorGesture? = null
     private var activeOtherLayers: app.inkloom.engine.v5.raster.LayerFanOutPaintOp? = null
     private var activeOtherVectorLayers: OtherVectorLayers? = null

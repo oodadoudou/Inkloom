@@ -133,12 +133,15 @@ private fun objectBox(element: PageElement, page: InkPage, textBounds: Boolean, 
 private fun layerBox(canvas: InkCanvasView, layer: InkLayer?, page: InkPage, vectorCenter: Boolean): SnapBox? {
     layer ?: return null
     val vector = layer.vector?.takeIf { vectorCenter && it.strokes.isNotEmpty() }
-    if (vector != null) {
-        val xs = vector.strokes.flatMap { s -> (0 until s.pointCount).map(s::x) }; val ys = vector.strokes.flatMap { s -> (0 until s.pointCount).map(s::y) }
-        val pw = page.width.coerceAtLeast(1f); val ph = page.height.coerceAtLeast(1f)
-        return SnapBox(xs.min() / pw, ys.min() / ph, xs.max() / pw, ys.max() / ph)
-    }
+    if (vector != null) return vectorCentreBox(vector.strokes)
     return canvas.layerContentPageBounds(layer.id)?.let { SnapBox(it.left, it.top, it.right, it.bottom) }
+}
+
+/** The box of [strokes]' centre lines in 0..1 of the page; their points are page fractions already. */
+internal fun vectorCentreBox(strokes: List<app.inkloom.document.VectorStroke>): SnapBox? {
+    val xs = strokes.flatMap { s -> (0 until s.pointCount).map(s::x) }; val ys = strokes.flatMap { s -> (0 until s.pointCount).map(s::y) }
+    if (xs.isEmpty()) return null
+    return SnapBox(xs.min(), ys.min(), xs.max(), ys.max())
 }
 
 private fun movedElement(element: PageElement, dx: Float, dy: Float): PageElement = when (element) {

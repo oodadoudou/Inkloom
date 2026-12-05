@@ -41,19 +41,27 @@ internal object LassoMagnets {
         val h = (view.pageModelHeight * scale).roundToInt().coerceAtLeast(1)
         // Snap to vector paths: a vector layer gives its centre lines instead of its pixels.
         val vectors = if (vectorPaths) layerIds.mapNotNull { id -> view.vectorContent(id)?.let { id to it } }.toMap() else emptyMap()
-        val nextKey = listOf(w, h, vectorPaths, requireLines) + layerIds.flatMap { id ->
+        val crop = view.vectorPageCrop
+        val nextKey = listOf(w, h, vectorPaths, requireLines, crop) + layerIds.flatMap { id ->
             listOf(id, view.rasterTileSurfaceFor(id)?.revision, view.vectorContent(id)?.let(System::identityHashCode))
         }
         if (nextKey == key) return made
-        val paths = vectors.values.flatMap { content ->
-            content.strokes.filter { it.pointCount >= 2 }.map { s -> FloatArray(s.pointCount * 2) { if (it % 2 == 0) s.x(it / 2) else s.y(it / 2) } }
-        }
+        val paths = vectors.values.flatMap { content -> visiblePaths(content.strokes, crop) }
         val ink = render(view, layerIds - vectors.keys, w, h)
         val result = if (requireLines && paths.isEmpty() && ink.none { (it.toInt() and 0xff) >= LineArtMagnet.INK_THRESHOLD }) null
             else LineArtMagnet(w, h, ink, paths)
         key = nextKey; made = result
         return result
     }
+
+    /**
+     * [strokes]' centre lines in fractions of the visible (cropped) page, where the pen and the ink map
+     * are; the lines themselves keep whole-page fractions.
+     */
+    fun visiblePaths(strokes: List<app.inkloom.document.VectorStroke>, crop: app.inkloom.document.PageCrop): List<FloatArray> =
+        strokes.filter { it.pointCount >= 2 }.map { s ->
+            FloatArray(s.pointCount * 2) { if (it % 2 == 0) app.inkloom.document.FrameCrop.projectX(s.x(it / 2), crop) else app.inkloom.document.FrameCrop.projectY(s.y(it / 2), crop) }
+        }
 
     private fun render(view: InkCanvasView, layerIds: Set<String>, w: Int, h: Int): ByteArray {
         val ink = ByteArray(w * h)
