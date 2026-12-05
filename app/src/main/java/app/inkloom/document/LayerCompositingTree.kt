@@ -10,6 +10,14 @@ object LayerCompositingTree {
         return roots(layers).mapNotNull(::projectNode)
     }
 
+    /** Layer IDs in the order they are drawn, bottom to top, each folder's layers where the folder is. */
+    fun drawOrder(layers: List<InkLayer>): List<String> {
+        val order = mutableListOf<String>()
+        fun walk(nodes: List<LayerCompositingNode>) { nodes.forEach { order += it.layer.id; walk(it.children) } }
+        walk(roots(layers))
+        return order
+    }
+
     fun roots(layers: List<InkLayer>): List<LayerCompositingNode> {
         val children = layers.groupBy(InkLayer::parentId)
         fun nodes(parent: String?): List<LayerCompositingNode> = children[parent].orEmpty()

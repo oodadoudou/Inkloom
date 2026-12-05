@@ -6,7 +6,8 @@ import kotlin.math.sin
 object ImageElementHitTest {
     fun find(page: InkPage, x: Float, y: Float): PageElement.Image? {
         if (!x.isFinite() || !y.isFinite()) return null
-        val order = page.layers.mapIndexed { index, layer -> layer.id to index }.toMap()
+        // The image drawn on top: folders draw their layers where the folder is, whatever the list order.
+        val order = LayerCompositingTree.drawOrder(page.layers).withIndex().associate { (index, id) -> id to index }
         return page.elements.filterIsInstance<PageElement.Image>()
             .sortedBy { order[it.layerId] ?: -1 }.asReversed().firstOrNull { image ->
                 val layer = page.layers.firstOrNull { it.id == image.layerId }
