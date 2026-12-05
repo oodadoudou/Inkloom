@@ -8706,6 +8706,8 @@ class InkCanvasView(context: Context) : View(context) {
                     "Compiled brush ${program.identity.id} has no execution identity"
                 }
                 val erase = !maskCoverage && program.output == BrushOutputV5.ERASE
+                // An eraser-type brush in the pen erases too, so it is rejected on an alpha-locked layer like the eraser.
+                if (erase && activeLayerId in alphaLockedLayers) return null
                 val blend = when {
                     erase -> DryBlend.DESTINATION_OUT
                     !maskCoverage && activeLayerId in alphaLockedLayers -> DryBlend.SOURCE_ATOP
