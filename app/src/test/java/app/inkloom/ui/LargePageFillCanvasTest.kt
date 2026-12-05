@@ -150,4 +150,30 @@ class LargePageFillCanvasTest {
         assertEquals("beyond the line", 0, alpha(middle + radius + 3, middle))
         assertEquals("far outside", 0, alpha(50, 50))
     }
+
+    @Test fun aBucketReferringToVectorCentreLinesOnA4096PageStopsAtTheCentreLine() {
+        // A ring drawn as a vector line; the fill refers to its centre line, a pixel wide on the page.
+        val ring = app.inkloom.document.VectorStroke(id = "ring", points = (0..720).flatMap { step ->
+            val angle = step * Math.PI / 360
+            listOf(((centre + radius * kotlin.math.cos(angle)) / page).toFloat(), ((centre + radius * kotlin.math.sin(angle)) / page).toFloat(), 1f)
+        }, colorArgb = Color.BLACK, diameter = .5f, minimumPressureScale = 0f)
+        var committed: MaskTileSurfaceSnapshot? = null
+        val view = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+            layout(0, 0, 400, 400)
+            pageModelWidth = page.toFloat(); pageModelHeight = page.toFloat()
+            activeLayerId = "ink"
+            setRasterLayerSurfaces(mapOf("ink" to PixelTileSurface(page, page), "lines" to PixelTileSurface(page, page)))
+            setDocumentLayers(listOf(app.inkloom.document.InkLayer(id = "ink", name = "ink"), app.inkloom.document.InkLayer(id = "lines", name = "lines")))
+            setVectorLayers(mapOf("lines" to app.inkloom.document.VectorLayerContent(listOf(ring))), app.inkloom.document.PageCrop())
+            fillVectorCenterLines = true
+            tool = EditorTool.FILL
+            onSparseFillCommitted = { mask, _, _, _ -> committed = mask }
+        }
+        tapCentre(view)
+        val mask = requireNotNull(committed) { "the tap filled nothing" }
+        assertEquals(page to page, mask.logicalWidth to mask.logicalHeight)
+        assertEquals("inside the line", 255, mask.alphaAt(centre + radius - 3, centre))
+        assertEquals("beyond the line", 0, mask.alphaAt(centre + radius + 3, centre))
+        assertEquals("far outside", 0, mask.alphaAt(100, 100))
+    }
 }

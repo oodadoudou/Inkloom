@@ -13,15 +13,25 @@ import kotlin.math.max
  */
 object VectorCenterLines {
     /** A frame-sized mask (row-major) with every line's centre and the closing bridges set. */
-    fun mask(contents: List<VectorLayerContent>, frame: VectorFrame, closeGap: Float): BooleanArray {
-        val mask = BooleanArray(frame.width * frame.height)
-        val lines = contents.flatMap { it.strokes }.map { PixelLine(it, frame) }
-        lines.forEach { line ->
-            if (line.count == 1) plot(mask, frame.width, frame.height, line.x[0], line.y[0], line.x[0], line.y[0])
-            for (i in 0 until line.count - 1) plot(mask, frame.width, frame.height, line.x[i], line.y[i], line.x[i + 1], line.y[i + 1])
+    fun mask(contents: List<VectorLayerContent>, frame: VectorFrame, closeGap: Float): BooleanArray =
+        Segments(contents, frame, closeGap).mask(0, 0, frame.width, frame.height)
+
+    /** Every centre-line segment and bridge, worked out once and plotted into any part of the frame. */
+    class Segments(contents: List<VectorLayerContent>, frame: VectorFrame, closeGap: Float) {
+        private val segments: List<FloatArray> = run {
+            val lines = contents.flatMap { it.strokes }.map { PixelLine(it, frame) }
+            lines.flatMap { line ->
+                if (line.count == 1) listOf(floatArrayOf(line.x[0], line.y[0], line.x[0], line.y[0]))
+                else (0 until line.count - 1).map { i -> floatArrayOf(line.x[i], line.y[i], line.x[i + 1], line.y[i + 1]) }
+            } + bridges(lines, closeGap)
         }
-        bridges(lines, closeGap).forEach { plot(mask, frame.width, frame.height, it[0], it[1], it[2], it[3]) }
-        return mask
+
+        /** The [width] × [height] part of the mask whose top-left corner is ([left], [top]) of the frame. */
+        fun mask(left: Int, top: Int, width: Int, height: Int): BooleanArray {
+            val mask = BooleanArray(width * height)
+            segments.forEach { plot(mask, width, height, it[0] - left, it[1] - top, it[2] - left, it[3] - top) }
+            return mask
+        }
     }
 
     /**

@@ -5606,9 +5606,9 @@ class InkCanvasView(context: Context) : View(context) {
         val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
             else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
         val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
-        val mask = app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
-            antiAlias = smartBorder || extras.antiAlias) { band, top ->
-            renderDocumentPageBand(band, size.width, size.height, top, includePaper = true, centerLines = extras.vectorPath)
+        val mask = ReferenceParts(size.width, size.height, includePaper = true, centerLines = extras.vectorPath).use { parts ->
+            app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
+                antiAlias = smartBorder || extras.antiAlias) { band, top -> parts.draw(band, 0, top); true }
         } ?: return
         state.replaceFrom(draft.before)
         composeSelectionAlpha(SparseAlphaMask.fromSurface(mask), draft.mode)
@@ -6153,7 +6153,7 @@ class InkCanvasView(context: Context) : View(context) {
             app.inkloom.engine.v5.fill.PageFill.seed((x * size.width).toInt().coerceIn(0, size.width - 1), (y * size.height).toInt().coerceIn(0, size.height - 1))
         }
         val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-        val mask = app.inkloom.engine.v5.fill.PageFill.coverage(
+        val mask = ReferenceParts(size.width, size.height, includePaper).use { parts -> app.inkloom.engine.v5.fill.PageFill.coverage(
             size.width, size.height, seeds,
             tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
             targetColor = when (fillTargetMode) {
@@ -6163,7 +6163,7 @@ class InkCanvasView(context: Context) : View(context) {
             },
             antiAlias = fillSmooth,
             connectedOnly = fillConnectedOnly,
-        ) { band, top -> renderDocumentPageBand(band, size.width, size.height, top, includePaper) } ?: return false
+        ) { band, top -> parts.draw(band, 0, top); true } } ?: return false
         fill(mask.snapshot(), inkColor.toUInt().toLong(), inkOpacity, edgeUnderpaintPixels)
         return true
     }
@@ -6190,12 +6190,18 @@ class InkCanvasView(context: Context) : View(context) {
             (x * size.width).toInt().coerceIn(0, size.width - 1) to (y * size.height).toInt().coerceIn(0, size.height - 1)
         }
         val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
+        val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
+        return ReferenceParts(size.width, size.height, includePaper).use { parts -> regionFillGrowing(parts, size, seeds, around, gap, scaling, fill, edgeUnderpaintPixels) }
+    }
+
+    private fun regionFillGrowing(parts: ReferenceParts, size: SelectionMaskCompositor.MaskSize, seeds: List<Pair<Int, Int>>, around: PixelRect,
+                                  gap: Int, scaling: Int, fill: (MaskTileSurfaceSnapshot, Long, Float, Int) -> Unit, edgeUnderpaintPixels: Int): Boolean {
         var reach = REGION_FILL_FIRST_REACH
         while (true) {
             val area = PixelRect(around.left - reach, around.top - reach, around.right + reach, around.bottom + reach)
                 .intersect(PixelRect(0, 0, size.width, size.height))
             if (area.width.toLong() * area.height * REGION_FILL_BYTES_PER_PIXEL > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return false
-            val union = regionFill(area, size.width, size.height, seeds, gap, scaling) ?: return false
+            val union = regionFill(parts, area, size.width, size.height, seeds, gap, scaling)
             if (union.isEmpty()) { reach *= 2; continue }
             if (union.all { it.toInt() == 0 }) return false
             val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
@@ -6210,16 +6216,15 @@ class InkCanvasView(context: Context) : View(context) {
 
     /**
      * The fill from [seeds] within [area] of the page, as alpha over [area]; empty when an area comes
-     * within reach of the lines beyond [area]'s edge, null when the page cannot be drawn in parts.
+     * within reach of the lines beyond [area]'s edge.
      */
-    private fun regionFill(area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, gap: Int, scaling: Int): ByteArray? {
+    private fun regionFill(parts: ReferenceParts, area: PixelRect, pageWidth: Int, pageHeight: Int, seeds: List<Pair<Int, Int>>, gap: Int, scaling: Int): ByteArray {
         val w = area.width; val h = area.height
         // Lines within twice the gap and scaling of an area can change it.
         val margin = 2 * (gap + kotlin.math.abs(scaling)) + 2
         val region = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         try {
-            val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-            if (!renderDocumentPageBand(region, pageWidth, pageHeight, area.top, includePaper, left = area.left)) return null
+            parts.draw(region, area.left, area.top)
             val union = ByteArray(w * h)
             for ((px, py) in seeds) {
                 val x = px - area.left; val y = py - area.top
@@ -6256,64 +6261,60 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
-    /** Rows from [top] (columns from [left]) of the page rendered at [pageWidth] × [pageHeight] into [band]; false where the reference cannot be drawn in parts. */
-    internal fun renderDocumentPageBand(band: Bitmap, pageWidth: Int, pageHeight: Int, top: Int, includePaper: Boolean,
-        centerLines: Boolean = fillVectorCenterLines, left: Int = 0): Boolean {
-        val canvas = Canvas(band)
-        canvas.translate(-left.toFloat(), -top.toFloat())
-        canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
-        return drawDocumentReference(canvas, null, pageWidth, pageHeight, includePaper, emptySet(), centerLines)
-    }
-
     internal fun renderDocumentPageBitmap(pageWidth: Int, pageHeight: Int, includePaper: Boolean = true,
-        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap {
-        val bitmap = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
-        try {
-            drawDocumentReference(canvas, bitmap, pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines)
-        } catch (failure: Throwable) {
-            bitmap.recycle()
-            throw failure
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines): Bitmap =
+        ReferenceParts(pageWidth, pageHeight, includePaper, excludeLayerIds, centerLines).use { parts ->
+            Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888).also { bitmap ->
+                try { parts.draw(bitmap, 0, 0) } catch (failure: Throwable) { bitmap.recycle(); throw failure }
+            }
         }
-        return bitmap
-    }
 
     /**
-     * The reference layers drawn into [canvas]. Without the whole-page [bitmap] (drawing in bands),
-     * nothing is drawn and false comes back when centre lines or a text-free layer would be needed.
+     * The fill and auto select reference, prepared once (which layers, vector centre lines, layers
+     * with their text left out) and drawn into any part of a [pageWidth] × [pageHeight] page: a band
+     * of rows or a region, so a large canvas never needs one page-sized bitmap.
      */
-    private fun drawDocumentReference(canvas: Canvas, bitmap: Bitmap?, pageWidth: Int, pageHeight: Int, includePaper: Boolean,
-        excludeLayerIds: Set<String>, centerLines: Boolean): Boolean {
-        val availableLayers = layerOrder.ifEmpty {
-            (rasterLayerTileSurfaces.keys + layerElementBitmaps.keys).distinct()
-        }
-        val visibleNonDraft = availableLayers.filterNotTo(linkedSetOf()) {
-            (excludeDraftLayersFromReference && it in draftLayerIds) ||
-                (excludeLockedLayersFromReference && it in protectedLayerIds)
-        }
-        // As in Clip Studio Paint, excluding the editing layer applies only when referring to
-        // multiple layers; a current-layer reference keeps the layer being edited.
-        val multiple = if (excludeActiveLayerFromReference) visibleNonDraft - activeLayerId else visibleNonDraft
-        val chosen = when (val target = referenceTargetOverride ?: referenceTarget) {
-            ReferenceTarget.ALL_VISIBLE -> multiple
-            ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(visibleNonDraft)
-            // The fallback to the editing layer must not bring back an explicitly excluded layer.
-            else -> ReferenceLayerGroups.ids(target, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(multiple).ifEmpty { setOf(activeLayerId).intersect(multiple) }
-        }
-        // A caller that must not see some layers (erasing refers past the layer it erases) falls
-        // back to the other visible layers when nothing else is left.
-        val referenced = if (excludeLayerIds.isEmpty()) chosen else
-            (chosen - excludeLayerIds).ifEmpty { visibleNonDraft - excludeLayerIds }
-        // Referring to vector centre lines: vector layers take part as their centre lines only.
-        val centreLineLayers = if (centerLines) referenced.mapNotNull { id ->
-            vectorContent(id)?.takeIf { boundDocumentLayers?.firstOrNull { it.id == id }?.let { layer ->
-                app.inkloom.document.LayerHierarchy.effectiveVisible(boundDocumentLayers.orEmpty(), layer) } == true }?.let { id to it }
-        }.toMap() else emptyMap()
-        if (bitmap == null && centreLineLayers.isNotEmpty()) return false
-        val temporary = linkedMapOf<String, LayerElementBitmaps>()
-        val previousOverrides = referenceElementOverrides
-        try {
+    internal inner class ReferenceParts(val pageWidth: Int, val pageHeight: Int, includePaper: Boolean,
+        excludeLayerIds: Set<String> = emptySet(), centerLines: Boolean = fillVectorCenterLines) : AutoCloseable {
+        private val referenced: Set<String>
+        private val centreLineIds: Set<String>
+        private val centreLines: app.inkloom.document.VectorCenterLines.Segments?
+        private val temporary = linkedMapOf<String, LayerElementBitmaps>()
+        private val includeBackground = includePaper && if (pageHasImportedBackground)
+            !excludeImportedBackgroundFromReference else !excludePaperFromReference
+
+        init {
+            val availableLayers = layerOrder.ifEmpty {
+                (rasterLayerTileSurfaces.keys + layerElementBitmaps.keys).distinct()
+            }
+            val visibleNonDraft = availableLayers.filterNotTo(linkedSetOf()) {
+                (excludeDraftLayersFromReference && it in draftLayerIds) ||
+                    (excludeLockedLayersFromReference && it in protectedLayerIds)
+            }
+            // As in Clip Studio Paint, excluding the editing layer applies only when referring to
+            // multiple layers; a current-layer reference keeps the layer being edited.
+            val multiple = if (excludeActiveLayerFromReference) visibleNonDraft - activeLayerId else visibleNonDraft
+            val chosen = when (val target = referenceTargetOverride ?: referenceTarget) {
+                ReferenceTarget.ALL_VISIBLE -> multiple
+                ReferenceTarget.ACTIVE_LAYER -> setOf(activeLayerId).intersect(visibleNonDraft)
+                // The fallback to the editing layer must not bring back an explicitly excluded layer.
+                else -> ReferenceLayerGroups.ids(target, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(multiple).ifEmpty { setOf(activeLayerId).intersect(multiple) }
+            }
+            // A caller that must not see some layers (erasing refers past the layer it erases) falls
+            // back to the other visible layers when nothing else is left.
+            referenced = if (excludeLayerIds.isEmpty()) chosen else
+                (chosen - excludeLayerIds).ifEmpty { visibleNonDraft - excludeLayerIds }
+            // Referring to vector centre lines: vector layers take part as their centre lines only.
+            val centreLineLayers = if (centerLines) referenced.mapNotNull { id ->
+                vectorContent(id)?.takeIf { boundDocumentLayers?.firstOrNull { it.id == id }?.let { layer ->
+                    app.inkloom.document.LayerHierarchy.effectiveVisible(boundDocumentLayers.orEmpty(), layer) } == true }?.let { id to it }
+            }.toMap() else emptyMap()
+            centreLineIds = centreLineLayers.keys
+            centreLines = centreLineLayers.takeIf { it.isNotEmpty() }?.let { layers ->
+                app.inkloom.document.VectorCenterLines.Segments(layers.values.toList(),
+                    app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop),
+                    fillCloseGapPixels * pageWidth / pageModelWidth.coerceAtLeast(1f))
+            }
             if (excludeTextFromReference) {
                 // Pending mixed-object edits may not have reached Compose yet.
                 val effectiveElements = mixedElementExpected.values.fold(retainedElements) { elements, edit ->
@@ -6322,23 +6323,32 @@ class InkCanvasView(context: Context) : View(context) {
                 val textLayers = effectiveElements.filterIsInstance<PageElement.Text>()
                     .mapTo(linkedSetOf()) { it.layerId }.intersect(referenced)
                 if (textLayers.isNotEmpty()) {
-                    if (bitmap == null) return false
                     val renderer = checkNotNull(renderTextFreeReferenceLayer) { "Text-free reference renderer is not bound" }
-                    textLayers.forEach { temporary[it] = renderer(it, effectiveElements) }
-                    referenceElementOverrides = temporary
+                    try { textLayers.forEach { temporary[it] = renderer(it, effectiveElements) } }
+                    catch (failure: Throwable) { close(); throw failure }
                 }
             }
-            val includeBackground = includePaper && if (pageHasImportedBackground)
-                !excludeImportedBackgroundFromReference else !excludePaperFromReference
-            drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLineLayers.keys,
-                includePageBackground = includeBackground)
-            if (bitmap != null && centreLineLayers.isNotEmpty()) VectorCenterLineReference.draw(bitmap, app.inkloom.document.VectorCenterLines.mask(
-                centreLineLayers.values.toList(), app.inkloom.document.VectorFrame(pageWidth, pageHeight, pageWidth / pageModelWidth.coerceAtLeast(1f), vectorPageCrop),
-                fillCloseGapPixels * pageWidth / pageModelWidth.coerceAtLeast(1f)))
-            return true
-        } finally {
-            referenceElementOverrides = previousOverrides
+        }
+
+        /** Draws the part of the page whose top-left corner is ([left], [top]) into [target]. */
+        fun draw(target: Bitmap, left: Int, top: Int) {
+            val canvas = Canvas(target)
+            canvas.translate(-left.toFloat(), -top.toFloat())
+            canvas.scale(pageWidth / width.coerceAtLeast(1).toFloat(), pageHeight / height.coerceAtLeast(1).toFloat())
+            val previousOverrides = referenceElementOverrides
+            if (temporary.isNotEmpty()) referenceElementOverrides = temporary
+            try {
+                drawPageContent(canvas, includeInteractionOverlays = false, referencedLayerIds = referenced - centreLineIds,
+                    includePageBackground = includeBackground)
+            } finally {
+                referenceElementOverrides = previousOverrides
+            }
+            centreLines?.let { VectorCenterLineReference.draw(target, it.mask(left, top, target.width, target.height)) }
+        }
+
+        override fun close() {
             temporary.values.forEach(LayerElementBitmaps::recycle)
+            temporary.clear()
         }
     }
 
