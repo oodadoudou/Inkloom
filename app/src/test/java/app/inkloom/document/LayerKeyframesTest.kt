@@ -72,4 +72,13 @@ class LayerKeyframesTest {
     }
 
     private companion object { const val RED = 0xFFFF0000.toInt() }
+
+    @Test fun maskKeysStayWithoutLayerKeys() {
+        val page = InkPage(layers = listOf(InkLayer(id = "a", name = "A")))
+        val masked = LayerMotionEdits.setMaskPose(page, "a", 4, LayerPose(x = 30f))
+        assertEquals(listOf(4), masked.layers.single().motion?.maskKeys?.map { it.frame })
+        val keyed = LayerMotionEdits.setPose(masked, "a", 0, LayerPose(x = 10f))
+        val unkeyed = LayerMotionEdits.update(keyed, "a") { it.without(0) }
+        assertEquals(30f, unkeyed.layers.single().motion?.maskAt(4)?.x ?: 0f, 1e-4f)
+    }
 }

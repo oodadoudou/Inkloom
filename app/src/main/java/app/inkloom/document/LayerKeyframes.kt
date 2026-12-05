@@ -118,9 +118,9 @@ data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boo
 
 /** Layer keyframe edits and their render maps; every edit returns a new page. */
 object LayerMotionEdits {
-    /** [layerId]'s motion changed by [change]; a motion left without keys is dropped. */
+    /** [layerId]'s motion changed by [change]; a motion left without layer or mask keys is dropped. */
     fun update(page: InkPage, layerId: String, change: (LayerMotion) -> LayerMotion): InkPage = page.copy(layers = page.layers.map { layer ->
-        if (layer.id != layerId) layer else change(layer.motion ?: LayerMotion()).let { layer.copy(motion = it.takeIf { m -> m.keys.isNotEmpty() }) }
+        if (layer.id != layerId) layer else change(layer.motion ?: LayerMotion()).let { layer.copy(motion = it.takeIf { m -> m.keys.isNotEmpty() || m.maskKeys.isNotEmpty() }) }
     })
 
     /** Sets the key at [frame] to [pose], keeping its ease; adds the key when there is none. */
