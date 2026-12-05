@@ -66,6 +66,8 @@ internal fun LayerPropertyDialog(initial: LayerPropertyEffects, layerColor: Laye
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             BorderControls(value.border, { value = value.copy(border = it) }, onPickColor = { picking = PickedColor.EDGE })
             HorizontalDivider()
+            ExtractLineControls(value.lines) { value = value.copy(lines = it) }
+            HorizontalDivider()
             LayerToneControls(value.tone) { value = value.copy(tone = it) }
             if (allowLayerColor) {
                 HorizontalDivider()
@@ -107,6 +109,14 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
         }
         null -> Unit
     }
+}
+
+/** CSP's Extract line as a layer property: on / off and the line settings of Convert to lines and tones. */
+@Composable
+private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, onChange: (app.inkloom.document.LayerLineExtract?) -> Unit) {
+    PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: app.inkloom.document.LayerLineExtract() else null) })
+    if (lines == null) return
+    LineExtractionRows(lines.parameters()) { onChange(app.inkloom.document.LayerLineExtract.of(it)) }
 }
 
 /** CSP's Layer color: the main colour replaces black, the sub colour white; the fill buttons take the drawing colours. */

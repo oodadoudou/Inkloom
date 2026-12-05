@@ -28,7 +28,12 @@ data class PixelLayerEffects(
     val toneGray: Boolean = false,
     /** The same for a tone layer's own dots: averaged over one screen cell of this many projection pixels (0 leaves them). */
     val grayCellPx: Float = 0f,
+    /** CSP's Extract line: the layer is shown as its lines, before every other effect. */
+    val lines: app.inkloom.document.LayerLineExtract? = null,
 ) {
+    /** [lines] at this projection's scale. */
+    val lineParameters: app.inkloom.engine.v5.tools.LineExtractionParameters? get() = lines?.parameters(safeScale)
+
     private val safeScale get() = if (scale.isFinite() && scale > 0f) scale else 1f
 
     /** Halftone cell size in projection pixels. */
@@ -49,7 +54,8 @@ data class PixelLayerEffects(
         ?.coerceIn(0f, LayerPropertyEffects.MAX_BORDER_PX)?.times(safeScale) ?: 0f
 
     /** How far a pixel's result reads neighbouring pixels. */
-    val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt(), grayRadius)
+    val haloPx: Int get() = maxOf(if (border == null) 0 else ceil(borderPx + EDGE_REACH + blurPx / 2f).toInt(), grayRadius) +
+        (lineParameters?.let(app.inkloom.engine.v5.tools.RasterLineExtraction::halo) ?: 0)
 
     /** Half the averaging window of [grayCellPx], in projection pixels. */
     val grayRadius: Int get() = if (grayCellPx.isFinite() && grayCellPx >= 2f) (grayCellPx / 2f).toInt().coerceAtMost(MAX_GRAY_RADIUS) else 0
@@ -57,7 +63,7 @@ data class PixelLayerEffects(
     /** An edge paints outside the layer's own pixels; every other effect stays inside them. */
     val grows: Boolean get() = border is LayerBorderEffect.Edge && borderPx > 0f
 
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0 && lines == null
 
     companion object {
         /** CSP's Edge is full out to its width + 0.5 px and fades out over the next pixel. */
@@ -66,7 +72,7 @@ data class PixelLayerEffects(
         const val MAX_GRAY_RADIUS = 32
 
         fun of(effects: LayerPropertyEffects, dpi: Float, scale: Float): PixelLayerEffects? =
-            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease)
+            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease, lines = effects.lines)
     }
 }
 
@@ -76,6 +82,7 @@ object LayerEffectPixels {
     fun apply(pixels: IntArray, width: Int, height: Int, originX: Int, originY: Int, effects: PixelLayerEffects): IntArray {
         require(pixels.size >= width * height)
         var result = pixels.copyOf(width * height)
+        effects.lineParameters?.let { result = lines(result, width, height, it) }
         effects.expression?.let { expression -> result = IntArray(result.size) { expression(result[it], expression) } }
         effects.decrease?.let { decrease -> result = IntArray(result.size) { expression(result[it], decrease) } }
         effects.tone?.let { tone ->
@@ -170,6 +177,30 @@ object LayerEffectPixels {
                 val total = (drawn * 255f + .5f).toInt().coerceIn(black255, 255)
                 val white = total - black255
                 (total shl 24) or (white shl 16) or (white shl 8) or white
+            }
+        }
+    }
+
+    /**
+     * CSP's Extract line as a layer property: the layer's pixels, seen over white, become the lines
+     * Convert to lines and tones finds in them, in black; areas without lines are left clear.
+     */
+    fun lines(pixels: IntArray, width: Int, height: Int, p: app.inkloom.engine.v5.tools.LineExtractionParameters): IntArray {
+        val luminance = FloatArray(width * height) { i ->
+            val c = pixels[i]
+            val a = (c ushr 24 and 255) / 255f
+            // Premultiplied colour over white.
+            val r = (c ushr 16 and 255) / 255f + 1f - a; val g = (c ushr 8 and 255) / 255f + 1f - a; val b = (c and 255) / 255f + 1f - a
+            (.299f * r + .587f * g + .114f * b).coerceIn(0f, 1f)
+        }
+        val coverage = app.inkloom.engine.v5.tools.RasterLineExtraction.coverage(luminance, width, height, p)
+        val alphaScale = (p.colorArgb ushr 24 and 255) / 255f
+        val red = p.colorArgb ushr 16 and 255; val green = p.colorArgb ushr 8 and 255; val blue = p.colorArgb and 255
+        return IntArray(width * height) { i ->
+            val a = coverage[i] * alphaScale
+            if (a <= 0f) 0 else {
+                val a255 = (a * 255f + .5f).toInt().coerceIn(0, 255)
+                (a255 shl 24) or ((red * a255 / 255) shl 16) or ((green * a255 / 255) shl 8) or (blue * a255 / 255)
             }
         }
     }

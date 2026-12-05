@@ -117,6 +117,7 @@ internal class CspCommandWiring(private val h: CspCommandHandlers) : EditorComma
         "tone" -> LayerPropertyToggle.Kind.TONE
         "decrease" -> LayerPropertyToggle.Kind.REDUCE_COLORS
         "texture" -> LayerPropertyToggle.Kind.TEXTURE
+        "line" -> LayerPropertyToggle.Kind.LINES
         else -> null
     }
 

@@ -99,6 +99,34 @@ data class LayerExpressionColor(
     val reflectOpacity: Boolean = true,
 )
 
+/**
+ * CSP layer property "Extract line" (layerpropuseline): the layer shown as the lines found in it, live,
+ * with the settings of Convert to lines and tones' lines. Percentages are 0–100; [widthPx] and
+ * [noisePx] are page pixels; [blackFill] fills areas darker than it solid (0 is off).
+ */
+@Serializable
+data class LayerLineExtract(
+    val edge: Float = 50f,
+    val threshold: Float = 50f,
+    val widthPx: Float = 1f,
+    val noisePx: Int = 2,
+    val blackFill: Float = 0f,
+) {
+    /** The engine's line settings at [scale] projection pixels per page pixel, kept in their ranges. */
+    fun parameters(scale: Float = 1f): app.inkloom.engine.v5.tools.LineExtractionParameters {
+        val s = if (scale.isFinite() && scale > 0f) scale else 1f
+        return app.inkloom.engine.v5.tools.LineExtractionParameters(
+            edge = edge.coerceIn(0f, 100f), threshold = threshold.coerceIn(0f, 100f),
+            width = (widthPx * s).coerceIn(1f, app.inkloom.engine.v5.tools.RasterLineExtraction.MAX_WIDTH),
+            noise = (noisePx * s).toInt().coerceIn(0, app.inkloom.engine.v5.tools.RasterLineExtraction.MAX_NOISE),
+            blackFill = blackFill.coerceIn(0f, 100f))
+    }
+
+    companion object {
+        fun of(p: app.inkloom.engine.v5.tools.LineExtractionParameters) = LayerLineExtract(p.edge, p.threshold, p.width, p.noise, p.blackFill)
+    }
+}
+
 /** CSP layer property "Texture overlay": the layer's brightness modulates the layers below by [strength]. */
 @Serializable
 data class LayerTextureOverlay(val strength: Float = 1f)
@@ -113,10 +141,11 @@ data class LayerPropertyEffects(
     val expression: LayerExpressionColor? = null,
     val texture: LayerTextureOverlay? = null,
     val decrease: LayerExpressionColor? = null,
+    val lines: LayerLineExtract? = null,
 ) {
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null && texture == null && decrease == null
-    /** Border, tone and the colour views change how the layer's own pixels show; texture overlay works on the layers below. */
-    val hasPixelEffects: Boolean get() = border != null || tone != null || expression != null || decrease != null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && texture == null && decrease == null && lines == null
+    /** Border, lines, tone and the colour views change how the layer's own pixels show; texture overlay works on the layers below. */
+    val hasPixelEffects: Boolean get() = border != null || tone != null || expression != null || decrease != null || lines != null
 
     companion object {
         const val MAX_BORDER_PX = 64f
@@ -126,11 +155,11 @@ data class LayerPropertyEffects(
 }
 
 val InkLayer.propertyEffects: LayerPropertyEffects
-    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor, textureOverlay, decreaseColor)
+    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor, textureOverlay, decreaseColor, lineExtract)
 
 fun InkLayer.withPropertyEffects(effects: LayerPropertyEffects): InkLayer =
     copy(borderEffect = effects.border, toneEffect = effects.tone, expressionColor = effects.expression,
-        textureOverlay = effects.texture?.takeIf { isPaintSurfaceLayer() }, decreaseColor = effects.decrease)
+        textureOverlay = effects.texture?.takeIf { isPaintSurfaceLayer() }, decreaseColor = effects.decrease, lineExtract = effects.lines)
 
 /** Texture overlay strength for the compositor, or null when the layer draws itself normally. */
 val InkLayer.textureOverlayStrength: Float?

@@ -175,6 +175,7 @@ object RasterLayerMerge {
             // Border, tone and expression colour are baked into the merged pixels.
             borderEffect = null,
             toneEffect = null,
+            lineExtract = null,
             expressionColor = null,
             decreaseColor = null,
             textureOverlay = null,

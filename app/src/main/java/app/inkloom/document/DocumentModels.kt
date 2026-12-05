@@ -307,6 +307,8 @@ data class InkLayer(
     val borderEffect: LayerBorderEffect? = null,
     /** Layer property: shown as halftone dots. */
     val toneEffect: LayerToneEffect? = null,
+    /** Layer property "Extract line": shown as the lines found in it. */
+    val lineExtract: LayerLineExtract? = null,
     /** Layer property: shown in gray or black and white. */
     val expressionColor: LayerExpressionColor? = null,
     /** Layer property "Display decrease color": a gray or black-and-white view that never changes the layer. */

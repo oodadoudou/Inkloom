@@ -103,6 +103,7 @@ object CspCommandCatalog {
     val layerProperties: Map<String, String> = mapOf(
         id("layerpropuseedge") to "border", id("layerpropusetone") to "tone",
         id("layerpropusereducecolor") to "decrease", id("layerpropusetexturemap") to "texture",
+        id("layerpropuseline") to "line",
     )
 
     val viewRotations: Map<String, Float> = mapOf(VIEW_ROTATE_90 to 90f, VIEW_ROTATE_180 to 180f, VIEW_ROTATE_270 to 270f)
@@ -199,7 +200,7 @@ object CspCommandCatalog {
             .zip(tabletModes.keys).forEach { (names, id) -> add(spec(id, c, names.first, names.second)) }
         add(spec(GESTURE_TOGGLE, c, "Touch gesture", "触控手势"))
         val l = ShortcutCategory.LAYERS
-        listOf("Border effect" to "边缘效果", "Tone" to "网点", "Reduce colors" to "减色", "Texture" to "纹理")
+        listOf("Border effect" to "边缘效果", "Tone" to "网点", "Reduce colors" to "减色", "Texture" to "纹理", "Extract line" to "提取线条")
             .zip(layerProperties.keys).forEach { (names, id) -> add(spec(id, l, "Layer property: ${names.first}", "图层属性：${names.second}")) }
         add(spec(LAYER_TO_FRONT, l, "Bring to front", "移到最前面"))
         add(spec(LAYER_TO_BACK, l, "Send to back", "移到最后面"))

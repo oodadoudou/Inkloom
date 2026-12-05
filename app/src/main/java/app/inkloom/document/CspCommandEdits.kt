@@ -122,13 +122,14 @@ object LayerOrderTargets {
 
 /** CSP's layerpropuse… commands: one layer property effect switched on with the registered defaults (else CSP's), or off. */
 object LayerPropertyToggle {
-    enum class Kind { BORDER, TONE, REDUCE_COLORS, TEXTURE }
+    enum class Kind { BORDER, TONE, REDUCE_COLORS, TEXTURE, LINES }
 
     fun toggled(effects: LayerPropertyEffects, kind: Kind, defaults: LayerPropertyDefaults = LayerPropertyDefaults()): LayerPropertyEffects = when (kind) {
         Kind.BORDER -> effects.copy(border = if (effects.border == null) defaults.edge else null)
         Kind.TONE -> effects.copy(tone = if (effects.tone == null) defaults.toneOrCsp else null)
         Kind.REDUCE_COLORS -> effects.copy(decrease = if (effects.decrease == null) defaults.decrease ?: LayerExpressionColor(mode = LayerExpressionMode.GRAY) else null)
         Kind.TEXTURE -> effects.copy(texture = if (effects.texture == null) defaults.textureOrDefault else null)
+        Kind.LINES -> effects.copy(lines = if (effects.lines == null) LayerLineExtract() else null)
     }
 
     fun isOn(effects: LayerPropertyEffects?, kind: Kind): Boolean = when (kind) {
@@ -136,6 +137,7 @@ object LayerPropertyToggle {
         Kind.TONE -> effects?.tone != null
         Kind.REDUCE_COLORS -> effects?.decrease != null
         Kind.TEXTURE -> effects?.texture != null
+        Kind.LINES -> effects?.lines != null
     }
 }
 
