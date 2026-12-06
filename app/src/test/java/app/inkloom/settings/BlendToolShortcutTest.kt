@@ -7,7 +7,7 @@ import org.junit.Test
 class BlendToolShortcutTest {
     private val blend = ShortcutBinding(ShortcutAction.BLEND_TOOL, ShortcutChord(KeyEvent.KEYCODE_J))
 
-    @Test fun clipStudioPaintsToolKeysAreTheDefaults() {
+    @Test fun standardToolKeysAreTheDefaults() {
         assertEquals(ShortcutAction.PEN_OR_PENCIL_GROUP, DefaultShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_P)))
         assertEquals(DefaultShortcutResolver.brushKey, DefaultShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_B)))
         assertEquals(ShortcutAction.TOGGLE_ERASER, DefaultShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_E)))

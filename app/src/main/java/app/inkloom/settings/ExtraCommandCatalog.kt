@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 /**
  * The commands that have no menu item (the shortcut file's Options, Tool property and colour
- * ids), and a few small menu commands. Ids are "csp." and the command's id in the shortcut file.
+ * ids), and a few small menu commands. Ids are [PREFIX] and the command's id in the shortcut file.
  */
 object ExtraCommandCatalog {
     const val PREFIX = "cmd."
