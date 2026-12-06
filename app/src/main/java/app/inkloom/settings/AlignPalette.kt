@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class AlignTarget { LAYERS, OBJECTS }
 
-/** CSP's Align/Distribute palette settings: Align to, Align to text drawing bounds and Align to vector centre line. */
+/** Align/Distribute palette settings: Align to, Align to text drawing bounds and Align to vector centre line. */
 @Serializable
 data class AlignPalette(
     val target: AlignTarget = AlignTarget.LAYERS,

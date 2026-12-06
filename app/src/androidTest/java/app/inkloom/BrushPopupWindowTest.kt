@@ -156,7 +156,7 @@ class BrushPopupWindowTest {
         assertTrue("the original is untouched", savedBrushes().none { it.id == BrushInPlaceEdit.recordId(gPen) })
     }
 
-    /** As in Clip Studio Paint, the drawing tools float no bar over the canvas: the pop-up and Tool property hold their settings. */
+    /** The drawing tools float no bar over the canvas: the pop-up and Tool property hold their settings. */
     @Test fun drawingToolsShowNoContextBar() {
         openNote()
         choose("Pen", "G Pen")

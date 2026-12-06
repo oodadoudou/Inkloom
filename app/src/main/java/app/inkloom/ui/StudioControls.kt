@@ -51,7 +51,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Compact controls for studio dialogs: label on the left, value on the right, as in CSP's tool property rows. */
+/** Compact controls for studio dialogs: label on the left, value on the right, as in the tool property rows. */
 private val StudioFieldShape = RoundedCornerShape(3.dp)
 
 @Composable
@@ -113,7 +113,7 @@ internal fun StudioNumberField(value: Float, range: ClosedFloatingPointRange<Flo
         decorationBox = { inner -> Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.CenterEnd) { inner() } })
 }
 
-/** CSP-style radio group drawn as joined segments. */
+/** A radio group drawn as joined segments. */
 @Composable
 internal fun StudioSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
     val colors = MaterialTheme.colorScheme
@@ -176,7 +176,7 @@ internal fun StudioTextField(value: String, onValueChange: (String) -> Unit, pla
         } })
 }
 
-/** CSP's bordered push button, for actions inside a dialog body. */
+/** The bordered push button, for actions inside a dialog body. */
 @Composable
 internal fun StudioButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     content: (@Composable RowScope.() -> Unit)? = null) {
@@ -192,7 +192,7 @@ internal fun StudioButton(text: String, onClick: () -> Unit, modifier: Modifier 
 
 /**
  * Compact menu row with the same parameters as Material's DropdownMenuItem: 36 dp instead of
- * 48 dp, 13 sp text, as in CSP and Photoshop menus.
+ * 48 dp, 13 sp text, as in Photoshop menus.
  */
 @Composable
 internal fun StudioMenuItem(

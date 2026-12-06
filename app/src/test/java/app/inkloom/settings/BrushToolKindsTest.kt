@@ -20,10 +20,10 @@ class BrushToolKindsTest {
 
     private val factory = SystemBrushCatalog.brushes
 
-    @Test fun everyFactoryCategoryBelongsToOneToolAsInClipStudioPaint() {
+    @Test fun everyFactoryCategoryBelongsToOneTool() {
         assertEquals(BrushToolKind.PEN, BrushToolKinds.ofCategory("Pen"))
-        assertEquals("CSP keeps crayon and pastel in the Pencil tool", BrushToolKind.PENCIL, BrushToolKinds.ofCategory("Crayon"))
-        assertEquals("CSP keeps watercolour in the Brush tool", BrushToolKind.BRUSH, BrushToolKinds.ofCategory("Watercolor"))
+        assertEquals("Crayon and pastel are in the Pencil tool", BrushToolKind.PENCIL, BrushToolKinds.ofCategory("Crayon"))
+        assertEquals("Watercolour is in the Brush tool", BrushToolKind.BRUSH, BrushToolKinds.ofCategory("Watercolor"))
         assertEquals(BrushToolKind.AIRBRUSH, BrushToolKinds.ofCategory("Airbrush"))
         assertEquals(BrushToolKind.DECORATION, BrushToolKinds.ofCategory("Clothing"))
         assertEquals(BrushToolKind.ERASER, BrushToolKinds.ofCategory("Erasers"))
@@ -35,7 +35,7 @@ class BrushToolKindsTest {
         assertEquals(BrushToolKind.PENCIL, BrushToolKinds.of(SystemBrushCatalog.byId("system-wax-crayon")!!, emptyMap()))
     }
 
-    @Test fun decorationHasClipStudioPaintsGroupsAndNoneIsEmpty() {
+    @Test fun decorationHasItsStandardGroupsAndNoneIsEmpty() {
         val decoration = factory.filter { BrushToolKinds.of(it, emptyMap()) == BrushToolKind.DECORATION }
         assertEquals(13, decoration.size)
         BrushToolKind.DECORATION.categories.forEach { group ->
@@ -114,7 +114,7 @@ class BrushToolKindsTest {
         assertEquals("Pencil", BrushToolKinds.popupGroup(BrushToolKind.PENCIL, SystemBrushCatalog.byId("system-g-pen"), emptyMap()))
     }
 
-    @Test fun shortcutsToggleAndStepLikeClipStudioPaint() {
+    @Test fun shortcutsToggleAndStepThroughTheTools() {
         assertEquals(BrushToolKind.PENCIL, BrushToolKinds.shortcutKind(ShortcutBrushGroup.PEN, BrushToolKind.PEN, toggle = true))
         assertEquals(BrushToolKind.PEN, BrushToolKinds.shortcutKind(ShortcutBrushGroup.PEN, BrushToolKind.PENCIL, toggle = true))
         assertEquals(BrushToolKind.PEN, BrushToolKinds.shortcutKind(ShortcutBrushGroup.PEN, BrushToolKind.PEN))

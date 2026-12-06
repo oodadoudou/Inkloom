@@ -74,7 +74,7 @@ internal class EditorPanelState(context: Context) {
         currentWorkspace = workspace
         workspacePreferences.edit().putString("current", workspace).apply()
     }
-    /** CSP's Workspace import settings: what a switch applies of the shortcuts and command bar a workspace carries. */
+    /** Workspace import settings: what a switch applies of the shortcuts and command bar a workspace carries. */
     var importSettings by mutableStateOf(WorkspaceImportSettings(workspacePreferences.getBoolean("importShortcuts", true),
         workspacePreferences.getBoolean("importCommandBar", true), workspacePreferences.getBoolean("importAsk", true)))
         private set
@@ -112,7 +112,7 @@ internal class EditorPanelState(context: Context) {
         use(WorkspaceCarry.builtInKey(workspace))
         return saved
     }
-    /** CSP's Reload workspace: the workspace in use as it was saved. The caller applies its tool rail. */
+    /** Reload workspace: the workspace in use as it was saved. The caller applies its tool rail. */
     fun reload(): NamedPanelLayout? {
         val saved = WorkspaceCarry.reloadTarget(currentWorkspace, namedLayouts) ?: return null
         popup = null; penPopup = null; expandedDock = null
@@ -121,7 +121,7 @@ internal class EditorPanelState(context: Context) {
         return saved
     }
 
-    /** A palette shown at the pen by its pop-up shortcut (CSP's pop-up palettes): the palette and the pen's place in the window, px. */
+    /** A palette shown at the pen by its pop-up shortcut (the pop-up palettes): the palette and the pen's place in the window, px. */
     var penPopup by mutableStateOf<Pair<EditorPanel, Offset?>?>(null)
     /** Shows [panel] at [penInWindow], or closes it when it is the one showing. */
     fun popUpAtPen(panel: EditorPanel, penInWindow: Offset?) {
@@ -133,7 +133,7 @@ internal class EditorPanelState(context: Context) {
         layout = store.updateLayout(next).layout
     }
     var activeTabId: String? = null
-    /** The palette open as a pop-up from an icon or hidden dock (CSP's simple view); tapping outside closes it. */
+    /** The palette open as a pop-up from an icon or hidden dock (the simple view); tapping outside closes it. */
     var popup by mutableStateOf<EditorPanel?>(null)
     /** An icon dock shown in full for now because a palette set to "display as tab" was opened from it. */
     var expandedDock by mutableStateOf<String?>(null)
@@ -157,7 +157,7 @@ internal class EditorPanelState(context: Context) {
     fun shown(panel: EditorPanel) = panel in layout.open && (!collapsed(panel) || popup == panel)
     /**
      * A toolbar button closing its palette: a palette in an icon or hidden dock only closes its
-     * pop-up and keeps its icon, as in CSP; elsewhere the palette closes.
+     * pop-up and keeps its icon; elsewhere the palette closes.
      */
     fun hide(panel: EditorPanel) {
         val column = EditorPanelLayouts.dockColumnOf(layout, panel)
@@ -173,7 +173,7 @@ internal class EditorPanelState(context: Context) {
         expandedDock = null
         commit(EditorPanelLayouts.setDockDisplay(layout, id, display))
     }
-    /** An icon in an icon or hidden dock: a tab palette expands the dock with it in front, the others pop up (CSP). */
+    /** An icon in an icon or hidden dock: a tab palette expands the dock with it in front, the others pop up. */
     fun openFromDock(panel: EditorPanel) {
         if (popup == panel) { popup = null; return }
         focus(panel)
@@ -439,7 +439,7 @@ internal fun EditorPanels(
                         }
                         Row(Modifier.weight(1f)) {
                             tabs.panels.forEachIndexed { index,panel ->
-                                // CSP: tap a tab to bring it forward, drag it to move or detach that palette.
+                                // Tap a tab to bring it forward, drag it to move or detach that palette.
                                 Box(Modifier
                                     .width(EditorPanelLayouts.tabWidth(tabs, rect.width, minimizable).dp)
                                     .fillMaxHeight().graphicsLayer { alpha=if(individual && panel==d?.panel) 0f else 1f }.background(if(panel==active) SageContainer else Color.Transparent)
@@ -459,7 +459,7 @@ internal fun EditorPanels(
                                 }
                             }
                         }
-                        // CSP: a palette shown by itself folds to its title bar.
+                        // A palette shown by itself folds to its title bar.
                         if (minimizable) IconButton(onClick={ state.commit(EditorPanelLayouts.toggleMinimized(state.layout,tabs.id)) },
                             modifier=Modifier.size(EditorPanelLayouts.minimizeWidth.dp,30.dp)) {
                             Icon(if (minimized) InkloomIcons.ChevronDown else InkloomIcons.ChevronUp,
@@ -660,7 +660,7 @@ internal object PenPopupPlacement {
 }
 
 /**
- * CSP's Workspace import settings. After a switch to a workspace that carries shortcuts or a
+ * Workspace import settings. After a switch to a workspace that carries shortcuts or a
  * command bar it asks which to apply, unless asking is turned off; then the chosen ones apply.
  */
 @Composable

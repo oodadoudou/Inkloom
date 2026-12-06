@@ -164,7 +164,7 @@ internal class RulerToolController(private val density: Float) {
             }
             RulerToolMode.PERSPECTIVE -> perspectiveUp(x, y, width, height, scale, tap)
             RulerToolMode.GUIDE -> if (!tap) {
-                // As with CSP's guide tool, the drag direction decides the guide's direction.
+                // As with the guide tool, the drag direction decides the guide's direction.
                 val vertical = abs(y - dragStartY) > abs(x - dragStartX)
                 add(RulerShape.Guide(vertical = vertical, position = if (vertical) x / width else y / height))
             }
@@ -328,7 +328,7 @@ internal class RulerToolController(private val density: Float) {
             val (ax, ay) = ruler.x(0) * width to ruler.y(0) * height; val (bx, by) = ruler.x(1) * width to ruler.y(1) * height
             ray(ax, ay, bx, by); ray(bx, by, ax, ay)
         } else finite.firstOrNull()?.let { canvas.drawLine(-reach, ruler.y(it) * height, reach, ruler.y(it) * height, paint) }
-        // Each point's guides, as CSP draws them.
+        // Each point's guides.
         for (i in 0 until ruler.count) for (g in 0 until ruler.guidesOf(i).size / 2) {
             val line = app.inkloom.document.PerspectiveRulerEdits.guideLine(ruler, i, g, width, height)
             canvas.drawLine(line[0], line[1], line[2], line[3], paint)
@@ -436,7 +436,7 @@ internal class RulerToolController(private val density: Float) {
     }
 
     private fun addSpecial(ruler: app.inkloom.document.SpecialRuler) {
-        // As CSP, only one special ruler snaps: the new one.
+        // Only one special ruler snaps: the new one.
         if (!RulerCreation.extras.createsAtEditingLayer(mode.name)) { onCommitNewLayer(LayerRulers(specials = listOf(ruler))); return }
         val current = rulers ?: LayerRulers()
         val next = current.copy(specials = current.specials.map { it.copy(snap = false) } + ruler, visible = true)

@@ -38,7 +38,7 @@ import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.OutlineSoft
 
 /**
- * A brush's Tool Settings, as Clip Studio Paint's palette: a header (stroke, name, reset, wrench),
+ * A brush's Tool Settings, as the palette: a header (stroke, name, reset, wrench),
  * Size and Opacity on the context bar's scale, then the settings the user pinned. "More" lists
  * every other setting with its eye. A finished gesture hands the new settings to [onPreset] once.
  *
@@ -59,17 +59,17 @@ internal fun BrushToolSettings(
     modifier: Modifier = Modifier,
     onValueFinished: () -> Unit = {},
     pixelSizes: Boolean = false,
-    /** Liquify has no opacity in CSP: its brush shows Size alone. */
+    /** Liquify has no opacity: its brush shows Size alone. */
     showOpacity: Boolean = true,
     onPinned: (String, Boolean) -> Unit = { _, _ -> },
     onSaveAsInitial: (() -> Unit)? = null,
     onDynamics: ((String) -> Unit)? = null,
     dynamicsAnchor: (String) -> Modifier = { Modifier },
-    /** Anti-aliasing's four buttons under Opacity, as CSP's Tool property; none without it. */
+    /** Anti-aliasing's four buttons under Opacity, as the Tool property; none without it. */
     onAntiAlias: ((Int) -> Unit)? = null,
-    /** CSP's Dual brush switch, shown for a brush that has one. */
+    /** Dual brush switch, shown for a brush that has one. */
     onDualBrush: ((Boolean) -> Unit)? = null,
-    /** CSP's sub tool lock in the header; none without [onLocked]. */
+    /** The sub tool lock in the header; none without [onLocked]. */
     locked: Boolean = false,
     onLocked: ((Boolean) -> Unit)? = null,
 ) {

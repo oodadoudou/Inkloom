@@ -695,7 +695,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** CSP's Alt + click while placing text: the contact picks the drawing colour instead of placing a text. */
+    /** Alt + click while placing text: the contact picks the drawing colour instead of placing a text. */
     private var textPickContact = false
     private fun textEyedropper(event: MotionEvent): Boolean {
         val index = event.actionIndex.coerceIn(0, event.pointerCount - 1)
@@ -868,7 +868,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val brushSizePreviewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; typeface = android.graphics.Typeface.DEFAULT_BOLD }
     private val hoverCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val toolCursorGlyph = ToolCursorGlyph()
-    /** CSP's Preferences kept as one setting: cursor shapes, handle size and the undo interval take effect here. */
+    /** Preferences kept as one setting: cursor shapes, handle size and the undo interval take effect here. */
     var canvasPreferences: String = ""
         set(value) {
             if (value == field) return
@@ -890,17 +890,17 @@ class InkCanvasView(context: Context) : View(context) {
         }
     private var handleSizeDp = 6f
     private var perspectiveRedecide = true
-    /** CSP's Touch gestures: two-finger swipe pans and two-finger pinch zooms, each switchable. */
+    /** Touch gestures: two-finger swipe pans and two-finger pinch zooms, each switchable. */
     private var twoFingerSwipeEnabled = true
     private var twoFingerPinchEnabled = true
-    /** CSP's Single swipe "Use different tools with finger and pen": a finger is the Hand while the pen draws. */
+    /** Single swipe "Use different tools with finger and pen": a finger is the Hand while the pen draws. */
     private var fingerSwipeIsHand = false
     /** The finger's own tool then: Hand pans; Zoom, Rotate and Eyedropper work as those tools do with the pen. */
     private var fingerTool = app.inkloom.settings.FingerTool.HAND
     /** The tool the current one-finger contact uses in place of panning, or null. */
     private var fingerToolContact: app.inkloom.settings.FingerTool? = null
     private var fingerToolsOn = false
-    /** CSP's Auto-scroll at edge of canvas: Drag. */
+    /** Auto-scroll at edge of canvas: Drag. */
     private var edgeAutoScroll = false
     private var hoverToolCode = 0
     private var hoverCursorVisible = false
@@ -955,7 +955,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** View-only vertical flip, the counterpart of [viewportMirrored]. */
     var viewportFlippedVertically: Boolean = false
     var rotateNavigation: Boolean = false
-    /** CSP's Zoom tool held (Ctrl+Space): a one-contact drag right or up zooms in about where it started. */
+    /** Zoom tool held (Ctrl+Space): a one-contact drag right or up zooms in about where it started. */
     var zoomNavigation: Boolean = false
     private val steppedRotation = SteppedRotation(); private val viewToolGestures = ViewToolGestures()
     var externalViewportGestures: Boolean = false
@@ -1133,10 +1133,10 @@ class InkCanvasView(context: Context) : View(context) {
      */
     var onionSkin: Map<String, app.inkloom.document.OnionSkinCel> = emptyMap()
         set(value) { if (field != value) { field = value; resetStrokeTiles(); invalidate() } }
-    /** CSP's light table layers, each drawn just below the cel being drawn, on screen only. */
+    /** The light table layers, each drawn just below the cel being drawn, on screen only. */
     internal var lightTableImages: List<LightTableImage> = emptyList()
         set(value) { if (field != value) { field = value; invalidate() } }
-    /** CSP's Light table tool: on, the light table layer it acts on, and where its picks and changes go. */
+    /** Light table tool: on, the light table layer it acts on, and where its picks and changes go. */
     internal var lightTableToolOn = false
         set(value) { if (field != value) { field = value; invalidate() } }
     internal var lightTableSelected: String? = null
@@ -1147,24 +1147,24 @@ class InkCanvasView(context: Context) : View(context) {
     /** Keyframed layers' poses at the current frame: the canvas shows each layer where its keys put it. */
     internal var keyedPoses: Map<String, app.inkloom.document.LayerPose> = emptyMap()
         set(value) { if (field != value) { field = value; invalidate() } }
-    /** Unlinked layer masks' own poses at the current frame (CSP's mask keyframes). */
+    /** Unlinked layer masks' own poses at the current frame (the mask keyframes). */
     internal var keyedMaskPoses: Map<String, app.inkloom.document.LayerPose> = emptyMap()
         set(value) { if (field != value) { field = value; invalidate() } }
     /** The current frame and the page's 2D camera, for the Object tool's keyframe frame. */
     internal var keyFrame = 0
     internal var cameraTrack: app.inkloom.document.CameraTrack? = null
         set(value) { if (field != value) { field = value; invalidate() } }
-    /** CSP's Show camera path: the camera's centre over the frames, as x, y page fractions. */
+    /** Show camera path: the camera's centre over the frames, as x, y page fractions. */
     internal var cameraPath: FloatArray? = null
         set(value) { if (!value.contentEquals(field)) { field = value; invalidate() } }
     internal var onKeyframeChanged: (KeyframeTarget) -> Unit = {}
-    /** CSP's field guides: camera frames (corner fractions), first to last, drawn fading. */
+    /** The field guides: camera frames (corner fractions), first to last, drawn fading. */
     internal var cameraFieldGuides: List<FloatArray> = emptyList()
         set(value) { if (field.size != value.size || field.zip(value).any { (a, b) -> !a.contentEquals(b) }) { field = value; invalidate() } }
-    /** CSP's Show all layer borders: each shown layer's corners as page fractions. */
+    /** Show all layer borders: each shown layer's corners as page fractions. */
     internal var layerBorders: List<FloatArray> = emptyList()
         set(value) { if (field.size != value.size || field.zip(value).any { (a, b) -> !a.contentEquals(b) }) { field = value; invalidate() } }
-    /** CSP's output frame and title-safe area, shown on an animation page. */
+    /** The output frame and title-safe area, shown on an animation page. */
     internal var animationFrames: Pair<app.inkloom.document.PageArea, app.inkloom.document.PageArea?>? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     private val keyframeTool = KeyframeCanvasTool()
@@ -1175,7 +1175,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     private val objectFrameGuide = ObjectFrameGuide()
     private fun objectToolActive() = tool == EditorTool.SELECT && selectionShape == SelectionShape.OBJECT
-    /** The Object tool on a frame border folder edits and turns its frames (CSP's Object tool on frames). */
+    /** The Object tool on a frame border folder edits and turns its frames (Object tool on frames). */
     private fun frameObjectActive() = objectToolActive() && frameTool.folderId?.let { folder ->
         // Only while the frame border folder (or its border line layer) is the editing layer: a drawing layer inside it picks its own lines.
         val editing = boundDocumentLayers?.firstOrNull { it.id == activeLayerId }
@@ -1190,7 +1190,7 @@ class InkCanvasView(context: Context) : View(context) {
         val layer = layers.firstOrNull { it.id == activeLayerId } ?: return null
         if (layer.cameraFolder || app.inkloom.document.LayerHierarchy.ancestors(layers, layer).any { it.cameraFolder })
             return KeyframeTarget.Camera(cameraTrack?.at(keyFrame) ?: app.inkloom.document.CameraPose.IDENTITY)
-        // With the layer's unlinked mask chosen for editing, the frame keys the mask (CSP's mask keyframes).
+        // With the layer's unlinked mask chosen for editing, the frame keys the mask (the mask keyframes).
         if (editingLayerMaskId == layer.id && layer.mask?.linked == false) layer.motion?.takeIf { it.enabled }?.let { motion ->
             return KeyframeTarget.Layer(layer.id, motion.maskAt(keyFrame) ?: app.inkloom.document.LayerPose.IDENTITY, mask = true)
         }
@@ -1246,7 +1246,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** Whether this pass draws the light table (the live canvas, not a reference or export pass). */
     private var drawingLightTable = false
     private val projectionMotion = ProjectionMotion()
-    /** This pass's moving masks, for folders' group nodes (CSP's mask keyframes on folder masks). */
+    /** This pass's moving masks, for folders' group nodes (the mask keyframes on folder masks). */
     private var folderMaskMoves: Map<String, app.inkloom.document.Affine2D> = emptyMap()
 
     /** The light table layers that show just below [layerId]; the one the tool is dragging shows on top instead. */
@@ -1321,7 +1321,7 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawLines(lines, 0, index, pixelGridPaint)
     }
 
-    /** CSP's Display palette color on canvas: this colour laid semi-transparently over the whole page; null for none. */
+    /** Display palette color on canvas: this colour laid semi-transparently over the whole page; null for none. */
     internal var paletteOverlayArgb: Int? = null
         set(value) { if (field == value) return; field = value; paletteOverlayPaint.color = value ?: 0; invalidate() }
     private val paletteOverlayPaint = Paint()
@@ -1445,7 +1445,7 @@ class InkCanvasView(context: Context) : View(context) {
     var primaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
     var secondaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
-    /** CSP's Direct draw: with a figure set, the shape tool paints it with the current brush instead of making shape objects. */
+    /** Direct draw: with a figure set, the shape tool paints it with the current brush instead of making shape objects. */
     var shapeFigure: app.inkloom.document.FigureKind? = null
         set(value) {
             if (field == value) return
@@ -1464,10 +1464,10 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { field = value.coerceIn(0f, 1f) }
     /** Magic wand: only the touched, connected area; off selects every pixel of that colour. */
     var selectionContiguous: Boolean = true
-    /** Magic wand: bridge gaps in line art (0 off, 1-3 small to large), as CSP's Close gap. */
+    /** Magic wand: bridge gaps in line art (0 off, 1-3 small to large), as the Close gap. */
     var selectionCloseGapLevel: Int = 0
     /**
-     * CSP's Lasso selection mode: false (Single stroke) closes a freehand lasso when the pen lifts;
+     * Lasso selection mode: false (Single stroke) closes a freehand lasso when the pen lifts;
      * true (Multiple input) keeps adding strokes until the start point is tapped.
      */
     var lassoMultipleInput: Boolean = false
@@ -1637,7 +1637,7 @@ class InkCanvasView(context: Context) : View(context) {
     var onUndoGesture: () -> Unit = {}
     var onRedoGesture: () -> Unit = {}
     var onColorSampled: (Int) -> Unit = {}
-    /** An eyedropper contact ended on this colour (CSP's Auto-register color in Eyedropper listens here). */
+    /** An eyedropper contact ended on this colour (Auto-register color in Eyedropper listens here). */
     var onColorPicked: (Int) -> Unit = {}
     var onBrushSizeAdjusted: (Float) -> Unit = {}
     var onInputDiagnostic: (String, Float, Float, Int) -> Unit = { _, _, _, _ -> }
@@ -1798,7 +1798,7 @@ class InkCanvasView(context: Context) : View(context) {
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.RELEASE, binding?.action))
         binding ?: return super.onKeyUp(keyCode, event)
         if (binding.trigger == ShortcutTrigger.HOLD) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.RELEASE, binding.trigger))
-        // Held at least the set time: the tool was only borrowed (CSP's Switch tool temporarily).
+        // Held at least the set time: the tool was only borrowed (Switch tool temporarily).
         val tool = ActiveCanvasPreferences.value.tool
         if (tool.temporarySwitch && isToolKey(binding) && event.eventTime - event.downTime >= tool.temporaryMillis) onToolKeyHeld()
         return true
@@ -2495,7 +2495,7 @@ class InkCanvasView(context: Context) : View(context) {
         imageCanvasTransform?.draw(canvas, width, height, viewportScale)
     }
 
-    /** CSP-style purple overlay: the colored area is the portion hidden by the selected mask. */
+    /** Purple overlay: the colored area is the portion hidden by the selected mask. */
     private fun drawLayerMaskOverlay(canvas: Canvas) {
         val layerId = editingLayerMaskId ?: layerMaskOverlayId ?: return
         val mask = layerMaskSurfaces[layerId]?.let { layerMasks[layerId]?.expressed(it) ?: it } ?: return
@@ -2721,7 +2721,7 @@ class InkCanvasView(context: Context) : View(context) {
             if (!clipped || lowerLayerId != null) {
                 val hasEnabledMask = layerMasks[layerId]?.enabled == true && layerMaskSurfaces[layerId] != null
                 if (opacity >= .999f && layerBlendMode == LayerBlendMode.NORMAL && !clipped && !hasEnabledMask && colorReplacement == null) {
-                    // Normal CSP-style paint layers are the dominant live path. Allocating a
+                    // Normal paint layers are the dominant live path. Allocating a
                     // full-canvas saveLayer here made every front-buffer packet pay an offscreen
                     // composition cost even though direct drawing is pixel-identical.
                     drawV5RawLayerContent(canvas, layerId, includeElements)
@@ -2917,12 +2917,12 @@ class InkCanvasView(context: Context) : View(context) {
                     layerMaskSurfaces[layerId]?.let(mask::expressed) },
                 clipToBaseBelow = layerId in clippedLayers, visible = layerFilter == null || layerId in layerFilter)
         } } finally { contentCache?.endFrame() }).let { raw ->
-                // Keyed layers where their keys put them (CSP draws them moved on every kind of page).
+                // Keyed layers where their keys put them (drawn moved on every kind of page).
                 val moves = if (drawTransforms.isEmpty()) emptyMap() else boundDocumentLayers?.let { layers ->
                     app.inkloom.document.LayerMotionEdits.transforms(layers, displayPoses(), geometry.width / pageModelWidth.coerceAtLeast(1f),
                         geometry.width / 2f, geometry.height / 2f) }.orEmpty()
                 projectionMotion.retain(moves.keys)
-                // Masks go with their layer while linked, or by their own keys (CSP's mask keyframes).
+                // Masks go with their layer while linked, or by their own keys (the mask keyframes).
                 val maskMoves = if (!drawingMotion) emptyMap() else maskMoves(geometry.width / pageModelWidth.coerceAtLeast(1f), geometry.width.toFloat(), geometry.height.toFloat())
                 projectionMotion.retainMasks(maskMoves.keys)
                 folderMaskMoves = maskMoves
@@ -2973,7 +2973,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** CSP's How to scale down screentones > Show gray, from Preferences. */
+    /** How to scale down screentones > Show gray, from Preferences. */
     var grayTonesWhenScaledDown: Boolean = false
         set(value) { if (field != value) { field = value; invalidate() } }
 
@@ -3566,7 +3566,7 @@ class InkCanvasView(context: Context) : View(context) {
                 MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
                     val focus = event.centroid()
                     val span = event.localSpan()
-                    // Each two-finger gesture can be turned off, as CSP's Touch gestures preferences do.
+                    // Each two-finger gesture can be turned off, as the Touch gestures preferences do.
                     val factor = if (twoFingerPinchEnabled && navigationSpan > .01f && span > .01f) (span / navigationSpan).coerceIn(.5f, 2f) else 1f
                     val panTo = if (twoFingerSwipeEnabled) focus else navigationX to navigationY
                     val rotationDelta = if (twoFingerRotationEnabled && event.pointerCount == 2) {
@@ -3600,7 +3600,7 @@ class InkCanvasView(context: Context) : View(context) {
                 } else if (rotateNavigation || fingerToolContact == app.inkloom.settings.FingerTool.ROTATE) {
                     singleFingerDoubleTapUndoGesture.move(event.x, event.y, transforming = false)
                     val delta = (event.x - navigationX) * VIEW_ROTATION_DEGREES_PER_PIXEL
-                    // Shift turns the view in 15° steps, as CSP's Rotate tool does.
+                    // Shift turns the view in 15° steps, as the Rotate tool does.
                     val snap = viewToolGestures.rotateStep()
                     val applied = if (shiftHeld(event) || snap != null) steppedRotation.drag(viewportRotationDegrees, delta, snap ?: 15f) else { steppedRotation.reset(); delta }
                     if (applied != 0f) onViewportRotate(applied)
@@ -3706,7 +3706,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (effectiveAction == MotionEvent.ACTION_DOWN &&
             (inputPoint.first !in 0f..width.toFloat() || inputPoint.second !in 0f..height.toFloat())
         ) {
-            // A selected frame's box handles and rotation knob work past the page edge, as CSP's do over the pasteboard.
+            // A selected frame's box handles and rotation knob work past the page edge over the pasteboard.
             if (!forceNavigation && tool == EditorTool.SELECT && frameObjectActive() &&
                 frameTool.objectHit(inputPoint.first, inputPoint.second, width.toFloat(), height.toFloat(), rulerScale())) {
                 activeTool = EditorTool.SELECT
@@ -3733,7 +3733,7 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool in PAINT_TOOLS) {
                     currentStrokeId = java.util.UUID.randomUUID().toString()
                 }
-                // Freeze CSP's screen-size conversion at contact start. A viewport update cannot
+                // Freeze the screen-size conversion at contact start. A viewport update cannot
                 // change an in-progress stroke/tool footprint halfway through the gesture.
                 gestureBrushSize = documentBrushSize()
                 gestureEraserSize = documentEraserSize()
@@ -3763,7 +3763,7 @@ class InkCanvasView(context: Context) : View(context) {
                             moveTargetDown = inputPoint; moveTargetGuideStart = canvasGuideState
                             return true
                         }
-                        // CSP's Move the object under the pen: the topmost layer drawn there becomes the one moved.
+                        // Move the object under the pen: the topmost layer drawn there becomes the one moved.
                         if (moveTool && look.moveLayerUnderPen) layerCandidatesAt(normalizedX, normalizedY).firstOrNull()
                             ?.takeIf { it != activeLayerId }?.let { picked -> activeLayerId = picked; onLayerPickCandidates(listOf(picked)) }
                         layerMoveCopies = contactModifierAction == ModifierAction.MOVE_LAYER_COPY
@@ -3927,7 +3927,7 @@ class InkCanvasView(context: Context) : View(context) {
                     return true
                 }
                 if (activeTool == EditorTool.CORRECT_LINE && (correctLineMode == CorrectLineMode.REMOVE_DUST || correctLineMode == CorrectLineMode.SELECT_DUST)) {
-                    // CSP's Remove dust works on raster layers: the dragged area is cleaned at pen-up.
+                    // Remove dust works on raster layers: the dragged area is cleaned at pen-up.
                     if (vectorContent() == null && rasterTileSurfaceFor(activeLayerId) != null) {
                         dustArea = floatArrayOf(normalizedX, normalizedY, normalizedX, normalizedY)
                         beginDustOutline(normalizedX, normalizedY)
@@ -4239,7 +4239,7 @@ class InkCanvasView(context: Context) : View(context) {
             else -> ReferenceLayerGroups.ids(eyedropperReferenceTarget, referenceLayerIds, activeLayerId, boundDocumentLayers).intersect(availableLayers)
         }, availableLayers, draftLayerIds, protectedLayerIds)
         if (referenced != null && referenced.isEmpty()) return null
-        // CSP's Average color: a square of the drawing around the pen, its colours averaged.
+        // Average color: a square of the drawing around the pen, its colours averaged.
         val look = ToolCursorGlyph.preferences
         val side = if (!look.eyedropperAverage) 1 else (look.eyedropperRange * width / pageModelWidth.coerceAtLeast(1f) + .5f).toInt().coerceIn(1, 64)
         val sampleBitmap = if (side == 1) colorSampleBitmap else Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
@@ -4346,7 +4346,7 @@ class InkCanvasView(context: Context) : View(context) {
         canvas.drawBitmap(mask, null, backgroundDestination, fillPreviewPaint)
     }
 
-    /** CSP's Specify by size on screen: the brush's own setting in Brush Studio, else its record's. */
+    /** Specify by size on screen: the brush's own setting in Brush Studio, else its record's. */
     private val sizeOnScreen: Boolean get() = compiledBrushProgramV5?.preset?.tip?.sizeOnScreen ?: brushSizeSyncViewScale
 
     private fun documentBrushSize(authoredSize: Float = baseWidth): Float =
@@ -4561,7 +4561,7 @@ class InkCanvasView(context: Context) : View(context) {
         resetDirection: Boolean,
         drawing: Boolean = false,
     ) {
-        // A hovering pen gives the cursor no direction (the tip shows at its own angle, as CSP shows it
+        // A hovering pen gives the cursor no direction (the tip shows at its own angle
         // before a stroke); a drawing one turns it by the stroke's direction, measured past tremor.
         if (resetDirection || !drawing) hoverCursorDirection.reset()
         if (resetDirection) { hoverCursorOrientationFilter.reset(); hoverCursorTiltFilter.reset() }
@@ -4642,7 +4642,7 @@ class InkCanvasView(context: Context) : View(context) {
         return (0 until pointerCount).firstOrNull { getToolType(it) in STYLUS_TOOL_TYPES } ?: -1
     }
 
-    /** A Text tool tap (from and to the same) or drag, in 0..1 of the page: a text box opens there, or as CSP's Drag says. */
+    /** A Text tool tap (from and to the same) or drag, in 0..1 of the page: a text box opens there, or as the Drag says. */
     var onTextPlacement: ((Float, Float, Float, Float) -> Unit)? = null
     private var textTapStart: Pair<Float, Float>? = null
 
@@ -4672,14 +4672,14 @@ class InkCanvasView(context: Context) : View(context) {
     private fun drawKeyframeTool(canvas: Canvas) {
         AnimationGuidePainter.draw(canvas, cameraPath, cameraFieldGuides, layerBorders, ActiveCanvasPreferences.value.animation,
             width.toFloat(), height.toFloat(), lightTableHandleSize() / 6f)
-        // CSP's output frame and title-safe area of an animation page.
+        // The output frame and title-safe area of an animation page.
         animationFrames?.let { (output, safe) ->
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = lightTableHandleSize() / 6f }
             paint.color = android.graphics.Color.BLACK
             if (!output.isWhole) canvas.drawRect(output.left * width, output.top * height, output.right * width, output.bottom * height, paint)
             safe?.let { paint.color = android.graphics.Color.GRAY; canvas.drawRect(it.left * width, it.top * height, it.right * width, it.bottom * height, paint) }
         }
-        // CSP's Object tool > Always show frame.
+        // Object tool > Always show frame.
         if (objectToolActive() && ActiveCanvasPreferences.value.objectTool.alwaysShowFrame)
             objectFrameGuide.bounds(selectionTransformLayerIds + activeLayerId, ::rasterTileSurfaceFor, width, height)?.let { objectFrameGuide.draw(canvas, it, lightTableHandleSize() / 6f) }
         val target = keyframeTool.preview ?: keyframeTarget() ?: return
@@ -4865,7 +4865,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** CSP's View > Grid: main lines at the gap, fainter lines at its divisions, counted from the origin. */
+    /** View > Grid: main lines at the gap, fainter lines at its divisions, counted from the origin. */
     private fun drawSnapGrid(canvas: Canvas) {
         val state = canvasGuideState.normalized()
         if (!state.gridVisible || width <= 0 || height <= 0 || pageModelWidth <= 0f || pageModelHeight <= 0f) return
@@ -5587,7 +5587,7 @@ class InkCanvasView(context: Context) : View(context) {
         val sampleWidth = maskSize?.width ?: width.coerceIn(1, 1024)
         val sampleHeight = maskSize?.height ?: (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
         val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
-        // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and CSP's magic wand do.
+        // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and the magic wand do.
         automaticSelectionDraft = AutomaticSelectionDraft(source, x, y, screenX,
             documentSelectionState?.snapshot(), selectionFeatherPixels, selectionFeatherBase,
             selectionModeOverride ?: selectionMode, selectionThreshold, selectionThreshold)
@@ -5725,7 +5725,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's Select > Select color gamut: the colour at ([pageX], [pageY]) (fractions of the page
+     * Select > Select color gamut: the colour at ([pageX], [pageY]) (fractions of the page
      * view) on the referred layers, and every pixel within [errorMargin] (0..1) of it, made the
      * selection, added to it or taken from it by [mode]. A null [reference] refers to the editing
      * layer alone (Refer multiple off). One undoable step.
@@ -5761,7 +5761,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's Select > Select overlapping vectors ([containedOnly] false) and Select vectors within
+     * Select > Select overlapping vectors ([containedOnly] false) and Select vectors within
      * area (true): the active vector layer's lines the selection touches, or holds whole, picked for
      * the Object tool. Returns how many, or null when the layer is not a vector layer.
      */
@@ -5828,7 +5828,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var advancedFillBlend: app.inkloom.brushpresetv5.BrushBlendMode? = null
 
     /**
-     * CSP's Edit > Advanced fill on the selection ([request]): the whole selection, or with Fill closed area
+     * Edit > Advanced fill on the selection ([request]): the whole selection, or with Fill closed area
      * the areas the referred lines close off inside it; narrowed to the target colour, grown or shrunk by
      * area scaling, anti-aliased against the lines, in the request's colour, opacity and blending mode. A
      * null colour erases (Transparent color). One undoable step; false without a selection.
@@ -5883,7 +5883,7 @@ class InkCanvasView(context: Context) : View(context) {
         val mask = try {
             ReferenceParts(sampleWidth, sampleHeight, includePaper = scanned,
                 excludeLayerIds = if (colorArgb == null && request.referMultiple) setOf(activeLayerId) else emptySet(), centerLines = request.vectorPath).use { parts ->
-                // Area scaling may overfill past the selection (CSP); otherwise the fill stays inside it.
+                // Area scaling may overfill past the selection; otherwise the fill stays inside it.
                 leanRegionMask(parts, sampleWidth, sampleHeight, area, selectionRows(selection, sampleWidth, sampleHeight, area),
                     clipTo = selection.takeIf { scaling <= 0 }) { rows, coverage, sink ->
                     app.inkloom.document.LeanAdvancedFill.compute(cropWidth, cropHeight, rows, coverage, leanOptions, sink)
@@ -6132,7 +6132,7 @@ class InkCanvasView(context: Context) : View(context) {
         recomputeFillPreview(force = true)
     }
 
-    /** The bucket dragged, as in CSP: each closed area the pen passes over joins the one fill. */
+    /** The bucket dragged: each closed area the pen passes over joins the one fill. */
     private fun extendFillGesture(normalizedX: Float, normalizedY: Float) {
         val drag = fillDrag ?: return
         val source = fillSourceBitmap ?: return
@@ -6227,7 +6227,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * The bucket in canvas pixels, as CSP: the areas the gesture found on the screen-sized preview,
+     * The bucket in canvas pixels: the areas the gesture found on the screen-sized preview,
      * filled again from the page rendered in bands at the canvas's size, a band per turn of the UI
      * thread, the flood on [fillWorker]. Close gap and Area scaling go to [regionFillJob].
      */
@@ -6457,7 +6457,7 @@ class InkCanvasView(context: Context) : View(context) {
                 (excludeDraftLayersFromReference && it in draftLayerIds) ||
                     (excludeLockedLayersFromReference && it in protectedLayerIds)
             }
-            // As in Clip Studio Paint, excluding the editing layer applies only when referring to
+            // Excluding the editing layer applies only when referring to
             // multiple layers; a current-layer reference keeps the layer being edited.
             val multiple = if (excludeActiveLayerFromReference) visibleNonDraft - activeLayerId else visibleNonDraft
             val chosen = when (val target = referenceTargetOverride ?: referenceTarget) {
@@ -7334,7 +7334,7 @@ class InkCanvasView(context: Context) : View(context) {
         )
     }
 
-    /** [wholeLayer] moves everything on the layers with no selection involved, as CSP's Move layer does. */
+    /** [wholeLayer] moves everything on the layers with no selection involved, as the Move layer does. */
     private fun beginRasterSelectionTransform(wholeLayer: Boolean = false): Boolean {
         if (!validateRasterSelectionTransform()) return false
         cancelRasterSelectionTransform()
@@ -7598,7 +7598,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's Link ruler to layer: when a transform covers the whole page, each transformed layer's
+     * Link ruler to layer: when a transform covers the whole page, each transformed layer's
      * linked rulers follow it; guides follow only with Link guides to ruler.
      */
     private fun rulerMovesForTransform(layerIds: Set<String>, transform: app.inkloom.engine.v5.tools.SelectionRasterTransform,
@@ -7739,7 +7739,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun altHeld(event: MotionEvent) = modifiers(event).alt
     private fun shiftHeld(event: MotionEvent) = modifiers(event).shift
 
-    /** CSP's Shift+click: a straight line with the current brush or eraser from where the last stroke on this layer ended. */
+    /** Shift+click: a straight line with the current brush or eraser from where the last stroke on this layer ended. */
     private fun drawShiftLine(normalizedX: Float, normalizedY: Float): Boolean {
         val lineTool = activeTool ?: return false
         val start = CanvasModifierKeys.straightLineStart(lineTool, contactModifierAction, lastPaintEnd, activeLayerId) ?: return false
@@ -7754,7 +7754,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's Object on Ctrl: the layer being edited (its selected part when there is a selection,
+     * Object on Ctrl: the layer being edited (its selected part when there is a selection,
      * with the selection) follows the drag. Nothing is prepared until the contact leaves the tap
      * slop; the finished move is one undo step and a drag that ends where it began leaves none.
      */
@@ -7781,13 +7781,13 @@ class InkCanvasView(context: Context) : View(context) {
         if (selectionCanvasTransform != null) return false
         layerMoveOffset = 0 to 0
         if (!beginRasterSelectionTransform(wholeLayer = !hasSelection())) return false
-        // CSP's Keep original image: what moves is a copy, and the pixels it left stay.
+        // Keep original image: what moves is a copy, and the pixels it left stay.
         if (layerMoveCopies) rasterSelectionTransformSessions.values.forEach { it.keepOriginal = true }
         return true
     }
 
     /**
-     * CSP's Object tool for one contact (Ctrl on the drawing tools): the topmost layer with
+     * Object tool for one contact (Ctrl on the drawing tools): the topmost layer with
      * content under the pen becomes the editing layer, and from there a drag moves it as Move
      * layer does. Over an empty spot the contact does nothing.
      */
@@ -7826,7 +7826,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
-    /** CSP's Shift+click with Blend or Liquify: the tool runs along a straight line from where its last stroke on this layer ended. */
+    /** Shift+click with Blend or Liquify: the tool runs along a straight line from where its last stroke on this layer ended. */
     private fun rasterToolShiftLine(x: Float, y: Float): Boolean {
         val lineTool = activeTool
         if (contactModifierAction != ModifierAction.STRAIGHT_LINE || (lineTool != EditorTool.SMUDGE && lineTool != EditorTool.LIQUIFY)) return false
@@ -8118,16 +8118,16 @@ class InkCanvasView(context: Context) : View(context) {
         layerPerspective?.asGuide()?.let { if (snapToSpecialRulers) it else it.copy(assisted = false) } ?: PerspectiveGuideState()
     private var activeShapeRulerSnap: app.inkloom.document.RulerSnapSession? = null
     private var rulerSnapDecided = false
-    /** CSP's Snap to ruler: rulers, ruler-pen and vector rulers, the on-canvas ruler and frame borders. */
+    /** Snap to ruler: rulers, ruler-pen and vector rulers, the on-canvas ruler and frame borders. */
     var snapToRulers = true
-    /** CSP's Snap to special ruler: special, symmetrical and perspective rulers and guides. */
+    /** Snap to special ruler: special, symmetrical and perspective rulers and guides. */
     var snapToSpecialRulers = true
     /** Each tool's Enable snapping and Fill's / Auto select's Snap to symmetry ruler, as [app.inkloom.settings.ToolRulerSnapping] stores them. */
     var toolRulerSnapping = ""
 
     /** Whether [tool] with its sub tool follows rulers, special and perspective rulers and the symmetrical ruler. */
     private fun followsRulers(tool: EditorTool? = activeTool ?: this.tool): Boolean {
-        // A pen or eraser sub tool keeps its own Enable snapping (CSP).
+        // A pen or eraser sub tool keeps its own Enable snapping.
         if (tool == this.tool && (tool == EditorTool.PEN || tool == EditorTool.ERASER))
             compiledBrushProgramV5?.preset?.stroke?.let { return it.snapping }
         val target = app.inkloom.settings.ToolRulerSnapping.target(tool ?: return false, selectionShape, fillSubTool) ?: return false
@@ -8200,7 +8200,7 @@ class InkCanvasView(context: Context) : View(context) {
     internal var appWideRulersMoved = false
 
     /**
-     * CSP's guide dragged out of the ruler bar: a [vertical] (from the left bar) or horizontal guide
+     * The guide dragged out of the ruler bar: a [vertical] (from the left bar) or horizontal guide
      * at [position], a fraction of the visible page, on the editing layer like the Guide tool's.
      */
     internal fun addGuide(vertical: Boolean, position: Float): Boolean {
@@ -8226,14 +8226,14 @@ class InkCanvasView(context: Context) : View(context) {
         editLayersRulers(next.filter { (layerId, rulers) -> documentRulers[layerId] != rulers })
     }
 
-    /** CSP's Toggle special ruler snapping: the snap moves on to the next special ruler shown. */
+    /** Toggle special ruler snapping: the snap moves on to the next special ruler shown. */
     internal fun toggleSpecialRulerSnap(): Boolean {
         val changed = app.inkloom.document.SpecialRulerSnap.next(specialRulers.rulers, documentRulers)
         editLayersRulers(changed)
         return changed.isNotEmpty()
     }
 
-    /** CSP's Selection from ruler: the closed rulers of [layerId] become the selection, as one undo step. */
+    /** Selection from ruler: the closed rulers of [layerId] become the selection, as one undo step. */
     internal fun selectFromRulers(layerId: String): Boolean {
         val state = documentSelectionState ?: return false
         val rulers = documentRulers[layerId]?.let { RulerCrop.project(it, rulerPageCrop) } ?: return false
@@ -8262,7 +8262,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's Draw along ruler: the rulers covering the active layer are drawn on it in the drawing
+     * Draw along ruler: the rulers covering the active layer are drawn on it in the drawing
      * colour, [widthPixels] wide (page pixels). Vector layers receive vector lines.
      */
     internal fun drawAlongRulers(widthPixels: Float, antiAlias: Boolean): Boolean {
@@ -8293,7 +8293,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /** One shape-tool contact event in Direct draw: previews and the finished figure are strokes of the current brush. */
-    /** Shift on the figure tool: a square or circle, or a line at 45° steps (CSP's Modifier Key Settings). */
+    /** Shift on the figure tool: a square or circle, or a line at 45° steps (Modifier Key Settings). */
     private fun figureConstrained(event: MotionEvent): Boolean =
         CanvasModifierMap.action(ToolFamily.FIGURE, modifiers(event).copy(space = false)) == ModifierAction.CONSTRAIN_FIGURE
 
@@ -8334,7 +8334,7 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** CSP's Line/Fill: the inside in the main colour, then the outline with the brush over it, as one undo step. */
+    /** Line/Fill: the inside in the main colour, then the outline with the brush over it, as one undo step. */
     private fun commitFigure(surface: PixelTileSurface, outline: FloatArray) {
         figureFillPreview = null
         if (!figureTool.paintsFill) return paintFigure(surface, outline, commit = true)
@@ -8493,7 +8493,7 @@ class InkCanvasView(context: Context) : View(context) {
     private var activeOtherVectorLayers: OtherVectorLayers? = null
     var vectorEraseMode = app.inkloom.document.VectorEraseMode.TOUCHED_AREA
     var vectorMagnet = app.inkloom.settings.VectorMagnetOptions()
-    /** Fill and automatic selection see vector layers as their centre lines (CSP's Vector center line). */
+    /** Fill and automatic selection see vector layers as their centre lines (Vector center line). */
     var fillVectorCenterLines = false
     internal val objectArea = ObjectAreaDrag(); internal val vectorLinePicker = VectorLinePicker().also { p -> p.onLayerArea = { r, a -> objectArea.onArea?.invoke(r, a) } }
 
@@ -8544,7 +8544,7 @@ class InkCanvasView(context: Context) : View(context) {
         return app.inkloom.engine.v5.stroke.StrokeShapingProgram.FINGER_TAPER_REFERENCE_PIXELS * pageModelWidth / REFERENCE_WIDTH
     }
 
-    /** The eraser brush's own vector erase mode, as CSP's Vector eraser sub tool, or the app-wide one. */
+    /** The eraser brush's own vector erase mode, as the Vector eraser sub tool, or the app-wide one. */
     private fun brushVectorEraseMode(): app.inkloom.document.VectorEraseMode = when (compiledBrushProgramV5?.preset?.erase?.vector) {
         app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA -> app.inkloom.document.VectorEraseMode.TOUCHED_AREA
         app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION -> app.inkloom.document.VectorEraseMode.UP_TO_INTERSECTION
@@ -8628,7 +8628,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP's vector selection on the active vector layer: lines crossing the selection, or only
+     * The vector selection on the active vector layer: lines crossing the selection, or only
      * lines inside it. Null when the layer is not a vector layer; empty without a selection.
      */
     internal fun selectedVectorIds(containedOnly: Boolean): Set<String>? {
@@ -8731,7 +8731,7 @@ class InkCanvasView(context: Context) : View(context) {
         dustAreaPaint.alpha = 255
     }
 
-    /** CSP's Select dust: the dust (or gaps) in a page-fraction area of [layerId] becomes the selection, as one undo step. */
+    /** Select dust: the dust (or gaps) in a page-fraction area of [layerId] becomes the selection, as one undo step. */
     private fun selectDust(layerId: String, dustArea: DustArea) {
         val area = dustArea.box
         val state = documentSelectionState ?: return
@@ -8784,7 +8784,7 @@ class InkCanvasView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** CSP's Object tool: picks the vector line under a tap on the active vector layer (fractions of the page view). */
+    /** Object tool: picks the vector line under a tap on the active vector layer (fractions of the page view). */
     private fun pickVectorLine(x: Float, y: Float, adding: Boolean) {
         val content = vectorContent()
         val surface = rasterTileSurfaceFor(activeLayerId)
@@ -8804,7 +8804,7 @@ class InkCanvasView(context: Context) : View(context) {
         return x * frame.width to y * frame.height
     }
 
-    /** CSP's Object tool contact on a vector layer: a tap picks, a drag moves points or lines or picks by area. False when not a vector layer. */
+    /** Object tool contact on a vector layer: a tap picks, a drag moves points or lines or picks by area. False when not a vector layer. */
     private fun beginObjectContact(x: Float, y: Float, adding: Boolean): Boolean {
         val switched = objectSwitchLayer(x, y); val content = vectorContent()?.takeIf { ObjectLayerRules.objectTakes(activeLayerId) }
         val surface = rasterTileSurfaceFor(activeLayerId)
@@ -8873,7 +8873,7 @@ class InkCanvasView(context: Context) : View(context) {
         val reach = VECTOR_CORRECTION_SLOP_DP * resources.displayMetrics.density /
             viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE) * surface.logicalWidth / width.coerceAtLeast(1)
         val response = compiledBrushProgramV5?.pressure
-        // Control point with Alt, Shift or Shift+Alt deletes, adds or switches a corner, as CSP's modifier keys.
+        // Control point with Alt, Shift or Shift+Alt deletes, adds or switches a corner, as the modifier keys.
         val operation = when (contactModifierAction) {
             ModifierAction.DELETE_CONTROL_POINT -> app.inkloom.settings.ControlPointOperation.DELETE
             ModifierAction.ADD_CONTROL_POINT -> app.inkloom.settings.ControlPointOperation.ADD
@@ -8985,7 +8985,7 @@ class InkCanvasView(context: Context) : View(context) {
     private data class ReferenceBarrierKey(val width: Int, val height: Int, val vectorPath: Boolean, val layers: List<Any?>)
     private var referenceBarrier: Pair<ReferenceBarrierKey, app.inkloom.engine.v5.raster.ReferenceLineBarrier>? = null
     /**
-     * The brush's Anti-overflow, as CSP: each dab paints only the closed area of the reference
+     * The brush's Anti-overflow: each dab paints only the closed area of the reference
      * layers' lines under its centre. Null when the brush has it off or no reference layer is shown.
      */
     private fun antiOverflowClip(surface: PixelTileSurface, start: Pair<Float, Float>): app.inkloom.engine.v5.raster.DabClip? {
@@ -9063,7 +9063,7 @@ class InkCanvasView(context: Context) : View(context) {
             target?.let { v5UnshapedPaintConfiguration(requestedTool, requestedDiameter, null, it) }
                 ?.let { app.inkloom.engine.v5.raster.LayerFanOutPaintOp.Layer(id, target, it.paintOp) }
         }
-        // CSP erases vector layers too: their lines are cut along the stroke when it lands.
+        // The eraser works on vector layers too: their lines are cut along the stroke when it lands.
         val vectorLayers = layerOrder.distinct().filter { id ->
             id != activeLayerId && vectorContent(id) != null && layerContentRejection(id, allowVector = true) == null
         }
@@ -9640,7 +9640,7 @@ class InkCanvasView(context: Context) : View(context) {
     private fun v5ConstrainedNormalizedPoint(x: Float, y: Float): Pair<Float, Float> {
         val start = v5GestureStartNormalized
         if (!rulerSnapDecided && start != null && followsRulers()) {
-            // As in CSP, a stroke follows the ruler nearest to where the pen went down.
+            // A stroke follows the ruler nearest to where the pen went down.
             rulerSnapDecided = true
             activeShapeRulerSnap = if (width <= 0 || height <= 0) null else app.inkloom.document.RulerGeometry.nearest(
                 applicableRulers.map { it.shape }.filter { it.snaps && if (it is app.inkloom.document.RulerShape.Guide) snapToSpecialRulers else snapToRulers }, start.first * width, start.second * height, width.toFloat(), height.toFloat(),
@@ -9651,7 +9651,7 @@ class InkCanvasView(context: Context) : View(context) {
             val (px, py) = snap.project(x * width, y * height)
             return (px / width.coerceAtLeast(1)).coerceIn(0f, 1f) to (py / height.coerceAtLeast(1)).coerceIn(0f, 1f)
         }
-        // CSP: back at the start point, the stroke picks its vanishing point again.
+        // Back at the start point, the stroke picks its vanishing point again.
         if (perspectiveRedecide && activePerspectiveSnapConstraint != null && start != null &&
             hypot((x - start.first) * width, (y - start.second) * height) <= GUIDE_CAPTURE_MOVEMENT_DP * resources.displayMetrics.density
         ) activePerspectiveSnapConstraint = null
@@ -9763,7 +9763,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * CSP Edit > Clear memory: drops every undo and redo step, releasing the pixels they retain.
+     * Edit > Clear memory: drops every undo and redo step, releasing the pixels they retain.
      * The artwork itself is untouched; returns how many steps were cleared.
      */
     fun clearHistory(): Int {
@@ -9782,7 +9782,7 @@ class InkCanvasView(context: Context) : View(context) {
     /** Whether File > Revert can go all the way back to the file as it was opened. */
     internal val canRevert: Boolean get() = !historyCut && !editHistory.lostOldest
 
-    /** CSP's File > Revert: undoes every held step back to the file as opened and drops them all. */
+    /** File > Revert: undoes every held step back to the file as opened and drops them all. */
     internal fun revert(): Boolean {
         if (!canRevert || selectionLayerTransferPending || hasActivePaintContact()) return false
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.REVERT)
@@ -9861,7 +9861,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     var onLayerCreationRequested: ((String, Boolean) -> Unit)? = null
-    /** Applied to the next layer a creation request makes (CSP's New layer and Convert layer dialogs), then cleared. */
+    /** Applied to the next layer a creation request makes (New layer and Convert layer dialogs), then cleared. */
     var pendingLayerStyle: ((app.inkloom.document.InkLayer) -> app.inkloom.document.InkLayer)? = null
     /** The work's basic expression colour, taken by new layers made without the New layer dialog. */
     var basicExpression: app.inkloom.document.LayerExpressionMode? = null
@@ -10805,7 +10805,7 @@ class InkCanvasView(context: Context) : View(context) {
         selectionCanvasTransform?.setScale(widthPercent, heightPercent, angle)
     }
 
-    /** CSP's Keep original image; it stays on for later transforms until turned off. */
+    /** Keep original image; it stays on for later transforms until turned off. */
     private var transformKeepsOriginal = false
 
     internal fun setSelectionTransformKeepOriginal(keep: Boolean) {
@@ -11059,7 +11059,7 @@ class InkCanvasView(context: Context) : View(context) {
     fun reselect(): Boolean {
         PerformedCommands.report(app.inkloom.settings.CommandCatalog.RESELECT)
         finishSelectionTransform(apply = true)
-        // Reselect is an undo step, as CSP records it.
+        // Reselect is an undo step.
         val state = documentSelectionState
         val beforeAlpha = state?.snapshot()
         val beforeRadius = selectionFeatherPixels
@@ -11075,10 +11075,10 @@ class InkCanvasView(context: Context) : View(context) {
         return true
     }
 
-    /** CSP's Select > Expand selected area by [pixels] page pixels, with [rounded] or sharp corners. */
+    /** Select > Expand selected area by [pixels] page pixels, with [rounded] or sharp corners. */
     fun expandSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(pixels.coerceAtLeast(0f), rounded)
 
-    /** CSP's Select > Shrink selected area by [pixels] page pixels, with [rounded] or sharp corners. */
+    /** Select > Shrink selected area by [pixels] page pixels, with [rounded] or sharp corners. */
     fun shrinkSelection(pixels: Float, rounded: Boolean = true): Boolean = modifySelectionContours(-pixels.coerceAtLeast(0f), rounded)
 
     fun borderSelection(widthPixels: Float): Boolean {
@@ -11128,7 +11128,7 @@ class InkCanvasView(context: Context) : View(context) {
         val radius = kotlin.math.round(kotlin.math.abs(pixels) * base.width / pageModelWidth.coerceAtLeast(1f)).toInt()
             .coerceIn(1, maxOf(base.width, base.height))
         val shape = if (rounded) NativeRasterOps.MORPH_ROUND else NativeRasterOps.MORPH_SQUARE
-        // Shrunk past its size, the selection is gone: deselect (an undoable step), as CSP does.
+        // Shrunk past its size, the selection is gone: deselect (an undoable step).
         val changed = base.morphed(radius, dilate = pixels > 0f, shape = shape) ?: run {
             if (pixels < 0f) clearSelection()
             return false
@@ -11141,11 +11141,11 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     fun deleteSelection() {
-        // Lines picked with the Object tool are what Delete removes, as CSP deletes the selected lines.
+        // Lines picked with the Object tool are what Delete removes.
         if (!hasSelection() && selectionCanvasTransform == null && editingLayerMaskId == null && pickedVectorLineIds().isNotEmpty()) {
             editPickedVectorLines { content, ids -> app.inkloom.document.VectorLinePick.deleted(content, ids) }; return
         }
-        // CSP's Edit > Clear and Photoshop's Delete: with nothing selected the whole layer is cleared.
+        // Edit > Clear and Photoshop's Delete: with nothing selected the whole layer is cleared.
         if (!hasSelection() && selectionCanvasTransform == null) { clearLayerContents(); return }
         if (editingLayerMaskId == null && vectorContent() != null) { eraseVectorsBySelection(selected = true); return }
         if (rejectLayerContentEdit()) return
@@ -11169,7 +11169,7 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     /**
-     * Clears the active layer in one undoable step: CSP Edit > Clear with nothing selected, Procreate
+     * Clears the active layer in one undoable step: Edit > Clear with nothing selected, Procreate
      * Layer > Clear and three-finger scrub. Pixels, or a vector layer's lines, go; the mask, separate
      * objects and the selection stay. Every refusal names its reason.
      */

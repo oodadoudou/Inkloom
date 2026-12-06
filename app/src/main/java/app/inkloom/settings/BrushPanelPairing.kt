@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 /**
  * The brush list and the current brush's settings live in one window by default, list above
- * settings, as Clip Studio Paint's Tool Group and Tool Settings palettes and Procreate's brush
+ * settings, as the Tool Group and Tool Settings palettes and Procreate's brush
  * library with its studio do. Opening the brushes opens their settings beside them.
  */
 object BrushPanelPairing {

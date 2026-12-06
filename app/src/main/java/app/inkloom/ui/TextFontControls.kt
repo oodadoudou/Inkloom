@@ -82,7 +82,7 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
     }
     Column {
         StudioDropdownField(current, open, { open = it }, Modifier.fillMaxWidth(), label = tr("Font", "字体")) {
-            // CSP's favourite fonts come first; the star adds or removes one.
+            // The favourite fonts come first; the star adds or removes one.
             fun star(reference: String?) = @Composable {
                 val on = (reference ?: app.inkloom.document.FontFavorites.DEFAULT) in favorites
                 IconButton({ favorites = favoriteStore.toggle(reference) }) {
@@ -96,7 +96,7 @@ internal fun TextFontField(reference: String?, language: UiLanguage, onReference
                 reference.startsWith(TextFonts.SYSTEM) -> systemFontName(reference.removePrefix(TextFonts.SYSTEM), language)
                 else -> fonts.firstOrNull { TextFonts.IMPORTED + it.id == reference }?.name
             }
-            // CSP's font lists: All, or one list's fonts.
+            // The font lists: All, or one list's fonts.
             FontListTabs(lists, shownList, { shownList = it }) { listName -> lists = listStore.create(listName); shownList = lists.lastOrNull()?.name }
             lists.firstOrNull { it.name == shownList }?.let { list ->
                 list.entries.map(app.inkloom.document.FontFavorites::reference).filter { it in systemReferences || it in importedReferences }.forEach { listed ->

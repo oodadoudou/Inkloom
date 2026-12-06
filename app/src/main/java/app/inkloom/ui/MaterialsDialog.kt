@@ -33,7 +33,7 @@ internal class MaterialRegistration(
 )
 
 /**
- * CSP's material palette as a window: register the current layer, page, animation folder, frame
+ * The material palette as a window: register the current layer, page, animation folder, frame
  * folder, balloons and text, or tone layer; then browse, search and place materials.
  */
 @OptIn(ExperimentalLayoutApi::class)

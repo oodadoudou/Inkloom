@@ -10,7 +10,7 @@ import app.inkloom.document.VectorLinePick
 import app.inkloom.settings.ObjectSelectionMode
 
 /**
- * CSP's Object tool on a vector layer: the lines picked on one layer. A tap picks the line under
+ * Object tool on a vector layer: the lines picked on one layer. A tap picks the line under
  * it as the Selection mode says (adding toggles it), a tap away from lines clears in New selection.
  * A drag from a picked line's control point moves that point, a drag from a line moves it (with the
  * other picked lines when it is picked), and with Select area by dragging a drag from nothing picks

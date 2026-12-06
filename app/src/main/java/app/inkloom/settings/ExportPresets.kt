@@ -4,7 +4,7 @@ import app.inkloom.document.ExportSizeMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** One page export's settings, as CSP's Export settings dialog keeps them. */
+/** One page export's settings, as the Export settings dialog keeps them. */
 @Serializable
 data class ExportSettings(
     /** A [app.inkloom.document.RasterFileFormat] name. */

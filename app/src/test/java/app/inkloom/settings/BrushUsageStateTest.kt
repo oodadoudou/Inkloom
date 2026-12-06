@@ -29,21 +29,21 @@ class BrushUsageStateTest {
     @Test fun currentListPinsAreIndependentUnlimitedAndRestoreSourceOrder() {
         val ids = (0..1023).map { "brush-$it" }
         var state = BrushUsageState()
-        ids.forEach { state = state.toggleCategoryPin("CSP/Ink", it) }
-        assertEquals(ids.reversed(), state.orderInCategory("CSP/Ink", ids))
+        ids.forEach { state = state.toggleCategoryPin("Pens/Ink", it) }
+        assertEquals(ids.reversed(), state.orderInCategory("Pens/Ink", ids))
         assertEquals(ids, state.orderInCategory("All", ids))
         assertTrue(state.pinnedIds.isEmpty())
         state = Json.decodeFromString<BrushUsageState>(Json.encodeToString(state)).used(ids.first())
-        assertEquals(ids.reversed(), state.orderInCategory("CSP/Ink", ids))
-        ids.forEach { state = state.toggleCategoryPin("CSP/Ink", it) }
-        assertEquals(ids, state.orderInCategory("CSP/Ink", ids))
+        assertEquals(ids.reversed(), state.orderInCategory("Pens/Ink", ids))
+        ids.forEach { state = state.toggleCategoryPin("Pens/Ink", it) }
+        assertEquals(ids, state.orderInCategory("Pens/Ink", ids))
         assertTrue(state.categoryPins.isEmpty())
     }
 
     @Test fun browsingLocationSurvivesSerializationAndToolChanges() {
-        val state = BrushUsageState(category = "CSP/Ink", scrollPositions = mapOf(
-            "list:CSP/Ink" to BrushLibraryScrollPosition(25, 37),
-            "grid:CSP/Ink" to BrushLibraryScrollPosition(12, 9)),
+        val state = BrushUsageState(category = "Pens/Ink", scrollPositions = mapOf(
+            "list:Pens/Ink" to BrushLibraryScrollPosition(25, 37),
+            "grid:Pens/Ink" to BrushLibraryScrollPosition(12, 9)),
             categoryScroll = BrushLibraryScrollPosition(7, 11), lastViewedBrushId = "paint")
         val restored = Json.decodeFromString<BrushUsageState>(Json.encodeToString(state))
         assertEquals(state, restored)

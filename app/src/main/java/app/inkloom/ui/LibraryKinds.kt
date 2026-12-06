@@ -102,7 +102,7 @@ private fun sizePresetName(preset: DocumentKinds.SizePreset): String {
 }
 
 /**
- * Size, resolution and paper for a new canvas or pixel file, as CSP's New dialog: a preset list that
+ * Size, resolution and paper for a new canvas or pixel file, as the New dialog: a preset list that
  * names each size, width and height in px always in view (typing makes it custom), and the dpi.
  */
 @Composable

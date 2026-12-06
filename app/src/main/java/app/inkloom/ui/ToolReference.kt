@@ -5,7 +5,7 @@ import app.inkloom.settings.AppSettings
 import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.SelectionShape
 
-/** CSP keeps Refer to per tool: the selection tool's referring sub tools keep theirs apart from the Fill tool's. */
+/** Refer to is kept per tool: the selection tool's referring sub tools keep theirs apart from the Fill tool's. */
 internal object ToolReference {
     private val SELECTION_SHAPES = setOf(SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)
 

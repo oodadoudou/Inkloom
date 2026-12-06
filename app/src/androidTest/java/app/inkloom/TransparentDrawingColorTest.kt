@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The transparent drawing colour erases with the paint brush, fills and gradients, as CSP's does. */
+/** The transparent drawing colour erases with the paint brush, fills and gradients. */
 @RunWith(AndroidJUnit4::class)
 class TransparentDrawingColorTest {
     @Test fun aPaintBrushWithTheTransparentColourErasesWithItsOwnTip() {

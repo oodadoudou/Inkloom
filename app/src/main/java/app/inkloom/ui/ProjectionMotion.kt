@@ -13,7 +13,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 
 /**
  * Keyed layers and light table layers on pages the pixel compositor draws: each keyed layer's pixels
- * where its keys put them, and each light table at its cel's place in the stack, as CSP shows them.
+ * where its keys put them, and each light table at its cel's place in the stack.
  */
 internal class ProjectionMotion {
     private class Moved(val source: String, val revision: Long, val matrix: Affine2D, val pixels: PixelTileSurfaceSnapshot)

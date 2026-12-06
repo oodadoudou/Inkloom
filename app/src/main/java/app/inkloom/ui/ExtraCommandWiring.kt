@@ -154,7 +154,7 @@ internal class ExtraCommandWiring(private val h: ExtraCommandHandlers) : EditorC
             id == c.VECTOR_ERASER -> presetSwitch(apply = true, ::vectorEraserSwitched)
             id == c.REFER_LAYER -> presetSwitch(apply = true, ::referLayerSwitched)
             id in c.tabletModes -> changeCanvas { it.copy(tabletInput = c.tabletModes.getValue(id)) }
-            // CSP's touch gesture icon: on, a finger works the canvas by the gestures; off, it uses the tool.
+            // The touch gesture icon: on, a finger works the canvas by the gestures; off, it uses the tool.
             id == c.GESTURE_TOGGLE -> h.changeSettings { it.copy(fingerDrawing = !it.fingerDrawing) }
             id == c.RULER_ROTATE_CENTER -> PenPagePosition.point?.let { rulerCenter = it }
             id == c.LAYER_PROPERTY_DEFAULT -> layer()?.let { layer -> changeCanvas { it.copy(layerPropertyDefaults = it.layerPropertyDefaults.registered(layer.propertyEffects)) } }
@@ -306,7 +306,7 @@ internal class ExtraCommandWiring(private val h: ExtraCommandHandlers) : EditorC
     }
 
     private companion object {
-        /** CSP's Close gap and Area scaling switched on from off: its own first values. */
+        /** Close gap and Area scaling switched on from off: its own first values. */
         const val FILL_CLOSE_GAP_ON = 4f
         const val FILL_AREA_SCALING_ON = 1f
     }

@@ -122,7 +122,7 @@ private fun readVideoLength(context: Context, uri: Uri): Long {
     } finally { runCatching { retriever.release() } }
 }
 
-/** CSP's New from video settings: the frame rate and the part of the video taken. */
+/** New from video settings: the frame rate and the part of the video taken. */
 @Composable
 private fun NewFromVideoDialog(video: VideoChoice, progress: Pair<Int, Int>?, language: UiLanguage, onDismiss: () -> Unit,
                                onConfirm: (Int, Long, Long) -> Unit) {

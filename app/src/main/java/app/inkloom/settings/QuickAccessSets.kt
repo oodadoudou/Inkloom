@@ -13,11 +13,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * One button of CSP's Quick Access palette: a command (a menu command, a tool or an auto action,
+ * One button of the Quick Access palette: a command (a menu command, a tool or an auto action,
  * by its id), a drawing colour (ARGB as hex), a brush (its id) or a separator.
  */
 data class QuickAccessItem(val kind: Kind, val value: String = "") {
-    /** [GROUP] heads a group of the buttons after it, named [value] (CSP's Quick Access groups). */
+    /** [GROUP] heads a group of the buttons after it, named [value] (Quick Access groups). */
     enum class Kind { COMMAND, COLOR, BRUSH, SEPARATOR, GROUP }
 
     val argb: Int? get() = if (kind == Kind.COLOR) value.toLongOrNull(16)?.toInt() else null
@@ -38,7 +38,7 @@ data class QuickAccess(
     val sets: List<QuickAccessSet> = QuickAccessSets.DEFAULT,
     val current: String = sets.firstOrNull()?.id.orEmpty(),
     val list: Boolean = false,
-    /** CSP's tile sizes: small, medium, large. */
+    /** The tile sizes: small, medium, large. */
     val tileSize: Int = 1,
 ) {
     val shown: QuickAccessSet get() = sets.firstOrNull { it.id == current } ?: sets.first()

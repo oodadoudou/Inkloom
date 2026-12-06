@@ -13,7 +13,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.MutedInk
 
-/** The special rulers CSP's Special ruler sub tool makes; each choice adds one to the active layer. */
+/** The special rulers the Special ruler sub tool makes; each choice adds one to the active layer. */
 @Composable
 internal fun SpecialRulerMenuItems(language: UiLanguage, onCreate: (SpecialRulerMode) -> Unit) {
     Text(language.text("Special ruler", "特殊尺"), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MutedInk, fontSize = 11.sp)

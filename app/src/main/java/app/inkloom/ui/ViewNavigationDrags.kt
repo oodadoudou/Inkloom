@@ -4,7 +4,7 @@ import app.inkloom.document.ViewportTransform
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
-/** CSP's Zoom tool drag: right or up zooms in, left or down zooms out; 200 px is about ×2.7. */
+/** Zoom tool drag: right or up zooms in, left or down zooms out; 200 px is about ×2.7. */
 internal object ViewZoomDrag {
     private const val PER_PIXEL = .005f
 
@@ -13,7 +13,7 @@ internal object ViewZoomDrag {
         return if (!distance.isFinite() || distance == 0f) 1f else exp(distance * PER_PIXEL)
     }
 
-    /** A tap with the Zoom tool steps in; with CSP's zoom out (Alt+Space) or the Zoom out sub tool it steps out (both: in). */
+    /** A tap with the Zoom tool steps in; with the zoom out (Alt+Space) or the Zoom out sub tool it steps out (both: in). */
     fun tap(action: ModifierAction, zoomOut: Boolean = false): Float = if ((action == ModifierAction.ZOOM_OUT) != zoomOut) .5f else 2f
 }
 

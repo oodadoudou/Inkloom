@@ -5,18 +5,18 @@ import app.inkloom.document.LayerGenerator
 import app.inkloom.document.PageElement
 import kotlinx.serialization.Serializable
 
-/** CSP's Selectable object kinds for the Object tool (3D aside). */
+/** Selectable object kinds for the Object tool (3D aside). */
 @Serializable
 enum class SelectableObject { RASTER, IMAGE_MATERIAL, TEXT, CAMERA, VECTOR, BALLOON, FRAME, GRADIENT, FILL, RULER, EFFECT_LINES }
 
 /**
- * CSP's Object tool Operation settings and the Select layer sub tool's options, with CSP's defaults:
+ * Object tool Operation settings and the Select layer sub tool's options, with the defaults:
  * a tap on a transparent part switches to the layer drawn there, every kind is selectable, folders
  * are not, and Select layer skips only fill layers.
  */
 @Serializable
 data class ObjectToolSettings(
-    /** Operation of transparent part > Switch to a different layer (CSP's ObjectAllLayer). */
+    /** Operation of transparent part > Switch to a different layer (ObjectAllLayer). */
     val switchLayer: Boolean = true,
     val selectable: Set<SelectableObject> = SelectableObject.entries.toSet(),
     /** Select folders: a tap selects the topmost folder holding the layer. */
@@ -25,25 +25,25 @@ data class ObjectToolSettings(
     val skipDraft: Boolean = false,
     val skipLocked: Boolean = false,
     val skipFill: Boolean = true,
-    /** When a frame border folder is selected: Snap to other frame borders (CSP's ObjectComicFrameSnap). */
+    /** When a frame border folder is selected: Snap to other frame borders (ObjectComicFrameSnap). */
     val frameSnap: Boolean = true,
     /** Always show frame: a guide frame around the drawn area of the selected layers. */
     val alwaysShowFrame: Boolean = false,
-    /** Change line width with scale: scaling lines and objects with the Object tool scales their line width too (CSP's ObjectVectorChangeWidth, off). */
+    /** Change line width with scale: scaling lines and objects with the Object tool scales their line width too (ObjectVectorChangeWidth, off). */
     val changeLineWidth: Boolean = false,
-    /** Selection mode (CSP's ObjectSelectType, New selection). */
+    /** Selection mode (ObjectSelectType, New selection). */
     val selectionMode: ObjectSelectionMode = ObjectSelectionMode.NEW,
-    /** Select area by dragging: a drag from an empty spot selects the objects the rectangle touches (on, as CSP). */
+    /** Select area by dragging: a drag from an empty spot selects the objects the rectangle touches (on by default). */
     val areaDrag: Boolean = true,
     /** What Select area by dragging selects: objects, layers or vector control points. */
     val areaDragTarget: ObjectAreaTarget = ObjectAreaTarget.OBJECT,
 )
 
-/** CSP's targets of Select area by dragging. */
+/** The targets of Select area by dragging. */
 @Serializable
 enum class ObjectAreaTarget { OBJECT, LAYER, CONTROL_POINT }
 
-/** Which [SelectableObject] a layer or an object is, as CSP's Selectable object sorts them. */
+/** Which [SelectableObject] a layer or an object is, as the Selectable object sorts them. */
 object ObjectKinds {
     /** The kind of [layer], whose objects are [elements]. */
     fun of(layer: InkLayer, elements: List<PageElement>): SelectableObject = when {

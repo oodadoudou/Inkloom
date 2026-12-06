@@ -21,7 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's default modifier keys beyond Alt and Shift on the pen: Ctrl is the Object tool, Ctrl+Shift picks layers, Shift adds to a selection. */
+/** The default modifier keys beyond Alt and Shift on the pen: Ctrl is the Object tool, Ctrl+Shift picks layers, Shift adds to a selection. */
 @RunWith(AndroidJUnit4::class)
 class CanvasModifierToolsTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

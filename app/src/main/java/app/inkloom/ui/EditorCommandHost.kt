@@ -25,7 +25,7 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
     private var autoActions: List<AutoAction> = emptyList()
     /** Whether the editor has taken in the last step: nothing publishing, the current layer on the page. */
     var settled: () -> Boolean = { true }
-    /** A step's dialog is open for its settings (CSP's "change settings"); the replay waits until it closes. */
+    /** A step's dialog is open for its settings ("change settings"); the replay waits until it closes. */
     private var awaitingDialog = false
     private val pacer = SettlePacer({ settled() }, nextFrame)
     private val player = AutoActionPlayer({ autoActions }, { settled() && !awaitingDialog }, StepPacer(::waitThen)) { registry.run(it) }
@@ -122,7 +122,7 @@ internal class EditorCommandHost(private val nextFrame: (() -> Unit) -> Unit = :
 
     /**
      * A filter or tonal correction was applied from its dialog with [preset]: while recording it
-     * becomes a step that carries these values, as CSP records a dialog's settings.
+     * becomes a step that carries these values: a dialog's settings are recorded with it.
      */
     fun filterApplied(preset: RasterFilterPreset, visibleCopy: Boolean) =
         record(CommandCatalog.filterId(preset.normalized().kind), RasterFilterStepCodec.encode(RasterFilterStep(preset, visibleCopy)))

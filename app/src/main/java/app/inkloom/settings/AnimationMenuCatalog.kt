@@ -1,6 +1,6 @@
 package app.inkloom.settings
 
-/** CSP's Animation menu items added with the clips: Edit track, Graph editor, Playback settings, Timeline and Show animation cels. */
+/** Animation menu items added with the clips: Edit track, Graph editor, Playback settings, Timeline and Show animation cels. */
 object AnimationMenuCatalog {
     const val CREATE_CELS = "animation.createCorrespondingCels"
     const val MERGE_CLIPS = "animation.mergeClips"

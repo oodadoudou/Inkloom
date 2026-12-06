@@ -10,7 +10,7 @@ import app.inkloom.document.MediaExport
 import app.inkloom.document.MovieFrames
 import app.inkloom.document.RasterTileSurfaceRef
 
-/** CSP's File > New from video: the video's frames, at a chosen rate and range, as the cels of a new canvas. */
+/** File > New from video: the video's frames, at a chosen rate and range, as the cels of a new canvas. */
 internal object MediaVideoImport {
     /** Longest side of the new canvas; larger videos are scaled down. */
     private const val MAX_SIDE = 1920

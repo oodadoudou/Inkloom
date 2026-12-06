@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's New dialog: size in px and resolution in dpi. */
+/** New dialog: size in px and resolution in dpi. */
 class NewCanvasFieldsTest {
     @Test
     fun aNewCanvasTakesTheTypedResolution() {

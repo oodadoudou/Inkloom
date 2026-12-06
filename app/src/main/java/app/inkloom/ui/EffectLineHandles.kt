@@ -114,7 +114,7 @@ internal object EffectLineHandles {
 }
 
 /**
- * CSP's Object tool on a focus, speed or flash lines layer: its reference line or figure on the page,
+ * Object tool on a focus, speed or flash lines layer: its reference line or figure on the page,
  * with handles to move it, size the ellipse, move each reference point and, with Make curve, drag the
  * lines' control point. A finished drag is applied with [onCommit].
  */

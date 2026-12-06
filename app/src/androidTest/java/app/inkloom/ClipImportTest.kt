@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Clip Studio files open through the Library's artwork import, with Android's SQLite reading the database. */
+/** .clip files open through the Library's artwork import, with Android's SQLite reading the database. */
 @RunWith(AndroidJUnit4::class)
 class ClipImportTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -133,7 +133,7 @@ class ClipImportTest {
             db.execSQL("CREATE TABLE Offscreen (MainId INTEGER, Attribute BLOB, BlockData BLOB)")
             db.insert("Offscreen", null, ContentValues().apply { put("MainId", 30); put("Attribute", attribute(300, 100, 0x21, 4, 5, 0)); put("BlockData", inkId.toByteArray()) })
             db.insert("Offscreen", null, ContentValues().apply { put("MainId", 31); put("Attribute", attribute(300, 100, 0x01, 0, 1, -1)); put("BlockData", maskId.toByteArray()) })
-            // Declared BLOB, stored as TEXT, as CSP does.
+            // Declared BLOB, stored as TEXT.
             db.execSQL("CREATE TABLE ExternalChunk (ExternalID BLOB, Offset INTEGER)")
             offsets.forEach { (id, offset) -> db.execSQL("INSERT INTO ExternalChunk VALUES ('$id', $offset)") }
         }

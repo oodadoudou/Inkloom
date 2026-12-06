@@ -1,8 +1,8 @@
 package app.inkloom.settings
 
 /**
- * CSP's commands toolvectorpinchlevelminus / plus and toolvectorpinchareaminus / plus: Pinch vector
- * line's level (Correct line's strength) and effect range, stepped. The steps were not measured in CSP.
+ * The commands toolvectorpinchlevelminus / plus and toolvectorpinchareaminus / plus: Pinch vector
+ * line's level (Correct line's strength) and effect range, stepped. The step sizes are not measured.
  */
 object VectorPinchCommands {
     const val LEVEL_STEP = .05f

@@ -5,7 +5,7 @@ import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
-/** CSP's Auto select sub tools: the magic wand referring to the editing layer, to other layers, or to the reference layers. */
+/** Auto select sub tools: the magic wand referring to the editing layer, to other layers, or to the reference layers. */
 internal enum class AutoSelectSubtool(val key: String, val target: ReferenceTarget, val icon: ImageVector) {
     EDITING_LAYER("MAGIC_WAND", ReferenceTarget.ACTIVE_LAYER, InkloomIcons.MagicWand),
     OTHER_LAYERS("AUTO_SELECT_OTHER_LAYERS", ReferenceTarget.ALL_VISIBLE, InkloomIcons.Layers),

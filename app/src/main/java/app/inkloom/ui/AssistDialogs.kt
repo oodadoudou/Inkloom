@@ -83,7 +83,7 @@ private fun AssistPreview(base: Bitmap?, over: Bitmap?, multiply: Boolean, lines
     }
 }
 
-/** CSP's Shading Assist: shadows for the active flat-colour layer on a new multiply layer. */
+/** Shading Assist: shadows for the active flat-colour layer on a new multiply layer. */
 @Composable
 internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: DocumentAssetService, language: UiLanguage, drawingColor: Int,
                                  onDismiss: () -> Unit, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
@@ -110,7 +110,7 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
         delay(120)
         shade = withContext(Dispatchers.Default) { pixelsBitmap(ShadingAssist.render(colours, lines, settings), colours.logicalWidth, colours.logicalHeight) }
     }
-    // CSP's preview on the canvas, with the light source's manipulator there to drag.
+    // The preview on the canvas, with the light source's manipulator there to drag.
     val canvasView = bridge?.canvas
     val aspect = app.inkloom.document.PageCropTransform.visibleWidth(page) / app.inkloom.document.PageCropTransform.visibleHeight(page).coerceAtLeast(1f)
     androidx.compose.runtime.DisposableEffect(canvasView) { onDispose { canvasView?.assistOverlay = null } }
@@ -128,7 +128,7 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
     StudioDialog(onDismissRequest = onDismiss, placement = StudioDialogPlacement.CANVAS_SIDE, title = { Text(tr("Shading assist", "阴影辅助")) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             AssistPreview(base, shade, multiply = true, lines = lineBitmap)
-            // CSP's Shading Assist dialog: preset, shadow type, colour, light source, reference lines, preview.
+            // Shading Assist dialog: preset, shadow type, colour, light source, reference lines, preview.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StudioDropdownField(preset, presetsOpen, { presetsOpen = it }, Modifier.weight(1f), label = tr("Preset", "预设")) {
                     ShadingPreset.entries.forEach { p -> StudioMenuItem(text = { Text(shadingPresetName(p, language)) }, onClick = { preset = shadingPresetName(p, language); settings = p.settings; presetsOpen = false }) }
@@ -172,7 +172,7 @@ internal fun ShadingAssistDialog(page: InkPage, layerId: String, assets: Documen
     }) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
-/** CSP's Save to preset: the current settings under a name of the user's. */
+/** Save to preset: the current settings under a name of the user's. */
 @Composable
 private fun SavePresetDialog(language: UiLanguage, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
@@ -195,7 +195,7 @@ private fun shadingPresetName(preset: ShadingPreset, language: UiLanguage) = whe
     ShadingPreset.HIGH_CONTRAST -> language.text("High contrast", "高对比度")
 }
 
-/** CSP's Colorize, without AI: colour the active line art's regions from a hint layer or a palette. */
+/** Colorize, without AI: colour the active line art's regions from a hint layer or a palette. */
 @Composable
 internal fun ColorizeDialog(page: InkPage, lineArtId: String, assets: DocumentAssetService, language: UiLanguage, drawingColor: Int,
                             onDismiss: () -> Unit, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
@@ -259,7 +259,7 @@ internal fun ColorizeDialog(page: InkPage, lineArtId: String, assets: DocumentAs
     }, enabled = mode == 0 || hintId != null) { Text(tr("OK", "确定")) } }, dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
-/** CSP's Cel shading scale: up to four levels, each with where it starts, its colour and blending mode. */
+/** Cel shading scale: up to four levels, each with where it starts, its colour and blending mode. */
 @Composable
 private fun CelLevelRows(settings: ShadingSettings, drawingColor: Int, language: UiLanguage, onChange: (ShadingSettings) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

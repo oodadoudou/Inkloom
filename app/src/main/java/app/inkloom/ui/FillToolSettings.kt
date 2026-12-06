@@ -5,7 +5,7 @@ import app.inkloom.settings.FillTargetMode
 import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.text
 
-/** The fill tool's settings, in palette order (CSP's Fill Tool property). */
+/** The fill tool's settings, in palette order (Fill Tool property). */
 internal fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
@@ -41,7 +41,7 @@ internal fun fillSettings(input: ToolSettingsInput): List<ToolSetting> {
     }
     result += switchSetting("fill.vectorCenter", language.text("Fill up to vector path", "填充到矢量路径"), s.fillVectorCenterLines) { input.change { copy(fillVectorCenterLines = it) } }
     result += fillExtraSettings(input)
-    // The lasso and pen fills are drawn with the pen: CSP's Correction.
+    // The lasso and pen fills are drawn with the pen: Correction.
     app.inkloom.settings.LassoMagnet.toolFor(s.fillSubTool)?.let { result += lassoMagnetSettings(it, input) }
     if (s.fillSubTool != app.inkloom.document.FillSubTool.BUCKET) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.FILL, input)
     return result

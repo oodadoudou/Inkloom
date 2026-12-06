@@ -28,7 +28,7 @@ internal class AlignCommandHandlers(
     val fontsRoot: File,
 )
 
-/** CSP's Edit > Align/Distribute as bindable commands, running the Align/Distribute palette's code. */
+/** Edit > Align/Distribute as bindable commands, running the Align/Distribute palette's code. */
 internal fun alignCommands(h: AlignCommandHandlers?): List<EditorCommand> = AlignCommandCatalog.commands.map { spec ->
     val operation = AlignCommandCatalog.operation(spec.id)
     val reference = AlignCommandCatalog.reference(spec.id)
@@ -50,7 +50,7 @@ internal fun alignCommands(h: AlignCommandHandlers?): List<EditorCommand> = Alig
     }
 }
 
-/** Edit > Align/Distribute in the editor's menu: one entry that opens CSP's submenu in place. */
+/** Edit > Align/Distribute in the editor's menu: one entry that opens the submenu in place. */
 @Composable
 internal fun AlignDistributeMenuItems(registry: CommandRegistry, language: UiLanguage, close: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }

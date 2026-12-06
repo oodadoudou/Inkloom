@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-/** CSP's Figure Tool property for Direct draw, judged by the outline and the pixels it fills. */
+/** Figure Tool property for Direct draw, judged by the outline and the pixels it fills. */
 class FigureToolPropertiesTest {
     private val tap = 4f
 

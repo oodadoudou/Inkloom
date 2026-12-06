@@ -117,6 +117,10 @@ tasks.withType<Test>().configureEach {
     providers.gradleProperty("inkloomAuditOutputDir").orNull?.let {
         systemProperty("inkloom.audit.output.dir", it)
     }
+    // A shipped default auto action set (.laf) for the byte-for-byte round trip test.
+    providers.gradleProperty("lafSample").orNull?.let {
+        systemProperty("laf.sample", it)
+    }
     // ClipSampleFileWriter writes sample .clip files here for checking by hand.
     providers.gradleProperty("clipSampleOut").orNull?.let {
         systemProperty("clip.sample.out", it)

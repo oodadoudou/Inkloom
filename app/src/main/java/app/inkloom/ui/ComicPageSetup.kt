@@ -30,7 +30,7 @@ import app.inkloom.settings.text
 /** The new-file dialog's compact comic section: on or off, finish size, resolution, binding and page numbers. */
 @Composable
 internal fun ComicCreateSection(value: ComicStart?, expression: app.inkloom.document.LayerExpressionMode?, onChange: (ComicStart?) -> Unit) {
-    // CSP: 600 or 1200 dpi for a monochrome work, 350 or 600 for colour or gray.
+    // 600 or 1200 dpi for a monochrome work, 350 or 600 for colour or gray.
     val dpis = app.inkloom.document.WorkSettings.comicDpis(expression)
     StudioCheckRow(tr("Comic", "漫画"), value != null, { on ->
         onChange(if (on) ComicStart(ComicPresets.all.first().setup, dpis.first().toFloat()) else null)
@@ -58,8 +58,8 @@ internal fun ComicCreateSection(value: ComicStart?, expression: app.inkloom.docu
     })
 }
 
-/** CSP's export Output image choices for comic pages: crop marks, inner border and safety margin. */
-/** CSP's Export range: Entire page, Crop to crop marks, Crop to bleed marks. */
+/** The export Output image choices for comic pages: crop marks, inner border and safety margin. */
+/** Export range: Entire page, Crop to crop marks, Crop to bleed marks. */
 @Composable
 internal fun ExportRangeRow(range: app.inkloom.document.ExportRange, onChange: (app.inkloom.document.ExportRange) -> Unit) {
     StudioSegmented(listOf(tr("Entire page", "整页"), tr("Crop marks", "裁切标记"), tr("Bleed", "出血")), range.ordinal,
@@ -86,7 +86,7 @@ internal fun ComicGuideMenuItems(setup: ComicSetup?, onToggleGuides: (ComicSetup
 }
 
 /**
- * Edits a file's comic page setup (CSP's comic settings): finish size, bleed, safe area, binding
+ * Edits a file's comic page setup (the comic settings): finish size, bleed, safe area, binding
  * and page numbers. Pages keep their size; the trim is centred on each page.
  */
 @Composable
@@ -149,7 +149,7 @@ internal fun ComicPageSetupDialog(current: ComicSetup?, page: app.inkloom.docume
         })
 }
 
-/** CSP's Story information: story name, number of stories, subtitle, author and the page number. */
+/** Story information: story name, number of stories, subtitle, author and the page number. */
 @Composable
 private fun ComicStoryFields(story: app.inkloom.document.StoryInformation, language: UiLanguage, onChange: (app.inkloom.document.StoryInformation) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
@@ -164,7 +164,7 @@ private fun ComicStoryFields(story: app.inkloom.document.StoryInformation, langu
     StudioCheckRow(tr("Page number", "页码"), story.pageNumber, { onChange(story.copy(pageNumber = it)) })
 }
 
-/** CSP's Cover page: the layout and the spine width. */
+/** Cover page: the layout and the spine width. */
 @Composable
 private fun ComicCoverFields(cover: app.inkloom.document.ComicCover?, language: UiLanguage, onChange: (app.inkloom.document.ComicCover?) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
@@ -183,7 +183,7 @@ private fun ComicCoverFields(cover: app.inkloom.document.ComicCover?, language: 
 private fun ComicNumberFields(draft: ComicSetupDraft, language: UiLanguage, onChange: (ComicSetupDraft) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     val numbers = draft.numbers
-    // CSP's folio Format: text before and after the number; Blind folio hides it low in the gutter.
+    // The folio Format: text before and after the number; Blind folio hides it low in the gutter.
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StudioOutlinedTextField(numbers.prefix, { onChange(draft.copy(numbers = numbers.copy(prefix = it.take(12)))) }, Modifier.weight(1f),
             singleLine = true, label = { Text(tr("Before", "前")) })

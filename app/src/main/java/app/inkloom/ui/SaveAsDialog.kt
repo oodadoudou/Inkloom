@@ -21,7 +21,7 @@ internal object SaveAsState {
 }
 
 /**
- * CSP's File > Save as and Save duplicate formats. Save as also writes Clip Studio and Inkloom's own
+ * File > Save as and Save duplicate formats. Save as also writes .clip and Inkloom's own
  * editable file; Save duplicate writes the picture formats, WebP among them. Either way the
  * document being drawn stays open.
  */
@@ -50,7 +50,7 @@ internal fun SaveAsDialog(duplicate: Boolean, language: UiLanguage, onDismiss: (
     }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
-/** CSP's File > Save as and Save duplicate as commands; [open] opens the dialog (true for the duplicate). */
+/** File > Save as and Save duplicate as commands; [open] opens the dialog (true for the duplicate). */
 internal fun fileCommands(open: ((Boolean) -> Unit)?): List<EditorCommand> = CommandCatalog.fileCommands.map { spec ->
     EditorCommand(spec.id, enabled = { open != null }) {
         when (spec.id) {

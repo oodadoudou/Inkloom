@@ -89,7 +89,7 @@ internal fun brushKindIcon(kind: BrushToolKind): ImageVector = when (kind) {
 }
 
 /**
- * A drawing tool on the rail, as in Clip Studio Paint: a tap picks the tool with the brush it last
+ * A drawing tool on the rail: a tap picks the tool with the brush it last
  * drew with; a tap while it is the current tool opens its brushes and settings beside it.
  */
 @Composable

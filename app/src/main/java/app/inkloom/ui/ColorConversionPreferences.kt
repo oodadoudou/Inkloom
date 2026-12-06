@@ -30,7 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** CSP's Preferences > Color conversion: the RGB and CMYK profiles and the rendering intent. */
+/** Preferences > Color conversion: the RGB and CMYK profiles and the rendering intent. */
 internal fun LazyListScope.colorConversionItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     item { Text(settings.language.text("COLOR CONVERSION", "颜色转换"), color = MutedInk, fontSize = 12.sp) }
     item { ColorConversionRows(settings, onChange) }

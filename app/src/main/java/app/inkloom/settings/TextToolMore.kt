@@ -4,23 +4,23 @@ import app.inkloom.document.PageElement
 import app.inkloom.document.TextLook
 import kotlinx.serialization.Serializable
 
-/** CSP's Color for the Text tool: the main or sub drawing colour, or a colour of its own. */
+/** Color for the Text tool: the main or sub drawing colour, or a colour of its own. */
 @Serializable
 enum class TextColorSource { MAIN, SUB, USER }
 
-/** CSP's text Anti-aliasing: as the canvas's expression colour says (smooth on a colour canvas), on or off. */
+/** The text Anti-aliasing: as the canvas's expression colour says (smooth on a colour canvas), on or off. */
 @Serializable
 enum class TextAntiAlias { CANVAS, ON, OFF }
 
-/** CSP's Editing properties > Apply to: a tool change reaches only new text, or also the selected text. */
+/** Editing properties > Apply to: a tool change reaches only new text, or also the selected text. */
 @Serializable
 enum class TextApplyTo { NEW_ONLY, SELECTED }
 
-/** CSP's Drag for the Text tool: dragging on the canvas makes a text box, selects a text, or does nothing. */
+/** Drag for the Text tool: dragging on the canvas makes a text box, selects a text, or does nothing. */
 @Serializable
 enum class TextDragOperation { CREATE_BOX, SELECT_TEXT, NONE }
 
-/** CSP's Transform Mode for a selected text's handles. */
+/** Transform Mode for a selected text's handles. */
 @Serializable
 enum class TextTransformMode { SCALE_ROTATE, SCALE, ROTATE, SKEW, SCALE_ROTATE_SKEW;
     val scales: Boolean get() = this == SCALE_ROTATE || this == SCALE || this == SCALE_ROTATE_SKEW
@@ -29,7 +29,7 @@ enum class TextTransformMode { SCALE_ROTATE, SCALE, ROTATE, SKEW, SCALE_ROTATE_S
 }
 
 /**
- * The Text tool's settings beyond [TextToolSettings]' first rows, as CSP's Sub Tool Detail has them:
+ * The Text tool's settings beyond [TextToolSettings]' first rows, as the Sub Tool Detail has them:
  * colour source, edge colour, wrapping, line space by length, condense, rotation and skew,
  * anti-aliasing, Apply to, Drag and object snapping.
  */
@@ -42,22 +42,22 @@ data class TextToolMore(
     /** Line space How to specify: by length (page units between lines) instead of a percentage. */
     val lineSpaceByLength: Boolean = false,
     val lineSpaceLength: Float = 0f,
-    /** CSP's Condense text (Tsume), 0..1. */
+    /** Condense text (Tsume), 0..1. */
     val tsume: Float = 0f,
     val rotation: Float = 0f,
     val skew: Float = 0f,
     val antiAlias: TextAntiAlias = TextAntiAlias.CANVAS,
     val applyTo: TextApplyTo = TextApplyTo.SELECTED,
     val dragOperation: TextDragOperation = TextDragOperation.CREATE_BOX,
-    /** CSP's Selection mode of the Text tool: how a tap or Select text drag changes the selected texts (New selection). */
+    /** Selection mode of the Text tool: how a tap or Select text drag changes the selected texts (New selection). */
     val selectionMode: ObjectSelectionMode = ObjectSelectionMode.NEW,
-    /** CSP's ObjectUseSnap: text being moved snaps to other objects. */
+    /** ObjectUseSnap: text being moved snaps to other objects. */
     val objectSnap: Boolean = true,
-    /** CSP's Transform: Show resize handle (TextEnableHandle), Mode (TextTransformType) and Keep aspect ratio (TextFixAspect). */
+    /** Transform: Show resize handle (TextEnableHandle), Mode (TextTransformType) and Keep aspect ratio (TextFixAspect). */
     val showHandle: Boolean = true,
     val transformMode: TextTransformMode = TextTransformMode.SCALE_ROTATE,
     val keepAspect: Boolean = false,
-    /** CSP's Mixing fonts, and the one new text is entered in (by name); null is none. */
+    /** Mixing fonts, and the one new text is entered in (by name); null is none. */
     val mixingFonts: List<app.inkloom.document.MixingFont> = emptyList(),
     val mixingFont: String? = null,
 ) {
@@ -88,7 +88,7 @@ data class TextToolMore(
     }
 }
 
-/** [target] with each of [new]'s fields that differ from [old], as CSP applies a tool change to the selected text. */
+/** [target] with each of [new]'s fields that differ from [old]: a tool change reaches the selected text. */
 internal fun TextLook.changedFrom(old: TextLook, target: TextLook): TextLook {
     var result = target
     fun <T> on(value: (TextLook) -> T, set: TextLook.(T) -> TextLook) { if (value(this) != value(old)) result = result.set(value(this)) }

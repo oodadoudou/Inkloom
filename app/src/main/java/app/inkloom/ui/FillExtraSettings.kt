@@ -9,7 +9,7 @@ import app.inkloom.settings.text
 
 /**
  * The Fill tool's rows beyond AppSettings' own: Include vector path (with Fill up to vector path),
- * Enclose and fill's Target color, and Refer multiple's target, all five of CSP's.
+ * Enclose and fill's Target color, and Refer multiple's target, all five.
  */
 internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
@@ -30,7 +30,7 @@ internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
     return rows
 }
 
-/** The Gradient tool's Anti-aliasing (CSP's FillAntiAlias). */
+/** The Gradient tool's Anti-aliasing (FillAntiAlias). */
 internal fun gradientAntiAliasSetting(input: ToolSettingsInput): ToolSetting {
     val extras = CanvasPreferences.decode(input.settings.canvasPreferences).gradient
     return switchSetting("gradient.antiAlias", input.language.text("Anti-aliasing", "抗锯齿"), extras.antiAlias) { on ->

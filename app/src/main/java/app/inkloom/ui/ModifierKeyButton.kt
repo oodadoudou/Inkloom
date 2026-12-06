@@ -73,7 +73,7 @@ internal fun ModifierKeyAssignment.label(): String = when (this) {
 }
 
 /**
- * CSP's tablet modifier key: a round key floating over the canvas. Hold it while the pen draws,
+ * The tablet modifier key: a round key floating over the canvas. Hold it while the pen draws,
  * tap it to latch for one contact, double-tap to lock; drag to move it, long-press for the menu.
  * [x] and [y] place it as fractions of the area ([areaWidthPx] × [areaHeightPx]) it floats in.
  */
@@ -93,7 +93,7 @@ internal fun ModifierKeyButton(
     /** The floating key itself; off leaves only the edge keyboard. */
     floating: Boolean = true,
 ) {
-    // CSP's Edge keyboard, beside (or instead of) the floating key.
+    // Edge keyboard, beside (or instead of) the floating key.
     val preferences = LocalCanvasPreferences.current
     if (preferences.edgeKeyboard) EdgeKeyboard(key, preferences, Modifier.zIndex(2f))
     if (floating) FloatingModifierKey(key, state, assignment, x, y, areaWidthPx, areaHeightPx, onPlace, onAssign, onBounds, modifier)

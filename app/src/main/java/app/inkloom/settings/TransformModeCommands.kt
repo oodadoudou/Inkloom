@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 import app.inkloom.engine.v5.tools.SelectionTransformMode
 
-/** CSP's Edit > Transform entries that start a transform in one mode (Free transform is CommandCatalog.FREE_TRANSFORM). */
+/** Edit > Transform entries that start a transform in one mode (Free transform is CommandCatalog.FREE_TRANSFORM). */
 object TransformModeCommands {
     private val entries: List<Triple<String, SelectionTransformMode, Pair<String, String>>> = listOf(
         Triple("selection.transform.scale", SelectionTransformMode.SCALE, "Scale up/Scale down" to "放大/缩小"),

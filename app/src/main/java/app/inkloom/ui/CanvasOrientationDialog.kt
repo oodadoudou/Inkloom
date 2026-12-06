@@ -15,7 +15,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlinx.coroutines.CoroutineScope
 
-/** CSP Edit > Rotate/Flip canvas. Unlike the view mirror, these change the artwork itself. */
+/** Edit > Rotate/Flip canvas. Unlike the view mirror, these change the artwork itself. */
 @Composable
 internal fun CanvasOrientationDialog(language: UiLanguage, canFlip: Boolean, busy: Boolean,
     onDismiss: () -> Unit, onChoose: (CanvasOrientationChange) -> Unit) {

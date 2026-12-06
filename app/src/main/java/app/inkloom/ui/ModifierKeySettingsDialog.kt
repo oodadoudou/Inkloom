@@ -23,7 +23,7 @@ internal object ModifierKeySettingsState {
 }
 
 /**
- * CSP's Modifier Key Settings: what each held key does, in the common settings or for one tool
+ * Modifier Key Settings: what each held key does, in the common settings or for one tool
  * (a tool's own setting wins), the mouse wheel by held key, and the pen's tail switch.
  */
 @Composable

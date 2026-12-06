@@ -6,7 +6,7 @@ import app.inkloom.document.LayerRole
 import app.inkloom.settings.ObjectSelectionMode
 
 /**
- * CSP's Select area by dragging with Layer as its target: the rectangle selects the shown, unlocked
+ * Select area by dragging with Layer as its target: the rectangle selects the shown, unlocked
  * layers whose drawing it touches, as the Selection mode says.
  */
 internal object ObjectAreaLayers {

@@ -19,7 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's Move layer tool: a drag moves the editing layer as one undo step, and the arrows nudge it. */
+/** Move layer tool: a drag moves the editing layer as one undo step, and the arrows nudge it. */
 @RunWith(AndroidJUnit4::class)
 class MoveLayerToolTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

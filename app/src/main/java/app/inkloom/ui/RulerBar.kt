@@ -88,7 +88,7 @@ internal data class RulerBarScale(val pageXAxis: Boolean, val start: Float, val 
 }
 
 /**
- * CSP's View > Ruler bar: page-pixel scales along the top and the left of the canvas, counted from
+ * View > Ruler bar: page-pixel scales along the top and the left of the canvas, counted from
  * the grid origin. Dragging out of the top bar makes a horizontal guide, out of the left one a
  * vertical guide ([onGuide] gets whether it is vertical and its place as a page fraction).
  */

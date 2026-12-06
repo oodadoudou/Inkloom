@@ -1,22 +1,22 @@
 package app.inkloom.settings
 
-/** CSP's Control point Process. */
+/** Control point Process. */
 enum class ControlPointOperation { MOVE, ADD, DELETE, SWITCH_CORNER, WIDTH, OPACITY, SPLIT }
 
-/** CSP's Adjust line width Process. */
+/** Adjust line width Process. */
 enum class LineWidthProcess { THICKEN, NARROW, SCALE_UP, SCALE_DOWN, FIX }
 
-/** CSP's Pinch vector line ends (VectorPinchOperation): both stay, the far one stays, or neither. */
+/** Pinch vector line ends (VectorPinchOperation): both stay, the far one stays, or neither. */
 enum class PinchEnds { FIX_BOTH, FIX_ONE, FREE }
 
 /** How Remove dust's and Select dust's area is drawn: dragged as a figure, a lasso, or a pen stroke. */
 enum class DustAreaKind { FIGURE, LASSO, PEN }
 
-/** CSP's Select dust result (SelectCreateType): a new selection, or added to / taken from the current one. */
+/** Select dust result (SelectCreateType): a new selection, or added to / taken from the current one. */
 enum class DustSelectCreate { NEW, ADD, REMOVE }
 
 /**
- * The Correct line and Remove dust sub tools' own settings, stored as one value, with CSP's keys
+ * The Correct line and Remove dust sub tools' own settings, stored as one value, with the keys
  * and defaults from its tool database. The strength of each stays Correct line's amount.
  */
 data class VectorEditOptions(
@@ -58,7 +58,7 @@ data class VectorEditOptions(
     val dustSelectCreate: DustSelectCreate = DustSelectCreate.NEW,
     /** Remove dust's Refer other layers: specks touching drawing on the other layers are not dust. */
     val dustReferOthers: Boolean = false,
-    /** Redraw vector line: Fix end (VectorPinchOperation, CSP's default the far end), Connect lines, Simplify and its level. */
+    /** Redraw vector line: Fix end (VectorPinchOperation, the default the far end), Connect lines, Simplify and its level. */
     val redrawEnds: PinchEnds = PinchEnds.FIX_ONE,
     val redrawConnect: Boolean = false,
     val redrawSimplify: Boolean = false,
@@ -85,7 +85,7 @@ data class VectorEditOptions(
             fun flag(key: String, default: Boolean) = values[key]?.let { it == "1" } ?: default
             fun number(key: String, default: Float, range: ClosedFloatingPointRange<Float>) =
                 values[key]?.toFloatOrNull()?.takeIf(Float::isFinite)?.coerceIn(range) ?: default
-            // Before CSP's three pinch end choices there was one Fix end switch.
+            // Before the three pinch end choices there was one Fix end switch.
             val ends = PinchEnds.entries.firstOrNull { it.name == values["ends"] }
                 ?: values["fixEnd"]?.let { if (it == "1") PinchEnds.FIX_BOTH else PinchEnds.FREE } ?: d.pinchEnds
             return VectorEditOptions(

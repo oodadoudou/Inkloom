@@ -12,7 +12,7 @@ import app.inkloom.settings.figureInput
 
 /**
  * The selection marquee and polyline under their Figure, Shape operation and Continuous curve
- * settings (CSP's Rectangle, Ellipse and Polyline selection). Points are page fractions on a
+ * settings (Rectangle, Ellipse and Polyline selection). Points are page fractions on a
  * [pageWidth] × [pageHeight] pixel page.
  */
 internal object SelectionFigureInput {

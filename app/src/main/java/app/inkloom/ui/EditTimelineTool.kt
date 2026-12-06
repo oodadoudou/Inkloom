@@ -7,7 +7,7 @@ import app.inkloom.settings.AnimationMenuPreferences
 import kotlin.math.abs
 
 /**
- * CSP's Edit timeline tool on the canvas: a click goes to the previous or next frame (Click), and
+ * Edit timeline tool on the canvas: a click goes to the previous or next frame (Click), and
  * with Left for previous, right for next a drag steps a frame for every [STEP_DP] it travels.
  */
 internal class EditTimelineGesture {
@@ -36,7 +36,7 @@ internal class EditTimelineGesture {
     }
 
     companion object {
-        /** How far a drag goes per frame. Not measured in CSP: one frame width of the timeline. */
+        /** How far a drag goes per frame. Not measured: one frame width of the timeline. */
         const val STEP_DP = 24f
     }
 }

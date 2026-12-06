@@ -5,8 +5,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * A colour set written as CSP's own .cls or as Photoshop's .aco, the two formats CSP's Export color
- * set writes. The .cls follows the files CSP ships (`SLCC`, see [ClsFormat]).
+ * A colour set written as .cls or as Photoshop's .aco. The .cls follows the shipped colour set
+ * files (`SLCC`, see [ClsFormat]).
  */
 object ColorSetExport {
     fun cls(set: NamedColorSet): ByteArray = ClsFormat.encode(set.name, set.swatches)
@@ -39,7 +39,7 @@ object ColorSetExport {
 }
 
 /**
- * CSP's .cls, as in the colour sets CSP ships. Little-endian:
+ * The .cls layout, as in the shipped colour sets. Little-endian:
  * `SLCC`, u16 version 0x0100, u32 header length, then the header: u16 length + the set name in the
  * system's legacy code page, u32 0, u16 length + the name in UTF-8. Then u32 4, u32 colour count,
  * u32 length of the colour records, and per colour: u32 record length, R, G, B, A, u32 1 + u16 byte
@@ -78,13 +78,13 @@ object ClsFormat {
     /** The set's name and colours; throws with a reason when the file is not a readable .cls. */
     fun decode(bytes: ByteArray): Pair<String, List<Pair<Int, String>>> {
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        require(looksLikeCls(bytes) && bytes.size >= 10) { "Not a CSP .cls color set" }
+        require(looksLikeCls(bytes) && bytes.size >= 10) { "Not a .cls color set" }
         buffer.position(6)
         val headerLength = buffer.int
-        require(headerLength in 0..buffer.remaining()) { "CSP .cls header is truncated" }
+        require(headerLength in 0..buffer.remaining()) { ".cls header is truncated" }
         val headerEnd = buffer.position() + headerLength
         val legacyLength = buffer.short.toInt() and 0xffff
-        require(legacyLength <= headerEnd - buffer.position()) { "CSP .cls name is truncated" }
+        require(legacyLength <= headerEnd - buffer.position()) { ".cls name is truncated" }
         val legacy = ByteArray(legacyLength).also(buffer::get)
         var name = String(legacy, Charsets.US_ASCII)
         if (headerEnd - buffer.position() >= 6) {
@@ -93,17 +93,17 @@ object ClsFormat {
             if (utf8Length <= headerEnd - buffer.position()) name = String(ByteArray(utf8Length).also(buffer::get), Charsets.UTF_8)
         }
         buffer.position(headerEnd)
-        require(buffer.remaining() >= 12) { "CSP .cls color list is missing" }
+        require(buffer.remaining() >= 12) { ".cls color list is missing" }
         val countLength = buffer.int
-        require(countLength == 4) { "CSP .cls color list has an unknown layout" }
+        require(countLength == 4) { ".cls color list has an unknown layout" }
         val count = buffer.int
-        require(count in 0..ColorSetLibrary.MAX_SWATCHES_PER_SET) { "CSP .cls has too many colors" }
+        require(count in 0..ColorSetLibrary.MAX_SWATCHES_PER_SET) { ".cls has too many colors" }
         buffer.int // length of the records
         val colours = ArrayList<Pair<Int, String>>(count)
         repeat(count) { index ->
-            require(buffer.remaining() >= 4) { "CSP .cls color ${index + 1} is truncated" }
+            require(buffer.remaining() >= 4) { ".cls color ${index + 1} is truncated" }
             val length = buffer.int
-            require(length in 4..buffer.remaining()) { "CSP .cls color ${index + 1} is truncated" }
+            require(length in 4..buffer.remaining()) { ".cls color ${index + 1} is truncated" }
             val end = buffer.position() + length
             val r = buffer.get().toInt() and 0xff; val g = buffer.get().toInt() and 0xff
             val b = buffer.get().toInt() and 0xff; val a = buffer.get().toInt() and 0xff

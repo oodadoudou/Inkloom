@@ -5,7 +5,7 @@ import app.inkloom.document.ComicMarks
 import app.inkloom.document.GridOrigin
 
 /**
- * CSP's View menu switches and Grid/Ruler bar settings that are not fields of their own: Snap to
+ * View menu switches and Grid/Ruler bar settings that are not fields of their own: Snap to
  * special ruler, Grid (shown), Ruler bar, the grid's divisions and origin, Selection border and
  * Selection launcher. Snap to ruler is
  * [AppSettings.snapToRulers], Snap to grid [AppSettings.gridSnapEnabled] and the gap

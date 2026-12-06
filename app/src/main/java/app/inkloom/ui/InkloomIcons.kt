@@ -32,7 +32,7 @@ internal object InkloomIcons {
             }
         }.build()
 
-    /** A dot with [rings] fading halos: anti-aliasing from none (stepped) to strong, as CSP's four buttons. */
+    /** A dot with [rings] fading halos: anti-aliasing from none (stepped) to strong, as the four buttons. */
     private fun antiAliasDot(name: String, rings: Int, stepped: Boolean = false): ImageVector =
         ImageVector.Builder(name, 20.dp, 20.dp, 24f, 24f).apply {
             val dot = if (stepped) "M10 6.5h4v1.5h2v2h1.5v4H16v2h-2v1.5h-4V16H8v-2H6.5v-4H8V8h2Z" else "M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11Z"
@@ -122,7 +122,7 @@ internal object InkloomIcons {
     val Lock by lazy { icon("Lock", "M7.5 11V8a4.5 4.5 0 0 1 9 0v3", "M5.5 11h13v9.5h-13Z") }
     val ChevronUp by lazy { icon("ChevronUp", "M6 15l6-6 6 6") }
     val ChevronLeft by lazy { icon("ChevronLeft", "M15 6l-6 6 6 6") }
-    // CSP's Timeline transport: go to start / end, previous / next frame, play, stop, loop play.
+    // Timeline transport: go to start / end, previous / next frame, play, stop, loop play.
     val Play by lazy { solid("Play", "M8 5.5v13l10-6.5Z") }
     val Stop by lazy { solid("Stop", "M7 7h10v10H7Z") }
     val SkipStart by lazy { icon("SkipStart", "M6.5 6v12", "M18 6.5l-8.5 5.5 8.5 5.5Z") }
@@ -213,7 +213,7 @@ internal object InkloomIcons {
     val Expand by lazy { icon("Expand", "M14 4.5h5.5V10", "M10 19.5H4.5V14", "M19.5 4.5 14 10", "M4.5 19.5 10 14") }
     val SelectArea by lazy { icon("SelectArea", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4") }
     val Deselect by lazy { icon("Deselect", "M4 7V4h3", "M10 4h4", "M17 4h3v3", "M20 10v4", "M20 17v3h-3", "M14 20h-4", "M7 20H4v-3", "M4 14v-4", "M8 8l8 8") }
-    // CSP's Align/Distribute palette.
+    // Align/Distribute palette.
     val AlignLeft by lazy { icon("AlignLeft", "M4 3v18", "M7 7h10v4H7Z", "M7 13h6v4H7Z") }
     val AlignRight by lazy { icon("AlignRight", "M20 3v18", "M7 7h10v4H7Z", "M11 13h6v4h-6Z") }
     val AlignTop by lazy { icon("AlignTop", "M3 4h18", "M7 7h4v10H7Z", "M13 7h4v6h-4Z") }
@@ -277,15 +277,15 @@ internal object InkloomIcons {
     val ModifierShiftAlt by lazy { icon("ModifierShiftAlt", "M12 2.5 7 7.5h3v3.5h4V7.5h3Z", "M3.5 14.5h5l5 6h7", "M14 14.5h6.5") }
     val Keyboard by lazy { icon("Keyboard", "M3.5 6.5h17v11h-17Z", "M7 10h.01", "M10.3 10h.01", "M13.7 10h.01", "M17 10h.01", "M8 14h8") }
     val GridLines by lazy { icon("GridLines", "M4 4h16v16H4Z", "M4 9.3h16", "M4 14.7h16", "M9.3 4v16", "M14.7 4v16") }
-    /** CSP's Snap to ruler / special ruler / grid: the thing with a magnet at its corner. */
+    /** Snap to ruler / special ruler / grid: the thing with a magnet at its corner. */
     val SnapRuler by lazy { icon("SnapRuler", "M3 14 12.5 4.5l4 4L7 18Z", "M6.5 10.5l1.5 1.5", "M9.5 7.5l1.5 1.5", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
     val SnapSpecialRuler by lazy { icon("SnapSpecialRuler", "M3.5 12a8.5 8.5 0 0 1 17 0", "M7 12a5 5 0 0 1 10 0", "M10.5 12a1.5 1.5 0 0 1 3 0", "M15 15v3a2.5 2.5 0 0 0 5 0v-3", "M17 15v3a.5.5 0 0 0 1 0v-3") }
     val SnapGrid by lazy { icon("SnapGrid", "M3.5 3.5h13v13h-13Z", "M3.5 10h13", "M10 3.5v13", "M15 14.5v3a2.5 2.5 0 0 0 5 0v-3", "M17 14.5v3a.5.5 0 0 0 1 0v-3") }
-    /** CSP's Special ruler: parallel lines meeting a fan. */
+    /** Special ruler: parallel lines meeting a fan. */
     val SpecialRuler by lazy { icon("SpecialRuler", "M3.5 12a8.5 8.5 0 0 1 17 0", "M7 12a5 5 0 0 1 10 0", "M3.5 16.5h17", "M3.5 20h17") }
-    /** CSP's Symmetrical ruler: lines crossing at a centre. */
+    /** Symmetrical ruler: lines crossing at a centre. */
     val SymmetryRuler by lazy { icon("SymmetryRuler", "M12 3v18", "M4.2 7.5l15.6 9", "M19.8 7.5l-15.6 9", "M10.5 12a1.5 1.5 0 0 0 3 0a1.5 1.5 0 0 0-3 0") }
-    /** CSP's Ruler bar: scales along the top and the left. */
+    /** Ruler bar: scales along the top and the left. */
     val RulerBar by lazy { icon("RulerBar", "M3.5 3.5h17v4h-13v13h-4Z", "M10 3.5v2", "M14 3.5v2", "M18 3.5v2", "M3.5 11h2", "M3.5 15h2", "M3.5 19h2") }
     val WandOff by lazy { icon("WandOff", "M4.5 19.5 14.5 9.5", "M14 4v2", "M18.5 5.5 17 7", "M20 10h-2", "M4 4l16 16") }
 

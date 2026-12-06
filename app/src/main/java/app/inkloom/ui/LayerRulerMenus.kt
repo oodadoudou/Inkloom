@@ -25,7 +25,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** CSP's Layer > Ruler/Frame commands, for one layer. */
+/** Layer > Ruler/Frame commands, for one layer. */
 internal enum class LayerRulerAction {
     TOGGLE_SHOW, RANGE_EDITING_TARGET, RANGE_SAME_FOLDER, RANGE_ALL_LAYERS, TOGGLE_LINK_LAYER, TOGGLE_LINK_GUIDES,
     SELECTION, DRAW_ALONG, FROM_VECTOR, CREATE_PERSPECTIVE, PERSPECTIVE_SETTINGS, SPECIAL_SETTINGS, DELETE,

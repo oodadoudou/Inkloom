@@ -26,7 +26,7 @@ import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
 /**
- * CSP's File > Export webtoon: JPEG or PNG; output size as a scale of the page or a width; all pages
+ * File > Export webtoon: JPEG or PNG; output size as a scale of the page or a width; all pages
  * or a range; and each page separately, all as one continuous page, or divided vertically.
  */
 @Composable

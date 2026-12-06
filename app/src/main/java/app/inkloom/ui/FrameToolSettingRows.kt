@@ -17,7 +17,7 @@ import app.inkloom.settings.ToolPropertyPins as Ids
 
 private val CREATE_MODES = setOf(FrameToolMode.RECTANGLE, FrameToolMode.ROUGH_RECTANGLE, FrameToolMode.ELLIPSE, FrameToolMode.POLYLINE, FrameToolMode.PEN)
 
-/** The frame border tools' Tool property as CSP lists it: Create frame for the frame tools, Cut border for the dividing ones. */
+/** The frame border tools' Tool property: Create frame for the frame tools, Cut border for the dividing ones. */
 internal fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
     val mode = input.settings.frameToolMode
     val language = input.language
@@ -45,7 +45,7 @@ internal fun frameSettings(input: ToolSettingsInput): List<ToolSetting> {
     return rows
 }
 
-/** CSP's Create frame: Draw border and its Brush size, How to add, Raster layer and its expression colour, Fill inside the frame. */
+/** Create frame: Draw border and its Brush size, How to add, Raster layer and its expression colour, Fill inside the frame. */
 private fun createRows(e: FrameToolExtras, language: UiLanguage, set: (FrameToolExtras) -> Unit): List<ToolSetting> {
     val rows = mutableListOf(switchSetting("frame.drawBorder", language.text("Draw border", "描绘框线"), e.drawBorder) { set(e.copy(drawBorder = it)) })
     if (e.drawBorder) rows += pixelSetting("frame.borderWidth", language.text("Brush size", "笔刷尺寸"), e.borderWidth, .5f..FrameToolExtras.MAX_WIDTH) {
@@ -73,7 +73,7 @@ private fun createRows(e: FrameToolExtras, language: UiLanguage, set: (FrameTool
     return rows
 }
 
-/** CSP's Cut border: Shape of division, Snap angle, Dividing method, Space of frame border in Preferences and the gutters. */
+/** Cut border: Shape of division, Snap angle, Dividing method, Space of frame border in Preferences and the gutters. */
 private fun cutRows(input: ToolSettingsInput, e: FrameToolExtras, language: UiLanguage, set: (FrameToolExtras) -> Unit): List<ToolSetting> {
     val s = input.settings
     val shapes = FrameCutShape.entries

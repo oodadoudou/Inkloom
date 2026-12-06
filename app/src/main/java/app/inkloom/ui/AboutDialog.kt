@@ -17,7 +17,7 @@ import app.inkloom.settings.text
 import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
 
-/** CSP's About Clip Studio Paint and Version information: the app's version and the open-source notices. */
+/** About and Version information: the app's version and the open-source notices. */
 @Composable
 internal fun AboutDialog(language: UiLanguage, onDismiss: () -> Unit) {
     StudioDialog(onDismissRequest = onDismiss, title = { Text("Inkloom ${BuildConfig.VERSION_NAME}") }, text = {

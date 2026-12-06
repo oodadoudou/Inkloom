@@ -40,7 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** CSP's Layer comps palette: save the layers' look, switch between looks, export one image each. */
+/** Layer comps palette: save the layers' look, switch between looks, export one image each. */
 @Composable
 internal fun LayerCompsDialog(page: InkPage, onComps: (List<LayerComp>) -> Unit, onApply: (LayerComp) -> Unit, onDismiss: () -> Unit) {
     val language = LocalUiLanguage.current

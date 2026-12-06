@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
- * CSP's File > Export (Single Layer) settings: preset, format, quality with the resulting file
+ * File > Export (Single Layer) settings: preset, format, quality with the resulting file
  * size, output size as a scale, pixels or a resolution, colour, paper and drafts. The last
  * settings come back next time; a set can be saved as a named preset.
  */
@@ -145,7 +145,7 @@ private fun ExportPresetRow(settings: AppSettings, current: ExportSettings, name
     }
 }
 
-/** Output size as CSP gives it: a scale of the page, pixels (proportions kept), or a resolution. */
+/** Output size: a scale of the page, pixels (proportions kept), or a resolution. */
 @Composable
 private fun ExportSizeRows(current: ExportSettings, pageWidth: Float, pageHeight: Float, pageDpi: Float, language: UiLanguage,
                            onChange: (ExportSettings) -> Unit) {

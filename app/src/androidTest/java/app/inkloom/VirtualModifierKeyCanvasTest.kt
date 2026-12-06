@@ -24,7 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's tablet modifier key on the canvas: it drives the same Shift, Alt and Space behaviours as a keyboard. */
+/** The tablet modifier key on the canvas: it drives the same Shift, Alt and Space behaviours as a keyboard. */
 @RunWith(AndroidJUnit4::class)
 class VirtualModifierKeyCanvasTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

@@ -463,7 +463,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val checkerLook = LocalCanvasPreferences.current
     val keyedState = remember(page.layers, keyFrame) { app.inkloom.document.AnimationClock.stateAt(page, app.inkloom.document.AnimationClock.WHOLE_PAGE, keyFrame) }
     val keyedPoses = keyedState.poses
-    // CSP's camera path and field guides, of the 2D camera or the layer being edited (Preferences > Animation), and all layer borders.
+    // The camera path and field guides, of the 2D camera or the layer being edited (Preferences > Animation), and all layer borders.
     val guideLook = checkerLook.animation.menu
     val editingPath = guideLook.pathTarget == app.inkloom.settings.CameraPathTarget.EDITING_LAYERS
     val cameraPath = remember(page.camera, page.transport.showCameraPath, page.layers, editingPath, activeLayerId) {
@@ -662,7 +662,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.setRasterLayerSurfaces(filterController.presentationSurfaces(rasterLayerSurfaces))
                 view.activeLayerId = activeLayerId
                 view.selectionTransformLayerIds = transformLayerIds
-                // CSP's Edit layers with active keyframes: the other layers show half see-through.
+                // Edit layers with active keyframes: the other layers show half see-through.
                 view.layerOpacities = animationPlay?.editingKeyedLayer?.let { editing -> layerOpacities.mapValues { (id, o) -> if (id == editing) o else o * .5f } } ?: layerOpacities
                 view.layerBlendModes = layerBlendModes
                 view.layerColorReplacements = page.layers.mapNotNull { layer ->

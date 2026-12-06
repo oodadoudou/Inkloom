@@ -3,11 +3,11 @@ package app.inkloom.settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The Comic tool's balloon sub tools, as CSP's Balloon tool group has them. */
+/** The Comic tool's balloon sub tools, as the Balloon tool group has them. */
 @Serializable
 enum class BalloonTool {
     ROUNDED, ELLIPSE, CURVE, RECTANGLE, PEN, TAIL, ROUND_TAIL,
-    /** CSP's Rough rounded balloon: a rounded box whose line a rough brush paints. */
+    /** Rough rounded balloon: a rounded box whose line a rough brush paints. */
     ROUGH_ROUNDED;
 
     /** The balloons drawn by dragging a box. */
@@ -15,50 +15,50 @@ enum class BalloonTool {
     val tail: Boolean get() = this == TAIL || this == ROUND_TAIL
 }
 
-/** CSP's How to add: a new balloon layer for each balloon, or the selected balloon layer. */
+/** How to add: a new balloon layer for each balloon, or the selected balloon layer. */
 @Serializable
 enum class BalloonInsert { NEW_LAYER, SELECTED_LAYER }
 
-/** CSP's Line/Fill: fill only, line only, or both. */
+/** Line/Fill: fill only, line only, or both. */
 @Serializable
 enum class BalloonLineFill { FILL, LINE, BOTH }
 
-/** CSP's Line color / Fill color: the main or sub drawing colour, or a colour of its own. */
+/** Line color / Fill color: the main or sub drawing colour, or a colour of its own. */
 @Serializable
 enum class BalloonColorSource { MAIN, SUB, USER }
 
-/** CSP's How to bend for a balloon tail. */
+/** How to bend for a balloon tail. */
 @Serializable
 enum class BalloonTailBend { STRAIGHT, POLYLINE, SPLINE }
 
 /**
- * The balloon tools' settings (CSP's Create balloon and Balloon tail categories). [tool] is the
+ * The balloon tools' settings (Create balloon and Balloon tail categories). [tool] is the
  * balloon sub tool in use on the Comic tool, or null when a frame border sub tool is.
  */
 @Serializable
 data class BalloonToolSettings(
     val tool: BalloonTool? = null,
     val lineFill: BalloonLineFill = BalloonLineFill.BOTH,
-    /** CSP's Brush size for the balloon line, in page pixels. */
+    /** Brush size for the balloon line, in page pixels. */
     val lineWidth: Float = 4f,
     val lineColor: BalloonColorSource = BalloonColorSource.MAIN,
     val fillColor: BalloonColorSource = BalloonColorSource.SUB,
     val lineUserArgb: Long = 0xFF000000,
     val fillUserArgb: Long = 0xFFFFFFFF,
     val fillOpacity: Float = 1f,
-    /** CSP's Combine with the text in the drawing area. */
+    /** Combine with the text in the drawing area. */
     val combineText: Boolean = true,
     /** The Balloon tail sub tool's Tail type; the Balloon round tail's is [roundTailRounded]. */
     val tailRounded: Boolean = false,
     val roundTailRounded: Boolean = true,
     val tailBend: BalloonTailBend = BalloonTailBend.STRAIGHT,
-    /** CSP's Width of tail in page pixels, for the Balloon tail and the Balloon round tail. */
+    /** Width of tail in page pixels, for the Balloon tail and the Balloon round tail. */
     val tailWidthPx: Float = 20f,
     val roundTailWidthPx: Float = 30f,
     val insert: BalloonInsert = BalloonInsert.SELECTED_LAYER,
-    /** CSP's Toning: a new balloon layer shows in gray as a tone. */
+    /** Toning: a new balloon layer shows in gray as a tone. */
     val toning: Boolean = false,
-    /** CSP's Anti-aliasing: none, weak, medium, strong. */
+    /** Anti-aliasing: none, weak, medium, strong. */
     val antiAlias: Int = 2,
     /** The curve balloon's Curve. */
     val curve: PolylineCurve = PolylineCurve.SPLINE,

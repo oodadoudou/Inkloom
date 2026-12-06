@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 /**
  * The brush pop-up's remembered size (dp) and the share of it the brush list takes. It starts as one
- * column, as CSP docks its Sub Tool palette over Tool property: the list above the brush's settings.
+ * column, as the Sub Tool palette docks over Tool property: the list above the brush's settings.
  */
 object BrushPopupSettings {
     const val DEFAULT_WIDTH_DP = 340f

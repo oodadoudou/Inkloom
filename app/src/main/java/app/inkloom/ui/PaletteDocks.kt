@@ -115,7 +115,7 @@ private fun DockButton(icon: ImageVector, label: String, size: Float, onClick: (
     }
 }
 
-/** CSP's bar above a palette dock: the double arrow hides the dock, the single arrow shows it as icons. */
+/** The bar above a palette dock: the double arrow hides the dock, the single arrow shows it as icons. */
 @Composable
 internal fun PaletteDockHeader(side: PanelEdge, language: UiLanguage, modifier: Modifier, onDisplay: (DockDisplay) -> Unit) {
     val hide = language.text("Hide palette dock", "隐藏面板停靠栏")
@@ -157,7 +157,7 @@ internal fun PaletteDockStrip(
         DockButton(expandIcon(side), language.text("Expand palette dock", "展开面板停靠栏"), PalettePopups.controlSize, { onDisplay(DockDisplay.NORMAL) })
         DockButton(hideIcon(side), language.text("Hide palette dock", "隐藏面板停靠栏"), PalettePopups.controlSize, { onDisplay(DockDisplay.HIDDEN) })
     }
-    // Tap opens the palette; a long press chooses how, as CSP's icon menu does.
+    // Tap opens the palette; a long press chooses how, as the icon menu does.
     @Composable fun icons() = panels.forEach { panel ->
         var menu by remember { mutableStateOf(false) }
         Box {
@@ -185,7 +185,7 @@ internal fun PaletteDockStrip(
     }
 }
 
-/** A palette opened from a collapsed dock. A tap anywhere outside it closes it, as CSP's pop-up palettes do. */
+/** A palette opened from a collapsed dock. A tap anywhere outside it closes it, as the pop-up palettes do. */
 @Composable
 internal fun PalettePopup(
     panel: EditorPanel, title: String, icon: ImageVector, language: UiLanguage, modifier: Modifier, onClose: () -> Unit, body: @Composable () -> Unit,

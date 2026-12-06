@@ -11,11 +11,11 @@ import app.inkloom.settings.text
 import app.inkloom.settings.withFigureInput
 import kotlin.math.roundToInt
 
-/** The rows of CSP's Figure, Shape operation and Continuous curve categories a tool shows. */
+/** The rows of the Figure, Shape operation and Continuous curve categories a tool shows. */
 internal enum class FigureInputRow { CORNERS, FROM_CENTER, ASPECT, ADJUST_ANGLE, CURVE, CLOSE_LINE, HOW_TO_SPECIFY, LINE_PREVIEW, LINE_SNAP, ADD_DELETE }
 
 /**
- * The [rows] for [options], in CSP's order; [prefix] keeps each tool's row ids apart. [curve] and
+ * The [rows] for [options], in the order; [prefix] keeps each tool's row ids apart. [curve] and
  * [onCurve] stand in for the stored Curve where the tool picks it otherwise (the Figure tool's sub tool).
  */
 internal fun figureInputRows(

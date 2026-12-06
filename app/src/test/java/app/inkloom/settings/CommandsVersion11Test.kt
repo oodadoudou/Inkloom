@@ -21,14 +21,14 @@ class CommandsVersion11Test {
         assertNull(BrushSizePresets.step(presets, 3f, up = false, pixel = false))
     }
 
-    @Test fun `a version 10 list gets CSP's keys where they are still the old ones`() {
+    @Test fun `a version 10 list gets the version 11 keys where they are still the old ones`() {
         val mine = ShortcutBinding(ShortcutAction.UNDO, ShortcutChord(KeyEvent.KEYCODE_F5))
         val saved = DefaultShortcutResolver.defaultsVersion10 + mine
         val migrated = LegacyShortcutImport.migrated(saved)
         assertEquals(ExtraCommandCatalog.SIZE_PREVIOUS, key(KeyEvent.KEYCODE_LEFT_BRACKET, bindings = migrated))
         assertEquals(ExtraCommandCatalog.CHANGE_CURRENT_COLOR, key(KeyEvent.KEYCODE_X, bindings = migrated))
         assertEquals(ExtraCommandCatalog.SUBTOOL_PREVIOUS, key(KeyEvent.KEYCODE_COMMA, bindings = migrated))
-        assertNull("CSP gives density no key", key(KeyEvent.KEYCODE_O, ctrl = true, shift = true, bindings = migrated))
+        assertNull("density has no default key", key(KeyEvent.KEYCODE_O, ctrl = true, shift = true, bindings = migrated))
         assertEquals(ShortcutAction.UNDO.name, key(KeyEvent.KEYCODE_F5, bindings = migrated))
         assertEquals("running it again changes nothing", migrated, LegacyShortcutImport.migrated(migrated))
     }

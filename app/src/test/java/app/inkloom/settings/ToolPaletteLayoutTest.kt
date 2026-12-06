@@ -13,7 +13,7 @@ class ToolPaletteLayoutTest {
         assertEquals(BrushToolKinds.railKinds,decoded.filterIsInstance<ToolPaletteEntry.Kind>().map { it.kind })
     }
 
-    @Test fun freshRailsFollowClipStudioPaintsDrawingTools() {
+    @Test fun freshRailsFollowTheStandardDrawingTools() {
         val drawing=ToolPaletteLayout.defaultEntries.dropWhile { it != ToolPaletteEntry.Tool(EditorTool.PEN) }.take(7)
         assertEquals(listOf(ToolPaletteEntry.Tool(EditorTool.PEN))+BrushToolKinds.railKinds.map(ToolPaletteEntry::Kind)+
             listOf(ToolPaletteEntry.Tool(EditorTool.ERASER),ToolPaletteEntry.Tool(EditorTool.SMUDGE)),drawing)
@@ -29,7 +29,7 @@ class ToolPaletteLayoutTest {
         assertEquals("an unknown kind token is dropped",ToolPaletteLayout.decode("PEN,ERASER"),ToolPaletteLayout.decode("PEN,KIND_NOPE,ERASER"))
     }
 
-    @Test fun freshRailsStartWithClipStudioPaintsViewToolsAndAMovedOneStays() {
+    @Test fun freshRailsStartWithTheViewToolsAndAMovedOneStays() {
         assertEquals(ViewToolKinds.railKinds.map(ToolPaletteEntry::View), ToolPaletteLayout.defaultEntries.take(4))
         val moved = ToolPaletteLayout.encode(ToolPaletteLayout.decode("PEN,VIEW_HAND,ERASER"))
         assertTrue("Hand stays where the user put it: $moved", moved.contains(",VIEW_HAND,ERASER,"))
@@ -53,7 +53,7 @@ class ToolPaletteLayoutTest {
         assertFalse(normalized.last() == ToolPaletteEntry.Separator)
     }
 
-    @Test fun aShortEdgeWrapsTheRailIntoTwoColumnsAsClipStudioPaintDoes() {
+    @Test fun aShortEdgeWrapsTheRailIntoTwoColumns() {
         val entries=ToolPaletteLayout.defaultEntries
         assertEquals("a tall edge keeps one column",listOf(entries),ToolPaletteLayout.railColumns(entries,2000f))
         val columns=ToolPaletteLayout.railColumns(entries,500f)

@@ -8,7 +8,7 @@ import app.inkloom.settings.VectorEditOptions
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** Correct line's settings for its sub tool, as CSP's Tool property: the process, then its strength and options. */
+/** Correct line's settings for its sub tool, as the Tool property: the process, then its strength and options. */
 internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
@@ -49,7 +49,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 switchSetting("correct.widthPoints", language.text("Add control points", "追加控制点"), options.widthAddPoints) { on -> change { copy(widthAddPoints = on) } },
             ) + allLayersRow(options, language, ::change)
         }
-        // CSP's Remove dust sub tool: drag over an area; specks up to Dust size there are replaced by the Mode.
+        // Remove dust sub tool: drag over an area; specks up to Dust size there are replaced by the Mode.
         CorrectLineMode.REMOVE_DUST -> {
             val modes = app.inkloom.engine.v5.tools.DustMode.entries
             listOf(
@@ -61,7 +61,7 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
                 dustReferRow(options, language, ::change),
             ) + dustAreaRows(input, options, ::change)
         }
-        // CSP's Select dust sub tool: drag over an area; dust or gaps there become the selection.
+        // Select dust sub tool: drag over an area; dust or gaps there become the selection.
         CorrectLineMode.SELECT_DUST -> listOf(
             choiceSetting("correct.dustSelect", language.text("Mode", "模式"), listOf(language.text("Select dust on transparency", "选择透明中的尘埃"),
                 language.text("Select dust on white background", "选择白色背景中的尘埃"), language.text("Select transparent gaps", "选择透明间隙")),
@@ -115,11 +115,11 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
     }
 }
 
-/** Remove dust and Select dust: CSP's Refer other layers. */
+/** Remove dust and Select dust: Refer other layers. */
 private fun dustReferRow(options: VectorEditOptions, language: app.inkloom.settings.UiLanguage, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit) =
     switchSetting("correct.dustOthers", language.text("Refer other layers", "参照其他图层"), options.dustReferOthers) { on -> change { copy(dustReferOthers = on) } }
 
-/** Redraw vector line: CSP's Fix end, Connect lines and Simplify. */
+/** Redraw vector line: Fix end, Connect lines and Simplify. */
 private fun redrawRows(options: VectorEditOptions, language: app.inkloom.settings.UiLanguage, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit): List<ToolSetting> {
     val ends = app.inkloom.settings.PinchEnds.entries
     return listOfNotNull(
@@ -137,7 +137,7 @@ private fun redrawRows(options: VectorEditOptions, language: app.inkloom.setting
     )
 }
 
-/** CSP's Work on all layers (VectorAllLayer). */
+/** Work on all layers (VectorAllLayer). */
 private fun allLayersRow(options: VectorEditOptions, language: app.inkloom.settings.UiLanguage, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit) =
     listOf(switchSetting("correct.allLayers", language.text("Work on all layers", "作用于所有图层"), options.allLayers) { on -> change { copy(allLayers = on) } })
 
@@ -155,7 +155,7 @@ private fun widthValueRow(options: VectorEditOptions, language: app.inkloom.sett
     }
 }
 
-/** CSP's Remove dust modes, as the filter names them. */
+/** Remove dust modes, as the filter names them. */
 internal fun dustModeLabel(mode: app.inkloom.engine.v5.tools.DustMode, language: app.inkloom.settings.UiLanguage): String = when (mode) {
     app.inkloom.engine.v5.tools.DustMode.TRANSPARENCY -> language.text("Remove dust from transparency", "从透明中消除尘埃")
     app.inkloom.engine.v5.tools.DustMode.WHITE_BACKGROUND -> language.text("Remove dust from white background", "从白色背景中消除尘埃")
@@ -163,7 +163,7 @@ internal fun dustModeLabel(mode: app.inkloom.engine.v5.tools.DustMode, language:
     app.inkloom.engine.v5.tools.DustMode.FOREGROUND -> language.text("Fill transparent gaps with foreground color", "用描绘色填充透明间隙")
 }
 
-/** The dust tools' area: a figure (CSP's Start from center and Aspect type), a lasso, or a pen with its size and correction. */
+/** The dust tools' area: a figure (Start from center and Aspect type), a lasso, or a pen with its size and correction. */
 private fun dustAreaRows(input: ToolSettingsInput, options: VectorEditOptions, change: (VectorEditOptions.() -> VectorEditOptions) -> Unit): List<ToolSetting> {
     val language = input.language
     val kinds = app.inkloom.settings.DustAreaKind.entries

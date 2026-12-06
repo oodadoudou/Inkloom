@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** CSP's preview of the export: the page as [options] write it (lossy quality and colour included), small. */
+/** The preview of the export: the page as [options] write it (lossy quality and colour included), small. */
 internal object ExportPreview {
     const val MAX_SIDE = 480
     private val DECODABLE = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.WEBP, RasterFileFormat.BMP)

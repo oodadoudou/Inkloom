@@ -14,24 +14,24 @@ fun AppSettings.withShapeOutput(picture: Boolean, output: ShapeOutput): AppSetti
 /** The figure the shape tool paints with the brush, or null when it makes shape objects. */
 fun AppSettings.brushFigure(picture: Boolean): FigureKind? = figureKind.takeIf { shapeOutput(picture) == ShapeOutput.BRUSH }
 
-/** CSP's Line/Fill: the outline with the brush, the inside in the main colour, or both. */
+/** Line/Fill: the outline with the brush, the inside in the main colour, or both. */
 @Serializable
 enum class FigureLineFill { LINE, FILL, BOTH }
 
-/** CSP's Line color and Fill color: the main or sub drawing colour, or a colour of its own. */
+/** Line color and Fill color: the main or sub drawing colour, or a colour of its own. */
 @Serializable
 enum class FigureColorSource { MAIN, SUB, USER }
 
-/** CSP's Aspect type: free, a fixed ratio, or a fixed size. */
+/** Aspect type: free, a fixed ratio, or a fixed size. */
 @Serializable
 enum class FigureAspect { FREE, RATIO, SIZE }
 
-/** CSP's Continuous curve > Curve: how the placed points are joined. */
+/** Continuous curve > Curve: how the placed points are joined. */
 @Serializable
 enum class PolylineCurve { STRAIGHT, SPLINE, QUADRATIC, CUBIC }
 
 /**
- * CSP's Figure, Shape operation and Continuous curve settings. The Figure tool keeps one set; the
+ * Figure, Shape operation and Continuous curve settings. The Figure tool keeps one set; the
  * selection marquee and polyline, frames, balloons, rulers and Remove dust each keep their own
  * ([FigureInputTool]).
  */
@@ -56,7 +56,7 @@ data class FigureOptions(
     val fillColor: FigureColorSource = FigureColorSource.SUB,
     val lineUserColor: Int = 0xff000000.toInt(),
     val fillUserColor: Int = 0xffffffff.toInt(),
-    /** Roundness of corner by length (CSP's Specify length) rather than by ratio. */
+    /** Roundness of corner by length (Specify length) rather than by ratio. */
     val cornerByLength: Boolean = false,
     /** The length each corner is cut back by, in surface pixels. */
     val cornerLength: Float = 16f,
@@ -85,7 +85,7 @@ data class FigureOptions(
         lineSnapDegrees = lineSnapDegrees.finiteOr(45f).coerceIn(1f, 90f),
     )
 
-    /** The outline's colour: with Line and fill its own choice, otherwise the main colour, as CSP. */
+    /** The outline's colour: with Line and fill its own choice, otherwise the main colour. */
     fun lineColorOf(main: Int, sub: Int): Int = if (lineFill != FigureLineFill.BOTH) main else pick(lineColor, main, sub, lineUserColor)
 
     /** The inside's colour: with Line and fill its own choice; Create fill uses the main colour. */

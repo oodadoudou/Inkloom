@@ -8,12 +8,12 @@ import org.junit.Test
 import java.io.File
 
 class AutoActionFileTest {
-    /** CSP's own default set, where CSP is installed on the machine running the tests. */
-    private val shipped = File("/Applications/CLIP STUDIO 1.5/App/Settings/PAINT/Action/english/default.laf")
+    /** A shipped default .laf set, when its path is given with -PlafSample. */
+    private val shipped = System.getProperty("laf.sample")?.let(::File)
 
     @Test fun theSampleSetReadsAndWritesBackByteForByte() {
-        assumeTrue(shipped.isFile)
-        val bytes = shipped.readBytes()
+        assumeTrue(shipped?.isFile == true)
+        val bytes = shipped!!.readBytes()
         assertTrue(AutoActionFile.looksLike(bytes))
         val root = AutoActionFile.decode(bytes)
         assertArrayEquals(bytes, AutoActionFile.encode(root))
@@ -40,8 +40,8 @@ class AutoActionFileTest {
     }
 
     @Test fun aStepsOwnParametersSurviveTheRoundTrip() {
-        assumeTrue(shipped.isFile)
-        val (_, actions) = AutoActionFile.actions(AutoActionFile.decode(shipped.readBytes()))
+        assumeTrue(shipped?.isFile == true)
+        val (_, actions) = AutoActionFile.actions(AutoActionFile.decode(shipped!!.readBytes()))
         val again = AutoActionFile.actions(AutoActionFile.decode(AutoActionFile.encode(AutoActionFile.of("Default", actions)))).second
         assertEquals(actions.map { it.settings }, again.map { it.settings })
     }

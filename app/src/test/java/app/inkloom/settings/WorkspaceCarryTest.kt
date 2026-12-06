@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's workspace: the palette layout with the shortcut settings and the command bar, and Reload. */
+/** The workspace: the palette layout with the shortcut settings and the command bar, and Reload. */
 class WorkspaceCarryTest {
     private val myKeys = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.FLATTEN, ShortcutChord(KeyEvent.KEYCODE_F9))
     private val myBar = QuickAccessSets.withItem(QuickAccess(), QuickAccessItem.command(CommandCatalog.FLATTEN))

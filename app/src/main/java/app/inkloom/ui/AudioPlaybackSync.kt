@@ -24,7 +24,7 @@ private const val SCRUB_MS = 80L
 
 /**
  * The page's audio tracks heard with the timeline at [frame] ([frameRate] a second). Real-time
- * playback ([playing] and [realTime]) plays them in step; Play all frames is silent, as CSP is,
+ * playback ([playing] and [realTime]) plays them in step; Play all frames is silent,
  * unless [scrub] (Play audio when moving frames) plays each frame's sound as it is reached. When
  * stopped, moving to a frame with [scrub] plays that frame's sound.
  */

@@ -31,7 +31,7 @@ import app.inkloom.document.AnimationClips
 import app.inkloom.document.AnimationFolder
 import app.inkloom.document.InkLayer
 
-/** CSP's Edit track clip items in the Timeline pop-up menu: Create all corresponding cels, Merge clips, Split clip. */
+/** Edit track clip items in the Timeline pop-up menu: Create all corresponding cels, Merge clips, Split clip. */
 @Composable
 internal fun AnimationClipMenuItems(folder: InkLayer, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit, onClose: () -> Unit) {
     val animation = folder.animation ?: return

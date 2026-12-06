@@ -8,13 +8,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.inkloom.settings.text
 
-/** CSP's File > Revert, open while its confirmation shows. */
+/** File > Revert, open while its confirmation shows. */
 internal object RevertState {
     var open by mutableStateOf(false)
 }
 
 /**
- * CSP's File > Revert: the file goes back to its last save point and every change since is dropped,
+ * File > Revert: the file goes back to its last save point and every change since is dropped,
  * which can't be undone. Inkloom saves as it goes, so its save point is the file as it was opened.
  */
 @Composable

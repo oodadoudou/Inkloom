@@ -46,7 +46,7 @@ internal fun scrollThumb(zoom: Float, pan: Float, length: Float): Pair<Float, Fl
     return (centre - visible / 2f) to visible
 }
 
-/** CSP's View > Scroll bar: a bar along the bottom and the right; dragging a thumb pans the page. */
+/** View > Scroll bar: a bar along the bottom and the right; dragging a thumb pans the page. */
 @Composable
 internal fun CanvasScrollBars(zoom: Float, panX: Float, panY: Float, onPan: (Float, Float) -> Unit, modifier: Modifier = Modifier) {
     val pan by rememberUpdatedState(onPan)
@@ -66,7 +66,7 @@ internal fun CanvasScrollBars(zoom: Float, panX: Float, panY: Float, onPan: (Flo
     }
 }
 
-/** CSP's View > Show playback fps: while the animation plays, how many frames it showed in the last second. */
+/** View > Show playback fps: while the animation plays, how many frames it showed in the last second. */
 @Composable
 internal fun PlaybackFps(playing: Boolean, frame: Int?, modifier: Modifier = Modifier) {
     var count by remember { mutableIntStateOf(0) }
@@ -99,7 +99,7 @@ internal fun onScreenFrame(pageLeft: Float, pageRight: Float, overlayHeight: Flo
     return floatArrayOf(pageLeft, top, pageRight, top + height)
 }
 
-/** CSP's webtoon View > Show on-screen area: a phone screen's frame over the strip, the rest greyed. */
+/** The webtoon View > Show on-screen area: a phone screen's frame over the strip, the rest greyed. */
 @Composable
 internal fun OnScreenAreaOverlay(aspectWidth: Float, aspectHeight: Float, modifier: Modifier = Modifier) {
     var overlay by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }

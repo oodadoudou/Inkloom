@@ -1,13 +1,13 @@
 package app.inkloom.ui
 
-/** CSP's mouse wheel actions in Modifier Key Settings. */
+/** The mouse wheel actions in Modifier Key Settings. */
 internal enum class WheelAction { SCROLL, SCROLL_SIDEWAYS, ZOOM, ROTATE, NONE }
 
-/** What the pen's tail switch (its eraser end) does: CSP's Eraser, Eyedropper, or the current tool. */
+/** What the pen's tail switch (its eraser end) does: Eraser, Eyedropper, or the current tool. */
 internal enum class TailSwitchAction { ERASER, EYEDROPPER, CURRENT_TOOL }
 
 /**
- * CSP's Modifier Key Settings as the user changed them: actions for held keys in the common
+ * Modifier Key Settings as the user changed them: actions for held keys in the common
  * settings ([common]) and per tool family ([tools]), each overriding [CanvasModifierMap]'s default;
  * the wheel by held key; and the tail switch. Stored as text in AppSettings.modifierKeySettings.
  */
@@ -22,7 +22,7 @@ internal data class ModifierKeySettings(
         tools[family]?.get(modifiers) ?: CanvasModifierMap.tools[family]?.get(modifiers) ?: common[modifiers]
             ?: CanvasModifierMap.common[modifiers] ?: ModifierAction.NONE
 
-    /** CSP's default wheel: scroll, Shift sideways, Ctrl zoom. */
+    /** The default wheel: scroll, Shift sideways, Ctrl zoom. */
     fun wheel(modifiers: CanvasModifiers): WheelAction = wheel[modifiers] ?: when {
         modifiers.ctrl -> WheelAction.ZOOM
         modifiers.shift -> WheelAction.SCROLL_SIDEWAYS
@@ -37,7 +37,7 @@ internal data class ModifierKeySettings(
     }.joinToString(";")
 
     companion object {
-        /** The held-key combinations the settings list, in CSP's order. */
+        /** The held-key combinations the settings list, in the order. */
         val combinations: List<CanvasModifiers> = listOf(
             CanvasModifiers(shift = true), CanvasModifiers(ctrl = true), CanvasModifiers(alt = true),
             CanvasModifiers(shift = true, ctrl = true), CanvasModifiers(shift = true, alt = true), CanvasModifiers(ctrl = true, alt = true),

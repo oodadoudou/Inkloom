@@ -95,7 +95,7 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
     var deletion by remember { mutableStateOf(false) }
     var tileToEdit by remember { mutableStateOf<String?>(null) }
     var importBusy by remember { mutableStateOf(false) }
-    // CSP's Import color set and Create color set from image each add a new color set.
+    // Import color set and Create color set from image each add a new color set.
     fun commitImport(imported: ImportedColorSet) {
         runCatching { store.update(tr("Saved colors", "已存颜色")) { ColorSetImport.applyTo(it, imported, ColorSetImportMode.APPEND, null) } }
             .onSuccess { library = it; error = null }
@@ -413,7 +413,7 @@ private fun SetAction(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     IconButton(onClick, Modifier.size(32.dp), enabled = enabled) { Icon(icon, label, Modifier.size(17.dp), tint = if (enabled) Ink else MutedInk.copy(alpha = .35f)) }
 }
 
-/** CSP's List view: each colour with its name; a double tap on a row renames it. */
+/** List view: each colour with its name; a double tap on a row renames it. */
 @Composable
 private fun ColorSetList(set: app.inkloom.settings.NamedColorSet?, height: Dp, language: UiLanguage,
                          onPick: (ColorSetSwatch) -> Unit, onRename: (ColorSetSwatch) -> Unit) {

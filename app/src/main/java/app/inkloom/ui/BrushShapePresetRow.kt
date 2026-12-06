@@ -23,7 +23,7 @@ import app.inkloom.settings.text
 private const val SHAPES_PREFERENCES = "inkloom_brush_shapes"
 private const val SHAPES_KEY = "presets"
 
-/** CSP's Brush shape: Apply brush shape from the saved presets, and Add to presets. */
+/** Brush shape: Apply brush shape from the saved presets, and Add to presets. */
 @Composable
 internal fun BrushShapePresetRow(preset: BrushPresetV5, language: UiLanguage, onChange: (BrushPresetV5) -> Unit) {
     val context = LocalContext.current

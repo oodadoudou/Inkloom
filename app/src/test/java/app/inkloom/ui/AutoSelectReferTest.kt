@@ -8,7 +8,7 @@ import app.inkloom.settings.SelectionShape
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** CSP keeps Refer to per tool: picking an Auto select sub tool leaves the Fill tool's alone. */
+/** Refer to is kept per tool: picking an Auto select sub tool leaves the Fill tool's alone. */
 class AutoSelectReferTest {
     private val actions = ToolSubtoolActions({}, {}, ShapeKind.RECTANGLE, {}, pictureFile = true)
 

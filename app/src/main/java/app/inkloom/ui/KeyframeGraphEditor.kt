@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * CSP's Graph Editor for one keyframed value: the value over the frames as the keys' interpolation
+ * Graph Editor for one keyframed value: the value over the frames as the keys' interpolation
  * makes it (Hold as steps, Linear as straight lines, Smooth as curves), each key a point. Dragging a
  * point moves its key to another frame (sideways) and changes its value (up and down).
  */
@@ -34,7 +34,7 @@ internal fun KeyframeGraph(label: String, frames: Int, keys: List<Pair<Int, Floa
                            curves: Map<Int, List<Float>?> = emptyMap(), onCurves: (Map<Int, List<Float>>) -> Unit = {},
                            /** Keys whose curve is split before and after them; the others keep their two handles in line. */
                            split: Set<Int> = emptySet(),
-                           /** CSP's Snap to X axis (handles to whole frames) and Snap to Y axis (values to the grid lines). */
+                           /** Snap to X axis (handles to whole frames) and Snap to Y axis (values to the grid lines). */
                            snapX: Boolean = false, snapY: Boolean = false,
                            onMove: (from: Int, to: Int, value: Float) -> Unit) {
     if (keys.isEmpty()) return
@@ -129,7 +129,7 @@ internal fun KeyframeGraph(label: String, frames: Int, keys: List<Pair<Int, Floa
 /** The graph editor's Bezier handles: where they sit for a key's segment, and the curve a dragged handle gives. */
 internal object KeyframeGraphCurves {
     /**
-     * The frame a key dragged from [from] towards [to] lands on: between its neighbours, as in CSP's
+     * The frame a key dragged from [from] towards [to] lands on: between its neighbours in the
      * graph editor, so it never lands on another key and replaces it.
      */
     fun between(frames: List<Int>, from: Int, to: Int): Int {
@@ -211,7 +211,7 @@ internal object KeyframeGraphCurves {
     }
 }
 
-/** CSP's Go to specified frame: the frame number to select. */
+/** Go to specified frame: the frame number to select. */
 @androidx.compose.runtime.Composable
 internal fun GoToFrameDialog(frames: Int, tr: (String, String) -> String, onDismiss: () -> Unit, onGo: (Int) -> Unit) {
     var number by remember { mutableStateOf(1) }

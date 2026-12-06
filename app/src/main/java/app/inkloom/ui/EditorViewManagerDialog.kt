@@ -86,7 +86,7 @@ internal data class ViewBar(val name: String, val icon: ImageVector, val shown: 
 
 /**
  * A persistent window list: closing a panel never removes its slot from the saved layout.
- * Show all / hide all act on every view at once (CSP Window › Hide all palettes, Krita's Show Dockers).
+ * Show all / hide all act on every view at once (Window › Hide all palettes, Krita's Show Dockers).
  */
 @Composable
 internal fun EditorViewManagerDialog(
@@ -139,7 +139,7 @@ internal fun EditorViewManagerDialog(
                     panels.forEach { panel ->
                         val shown = panel in openPanels
                         row(editorPanelTitle(panel, language), editorPanelIcon(panel), shown) { onToggle(panel, !shown) }
-                        // CSP's Window > Material [category] items open the Material palette at that category.
+                        // Window > Material [category] items open the Material palette at that category.
                         if (panel == EditorPanel.MATERIALS) app.inkloom.document.MaterialCategory.entries.forEach { category ->
                             Text(tr(category.path, category.zh), Modifier.fillMaxWidth().clickable {
                                 MaterialPaletteFocus.requested = category; if (!shown) onToggle(panel, true)

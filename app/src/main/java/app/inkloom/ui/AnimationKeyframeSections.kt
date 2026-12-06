@@ -28,7 +28,7 @@ import app.inkloom.document.LayerPose
 import app.inkloom.document.PageCropTransform
 
 /**
- * CSP's layer keyframes for [targets] (the animation folder and the selected layer): keys at the
+ * The layer keyframes for [targets] (the animation folder and the selected layer): keys at the
  * playhead [frame], and the pose there. Changing a value keys it at the playhead.
  */
 @Composable
@@ -40,17 +40,17 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     val target = targets[chosen.coerceIn(0, targets.lastIndex)]
     if (targets.size > 1) StudioSegmented(targets.map { it.name }, chosen.coerceIn(0, targets.lastIndex), { chosen = it })
     val motion = target.motion
-    // CSP's Enable keyframes on this layer: off, the keys are kept and nothing moves.
+    // Enable keyframes on this layer: off, the keys are kept and nothing moves.
     StudioCheckRow(tr("Enable keyframes on this layer", "在此图层启用关键帧"), motion?.enabled == true, { on ->
         onEdit { current -> if (motion == null) LayerMotionEdits.setPose(current, target.id, frame, LayerPose.IDENTITY)
             else LayerMotionEdits.update(current, target.id) { it.copy(enabled = on) } }
     })
     if (motion?.enabled != true) return
-    // CSP's Edit layers with active keyframes: draw on the layer unmoved, the others half see-through.
+    // Edit layers with active keyframes: draw on the layer unmoved, the others half see-through.
     StudioCheckRow(tr("Edit layers with active keyframes", "编辑启用了关键帧的图层"), play.editingKeyedLayer == target.id, { on ->
         play.editingKeyedLayer = if (on) target.id else null })
     val key = motion.keyAt(frame)
-    // CSP's Copy, Cut and Paste of a keyframe (the one at the playhead), Paste at the playhead.
+    // Copy, Cut and Paste of a keyframe (the one at the playhead), Paste at the playhead.
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton({ play.copiedKey = key }, Modifier.size(32.dp), enabled = key != null) { Icon(InkloomIcons.Copy, tr("Copy keyframe", "复制关键帧"), Modifier.size(18.dp)) }
         IconButton({ play.copiedKey = key; onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } }, Modifier.size(32.dp), enabled = key != null) {
@@ -63,7 +63,7 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     KeyframeRow(motion.keys.map { it.frame }, frame, key != null, tr, onFrame,
         onAdd = { onEdit { LayerMotionEdits.setPose(it, target.id, frame, motion.at(frame)) } },
         onRemove = { onEdit { LayerMotionEdits.update(it, target.id) { m -> m.without(frame) } } })
-    // CSP's mask keyframes: an unlinked mask keeps its own keys, shown on their own row.
+    // The mask keyframes: an unlinked mask keeps its own keys, shown on their own row.
     if (target.mask?.linked == false) {
         androidx.compose.material3.Text(tr("Layer mask", "图层蒙版"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
         KeyframeRow(motion.maskKeys.map { it.frame }, frame, motion.maskKeyAt(frame) != null, tr, onFrame,
@@ -78,7 +78,7 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     StudioSliderRow(tr("Scale", "缩放"), pose.scale * 100f, 1f..400f, { set(pose.copy(scale = it / 100f)) }, unit = "%", decimals = 0)
     StudioSliderRow(tr("Rotation", "旋转"), pose.rotation, -360f..360f, { set(pose.copy(rotation = it)) }, unit = "°", decimals = 0)
     StudioSliderRow(tr("Opacity", "不透明度"), pose.opacity * 100f, 0f..100f, { set(pose.copy(opacity = it / 100f)) }, unit = "%", decimals = 0)
-    // CSP's centre of rotation, as a share of the page.
+    // The centre of rotation, as a share of the page.
     StudioSliderRow(tr("Center of rotation X", "旋转中心 X"), pose.pivotX * 100f, 0f..100f, { set(pose.copy(pivotX = it / 100f)) }, unit = "%", decimals = 0)
     StudioSliderRow(tr("Center of rotation Y", "旋转中心 Y"), pose.pivotY * 100f, 0f..100f, { set(pose.copy(pivotY = it / 100f)) }, unit = "%", decimals = 0)
     if (key != null) EaseRow(key.ease, tr) { ease -> onEdit { LayerMotionEdits.update(it, target.id) { m -> m.with(key.copy(ease = ease)) } } }
@@ -105,11 +105,11 @@ internal fun LayerKeyframeSection(page: InkPage, targets: List<InkLayer>, frame:
     }
 }
 
-/** CSP's 2D camera: on or off, its keys, and where it looks at the playhead [frame]. */
+/** The 2D camera: on or off, its keys, and where it looks at the playhead [frame]. */
 @Composable
 internal fun CameraKeyframeSection(page: InkPage, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit, onFrame: (Int) -> Unit) {
     val track = page.camera
-    // CSP's 2D camera folder: the camera frames what it holds; the Object tool sets its frame on the canvas.
+    // The 2D camera folder: the camera frames what it holds; the Object tool sets its frame on the canvas.
     StudioButton(tr("New 2D camera folder", "新建 2D 摄像机文件夹"), { onEdit { current ->
         val names = current.layers.mapTo(hashSetOf()) { it.name }
         val name = generateSequence(1) { it + 1 }.map { "2D camera folder $it" }.first { it !in names }
@@ -152,7 +152,7 @@ private fun KeyframeRow(frames: List<Int>, frame: Int, keyed: Boolean, tr: (Stri
     }
 }
 
-/** CSP's Keyframe interpolation: Linear, Smooth or Hold. */
+/** Keyframe interpolation: Linear, Smooth or Hold. */
 @Composable
 private fun EaseRow(ease: KeyEase, tr: (String, String) -> String, onEase: (KeyEase) -> Unit) =
     StudioSegmented(listOf(tr("Linear", "线性"), tr("Smooth", "平滑"), tr("Hold", "保持")), ease.ordinal, { onEase(KeyEase.entries[it]) },

@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
 internal fun ExportColorModeRow(mode: ExportColorMode, mono: MonochromeOptions, language: UiLanguage, cmyk: Boolean,
     onMode: (ExportColorMode) -> Unit, onMono: (MonochromeOptions) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
-    // CSP's Expression color: Duotone is Monochrome by threshold or as tone dots.
+    // Expression color: Duotone is Monochrome by threshold or as tone dots.
     val labels = listOf(tr("Auto detect appropriate color depth", "自动判断合适的颜色深度"), tr("Duotone (Threshold)", "黑白 (阈值)"),
         tr("Duotone (Toning)", "黑白 (网点化)"), tr("Gray", "灰度"), tr("RGB Color", "RGB 彩色")) + listOfNotNull(tr("CMYK Color", "CMYK 彩色").takeIf { cmyk })
     val selected = when (mode) {
@@ -74,7 +74,7 @@ internal fun ExportColorSection(format: RasterFileFormat?, mode: ExportColorMode
     ExportColorModeRow(mode, mono, language, format in ExportColorMode.CMYK_FORMATS, onMode, onMono)
     if (mode == ExportColorMode.MONOCHROME) MonochromeRows(mono, language, onMono)
     else if (format in RasterFormatService.PSD_FORMATS && mode != ExportColorMode.CMYK) PropertySwitch(language.text("16-bit", "16 位"), deep, onDeep)
-    // CSP: Embed ICC profile is offered for RGB and CMYK output.
+    // Embed ICC profile is offered for RGB and CMYK output.
     if (embed != null && (mode == ExportColorMode.COLOR || mode == ExportColorMode.CMYK)) PropertySwitch(language.text("Embed ICC profile", "嵌入 ICC 配置文件"), embed, onEmbed)
 }
 
@@ -148,7 +148,7 @@ internal fun PageBatchExportDialog(language: UiLanguage, onDismiss: () -> Unit, 
 }
 
 /**
- * CSP's Batch export Page range and file name prefix, and the Output image items: text, story
+ * Batch export Page range and file name prefix, and the Output image items: text, story
  * information and folio (story information and folio on comic files only).
  */
 @Composable

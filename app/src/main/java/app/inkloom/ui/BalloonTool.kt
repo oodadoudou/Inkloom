@@ -20,7 +20,7 @@ import app.inkloom.settings.figureInput
 import kotlin.math.hypot
 
 /**
- * The Comic tool's balloon sub tools on the canvas, as CSP's Balloon tool group: drag an ellipse,
+ * The Comic tool's balloon sub tools on the canvas, as the Balloon tool group: drag an ellipse,
  * tap the points of a curve balloon (a tap on the first point closes it), draw a balloon with the
  * Balloon pen, or drag a tail out of a balloon. Points are in the canvas's page pixels, as the
  * frame tool gets them; [onGesture] receives them in page units.
@@ -207,7 +207,7 @@ internal fun BalloonToolBinding(view: InkCanvasView, page: InkPage, activeLayerI
             fun put(element: app.inkloom.document.PageElement) { bridge.value?.putElement?.invoke(element) }
             val made = elements.singleOrNull() as? app.inkloom.document.PageElement.Balloon
             val create = view.onStyledLayerCreationRequested
-            // CSP's How to add: a new balloon layer unless the selected layer is one (or Create new layer is chosen).
+            // How to add: a new balloon layer unless the selected layer is one (or Create new layer is chosen).
             if (gesture !is BalloonGesture.Tail && made != null && create != null && BalloonLayerInsert.needsNewLayer(page, made, activeLayerId, settings.balloonTool)) {
                 create(activeLayerId, BalloonLayerInsert.style(settings.balloonTool, settings.language, view.basicExpression)) { id -> view.post { put(made.copy(layerId = id)) } }
             } else {

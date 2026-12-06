@@ -18,7 +18,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's Line/Fill on the real canvas: a rectangle drawn as line and fill lands, and leaves, as one step. */
+/** Line/Fill on the real canvas: a rectangle drawn as line and fill lands, and leaves, as one step. */
 @RunWith(AndroidJUnit4::class)
 class FigureLineFillTest {
     @Test fun rectangleDrawnAsLineAndFillIsFilledInTheSubColourAndUndoesInOneStep() {
@@ -41,7 +41,7 @@ class FigureLineFillTest {
             view.stylus(MotionEvent.ACTION_UP, 280f, 280f, 70L)
         }
         settle(view)
-        // CSP's Line/Fill: the line in the main colour, the fill in the sub colour.
+        // Line/Fill: the line in the main colour, the fill in the sub colour.
         assertEquals(Color.GREEN, surface.pixelAt(190, 190) or 0xff000000.toInt())
         assertEquals(Color.BLUE, surface.pixelAt(100, 190) or 0xff000000.toInt())
         assertNotEquals(0, Color.alpha(surface.pixelAt(190, 190)))

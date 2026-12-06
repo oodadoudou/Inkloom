@@ -11,7 +11,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * CSP's Object tool on a selected frame: an outer bounding box whose handles scale the frame, a
+ * Object tool on a selected frame: an outer bounding box whose handles scale the frame, a
  * rotation knob above it that turns the frame about the box's centre (45° steps with Shift), and a
  * drag on the frame's line that moves the whole frame. View pixels throughout.
  */

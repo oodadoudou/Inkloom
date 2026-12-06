@@ -26,7 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Clip Studio export through the app's export service (template from the APK's assets, layers
+ * .clip export through the app's export service (template from the APK's assets, layers
  * rendered by the page renderer, Android SQLite), read back through the artwork import.
  */
 @RunWith(AndroidJUnit4::class)
@@ -63,7 +63,7 @@ class ClipExportTest {
         }
     }
 
-    @Test fun aPageRoundTripsThroughClipStudioFormat() {
+    @Test fun aPageRoundTripsThroughTheClipFormat() {
         val (page, release) = page()
         val file = File(context.cacheDir, "export-${System.nanoTime()}.clip")
         try {
@@ -117,9 +117,9 @@ class ClipExportTest {
 
     /**
      * Writes the fixture page to the app's external files directory as `clip-samples/inkloom_device.clip`
-     * for opening in Clip Studio Paint (adb pull /sdcard/Android/data/app.inkloom.debug/files/clip-samples/).
+     * for opening by hand (adb pull /sdcard/Android/data/app.inkloom.debug/files/clip-samples/).
      */
-    @Test fun writesADeviceSampleForClipStudio() {
+    @Test fun writesADeviceSampleClipFile() {
         val (page, release) = page()
         try {
             val directory = File(requireNotNull(context.getExternalFilesDir(null)), "clip-samples").apply { mkdirs() }

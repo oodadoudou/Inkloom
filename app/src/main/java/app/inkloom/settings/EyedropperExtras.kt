@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Eyedropper settings beyond AppSettings' own: Exclude draft / locked layers and Show color picker circle. */
+/** Eyedropper settings beyond AppSettings' own: Exclude draft / locked layers and Show color picker circle. */
 @Serializable
 data class EyedropperExtras(
     val excludeDraft: Boolean = false,

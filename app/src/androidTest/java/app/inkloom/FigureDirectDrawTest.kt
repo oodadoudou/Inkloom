@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's Direct draw: shape-tool figures are strokes of the current brush on the layer, one undo step each. */
+/** Direct draw: shape-tool figures are strokes of the current brush on the layer, one undo step each. */
 @RunWith(AndroidJUnit4::class)
 class FigureDirectDrawTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

@@ -13,7 +13,7 @@ import app.inkloom.brushpresetv5.EraseSettings
 import kotlin.math.round
 
 /**
- * CSP's Anti-overflow rows in a painting brush's Tool property, and Erase on all layers in an
+ * Anti-overflow rows in a painting brush's Tool property, and Erase on all layers in an
  * eraser's. Each finished change hands the whole new preset to [onPreset].
  */
 @Composable
@@ -48,7 +48,7 @@ internal fun AntiOverflowRows(preset: BrushPresetV5, onPreset: (BrushPresetV5) -
 
 private const val SCALING_RANGE = 20f
 
-/** CSP's Vector eraser for an eraser sub tool: on (with its mode) or off, which follows the app-wide mode. */
+/** Vector eraser for an eraser sub tool: on (with its mode) or off, which follows the app-wide mode. */
 @androidx.compose.runtime.Composable
 private fun VectorEraserRows(erase: EraseSettings, onErase: (EraseSettings) -> Unit) {
     PropertySwitch(tr("Vector eraser", "矢量橡皮擦"), erase.vector != null, onChecked = { on ->

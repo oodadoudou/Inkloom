@@ -56,7 +56,7 @@ import app.inkloom.settings.BrushSizePresets
 /**
  * Tools the context bar serves: every tool that stays current while it is used. Note, link and image
  * open their dialog at once and hand the pen back, so they have no bar. The drawing tools (pen to
- * decoration, eraser, blend) have none either, as in Clip Studio Paint: their brush, size and opacity
+ * decoration, eraser, blend) have none either: their brush, size and opacity
  * live in the pop-up their rail button opens and in the Tool property palette.
  */
 internal val ContextBarTools = app.inkloom.model.EditorTool.entries.toSet() -

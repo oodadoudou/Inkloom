@@ -22,7 +22,7 @@ class ReferenceLayerGroupsTest {
     fun layerInFolderRefersToEverythingInTheEditingLayersFolderAndNothingOutside() {
         val ids = ReferenceLayerGroups.ids(ReferenceTarget.FOLDER_LAYERS, emptySet(), "lines", layers)
         assertEquals(setOf("lines", "inner", "tone"), ids)
-        // Outside any folder: only the editing layer, as CSP says.
+        // Outside any folder: only the editing layer.
         assertEquals(setOf("colour"), ReferenceLayerGroups.ids(ReferenceTarget.FOLDER_LAYERS, emptySet(), "colour", layers))
     }
 

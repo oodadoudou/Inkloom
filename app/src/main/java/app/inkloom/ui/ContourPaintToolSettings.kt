@@ -12,7 +12,7 @@ import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
-/** Contour line paint's Tool property, as CSP's: the fill rows, the contour switches and the blend graph. */
+/** Contour line paint's Tool property: the fill rows, the contour switches and the blend graph. */
 internal fun contourPaintSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language

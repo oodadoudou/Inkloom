@@ -24,7 +24,7 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 /**
- * CSP's File > Print through Android's print framework. The pages are first written as Inkloom's print
+ * File > Print through Android's print framework. The pages are first written as Inkloom's print
  * PDF (range, marks and output colour as the PDF export), then each is drawn on the chosen paper at
  * actual size, scaled or fitted ([PrintLayout]).
  */

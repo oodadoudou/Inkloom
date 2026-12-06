@@ -7,7 +7,7 @@ import app.inkloom.engine.v5.selection.ShrinkSelection
 import app.inkloom.settings.AutoSelectExtras
 
 /**
- * Shrink selection with CSP's Closed area fill settings: Target color (all, or the transparent,
+ * Shrink selection with the Closed area fill settings: Target color (all, or the transparent,
  * black or white areas, or the areas they surround) with its Tolerance, then Area scaling.
  */
 internal object ShrinkSelectionTarget {
@@ -25,7 +25,7 @@ internal object ShrinkSelectionTarget {
     }
 }
 
-/** Auto select's flood with CSP's Close gap length, Fill narrow areas, Area scaling and Anti-aliasing. */
+/** Auto select's flood with the Close gap length, Fill narrow areas, Area scaling and Anti-aliasing. */
 internal object AutoSelectFlood {
     /** [pageScale]: sample pixels per page pixel. The smart border keeps its own reading of edges. */
     fun fill(page: android.graphics.Bitmap, x: Int, y: Int, tolerance: Int, smartBorder: Boolean, gapLevel: Int, pageScale: Float,

@@ -5,7 +5,7 @@ import app.inkloom.settings.CanvasPreferences
 import app.inkloom.settings.LightTableDrag
 import app.inkloom.settings.LightTableToolOptions
 
-/** CSP's Light table tool settings, under the light table while the tool is on: Drag, Click and Touch. */
+/** Light table tool settings, under the light table while the tool is on: Drag, Click and Touch. */
 @Composable
 internal fun LightTableToolRows(tr: (String, String) -> String) {
     val bridge = LocalEditorBridge.current ?: return

@@ -32,7 +32,7 @@ internal enum class ModifierLatch { OFF, ONCE, LOCKED }
 /**
  * The on-canvas modifier key. Held, it is active until the finger lifts. A tap latches it for the
  * next canvas contact (it clears when that contact ends); a second tap within [DOUBLE_TAP_MILLIS]
- * locks it until it is tapped again, like CSP's Toggle mode. A hold that was used by a contact is
+ * locks it until it is tapped again, like the Toggle mode. A hold that was used by a contact is
  * not a tap.
  */
 internal data class VirtualModifierState(

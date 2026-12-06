@@ -15,7 +15,7 @@ import kotlin.math.sin
 
 /**
  * The special rulers shown on the canvas, from every layer whose rulers cover the active layer.
- * The snapping one is drawn blue, the others green as in CSP; the active layer's own rulers can be
+ * The snapping one is drawn blue, the others green; the active layer's own rulers can be
  * moved, turned and scaled while the ruler tool edits. Coordinates are view pixels and
  * visible-page fractions; [unit] is view pixels per page pixel.
  */
@@ -126,7 +126,7 @@ internal class LayerSpecialRulerCanvas(private val density: Float) {
             }, handlePaint)
             state.curve.forEach { handle(it.x * width, it.y * height) }
         }
-        // The centre: a cross in a circle, as CSP's "+".
+        // The centre: a cross in a circle, as the "+".
         handle(cx, cy)
         canvas.drawLine(cx - radius * .6f, cy, cx + radius * .6f, cy, handlePaint)
         canvas.drawLine(cx, cy - radius * .6f, cx, cy + radius * .6f, handlePaint)
@@ -145,7 +145,7 @@ internal class LayerSpecialRulerCanvas(private val density: Float) {
 
     companion object {
         private val SNAPPING = Color.rgb(55, 116, 220)
-        /** CSP draws special rulers that cannot snap in green. */
+        /** Special rulers that cannot snap are drawn in green. */
         private val NOT_SNAPPING = Color.rgb(60, 170, 90)
         const val TOUCH_DP = 28f
         const val HANDLE_DP = 8f

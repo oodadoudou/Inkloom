@@ -49,7 +49,7 @@ internal class AnimationPaletteHost(
 )
 
 /**
- * CSP's Timeline, Animation Cels and Auto Action palettes, dockable like the others: the timeline
+ * Timeline, Animation Cels and Auto Action palettes, dockable like the others: the timeline
  * and the light table of the animation folder being drawn in, and the auto action list.
  */
 @Composable

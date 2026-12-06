@@ -16,7 +16,7 @@ import kotlin.math.sin
 internal data class LightPoint(val x: Float, val y: Float)
 
 /**
- * A smart tool's result on the page while its dialog is open (CSP's Preview): [image] covers the page,
+ * A smart tool's result on the page while its dialog is open (Preview): [image] covers the page,
  * multiplied for Shading Assist's shadows. [light] is Shading Assist's light source on the page (page
  * fractions), drawn from [lightFrom] for a directional light; dragging it calls [onLight].
  */

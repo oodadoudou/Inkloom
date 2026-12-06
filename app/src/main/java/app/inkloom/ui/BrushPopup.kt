@@ -55,7 +55,7 @@ internal class BrushPopupContent(
 )
 
 /**
- * The brush pop-up, as Clip Studio Paint's pop-up Tool Group and Tool Settings: the brush list and
+ * The brush pop-up, as the pop-up Tool Group and Tool Settings: the brush list and
  * the current brush's settings in one window beside the button that opened it. It does not take the
  * pen: a stroke on the canvas both draws and closes it, as does a tap anywhere outside. It takes the
  * keyboard only while one of its fields is being typed in. [onPin] receives the pop-up's bounds in

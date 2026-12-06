@@ -14,21 +14,21 @@ data class NamedColorSet(
     val name: String,
     val swatches: List<ColorSetSwatch> = emptyList(),
     val selectedSwatchId: String? = null,
-    /** CSP's Auto-register color in Eyedropper, for this set. */
+    /** Auto-register color in Eyedropper, for this set. */
     val autoRegister: Boolean = false,
 ) {
     val selectedSwatch: ColorSetSwatch? get() = swatches.firstOrNull { it.id == selectedSwatchId }
 }
 
-/** How the Color Set palette shows its colours (CSP's View). */
+/** How the Color Set palette shows its colours (View). */
 @Serializable
 enum class ColorSetView(val tileDp: Int = 0, val perRow: Int = 0) {
     SMALL(22), MEDIUM(30), LARGE(44), LIST,
-    // CSP's extra-small and extra-large tiles, and the fixed 8, 16 or 24 per row.
+    // The extra-small and extra-large tiles, and the fixed 8, 16 or 24 per row.
     EX_SMALL(16), EX_LARGE(60), ROW_8(perRow = 8), ROW_16(perRow = 16), ROW_24(perRow = 24);
 
     companion object {
-        /** In the order CSP's View menu lists them. */
+        /** In the order the View menu lists them. */
         val shown = listOf(EX_SMALL, SMALL, MEDIUM, LARGE, EX_LARGE, ROW_8, ROW_16, ROW_24, LIST)
     }
 }
@@ -91,7 +91,7 @@ data class ColorSetLibrary(
         set.copy(selectedSwatchId = swatchId)
     }.copy(activeSetId = setId)
 
-    /** CSP Add inserts before the selected tile; an empty/unselected set appends. */
+    /** Add inserts before the selected tile; an empty/unselected set appends. */
     fun insertSwatch(
         setId: String,
         color: Int,

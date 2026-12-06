@@ -39,12 +39,12 @@ import kotlinx.coroutines.withContext
 import kotlin.math.exp
 import kotlin.math.ln
 
-/** CSP's Sub view zoom: 10%..3200%. */
+/** Sub view zoom: 10%..3200%. */
 internal const val SUB_VIEW_MIN_ZOOM = .1f
 internal const val SUB_VIEW_MAX_ZOOM = 32f
 
 /**
- * CSP's Sub view zoom slider and typed zoom value: the slider moves evenly through the doublings,
+ * Sub view zoom slider and typed zoom value: the slider moves evenly through the doublings,
  * the box takes a percentage.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +66,7 @@ internal fun SubViewZoomRow(label: String, zoom: Float, onZoom: (Float) -> Unit)
     }
 }
 
-/** CSP's Sub view image list: every picture with its thumbnail; a tap shows it. */
+/** Sub view image list: every picture with its thumbnail; a tap shows it. */
 @Composable
 internal fun SubViewImageItems(images: List<ReferenceImage>, store: ReferenceImageStore, current: Int, onPick: (Int) -> Unit) {
     images.forEachIndexed { index, image ->

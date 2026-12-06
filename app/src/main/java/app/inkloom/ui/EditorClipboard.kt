@@ -34,7 +34,7 @@ internal object ObjectClipboardStore {
 }
 
 /**
- * CSP's Edit > Cut, Copy and Paste on whatever is selected: a picked object (text, balloon, shape,
+ * Edit > Cut, Copy and Paste on whatever is selected: a picked object (text, balloon, shape,
  * image…), the vector lines the Object tool picked, or the selection's pixels.
  */
 internal class EditorClipboard(

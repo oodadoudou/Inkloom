@@ -129,7 +129,7 @@ internal fun PageRail(
     var replacingPageId by remember(document.id) { mutableStateOf<String?>(null) }
     val pageViewModel: InkloomViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val language = LocalUiLanguage.current
-    // CSP's Replace page: the chosen file's first page takes the page's place.
+    // Replace page: the chosen file's first page takes the page's place.
     val replacePicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         val pageId = replacingPageId; replacingPageId = null
         if (uri != null && pageId != null) pageViewModel.replacePage(document.id, pageId, uri)

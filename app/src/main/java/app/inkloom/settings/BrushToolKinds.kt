@@ -12,18 +12,18 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * Clip Studio Paint's drawing tools, each a button of its own on the tool rail with its own sub tool
+ * The drawing tools, each a button of its own on the tool rail with its own sub tool
  * groups. A kind is a grouping of library categories; the engine still draws with [engineTool].
  * [categories] are the factory categories that are this kind's sub tool groups, in tab order.
  */
 enum class BrushToolKind(val engineTool: EditorTool, val categories: List<String>) {
     PEN(EditorTool.PEN, listOf("Pen")),
-    /** CSP keeps crayon, chalk and pastel in the Pencil tool's Pastel group. */
+    /** Crayon, chalk and pastel live in the Pencil tool's Pastel group. */
     PENCIL(EditorTool.PEN, listOf("Pencil", "Crayon")),
-    /** CSP's Brush tool holds the Watercolor and Thick paint groups. */
+    /** Brush tool holds the Watercolor and Thick paint groups. */
     BRUSH(EditorTool.PEN, listOf("Brush", "Watercolor")),
     AIRBRUSH(EditorTool.PEN, listOf("Airbrush")),
-    /** CSP's Decoration tool groups, each filled from the factory decoration brushes. */
+    /** Decoration tool groups, each filled from the factory decoration brushes. */
     DECORATION(EditorTool.PEN, listOf("Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape")),
     ERASER(EditorTool.ERASER, listOf("Erasers")),
     BLEND(EditorTool.SMUDGE, listOf("Blend")),

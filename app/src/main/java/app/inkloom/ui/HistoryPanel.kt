@@ -41,7 +41,7 @@ import app.inkloom.ui.theme.SageContainer
 private val RowShape = RoundedCornerShape(8.dp)
 
 /**
- * CSP's History palette: the opened state, then every held step oldest first. Tapping a row undoes
+ * History palette: the opened state, then every held step oldest first. Tapping a row undoes
  * or redoes until that step is the last one applied; undone steps stay listed, dimmed, until a new edit.
  */
 @Composable

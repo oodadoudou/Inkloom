@@ -8,7 +8,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * CSP's Light table tool on the canvas: a light table layer is picked by touching it; a drag moves it
+ * Light table tool on the canvas: a light table layer is picked by touching it; a drag moves it
  * or (Drag: Rotate) turns it about its centre, a corner square scales it and the knob above turns it.
  * A tap sets the centre it turns and flips about (Click: Move center), and two fingers move, scale and
  * turn it as Touch allows. The change shows while dragging ([draft]) and is handed over once, when the

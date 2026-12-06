@@ -63,7 +63,7 @@ internal object StudioDialogDefaults {
 }
 
 /**
- * A compact tool dialog in the style of Clip Studio Paint and Photoshop: a slim title bar, dense
+ * A compact tool dialog in the style of Photoshop: a slim title bar, dense
  * 13 sp content and a right-aligned button row. It takes the same slots, in the same order, as
  * Material's AlertDialog, so any dialog can switch to it unchanged. Its size follows the window:
  * a fixed tool-window width on tablets and almost the full width on narrow screens, never taller

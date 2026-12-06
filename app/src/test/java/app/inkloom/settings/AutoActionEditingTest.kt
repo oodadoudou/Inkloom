@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's auto action editing: steps dragged to a new place, actions duplicated or sent to another set; recorded settings kept. */
+/** The auto action editing: steps dragged to a new place, actions duplicated or sent to another set; recorded settings kept. */
 class AutoActionEditingTest {
     private val action = AutoAction("a", "A", listOf("one", "two", "three"), skipped = setOf(0),
         settings = mapOf(2 to "{\"x\":1}"), asking = setOf(2))

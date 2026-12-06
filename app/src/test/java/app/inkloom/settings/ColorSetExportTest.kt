@@ -33,7 +33,7 @@ class ColorSetExportTest {
         assertEquals(expected, colours(ColorSetImport.decode("Repeats.aco", ColorSetExport.aco(repeated))))
     }
 
-    /** The start of CSP's own "Default color set" (shipped with CSP 1.5): Black, White and one unnamed colour. */
+    /** The start of the "Default color set" (a shipped .cls): Black, White and one unnamed colour. */
     private val defaultOn = hex(
         "534c4343 0001 2a000000 1100 44656661756c7420636f6c6f7220736574 00000000 1100 44656661756c7420636f6c6f7220736574" +
             " 04000000 03000000 3c000000" +
@@ -42,7 +42,7 @@ class ColorSetExportTest {
             " 08000000 ff3264ff 00000000",
     )
 
-    @Test fun `cls export writes the layout of CSP's own colour sets, and reads them`() {
+    @Test fun `cls export writes the layout of the shipped colour sets, and reads them`() {
         val default = NamedColorSet("d", "Default color set", listOf(
             ColorSetSwatch("1", 0xff000000.toInt(), "Black"), ColorSetSwatch("2", 0xffffffff.toInt(), "White"), ColorSetSwatch("3", 0xffff3264.toInt())))
         assertArrayEquals(defaultOn, ColorSetExport.cls(default))

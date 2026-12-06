@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Dragging the paint bucket, as in Clip Studio Paint: every closed area the pen passes over is
+ * Dragging the paint bucket: every closed area the pen passes over is
  * filled, and together they are one fill (one stroke, one undo step). A tap fills the one area under
  * it. Points are in the reference bitmap's pixels, [width] by [height].
  */

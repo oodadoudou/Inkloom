@@ -9,22 +9,22 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's default keys, from its manual's Tool Shortcuts, Menu Shortcuts and Optional Shortcuts pages. */
+/** The default keys of the Tool, Menu and Optional Shortcuts lists. */
 class CommandKeysTest {
     private fun key(code: Int, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false, bindings: List<ShortcutBinding> = DefaultShortcutResolver.defaultBindings) =
         DefaultShortcutResolver.resolveBinding(ShortcutChord(code, ctrl, alt, shift), bindings)?.let(CommandShortcuts::commandOf)
 
-    @Test fun `a fresh install has CSP's tool and colour keys`() {
+    @Test fun `a fresh install has the default tool and colour keys`() {
         assertEquals(ShortcutAction.SELECT_TOOL.name, key(KeyEvent.KEYCODE_M))
         assertEquals("O is the Object tool, no longer a second Selection key", CommandCatalog.OBJECT_TOOL, key(KeyEvent.KEYCODE_O))
         assertEquals(CommandCatalog.AUTO_SELECT_TOOL, key(KeyEvent.KEYCODE_W))
         assertEquals(CommandCatalog.FILL_OR_GRADIENT_TOOL, key(KeyEvent.KEYCODE_G))
         assertEquals(CommandCatalog.CORRECT_LINE_TOOL, key(KeyEvent.KEYCODE_Y))
-        assertEquals("X switches main and sub, as CSP's file", ExtraCommandCatalog.CHANGE_CURRENT_COLOR, key(KeyEvent.KEYCODE_X))
+        assertEquals("X switches main and sub, as the default shortcut file", ExtraCommandCatalog.CHANGE_CURRENT_COLOR, key(KeyEvent.KEYCODE_X))
         assertEquals(CommandCatalog.TRANSPARENT_COLOR, key(KeyEvent.KEYCODE_C))
     }
 
-    @Test fun `a fresh install has CSP's menu keys`() {
+    @Test fun `a fresh install has the default menu keys`() {
         assertEquals(CommandCatalog.TRANSFORM, key(KeyEvent.KEYCODE_T, ctrl = true))
         assertEquals(CommandCatalog.FREE_TRANSFORM, key(KeyEvent.KEYCODE_T, ctrl = true, shift = true))
         assertEquals(CommandCatalog.tonalId(LayerAdjustmentKind.HUE_SATURATION), key(KeyEvent.KEYCODE_U, ctrl = true))
@@ -47,7 +47,7 @@ class CommandKeysTest {
         assertEquals(CommandCatalog.SNAP_TO_GRID, key(KeyEvent.KEYCODE_3, ctrl = true))
     }
 
-    @Test fun `a saved list from before CSP's View keys takes them but keeps the keys its owner changed`() {
+    @Test fun `a saved list from before the View keys takes them but keeps the keys its owner changed`() {
         val ctrl2 = ShortcutChord(KeyEvent.KEYCODE_2, ctrl = true)
         val saved = LegacyShortcutImport.defaultsBeforeSnapKeys.filterNot { DefaultShortcutResolver.sameInput(it.chord, ctrl2) } +
             ShortcutBinding(ShortcutAction.FIT_WIDTH, ctrl2)
@@ -80,7 +80,7 @@ class CommandKeysTest {
         val custom = LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.HAND_TOOL } + mine
         assertEquals("not a former default list", custom, LegacyShortcutImport.migrateLegacyDefaults(custom))
         val migrated = LegacyShortcutImport.withCommandKeys(custom)
-        // O, [ and ], , and ., U, B and Ctrl+1 / 2 / 3 were still the old defaults, so they become CSP's; everything else is kept as it was.
+        // O, [ and ], , and ., U, B and Ctrl+1 / 2 / 3 were still the old defaults, so they take the new ones; everything else is kept as it was.
         val standardKeys = setOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD,
             KeyEvent.KEYCODE_U, KeyEvent.KEYCODE_B)
         val standardCtrlKeys = setOf(KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3)
@@ -172,12 +172,12 @@ class ViewToolKeysTest {
     }
 }
 
-/** The keys made exactly CSP's: [ and ], U and B cycling, D, 0 and Ctrl+B. */
+/** The version 6 keys: [ and ], U and B cycling, D, 0 and Ctrl+B. */
 class ExactKeysTest {
     private fun key(code: Int, ctrl: Boolean = false, bindings: List<ShortcutBinding> = DefaultShortcutResolver.defaultBindings) =
         DefaultShortcutResolver.resolveBinding(ShortcutChord(code, ctrl = ctrl), bindings)?.let(CommandShortcuts::commandOf)
 
-    @Test fun `a fresh install has CSP's bracket, cycling and layer keys`() {
+    @Test fun `a fresh install has the default bracket, cycling and layer keys`() {
         assertEquals("[ steps down the Brush Size presets", ExtraCommandCatalog.SIZE_PREVIOUS, key(KeyEvent.KEYCODE_LEFT_BRACKET))
         assertEquals(ExtraCommandCatalog.SIZE_NEXT, key(KeyEvent.KEYCODE_RIGHT_BRACKET))
         assertEquals("opacity keeps Ctrl+[ and Ctrl+]", ShortcutAction.OPACITY_DECREASE.name, key(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl = true))

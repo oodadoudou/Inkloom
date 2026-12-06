@@ -68,7 +68,7 @@ internal data class MaterialDrag(val material: Material, val position: Offset)
 internal fun MaterialGrid(materials: List<Material>, selectedId: String?, onSelect: (Material) -> Unit, onPlace: (Material) -> Unit,
     modifier: Modifier = Modifier, onDrag: ((MaterialDrag?, dropped: Boolean) -> Unit)? = null,
     display: MaterialDisplay = MaterialDisplay.LARGE, onFavorite: ((Material) -> Unit)? = null) {
-    // CSP's View: one material per row with its details, or large or small thumbnails.
+    // View: one material per row with its details, or large or small thumbnails.
     val cell = when (display) { MaterialDisplay.DETAILS -> GridCells.Fixed(1); MaterialDisplay.LARGE -> GridCells.Adaptive(96.dp); MaterialDisplay.SMALL -> GridCells.Adaptive(52.dp) }
     LazyVerticalGrid(cell, modifier, horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(if (display == MaterialDisplay.DETAILS) 2.dp else 6.dp)) {

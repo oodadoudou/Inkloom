@@ -48,7 +48,7 @@ internal class LayerAppearanceEditor(
 ) {
     var preview by mutableStateOf<LayerAppearanceEdit?>(null)
         private set
-    /** The other selected layers: opacity, blending mode and layer colour go to them too, as in CSP. */
+    /** The other selected layers: opacity, blending mode and layer colour go to them too. */
     var selection: Set<String> = emptySet()
     private var owner: InkCanvasView? = null
     private var publication: Job? = null
@@ -145,7 +145,7 @@ internal class LayerAppearanceEditor(
         rejectedGesture = false
     }
 
-    /** CSP's Hide all except selected layers on [layerId]'s eye; [selected] are the layers picked in the palette. */
+    /** Hide all except selected layers on [layerId]'s eye; [selected] are the layers picked in the palette. */
     fun toggleSolo(layerId: String, selected: Set<String> = emptySet()) {
         if (closed || finishing || preview != null) { rejected(); return }
         val edit = LayerSoloVisibilityEdit.create(page(), layerId, selected) ?: run { rejected(); return }

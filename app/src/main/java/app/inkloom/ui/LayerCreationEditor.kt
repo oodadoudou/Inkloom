@@ -27,9 +27,9 @@ internal class LayerCreationEditor(
         if (view.selectionLayerTransferPending || view.hasActivePaintContact() ||
             !view.isBoundToSelectionPage(documentId, pageId)) { rejected(); return }
         view.finishSelectionTransform(apply = true)
-        // Like Photoshop and Clip Studio Paint, an active selection becomes the new correction's mask.
+        // As in Photoshop, an active selection becomes the new correction's mask.
         val selection = if (adjustment != null && assets != null) view.selectionMaskSurfaceSnapshot()?.takeUnless { it.isEmpty } else null
-        // CSP's New layer and Convert layer dialogs name the layer and set its blending mode and expression colour.
+        // New layer and Convert layer dialogs name the layer and set its blending mode and expression colour.
         val basic = view.basicExpression
         val style = view.pendingLayerStyle.also { view.pendingLayerStyle = null }
             ?: basic?.takeIf { adjustment == null }?.let { mode -> { layer: app.inkloom.document.InkLayer -> app.inkloom.document.WorkSettings.expressed(layer, mode) } }

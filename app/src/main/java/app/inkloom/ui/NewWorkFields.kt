@@ -48,7 +48,7 @@ internal object NewWorkStart {
     fun reset() {
         unit = CanvasUnit.PIXELS; expression = null; frequency = WorkSettings.DEFAULT_FREQUENCY; templateId = null
         colorProfile = false; profile = RgbOutputSpace.SRGB; timelapse = false
-        // CSP: the working profile starts on Preferences' RGB profile when one is set.
+        // The working profile starts on Preferences' RGB profile when one is set.
         preferencesRgb = app.inkloom.color.ColorDefaults.rgbProfile != null; preferencesCmyk = false
         animated = false; animationUse = false; cels = 8; frameRate = 8; playbackFrames = 24
     }
@@ -77,7 +77,7 @@ internal fun canvasUnitName(unit: CanvasUnit): String = when (unit) {
     CanvasUnit.INCHES -> "in"; CanvasUnit.POINTS -> "pt"
 }
 
-/** CSP's Use of work. */
+/** Use of work. */
 @Composable
 internal fun WorkUseRow(use: WorkUse, onUse: (WorkUse) -> Unit) {
     val labels = listOf(tr("Illustration", "插画"), tr("Webtoon", "条漫"), tr("Comic", "漫画"), tr("Animation", "动画"))
@@ -85,7 +85,7 @@ internal fun WorkUseRow(use: WorkUse, onUse: (WorkUse) -> Unit) {
 }
 
 /**
- * The rest of CSP's New dialog: basic expression colour and default frequency, template, colour
+ * The rest of the New dialog: basic expression colour and default frequency, template, colour
  * profile, timelapse, and the animated illustration (or the animation's frame rate and length).
  */
 @Composable
@@ -104,7 +104,7 @@ internal fun NewWorkFields(use: WorkUse, picture: Boolean, templates: List<Mater
         }
         StudioCheckRow(tr("Color profile", "颜色描述文件"), NewWorkStart.colorProfile, { NewWorkStart.colorProfile = it })
         if (NewWorkStart.colorProfile) {
-            // CSP's Working profile: Preferences' RGB and CMYK profiles where set, sRGB and Display P3.
+            // Working profile: Preferences' RGB and CMYK profiles where set, sRGB and Display P3.
             val rgb = app.inkloom.color.ColorDefaults.rgbProfile; val cmyk = app.inkloom.color.ColorDefaults.cmykProfile
             val choices = listOfNotNull(rgb?.let { it.substringAfterLast('/') to 0 }, "sRGB" to 1, "Display P3" to 2,
                 cmyk?.let { it.substringAfterLast('/') to 3 })
@@ -147,7 +147,7 @@ private fun FrameRateField() {
         WorkSettings.FRAME_RATE_RANGE.first.toFloat()..WorkSettings.FRAME_RATE_RANGE.last.toFloat(), whole = true) { NewWorkStart.frameRate = it.toInt() }
 }
 
-/** CSP's Basic expression color, and the Default frequency for gray and monochrome. */
+/** Basic expression color, and the Default frequency for gray and monochrome. */
 @Composable
 internal fun ExpressionFields(expression: LayerExpressionMode?, onExpression: (LayerExpressionMode?) -> Unit, frequency: Float, onFrequency: (Float) -> Unit) {
     val modes = listOf(null, LayerExpressionMode.GRAY, LayerExpressionMode.MONOCHROME)
@@ -157,7 +157,7 @@ internal fun ExpressionFields(expression: LayerExpressionMode?, onExpression: (L
         WorkSettings.FREQUENCY_RANGE, onValue = onFrequency)
 }
 
-/** CSP's Add to presets: the name for the size being registered. */
+/** Add to presets: the name for the size being registered. */
 @Composable
 internal fun RegisterPresetDialog(onDismiss: () -> Unit, onRegister: (String) -> Unit) {
     var name by remember { mutableStateOf("") }

@@ -22,7 +22,7 @@ class ShortcutBrushSelectionTest {
         sortOrder = order,
     )
 
-    @Test fun `group matching accepts CSP style English and Chinese labels`() {
+    @Test fun `group matching accepts standard English and Chinese labels`() {
         assertTrue(ShortcutBrushSelection.matches(brush("1", "G Pen", "钢笔"), ShortcutBrushGroup.PEN))
         assertTrue(ShortcutBrushSelection.matches(brush("2", "Real Pencil", "Sketch"), ShortcutBrushGroup.PENCIL))
         assertTrue(ShortcutBrushSelection.matches(brush("3", "Dry", "Brushes"), ShortcutBrushGroup.BRUSH))
@@ -51,7 +51,7 @@ class ShortcutBrushSelectionTest {
         assertEquals("nested", ShortcutBrushSelection.preferred(brushes, ShortcutBrushGroup.PEN, " Favorites / Inking ")?.id)
     }
 
-    @Test fun `missing configured target safely falls back to CSP name inference`() {
+    @Test fun `missing configured target safely falls back to name inference`() {
         val brushes = listOf(brush("pen", "G-Pen", "Imported", used = 1))
 
         assertEquals("pen", ShortcutBrushSelection.preferred(brushes, ShortcutBrushGroup.PEN, "Deleted group")?.id)

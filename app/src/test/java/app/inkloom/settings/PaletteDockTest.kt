@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's palette dock display (hide, icons with pop-ups) and minimizing a palette shown by itself. */
+/** The palette dock display (hide, icons with pop-ups) and minimizing a palette shown by itself. */
 class PaletteDockTest {
     private val width = 1280f
     private val height = 760f

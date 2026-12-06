@@ -6,7 +6,7 @@ import app.inkloom.engine.v5.fill.ContourShade
 import kotlinx.serialization.Serializable
 
 /**
- * CSP's Contour line paint Tool property. Defaults are CSP's: Close gap on at its first level, Tolerance
+ * Contour line paint Tool property. Defaults: Close gap on at its first level, Tolerance
  * 10, no Area scaling, no Anti-aliasing, black and transparent not contours, a straight blend graph,
  * referring to all layers.
  */

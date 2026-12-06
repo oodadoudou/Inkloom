@@ -20,7 +20,7 @@ import kotlin.math.hypot
 internal object RulerCreation {
     val extras: RulerToolExtras get() = ActiveCanvasPreferences.value.rulerTool.normalized()
 
-    /** [shape] carrying [scale] (CSP's Scale at creation). */
+    /** [shape] carrying [scale] (Scale at creation). */
     fun scaled(shape: RulerShape, scale: RulerScale?): RulerShape = when (shape) {
         is RulerShape.Straight -> shape.copy(scale = scale)
         is RulerShape.Path -> shape.copy(scale = scale)
@@ -106,7 +106,7 @@ internal object RulerCreation {
             extras.symmetryLines, rotationOnly = !extras.mirrored).normalized()
 }
 
-/** CSP's Adjust angle after fixed for figure rulers: after the drag, drags turn the ruler about its centre and a tap fixes it. */
+/** Adjust angle after fixed for figure rulers: after the drag, drags turn the ruler about its centre and a tap fixes it. */
 internal class RulerTurn {
     var shape: RulerShape.Path? = null
         private set
@@ -146,7 +146,7 @@ internal class RulerTurn {
     }
 }
 
-/** CSP's ruler Scale drawn as marks along the ruler, on its left side. */
+/** The ruler Scale drawn as marks along the ruler, on its left side. */
 internal object RulerScaleDrawing {
     /** [unit] is one density pixel on screen; [pageWidth] and [dpi] measure the ruler in page units. */
     fun draw(canvas: Canvas, shape: RulerShape, width: Float, height: Float, pageWidth: Float, dpi: Float, paint: Paint, unit: Float) {

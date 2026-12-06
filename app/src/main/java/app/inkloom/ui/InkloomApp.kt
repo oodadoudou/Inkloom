@@ -201,12 +201,12 @@ internal fun localizedBrushLabel(raw: String): String {
         "Size" -> "大小"
         "Stabilization" -> "防抖"
         "Adjust stabilization by speed" -> "根据速度调整防抖"
-        "Uses the imported CSP correction behavior when available." -> "可用时采用导入的 CSP 修正行为。"
+        "Uses the imported correction behavior when available." -> "可用时采用导入的修正行为。"
         "Default opacity" -> "默认不透明度"
         "Use as eraser" -> "用作橡皮擦"
         "Selects the eraser tool and uses this tip shape to remove ink." -> "选择橡皮擦工具，并使用此笔尖形状擦除墨迹。"
         "Pressure controls size" -> "压力控制大小"
-        "Uses the imported CSP curve when available." -> "可用时采用导入的 CSP 曲线。"
+        "Uses the imported curve when available." -> "可用时采用导入的曲线。"
         "Minimum size" -> "最小大小"
         "Size pressure" -> "大小压力"
         "Pressure controls opacity" -> "压力控制不透明度"
@@ -218,7 +218,7 @@ internal fun localizedBrushLabel(raw: String): String {
         "Flow pressure" -> "流量压力"
         "Flow" -> "流量"
         "Pressure controls spacing" -> "压力控制间距"
-        "Imported from CSP Interval dynamics when available." -> "可用时从 CSP 间隔动态导入。"
+        "Imported from Interval dynamics when available." -> "可用时从间隔动态导入。"
         "Minimum spacing" -> "最小间距"
         "Spacing pressure" -> "间距压力"
         "Spacing" -> "间距"
@@ -238,7 +238,7 @@ internal fun localizedBrushLabel(raw: String): String {
         "Minimum particle density" -> "最小粒子密度"
         "Particle density pressure" -> "粒子密度压力"
         "Link blur to brush size" -> "模糊跟随笔刷大小"
-        "Scales the imported CSP blur when brush size changes." -> "笔刷大小变化时同比缩放导入的 CSP 模糊。"
+        "Scales the imported blur when brush size changes." -> "笔刷大小变化时同比缩放导入的模糊。"
         "Starting taper" -> "起笔收尖"
         "Gradually grows from the configured minimum over the start of the stroke." -> "笔画起始处从设定的最小值逐渐增粗。"
         "Start length" -> "起笔长度"
@@ -287,7 +287,7 @@ internal fun localizedBrushLabel(raw: String): String {
         "Watercolor approximation" -> "水彩近似"
         "Uses translucent layered stamps." -> "使用半透明的分层笔印。"
         "Watercolor edge" -> "水彩边缘"
-        "Adds the CSP-style translucent edge pass before the main stamp." -> "在主笔印前添加 CSP 风格的半透明边缘。"
+        "Adds a translucent edge pass before the main stamp." -> "在主笔印前添加半透明边缘。"
         "Edge radius" -> "边缘半径"
         "Edge opacity" -> "边缘不透明度"
         "Edge darkness" -> "边缘深度"
@@ -301,7 +301,7 @@ internal fun localizedBrushLabel(raw: String): String {
         "Scatter spread" -> "散布范围"
         "Particle rotation" -> "粒子旋转"
         "Particles follow stylus" -> "粒子跟随触控笔"
-        "Uses the independent CSP particle-direction setting." -> "使用独立的 CSP 粒子方向设置。"
+        "Uses the independent particle-direction setting." -> "使用独立的粒子方向设置。"
         "Particles follow stroke" -> "粒子跟随笔画"
         "Aligns particles with the local path direction." -> "让粒子与局部路径方向对齐。"
         "Particle random rotation" -> "粒子随机旋转"
@@ -580,7 +580,7 @@ fun InkloomApp(initialIntent: Intent?) {
         onDelete = { failure -> brushImportFailureStore.remove(failure.id); brushImportFailures = brushImportFailureStore.load() },
         onClear = { brushImportFailureStore.clear(); brushImportFailures = emptyList() },
     )
-    /** CSP's File > New from clipboard: the image on the clipboard as a new canvas of its size, from the library or the editor. */
+    /** File > New from clipboard: the image on the clipboard as a new canvas of its size, from the library or the editor. */
     fun openImage(uri: Uri, title: String) { runCatching { viewModel.importImage(uri, title) }.onSuccess { destination = AppDestination.EDITOR }
         .onFailure { Toast.makeText(context, it.message ?: "Could not read the image", Toast.LENGTH_LONG).show() } }
     fun newFromClipboard() { clipboardImage(context)?.let { openImage(it, settings.language.text("Clipboard", "剪贴板") + ".png") }
@@ -786,7 +786,7 @@ fun InkloomApp(initialIntent: Intent?) {
         pendingBrushExport = null
         if (uri != null && brush != null) repository.export(brush, uri).onFailure { importError = ImportFailure.saving(it, settings.language) }
     }
-    // Export sub tool as CSP's .sut: written to a cache file, then copied to the picked file.
+    // Export sub tool as a .sut file: written to a cache file, then copied to the picked file.
     val sutExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val brush = BrushSutExport.pending
         BrushSutExport.pending = null
@@ -914,7 +914,7 @@ fun InkloomApp(initialIntent: Intent?) {
                             result.onSuccess { destination = AppDestination.EDITOR }
                                 .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = ImportFailure.opening(it, settings.language) }
                         }
-                        // Clip Studio files arrive as image/vnd.clip or application/octet-stream; the magic decides.
+                        // .clip files arrive as image/vnd.clip or application/octet-stream; the magic decides.
                         type == "image/vnd.clip" || name.endsWith(".clip", true) || isClipFile(context, uri) ->
                             viewModel.importArtworkAsync(uri, name) { result ->
                                 result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
@@ -1567,12 +1567,12 @@ private fun EditorScreen(
     var drawingColorHistory by remember(document.id) { mutableStateOf(drawingColorStore.loadHistory(document.id)) }
     var appColorHistory by remember { mutableStateOf(drawingColorStore.loadAppHistory()) }
     var appWideColorHistory by remember { mutableStateOf(drawingColorStore.appWideHistory) }
-    // CSP's transparent drawing colour; choosing a drawing colour leaves it.
+    // The transparent drawing colour; choosing a drawing colour leaves it.
     var transparentDrawing by remember(document.id) { mutableStateOf(false) }
     val colorPreview = remember(document.id) { DrawingColorPreview() }
     val modes = remember { EditorModes() }
     val mainColor = drawingColors.foreground
-    // CSP: the main or the sub colour, whichever is current, is the drawing colour.
+    // The main or the sub colour, whichever is current, is the drawing colour.
     val brushColor = if (modes.editSecondaryColor) drawingColors.background else drawingColors.foreground
     val drawingInk = app.inkloom.color.TransparentInk.ink(brushColor, transparentDrawing)
     val backgroundColor = drawingColors.background
@@ -1595,7 +1595,7 @@ private fun EditorScreen(
     fun changeBrushColor(value: Int) =
         commitDrawingColors(if (modes.editSecondaryColor) drawingColors.copy(background = value) else drawingColors.copy(foreground = value), value)
     fun changeMainColor(value: Int) = commitDrawingColors(drawingColors.copy(foreground = value), value)
-    /** CSP's main / sub colour icons: which one draws; choosing one leaves the transparent colour. */
+    /** The main / sub colour icons: which one draws; choosing one leaves the transparent colour. */
     fun selectDrawingSlot(sub: Boolean) {
         modes.editSecondaryColor = sub
         transparentDrawing = false
@@ -1605,7 +1605,7 @@ private fun EditorScreen(
     fun toggleTransparentDrawing() {
         colorPreview.clear()
         transparentDrawing = !transparentDrawing
-        // CSP's transparent colour is its own icon: choosing it leaves the sub colour.
+        // The transparent colour is its own icon: choosing it leaves the sub colour.
         if (transparentDrawing) modes.editSecondaryColor = false
         canvasView?.inkColor = app.inkloom.color.TransparentInk.ink(if (modes.editSecondaryColor) drawingColors.background else drawingColors.foreground, transparentDrawing)
     }
@@ -1685,12 +1685,12 @@ private fun EditorScreen(
     }
     fun exitCanvasNavigation() { ViewToolSelection.clear(); modes.handToolHeld = false; modes.rotateToolHeld = false; modes.zoomToolHeld = false }
     SideEffect { canvasView?.zoomNavigation = modes.zoomNavigation }
-    // CSP: the colour palettes follow a CMYK colour profile preview.
+    // The colour palettes follow a CMYK colour profile preview.
     SideEffect { app.inkloom.color.ColorPreviewProof.set(storedPage.colorManagement) }
-    // CSP's Modifier Key Settings as the user set them.
+    // Modifier Key Settings as the user set them.
     val modifierKeys = remember(settings.modifierKeySettings) { ModifierKeySettings.decode(settings.modifierKeySettings) }
     SideEffect { CanvasModifierMap.custom = modifierKeys }
-    // CSP's Basic expression color: new layers of a gray or monochrome work show in it.
+    // Basic expression color: new layers of a gray or monochrome work show in it.
     SideEffect { canvasView?.basicExpression = document.expression }
     val canvasTemplates = LocalMaterialHost.current?.shelf?.materials.orEmpty().filter { it.kind == app.inkloom.document.MaterialKind.TEMPLATE && it.page != null }
     var commandSection by rememberSaveable { mutableIntStateOf(0) }
@@ -1725,7 +1725,7 @@ private fun EditorScreen(
     var panX by remember(document.id) { mutableFloatStateOf(0f) }
     var panY by remember(document.id) { mutableFloatStateOf(0f) }
     var viewRotation by remember(document.id) { mutableFloatStateOf(0f) }
-    // View-only mirror for checking a drawing, as in CSP; never saved into the page.
+    // View-only mirror for checking a drawing; never saved into the page.
     var viewMirrored by remember(document.id) { mutableStateOf(false) }
     var viewFlippedVertically by remember(document.id) { mutableStateOf(false) }
     var viewportWidthPx by remember { mutableFloatStateOf(0f) }
@@ -1898,7 +1898,7 @@ private fun EditorScreen(
     var selectedElementId by remember(selectedPage.id) { mutableStateOf<String?>(null) }
     val elementSelection = remember(selectedPage.id) { ElementSelection() }; ElementSelectionSync(elementSelection, selectedElementId)
     fun alignHost() = AlignDistributeHost(PageCropTransform.project(selectedPage), canvasView, elementSelection.all(selectedElementId), listOf(activeLayerId) + (secondaryLayers - activeLayerId)) { moved -> ElementGroupMove.apply(PageCropTransform.project(selectedPage), moved, canvasView) { onElement(document.id, selectedPage.id, PageCropTransform.unproject(it, selectedPage.crop)) } }
-    // CSP: with the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
+    // With the Text tool, a tap on the page opens a text box there; a drag does as the tool's Drag says.
     SideEffect { elementSelection.textToolMode = settings.textTool.more.selectionMode.takeIf { tool == EditorTool.TEXT } }
     SideEffect { canvasView?.objectArea?.onArea = { rect, adding -> val o = ActiveCanvasPreferences.value.objectTool; val view = canvasView
         if (rect != null && view != null && o.areaDragTarget == app.inkloom.settings.ObjectAreaTarget.LAYER) ObjectAreaLayers.selected(o.selectionMode, secondaryLayers + activeLayerId, ObjectAreaLayers.touched(view, selectedPage, rect), adding).takeIf { it.isNotEmpty() }?.let { ids -> activeLayerId = ids.first(); view.selectLayerContent(ids.first()); secondaryLayers = ids.toSet() }
@@ -1996,7 +1996,7 @@ private fun EditorScreen(
         if (canvasView?.selectionTransformUiState != null) canvasView?.finishSelectionTransform(apply = false)
         else finishSelectionTool(deselect = true)
     }
-    /** Switching away from a locked brush returns it to its lock-time settings, size and opacity, as CSP's sub tool lock. */
+    /** Switching away from a locked brush returns it to its lock-time settings, size and opacity, as the sub tool lock. */
     fun leaveLockedBrush(nextId: String?) {
         val current = activeBrush?.takeIf { it.id != nextId } ?: return
         val (result, lock) = brushInPlaceEditor.leave(brushes, current) ?: return
@@ -2206,7 +2206,7 @@ private fun EditorScreen(
         setLayersPanelOpen(false)
     }
     /**
-     * CSP's Convert to selection layer: a new layer above the editing one holds the selection,
+     * Convert to selection layer: a new layer above the editing one holds the selection,
      * painted opaque in green at half layer opacity; the selection stays.
      */
     fun convertToSelectionLayer() {
@@ -2224,7 +2224,7 @@ private fun EditorScreen(
         }
     }
 
-    /** CSP's Convert selection layer to selection: the editing selection layer's painted area becomes the selection; the layer stays. */
+    /** Convert selection layer to selection: the editing selection layer's painted area becomes the selection; the layer stays. */
     fun convertSelectionLayerToSelection() {
         val layer = selectedPage.layers.firstOrNull { it.id == activeLayerId }
         if (layer?.selectionLayer != true) {
@@ -2257,7 +2257,7 @@ private fun EditorScreen(
         activeLayerId = layerId
         canvasView?.selectLayerContent(layerId)
     }
-    /** CSP's show previous / next cel and new cel, on the animation folder being drawn in. */
+    /** The show previous / next cel and new cel, on the animation folder being drawn in. */
     fun runCelCommand(command: app.inkloom.document.CelCommand) {
         val names = app.inkloom.document.AnimationNames(settings.language.text("Animation", "动画"), settings.language.text("Cel", "赛璐"))
         var shown: String? = null
@@ -2517,7 +2517,7 @@ private fun EditorScreen(
                         StudioMenuItem(text = { Text(tr("Obtain screen color from other apps…", "从其他应用屏幕取色…")) },
                             onClick = { overlays.workspaceMenu = false; overlays.externalScreenColorOpen = true })
                         SmartToolMenuItems(overlays, settings.language); AlignDistributeMenuItems(commandHost.registry, settings.language) { overlays.workspaceMenu = false }
-                        // Smart smoothing, Shading assist, Colorize and Remove tones, as CSP's Edit menu lists them.
+                        // Smart smoothing, Shading assist, Colorize and Remove tones, as the Edit menu lists them.
                         StudioMenuItem(text = { Text(tr("Flats", "一键平涂")) },
                             onClick = { overlays.workspaceMenu = false; overlays.flatsRequested = true })
                         StudioMenuItem(text = { Text(tr("Line color", "线稿融色")) },
@@ -2715,7 +2715,7 @@ private fun EditorScreen(
                             onClick = { overlays.workspaceMenu = false; workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream")) })
                         StudioMenuItem(text = { Text(tr("Register workspace as material…", "将工作区登记为素材…")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.REGISTER_WORKSPACE_MATERIAL) })
                         StudioMenuItem(text = { Text(tr("Item Bank", "素材库")) }, onClick = { overlays.workspaceMenu = false; FilesPrintState.request(FilesPrintCommands.ITEM_BANK) })
-                        // As CSP, Reload workspace is greyed out once the workspace in use has been deleted.
+                        // Reload workspace is greyed out once the workspace in use has been deleted.
                         if (panelState.currentWorkspace != null) StudioMenuItem(text = { Text(tr("Reload workspace", "重新载入工作区")) },
                             leadingIcon = { Icon(InkloomIcons.Reset, null) },
                             enabled = app.inkloom.settings.WorkspaceCarry.reloadTarget(panelState.currentWorkspace, panelState.namedLayouts) != null,
@@ -2815,7 +2815,7 @@ private fun EditorScreen(
                             app.inkloom.document.GeneratedLayerEdits.create(maskAssets, page, activeLayerId, generator, name,
                                 view.selectionMaskSurfaceSnapshot()).let { prepared ->
                                 createdId = prepared.edit.after.layers.firstOrNull { layer -> page.layers.none { it.id == layer.id } }?.id
-                                // CSP's Toning: the new lines layer shows as tone dots at the work's default frequency; the sub tool's Ink sets its opacity and blending.
+                                // Toning: the new lines layer shows as tone dots at the work's default frequency; the sub tool's Ink sets its opacity and blending.
                                 val tone = app.inkloom.document.LayerToneEffect.STANDARD.copy(linesPerInch = document.toneFrequency)
                                     .takeIf { (generator as? LayerGenerator.EffectLines)?.toning == true }
                                 if (tone != null || opacity < 1f || blend != app.inkloom.document.LayerBlendMode.NORMAL) {
@@ -2828,7 +2828,7 @@ private fun EditorScreen(
                     }, { edit, undo -> onApplyPageGeometry(document.id, edit.before.id, edit, undo) }, { modes.canvasSizeBusy = it }) {
                         done()
                         createdId?.let { id -> view.clearSelection(); selectLayerTarget(id)
-                            // CSP's Draw on editing layer: the new lines go down onto the layer that was being edited.
+                            // Draw on editing layer: the new lines go down onto the layer that was being edited.
                             if ((generator as? LayerGenerator.EffectLines)?.onEditingLayer == true) view.post { view.requestLayerMerge(id) }
                         }
                     }
@@ -3073,7 +3073,7 @@ private fun EditorScreen(
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
     if (settings.showPanelRail && settings.panelRailLeft) panelRail()
     Box(Modifier.weight(1f).clipToBounds().onSizeChanged { editorAreaWidthPx = it.width.toFloat(); editorAreaHeightPx = it.height.toFloat() }) {
-        // CSP's material palette: placing is one undo step, and a material dropped on the canvas lands where it was dropped.
+        // The material palette: placing is one undo step, and a material dropped on the canvas lands where it was dropped.
         val materialsPanel: @Composable () -> Unit = {
             MaterialsPanel(settings.language, maskAssets, activeLayerId, onPlain = { change -> applyPlainPageEdit(change) },
                 onPrepared = { prepare -> canvasView?.let { view -> applyPreparedPageEdit(appearanceScope, view, { currentAppearancePage }, prepare,
@@ -3543,7 +3543,7 @@ private fun EditorScreen(
                             persistent: Boolean = true,
                             toggle: Boolean = false,
                         ) {
-                            // CSP: P toggles Pen and Pencil, B steps Brush, Airbrush and Decoration, each with its last brush.
+                            // P toggles Pen and Pencil, B steps Brush, Airbrush and Decoration, each with its last brush.
                             val kind = BrushToolKinds.shortcutKind(group, BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), toggle)
                             BrushToolKinds.shortcutBrush(kind, settings, availableBrushes)?.let {
                                 selectImportedBrush(it, persistent)
@@ -4242,7 +4242,7 @@ private fun EditorScreen(
                     } } },
                     confirmButton = { TextButton(onClick = { layerPickCandidates = emptyList() }) { Text(tr("Cancel", "取消")) } },
                 )
-                // CSP's selection launcher stays with the selection whatever the tool; the selection tool also keeps its menu and exit.
+                // The selection launcher stays with the selection whatever the tool; the selection tool also keeps its menu and exit.
                 val launcherShown = settings.viewSnapSettings.selectionLauncher || (selectionActive && SelectionLauncherRequests.needsLauncher)
                 if ((tool == EditorTool.SELECT || (selectionActive && launcherShown)) && imageCanvasTransform == null && selectionTransformState == null) SelectionStudioPanel(
                     hasSelection = selectionActive && launcherShown, selectionTool = tool == EditorTool.SELECT,
@@ -4652,7 +4652,7 @@ private fun EditorScreen(
                     fileObjectSaver.launch("${selectedPage.layers.firstOrNull { it.id == layerId }?.name ?: "Layer"}.png")
                 },
                 onLineTone = { layerId -> selectLayerTarget(layerId); lineToneLayerId = layerId },
-                // CSP's Convert layer: one dialog for the new type, its look and Keep original layer.
+                // Convert layer: one dialog for the new type, its look and Keep original layer.
                 onConvertLayer = { layerId -> selectLayerTarget(layerId); LayerDialogState.convert = layerId to false },
                 onConvertToVector = { layerId -> selectLayerTarget(layerId); LayerDialogState.convert = layerId to true },
                 onRasterize = { commandHost.layerMenu.rasterize(it) },
@@ -4794,7 +4794,7 @@ private fun EditorScreen(
             // The text's settings run past a short window (or one the keyboard shares), so they scroll.
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!selectedPage.pixelArt) BalloonShapePicker(overlays.textInsertBalloon, allowNone = true) { overlays.textInsertBalloon = it }
-                // The text with CSP's Text launcher, then the Text tool's settings, as CSP shows them while typing.
+                // The text with the Text launcher, then the Text tool's settings while typing.
                 TextInsertBody(insertText, { insertText = it }, settings, onSettingsChange, !selectedPage.pixelArt, confirmTextInsert) { overlays.textInsertOpen = false }
             } },
             confirmButton = { Button(onClick = confirmTextInsert) { Text(tr("Insert", "插入")) } },
@@ -5167,8 +5167,8 @@ private fun EditorScreen(
     editorDialogs()
 }
 
-/** True when [uri] starts with the CSFCHUNK magic of a Clip Studio Paint file. */
-/** Create file object takes pictures, Clip Studio, Photoshop and Inkloom files. */
+/** True when [uri] starts with the CSFCHUNK magic of a .clip file. */
+/** Create file object takes pictures, .clip, Photoshop and Inkloom files. */
 internal val FILE_OBJECT_TYPES = arrayOf("image/*", "image/vnd.adobe.photoshop", "application/zip", "application/octet-stream")
 
 private fun isClipFile(context: android.content.Context, uri: Uri): Boolean = runCatching {

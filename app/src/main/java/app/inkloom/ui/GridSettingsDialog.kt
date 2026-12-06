@@ -21,7 +21,7 @@ import app.inkloom.settings.viewSnapSettings
 import app.inkloom.settings.withViewSnap
 import java.util.Locale
 
-/** CSP's View > Grid/Ruler bar settings: gap, divisions and origin; each change shows at once. */
+/** View > Grid/Ruler bar settings: gap, divisions and origin; each change shows at once. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GridSettingsDialog(settings: AppSettings, onChange: (AppSettings) -> Unit, onDismiss: () -> Unit) {

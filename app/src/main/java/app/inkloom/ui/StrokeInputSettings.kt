@@ -9,7 +9,7 @@ import app.inkloom.settings.withStrokeInput
 import kotlin.math.roundToInt
 
 /**
- * CSP's Correction rows for [tool]: Stabilization with Adjust by speed, Post correction with its
+ * Correction rows for [tool]: Stabilization with Adjust by speed, Post correction with its
  * level, Adjust by speed, Adjust by display scale and Bezier curve, and Sharpen corners.
  */
 internal fun strokeInputSettings(tool: StrokeInputTool, input: ToolSettingsInput, postCorrection: Boolean = true): List<ToolSetting> {

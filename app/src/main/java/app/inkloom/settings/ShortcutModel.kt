@@ -9,13 +9,13 @@ enum class ShortcutAction {
     PENCIL_GROUP,
     BRUSH_GROUP,
     TOGGLE_ERASER,
-    /** CSP's Blend tool (J), with the blend brush it last used. */
+    /** Blend tool (J), with the blend brush it last used. */
     BLEND_TOOL,
     HIGHLIGHTER_TOOL,
     SELECT_TOOL,
     HAND_TOOL,
     ROTATE_VIEW_TOOL,
-    /** CSP's Zoom tool, held: drag to zoom about the contact. */
+    /** Zoom tool, held: drag to zoom about the contact. */
     ZOOM_VIEW_TOOL,
     EYEDROPPER_TOOL,
     SHAPE_TOOL,
@@ -72,7 +72,7 @@ enum class ShortcutAction {
     QUICK_SLOT_6,
     QUICK_SLOT_7,
     QUICK_SLOT_8,
-    /** CSP's Animation › Show previous cel / Show next cel / New animation cel. */
+    /** Animation › Show previous cel / Show next cel / New animation cel. */
     PREVIOUS_CEL,
     NEXT_CEL,
     NEW_CEL,
@@ -82,7 +82,7 @@ enum class ShortcutAction {
 
 enum class ShortcutCategory {
     QUICK_ACCESS, TOOLS, BRUSH_GROUPS, BRUSH_ADJUSTMENTS, EDITING, CANVAS, PAGES, LAYERS, ANIMATION, PANELS,
-    /** CSP's "Pop-up palettes": a palette shown for now at the pen. */
+    /** "Pop-up palettes": a palette shown for now at the pen. */
     POPUP_PALETTES,
     FILE, FILTERS, AUTO_ACTIONS,
 }
@@ -160,11 +160,11 @@ object DefaultShortcutResolver {
     private fun command(id: String, keyCode: Int, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false) =
         ShortcutBinding(ShortcutAction.COMMAND, ShortcutChord(keyCode, ctrl, alt, shift), command = id)
 
-    /** CSP's O: the Operation tool's Object sub tool. Until version 4 of the defaults O picked Selection, as M does. */
+    /** O: the Operation tool's Object sub tool. Until version 4 of the defaults O picked Selection, as M does. */
     val objectToolKey: ShortcutBinding = command(CommandCatalog.OBJECT_TOOL, KeyEvent.KEYCODE_O)
 
     /**
-     * CSP's View menu keys, defaults since version 9: Ctrl+R Ruler bar and Ctrl+1 / 2 / 3 Snap to
+     * View menu keys, defaults since version 9: Ctrl+R Ruler bar and Ctrl+1 / 2 / 3 Snap to
      * ruler, special ruler and grid. Before, Ctrl+R and Ctrl+1 showed the on-canvas ruler, Ctrl+2
      * the alignment guides and Ctrl+3 the snapping grid.
      */
@@ -176,7 +176,7 @@ object DefaultShortcutResolver {
     )
 
     /**
-     * CSP's default keys (its manual's Tool, Menu and Optional Shortcuts) for commands with no
+     * The default keys (the Tool, Menu and Optional Shortcuts lists) for commands with no
      * [ShortcutAction] of their own, and Ctrl+R for the ruler. They joined the defaults together
      * in version 4, so saved lists from before are recognised without them.
      */
@@ -185,7 +185,7 @@ object DefaultShortcutResolver {
         command(CommandCatalog.FILL_OR_GRADIENT_TOOL, KeyEvent.KEYCODE_G),
         command(CommandCatalog.CORRECT_LINE_TOOL, KeyEvent.KEYCODE_Y),
         command(CommandCatalog.SWAP_COLORS, KeyEvent.KEYCODE_X),
-        // CSP's File > Save as: Shift+Alt+S, Ctrl+Shift+S and Ctrl+Alt+S (version 10). Save duplicate has none.
+        // File > Save as: Shift+Alt+S, Ctrl+Shift+S and Ctrl+Alt+S (version 10). Save duplicate has none.
         command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, alt = true, shift = true),
         command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, ctrl = true, shift = true),
         command(CommandCatalog.SAVE_AS, KeyEvent.KEYCODE_S, ctrl = true, alt = true),
@@ -210,7 +210,7 @@ object DefaultShortcutResolver {
     )
 
     /**
-     * CSP's / for the Zoom tool and K for Move layer. Shortcut entries since version 5 of the
+     * / for the Zoom tool and K for Move layer. Shortcut entries since version 5 of the
      * defaults; before, the canvas picked the two tools itself when nothing claimed the key.
      */
     val viewToolKeyDefaults: List<ShortcutBinding> = listOf(
@@ -218,24 +218,24 @@ object DefaultShortcutResolver {
         command(CommandCatalog.MOVE_LAYER_TOOL, KeyEvent.KEYCODE_K),
     )
 
-    /** CSP's U: Figure, then Frame border, then Ruler on each press. Until version 6 U only picked Figure. */
+    /** U: Figure, then Frame border, then Ruler on each press. Until version 6 U only picked Figure. */
     val figureKey: ShortcutBinding = command(CommandCatalog.FIGURE_CYCLE_TOOL, KeyEvent.KEYCODE_U)
 
-    /** CSP's B: Brush, then Airbrush, then Decoration on each press. Until version 6 B only picked the Brush group. */
+    /** B: Brush, then Airbrush, then Decoration on each press. Until version 6 B only picked the Brush group. */
     val brushKey: ShortcutBinding = command(CommandCatalog.BRUSH_CYCLE_TOOL, KeyEvent.KEYCODE_B)
 
-    /** CSP's [ and ]: the smaller and the larger brush size. Until version 6 they were the other way round. */
+    /** [ and ]: the smaller and the larger brush size. Until version 6 they were the other way round. */
     val sizeDownKey: ShortcutBinding = ShortcutBinding(ShortcutAction.BRUSH_SIZE_DECREASE, ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))
     val sizeUpKey: ShortcutBinding = ShortcutBinding(ShortcutAction.BRUSH_SIZE_INCREASE, ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))
 
-    /** CSP default keys that joined in version 6: D Select layer, 0 refer multiple, Ctrl+B layer colour. */
+    /** Default keys that joined in version 6: D Select layer, 0 refer multiple, Ctrl+B layer colour. */
     val exactKeyDefaults: List<ShortcutBinding> = listOf(
         command(CommandCatalog.SELECT_LAYER_TOOL, KeyEvent.KEYCODE_D),
         command(CommandCatalog.REFER_MULTIPLE, KeyEvent.KEYCODE_0),
         command(CommandCatalog.LAYER_COLOR, KeyEvent.KEYCODE_B, ctrl = true),
     )
 
-    /** CSP's Ctrl+Shift+O / P and K / L for brush and particle density, defaults since version 7. */
+    /** Ctrl+Shift+O / P and K / L for brush and particle density, defaults since version 7. */
     val densityKeyDefaults: List<ShortcutBinding> = listOf(
         command(CommandCatalog.BRUSH_DENSITY_DOWN, KeyEvent.KEYCODE_O, ctrl = true, shift = true),
         command(CommandCatalog.BRUSH_DENSITY_UP, KeyEvent.KEYCODE_P, ctrl = true, shift = true),
@@ -243,7 +243,7 @@ object DefaultShortcutResolver {
         command(CommandCatalog.PARTICLE_DENSITY_UP, KeyEvent.KEYCODE_L, ctrl = true, shift = true),
     )
 
-    /** CSP's Ctrl+4 for Toggle special ruler snapping, a default since version 8. */
+    /** Ctrl+4 for Toggle special ruler snapping, a default since version 8. */
     val rulerKeyDefaults: List<ShortcutBinding> = listOf(command(CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP, KeyEvent.KEYCODE_4, ctrl = true))
 
     /** The defaults of version 10; every older list is derived from these. */
@@ -294,7 +294,7 @@ object DefaultShortcutResolver {
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_R)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, shift = true), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, ctrl = true), ShortcutTrigger.HOLD),
-        // CSP's zoom out: the same tool, whose tap steps out while Alt is held.
+        // The zoom out: the same tool, whose tap steps out while Alt is held.
         ShortcutBinding(ShortcutAction.ZOOM_VIEW_TOOL, ShortcutChord(KeyEvent.KEYCODE_SPACE, alt = true), ShortcutTrigger.HOLD),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_LEFT, ShortcutChord(KeyEvent.KEYCODE_MINUS)),
         ShortcutBinding(ShortcutAction.ROTATE_VIEW_RIGHT, ShortcutChord(KeyEvent.KEYCODE_6, shift = true)),
@@ -313,9 +313,9 @@ object DefaultShortcutResolver {
     ) + commandKeyDefaults + viewToolKeyDefaults + exactKeyDefaults + densityKeyDefaults + rulerKeyDefaults
 
     /**
-     * Version 11, as CSP's own shortcut file: [ and ] step through the Brush Size presets, X switches
-     * which of main and sub draws, , and . step through the sub tools; the density keys go (CSP has
-     * none). Each version 10 key to its version 11 key, or to null when it goes.
+     * Version 11, as the default shortcut file: [ and ] step through the Brush Size presets, X switches
+     * which of main and sub draws, , and . step through the sub tools; the density keys go (they have
+     * no default). Each version 10 key to its version 11 key, or to null when it goes.
      */
     internal val version11Keys: Map<ShortcutBinding, ShortcutBinding?> by lazy {
         mapOf(

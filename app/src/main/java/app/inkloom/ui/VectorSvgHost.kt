@@ -29,7 +29,7 @@ internal object VectorSvgState {
 private const val MAX_SVG_BYTES = 20 * 1024 * 1024
 
 /**
- * CSP's vector SVG import and export. Import reads the file's lines onto a new vector layer above
+ * The vector SVG import and export. Import reads the file's lines onto a new vector layer above
  * the editing one; export writes the editing vector layer's lines.
  */
 @Composable

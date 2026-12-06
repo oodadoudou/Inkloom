@@ -17,7 +17,7 @@ private val EDITING_LAYER_MODES = setOf(RulerToolMode.STRAIGHT, RulerToolMode.CU
     RulerToolMode.ELLIPSE, RulerToolMode.POLYGON, RulerToolMode.PEN, RulerToolMode.SPECIAL, RulerToolMode.GUIDE, RulerToolMode.SYMMETRY, RulerToolMode.PERSPECTIVE)
 private val SCALE_MODES = EDITING_LAYER_MODES - setOf(RulerToolMode.SPECIAL, RulerToolMode.GUIDE, RulerToolMode.SYMMETRY, RulerToolMode.PERSPECTIVE)
 
-/** CSP's Create ruler, Create special ruler and Create symmetrical ruler rows, and the curve ruler's Curve. */
+/** Create ruler, Create special ruler and Create symmetrical ruler rows, and the curve ruler's Curve. */
 internal fun rulerCreateRows(input: ToolSettingsInput): List<ToolSetting> {
     val mode = input.settings.rulerToolMode
     val language = input.language
@@ -36,7 +36,7 @@ internal fun rulerCreateRows(input: ToolSettingsInput): List<ToolSetting> {
 
 private fun curveRow(input: ToolSettingsInput, language: UiLanguage): List<ToolSetting> {
     val options = CanvasPreferences.decode(input.settings.canvasPreferences).figureInput(FigureInputTool.RULER)
-    // The curve ruler has no straight Curve; CSP's default is a spline.
+    // The curve ruler has no straight Curve; the default is a spline.
     val curves = listOf(PolylineCurve.SPLINE, PolylineCurve.QUADRATIC, PolylineCurve.CUBIC)
     return figureInputRows("ruler", setOf(FigureInputRow.CURVE), options, language, { next ->
         input.change { copy(canvasPreferences = CanvasPreferences.decode(canvasPreferences).withFigureInput(FigureInputTool.RULER, next).encode()) }
@@ -54,7 +54,7 @@ internal fun rulerScaleLabel(unit: RulerScaleUnit, language: UiLanguage): String
     RulerScaleUnit.GOLDEN -> language.text("Golden ratio", "黄金比例")
 }
 
-/** CSP's Scale and Number of divisions, for new rulers here and for the selected ruler in the Object tool. */
+/** Scale and Number of divisions, for new rulers here and for the selected ruler in the Object tool. */
 internal fun rulerScaleRows(prefix: String, on: Boolean, unit: RulerScaleUnit, divisions: Int, language: UiLanguage,
                             change: (Boolean, RulerScaleUnit, Int) -> Unit): List<ToolSetting> {
     val units = RulerScaleUnit.entries
@@ -94,7 +94,7 @@ private fun specialRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToo
         angleRows("ruler.special", e.specialSnapAngle, e.specialAngleStep, language) { on, step -> set(e.copy(specialSnapAngle = on, specialAngleStep = step)) }
 }
 
-/** CSP's Curve for the parallel, multiple and radial curve rulers. */
+/** Curve for the parallel, multiple and radial curve rulers. */
 private fun specialCurveRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {
     if (!RulerCreation.placesCurve(e)) return emptyList()
     val curves = PolylineCurve.entries
@@ -105,7 +105,7 @@ private fun specialCurveRows(e: RulerToolExtras, language: UiLanguage, set: (Rul
     })
 }
 
-/** CSP's Keep aspect ratio, Width (W), Height (H) and Adjust angle after fixed for the concentric circle ruler. */
+/** Keep aspect ratio, Width (W), Height (H) and Adjust angle after fixed for the concentric circle ruler. */
 private fun concentricRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {
     if (e.special != SpecialRulerKind.CONCENTRIC) return emptyList()
     val rows = mutableListOf(switchSetting("ruler.concentricAspect", language.text("Keep aspect ratio", "保持长宽比"), e.concentricKeepAspect) { set(e.copy(concentricKeepAspect = it)) })
@@ -123,7 +123,7 @@ private fun concentricRows(e: RulerToolExtras, language: UiLanguage, set: (Ruler
 private fun symmetryRows(e: RulerToolExtras, language: UiLanguage, set: (RulerToolExtras) -> Unit): List<ToolSetting> {
     val rows = mutableListOf(barSetting("ruler.symmetryLines", language.text("Number of lines", "线数"),
         ToolSettingValue(e.symmetryLines.toFloat(), 2f..32f, { it.roundToInt().toString() }, { set(e.copy(symmetryLines = it.roundToInt())) })))
-    // CSP cannot mirror an odd number of lines.
+    // An odd number of lines cannot be mirrored.
     if (e.symmetryLines % 2 == 0) rows += switchSetting("ruler.lineSymmetry", language.text("Line symmetry", "线对称"), e.lineSymmetry) {
         set(e.copy(lineSymmetry = it))
     }

@@ -6,7 +6,7 @@ import app.inkloom.settings.UiLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** CSP names a new canvas's first layer "Layer 1"; Inkloom's numbered names show in the interface language. */
+/** A new canvas's first layer is "Layer 1"; the numbered names show in the interface language. */
 class LayerDisplayNameTest {
     @Test
     fun layerNamesShowInTheInterfaceLanguage() {

@@ -9,7 +9,7 @@ import app.inkloom.settings.ToolPropertyPins as Ids
 import app.inkloom.settings.text
 
 /**
- * CSP's Auto select rows (Close gap as a length, Fill narrow areas, Anti-aliasing, Area scaling with
+ * Auto select rows (Close gap as a length, Fill narrow areas, Anti-aliasing, Area scaling with
  * its Scaling mode, Fill up to vector path) and Shrink selection's (Close gap, Tolerance, Target
  * color, Area scaling, Fill up to vector path).
  */

@@ -33,9 +33,9 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP's Item Bank, as far as it is local: the registered sub tools, colour sets, gradient sets,
- * auto action sets and workspaces, each brought back into its palette with a tap. CLIP STUDIO
- * ASSETS downloads and account items are not part of it.
+ * Item Bank, as far as it is local: the registered sub tools, colour sets, gradient sets,
+ * auto action sets and workspaces, each brought back into its palette with a tap. Online
+ * downloads and account items are not part of it.
  */
 @Composable
 internal fun ItemBankDialog(controller: MaterialLibraryController, hooks: MaterialPayloadHooks, language: UiLanguage, onDismiss: () -> Unit) {

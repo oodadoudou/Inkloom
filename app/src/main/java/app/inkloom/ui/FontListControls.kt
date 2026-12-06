@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.FontList
 
-/** CSP's font list choice at the top of the font menu: All, then each list; the plus makes a new list. */
+/** The font list choice at the top of the font menu: All, then each list; the plus makes a new list. */
 @Composable
 internal fun FontListTabs(lists: List<FontList>, shown: String?, onShow: (String?) -> Unit, onCreate: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }

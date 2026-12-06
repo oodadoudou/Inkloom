@@ -77,7 +77,7 @@ private suspend fun AwaitPointerEventScope.tapOrStroke(down: PointerInputChange)
 
 /**
  * A switch column of the layer list: a tap ([onTap], with whether Alt is held), a long press
- * ([onLongPress], CSP's right click) or a stroke down the column, which [startStroke] turns into
+ * ([onLongPress], the right click) or a stroke down the column, which [startStroke] turns into
  * one [LayerSwitchStroke] over the rows of [rows] (bounds in the root) it crosses. The stroke
  * holds the contact, so the list neither scrolls nor picks the row up while it lasts. The
  * callbacks are read through state by the caller, as the gesture outlives a composition.
@@ -134,7 +134,7 @@ internal class LayerSwitchColumns(
     val selectionStroke: () -> LayerSwitchStroke,
 )
 
-/** The eye: tap shows or hides, Alt + tap hides all but the selected layers, a stroke sets every eye it crosses, a long press opens CSP's visibility menu. */
+/** The eye: tap shows or hides, Alt + tap hides all but the selected layers, a stroke sets every eye it crosses, a long press opens the visibility menu. */
 @Composable
 internal fun LayerEyeColumn(layer: InkLayer, columns: LayerSwitchColumns) {
     var menu by remember { mutableStateOf(false) }

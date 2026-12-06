@@ -45,7 +45,7 @@ internal fun restoreWorkspaceLayout(panelState: EditorPanelState, bytes: ByteArr
     imported.toolRail?.let(onToolRail)
 }
 
-/** Print settings kept for the session, as CSP keeps them until it closes. */
+/** Print settings kept for the session, until the app closes. */
 private object PrintSettingsState {
     var settings by mutableStateOf(PrintSettings())
 }
@@ -114,7 +114,7 @@ private fun NameDialog(title: String, initial: String, language: UiLanguage, onD
         dismissButton = { TextButton(onDismiss) { Text(language.text("Cancel", "取消")) } })
 }
 
-/** CSP's File > Print settings: print size, resolution, output colour, range and marks; Print prints with them. */
+/** File > Print settings: print size, resolution, output colour, range and marks; Print prints with them. */
 @Composable
 private fun PrintSettingsDialog(initial: PrintSettings, comic: Boolean, hasCovers: Boolean, language: UiLanguage, onDismiss: () -> Unit,
                                 onDone: (PrintSettings, Boolean) -> Unit) {

@@ -33,9 +33,9 @@ data class AppSettings(
     val fillTargetColor: Int = android.graphics.Color.WHITE,
     val fillExpansionShape: FillExpansionShape = FillExpansionShape.ROUND,
     val fillAntiAlias: Boolean = true,
-    /** CSP's "Apply to connected pixels only". */
+    /** "Apply to connected pixels only". */
     val fillConnectedOnly: Boolean = true,
-    /** CSP's "Fill narrow areas", with Close gap. */
+    /** "Fill narrow areas", with Close gap. */
     val fillNarrowAreas: Boolean = false,
     val fillSubTool: FillSubTool = FillSubTool.BUCKET,
     val fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
@@ -44,9 +44,9 @@ data class AppSettings(
     val gradientReverse: Boolean = false,
     val gradientDither: Boolean = true,
     val gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
-    /** CSP's Create gradient layer: the gradient tool makes a new gradient layer, editable afterwards. */
+    /** Create gradient layer: the gradient tool makes a new gradient layer, editable afterwards. */
     val gradientCreatesLayer: Boolean = false,
-    /** CSP's Start from center: a linear gradient's middle is where the drag starts. */
+    /** Start from center: a linear gradient's middle is where the drag starts. */
     val gradientStartFromCenter: Boolean = false,
     /** The Contour line paint sub tool in place of the gradient shapes. */
     val gradientContourPaint: Boolean = false,
@@ -77,11 +77,11 @@ data class AppSettings(
     val layerPanelSplitFraction: Float = .5f,
     val layerRowDensity: LayerRowDensity = LayerRowDensity.COMFORTABLE,
     val layerShowThumbnails: Boolean = true,
-    /** CSP's vector eraser: remove whole lines instead of cutting away the touched part. */
+    /** The vector eraser: remove whole lines instead of cutting away the touched part. */
     val vectorEraseWholeLine: Boolean = false,
-    /** CSP's vector eraser: cut lines back to their crossings; wins over [vectorEraseWholeLine]. */
+    /** The vector eraser: cut lines back to their crossings; wins over [vectorEraseWholeLine]. */
     val vectorEraseUpToIntersection: Boolean = false,
-    /** CSP's vector magnet: new vector lines snap their ends onto nearby lines. */
+    /** The vector magnet: new vector lines snap their ends onto nearby lines. */
     val vectorMagnet: Boolean = false,
     /** Vector magnet reach, 0 to 1. */
     val vectorMagnetStrength: Float = .5f,
@@ -150,9 +150,9 @@ data class AppSettings(
     val autoBackup: Boolean = true,
     val autoBackupMinutes: Int = 10,
     val autoBackupKeep: Int = 3,
-    /** CSP's Preferences > Performance > Number of undo. */
+    /** Preferences > Performance > Number of undo. */
     val undoSteps: Int = app.inkloom.engine.v5.history.EngineTransactionJournal.DEFAULT_CAPACITY,
-    /** CSP's tablet modifier key: a floating on-canvas key that holds or latches [modifierKeyAssignment]. */
+    /** The tablet modifier key: a floating on-canvas key that holds or latches [modifierKeyAssignment]. */
     val modifierKey: Boolean = false,
     val modifierKeyAssignment: ModifierKeyAssignment = ModifierKeyAssignment.SHIFT,
     val modifierKeyX: Float = ModifierKeyPlacement.DEFAULT_X,
@@ -224,9 +224,9 @@ data class AppSettings(
     val selectionThreshold: Float = .25f,
     /** Magic wand: only the touched, connected area; off selects that colour everywhere. */
     val selectionContiguous: Boolean = true,
-    /** Magic wand "Close gap" (CSP): 0 off, then small, medium and large gaps in the line art are bridged. */
+    /** Magic wand "Close gap": 0 off, then small, medium and large gaps in the line art are bridged. */
     val selectionCloseGapLevel: Int = 0,
-    /** CSP's Lasso selection mode: off closes a freehand lasso on pen-up (Single stroke), on keeps adding strokes (Multiple input). */
+    /** Lasso selection mode: off closes a freehand lasso on pen-up (Single stroke), on keeps adding strokes (Multiple input). */
     val lassoMultipleInput: Boolean = false,
     val selectionMaskVisibility: Float = .25f,
     val selectionInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
@@ -235,12 +235,12 @@ data class AppSettings(
     val referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
     /** The kind Refer multiple had when last switched off, so switching it on again brings it back. */
     val referenceMultipleTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
-    /** Refer to of the selection tool's Auto select, Smart border and Shrink selection, kept apart from the Fill tool's, as CSP keeps it per tool. */
+    /** Refer to of the selection tool's Auto select, Smart border and Shrink selection, kept apart from the Fill tool's: each tool keeps its own. */
     val autoSelectReferenceTarget: ReferenceTarget = ReferenceTarget.ACTIVE_LAYER,
     val excludeDraftLayersFromReference: Boolean = true,
-    /** CSP "Exclude locked layers" for Fill/automatic selection references; off by default. */
+    /** "Exclude locked layers" for Fill/automatic selection references; off by default. */
     val excludeLockedLayersFromReference: Boolean = false,
-    /** CSP "Exclude editing layer": refer to other layers while filling the current one. */
+    /** "Exclude editing layer": refer to other layers while filling the current one. */
     val excludeActiveLayerFromReference: Boolean = false,
     val excludePaperFromReference: Boolean = false,
     val excludeImportedBackgroundFromReference: Boolean = false,
@@ -260,30 +260,30 @@ data class AppSettings(
     val pictureShapeOutput: app.inkloom.document.ShapeOutput = app.inkloom.document.ShapeOutput.BRUSH,
     val figureKind: app.inkloom.document.FigureKind = app.inkloom.document.FigureKind.LINE,
     val figurePolygonSides: Int = 5,
-    /** CSP's Figure Tool property for Direct draw. */
+    /** Figure Tool property for Direct draw. */
     val figureOptions: FigureOptions = FigureOptions(),
-    /** CSP's Snap to ruler: strokes starting near a ruler follow it. */
+    /** Snap to ruler: strokes starting near a ruler follow it. */
     val snapToRulers: Boolean = true,
-    /** CSP's Preferences > Canvas, Cursor, Tool and Performance settings ([CanvasPreferences]). */
+    /** Preferences > Canvas, Cursor, Tool and Performance settings ([CanvasPreferences]). */
     val canvasPreferences: String = "",
     /** Each tool's Enable snapping, and Fill's and Auto select's Snap to symmetry ruler ([ToolRulerSnapping]). */
     val toolRulerSnapping: String = "",
-    /** CSP's View menu snap and grid switches and Grid/Ruler bar settings ([ViewSnapCodec]). */
+    /** View menu snap and grid switches and Grid/Ruler bar settings ([ViewSnapCodec]). */
     val viewSnap: String = "",
     /** File > New's saved size presets ([CanvasPresetCodec]). */
     val canvasPresets: String = "",
-    /** CSP's Modifier Key Settings as the user changed them ([app.inkloom.ui.ModifierKeySettings]). */
+    /** Modifier Key Settings as the user changed them ([app.inkloom.ui.ModifierKeySettings]). */
     val modifierKeySettings: String = "",
-    /** CSP's Preferences > Color conversion: the RGB and CMYK profiles (asset paths, empty for none) and the rendering intent. */
+    /** Preferences > Color conversion: the RGB and CMYK profiles (asset paths, empty for none) and the rendering intent. */
     val colorRgbProfile: String = "",
     val colorCmykProfile: String = "",
     val colorIntent: String = "RELATIVE",
-    /** CSP's Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
+    /** Align/Distribute: text by its drawn pixels (off: its frame), vector layers by their paths (off: their pixels). */
     val alignToTextPixels: Boolean = true,
     val alignToVectorPaths: Boolean = true,
     val frameToolMode: app.inkloom.document.FrameToolMode = app.inkloom.document.FrameToolMode.DIVIDE,
     val frameDivision: app.inkloom.document.FrameDivision = app.inkloom.document.FrameDivision.BORDER_ONLY,
-    /** CSP's Keep gutters aligned: which frames follow a dragged frame side or corner. */
+    /** Keep gutters aligned: which frames follow a dragged frame side or corner. */
     val frameGutterKeep: app.inkloom.document.FrameGutterKeep = app.inkloom.document.FrameGutterKeep.HORIZONTAL_ADJACENT,
     /** Gutters between divided frames, in page units: left–right and top–bottom. */
     val frameHorizontalGutter: Float = 50f,
@@ -299,7 +299,7 @@ data class AppSettings(
     val autoActions: List<AutoAction> = emptyList(),
     /** Names of the auto action sets; each action names its set. */
     val autoActionSets: List<AutoActionSet> = emptyList(),
-    /** CSP's Quick Access palette: its sets of buttons. */
+    /** Quick Access palette: its sets of buttons. */
     val quickAccess: QuickAccess = QuickAccess(),
 )
 
@@ -324,7 +324,7 @@ enum class SelectionShape {
     POLYLINE,
     /** A loose lasso that closes onto the drawn content inside it. */
     SHRINK,
-    /** CSP's Object tool: a tap picks one vector line of the vector layer being edited. */
+    /** Object tool: a tap picks one vector line of the vector layer being edited. */
     OBJECT;
 
     /** Dragging traces a path, rather than spanning two corners or picking a point. */
@@ -340,10 +340,10 @@ class AppSettingsStore(context: Context) {
         const val INPUT_GESTURES_VERSION = 3
         // 2: the cel shortcuts joined the defaults.
         // 3: J for the Blend tool, where it is free.
-        // 4: CSP's command keys (X, C, W, G, Y, Ctrl+T, Ctrl+G and the rest), where they are free; O picks Object.
+        // 4: the command keys (X, C, W, G, Y, Ctrl+T, Ctrl+G and the rest), where they are free; O picks Object.
         // 5: / for Zoom and K for Move layer, where they are free.
-        // 6: exactly CSP's: [ smaller and ] larger, U and B cycle their tools, D, 0 and Ctrl+B where they are free.
-        // 9: CSP's View keys: Ctrl+R Ruler bar, Ctrl+1 / 2 / 3 Snap to ruler, special ruler and grid, where unchanged or free.
+        // 6: the standard keys: [ smaller and ] larger, U and B cycle their tools, D, 0 and Ctrl+B where they are free.
+        // 9: View keys: Ctrl+R Ruler bar, Ctrl+1 / 2 / 3 Snap to ruler, special ruler and grid, where unchanged or free.
         const val SHORTCUT_DEFAULTS_VERSION = LegacyShortcutImport.DEFAULTS_VERSION
     }
 

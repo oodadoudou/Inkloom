@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** CSP's palette dock display on a real window: icons with pop-up palettes, a hidden dock, minimized windows. */
+/** The palette dock display on a real window: icons with pop-up palettes, a hidden dock, minimized windows. */
 class PaletteDockWindowTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 

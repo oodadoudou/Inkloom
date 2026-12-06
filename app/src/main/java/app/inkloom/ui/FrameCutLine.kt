@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * CSP's Cut border by polyline or spline: taps place the line's points, a second tap on the last
+ * Cut border by polyline or spline: taps place the line's points, a second tap on the last
  * point finishes it. Points are view pixels.
  */
 internal class FrameCutLine {

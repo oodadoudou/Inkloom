@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 /** The user's saved gradients, for the gradient map's gradient sets. */
 internal val LocalGradientPresets = staticCompositionLocalOf<List<app.inkloom.settings.NamedGradientPreset>> { emptyList() }
 
-/** CSP's gradient sets as the gradient map lists them: the default gradients, then the user's own. */
+/** The gradient sets as the gradient map lists them: the default gradients, then the user's own. */
 internal object GradientMapSets {
     fun sets(mine: List<app.inkloom.settings.NamedGradientPreset>, language: app.inkloom.settings.UiLanguage): List<Pair<String, List<app.inkloom.settings.NamedGradientPreset>>> =
         listOf(language.text("Default", "默认") to app.inkloom.settings.BuiltInGradients.all(0xFF000000.toInt(), 0xFFFFFFFF.toInt())) +

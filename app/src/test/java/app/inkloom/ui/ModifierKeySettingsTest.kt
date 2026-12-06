@@ -3,7 +3,7 @@ package app.inkloom.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Modifier Key Settings the user changes win over CSP's defaults and come back after a restart. */
+/** Modifier Key Settings the user changes win over the defaults and come back after a restart. */
 class ModifierKeySettingsTest {
     private val alt = CanvasModifiers(alt = true)
     private val shift = CanvasModifiers(shift = true)

@@ -45,7 +45,7 @@ internal object MaterialSelectionSource {
     var picture: (() -> Bitmap?)? = null
 }
 
-/** Registering palette contents as materials (CSP's "Register … as material" in each palette's menu) and bringing them back. */
+/** Registering palette contents as materials ("Register … as material" in each palette's menu) and bringing them back. */
 internal object MaterialPayloads {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -110,7 +110,7 @@ internal object MaterialPayloads {
 }
 
 /**
- * Registering palette contents as a material from that palette's own menu (CSP's "Register … as
+ * Registering palette contents as a material from that palette's own menu ("Register … as
  * material"), with a message either way; null where the material library is not available.
  */
 @Composable

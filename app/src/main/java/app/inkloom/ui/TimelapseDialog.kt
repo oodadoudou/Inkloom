@@ -25,7 +25,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP's timelapse: recording on or off for this file, the recorded frame count, and an MP4 export
+ * The timelapse: recording on or off for this file, the recorded frame count, and an MP4 export
  * of a chosen length. The recording can be deleted here; it also goes when the file is deleted.
  */
 @Composable

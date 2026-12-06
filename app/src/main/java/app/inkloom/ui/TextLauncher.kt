@@ -63,7 +63,7 @@ internal class TextEditHistory(first: TextFieldValue) {
 }
 
 /**
- * The insert text dialog's body: the text with CSP's Text launcher under it (View > Text launcher)
+ * The insert text dialog's body: the text with the Text launcher under it (View > Text launcher)
  * and the Text tool's settings, which the launcher's Sub Tool Detail button shows and hides.
  */
 @Composable
@@ -85,7 +85,7 @@ internal fun TextInsertBody(text: String, onText: (String) -> Unit, settings: Ap
     }
 }
 
-/** CSP's Text launcher on Android: Undo, Redo, Cut, Copy, Paste, Sub Tool Detail, OK and Cancel. */
+/** Text launcher on Android: Undo, Redo, Cut, Copy, Paste, Sub Tool Detail, OK and Cancel. */
 @Composable
 private fun TextLauncher(history: TextEditHistory, language: UiLanguage, hasDetail: Boolean, detail: Boolean, onDetail: (Boolean) -> Unit,
                          onChanged: () -> Unit, onOk: () -> Unit, onCancel: () -> Unit) {

@@ -26,7 +26,7 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.Paper
 import app.inkloom.ui.theme.SageContainer
 
-/** A list row's height: a stroke and a name, as Clip Studio Paint's stroke view. */
+/** A list row's height: a stroke and a name, as the stroke view. */
 internal val BrushRowHeight = 48.dp
 
 /** Rows this wide give the stroke preview the extra room. */
@@ -101,11 +101,11 @@ internal fun BrushRowMenu(
     onClear: (() -> Unit)?,
     onEdit: (() -> Unit)? = null,
     onDuplicate: (() -> Unit)? = null,
-    /** CSP's Register tool as material. */
+    /** Register tool as material. */
     onRegister: (() -> Unit)? = null,
-    /** Export sub tool as a CSP .sut file. */
+    /** Export sub tool as a .sut file. */
     onExportSut: (() -> Unit)? = null,
-    /** CSP's Sub tool settings: icon and colour. */
+    /** Sub tool settings: icon and colour. */
     onSubToolSettings: (() -> Unit)? = null,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(10.dp)) {

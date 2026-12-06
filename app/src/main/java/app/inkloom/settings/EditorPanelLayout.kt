@@ -9,7 +9,7 @@ import kotlin.math.abs
  * stored by name, so a new one joins before [WHEEL].
  */
 /** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
-/** The colour palettes stay last (WHEEL onwards); CSP's Timeline, Animation Cels and Auto Action come before them. */
+/** The colour palettes stay last (WHEEL onwards); Timeline, Animation Cels and Auto Action come before them. */
 enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
@@ -38,7 +38,7 @@ sealed interface PanelNode {
     @Serializable data class Tabs(override val id: String, val panels: List<EditorPanel>, val active: EditorPanel = panels.first()) : PanelNode
     /**
      * [dockSize] is set on a split between the canvas and a palette dock: the dock's own width (or
-     * height for a bottom dock) in dp, kept when the window or interface size changes, as CSP's docks
+     * height for a bottom dock) in dp, kept when the window or interface size changes, as the docks
      * are. Other splits share their space by [fraction].
      */
     @Serializable data class Split(override val id: String, val horizontal: Boolean, val fraction: Float,
@@ -81,14 +81,14 @@ data class EditorPanelLayout(
     val placed: Set<EditorPanel> = emptySet(),
     val nextId: Int = 1,
     val locked: Boolean = false,
-    /** CSP's Window > Palette dock > Fix the width of palette dock: dock widths stay put; docks still show and hide. */
+    /** Window > Palette dock > Fix the width of palette dock: dock widths stay put; docks still show and hide. */
     val dockWidthFixed: Boolean = false,
-    /** Palette docks shown as icons (CSP's simple view) or hidden, by dock column id. */
+    /** Palette docks shown as icons (the simple view) or hidden, by dock column id. */
     val iconDocks: Set<String> = emptySet(),
     val hiddenDocks: Set<String> = emptySet(),
     /** Floating palettes showing only their title bar. */
     val minimized: Set<String> = emptySet(),
-    /** Palettes that an icon dock opens by expanding the whole dock (CSP's "display palette as tab"); the others pop up. */
+    /** Palettes that an icon dock opens by expanding the whole dock ("display palette as tab"); the others pop up. */
     val tabPalettes: Set<EditorPanel> = emptySet(),
 )
 
@@ -98,7 +98,7 @@ const val BRUSH_DETAIL_ID = "brush-detail"
 enum class PanelEdge { LEFT, RIGHT, TOP, BOTTOM, TAB }
 data class PanelDropTarget(val nodeId: String, val edge: PanelEdge, val tabIndex: Int = 0)
 
-/** CSP's palette dock display: full palettes, icons only, or hidden to a thin strip. */
+/** The palette dock display: full palettes, icons only, or hidden to a thin strip. */
 enum class DockDisplay { NORMAL, ICONS, HIDDEN }
 /** A palette dock column (or bottom/top row) on [side] of the canvas; [header] holds its display buttons. */
 data class DockColumn(val id: String, val side: PanelEdge, val display: DockDisplay, val header: PanelRect?)
@@ -149,7 +149,7 @@ object EditorPanelLayouts {
         EditorPanel.BRUSH_DETAIL -> 200f
     }
 
-    /** Tabs share the title row equally, as CSP's stacked palettes do, so every tab stays reachable without scrolling. */
+    /** Tabs share the title row equally, as the stacked palettes do, so every tab stays reachable without scrolling. */
     fun tabWidth(tabs: PanelNode.Tabs, panelWidth: Float, minimizable: Boolean = false): Float =
         ((panelWidth - groupGripWidth - closeWidth - if (minimizable) minimizeWidth else 0f) / tabs.panels.size.coerceAtLeast(1)).coerceAtLeast(1f)
     fun tabInsertionIndex(tabs: PanelNode.Tabs, pointerX: Float, panelX: Float, panelWidth: Float, minimizable: Boolean = false): Int {
@@ -158,7 +158,7 @@ object EditorPanelLayouts {
     }
     fun tabInsertionX(tabs: PanelNode.Tabs, index: Int, panelX: Float, panelWidth: Float, minimizable: Boolean = false): Float =
         panelX + groupGripWidth + tabWidth(tabs, panelWidth, minimizable) * index.coerceIn(0, tabs.panels.size)
-    /** CSP offers minimize only on a palette shown by itself: a floating window that is one tab group. */
+    /** Minimize is offered only on a palette shown by itself: a floating window that is one tab group. */
     fun minimizable(slot: PanelSlot) = slot.floating && slot.rootId == slot.node.id && slot.node is PanelNode.Tabs
 
     fun isValid(layout: EditorPanelLayout): Boolean {
@@ -313,7 +313,7 @@ object EditorPanelLayouts {
         } }
     }
 
-    /** CSP's palette docks: every non-canvas child of a split holding the canvas, with the side of the canvas it sits on. */
+    /** The palette docks: every non-canvas child of a split holding the canvas, with the side of the canvas it sits on. */
     fun columns(dock: PanelNode): List<Pair<PanelNode, PanelEdge>> = buildList {
         var node = dock
         while (node is PanelNode.Split && containsCanvas(node)) {
@@ -420,7 +420,7 @@ object EditorPanelLayouts {
     const val windowDockZone = 64f
 
     /**
-     * CSP's drop rules, by where the finger is: over a palette's title bar the palette stacks as a tab;
+     * The drop rules, by where the finger is: over a palette's title bar the palette stacks as a tab;
      * over its body the nearest edge within 30% places it beside, above or below (the middle stacks it);
      * near the canvas's left, right or bottom side it docks to that side of the window; elsewhere it floats.
      * [dragged], [dx] and [dy] are kept for callers that track the moving window.

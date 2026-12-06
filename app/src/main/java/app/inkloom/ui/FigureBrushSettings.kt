@@ -6,7 +6,7 @@ import app.inkloom.settings.FigureTaper
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** The Figure tool's own Blending mode, Anti-aliasing, Starting and ending, Sharpen corners and Vector magnet rows (CSP's Figure Tool property). */
+/** The Figure tool's own Blending mode, Anti-aliasing, Starting and ending, Sharpen corners and Vector magnet rows (Figure Tool property). */
 internal fun figureBrushSettings(input: ToolSettingsInput): List<ToolSetting> {
     val language = input.language
     val b = CanvasPreferences.decode(input.settings.canvasPreferences).figureBrush

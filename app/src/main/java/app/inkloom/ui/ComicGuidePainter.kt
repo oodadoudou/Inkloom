@@ -75,7 +75,7 @@ internal class ComicGuidePainter {
     private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
 
     private companion object {
-        /** Navy, as CSP shows its page marks. */
+        /** Navy, the standard colour for page marks. */
         const val INNER_BORDER = 0xFF2B3F7A.toInt()
     }
 }

@@ -35,9 +35,9 @@ import app.inkloom.ui.theme.SageContainer
 import kotlin.math.roundToInt
 
 /**
- * The Text tool's settings, as CSP's: font, size, style, alignment, direction, edge, line space,
+ * The Text tool's settings: font, size, style, alignment, direction, edge, line space,
  * character spacing, ratios, background, TateChuYoko and How to add. A change also reaches the
- * selected text, as CSP's Tool property does.
+ * selected text, as the Tool property does.
  */
 internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val text = input.settings.textTool
@@ -51,7 +51,7 @@ internal fun textToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     return baseRows(input, text, language, alignments, ::change) + typographyRows(text, language, ::change) + textToolDetailRows(text, language, ::change) + circleRows(text, language, ::change)
 }
 
-/** CSP's Circular arrangement: radius, direction and even spacing, for the Circular text sub tool. */
+/** Circular arrangement: radius, direction and even spacing, for the Circular text sub tool. */
 private fun circleRows(text: TextToolSettings, language: UiLanguage, change: (TextToolSettings) -> Unit): List<ToolSetting> {
     val circle = text.circle ?: return emptyList()
     fun set(next: app.inkloom.document.TextCircle) = change(text.copy(circle = next.normalized()))

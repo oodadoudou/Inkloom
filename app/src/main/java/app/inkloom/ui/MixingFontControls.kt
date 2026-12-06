@@ -27,7 +27,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** CSP's Mixing font row of the Text tool: the font new text is entered in, with New, Change and Delete. */
+/** Mixing font row of the Text tool: the font new text is entered in, with New, Change and Delete. */
 internal fun mixingFontSetting(m: TextToolMore, defaultFont: String?, language: UiLanguage, more: (TextToolMore) -> Unit): ToolSetting =
     ToolSetting("text.mixingFont", language.text("Mixing font", "混合字体"), pinnable = false) { modifier ->
         var editing by remember { mutableStateOf<MixingFont?>(null) }
@@ -54,7 +54,7 @@ internal fun mixingFontSetting(m: TextToolMore, defaultFont: String?, language: 
         }
     }
 
-/** CSP's Create mixing font dialog: name, default font, and per character type a checkbox, font and letter size. */
+/** Create mixing font dialog: name, default font, and per character type a checkbox, font and letter size. */
 @Composable
 private fun MixingFontDialog(start: MixingFont, naming: Boolean, taken: List<String>, language: UiLanguage, onDismiss: () -> Unit, onSave: (MixingFont) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

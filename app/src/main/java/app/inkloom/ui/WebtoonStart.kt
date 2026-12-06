@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.PageTemplateCatalog
 
-/** CSP's webtoon Page settings in the New dialog: the strip made as this many pages of this height. */
+/** The webtoon Page settings in the New dialog: the strip made as this many pages of this height. */
 internal object WebtoonStart {
     var pageSettings by mutableStateOf(false)
     var pages by mutableIntStateOf(1)

@@ -14,7 +14,7 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** The Comic tool's effect line sub tools drawing with CSP's settings. */
+/** The Comic tool's effect line sub tools drawing with the settings. */
 class EffectLineToolTest {
     private val page = InkPage(width = 1000f, height = 800f)
 

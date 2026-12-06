@@ -65,7 +65,7 @@ internal class EditorShellCommands(
     val exportPdf: () -> Unit = {},
     val exportBundle: () -> Unit = {},
     val exportPages: () -> Unit = {},
-    /** CSP's File > New from clipboard. */
+    /** File > New from clipboard. */
     val newFromClipboard: () -> Unit = {},
     /** Opens a picture (its uri and file name) as a canvas of its own: the Sub view's Open the image on the canvas. */
     val openImage: (android.net.Uri, String) -> Unit = { _, _ -> },

@@ -14,7 +14,7 @@ import app.inkloom.settings.SelectableObject
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
-/** CSP's How to add and Toning for a balloon drawn with the balloon tools. */
+/** How to add and Toning for a balloon drawn with the balloon tools. */
 internal object BalloonLayerInsert {
     /**
      * Whether [balloon], drawn while [layerId] is selected, gets a new balloon layer: always with

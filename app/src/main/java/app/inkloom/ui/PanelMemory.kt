@@ -12,7 +12,7 @@ internal data class SelectionDialogMemory(
     val gamutReferMultiple: Boolean = false,
 )
 
-/** What palettes and dialogs last used, kept across a restart as CSP keeps them. */
+/** What palettes and dialogs last used, kept across a restart. */
 internal class PanelMemory(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("inkloom-panel-memory", Context.MODE_PRIVATE)
 

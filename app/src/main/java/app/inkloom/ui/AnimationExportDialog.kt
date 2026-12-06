@@ -28,7 +28,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * CSP's Export animation settings for one file type: the output width (the height follows), the frames
+ * Export animation settings for one file type: the output width (the height follows), the frames
  * to export and the frame rate for every type; Loop count, Dithering and Export transparency for GIF;
  * transparency and Prioritize quality / file size for WebP; the file type, JPEG quality, File prefix,
  * Separator, File suffix and Start number for an image sequence.

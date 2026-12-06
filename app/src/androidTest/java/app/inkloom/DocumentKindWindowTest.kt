@@ -34,7 +34,7 @@ class DocumentKindWindowTest {
     @Test fun creatingCanvasAndPixelFilesUsesTheirSizes() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Canvas").performClick()
-        // CSP's New dialog: the size list names each preset with its pixels, and the dpi is in view.
+        // New dialog: the size list names each preset with its pixels, and the dpi is in view.
         compose.onNodeWithText("Resolution (dpi)").performTextReplacement("350")
         compose.onNodeWithContentDescription("Size").performClick()
         compose.onNodeWithText("Square · 2048 × 2048 px").performClick()

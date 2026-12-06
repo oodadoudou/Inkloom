@@ -33,7 +33,7 @@ import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.SageContainer
 
 /**
- * CSP's Command Bar: one row of command buttons. A tap runs one; a long press moves it or deletes
+ * Command Bar: one row of command buttons. A tap runs one; a long press moves it or deletes
  * it; the last button adds a command.
  */
 @OptIn(ExperimentalFoundationApi::class)

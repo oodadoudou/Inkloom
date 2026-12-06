@@ -1,8 +1,8 @@
 package app.inkloom.settings
 
 /**
- * CSP's commands that have no menu item (its shortcut file's Options, Tool property and colour
- * ids), and the few small menu commands Inkloom lacked. Ids are "csp." and CSP's own id.
+ * The commands that have no menu item (the shortcut file's Options, Tool property and colour
+ * ids), and a few small menu commands. Ids are "csp." and the command's id in the shortcut file.
  */
 object ExtraCommandCatalog {
     const val PREFIX = "cmd."
@@ -50,17 +50,17 @@ object ExtraCommandCatalog {
     val RULER_ROTATE_CENTER = id("canvasrulersetrotatecenter")
     val LAYER_PROPERTY_DEFAULT = id("layerpropertyregistdefault")
 
-    /** CSP's Tablet and gesture / Tablet only / Gesture only. */
+    /** Tablet and gesture / Tablet only / Gesture only. */
     val tabletModes: Map<String, TabletInputMode> = mapOf(
         id("applicationtabletandgesture") to TabletInputMode.TABLET_AND_GESTURE,
         id("applicationtabletonly") to TabletInputMode.TABLET_ONLY,
         id("applicationgestureonly") to TabletInputMode.GESTURE_ONLY,
     )
 
-    /** CSP's Opacity 10% … 100%: the command id to the opacity it sets. */
+    /** Opacity 10% … 100%: the command id to the opacity it sets. */
     val opacities: Map<String, Float> = (10..100 step 10).associate { id("toolopacity$it") to it / 100f }
 
-    /** CSP's anti-aliasing commands to the brush's mode (0 none … 3 strong). */
+    /** The anti-aliasing commands to the brush's mode (0 none … 3 strong). */
     val antiAliasModes: Map<String, Int> =
         listOf("toolantialiasno", "toolantialiasweak", "toolantialiasmiddle", "toolantialiasstrong").withIndex().associate { (i, it) -> id(it) to i }
 
@@ -219,6 +219,6 @@ object ExtraCommandCatalog {
         add(spec(DELETE_ALL_KEYFRAMES, a, "Delete all keyframes", "删除所有关键帧"))
     }
 
-    /** CSP's brush option commands, by Inkloom id. */
+    /** The brush option commands, by Inkloom id. */
     fun isBrushOption(id: String): Boolean = app.inkloom.brushpresetv5.BrushOptionCommands.change(id) != null
 }

@@ -22,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A CSP brush with starting and ending taper draws pointed ends through the real canvas. */
+/** An imported brush with starting and ending taper draws pointed ends through the real canvas. */
 @RunWith(AndroidJUnit4::class)
 class TaperedStrokeCanvasTest {
     @Test

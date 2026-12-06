@@ -7,7 +7,7 @@ import app.inkloom.document.ViewportTransform
 import kotlin.math.hypot
 
 /**
- * CSP's Select area by dragging for page objects, on a layer that has no vector lines: a drag from an
+ * Select area by dragging for page objects, on a layer that has no vector lines: a drag from an
  * empty spot draws a rectangle and selects the objects it touches; a tap reports an empty area, which
  * clears the selection in New selection. Positions are fractions of the page view.
  */

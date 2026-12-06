@@ -45,7 +45,7 @@ class RailsWorkspaceWindowTest {
     @Test fun hideAllClearsEveryBarAndViewsBringsEachBack() {
         openNotebook()
         compose.onNodeWithContentDescription("Eraser").assertExists()
-        // The drawing tools have no context bar, as in CSP; the paint bucket keeps one.
+        // The drawing tools have no context bar; the paint bucket keeps one.
         compose.onNodeWithContentDescription("Move tool options").assertDoesNotExist()
         compose.onNodeWithContentDescription("Paint bucket").performClick()
         compose.waitForIdle()

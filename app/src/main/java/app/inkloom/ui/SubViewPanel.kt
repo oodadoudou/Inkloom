@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 
 /**
- * CSP's Sub view: reference pictures beside the canvas, kept by the app and never part of a
+ * Sub view: reference pictures beside the canvas, kept by the app and never part of a
  * notebook. Step through them, look closer, turn and flip them, and pick the drawing colour from
  * them; a picture on the clipboard can be brought in.
  */
@@ -106,7 +106,7 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
             IconButton({ index = (index - 1).mod(images.size.coerceAtLeast(1)) }, Modifier.size(32.dp), enabled = images.size > 1) {
                 Icon(InkloomIcons.ChevronLeft, tr("Previous image", "上一张"))
             }
-            // CSP's image list pop-up: the shown picture's name opens every picture's thumbnail.
+            // The image list pop-up: the shown picture's name opens every picture's thumbnail.
             if (image == null) Text(tr("No images", "没有图片"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
             else StudioDropdownField("${image.name} · ${index + 1}/${images.size}", listOpen, { listOpen = it }, Modifier.weight(1f)) {
                 SubViewImageItems(images, store, index) { listOpen = false; index = it }
@@ -116,7 +116,7 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
             }
             IconButton({ importer.launch(arrayOf("image/*")) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Image, tr("Import images", "导入图片")) }
             IconButton({
-                // CSP's Import from clipboard: the picture on the clipboard joins the list.
+                // Import from clipboard: the picture on the clipboard joins the list.
                 val manager = context.getSystemService(android.content.ClipboardManager::class.java)
                 val uri = manager?.primaryClip?.takeIf { manager.primaryClipDescription?.hasMimeType("image/*") == true }?.getItemAt(0)?.uri
                 if (uri == null) message = tr("The clipboard has no image.", "剪贴板中没有图片。")
@@ -137,7 +137,7 @@ internal fun SubViewPanel(language: UiLanguage, onPickColor: (Int) -> Unit) {
         if (image == null) {
             StudioButton(tr("Import images…", "导入图片…"), { importer.launch(arrayOf("image/*")) })
         } else ReferenceViewer(image, store, language, onPickColor, Modifier.weight(1f),
-            // CSP's Open the image on the canvas: the picture becomes a canvas of its own.
+            // Open the image on the canvas: the picture becomes a canvas of its own.
             onOpen = bridge?.let { b -> { b.shell.openImage(android.net.Uri.fromFile(store.file(image)), image.name + "." + image.file.substringAfterLast('.', "png")) } })
         message?.let { StudioNote(it) }
     }
@@ -158,7 +158,7 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
     var flipped by remember(image.id) { mutableStateOf(false) }
     var flippedVertically by remember(image.id) { mutableStateOf(false) }
     var rotation by remember(image.id) { mutableFloatStateOf(0f) }
-    // CSP's "Switch to eyedropper automatically": on, the pen over the picture picks; off, it pans.
+    // "Switch to eyedropper automatically": on, the pen over the picture picks; off, it pans.
     var picking by rememberSaveable { mutableStateOf(true) }
     var picked by remember { mutableStateOf<Int?>(null) }
     val current by rememberUpdatedState(bitmap)
@@ -228,7 +228,7 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
             }
             onOpen?.let { IconButton(it, Modifier.size(32.dp)) { Icon(InkloomIcons.External, tr("Open the image on the canvas", "在画布上打开图像")) } }
         }
-        // CSP's Sub view zoom and rotation sliders, each with its typed value.
+        // Sub view zoom and rotation sliders, each with its typed value.
         SubViewZoomRow(tr("Zoom", "缩放"), zoom) { zoom = it.coerceIn(SUB_VIEW_MIN_ZOOM, SUB_VIEW_MAX_ZOOM) }
         StudioSliderRow(tr("Rotate", "旋转"), rotation, -180f..180f, { rotation = it }, unit = "°", labelWidth = 52.dp)
     }
@@ -236,7 +236,7 @@ private fun ReferenceViewer(image: ReferenceImage, store: ReferenceImageStore, l
 
 /**
  * The Sub view's picture as shown: fitted to the view, zoomed and panned from its centre, flipped
- * either way, then turned. CSP turns it in 5° steps.
+ * either way, then turned in 5° steps.
  */
 internal object SubViewGeometry {
     const val ROTATION_STEP = 5f

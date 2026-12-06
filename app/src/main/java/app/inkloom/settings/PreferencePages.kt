@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Preferences > Tool. Defaults are CSP's (read from the app, 2026-12-04). */
+/** Preferences > Tool, with the standard defaults. */
 @Serializable
 data class ToolPreferences(
     /** Holding a tool's key switches to it only while held, when held at least [temporaryMillis]. */
@@ -20,19 +20,19 @@ data class ToolPreferences(
     val figureDoubleTapConfirm: Boolean = true,
     /** Transparent colour on a layer with Lock transparent pixels paints white. */
     val lockedTransparentWhite: Boolean = false,
-    /** CSP's Figure tool guidelines: how a figure being made is shown. */
+    /** Figure tool guidelines: how a figure being made is shown. */
     val figureGuidelines: FigureGuidelines = FigureGuidelines.LINE_POINTS,
     /** A finger or mouse stroke's pressure is lowered at its start and end. */
     val fingerPressureTaper: Boolean = false,
 )
 
-/** CSP's Figure tool guidelines: the line as it will be drawn or a thin simple line, with or without its control points. */
+/** Figure tool guidelines: the line as it will be drawn or a thin simple line, with or without its control points. */
 @Serializable
 enum class FigureGuidelines(val linePreview: Boolean, val points: Boolean) {
     LINE(true, false), SIMPLE(false, false), LINE_POINTS(true, true), SIMPLE_POINTS(false, true)
 }
 
-/** CSP's Preferences > Command. */
+/** Preferences > Command. */
 @Serializable
 data class CommandPreferences(
     /** A transform is confirmed by a double tap on the canvas. */
@@ -43,7 +43,7 @@ data class CommandPreferences(
     val transformPixelLayersOnly: Boolean = false,
 )
 
-/** CSP's Preferences > Ruler/Unit and Layer/Frame display colours and opacities. */
+/** Preferences > Ruler/Unit and Layer/Frame display colours and opacities. */
 @Serializable
 data class DisplayPreferences(
     /** Rulers that do not snap (snapping off) show in this colour. */
@@ -67,14 +67,14 @@ data class DisplayPreferences(
     val frameGutterTopBottom: Float = 20f,
 )
 
-/** CSP's Preferences > Color conversion > Default profile when saving, for a canvas with no profile of its own. */
+/** Preferences > Color conversion > Default profile when saving, for a canvas with no profile of its own. */
 enum class SaveProfileDefault { PREFERENCES_RGB, DOCUMENT }
 
-/** CSP's Preferences > File (and Color conversion's Default profile when saving). */
+/** Preferences > File (and Color conversion's Default profile when saving). */
 @Serializable
 data class FilePreferences(
-    /** PNG compression: zlib level 1 (low, fast), 6 (medium, CSP's recommended) or 9 (high, slow). */
+    /** PNG compression: zlib level 1 (low, fast), 6 (medium, the recommended) or 9 (high, slow). */
     val pngCompressionLevel: Int = 6,
-    /** A canvas with no colour profile of its own embeds Preferences' RGB profile (CSP's default) or none, as the document is. */
+    /** A canvas with no colour profile of its own embeds Preferences' RGB profile (the default) or none, as the document is. */
     val defaultSaveProfile: SaveProfileDefault = SaveProfileDefault.PREFERENCES_RGB,
 )

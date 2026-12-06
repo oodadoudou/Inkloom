@@ -6,8 +6,8 @@ import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 
 /**
- * Brushes put into a group, by a drop or the move and copy commands. As in Clip Studio Paint and
- * Procreate, the user's own brushes move; factory brushes cannot leave their category, so a copy
+ * Brushes put into a group, by a drop or the move and copy commands. As in Procreate, the user's
+ * own brushes move; factory brushes cannot leave their category, so a copy
  * of each joins the group. [copy] copies every brush, naming the copies with [copySuffix].
  */
 internal object BrushGroupDrop {

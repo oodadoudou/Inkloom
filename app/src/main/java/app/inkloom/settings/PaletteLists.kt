@@ -1,8 +1,8 @@
 package app.inkloom.settings
 
-/** CSP's Brush Size palette: its sizes (px), the user's to add to or delete from. */
+/** Brush Size palette: its sizes (px), the user's to add to or delete from. */
 object BrushSizeList {
-    /** CSP's own list, up to Inkloom's largest brush. */
+    /** The default list, up to Inkloom's largest brush. */
     val STANDARD: List<Float> = listOf(.7f, 1f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 6f, 7f, 8f, 10f, 12f, 15f, 17f, 20f, 25f, 30f, 40f, 50f,
         60f, 70f, 80f, 100f, 120f, 150f, 170f, 200f, 250f, 300f, 400f)
     const val MAX = 60
@@ -23,7 +23,7 @@ object BrushSizeList {
 
     fun removed(values: List<Float>, size: Float): List<Float> = values.filterNot { BrushSizePresets.matches(it, size, false) }
 
-    /** CSP's [ and ] (Previous / Next brush size): the next smaller or larger size of the palette; null at either end. */
+    /** [ and ] (Previous / Next brush size): the next smaller or larger size of the palette; null at either end. */
     fun step(values: List<Float>, size: Float, up: Boolean, pixel: Boolean): Float? {
         val list = shown(values, pixel)
         val now = BrushSizePresets.rounded(size, pixel)
@@ -31,9 +31,9 @@ object BrushSizeList {
     }
 }
 
-/** CSP's Command Bar: the commands it shows, in order. */
+/** Command Bar: the commands it shows, in order. */
 object CommandBarItems {
-    /** CSP's default bar, as far as Inkloom has the commands: save, undo, redo, clear, clear outside, fill, transform, deselect, the three snaps. */
+    /** The default bar, as far as Inkloom has the commands: save, undo, redo, clear, clear outside, fill, transform, deselect, the three snaps. */
     val DEFAULT: List<String> = listOf(
         ShortcutAction.SAVE_CHECKPOINT.name, ShortcutAction.UNDO.name, ShortcutAction.REDO.name,
         CommandCatalog.CLEAR_LAYER, CommandCatalog.CLEAR_OUTSIDE, CommandCatalog.FILL_SELECTION, CommandCatalog.TRANSFORM, ShortcutAction.DESELECT.name,

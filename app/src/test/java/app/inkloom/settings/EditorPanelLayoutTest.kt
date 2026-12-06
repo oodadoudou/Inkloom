@@ -42,7 +42,7 @@ class EditorPanelLayoutTest {
         assertEquals(PanelEdge.BOTTOM,EditorPanelLayouts.target(slots,emptySet(),500f,770f,rect,0f,10f,1000f,800f)?.edge)
         assertEquals(PanelEdge.LEFT,EditorPanelLayouts.target(slots,emptySet(),20f,300f,rect,-10f,0f,1000f,800f)?.edge)
         assertEquals(PanelEdge.RIGHT,EditorPanelLayouts.target(slots,emptySet(),980f,300f,rect,10f,0f,1000f,800f)?.edge)
-        assertNull("there is no top dock, as in CSP", EditorPanelLayouts.target(slots,emptySet(),500f,10f,rect,0f,-10f,1000f,800f))
+        assertNull("there is no top dock", EditorPanelLayouts.target(slots,emptySet(),500f,10f,rect,0f,-10f,1000f,800f))
         val floating=PanelSlot(PanelNode.Tabs("target",listOf(EditorPanel.MIX)),rect,"target",true)
         assertEquals(PanelEdge.TAB,EditorPanelLayouts.target(slots+floating,emptySet(),rect.x+rect.width/2,rect.y+10f,rect,0f,1f,1000f,800f)?.edge)
         assertEquals("the middle of a palette stacks onto it", PanelEdge.TAB,

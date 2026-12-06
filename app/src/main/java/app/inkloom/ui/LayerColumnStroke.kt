@@ -5,7 +5,7 @@ import app.inkloom.document.InkLayer
 import app.inkloom.document.LayerHierarchy
 
 /**
- * One pen stroke down the eye or select column, as in CSP: the row it starts on flips, and every
+ * One pen stroke down the eye or select column: the row it starts on flips, and every
  * row it crosses after that is set the same way, once, however often the pen passes it.
  */
 internal class LayerSwitchStroke(private val isOn: (String) -> Boolean, private val set: (String, Boolean) -> Unit) {
@@ -30,7 +30,7 @@ internal class LayerSwitchStroke(private val isOn: (String) -> Boolean, private 
     }
 }
 
-/** The commands of the eye column's menu, CSP's "Advanced visibility settings". */
+/** The commands of the eye column's menu, "Advanced visibility settings". */
 internal enum class LayerVisibilityAction { TOGGLE, SHOW_WITH_PARENTS, SHOW_OTHERS, HIDE_OTHERS }
 
 internal object LayerVisibilityMenu {

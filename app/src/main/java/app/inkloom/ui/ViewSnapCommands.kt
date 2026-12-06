@@ -16,7 +16,7 @@ internal class ViewSnapHandlers(
     val openGridSettings: () -> Unit,
 )
 
-/** CSP's View menu switch [id] flipped in [settings], or null for a command that is not a switch. */
+/** View menu switch [id] flipped in [settings], or null for a command that is not a switch. */
 internal fun toggledViewSnap(id: String, settings: AppSettings): AppSettings? = when (id) {
     CommandCatalog.SNAP_TO_RULER -> settings.copy(snapToRulers = !settings.snapToRulers)
     CommandCatalog.SNAP_TO_SPECIAL_RULER -> settings.withViewSnap { it.copy(snapToSpecialRuler = !it.snapToSpecialRuler) }

@@ -20,7 +20,7 @@ internal object CanvasModifierKeys {
 /**
  * A Ctrl drag that moves the layer being edited. Nothing moves until the contact leaves [slop], so
  * a tap changes nothing; from then on the layer follows in whole pixels. Shift held during the
- * drag keeps the movement on one axis, as CSP's Move layer tool does.
+ * drag keeps the movement on one axis, as the Move layer tool does.
  */
 internal class LayerMoveDrag(private val startX: Float, private val startY: Float, private val slop: Float) {
     var moving = false

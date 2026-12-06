@@ -29,7 +29,7 @@ import app.inkloom.settings.TimelineThumbnailSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** CSP's Timeline palette menu > Thumbnail size: how tall a cel's picture is on its track (None hides them). */
+/** Timeline palette menu > Thumbnail size: how tall a cel's picture is on its track (None hides them). */
 internal val TimelineThumbnailSize.height: Dp get() = when (this) {
     TimelineThumbnailSize.NONE -> 0.dp
     TimelineThumbnailSize.SMALLEST -> 20.dp
@@ -40,7 +40,7 @@ internal val TimelineThumbnailSize.height: Dp get() = when (this) {
 }
 
 /**
- * A cel's picture as CSP's timeline shows it: the cel (a layer, or a folder with everything in it) on its
+ * A cel's picture as the timeline shows it: the cel (a layer, or a folder with everything in it) on its
  * own, over a checkerboard (Display transparent area) or white.
  */
 @Composable
@@ -62,7 +62,7 @@ internal fun CelThumbnail(page: InkPage, celId: String, height: Dp, transparent:
     }
 }
 
-/** CSP's thumbnail list on a track: every cel of [folder], bottom first; a tap gives the cel's id. */
+/** The thumbnail list on a track: every cel of [folder], bottom first; a tap gives the cel's id. */
 @Composable
 internal fun CelThumbnailList(page: InkPage, folder: app.inkloom.document.InkLayer, height: Dp, transparent: Boolean, onCel: (String) -> Unit) {
     val cels = page.layers.filter { it.parentId == folder.id }.asReversed()
@@ -76,7 +76,7 @@ internal fun CelThumbnailList(page: InkPage, folder: app.inkloom.document.InkLay
     }
 }
 
-/** CSP's Timeline palette menu: Thumbnail size, and Display transparent area while thumbnails show. */
+/** Timeline palette menu: Thumbnail size, and Display transparent area while thumbnails show. */
 @Composable
 internal fun TimelineThumbnailRows(tr: (String, String) -> String) {
     val bridge = LocalEditorBridge.current ?: return

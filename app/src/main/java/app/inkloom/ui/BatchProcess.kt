@@ -35,7 +35,7 @@ internal object BatchProcessState {
 }
 
 /**
- * Batch process (CSP EX's batch processing of pages): an auto action or a command, run on every page
+ * Batch process (batch processing of pages): an auto action or a command, run on every page
  * or on a range of pages, one page after another.
  */
 @Composable

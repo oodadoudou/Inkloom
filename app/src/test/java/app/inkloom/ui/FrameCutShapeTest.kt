@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Cut border by polyline: the line's points and its own Gap divide the frame. */
+/** Cut border by polyline: the line's points and its own Gap divide the frame. */
 class FrameCutShapeTest {
     @Test fun `a polyline division leaves its own gap between the pieces`() {
         val border = FrameBorder(listOf(FrameGeometry.rectangle(0f, 0f, 1f, 1f)))

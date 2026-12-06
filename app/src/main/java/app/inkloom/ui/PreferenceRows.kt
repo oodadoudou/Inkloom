@@ -18,7 +18,7 @@ import app.inkloom.settings.text
 import app.inkloom.ui.theme.MutedInk
 import kotlin.math.roundToInt
 
-/** Rows for CSP's Preferences pages that live in [CanvasPreferences.tool], [CanvasPreferences.command], [CanvasPreferences.display] and [CanvasPreferences.file]. */
+/** Rows for the Preferences pages that live in [CanvasPreferences.tool], [CanvasPreferences.command], [CanvasPreferences.display] and [CanvasPreferences.file]. */
 private class PreferenceRows(val settings: AppSettings, val onChange: (AppSettings) -> Unit) {
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
@@ -41,7 +41,7 @@ private fun LazyListScope.colorRow(label: String, color: Long, set: (Long) -> Un
     }
 }
 
-/** CSP's Preferences > Tool, the rows after Auto-scroll and Handle size. */
+/** Preferences > Tool, the rows after Auto-scroll and Handle size. */
 internal fun LazyListScope.toolDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val tool = rows.preferences.tool
@@ -68,7 +68,7 @@ internal fun LazyListScope.toolDetailItems(settings: AppSettings, onChange: (App
     item { SettingSwitch(rows.tr("Lower pressure at line ends with finger or mouse", "用手指或鼠标绘制时降低线条首尾笔压"), tool.fingerPressureTaper) { rows.tool(tool.copy(fingerPressureTaper = it)) } }
 }
 
-/** CSP's Preferences > Command. */
+/** Preferences > Command. */
 internal fun LazyListScope.commandDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val command = rows.preferences.command
@@ -82,7 +82,7 @@ internal fun LazyListScope.commandDetailItems(settings: AppSettings, onChange: (
     }
 }
 
-/** CSP's Preferences > Layer/Frame: the vector centre line and the mask area. */
+/** Preferences > Layer/Frame: the vector centre line and the mask area. */
 internal fun LazyListScope.layerDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val display = rows.preferences.display
@@ -97,7 +97,7 @@ private fun LazyListScope.pixels(label: String, value: Float, set: (Float) -> Un
     PropertyBar(label, value, 0f..500f, { set(it.roundToInt().toFloat()) }, {}, { "${it.roundToInt()} px" }, step = 1f)
 }
 
-/** CSP's Preferences > Animation > 2D camera. */
+/** Preferences > Animation > 2D camera. */
 internal fun LazyListScope.animationDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val display = rows.preferences.display
@@ -126,7 +126,7 @@ internal fun LazyListScope.animationDetailItems(settings: AppSettings, onChange:
     percent(rows.tr("Borders of all layers opacity", "所有图层的边框不透明度"), menu.borderOpacity) { menu(menu.copy(borderOpacity = it)) }
 }
 
-/** CSP's Preferences > Ruler/Unit colours (the snapping ruler, crop mark and safety margin colours are under Display colors). */
+/** Preferences > Ruler/Unit colours (the snapping ruler, crop mark and safety margin colours are under Display colors). */
 internal fun LazyListScope.rulerDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val display = rows.preferences.display
@@ -136,7 +136,7 @@ internal fun LazyListScope.rulerDetailItems(settings: AppSettings, onChange: (Ap
     percent(rows.tr("Ruler / grid / crop mark opacity", "尺规/网格/裁切标记不透明度"), display.rulerOpacity) { rows.display(display.copy(rulerOpacity = it)) }
 }
 
-/** CSP's Preferences > Canvas > Display resolution, for View > Print size. */
+/** Preferences > Canvas > Display resolution, for View > Print size. */
 internal fun LazyListScope.printSizeDetailItem(settings: AppSettings, onChange: (AppSettings) -> Unit, screenDpi: Float) {
     val rows = PreferenceRows(settings, onChange)
     val display = rows.preferences.display
@@ -147,7 +147,7 @@ internal fun LazyListScope.printSizeDetailItem(settings: AppSettings, onChange: 
     }
 }
 
-/** CSP's Preferences > File. */
+/** Preferences > File. */
 internal fun LazyListScope.fileDetailItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val rows = PreferenceRows(settings, onChange)
     val file = rows.preferences.file

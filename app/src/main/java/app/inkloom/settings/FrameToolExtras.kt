@@ -4,11 +4,11 @@ import app.inkloom.document.FrameDivision
 import app.inkloom.document.LayerExpressionMode
 import kotlinx.serialization.Serializable
 
-/** CSP's Create frame How to add: a new frame border folder for each frame, or the selected folder. */
+/** Create frame How to add: a new frame border folder for each frame, or the selected folder. */
 @Serializable
 enum class FrameInsert { NEW_FOLDER, SELECTED_FOLDER }
 
-/** CSP's Cut border Shape of division. */
+/** Cut border Shape of division. */
 @Serializable
 enum class FrameCutShape { STRAIGHT, POLYLINE, SPLINE }
 
@@ -17,7 +17,7 @@ enum class FrameCutShape { STRAIGHT, POLYLINE, SPLINE }
 enum class FrameRasterColor(val mode: LayerExpressionMode?) { COLOR(null), GRAY(LayerExpressionMode.GRAY), MONOCHROME(LayerExpressionMode.MONOCHROME) }
 
 /**
- * The frame border tools' Create frame and Cut border settings, with CSP's defaults: frames drawn
+ * The frame border tools' Create frame and Cut border settings, with the defaults: frames drawn
  * with a border, each in a new folder with a raster layer and a white fill layer; divisions along
  * a straight line, the Divide frame folder sub tool duplicating the folder's layers.
  */

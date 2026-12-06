@@ -40,7 +40,7 @@ import app.inkloom.ui.theme.SageContainer
 /** Test tag of a selection mode button in Tool Settings, followed by the mode's name. */
 internal const val SelectionModeTagPrefix = "selection-mode-"
 
-/** The selection tools' settings (CSP's Selection, Lasso and Reference categories), for the current sub tool. */
+/** The selection tools' settings (Selection, Lasso and Reference categories), for the current sub tool. */
 internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
@@ -59,10 +59,10 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
         input.change { copy(lassoMultipleInput = it == 1) }
     }
     if (shape == SelectionShape.FREEFORM) result += lassoMagnetSettings(LassoMagnets.selectionTool(input.settings), input)
-    // CSP's Correction for the lasso and the selection pen.
+    // Correction for the lasso and the selection pen.
     if (shape == SelectionShape.FREEFORM) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.LASSO, input)
     if (shape == SelectionShape.BRUSH) result += strokeInputSettings(app.inkloom.settings.StrokeInputTool.SELECTION_PEN, input, postCorrection = false)
-    // CSP's Figure, Shape operation and Continuous curve for the marquee and the polyline.
+    // Figure, Shape operation and Continuous curve for the marquee and the polyline.
     if (shape == SelectionShape.RECTANGLE || shape == SelectionShape.ELLIPSE) result += figureInputSettings(FigureInputTool.SELECTION_MARQUEE, input,
         setOfNotNull(FigureInputRow.CORNERS.takeIf { shape == SelectionShape.RECTANGLE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE))
     if (shape == SelectionShape.POLYLINE) result += figureInputSettings(FigureInputTool.SELECTION_POLYLINE, input,
@@ -116,7 +116,7 @@ internal fun selectionModeLabel(mode: SelectionMode, language: UiLanguage): Stri
     SelectionMode.INTERSECT -> language.text("Intersect with selection", "与选区交叉")
 }
 
-/** New / add / subtract / intersect as one row of four pictures, as CSP's Selection mode. */
+/** New / add / subtract / intersect as one row of four pictures, as the Selection mode. */
 private fun selectionModeSetting(mode: SelectionMode, language: UiLanguage, onMode: (SelectionMode) -> Unit): ToolSetting =
     ToolSetting(Ids.SELECT_MODE, language.text("Selection mode", "选区模式"),
         compact = { SelectionModeButtons(mode, language, onMode, Modifier.width(ContextBarValueWidth), 36.dp) }) { modifier ->

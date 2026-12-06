@@ -114,7 +114,7 @@ internal fun BrushDynamicsContent(values: BrushDynamicsValues, binding: BrushDyn
                 onValue = { value -> apply(finish = false) { BrushDynamicsChannels.withMinimum(it, channel, value) } },
                 onFinished = binding.onFinished, format = { "${(it * 100).roundToInt()}%" })
         }
-        // CSP's other inputs: each a switch, and its own minimum while it is on.
+        // The other inputs: each a switch, and its own minimum while it is on.
         values.inputs.forEach { input ->
             val (label, minimumLabel) = when (input.ids.input) {
                 app.inkloom.brushpresetv5.DynamicsInput.TILT -> tr("Tilt", "倾斜") to tr("Tilt minimum", "倾斜最小值")

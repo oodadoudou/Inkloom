@@ -268,7 +268,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     val fileObjects by lazy { app.inkloom.document.FileObjects(getApplication(), assets) }
 
 
-    // CSP material palette: registered pictures, templates, animation, frames, balloons, text, tones and brush tips.
+    // The material palette: registered pictures, templates, animation, frames, balloons, text, tones and brush tips.
     internal val materialLibrary = MaterialLibraryController(application, assets, viewModelScope) { scheduleAssetGarbageCollection() }
     val materialShelf = materialLibrary.shelf
 
@@ -288,7 +288,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         materialLibrary.add(app.inkloom.document.Material(name = name, kind = app.inkloom.document.MaterialKind.TEMPLATE, page = page))
     }
 
-    /** ED-22: CSP's Register material > Animation: the animation folder and its cels. */
+    /** ED-22: Register material > Animation: the animation folder and its cels. */
     fun registerAnimationMaterial(documentId: String, pageId: String, folderId: String, name: String): String? {
         val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val template = runCatching { app.inkloom.document.AnimationEdits.subtree(page, folderId) }.getOrElse { return it.message }
@@ -296,7 +296,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
-    /** CSP's frame border material: the frames of a frame folder, without its layers. */
+    /** The frame border material: the frames of a frame folder, without its layers. */
     fun registerFrameMaterial(documentId: String, pageId: String, folderId: String, name: String): String? {
         val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val folder = page.layers.firstOrNull { it.id == folderId && it.frame != null } ?: return "Choose a frame border folder"
@@ -304,7 +304,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
-    /** CSP's balloon and text materials: the balloons, text and other objects on the layer. */
+    /** The balloon and text materials: the balloons, text and other objects on the layer. */
     fun registerObjectsMaterial(documentId: String, pageId: String, layerId: String, name: String): String? {
         val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val material = runCatching { app.inkloom.document.MaterialPlacement.registerObjects(page, layerId, name) }.getOrElse { return it.message }
@@ -313,7 +313,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return null
     }
 
-    /** CSP's tone materials: the setting of a fill, gradient, tone or effect-line layer. */
+    /** The tone materials: the setting of a fill, gradient, tone or effect-line layer. */
     fun registerToneMaterial(documentId: String, pageId: String, layerId: String, name: String): String? {
         val page = openPage(documentId, pageId) ?: return "The page is no longer open"
         val generator = page.layers.firstOrNull { it.id == layerId }?.generator ?: return "Choose a fill, gradient or tone layer"
@@ -331,7 +331,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * A frame or tone material: frames become a frame folder and tones a new layer, both rendered off the main thread.
-     * With [asLayer], an image material becomes an image material layer (CSP's material layer) instead.
+     * With [asLayer], an image material becomes an image material layer (the material layer) instead.
      */
     internal fun placePreparedMaterial(materialId: String, layerId: String, names: MaterialPlacementNames, asLayer: Boolean = false, onDone: (String?) -> Unit) {
         val material = materialLibrary.find(materialId) ?: return
@@ -364,11 +364,11 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
 
     fun deleteMaterial(materialId: String) = materialLibrary.delete(materialId)
 
-    /** CSP Create file object: the linked image goes on a new layer named after its file. */
+    /** Create file object: the linked image goes on a new layer named after its file. */
     fun insertFileObject(uri: Uri, onFailure: (String) -> Unit = {}) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
-        // A Clip Studio, Photoshop or Inkloom file is opened and drawn first, which can take a moment.
+        // A .clip, Photoshop or Inkloom file is opened and drawn first, which can take a moment.
         viewModelScope.launch {
             val placed = runCatching { withContext(Dispatchers.IO) { fileObjects.place(uri) } }
                 .getOrElse { return@launch onFailure(it.message ?: "The file could not be read") }
@@ -385,7 +385,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * CSP's File > Import > Pattern from image: the picture as a tiling image material layer above
+     * File > Import > Pattern from image: the picture as a tiling image material layer above
      * [layerId], at its own pixel size, in one step.
      */
     fun importPattern(uri: Uri, layerId: String?, name: String, onDone: (String?) -> Unit) {
@@ -408,7 +408,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** CSP's File > Import > Audio and New animation layer > Audio: [uri]'s sound as a new audio track from the current frame. */
+    /** File > Import > Audio and New animation layer > Audio: [uri]'s sound as a new audio track from the current frame. */
     fun importAudio(uri: Uri, name: String, onDone: (String?) -> Unit) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
@@ -424,7 +424,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** CSP's File > Import > Movie: a movie layer above [layerId], its frames decoded as the timeline shows them. */
+    /** File > Import > Movie: a movie layer above [layerId], its frames decoded as the timeline shows them. */
     fun importMovie(uri: Uri, name: String, layerId: String?, onDone: (String?) -> Unit) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return
@@ -444,7 +444,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** CSP's File > New from video: a new canvas whose animation folder holds [uri]'s frames at [frameRate] from [fromMs] to [toMs]. */
+    /** File > New from video: a new canvas whose animation folder holds [uri]'s frames at [frameRate] from [fromMs] to [toMs]. */
     fun newFromVideo(uri: Uri, title: String, frameRate: Int, fromMs: Long, toMs: Long, names: app.inkloom.document.AnimationNames,
                      onProgress: (Int, Int) -> Unit, onDone: (String?) -> Unit) {
         viewModelScope.launch {
@@ -457,7 +457,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** CSP Update file objects: re-reads every changed linked file on the page; returns the updated count and missing names. */
+    /** Update file objects: re-reads every changed linked file on the page; returns the updated count and missing names. */
     fun updateFileObjects(documentId: String, pageId: String, onDone: (Int, List<String>) -> Unit) {
         val page = store.get(documentId)?.pages?.firstOrNull { it.id == pageId } ?: return onDone(0, emptyList())
         val linked = page.elements.filterIsInstance<PageElement.Image>().filter { it.source != null }
@@ -546,7 +546,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Sets or removes a file's comic page setup (CSP's Change page settings). Cover pages are added
+     * Sets or removes a file's comic page setup (Change page settings). Cover pages are added
      * or become body pages as it asks; when the finish size, bleed or spine changes, every page's
      * canvas changes to the new size around its middle, in the background.
      */
@@ -563,7 +563,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             document.copy(comic = setup, pages = pages, updatedAt = System.currentTimeMillis())
         }
         if (setup == null) return
-        // Switching between a spread cover and separate covers rebuilds the covers first, as CSP does.
+        // Switching between a spread cover and separate covers rebuilds the covers first.
         val before = relayoutFrom
         if (before != null) editSpread(documentId, { failure ->
             failure?.let { android.util.Log.w("Inkloom", "Could not rebuild the covers", it) }
@@ -711,7 +711,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         document.copy(pages = document.pages + page, updatedAt = System.currentTimeMillis())
     }
 
-    /** CSP's Replace page: the first page of the file at [uri] takes [pageId]'s place, keeping its name and cover role. */
+    /** Replace page: the first page of the file at [uri] takes [pageId]'s place, keeping its name and cover role. */
     fun replacePage(documentId: String, pageId: String, uri: Uri) {
         viewModelScope.launch {
             val imported = runCatching { withContext(Dispatchers.IO) { assets.importAdditionalPages(uri, "Page").firstOrNull() } }.getOrNull() ?: return@launch
@@ -723,7 +723,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** CSP's webtoon Page settings at creation: the new strip as [count] pages [height] px tall. */
+    /** The webtoon Page settings at creation: the new strip as [count] pages [height] px tall. */
     fun divideWebtoon(documentId: String, count: Int, height: Float) = update(documentId) { document ->
         val first = document.pages.firstOrNull() ?: return@update document
         val pages = app.inkloom.document.WebtoonPages.divided(first, count, height)
@@ -799,7 +799,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         scheduleAssetGarbageCollection()
     }
 
-    /** CSP's Combine into spread: two neighbouring pages become one spread page. */
+    /** Combine into spread: two neighbouring pages become one spread page. */
     fun combineSpread(documentId: String, firstId: String, secondId: String, onDone: (Throwable?) -> Unit) =
         editSpread(documentId, onDone) { app.inkloom.document.SpreadEdits.combine(assets, it, firstId, secondId) }
 
@@ -1275,7 +1275,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** An animation folder of the current page (or the whole page) exported as CSP's Export animation, with [options]. */
+    /** An animation folder of the current page (or the whole page) exported as the Export animation, with [options]. */
     fun exportAnimation(uri: Uri, folderId: String, options: app.inkloom.document.AnimationExportOptions, format: app.inkloom.document.AnimationExportFormat,
                         onComplete: (Result<Unit>) -> Unit) {
         val page = currentPage() ?: run { onComplete(Result.failure(IllegalStateException("No page is open for export"))); return }

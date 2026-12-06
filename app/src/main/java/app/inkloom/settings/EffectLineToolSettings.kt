@@ -3,7 +3,7 @@ package app.inkloom.settings
 import app.inkloom.document.EffectLineKind
 import kotlinx.serialization.Serializable
 
-/** CSP's Comic tool groups Effect lines (flash), Focus lines and Speed lines, sub tool by sub tool. */
+/** Comic tool groups Effect lines (flash), Focus lines and Speed lines, sub tool by sub tool. */
 @Serializable
 enum class EffectLineTool(val kind: EffectLineKind) {
     FLASH_PATTERN(EffectLineKind.FLASH), FLASH(EffectLineKind.FLASH), DENSE_FLASH(EffectLineKind.FLASH),
@@ -16,24 +16,24 @@ enum class EffectLineTool(val kind: EffectLineKind) {
     val curvedReference: Boolean get() = this == DARK_FOCUS_CURVED
 }
 
-/** CSP's Destination layer. */
+/** Destination layer. */
 @Serializable
 enum class EffectLineDestination { EDITING_LAYER, NEW_LAYER, LINES_LAYER }
 
-/** CSP's Reference position: Starting point / Inner side, Middle point, Ending point / Outer side. */
+/** Reference position: Starting point / Inner side, Middle point, Ending point / Outer side. */
 @Serializable
 enum class EffectLineBase { START, MIDDLE, END }
 
-/** CSP's Continuous curve > Curve for the speed lines' reference line: dragged straight, or tapped points joined as a spline or as quadratic / cubic Bezier segments. */
+/** Continuous curve > Curve for the speed lines' reference line: dragged straight, or tapped points joined as a spline or as quadratic / cubic Bezier segments. */
 @Serializable
 enum class EffectLineCurve { STRAIGHT, SPLINE, QUADRATIC, CUBIC }
 
-/** CSP's Line color and Fill color: Main color, Sub color or User color. */
+/** Line color and Fill color: Main color, Sub color or User color. */
 @Serializable
 enum class EffectLineColor { MAIN, SUB, USER }
 
 /**
- * One effect line sub tool's Tool property, CSP's columns: Brush size and its Disarray, Starting and
+ * One effect line sub tool's Tool property, the columns: Brush size and its Disarray, Starting and
  * ending by percentage, Ink, Drawing interval, Drawing position and the Focus lines / Speed lines
  * category. Lengths are page pixels; disarrays and tapers are percent.
  */
@@ -73,7 +73,7 @@ data class EffectLineValues(
         const val MAX_LENGTH = 10000f
         const val MAX_LINES = 1000
 
-        /** CSP's initial settings for [tool], read from its tool database. */
+        /** The initial settings for [tool], read from its tool database. */
         fun defaults(tool: EffectLineTool): EffectLineValues = when (tool) {
             EffectLineTool.FLASH_PATTERN -> flash(10f, inOn = false, inPct = 100, outOn = true, outPct = 10, gap = 10f, gapDis = false to 10,
                 length = 2000f, lenDis = false to 10, base = EffectLineBase.END, start = false to 50f, jag = true to (32 to 200f), fill = false)

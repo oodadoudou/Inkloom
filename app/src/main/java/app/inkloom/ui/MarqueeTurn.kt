@@ -14,7 +14,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * CSP's Adjust angle after fixed for the selection marquee and the dust area: after the drag the outline
+ * Adjust angle after fixed for the selection marquee and the dust area: after the drag the outline
  * waits; drags turn it about its centre (in steps of Snap angle), and a tap fixes it.
  * Outlines are page fractions of a page of [pageWidth] × [pageHeight] pixels.
  */

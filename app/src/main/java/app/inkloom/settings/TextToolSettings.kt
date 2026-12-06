@@ -5,7 +5,7 @@ import app.inkloom.document.PageElement
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** CSP's "How to add": where typed text goes when a text is selected. */
+/** "How to add": where typed text goes when a text is selected. */
 @Serializable
 enum class TextAddMode {
     /** Create layer always: every text is a new text object. */
@@ -16,7 +16,7 @@ enum class TextAddMode {
     AUTO,
 }
 
-/** The Text tool's settings (CSP's Tool Settings for Text): what the next text placed starts with. */
+/** The Text tool's settings (Tool Settings for Text): what the next text placed starts with. */
 @Serializable
 data class TextToolSettings(
     /** `system:<family>`, `font:<id>` or null for the default font, as [PageElement.Text.fontFamily]. */
@@ -28,11 +28,11 @@ data class TextToolSettings(
     val underline: Boolean = false,
     val alignment: InkTextAlignment = InkTextAlignment.START,
     val vertical: Boolean = false,
-    /** CSP's text edge, in page units; 0 is none. */
+    /** The text edge, in page units; 0 is none. */
     val edge: Float = 0f,
-    /** Line pitch as a share of the size (CSP's line space in %). */
+    /** Line pitch as a share of the size (the line space in %). */
     val lineSpacing: Float = DEFAULT_LINE_SPACING,
-    /** Extra space between letters, in em (CSP's character spacing in %). */
+    /** Extra space between letters, in em (the character spacing in %). */
     val letterSpacing: Float = 0f,
     val horizontalRatio: Float = 1f,
     val verticalRatio: Float = 1f,
@@ -41,9 +41,9 @@ data class TextToolSettings(
     /** Auto TateChuYoko letters, 0 (none) to 4. */
     val tateChuYoko: Int = DEFAULT_TATE_CHU_YOKO,
     val howToAdd: TextAddMode = TextAddMode.NEW,
-    /** CSP's Circular text sub tool with Circular arrangement on: new text goes round this circle. */
+    /** Circular text sub tool with Circular arrangement on: new text goes round this circle. */
     val circle: app.inkloom.document.TextCircle? = null,
-    /** CSP's further text settings drawn on the text: strikethrough, outline, justify, position in frame, OpenType, skew (H), flips, ruby. */
+    /** The further text settings drawn on the text: strikethrough, outline, justify, position in frame, OpenType, skew (H), flips, ruby. */
     val look: app.inkloom.document.TextLook = app.inkloom.document.TextLook(),
     val more: TextToolMore = TextToolMore(),
 ) {
@@ -87,7 +87,7 @@ data class TextToolSettings(
         }
     }
 
-    /** [text] with only what changed from [old] to these settings, as CSP applies a tool change to the selected text. */
+    /** [text] with only what changed from [old] to these settings: a tool change reaches the selected text. */
     fun changes(old: TextToolSettings, text: PageElement.Text, expression: app.inkloom.document.LayerExpressionMode? = null): PageElement.Text {
         val new = normalized()
         val before = old.normalized()

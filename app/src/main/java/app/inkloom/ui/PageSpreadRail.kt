@@ -54,7 +54,7 @@ internal sealed interface SpreadRequest {
     data class Split(val pageId: String) : SpreadRequest
 }
 
-/** CSP's Page Manager spread view: facing pages side by side by binding; a spread spans both sides. */
+/** Page Manager spread view: facing pages side by side by binding; a spread spans both sides. */
 @Composable
 internal fun PageSpreadList(document: InkDocument, selectedPageId: String, assets: DocumentAssetService,
                             onSelect: (String) -> Unit, onSpread: (SpreadRequest) -> Unit, modifier: Modifier = Modifier) {

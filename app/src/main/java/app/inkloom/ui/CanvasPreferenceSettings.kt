@@ -53,7 +53,7 @@ internal object ActiveCanvasPreferences {
 internal val LocalCanvasPreferences = staticCompositionLocalOf { CanvasPreferences() }
 
 /**
- * CSP's Disable palette operation with finger or mouse: finger and mouse input never reaches the
+ * Disable palette operation with finger or mouse: finger and mouse input never reaches the
  * palette's contents; the pen still works them.
  */
 internal fun Modifier.ignoringFingers(enabled: Boolean): Modifier = if (!enabled) this else pointerInput(Unit) {
@@ -66,7 +66,7 @@ internal fun Modifier.ignoringFingers(enabled: Boolean): Modifier = if (!enabled
     }
 }
 
-/** CSP's Preferences > Canvas (Transparent, Scale list, Angle step), Cursor and Tool (Auto-scroll, Handle size). */
+/** Preferences > Canvas (Transparent, Scale list, Angle step), Cursor and Tool (Auto-scroll, Handle size). */
 internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     val language = settings.language
     fun tr(en: String, zh: String) = language.text(en, zh)
@@ -126,7 +126,7 @@ internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange
     toolDetailItems(settings, onChange)
 }
 
-/** CSP's Preferences > Layer/Frame: Name of copies and Through for new layer folders. */
+/** Preferences > Layer/Frame: Name of copies and Through for new layer folders. */
 internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)
@@ -152,7 +152,7 @@ internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange:
 }
 
 /**
- * CSP's Preferences > Touch gestures: two-finger swipe, pinch and rotation each on or off, what a
+ * Preferences > Touch gestures: two-finger swipe, pinch and rotation each on or off, what a
  * one-finger swipe does while drawing with a finger, and palettes that ignore fingers.
  */
 internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
@@ -175,8 +175,8 @@ internal fun LazyListScope.touchGestureItems(settings: AppSettings, onChange: (A
         change(preferences.copy(paletteIgnoresFingers = it)) } }
 }
 
-/** CSP's Preferences > Animation. */
-/** CSP's display colours: crop marks, inner border, safety margin, layer mask, vector paths and rulers. */
+/** Preferences > Animation. */
+/** The display colours: crop marks, inner border, safety margin, layer mask, vector paths and rulers. */
 internal fun LazyListScope.displayColorItems(settings: AppSettings, onChange: (AppSettings) -> Unit) {
     fun tr(en: String, zh: String) = settings.language.text(en, zh)
     val preferences = CanvasPreferences.decode(settings.canvasPreferences)

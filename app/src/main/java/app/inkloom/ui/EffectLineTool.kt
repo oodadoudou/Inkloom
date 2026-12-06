@@ -24,7 +24,7 @@ internal sealed interface EffectLineGesture {
 }
 
 /**
- * The Comic tool's effect line sub tools on the canvas, as CSP draws them: focus and flash lines
+ * The Comic tool's effect line sub tools on the canvas: focus and flash lines
  * take an ellipse dragged from its centre (or corner to corner), Dark focus lines (curved) take tapped
  * curve points closed on the first, speed lines take a dragged reference line. Points are canvas page
  * pixels, as the frame tool gets them.

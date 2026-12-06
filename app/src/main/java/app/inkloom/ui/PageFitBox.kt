@@ -4,8 +4,8 @@ import androidx.compose.ui.geometry.Size
 
 /**
  * The page's box on screen before zoom. It is fitted to the whole editor area, not to what the
- * palettes leave free, so docking, expanding or closing a palette never rescales the page, as in
- * CSP. Fit to screen still fits the page into the area that is visible at that moment.
+ * palettes leave free, so docking, expanding or closing a palette never rescales the page.
+ * Fit to screen still fits the page into the area that is visible at that moment.
  */
 internal object PageFitBox {
     private const val MARGIN = .88f

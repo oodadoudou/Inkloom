@@ -36,7 +36,7 @@ internal fun AdjustmentLayerDialog(layer: InkLayer, onDismiss: () -> Unit, onPre
     var channel by remember(layer.id) { mutableIntStateOf(0) }
     val original = remember(layer.id) { layer.adjustment ?: LayerAdjustment() }
     var value by remember(layer.id) { mutableStateOf(original) }
-    // CSP/Photoshop-style before/after comparison; Apply always commits the edited values.
+    // Photoshop-style before/after comparison; Apply always commits the edited values.
     var previewing by remember(layer.id) { mutableStateOf(true) }
     fun update(next: LayerAdjustment) { value = next; if (previewing) onPreview(next) }
     StudioDialog(placement = StudioDialogPlacement.SIDE,

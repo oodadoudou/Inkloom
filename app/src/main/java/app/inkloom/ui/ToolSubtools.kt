@@ -62,7 +62,7 @@ internal class ToolSubtoolActions(
     val pictureFile: Boolean,
 )
 
-/** The selection tools in CSP's and Photoshop's order. */
+/** The selection tools in Photoshop's order. */
 internal val SelectionSubtoolOrder = listOf(SelectionShape.FREEFORM, SelectionShape.POLYLINE, SelectionShape.RECTANGLE, SelectionShape.ELLIPSE,
     SelectionShape.BRUSH, SelectionShape.SHRINK, SelectionShape.SMART_BORDER, SelectionShape.MAGIC_WAND, SelectionShape.OBJECT)
 
@@ -72,10 +72,10 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
     fun change(update: AppSettings.() -> AppSettings) = onSettings(settings.update())
     return when (tool) {
         EditorTool.SELECT -> {
-            // CSP's Erase selection: the selection pen taking away from the selection.
+            // Erase selection: the selection pen taking away from the selection.
             val erasing = settings.selectionShape == SelectionShape.BRUSH && settings.selectionMode == app.inkloom.settings.SelectionMode.SUBTRACT
             val prefs = app.inkloom.settings.CanvasPreferences.decode(settings.canvasPreferences)
-            // CSP's Magnetic lasso: the lasso with its own Lasso settings, the magnet on.
+            // Magnetic lasso: the lasso with its own Lasso settings, the magnet on.
             fun magnetic(on: Boolean) {
                 // The shape is set again: the canvas callback above saves its own copy of the settings.
                 if (prefs.magneticLasso != on) change { copy(selectionShape = SelectionShape.FREEFORM, canvasPreferences = prefs.copy(magneticLasso = on).encode()) }
@@ -94,7 +94,7 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
                         actions.onSelectionShape(SelectionShape.FREEFORM)
                         magnetic(true)
                     })
-                // CSP's Auto select: three sub tools that differ in the layers they refer to.
+                // Auto select: three sub tools that differ in the layers they refer to.
                 if (shape == SelectionShape.MAGIC_WAND) return@flatMap AutoSelectSubtool.entries.map { sub ->
                     ToolSubtool(sub.key, sub.icon, sub.label(language), settings.selectionShape == shape && AutoSelectSubtool.of(settings.autoSelectReferenceTarget) == sub) {
                         actions.onSelectionShape(shape)
@@ -131,7 +131,7 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
         EditorTool.RULER -> RulerToolMode.entries.map { mode ->
             ToolSubtool(mode.name, rulerModeIcon(mode), rulerToolModeLabel(mode, language), settings.rulerToolMode == mode) { actions.onRulerMode(mode) }
         }
-        // CSP's Comic tool: the frame border sub tools, then the Balloon group.
+        // Comic tool: the frame border sub tools, then the Balloon group.
         EditorTool.FRAME -> FrameToolMode.entries.map { mode ->
             ToolSubtool(mode.name, frameModeIcon(mode), frameToolModeLabel(mode, language),
                 settings.frameToolMode == mode && settings.balloonTool.tool == null && effectLineTool(settings) == null) {
@@ -142,7 +142,7 @@ internal fun toolSubtools(tool: EditorTool, settings: AppSettings, onSettings: (
                 change { withEffectLineTool(null).copy(balloonTool = balloonTool.copy(tool = balloon)) }
             }
         } + effectLineSubtools(settings, onSettings)
-        // CSP's Text tool: Text, and Circular text (Circular arrangement on, centred alignment).
+        // Text tool: Text, and Circular text (Circular arrangement on, centred alignment).
         EditorTool.TEXT -> listOf(
             ToolSubtool("TEXT", InkloomIcons.Text, language.text("Text", "文字"), settings.textTool.circle == null) {
                 change { copy(textTool = textTool.copy(circle = null)) }

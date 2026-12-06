@@ -38,7 +38,7 @@ private const val PRERENDER_BYTES = 256L * 1024 * 1024
  */
 @Composable
 internal fun AnimationFramePreview(page: InkPage, clip: String, frame: Int, assets: DocumentAssetService, label: String,
-                                   /** CSP's Render before starting playback: while [AnimationPlayState.preparing], [frames] render first. */
+                                   /** Render before starting playback: while [AnimationPlayState.preparing], [frames] render first. */
                                    play: AnimationPlayState? = null, frames: IntRange = IntRange.EMPTY) {
     val width = PlaybackQuality.previewWidth(page, LocalCanvasPreferences.current.animation.menu.prioritizeQuality)
     // Frames rendered before playback stay cached, as many as fit a memory budget.
@@ -49,7 +49,7 @@ internal fun AnimationFramePreview(page: InkPage, clip: String, frame: Int, asse
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FrameState, Bitmap>?) = size > limit[0]
         }
     }
-    // CSP's Render 2D camera off: playback shows the page unframed.
+    // Render 2D camera off: playback shows the page unframed.
     fun stateAt(at: Int) = AnimationClock.stateAt(page, clip, at).let { if (page.transport.renderCamera) it else it.copy(camera = null) }
     val state = stateAt(frame)
     val preparing = play?.preparing == true

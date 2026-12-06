@@ -43,7 +43,7 @@ data class ToolRailLayout(
 }
 
 /**
- * A saved workspace. As in CSP it holds the palette layout and can carry the shortcut settings
+ * A saved workspace. It holds the palette layout and can carry the shortcut settings
  * and the command bar (Quick Access, and the Command Bar palette's [commandBarItems]) as they were
  * when it was saved; layouts saved before that carry neither. [shortcutDefaults] is the default-keys version [shortcuts] were at.
  */
@@ -57,7 +57,7 @@ data class NamedPanelLayout(val name: String, val layout: EditorPanelLayout,
     val carriesSettings: Boolean get() = shortcuts != null || commandBar != null || commandBarItems != null
 }
 
-/** CSP's "Workspace import settings": which carried settings a switch applies, and whether to ask each time. */
+/** "Workspace import settings": which carried settings a switch applies, and whether to ask each time. */
 data class WorkspaceImportSettings(val shortcuts: Boolean = true, val commandBar: Boolean = true, val ask: Boolean = true)
 
 /** What a workspace carries beside its layout, and going back to the workspace in use. */

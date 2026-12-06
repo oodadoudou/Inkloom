@@ -30,7 +30,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The Transform tool's property, as in Clip Studio Paint: the mode, Scale ratio (W %, H %) and
+ * The Transform tool's property: the mode, Scale ratio (W %, H %) and
  * Rotation angle as fields that follow the handles and can be typed, flips and reset, and the rest
  * in one menu. The arrow keys nudge; Enter applies and Esc cancels.
  */

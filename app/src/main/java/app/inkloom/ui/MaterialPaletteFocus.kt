@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import app.inkloom.document.MaterialCategory
 import app.inkloom.document.MaterialLibrary
 
-/** CSP's Window > Material items: the category the next Material palette shown opens at. */
+/** Window > Material items: the category the next Material palette shown opens at. */
 internal object MaterialPaletteFocus {
     var requested by mutableStateOf<MaterialCategory?>(null)
 

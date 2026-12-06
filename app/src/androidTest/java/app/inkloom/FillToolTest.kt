@@ -77,7 +77,7 @@ class FillToolTest {
             send(view, start + 80L, MotionEvent.ACTION_UP, 20f, 80f)
         }
         lassoOnTheLeft(0L)
-        assertEquals("Snap to symmetry ruler starts off, as in CSP", 0, masks.single().alphaAt(160, 100))
+        assertEquals("Snap to symmetry ruler starts off", 0, masks.single().alphaAt(160, 100))
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             view.toolRulerSnapping = app.inkloom.settings.ToolRulerSnapping.with("", app.inkloom.settings.RulerSnapTool.FILL_SYMMETRY, true)
         }

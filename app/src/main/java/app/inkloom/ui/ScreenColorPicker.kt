@@ -33,7 +33,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP Edit > Obtain screen color. A transparent layer takes one tap anywhere in the app and
+ * Edit > Obtain screen color. A transparent layer takes one tap anywhere in the app and
  * the pixel the user sees there (page, panels or reference images) becomes the drawing colour.
  * The app window is read with PixelCopy, so nothing outside the app is captured and no screen
  * capture permission is needed.

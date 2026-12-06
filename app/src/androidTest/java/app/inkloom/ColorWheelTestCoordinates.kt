@@ -5,7 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Physical targets from the visible CSP-style wheel contract, independent of production hit testing. */
+/** Physical targets from the visible wheel contract, independent of production hit testing. */
 internal object ColorWheelTestCoordinates {
     fun hue(ring: Rect, hue: Float): Offset {
         val angle = Math.toRadians((hue + 210f).toDouble())

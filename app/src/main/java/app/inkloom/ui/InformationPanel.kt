@@ -22,7 +22,7 @@ import app.inkloom.ui.theme.MutedInk
 import kotlin.math.roundToInt
 
 /**
- * What CSP's Information palette shows of the canvas, in canvas pixels: where the pointer is,
+ * What the Information palette shows of the canvas, in canvas pixels: where the pointer is,
  * how large the selection is, and the angle of the transform in progress. Null where there is none.
  */
 internal data class CanvasInformation(
@@ -34,7 +34,7 @@ internal data class CanvasInformation(
     /** Canvas pixels per inch, for lengths in mm, cm and inches. */
     val pixelsPerInch: Float? = null,
 ) {
-    /** CSP's L: the diagonal of the selection (or figure) being measured. */
+    /** L: the diagonal of the selection (or figure) being measured. */
     val diagonal: Int? get() = if (selectionWidth != null && selectionHeight != null)
         kotlin.math.hypot(selectionWidth.toDouble(), selectionHeight.toDouble()).roundToInt() else null
 
@@ -71,7 +71,7 @@ internal data class CanvasInformation(
     }
 }
 
-/** CSP's Information palette: pointer X and Y, selection W and H, and the transform angle, live. */
+/** Information palette: pointer X and Y, selection W and H, and the transform angle, live. */
 @Composable
 internal fun InformationPanel(modifier: Modifier = Modifier) {
     val bridge = LocalEditorBridge.current ?: return
@@ -103,7 +103,7 @@ internal fun InformationPanel(modifier: Modifier = Modifier) {
         InformationRow("X", information.length(information.pointerX, unit), "Y", information.length(information.pointerY, unit))
         InformationRow("W", information.length(information.selectionWidth, unit), "H", information.length(information.selectionHeight, unit))
         InformationRow("L", information.length(information.diagonal, unit), "∠", information.angle?.let { "%.1f°".format(it) })
-        // CSP's memory use (the system's free memory and this app's) and work time.
+        // The memory use (the system's free memory and this app's) and work time.
         InformationRow(tr("App", "应用"), "${memory.appMb} MB", tr("Free", "可用"), "${memory.freeMb} MB")
         InformationRow(tr("Time", "时间"), "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60), null, null)
     }

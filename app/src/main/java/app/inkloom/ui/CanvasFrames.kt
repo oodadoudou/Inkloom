@@ -37,7 +37,7 @@ sealed interface FrameEditRequest {
     data class Move(val handle: FrameHandle, val dx: Float, val dy: Float) : FrameEditRequest
     /** The folder's border: Draw border, its width and colour, from the Object tool. */
     data class Restyle(val drawBorder: Boolean, val lineWidth: Float, val colorArgb: Int) : FrameEditRequest
-    /** CSP's side triangle: move side [index] of frame [frameId] out to the page edge. */
+    /** The side triangle: move side [index] of frame [frameId] out to the page edge. */
     data class ExtendToEdge(val frameId: String, val index: Int) : FrameEditRequest
     /** The Object tool's rotation handle: turn frame [frameId] by [radians] about its centre. */
     data class Rotate(val frameId: String, val radians: Float) : FrameEditRequest
@@ -78,9 +78,9 @@ internal class FrameToolController(private val density: Float) {
     private val active get() = if (objectTool) FrameToolMode.EDIT else mode
     var folderId: String? = null
         set(value) { if (field != value) { field = value; polyline.clear(); cut.clear(); turn.clear() } }
-    /** CSP's Create frame How to add: frames drawn go to a new frame border folder ([NEW_FOLDER]). */
+    /** Create frame How to add: frames drawn go to a new frame border folder ([NEW_FOLDER]). */
     var newFolders = true
-    /** CSP's Cut border: Shape of division, Snap angle step (null: free) and the polyline / spline gap (null: by direction). */
+    /** Cut border: Shape of division, Snap angle step (null: free) and the polyline / spline gap (null: by direction). */
     var cutShape = app.inkloom.settings.FrameCutShape.STRAIGHT
         set(value) { if (field != value) { field = value; cut.clear() } }
     var cutStep: Float? = null
@@ -145,7 +145,7 @@ internal class FrameToolController(private val density: Float) {
         triangle = if (active != FrameToolMode.EDIT) null else triangleAt(rawX, rawY, width, height, scale)
         handle = if (active != FrameToolMode.EDIT || triangle != null) null else FrameCornerEdit.handleAt(frames, x / width, y / height,
             CORNER_DP * density / scale * pageWidth / width, EDGE_DP * density / scale * pageWidth / width, pageWidth, pageHeight)
-        // CSP's Object tool: a side moves by its middle handle; grabbed anywhere else, its line moves the whole frame.
+        // Object tool: a side moves by its middle handle; grabbed anywhere else, its line moves the whole frame.
         handle?.takeIf { objectTool && it.edge && !nearSideMiddle(it, rawX, rawY, width, height, scale) }?.let { side ->
             handle = null; transform.beginMove(side.frameId, rawX, rawY); dragging = true; onChanged(); return
         }
@@ -203,7 +203,7 @@ internal class FrameToolController(private val density: Float) {
             FrameToolMode.DIVIDE, FrameToolMode.CUT -> if (cutShape != app.inkloom.settings.FrameCutShape.STRAIGHT) {
                 if (tap) cut.tap(x, y, CORNER_DP * density / scale)?.let { line -> onRequest(folder, FrameEditRequest.Cut(fractions(FrameCutLine.line(cutShape, line)), cutGap)) }
             } else if (!tap) {
-                // As in CSP, near-horizontal or near-vertical drags are straightened.
+                // Near-horizontal or near-vertical drags are straightened.
                 var ex = x; var ey = y
                 if (cutStep == null) { if (abs(ey - startY) < abs(ex - startX) * .08f) ey = startY else if (abs(ex - startX) < abs(ey - startY) * .08f) ex = startX }
                 onRequest(folder, FrameEditRequest.Divide(startX / width, startY / height, ex / width, ey / height))
@@ -352,7 +352,7 @@ internal class FrameToolController(private val density: Float) {
         paint.pathEffect = null
     }
 
-    /** CSP's side triangles: each points at the page edge its side would move to. */
+    /** The side triangles: each points at the page edge its side would move to. */
     private fun drawTriangles(canvas: Canvas, width: Float, height: Float, scale: Float) {
         val r = TRIANGLE_SIZE_DP * density / scale
         triangles(width, height, scale).forEach { (id, index, c) ->

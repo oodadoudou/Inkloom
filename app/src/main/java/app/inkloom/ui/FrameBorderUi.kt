@@ -30,7 +30,7 @@ import app.inkloom.settings.AppSettings
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** CSP's frame border commands. */
+/** The frame border commands. */
 internal enum class FrameAction { CREATE, DIVIDE_EQUALLY, COMBINE, DELETE_SELECTED, SETTINGS, REMOVE_BORDER, TOGGLE_OUTSIDE }
 
 /**

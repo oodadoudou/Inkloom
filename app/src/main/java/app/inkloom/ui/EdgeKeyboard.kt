@@ -42,16 +42,16 @@ import app.inkloom.ui.theme.Paper
 import app.inkloom.ui.theme.SageContainer
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Whether the editor shows CSP's edge keyboard. */
+/** Whether the editor shows the edge keyboard. */
 internal fun edgeKeyboardOn(settings: AppSettings): Boolean = CanvasPreferences.decode(settings.canvasPreferences).edgeKeyboard
 
-/** The modifier keys CSP's edge keyboard carries. */
+/** The modifier keys the edge keyboard carries. */
 internal val EDGE_MODIFIER_KEYS = listOf(ModifierKeyAssignment.SHIFT, ModifierKeyAssignment.CTRL, ModifierKeyAssignment.ALT, ModifierKeyAssignment.SPACE)
 
 private val KeyShape = RoundedCornerShape(8.dp)
 
 /**
- * CSP's Edge keyboard: a tab on the screen edge opens a column of Shift, Ctrl, Alt and Space (held,
+ * Edge keyboard: a tab on the screen edge opens a column of Shift, Ctrl, Alt and Space (held,
  * tapped to latch for one contact, or double-tapped to lock, like the floating key) and the touch keys,
  * which run their commands. The canvas reads the keys through [host]'s companions.
  */

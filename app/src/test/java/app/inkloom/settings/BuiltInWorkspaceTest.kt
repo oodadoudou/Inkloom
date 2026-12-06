@@ -35,7 +35,7 @@ class BuiltInWorkspaceTest {
         assertTrue("The canvas keeps the larger part of the window",canvas.width>=640f)
     }
 
-    /** CSP's Sub Tool palette over Tool property: one column left of the canvas, beside the rail docked on the left. */
+    /** Sub Tool palette over Tool property: one column left of the canvas, beside the rail docked on the left. */
     @Test fun paintingDocksTheBrushColumnBesideTheRail() {
         val preset=BuiltInWorkspaces.snapshot(BuiltInWorkspace.PAINTING)
         assertEquals(ToolbarDock.LEFT.name, preset.toolRail!!.dock)

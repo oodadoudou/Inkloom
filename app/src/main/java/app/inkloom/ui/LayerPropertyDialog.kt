@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
 private enum class PickedColor { EDGE, LAYER_MAIN, LAYER_SUB }
 
 /**
- * CSP's Layer property: border effect, tone, layer colour, expression colour and display decrease colour.
+ * Layer property: border effect, tone, layer colour, expression colour and display decrease colour.
  * [layerColor] is null when the layer colour is off; [onApply] gets the effects and the layer colour.
  */
 @Composable
@@ -111,7 +111,7 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
     }
 }
 
-/** CSP's Extract line as a layer property: on / off and the line settings of Convert to lines and tones. */
+/** Extract line as a layer property: on / off and the line settings of Convert to lines and tones. */
 @Composable
 private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, onChange: (app.inkloom.document.LayerLineExtract?) -> Unit) {
     PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: ActiveCanvasPreferences.value.layerPropertyDefaults.linesOrDefault else null) })
@@ -119,7 +119,7 @@ private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, o
     LineExtractionRows(lines.parameters()) { onChange(app.inkloom.document.LayerLineExtract.of(it)) }
 }
 
-/** CSP's Layer color: the main colour replaces black, the sub colour white; the fill buttons take the drawing colours. */
+/** Layer color: the main colour replaces black, the sub colour white; the fill buttons take the drawing colours. */
 @Composable
 private fun LayerColorControls(color: LayerColorReplacement?, drawingColor: Int, subDrawingColor: Int,
     onChange: (LayerColorReplacement?) -> Unit, onPick: (PickedColor) -> Unit) {
@@ -139,7 +139,7 @@ private fun LayerColorControls(color: LayerColorReplacement?, drawingColor: Int,
     row(tr("Sub color", "副色"), color.lightArgb, PickedColor.LAYER_SUB, subDrawingColor) { color.copy(lightArgb = it) }
 }
 
-/** Color / Gray / Monochrome with CSP's colour and alpha thresholds; used by Expression color and Display decrease color. */
+/** Color / Gray / Monochrome with the colour and alpha thresholds; used by Expression color and Display decrease color. */
 @Composable
 private fun ColorViewControls(label: String, expression: LayerExpressionColor?, registered: LayerExpressionColor?, onChange: (LayerExpressionColor?) -> Unit) {
     val selected = when (expression?.mode) { null -> 0; LayerExpressionMode.GRAY -> 1; LayerExpressionMode.MONOCHROME -> 2 }

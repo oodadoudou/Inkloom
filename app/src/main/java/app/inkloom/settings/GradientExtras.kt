@@ -3,7 +3,7 @@ package app.inkloom.settings
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import kotlinx.serialization.Serializable
 
-/** Gradient tool settings kept beside AppSettings' own: CSP's Anti-aliasing (FillAntiAlias, on for the plain gradients). */
+/** Gradient tool settings kept beside AppSettings' own: Anti-aliasing (FillAntiAlias, on for the plain gradients). */
 @Serializable
 data class GradientExtras(val antiAlias: Boolean = true) {
     companion object {

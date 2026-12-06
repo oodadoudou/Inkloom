@@ -71,7 +71,7 @@ internal class LayerCommands(
 private enum class LayerMenuPage { MAIN, ADJUSTMENT, NEW, MASK, MERGE, DISPLAY }
 
 /**
- * CSP's Layer command bar as one compact row: new layer, new folder, new special layer, mask,
+ * Layer command bar as one compact row: new layer, new folder, new special layer, mask,
  * merge down and delete, then "…" for everything else; clip and the locks are on the property bar. [commandsShown] false keeps only "…".
  */
 @Composable
@@ -88,7 +88,7 @@ internal fun LayerCommandRow(
     Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (commandsShown) Arrangement.SpaceBetween else Arrangement.End) {
         if (commandsShown) {
-            // As CSP: Alt with the button opens the New layer dialog first.
+            // Alt with the button opens the New layer dialog first.
             LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false,
                 onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.RASTER, commands.onAdd) }, onClick = commands.onAdd)
             LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false,

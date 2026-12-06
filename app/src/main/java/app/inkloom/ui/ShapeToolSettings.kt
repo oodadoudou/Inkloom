@@ -12,7 +12,7 @@ import app.inkloom.settings.text
 import app.inkloom.settings.withShapeOutput
 import kotlin.math.roundToInt
 
-/** The figure tool's settings, in palette order (CSP's Figure Tool property). */
+/** The figure tool's settings, in palette order (Figure Tool property). */
 internal fun shapeSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
@@ -25,7 +25,7 @@ internal fun shapeSettings(input: ToolSettingsInput): List<ToolSetting> {
         language.text("Sides", "边数"), ToolSettingValue(s.figurePolygonSides.toFloat(), 3f..32f, { it.roundToInt().toString() },
             { input.change { copy(figurePolygonSides = it.roundToInt()) } }))
     result += figureSettings(input)
-    // CSP's Figure Tool property keeps its own brush rows; size and opacity are the tool's own per brush.
+    // Figure Tool property keeps its own brush rows; size and opacity are the tool's own per brush.
     result += sizeSetting(input)
     result += opacitySetting(input)
     result += figureBrushSettings(input)
@@ -48,7 +48,7 @@ private fun figureSettings(input: ToolSettingsInput): List<ToolSetting> {
                 FigureLineFill.BOTH -> language.text("Line and fill", "线和填充")
             }
         }, modes.indexOf(o.lineFill)) { set(o.copy(lineFill = modes[it])) }
-        // CSP shows Line color and Fill color with Line and fill only.
+        // Line color and Fill color show with Line and fill only.
         if (o.lineFill == FigureLineFill.BOTH) {
             result += colorSourceSettings("figure.lineColor", language.text("Line color", "线条颜色"), o.lineColor, o.lineUserColor, language,
                 { set(o.copy(lineColor = it)) }, { set(o.copy(lineUserColor = it)) })

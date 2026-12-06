@@ -30,7 +30,7 @@ internal object TransformedVectors {
             stroke.copy(points = points, diameter = if (scaleWidth) (stroke.diameter * sqrt(area)).coerceIn(.01f, 2000f) else stroke.diameter)
         })
 
-    /** Pixel bounds of the [selected] lines' centre lines (CSP's Align to vector paths). */
+    /** Pixel bounds of the [selected] lines' centre lines (Align to vector paths). */
     fun pathBounds(content: VectorLayerContent, selected: Set<String>, frame: VectorFrame): PixelRect? {
         var left = Float.MAX_VALUE; var top = Float.MAX_VALUE; var right = -Float.MAX_VALUE; var bottom = -Float.MAX_VALUE
         content.strokes.filter { it.id in selected }.forEach { stroke ->

@@ -26,7 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP brush blending modes and watercolor edges land through the real canvas as one undo step. */
+/** Imported brush blending modes and watercolor edges land through the real canvas as one undo step. */
 @RunWith(AndroidJUnit4::class)
 class BrushBlendModeCanvasTest {
     @Test

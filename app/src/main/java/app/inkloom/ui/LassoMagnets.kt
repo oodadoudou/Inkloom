@@ -27,7 +27,7 @@ internal object LassoMagnets {
 
     private fun selectionTool(magnetic: Boolean) = if (magnetic) LassoMagnetTool.MAGNETIC_LASSO else LassoMagnetTool.LASSO
 
-    /** CSP: the lines of the reference layers, or the editing layer's when there are none or they are empty. */
+    /** The lines of the reference layers, or the editing layer's when there are none or they are empty. */
     fun of(view: InkCanvasView, vectorPaths: Boolean): LineArtMagnet? {
         val shown = view.layerOrder.toSet()
         val references = view.referenceLayerIds.filterTo(linkedSetOf()) { shown.isEmpty() || it in shown }

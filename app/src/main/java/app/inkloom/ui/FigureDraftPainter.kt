@@ -9,7 +9,7 @@ import android.graphics.Path
 internal fun figurePreviewWidth(lineWidth: Float, unit: Float): Float =
     if (ActiveCanvasPreferences.value.tool.figureGuidelines.linePreview) lineWidth.coerceAtLeast(.1f) else 1.5f * unit
 
-/** Draws the figure placed so far, as CSP's Figure tool guidelines say, while the next point is awaited. */
+/** Draws the figure placed so far, as the Figure tool guidelines say, while the next point is awaited. */
 internal class FigureDraftPainter {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }

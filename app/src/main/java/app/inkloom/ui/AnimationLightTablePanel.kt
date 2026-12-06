@@ -37,7 +37,7 @@ import app.inkloom.document.LightTable
 import app.inkloom.document.LightTableLayer
 
 /**
- * CSP's Animation cels palette, inside the timeline: Enable light table, the cel-specific light table
+ * Animation cels palette, inside the timeline: Enable light table, the cel-specific light table
  * of the cel being drawn and the general one (each shown or hidden), registering the selected layer
  * or a file, deregistering, and for the chosen light table layer its position, angle, scale, flips,
  * opacity (that layer, or All) and colour mode. A light table layer changes only how it shows.
@@ -54,7 +54,7 @@ internal fun AnimationLightTableSection(page: InkPage, folderId: String, animati
     val context = LocalContext.current
     var fileTarget by remember { mutableStateOf<String?>(null) }
     var fileGeneral by remember { mutableStateOf(false) }
-    // CSP keeps only where a registered file is; Inkloom keeps the permission to read it there.
+    // A registered file is kept by where it is, with the permission to read it there.
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -166,7 +166,7 @@ internal fun TimelineToggleButton(icon: androidx.compose.ui.graphics.vector.Imag
 }
 
 /**
- * CSP's Register layer copied from another canvas: the image on the clipboard (Inkloom copies a layer
+ * Register layer copied from another canvas: the image on the clipboard (Inkloom copies a layer
  * or selection there as a PNG) kept in the app's files, since the clipboard's own copy goes with the
  * next copy. Returns its location, or null when the clipboard holds no image.
  */
@@ -182,7 +182,7 @@ internal object LightTableClipboard {
 }
 
 /**
- * CSP's Move canvas to center: a slider between two light table layers turns and moves the view so the
+ * Move canvas to center: a slider between two light table layers turns and moves the view so the
  * drawing sits that far between them; 50 is halfway. OK keeps the view, Cancel puts it back.
  */
 @Composable

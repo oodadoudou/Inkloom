@@ -9,7 +9,7 @@ import app.inkloom.settings.BalloonTool
 import app.inkloom.settings.BalloonToolSettings
 import app.inkloom.settings.text
 
-/** The balloon tools' Tool property, as CSP lists it: Create balloon for the balloons, Balloon tail for the tail. */
+/** The balloon tools' Tool property: Create balloon for the balloons, Balloon tail for the tail. */
 internal fun balloonSettings(input: ToolSettingsInput): List<ToolSetting> {
     val b = input.settings.balloonTool
     val language = input.language

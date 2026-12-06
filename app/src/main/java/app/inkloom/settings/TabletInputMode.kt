@@ -3,7 +3,7 @@ package app.inkloom.settings
 import kotlinx.serialization.Serializable
 
 /**
- * CSP's Tablet and gesture / Tablet only / Gesture only commands: which inputs operate the canvas.
+ * Tablet and gesture / Tablet only / Gesture only commands: which inputs operate the canvas.
  * Tablet is the pen, gesture is the finger.
  */
 @Serializable

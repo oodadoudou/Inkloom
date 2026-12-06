@@ -17,7 +17,7 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
     fun tr(en: String, zh: String) = language.text(en, zh)
     StudioSegmented(listOf(tr("Focus", "集中线"), tr("Speed", "速度线"), tr("Flash", "闪光")),
         EffectLineKind.entries.indexOf(current.kind), { onChange(current.copy(kind = EffectLineKind.entries[it])) }, label = tr("Kind", "类型"))
-    // CSP's sub tools with their initial settings; the place and colour stay.
+    // The sub tools with their initial settings; the place and colour stay.
     val subTools = EffectLineTool.entries.filter { it.kind == current.kind }
     fun applied(tool: EffectLineTool) = EffectLineBuild.restyled(current, EffectLineValues.defaults(tool))
     PropertyChoice(tr("Sub tool", "辅助工具"), listOf(tr("Custom", "自定义")) + subTools.map { effectLineToolLabel(it, language) },
@@ -34,7 +34,7 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
         StudioSliderRow(tr("Inner width", "内圈宽"), current.innerWidth * 100f, 0f..150f, { onChange(current.copy(innerWidth = it / 100f)) }, unit = "%")
         StudioSliderRow(tr("Inner height", "内圈高"), current.innerHeight * 100f, 0f..150f, { onChange(current.copy(innerHeight = it / 100f)) }, unit = "%")
     }
-    // CSP's Drawing interval.
+    // Drawing interval.
     StudioSliderRow(tr("Gap disarray", "间隔随机"), current.gapDisarray * 100f, 0f..100f, { onChange(current.copy(gapDisarray = it / 100f)) }, unit = "%")
     StudioCheckRow(tr("Grouping", "分组"), current.grouping > 0, { on -> onChange(current.copy(grouping = if (on) 5 else 0)) })
     if (current.grouping > 0) {
@@ -42,7 +42,7 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
         StudioSliderRow(tr("Group disarray", "分组随机"), current.groupingDisarray * 100f, 0f..100f, { onChange(current.copy(groupingDisarray = it / 100f)) }, unit = "%")
         StudioSliderRow(tr("Gap", "间隔"), current.groupGap.toFloat(), 0f..50f, { onChange(current.copy(groupGap = it.roundToInt())) })
     }
-    // CSP's Drawing position (focus lines; speed lines run across the page).
+    // Drawing position (focus lines; speed lines run across the page).
     if (current.kind == EffectLineKind.FOCUS) {
         StudioCheckRow(tr("Extend lines", "延长线条"), current.extendLines, { onChange(current.copy(extendLines = it)) })
         if (!current.extendLines) {
@@ -61,7 +61,7 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
         if (current.fillCenter) StudioSliderRow(tr("Fill opacity", "填充不透明度"), current.fillOpacity * 100f, 0f..100f,
             { onChange(current.copy(fillOpacity = it / 100f)) }, unit = "%")
     }
-    // CSP's Destination layer and Toning (Toning needs a lines layer of its own).
+    // Destination layer and Toning (Toning needs a lines layer of its own).
     PropertyChoice(tr("Destination layer", "绘制目标"), listOf(
         if (current.kind == EffectLineKind.SPEED) tr("Always create speed lines layer", "总是创建流线图层") else tr("Always create focus lines layer", "总是创建集中线图层"),
         tr("Draw on editing layer", "在编辑中的图层上绘制")), if (current.onEditingLayer) 1 else 0,

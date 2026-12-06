@@ -98,7 +98,7 @@ internal object ImageMaterialHandles {
 }
 
 /**
- * CSP's Object tool on an image material layer: its outline on the page, with a handle in the middle
+ * Object tool on an image material layer: its outline on the page, with a handle in the middle
  * to move it (or slide the pattern), one on a corner to scale it and one above it to turn it. Only
  * the handles take touches, so drawing and navigation still reach the canvas. A finished drag is
  * applied with [onCommit].

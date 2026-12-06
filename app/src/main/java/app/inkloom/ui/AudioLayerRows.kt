@@ -51,7 +51,7 @@ internal object AudioLayerSelection {
 }
 
 /**
- * CSP's audio layers in the Layer palette, above the drawing layers: the eye mutes, a tap selects the
+ * The audio layers in the Layer palette, above the drawing layers: the eye mutes, a tap selects the
  * layer and shows its Audio settings (Start time, Volume), a long press renames or deletes it. They
  * are rows of the palette only; the sound stays a page audio track, so no layer role is added.
  */
@@ -94,7 +94,7 @@ private fun AudioLayerRow(page: InkPage, clip: AudioClip, rowHeight: Dp) {
 }
 
 /**
- * CSP's Audio settings of the selected audio layer: Start time, the frame of the sound playback
+ * Audio settings of the selected audio layer: Start time, the frame of the sound playback
  * starts from (0 plays it from the beginning), and Volume.
  */
 @Composable
@@ -118,7 +118,7 @@ private fun AudioSettings(page: InkPage, clip: AudioClip, change: ((InkPage) -> 
     }
 }
 
-/** CSP's previous keyframe, add/delete keyframe and next keyframe for the layer's volume. */
+/** The previous keyframe, add/delete keyframe and next keyframe for the layer's volume. */
 @Composable
 private fun VolumeKeyRow(page: InkPage, track: String, frame: Int, change: ((InkPage) -> InkPage?) -> Unit) {
     val previous = AudioVolumeKeys.previous(page, track, frame)

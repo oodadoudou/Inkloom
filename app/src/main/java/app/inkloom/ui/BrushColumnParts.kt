@@ -43,7 +43,7 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.Paper
 import app.inkloom.ui.theme.SageContainer
 
-/** A stroke row in the brush column: tall enough for the stroke to read, as CSP's Sub Tool palette. */
+/** A stroke row in the brush column: tall enough for the stroke to read, as the Sub Tool palette. */
 internal val BrushStrokeRowHeight = 52.dp
 
 /** Test tag of the brush column's command row (import, duplicate, delete). */
@@ -53,7 +53,7 @@ internal const val BrushColumnCommandsTag = "brush-column-commands"
 internal const val AntiAliasRowTag = "brush-anti-alias"
 
 /**
- * One brush in a drawing tool's column, as Clip Studio Paint shows it: the stroke across the whole
+ * One brush in a drawing tool's column: the stroke across the whole
  * row, the name right-aligned under it, the current brush filled.
  */
 @Composable
@@ -77,7 +77,7 @@ internal fun BrushStrokeRow(brush: ImportedBrush, marks: BrushRowMarks, modifier
 internal fun brushGroupIcon(path: String, assignments: Map<String, BrushToolKind>): ImageVector? =
     BrushToolKinds.ofGroup(path, assignments)?.let(::brushKindIcon)
 
-/** The column's foot, as CSP's Sub Tool palette: import, duplicate the current brush, delete it. */
+/** The column's foot, as the Sub Tool palette: import, duplicate the current brush, delete it. */
 @Composable
 internal fun BrushColumnCommands(onImport: () -> Unit, onDuplicate: (() -> Unit)?, onDelete: (() -> Unit)?) {
     HorizontalDivider(color = OutlineSoft)
@@ -96,7 +96,7 @@ private fun ColumnCommand(icon: ImageVector, label: String, onClick: (() -> Unit
     }
 }
 
-/** Anti-aliasing as Clip Studio Paint's four buttons: none, weak, medium, strong. */
+/** Anti-aliasing as the four buttons: none, weak, medium, strong. */
 @Composable
 internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier = Modifier) {
     val label = tr("Anti-aliasing", "抗锯齿")
@@ -122,7 +122,7 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
     }
 }
 
-/** CSP's texture mode names. */
+/** The texture mode names. */
 internal fun textureModeLabel(mode: Int, language: app.inkloom.settings.UiLanguage): String {
     val zh = language == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
     return when (mode) {

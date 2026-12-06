@@ -18,7 +18,7 @@ data class CommandSpec(
     val autoActionId: String? = null,
 )
 
-/** Every command the editor registers, CSP's Shortcut Settings list. */
+/** Every command the editor registers: the Shortcut Settings list. */
 object CommandCatalog {
     const val CLEAR_LAYER = "layer.clear"
     const val NEW_FOLDER = "layer.newFolder"
@@ -123,7 +123,7 @@ object CommandCatalog {
     const val BRUSH_DENSITY_UP = "brush.densityUp"
     const val PARTICLE_DENSITY_DOWN = "brush.particleDensityDown"
     const val PARTICLE_DENSITY_UP = "brush.particleDensityUp"
-    // CSP's View menu: snaps, grid and ruler bar.
+    // View menu: snaps, grid and ruler bar.
     const val SNAP_TO_RULER = "view.snapToRuler"
     const val SNAP_TO_SPECIAL_RULER = "view.snapToSpecialRuler"
     const val SNAP_TO_GRID = "view.snapToGrid"
@@ -148,14 +148,14 @@ object CommandCatalog {
     const val EDITING_CEL_ONLY = "animation.editingCelOnly"
     const val CAMERA_FRAME = "animation.cameraFrame"
     const val ON_SCREEN_AREA_SETTINGS = "view.onScreenAreaSettings"
-    // CSP's Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
+    // Select, Edit and View menu selection commands (their own block; selectionCommands lists them).
     const val SHRINK_SELECTION = "selection.shrink"
     const val SELECT_OVERLAPPING_VECTORS = "selection.overlappingVectors"
     const val SELECT_VECTORS_IN_AREA = "selection.vectorsInArea"
     const val SELECTION_BORDER = "view.selectionBorder"
     const val SELECTION_LAUNCHER = "view.selectionLauncher"
     const val ADVANCED_FILL = "edit.advancedFill"
-    // CSP's View menu comic page marks and border snapping (their own block; comicViewCommands lists them).
+    // View menu comic page marks and border snapping (their own block; comicViewCommands lists them).
     const val CROP_MARKS = "view.cropMarks"
     const val CROP_MARK_SETTINGS = "view.cropMarkSettings"
     const val SNAP_TO_BORDERS = "view.snapToBorders"
@@ -163,7 +163,7 @@ object CommandCatalog {
     const val SNAP_BETWEEN_OBJECTS = "view.snapBetweenObjects"
     const val SNAP_BETWEEN_POINTS = "view.snapBetweenControlPoints"
     const val SNAP_ONLY_FRAME_BORDER = "view.snapOnlyFrameBorder"
-    // CSP's File > Save as and Save duplicate (their own block; fileCommands lists them).
+    // File > Save as and Save duplicate (their own block; fileCommands lists them).
     const val SAVE_AS = "file.saveAs"
     const val SAVE_DUPLICATE = "file.saveDuplicate"
     const val REVERT = "file.revert"
@@ -238,13 +238,13 @@ object CommandCatalog {
         CommandSpec(AUTO_ACTIONS, ShortcutCategory.AUTO_ACTIONS, "Auto actions", "自动动作"),
     )
 
-    /** One per filter kind; Convert layer is CSP's Layer > Convert layer, so it is a layer command. */
+    /** One per filter kind; Convert layer is the Layer > Convert layer, so it is a layer command. */
     val filterCommands: List<CommandSpec> = (0..RasterFilterPreset.LAST_KIND).map {
         CommandSpec(filterId(it), if (it == RasterFilterPreset.CONVERT_LAYER_KIND) ShortcutCategory.LAYERS else ShortcutCategory.FILTERS, filterKind = it)
     }
 
     /**
-     * CSP's Layer, Select, Edit and View menu commands and tool keys that the palettes' buttons
+     * Layer, Select, Edit and View menu commands and tool keys that the palettes' buttons
      * already run; the editor runs each through the same code as its button.
      */
     val editorCommands: List<CommandSpec> = listOf(
@@ -300,7 +300,7 @@ object CommandCatalog {
         CommandSpec(PARTICLE_DENSITY_UP, ShortcutCategory.BRUSH_ADJUSTMENTS, "Increase particle density", "提高粒子密度"),
     )
 
-    /** CSP's Layer > Ruler/Frame items: the editor's ruler and frame action names with their own names. */
+    /** Layer > Ruler/Frame items: the editor's ruler and frame action names with their own names. */
     val rulerFrameCommands: List<CommandSpec> = listOf(
         CommandSpec(rulerId("TOGGLE_SHOW"), ShortcutCategory.LAYERS, "Show ruler", "显示尺规"),
         CommandSpec(rulerId("RANGE_EDITING_TARGET"), ShortcutCategory.LAYERS, "Ruler: show only when editing target", "尺规：仅在编辑对象时显示"),
@@ -324,7 +324,7 @@ object CommandCatalog {
         CommandSpec(frameId("TOGGLE_OUTSIDE"), ShortcutCategory.LAYERS, "Show outside frame", "显示到分格外"),
     )
 
-    /** CSP's Animation menu: playback, frame moves and Edit track's renames. CSP gives them no default keys. */
+    /** Animation menu: playback, frame moves and Edit track's renames. They have no default keys. */
     val animationCommands: List<CommandSpec> = listOf(
         CommandSpec(ANIMATION_PLAY_STOP, ShortcutCategory.ANIMATION, "Play/Stop", "播放/停止"),
         CommandSpec(ANIMATION_GO_TO_START, ShortcutCategory.ANIMATION, "Go to start", "移到开头"),
@@ -363,7 +363,7 @@ object CommandCatalog {
         .map { CommandSpec(maskId(it), ShortcutCategory.LAYERS) }
     val blendCommands: List<CommandSpec> = LayerBlendMode.entries.map { CommandSpec(blendId(it), ShortcutCategory.LAYERS) }
 
-    /** CSP's pop-up palettes: one command per palette, shown at the pen until a tap outside. The editor names them. */
+    /** The pop-up palettes: one command per palette, shown at the pen until a tap outside. The editor names them. */
     val popupCommands: List<CommandSpec> = EditorPanel.entries.map { CommandSpec(popupId(it), ShortcutCategory.POPUP_PALETTES) }
 
     val workspaceCommands: List<CommandSpec> = listOf(
@@ -371,7 +371,7 @@ object CommandCatalog {
         CommandSpec(WORKSPACE_IMPORT_SETTINGS, ShortcutCategory.PANELS, "Workspace import settings", "工作区导入设置"),
     )
 
-    /** CSP's View menu snap, grid and ruler bar commands; [app.inkloom.ui.viewSnapCommands] runs them. */
+    /** View menu snap, grid and ruler bar commands; [app.inkloom.ui.viewSnapCommands] runs them. */
     val viewCommands: List<CommandSpec> = listOf(
         CommandSpec(SNAP_TO_RULER, ShortcutCategory.CANVAS, "Snap to ruler", "吸附到尺规"),
         CommandSpec(SNAP_TO_SPECIAL_RULER, ShortcutCategory.CANVAS, "Snap to special ruler", "吸附到特殊尺规"),
@@ -401,7 +401,7 @@ object CommandCatalog {
         CommandSpec(ON_SCREEN_AREA_SETTINGS, ShortcutCategory.CANVAS, "On-screen area settings", "屏幕显示范围设置"),
     )
 
-    /** CSP's selection commands of the Select, Edit and View menus; [app.inkloom.ui.selectionCommands] runs them. */
+    /** The selection commands of the Select, Edit and View menus; [app.inkloom.ui.selectionCommands] runs them. */
     val selectionCommands: List<CommandSpec> = listOf(
         CommandSpec(SHRINK_SELECTION, ShortcutCategory.EDITING, "Shrink selected area", "缩小选择范围"),
         CommandSpec(SELECT_OVERLAPPING_VECTORS, ShortcutCategory.EDITING, "Select overlapping vectors", "选择重叠的矢量"),
@@ -414,7 +414,7 @@ object CommandCatalog {
     )
 
     /**
-     * CSP's View menu items for comic page marks and snapping frames to the borders: one switch shows
+     * View menu items for comic page marks and snapping frames to the borders: one switch shows
      * the crop marks, bleed, inner border and safety margin together; [app.inkloom.ui.viewSnapCommands] runs them.
      */
     val comicViewCommands: List<CommandSpec> = listOf(
@@ -425,7 +425,7 @@ object CommandCatalog {
         CommandSpec(SNAP_ONLY_FRAME_BORDER, ShortcutCategory.CANVAS, "Snap only to frame border's canvas/default border", "仅分格边框吸附到画布/基本边框"),
     )
 
-    /** CSP's File > Save as and Save duplicate; [app.inkloom.ui.fileCommands] runs them. */
+    /** File > Save as and Save duplicate; [app.inkloom.ui.fileCommands] runs them. */
     val fileCommands: List<CommandSpec> = listOf(
         CommandSpec(SAVE_AS, ShortcutCategory.FILE, "Save as", "另存为"),
         CommandSpec(SAVE_DUPLICATE, ShortcutCategory.FILE, "Save duplicate", "保存副本"),
@@ -436,7 +436,7 @@ object CommandCatalog {
     )
 
     /** Every command the editor runs on its palettes' own handlers. */
-    /** CSP's Window > Material items, each opening the Material palette at its category. */
+    /** Window > Material items, each opening the Material palette at its category. */
     val materialCategoryCommands: List<CommandSpec> = app.inkloom.document.MaterialCategory.entries.map {
         CommandSpec(it.commandId, ShortcutCategory.PANELS, "Material [${it.path}]", "素材 [${it.zh}]")
     }

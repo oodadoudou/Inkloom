@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicInteger
 
-/** The values each filter kind was last applied with, kept across sessions (CSP reopens a filter with them). */
+/** The values each filter kind was last applied with, kept across sessions (a filter reopens with them). */
 internal class RasterFilterMemory(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("inkloom_filter_values", Context.MODE_PRIVATE)
     private var values = app.inkloom.settings.RasterFilterMemoryCodec.decode(prefs.getString(KEY, null))

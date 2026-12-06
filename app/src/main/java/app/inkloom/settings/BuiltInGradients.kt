@@ -5,7 +5,7 @@ import app.inkloom.document.GradientDefinition
 import app.inkloom.document.GradientKind
 
 /**
- * Clip Studio Paint's standard gradient set. The first two follow the current colours, as CSP's
+ * The standard gradient set. The first two follow the current colours, as the
  * "drawing colour to background colour" and "drawing colour to transparent" sub tools do, so they
  * are built at the moment they are chosen; the rest are fixed colour sets. Built-ins are never
  * stored in the user library and cannot be edited there; saving one copies it.
@@ -21,7 +21,7 @@ object BuiltInGradients {
         preset("night-sky", "Night sky", 0xFF05060F, 0xFF141B46, 0xFF3A2C6E),
         preset("rainbow", "Rainbow", 0xFFFF0000, 0xFFFF8A00, 0xFFFFE600, 0xFF2BD12B, 0xFF00C8FF, 0xFF2A4BFF, 0xFF9B2BFF),
         preset("black-to-white", "Black to white", 0xFF000000, 0xFFFFFFFF),
-        // CSP's Stripe and Background stripe repeat in the current colours; Sphere is lit from its centre.
+        // Stripe and Background stripe repeat in the current colours; Sphere is lit from its centre.
         banded("stripe", "Stripe", argb(mainArgb), argb(mainArgb) and 0x00FFFFFFL),
         banded("background-stripe", "Background stripe", argb(mainArgb), argb(secondaryArgb)),
         NamedGradientPreset(ID_PREFIX + "sphere", "Sphere", GradientDefinition(kind = GradientKind.RADIAL, reverse = true, stops = listOf(

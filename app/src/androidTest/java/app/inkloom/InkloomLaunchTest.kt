@@ -816,7 +816,7 @@ class InkloomLaunchTest {
         assertEquals("FREE",after.dock)
     }
 
-    /** As in Clip Studio Paint, the pen floats no bar over the page: a second tap on it brings size and opacity. */
+    /** The pen floats no bar over the page: a second tap on it brings size and opacity. */
     @Test fun thePensSizeAndOpacityAreOneTapAwayInItsPopup() {
         createNotebookAndOpenEditor()
         composeRule.waitUntil(5_000) { findInkCanvasView() != null }

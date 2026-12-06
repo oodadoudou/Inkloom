@@ -91,9 +91,9 @@ internal class SelectionLauncherActions(
     val onColorFill: () -> Unit,
     val onDone: () -> Unit,
     val onDeselect: () -> Unit,
-    /** CSP's Crop: the canvas fitted to the selection. */
+    /** Crop: the canvas fitted to the selection. */
     val onCrop: () -> Unit = {},
-    /** CSP's New tone: a tone layer masked to the selection. */
+    /** New tone: a tone layer masked to the selection. */
     val onNewTone: () -> Unit = {},
 )
 
@@ -109,7 +109,7 @@ internal class SelectionLauncherLayoutInput(
 }
 
 /**
- * CSP's selection launcher: the bar of what to do with the selection, shown while something is
+ * The selection launcher: the bar of what to do with the selection, shown while something is
  * selected whatever the current tool (and, with the selection tool, its menu and exit). How to
  * select (sub tools, mode, tolerance) lives in the tool's pop-up and the context bar. It can be
  * dragged anywhere; by default it sits above the context bar ([bottomClearance]).
@@ -182,7 +182,7 @@ internal fun SelectionStudioPanel(
 }
 
 /**
- * The launcher's buttons in the user's order. A long press on any of them starts arranging, as CSP's
+ * The launcher's buttons in the user's order. A long press on any of them starts arranging, as in
  * Selection Launcher Settings: drag a button sideways to move it, its cross removes it, + adds one.
  */
 @Composable

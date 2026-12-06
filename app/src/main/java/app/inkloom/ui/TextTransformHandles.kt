@@ -45,7 +45,7 @@ private enum class TextHandle(val sx: Int, val sy: Int) {
     val corner: Boolean get() = sx != 0 && sy != 0
 }
 
-/** The geometry of CSP's text Transform handles, in page units. */
+/** The geometry of the text Transform handles, in page units. */
 internal object TextTransformGeometry {
     const val MIN_SIDE = 8f
 
@@ -107,7 +107,7 @@ internal object TextTransformGeometry {
 }
 
 /**
- * CSP's text Transform handles on a selected text, on a layer the size of the page ([modifier]): corners
+ * The text Transform handles on a selected text, on a layer the size of the page ([modifier]): corners
  * scale, the knob above the top edge rotates, edge handles skew, as [more]'s Mode allows. Saves on release.
  */
 @Composable

@@ -26,7 +26,7 @@ import app.inkloom.settings.text
 
 internal enum class AdvancedFillColor { MAIN, SUB, TRANSPARENT, SPECIFIED }
 
-/** CSP's Edit > Advanced fill settings, kept while the app runs. */
+/** Edit > Advanced fill settings, kept while the app runs. */
 internal object AdvancedFillState {
     var color by mutableStateOf(AdvancedFillColor.MAIN)
     var specified by mutableIntStateOf(0xFF000000.toInt())
@@ -62,7 +62,7 @@ internal data class AdvancedFillRequest(val colorArgb: Int?, val opacity: Float,
                                         val vectorPath: Boolean, val imageBorder: Boolean, val closeGapPixels: Float, val areaScalingPixels: Float,
                                         val mask: AdvancedFillMask.Options)
 
-/** Target color names, as CSP's dialog lists them. */
+/** Target color names, as the dialog lists them. */
 internal fun advancedFillTargetLabel(target: AdvancedFillTarget, language: UiLanguage): String = when (target) {
     AdvancedFillTarget.ALL -> language.text("Target all colors", "所有颜色")
     AdvancedFillTarget.TRANSPARENT -> language.text("Only transparent", "仅透明")
@@ -77,7 +77,7 @@ internal fun advancedFillTargetLabel(target: AdvancedFillTarget, language: UiLan
 }
 
 /**
- * CSP's Edit > Advanced fill: Drawing color, Opacity, Blending mode, Anti-aliasing, Target color,
+ * Edit > Advanced fill: Drawing color, Opacity, Blending mode, Anti-aliasing, Target color,
  * Tolerance, Area scaling and Scaling mode, Fill closed area with Close gap, Refer multiple and Exclude,
  * Refer to image border and Fill up to vector path.
  */

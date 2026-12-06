@@ -145,7 +145,7 @@ internal fun ColorStudioPanel(
     pickerStart?.let { start -> StandardColorPickerDialog(start, language, onConfirm = { pick(it); pickerStart = null }, onDismiss = { pickerStart = null }) }
 }
 
-/** CSP's transparent drawing colour: brushes, figures, fills and gradients erase with it. */
+/** The transparent drawing colour: brushes, figures, fills and gradients erase with it. */
 @Composable
 private fun TransparentSwatch(selected: Boolean, label: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(2.dp)
@@ -291,7 +291,7 @@ private fun IntermediateColorPalette(draft: ColorPickerDraft, language: UiLangua
     )
     val context = LocalContext.current
     val memory = remember(context) { PanelMemory(context) }
-    // CSP keeps the corners after the palette closes and across a restart.
+    // The corners stay after the palette closes and across a restart.
     var corners by remember { mutableStateOf(memory.intermediateCorners ?: defaults()) }
     androidx.compose.runtime.LaunchedEffect(corners) { memory.intermediateCorners = corners }
     var cornerToEdit by remember { mutableStateOf<Int?>(null) }

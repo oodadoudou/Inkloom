@@ -4,7 +4,7 @@ import app.inkloom.document.InkPage
 import app.inkloom.document.PageElement
 import app.inkloom.engine.v5.history.HistoryStep
 
-/** A move of one or several page objects as one undo step, as CSP moves a selection of objects. */
+/** A move of one or several page objects as one undo step. */
 internal object ElementGroupMove {
     /** The objects of [page] that [moved] replaces, as they were. */
     fun originals(page: InkPage, moved: List<PageElement>): List<PageElement> {
@@ -22,7 +22,7 @@ internal object ElementGroupMove {
 }
 
 /**
- * Page object edits as undo steps, as CSP makes each one: an object added or changed, objects removed.
+ * Page object edits as undo steps, one each: an object added or changed, objects removed.
  * Changes to the same object in quick succession (a slider being dragged) are one step.
  */
 internal object ElementHistory {

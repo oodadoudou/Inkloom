@@ -9,7 +9,7 @@ import app.inkloom.settings.UiLanguage
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * CSP's Create gradient layer: the gradient tool's drag becomes a new gradient layer above the editing
+ * Create gradient layer: the gradient tool's drag becomes a new gradient layer above the editing
  * one, masked to the selection, editable afterwards as the layer menu's gradient layers are. One undo step.
  */
 internal fun createGradientLayer(

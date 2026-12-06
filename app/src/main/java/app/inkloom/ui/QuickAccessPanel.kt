@@ -65,14 +65,14 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
 import java.util.UUID
 
-/** Below this height the palette is one row of buttons: docked along the top edge it is CSP's command bar. */
+/** Below this height the palette is one row of buttons: docked along the top edge it is the command bar. */
 private val COMMAND_BAR_BELOW = 76.dp
 private val TILE = 38.dp
-/** CSP's small, medium and large tiles. */
+/** The small, medium and large tiles. */
 private val QUICK_ACCESS_TILES = listOf(30.dp, TILE, 48.dp)
 
 /**
- * The panels that need nothing from the editor but the bridge: History as before, CSP's Quick
+ * The panels that need nothing from the editor but the bridge: History as before, Quick
  * Access and Information palettes. One entry point, so the editor's panel switch stays as it was.
  */
 @Composable
@@ -99,7 +99,7 @@ internal fun SetTabs(names: List<String>, current: Int, onSelect: (Int) -> Unit,
 }
 
 /**
- * CSP's Quick Access palette: sets of buttons for commands, tools, auto actions, brushes and
+ * Quick Access palette: sets of buttons for commands, tools, auto actions, brushes and
  * drawing colours. A tap runs a button; a long press opens its menu or, dragged, moves it.
  */
 @Composable
@@ -150,7 +150,7 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
                     StudioMenuItem(text = { Text(tr("Delete set", "删除集")) }, enabled = access.sets.size > 1, onClick = { setMenu = false; change(QuickAccessSets.withoutShown(access)) })
                     if (!bar) StudioMenuItem(text = { Text(if (access.list) tr("Tiles", "图块") else tr("List", "列表")) },
                         onClick = { setMenu = false; change(access.copy(list = !access.list)) })
-                    // CSP's tile sizes.
+                    // The tile sizes.
                     if (!bar && !access.list) listOf(tr("Small tiles", "小图块"), tr("Medium tiles", "中图块"), tr("Large tiles", "大图块")).forEachIndexed { size, label ->
                         StudioMenuItem(text = { Text(label) }, trailingIcon = { if (access.tileSize == size) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
                             onClick = { setMenu = false; change(access.copy(tileSize = size)) })
@@ -166,7 +166,7 @@ internal fun QuickAccessPanel(modifier: Modifier = Modifier) {
                 SetTabs(access.sets.map { it.name }, access.sets.indexOfFirst { it.id == access.shown.id }, { change(QuickAccessSets.shown(access, access.sets[it].id)) }, Modifier.weight(1f))
                 controls()
             }
-            // CSP's search bar: only the buttons whose names hold the text show.
+            // The search bar: only the buttons whose names hold the text show.
             StudioOutlinedTextField(search, { search = it.take(40) }, Modifier.fillMaxWidth().padding(horizontal = 4.dp), singleLine = true,
                 leadingIcon = { Icon(InkloomIcons.Search, tr("Search", "搜索"), Modifier.size(16.dp)) })
             Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(4.dp)) { buttons() }

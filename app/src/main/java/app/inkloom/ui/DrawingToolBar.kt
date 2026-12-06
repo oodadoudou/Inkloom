@@ -62,7 +62,7 @@ internal object DrawingToolBarPlacement {
 }
 
 /**
- * Procreate's side sliders for the drawing tools, kept by request over Clip Studio Paint's bar-less canvas:
+ * Procreate's side sliders for the drawing tools, kept by request over a bar-less canvas:
  * brush size above opacity. Holding a slider still before letting go saves that value on it; a later touch
  * near a saved value takes it. The grip drags the bar; View's tool options or Settings hide it.
  */

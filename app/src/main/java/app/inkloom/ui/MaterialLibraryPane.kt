@@ -66,7 +66,7 @@ internal class MaterialLibraryActions(
 private val TagShape = RoundedCornerShape(6.dp)
 
 /**
- * CSP's material palette body: search, the folder tree, tag filters, the thumbnail grid and the
+ * The material palette body: search, the folder tree, tag filters, the thumbnail grid and the
  * selected material. [bodyModifier] sizes the folder and grid area; with [fill] it takes the height left.
  */
 @Composable
@@ -147,7 +147,7 @@ private fun SearchRow(query: String, tr: (String, String) -> String, onQuery: (S
     }
 }
 
-/** CSP's Material palette menu > View and Sorting. */
+/** Material palette menu > View and Sorting. */
 @Composable
 private fun MaterialViewMenu(view: MaterialViewSettings, tr: (String, String) -> String, onView: (MaterialViewSettings) -> Unit) {
     var open by remember { mutableStateOf(false) }

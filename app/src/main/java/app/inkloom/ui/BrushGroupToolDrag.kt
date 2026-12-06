@@ -9,7 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import app.inkloom.settings.BrushToolKind
 
 /**
- * A brush group lifted from its tab and carried to a drawing tool's rail button, as in Clip Studio
+ * A brush group lifted from its tab and carried to a drawing tool's rail button
  * Paint, where a group dropped on a tool becomes that tool's. Points and bounds are screen pixels:
  * the tabs may be in the pop-up's window and the rail in the editor's.
  */

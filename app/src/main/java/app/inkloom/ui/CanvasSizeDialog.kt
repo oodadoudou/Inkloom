@@ -28,7 +28,7 @@ internal data class CanvasWork(val expression: LayerExpressionMode?, val frequen
 internal class CanvasMarks(val present: Boolean, val onPageSetup: () -> Unit, val onDelete: () -> Unit)
 
 /**
- * CSP's Canvas properties: size and resolution (cropped, extended or resampled), paper, basic
+ * Canvas properties: size and resolution (cropped, extended or resampled), paper, basic
  * expression colour and default frequency, print marks, template and timelapse. [onApply] gets the
  * size change, null when the size, resolution and paper stay.
  */
@@ -113,7 +113,7 @@ internal fun CanvasSizeDialog(page: InkPage, language: UiLanguage, busy: Boolean
                 }
             }
             if (paperBackground != null) Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                // CSP's basic canvas settings include the paper colour; it changes only the paper, never the layers.
+                // The basic canvas settings include the paper colour; it changes only the paper, never the layers.
                 Text(tr("Paper color", "纸张颜色"), Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     PaperColorCatalog.options.forEach { option ->

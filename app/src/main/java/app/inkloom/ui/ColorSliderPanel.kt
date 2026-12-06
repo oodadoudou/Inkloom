@@ -59,7 +59,7 @@ private val ControlShape = RoundedCornerShape(8.dp)
 private const val MODE_KEY = "sliderMode"
 
 /**
- * CSP's Color Slider palette: RGB, HSV, CMYK or Lab sliders whose tracks show the colour each
+ * Color Slider palette: RGB, HSV, CMYK or Lab sliders whose tracks show the colour each
  * position makes, a typed value beside each, and the hex code. Dragging previews; lifting commits.
  */
 @Composable

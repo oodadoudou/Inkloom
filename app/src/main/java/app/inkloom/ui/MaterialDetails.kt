@@ -70,7 +70,7 @@ internal fun MaterialDetails(material: Material, tree: List<String>, tr: (String
             FolderPicker(material.folder, tree, tr, Modifier.weight(1f)) { folder -> actions.onUpdate(latest.copy(folder = folder)) }
             StudioTextField(tags, { tags = it.take(400) }, tr("Tags", "标签"), Modifier.weight(1f))
         }
-        // CSP's Material property: Scale up/down sets how an image is pasted; Tiling repeats it.
+        // Material property: Scale up/down sets how an image is pasted; Tiling repeats it.
         if (material.kind == MaterialKind.IMAGE) {
             val pastes = MaterialPaste.entries
             PropertyChoice(tr("Scale up/down", "放大/缩小"), pastes.map {

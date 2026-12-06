@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 enum class LightTableDrag { MOVE, ROTATE }
 
 /**
- * CSP's Light table tool settings, with its defaults (LightTableDragOperation 0, LightTableClickOperation 1,
+ * Light table tool settings, with its defaults (LightTableDragOperation 0, LightTableClickOperation 1,
  * LightTableTouchOperation 0): a drag moves, a tap sets the centre it turns and flips about, and two
  * fingers move, scale and turn it only when switched on.
  */

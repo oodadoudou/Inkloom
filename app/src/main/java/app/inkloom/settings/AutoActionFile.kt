@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 /**
- * CSP's auto action set file (`.laf`), read from the default sets CSP ships: a tree of named values.
+ * The auto action set file (`.laf`), read from the shipped default sets: a tree of named values.
  * Each object or array opens with its type name; strings (0x06) and blobs (0x07) carry a length of
  * their length, numbers and switches (0x11, 0x13, 0x14, 0x15) one length byte, and objects (0x49) and
  * arrays (0x48) a 4-byte size. The root object has no type byte or size.
@@ -27,7 +27,7 @@ object AutoActionFile {
     private const val ARRAY = 0x48
     private const val OBJECT = 0x49
 
-    /** CSP Paint's application id, as every shipped set carries it. */
+    /** The application id every shipped set carries. */
     const val APPLICATION_UUID = "742DEA58-ED6B-4402-BC11-20DFC6D08040"
     const val FILE_EXTENSION = "laf"
     const val MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -105,7 +105,7 @@ object AutoActionFile {
     private fun flag(on: Boolean) = Bytes(BOOL, byteArrayOf(if (on) 1 else 0))
     private fun Value?.on(): Boolean = (this as? Bytes)?.bytes?.any { it.toInt() != 0 } == true
 
-    /** CSP's action kinds read in the shipped sets, and the Inkloom commands that do the same. */
+    /** The action kinds read in the shipped sets, and the Inkloom commands that do the same. */
     val KINDS: Map<String, String> = mapOf(
         "layeractionrasternew" to ShortcutAction.NEW_LAYER.name,
         "layeractionrasterdetailnew" to ShortcutAction.NEW_LAYER.name,
@@ -127,9 +127,9 @@ object AutoActionFile {
     )
     private val COMMANDS: Map<String, String> = KINDS.entries.groupBy({ it.value }, { it.key }).mapValues { it.value.first() }
 
-    /** A step Inkloom has no command for keeps CSP's kind, so it plays as nothing and goes back out unchanged. */
+    /** A step Inkloom has no command for keeps the kind, so it plays as nothing and goes back out unchanged. */
     const val FOREIGN_PREFIX = "ext:"
-    /** A step's CSP parameters, kept in its recorded settings so they go back out unchanged. */
+    /** A step's .laf parameters, kept in its recorded settings so they go back out unchanged. */
     private const val PARAMETERS_PREFIX = "laf:"
 
     /** The set [root] holds as Inkloom auto actions, with the set's name. */
@@ -148,7 +148,7 @@ object AutoActionFile {
         return name to list
     }
 
-    /** [actions] as CSP's set file named [name]. */
+    /** [actions] as the set file named [name]. */
     fun of(name: String, actions: List<AutoAction>, newUuid: () -> String = { UUID.randomUUID().toString() }): Node = Node("typeActionSet", listOf(
         "applicationUuid" to Text(APPLICATION_UUID),
         "actionArray" to Node("", items = actions.map { action ->

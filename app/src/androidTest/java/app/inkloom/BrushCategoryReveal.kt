@@ -18,7 +18,7 @@ import app.inkloom.ui.BrushPopupTag
  * and the brush list to [label] when it names a brush: both lists are lazy and share their window
  * with Tool settings, so lower groups and brushes are not composed yet.
  *
- * A drawing tool's brushes list only its own groups, as in Clip Studio Paint. When [label] is in
+ * A drawing tool's brushes list only its own groups. When [label] is in
  * another tool's groups, this first picks that tool on the rail, as a user would ([showToolOf]).
  */
 fun revealBrushCategory(rule: SemanticsNodeInteractionsProvider, label: String) {

@@ -13,7 +13,7 @@ internal data class TextPlacement(val x: Float, val y: Float, val width: Float =
     val box: Boolean get() = width > 0f && height > 0f
 }
 
-/** What a Text tool tap or drag does, as CSP's Drag setting says. */
+/** What a Text tool tap or drag does, as the Drag setting says. */
 internal sealed interface TextToolGesture {
     data class Place(val at: TextPlacement) : TextToolGesture
     data class Select(val id: String, val ids: Set<String> = setOf(id)) : TextToolGesture

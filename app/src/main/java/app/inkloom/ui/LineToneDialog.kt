@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.testTag
 import app.inkloom.document.LineToneSettings
 import kotlin.math.roundToInt
 
-/** CSP Layer > LT conversion: lines and tone layers from a layer or from the visible image. */
+/** Layer > LT conversion: lines and tone layers from a layer or from the visible image. */
 @Composable
 internal fun LineToneDialog(busy: Boolean, onDismiss: () -> Unit, onApply: (LineToneSettings) -> Unit) {
     var value by remember { mutableStateOf(LineToneSettings()) }

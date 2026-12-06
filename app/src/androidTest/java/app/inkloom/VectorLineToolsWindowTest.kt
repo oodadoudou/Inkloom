@@ -45,7 +45,7 @@ class VectorLineToolsWindowTest {
     @Test fun vectorMagnetPullsANewLineEndOntoAnExistingLine() {
         val view = newNote()
         val layer = addVectorLayer(view)
-        // The pen has no bar over the canvas; its pop-up holds the vector magnet, as CSP's Tool property does.
+        // The pen has no bar over the canvas; its pop-up holds the vector magnet, as the Tool property does.
         compose.toggleInBrushPopup("Vector magnet")
         compose.waitUntil(5_000) { preferences.getBoolean("vectorMagnet", false) }
         compose.waitForIdle(); SystemClock.sleep(300)

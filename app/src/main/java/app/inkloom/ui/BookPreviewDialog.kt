@@ -96,7 +96,7 @@ private const val PAPER = 0xFFFDFCF9.toInt()
 private const val PAGE_EDGE = 0xFFEFEBE3.toInt()
 
 /**
- * The notebook as a bound book in 3D (CSP's 3D preview for binding): it opens bound as the book's
+ * The notebook as a bound book in 3D (a 3D preview for binding): it opens bound as the book's
  * setup says, spreads across both faces of their opening and the book's cover pages outside and
  * inside. Tap a page's outer side, drag it by its outer edge or use the arrows to turn it; drag
  * elsewhere to turn the book, pinch to zoom, double-tap to close or open it; the view saves as an image.
@@ -111,7 +111,7 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
     var cover by rememberSaveable { mutableStateOf(true) }
     var firstOnLeft by rememberSaveable { mutableStateOf(bookFirstLeft) }
     val spreads = document.pages.map { it.spread }
-    // The book's cover pages (CSP's cover page and inside covers); covers it has no page for stay plain.
+    // The book's cover pages (the cover page and inside covers); covers it has no page for stay plain.
     val coverPages = app.inkloom.document.ComicCovers.bookCovers(document.pages)
     var coverType by rememberSaveable { mutableStateOf(BookCoverType.SOFT) }
     var coverFinish by rememberSaveable { mutableStateOf(BookFinish.COATED) }
@@ -234,7 +234,7 @@ internal fun BookPreviewDialog(document: InkDocument, initialPage: Int?, assets:
                     StudioCheckRow(tr("First page on the left", "首页在左"), firstOnLeft, { relayout { firstOnLeft = it } })
                     StudioButton(tr("Reset view", "重置视角"), { yaw = 0f; pitch = DEFAULT_PITCH; zoom = 1f })
                 }
-                // As Clip Studio Share's 3D books: cover stiffness and finish, and the inside paper.
+                // 3D book settings: cover stiffness and finish, and the inside paper.
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     StudioSegmented(listOf(tr("Softcover", "平装"), tr("Hardcover", "精装")), coverType.ordinal, { coverType = BookCoverType.entries[it] }, Modifier.width(220.dp))
                     StudioSegmented(listOf(tr("No finish", "无覆膜"), tr("Coated", "哑光覆膜"), tr("Gloss", "亮光覆膜")), coverFinish.ordinal,

@@ -57,7 +57,7 @@ internal class EditorCommandHandlers(
     val selection: SelectionCommandHandlers? = null,
     /** Opens Save as (false) or Save duplicate (true); null leaves those commands unavailable. */
     val fileSave: ((Boolean) -> Unit)? = null,
-    /** CSP's commands with no menu item; null leaves them registered but unavailable. */
+    /** The commands with no menu item; null leaves them registered but unavailable. */
     val extra: EditorCommandTarget? = null,
     /** Edit > Align/Distribute; null leaves those commands registered but unavailable. */
     val align: AlignCommandHandlers? = null,

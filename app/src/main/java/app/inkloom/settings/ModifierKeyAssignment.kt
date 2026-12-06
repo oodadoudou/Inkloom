@@ -1,6 +1,6 @@
 package app.inkloom.settings
 
-/** What the on-canvas modifier key presses, as CSP's tablet modifier key: one of its keyboard modifiers or Space. */
+/** What the on-canvas modifier key presses, as the tablet modifier key: one of its keyboard modifiers or Space. */
 enum class ModifierKeyAssignment(val shift: Boolean = false, val ctrl: Boolean = false, val alt: Boolean = false, val space: Boolean = false) {
     SHIFT(shift = true),
     CTRL(ctrl = true),

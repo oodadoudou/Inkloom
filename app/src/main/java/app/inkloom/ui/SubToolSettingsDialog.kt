@@ -29,7 +29,7 @@ import app.inkloom.model.ImportedBrush
 import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.OutlineSoft
 
-/** CSP's sub tool icons as Inkloom offers them, by key. */
+/** The sub tool icons as Inkloom offers them, by key. */
 internal object SubToolIcons {
     val all: List<Pair<String, () -> ImageVector>> = listOf(
         "pen" to { InkloomIcons.Pen }, "nib" to { InkloomIcons.Nib }, "pencil" to { InkloomIcons.Pencil },
@@ -47,7 +47,7 @@ internal object SubToolIcons {
 internal data class SubToolLook(val icon: String? = null, val colorArgb: Long? = null)
 
 /**
- * CSP's sub tool icons and colours, by brush id, kept in their own preferences file (the brush
+ * The sub tool icons and colours, by brush id, kept in their own preferences file (the brush
  * record itself is at the JVM's limit of constructor parameters).
  */
 internal object SubToolLooks {
@@ -100,7 +100,7 @@ internal object SubToolSettingsState {
         set(value) { state.value = value }
 }
 
-/** CSP's Sub tool settings: the sub tool's icon and its colour. */
+/** Sub tool settings: the sub tool's icon and its colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SubToolSettingsDialog(brush: ImportedBrush, onDismiss: () -> Unit) {

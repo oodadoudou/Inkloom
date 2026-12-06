@@ -113,7 +113,7 @@ internal fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (Strin
             checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(AutoActionSetFile.encode(current.name, shown)) }
         }.onFailure { Toast.makeText(context, language.text("Could not save the auto action set", "无法保存自动动作集"), Toast.LENGTH_SHORT).show() }
     }
-    // CSP's own .laf set file, besides Inkloom's.
+    // The .laf set file, besides Inkloom's own.
     val lafExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) runCatching {
             val bytes = app.inkloom.settings.AutoActionFile.encode(app.inkloom.settings.AutoActionFile.of(current.name, shown))
@@ -237,7 +237,7 @@ internal fun AutoActionsDialog(settings: AppSettings, set: String, onSet: (Strin
     }
 }
 
-/** Duplicate, move or copy to another set, and delete: CSP's Auto Action palette menu for one action. */
+/** Duplicate, move or copy to another set, and delete: Auto Action palette menu for one action. */
 @Composable
 private fun AutoActionMenu(action: AutoAction, others: List<AutoActionSet>, onDuplicate: () -> Unit, onToSet: (String, Boolean) -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }

@@ -64,7 +64,7 @@ internal fun applyPreparedPageEdit(scope: CoroutineScope, view: InkCanvasView, p
     }
 }
 
-/** CSP Edit > Fit canvas to selection, from the workspace menu or the selection launcher's Crop; the selection then goes. */
+/** Edit > Fit canvas to selection, from the workspace menu or the selection launcher's Crop; the selection then goes. */
 internal fun fitCanvasToSelection(view: InkCanvasView?, context: android.content.Context, language: app.inkloom.settings.UiLanguage,
     scope: CoroutineScope, page: () -> InkPage, assets: DocumentAssetService, apply: (PageGeometryEdit, Boolean) -> Boolean,
     setBusy: (Boolean) -> Unit, onFitted: () -> Unit) {
@@ -75,7 +75,7 @@ internal fun fitCanvasToSelection(view: InkCanvasView?, context: android.content
 }
 
 /**
- * CSP Edit > Fit canvas to selection. The selection's bounds (fractions of the visible page)
+ * Edit > Fit canvas to selection. The selection's bounds (fractions of the visible page)
  * become the crop, and the canvas is then cropped to exactly that area, as one edit of [page].
  */
 internal fun prepareFitCanvasToSelection(assets: DocumentAssetService, page: InkPage, bounds: android.graphics.RectF): PreparedPageGeometry {
@@ -89,7 +89,7 @@ internal fun prepareFitCanvasToSelection(assets: DocumentAssetService, page: Ink
     return PreparedPageGeometry(PageGeometryEdit(page, prepared.edit.after), prepared::close)
 }
 
-/** CSP Edit > Clear memory, confirmed first because the cleared steps cannot come back. */
+/** Edit > Clear memory, confirmed first because the cleared steps cannot come back. */
 @Composable
 internal fun ClearHistoryDialog(language: UiLanguage, steps: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

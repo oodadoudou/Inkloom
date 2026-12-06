@@ -12,7 +12,7 @@ internal class SelectionCommandHandlers(
     val objectTool: () -> Unit,
     /** Tells the user why a command did nothing, in English and Chinese. */
     val say: (String, String) -> Unit,
-    /** CSP's Convert to selection layer, and Convert selection layer to selection. */
+    /** Convert to selection layer, and Convert selection layer to selection. */
     val toSelectionLayer: () -> Unit = {},
     val fromSelectionLayer: () -> Unit = {},
 )

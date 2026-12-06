@@ -34,7 +34,7 @@ import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 
 /**
- * Every tool's pop-up, as CSP's pop-up Tool Group and Tool Settings: re-tap the tool on the rail or
+ * Every tool's pop-up, as the pop-up Tool Group and Tool Settings: re-tap the tool on the rail or
  * tap the context bar's chip. Each test counts its actions.
  */
 class ToolPopupWindowTest {

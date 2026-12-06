@@ -16,7 +16,7 @@ import app.inkloom.document.TonePosterize
 import app.inkloom.document.TonePosterizeStep
 import kotlin.math.roundToInt
 
-/** CSP's Tone layer property: frequency, density source, reflect layer opacity, posterization, dot and angle. */
+/** Tone layer property: frequency, density source, reflect layer opacity, posterization, dot and angle. */
 @Composable
 internal fun LayerToneControls(tone: LayerToneEffect?, onChange: (LayerToneEffect?) -> Unit) {
     PropertySwitch(tr("Tone", "网点"), tone != null, { onChange(if (it) tone ?: ActiveCanvasPreferences.value.layerPropertyDefaults.toneOrDefault else null) })

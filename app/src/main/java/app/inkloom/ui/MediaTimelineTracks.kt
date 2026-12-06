@@ -57,7 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** CSP's audio layers and movie layers as tracks of the Timeline palette's frame grid. */
+/** The audio layers and movie layers as tracks of the Timeline palette's frame grid. */
 internal object MediaTimeline {
     fun has(page: InkPage): Boolean = page.audioTracks.isNotEmpty() || MediaTracks.movies(page).isNotEmpty()
     fun rate(page: InkPage): Int = AnimationClock.frameRate(page, AnimationClock.WHOLE_PAGE)

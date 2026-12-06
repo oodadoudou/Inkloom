@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 
 /*
  * Compact drop-ins for Material inputs, with the same parameters in the same order, so dialogs
- * and panels read like CSP and Photoshop: 28–30 dp fields, thin borders, small labels.
+ * and panels read like Photoshop: 28–30 dp fields, thin borders, small labels.
  */
 
 private val InputShape = RoundedCornerShape(3.dp)
@@ -76,7 +76,7 @@ internal fun StudioOutlinedTextField(
     interactionSource: MutableInteractionSource? = null,
     @Suppress("UNUSED_PARAMETER") shape: Shape? = null,
     @Suppress("UNUSED_PARAMETER") colors: androidx.compose.material3.TextFieldColors? = null,
-    /** When set, the label sits to the left at this width, as in CSP's property rows. */
+    /** When set, the label sits to the left at this width, as in the property rows. */
     inlineLabelWidth: Dp? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -115,7 +115,7 @@ internal fun StudioOutlinedTextField(
     interactionSource: MutableInteractionSource? = null,
     @Suppress("UNUSED_PARAMETER") shape: Shape? = null,
     @Suppress("UNUSED_PARAMETER") colors: androidx.compose.material3.TextFieldColors? = null,
-    /** When set, the label sits to the left at this width, as in CSP's property rows. */
+    /** When set, the label sits to the left at this width, as in the property rows. */
     inlineLabelWidth: Dp? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -202,7 +202,7 @@ internal fun StudioRadioButton(selected: Boolean, onClick: (() -> Unit)?, modifi
     }
 }
 
-/** A 28 dp toggle chip; replaces Material's FilterChip. Selected chips are filled, as CSP's toggle buttons. */
+/** A 28 dp toggle chip; replaces Material's FilterChip. Selected chips are filled, as the toggle buttons. */
 @Composable
 internal fun StudioFilterChip(
     selected: Boolean,

@@ -7,7 +7,7 @@ import app.inkloom.document.VectorLineShape
 import app.inkloom.document.VectorLinePick
 
 /**
- * CSP's Select area by dragging with Control point as its target: the control points a rectangle
+ * Select area by dragging with Control point as its target: the control points a rectangle
  * holds, kept as frame pixel positions keyed "x:y" so the Selection mode can add and remove them,
  * and moved together by a drag from one of them.
  */

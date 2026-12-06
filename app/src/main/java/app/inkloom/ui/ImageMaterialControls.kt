@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /**
- * Placement and tiling of an image material layer, as in CSP's Tool property for image materials,
+ * Placement and tiling of an image material layer, as in the Tool property for image materials,
  * and replacing its picture with another file (the placement stays).
  */
 @Composable

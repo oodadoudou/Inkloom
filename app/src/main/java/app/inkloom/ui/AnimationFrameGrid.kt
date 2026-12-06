@@ -68,7 +68,7 @@ private const val ExtraFrames = 12
 private data class CopiedBlock(val folderId: String, val layerId: String, val frames: Int)
 
 /**
- * CSP's Timeline palette tracks: a row of frames per animation folder, cels as blocks. Tap a frame
+ * Timeline palette tracks: a row of frames per animation folder, cels as blocks. Tap a frame
  * to show it; drag a block to move it (with Alt, a copy), drag its end to hold it longer or
  * shorter; long press a frame for Assign cel to frame, New animation cel, Copy, Cut, Paste,
  * Delete and the rest. The frame numbers carry the start and end handles of the played range.
@@ -78,12 +78,12 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
                                 onSelectCel: (String) -> Unit, onAssignMultiple: (folderId: String, frame: Int) -> Unit) {
     val tracks = AnimationClock.folders(page)
     if (tracks.isEmpty() && !MediaTimeline.has(page)) return
-    // CSP's Enable timeline off: the tracks cannot be edited.
+    // Enable timeline off: the tracks cannot be edited.
     @Suppress("NAME_SHADOWING") val onEdit: TimelineEdit = if (page.transport.timelineEnabled) onEdit else { _ -> }
     val count = (maxOf(AnimationFrames.lastFrame(page), AnimationFrames.end(page), MediaTimeline.extent(page)) + 1 + ExtraFrames).coerceAtMost(AnimationClock.MAX_FRAMES)
     val scroll = rememberScrollState()
     var copied by remember { mutableStateOf<CopiedBlock?>(null) }
-    // CSP's Thumbnail size and Display transparent area (Timeline palette menu).
+    // Thumbnail size and Display transparent area (Timeline palette menu).
     val look = LocalCanvasPreferences.current.animation
     val thumbnail = look.timelineThumbnails
     val trackHeight = if (thumbnail == app.inkloom.settings.TimelineThumbnailSize.NONE) TrackHeight else maxOf(TrackHeight, thumbnail.height + 18.dp)
@@ -99,7 +99,7 @@ internal fun AnimationFrameGrid(page: InkPage, frame: Int, tr: (String, String) 
             tracks.forEach { folder ->
                 Column(Modifier.height(trackHeight).fillMaxWidth().padding(end = 4.dp), verticalArrangement = Arrangement.Center) {
                     Text(folder.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // CSP's thumbnail list: every cel of the folder; a tap picks the cel and the frame it is set at.
+                    // The thumbnail list: every cel of the folder; a tap picks the cel and the frame it is set at.
                     if (thumbnail != app.inkloom.settings.TimelineThumbnailSize.NONE) CelThumbnailList(page, folder, thumbnail.height, look.timelineTransparent) { cel ->
                         val at = folder.animation?.let { a -> AnimationTrack.blocks(a).firstOrNull { it.cel.layerId == cel }?.start }
                         if (at != null) show(at, folder)
@@ -133,7 +133,7 @@ private fun FrameRuler(page: InkPage, count: Int, frame: Int, tr: (String, Strin
     var labelAt by remember { mutableStateOf<Int?>(null) }
     var creating by remember { mutableStateOf<Int?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    // CSP's timeline labels sit above the frame numbers.
+    // The timeline labels sit above the frame numbers.
     if (page.timelineLabels.isNotEmpty()) Box(Modifier.width(FrameWidth * count).height(14.dp)) {
         page.timelineLabels.forEach { label ->
             Text(label.text, Modifier.offset(x = FrameWidth * label.frame).padding(start = 2.dp), fontSize = 9.sp, color = colors.primary, maxLines = 1)
@@ -173,7 +173,7 @@ private fun FrameRuler(page: InkPage, count: Int, frame: Int, tr: (String, Strin
     }
 }
 
-/** CSP's blue start or end frame square, dragged along the frame numbers. */
+/** The blue start or end frame square, dragged along the frame numbers. */
 @Composable
 private fun RangeHandle(at: Int, label: String, framePx: Float, count: Int, atEnd: Boolean, onMoved: (Int) -> Unit) {
     var drag by remember { mutableFloatStateOf(0f) }
@@ -220,7 +220,7 @@ private fun FrameTrack(page: InkPage, folder: InkLayer, count: Int, frame: Int, 
             CelBlock(page, folder.id, block, name, framePx, onEdit, onFrame, thumbnail, transparent) { menuFrame = it }
         }
         ClipHandles(folder.id, animation, FrameWidth, colors.primary.copy(alpha = .45f), onEdit)
-        // CSP's track labels, at the top of the track over the frames they cover.
+        // The track labels, at the top of the track over the frames they cover.
         animation.labels.forEach { label ->
             Text(label.shown, Modifier.offset(x = FrameWidth * label.frame).width(FrameWidth * label.length).padding(start = 2.dp)
                 .background(colors.tertiaryContainer.copy(alpha = .8f), RoundedCornerShape(4.dp)), fontSize = 8.sp, maxLines = 1)
@@ -261,12 +261,12 @@ private fun CelBlock(page: InkPage, folderId: String, block: AnimationTrack.Bloc
                 if (target != block.start) onEdit { AnimationTrack.move(it, folderId, block.index, target, copy, ActiveCanvasPreferences.value.animation.linkTrackLabels) }
             }
         }) {
-        // CSP's clip thumbnail: the cel's picture at the start of its clip, sized as the thumbnail list.
+        // The clip thumbnail: the cel's picture at the start of its clip, sized as the thumbnail list.
         if (thumbnail != app.inkloom.settings.TimelineThumbnailSize.NONE) Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 3.dp)) {
             CelThumbnail(page, block.cel.layerId, thumbnail.height, transparent)
             Text(name, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip)
         } else Text(name, Modifier.align(Alignment.CenterStart).padding(horizontal = 4.dp), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Clip)
-        // CSP's clip end: dragged to hold the cel longer or shorter.
+        // The clip end: dragged to hold the cel longer or shorter.
         Box(Modifier.align(Alignment.CenterEnd).width(8.dp).fillMaxHeight().background(colors.outline.copy(alpha = .35f), shape)
             .pointerInput(block) {
                 awaitEachGesture {
@@ -281,7 +281,7 @@ private fun CelBlock(page: InkPage, folderId: String, block: AnimationTrack.Bloc
     }
 }
 
-/** CSP's Timeline pop-up menu on one frame of one track. */
+/** Timeline pop-up menu on one frame of one track. */
 @Composable
 private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, String) -> String, onEdit: TimelineEdit,
                       copied: CopiedBlock?, onCopy: (CopiedBlock?) -> Unit, onAssignMultiple: (Int) -> Unit, onSelectCel: (String) -> Unit,
@@ -318,7 +318,7 @@ private fun FrameMenu(page: InkPage, folder: InkLayer, frame: Int, tr: (String, 
             }
             item("Copy", "复制") { onCopy(CopiedBlock(folder.id, block.cel.layerId, block.cel.frames)) }
         }
-        // A clip pasted on another track keeps its cel by name (CSP's Duplicating a clip).
+        // A clip pasted on another track keeps its cel by name (Duplicating a clip).
         if (copied != null) item("Paste", "粘贴") {
             onEdit { AnimationTrack.paste(it, folder.id, frame, app.inkloom.document.AnimationClips.pastedCel(it, folder.id, copied.layerId), copied.frames) }
         }

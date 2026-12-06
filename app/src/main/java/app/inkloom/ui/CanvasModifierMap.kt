@@ -6,7 +6,7 @@ import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
 
-/** Tools that share one block of CSP's Modifier Key Settings. */
+/** Tools that share one block of the Modifier Key Settings. */
 internal enum class ToolFamily {
     /** Pen, pencil, brush, airbrush, decoration and eraser. */
     BRUSH,
@@ -40,7 +40,7 @@ internal enum class ModifierAction {
     NONE,
     EYEDROPPER,
     /**
-     * CSP's Object tool for one contact: the topmost layer with content under the pen becomes the
+     * Object tool for one contact: the topmost layer with content under the pen becomes the
      * editing layer; a tap on a vector line selects the line, a drag moves the layer.
      */
     OBJECT,
@@ -77,7 +77,7 @@ internal enum class ModifierAction {
 }
 
 /**
- * CSP's default Modifier Key Settings as one table: tool family x held modifiers -> action. The
+ * The default Modifier Key Settings as one table: tool family x held modifiers -> action. The
  * canvas, the on-canvas key and the default shortcuts all read it; nothing else decides what a
  * modifier does.
  */
@@ -109,7 +109,7 @@ internal object CanvasModifierMap {
         SHIFT to ModifierAction.TOGGLE_MULTIPLE_REFERRING,
     )
 
-    /** Ctrl on the selection tools is CSP's "Interlock selection and image": the selected part moves with its selection. */
+    /** Ctrl on the selection tools is the "Interlock selection and image": the selected part moves with its selection. */
     private val selection = mapOf(
         CTRL to ModifierAction.MOVE_LAYER,
         ALT to ModifierAction.REMOVE_FROM_SELECTION,

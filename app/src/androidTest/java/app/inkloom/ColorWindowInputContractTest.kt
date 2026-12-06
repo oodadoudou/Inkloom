@@ -621,7 +621,7 @@ class ColorWindowInputContractTest {
         val grip=center("Move mix tab")
         val close=bounds("Close mix panel")
         // Release outside the source block. Its visible right edge is now an
-        // intentional split target, matching CSP-style block composition.
+        // intentional split target, matching block composition.
         val end=Offset((before.left-600f).coerceAtLeast(100f),before.top+100f)
         val down=SystemClock.uptimeMillis()
         event(MotionEvent.ACTION_DOWN,grip,down,MotionEvent.TOOL_TYPE_FINGER)

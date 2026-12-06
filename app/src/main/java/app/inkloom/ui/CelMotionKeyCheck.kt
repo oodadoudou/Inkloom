@@ -24,7 +24,7 @@ import app.inkloom.document.AnimationEdits
 import app.inkloom.document.InkPage
 
 /**
- * CSP's Check cel motion by key input, in the cels' layer order from the bottom: 1–9 or F1–F9 show
+ * Check cel motion by key input, in the cels' layer order from the bottom: 1–9 or F1–F9 show
  * that cel; ↑ and → step up, ← and ↓ down. Holding ↑ or ← and letting go shows the cel picked in the
  * Layer palette again; → and ↓ keep the last one. Closing keeps the last cel shown when asked to, else
  * shows the cel that was picked.
@@ -43,7 +43,7 @@ object CelMotionKeys {
     }
 
     /**
-     * CSP's Check previous and next cels with keys: 4 to 1 show the cels one to four below [picked]
+     * Check previous and next cels with keys: 4 to 1 show the cels one to four below [picked]
      * among [cels] (bottom first), 6 to 9 the cels one to four above, 5 the picked cel itself.
      */
     fun surroundingCel(key: Key, cels: List<String>, picked: String?): String? {

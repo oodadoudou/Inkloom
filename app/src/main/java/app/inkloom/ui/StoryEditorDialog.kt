@@ -37,7 +37,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP's Story editor: every page's text objects in reading order, edited in place. A line added
+ * Story editor: every page's text objects in reading order, edited in place. A line added
  * under a page becomes a text object on that page. Find and Replace works over the whole story;
  * the texts ticked take the Text tool's settings with Apply Tool Settings to text. Done writes the
  * changes; Cancel drops them.

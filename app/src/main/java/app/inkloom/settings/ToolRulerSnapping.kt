@@ -4,9 +4,9 @@ import app.inkloom.document.FillSubTool
 import app.inkloom.model.EditorTool
 
 /**
- * Which tools follow rulers, special rulers, the perspective ruler and the symmetrical ruler: CSP's
+ * Which tools follow rulers, special rulers, the perspective ruler and the symmetrical ruler: the
  * per tool "Enable snapping" (Correction), and Fill's and Auto select's "Snap to symmetry ruler".
- * [defaultOn] is CSP's: drawing tools and figures snap, the eraser does not (CSP's FAQ), and the
+ * [defaultOn] is the default: drawing tools and figures snap, the eraser does not, and the
  * Fill / Auto select symmetry option starts off (the manual says to turn it on).
  */
 enum class RulerSnapTool(val defaultOn: Boolean) {
@@ -14,7 +14,7 @@ enum class RulerSnapTool(val defaultOn: Boolean) {
     BRUSH(true),
     ERASER(false),
     BLEND(true),
-    /** Liquify, as CSP's Enable snapping on its Tool property. */
+    /** Liquify, as the Enable snapping on its Tool property. */
     LIQUIFY(true),
     /** Direct draw figures and lines, and the figure tool's lasso fill. */
     FIGURE(true),
@@ -27,7 +27,7 @@ enum class RulerSnapTool(val defaultOn: Boolean) {
 }
 
 object ToolRulerSnapping {
-    /** Stored as `NAME=1` / `NAME=0` pairs for the tools the user changed; the rest keep CSP's default. */
+    /** Stored as `NAME=1` / `NAME=0` pairs for the tools the user changed; the rest keep the default. */
     fun decode(raw: String?): Map<RulerSnapTool, Boolean> = raw.orEmpty().split(',').mapNotNull { pair ->
         val name = pair.substringBefore('=').trim()
         val tool = RulerSnapTool.entries.firstOrNull { it.name == name } ?: return@mapNotNull null

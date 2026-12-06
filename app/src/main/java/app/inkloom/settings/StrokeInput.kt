@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
 enum class StrokeInputTool { LASSO, SELECTION_PEN, FILL, RULER_PEN, BALLOON_PEN, FRAME_PEN, REDRAW, DUST_PEN }
 
 /**
- * CSP's Correction settings for a tool drawn with a pen: Stabilization (FlickerReduction, with
+ * Correction settings for a tool drawn with a pen: Stabilization (FlickerReduction, with
  * FlickerReductionBySpeed), Post correction (BrushRevision with BySpeed, ByViewScale and
- * RevisionBezier) and Sharpen corners (BrushSharpenCorner). Levels run 0..100 as in CSP.
+ * RevisionBezier) and Sharpen corners (BrushSharpenCorner). Levels run 0..100.
  */
 @Serializable
 data class StrokeInput(
@@ -27,7 +27,7 @@ data class StrokeInput(
     companion object {
         const val MAX = 100
 
-        /** CSP's defaults for each tool: the ruler pen draws unsteadied, the lasso a little steadier. */
+        /** The defaults for each tool: the ruler pen draws unsteadied, the lasso a little steadier. */
         fun defaultFor(tool: StrokeInputTool): StrokeInput = when (tool) {
             StrokeInputTool.RULER_PEN -> StrokeInput(stabilization = 0)
             StrokeInputTool.LASSO -> StrokeInput(stabilization = 6)

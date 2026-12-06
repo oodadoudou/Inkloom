@@ -3,18 +3,18 @@ package app.inkloom.settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** CSP's Preferences > Cursor tool types: each has its own cursor shape. */
+/** Preferences > Cursor tool types: each has its own cursor shape. */
 @Serializable
 enum class CursorToolType { BRUSH, PEN, ERASER, FIGURE, FILL, VIEW, CORRECT_LINE }
 
 /**
- * CSP's cursor shapes. [TOOL] is Inkloom's tool glyph (CSP's standard cursor); [BRUSH_SIZE] the
+ * The cursor shapes. [TOOL] is Inkloom's tool glyph (the standard cursor); [BRUSH_SIZE] the
  * brush's outline; [SIGHT] a cross; [DOT] a single pixel dot; [NONE] nothing.
  */
 @Serializable
 enum class CursorShape { TOOL, BRUSH_SIZE, SIGHT, DOT, NONE }
 
-/** CSP's Preferences > Touch gestures > Single swipe, with Use tools with finger on. */
+/** Preferences > Touch gestures > Single swipe, with Use tools with finger on. */
 @Serializable
 enum class FingerSwipe {
     /** Use the same tool with finger and pen. */
@@ -23,38 +23,38 @@ enum class FingerSwipe {
     HAND,
 }
 
-/** The finger's own tool while Single swipe uses different tools (CSP sets it in Modifier key settings; Hand by default). */
+/** The finger's own tool while Single swipe uses different tools (set in Modifier key settings; Hand by default). */
 @Serializable
 enum class FingerTool { HAND, ZOOM, ROTATE, EYEDROPPER }
 
-/** CSP's Preferences > Tool > Auto-scroll at edge of canvas (Drag with mouse is desktop only). */
+/** Preferences > Tool > Auto-scroll at edge of canvas (Drag with mouse is desktop only). */
 @Serializable
 enum class CanvasAutoScroll { NONE, DRAG }
 
 /**
- * CSP's Preferences > Animation: Add cel to frame when adding layer; the opacity, colour mode and layer
+ * Preferences > Animation: Add cel to frame when adding layer; the opacity, colour mode and layer
  * colour a light table layer gets when registered; the camera path's colour and opacity.
  */
 @Serializable
 data class AnimationPreferences(
     val addCelWhenAddingLayer: Boolean = true,
-    /** CSP's light table opacity: its registration 100 % shown through the whole table's initial 50 %. */
+    /** The light table opacity: its registration 100 % shown through the whole table's initial 50 %. */
     val lightTableOpacity: Float = .5f,
     val lightTableColorMode: app.inkloom.document.AnimationColorMode = app.inkloom.document.AnimationColorMode.COLOR,
     val lightTableColor: Long = 0xFF3E8CECL,
     val cameraPathColor: Long = 0xFF2F62E0L,
     val cameraPathOpacity: Float = .2f,
-    /** CSP's Remove cel when deleting/moving layer. */
+    /** Remove cel when deleting/moving layer. */
     val removeCelWhenDeletingLayer: Boolean = true,
-    /** CSP's Automatically extend clip length: a cel set past the end frame moves the end out to it. */
+    /** Automatically extend clip length: a cel set past the end frame moves the end out to it. */
     val autoExtendClip: Boolean = true,
-    /** CSP's Link clip operations with track labels: inserting or deleting frames carries the labels along. */
+    /** Link clip operations with track labels: inserting or deleting frames carries the labels along. */
     val linkTrackLabels: Boolean = true,
     /** The light table layer's sub colour, which the light parts of a Monochrome or Half color drawing take. */
     val lightTableSubColor: Long = 0xFFFFFFFFL,
-    /** CSP's Timeline palette menu > Thumbnail size. */
+    /** Timeline palette menu > Thumbnail size. */
     val timelineThumbnails: TimelineThumbnailSize = TimelineThumbnailSize.SMALL,
-    /** CSP's Thumbnail display settings > Display transparent area: a checkerboard, else white. */
+    /** Thumbnail display settings > Display transparent area: a checkerboard, else white. */
     val timelineTransparent: Boolean = true,
     /** The Animation menu's switches and the rest of Preferences > Animation. */
     val menu: AnimationMenuPreferences = AnimationMenuPreferences(),
@@ -66,20 +66,20 @@ data class AnimationPreferences(
         opacity = lightTableOpacity.coerceIn(.05f, 1f), colorMode = lightTableColorMode, colorArgb = lightTableColor, subColorArgb = lightTableSubColor)
 }
 
-/** CSP's Timeline palette menu > Thumbnail size. */
+/** Timeline palette menu > Thumbnail size. */
 @Serializable
 enum class TimelineThumbnailSize { NONE, SMALLEST, SMALL, MEDIUM, LARGE, LARGEST }
 
-/** What CSP's Move layer tool moves. */
+/** What the Move layer tool moves. */
 @Serializable
 enum class MoveLayerTarget { LAYER, TONE, GRID }
 
-/** CSP's "Additional display when brush-size cursor is small". */
+/** "Additional display when brush-size cursor is small". */
 @Serializable
 enum class SmallCursorDisplay { NONE, DOT, LINE }
 
 /**
- * CSP's Preferences that Inkloom keeps as one setting: Canvas (Transparent colours, Scale list,
+ * Preferences that Inkloom keeps as one setting: Canvas (Transparent colours, Scale list,
  * Angle step), Cursor, Touch gestures, Layer/Frame, Tool (Auto-scroll, Handle size) and Performance
  * (Undo interval between actions). The manual gives no default values; where Inkloom already had a
  * value it stays the default.
@@ -96,11 +96,11 @@ data class CanvasPreferences(
     val smallCursorBelowDp: Float = 4f,
     /** Control point handle size in dp (vector lines, rulers, figures, frames). */
     val handleSizeDp: Float = 6f,
-    /** CSP's Ruler/Unit: with perspective snapping, a stroke back at its start point picks its direction again. */
+    /** Ruler/Unit: with perspective snapping, a stroke back at its start point picks its direction again. */
     val perspectiveRedecide: Boolean = true,
-    /** CSP's Layer/Frame: opacity of a new selection layer (stocked selection). */
+    /** Layer/Frame: opacity of a new selection layer (stocked selection). */
     val selectionLayerOpacity: Float = .5f,
-    /** CSP's How to scale down screentones: below 100 % tones show their dots (Show Tone) or flat grey (Show gray). */
+    /** How to scale down screentones: below 100 % tones show their dots (Show Tone) or flat grey (Show gray). */
     val toneScaleDownGray: Boolean = false,
     /** Seconds without any operation after which the same tool's next operation is a new undo step; 0 keeps every operation apart. */
     val undoIntervalSeconds: Float = 0f,
@@ -109,7 +109,7 @@ data class CanvasPreferences(
     /** The pen's brush on pixel pages, and the dither brush's coverage (QUARTER, HALF, THREE_QUARTERS). */
     val pixelBrush: PixelBrushMode = PixelBrushMode.PENCIL,
     val pixelDither: String = "HALF",
-    /** Shading Assist presets the user saved (CSP's Save to preset), by name. */
+    /** Shading Assist presets the user saved (Save to preset), by name. */
     val shadingPresets: Map<String, app.inkloom.engine.v5.tools.ShadingSettings> = emptyMap(),
     /** The drawing tools' side size and opacity sliders (Procreate's, kept by request), and where they sit. */
     val drawingSliders: Boolean = true,
@@ -119,11 +119,11 @@ data class CanvasPreferences(
     val cropMarkColor: Long = 0xFF5B7FD6L,
     val innerBorderColor: Long = 0xFF2B3F7AL,
     val safetyMarginColor: Long = 0xFF5B7FD6L,
-    /** CSP's display colours: the layer mask area, vector paths and the rulers. */
+    /** The display colours: the layer mask area, vector paths and the rulers. */
     val maskColor: Long = 0xFF3C78E6L,
     val vectorPathColor: Long = 0xFF2F62E0L,
     val rulerColor: Long = 0xFF7A4DFFL,
-    /** CSP's Edge keyboard: modifier and touch keys slid out from the screen edge. */
+    /** Edge keyboard: modifier and touch keys slid out from the screen edge. */
     val edgeKeyboard: Boolean = false,
     val edgeKeyboardRight: Boolean = false,
     /** The edge keyboard's touch keys, as command ids, top to bottom. */
@@ -164,7 +164,7 @@ data class CanvasPreferences(
     val figureBrush: FigureBrush = FigureBrush(),
     /** Stabilization, Post correction and Sharpen corners of the tools drawn with a pen that are not brushes. */
     val strokeInputs: Map<StrokeInputTool, StrokeInput> = emptyMap(),
-    /** CSP's Lasso settings (Magnetic lasso, its strength, Snap to vector paths) of the lasso-drawn tools. */
+    /** Lasso settings (Magnetic lasso, its strength, Snap to vector paths) of the lasso-drawn tools. */
     val lassoMagnets: Map<LassoMagnetTool, LassoMagnet> = emptyMap(),
     /** The selection tool's Magnetic lasso sub tool is chosen (a lasso with its own Lasso settings). */
     val magneticLasso: Boolean = false,
@@ -190,24 +190,24 @@ data class CanvasPreferences(
     val file: FilePreferences = FilePreferences(),
     /** Window > Align/Distribute. */
     val align: AlignPalette = AlignPalette(),
-    /** CSP's Object tool Operation settings and the Select layer options. */
+    /** Object tool Operation settings and the Select layer options. */
     val objectTool: ObjectToolSettings = ObjectToolSettings(),
-    /** CSP's Create ruler, Create special ruler and Create symmetrical ruler settings. */
+    /** Create ruler, Create special ruler and Create symmetrical ruler settings. */
     val rulerTool: RulerToolExtras = RulerToolExtras(),
     val frameTool: FrameToolExtras = FrameToolExtras(),
     /** The Comic tool's Effect lines, Focus lines and Speed lines sub tools. */
     val effectLines: EffectLineToolSettings = EffectLineToolSettings(),
     /** Contour line paint's Tool property. */
     val contour: ContourPaintSettings = ContourPaintSettings(),
-    /** The other Contour line paint sub tools' own settings, kept while another one is chosen (each sub tool keeps its own, as CSP). */
+    /** The other Contour line paint sub tools' own settings, kept while another one is chosen (each sub tool keeps its own). */
     val contourSubTools: Map<app.inkloom.engine.v5.fill.ContourShade, ContourPaintSettings> = emptyMap(),
-    /** CSP's Tablet and gesture / Tablet only / Gesture only. */
+    /** Tablet and gesture / Tablet only / Gesture only. */
     val tabletInput: TabletInputMode = TabletInputMode.TABLET_AND_GESTURE,
-    /** CSP's Layer Property > Register as default. */
+    /** Layer Property > Register as default. */
     val layerPropertyDefaults: app.inkloom.document.LayerPropertyDefaults = app.inkloom.document.LayerPropertyDefaults(),
-    /** CSP's Brush Size palette sizes (px). */
+    /** Brush Size palette sizes (px). */
     val brushSizePalette: List<Float> = BrushSizeList.STANDARD,
-    /** CSP's Command Bar: command ids in order. */
+    /** Command Bar: command ids in order. */
     val commandBar: List<String> = CommandBarItems.DEFAULT,
 ) {
     /** Chooses the Contour line paint sub tool [shade]: the current one's settings are kept and [shade]'s own come back. */

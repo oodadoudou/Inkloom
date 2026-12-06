@@ -40,7 +40,7 @@ internal fun rasterFilterNames(tr: (String, String) -> String) = listOf(
     tr("Rotate (RotSprite)", "旋转（RotSprite）"), tr("Remove dust", "消除尘埃"), tr("Extract lines", "提取线条"),
     tr("Quick Filters", "快速滤镜"), tr("Ripple", "波纹"))
 
-/** CSP's Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
+/** Filter menu groups, each listing preset kind indices. Headers never repeat a filter name. */
 internal fun rasterFilterGroups(tr: (String, String) -> String, pixelArt: Boolean = false) = listOfNotNull(
     tr("QUICK FILTERS", "快速滤镜") to listOf(RasterFilterPreset.QUICK_FILTER_KIND),
     tr("QUICK EFFECTS", "快速效果") to RasterFilterPreset.QUICK_EFFECT_KINDS,
@@ -65,7 +65,7 @@ internal fun RasterFilterKindMenuItems(tr: (String, String) -> String, pixelArt:
     }
 }
 
-/** Settings for the fixed blurs, Perlin noise and the Distort family (kinds 16 and later), as CSP property rows. */
+/** Settings for the fixed blurs, Perlin noise and the Distort family (kinds 16 and later), as property rows. */
 @Composable
 internal fun RasterFilterExtraControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
     @Composable fun center() {
@@ -135,7 +135,7 @@ internal fun RasterFilterExtraControls(state: RasterFilterPreset, onState: (Rast
     }
 }
 
-/** Settings for CSP's Effect filters: Remove JPEG noise, Crystallize, Normal map, Artistic, Pencil drawing, Film, Glow, Inflate, Drop shadow and Glitch. */
+/** Settings for the Effect filters: Remove JPEG noise, Crystallize, Normal map, Artistic, Pencil drawing, Film, Glow, Inflate, Drop shadow and Glitch. */
 @Composable
 internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String,
     pageDpi: Float = 300f, onPickColor: () -> Unit = {}) {
@@ -195,7 +195,7 @@ internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (Ras
                     percent(tr("Threshold", "阈值"), state.monoThreshold * 100f) { onState(state.copy(monoThreshold = it / 100f)) }
                     StudioCheckRow(tr("White becomes transparent", "白色转为透明"), state.whiteTransparent, { onState(state.copy(whiteTransparent = it)) })
                 }
-                // Resolution and tone screen are shown in the page's units, as CSP does.
+                // Resolution and tone screen are shown in the page's units.
                 StudioSliderRow(tr("Resolution", "分辨率"), state.layerResolution * pageDpi, (pageDpi * .02f).coerceAtLeast(1f)..pageDpi,
                     { onState(state.copy(layerResolution = (it / pageDpi).coerceIn(.02f, 1f))) }, unit = "dpi")
                 StudioCheckRow(tr("Convert shades to tone", "将灰度转换为网点"), state.tonePitch >= 2f,
@@ -236,7 +236,7 @@ internal fun RasterFilterEffectControls(state: RasterFilterPreset, onState: (Ras
     }
 }
 
-/** CSP's Remove dust: Dust size and Mode (the drawing colour for the last mode). */
+/** Remove dust: Dust size and Mode (the drawing colour for the last mode). */
 @Composable
 internal fun RasterDustControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String, onPickColor: () -> Unit = {}) {
     Column {
@@ -251,7 +251,7 @@ internal fun RasterDustControls(state: RasterFilterPreset, onState: (RasterFilte
     }
 }
 
-/** CSP's Distort > Ripple: Rotation, Number of waves, Area and the centre. */
+/** Distort > Ripple: Rotation, Number of waves, Area and the centre. */
 @Composable
 internal fun RasterRippleControls(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {
     Column {
@@ -268,7 +268,7 @@ internal fun RasterRippleControls(state: RasterFilterPreset, onState: (RasterFil
     }
 }
 
-/** CSP's Quick Filters gallery: each look as a swatch strip, and its Strength. */
+/** Quick Filters gallery: each look as a swatch strip, and its Strength. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun QuickFilterGallery(state: RasterFilterPreset, onState: (RasterFilterPreset) -> Unit, tr: (String, String) -> String) {

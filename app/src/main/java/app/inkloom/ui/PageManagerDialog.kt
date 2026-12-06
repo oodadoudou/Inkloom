@@ -38,7 +38,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP's Page Manager: every page as a thumbnail in a grid whose size the − / + buttons and slider
+ * Page Manager: every page as a thumbnail in a grid whose size the − / + buttons and slider
  * set; covers are named, body pages numbered. A tap makes a page current; a double tap opens it.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -80,7 +80,7 @@ internal fun PageManagerDialog(document: InkDocument, selectedPageId: String, as
     }, confirmButton = { TextButton(onDismiss) { Text(tr("Done", "完成")) } })
 }
 
-/** CSP's Add page (Advanced): how many pages to add after the current one. */
+/** Add page (Advanced): how many pages to add after the current one. */
 @Composable
 internal fun AddPagesDialog(language: UiLanguage, onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

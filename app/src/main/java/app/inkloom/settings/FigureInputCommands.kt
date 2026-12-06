@@ -4,7 +4,7 @@ import app.inkloom.document.CorrectLineMode
 import app.inkloom.model.EditorTool
 
 /**
- * CSP's toolshapestartcenter, toolfixedshapeuseaspect and toolrotateshape: Start from center, Aspect
+ * The toolshapestartcenter, toolfixedshapeuseaspect and toolrotateshape: Start from center, Aspect
  * type and Adjust angle after fixed on and off for the tool in hand, whichever of the figure-drawing
  * tools it is.
  */

@@ -17,7 +17,7 @@ import app.inkloom.document.AnimationTrack
 import app.inkloom.document.InkPage
 
 /**
- * CSP's Assign multiple cels, by cel name: the start and end cel (in layer order, from the
+ * Assign multiple cels, by cel name: the start and end cel (in layer order, from the
  * bottom), frames per cel, repeats or Repeat to end, empty frames between cels and cel numbers
  * to skip, assigned from [frame] on.
  */

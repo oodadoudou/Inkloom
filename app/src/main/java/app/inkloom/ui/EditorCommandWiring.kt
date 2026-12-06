@@ -85,7 +85,7 @@ internal class EditorCommandWiring(
     /** The Layer menu items the layer palette's menus run; the palette finds them on [host]. */
     private val layerMenu: LayerMenuActions = LayerMenuActions.NONE,
     private val toggleVisibility: (String) -> Unit = {},
-    /** CSP's Animation menu: playback and frame moves on the animation folder being drawn in. */
+    /** Animation menu: playback and frame moves on the animation folder being drawn in. */
     private val animation: AnimationCommands = AnimationCommands.NONE,
 ) : EditorCommandTarget {
     init {
@@ -154,7 +154,7 @@ internal class EditorCommandWiring(
             CommandCatalog.CORRECT_LINE_TOOL -> editor.chooseTool(EditorTool.CORRECT_LINE)
             CommandCatalog.MOVE_LAYER_TOOL -> ViewToolSelection.pick(ViewToolKind.MOVE_LAYER)
             CommandCatalog.SELECT_LAYER_TOOL -> toggleLayerPick()
-            // CSP's U and B: the next tool of the key's group on each press.
+            // U and B: the next tool of the key's group on each press.
             CommandCatalog.FIGURE_CYCLE_TOOL -> when (editor.tool()) {
                 EditorTool.SHAPE -> editor.chooseTool(EditorTool.FRAME)
                 EditorTool.FRAME -> editor.chooseTool(EditorTool.RULER)
@@ -166,14 +166,14 @@ internal class EditorCommandWiring(
                 else -> BrushToolKind.BRUSH
             })
             CommandCatalog.REFER_MULTIPLE -> bridge?.changeSettings { CanvasModifierMap.toggledReference(it, editor.tool()) }
-            // CSP's "Switch using layer color": on with CSP's layer colour, as the Layer property button; selected layers follow.
+            // "Switch using layer color": on with the layer colour, as the Layer property button; selected layers follow.
             CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> canvas()?.toggleSpecialRulerSnap()
             in app.inkloom.settings.FigureInputCommands.ids -> bridge?.changeSettings { app.inkloom.settings.FigureInputCommands.toggled(id, it, editor.tool()) ?: it }
             CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
                 appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.DEFAULT_LAYER_COLOR)
             }
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id)?.let { (brush, preset) -> saveBrushInPlace(brush, preset) }
-            // CSP's Reload workspace: the workspace in use as saved, its tool rail with it.
+            // Reload workspace: the workspace in use as saved, its tool rail with it.
             CommandCatalog.RELOAD_WORKSPACE -> panels?.reload()?.let { saved -> bridge?.changeSettings { WorkspaceCarry.apply(it, saved, shortcuts = false, commandBar = false) } }
             CommandCatalog.WORKSPACE_IMPORT_SETTINGS -> panels?.importSettingsOpen = true
             CommandCatalog.NEW_VECTOR_LAYER -> layerMenu.newVector()

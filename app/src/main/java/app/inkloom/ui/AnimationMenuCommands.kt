@@ -27,7 +27,7 @@ internal class AnimationMenuAccess(val get: () -> AnimationMenuPreferences, val 
 }
 
 /**
- * CSP's Animation menu items of [AnimationMenuCatalog]: the clip edits on the current frame of the
+ * Animation menu items of [AnimationMenuCatalog]: the clip edits on the current frame of the
  * folder's track, the graph editor's snaps and split curve, the playback settings, Enable timeline,
  * Show all layer borders and Check previous and next cels with keys.
  */
@@ -60,7 +60,7 @@ internal class AnimationMenuCommands(
             AnimationMenuCatalog.RENDER_CAMERA -> edit { it.copy(transport = it.transport.copy(renderCamera = !it.transport.renderCamera)) }
             AnimationMenuCatalog.ENABLE_TIMELINE -> edit(AnimationTimelineSwitch::toggle)
             AnimationMenuCatalog.SHOW_CAMERA_PATH -> edit { it.copy(transport = it.transport.copy(showCameraPath = !it.transport.showCameraPath)) }
-            // CSP's Set as first / last displayed frame: the playback range starts or ends at the current frame.
+            // Set as first / last displayed frame: the playback range starts or ends at the current frame.
             AnimationMenuCatalog.SET_FIRST_FRAME -> edit { AnimationFrames.setStart(it, frame) }
             AnimationMenuCatalog.SET_LAST_FRAME -> edit { AnimationFrames.setEnd(it, frame) }
             AnimationMenuCatalog.CHECK_SURROUNDING_CELS -> { play.keyCheckSurrounding = true; play.keyCheck = folder; openTimeline(folder!!) }
@@ -105,7 +105,7 @@ internal class AnimationMenuCommands(
     }
 }
 
-/** CSP's Split curve before and after keyframe on the key at a frame; joining again lines the handles up. */
+/** Split curve before and after keyframe on the key at a frame; joining again lines the handles up. */
 internal object KeyframeSplitCurve {
     fun toggle(page: InkPage, layerId: String, frame: Int): InkPage {
         val key = page.layers.firstOrNull { it.id == layerId }?.motion?.keyAt(frame) ?: return page

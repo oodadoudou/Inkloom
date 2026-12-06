@@ -6,7 +6,7 @@ import android.graphics.Paint
 import app.inkloom.engine.v5.surface.PixelTileSurface
 
 /**
- * CSP's Object tool > Always show frame: a guide frame around the drawn area of the selected layers
+ * Object tool > Always show frame: a guide frame around the drawn area of the selected layers
  * (around all of them together when several are selected). Each layer's drawn area is kept per
  * surface revision, so the frame costs nothing while nothing is drawn.
  */

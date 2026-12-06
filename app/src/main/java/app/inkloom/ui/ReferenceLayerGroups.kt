@@ -5,7 +5,7 @@ import app.inkloom.document.LayerHierarchy
 import app.inkloom.settings.ReferenceTarget
 
 /**
- * CSP's Refer multiple targets beyond all layers and the editing layer: Reference layer, Selected
+ * Refer multiple targets beyond all layers and the editing layer: Reference layer, Selected
  * layer (the layers selected in the Layer palette) and Layer in folder (the layers inside the
  * editing layer's folder; only the editing layer when it is in none).
  */

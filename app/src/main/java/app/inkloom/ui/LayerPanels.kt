@@ -446,7 +446,7 @@ private fun PaintingLayerPanel(
                     onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) },
                     onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
                     onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else DEFAULT_LAYER_COLOR) } }))
-            // One compact command row (CSP's Layer command bar); "…" holds the rest, and stays when the row is hidden.
+            // One compact command row (Layer command bar); "…" holds the rest, and stays when the row is hidden.
             val commands: @Composable (Boolean) -> Unit = { shown -> LayerCommandRow(propertyLayer, page.layers, settings, onSettingsChange, LayerCommands(
                 onAdd = onAdd, onFolder = onAddFolder, onAdjustment = onAddAdjustment, onGenerated = onAddGenerated, onVector = onAddVector,
                 onFrameFolder = { onFrameAction(null, FrameAction.CREATE) }, onFigure = onAddFigure, onAnimation = onAddAnimation,
@@ -498,7 +498,7 @@ private fun PaintingLayerPanel(
             val switchColumns = LayerSwitchColumns(
                 rows = { drag.rows.filterValues { it.top < drag.viewport.bottom && it.bottom > drag.viewport.top } },
                 layers = { page.layers }, onVisibility = onVisibility, onSolo = onSolo,
-                // A press on a picked layer keeps the pick, as a right click does in CSP's palette.
+                // A press on a picked layer keeps the pick, as a right click does in the palette.
                 onSelect = { if (it != activeLayerId && it !in selectedLayerIds) { onSecondarySelection(emptySet()); onSelect(it) } },
                 selectionStroke = {
                     var picked = selectedLayerIds

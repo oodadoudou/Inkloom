@@ -3,7 +3,7 @@ package app.inkloom.settings
 import kotlin.math.roundToInt
 
 /**
- * The user's own one-tap brush sizes, as Clip Studio Paint's Brush Size palette keeps them: add the
+ * The user's own one-tap brush sizes, as the Brush Size palette keeps them: add the
  * current size, set a preset to it, remove one. Sorted, distinct, one to [MAX] of them; pixel-art
  * pages keep their own whole-pixel list.
  */
@@ -51,7 +51,7 @@ object BrushSizePresets {
         else normalize(values.map { if (matches(it, preset, pixel)) size else it }, pixel)
 
     /**
-     * CSP's [ and ] (Previous / Next brush size): the next smaller or larger preset than [size];
+     * [ and ] (Previous / Next brush size): the next smaller or larger preset than [size];
      * null at either end of the list.
      */
     fun step(values: List<Float>, size: Float, up: Boolean, pixel: Boolean): Float? {

@@ -27,7 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** CSP's Line color and Fill color on the real canvas. */
+/** Line color and Fill color on the real canvas. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class FigureLineFillCanvasTest {

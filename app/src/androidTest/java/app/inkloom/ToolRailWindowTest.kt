@@ -72,7 +72,7 @@ class ToolRailWindowTest {
         compose.waitUntil(5_000) { !popupOpen() }
     }
 
-    /** Like Clip Studio Paint and Photoshop, the magic wand and the clone stamp are tools of their own. */
+    /** As in Photoshop, the magic wand and the clone stamp are tools of their own. */
     @Test fun magicWandAndCloneStampAreRailTools() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()

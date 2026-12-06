@@ -155,7 +155,7 @@ private fun ProcreateBrushLibrary(
             .none { ancestor -> collapsedGroupPaths.any { it.equals(ancestor, true) } }
     } }
     val ungroupedLabel = tr("Imported", "已导入")
-    // A drawing tool's library holds only its own brushes, as CSP's Sub Tool palette does.
+    // A drawing tool's library holds only its own brushes, as the Sub Tool palette does.
     fun ofKind(brush: ImportedBrush) = kind == null || BrushToolKinds.of(brush, groupKinds) == kind
     val kindHasUngrouped = kind != null && usableImportedBrushes.any { it.groupName.isBlank() && ofKind(it) }
     val newBrushName = tr("New brush", "新笔刷")
@@ -165,7 +165,7 @@ private fun ProcreateBrushLibrary(
     // User groups created inside a factory category are real children of that category, not a
     // second folder block appended after every system category. Keep each subtree together so a
     // freshly-created Pencil/Sketching row appears directly below Pencil, matching the brush-set
-    // hierarchy used by Procreate and CSP.
+    // hierarchy used by Procreate.
     fun ordered(groups: List<String>): List<String> {
         val inside = systemCategories.flatMap { system ->
             listOf(system) + groups.filter { !it.equals(system, true) && BrushGroupOperations.isWithin(it, system) }
@@ -198,7 +198,7 @@ private fun ProcreateBrushLibrary(
     var renameGroupValue by remember { mutableStateOf("") }
     var deleteGroup by remember { mutableStateOf<String?>(null) }
     var groupTabsShown by remember { mutableStateOf(groupTabs || kind != null) }
-    // As CSP's Sub Tool palette wherever the groups are tabs: the pop-up, and a narrow docked window.
+    // As the Sub Tool palette wherever the groups are tabs: the pop-up, and a narrow docked window.
     val columnLook = kinds != null && (kind != null || groupTabsShown)
     val groupDropBounds = remember { mutableMapOf<String, Rect>() }
     val brushDragBounds = remember { mutableMapOf<String, Rect>() }
@@ -276,7 +276,7 @@ private fun ProcreateBrushLibrary(
         selectedCategory = BrushGroupOperations.normalize(group).ifBlank { ungroupedLabel }
         finishBrushManagement()
     }
-    /** A brush dropped on a group: the user's brushes move there, factory brushes are copied (CSP, Procreate). */
+    /** A brush dropped on a group: the user's brushes move there, factory brushes are copied (as in Procreate). */
     fun dropIntoGroup(ids: Set<String>, group: String) {
         val joining = BrushGroupDrop.joining(ids, group, systemBrushes + brushes)
         if (joining.isNotEmpty()) applyBrushGroupOperation(joining, group, copy = false) else finishBrushManagement()

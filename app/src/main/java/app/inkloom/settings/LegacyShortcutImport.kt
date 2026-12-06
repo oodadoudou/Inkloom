@@ -14,7 +14,7 @@ object LegacyShortcutImport {
 
     private val formerRulerBarKey = ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_R, ctrl = true))
 
-    /** Each of CSP's View keys (version 9) and what the same key did before. */
+    /** Each of the View keys (version 9) and what the same key did before. */
     private val formerSnapKeys: Map<ShortcutBinding, ShortcutBinding> by lazy {
         mapOf(
             DefaultShortcutResolver.rulerBarKey to formerRulerBarKey,
@@ -24,13 +24,13 @@ object LegacyShortcutImport {
         )
     }
 
-    /** The defaults of versions 7 and 8, before Ctrl+R and Ctrl+1 / 2 / 3 became CSP's View keys. */
+    /** The defaults of versions 7 and 8, before Ctrl+R and Ctrl+1 / 2 / 3 became the View keys. */
     internal val defaultsBeforeSnapKeys: List<ShortcutBinding> by lazy {
         DefaultShortcutResolver.defaultsVersion10.map { formerSnapKeys[it] ?: it }
     }
 
     /**
-     * The defaults before the keys were made exactly CSP's (version 6): ] made the brush smaller
+     * The defaults before the version 6 keys: ] made the brush smaller
      * and [ larger, U only picked Figure, B only the Brush group, and D, 0 and Ctrl+B were free.
      */
     internal val defaultsBeforeExactKeys: List<ShortcutBinding> by lazy {
@@ -64,13 +64,13 @@ object LegacyShortcutImport {
     private val formerSelectionOnO = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_O))
     private val selectionOnM = ShortcutBinding(ShortcutAction.SELECT_TOOL, ShortcutChord(KeyEvent.KEYCODE_M))
 
-    /** The defaults before CSP's command keys joined them and O moved from Selection to Object; every former list is derived from these. */
+    /** The defaults before the command keys joined them and O moved from Selection to Object; every former list is derived from these. */
     internal val defaultsBeforeCommandKeys: List<ShortcutBinding> by lazy {
         defaultsBeforeViewToolKeys.filterNot { it in DefaultShortcutResolver.commandKeyDefaults || it == formerRulerBarKey }
             .map { if (it == DefaultShortcutResolver.objectToolKey) formerSelectionOnO else it }
     }
 
-    /** The defaults before J joined them for CSP's Blend tool. */
+    /** The defaults before J joined them for the Blend tool. */
     private val defaultsBeforeBlend: List<ShortcutBinding> by lazy {
         defaultsBeforeCommandKeys.filterNot { it.action == ShortcutAction.BLEND_TOOL }
     }
@@ -204,7 +204,7 @@ object LegacyShortcutImport {
     }
 
     /**
-     * A customized list keeps every key it has and gains each of CSP's command keys whose key is
+     * A customized list keeps every key it has and gains each of the command keys whose key is
      * free. O moves from Selection to Object only where O and M both still pick Selection, which
      * is the old default and not a choice; in the same way [ and ], U and B change only where
      * they are still what the defaults used to be.
@@ -221,7 +221,7 @@ object LegacyShortcutImport {
                 swap && binding == formerSizeUp -> DefaultShortcutResolver.sizeUpKey
                 binding == formerFigureOnU -> DefaultShortcutResolver.figureKey
                 binding == formerBrushOnB -> DefaultShortcutResolver.brushKey
-                // A View key still doing what it did before version 9 becomes CSP's; one the user set stays.
+                // A View key still doing what it did before version 9 takes the new default; one the user set stays.
                 else -> formerSnapKeys.entries.firstOrNull { it.value == binding }?.key ?: binding
             }
         }
@@ -252,7 +252,7 @@ object LegacyShortcutImport {
         return bindings.mapNotNull { if (it in moving) keys[it] else it }
     }
 
-    /** A customized list gains CSP's J for the Blend tool unless J, alone, or the Blend tool is already bound. */
+    /** A customized list gains J for the Blend tool unless J, alone, or the Blend tool is already bound. */
     fun withBlendKey(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
         val blend = DefaultShortcutResolver.defaultBindings.first { it.action == ShortcutAction.BLEND_TOOL }
         val taken = bindings.any { it.action == ShortcutAction.BLEND_TOOL || DefaultShortcutResolver.sameInput(it.chord, blend.chord) }

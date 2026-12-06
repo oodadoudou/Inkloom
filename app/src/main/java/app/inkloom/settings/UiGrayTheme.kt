@@ -35,7 +35,7 @@ enum class UiGrayTheme(
     /** [color] as opaque ARGB. */
     fun argb(color: Int): Int = (0xFF shl 24) or (color and 0xFFFFFF)
 
-    /** [color] as opaque ARGB after CSP's Adjust density [density] (-1 more contrast … 1 brighter); the accent stays. */
+    /** [color] as opaque ARGB after the Adjust density [density] (-1 more contrast … 1 brighter); the accent stays. */
     fun argb(color: Int, density: Float): Int {
         val d = density.takeIf(Float::isFinite)?.coerceIn(-1f, 1f) ?: 0f
         if (d == 0f || color == accent) return argb(color)

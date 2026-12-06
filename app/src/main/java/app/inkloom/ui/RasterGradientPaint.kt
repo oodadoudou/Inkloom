@@ -84,7 +84,7 @@ internal object RasterGradientPaint {
     }
 
     /**
-     * CSP's Start from center for a linear gradient: the drag's start is the gradient's middle, so it
+     * Start from center for a linear gradient: the drag's start is the gradient's middle, so it
      * runs from as far behind the start as the end is ahead. Other kinds already centre on the start.
      */
     fun startPoint(start: app.inkloom.document.ShapePoint, end: app.inkloom.document.ShapePoint, fromCenter: Boolean,

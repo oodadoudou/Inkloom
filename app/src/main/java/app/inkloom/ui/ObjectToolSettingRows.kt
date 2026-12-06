@@ -35,7 +35,7 @@ private fun ToolSettingsInput.setObjectTool(next: ObjectToolSettings) =
     change { copy(canvasPreferences = CanvasPreferences.decode(canvasPreferences).copy(objectTool = next).encode()) }
 
 /**
- * CSP's Object tool Tool property: Operation of transparent part, Selectable object and Select
+ * Object tool Tool property: Operation of transparent part, Selectable object and Select
  * folders, then the selected text's own Text settings, which change that text alone.
  */
 internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
@@ -76,7 +76,7 @@ internal fun objectToolSettings(input: ToolSettingsInput): List<ToolSetting> {
     return rows
 }
 
-/** CSP's Select layer sub tool: which layers a tap skips. */
+/** Select layer sub tool: which layers a tap skips. */
 internal fun selectLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
     val o = input.objectTool()
     val language = input.language

@@ -44,7 +44,7 @@ import org.junit.rules.TestRule
 import org.junit.runners.model.Statement
 
 /**
- * Clip Studio Paint's drawing tools: Pen, Pencil, Brush, Airbrush, Decoration, Eraser and Blend
+ * The drawing tools: Pen, Pencil, Brush, Airbrush, Decoration, Eraser and Blend
  * are rail buttons of their own, each with its own groups and last brush, no bar over the canvas,
  * and a pop-up laid out as one column (group tabs, stroke rows, Tool property, commands).
  */

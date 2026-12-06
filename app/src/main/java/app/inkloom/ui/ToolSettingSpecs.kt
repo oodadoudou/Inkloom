@@ -87,7 +87,7 @@ internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<Tool
     else if (input.layerPick) selectLayerSettings(input)
     else toolOwnSettings(tool, input) + rulerSnapSetting(tool, input)
 
-/** Move layer's Tool property, as CSP's: Keep original image. */
+/** Move layer's Tool property: Keep original image. */
 private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
     val preferences = app.inkloom.settings.CanvasPreferences.decode(input.settings.canvasPreferences)
     val language = input.language
@@ -105,7 +105,7 @@ private fun moveLayerSettings(input: ToolSettingsInput): List<ToolSetting> {
     return result
 }
 
-/** CSP's Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
+/** Enable snapping (Correction), or Fill's and Auto select's Snap to symmetry ruler, for the tools that have one. */
 private fun rulerSnapSetting(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> {
     // Pen and eraser sub tools keep Enable snapping in their own settings.
     if (tool == EditorTool.PEN || tool == EditorTool.ERASER) return emptyList()
@@ -162,7 +162,7 @@ internal fun fillTargetLabel(mode: FillTargetMode, language: UiLanguage): String
     FillTargetMode.SPECIFIED_COLOR -> language.text("Specified color", "指定颜色")
 }
 
-/** Which layers the fill and auto-select tools leave out of what they read (CSP's Reference category). */
+/** Which layers the fill and auto-select tools leave out of what they read (Reference category). */
 private fun referenceSettings(input: ToolSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language
@@ -203,12 +203,12 @@ private fun eyedropperSettings(input: ToolSettingsInput): List<ToolSetting> {
     if (s.eyedropperReferenceTarget == ReferenceTarget.ALL_VISIBLE) result += switchSetting(Ids.EYEDROPPER_PAPER, input.language.text("Include paper", "包含纸张"), s.eyedropperIncludePaper) {
         input.change { copy(eyedropperIncludePaper = it) }
     }
-    // CSP's Average color with its range in image pixels.
+    // Average color with its range in image pixels.
     result += switchSetting("eyedropper.average", input.language.text("Average color", "平均色"), preferences.eyedropperAverage) { on ->
         change(preferences.copy(eyedropperAverage = on)) }
     if (preferences.eyedropperAverage) result += barSetting("eyedropper.range", input.language.text("Range", "范围"),
         ToolSettingValue(preferences.eyedropperRange.toFloat(), 2f..50f, { "${it.roundToInt()} px" }, { change(preferences.copy(eyedropperRange = it.roundToInt())) }))
-    // CSP's exclusions when referring to several layers, and Show color picker circle.
+    // The exclusions when referring to several layers, and Show color picker circle.
     val e = preferences.eyedropper
     if (s.eyedropperReferenceTarget != ReferenceTarget.ACTIVE_LAYER) result += listOf(
         switchSetting("eyedropper.excludeDraft", input.language.text("Exclude draft layers", "排除草稿图层"), e.excludeDraft) { change(preferences.copy(eyedropper = e.copy(excludeDraft = it))) },

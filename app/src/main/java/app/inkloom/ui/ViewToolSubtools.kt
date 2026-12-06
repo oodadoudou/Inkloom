@@ -14,7 +14,7 @@ import app.inkloom.settings.ViewToolKind
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.Paper
 
-/** The picked view tool's sub tools, where CSP gives it more than one: Zoom in and Zoom out. Null otherwise. */
+/** The picked view tool's sub tools, where it has more than one: Zoom in and Zoom out. Null otherwise. */
 internal fun viewToolSubtools(kind: ViewToolKind?, settings: AppSettings, onSettings: (AppSettings) -> Unit): List<ToolSubtool>? {
     if (kind != ViewToolKind.ZOOM) return null
     val prefs = CanvasPreferences.decode(settings.canvasPreferences)

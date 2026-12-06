@@ -47,7 +47,7 @@ import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.Paper
 
-/** The current tool's sub tools (CSP's Tool Group): brushes with their strokes, or the tool's own sub tools with icons. */
+/** The current tool's sub tools (Tool Group): brushes with their strokes, or the tool's own sub tools with icons. */
 @Composable
 internal fun WorkspaceSubtoolsPanel(
     tool: EditorTool,

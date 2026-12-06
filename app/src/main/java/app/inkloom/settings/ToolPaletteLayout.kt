@@ -12,7 +12,7 @@ sealed interface ToolPaletteEntry {
 }
 
 /**
- * Durable CSP-style tool rail order. A separator creates a visual tool group. The Pen, Eraser and
+ * Durable tool rail order. A separator creates a visual tool group. The Pen, Eraser and
  * Blend (SMUDGE) buttons are tool entries; Pencil, Brush, Airbrush and Decoration are kind entries.
  */
 object ToolPaletteLayout {
@@ -20,7 +20,7 @@ object ToolPaletteLayout {
     private const val KIND_PREFIX = "KIND_"
     private const val VIEW_PREFIX = "VIEW_"
 
-    /** Clip Studio Paint's palette: the view tools, selection and eyedropper, the drawing tools, then fill to correct line. */
+    /** The palette: the view tools, selection and eyedropper, the drawing tools, then fill to correct line. */
     val defaultEntries: List<ToolPaletteEntry> = listOf<Any?>(
         ViewToolKind.ZOOM, ViewToolKind.HAND, ViewToolKind.ROTATE, ViewToolKind.MOVE_LAYER,
         null,
@@ -138,7 +138,7 @@ object ToolPaletteLayout {
 
     /**
      * The rail's columns for an edge [availableDp] tall: one when it fits, else two of about equal
-     * height, as CSP's Tool palette wraps on a short screen. Neither column starts or ends with a separator.
+     * height, as the Tool palette wraps on a short screen. Neither column starts or ends with a separator.
      */
     fun railColumns(entries: List<ToolPaletteEntry>, availableDp: Float): List<List<ToolPaletteEntry>> {
         if (entries.size < 2 || railHeightDp(entries) <= availableDp) return listOf(entries)

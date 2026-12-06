@@ -1,6 +1,6 @@
 package app.inkloom.settings
 
-/** CSP's audio and movie commands: File > Import, File > New from video, Export animation > Audio and the Animation menu's audio items. */
+/** The audio and movie commands: File > Import, File > New from video, Export animation > Audio and the Animation menu's audio items. */
 object MediaCommands {
     const val IMPORT_AUDIO = "file.importAudio"
     const val NEW_AUDIO_LAYER = "animation.newAudioLayer"

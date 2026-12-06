@@ -5,13 +5,13 @@ import app.inkloom.document.PageElement
 import app.inkloom.document.TextStyleSpans
 
 /**
- * CSP's Manual kerning: the space after the selected characters, or at the caret (after the character
+ * Manual kerning: the space after the selected characters, or at the caret (after the character
  * before it), in em of their size. Alt+Left / Alt+Right on a hardware keyboard narrows or widens it.
  */
 internal object TextManualKerning {
     val RANGE = -.5f..1f
 
-    /** The kern one Alt+arrow press adds (unmeasured in CSP). */
+    /** The kern one Alt+arrow press adds (unmeasured). */
     const val KEY_STEP = .01f
 
     /** The characters whose following space [selection] kerns, as start until end, or null. */

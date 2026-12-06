@@ -4,7 +4,7 @@ import app.inkloom.document.AdvancedFillTarget
 import kotlinx.serialization.Serializable
 
 /**
- * Fill settings kept beside AppSettings' own: CSP's Include vector path (FillIncludeVectorCenter)
+ * Fill settings kept beside AppSettings' own: Include vector path (FillIncludeVectorCenter)
  * and Enclose and fill's Target color (CloseFillReferColorType).
  */
 @Serializable

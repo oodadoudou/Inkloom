@@ -10,7 +10,7 @@ import app.inkloom.document.AdjustmentCurvePoint
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
-/** CSP's Tonal correction in the colour profile preview: a tone curve for C, M, Y or K. */
+/** Tonal correction in the colour profile preview: a tone curve for C, M, Y or K. */
 @Composable
 internal fun CmykCurvesSection(curves: List<List<AdjustmentCurvePoint>>?, language: UiLanguage, onChange: (List<List<AdjustmentCurvePoint>>?) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

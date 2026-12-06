@@ -14,11 +14,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * CSP's auto action: a named list of command ids, replayed in order. Strokes are never steps.
+ * The auto action: a named list of command ids, replayed in order. Strokes are never steps.
  * [skipped] holds the indexes of steps switched off: they stay listed and are passed over when
  * played. [set] is the auto action set it belongs to. [settings] holds, by step index, the
  * values a step's dialog was applied with (a filter's settings); such a step replays them without
- * the dialog unless its index is in [asking], CSP's "change settings" switch.
+ * the dialog unless its index is in [asking], "change settings" switch.
  */
 data class AutoAction(
     val id: String,
@@ -121,7 +121,7 @@ object AutoActions {
     fun toggledStep(action: AutoAction, index: Int): AutoAction =
         if (index !in action.steps.indices) action else action.copy(skipped = if (index in action.skipped) action.skipped - index else action.skipped + index)
 
-    /** Switches CSP's "change settings" of step [index]: on, the step's dialog opens when it plays. */
+    /** Switches the "change settings" of step [index]: on, the step's dialog opens when it plays. */
     fun toggledAsking(action: AutoAction, index: Int): AutoAction =
         if (index !in action.steps.indices) action else action.copy(asking = if (index in action.asking) action.asking - index else action.asking + index)
 
@@ -144,14 +144,14 @@ object AutoActions {
         return values.map { if (it.set == action.set) queue.removeFirst() else it }
     }
 
-    /** CSP's Duplicate auto action: a copy named [name] with the id [newId], right after the original. */
+    /** Duplicate auto action: a copy named [name] with the id [newId], right after the original. */
     fun duplicated(values: List<AutoAction>, id: String, newId: String, name: String): List<AutoAction> {
         val index = values.indexOfFirst { it.id == id }
         if (index < 0 || values.size >= MAX_ACTIONS) return values
         return normalize(values.toMutableList().apply { add(index + 1, values[index].copy(id = newId, name = name.take(MAX_NAME_LENGTH))) })
     }
 
-    /** CSP's Move auto action to a different set; with [copyId], Copy auto action to a different set. */
+    /** Move auto action to a different set; with [copyId], Copy auto action to a different set. */
     fun toSet(values: List<AutoAction>, id: String, set: String, copyId: String? = null): List<AutoAction> {
         val action = values.firstOrNull { it.id == id } ?: return values
         if (copyId == null) return values.map { if (it.id == id) it.copy(set = set) else it }

@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-/** CSP file object actions for a linked image: where it comes from, Update, Replace and Open. */
+/** File object actions for a linked image: where it comes from, Update, Replace and Open. */
 @Composable
 internal fun FileObjectControls(image: PageElement.Image, onChange: (PageElement.Image) -> Unit) {
     val language = LocalUiLanguage.current

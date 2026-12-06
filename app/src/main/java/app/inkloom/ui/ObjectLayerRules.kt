@@ -37,7 +37,7 @@ internal object ObjectLayerRules {
     fun objectTool(settings: AppSettings): ObjectToolSettings = cached.takeIf { it.first == settings.canvasPreferences }?.second
         ?: CanvasPreferences.decode(settings.canvasPreferences).objectTool.also { cached = settings.canvasPreferences to it }
 
-    /** Whether the Object tool may take [element] (kinds CSP lacks, such as sticky notes, always). */
+    /** Whether the Object tool may take [element] (Inkloom-only kinds, such as sticky notes, always). */
     fun takes(element: PageElement, settings: AppSettings): Boolean =
         ObjectKinds.of(element)?.let { it in objectTool(settings).selectable } ?: true
 
@@ -69,12 +69,12 @@ internal fun ObjectLayerRulesSync(page: InkPage, settings: AppSettings) {
 }
 
 /**
- * CSP's Operation of transparent part > Switch to a different layer: a tap where the current layer
+ * Operation of transparent part > Switch to a different layer: a tap where the current layer
  * has nothing drawn moves the Object tool onto the topmost selectable layer drawn there. True when it moved.
  */
 internal fun InkCanvasView.objectSwitchLayer(x: Float, y: Float): Boolean {
     if (!ActiveCanvasPreferences.value.objectTool.switchLayer) return false
-    // A tap on a ruler line picks that ruler (CSP's Selectable object > Ruler).
+    // A tap on a ruler line picks that ruler (Selectable object > Ruler).
     val ruler = ObjectLayerRules.rulerAt(x, y, objectRulerReach()).takeIf { SelectableObject.RULER in ActiveCanvasPreferences.value.objectTool.selectable }
     if (ruler != null) {
         ObjectLayerRules.pickedRuler = ruler

@@ -19,7 +19,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** CSP's Object tool rows for the layer's special rulers: Snap, Center X / Y and Angle, where CSP shows them. */
+/** Object tool rows for the layer's special rulers: Snap, Center X / Y and Angle. */
 @Composable
 internal fun SpecialRulersDialog(layer: InkLayer, view: InkCanvasView, language: UiLanguage, onDismiss: () -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)

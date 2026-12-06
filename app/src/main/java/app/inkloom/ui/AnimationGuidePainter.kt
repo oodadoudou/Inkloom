@@ -6,7 +6,7 @@ import android.graphics.Path
 import app.inkloom.settings.AnimationPreferences
 
 /**
- * Draws CSP's camera path, field guides and all layer borders on the page, with Preferences >
+ * Draws the camera path, field guides and all layer borders on the page, with Preferences >
  * Animation's colours: one colour, or first to final colour along the frames (Display in different
  * colors); field guides fade from first to last and their corners join frame to frame (Show lines).
  */

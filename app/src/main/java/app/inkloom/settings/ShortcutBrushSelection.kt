@@ -105,7 +105,7 @@ object ShortcutBrushSelection {
     }
 
     /**
-     * CSP's Previous / Next sub tool group: the first brush of the group [delta] away from the
+     * Previous / Next sub tool group: the first brush of the group [delta] away from the
      * current brush's, among [brushes] (the tool's own), round from the last group to the first.
      */
     fun adjacentGroup(brushes: List<ImportedBrush>, currentId: String?, delta: Int): ImportedBrush? {

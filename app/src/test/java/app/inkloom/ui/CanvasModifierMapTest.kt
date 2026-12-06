@@ -30,7 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's default Modifier Key Settings ("Shortcuts usable during operation" in its manual), row by row. */
+/** The default Modifier Key Settings ("Shortcuts usable during operation"), row by row. */
 class CanvasModifierMapTest {
     private val shift = CanvasModifiers(shift = true)
     private val ctrl = CanvasModifiers(ctrl = true)
@@ -41,7 +41,7 @@ class CanvasModifierMapTest {
     private fun row(family: ToolFamily) = listOf(ctrl, alt, shift, ctrl + alt, shift + alt, ctrl + shift).map { CanvasModifierMap.action(family, it) }
 
     @Test fun brushesEraserAndBlend() {
-        // Ctrl is the Object tool for one contact, as in CSP; Move layer is the K tool and Ctrl on the selection tools.
+        // Ctrl is the Object tool for one contact; Move layer is the K tool and Ctrl on the selection tools.
         val expected = listOf(OBJECT, EYEDROPPER, STRAIGHT_LINE, BRUSH_SIZE, NONE, SELECT_LAYER)
         assertEquals(expected, row(ToolFamily.BRUSH))
         assertEquals(expected, row(ToolFamily.BLEND))

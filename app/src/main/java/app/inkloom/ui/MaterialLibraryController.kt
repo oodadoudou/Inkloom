@@ -149,7 +149,7 @@ internal class MaterialLibraryController(private val context: Context, private v
         }
     }.getOrNull()?.substringBeforeLast('.')?.takeIf(String::isNotBlank) ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.').orEmpty()
 
-    /** CSP's category folders, put in the library once beside the user's folders. */
+    /** The category folders, put in the library once beside the user's folders. */
     private fun seededFolders(): List<String> {
         val flags = context.getSharedPreferences("inkloom_materials", Context.MODE_PRIVATE)
         if (flags.getBoolean(CATEGORIES_SEEDED, false)) return store.folders()

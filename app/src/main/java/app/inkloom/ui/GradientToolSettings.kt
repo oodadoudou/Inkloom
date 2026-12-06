@@ -64,7 +64,7 @@ internal class GradientSettingsInput(
     val onExport: () -> Unit,
 )
 
-/** The gradient tool's settings, as CSP's: the gradient itself, then edge, blending and the switches. */
+/** The gradient tool's settings: the gradient itself, then edge, blending and the switches. */
 internal fun gradientToolSettings(input: ToolSettingsInput, gradient: GradientSettingsInput): List<ToolSetting> {
     val s = input.settings
     val language = input.language

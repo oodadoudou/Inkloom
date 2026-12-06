@@ -58,7 +58,7 @@ internal fun ColorManagementDialog(page:InkPage,language:UiLanguage,busy:Boolean
             }
             StudioCheckRow(tr("Soft proof preview","软打样预览"),state.softProof,{state=state.copy(softProof=it,gamutWarning=state.gamutWarning&&it)},enabled=state.proofProfile!=null)
             StudioCheckRow(tr("Gamut warning","色域警告"),state.gamutWarning,{state=state.copy(gamutWarning=it)},enabled=state.proofProfile!=null && state.softProof)
-            // CSP's Tonal correction: with a CMYK profile previewed, a tone curve for each ink.
+            // Tonal correction: with a CMYK profile previewed, a tone curve for each ink.
             val cmykProof=remember(state.proofProfile){ state.proofProfile?.let { runCatching { NativeColorManagement.profileKind(IccColorPipeline.profile(it))==2 }.getOrDefault(false) } ?: false }
             if(cmykProof && state.softProof) CmykCurvesSection(state.cmykCurves,language) { state=state.copy(cmykCurves=it) }
             error?.let{Text(it,style=MaterialTheme.typography.bodySmall)}

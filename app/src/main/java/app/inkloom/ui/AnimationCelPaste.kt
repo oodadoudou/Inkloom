@@ -11,7 +11,7 @@ import app.inkloom.settings.CelPasteMethod
 import kotlinx.coroutines.delay
 
 /**
- * CSP's Preferences > Animation > How to paste to cels, Paste to new layer: an image pasted while
+ * Preferences > Animation > How to paste to cels, Paste to new layer: an image pasted while
  * drawing in an animation folder goes on a new cel (put on the timeline as a new cel is), not on the
  * selected layer. The paste waits until the new cel is the layer being drawn in.
  */

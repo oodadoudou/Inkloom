@@ -7,12 +7,12 @@ import app.inkloom.brushpresetv5.TaperLengthMode
 import app.inkloom.document.BrushAntiAlias
 import kotlinx.serialization.Serializable
 
-/** CSP's Starting and ending > Specify: by length, by a share of the line, or fading out from the start. */
+/** Starting and ending > Specify: by length, by a share of the line, or fading out from the start. */
 @Serializable
 enum class FigureTaper { LENGTH, PERCENTAGE, FADE }
 
 /**
- * The Figure tool's own brush settings (CSP's Figure Tool property: Blending mode, Anti-aliasing,
+ * The Figure tool's own brush settings (Figure Tool property: Blending mode, Anti-aliasing,
  * Starting and ending, Sharpen corners, Vector magnet), laid over the brush the figure is drawn
  * with. Size and opacity are the tool's own already (kept per tool with each brush).
  */
@@ -49,7 +49,7 @@ data class FigureBrush(
         return preset.copy(
             deposition = preset.deposition.copy(blendMode = blendMode),
             stroke = stroke.copy(
-                // Fade runs from the start over the ending's length, as CSP's.
+                // Fade runs from the start over the ending's length.
                 taperStartEnabled = starting && taper != FigureTaper.FADE,
                 taperEndEnabled = ending,
                 taperStartLength = if (byShare) startShare else startLength,

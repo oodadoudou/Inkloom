@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A fresh install docks Layers on the right as CSP's tablet layout does; a phone shows the dock as icons. */
+/** A fresh install docks Layers on the right as the tablet layout does; a phone shows the dock as icons. */
 class FreshInstallLayoutTest {
     @Test
     fun tabletDocksLayersOpenBesideTheCanvas() {

@@ -56,7 +56,7 @@ internal fun AnimationCelButtons(animation: AnimationFolder, tr: (String, String
     TimelineIconButton(InkloomIcons.Plus, tr("New cel", "新建赛璐"), true) { onCommand(CelCommand.NEW) }
 }
 
-/** CSP's Timeline transport: Go to start, previous frame, Play/Stop, next frame, Go to end and Loop play. */
+/** Timeline transport: Go to start, previous frame, Play/Stop, next frame, Go to end and Loop play. */
 @Composable
 internal fun AnimationTransportButtons(playing: Boolean, loop: Boolean, tr: (String, String) -> String, enabled: Boolean, onCommand: (String) -> Unit) {
     TimelineIconButton(InkloomIcons.SkipStart, tr("Go to start", "移到开头"), enabled) { onCommand(CommandCatalog.ANIMATION_GO_TO_START) }
@@ -71,7 +71,7 @@ internal fun AnimationTransportButtons(playing: Boolean, loop: Boolean, tr: (Str
 }
 
 /**
- * CSP's Onion skin settings below the cel counts: Color mode, the display colours (for Half color and
+ * Onion skin settings below the cel counts: Color mode, the display colours (for Half color and
  * Monochrome), and Specify opacity level with Start and Step; without it the opacity fades evenly.
  */
 @Composable

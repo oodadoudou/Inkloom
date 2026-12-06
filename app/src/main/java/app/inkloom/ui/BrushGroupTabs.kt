@@ -41,7 +41,7 @@ import app.inkloom.ui.theme.OutlineSoft
 internal val BrushGroupTabsBelow = 300.dp
 
 /**
- * Groups as a strip of tabs over the brush list, Recent first, as Clip Studio Paint's Tool Group
+ * Groups as a strip of tabs over the brush list, Recent first, as the Tool Group
  * palette shows them. A brush dragged onto a tab joins that group; a long press on a user group's
  * tab offers its actions, and dragging it on from there onto a drawing tool's rail button hands the
  * group to that tool ([onDropOnTool]).
@@ -59,7 +59,7 @@ internal fun BrushGroupTabs(
     groupMenu: @Composable (String) -> Unit,
     onGroupMenu: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** A tab's icon before its name, as CSP's group tabs; none when null. */
+    /** A tab's icon before its name, as the group tabs; none when null. */
     icon: (String) -> androidx.compose.ui.graphics.vector.ImageVector? = { null },
     onDropOnTool: ((String, app.inkloom.settings.BrushToolKind) -> Unit)? = null,
 ) {

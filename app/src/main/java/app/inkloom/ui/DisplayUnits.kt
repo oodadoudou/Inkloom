@@ -3,7 +3,7 @@ package app.inkloom.ui
 import java.util.Locale
 
 /**
- * CSP's Preferences > Ruler/Unit: lengths shown in px or mm (Unit of length) and text sizes in pt or Q
+ * Preferences > Ruler/Unit: lengths shown in px or mm (Unit of length) and text sizes in pt or Q
  * (Text unit), through the open page's resolution. Values are kept in pixels; only how they show and
  * how typed values are read change.
  */

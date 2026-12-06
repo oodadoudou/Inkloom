@@ -19,7 +19,7 @@ internal class PenStrokeInput(private var tool: StrokeInputTool) {
     private var pxPerUnit = 1f
     private var viewScale = 1f
 
-    /** CSP's Magnetic lasso for this stroke: moves a steadied point onto line art within a reach in screen pixels. */
+    /** Magnetic lasso for this stroke: moves a steadied point onto line art within a reach in screen pixels. */
     private var magnet: LassoMagnetSnap? = null
 
     /** A new stroke for [tool], whose points are [pxPerUnit] screen pixels a unit at [viewScale]. */

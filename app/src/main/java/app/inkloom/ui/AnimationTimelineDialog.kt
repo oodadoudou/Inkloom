@@ -106,7 +106,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
     }
     val latestPage by rememberUpdatedState(page)
     val latestEdit by rememberUpdatedState(onEdit)
-    // Stopping shows the frame playback reached on the canvas, as CSP does.
+    // Stopping shows the frame playback reached on the canvas.
     fun stopped() { play.stop()?.let { at -> latestEdit { AnimationFrames.goTo(it, at) } } }
     DisposableEffect(Unit) { onDispose { onCameraFrame(null); stopped() } }
     val playback = LocalCanvasPreferences.current.animation.menu
@@ -120,7 +120,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             }
         }
     }
-    // CSP's playback: from the current frame through the end frame, back to the start frame with Loop play.
+    // The playback: from the current frame through the end frame, back to the start frame with Loop play.
     LaunchedEffect(playing, if (staged) rate else animation.frameRate, staged, length) {
         if (!playing) { stopped(); return@LaunchedEffect }
         fun next(at: Int): Int? = if (staged) (at + 1).takeIf { it < length } ?: 0.takeIf { latestPage.transport.loop }
@@ -129,7 +129,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             ?: if (staged) 0 else AnimationFrames.start(latestPage)
         frame = at
         play.frame = at
-        // CSP's Render before starting playback: the played frames render first.
+        // Render before starting playback: the played frames render first.
         if (playback.renderBeforePlayback) {
             if (staged) { play.preparing = true; androidx.compose.runtime.snapshotFlow { play.preparing }.first { !it } }
             else androidx.compose.runtime.snapshotFlow { frames.isNotEmpty() || animation.cels.all { it.isEmpty } }.first { it }
@@ -236,7 +236,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
             if (staged) StudioSliderRow(tr("Length", "长度"), (page.timeline?.frames ?: length).toFloat(), 1f..PageTimelineMaxFrames, { v -> onEdit { current ->
                 current.copy(timeline = (current.timeline ?: PageTimeline(AnimationClock.frameRate(current, AnimationClock.WHOLE_PAGE))).copy(frames = v.toInt().coerceAtLeast(1)))
             } }, decimals = 0)
-            // CSP Timeline › Enable onion skin: neighbouring cels show faintly while you draw.
+            // Timeline › Enable onion skin: neighbouring cels show faintly while you draw.
             val skin = animation.onionSkin
             fun onion(change: (app.inkloom.document.OnionSkin?) -> app.inkloom.document.OnionSkin?) =
                 onEdit { current -> AnimationEdits.update(current, folderId) { it.copy(onionSkin = change(it.onionSkin)) } }
@@ -248,23 +248,23 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
                 OnionSkinSettings(skin, ::tr) { next -> onion { next } }
             }
             PlaybackSettingsRows(page, ::tr)
-            // CSP's light table: chosen drawings stay faintly under every cel.
+            // The light table: chosen drawings stay faintly under every cel.
             AnimationLightTableSection(page, folderId, animation, selectedLayerId, play, ::tr, onEdit); EditTimelineToolRows(play, ::tr)
             AnimationProjectSection(page, rate, ::tr, onEdit)
-            // CSP's Timeline tracks: a row of frames per animation folder.
+            // Timeline tracks: a row of frames per animation folder.
             TimelineThumbnailRows(::tr)
             AnimationFrameGrid(page, frame, ::tr, onEdit, onSelectCel) { id, at -> assigning = id to at }
             MediaTrackRows(page, rate, onEdit, ::tr)
             assigning?.let { (id, at) -> AssignMultipleCelsDialog(page, id, at, ::tr, onEdit) { assigning = null } }
             if (play.keyCheck == folderId) CelMotionKeyCheckDialog(page, folderId, selectedLayerId, play, ::tr, onEdit, play.keyCheckSurrounding) { play.keyCheck = null }
-            // CSP's keyframes for the folder or the selected layer, and the 2D camera.
+            // The keyframes for the folder or the selected layer, and the 2D camera.
             val keyTargets = listOfNotNull(folder, selectedLayerId?.takeIf { it != folderId }?.let { id -> page.layers.firstOrNull { it.id == id } })
             LayerKeyframeSection(page, keyTargets, frame, ::tr, onEdit, play) { frame = it }
             if (play.goToFrame) GoToFrameDialog(length, ::tr, { play.goToFrame = false }) { at -> onEdit { AnimationFrames.goTo(it, at) } }
             CameraKeyframeSection(page, frame, ::tr, onEdit) { frame = it }
-            // CSP File › Export animation › Animated GIF: the page with each cel in turn, looping.
+            // File › Export animation › Animated GIF: the page with each cel in turn, looping.
             StudioSection(tr("Export", "导出"))
-            // CSP's File › Export animation: each type opens its settings, then the file picker.
+            // File › Export animation: each type opens its settings, then the file picker.
             var exporting by remember { mutableStateOf<app.inkloom.document.AnimationExportFormat?>(null) }
             val name = if (wholePage) page.title.ifBlank { folder.name } else folder.name
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -287,7 +287,7 @@ internal fun AnimationTimelineDialog(page: InkPage, folderId: String, assets: Do
 
 private const val PageTimelineMaxFrames = 600f
 
-/** Starts exporting an animation folder (or [AnimationClock.WHOLE_PAGE]) with CSP's export settings; provided by the app shell, which owns the file pickers. */
+/** Starts exporting an animation folder (or [AnimationClock.WHOLE_PAGE]) with the export settings; provided by the app shell, which owns the file pickers. */
 internal val LocalAnimationExport = androidx.compose.runtime.staticCompositionLocalOf<(folderId: String, options: app.inkloom.document.AnimationExportOptions, name: String,
     format: app.inkloom.document.AnimationExportFormat) -> Unit> { { _, _, _, _ -> } }
 

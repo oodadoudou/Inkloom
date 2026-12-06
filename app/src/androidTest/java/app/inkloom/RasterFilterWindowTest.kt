@@ -325,7 +325,7 @@ class RasterFilterWindowTest {
         compose.onNodeWithText("Keep luminance").assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.waitUntil(15_000) { fingerprint(view) == ink && !view.selectionLayerTransferPending }
-        // CSP 5.1's quick effects and Glitch: a drop shadow adds pixels beside the ink.
+        // The quick effects and Glitch: a drop shadow adds pixels beside the ink.
         fun covered() = requireNotNull(view.activeRasterSnapshotForTest()).let { snapshot ->
             snapshot.copyPremultipliedPixels(PixelRect(0, 0, snapshot.logicalWidth, snapshot.logicalHeight)).count { it ushr 24 != 0 }
         }

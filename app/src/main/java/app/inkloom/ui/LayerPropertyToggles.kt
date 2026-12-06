@@ -44,7 +44,7 @@ internal class LayerPropertyToggles(
 )
 
 /**
- * The second row of CSP's Layer Properties bar: Clip to layer below, Set as reference layer, Set
+ * The second row of the Layer Properties bar: Clip to layer below, Set as reference layer, Set
  * as draft layer, Lock layer, Lock transparent pixels and Change layer color, each a switch.
  */
 @Composable

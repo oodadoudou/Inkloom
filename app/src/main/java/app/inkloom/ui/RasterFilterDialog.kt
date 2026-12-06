@@ -17,7 +17,7 @@ import androidx.compose.ui.window.DialogProperties
 import app.inkloom.engine.v5.tools.RasterImageFilter
 import app.inkloom.settings.*
 
-/** CSP-style filter window docked at the side, so the live preview on the canvas stays visible. */
+/** The filter window docked at the side, so the live preview on the canvas stays visible. */
 @Composable
 internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset>,onPresets:(List<RasterFilterPreset>)->Unit,
     compositePreview:Bitmap?,copyBusy:Boolean,onPreview:(RasterImageFilter.Effect,Boolean)->Unit,
@@ -29,7 +29,7 @@ internal fun RasterFilterDialog(drawingColor:Int,presets:List<RasterFilterPreset
     pixelArt:Boolean=false) {
     val language=LocalUiLanguage.current
     fun tr(en:String,zh:String)=language.text(en,zh)
-    // CSP opens a filter with the values it was last applied with; a replayed step opens with its recorded ones.
+    // A filter opens with the values it was last applied with; a replayed step opens with its recorded ones.
     val host=LocalEditorBridge.current?.commandHost
     val context=androidx.compose.ui.platform.LocalContext.current
     val memory=remember{RasterFilterMemory(context)}
@@ -123,7 +123,7 @@ private fun RasterFilterBasicControls(state:RasterFilterPreset,onState:(RasterFi
     }
     if(state.kind==1)StudioSliderRow(tr("Amount","锐化量"),state.amount,0f..4f,{onState(state.copy(amount=it))},decimals=2)
     if(state.kind==4)StudioSegmented(listOf(tr("Thicken","加粗"),tr("Narrow","变细")),if(state.grow)0 else 1,{onState(state.copy(grow=it==0))},label=tr("Process","处理"))
-    // CSP: At least 1 pixel leaves each line's middle pixel when narrowing.
+    // At least 1 pixel leaves each line's middle pixel when narrowing.
     if(state.kind==4 && !state.grow)StudioCheckRow(tr("At least 1 pixel","至少保留 1 像素"),state.atLeastOnePixel,{onState(state.copy(atLeastOnePixel=it))})
     if(state.kind==5)StudioSliderRow(tr("Wavelength","波长"),state.wavelength,16f..512f,{onState(state.copy(wavelength=it))},unit="px")
     if(state.kind==6 || state.kind==11)StudioSliderRow(tr("Angle","角度"),state.angle,-180f..180f,{onState(state.copy(angle=it))},unit="°")

@@ -104,7 +104,7 @@ private fun ModifySelectionDialog(modify: SelectionModify, onApply: (Float, Bool
 }
 
 /**
- * CSP's Select color gamut: while it is open a tap on the canvas selects the colour there with the
+ * Select color gamut: while it is open a tap on the canvas selects the colour there with the
  * error margin, selection type and reference set here. Cancel puts the selection back as it was.
  */
 @OptIn(ExperimentalLayoutApi::class)

@@ -18,7 +18,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's Anti-overflow and Erase on all layers on the real canvas. */
+/** Anti-overflow and Erase on all layers on the real canvas. */
 @RunWith(AndroidJUnit4::class)
 class ReferenceLayerBrushTest {
     @Test fun eraseOnAllLayersErasesEveryUnlockedLayerAndOneUndoRestoresThem() {

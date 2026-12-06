@@ -22,7 +22,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
-/** The layers CSP's New layer dialog makes. */
+/** The layers the New layer dialog makes. */
 internal enum class NewLayerKind { RASTER, VECTOR, FOLDER }
 
 /** The open New layer and Convert layer dialogs; the layer palette and menus open them. */
@@ -35,7 +35,7 @@ internal object LayerDialogState {
     fun openNewLayer(kind: NewLayerKind, create: () -> Unit) { newLayer = kind to create }
 }
 
-/** CSP's vector settings when converting to a vector layer. */
+/** The vector settings when converting to a vector layer. */
 internal data class VectorConversionSettings(val maximumLineWidth: Float = 20f, val correction: Float = 50f, val densityThreshold: Float = 50f) {
     /** The tracer's settings: density threshold as the opacity (or darkness) counted as ink, correction as smoothing. */
     fun trace(): RasterCenterlineTrace.Settings = RasterCenterlineTrace.Settings(
@@ -87,12 +87,12 @@ private fun StyleFields(name: String, onName: (String) -> Unit, expression: Laye
     PropertyChoice(tr("Blending mode", "混合模式"), modes.map { LayerBlendModeDisplayName.of(it, language) }, modes.indexOf(blend), { onBlend(modes[it]) })
 }
 
-/** CSP's New layer dialog: name, expression colour (not for folders) and blending mode. */
+/** New layer dialog: name, expression colour (not for folders) and blending mode. */
 @Composable
 private fun NewLayerDialog(kind: NewLayerKind, suggested: String, basic: LayerExpressionMode?, language: UiLanguage, onDismiss: () -> Unit, onCreate: (LayerStyle) -> Unit) {
     fun tr(en: String, zh: String) = language.text(en, zh)
     var name by remember { mutableStateOf(suggested) }
-    // CSP: a new layer starts in the work's basic expression colour.
+    // A new layer starts in the work's basic expression colour.
     var expression by remember { mutableStateOf(basic) }
     var blend by remember { mutableStateOf(LayerBlendMode.NORMAL) }
     val title = when (kind) {
@@ -109,7 +109,7 @@ private fun NewLayerDialog(kind: NewLayerKind, suggested: String, basic: LayerEx
 }
 
 /**
- * CSP's Convert layer: the new type (raster or vector), name, expression colour, blending mode,
+ * Convert layer: the new type (raster or vector), name, expression colour, blending mode,
  * Keep original layer, and for a vector layer its settings.
  */
 @Composable

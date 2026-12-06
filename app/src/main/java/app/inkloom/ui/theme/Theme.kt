@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 // A single Android app-wide theme owner. Observable tokens can also be read in DrawScope
 // and pointer callbacks, so all existing panels update without recreating their workspace.
 private val selectedGrayTheme = androidx.compose.runtime.mutableStateOf(app.inkloom.settings.UiGrayTheme.DEFAULT)
-/** CSP's Adjust density for the interface colours. */
+/** Adjust density for the interface colours. */
 private val selectedDensity = androidx.compose.runtime.mutableFloatStateOf(0f)
 private fun tone(value: Int) = Color(selectedGrayTheme.value.argb(value, selectedDensity.floatValue))
 private fun densityOf(preferences: android.content.SharedPreferences): Float =

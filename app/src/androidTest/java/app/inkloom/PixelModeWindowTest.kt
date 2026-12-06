@@ -93,7 +93,7 @@ class PixelModeWindowTest {
         assertTrue("The stroke painted pixels", 255 in alphas)
     }
 
-    /** The pen's size, read from its pop-up: the drawing tools have no bar over the canvas, as in CSP. */
+    /** The pen's size, read from its pop-up: the drawing tools have no bar over the canvas. */
     private fun sizeText(): String {
         compose.openBrushPopup()
         val size = compose.brushSizeInPopup().toString()

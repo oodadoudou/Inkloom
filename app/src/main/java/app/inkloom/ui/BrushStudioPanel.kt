@@ -27,7 +27,7 @@ import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.Paper
 
 /**
- * The Brush Studio as a palette beside the canvas, as Clip Studio Paint's detail palette: every
+ * The Brush Studio as a palette beside the canvas, as the detail palette: every
  * setting of [brush], saved to it as each gesture ends through [onEdit], so the next stroke on the
  * page draws with it. [canvasSize] is the size the brush draws at, edited live in place of the
  * preset's default (hidden when null).

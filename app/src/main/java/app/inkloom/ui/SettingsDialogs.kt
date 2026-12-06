@@ -255,7 +255,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
     var quickSlotsOpen by remember { mutableStateOf(false) }
     val language = LocalUiLanguage.current
     val commands = CommandCatalog.all(settings.autoActions)
-    // A key another command already has: CSP asks before moving it.
+    // A key another command already has: ask before moving it.
     var pendingBinding by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingConflict by remember { mutableStateOf<Pair<String, String>?>(null) }
     pendingConflict?.let { (key, other) ->
@@ -418,7 +418,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             )
                         }
                     }
-                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = DefaultShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore CSP defaults", "恢复 CSP 默认键位")) } }
+                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = DefaultShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore defaults", "恢复默认键位")) } }
                 }
             }
         },

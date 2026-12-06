@@ -12,7 +12,7 @@ object BuiltInWorkspaces {
     const val ICON_DOCK_BELOW_DP = 600f
 
     /**
-     * The layout of a fresh install: CSP's tablet Studio layout docks the Layer palette, so Layers sits
+     * The layout of a fresh install: the tablet Studio layout docks the Layer palette, so Layers sits
      * docked on the right, open; on a phone the dock shows as icons. Saved layouts never get this.
      */
     fun freshInstall(windowWidthDp: Float): EditorPanelLayout {
@@ -28,8 +28,8 @@ object BuiltInWorkspaces {
             BuiltInWorkspace.READING ->
                 EditorPanelLayouts.move(defaults, "pages", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 220f, 700f))
                     .copy(open = setOf(EditorPanel.PAGES))
-            // Clip Studio style: colors above layers in a docked right-hand column, so neither covers
-            // the page; the brush list over the brush's settings docked on the left, as CSP's Tool
+            // Colors above layers in a docked right-hand column, so neither covers
+            // the page; the brush list over the brush's settings docked on the left, as the Tool
             // Group over Tool Settings.
             BuiltInWorkspace.PAINTING -> {
                 val colors = EditorPanelLayouts.move(defaults, "colors", null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 320f, 300f))

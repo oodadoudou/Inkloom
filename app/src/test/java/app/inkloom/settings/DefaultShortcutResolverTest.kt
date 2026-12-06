@@ -18,7 +18,7 @@ class DefaultShortcutResolverTest {
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_R))
         assertEquals(ShortcutAction.ROTATE_VIEW_TOOL, resolve(KeyEvent.KEYCODE_SPACE, shift = true))
         assertEquals(ShortcutAction.EYEDROPPER_TOOL, resolve(KeyEvent.KEYCODE_I))
-        assertEquals("[ is the next smaller preset, as CSP's file", ExtraCommandCatalog.SIZE_PREVIOUS,
+        assertEquals("[ is the next smaller preset, as the default shortcut file", ExtraCommandCatalog.SIZE_PREVIOUS,
             DefaultShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_LEFT_BRACKET))?.let(CommandShortcuts::commandOf))
         assertEquals(ExtraCommandCatalog.SIZE_NEXT, DefaultShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_RIGHT_BRACKET))?.let(CommandShortcuts::commandOf))
         assertEquals(ShortcutAction.OPACITY_DECREASE, resolve(KeyEvent.KEYCODE_LEFT_BRACKET, ctrl = true))

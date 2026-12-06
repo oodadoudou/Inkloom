@@ -15,7 +15,7 @@ import app.inkloom.settings.SelectableObject
 import app.inkloom.settings.text
 
 /**
- * The Object tool's rows for what is selected, as CSP shows them: the balloon's line and fill, the
+ * The Object tool's rows for what is selected: the balloon's line and fill, the
  * frame border folder's border and snapping, the ruler's Snap and Scale, the image material's
  * properties and the file object's source.
  */

@@ -10,7 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * CSP's Adjust angle after fixed for the box balloons: after the drag the balloon waits, drags turn
+ * Adjust angle after fixed for the box balloons: after the drag the balloon waits, drags turn
  * it about its centre, and a tap fixes it. The box is in view pixels.
  */
 internal class BalloonBoxTurn {

@@ -139,7 +139,7 @@ class SelectionWindowRegressionTest {
         assertTrue(found.any { it.bounds.left < .3f && it.bounds.top < .3f })
     }
 
-    /** Photoshop/CSP magic wand: New replaces, Contiguous off selects the colour everywhere. */
+    /** The magic wand: New replaces, Contiguous off selects the colour everywhere. */
     @Test fun magicWandFromTheRailReplacesInNewModeAndCanSelectAColourEverywhere() {
         tap("New Note"); tap("Create")
         val view = canvas()
@@ -166,7 +166,7 @@ class SelectionWindowRegressionTest {
         assertTrue("every area of the touched colour", alphaAt(.27f, .3f) > 0 && alphaAt(.67f, .3f) > 0 && alphaAt(.5f, .7f) > 0)
     }
 
-    /** CSP's Close gap: a line drawing with a small break still selects only its inside. */
+    /** Close gap: a line drawing with a small break still selects only its inside. */
     @Test fun magicWandCloseGapKeepsTheSelectionInsideABrokenOutline() {
         tap("New Note"); tap("Create")
         val view = canvas()
@@ -416,7 +416,7 @@ class SelectionWindowRegressionTest {
         tapAt(toolbarCenter("Selection")); compose.waitForIdle()
         org.junit.Assert.assertFalse(view.hasActiveSelection())
         tap("Select"); assertEquals(EditorTool.SELECT, view.tool)
-        // As in CSP, tapping the current tool again opens its pop-up; the launcher's check leaves the tool.
+        // Tapping the current tool again opens its pop-up; the launcher's check leaves the tool.
         tap("Select"); compose.openToolPopup(); assertEquals(EditorTool.SELECT, view.tool)
         compose.closeToolPopup(); tap("Exit selection tool"); assertEquals(EditorTool.PEN, view.tool)
     }
@@ -451,7 +451,7 @@ class SelectionWindowRegressionTest {
         val original = alpha()
         fun preview() {
             tap("Feather")
-            // The feather bar is a CSP value bar: a drag changes it, a tap types a value.
+            // The feather bar is a value bar: a drag changes it, a tap types a value.
             val slider = center("Selection feather radius")
             fingerDrag(slider, slider + Offset(160f, 0f)); compose.waitForIdle()
             assertTrue(view.selectionFeatherPixels > 0f)
@@ -564,7 +564,7 @@ class SelectionWindowRegressionTest {
         assertEquals(start.width, moved.width, 1f)
         assertEquals(start.centerX + initial.logicalWidth * .05f, moved.centerX, 2f)
         assertEquals(start.centerY + initial.logicalHeight * .1f, moved.centerY, 2f)
-        // Scale ratio and angle are typed in the Transform bar's fields, as CSP's Tool property.
+        // Scale ratio and angle are typed in the Transform bar's fields, as the Tool property.
         fun type(field: String, value: String) {
             compose.onNode(androidx.compose.ui.test.hasContentDescription(field) and hasSetTextAction()).performTextReplacement(value)
             compose.onNode(androidx.compose.ui.test.hasContentDescription(field) and hasSetTextAction()).performImeAction()

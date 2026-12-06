@@ -43,7 +43,7 @@ import kotlin.math.ln
 /** The editor's brush size, as the Brush Size palette reads and sets it. */
 internal class BrushSizeAccess(val size: () -> Float, val set: (Float) -> Unit, val pixel: Boolean)
 
-/** CSP's Brush Size palette: a tap sets the brush size; a long press deletes a size; the last tile adds the current one. */
+/** Brush Size palette: a tap sets the brush size; a long press deletes a size; the last tile adds the current one. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun BrushSizePalette() {
@@ -64,7 +64,7 @@ internal fun BrushSizePalette() {
                 Column(Modifier.size(TILE).clip(RoundedCornerShape(8.dp)).background(if (selected) SageContainer else Color.Transparent)
                     .combinedClickable(onLongClick = { menu = true }) { access.set(size) }.semantics { contentDescription = label(size, access.pixel) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    // Dots grow with the size on a log scale, as CSP's do.
+                    // Dots grow with the size on a log scale.
                     val dot = (3f + 21f * (ln(size + 1f) / ln(largest + 1f))).dp
                     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(dot).clip(CircleShape).background(Ink)) }
                     Text(label(size, access.pixel).substringBefore(' ').removeSuffix(".0"), fontSize = 10.sp, color = if (selected) Ink else MutedInk, maxLines = 1)

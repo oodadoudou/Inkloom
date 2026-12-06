@@ -27,7 +27,7 @@ import app.inkloom.document.PageArea
 import app.inkloom.document.PlaybackTimeDisplay
 
 /**
- * CSP's animation project and timelines in the timeline: the timeline in use (Manage timeline), Change
+ * The animation project and timelines in the timeline: the timeline in use (Manage timeline), Change
  * frame rate, Go to timeline label, the output frame (inside the page, which is the overflow frame),
  * the title-safe area, the playback time display and the start frame.
  */
@@ -83,7 +83,7 @@ private fun inset(frame: PageArea, share: Float): PageArea {
     return PageArea(frame.left + w * share, frame.top + h * share, frame.right - w * share, frame.bottom - h * share)
 }
 
-/** CSP's Manage timeline: the list, New timeline, Duplicate, Delete, Change settings (the name) and Move up / down. */
+/** Manage timeline: the list, New timeline, Duplicate, Delete, Change settings (the name) and Move up / down. */
 @Composable
 private fun ManageTimelineDialog(page: InkPage, tr: (String, String) -> String, onEdit: TimelineEdit, onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(page.timelines.currentId) }
@@ -112,7 +112,7 @@ private fun ManageTimelineDialog(page: InkPage, tr: (String, String) -> String, 
     }, confirmButton = { TextButton(onClose) { Text(tr("Close", "关闭")) } })
 }
 
-/** CSP's Change frame rate, with Change total number of frames to keep the running time. */
+/** Change frame rate, with Change total number of frames to keep the running time. */
 @Composable
 private fun ChangeFrameRateDialog(rate: Int, tr: (String, String) -> String, onOpen: (Boolean) -> Unit, onApply: (Int, Boolean) -> Unit) {
     var fps by remember { mutableStateOf(rate) }
@@ -126,7 +126,7 @@ private fun ChangeFrameRateDialog(rate: Int, tr: (String, String) -> String, onO
         dismissButton = { TextButton({ onOpen(false) }) { Text(tr("Cancel", "取消")) } })
 }
 
-/** CSP's Create timeline label / Create track label: the text, and for a track label a range of frames. */
+/** Create timeline label / Create track label: the text, and for a track label a range of frames. */
 @Composable
 internal fun AnimationLabelDialog(title: String, ranged: Boolean, tr: (String, String) -> String, onDismiss: () -> Unit, onCreate: (String, Int) -> Unit) {
     var text by remember { mutableStateOf("") }
@@ -152,7 +152,7 @@ internal fun createTimelineLabel(onEdit: TimelineEdit, frame: Int, text: String,
 }
 
 /**
- * Timeline edits with CSP's Automatically extend clip length: when an edit puts cels past the page
+ * Timeline edits with the Automatically extend clip length: when an edit puts cels past the page
  * timeline's end, the end moves out to them.
  */
 internal fun animationEdit(onEdit: TimelineEdit): TimelineEdit = { change ->

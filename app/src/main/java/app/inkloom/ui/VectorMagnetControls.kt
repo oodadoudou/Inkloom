@@ -6,7 +6,7 @@ import app.inkloom.settings.text
 
 /**
  * The vector magnet in the pen's tool properties on a vector layer: on or off, strength, whole line.
- * With a sub tool, on/off and strength are the sub tool's own (CSP), so only Whole line is here.
+ * With a sub tool, on/off and strength are the sub tool's own, so only Whole line is here.
  */
 @Composable
 internal fun VectorMagnetProperties(settings: AppSettings, onSettings: (AppSettings) -> Unit, subTool: Boolean = false) {

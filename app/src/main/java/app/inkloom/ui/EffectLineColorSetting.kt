@@ -9,7 +9,7 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
 /**
- * CSP's Line color / Fill color menu: Main color, Sub color, User color, and Select user color, which
+ * Line color / Fill color menu: Main color, Sub color, User color, and Select user color, which
  * opens the colour picker and makes the picked colour the user colour.
  */
 internal fun effectLineColorSetting(id: String, label: String, type: EffectLineColor, user: Long, language: UiLanguage,

@@ -2,7 +2,7 @@ package app.inkloom.settings
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Object tool Selection mode (ObjectSelectType): how a tap or an area drag changes what is selected. */
+/** Object tool Selection mode (ObjectSelectType): how a tap or an area drag changes what is selected. */
 @Serializable
 enum class ObjectSelectionMode {
     NEW, ADD, REMOVE, TOGGLE;

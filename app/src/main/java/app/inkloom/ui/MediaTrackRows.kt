@@ -23,7 +23,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** CSP's Play audio when moving frames, beside the playback settings. */
+/** Play audio when moving frames, beside the playback settings. */
 @Composable
 internal fun PlayAudioWhenMovingRow(checked: Boolean, tr: (String, String) -> String) {
     StudioCheckRow(tr("Play audio when moving frames", "移动帧时播放音频"), checked, { MediaState.request(MediaCommands.PLAY_AUDIO_WHEN_MOVING) })

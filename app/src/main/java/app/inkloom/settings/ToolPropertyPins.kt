@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * The settings each non-brush tool shows in its Tool Settings (CSP's eye column), in order, by tool.
+ * The settings each non-brush tool shows in its Tool Settings (the eye column), in order, by tool.
  * A tool without an entry shows [ToolPropertyPins.defaults]; ids a sub tool doesn't offer are left out
  * when read, so a pin survives switching sub tools.
  */
@@ -36,7 +36,7 @@ data class ToolPropertyPins(val byTool: Map<String, List<String>> = emptyMap()) 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** CSP's default Tool Settings for each tool, as far as its manual lists them. */
+        /** The default Tool Settings for each tool. */
         fun defaults(tool: EditorTool): List<String> = when (tool) {
             EditorTool.FILL -> listOf(FILL_CLOSE_GAP, FILL_TOLERANCE, FILL_AREA_SCALING)
             EditorTool.SELECT -> listOf(SELECT_MODE, SELECT_TOLERANCE, SELECT_PEN_SIZE, SELECT_GAP)

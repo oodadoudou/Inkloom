@@ -5,7 +5,7 @@ import app.inkloom.document.AdvancedFillTarget
 import app.inkloom.engine.v5.fill.EncloseFill
 
 /**
- * Enclose and fill's coverage inside the drawn [enclosure], narrowed to CSP's Target color: all
+ * Enclose and fill's coverage inside the drawn [enclosure], narrowed to the Target color: all
  * closed areas, or only the transparent, black or white-and-transparent ones, or the areas those
  * colours surround (the same choice as Edit > Advanced fill with Fill closed area).
  */

@@ -43,7 +43,7 @@ internal class AlignDistributeHost(
     val onElements: (List<PageElement>) -> Unit,
 )
 
-/** CSP's Window > Align/Distribute: align and distribute the selected layers or objects against Align to. */
+/** Window > Align/Distribute: align and distribute the selected layers or objects against Align to. */
 @Composable
 internal fun AlignDistributePanel(settings: AppSettings, onSettingsChange: (AppSettings) -> Unit, host: AlignDistributeHost) {
     val language = settings.language

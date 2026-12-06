@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** CSP's modifier keys on the pen: Shift+tap draws a straight line from the last stroke, Alt+tap picks a colour. */
+/** The modifier keys on the pen: Shift+tap draws a straight line from the last stroke, Alt+tap picks a colour. */
 @RunWith(AndroidJUnit4::class)
 class CanvasModifierKeysTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()

@@ -17,7 +17,7 @@ import app.inkloom.ui.BrushPopupTag
 
 /**
  * The drawing tools (Pen, Pencil, Brush, Airbrush, Decoration, Eraser, Blend) float no bar over the
- * canvas, as in Clip Studio Paint: their size and opacity live in the pop-up a second tap on the
+ * canvas: their size and opacity live in the pop-up a second tap on the
  * rail button opens. These helpers reach them the way a user does.
  */
 internal fun ComposeTestRule.brushPopupOpen(): Boolean = onAllNodes(hasTestTag(BrushPopupTag)).fetchSemanticsNodes().isNotEmpty()

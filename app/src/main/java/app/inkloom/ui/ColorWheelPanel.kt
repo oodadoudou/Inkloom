@@ -102,7 +102,7 @@ internal fun ColorWheelPanel(
     }
     val updateLatest by rememberUpdatedState<(ColorPickerDraft) -> Unit>(::update)
     val publishLatest by rememberUpdatedState<(ColorPickerDraft) -> Unit>(::publish)
-    // CSP: under a CMYK colour profile preview the wheel shows colours as they print.
+    // Under a CMYK colour profile preview the wheel shows colours as they print.
     val proof = app.inkloom.color.ColorPreviewProof.active
     fun shown(color: Int) = Color(proof?.proof(color) ?: color)
     val hueColor = shown(AndroidColor.HSVToColor(floatArrayOf(draft.hue, 1f, 1f)))

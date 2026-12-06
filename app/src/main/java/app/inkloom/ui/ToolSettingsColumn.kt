@@ -116,7 +116,7 @@ internal fun contextBarSettings(settings: List<ToolSetting>, pins: List<String>,
 internal const val ToolSettingsMoreTag = "tool-settings-more"
 
 /**
- * A tool's Tool Settings, as CSP's palette: the pinned settings (and the fixed ones); "More" lists
+ * A tool's Tool Settings, as the palette: the pinned settings (and the fixed ones); "More" lists
  * every other setting, each with an eye that pins it to the palette and the context bar.
  */
 @Composable

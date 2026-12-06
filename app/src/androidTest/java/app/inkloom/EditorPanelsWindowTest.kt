@@ -128,7 +128,7 @@ class EditorPanelsWindowTest {
         drag(tabGrip, tabGrip + Offset(12f * density, 0f), holdMillis = 0)
         assertEquals("A short accidental tab gesture must not alter the saved layout", beforeSlip, state.layout)
 
-        // CSP: dragging a tab along its own title row reorders the stack.
+        // Dragging a tab along its own title row reorders the stack.
         val label = point("Drag layers panel") + Offset(9f * density, 0f)
         drag(label, label + Offset(56f * density, 0f), holdMillis = 0)
         val reordered = EditorPanelLayouts.node(state.layout, "layers") as PanelNode.Tabs

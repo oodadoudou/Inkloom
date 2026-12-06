@@ -4,7 +4,7 @@ import app.inkloom.document.AdvancedFillTarget
 import kotlinx.serialization.Serializable
 
 /**
- * The Auto select and Shrink selection settings CSP has beyond AppSettings' own: Anti-aliasing,
+ * The Auto select and Shrink selection settings beyond AppSettings' own: Anti-aliasing,
  * Close gap as a length, Fill narrow areas, Area scaling with its Scaling mode and Fill up to
  * vector path for Auto select; Tolerance, Target color, Area scaling and vector path for Shrink
  * selection.

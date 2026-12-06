@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 /**
  * One light table layer ready to draw: a layer rendered at the page's shape ([filePixels] 0), or a
  * registered file at its own pixels ([filePixels] of them per bitmap pixel, when it was read
- * smaller), centred on the page as CSP centres a registered file.
+ * smaller), centred on the page.
  */
 internal class LightTableImage(val entry: LightTableLayer, val bitmap: Bitmap, val filePixels: Float,
                                val folderId: String = "", val anchorId: String = folderId) {
@@ -47,7 +47,7 @@ internal data class LightTableFrame(val cx: Float, val cy: Float, val halfWidth:
 }
 
 /**
- * CSP's light table on the canvas: under the drawings and over the paper, each light table layer
+ * The light table on the canvas: under the drawings and over the paper, each light table layer
  * moved, turned, scaled and flipped as set, at its opacity and in its colour mode. Display only:
  * exports, fills and the eyedropper never see it.
  */

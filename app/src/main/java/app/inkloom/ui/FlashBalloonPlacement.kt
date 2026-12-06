@@ -6,7 +6,7 @@ import app.inkloom.document.LayerGenerator
 import app.inkloom.settings.AppSettings
 
 /**
- * CSP's Flash sub tools put a flash balloon, not a lines layer: on the selected balloon layer, or on a
+ * Flash sub tools put a flash balloon, not a lines layer: on the selected balloon layer, or on a
  * new one as the balloon tool's How to add says.
  */
 internal object FlashBalloonPlacement {

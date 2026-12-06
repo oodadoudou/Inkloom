@@ -18,7 +18,7 @@ import app.inkloom.document.SmoothingIntensity
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 
-/** CSP's Edit menu smart tools, in its order: Smart Smoothing, Shading Assist, Colorize, Remove tones. */
+/** Edit menu smart tools, in its order: Smart Smoothing, Shading Assist, Colorize, Remove tones. */
 @Composable
 internal fun SmartToolMenuItems(overlays: EditorOverlays, language: UiLanguage) {
     fun tr(en: String, zh: String) = language.text(en, zh)
@@ -45,7 +45,7 @@ internal fun SmartToolDialogs(overlays: EditorOverlays, view: InkCanvasView, pag
     }
 }
 
-/** CSP's Smart Smoothing: Intensity (Weak, Medium, Strong) and Remove noise, applied to the editing layer. */
+/** Smart Smoothing: Intensity (Weak, Medium, Strong) and Remove noise, applied to the editing layer. */
 @Composable
 private fun SmartSmoothingDialog(page: InkPage, layerId: String, assets: DocumentAssetService, language: UiLanguage, view: InkCanvasView,
                                  onDismiss: () -> Unit, runEdit: ((InkPage) -> PreparedPageGeometry) -> Unit) {
@@ -55,7 +55,7 @@ private fun SmartSmoothingDialog(page: InkPage, layerId: String, assets: Documen
     var removeNoise by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(true) }
     val smoothable = page.layers.any { it.id == layerId && it.rasterTileSurface != null }
-    // CSP's Preview: the page as it will be, shown on the canvas while the dialog is open.
+    // Preview: the page as it will be, shown on the canvas while the dialog is open.
     androidx.compose.runtime.DisposableEffect(view) { onDispose { view.assistOverlay = null } }
     LaunchedEffect(intensity, removeNoise, preview, page.id, layerId) {
         if (!preview || !smoothable) { view.assistOverlay = null; return@LaunchedEffect }

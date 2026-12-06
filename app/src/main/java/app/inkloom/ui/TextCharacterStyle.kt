@@ -27,7 +27,7 @@ import app.inkloom.document.RubySpans
 import app.inkloom.document.TextStyleSpans
 
 /**
- * The text of a text object with CSP's style per character: select characters in the field, then
+ * The text of a text object with the style per character: select characters in the field, then
  * their size, colour or font apply to them alone. Without a selection the whole text changes.
  */
 @Composable
@@ -57,7 +57,7 @@ internal fun StyledTextField(text: PageElement.Text, onChange: (PageElement.Text
     }
 }
 
-/** Alt+Left / Alt+Right (Alt+Up / Alt+Down in vertical text): CSP's Manual kerning at the caret or selection. */
+/** Alt+Left / Alt+Right (Alt+Up / Alt+Down in vertical text): Manual kerning at the caret or selection. */
 private fun kernKey(event: KeyEvent, text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit): Boolean {
     if (!event.isAltPressed) return false
     val (narrow, widen) = if (text.vertical) Key.DirectionUp to Key.DirectionDown else Key.DirectionLeft to Key.DirectionRight
@@ -67,7 +67,7 @@ private fun kernKey(event: KeyEvent, text: PageElement.Text, selection: TextRang
     return true
 }
 
-/** CSP's Manual kerning row for the caret or selection. */
+/** Manual kerning row for the caret or selection. */
 @Composable
 private fun ManualKerningRow(text: PageElement.Text, selection: TextRange, onChange: (PageElement.Text) -> Unit) {
     val shown = TextManualKerning.kernAt(text, selection) ?: return

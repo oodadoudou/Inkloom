@@ -8,7 +8,7 @@ import app.inkloom.settings.text
 import app.inkloom.settings.withLassoMagnet
 import kotlin.math.roundToInt
 
-/** CSP's Lasso rows for [tool]: Magnetic lasso with its strength, and Snap to vector paths. */
+/** Lasso rows for [tool]: Magnetic lasso with its strength, and Snap to vector paths. */
 internal fun lassoMagnetSettings(tool: LassoMagnetTool, input: ToolSettingsInput): List<ToolSetting> {
     val language = input.language
     val m = CanvasPreferences.decode(input.settings.canvasPreferences).lassoMagnet(tool)

@@ -56,7 +56,7 @@ private val ControlShape = RoundedCornerShape(8.dp)
 private const val MAX_CSV_BYTES = 4 * 1024 * 1024
 
 /**
- * CSP's timesheet: every animation folder on the page as a column of an exposure sheet. Writing a
+ * The timesheet: every animation folder on the page as a column of an exposure sheet. Writing a
  * cel number, picking a drawing, holding, inserting or deleting a frame rewrites that folder's cel
  * durations as one undoable edit, so the timeline always agrees. Tapping a frame number shows that
  * frame on the canvas. The sheet can be saved and read back as CSV.

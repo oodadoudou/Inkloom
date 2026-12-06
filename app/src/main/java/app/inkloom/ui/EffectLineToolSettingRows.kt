@@ -53,7 +53,7 @@ internal fun effectLineToolLabel(tool: EffectLineTool, language: UiLanguage): St
     EffectLineTool.RAIN -> language.text("Rain", "雨")
 }
 
-/** The chosen effect line sub tool's Tool property, CSP's categories in its order. */
+/** The chosen effect line sub tool's Tool property, the categories in its order. */
 internal fun effectLineSettings(input: ToolSettingsInput): List<ToolSetting> {
     val tool = effectLineTool(input.settings) ?: return emptyList()
     val prefs = CanvasPreferences.decode(input.settings.canvasPreferences).effectLines
@@ -166,7 +166,7 @@ internal fun effectLineValueRows(prefix: String, kind: EffectLineKind, curved: B
     return rows
 }
 
-/** CSP's Line color / Fill color: Main color, Sub color, User color or Select user color, and the user colour. */
+/** Line color / Fill color: Main color, Sub color, User color or Select user color, and the user colour. */
 private fun colorRows(id: String, label: String, type: EffectLineColor, user: Long, language: UiLanguage, set: (EffectLineColor, Long) -> Unit): List<ToolSetting> {
     val rows = mutableListOf(effectLineColorSetting(id, label, type, user, language, set))
     if (type == EffectLineColor.USER) rows += colorSetting("$id.user", label, user.toInt(), language) { set(EffectLineColor.USER, (it.toLong() and 0xFFFFFFL) or 0xFF000000L) }
@@ -174,7 +174,7 @@ private fun colorRows(id: String, label: String, type: EffectLineColor, user: Lo
 }
 
 /**
- * The Object tool on a focus, speed or flash lines layer, as CSP shows it: Main color (the lines),
+ * The Object tool on a focus, speed or flash lines layer: Main color (the lines),
  * Sub color (the fill), then the lines' Brush size, Drawing interval and Drawing position.
  */
 internal fun effectLineObjectRows(input: ToolSettingsInput, layerId: String, lines: app.inkloom.document.LayerGenerator.EffectLines): List<ToolSetting> {

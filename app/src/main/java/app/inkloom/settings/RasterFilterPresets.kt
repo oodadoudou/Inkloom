@@ -28,14 +28,14 @@ import kotlin.math.roundToInt
 data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val name:String="",val favorite:Boolean=false,
     val kind:Int=0,val strength:Float=2f,val amount:Float=1.2f,val wavelength:Float=64f,val grow:Boolean=true,
     val angle:Float=0f,val centerX:Float=.5f,val centerY:Float=.5f,val zoom:Boolean=false,val seed:Int=1,val monochrome:Boolean=true,val colorArgb:Int=0xFF111111.toInt(),
-    // Distort and Perlin noise settings, in CSP's units.
+    // Distort and Perlin noise settings, in the units.
     val distortion:Float=50f,val radius:Float=0f,val shape:Float=0f,val tension:Float=0f,val count:Int=3,
     val wavelengthMin:Float=40f,val wavelengthMax:Float=120f,val amplitudeMin:Float=5f,val amplitudeMax:Float=20f,
     val horizontalRatio:Float=100f,val verticalRatio:Float=100f,val mode:Int=0,val wrap:Boolean=false,val scale:Float=100f,
     val noiseScale:Float=64f,val noiseAmplitude:Float=.5f,val attenuation:Float=.5f,val octaves:Int=4,
     /** Tonal correction settings for kinds from [FIRST_TONAL_KIND]. */
     val adjustment:LayerAdjustment?=null,
-    // CSP Filter > Effect settings, in CSP's units (0..100 unless noted).
+    // Filter > Effect settings, in the units (0..100 unless noted).
     val cellSize:Float=24f,val randomness:Float=70f,val tiling:Boolean=false,val normalStrength:Float=30f,
     val artProcess:Int=0,val lineWidth:Float=2f,val lineSimplicity:Float=40f,val lineDensity:Float=50f,val lineOpacity:Float=100f,
     val lineAntiAliasing:Float=50f,val colorBlending:Float=50f,val colorBlur:Float=20f,val colorCount:Int=8,
@@ -136,18 +136,18 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         val DISTORT_KINDS=listOf(DistortKind.PINCH,DistortKind.CURVED_SURFACE,DistortKind.WAVE,DistortKind.TWIRL,DistortKind.PANORAMA,
             DistortKind.GEOMETRIC,DistortKind.POLAR,DistortKind.ZIGZAG,DistortKind.FISHEYE)
         val FIRST_TONAL_KIND=FIRST_DISTORT_KIND+DISTORT_KINDS.size
-        /** CSP Edit > Tonal correction, in CSP's menu order. */
+        /** Edit > Tonal correction, in the menu order. */
         val TONAL_KINDS=listOf(LayerAdjustmentKind.BRIGHTNESS_CONTRAST,LayerAdjustmentKind.HUE_SATURATION,LayerAdjustmentKind.LEVELS,
             LayerAdjustmentKind.CURVES,LayerAdjustmentKind.COLOR_BALANCE,LayerAdjustmentKind.INVERT,LayerAdjustmentKind.POSTERIZE,
             LayerAdjustmentKind.THRESHOLD,LayerAdjustmentKind.GRADIENT_MAP)
         val LAST_TONAL_KIND=FIRST_TONAL_KIND+TONAL_KINDS.lastIndex
         /** Remove JPEG noise, Crystallize, Normal map, Artistic, Pencil drawing and Film. */
         val FIRST_EFFECT_KIND=LAST_TONAL_KIND+1
-        /** CSP Layer > Convert layer, opened from the layer menu. */
+        /** Layer > Convert layer, opened from the layer menu. */
         val CONVERT_LAYER_KIND=FIRST_EFFECT_KIND+6
         /** Match color: the dialog supplies the reference layer's statistics. */
         val MATCH_COLOR_KIND=CONVERT_LAYER_KIND+1
-        /** CSP 5.1's Glow, Inflate and Drop shadow, then Glitch; listed with the Effect filters. */
+        /** Glow, Inflate and Drop shadow, then Glitch; listed with the Effect filters. */
         val GLOW_KIND=MATCH_COLOR_KIND+1
         val INFLATE_KIND=GLOW_KIND+1
         val DROP_SHADOW_KIND=INFLATE_KIND+1
@@ -155,16 +155,16 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
         /** Whole-pixel filters for pixel art, in [app.inkloom.pixel.PixelFilters.Kind] order. */
         val FIRST_PIXEL_KIND=GLITCH_KIND+1
         val LAST_PIXEL_KIND=FIRST_PIXEL_KIND+app.inkloom.pixel.PixelFilters.Kind.entries.lastIndex
-        /** CSP Correct line > Remove dust, listed under Line art. */
+        /** Correct line > Remove dust, listed under Line art. */
         val REMOVE_DUST_KIND=LAST_PIXEL_KIND+1
-        /** CSP Extract lines, listed under Line art. */
+        /** Extract lines, listed under Line art. */
         val EXTRACT_LINES_KIND=REMOVE_DUST_KIND+1
-        /** CSP's Filter > Quick Filters: one look at a strength. */
+        /** Filter > Quick Filters: one look at a strength. */
         val QUICK_FILTER_KIND=EXTRACT_LINES_KIND+1
-        /** CSP's Filter > Distort > Ripple. */
+        /** Filter > Distort > Ripple. */
         val RIPPLE_KIND=QUICK_FILTER_KIND+1
         val LAST_KIND=RIPPLE_KIND
-        /** CSP's Quick Effects gallery: Blur, Sharpness, Artistic, Retro film, Chromatic aberration, Noise and Extract lines. */
+        /** Quick Effects gallery: Blur, Sharpness, Artistic, Retro film, Chromatic aberration, Noise and Extract lines. */
         val QUICK_EFFECT_KINDS=listOf(0,1,FIRST_EFFECT_KIND+3,FIRST_EFFECT_KIND+5,11,10,EXTRACT_LINES_KIND)
     }
 }
@@ -173,7 +173,7 @@ data class RasterFilterPreset(val id:String=UUID.randomUUID().toString(),val nam
  * different pixels, so presets saved earlier can say their result may differ.
  */
 object RasterFilterAlgorithms {
-    // Remove dust's modes became CSP's four (transparency, white background, surrounding colour, drawing colour).
+    // Remove dust's modes became four (transparency, white background, surrounding colour, drawing colour).
     private val versions = mapOf(RasterFilterPreset.REMOVE_DUST_KIND to 2)
     fun current(kind: Int): Int = versions[kind] ?: 1
     /** A preset is stamped with the version that made it when it is saved. */
@@ -190,7 +190,7 @@ object RasterFilterPresetsCodec {
 }
 
 /**
- * A filter as an auto action step records it (CSP keeps a dialog's settings with its command):
+ * A filter as an auto action step records it (a dialog's settings stay with its command):
  * the values applied and whether the visible copy was processed.
  */
 @Serializable
@@ -210,7 +210,7 @@ object RasterFilterStepCodec {
         runCatching { json.decodeFromString(RasterFilterStep.serializer(), text).let { it.copy(preset = it.preset.normalized()) } }.getOrNull()
 }
 
-/** The values each filter and tonal correction was last applied with, by kind; CSP opens a filter with them. */
+/** The values each filter and tonal correction was last applied with, by kind; a filter opens with them. */
 object RasterFilterMemoryCodec {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = kotlinx.serialization.builtins.MapSerializer(Int.serializer(), RasterFilterPreset.serializer())

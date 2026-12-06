@@ -10,7 +10,7 @@ internal sealed interface WheelStep {
 }
 
 /**
- * CSP's mouse wheel: the wheel scrolls the canvas, Shift turns that sideways, Ctrl zooms about
+ * The mouse wheel: the wheel scrolls the canvas, Shift turns that sideways, Ctrl zooms about
  * the pointer. One notch moves [pixelsPerNotch] or zooms by about 13 %.
  */
 internal object MouseWheelNavigation {

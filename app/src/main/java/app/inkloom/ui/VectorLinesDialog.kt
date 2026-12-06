@@ -27,7 +27,7 @@ import app.inkloom.settings.text
 internal enum class VectorLineScope { ALL, CROSSING_SELECTION, INSIDE_SELECTION, PICKED }
 
 /**
- * CSP-style vector line operations on the active vector layer: choose all lines, the lines
+ * vector line operations on the active vector layer: choose all lines, the lines
  * crossing the selection, those entirely inside it or those the Object tool picked, then delete, recolour, give the current brush, re-width or copy
  * them as SVG. Every change is one undoable step.
  */

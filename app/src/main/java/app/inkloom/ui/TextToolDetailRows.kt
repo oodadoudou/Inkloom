@@ -24,7 +24,7 @@ import app.inkloom.settings.text
 import kotlin.math.roundToInt
 
 /**
- * The rest of CSP's Text Sub Tool Detail: Font (outline, kerning, condense, OpenType, colour), Line
+ * The rest of the Text Sub Tool Detail: Font (outline, kerning, condense, OpenType, colour), Line
  * space/alignment (wrap, justify, position in frame, how to specify), Text (anti-aliasing, half-width
  * punctuation, edge colour), Ruby, Transform, Operation and Editing properties.
  */

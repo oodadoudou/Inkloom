@@ -37,8 +37,8 @@ object ColorSetImport {
             "aco" -> ImportedColorSet(baseName, decodeAco(bytes), "ACO")
             "swatches" -> decodeStructured(baseName, bytes, "Procreate .swatches")
             "cls" -> if (ClsFormat.looksLikeCls(bytes)) ClsFormat.decode(bytes).let { (name, colours) ->
-                ImportedColorSet(name.ifBlank { baseName }, colours.map { (color, label) -> ColorSetSwatch(UUID.randomUUID().toString(), color, label) }, "CSP .cls")
-            } else decodeStructured(baseName, bytes, "CSP .cls")
+                ImportedColorSet(name.ifBlank { baseName }, colours.map { (color, label) -> ColorSetSwatch(UUID.randomUUID().toString(), color, label) }, ".cls")
+            } else decodeStructured(baseName, bytes, ".cls")
             // Pixel-art palettes: GIMP .gpl, JASC .pal, Paint.NET .txt, or a list of hex colours.
             "gpl", "pal", "hex", "txt" -> ImportedColorSet(baseName, app.inkloom.pixel.PixelPalettes.parse(bytes.decodeToString()).map {
                 ColorSetSwatch(UUID.randomUUID().toString(), it) }, ".$extension")
@@ -46,7 +46,7 @@ object ColorSetImport {
         }
         require(decoded.swatches.isNotEmpty()) { "${decoded.sourceFormat} contains no supported RGB, HSV, CMYK, Lab, or grayscale colors" }
         require(decoded.swatches.size <= ColorSetLibrary.MAX_SWATCHES_PER_SET) { "Palette contains too many colors" }
-        // Repeated colours are kept, as CSP keeps them: an .aco's version 1 and version 2 blocks are
+        // Repeated colours are kept: an .aco's version 1 and version 2 blocks are
         // already read as one (decodeAco takes the named version 2 block when present).
         return decoded
     }
@@ -105,8 +105,8 @@ object ColorSetImport {
                 collectXmlColors(payload.toString(Charsets.UTF_8), swatches)
             }
         }
-        if (swatches.isEmpty() && format.startsWith("CSP")) {
-            error("This CSP .cls variant is proprietary or encrypted and has no readable color records")
+        if (swatches.isEmpty() && format.startsWith(".cls")) {
+            error("This .cls variant is proprietary or encrypted and has no readable color records")
         }
         return ImportedColorSet(discoveredName?.takeIf(String::isNotBlank) ?: baseName, swatches, format)
     }

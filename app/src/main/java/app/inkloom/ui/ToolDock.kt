@@ -156,7 +156,7 @@ internal fun GradientToolControls(settings: AppSettings, brushColor: Int, second
                 Text(selectedPreset?.name ?: selectedBuiltIn?.let { builtInName(it.id) } ?: tr("Choose gradient", "选择渐变"), maxLines = 1)
             }
             DropdownMenu(expanded = presetMenuOpen, onDismissRequest = { presetMenuOpen = false }) {
-                // Built-ins first, as CSP lists its standard set before your own materials.
+                // Built-ins first, then your own materials.
                 Text(tr("Built-in", "内置"), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), color = MutedInk, fontSize = 11.sp)
                 builtIns.forEach { preset -> StudioMenuItem(text = { Text(builtInName(preset.id)) }, onClick = { applyPreset(preset) }) }
                 if (settings.gradientPresets.presets.isNotEmpty()) {
@@ -522,7 +522,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
             is ToolPaletteEntry.Kind -> BrushKindButton(entry.kind, BrushPopupSide.BESIDE)
             is ToolPaletteEntry.View -> ViewToolButton(entry.kind)
         }
-        // A short edge wraps the tools into two columns, as CSP's Tool palette does.
+        // A short edge wraps the tools into two columns, as the Tool palette does.
         val columns = ToolPaletteLayout.railColumns(ToolPaletteLayout.decode(toolPaletteLayout), railHeightDp)
         if (columns.size == 1) columns.single().forEach { Entry(it) }
         else Row(verticalAlignment = Alignment.Top) {
@@ -783,7 +783,7 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
         BrushKindButton(app.inkloom.settings.BrushToolKind.ERASER, BrushPopupSide.BESIDE)
         return
     }
-    // Clip Studio Paint and Photoshop keep the magic wand and the clone stamp as tools of their own,
+    // Photoshop keeps the magic wand and the clone stamp as tools of their own,
     // beside the selection and blend tools they belong to.
     if (value == EditorTool.SELECT) {
         val bridge = LocalEditorBridge.current
@@ -832,7 +832,7 @@ private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: 
 /** A rail button for [tool]: a tap picks it with [onClick]; a tap while it is current opens its pop-up beside it. */
 @Composable
 private fun RailToolButton(icon: ImageVector, label: String, current: Boolean, tool: EditorTool? = null, onClick: () -> Unit) {
-    // A view tool picked over the drawing tool lights alone, as on CSP's palette.
+    // A view tool picked over the drawing tool lights alone, as on the palette.
     val selected = current && ViewToolSelection.current == null
     val openToolPopup = LocalOpenToolPopup.current
     val bounds = remember { arrayOf(IntRect.Zero) }

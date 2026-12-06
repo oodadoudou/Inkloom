@@ -12,7 +12,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * CSP's Direct draw: turns shape-tool contacts into figure outlines in surface pixels. Lines,
+ * Direct draw: turns shape-tool contacts into figure outlines in surface pixels. Lines,
  * rectangles, ellipses and polygons are dragged and finish on lift; with Adjust angle after fixed, a
  * second drag turns them first. A curve is dragged end to end, then a second contact bends it. A
  * polyline or spline takes one point per contact and ends on a double tap, or closes on a tap at its
@@ -159,7 +159,7 @@ internal class FigureToolController {
 
     private fun draft(): FloatArray? = if (placed.size < 4) null else FigureGeometry.bezier(placed.toFloatArray(), handles.toFloatArray(), closed = false)
 
-    /** CSP's Bezier editing while drawing: a handle end moves the handle (its mirror follows), an anchor moves with its handles. */
+    /** Bezier editing while drawing: a handle end moves the handle (its mirror follows), an anchor moves with its handles. */
     private fun pickBezierPoint(x: Float, y: Float, radius: Float) {
         // Handle ends win over anchors, so a short handle can still be caught.
         fun nearest(parts: List<Int>): Pair<Int, Int>? {

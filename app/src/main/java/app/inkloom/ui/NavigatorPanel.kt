@@ -74,7 +74,7 @@ internal class NavigatorTarget(val page: InkPage, val viewport: ViewportState, v
 }
 
 /**
- * CSP's Navigator: the page in miniature with a frame round the part in the window. Tap or drag
+ * Navigator: the page in miniature with a frame round the part in the window. Tap or drag
  * in it to move there; zoom, rotate, flip the view, fit the page or show actual size below.
  */
 @Composable
@@ -107,7 +107,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
                 }
                 detectTapGestures { moveTo(it) }
             }.pointerInput(Unit) {
-                // CSP: a three-finger tap on the Navigator resets the display.
+                // A three-finger tap on the Navigator resets the display.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var most = 1

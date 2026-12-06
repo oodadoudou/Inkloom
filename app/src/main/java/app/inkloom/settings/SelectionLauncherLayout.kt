@@ -1,7 +1,7 @@
 package app.inkloom.settings
 
 /**
- * The buttons of CSP's Selection Launcher, in the user's order: the launcher's own selection
+ * The buttons of the Selection Launcher, in the user's order: the launcher's own selection
  * actions, and any command of [CommandCatalog] added from the command list.
  */
 object SelectionLauncherLayout {
@@ -14,9 +14,9 @@ object SelectionLauncherLayout {
     const val COPY = "launcher.copy"
     const val CUT = "launcher.cut"
     const val TRANSFORM = "launcher.transform"
-    /** CSP's Crop: the canvas fitted to the selection. */
+    /** Crop: the canvas fitted to the selection. */
     const val CROP = "launcher.crop"
-    /** CSP's New tone: a tone layer masked to the selection. */
+    /** New tone: a tone layer masked to the selection. */
     const val NEW_TONE = "launcher.newTone"
 
     /** Stored for a launcher the user emptied, which is not the same as one never changed. */

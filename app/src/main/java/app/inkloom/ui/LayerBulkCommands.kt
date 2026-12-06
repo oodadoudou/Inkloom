@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import app.inkloom.document.InkPage
 import app.inkloom.document.LayerBulkEdits
 
-/** CSP's Layer > Delete layers > Empty / Hidden, and Hide all visible draft layers. */
+/** Layer > Delete layers > Empty / Hidden, and Hide all visible draft layers. */
 internal enum class LayerBulkAction { DELETE_EMPTY, DELETE_HIDDEN, HIDE_DRAFTS }
 
 @Composable

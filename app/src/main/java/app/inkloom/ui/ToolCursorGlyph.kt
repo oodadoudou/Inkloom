@@ -77,7 +77,7 @@ internal class ToolCursorGlyph {
         canvas.restoreToCount(save)
         return true
     }
-    /** CSP's Sight (a cross with an open centre) and Single pixel dot. */
+    /** Sight (a cross with an open centre) and Single pixel dot. */
     private fun drawMark(canvas: Canvas, code: Int, x: Float, y: Float, density: Float) {
         val save = canvas.save()
         canvas.translate(x, y)
@@ -102,7 +102,7 @@ internal class ToolCursorGlyph {
         /** The Preferences > Cursor settings both cursor renderers follow; the editor sets them. */
         @Volatile var preferences: app.inkloom.settings.CanvasPreferences = app.inkloom.settings.CanvasPreferences()
 
-        /** CSP's cursor tool type of [tool]. Pen, pencil, brush, airbrush and decoration are one Inkloom tool, so one type. */
+        /** The cursor tool type of [tool]. Pen, pencil, brush, airbrush and decoration are one Inkloom tool, so one type. */
         fun cursorType(tool: EditorTool): app.inkloom.settings.CursorToolType = when (tool) {
             EditorTool.PEN, EditorTool.HIGHLIGHTER -> app.inkloom.settings.CursorToolType.PEN
             EditorTool.SMUDGE, EditorTool.LIQUIFY -> app.inkloom.settings.CursorToolType.BRUSH
@@ -129,7 +129,7 @@ internal class ToolCursorGlyph {
         }
 
         /**
-         * CSP's Additional display when the brush-size cursor is small: a dot at the centre, or a
+         * Additional display when the brush-size cursor is small: a dot at the centre, or a
          * line along the tip's direction, when the outline is [widthPx] x [heightPx] screen pixels
          * and smaller than the chosen size. [scale] turns screen pixels into the canvas's units.
          */

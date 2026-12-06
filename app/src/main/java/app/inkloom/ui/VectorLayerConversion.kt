@@ -34,7 +34,7 @@ internal class VectorTraceSource(private val snapshot: PixelTileSurfaceSnapshot,
 }
 
 /**
- * CSP's Convert layer > Vector: traces a raster layer's line art into a new vector layer above
+ * Convert layer > Vector: traces a raster layer's line art into a new vector layer above
  * it and hides the original, which stays as it was.
  */
 internal class VectorLayerConversion(private val scope: CoroutineScope, private val context: Context, private val language: () -> UiLanguage) {
@@ -43,7 +43,7 @@ internal class VectorLayerConversion(private val scope: CoroutineScope, private 
     /**
      * Traces [sourceId] into a new vector layer above it with [settings] (lines no wider than the
      * maximum line width) and [style]; afterwards [hideSource] runs when the original is kept,
-     * [removeSource] when it is not (CSP's Keep original layer).
+     * [removeSource] when it is not (Keep original layer).
      */
     fun convert(view: InkCanvasView, sourceId: String, hideSource: () -> Unit, settings: VectorConversionSettings = VectorConversionSettings(),
                 style: app.inkloom.document.LayerStyle? = null, keepOriginal: Boolean = true, removeSource: () -> Unit = {}) {

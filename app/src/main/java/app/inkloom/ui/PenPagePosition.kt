@@ -1,6 +1,6 @@
 package app.inkloom.ui
 
-/** Where the pen last was over the page (page fractions), for commands that act at the pen: CSP's Set rotation center of ruler. */
+/** Where the pen last was over the page (page fractions), for commands that act at the pen: Set rotation center of ruler. */
 internal object PenPagePosition {
     @Volatile var point: Pair<Float, Float>? = null
         private set
@@ -10,7 +10,7 @@ internal object PenPagePosition {
     }
 }
 
-/** The canvas's first look at a contact: CSP's Tablet only / Gesture only leave a contact off the canvas, and a pen's position is kept. */
+/** The canvas's first look at a contact: Tablet only / Gesture only leave a contact off the canvas, and a pen's position is kept. */
 internal object CanvasInputGate {
     /** False when [event]'s contact is left off the canvas (decided when it comes down). */
     fun admits(event: android.view.MotionEvent, width: Int, height: Int): Boolean {

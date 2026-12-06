@@ -23,7 +23,7 @@ class ShortcutBindingCodecTest {
     }
 
     @Test
-    fun `invalid stored value falls back to CSP defaults`() {
+    fun `invalid stored value falls back to the defaults`() {
         assertEquals(DefaultShortcutResolver.defaultBindings, ShortcutBindingCodec.decode("broken"))
     }
 

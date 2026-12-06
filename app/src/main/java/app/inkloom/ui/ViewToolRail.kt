@@ -57,7 +57,7 @@ internal fun viewToolIcon(kind: ViewToolKind): ImageVector = when (kind) {
     ViewToolKind.MOVE_LAYER -> InkloomIcons.MoveLayer
 }
 
-/** A view tool on the rail, as CSP's Zoom, Move and Move layer buttons: a tap picks it. */
+/** A view tool on the rail, as the Zoom, Move and Move layer buttons: a tap picks it. */
 @Composable
 internal fun ViewToolButton(kind: ViewToolKind) {
     val selected = ViewToolSelection.current == kind

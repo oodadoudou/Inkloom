@@ -50,7 +50,7 @@ internal class PressureSamples {
 
 /**
  * An isolated production canvas: no notebook callbacks, undo journal or document persistence.
- * [onFit] receives CSP's Adjust by drawing: onset, full point and curve fitted to the strokes drawn here.
+ * [onFit] receives Adjust by drawing: onset, full point and curve fitted to the strokes drawn here.
  */
 @Composable
 internal fun PressureScratchpad(settings: AppSettings, onFit: (PressureFit) -> Unit) {

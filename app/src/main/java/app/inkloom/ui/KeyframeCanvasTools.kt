@@ -7,7 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
- * A frame with CSP's handles on the canvas, dragged: inside it moves, a corner scales about its centre,
+ * A frame with the handles on the canvas, dragged: inside it moves, a corner scales about its centre,
  * the knob above turns it. [drag] gives the change since the contact came down.
  */
 internal class FrameHandleDrag {
@@ -49,14 +49,14 @@ internal class FrameHandleDrag {
 }
 
 /**
- * CSP's Object tool on a layer with keyframes or on a 2D camera folder: a frame with handles on the
+ * Object tool on a layer with keyframes or on a 2D camera folder: a frame with handles on the
  * canvas sets the key at the current frame. Layers: the page's outline where the pose puts it, moved in
  * page pixels; the camera: its frame on the page, zooming in as it shrinks.
  */
 internal object KeyframeCanvasMath {
     /**
      * Where a layer posed by [pose] lies on a page drawn [width] × [height], [unit] screen units per page pixel:
-     * CSP frames the layer's content ([content] as left, top, right, bottom on screen), else the whole page.
+     * The frame fits the layer's content ([content] as left, top, right, bottom on screen), else the whole page.
      */
     fun layerFrame(pose: LayerPose, width: Int, height: Int, unit: Float, content: FloatArray? = null): LightTableFrame {
         val box = content?.takeIf { it.size == 4 && it[2] > it[0] && it[3] > it[1] } ?: floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())
@@ -81,7 +81,7 @@ internal object KeyframeCanvasMath {
 
 /** What the Object tool's keyframe frame acts on: a layer's pose or the camera's. */
 internal sealed interface KeyframeTarget {
-    /** [mask]: the layer's unlinked mask is what the frame keys (CSP's mask keyframes). */
+    /** [mask]: the layer's unlinked mask is what the frame keys (the mask keyframes). */
     data class Layer(val layerId: String, val pose: LayerPose, val content: FloatArray? = null, val mask: Boolean = false) : KeyframeTarget {
         override fun equals(other: Any?) = other is Layer && other.layerId == layerId && other.pose == pose && other.mask == mask && other.content.contentEquals(content)
         override fun hashCode() = layerId.hashCode() * 31 + pose.hashCode()

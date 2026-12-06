@@ -1,7 +1,7 @@
 package app.inkloom.ui
 
 /**
- * CSP's Auto-scroll at edge of canvas set to Drag: a drag that reaches past the canvas's edge
+ * Auto-scroll at edge of canvas set to Drag: a drag that reaches past the canvas's edge
  * scrolls the canvas toward it, faster the further past. [edge] is the band inside the edge that
  * already counts, since on a tablet the pen cannot leave the screen; [maxStep] caps one move.
  */

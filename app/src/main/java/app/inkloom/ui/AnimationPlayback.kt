@@ -5,7 +5,7 @@ import app.inkloom.document.PageCropTransform
 import kotlinx.coroutines.delay
 
 /**
- * CSP's Playback settings timing: Play in real time keeps to the frame rate and drops the frames it
+ * Playback settings timing: Play in real time keeps to the frame rate and drops the frames it
  * falls behind on; Play all frames shows every frame, however long each takes.
  */
 internal class PlaybackClock(rate: Int, private val realTime: Boolean, private val now: () -> Long = System::nanoTime) {
@@ -30,7 +30,7 @@ internal class PlaybackClock(rate: Int, private val realTime: Boolean, private v
     }
 }
 
-/** CSP's Prioritize speed / Prioritize quality: the width playback previews render at. */
+/** Prioritize speed / Prioritize quality: the width playback previews render at. */
 internal object PlaybackQuality {
     private const val SPEED_WIDTH = 320
     private const val QUALITY_WIDTH = 960
@@ -43,7 +43,7 @@ internal object PlaybackQuality {
     }
 }
 
-/** CSP's Playback settings and Timeline > Enable timeline, in the timeline: they run as the Animation menu items do. */
+/** Playback settings and Timeline > Enable timeline, in the timeline: they run as the Animation menu items do. */
 @androidx.compose.runtime.Composable
 internal fun PlaybackSettingsRows(page: InkPage, tr: (String, String) -> String) {
     val commands = LocalEditorBridge.current?.commandHost?.animation ?: return

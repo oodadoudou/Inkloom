@@ -3,7 +3,7 @@ package app.inkloom.settings
 import app.inkloom.document.AlignOperation
 import app.inkloom.document.AlignReference
 
-/** CSP's Edit > Align/Distribute, in its order: the operations, Align to, and the two switches. */
+/** Edit > Align/Distribute, in its order: the operations, Align to, and the two switches. */
 object AlignCommandCatalog {
     private const val PREFIX = "edit.align."
     const val TEXT_BOUNDS = "${PREFIX}textBounds"
