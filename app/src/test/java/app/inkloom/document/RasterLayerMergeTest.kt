@@ -26,6 +26,16 @@ class RasterLayerMergeTest {
         assertEquals(source, edit.apply(after, true))
     }
 
+    @Test fun mergingDownKeepsTheUpperLayersRulers() {
+        val lowerRuler = RulerShape.Straight(id = "lower-ruler", x1 = 0f, y1 = 0f, x2 = 1f, y2 = 1f)
+        val upperRuler = RulerShape.Straight(id = "upper-ruler", x1 = 0f, y1 = 1f, x2 = 1f, y2 = 0f)
+        val source = page.copy(layers = defaultInkLayers() + lower.copy(rulers = LayerRulers(shapes = listOf(lowerRuler))) +
+            upper.copy(rulers = LayerRulers(shapes = listOf(upperRuler))))
+        val plan = requireNotNull(mergeDown(source, upper.id).plan)
+        val after = RasterLayerMerge.edit(source, plan, reference).apply(source, false)
+        assertEquals(listOf("lower-ruler", "upper-ruler"), after.layers.single { it.id == lower.id }.rulers?.shapes?.map { it.id })
+    }
+
     @Test fun ordinaryPaintLayersUseTheirNativeResolution() {
         val plan = mergeDown(page, upper.id)
         assertNull(plan.rejection)

@@ -187,6 +187,8 @@ object RasterLayerMerge {
             expressionColor = null,
             decreaseColor = null,
             textureOverlay = null,
+            rulers = if (copy || request.operation == RasterLayerMergeOperation.TRANSFER_TO_LOWER) bottom.second.rulers
+                else mergedRulers(bottom.second, page.layers.filter { it.id in expanded }),
         )
         return PlanningResult(Plan(
             request = request,
@@ -200,6 +202,20 @@ object RasterLayerMerge {
             backgroundBefore = background.takeIf { flatten },
             backgroundAfter = background?.copy(visible = false).takeIf { flatten },
         ))
+    }
+
+    /**
+     * The merged layer keeps the rulers of every layer merged into it, the bottom layer's settings
+     * first. A layer holds one perspective ruler, so the lowest one stays.
+     */
+    internal fun mergedRulers(bottom: InkLayer, merged: List<InkLayer>): LayerRulers? {
+        val owned = (listOf(bottom) + merged.filter { it.id != bottom.id }).mapNotNull(InkLayer::rulers)
+        val base = owned.firstOrNull() ?: return null
+        return base.copy(
+            shapes = owned.flatMap(LayerRulers::shapes).distinctBy(RulerShape::id),
+            specials = owned.flatMap(LayerRulers::specials).distinctBy(SpecialRuler::id),
+            perspective = owned.firstNotNullOfOrNull(LayerRulers::perspective),
+        )
     }
 
     fun renderWidth(page: InkPage, layerIds: Set<String>): Int = maxOf(
