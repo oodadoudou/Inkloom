@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * CSP's "Erase up to intersection": the eraser removes the stretch of a line between the nearest
+ * "Erase up to intersection": the eraser removes the stretch of a line between the nearest
  * crossings with other lines on either side of where it touched, or up to the line's ends.
  */
 internal object VectorIntersectionErase {

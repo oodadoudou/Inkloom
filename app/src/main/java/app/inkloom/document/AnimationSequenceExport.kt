@@ -5,8 +5,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * CSP's Export animation › Image sequence: one image per frame of the range at the chosen frame rate
- * (a cel held for three frames is three files), named by CSP's prefix, separator, start number and
+ * Export animation › Image sequence: one image per frame of the range at the chosen frame rate
+ * (a cel held for three frames is three files), named by the prefix, separator, start number and
  * suffix, as BMP, JPEG, PNG or WebP, zipped. The play order and tag apply, as in the other exports.
  */
 object AnimationSequenceExport {

@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The JVM-only parts of the writer, checked against the reader and the CSP template. */
+/** The JVM-only parts of the writer, checked against the reader and the .clip template. */
 class ClipBlockWriterTest {
     @get:Rule val temp = TemporaryFolder()
 

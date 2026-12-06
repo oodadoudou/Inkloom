@@ -3,7 +3,7 @@ package app.inkloom.document
 import app.inkloom.engine.v5.fill.EncloseFill
 import app.inkloom.settings.FillExpansionShape
 
-/** CSP's Target color in Edit > Advanced fill. */
+/** Target color in Edit > Advanced fill. */
 @kotlinx.serialization.Serializable
 enum class AdvancedFillTarget(val closedArea: Boolean, val open: Boolean) {
     ALL(true, true),
@@ -18,20 +18,20 @@ enum class AdvancedFillTarget(val closedArea: Boolean, val open: Boolean) {
     SURROUNDED_BY_WHITE_AND_TRANSPARENT(true, false);
 
     companion object {
-        /** The targets CSP offers with Fill closed area on or off. */
+        /** The targets offered with Fill closed area on or off. */
         fun offered(closedArea: Boolean): List<AdvancedFillTarget> = entries.filter { if (closedArea) it.closedArea else it.open }
     }
 }
 
 /**
- * The area Edit > Advanced fill paints, as CSP works it out: the selection (or, with Fill closed area,
+ * The area Edit > Advanced fill paints: the selection (or, with Fill closed area,
  * the areas closed off inside it), narrowed to the target colour, grown or shrunk by area scaling, with
  * the anti-aliased edge of neighbouring lines filled in part. Pure pixel code over a crop of the page.
  */
 object AdvancedFillMask {
     data class Options(
         val target: AdvancedFillTarget = AdvancedFillTarget.ALL,
-        /** CSP's Tolerance, 0..1. */
+        /** Tolerance, 0..1. */
         val tolerance: Float = 0f,
         val closedArea: Boolean = false,
         val closeGapPixels: Int = 0,

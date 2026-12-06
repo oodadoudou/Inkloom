@@ -11,11 +11,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Correction-layer BLOBs exactly as CSP PRO 1.5 wrote them (samples flags2, tags, channels). */
+/** Correction-layer BLOBs exactly as sample .clip files hold them (samples flags2, tags, channels). */
 class ClipCorrectionTest {
     private fun hex(text: String): ByteArray = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
-    /** Levels as CSP stores them: 32 entries, each defaulting to (0, 0x7FFF, 0xFFFF, 0, 0xFFFF). */
+    /** Levels as .clip stores them: 32 entries, each defaulting to (0, 0x7FFF, 0xFFFF, 0, 0xFFFF). */
     private fun levelsBlob(changes: Map<Int, List<Int>>): ByteArray {
         val buffer = ByteBuffer.allocate(8 + 320).putInt(2).putInt(320)
         for (i in 0 until 32) (changes[i] ?: listOf(0, 0x7FFF, 0xFFFF, 0, 0xFFFF)).forEach { buffer.putShort(it.toShort()) }
@@ -120,7 +120,7 @@ class ClipCorrectionTest {
             AdjustmentCurvePoint(1f, 1f)), curveSmooth = true, redCurveSmooth = true, greenCurveSmooth = true, blueCurveSmooth = true)
         val curveBack = requireNotNull(ClipCorrection.decode(ClipCorrection.encode(curves)))
         assertEquals(.7f, curveBack.curve[1].output, 1e-4f); assertEquals(3, curveBack.curve.size)
-        // CSP's own bytes encode back unchanged.
+        // The sample's own bytes encode back unchanged.
         val posterize = hex("000000070000000400000005")
         assertArrayEquals(posterize, ClipCorrection.encode(requireNotNull(ClipCorrection.decode(posterize))))
     }

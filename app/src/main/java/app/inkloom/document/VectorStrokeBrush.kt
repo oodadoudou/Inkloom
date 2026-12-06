@@ -7,7 +7,7 @@ import kotlinx.serialization.Transient
 import java.security.MessageDigest
 
 /**
- * The brush a vector line keeps (CSP's vector brush shapes): the library brush it came from and
+ * The brush a vector line keeps (vector brush shapes): the library brush it came from and
  * a frozen [preset] snapshot, so the line re-renders the same after the brush is edited or
  * deleted. [seed] fixes the line's random dabs; the same seed paints the same pixels.
  */

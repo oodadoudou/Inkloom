@@ -11,7 +11,7 @@ data class SpreadOpening(val left: Int?, val right: Int?) {
 enum class SpreadProblem { NOT_ADJACENT, ALREADY_SPREAD, NOT_SPREAD, CROPPED, BACKGROUND, SIZE, NOT_FACING, COVER }
 
 /**
- * Two-page spreads (CSP's Combine into spread): a spread page is both facing pages side by side,
+ * Two-page spreads (Combine into spread): a spread page is both facing pages side by side,
  * counted as two page numbers. Pages pair into openings by binding, as in the 3D book preview.
  */
 object PageSpreads {
@@ -90,7 +90,7 @@ object PageSpreads {
         val a = document.pages[i]; val b = document.pages[j]
         return when {
             a.spread || b.spread -> SpreadProblem.ALREADY_SPREAD
-            // As in CSP: covers have their own spread layout, and only the two pages of one opening combine.
+            // Covers have their own spread layout, and only the two pages of one opening combine.
             a.cover != null || b.cover != null -> SpreadProblem.COVER
             openings(document).none { setOf(it.left, it.right) == setOf(i, j) } -> SpreadProblem.NOT_FACING
             a.crop != PageCrop() || b.crop != PageCrop() -> SpreadProblem.CROPPED

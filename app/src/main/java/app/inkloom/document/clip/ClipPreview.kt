@@ -4,9 +4,9 @@ import app.inkloom.document.StreamingPng
 import java.io.ByteArrayOutputStream
 
 /**
- * `CanvasPreview` (§3.8): CSP shows this PNG first when it opens a file, so it must be the
+ * `CanvasPreview` (§3.8): this PNG shows first when a file opens, so it must be the
  * written picture. The size rule (halve, rounding down, until the long side is at most 2048 px)
- * is csp-format's, measured on files CSP made; the 1000 px template keeps its full size.
+ * is the format notes', measured on sample .clip files; the 1000 px template keeps its full size.
  */
 object ClipPreview {
     const val MAX_SIDE = 2048

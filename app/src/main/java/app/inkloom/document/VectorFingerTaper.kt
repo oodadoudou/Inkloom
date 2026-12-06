@@ -3,7 +3,7 @@ package app.inkloom.document
 import kotlin.math.hypot
 
 /**
- * CSP's Preferences > Tool "Lower pen pressure at the start and end of lines when drawing with a
+ * Preferences > Tool "Lower pen pressure at the start and end of lines when drawing with a
  * finger or mouse", kept in a vector line: the stored pressure rises from nothing at both ends to
  * the drawn pressure over [length] (page units), so the line re-renders tapered as it was drawn.
  */

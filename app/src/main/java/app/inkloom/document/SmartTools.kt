@@ -7,11 +7,11 @@ import app.inkloom.engine.v5.tools.PixelSurfaceResampling
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** CSP's Smart Smoothing intensity: aimed at images enlarged 2×, 3× or 4×. */
+/** Smart Smoothing intensity: aimed at images enlarged 2×, 3× or 4×. */
 enum class SmoothingIntensity(val factor: Int) { WEAK(2), MEDIUM(3), STRONG(4) }
 
 /**
- * CSP's Edit > Smart Smoothing, on the device: the layer is brought down to the size it was before it was
+ * Edit > Smart Smoothing, on the device: the layer is brought down to the size it was before it was
  * enlarged ([SmoothingIntensity]) and enlarged again by the super resolution model, which draws smooth
  * edges where the enlargement left jaggies and blur. Remove noise takes a 3×3 median first.
  */
@@ -50,9 +50,9 @@ object SmartSmoothing {
 }
 
 /**
- * CSP's Edit > Remove tones, without its server: halftone dots are told from line art by their size (small
+ * Edit > Remove tones, without its server: halftone dots are told from line art by their size (small
  * marks in large numbers) and either deleted or turned into the grey they stood for. [selection] (0 to 1 per
- * pixel) limits the change, as CSP's does; null changes the whole layer. Pixels are premultiplied ARGB.
+ * pixel) limits the change; null changes the whole layer. Pixels are premultiplied ARGB.
  */
 object RemoveTones {
     fun apply(pixels: IntArray, width: Int, height: Int, grayscale: Boolean, selection: ((Int, Int) -> Float)? = null): IntArray {

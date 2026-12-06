@@ -31,7 +31,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         val DRAFT_KEEPING_FORMATS = setOf(RasterFileFormat.LAYERED_PNG, RasterFileFormat.CLIP)
         /** Formats with no transparency: the paper is always drawn. */
         val OPAQUE_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.BMP)
-        /** Formats that carry an ICC profile (CSP's Embed ICC profile). */
+        /** Formats that carry an ICC profile (Embed ICC profile). */
         val PROFILE_FORMATS = setOf(RasterFileFormat.PNG, RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
         /** Formats with a quality setting, whose file size the export dialog shows. */
         val QUALITY_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.WEBP)
@@ -66,7 +66,7 @@ internal class RasterFormatService(private val context: Context, private val ass
             else -> requested.colorMode
         }
         val options = requested.copy(colorMode = chosen)
-        // Inkloom's own layered package and Clip Studio files keep drafts as drafts; other outputs follow the option.
+        // Inkloom's own layered package and .clip files keep drafts as drafts; other outputs follow the option.
         // Movie layers show the frame the canvas shows, not their first frame.
         val page = MovieFrames.shown(assets, source).let { source -> when {
             options.format in DRAFT_KEEPING_FORMATS -> source
@@ -127,7 +127,7 @@ internal class RasterFormatService(private val context: Context, private val ass
     }
 
     /**
-     * CSP's CMYK Color: the page over white through the page's CMYK profile (or Preferences'),
+     * CMYK Color: the page over white through the page's CMYK profile (or Preferences'),
      * written as a CMYK TIFF, JPEG or a flat PSD/PSB with the profile embedded.
      */
     private fun exportCmyk(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
@@ -172,11 +172,11 @@ internal class RasterFormatService(private val context: Context, private val ass
                 while(true) { val n = input.read(buffer); if(n < 0) break; count += n; require(count <= 1_073_741_824L) { "Artwork exceeds 1 GB import limit" }; output.write(buffer,0,n) }
             } } ?: error("Unreadable artwork")
             fun save(surface: PixelTileSurface) = assets.saveRasterTileSurface(surface).also(reservations::add)
-            // Clip Studio files are recognised by their CSFCHUNK magic, whatever the name says.
+            // .clip files are recognised by their CSFCHUNK magic, whatever the name says.
             val format = if (app.inkloom.document.clip.ClipContainer.isClip(temporary)) "clip" else extension
             val pages = when(format) {
                 "tif", "tiff" -> TiffRasterCodec.read(temporary).map { image ->
-                    // CMYK opens as RGB through its profile (or the default CMYK profile), as CSP converts on opening.
+                    // CMYK opens as RGB through its profile (or the default CMYK profile).
                     val pixels = image.cmyk?.let { inks -> app.inkloom.color.ColorDefaults.cmykToRgb(inks, image.profile)
                         ?.let { CmykInks.converted(image.pixels, inks) { _ -> it } } } ?: image.pixels
                     val ref = save(surface(image.width, image.height, pixels))
@@ -373,7 +373,7 @@ internal class RasterFormatService(private val context: Context, private val ass
     }
 
     private fun exportStack(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
-        // PSD and PSB carry curves and levels adjustment layers, as CSP exports them; other kinds and formats refuse.
+        // PSD and PSB carry curves and levels adjustment layers; other kinds and formats refuse.
         val psd = options.format in PSD_FORMATS
         require(page.layers.none { (it.role == LayerRole.ADJUSTMENT && !(psd && it.adjustment?.let(PsdAdjustment::encode) != null)) ||
             it.colorReplacement != null || it.hasPropertyEffects() }) {
@@ -436,17 +436,17 @@ internal class RasterFormatService(private val context: Context, private val ass
         } finally { composite.delete(); paperFile?.delete() }
     }
 
-    /** A Clip Studio Paint canvas; what could not be carried over is logged, not shown. */
+    /** A .clip canvas; what could not be carried over is logged, not shown. */
     private fun importClip(file: File, save: (PixelTileSurface) -> RasterTileSurfaceRef, reservations: MutableList<String>): InkPage {
         val result = app.inkloom.document.clip.ClipImporter.import(file, context.cacheDir, save,
             { mask -> assets.saveMaskTileSurface(mask).also { reservations += it.assetPath } },
             app.inkloom.document.clip.AndroidClipTables::open)
-        result.notes.forEach { android.util.Log.w("Inkloom", "Clip Studio import: $it") }
+        result.notes.forEach { android.util.Log.w("Inkloom", ".clip import: $it") }
         return result.page
     }
 
     /** A PSD's group tree, bottom to top, as page layers: each folder after its children, as Inkloom stores them. */
-    /** An imported RGB file's profile, saved as an asset and assigned to the page (CSP keeps it). */
+    /** An imported RGB file's profile, saved as an asset and assigned to the page. */
     private fun keptProfile(profile: ByteArray?): app.inkloom.color.PageColorManagement {
         profile ?: return app.inkloom.color.PageColorManagement()
         val kind = runCatching { app.inkloom.color.NativeColorManagement.profileKind(profile) }.getOrDefault(0)

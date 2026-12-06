@@ -78,7 +78,7 @@ data class DrawingFigure(
     fun withTurn(joint: FigureJoint, turn: JointTurn) = copy(turns = turns + (joint to turn))
 
     companion object {
-        /** Starting poses, like CSP's pose materials. */
+        /** Starting poses, like pose materials. */
         fun pose(name: FigurePose): DrawingFigure = DrawingFigure(turns = name.turns)
     }
 }

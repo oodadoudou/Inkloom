@@ -3,7 +3,7 @@ package app.inkloom.document
 import android.graphics.Rect
 import java.io.File
 
-/** Where a text's letters are drawn, for CSP's Align to text drawing bounds. */
+/** Where a text's letters are drawn, for Align to text drawing bounds. */
 object TextDrawingBounds {
     /** The box round [text]'s drawn letters in page units on a page [pageWidth] × [pageHeight]; null when nothing is drawn. */
     fun of(text: PageElement.Text, pageWidth: Float, pageHeight: Float, fontsRoot: File): SnapBox? {

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** PSD records as Inkloom layers; CSP's exported correction layers come back as adjustments. */
+/** PSD records as Inkloom layers; exported correction layers come back as adjustments. */
 class PsdLayerImportTest {
     private val curves = LayerAdjustment(kind = LayerAdjustmentKind.CURVES,
         greenCurve = listOf(AdjustmentCurvePoint(0f, 0f), AdjustmentCurvePoint(.25f, .15f), AdjustmentCurvePoint(1f, 1f)))

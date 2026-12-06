@@ -52,7 +52,7 @@ object VectorLineWidthEdit {
     private const val MAXIMUM_STEP_PIXELS = 10f
 
     /**
-     * CSP's Adjust line width: [process] the widths of [stroke] under [path] (within [radius] pixels,
+     * Adjust line width: [process] the widths of [stroke] under [path] (within [radius] pixels,
      * fading to the brush edge), or of the whole line it touches when [wholeLine]. [amount] (0..1) is
      * how much; Fix width sets the width to [fixedWidth] pixels. Returns [stroke] itself when nothing changes.
      */
@@ -73,7 +73,7 @@ object VectorLineWidthEdit {
                 changed = true
                 val width = line.width[i]
                 if (values != null) when (process) {
-                    // CSP's one value per process, applied in full where the brush passes.
+                    // One value per process, applied in full where the brush passes.
                     app.inkloom.settings.LineWidthProcess.THICKEN -> width + values.add * w
                     app.inkloom.settings.LineWidthProcess.NARROW -> (width - values.subtract * w).coerceAtLeast(.1f)
                     app.inkloom.settings.LineWidthProcess.SCALE_UP -> width * values.multiply.pow(w)

@@ -1,7 +1,7 @@
 package app.inkloom.engine.v5.fill
 
 /**
- * Clip Studio Paint's Contour line paint (Freeform gradient): inside an area closed by a drawn line,
+ * Contour line paint (Freeform gradient): inside an area closed by a drawn line,
  * shades smoothly from each contour line to the next one in, in those lines' own colours. Each pixel
  * blends the colour of the line just outside it into the colour of the nearest line inside it, by how
  * far it is from each; the innermost areas keep their line's colour. Pure code on unpremultiplied ARGB.

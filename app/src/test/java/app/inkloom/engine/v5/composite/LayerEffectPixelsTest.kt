@@ -73,7 +73,7 @@ class LayerEffectPixelsTest {
         assertEquals(black, result[20 * 40 + 20])
         assertEquals(red, result[20 * 40 + 12])
         assertEquals(red, result[20 * 40 + 11])
-        // CSP's measured profile: full to width + 0.5, half at width + 1, nothing from width + 1.5.
+        // The measured profile: full to width + 0.5, half at width + 1, nothing from width + 1.5.
         assertEquals(128, result[20 * 40 + 10] ushr 24)
         assertEquals(0, result[20 * 40 + 9])
         assertEquals(0, result[0])

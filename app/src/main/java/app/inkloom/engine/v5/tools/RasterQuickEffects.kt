@@ -15,19 +15,19 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** CSP 5.1 Filter > Effect > Glow: bright areas spread soft light. Strength in %, area 0–100, blur range in px. */
+/** Filter > Effect > Glow: bright areas spread soft light. Strength in %, area 0–100, blur range in px. */
 data class GlowParameters(val strength: Float = 100f, val area: Float = 50f, val blur: Float = 30f) {
     init { require(strength in 0f..400f && area in 0f..100f && blur in 1f..100f) { "Glow settings are out of range" } }
 }
 
-/** CSP 5.1 Inflate: ink looks puffed up and lit. Shadow, shine and height 0–100, smoothness 0–10 px, light from [lightAngle]° (anticlockwise from the right). */
+/** Inflate: ink looks puffed up and lit. Shadow, shine and height 0–100, smoothness 0–10 px, light from [lightAngle]° (anticlockwise from the right). */
 data class InflateParameters(val shadow: Float = 50f, val shine: Float = 50f, val height: Float = 30f, val smoothness: Float = 2f, val lightAngle: Float = 135f) {
     init {
         require(shadow in 0f..100f && shine in 0f..100f && height in 0f..100f && smoothness in 0f..10f && lightAngle.isFinite()) { "Inflate settings are out of range" }
     }
 }
 
-/** CSP 5.1 Drop shadow: falls [distance] px towards [angle]° (anticlockwise from the right), blurred by [blur] px. */
+/** Drop shadow: falls [distance] px towards [angle]° (anticlockwise from the right), blurred by [blur] px. */
 data class DropShadowParameters(val blur: Float = 8f, val angle: Float = -45f, val distance: Float = 12f, val opacity: Float = 60f, val colorArgb: Int = 0xFF000000.toInt()) {
     init { require(blur in 0f..100f && distance in 0f..500f && opacity in 0f..100f && angle.isFinite()) { "Drop shadow settings are out of range" } }
 }
@@ -38,7 +38,7 @@ data class GlitchParameters(val shift: Float = 40f, val bandHeight: Float = 24f,
 }
 
 /**
- * Glow, Inflate, Drop shadow (CSP's Quick Effects) and Glitch. Each output tile reads a region of
+ * Glow, Inflate, Drop shadow (Quick Effects) and Glitch. Each output tile reads a region of
  * the immutable source big enough for the effect's reach, so tiles join without seams; outside
  * the layer counts as transparent, and a selection weights the result.
  */

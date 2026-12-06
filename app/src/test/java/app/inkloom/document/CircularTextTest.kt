@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.hypot
 
-/** CSP's Circular text: letters on the circle, centred at the top clockwise, evenly round it when asked. */
+/** Circular text: letters on the circle, centred at the top clockwise, evenly round it when asked. */
 class CircularTextTest {
     private fun place(text: String, circle: TextCircle, alignment: InkTextAlignment = InkTextAlignment.CENTER) =
         CircularTextLayout.place(text, circle, 1f, alignment) { 20f }

@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * Draft layers stay editable on the canvas but follow Clip Studio Paint's export default: they are
+ * Draft layers stay editable on the canvas but follow the standard export default: they are
  * left out of exported files unless the user explicitly includes them as ordinary layers.
  */
 object DraftLayerOutput {

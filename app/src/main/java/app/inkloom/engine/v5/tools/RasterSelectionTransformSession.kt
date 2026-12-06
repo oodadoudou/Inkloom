@@ -73,7 +73,7 @@ class RasterSelectionTransformSession(
     private val maskScaleY = originalSelection.logicalHeight.toFloat() / surface.logicalHeight
     private val samplingSource = SelectionSamplerSource(originalPixels, originalSelection)
     private val retainedMaskSource = SelectionSamplerSource(originalPixels, originalSelection)
-    /** CSP's Keep original image: the selected pixels stay where they were and the transform moves a copy. */
+    /** Keep original image: the selected pixels stay where they were and the transform moves a copy. */
     var keepOriginal = false
     private val maskSourceKeys = sourceTileKeys(originalSelection)
     private val sourceKeys = mapTileKeys(maskSourceKeys, originalSelection.tileSize,

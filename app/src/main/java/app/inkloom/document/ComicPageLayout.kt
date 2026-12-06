@@ -145,7 +145,7 @@ object ComicPageLayout {
         }
     }
 
-    /** CSP's Story information line for page [index]: in the bleed above the trim, from its left edge. */
+    /** The Story information line for page [index]: in the bleed above the trim, from its left edge. */
     fun storyMark(setup: ComicSetup, frames: ComicPageFrames, dpi: Float, pageText: String): PageNumberMark? {
         if (!setup.story.show) return null
         val text = setup.story.text(pageText).takeIf { it.isNotBlank() } ?: return null
@@ -212,7 +212,7 @@ object ComicPageLayout {
     }
 
     /**
-     * Crop marks (CSP's trim marks) as line segments x1, y1, x2, y2 in the same units as [frames]:
+     * Crop marks (trim marks) as line segments x1, y1, x2, y2 in the same units as [frames]:
      * at each trim corner, a line along the trim edge out through the bleed to the bleed edge.
      */
     fun cropMarks(frames: ComicPageFrames): List<FloatArray> {

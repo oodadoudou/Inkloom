@@ -11,14 +11,14 @@ data class MaterialShelf(val materials: List<Material>, val folders: List<String
  */
 data class MaterialFilter(val folder: String? = null, val tag: String? = null, val query: String = "", val favorites: Boolean = false)
 
-/** CSP's Material palette menu > Sorting: by name, date added, frequency of use or folder name. */
+/** Material palette menu > Sorting: by name, date added, frequency of use or folder name. */
 enum class MaterialSort { NAME, DATE, FREQUENCY, FOLDER }
 
-/** CSP's Material palette menu > View: details, large thumbnails or small thumbnails. */
+/** Material palette menu > View: details, large thumbnails or small thumbnails. */
 enum class MaterialDisplay { DETAILS, LARGE, SMALL }
 
 /**
- * CSP's material tree, tags and search. Folders are paths such as `Characters/Hair`, stored on each
+ * Material tree, tags and search. Folders are paths such as `Characters/Hair`, stored on each
  * material; empty folders are kept in a list of their own. Every result is a new value.
  */
 object MaterialLibrary {
@@ -48,7 +48,7 @@ object MaterialLibrary {
     fun normalized(material: Material, fallbackName: String = material.name): Material = material.copy(
         name = material.name.trim().take(80).ifBlank { fallbackName }, folder = folderPath(material.folder), tags = tags(material.tags))
 
-    /** Every folder, with its ancestors, in tree order (parents before children, CSP's categories first, other siblings by name). */
+    /** Every folder, with its ancestors, in tree order (parents before children, categories first, other siblings by name). */
     fun tree(shelf: MaterialShelf): List<String> {
         val paths = (shelf.folders + shelf.materials.map { it.folder }).map(::folderPath).filter(String::isNotEmpty)
         val all = paths.flatMap { path -> path.split(SEPARATOR).indices.map { i -> path.split(SEPARATOR).take(i + 1).joinToString(SEPARATOR) } }.toSet()

@@ -61,7 +61,7 @@ data class TimelapsePlan(val frames: List<Int>, val fps: Int)
 
 object TimelapsePlans {
     const val FPS = 30
-    /** CSP's export lengths in seconds; null keeps every frame. */
+    /** Export lengths in seconds; null keeps every frame. */
     val LENGTHS: List<Int?> = listOf(15, 30, 60, null)
 
     /** Frames are this many pixels on their long side. */

@@ -5,7 +5,7 @@ class BrushTipMask(
     val width: Int,
     val height: Int,
     alpha: ByteArray,
-    /** A CSP grey tip's sub colour share per pixel (0 main colour, 255 sub colour); null paints the main colour only. */
+    /** A grey tip's sub colour share per pixel (0 main colour, 255 sub colour); null paints the main colour only. */
     val subShare: BrushTipMask? = null,
 ) {
     private val coverage = alpha.copyOf()

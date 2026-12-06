@@ -4,7 +4,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * CSP's vector magnet: the ends of a new vector line are pulled onto nearby lines (their ends
+ * The vector magnet: the ends of a new vector line are pulled onto nearby lines (their ends
  * first, then anywhere along them) so outlines close cleanly for fills. With [wholeLine] the
  * line is also pulled onto lines it runs along. All distances are frame pixels.
  */

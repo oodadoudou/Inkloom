@@ -141,7 +141,7 @@ class BrushPresetV5FoundationTest {
         assertEquals(true, lace?.ribbon)
         assertEquals(TipOrder.PING_PONG, lace?.tipOrder)
         assertEquals(TipOrder.REPEAT, convert(ribbon = false, order = 0)?.tipOrder)
-        assertEquals("only CSP brushes carry these settings", TipOrder.RANDOM, convert(true, 0, BrushFormat.ABR)?.tipOrder)
+        assertEquals("only sut brushes carry these settings", TipOrder.RANDOM, convert(true, 0, BrushFormat.ABR)?.tipOrder)
         assertEquals(false, convert(true, 0, BrushFormat.ABR)?.ribbon)
     }
 

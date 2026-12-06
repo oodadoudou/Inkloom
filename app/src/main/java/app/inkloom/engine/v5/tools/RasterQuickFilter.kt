@@ -7,7 +7,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import kotlin.math.roundToInt
 
-/** CSP's Quick Filters, in its gallery order. */
+/** Quick Filters, in gallery order. */
 enum class QuickLook { VIVID, WARM, COOL, LEMONADE, COBALT_BLUE, AQUAMARINE, AURORA, SEPIA, MONOTONE }
 
 /** The looks as colour changes of one straight (unpremultiplied) sRGB colour, 0..1. */

@@ -1,8 +1,8 @@
 package app.inkloom.document
 
 /**
- * Numeric order stored by CSP's `DualBrushCompositeMode` column. The order is
- * the one exposed by CSP's documented Dual Brush mode selector.
+ * Numeric order stored by the .sut `DualBrushCompositeMode` column. The order is
+ * the one exposed by the documented Dual Brush mode selector.
  */
 enum class DualBrushMode(val code: Int, val displayName: String) {
     NORMAL(1, "Normal"),

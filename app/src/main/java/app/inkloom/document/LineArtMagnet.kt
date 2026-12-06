@@ -5,7 +5,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 
 /**
- * CSP's Magnetic lasso: the lasso snaps to the nearest line art within its reach. [ink] is the line
+ * The Magnetic lasso: the lasso snaps to the nearest line art within its reach. [ink] is the line
  * strength of a [width] × [height] map of the page (0..255, row by row); [paths] are vector centre
  * lines in page fractions (x, y, …), which win over pixels when Snap to vector paths is on.
  */

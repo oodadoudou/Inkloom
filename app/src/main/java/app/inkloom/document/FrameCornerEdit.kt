@@ -3,7 +3,7 @@ package app.inkloom.document
 import kotlin.math.hypot
 
 /**
- * CSP's Keep gutters aligned: nothing else moves ([NONE]); frames across the gutter from the dragged
+ * Keep gutters aligned: nothing else moves ([NONE]); frames across the gutter from the dragged
  * side or at the dragged corner follow ([HORIZONTAL_ADJACENT]); or every frame with a side on the
  * dragged gutter line follows, so the whole gutter shifts ([ALL]).
  */
@@ -13,7 +13,7 @@ enum class FrameGutterKeep { NONE, HORIZONTAL_ADJACENT, ALL }
 data class FrameHandle(val frameId: String, val index: Int, val edge: Boolean)
 
 /**
- * Frame editing as CSP's Object tool does it: corners and edges are dragged, and the frames next to
+ * Frame editing as the Object tool does it: corners and edges are dragged, and the frames next to
  * them, across a gutter, follow so the gutters keep their width. Frames are page fractions; the
  * move is in page fractions; distances are page units.
  */
@@ -84,14 +84,14 @@ object FrameCornerEdit {
     }
 
     /**
-     * CSP's triangle on a frame side: [frames] with side [index] of frame [frameId] (from that corner
+     * Triangle on a frame side: [frames] with side [index] of frame [frameId] (from that corner
      * to the next) moved straight out to the page edge it faces. Unchanged when it is there already.
      */
     fun extendedToEdge(frames: List<ComicFrame>, frameId: String, index: Int, pageWidth: Float, pageHeight: Float): List<ComicFrame> {
         val frame = frames.firstOrNull { it.id == frameId } ?: return frames
         val side = outwardSide(frame, index, pageWidth, pageHeight) ?: return frames
         val ends = setOf(index, (index + 1) % frame.count)
-        // CSP's second use of the triangle: a frame across the gutter on that side is met, removing the gutter;
+        // Second use of the triangle: a frame across the gutter on that side is met, removing the gutter;
         // with none, the side goes to the page edge.
         val target = neighbourEdge(frames, frame, index, side) ?: when (side) { PageSide.LEFT, PageSide.TOP -> 0f; PageSide.RIGHT, PageSide.BOTTOM -> 1f }
         val extended = frame.copy(points = frame.points.mapIndexed { i, v ->

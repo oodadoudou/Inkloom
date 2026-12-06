@@ -22,7 +22,7 @@ object MediaExport {
         return AudioMix.streamAac(page, rate, first, frames)
     }
 
-    /** CSP's Export animation > Audio: every audio track mixed over the whole timeline, as a WAV file. */
+    /** Export animation > Audio: every audio track mixed over the whole timeline, as a WAV file. */
     fun writeAudio(page: InkPage, output: OutputStream) {
         require(page.audioTracks.isNotEmpty()) { "There is no audio track" }
         val rate = AnimationClock.frameRate(page, AnimationClock.WHOLE_PAGE)

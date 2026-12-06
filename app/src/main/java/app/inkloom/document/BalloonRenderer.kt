@@ -8,7 +8,7 @@ import android.os.Build
 
 /**
  * Draws a balloon's merged outline: the fill, then one line around body and tails together. With
- * [page], balloons overlapping it on the same layer combine as in CSP: its line is left out inside
+ * [page], balloons overlapping it on the same layer combine: its line is left out inside
  * them, so the balloons read as one. A Rough rounded balloon's line is painted by [RoughBalloonLine].
  */
 object BalloonRenderer {

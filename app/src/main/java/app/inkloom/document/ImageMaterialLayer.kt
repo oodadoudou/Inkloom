@@ -18,7 +18,7 @@ fun LayerGenerator.mapAsset(transform: (String) -> String): LayerGenerator =
 /** Image files a layer refers to besides its pixels and mask. */
 val InkLayer.materialAssetPath: String? get() = generator?.assetPath
 
-/** CSP's default placement: centred on the page, at most half the page wide, never enlarged. */
+/** The default placement: centred on the page, at most half the page wide, never enlarged. */
 fun LayerGenerator.ImageMaterial.Companion.placed(assetPath: String, imageWidth: Int, imageHeight: Int, pageWidth: Float): LayerGenerator.ImageMaterial {
     require(imageWidth > 0 && imageHeight > 0) { "The image has no pixels" }
     val scale = minOf(1f, pageWidth * .5f / imageWidth).coerceAtLeast(LayerGenerator.ImageMaterial.MIN_SCALE)

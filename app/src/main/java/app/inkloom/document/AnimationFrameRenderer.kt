@@ -15,7 +15,7 @@ object AnimationFrameRenderer {
         val pageWidth = PageCropTransform.visibleWidth(shown).coerceAtLeast(1f)
         val height = (width * PageCropTransform.visibleHeight(shown) / pageWidth).toInt().coerceAtLeast(1)
         val moved = LayerMotionEdits.transforms(shown, state.poses, width / pageWidth, width / 2f, height / 2f)
-        // In CSP the camera frames what its 2D camera folders hold; a page without one is framed whole.
+        // The camera frames what its 2D camera folders hold; a page without one is framed whole.
         val folders = shown.layers.filter { it.cameraFolder }.map { it.id }.toSet()
         val camera = state.camera
         val masks = LayerMotionEdits.maskTransforms(shown.layers, state.poses, state.maskPoses, width / pageWidth, width / 2f, height / 2f)
@@ -25,7 +25,7 @@ object AnimationFrameRenderer {
         // A layer the camera frames carries its mask the same way, whatever the mask's own keys did.
         val maskTransforms = if (view == null) masks else masks + framed.filter { it.mask?.enabled == true }
             .associate { layer -> layer.id to (view * (masks[layer.id] ?: Affine2D.IDENTITY)) }
-        // Without the paper the canvas's transparent parts stay transparent (CSP's Export transparency).
+        // Without the paper the canvas's transparent parts stay transparent (Export transparency).
         val bitmap = if (transforms.isEmpty() && maskTransforms.isEmpty() && !transparent) assets.renderPageBitmap(shown, width)
             else assets.renderPageBitmap(shown, width, transforms, includeBackground = !transparent, maskTransforms = maskTransforms)
         if (camera == null || folders.isNotEmpty()) return bitmap

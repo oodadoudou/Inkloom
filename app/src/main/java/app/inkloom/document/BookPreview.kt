@@ -15,7 +15,7 @@ enum class BookStitch { SADDLE, SIDE }
 /** Softcover bends like the pages (paperback); hardcover boards are rigid, thicker and overhang the pages. */
 enum class BookCoverType { SOFT, HARD }
 
-/** How much the cover shines, as Clip Studio Share's 3D books offer: no finish, coated (light shine) or gloss. */
+/** How much the cover shines, for 3D books: no finish, coated (light shine) or gloss. */
 enum class BookFinish(val shine: Float, val sharpness: Float) { NONE(0f, 8f), COATED(.32f, 9f), GLOSS(.85f, 26f) }
 
 /** Inside pages: matte book paper with a fine fibre, or coated paper with a slight shine. */
@@ -77,7 +77,7 @@ sealed interface BookFace {
 }
 
 /**
- * The book's own cover pages (CSP's cover page and inside covers), by page index: the cover page
+ * The book's own cover pages (cover page and inside covers), by page index: the cover page
  * (a spread is back cover and front cover side by side; a single page is the front cover alone, the
  * back cover then being its own page) and the inside front and back covers. The rest is the body.
  * Inkloom's books have no cover pages yet, so the preview passes none and its covers stay plain.
@@ -89,7 +89,7 @@ data class BookCoverPages(val cover: Int? = null, val insideFront: Int? = null, 
 /** One sheet of the bound book: its [front] shows before it is turned, its [back] after. */
 data class BookLeaf(val front: BookFace, val back: BookFace)
 
-/** A notebook bound as a book (CSP's 3D preview for binding): its leaves and what each opening shows. */
+/** A notebook bound as a book (3D preview for binding): its leaves and what each opening shows. */
 object BookLayout {
     fun leaves(pageCount: Int, cover: Boolean, firstPageOnLeft: Boolean): List<BookLeaf> {
         require(pageCount >= 0) { "Page count cannot be negative" }
@@ -245,7 +245,7 @@ class BookCamera(yawDegrees: Float, pitchDegrees: Float, val distance: Float = 3
 }
 
 /**
- * Turning a page by dragging it (beyond CSP, which turns by tapping): a drag that starts on the outer
+ * Turning a page by dragging it (besides turning by tapping): a drag that starts on the outer
  * edge of the right or left page carries that page across the spine. Past halfway it falls over,
  * else it falls back.
  */

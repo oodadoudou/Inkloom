@@ -7,7 +7,7 @@ import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.CompiledBrushProgramV5
 
 /**
- * CSP's transparent drawing colour: with it, brushes, figures, fills and gradients erase with
+ * The transparent drawing colour: with it, brushes, figures, fills and gradients erase with
  * their own shape and texture. On the canvas it is any ink colour with zero alpha.
  */
 object TransparentInk {

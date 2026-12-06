@@ -2,12 +2,12 @@ package app.inkloom.engine.v5.fill
 
 import app.inkloom.document.BrushCurvePoint
 
-/** CSP's Contour line paint sub tools: the plain blend, or one leaning to the lighter or darker colour. */
+/** Contour line paint sub tools: the plain blend, or one leaning to the lighter or darker colour. */
 enum class ContourShade { CONTOUR, LIGHTEST, DARKEST }
 
 /**
- * CSP's Contour line paint settings. [tolerance] is how far (0..1) a pixel may be from transparent
- * before it is a contour line (CSP's 10 %). [closeGapPixels] closes gaps in the lines that
+ * Contour line paint settings. [tolerance] is how far (0..1) a pixel may be from transparent
+ * before it is a contour line (10 % by default). [closeGapPixels] closes gaps in the lines that
  * narrow; [areaScalingPixels] grows (or shrinks) the painted area; [blackAsContour] makes black lines
  * contours with their own colour (off, they are passed over like the area); [transparentAsContour] lets
  * the area reaching the canvas edge be painted, fading to transparent at the edge. [graph] maps the

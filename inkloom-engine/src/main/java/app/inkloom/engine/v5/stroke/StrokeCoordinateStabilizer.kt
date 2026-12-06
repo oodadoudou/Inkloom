@@ -9,7 +9,7 @@ import app.inkloom.brushpresetv5.MotionFilteringSettings
 class StrokeCoordinateStabilizer(global: Float, brush: Float,
     globalMotion: MotionFilteringSettings = MotionFilteringSettings(),
     brushMotion: MotionFilteringSettings = MotionFilteringSettings(),
-    /** CSP's Adjust by speed for the brush's own stabilization, by its Stabilization mode; null is off. */
+    /** Adjust by speed for the brush's own stabilization, by its Stabilization mode; null is off. */
     brushBySpeed: app.inkloom.brushpresetv5.SpeedStabilizationMode? = null) {
     init {
         require(global.isFinite() && global in 0f..1f)

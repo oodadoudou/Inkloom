@@ -2,7 +2,7 @@ package app.inkloom.brushpresetv5
 
 /** Only offers material controls for material blocks that the source preset actually owns. */
 internal object BrushMaterialOptions {
-    /** CSP's texture modes in its own order (TextureComposite codes). */
+    /** The texture modes in .sut order (TextureComposite codes). */
     val TEXTURE_MODES: List<Int> = app.inkloom.document.TextureComposite.documentedModes
 
     private fun grain(id: String, label: String, range: ClosedFloatingPointRange<Float>,
@@ -48,7 +48,7 @@ internal object BrushMaterialOptions {
     private fun flag(value: Float) = value >= .5f
     private fun Boolean.value() = if (this) 1f else 0f
 
-    /** CSP's Ink > Color mixing, for brushes that mix as CSP does. */
+    /** Ink > Color mixing, for brushes that mix colour. */
     val colorMixing = listOf(
         mixOption("colorMixMode", "Color mixing", 0f..2f, { (it.mixMode ?: 0).toFloat() }, { p, v -> p.copy(mixMode = v.toInt().coerceIn(0, 2)) }),
         mixOption("paintAmount", "Amount of paint", 0f..1f, { it.amountOfPaint }, { p, v -> p.copy(amountOfPaint = v) }),
@@ -59,7 +59,7 @@ internal object BrushMaterialOptions {
         mixOption("mixingMode", "Mixing mode", 0f..1f, { it.perceptual.value() }, { p, v -> p.copy(perceptual = flag(v)) }),
     )
 
-    /** The Color mixing rows a CSP brush shows: Density only outside Smear, blur only in Running color. */
+    /** The Color mixing rows a brush shows: Density only outside Smear, blur only in Running color. */
     private fun colorMixingFor(wet: WetMixSettings): List<BrushOptionDescriptor> = colorMixing.filter { option ->
         when (option.id) {
             "paintDensity" -> wet.mixMode != app.inkloom.document.ColorMixMode.SMEAR

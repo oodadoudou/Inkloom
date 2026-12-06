@@ -118,7 +118,7 @@ internal class PsdReader(private val input: RandomAccessFile) {
             val signature = code(); require(signature == "8BIM" || signature == "8B64"); val key = code()
             val length = if (format.large && key in LARGE_KEYS) input.readLong() else size4(); val end = input.filePointer + length
             require(end <= extraEnd) { "Truncated PSD layer block $key" }
-            // Curves and levels (CSP's corrections) become adjustments; other blocks (effects, text, smart objects, other
+            // Curves and levels (corrections) become adjustments; other blocks (effects, text, smart objects, other
             // adjustments) are skipped and their stored pixels import as a raster.
             when (key) {
                 "luni" -> { val units = input.readInt(); require(units in 0..16384 && units * 2L <= length - 4); name = CharArray(units) { input.readChar() }.concatToString() }

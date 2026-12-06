@@ -2,11 +2,11 @@ package app.inkloom.document
 
 import app.inkloom.color.RgbOutputSpace
 
-/** CSP's Use of work in the New dialog. */
+/** Use of work in the New dialog. */
 enum class WorkUse { ILLUSTRATION, WEBTOON, COMIC, ANIMATION }
 
 /**
- * CSP's Create animated illustration: [cels] cels, one frame each, played at [frameRate] over
+ * Create animated illustration: [cels] cels, one frame each, played at [frameRate] over
  * [frames] frames. An animation work starts with one cel and its playback time.
  */
 data class AnimatedIllustration(val cels: Int = 8, val frameRate: Int = 8, val frames: Int = cels) {
@@ -23,7 +23,7 @@ data class NewWorkOptions(
     val frequency: Float = WorkSettings.DEFAULT_FREQUENCY,
     /** A template material's page: its layers are added to the work at the chosen size. */
     val template: InkPage? = null,
-    /** CSP's Color profile: the working RGB profile; null leaves the default. */
+    /** Color profile: the working RGB profile; null leaves the default. */
     val colorProfile: RgbOutputSpace? = null,
     /** A working profile from Preferences: an RGB ICC asset (the output profile), or a CMYK one, which the canvas previews. */
     val rgbProfilePath: String? = null,
@@ -38,7 +38,7 @@ object WorkSettings {
     val CEL_RANGE = 1..24
     val FRAME_RATE_RANGE = 1..60
 
-    /** CSP's comic resolutions: 600 or 1200 dpi for a monochrome work, 350 or 600 for colour or gray. */
+    /** Comic resolutions: 600 or 1200 dpi for a monochrome work, 350 or 600 for colour or gray. */
     fun comicDpis(expression: LayerExpressionMode?): List<Int> = if (expression == LayerExpressionMode.MONOCHROME) listOf(600, 1200) else listOf(350, 600)
 
     /** [layer] in [expression]: drawing layers take it, folders and the paper keep their own. */
@@ -49,12 +49,12 @@ object WorkSettings {
     /** A just-made [document] with the New dialog's [options]. */
     fun applied(document: InkDocument, options: NewWorkOptions, names: AnimationNames = AnimationNames()): InkDocument {
         val first = document.pages.first()
-        // CSP puts the template's layers into the size chosen in the dialog.
+        // Puts the template's layers into the size chosen in the dialog.
         val started = options.template?.let { withTemplate(first, it) } ?: first
         val colors = started.colorManagement.let { c ->
             var next = options.colorProfile?.let { c.copy(outputSpace = it) } ?: c
             options.rgbProfilePath?.let { next = next.copy(outputProfile = it) }
-            // CSP: a CMYK working profile is previewed on the canvas and used for CMYK export.
+            // A CMYK working profile is previewed on the canvas and used for CMYK export.
             options.cmykProfilePath?.let { next = next.copy(cmykProfile = it, proofProfile = it, softProof = true) }
             next
         }

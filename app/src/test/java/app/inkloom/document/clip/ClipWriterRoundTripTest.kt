@@ -156,7 +156,7 @@ class ClipWriterRoundTripTest {
             assertTrue(java.util.Arrays.equals(ClipCorrection.encode(adjustment), row.blob("FilterLayerInfo")))
             assertEquals(if (adjustment.kind == LayerAdjustmentKind.GRADIENT_MAP) 1L else 0L, row.long("FilterLayerV132"))
         }
-        // As in CSP's own files: the render surface has no chunk, the mask has pixels (CSP reports a chunkless mask as damaged).
+        // As in sample .clip files: the render surface has no chunk, the mask has pixels (a chunkless mask reads as damaged).
         val db = File(temp.root, "project.sqlite").also(ClipContainer.open(file)::extractDatabase)
         val project = AndroidClipTables.open(db).use { ClipProject.read(it) }
         project.layers.values.filter { it.name.startsWith("補正") }.forEach { row ->

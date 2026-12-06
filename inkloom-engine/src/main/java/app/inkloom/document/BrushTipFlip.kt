@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP Brush tip > Flip horizontal/vertical selector values. */
+/** Brush tip > Flip horizontal/vertical selector values. */
 object BrushTipFlip {
     const val OFF = 0
     const val FLIP = 1

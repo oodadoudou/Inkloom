@@ -16,7 +16,7 @@ object DocumentKinds {
 
     fun sides(kind: DocumentKind): IntRange = if (kind == DocumentKind.PIXEL) pixelSides else canvasSides
 
-    /** Resolutions a new canvas may have, in dpi (CSP's Resolution field). */
+    /** Resolutions a new canvas may have, in dpi (the Resolution field). */
     val dpiRange = 72..1200
 
     /** The resolution a new [kind] starts with. */

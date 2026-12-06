@@ -25,7 +25,7 @@ data class WatercolorEdge(
     val opacity: Float = .2f,
     val darkness: Float = 0f,
     val vivid: Boolean = false,
-    /** Drawn once the stroke ends, not while it is drawn (CSP's Process after brush stroke). */
+    /** Drawn once the stroke ends, not while it is drawn (Process after brush stroke). */
     val afterStroke: Boolean = false,
 ) {
     init {
@@ -41,7 +41,7 @@ data class WatercolorEdge(
         fun of(settings: WatercolorEdgeSettings?, pixelsPerReferencePixel: Float): WatercolorEdge? {
             settings ?: return null
             val scale = pixelsPerReferencePixel.takeIf { it.isFinite() && it > 0f } ?: 1f
-            // CSP: Blurring width works only with Process after brush stroke.
+            // Blurring width works only with Process after brush stroke.
             val after = settings.afterStroke || settings.blur > 0f
             return WatercolorEdge(settings.range * scale, if (after) settings.blur * scale else 0f, settings.opacity, settings.darkness, settings.vivid, after)
                 .takeUnless { it.isInert }

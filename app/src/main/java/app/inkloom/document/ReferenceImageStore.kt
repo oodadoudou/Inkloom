@@ -12,7 +12,7 @@ import java.util.UUID
 data class ReferenceImage(val id: String, val name: String, val file: String, val addedAt: Long)
 
 /**
- * CSP's Sub view images: copies of local pictures to look at and pick colours from while drawing.
+ * Sub view images: copies of local pictures to look at and pick colours from while drawing.
  * They live in app storage, outside every notebook, so they are never exported or edited.
  */
 class ReferenceImageStore(root: File) {

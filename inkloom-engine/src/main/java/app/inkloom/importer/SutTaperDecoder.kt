@@ -33,7 +33,7 @@ object SutTaperDecoder {
             1 -> BrushTaperMode.PERCENTAGE
             else -> BrushTaperMode.FADE
         }
-        // CSP's Fade runs from the stroke's start over a length, as Specify length does.
+        // Fade runs from the stroke's start over a length, as Specify length does.
         fun length(rawDistance: Float, rawRatio: Float): Float = if (mode != BrushTaperMode.PERCENTAGE) rawDistance.coerceIn(.1f, 4000f) else (rawRatio / 100f).coerceIn(.001f, 1f)
         return SutTaperSettings(
             mode = mode,

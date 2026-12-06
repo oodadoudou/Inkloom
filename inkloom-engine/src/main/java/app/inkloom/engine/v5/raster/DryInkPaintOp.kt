@@ -27,9 +27,9 @@ data class DryInkDefinition(
     val opacityPressureMinimum: Float = 1f,
     val flowPressureMinimum: Float = 1f,
     val hardness: Float = 1f,
-    /** CSP's Anti-aliasing (BrushAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
+    /** Anti-aliasing (BrushAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
-    /** CSP's At least 1 pixel: the line never gets thinner than one pixel. */
+    /** At least 1 pixel: the line never gets thinner than one pixel. */
     val atLeastOnePixel: Boolean = false,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val pencilGrain: Float = 0f,
@@ -284,7 +284,7 @@ class DryInkPaintOp(
             val distance = sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
             val soft = radius * (1f - definition.hardness) * .85f
             return SegmentFootprint(
-                // CSP's anti-aliasing ramp lies inside the edge; a softer tip's own ramp wins when wider.
+                // The anti-aliasing ramp lies inside the edge; a softer tip's own ramp wins when wider.
                 coverage = if (soft > edgeRamp) ((radius + minOf(.5f, soft * .5f) - distance) / soft).coerceIn(0f, 1f)
                     // A line thinner than the ramp keeps a one-pixel edge, so thin and tapered lines stay visible.
                     else if (radius < edgeRamp) (radius + .5f - distance).coerceIn(0f, 1f)

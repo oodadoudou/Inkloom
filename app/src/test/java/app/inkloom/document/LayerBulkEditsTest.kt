@@ -28,7 +28,7 @@ class LayerBulkEditsTest {
             elements = listOf(PageElement.Text(x = 0f, y = 0f, text = "hi", layerId = "text")),
         )
         val tiles = mapOf("erased" to 0, "drawn" to 3, "child" to 1)
-        // An empty Layer 1 goes too, as in CSP.
+        // An empty Layer 1 goes too.
         assertEquals(setOf(LayerIds.INK, "blank", "erased", "vector", "folder"), LayerBulkEdits.emptyLayerIds(p) { tiles[it] })
     }
 
@@ -43,7 +43,7 @@ class LayerBulkEditsTest {
             InkLayer(id = "gc", name = "GC", parentId = "g", locked = true),
         )
         assertEquals(setOf("a", "f"), LayerBulkEdits.hiddenLayerIds(p))
-        assertEquals("the paper is never deleted; Layer 1 is, as in CSP", setOf(LayerIds.INK),
+        assertEquals("the paper is never deleted; Layer 1 is", setOf(LayerIds.INK),
             LayerBulkEdits.hiddenLayerIds(InkPage(layers = defaultInkLayers().map { it.copy(visible = false) } +
                 InkLayer(id = ComicPageNumbers.LAYER_ID, name = "Page number", role = LayerRole.INK, visible = false))))
     }

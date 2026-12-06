@@ -21,14 +21,14 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Files made or re-saved by real CSP PRO 1.5 (Traditional Chinese UI, so default names are
+ * Sample .clip files made or re-saved by hand (Traditional Chinese UI, so default names are
  * 圖層 n / 資料夾 n), read with the importer (docs/clip-psd-format.md §8):
  * - sample_flags_adjust: 圖層 2 locked, 圖層 3 transparency locked, 圖層 4 draft, 圖層 5
  *   reference, 資料夾 1 open holding 圖層 6 (a pen stroke), 資料夾 2 closed with the blue tag
  *   holding 圖層 7, then one correction layer of each of the nine kinds inside 資料夾 1;
  * - sample_tags: 圖層 2–6 tagged red, orange, yellow, green, violet; a gradient map; a hidden
  *   colour balance;
- * - sample_resaved_inkloom: Inkloom's [ClipSamplePage] opened in CSP, a stroke drawn on
+ * - sample_resaved_inkloom: Inkloom's [ClipSamplePage] opened in a .clip editor, a stroke drawn on
  *   "マスク 蒙版", a new layer 圖層 1 with a stroke on top, saved.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -113,7 +113,7 @@ class ClipSampleFileTest {
                 assertClose("$name at $x,$y", ClipSamplePage.pixel(id, x, y), surface.pixelAt(x, y))
             }
         }
-        // The stroke CSP added to "マスク 蒙版" lies within x 40..290, y 340..500; elsewhere it is unchanged.
+        // The stroke added to "マスク 蒙版" lies within x 40..290, y 340..500; elsewhere it is unchanged.
         val masked = pixels(layers.named("マスク 蒙版"))
         var changed = 0
         for (y in 0 until ClipSamplePage.HEIGHT step 3) for (x in 0 until ClipSamplePage.WIDTH step 3) {
@@ -121,7 +121,7 @@ class ClipSampleFileTest {
             if (!inside) assertClose("マスク 蒙版 at $x,$y", ClipSamplePage.pixel("masked", x, y), masked.pixelAt(x, y))
             else if (masked.pixelAt(x, y) != ClipSamplePage.pixel("masked", x, y)) changed++
         }
-        assertTrue("the CSP stroke is on マスク 蒙版", changed > 20)
+        assertTrue("the added stroke is on マスク 蒙版", changed > 20)
         val added = pixels(layers.named("圖層 1"))
         assertTrue((0 until ClipSamplePage.WIDTH step 2).any { x -> (0 until ClipSamplePage.HEIGHT step 2).any { y -> added.pixelAt(x, y) ushr 24 != 0 } })
     }

@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A folder's own Extract line reaches CSP as pixels, since CSP has no such folder property. */
+/** A folder's own Extract line reaches .clip as pixels, since .clip has no such folder property. */
 class ClipFolderPropertiesTest {
     private fun page(folder: InkLayer) = InkPage(width = 100f, height = 100f, layers = listOf(
         InkLayer(id = "bg", name = "Paper", role = LayerRole.BACKGROUND),

@@ -23,7 +23,7 @@ sealed interface BalloonGesture {
     data class Tail(val balloonId: String, val path: List<ShapeVertex>) : BalloonGesture
 }
 
-/** Turns balloon tool gestures into balloons, as CSP's Balloon tools make them. */
+/** Turns balloon tool gestures into balloons, as the Balloon tools make them. */
 object BalloonToolEdits {
     /** Smallest balloon, in page units; a smaller drag makes nothing. */
     const val MIN_SIZE = 8f
@@ -31,7 +31,7 @@ object BalloonToolEdits {
 
     /**
      * The elements to store for a new balloon on [layerId] drawn with [settings] and drawing colours
-     * [main] and [sub]. A text the balloon is drawn over joins it, on the text's layer (CSP: Combine
+     * [main] and [sub]. A text the balloon is drawn over joins it, on the text's layer (Combine
      * with the text in the drawing area).
      */
     fun create(page: InkPage, gesture: BalloonGesture, settings: BalloonToolSettings, main: Int, sub: Int, layerId: String): List<PageElement> {
@@ -62,7 +62,7 @@ object BalloonToolEdits {
             rotationDegrees = box?.angleDegrees ?: 0f,
             layerId = text?.layerId ?: layerId,
             shape = shape, cornerRoundness = box?.corner?.takeIf { shape == BalloonShape.ROUNDED }, antiAlias = settings.antiAlias,
-            // CSP's Create fill fills with the drawing colour and draws no line.
+            // Create fill fills with the drawing colour and draws no line.
             fillArgb = if (!fill) 0x00FFFFFF else if (!line) (main.toLong() and 0xFFFFFFFFL) or 0xFF000000L else settings.fillArgb(main, sub),
             lineArgb = settings.lineArgb(main, sub), lineWidth = if (line) settings.lineWidth else 0f,
             textId = text?.id, outline = outline, smooth = (gesture as? BalloonGesture.Outline)?.smooth == true, roughLine = box?.rough == true)
@@ -70,7 +70,7 @@ object BalloonToolEdits {
     }
 
     /**
-     * The curve balloon through placed [points] with CSP's Curve: straight sides, a spline through
+     * The curve balloon through placed [points] with Curve: straight sides, a spline through
      * them, or quadratic or cubic Bezier segments (anchor, control point(s), anchor…), closed.
      */
     fun curveOutline(points: List<ShapeVertex>, curve: PolylineCurve): BalloonGesture.Outline = when (curve) {
@@ -112,7 +112,7 @@ object BalloonToolEdits {
         fun fraction(p: ShapeVertex) = ShapeVertex(p.x / balloon.width.coerceAtLeast(1f), p.y / balloon.height.coerceAtLeast(1f))
         val tail = BalloonTail(tipX = tip.x / balloon.width.coerceAtLeast(1f), tipY = tip.y / balloon.height.coerceAtLeast(1f),
             curved = settings.tailBend == BalloonTailBend.SPLINE, points = bends.map(::fraction),
-            // CSP's Width of tail is a length; the tail keeps it as a share of the balloon's smaller side.
+            // Width of tail is a length; the tail keeps it as a share of the balloon's smaller side.
             baseWidth = (settings.tailWidth(settings.tool) / min(balloon.width, balloon.height).coerceAtLeast(1f)).coerceIn(.02f, 1f),
             rounded = settings.tailRounded(settings.tool))
         return balloon.copy(tails = balloon.tails + tail)

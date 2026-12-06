@@ -14,9 +14,9 @@ data class CanvasSizeRequest(val width: Float, val height: Float, val dpi: Float
     val anchor: CanvasAnchor = CanvasAnchor.CENTER,
     /** New paper colour for a paper background; null keeps the current one. */
     val paperColorArgb: Long? = null,
-    /** Resample mode: CSP's Change image resolution interpolation method. */
+    /** Resample mode: Change image resolution interpolation method. */
     val interpolation: app.inkloom.engine.v5.tools.PixelInterpolation = app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH) {
-    /** Enlarging with CSP's Super resolution instead of ordinary interpolation. */
+    /** Enlarging with Super resolution instead of ordinary interpolation. */
     val superResolution: Boolean get() = interpolation == app.inkloom.engine.v5.tools.PixelInterpolation.SUPER_RESOLUTION
 
     fun pixels(): Pair<Int, Int> {
@@ -60,7 +60,7 @@ class PreparedPageGeometry(val edit: PageGeometryEdit, private val release: () -
 
 data class PageRasterExportOptions(val width: Int? = null, val height: Int? = null, val includeBackground: Boolean = true,
     val format: RasterFileFormat = RasterFileFormat.PNG, val quality: Int = 95,
-    /** Off by default: draft layers are left out, as in Clip Studio Paint's export settings. */
+    /** Off by default: draft layers are left out. */
     val includeDraftLayers: Boolean = false,
     /** Tile size for a Tiled map export, in pixels. */
     val tileSize: Int = 16,
@@ -78,15 +78,15 @@ data class PageRasterExportOptions(val width: Int? = null, val height: Int? = nu
     val comicMarks: ComicMarks = ComicMarks.NONE,
     /** Batch export: the page range, file name prefix and the Output image items. */
     val pageOutput: PageOutputOptions = PageOutputOptions(),
-    /** CSP's Embed ICC profile: PNG, JPEG, TIFF, PSD and PSB carry the profile their colours are in. */
+    /** Embed ICC profile: PNG, JPEG, TIFF, PSD and PSB carry the profile their colours are in. */
     val embedProfile: Boolean = true,
-    /** CSP's Export range for a comic page: the entire page, or cropped to the crop marks or the bleed. */
+    /** Export range for a comic page: the entire page, or cropped to the crop marks or the bleed. */
     val exportRange: ExportRange = ExportRange.PAGE)
 
-/** How the export size is given, as CSP's Output size: a scale of the page, pixels, or a resolution. */
+/** How the export size is given, as Output size: a scale of the page, pixels, or a resolution. */
 @Serializable enum class ExportSizeMode { SCALE, PIXELS, DPI }
 
-/** Export pixel sizes from the page's size and resolution (CSP's Output size). */
+/** Export pixel sizes from the page's size and resolution (Output size). */
 object ExportSizing {
     const val MAX_SIDE = 8192
     val scaleRange = 1f..1000f

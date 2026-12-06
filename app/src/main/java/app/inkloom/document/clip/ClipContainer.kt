@@ -17,7 +17,7 @@ internal fun clipFailure(english: String, chinese: String, cause: Throwable? = n
 data class ClipExternalChunk(val id: String, val offset: Long, val dataOffset: Long, val dataSize: Long)
 
 /**
- * The CSFCHUNK container of a Clip Studio Paint `.clip` file (layout in docs/clip-psd-format.md §2).
+ * The CSFCHUNK container of a `.clip` file (layout in docs/clip-psd-format.md §2).
  * All integers are big-endian. Only the chunk index is held in memory; pixel payloads and the
  * SQLite body are read from the file on demand.
  */
@@ -36,7 +36,7 @@ class ClipContainer private constructor(
                 var left = sqliteLength
                 while (left > 0) {
                     val n = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
-                    if (n < 0) clipFailure("The Clip Studio file is truncated.", "Clip Studio 文件不完整。")
+                    if (n < 0) clipFailure("The .clip file is truncated.", ".clip 文件不完整。")
                     output.write(buffer, 0, n); left -= n
                 }
             }
@@ -50,7 +50,7 @@ class ClipContainer private constructor(
     fun chunk(id: String, expectedOffset: Long? = null): ClipExternalChunk? {
         val chunk = externalChunks[id] ?: return null
         if (expectedOffset != null && expectedOffset != chunk.offset) {
-            clipFailure("The Clip Studio file's layer data is inconsistent.", "Clip Studio 文件的图层数据不一致。")
+            clipFailure("The .clip file's layer data is inconsistent.", ".clip 文件的图层数据不一致。")
         }
         return chunk
     }
@@ -79,13 +79,13 @@ class ClipContainer private constructor(
         fun open(file: File): ClipContainer = RandomAccessFile(file, "r").use { input ->
             val length = input.length()
             if (length < FILE_HEADER + CHUNK_HEADER || !isClip(file)) {
-                clipFailure("This is not a Clip Studio file.", "这不是 Clip Studio 文件。")
+                clipFailure("This is not a .clip file.", "这不是 .clip 文件。")
             }
-            if (length > MAX_FILE_BYTES) clipFailure("The Clip Studio file is larger than 1 GB.", "Clip Studio 文件超过 1 GB。")
+            if (length > MAX_FILE_BYTES) clipFailure("The .clip file is larger than 1 GB.", ".clip 文件超过 1 GB。")
             input.seek(MAGIC.size.toLong())
             val declaredSize = input.readLong()
             val firstChunk = input.readLong()
-            if (declaredSize != length) clipFailure("The Clip Studio file is truncated or damaged.", "Clip Studio 文件不完整或已损坏。")
+            if (declaredSize != length) clipFailure("The .clip file is truncated or damaged.", ".clip 文件不完整或已损坏。")
             if (firstChunk < FILE_HEADER || firstChunk > length - CHUNK_HEADER) corrupt()
             var offset = firstChunk
             var sqlite: Pair<Long, Long>? = null
@@ -113,7 +113,7 @@ class ClipContainer private constructor(
                     }
                     "CHNKSQLi" -> {
                         if (sqlite != null) corrupt()
-                        if (bodyLength > MAX_DATABASE_BYTES) clipFailure("The Clip Studio file's layer database is too large.", "Clip Studio 文件的图层数据库过大。")
+                        if (bodyLength > MAX_DATABASE_BYTES) clipFailure("The .clip file's layer database is too large.", ".clip 文件的图层数据库过大。")
                         sqlite = body to bodyLength
                     }
                     "CHNKFoot" -> { sawFoot = true }
@@ -124,10 +124,10 @@ class ClipContainer private constructor(
             }
             val database = sqlite
             if (!sawHead || database == null) corrupt()
-            if (!sawFoot) clipFailure("The Clip Studio file is truncated.", "Clip Studio 文件不完整。")
+            if (!sawFoot) clipFailure("The .clip file is truncated.", ".clip 文件不完整。")
             ClipContainer(file, database.first, database.second, chunks)
         }
 
-        private fun corrupt(): Nothing = clipFailure("The Clip Studio file is damaged.", "Clip Studio 文件已损坏。")
+        private fun corrupt(): Nothing = clipFailure("The .clip file is damaged.", ".clip 文件已损坏。")
     }
 }

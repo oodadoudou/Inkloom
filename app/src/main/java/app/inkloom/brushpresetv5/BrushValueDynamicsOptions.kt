@@ -3,7 +3,7 @@ package app.inkloom.brushpresetv5
 import app.inkloom.document.BrushGap
 
 /**
- * CSP's dynamics on Thickness, Gap (Fixed only), Texture density, spray Particle size and density,
+ * Dynamics on Thickness, Gap (Fixed only), Texture density, spray Particle size and density,
  * and Color jitter's hue, saturation, value and sub colour: each input a switch, and its minimum
  * while it is on, as the size, opacity and density inputs are.
  */
@@ -29,7 +29,7 @@ internal object BrushValueDynamicsOptions {
     private val all4 = Input.entries.toList()
     private val values = listOf(
         Value("thickness", "Thickness", "厚度", BrushOptionGroup.TIP, all4, { it.thickness }, { d, v -> d.copy(thickness = v) }, ::stampOrWet),
-        // CSP: Gap's dynamics act only while Gap is Fixed.
+        // Gap's dynamics act only while Gap is Fixed.
         Value("gap", "Gap", "间隔", BrushOptionGroup.SPACING, all4, { it.gap }, { d, v -> d.copy(gap = v) },
             { stampOrWet(it) && (it.spacing?.gap ?: BrushGap.FIXED) == BrushGap.FIXED }),
         Value("textureDensity", "Texture density", "纹理浓度", BrushOptionGroup.PAPER, all4, { it.textureDensity },

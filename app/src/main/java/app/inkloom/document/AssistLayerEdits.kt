@@ -45,7 +45,7 @@ internal object AssistLayerEdits {
         val width = pixelWidth(page)
         val colours = assets.renderRasterLayerSurface(page, colourLayer.id, width).snapshot()
         val lines = if (useLineArt) referenceLines(assets, page, colourLayer.id, width) else null
-        // CSP puts the shading above the colours; cel levels each get a layer of their own.
+        // The shading goes above the colours; cel levels each get a layer of their own.
         val layers = ShadingAssist.layers(colours, lines, settings)
         var current = page
         val prepared = layers.mapIndexed { index, (pixels, blend) ->
@@ -85,7 +85,7 @@ internal object AssistLayerEdits {
         return insert(assets, page, lineArt, above = true, pixels, lines.width, lines.height, name, LayerBlendMode.NORMAL, hide = null, clipped = true)
     }
 
-    /** CSP's Edit > Smart Smoothing on the layer [layerId] itself. */
+    /** Edit > Smart Smoothing on the layer [layerId] itself. */
     fun smartSmoothing(assets: DocumentAssetService, page: InkPage, layerId: String, intensity: SmoothingIntensity, removeNoise: Boolean,
                        enlarger: RasterEnlarger?): PreparedPageGeometry {
         requireUncropped(page)
@@ -95,7 +95,7 @@ internal object AssistLayerEdits {
         return replace(assets, page, layer, SmartSmoothing.apply(eight, intensity, removeNoise, enlarger))
     }
 
-    /** CSP's Edit > Remove tones: the layer's halftone dots deleted, or changed to the grey they stood for. */
+    /** Edit > Remove tones: the layer's halftone dots deleted, or changed to the grey they stood for. */
     fun removeTones(assets: DocumentAssetService, page: InkPage, layerId: String, grayscale: Boolean,
                     selection: app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot?): PreparedPageGeometry {
         requireUncropped(page)

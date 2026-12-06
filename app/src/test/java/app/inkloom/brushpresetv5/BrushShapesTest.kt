@@ -4,7 +4,7 @@ import app.inkloom.model.SystemBrushCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** CSP's brush shape presets: Apply brush shape takes the shape and keeps the rest of the sub tool. */
+/** Brush shape presets: Apply brush shape takes the shape and keeps the rest of the sub tool. */
 class BrushShapesTest {
     private fun preset(id: String) = BrushPresetV5Import.requirePreset(SystemBrushCatalog.brushes.first { it.id == id })
 

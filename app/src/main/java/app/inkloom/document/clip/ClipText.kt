@@ -7,20 +7,20 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * CSP text layers to and from Inkloom text objects (docs/clip-psd-format.md §3.9, measured in
- * CSP PRO 1.5 samples s4/text_*). `TextLayerAttributes` is a list of little-endian
+ * .clip text layers to and from Inkloom text objects (docs/clip-psd-format.md §3.9, measured in
+ * samples s4/text_*). `TextLayerAttributes` is a list of little-endian
  * `u32 id, u32 length, data` records. Ranged records hold `u32 count`, then per range
  * `u32 start, u32 length` (UTF-16 units of the CRLF string), `u32 payload length, payload`.
  *
  * Read as one Inkloom text: the string, size (32, 1/100 pt), colour (34), direction (33 bit 4),
  * bold and italic (11), underline (16), alignment (12), line space in % (13), ratios (26),
- * background colour and opacity (54), Auto TateChuYoko at CSP's 2 letters (38), the frame (42),
+ * background colour and opacity (54), Auto TateChuYoko at 2 letters (38), the frame (42),
  * the font name (31, 57), and parts of the text in their own size or colour (runs of 11). Anything
  * else set, or set on part of the text, is not modelled:
- * [read] then says why, and the layer keeps CSP's rendered image.
+ * [read] then says why, and the layer keeps its stored rendered image.
  */
 object ClipText {
-    /** An Inkloom text for a CSP text layer, or why the layer stays an image. */
+    /** An Inkloom text for a .clip text layer, or why the layer stays an image. */
     sealed interface Read {
         data class Text(val text: PageElement.Text) : Read
         data class Kept(val reason: String) : Read
@@ -40,7 +40,7 @@ object ClipText {
     const val AUTO_ACROSS = 38
     const val LENGTH = 39
     const val BOUNDS = 42
-    /** 1 on CSP's Circular text (CSP PRO 1.5 sample circle). */
+    /** 1 on Circular text (sample circle). */
     const val CIRCULAR = 66
     const val FONT_LIST = 47
     const val BACKGROUND = 54
@@ -52,13 +52,13 @@ object ClipText {
     const val ORIGIN = 72
 
     const val VERTICAL = 0x10
-    /** What CSP wrote for a plain horizontal text (sample text_right). */
+    /** What the file stores for a plain horizontal text (sample text_right). */
     private const val HORIZONTAL = 0x02
     const val STANDARD_ACROSS = 2
     private const val BOLD = 1
     private const val ITALIC = 2
     private const val PERCENT = 1
-    /** What CSP's style record declares and what it stores. */
+    /** What the style record declares and what it stores. */
     private const val STYLE_DECLARED = 26
     private const val RUN_BYTES = 18
     /** A run's own colour and size, instead of the layer's. */
@@ -105,7 +105,7 @@ object ClipText {
     }
 
     /**
-     * The text object for a CSP text layer of a [canvasWidth] × [canvasHeight] canvas at [dpi],
+     * The text object for a .clip text layer of a [canvasWidth] × [canvasHeight] canvas at [dpi],
      * whose layer sits at ([offsetX], [offsetY]); [layerId] is the Inkloom layer it goes on.
      */
     fun read(string: ByteArray?, attributes: ByteArray?, groups: Boolean, offsetX: Int, offsetY: Int,
@@ -121,7 +121,7 @@ object ClipText {
             val range = list.singleOrNull() ?: return MIXED
             return if (range.start == 0 && range.length == units) range.payload else MIXED
         }
-        // CSP's Circular text (attribute 66 = 1; 70/71 the arc in degrees, 72 a radius): its storage is not settled, so CSP's image stays.
+        // Circular text (attribute 66 = 1; 70/71 the arc in degrees, 72 a radius): its storage is not settled, so the stored image stays.
         records[CIRCULAR]?.let { if (it.size >= 4 && le(it).int != 0) return Read.Kept("circular text") }
         UNSET.forEach { id -> if (!(ranges(records[id]) ?: return Read.Kept("text setting $id")).isEmpty()) return Read.Kept("text setting $id") }
         FIXED.forEach { (id, hex) ->
@@ -175,7 +175,7 @@ object ClipText {
         val x0 = bounds.getInt(0) + offsetX; val y0 = bounds.getInt(4) + offsetY
         var width = (bounds.getInt(8) - bounds.getInt(0)).toFloat().coerceAtLeast(1f)
         var height = (bounds.getInt(12) - bounds.getInt(4)).toFloat().coerceAtLeast(1f)
-        // CSP's frame is the ink; Inkloom drops lines past its box, so the box holds every line.
+        // The stored frame is the ink; Inkloom drops lines past its box, so the box holds every line.
         val across = size * (1f + (lines - 1) * lineSpacing + DESCENT)
         var left = x0.toFloat()
         if (verticalText) { val fit = maxOf(width, across * horizontal); left += width - fit; width = fit }
@@ -243,7 +243,7 @@ object ClipText {
         return out.toByteArray()
     }
 
-    /** The index in the LF text of UTF-16 unit [unit] of CSP's CRLF string. */
+    /** The index in the LF text of UTF-16 unit [unit] of the stored CRLF string. */
     private fun textIndex(raw: String, unit: Int): Int {
         val end = unit.coerceIn(0, raw.length)
         var crlf = 0; var i = 0
@@ -252,25 +252,25 @@ object ClipText {
     }
 
     /**
-     * Whether [text] can be a CSP text layer as it looks in Inkloom: upright, unwarped and opaque,
-     * in the default font (or the CSP font it came with), with no ruby, edge, wrapping, list,
-     * letter spacing or balloon centring, and Auto TateChuYoko at CSP's 2 letters.
+     * Whether [text] can be a .clip text layer as it looks in Inkloom: upright, unwarped and opaque,
+     * in the default font (or the font it came with), with no ruby, edge, wrapping, list,
+     * letter spacing or balloon centring, and Auto TateChuYoko at 2 letters.
      */
     fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.circle == null && text.rotationDegrees == 0f && text.deformation == null &&
         text.opacity >= 1f && text.ruby.isEmpty() && !text.wrap && !text.centered && text.listStyle == app.inkloom.document.TextListStyle.NONE &&
         text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == STANDARD_ACROSS && text.fontFamily == null &&
         text.styles.none { it.fontFamily != null || (it.kern ?: 0f) != 0f } &&
-        // Skew, Justify, Manual kerning, outline, flips and the OpenType switches have no record Inkloom has seen CSP write.
+        // Skew, Justify, Manual kerning, outline, flips and the OpenType switches have no record Inkloom has seen in a .clip file.
         text.skewDegrees == 0f && text.look.normalized() == app.inkloom.document.TextLook() &&
         text.lineSpacing in LINE_SPACE_RANGE && text.horizontalRatio in RATIO_RANGE && text.verticalRatio in RATIO_RANGE
 
-    /** `TextLayerString`: UTF-8 with CRLF line breaks, as CSP stores it. */
+    /** `TextLayerString`: UTF-8 with CRLF line breaks, as .clip stores it. */
     fun string(text: PageElement.Text): ByteArray = text.text.replace("\r\n", "\n").replace("\n", "\r\n").toByteArray(Charsets.UTF_8)
 
     /**
      * `TextLayerAttributes` for [text] in a frame at ([left], [top]) of [width] × [height] canvas
-     * pixels, at [points] pt. Built on the records CSP wrote for a plain text ([TEMPLATE]); the
-     * rendered image (50) is 0, so CSP lays the text out itself when it opens the file.
+     * pixels, at [points] pt. Built on the records stored for a plain text ([TEMPLATE]); the
+     * rendered image (50) is 0, so the text is laid out when the file opens.
      */
     fun encode(text: PageElement.Text, left: Int, top: Int, width: Int, height: Int, points: Float): ByteArray {
         val units = String(string(text), Charsets.UTF_8).length
@@ -321,13 +321,13 @@ object ClipText {
         return out.toByteArray()
     }
 
-    /** CSP colour channels: the 8-bit value repeated through a u32. */
+    /** .clip colour channels: the 8-bit value repeated through a u32. */
     private fun channels(argb: Long): List<Int> = listOf(16, 8, 0).map { ((argb ushr it) and 0xFF).toInt() * 0x01010101 }
 
     private fun bytes(size: Int, block: ByteBuffer.() -> Unit): ByteArray =
         ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply(block).array()
 
-    /** The font CSP set the text in: 57 holds the family and PostScript name. */
+    /** The font the text is set in: 57 holds the family and PostScript name. */
     private fun font(records: Map<Int, ByteArray>): SourceFont? {
         val record = records[FONT] ?: return null
         return runCatching {
@@ -338,7 +338,7 @@ object ClipText {
         }.getOrNull()?.takeIf { it.family.isNotBlank() }
     }
 
-    /** CSP text colour channels are u32 fractions of 0xFFFFFFFF (16-bit values repeated), rounded to 8 bits. */
+    /** .clip text colour channels are u32 fractions of 0xFFFFFFFF (16-bit values repeated), rounded to 8 bits. */
     private fun channel(data: ByteBuffer, at: Int): Long = Math.round((data.getInt(at).toLong() and 0xFFFFFFFFL) * 255.0 / 0xFFFFFFFFL)
 
     private fun color(record: ByteArray): Long? {
@@ -367,7 +367,7 @@ object ClipText {
 
     private val DEFAULT_FONT = SourceFont("Iwata Antic Std B", "IwaAntStd-Bd")
 
-    /** The records CSP PRO 1.5 wrote for a plain horizontal text "Ab" (sample s4/text_right), in its order. */
+    /** The records stored for a plain horizontal text "Ab" (sample s4/text_right), in its order. */
     private val TEMPLATE: Map<Int, ByteArray> = listOf(
         11 to "0100000000000000020000001a000000020000000000000000000000000000000000",
         26 to "0100000000000000020000001000000000000000000059400000000000005940",

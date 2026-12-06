@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's cover pages: added, kept or turned back into body pages as the page setup asks. */
+/** Cover pages: added, kept or turned back into body pages as the page setup asks. */
 object ComicCovers {
     /** The cover pages [layout] adds before the body pages, and after them. */
     fun roles(layout: CoverLayout): Pair<List<CoverPage>, List<CoverPage>> = when (layout) {
@@ -10,7 +10,7 @@ object ComicCovers {
 
     /**
      * [document]'s pages under [setup]: without a cover setting its cover pages become body pages (as
-     * CSP's turning Cover page off does); with one, a book without covers gets them, made by
+     * turning Cover page off does); with one, a book without covers gets them, made by
      * [blank] (a title and its cover role) at [dpi]. A book that has covers keeps them.
      */
     fun applied(document: InkDocument, setup: ComicSetup?, dpi: Float, blank: (String, CoverPage) -> InkPage): List<InkPage> {
@@ -31,7 +31,7 @@ object ComicCovers {
     private val trailing = listOf(CoverPage.INSIDE_BACK, CoverPage.BACK)
 
     /**
-     * [pages] with the covers in their places, as CSP's page manager keeps them: the front covers
+     * [pages] with the covers in their places, as the page manager keeps them: the front covers
      * first, the back covers last and every body page between, in its order. A second page with
      * a cover role already taken (a duplicated cover) is a body page.
      */
@@ -61,7 +61,7 @@ object ComicCovers {
 
     /**
      * Whether going from [before] to [after] switches the covers of [document] between one spread
-     * cover and separate front and back covers, which CSP rebuilds from the covers already drawn.
+     * cover and separate front and back covers, which are rebuilt from the covers already drawn.
      */
     fun relayouts(document: InkDocument, before: ComicSetup?, after: ComicSetup?): Boolean {
         val from = before?.cover?.layout ?: return false

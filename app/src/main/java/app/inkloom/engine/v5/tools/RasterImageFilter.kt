@@ -31,9 +31,9 @@ internal object RasterImageFilter {
         /** Removes isolated low-alpha specks while preserving connected ink. */
         data class CleanLineArt(override val sigma: Float) : Effect
         /** Grows or shrinks transparent ink edges with a bounded neighborhood. */
-        /** CSP's Adjust line width: thicken ([grow]) or narrow; narrowing with [atLeastOnePixel] keeps each line's middle pixel. */
+        /** Adjust line width: thicken ([grow]) or narrow; narrowing with [atLeastOnePixel] keeps each line's middle pixel. */
         data class AdjustLineWidth(override val sigma: Float, val grow: Boolean, val atLeastOnePixel: Boolean = false) : Effect
-        /** CSP's Quick Filters: a colour [look] at [strength] (0..1) over the original. */
+        /** Quick Filters: a colour [look] at [strength] (0..1) over the original. */
         data class QuickFilter(val look: QuickLook, val strength: Float) : Effect { override val sigma = 1f }
         /** A bounded horizontal wave; unlike a mesh transform it does not alter layer structure. */
         data class Wave(override val sigma: Float, val wavelength: Float) : Effect
@@ -45,9 +45,9 @@ internal object RasterImageFilter {
         data class ChromaticAberration(override val sigma: Float,val angle:Float=0f) : Effect
         /** Fixed-strength 3x3 sharpening (Sharpen / Sharpen More); it has no user parameters. */
         data class Sharpen(val strong: Boolean) : Effect { override val sigma = 1f }
-        /** CSP Blur / Strong blur / Smoothing with fixed kernels. */
+        /** Blur / Strong blur / Smoothing with fixed kernels. */
         data class FixedBlur(val kind: FixedBlurKind) : Effect { override val sigma = 1f }
-        /** CSP Render > Perlin noise: opaque grey noise replaces the selected pixels. */
+        /** Render > Perlin noise: opaque grey noise replaces the selected pixels. */
         data class PerlinNoise(val scale: Float, val amplitude: Float, val attenuation: Float, val octaves: Int, val seed: Int) : Effect {
             override val sigma = 1f
             init {
@@ -55,9 +55,9 @@ internal object RasterImageFilter {
             }
         }
         data class Distort(val kind: DistortKind, val parameters: DistortParameters) : Effect { override val sigma = 1f }
-        /** CSP Edit > Tonal correction applied to pixels, with exactly the math of an adjustment layer. */
+        /** Edit > Tonal correction applied to pixels, with exactly the math of an adjustment layer. */
         data class Tonal(val adjustment: app.inkloom.document.LayerAdjustment) : Effect { override val sigma = 1f }
-        /** CSP Filter > Effect > Remove JPEG noise: edge-preserving smoothing on the 8 × 8 block grid. */
+        /** Filter > Effect > Remove JPEG noise: edge-preserving smoothing on the 8 × 8 block grid. */
         data object RemoveJpegNoise : Effect { override val sigma = 1f }
         data class Crystallize(val cellSize: Float, val randomness: Float, val tiling: Boolean, val seed: Int = 1) : Effect {
             override val sigma = 1f
@@ -70,7 +70,7 @@ internal object RasterImageFilter {
         data class Artistic(val parameters: ArtisticParameters) : Effect { override val sigma = 1f }
         data class PencilDrawing(val parameters: PencilParameters) : Effect { override val sigma = 1f }
         data class Film(val parameters: FilmParameters) : Effect { override val sigma = 1f }
-        /** CSP Layer > Convert layer: expression colour, resolution and shades to tone. */
+        /** Layer > Convert layer: expression colour, resolution and shades to tone. */
         data class ConvertLayer(val conversion: LayerConversion) : Effect { override val sigma = 1f }
         /** Match the layer's colours to a reference layer's statistics; without a reference nothing changes. */
         data class MatchColor(val reference: ColorStatistics?, val strength: Float = 1f, val keepLuminance: Boolean = false) : Effect {
@@ -84,7 +84,7 @@ internal object RasterImageFilter {
         /** A whole-pixel filter for pixel art: [colorArgb] for the outline, [size] for the mosaic. */
         data class PixelArt(val kind: app.inkloom.pixel.PixelFilters.Kind, val colorArgb: Int = 0xFF000000.toInt(), val size: Int = 2, val angle: Float = 0f) : Effect { override val sigma = 1f }
         /**
-         * CSP Correction > Remove dust: specks no bigger than [size] px across made transparent or white,
+         * Correction > Remove dust: specks no bigger than [size] px across made transparent or white,
          * or transparent gaps that small filled with the surrounding colour or [colorArgb] ([mode]).
          */
         data class RemoveDust(val size: Int, val mode: DustMode = DustMode.TRANSPARENCY, val colorArgb: Int = 0xFF000000.toInt(),
@@ -92,7 +92,7 @@ internal object RasterImageFilter {
             override val sigma = 1f
             init { require(size in 1..RasterDustFilter.MAX_SIZE) { "Dust size must be between 1 and ${RasterDustFilter.MAX_SIZE} pixels" } }
         }
-        /** CSP Extract lines: the layer becomes its line drawing, in the line colour on transparency. */
+        /** Extract lines: the layer becomes its line drawing, in the line colour on transparency. */
         data class ExtractLines(val parameters: LineExtractionParameters) : Effect { override val sigma = 1f }
     }
 

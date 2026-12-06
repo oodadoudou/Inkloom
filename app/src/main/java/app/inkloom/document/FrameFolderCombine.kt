@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's Layer > Ruler/Frame > Combine frames on two or more frame border folders: merge the
+ * Layer > Ruler/Frame > Combine frames on two or more frame border folders: merge the
  * frames into one frame in one folder ([BORDER]), keep the frames as they are in one folder
  * ([FOLDER_ONLY]), or leave the folders as they are inside one new common folder ([COMMON_FOLDER]).
  */

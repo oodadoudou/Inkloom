@@ -13,7 +13,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * CSP's focus, speed and flash line settings as the sub tools draw them. Lengths are page pixels,
+ * Focus, speed and flash line settings as the sub tools draw them. Lengths are page pixels,
  * disarrays and tapers 0..1. [points] is the reference line drawn as a curve (page fractions, x, y, …):
  * closed round the centre for focus and flash lines, the line the speed lines cross for speed lines.
  * Without it focus and flash lines start on the layer's ellipse.
@@ -21,7 +21,7 @@ import kotlin.random.Random
 @Serializable
 data class EffectLineShape(
     val points: List<Float>? = null,
-    /** The reference curve runs smoothly through [points] (CSP's curve reference line) rather than straight between them. */
+    /** The reference curve runs smoothly through [points] (curve reference line) rather than straight between them. */
     val smooth: Boolean = false,
     /** Speed lines: the reference joins [points] as quadratic (2) or cubic (3) Bezier segments (anchor, control…, anchor); 0 is none. */
     val bezierOrder: Int = 0,
@@ -47,7 +47,7 @@ data class EffectLineShape(
     /** Make curve's control point of each line dragged with the Object tool, kept by where the line is so it stays with it when the gap or the number of lines changes; others use [bend]. */
     val placedBends: List<PlacedBend> = emptyList(),
     val antiAlias: Boolean = false,
-    /** CSP's Anti-aliasing None, Weak, Medium or Strong ([BrushAntiAlias]); older layers have only [antiAlias]. */
+    /** Anti-aliasing None, Weak, Medium or Strong ([BrushAntiAlias]); older layers have only [antiAlias]. */
     val antiAliasLevel: Int? = null,
 ) {
     /** The Anti-aliasing level the lines are drawn with. */
@@ -64,7 +64,7 @@ data class PlacedBend(val place: Float, val bend: Float)
  */
 internal data class EffectLineAxis(val index: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val width: Float, val place: Float = 0f)
 
-/** Where CSP's sub tools put each line, for [EffectLines.segments]. */
+/** Where sub tools put each line, for [EffectLines.segments]. */
 internal object EffectLineShapes {
     private const val CURVE_STEPS = 8
     private const val SAMPLES = 720
@@ -195,7 +195,7 @@ internal object EffectLineShapes {
 
     private const val SPLINE_STEPS = 12
 
-    /** A closed Catmull-Rom spline through [points], as CSP's curve reference line. */
+    /** A closed Catmull-Rom spline through [points], as the curve reference line. */
     fun closedSpline(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
         val n = points.size
         if (n < 3) return points
@@ -209,7 +209,7 @@ internal object EffectLineShapes {
         }
     }
 
-    /** An open Catmull-Rom spline through [points] from the first to the last, as CSP's Spline reference line. */
+    /** An open Catmull-Rom spline through [points] from the first to the last, as the Spline reference line. */
     fun openSpline(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
         val n = points.size
         if (n < 3) return points
@@ -223,7 +223,7 @@ internal object EffectLineShapes {
         } + points.last()
     }
 
-    /** The reference through placed [points] as CSP's Quadratic (order 2) or Cubic (3) Bezier curve. */
+    /** The reference through placed [points] as a Quadratic (order 2) or Cubic (3) Bezier curve. */
     fun bezier(points: List<Pair<Float, Float>>, order: Int): List<Pair<Float, Float>> {
         val flat = FloatArray(points.size * 2) { if (it % 2 == 0) points[it / 2].first else points[it / 2].second }
         val line = FigureInputGeometry.joined(flat, if (order == 2) app.inkloom.settings.PolylineCurve.QUADRATIC else app.inkloom.settings.PolylineCurve.CUBIC, closed = false)

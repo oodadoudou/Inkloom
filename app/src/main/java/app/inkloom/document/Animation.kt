@@ -5,7 +5,7 @@ import java.util.UUID
 
 /**
  * One entry on the timeline: a layer of the animation folder shown for [frames] frames, or, with
- * [EMPTY] for its layer, frames where the track shows nothing (CSP's frames with no cel).
+ * [EMPTY] for its layer, frames where the track shows nothing (frames with no cel).
  */
 @Serializable
 data class AnimationCel(val layerId: String, val frames: Int = 1) {
@@ -19,12 +19,12 @@ data class AnimationCel(val layerId: String, val frames: Int = 1) {
 }
 
 /**
- * An animation folder (CSP's animation folder with its timeline): the cels play in order at
+ * An animation folder (with its timeline): the cels play in order at
  * [frameRate] frames per second; only the [current] cel is shown on the canvas.
  */
 @Serializable
 data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel> = emptyList(), val current: String? = null,
-    /** CSP's onion skin: neighbouring cels shown faintly while drawing; null when off. */
+    /** Onion skin: neighbouring cels shown faintly while drawing; null when off. */
     val onionSkin: OnionSkin? = null,
     /** How the cels play: forward, backward, or forward then back (as Aseprite's tags do). */
     val playOrder: AnimationPlayOrder = AnimationPlayOrder.FORWARD,
@@ -32,11 +32,11 @@ data class AnimationFolder(val frameRate: Int = 12, val cels: List<AnimationCel>
     val tags: List<AnimationTag> = emptyList(),
     /** The tag the preview and exports play; null plays every cel. */
     val playTag: String? = null,
-    /** CSP's light table: drawings pinned faintly under every cel while drawing. */
+    /** Light table: drawings pinned faintly under every cel while drawing. */
     val lightTable: LightTable = LightTable(),
-    /** CSP's track labels on this folder's track. */
+    /** Track labels on this folder's track. */
     val labels: List<TrackLabel> = emptyList(),
-    /** CSP's Split clip: frames where a new clip starts inside a run of cels ([AnimationClips]). */
+    /** Split clip: frames where a new clip starts inside a run of cels ([AnimationClips]). */
     val clipSplits: List<Int> = emptyList()) {
     init { require(frameRate in 1..60) { "1 to 60 frames per second" } }
     val totalFrames: Int get() = cels.sumOf { it.frames }
@@ -72,7 +72,7 @@ data class AnimationTag(val name: String, val from: Int, val to: Int, val playOr
     }
 }
 
-/** CSP's colour modes for onion skin and light table layers. */
+/** Colour modes for onion skin and light table layers. */
 @Serializable
 enum class AnimationColorMode {
     /** The drawings' own colours. */
@@ -91,9 +91,9 @@ enum class AnimationColorMode {
 }
 
 /**
- * CSP's Onion skin settings: how many cels before and after the current one show, the colour mode
+ * Onion skin settings: how many cels before and after the current one show, the colour mode
  * with the previous ([previousArgb], blue by default) and next ([nextArgb], green) display colours,
- * and the opacity. With [specifyOpacity] the nearest cels show at [opacity] (CSP's Start) and each
+ * and the opacity. With [specifyOpacity] the nearest cels show at [opacity] (Start) and each
  * further one [step] less; otherwise nearer cels show stronger, fading evenly from [opacity].
  */
 @Serializable
@@ -176,7 +176,7 @@ object AnimationEdits {
     }
 
     /**
-     * CSP's New animation cel: a layer named after the cel before it (1, 2, 1a), assigned at the
+     * New animation cel: a layer named after the cel before it (1, 2, 1a), assigned at the
      * current frame, or the next frame when the current one has a cel; that frame is then shown.
      */
     fun addCel(page: InkPage, folderId: String, @Suppress("UNUSED_PARAMETER") names: AnimationNames): Pair<InkPage, String>? {
@@ -210,7 +210,7 @@ object AnimationEdits {
     }
 
     /**
-     * Shows [celId] and hides the folder's other cels, as CSP does for the current frame; with
+     * Shows [celId] and hides the folder's other cels, as for the current frame; with
      * [AnimationCel.EMPTY] the track shows nothing. The current frame moves to the cel's first frame
      * when it showed something else in this track.
      */

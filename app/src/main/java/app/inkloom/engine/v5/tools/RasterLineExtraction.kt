@@ -7,7 +7,7 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 /**
- * CSP Extract lines and the lines of LT conversion. [edge] and [threshold] are 0..100 percent,
+ * Extract lines and the lines of LT conversion. [edge] and [threshold] are 0..100 percent,
  * [width] is the line width in pixels, [noise] the largest speck removed (0 keeps every speck),
  * [blackFill] the brightness, in percent, below which areas are filled solid (0 is off).
  */

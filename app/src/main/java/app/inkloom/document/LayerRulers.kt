@@ -11,7 +11,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** CSP's ruler display range: which layers snap to a layer's rulers. */
+/** Ruler display range: which layers snap to a layer's rulers. */
 @Serializable
 enum class RulerRange { EDITING_TARGET, SAME_FOLDER, ALL_LAYERS }
 
@@ -23,7 +23,7 @@ enum class RulerPathKind(val smooth: Boolean) { CURVE(true), POLYLINE(false), RE
 @Serializable
 sealed interface RulerShape {
     val id: String
-    /** CSP's per-ruler Snap: a ruler with it off still shows but pulls no strokes. */
+    /** Per-ruler Snap: a ruler with it off still shows but pulls no strokes. */
     val snaps: Boolean get() = when (this) { is Straight -> snap; is Path -> snap; is Guide -> true }
 
     /** A straight ruler; snapping follows the whole line through both points. */
@@ -44,7 +44,7 @@ sealed interface RulerShape {
     data class Guide(override val id: String = UUID.randomUUID().toString(), val vertical: Boolean, val position: Float) : RulerShape
 }
 
-/** CSP's perspective grid planes: XY and YZ stand upright, XZ lies on the ground. */
+/** Perspective grid planes: XY and YZ stand upright, XZ lies on the ground. */
 @Serializable
 enum class PerspectiveGridPlane { XY, YZ, XZ }
 
@@ -118,9 +118,9 @@ data class PerspectiveRuler(
         /** The manual gives no default Grid size; a twentieth of the page width. */
         const val DEFAULT_GRID_SIZE = .05f
 
-        /** CSP's Create perspective ruler: vanishing points placed for 1, 2 or 3-point perspective. */
+        /** Create perspective ruler: vanishing points placed for 1, 2 or 3-point perspective. */
         fun create(points: Int): PerspectiveRuler = when (points) {
-            // As in CSP, each vanishing point starts with two guides.
+            // Each vanishing point starts with two guides.
             1 -> PerspectiveRuler(listOf(.5f, .42f), guides = listOf(listOf(.15f, .85f, .85f, .85f)))
             2 -> PerspectiveRuler(listOf(-.15f, .42f, 1.15f, .42f), guides = listOf(listOf(.35f, .25f, .35f, .7f), listOf(.65f, .25f, .65f, .7f)))
             3 -> PerspectiveRuler(listOf(-.15f, .45f, 1.15f, .45f, .5f, -.6f),
@@ -138,12 +138,12 @@ data class PerspectiveRuler(
     }
 }
 
-/** The rulers on one layer and how other layers see them (CSP's Layer > Ruler/Frame settings). */
+/** The rulers on one layer and how other layers see them (Layer > Ruler/Frame settings). */
 @Serializable
 data class LayerRulers(
     val shapes: List<RulerShape> = emptyList(),
     val perspective: PerspectiveRuler? = null,
-    /** CSP's special rulers on this layer; at most one of all shown special rulers snaps. */
+    /** Special rulers on this layer; at most one of all shown special rulers snaps. */
     val specials: List<SpecialRuler> = emptyList(),
     val visible: Boolean = true,
     val range: RulerRange = RulerRange.EDITING_TARGET,
@@ -177,7 +177,7 @@ object RulerScope {
             val rulers = owner.rulers ?: return@filter false
             rulers.visible && !rulers.isEmpty && LayerHierarchy.effectiveVisible(layers, owner) && when (rulers.range) {
                 RulerRange.EDITING_TARGET -> owner.id == active.id
-                // As in CSP, a ruler outside any folder shows on the whole canvas.
+                // A ruler outside any folder shows on the whole canvas.
                 RulerRange.SAME_FOLDER -> owner.id == active.id || owner.parentId == null || owner.parentId == active.parentId
                 RulerRange.ALL_LAYERS -> true
             }
@@ -205,7 +205,7 @@ object RulerGeometry {
         else lineProjection(line, x, y).let { hypot(it[0] - x, it[1] - y) }
     }
 
-    /** The ruler nearest to a pen-down point within [capture] pixels, as CSP snaps to the nearest ruler. */
+    /** The ruler nearest to a pen-down point within [capture] pixels. */
     fun nearest(rulers: List<RulerShape>, x: Float, y: Float, width: Float, height: Float, capture: Float): RulerShape? =
         rulers.map { it to distance(it, x, y, width, height) }.filter { it.second <= capture }.minByOrNull { it.second }?.first
 
@@ -256,7 +256,7 @@ object RulerGeometry {
     fun flipped(rulers: LayerRulers, flip: CanvasFlip): LayerRulers =
         mapped(rulers, { x, y -> if (flip == CanvasFlip.HORIZONTAL) 1f - x to y else x to 1f - y })
 
-    /** CSP's Ruler from vector: each vector line becomes a ruler of the same shape. */
+    /** Ruler from vector: each vector line becomes a ruler of the same shape. */
     fun fromVector(content: VectorLayerContent, width: Float, height: Float, tolerancePixels: Float = 1f): List<RulerShape> =
         content.strokes.filter { it.pointCount >= 2 }.map { stroke ->
             val xy = (0 until stroke.pointCount).flatMap { listOf(stroke.x(it) * width, stroke.y(it) * height) }.toFloatArray()

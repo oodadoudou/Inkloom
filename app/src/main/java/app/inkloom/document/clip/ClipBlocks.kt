@@ -63,20 +63,20 @@ data class ClipOffscreenAttribute(
             val pixelBytes = data.getInt(parameter + 28)
             if (width !in 1..MAX_SIDE || height !in 1..MAX_SIDE) corrupt()
             if (columns != (width + BLOCK - 1) / BLOCK || rows != (height + BLOCK - 1) / BLOCK) corrupt()
-            if (channelBytes != 1) clipFailure("This Clip Studio file uses an unsupported colour depth.", "此 Clip Studio 文件的色深不受支持。")
+            if (channelBytes != 1) clipFailure("This .clip file uses an unsupported colour depth.", "此 .clip 文件的色深不受支持。")
             val kind = when {
                 mode == 0x21 -> ClipPixelKind.COLOR
                 mode == 0x11 && pixelBytes == 2 -> ClipPixelKind.GRAY
                 mode == 0x11 && pixelBytes == 1 -> ClipPixelKind.MONO
                 mode == 0x01 -> ClipPixelKind.ALPHA
-                else -> clipFailure("This Clip Studio file uses an unsupported pixel format.", "此 Clip Studio 文件的像素格式不受支持。")
+                else -> clipFailure("This .clip file uses an unsupported pixel format.", "此 .clip 文件的像素格式不受支持。")
             }
             val initialize = data.getInt(init + 4) != 0
             val color = data.getInt(init + 8).toLong() and 0xFFFFFFFFL
             return ClipOffscreenAttribute(width, height, columns, rows, kind, initialize, color)
         }
 
-        private fun corrupt(): Nothing = clipFailure("The Clip Studio file's layer data is damaged.", "Clip Studio 文件的图层数据已损坏。")
+        private fun corrupt(): Nothing = clipFailure("The .clip file's layer data is damaged.", ".clip 文件的图层数据已损坏。")
     }
 }
 
@@ -150,11 +150,11 @@ class ClipBlockReader(private val attribute: ClipOffscreenAttribute) {
             }
             if (filled != raw.size) corrupt()
         } catch (failure: DataFormatException) {
-            clipFailure("The Clip Studio file's layer pixels are damaged.", "Clip Studio 文件的图层像素已损坏。", failure)
+            clipFailure("The .clip file's layer pixels are damaged.", ".clip 文件的图层像素已损坏。", failure)
         }
     }
 
-    private fun corrupt(): Nothing = clipFailure("The Clip Studio file's layer pixels are damaged.", "Clip Studio 文件的图层像素已损坏。")
+    private fun corrupt(): Nothing = clipFailure("The .clip file's layer pixels are damaged.", ".clip 文件的图层像素已损坏。")
 
     companion object {
         const val BEGIN = "BlockDataBeginChunk"

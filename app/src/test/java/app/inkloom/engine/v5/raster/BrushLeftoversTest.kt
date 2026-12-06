@@ -54,7 +54,7 @@ class BrushLeftoversTest {
         session.publish().record.close()
         val snapshot = surface.snapshot()
         val centre = snapshot.pixelAt(32, 32) ushr 24 and 0xff
-        // Pixel 41's centre lies half a pixel inside the edge: CSP's Middle puts it at a third.
+        // Pixel 41's centre lies half a pixel inside the edge: Middle puts it at a third.
         val edge = snapshot.pixelAt(41, 32) ushr 24 and 0xff
         assertEquals(.33f, edge / centre.toFloat(), .08f)
     }

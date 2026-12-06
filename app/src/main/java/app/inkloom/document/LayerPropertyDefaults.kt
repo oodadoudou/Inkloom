@@ -3,8 +3,8 @@ package app.inkloom.document
 import kotlinx.serialization.Serializable
 
 /**
- * CSP's Register as default in the Layer Property palette: the effect settings a layer property
- * starts with when it is switched on. Unregistered effects start with CSP's own values.
+ * Register as default in the Layer Property palette: the effect settings a layer property
+ * starts with when it is switched on. Unregistered effects start with the standard values.
  */
 @Serializable
 data class LayerPropertyDefaults(

@@ -23,7 +23,7 @@ class ClipRow(private val values: Map<String, Any?>) {
 }
 
 /**
- * Read access to the `.clip` database. CSP adds tables and columns only when a file needs them,
+ * Read access to the `.clip` database. Tables and columns are added only when a file needs them,
  * so callers ask which columns exist and select only those (missing = no value).
  */
 interface ClipTables {
@@ -56,7 +56,7 @@ class AndroidClipTables private constructor(private val db: SQLiteDatabase) : Cl
         return db.rawQuery("SELECT $select FROM \"$table\"", null).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
-                    if (size >= MAX_ROWS) clipFailure("The Clip Studio file has too many layers.", "Clip Studio 文件的图层过多。")
+                    if (size >= MAX_ROWS) clipFailure("The .clip file has too many layers.", ".clip 文件的图层过多。")
                     add(ClipRow(present.indices.associate { i -> present[i] to value(cursor, i) }))
                 }
             }
@@ -81,7 +81,7 @@ class AndroidClipTables private constructor(private val db: SQLiteDatabase) : Cl
             AndroidClipTables(SQLiteDatabase.openDatabase(file.path, null,
                 SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS))
         } catch (failure: RuntimeException) {
-            clipFailure("The Clip Studio file's layer database cannot be read.", "无法读取 Clip Studio 文件的图层数据库。", failure)
+            clipFailure("The .clip file's layer database cannot be read.", "无法读取 .clip 文件的图层数据库。", failure)
         }
     }
 }

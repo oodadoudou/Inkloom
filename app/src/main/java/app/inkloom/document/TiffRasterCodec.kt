@@ -122,7 +122,7 @@ object TiffRasterCodec {
             val bits = tags[258]?.firstOrNull()?.toInt() ?: 1
             val rgb = photometric == 2 && channels in 3..4 && tags[258]?.all { it == 8L } == true
             val grey = photometric in 0..1 && ((channels in 1..2 && tags[258]?.all { it == 8L } == true) || (channels == 1 && bits == 1))
-            // Separated (CMYK) with 8-bit inks, as CSP and Photoshop write it; an extra channel is alpha.
+            // Separated (CMYK) with 8-bit inks, as it is commonly written; an extra channel is alpha.
             val separated = photometric == 5 && channels in 4..5 && tags[258]?.all { it == 8L } == true && first(332, 1) == 1
             require((rgb || grey || separated) && first(284, 1) == 1 && first(274, 1) == 1 && first(317, 1) == 1) {
                 "TIFF requires chunky 8-bit RGB/RGBA, CMYK or grey, or 1-bit bilevel, top-left orientation and no predictor" }

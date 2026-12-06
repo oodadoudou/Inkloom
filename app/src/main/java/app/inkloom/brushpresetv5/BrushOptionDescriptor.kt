@@ -91,7 +91,7 @@ object BrushOptionDescriptors {
             get = { it.spacing?.value ?: .12f },
             set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(value = v)) },
         ),
-        // CSP's Gap: Fixed uses the spacing above; Wide, Normal and Narrow set it themselves.
+        // Gap: Fixed uses the spacing above; Wide, Normal and Narrow set it themselves.
         BrushOptionDescriptor(
             id = "gapKind", label = "Gap", group = BrushOptionGroup.SPACING,
             valueRange = 0f..3f, defaultValue = 0f, capability = BrushCapability.STAMP_SPACING,

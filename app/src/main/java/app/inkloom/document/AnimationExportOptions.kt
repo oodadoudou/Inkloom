@@ -3,15 +3,15 @@ package app.inkloom.document
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** CSP's Image sequence file types that Android writes. */
+/** Image sequence file types that Android writes. */
 enum class SequenceImageFormat(val extension: String) { BMP("bmp"), JPEG("jpg"), PNG("png"), WEBP("webp") }
 
 /**
- * CSP's Export animation settings: the output width (the height keeps the page's proportions), the
+ * Export animation settings: the output width (the height keeps the page's proportions), the
  * frames exported ([start] to [end], from 0), and the frame rate, which changes how many images are
  * written, never how long the animation runs. GIF adds the loop count (0 for unlimited), dithering
  * and transparency; animated WebP transparency and lossless or [webpQuality]; image sequences the
- * file type and CSP's file prefix, separator, suffix and start number.
+ * file type and file prefix, separator, suffix and start number.
  */
 data class AnimationExportOptions(
     val width: Int,
@@ -29,7 +29,7 @@ data class AnimationExportOptions(
     val startNumber: Int = 1,
     val webpLossless: Boolean = true,
     val webpQuality: Int = 80,
-    /** CSP's Apply 2D camera effects: the camera frames each exported image. */
+    /** Apply 2D camera effects: the camera frames each exported image. */
     val applyCamera: Boolean = true,
 )
 
@@ -59,7 +59,7 @@ object AnimationExportFrames {
     }
 
     /**
-     * CSP's sequence file name for image [index] (from 0) of [count]: prefix, number and suffix joined by
+     * Sequence file name for image [index] (from 0) of [count]: prefix, number and suffix joined by
      * the separator, or by spaces when there is none; the number counts from the start number.
      */
     fun fileName(options: AnimationExportOptions, index: Int, count: Int): String {

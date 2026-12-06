@@ -121,7 +121,7 @@ object BalloonGeometry {
         return left + right.asReversed().drop(1)
     }
 
-    /** CSP's Rounded tail: ovals along the centre line, from near the body to the tip, each smaller than the last. */
+    /** Rounded tail: ovals along the centre line, from near the body to the tip, each smaller than the last. */
     fun roundedTail(tail: BalloonTail, width: Float, height: Float): List<List<ShapeVertex>> {
         val line = tailPath(tail, width, height)
         val lengths = line.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }
@@ -152,7 +152,7 @@ object BalloonGeometry {
         return line.last()
     }
 
-    /** A Catmull-Rom curve through [points]: CSP's spline, sampled. */
+    /** A Catmull-Rom curve through [points]: a spline, sampled. */
     fun spline(points: List<ShapeVertex>, closed: Boolean): List<ShapeVertex> {
         if (points.size < 3) return points
         val n = points.size
@@ -172,7 +172,7 @@ object BalloonGeometry {
     }
 
     /**
-     * CSP combines balloons on one balloon layer: the outlines of the other balloons of [balloon]'s
+     * Balloons on one balloon layer combine: the outlines of the other balloons of [balloon]'s
      * layer that overlap it, in [balloon]'s box pixels (page units), so its line can leave out their insides.
      */
     fun neighbours(page: InkPage, balloon: PageElement.Balloon): List<List<ShapeVertex>> {

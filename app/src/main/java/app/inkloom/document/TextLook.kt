@@ -2,19 +2,19 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Justify (Line space/alignment): spreads wrapped lines to the frame; the last line of a paragraph aligns as named. */
+/** Justify (Line space/alignment): spreads wrapped lines to the frame; the last line of a paragraph aligns as named. */
 @Serializable
 enum class TextJustify { NONE, LAST_START, LAST_CENTER, LAST_END, ALL }
 
-/** CSP's Position in frame: where the lines sit across the frame (top, centre, bottom; for vertical text right, centre, left). */
+/** Position in frame: where the lines sit across the frame (top, centre, bottom; for vertical text right, centre, left). */
 @Serializable
 enum class TextFramePosition { START, CENTER, END }
 
-/** CSP's Ruby alignment over its base characters. */
+/** Ruby alignment over its base characters. */
 @Serializable
 enum class RubyAlignment { CENTER, START, SPREAD }
 
-/** CSP's Ruby settings: size as a share of the base size, font, alignment, and shifts in page units. */
+/** Ruby settings: size as a share of the base size, font, alignment, and shifts in page units. */
 @Serializable
 data class RubyLook(
     val scale: Float = .5f,
@@ -25,7 +25,7 @@ data class RubyLook(
     val position: Float = 0f,
     /** Away from the base characters, in page units. */
     val distance: Float = 0f,
-    /** CSP's Ruby word space: extra space between ruby letters, as a share of the ruby size. */
+    /** Ruby word space: extra space between ruby letters, as a share of the ruby size. */
     val wordSpace: Float = 0f,
 ) {
     fun normalized(): RubyLook = copy(scale = scale.takeIf(Float::isFinite)?.coerceIn(SCALE_RANGE) ?: .5f,
@@ -41,25 +41,25 @@ data class RubyLook(
 }
 
 /**
- * How a text object is drawn beyond its font and size, as CSP's Text, Font, Line space/alignment,
+ * How a text object is drawn beyond its font and size, as the Text, Font, Line space/alignment,
  * Ruby and Transform settings: style, outline, justification, position in frame, anti-aliasing,
  * OpenType features, vertical skew and flips.
  */
 @Serializable
 data class TextLook(
     val strikethrough: Boolean = false,
-    /** CSP's Outline: hollow letters; 0 off, 1 light, 2 bold. */
+    /** Outline: hollow letters; 0 off, 1 light, 2 bold. */
     val outline: Int = 0,
     val justify: TextJustify = TextJustify.NONE,
     val framePosition: TextFramePosition = TextFramePosition.START,
     val antiAlias: Boolean = true,
-    /** Kerning Metrics: the font's own pair spacing; off is CSP's Manual. */
+    /** Kerning Metrics: the font's own pair spacing; off is Manual. */
     val kerning: Boolean = true,
-    /** Use half-width punctuation marks (CSP's alternate half metrics). */
+    /** Use half-width punctuation marks (alternate half metrics). */
     val halfMetrics: Boolean = true,
     val ligatures: Boolean = true,
     val contextualAlternates: Boolean = true,
-    /** CSP's Skew (H): letters slanted vertically by this many degrees. */
+    /** Skew (H): letters slanted vertically by this many degrees. */
     val verticalSkewDegrees: Float = 0f,
     val flipHorizontal: Boolean = false,
     val flipVertical: Boolean = false,

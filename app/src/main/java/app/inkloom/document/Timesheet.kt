@@ -4,7 +4,7 @@ package app.inkloom.document
 data class SheetCell(val layerId: String, val key: Boolean)
 
 /**
- * CSP's timesheet (a Japanese exposure sheet): a row per frame and a column per animation folder.
+ * The timesheet (a Japanese exposure sheet): a row per frame and a column per animation folder.
  * A column is the folder's cels in timeline order, a cel lasting its frame count; writing a drawing
  * at a frame starts a cel there and the previous one stops. Every edit rewrites the folder's cel
  * durations, so the timeline and the sheet always show the same thing.

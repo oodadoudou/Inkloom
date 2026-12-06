@@ -7,13 +7,13 @@ import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 /**
- * PSD adjustment-layer blocks to and from Inkloom adjustments, laid out as CSP PRO 1.5 exports
- * its correction layers (docs/clip-psd-format.md §8):
+ * PSD adjustment-layer blocks to and from Inkloom adjustments, laid out as sample PSD files
+ * store correction layers (docs/clip-psd-format.md §8):
  *
  * - `curv`: a filler byte, version 1, a channel bit map (0x0F: RGB, red, green, blue), then per
- *   channel a point count and (output, input) pairs, 0..255; CSP ends with three zero bytes.
+ *   channel a point count and (output, input) pairs, 0..255; the block ends with three zero bytes.
  * - `levl`: version 2, 29 records of input floor, input ceiling, output floor, output ceiling
- *   (0..255) and gamma × 100; record 0 RGB, 1 red, 2 green, 3 blue; CSP then writes a short
+ *   (0..255) and gamma × 100; record 0 RGB, 1 red, 2 green, 3 blue; then a short
  *   extension (`ls`, 3, 33, three neutral records, two zero bytes), kept byte for byte.
  *
  * Other kinds are not adjustments here: their layers import as they are stored.
@@ -42,7 +42,7 @@ object PsdAdjustment {
         null
     }
 
-    /** The block key and payload CSP writes for [adjustment]; null for kinds PSD export cannot carry. */
+    /** The block key and payload written for [adjustment]; null for kinds PSD export cannot carry. */
     fun encode(adjustment: LayerAdjustment): Pair<String, ByteArray>? = when (adjustment.kind) {
         LayerAdjustmentKind.CURVES -> CURVES to encodeCurves(adjustment)
         LayerAdjustmentKind.LEVELS -> LEVELS to encodeLevels(adjustment)

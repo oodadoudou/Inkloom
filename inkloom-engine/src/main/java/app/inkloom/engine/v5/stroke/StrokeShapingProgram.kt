@@ -26,21 +26,21 @@ data class StrokeShapingProgram(
     val directionOpacity: PressureResponse = PressureResponse.CONSTANT,
     val postCorrection: Float = 0f,
     val postCorrectionSharpAngles: Boolean = false,
-    /** CSP's Post correction > Bezier curve. */
+    /** Post correction > Bezier curve. */
     val postCorrectionBezier: Boolean = false,
-    /** CSP's Post correction > Adjust by speed. */
+    /** Post correction > Adjust by speed. */
     val postCorrectionBySpeed: Boolean = false,
-    /** CSP's Post correction > Adjust by scale: the correction's width in document pixels per screen pixel; 1 when off. */
+    /** Post correction > Adjust by scale: the correction's width in document pixels per screen pixel; 1 when off. */
     val postCorrectionScale: Float = 1f,
-    /** CSP's Random for size, opacity and density: the minimum each sample may fall to; null is off. */
+    /** Random for size, opacity and density: the minimum each sample may fall to; null is off. */
     val randomSizeMinimum: Float? = null,
     val randomOpacityMinimum: Float? = null,
     val randomFlowMinimum: Float? = null,
     val randomSeed: Int = 0,
-    /** CSP's Tilt for opacity and density: the value while upright; null is off. */
+    /** Tilt for opacity and density: the value while upright; null is off. */
     val tiltOpacityMinimum: Float? = null,
     val tiltFlowMinimum: Float? = null,
-    /** CSP's Speed for density. */
+    /** Speed for density. */
     val speedFlow: PressureResponse = PressureResponse.CONSTANT,
     /** Starting and ending targets: brush size, and the minimum of each other target (null is off). */
     val taperSize: Boolean = true,
@@ -54,7 +54,7 @@ data class StrokeShapingProgram(
     val taperDual: app.inkloom.brushpresetv5.DualTaperTargets? = null,
     /** Starting and ending by speed. */
     val taperBySpeed: Boolean = false,
-    /** CSP's dynamics on thickness, gap, texture density, spray particles and colour jitter. */
+    /** Dynamics on thickness, gap, texture density, spray particles and colour jitter. */
     val channels: ChannelInputs = ChannelInputs(),
 ) {
     init {
@@ -105,7 +105,7 @@ data class StrokeShapingProgram(
             fun from(preset: app.inkloom.brushpresetv5.BrushPresetV5): ChannelInputs {
                 val d = preset.dynamics
                 fun on(value: app.inkloom.brushpresetv5.InputDynamics?) = value?.takeIf { it.active }
-                // CSP: Gap's dynamics act only while Gap is Fixed.
+                // Gap's dynamics act only while Gap is Fixed.
                 val fixedGap = preset.spacing?.gap?.let { it == app.inkloom.document.BrushGap.FIXED } ?: true
                 return ChannelInputs(on(d.thickness), on(d.gap)?.takeIf { fixedGap }, on(d.textureDensity),
                     on(d.particleSize?.copy(pressureEnabled = false)), on(d.particleDensity?.copy(pressureEnabled = false)),
@@ -199,7 +199,7 @@ data class StrokeShapingProgram(
         const val FINGER_TAPER_REFERENCE_PIXELS = 40f
 
         /**
-         * CSP's Preferences > Tool "Lower pen pressure at the start and end of lines when drawing with a
+         * Preferences > Tool "Lower pen pressure at the start and end of lines when drawing with a
          * finger or mouse": a finger has no pressure, so the stroke's ends get the pressure channels'
          * minimum and rise to full over [FINGER_TAPER_REFERENCE_PIXELS]. Only what the brush lets pressure
          * change (size, opacity) changes, and a brush's own Starting and ending is kept as it is.

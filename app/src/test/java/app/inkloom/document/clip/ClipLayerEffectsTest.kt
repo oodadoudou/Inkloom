@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's LayerEffectInfo, as CSP PRO 1.5 saved it on a 350 dpi raster layer (sample fx). */
+/** LayerEffectInfo, as a sample .clip saved it on a 350 dpi raster layer (sample fx). */
 class ClipLayerEffectsTest {
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 

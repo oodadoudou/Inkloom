@@ -117,7 +117,7 @@ object MaterialPlacement {
 
     /**
      * The layers with [layer] added where a new layer goes: above [aboveId], or inside it when it is a
-     * folder, as CSP pastes a material above the selected layer. On top when there is no such layer.
+     * folder, so a material is pasted above the selected layer. On top when there is no such layer.
      */
     private fun withLayer(page: InkPage, layer: InkLayer, aboveId: String?): List<InkLayer> {
         val target = page.layers.firstOrNull { it.id == aboveId } ?: return page.layers + layer

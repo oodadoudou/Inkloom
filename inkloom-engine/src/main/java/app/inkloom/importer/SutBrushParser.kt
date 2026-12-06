@@ -142,7 +142,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 flow = (values.float("BrushFlow", 100f) / 100f).coerceIn(0f, 1f),
                 hardness = (values.float("BrushHardness", 100f) / 100f).coerceIn(0f, 1f),
                 antiAliasMode = BrushAntiAlias.normalize(values.float("AntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt()),
-                // BrushBlur is CSP Running color's blur radius, not a tip-shape blur.
+                // BrushBlur is Running color's blur radius, not a tip-shape blur.
                 blur = 0f,
                 blurUnit = 0,
                 blurLinkedToSize = false,
@@ -289,63 +289,63 @@ class SutBrushParser(private val assetDirectory: File) {
                 blurSecondaryDynamics = BrushSecondaryDynamics(),
                 parserVersion = CURRENT_VERSION,
                 report = buildList {
-                    add("CSP SQLite variant and tool name decoded")
-                    add(if (tips.isNotEmpty()) "${tips.size} CSP brush-tip material preview${if (tips.size == 1) "" else "s"} extracted in source order; transparent preview padding removed before stamping" else "No embedded brush-tip thumbnail was available")
-                    if (tips.isNotEmpty()) add("The protected CSP C2F material layer is retained inside the original SUT; Inkloom uses its normalized preview raster until that proprietary layer encoding can be decoded safely")
-                    if (grain != null) add("Referenced CSP paper texture mapped at ${values.float("TextureDensity").toInt()}% density${textureDensityEffector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { " with $it dynamics" }.orEmpty()}, ${values.float("TextureScale2", 100f)}% scale, ${values.float("TextureRotate")}° rotation, brightness ${values.float("TextureBrightness").toInt()}, contrast ${values.float("TextureContrast").toInt()}, invert ${values.float("TextureReverseDensity") > 0f}, emphasize ${values.float("TextureStressDensity") > 0f}")
+                    add("SUT SQLite variant and tool name decoded")
+                    add(if (tips.isNotEmpty()) "${tips.size} brush-tip material preview${if (tips.size == 1) "" else "s"} extracted in source order; transparent preview padding removed before stamping" else "No embedded brush-tip thumbnail was available")
+                    if (tips.isNotEmpty()) add("The protected C2F material layer is retained inside the original SUT; Inkloom uses its normalized preview raster until that proprietary layer encoding can be decoded safely")
+                    if (grain != null) add("Referenced paper texture mapped at ${values.float("TextureDensity").toInt()}% density${textureDensityEffector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { " with $it dynamics" }.orEmpty()}, ${values.float("TextureScale2", 100f)}% scale, ${values.float("TextureRotate")}° rotation, brightness ${values.float("TextureBrightness").toInt()}, contrast ${values.float("TextureContrast").toInt()}, invert ${values.float("TextureReverseDensity") > 0f}, emphasize ${values.float("TextureStressDensity") > 0f}")
                     val textureMode = values.float("TextureCompositeMode").toInt()
-                    if (grain != null && TextureComposite.isDocumented(textureMode)) add("CSP ${TextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
-                    else if (grain != null) add("CSP texture mode $textureMode is not in CSP's list; drawn as Multiply")
-                    if (grain != null) add(if (values.float("TextureForPlot", 1f) > 0f) "CSP Apply by each plot enabled: texture repeats and accumulates independently on every plotted brush tip" else "CSP Apply by each plot disabled: texture is composited once across the combined stroke")
-                    if (dualGrain != null) add("CSP 2-Texture material mapped independently at ${values.float("DualTextureDensity").toInt()}% density, ${values.float("DualTextureScale", 100f)}% scale and ${values.float("DualTextureRotate")}° rotation; primary texture settings were not inherited")
+                    if (grain != null && TextureComposite.isDocumented(textureMode)) add("${TextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
+                    else if (grain != null) add("Texture mode $textureMode is not in the .sut list; drawn as Multiply")
+                    if (grain != null) add(if (values.float("TextureForPlot", 1f) > 0f) "Apply by each plot enabled: texture repeats and accumulates independently on every plotted brush tip" else "Apply by each plot disabled: texture is composited once across the combined stroke")
+                    if (dualGrain != null) add("2-Texture material mapped independently at ${values.float("DualTextureDensity").toInt()}% density, ${values.float("DualTextureScale", 100f)}% scale and ${values.float("DualTextureRotate")}° rotation; primary texture settings were not inherited")
                     add("Size${if (values.float("BrushSizeUnit").toInt() == SutUnitConverter.MILLIMETERS) " converted from mm to the 1600 px reference page" else ""}, opacity, flow, hardness, spacing, thickness and rotation mapped")
-                    if (values.float("BrushSizeSyncViewScale") > 0f) add("CSP Specify by size on screen enabled: the authored diameter is divided by the pen-down canvas scale so its physical footprint stays equal to 100% view")
-                    if (values.float("BrushAutoIntervalType") > 0f) add("CSP ${BrushGap.displayName(values.float("BrushAutoIntervalType").toInt())} automatic brush-tip gap mapped; stale Fixed interval ${values.float("BrushInterval")}% is not used while this mode is active")
-                    add("CSP main anti-alias mode ${BrushAntiAlias.normalize(values.float("AntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} mapped before material grain composition")
-                    if (watercolor && values.float("BrushBlur") > 0f) add("CSP Running color blur stored at ${values.float("BrushBlur")} ${if (values.float("BrushBlurUnit").toInt() == SutUnitConverter.MILLIMETERS) "mm" else "reference px"}${if (values.float("BrushBlurLinkSize") > 0f) ", Automatic relative to the live brush diameter" else ", Fixed radius"}")
-                    if (values.float("FlickerReduction") > 0f) add("CSP stabilization ${values.float("FlickerReduction").toInt()} mapped${if (values.float("FlickerReductionBySpeed") > 0f && values.float("FlickerReduction") < 30f) " with speed adjustment mode ${values.float("FlickerReductionBySpeedType", 1f).toInt()}" else ""}")
+                    if (values.float("BrushSizeSyncViewScale") > 0f) add("Specify by size on screen enabled: the authored diameter is divided by the pen-down canvas scale so its physical footprint stays equal to 100% view")
+                    if (values.float("BrushAutoIntervalType") > 0f) add("${BrushGap.displayName(values.float("BrushAutoIntervalType").toInt())} automatic brush-tip gap mapped; stale Fixed interval ${values.float("BrushInterval")}% is not used while this mode is active")
+                    add("Main anti-alias mode ${BrushAntiAlias.normalize(values.float("AntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} mapped before material grain composition")
+                    if (watercolor && values.float("BrushBlur") > 0f) add("Running color blur stored at ${values.float("BrushBlur")} ${if (values.float("BrushBlurUnit").toInt() == SutUnitConverter.MILLIMETERS) "mm" else "reference px"}${if (values.float("BrushBlurLinkSize") > 0f) ", Automatic relative to the live brush diameter" else ", Fixed radius"}")
+                    if (values.float("FlickerReduction") > 0f) add("Stabilization ${values.float("FlickerReduction").toInt()} mapped${if (values.float("FlickerReductionBySpeed") > 0f && values.float("FlickerReduction") < 30f) " with speed adjustment mode ${values.float("FlickerReductionBySpeedType", 1f).toInt()}" else ""}")
                     if (values.float("BrushUseRevision") > 0f) add("CSP Post correction ${values.float("BrushRevision").toInt()} mapped with ${if (values.float("BrushRevisionBezier") > 0f) "quadratic Bezier" else "spline"} correction${if (values.float("BrushRevisionBySpeed") > 0f) ", speed adjustment" else ""}${if (values.float("BrushRevisionByViewScale") > 0f) ", canvas-scale adjustment" else ""}${if (values.float("BrushSharpenCorner") > 0f) ", and sharp-angle preservation" else ""}")
-                    else if (values.float("BrushRevision") > 0f) add("CSP Post correction is disabled; stale stored amount ${values.float("BrushRevision").toInt()} is retained for editing but is not applied")
-                    if (values.float("BrushUseRevision") <= 0f && values.float("BrushSharpenCorner") > 0f) add("CSP Sharp angles is enabled independently from Post correction")
-                    add(when (rotation.mode) { SutRotationMode.FIXED -> "CSP tip angle mode mapped: fixed"; SutRotationMode.DIRECTION_OF_PEN -> "CSP tip angle mode mapped: direction of pen"; SutRotationMode.DIRECTION_OF_LINE -> "CSP tip angle mode mapped: direction of line"; SutRotationMode.PEN_TWIST -> "CSP tip angle uses pen-barrel twist, which Android MotionEvent does not expose on this engine"; SutRotationMode.UNKNOWN -> "Unknown CSP tip angle mode ${rotation.rawMode}; fixed angle retained" })
-                    if (rotation.randomEnabled) add("CSP tip random-angle source mapped at ${values.float("BrushRotationRandomScale").toInt()}% influence")
-                    if (rotation.unsupportedDynamicsFlags != 0) add("Additional CSP angle dynamics flags 0x${rotation.unsupportedDynamicsFlags.toString(16)} retained in the source; their combined strengths are not guessed")
+                    else if (values.float("BrushRevision") > 0f) add("Post correction is disabled; stale stored amount ${values.float("BrushRevision").toInt()} is retained for editing but is not applied")
+                    if (values.float("BrushUseRevision") <= 0f && values.float("BrushSharpenCorner") > 0f) add("Sharp angles is enabled independently from Post correction")
+                    add(when (rotation.mode) { SutRotationMode.FIXED -> "Tip angle mode mapped: fixed"; SutRotationMode.DIRECTION_OF_PEN -> "Tip angle mode mapped: direction of pen"; SutRotationMode.DIRECTION_OF_LINE -> "Tip angle mode mapped: direction of line"; SutRotationMode.PEN_TWIST -> "Tip angle uses pen-barrel twist, which Android MotionEvent does not expose on this engine"; SutRotationMode.UNKNOWN -> "Unknown tip angle mode ${rotation.rawMode}; fixed angle retained" })
+                    if (rotation.randomEnabled) add("Tip random-angle source mapped at ${values.float("BrushRotationRandomScale").toInt()}% influence")
+                    if (rotation.unsupportedDynamicsFlags != 0) add("Additional angle dynamics flags 0x${rotation.unsupportedDynamicsFlags.toString(16)} retained in the source; their combined strengths are not guessed")
                     val decodedCurves = listOfNotNull(sizeEffector?.pressureCurve?.takeIf { sizeEffector.pressureEnabled }?.let { "size ${it.size}-point" }, opacityEffector?.pressureCurve?.takeIf { opacityEffector.pressureEnabled }?.let { "opacity ${it.size}-point" }, flowEffector?.pressureCurve?.takeIf { flowEffector.pressureEnabled }?.let { "flow ${it.size}-point" }, spacingEffector?.pressureCurve?.takeIf { spacingEffector.pressureEnabled }?.let { "spacing ${it.size}-point" }, thicknessEffector?.pressureCurve?.takeIf { thicknessEffector.pressureEnabled }?.let { "thickness ${it.size}-point" }, blurEffector?.pressureCurve?.takeIf { blurEffector.pressureEnabled }?.let { "blur ${it.size}-point" }, colorMixEffector?.pressureCurve?.takeIf { colorMixEffector.pressureEnabled }?.let { "color mix ${it.size}-point" }, paintMixEffector?.pressureCurve?.takeIf { paintMixEffector.pressureEnabled }?.let { "paint load ${it.size}-point" }, sprayParticleSizeEffector?.pressureCurve?.takeIf { sprayParticleSizeEffector.pressureEnabled }?.let { "spray particle size ${it.size}-point" }, sprayDensityEffector?.pressureCurve?.takeIf { sprayDensityEffector.pressureEnabled }?.let { "spray density ${it.size}-point" })
-                    if (decodedCurves.isNotEmpty()) add("CSP pressure dynamics decoded: ${decodedCurves.joinToString()}")
+                    if (decodedCurves.isNotEmpty()) add("Pressure dynamics decoded: ${decodedCurves.joinToString()}")
                     val secondarySources = listOf("size" to sizeEffector, "opacity" to opacityEffector, "flow" to flowEffector, "spacing" to spacingEffector, "thickness" to thicknessEffector, "blur" to blurEffector, "color mix" to colorMixEffector, "paint load" to paintMixEffector, "spray particle size" to sprayParticleSizeEffector, "spray density" to sprayDensityEffector).mapNotNull { (label, effector) -> effector?.sourceSummary()?.takeIf(String::isNotBlank)?.let { "$label $it" } }
-                    if (secondarySources.isNotEmpty()) add("CSP secondary dynamics decoded: ${secondarySources.joinToString()}")
-                    if (watercolor) add("CSP Color mixing enabled by ${buildList { if (values.float("BrushUseWaterColor") > 0f) add("BrushUseWaterColor"); if (values.float("BrushUseWaterColor2") > 0f) add("BrushUseWaterColor2"); if (values.float("BrushWaterColor") > 0f) add("legacy BrushWaterColor") }.joinToString("+")} in ${when (colorMixMode) { ColorMixMode.RUNNING_COLOR -> "Running color"; ColorMixMode.SMEAR -> "Smear"; else -> "Blend" }} mode: amount ${values.float("BrushMixColor")}, density ${values.float("BrushMixAlpha")}, color stretch ${values.float("BrushMixColorExtension")}, ${if (values.float("BrushColorMixingMode") > 0f) "Perceptual" else "Standard"} pigment mixing")
-                    else if (stretch != 0f || runningBlur != 0f) add("CSP Color mixing is disabled; stale stretch and Running-color blur values are retained for editing but are not rendered")
-                    if (colorMixMode == ColorMixMode.RUNNING_COLOR) add("CSP Running color blur mapped as ${if (values.float("BrushBlurLinkSize") > 0f) "Automatic brush-size-relative" else "Fixed ${values.float("BrushBlur")} (unit ${values.float("BrushBlurUnit").toInt()})"}")
+                    if (secondarySources.isNotEmpty()) add("Secondary dynamics decoded: ${secondarySources.joinToString()}")
+                    if (watercolor) add("Color mixing enabled by ${buildList { if (values.float("BrushUseWaterColor") > 0f) add("BrushUseWaterColor"); if (values.float("BrushUseWaterColor2") > 0f) add("BrushUseWaterColor2"); if (values.float("BrushWaterColor") > 0f) add("legacy BrushWaterColor") }.joinToString("+")} in ${when (colorMixMode) { ColorMixMode.RUNNING_COLOR -> "Running color"; ColorMixMode.SMEAR -> "Smear"; else -> "Blend" }} mode: amount ${values.float("BrushMixColor")}, density ${values.float("BrushMixAlpha")}, color stretch ${values.float("BrushMixColorExtension")}, ${if (values.float("BrushColorMixingMode") > 0f) "Perceptual" else "Standard"} pigment mixing")
+                    else if (stretch != 0f || runningBlur != 0f) add("Color mixing is disabled; stale stretch and Running-color blur values are retained for editing but are not rendered")
+                    if (colorMixMode == ColorMixMode.RUNNING_COLOR) add("Running color blur mapped as ${if (values.float("BrushBlurLinkSize") > 0f) "Automatic brush-size-relative" else "Fixed ${values.float("BrushBlur")} (unit ${values.float("BrushBlurUnit").toInt()})"}")
                     if (dual) {
                         val compositeCode = values.float("DualBrushCompositeMode").toInt()
                         val composite = app.inkloom.document.DualBrushMode.fromCode(compositeCode)
-                        add(if (dualTips.isNotEmpty()) "CSP Dual Brush mapped with ${dualTips.size} referenced secondary material preview(s), independent size/flow/spacing/hardness/thickness/rotation and ${composite?.displayName ?: "unknown $compositeCode"} composite mode${if (values.float("ChangeRGBByDual") > 0f) "; secondary RGB flag retained" else " using alpha-only combination"}" else "Dual Brush detected, but no referenced secondary-tip thumbnail could be extracted; main-tip fallback retained")
-                        add("CSP secondary anti-alias mode ${BrushAntiAlias.normalize(values.float("DualAntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} retained independently from the main tip")
+                        add(if (dualTips.isNotEmpty()) "Dual Brush mapped with ${dualTips.size} referenced secondary material preview(s), independent size/flow/spacing/hardness/thickness/rotation and ${composite?.displayName ?: "unknown $compositeCode"} composite mode${if (values.float("ChangeRGBByDual") > 0f) "; secondary RGB flag retained" else " using alpha-only combination"}" else "Dual Brush detected, but no referenced secondary-tip thumbnail could be extracted; main-tip fallback retained")
+                        add("Secondary anti-alias mode ${BrushAntiAlias.normalize(values.float("DualAntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} retained independently from the main tip")
                         val dualDynamics = listOf("size" to dualSizeEffector, "flow" to dualFlowEffector, "spacing" to dualSpacingEffector, "thickness" to dualThicknessEffector).mapNotNull { (label, effector) ->
                             effector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { "$label $it" }
                         }
-                        add(if (dualDynamics.isEmpty()) "CSP secondary size, flow, spacing and thickness effectors are independent and disabled; main-tip dynamics are not inherited" else "CSP secondary dynamics decoded independently: ${dualDynamics.joinToString()}")
+                        add(if (dualDynamics.isEmpty()) "Secondary size, flow, spacing and thickness effectors are independent and disabled; main-tip dynamics are not inherited" else "Secondary dynamics decoded independently: ${dualDynamics.joinToString()}")
                     }
                     if (values.float("BrushUseSpray") > 0f) add("Spray behavior mapped with particle size/unit, brush-size linking, density, center bias and independent particle direction${if (sprayRotation.randomEnabled) "/random angle" else ""}")
                     if (values.float("DualUseSpray") > 0f) {
                         val dualSprayDynamics = listOf("particle size" to dualSprayParticleSizeEffector, "density" to dualSprayDensityEffector).mapNotNull { (label, effector) -> effector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { "$label $it" } }
                         add("Dual spray mapped with particle size/unit, brush-size linking, density, center bias and independent particle direction${if (dualSprayRotation.randomEnabled) "/random angle" else ""}${if (dualSprayDynamics.isEmpty()) "" else "; dynamics: ${dualSprayDynamics.joinToString()}"}")
                     }
-                    if (values.float("BrushRibbon") > 0f) add("CSP Ribbon detected; source aspect ratio, tangent alignment and continuous placement enabled")
-                    if (values.float("BrushContinuousPlot") > 0f) add("CSP Continuous spraying mapped: holding the stylus deposits time-based stamps so slow strokes build density")
-                    if (perTipColorEnabled) add("CSP Change brush tip color mapped: hue ${values.float("BrushHueChange")}, saturation ${values.float("BrushSaturationChange")}, brightness ${values.float("BrushValueChange")}, sub-color blend ${values.float("BrushSubColor")}; target ${values.float("BrushChangeColorTarget").toInt()} and deterministic pressure, tilt, velocity and random effectors retained")
-                    else if (values.float("BrushHueChange") != 0f || values.float("BrushSaturationChange") != 0f || values.float("BrushValueChange") != 0f || values.float("BrushSubColor") != 0f) add("CSP Change brush tip color is disabled; stale stored color values are retained for editing but are not rendered")
-                    if (perStrokeColorEnabled) add("CSP Randomize per stroke mapped: hue ${values.float("BrushStrokeHueChange")}, saturation ${values.float("BrushStrokeSaturationChange")}, brightness ${values.float("BrushStrokeValueChange")}, sub-color blend ${values.float("BrushStrokeSubColor")}; one deterministic result is held for the entire stroke")
-                    if (values.float("BrushPatternReverseHorizontal") > 0f || values.float("BrushPatternReverseVertical") > 0f) add("CSP brush-tip flip modes mapped: horizontal ${values.float("BrushPatternReverseHorizontal").toInt()}, vertical ${values.float("BrushPatternReverseVertical").toInt()}")
-                    if (values.float("BrushBlendPatternByDarken") > 0f) add("CSP brush-tip overlaps mapped with isolated Darken composition")
-                    if (dual && (values.float("DualPatternReverseHorizontal") > 0f || values.float("DualPatternReverseVertical") > 0f)) add("CSP secondary brush-tip flip modes mapped: horizontal ${values.float("DualPatternReverseHorizontal").toInt()}, vertical ${values.float("DualPatternReverseVertical").toInt()}")
-                    if (dual && values.float("DualBlendPatternByDarken") > 0f) add("CSP secondary brush-tip overlaps mapped with isolated Darken composition")
-                    if (taper.startEnabled) add("CSP starting taper mapped in ${taper.mode.name.lowercase()} mode: ${taper.startLength} effective length (unit ${taper.startLengthUnit}), ${(taper.startMinimum * 100).toInt()}% brush-size minimum")
-                    if (taper.endEnabled) add("CSP ending taper mapped in ${taper.mode.name.lowercase()} mode: ${taper.endLength} effective length (unit ${taper.endLengthUnit}), ${(taper.endMinimum * 100).toInt()}% brush-size minimum")
-                    if ((values.float("BrushUseIn") > 0f || values.float("BrushUseOut") > 0f) && sizeTaperTarget?.enabled != true) add("CSP Starting/Ending ranges retained, but brush-size target is disabled; no size taper was invented")
-                    if (values.float("BrushUseWaterEdge") > 0f) add("CSP Watercolor edge mapped: radius ${values.float("BrushWaterEdgeRadius")} (unit ${values.float("BrushWaterEdgeRadiusUnit").toInt()}), opacity ${values.float("BrushWaterEdgeAlphaPower").toInt()}%, darkness ${values.float("BrushWaterEdgeValuePower").toInt()}%")
-                    if (tips.size > 1) add("CSP multi-tip repeat method ${values.float("BrushPatternOrderType").toInt()} retained")
+                    if (values.float("BrushRibbon") > 0f) add("Ribbon detected; source aspect ratio, tangent alignment and continuous placement enabled")
+                    if (values.float("BrushContinuousPlot") > 0f) add("Continuous spraying mapped: holding the stylus deposits time-based stamps so slow strokes build density")
+                    if (perTipColorEnabled) add("Change brush tip color mapped: hue ${values.float("BrushHueChange")}, saturation ${values.float("BrushSaturationChange")}, brightness ${values.float("BrushValueChange")}, sub-color blend ${values.float("BrushSubColor")}; target ${values.float("BrushChangeColorTarget").toInt()} and deterministic pressure, tilt, velocity and random effectors retained")
+                    else if (values.float("BrushHueChange") != 0f || values.float("BrushSaturationChange") != 0f || values.float("BrushValueChange") != 0f || values.float("BrushSubColor") != 0f) add("Change brush tip color is disabled; stale stored color values are retained for editing but are not rendered")
+                    if (perStrokeColorEnabled) add("Randomize per stroke mapped: hue ${values.float("BrushStrokeHueChange")}, saturation ${values.float("BrushStrokeSaturationChange")}, brightness ${values.float("BrushStrokeValueChange")}, sub-color blend ${values.float("BrushStrokeSubColor")}; one deterministic result is held for the entire stroke")
+                    if (values.float("BrushPatternReverseHorizontal") > 0f || values.float("BrushPatternReverseVertical") > 0f) add("Brush-tip flip modes mapped: horizontal ${values.float("BrushPatternReverseHorizontal").toInt()}, vertical ${values.float("BrushPatternReverseVertical").toInt()}")
+                    if (values.float("BrushBlendPatternByDarken") > 0f) add("Brush-tip overlaps mapped with isolated Darken composition")
+                    if (dual && (values.float("DualPatternReverseHorizontal") > 0f || values.float("DualPatternReverseVertical") > 0f)) add("secondary brush-tip flip modes mapped: horizontal ${values.float("DualPatternReverseHorizontal").toInt()}, vertical ${values.float("DualPatternReverseVertical").toInt()}")
+                    if (dual && values.float("DualBlendPatternByDarken") > 0f) add("Secondary brush-tip overlaps mapped with isolated Darken composition")
+                    if (taper.startEnabled) add("Starting taper mapped in ${taper.mode.name.lowercase()} mode: ${taper.startLength} effective length (unit ${taper.startLengthUnit}), ${(taper.startMinimum * 100).toInt()}% brush-size minimum")
+                    if (taper.endEnabled) add("Ending taper mapped in ${taper.mode.name.lowercase()} mode: ${taper.endLength} effective length (unit ${taper.endLengthUnit}), ${(taper.endMinimum * 100).toInt()}% brush-size minimum")
+                    if ((values.float("BrushUseIn") > 0f || values.float("BrushUseOut") > 0f) && sizeTaperTarget?.enabled != true) add("Starting/Ending ranges retained, but brush-size target is disabled; no size taper was invented")
+                    if (values.float("BrushUseWaterEdge") > 0f) add("Watercolor edge mapped: radius ${values.float("BrushWaterEdgeRadius")} (unit ${values.float("BrushWaterEdgeRadiusUnit").toInt()}), opacity ${values.float("BrushWaterEdgeAlphaPower").toInt()}%, darkness ${values.float("BrushWaterEdgeValuePower").toInt()}%")
+                    if (tips.size > 1) add("Multi-tip repeat method ${values.float("BrushPatternOrderType").toInt()} retained")
                     add("Original SUT retained for future parser upgrades")
                 },
             )
@@ -354,7 +354,7 @@ class SutBrushParser(private val assetDirectory: File) {
 
     /**
      * Size's tilt Maximum and Set tilt graph from the size effector. Brushes read before they were
-     * known had the tilt maximum as a speed scale and the tilt graph as a speed curve (CSP's speed
+     * known had the tilt maximum as a speed scale and the tilt graph as a speed curve (the .sut speed
      * has neither), so those go back to plain speed.
      */
     private fun withTilt(preset: app.inkloom.brushpresetv5.BrushPresetV5, size: SutEffector?): app.inkloom.brushpresetv5.BrushPresetV5 {
@@ -366,9 +366,9 @@ class SutBrushParser(private val assetDirectory: File) {
     }
 
     /**
-     * CSP's Direction of particle, from `BrushRotationEffectorInSpray`: low bits 1 None and 3 Direction
+     * Direction of particle, from `BrushRotationEffectorInSpray`: low bits 1 None and 3 Direction
      * of line, 0x80 Random, 0x100 Direction of whole spray (the particles take the brush tip's Angle)
-     * and 0x200 Spray toward center. Read from CSP 4.0's own spray tools (Sparkle 0x101, Splash 0x201).
+     * and 0x200 Spray toward center. Read from the default spray tools (Sparkle 0x101, Splash 0x201).
      */
     private fun withSprayDirection(preset: app.inkloom.brushpresetv5.BrushPresetV5, flags: Int?, dualFlags: Int?): app.inkloom.brushpresetv5.BrushPresetV5 {
         fun directed(spray: app.inkloom.brushpresetv5.SpraySettings, code: Int?): app.inkloom.brushpresetv5.SpraySettings {
@@ -387,7 +387,7 @@ class SutBrushParser(private val assetDirectory: File) {
     }
 
     /**
-     * Adds CSP's Anti-overflow and Erase settings from [source] to the converted [brush]'s preset.
+     * Adds the Anti-overflow and Erase settings from [source] to the converted [brush]'s preset.
      * They go straight into the preset, since the imported record has no room for more fields.
      */
     fun withReferenceSettings(brush: ImportedBrush, source: File): ImportedBrush = runCatching {
@@ -416,8 +416,8 @@ class SutBrushParser(private val assetDirectory: File) {
         brush.copy(
             v5PresetJson = app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(next),
             report = (brush.report + listOfNotNull(
-                antiOverflow?.let { "CSP Anti-overflow mapped: reference lines ${if (it.enabled) "on" else "off"}, vector path ${if (it.vectorPath) "on" else "off"}, color margin ${(it.colorMargin * 100).toInt()}%${if (it.areaScaling) ", area scaling ${it.areaScalingPixels} px ${it.scalingMode.name.lowercase()}" else ""}" },
-                erase?.let { "CSP Erase mapped: all layers ${if (it.allLayers) "on" else "off"}${it.vector?.let { mode -> ", vector eraser ${mode.name.lowercase()}" }.orEmpty()}" },
+                antiOverflow?.let { "Anti-overflow mapped: reference lines ${if (it.enabled) "on" else "off"}, vector path ${if (it.vectorPath) "on" else "off"}, color margin ${(it.colorMargin * 100).toInt()}%${if (it.areaScaling) ", area scaling ${it.areaScalingPixels} px ${it.scalingMode.name.lowercase()}" else ""}" },
+                erase?.let { "Erase mapped: all layers ${if (it.allLayers) "on" else "off"}${it.vector?.let { mode -> ", vector eraser ${mode.name.lowercase()}" }.orEmpty()}" },
             )).distinct(),
         )
     }.getOrDefault(brush)

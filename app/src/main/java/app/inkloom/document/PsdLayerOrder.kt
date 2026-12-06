@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * PSD record order. Photoshop and CSP store records bottom to top, and a group as its hidden
+ * PSD record order. PSD files store records bottom to top, and a group as its hidden
  * divider (`lsct` 3), then its children, then its folder record (`lsct` 1 or 2). Inkloom before
  * this fix wrote the reverse: top first, the folder record before its children and the divider
  * after, with its Paper layer last. Those files are recognised and turned the right way up.

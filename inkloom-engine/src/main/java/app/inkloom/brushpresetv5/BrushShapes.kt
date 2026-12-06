@@ -1,7 +1,7 @@
 package app.inkloom.brushpresetv5
 
 /**
- * CSP's brush shape presets: a sub tool's tip, tip images, gap, spray and stamp, paper texture and
+ * Brush shape presets: a sub tool's tip, tip images, gap, spray and stamp, paper texture and
  * 2-brush saved under a name (Add to presets) and put on another sub tool (Apply brush shape),
  * which keeps its own size, colour behaviour and everything else.
  */

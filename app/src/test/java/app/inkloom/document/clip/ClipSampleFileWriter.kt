@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Writes [ClipSamplePage] to a file for checking in real Clip Studio Paint. Skipped unless the
+ * Writes [ClipSamplePage] to a file for checking as a real .clip file. Skipped unless the
  * `clip.sample.out` system property names a target directory; the build forwards it from the
  * `clipSampleOut` Gradle property:
  *

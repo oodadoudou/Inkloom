@@ -2,7 +2,7 @@ package app.inkloom.document
 
 import app.inkloom.settings.TextAddMode
 
-/** CSP's "How to add": typed text becomes a new text object or joins the selected one. */
+/** "How to add": typed text becomes a new text object or joins the selected one. */
 object TextInsertion {
     /**
      * The text object to save for [typed]: [fresh] (a new text at the tap), or [selected] with

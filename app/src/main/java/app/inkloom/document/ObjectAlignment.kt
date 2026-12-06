@@ -2,7 +2,7 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Align/Distribute buttons: six alignments, six distributions and the two even spacings. */
+/** Align/Distribute buttons: six alignments, six distributions and the two even spacings. */
 enum class AlignOperation(val horizontal: Boolean) {
     ALIGN_LEFT(true), ALIGN_CENTER_X(true), ALIGN_RIGHT(true), ALIGN_TOP(false), ALIGN_CENTER_Y(false), ALIGN_BOTTOM(false),
     DISTRIBUTE_LEFT(true), DISTRIBUTE_CENTER_X(true), DISTRIBUTE_RIGHT(true),
@@ -12,7 +12,7 @@ enum class AlignOperation(val horizontal: Boolean) {
     val aligns: Boolean get() = ordinal <= ALIGN_BOTTOM.ordinal
 }
 
-/** CSP's Align to: the targets together, the canvas, the selection area, the guide, or chosen as CSP's Auto does. */
+/** Align to: the targets together, the canvas, the selection area, the guide, or chosen by Auto. */
 @Serializable
 enum class AlignReference { TARGETS, CANVAS, SELECTION, GUIDE, AUTO }
 

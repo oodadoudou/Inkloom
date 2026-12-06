@@ -1,7 +1,7 @@
 package app.inkloom.engine.v5.raster
 
 /**
- * Where one dab may paint, decided by the dab's centre (CSP's Anti-overflow: where the brush
+ * Where one dab may paint, decided by the dab's centre (Anti-overflow: where the brush
  * crosses a line, paint goes only to the side holding the brush tip's centre).
  */
 fun interface DabClip {

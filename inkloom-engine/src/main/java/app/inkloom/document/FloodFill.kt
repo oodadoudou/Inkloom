@@ -35,9 +35,9 @@ object FloodFill {
         targetColor: Int? = null,
         expansionShape: FillExpansionShape = FillExpansionShape.ROUND,
         antiAlias: Boolean = true,
-        /** CSP's "Apply to connected pixels only"; off fills every pixel of that colour. */
+        /** "Apply to connected pixels only"; off fills every pixel of that colour. */
         connectedOnly: Boolean = true,
-        /** CSP's "Fill narrow areas", with Close gap: tips thinner than the gap are filled too. */
+        /** "Fill narrow areas", with Close gap: tips thinner than the gap are filled too. */
         narrowAreas: Boolean = false,
     ): Result {
         if (source.isRecycled || startX !in 0 until source.width || startY !in 0 until source.height) {

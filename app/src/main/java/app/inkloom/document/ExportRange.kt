@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's Export range for a comic page: the entire page, cropped to the crop marks (the finish), or to the bleed marks. */
+/** Export range for a comic page: the entire page, cropped to the crop marks (the finish), or to the bleed marks. */
 enum class ExportRange { PAGE, CROP_MARKS, BLEED }
 
 object ExportRanges {

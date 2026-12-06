@@ -18,7 +18,7 @@ enum class BrushFamily(val label: String) {
     PENCIL("Pencil"),
     AIRBRUSH("Airbrush"),
     DECORATION("Decoration"),
-    /** Pigment-mixing paint (Procreate wet mix, CSP color mixing). */
+    /** Pigment-mixing paint (Procreate wet mix, .sut color mixing). */
     WET_PAINT("Wet Paint"),
 }
 

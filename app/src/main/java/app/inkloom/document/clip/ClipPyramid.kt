@@ -89,7 +89,7 @@ class ClipPyramid(
         private const val MAX_LEVELS = 16
 
         /**
-         * csp-format's rule for new layers: halve (rounding down) until both sides are at most
+         * the format notes' rule for new layers: halve (rounding down) until both sides are at most
          * 128 px, with at least four levels. The template's 1000 px canvas has 1000, 500, 250, 125.
          */
         fun levelSizes(width: Int, height: Int): List<Pair<Int, Int>> {

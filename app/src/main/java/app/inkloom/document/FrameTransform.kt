@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's Object tool moving and scaling a whole frame; page fractions. */
+/** The Object tool moving and scaling a whole frame; page fractions. */
 object FrameTransform {
     /** [frame] moved by ([dx], [dy]). */
     fun moved(frame: ComicFrame, dx: Float, dy: Float): ComicFrame =

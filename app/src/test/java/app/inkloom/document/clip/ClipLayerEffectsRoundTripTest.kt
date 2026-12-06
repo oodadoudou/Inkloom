@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Edge, Watercolor edge, Tone and layer colour stay layer properties through a .clip, both CSP's and Inkloom's. */
+/** Edge, Watercolor edge, Tone and layer colour stay layer properties through a .clip, both sample files and Inkloom's. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class ClipLayerEffectsRoundTripTest {

@@ -3,7 +3,7 @@ package app.inkloom.document
 import app.inkloom.settings.ObjectSelectionMode
 
 /**
- * CSP's Object tool picking page objects (texts, balloons, images) by Selection mode. A press on an
+ * The Object tool picking page objects (texts, balloons, images) by Selection mode. A press on an
  * object that is not selected applies the mode at once, so a drag moves what it leaves selected; a
  * press on a selected object keeps the selection for a group move, and only its tap (a contact that
  * did not move) applies the mode to it.

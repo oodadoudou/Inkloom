@@ -1,10 +1,10 @@
 package app.inkloom.document
 
-/** CSP's Batch export Page range: every page, only the cover pages, or only the body pages. */
+/** Batch export Page range: every page, only the cover pages, or only the body pages. */
 enum class PageRange { ALL, COVERS, BODY }
 
 /**
- * What a batch export or PDF writes: the [range] of pages, the file name [prefix], and CSP's Output
+ * What a batch export or PDF writes: the [range] of pages, the file name [prefix], and Output
  * image items (drafts are the export's own option; crop marks, inner border and safety margin its
  * comic marks).
  */
@@ -14,7 +14,7 @@ data class PageOutputOptions(
     val text: Boolean = true,
     val storyInformation: Boolean = false,
     val folio: Boolean = true,
-    /** CSP's Export range: the entire page, or cropped to the crop marks or the bleed. */
+    /** Export range: the entire page, or cropped to the crop marks or the bleed. */
     val crop: ExportRange = ExportRange.PAGE,
 )
 
@@ -43,7 +43,7 @@ object PageOutput {
     }
 }
 
-/** CSP's Story editor Find and Replace over the story's text objects (id to text). */
+/** Story editor Find and Replace over the story's text objects (id to text). */
 object StoryFind {
     /** Every text with each [find] replaced by [replacement], case ignored when [ignoreCase]; texts without one are left out. */
     fun replaceAll(texts: Map<String, String>, find: String, replacement: String, ignoreCase: Boolean): Map<String, String> {

@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Tilt, Speed and Random inputs and spray pressure, judged by the stroke they leave. */
+/** Tilt, Speed and Random inputs and spray pressure, judged by the stroke they leave. */
 class BrushDynamicsInputsTest {
     private fun stroke(op: PaintOp, tilt: Float = 0f, pressure: Float = 1f, step: Long = 8_000_000L, width: Int = 200): PixelTileSurface {
         val surface = (op as? Probe)?.surface ?: error("probe")

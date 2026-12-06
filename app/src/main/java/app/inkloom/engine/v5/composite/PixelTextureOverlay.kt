@@ -10,7 +10,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import kotlin.math.roundToInt
 
 /**
- * CSP "Texture overlay": the texture's brightness is laid over the backdrop with the Overlay
+ * "Texture overlay": the texture's brightness is laid over the backdrop with the Overlay
  * formula. Mid grey leaves the backdrop alone, dark grain darkens and light grain lightens; the
  * backdrop keeps its alpha, so the texture never shows over transparent areas.
  */

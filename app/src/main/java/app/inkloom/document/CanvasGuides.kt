@@ -3,11 +3,11 @@ package app.inkloom.document
 import kotlin.math.abs
 import kotlin.math.round
 
-/** CSP's Grid/Ruler bar settings origin: the corner or centre the grid and ruler bar count from. */
+/** The Grid/Ruler bar settings origin: the corner or centre the grid and ruler bar count from. */
 enum class GridOrigin { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CENTER }
 
 /**
- * The grid and the alignment guides. [gridSnapEnabled] is CSP's Snap to grid and [gridVisible] its
+ * The grid and the alignment guides. [gridSnapEnabled] is Snap to grid and [gridVisible] its
  * View > Grid: the grid snaps only while it is shown. [gridSpacing] is the gap between the main
  * lines in page pixels, split into [gridDivisions]; lines count from [gridOrigin] moved by
  * [gridOriginX], [gridOriginY] page pixels. [guideSnap] is Snap to special ruler, which guides follow.

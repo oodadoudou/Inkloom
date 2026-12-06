@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's clips on an animation folder's track: a clip is a run of frames with cels, ended by frames
+ * Clips on an animation folder's track: a clip is a run of frames with cels, ended by frames
  * with none or by Split clip. Merge clips joins a clip with the next one on its track, the last cel
  * of the first holding over the empty frames between them; Split clip cuts a clip at a frame, the
  * cel held there becoming two (the same drawing before and from that frame).
@@ -26,7 +26,7 @@ object AnimationClips {
 
     fun clipAt(folder: AnimationFolder, frame: Int): IntRange? = clips(folder).firstOrNull { frame in it }
 
-    /** CSP's Split clip at [frame]: the clip holding it ends before it and a new one starts there. */
+    /** Split clip at [frame]: the clip holding it ends before it and a new one starts there. */
     fun split(page: InkPage, folderId: String, frame: Int): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
         val clip = clipAt(folder, frame) ?: return page
@@ -41,7 +41,7 @@ object AnimationClips {
         return AnimationEdits.update(page, folderId) { it.copy(cels = cels, clipSplits = live(it.copy(cels = cels), it.clipSplits + frame)) }
     }
 
-    /** CSP's Merge clips: the clip at [frame] and the next clip on the track become one. */
+    /** Merge clips: the clip at [frame] and the next clip on the track become one. */
     fun merge(page: InkPage, folderId: String, frame: Int): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
         val all = clips(folder)
@@ -82,7 +82,7 @@ object AnimationClips {
     }
 
     /**
-     * CSP's Create all corresponding cels: every cel on [folderId]'s track that has no layer in the
+     * Create all corresponding cels: every cel on [folderId]'s track that has no layer in the
      * folder gets an empty one of its name; a name the folder already has is not made again. A cel
      * whose layer was deleted gets the next cel name.
      */

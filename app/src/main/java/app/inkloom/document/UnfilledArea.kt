@@ -1,15 +1,15 @@
 package app.inkloom.document
 
 /**
- * CSP's Paint unfilled area: of the area the pen traced, only the pixels nothing is painted on yet
+ * Paint unfilled area: of the area the pen traced, only the pixels nothing is painted on yet
  * are filled, grown [growPixels] under the colour around them (inside the traced area) so no white
  * seam is left. Pure code on ARGB.
  */
 object UnfilledArea {
     /**
      * [traced]: coverage of the pen's stroke, [width] × [height]; [reference]: the referred drawing
-     * over the same pixels. With [closeGapPixels] (CSP's Close gap), gaps in the lines up to that
-     * wide (and, as in CSP, narrow spaces between lines) are not filled. Returns the coverage to fill.
+     * over the same pixels. With [closeGapPixels] (Close gap), gaps in the lines up to that
+     * wide (and narrow spaces between lines) are not filled. Returns the coverage to fill.
      */
     fun coverage(traced: IntArray, reference: IntArray, width: Int, height: Int, tolerance: Float, growPixels: Int, closeGapPixels: Int = 0): IntArray {
         require(traced.size == width * height && reference.size == traced.size)

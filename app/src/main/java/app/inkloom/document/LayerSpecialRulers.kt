@@ -8,7 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * One of CSP's special rulers, kept on a layer. Positions are page fractions; [spacing] is the gap
+ * One of the special rulers, kept on a layer. Positions are page fractions; [spacing] is the gap
  * between its guide lines in page pixels. Only one special ruler snaps at a time ([snap]).
  */
 @Serializable
@@ -24,7 +24,7 @@ data class SpecialRuler(
     val snap: Boolean = true,
     /** Concentric rulers: width over height of the rings (1 is circles), before [angleDegrees] turns them. */
     val aspect: Float = 1f,
-    /** Curve rulers: CSP's Curve joining the points of [curve]; null is the curve through start, middle and end. */
+    /** Curve rulers: Curve joining the points of [curve]; null is the curve through start, middle and end. */
     val curveKind: app.inkloom.settings.PolylineCurve? = null,
 ) {
     /** As the canvas's snapping and drawing state. */
@@ -60,7 +60,7 @@ data class SpecialRuler(
     }
 }
 
-/** CSP's Toggle special ruler snapping and the rule that only one special ruler snaps. */
+/** Toggle special ruler snapping and the rule that only one special ruler snaps. */
 object SpecialRulerSnap {
     /** [rulers] with [id] snapping and every other special ruler not. */
     fun only(rulers: Map<String, LayerRulers>, id: String?): Map<String, LayerRulers> = rulers.mapValues { (_, layer) ->

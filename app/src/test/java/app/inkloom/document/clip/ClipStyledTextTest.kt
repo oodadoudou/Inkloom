@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/** Parts of a text in their own size or colour stay so in a CSP text layer, across a line break. */
+/** Parts of a text in their own size or colour stay so in a .clip text layer, across a line break. */
 class ClipStyledTextTest {
     @Test fun ownSizeAndColourSurviveTheClipTextLayer() {
         val styles = listOf(TextStyleSpan(1, 3, colorArgb = 0xFFCC2020), TextStyleSpan(6, 8, size = 60f))
@@ -28,7 +28,7 @@ class ClipStyledTextTest {
         assertFalse(ClipText.writable(text))
     }
 
-    /** CSP would lay these out without the setting, so they go into the layer's pixels. */
+    /** A .clip text layer would lay these out without the setting, so they go into the layer's pixels. */
     @Test fun kerningJustifyAndSkewStayPixels() {
         val text = PageElement.Text(x = 0f, y = 0f, width = 100f, height = 50f, layerId = "l", text = "Abc")
         assertFalse(ClipText.writable(text.copy(styles = listOf(TextStyleSpan(0, 1, kern = .2f)))))

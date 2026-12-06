@@ -10,14 +10,14 @@ import java.io.File
 import java.io.FileDescriptor
 
 /**
- * A timelapse recording as an MP4, CSP's File > Timelapse > Export: the frames in the order taken,
+ * A timelapse recording as an MP4, File > Timelapse > Export: the frames in the order taken,
  * fitted into the first frame's size (other page shapes letterboxed on white). One frame is decoded
  * at a time; held frames reuse the last one's planes.
  */
-/** CSP's timelapse export aspect: the canvas's own, or a fixed one the canvas is fitted into. */
+/** Timelapse export aspect: the canvas's own, or a fixed one the canvas is fitted into. */
 enum class TimelapseAspect(val ratio: Float?) { CANVAS(null), WIDE(16f / 9f), TALL(9f / 16f), STANDARD(4f / 3f), SQUARE(1f) }
 
-/** CSP's Export timelapse settings: the length, the long side in pixels and the aspect. */
+/** Export timelapse settings: the length, the long side in pixels and the aspect. */
 data class TimelapseExportOptions(val seconds: Int? = null, val longSide: Int = 1920, val aspect: TimelapseAspect = TimelapseAspect.CANVAS) {
     /** The video size for frames [frameWidth] × [frameHeight]: multiples of 16 within what the encoder takes. */
     fun size(frameWidth: Int, frameHeight: Int): Pair<Int, Int> {

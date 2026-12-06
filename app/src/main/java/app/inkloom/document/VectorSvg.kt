@@ -5,7 +5,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * CSP's vector layer SVG import and export. Export writes each line as a stroked path in page
+ * Vector layer SVG import and export. Export writes each line as a stroked path in page
  * pixels. Import reads the stroked outlines of path, line, polyline, polygon, rect, circle and
  * ellipse elements (curves and arcs flattened), through their own and their groups' transforms,
  * and places the picture's viewBox over the page.

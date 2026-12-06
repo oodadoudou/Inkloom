@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP Ink > Color mixing. Inkloom persists this explicitly; legacy SUT files do not. */
+/** Ink > Color mixing. Inkloom persists this explicitly; legacy SUT files do not. */
 object ColorMixMode {
     const val BLEND = 0
     const val RUNNING_COLOR = 1
@@ -11,7 +11,7 @@ object ColorMixMode {
     /**
      * The .sut keeps no mode code. Read from the user's 45 mixing brushes by their names:
      * `BrushWaterColor` set is Running color (watercolour markers, wet gouache, water drops);
-     * Amount and Density of paint both 0 is Smear (CSP's Japanese "引きずり", a pure smudge);
+     * Amount and Density of paint both 0 is Smear (Japanese "引きずり", a pure smudge);
      * anything else is Blend. Intensity of blur is no sign: it is 5 on nearly every brush.
      */
     fun inferFromSut(enabled: Boolean, amountOfPaint: Float, densityOfPaint: Float, runningColor: Boolean): Int? = when {
@@ -46,8 +46,8 @@ data class MixColor(val r: Float, val g: Float, val b: Float, val a: Float) {
 }
 
 /**
- * CSP's Ink > Color mixing as Inkloom runs it. CSP's manual gives what each setting does but no
- * formula, so every formula is one named function here, to be tuned against CSP's own strokes.
+ * Ink > Color mixing as Inkloom runs it. The manual gives what each setting does but no
+ * formula, so every formula is one named function here, to be tuned against sample strokes.
  *
  * Per dab, against the layer as it was before the stroke: Blend and Smear carry the colours the
  * brush has passed over, taking some of the colour under it each dab ([carriedPickup]); Running
@@ -107,7 +107,7 @@ object ColorMixing {
     fun runningPickupOffset(radius: Float, automatic: Boolean, blurPixels: Float): Float =
         if (automatic) radius * .5f else blurPixels.coerceIn(0f, radius * 4f)
 
-    /** Standard mixing (CSP Ver. 1): straight sRGB interpolation. */
+    /** Standard mixing (Ver. 1): straight sRGB interpolation. */
     fun standardMix(from: MixColor, to: MixColor, t: Float): MixColor =
         MixColor(from.r + (to.r - from.r) * t, from.g + (to.g - from.g) * t, from.b + (to.b - from.b) * t, 1f)
 
@@ -124,9 +124,9 @@ object ColorMixing {
     }
 
     /**
-     * Brightness correction's five levels as the power of the cone response. CSP's manual doesn't say
+     * Brightness correction's five levels as the power of the cone response. The manual doesn't say
      * what the levels do, so every level mixes as the neutral one (OKLab's cube root) until they are
-     * matched against CSP's own strokes; the .sut level is kept on the brush.
+     * matched against sample strokes; the .sut level is kept on the brush.
      */
     @Suppress("UNUSED_PARAMETER")
     fun brightnessPower(level: Int): Float = 1f / 3f

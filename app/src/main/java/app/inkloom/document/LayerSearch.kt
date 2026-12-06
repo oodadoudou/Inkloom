@@ -1,9 +1,9 @@
 package app.inkloom.document
 
-/** CSP's Layer search types. */
+/** Layer search types. */
 enum class LayerSearchKind { RASTER, VECTOR, FOLDER, ADJUSTMENT, GENERATED, FIGURE }
 
-/** CSP's Layer search statuses. */
+/** Layer search statuses. */
 enum class LayerSearchStatus { VISIBLE, HIDDEN, LOCKED, CLIPPED, DRAFT, REFERENCE, MASK }
 
 /**

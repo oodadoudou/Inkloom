@@ -40,7 +40,7 @@ class AnimationCelNavigationTest {
     @Test fun newCelTakesTheNextFrameAfterTheShownOneAndIsShown() {
         val (next, made) = AnimationCelNavigation.run(page(listOf("a", "b"), "a"), "a", CelCommand.NEW, AnimationNames())!!
         val animation = next.layers.first { it.id == "f" }.animation!!
-        // As CSP: the current frame has a cel, so the new cel is assigned at the next frame.
+        // The current frame has a cel, so the new cel is assigned at the next frame.
         assertEquals(listOf("a", made), animation.cels.map { it.layerId })
         assertEquals(made, animation.current)
         assertFalse(next.layers.first { it.id == "b" }.visible)

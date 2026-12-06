@@ -4,18 +4,18 @@ import java.io.OutputStream
 import kotlin.math.roundToInt
 
 /**
- * Animation export, as CSP's File > Export animation > Animated GIF: one frame per cel, each held
+ * Animation export, as File > Export animation > Animated GIF: one frame per cel, each held
  * for its timeline duration at the folder's frame rate, rendered with the page's paper and the
  * other layers exactly as an image export would (onion skin is display only and never included).
  */
-/** Animation export file types, as CSP's Export animation offers them. */
+/** Animation export file types, as Export animation offers them. */
 enum class AnimationExportFormat(val mimeType: String, val extension: String) {
     GIF("image/gif", "gif"), MP4("video/mp4", "mp4"), APNG("image/apng", "png"),
     /** Every frame side by side in one PNG, with an Aseprite-style JSON of their rectangles and times, zipped. */
     SHEET("application/zip", "zip"),
-    /** CSP's Image sequence: every frame as a numbered image, zipped; see [AnimationSequenceExport]. */
+    /** Image sequence: every frame as a numbered image, zipped; see [AnimationSequenceExport]. */
     PNG_SEQUENCE("application/zip", "zip"),
-    /** CSP's Animated WebP. */
+    /** Animated WebP. */
     WEBP("image/webp", "webp"),
 }
 
@@ -57,7 +57,7 @@ object AnimationExport {
         } finally { bitmap.recycle() }
     }
 
-    /** CSP's output frame: an export shows only that part of the page (the overflow frame is the rest). */
+    /** Output frame: an export shows only that part of the page (the overflow frame is the rest). */
     fun outputFrame(frame: Rendered, area: PageArea): Rendered {
         if (area.isWhole) return frame
         val left = (area.left.coerceIn(0f, 1f) * frame.width).toInt(); val top = (area.top.coerceIn(0f, 1f) * frame.height).toInt()
@@ -80,11 +80,11 @@ object AnimationExport {
         return runs.zip(AnimationClock.delaysCentiseconds(runs, AnimationClock.frameRate(page, clip)))
     }
 
-    /** The export's images as runs of identical frames with their hundredths of a second, by CSP's range and frame rate. */
+    /** The export's images as runs of identical frames with their hundredths of a second, by range and frame rate. */
     fun runs(page: InkPage, clip: String, options: AnimationExportOptions): List<Pair<FrameRun, Int>> =
         AnimationExportFrames.states(page, clip, options).let { (states, rate) -> AnimationExportFrames.runs(states, rate) }
 
-    /** CSP's Animated GIF: size, range, frame rate, loop count, dithering and transparency; [onProgress] gets the frames done so far. */
+    /** Animated GIF: size, range, frame rate, loop count, dithering and transparency; [onProgress] gets the frames done so far. */
     fun writeGif(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, out: OutputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val frames = runs(page, clip, options)
         require(frames.isNotEmpty()) { "The animation has no cels" }
@@ -105,7 +105,7 @@ object AnimationExport {
         ApngEncoder.write(out, rendered.map { it.pixels }, rendered.first().width, rendered.first().height, frames.map { it.second * 10 })
     }
 
-    /** CSP's Animated WebP: size, range, frame rate, transparency, and lossless or a lossy quality. */
+    /** Animated WebP: size, range, frame rate, transparency, and lossless or a lossy quality. */
     fun writeWebp(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, out: OutputStream) {
         val frames = runs(page, clip, options)
         require(frames.isNotEmpty()) { "The animation has no cels" }

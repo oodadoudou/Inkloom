@@ -10,7 +10,7 @@ import app.inkloom.engine.v5.tools.RasterLineExtraction
 import kotlin.math.roundToInt
 
 /**
- * CSP Layer > LT conversion as one undoable page change: a folder above the source holding a
+ * Layer > LT conversion as one undoable page change: a folder above the source holding a
  * lines layer over one tone layer per shading level. Each tone layer is a live tone layer masked
  * to its brightness band, so its screen can be edited later. The source layer is hidden.
  */

@@ -3,11 +3,11 @@ package app.inkloom.document
 /** Rows `[sourceTop, sourceTop + height)` of page [pageIndex] copied into a slice at [targetTop]. */
 data class WebtoonSegment(val pageIndex: Int, val sourceTop: Int, val targetTop: Int, val height: Int)
 
-/** CSP's Export webtoon file formats. */
+/** Export webtoon file formats. */
 enum class WebtoonFormat(val extension: String) { JPEG("jpg"), PNG("png") }
 
 /**
- * CSP's Export webtoon file settings: each page its own image (Export pages separately), the pages
+ * Export webtoon file settings: each page its own image (Export pages separately), the pages
  * as one image (Export as one continuous page), or the strip cut every [WebtoonExportOptions.divideHeight] rows (Divide vertically).
  */
 enum class WebtoonLayout { SEPARATE, CONTINUOUS, DIVIDE }
@@ -27,7 +27,7 @@ data class WebtoonExportOptions(
 data class WebtoonSlice(val index: Int, val height: Int, val segments: List<WebtoonSegment>)
 
 /**
- * CSP's webtoon export: the pages run on as one strip, cut into images of a fixed height. The last
+ * Webtoon export: the pages run on as one strip, cut into images of a fixed height. The last
  * image keeps whatever is left. Pages are walked in order, so each is needed for one stretch only.
  */
 object WebtoonSlices {
@@ -74,7 +74,7 @@ object WebtoonSlices {
     }
 }
 
-/** CSP's webtoon page settings at creation. */
+/** Webtoon page settings at creation. */
 object WebtoonPages {
     /** [count] pages like [first] (its paper and width), each [height] px tall, titled Page 1, Page 2… */
     fun divided(first: InkPage, count: Int, height: Float): List<InkPage> {

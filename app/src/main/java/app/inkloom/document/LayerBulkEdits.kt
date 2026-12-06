@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's Layer > Delete layers (empty / hidden) and Hide all visible draft layers. */
+/** Layer > Delete layers (empty / hidden) and Hide all visible draft layers. */
 object LayerBulkEdits {
     /**
      * Layers with nothing in them: no pixels, generator, vector lines, elements, mask, rulers or

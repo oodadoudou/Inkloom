@@ -66,7 +66,7 @@ object PageTemplateCatalog {
     const val WEBTOON_WIDTH = 800f
     const val WEBTOON_PAGE_HEIGHT = 1280f
 
-    /** CSP's webtoon canvas as a notebook preset: narrow, tall pages that run on as one strip. */
+    /** The webtoon canvas as a notebook preset: narrow, tall pages that run on as one strip. */
     val webtoon: PageTemplate = PageTemplate(id = WEBTOON_ID, name = "Webtoon", width = WEBTOON_WIDTH, height = WEBTOON_PAGE_HEIGHT,
         background = PageBackground.Paper(pattern = PaperPattern.PLAIN), createdAt = 0L)
 

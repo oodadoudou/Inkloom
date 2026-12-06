@@ -7,7 +7,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** CSP's perspective ruler sub tool processes. */
+/** Perspective ruler sub tool processes. */
 enum class PerspectiveProcess { ADD_VANISHING_POINT, DELETE_VANISHING_POINT, ADD_GUIDE, DELETE_GUIDE, FIX_VANISHING_POINT, INFINITIZE }
 
 /** A vanishing point, or one of its guides when [guide] is 0 or more. */

@@ -11,7 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Starting and ending, At least 1 pixel and Adjust brush density by gap, judged by the stroke. */
+/** Starting and ending, At least 1 pixel and Adjust brush density by gap, judged by the stroke. */
 class StartingEndingAndGapTest {
     private val width = 240
 

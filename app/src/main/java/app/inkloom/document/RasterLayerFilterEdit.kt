@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * One reversible pixel-filter publication over one or more layers (CSP 5.0 applies tonal
+ * One reversible pixel-filter publication over one or more layers (it applies tonal
  * correction and filters to every selected layer). It applies to all of its layers or to none.
  * Neither preview nor cancellation enters page history.
  */

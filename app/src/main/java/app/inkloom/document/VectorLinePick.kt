@@ -17,7 +17,7 @@ data class VectorPenStyle(val opacity: Float, val minimumPressureScale: Float, v
 }
 
 /**
- * CSP's Object tool on a vector layer: tapping picks one line, which can then be recoloured,
+ * The Object tool on a vector layer: tapping picks one line, which can then be recoloured,
  * re-widthed, given the current brush or deleted. Positions are frame pixels.
  */
 object VectorLinePick {

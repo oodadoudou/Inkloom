@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's cel names: numbers, the cel made after 1 is 2, one made between 1 and 2 is 1a; after a
+ * Cel names: numbers, the cel made after 1 is 2, one made between 1 and 2 is 1a; after a
  * single letter A comes B. A name with other words keeps them ("Cel 3" → "Cel 4").
  */
 object AnimationCelNames {
@@ -26,7 +26,7 @@ object AnimationCelNames {
     /** The next lowercase suffix: a → b, z → za. */
     private fun bump(text: String): String = if (text.last() in 'a'..'y') text.dropLast(1) + (text.last() + 1) else text + "a"
 
-    /** CSP's Rename in timeline order: cels numbered as they first show on the timeline, the rest after them in layer order. */
+    /** Rename in timeline order: cels numbered as they first show on the timeline, the rest after them in layer order. */
     fun renameInTimelineOrder(page: InkPage, folderId: String): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page
         val children = page.layers.filter { it.parentId == folderId }
@@ -35,7 +35,7 @@ object AnimationCelNames {
         return renumber(page, folderId, assigned + children.map { it.id }.filterNot { it in assigned })
     }
 
-    /** CSP's Rename in layer order: cels numbered from the bottom of the Layer palette up. */
+    /** Rename in layer order: cels numbered from the bottom of the Layer palette up. */
     fun renameInLayerOrder(page: InkPage, folderId: String): InkPage {
         if (page.layers.none { it.id == folderId && it.animation != null }) return page
         return renumber(page, folderId, page.layers.filter { it.parentId == folderId }.map { it.id })
@@ -52,7 +52,7 @@ object AnimationCelNames {
     }
 
     /**
-     * CSP's Add cel to frame when adding layer: a layer made directly in an animation folder is
+     * Add cel to frame when adding layer: a layer made directly in an animation folder is
      * assigned at the current frame, or the next one when that frame has a cel, which then shows.
      * Null when [layerId] is not in an animation folder or is on its timeline already.
      */

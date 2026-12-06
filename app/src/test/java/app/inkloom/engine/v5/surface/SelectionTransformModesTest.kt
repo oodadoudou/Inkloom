@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
-/** CSP's Scale up/Scale down, Rotate and Distort modes of Edit > Transform. */
+/** Scale up/Scale down, Rotate and Distort modes of Edit > Transform. */
 class SelectionTransformModesTest {
     private val start = SelectionTransformPose(50f, 50f, 40f, 20f)
 

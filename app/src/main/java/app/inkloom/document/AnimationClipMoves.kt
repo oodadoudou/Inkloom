@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's clips moved and trimmed on their track: a drag on a clip moves all its cels (overwriting
+ * Clips moved and trimmed on their track: a drag on a clip moves all its cels (overwriting
  * the frames it lands on), a drag on either end holds the end cel longer or cuts frames off. The
  * clip's own split points go with it, so it stays a clip of its own beside its neighbours.
  */

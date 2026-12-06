@@ -46,7 +46,7 @@ internal object BrushStrokeShapeOptions {
             { s, v -> s.copy(taperEndEnabled = v >= .5f, taperEndLength = visibleLength(s, s.taperEndLength)) }),
     )
 
-    /** CSP's How to specify: Length, Percentage or Fade. */
+    /** How to specify: Length, Percentage or Fade. */
     private val taperMode = stroke("taperMode", "How to specify", "指定方法", 0f..2f, 0f,
         { when (it.taperMode) { TaperLengthMode.LENGTH -> 0f; TaperLengthMode.FRACTION -> 1f; TaperLengthMode.FADE -> 2f } },
         { s, v ->
@@ -72,7 +72,7 @@ internal object BrushStrokeShapeOptions {
     private fun TaperTargets.withDual(change: (DualTaperTargets) -> DualTaperTargets) =
         copy(dual = change(dual ?: DualTaperTargets()).takeIf { it.any })
 
-    /** CSP's Starting and ending targets, each with its minimum while on; brush size keeps Tip size. */
+    /** Starting and ending targets, each with its minimum while on; brush size keeps Tip size. */
     private val targets = listOf(
         switch("taperSizeEnabled", "Brush size", "画笔尺寸", { it.size }, { t, v -> t.copy(size = v) }),
         switch("taperDensityEnabled", "Brush density", "画笔浓度", { it.density }, { t, v -> t.copy(density = v) }),
@@ -87,7 +87,7 @@ internal object BrushStrokeShapeOptions {
         target("taperParticleDensityMinimum", "Particle density minimum", "粒子密度最小值", { it.particleDensityMinimum }, { t, v -> t.copy(particleDensityMinimum = v) }),
         switch("taperTextureDensityEnabled", "Texture density", "纹理浓度", { it.textureDensity }, { t, v -> t.copy(textureDensity = v) }),
         target("taperTextureDensityMinimum", "Texture density minimum", "纹理浓度最小值", { it.textureDensityMinimum }, { t, v -> t.copy(textureDensityMinimum = v) }),
-        // Not in CSP: shown only to switch off on brushes that already have it.
+        // Not offered for new brushes: shown only to switch off on brushes that already have it.
         switch("taperOpacityEnabled", "Opacity", "不透明度", { it.opacity }, { t, v -> t.copy(opacity = v) }),
         target("taperOpacityMinimum", "Opacity minimum", "不透明度最小值", { it.opacityMinimum }, { t, v -> t.copy(opacityMinimum = v) }),
     ) + dual("Size", "Dual brush size", "双重画笔尺寸", { it.size }, { d, v -> d.copy(size = v) }) +
@@ -99,7 +99,7 @@ internal object BrushStrokeShapeOptions {
         dual("TextureDensity", "Dual texture density", "双重画笔纹理浓度", { it.textureDensity }, { d, v -> d.copy(textureDensity = v) }) +
         stroke("taperBySpeedEnabled", "By speed", "根据速度", 0f..1f, 0f, { if (it.taperBySpeed) 1f else 0f }, { s, v -> s.copy(taperBySpeed = v >= .5f) })
 
-    /** CSP's Brush size > At least 1 pixel. */
+    /** Brush size > At least 1 pixel. */
     private val atLeastOnePixel = stroke("atLeastOnePixelEnabled", "At least 1 pixel", "至少 1 像素", 0f..1f, 0f,
         { if (it.atLeastOnePixel) 1f else 0f }, { s, v -> s.copy(atLeastOnePixel = v >= .5f) })
 
@@ -113,7 +113,7 @@ internal object BrushStrokeShapeOptions {
     private val bySpeed = stroke("smoothingBySpeedEnabled", "Adjust by speed", "根据速度调整", 0f..1f, 0f,
         { if (it.smoothingBySpeed) 1f else 0f }, { s, v -> s.copy(smoothingBySpeed = v >= .5f) })
 
-    /** CSP's Stabilization mode, shown while Adjust by speed is on. */
+    /** Stabilization mode, shown while Adjust by speed is on. */
     private val speedMode = stroke("smoothingSpeedMode", "Stabilization mode", "防抖模式", 0f..1f, 1f,
         { it.smoothingSpeedMode.ordinal.toFloat() },
         { s, v -> s.copy(smoothingSpeedMode = SpeedStabilizationMode.entries[v.toInt().coerceIn(SpeedStabilizationMode.entries.indices)]) })
@@ -133,7 +133,7 @@ internal object BrushStrokeShapeOptions {
             { if (it.postCorrectionSharpAngles) 1f else 0f }, { s, v -> s.copy(postCorrectionSharpAngles = v >= .5f) }),
     )
 
-    /** CSP's Enable snapping and Vector magnet, kept by each sub tool. */
+    /** Enable snapping and Vector magnet, kept by each sub tool. */
     private val snapping = listOf(
         stroke("snappingEnabled", "Enable snapping", "启用吸附", 0f..1f, 1f,
             { if (it.snapping) 1f else 0f }, { s, v -> s.copy(snapping = v >= .5f) }),
@@ -172,7 +172,7 @@ internal object BrushStrokeShapeOptions {
             if (!stroke.vectorMagnet) add("vectorMagnetStrength")
             if (!velocity.enabled) add("speedSizeMinimum")
             if (!velocity.opacityEnabled) add("speedOpacityMinimum")
-            // Fade has no starting (CSP).
+            // Fade has no starting.
             if (fade) add("taperStartEnabled")
             val t = stroke.taperTargets
             if (!t.opacity) addAll(listOf("taperOpacityEnabled", "taperOpacityMinimum"))

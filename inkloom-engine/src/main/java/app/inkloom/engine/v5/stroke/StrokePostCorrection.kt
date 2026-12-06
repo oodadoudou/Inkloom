@@ -18,7 +18,7 @@ object StrokePostCorrection {
 
     /**
      * [widthScale] widens or narrows the correction (Adjust by speed and by scale). With [bezier]
-     * (CSP's Bezier curve) the corrected line is then refitted as a chain of cubic curves through
+     * (Bezier curve) the corrected line is then refitted as a chain of cubic curves through
      * fewer key points, the stronger the correction the fewer, keeping every sample's own values.
      */
     fun apply(samples: List<StrokeSample>, amount: Float, keepSharpAngles: Boolean, widthScale: Float = 1f, bezier: Boolean = false): List<StrokeSample> {

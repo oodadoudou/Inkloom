@@ -4,7 +4,7 @@ import java.util.UUID
 
 enum class LayerTreeAction { GROUP_SELECTED, UNGROUP, DUPLICATE, DELETE }
 
-/** CSP's Preferences > Layer/Frame > Name of copies: "Name Copy", "Name 2", or the name unchanged. */
+/** Preferences > Layer/Frame > Name of copies: "Name Copy", "Name 2", or the name unchanged. */
 @kotlinx.serialization.Serializable
 enum class LayerCopyName { COPY, NUMBER, NONE }
 enum class LayerTreeRejection { MISSING, BACKGROUND, LOCKED, MIXED_PARENTS, CLIPPING, PROTECTED_CHILD, INVALID_STRUCTURE }
@@ -47,9 +47,9 @@ data class LayerTreeEdit(
     companion object {
         fun create(page: InkPage, action: LayerTreeAction, targetId: String,
             selectedIds: Set<String> = setOf(targetId), nextId: () -> String = { UUID.randomUUID().toString() },
-            /** How a duplicate is named, and whether a new folder blends Through (CSP's Layer/Frame preferences). */
+            /** How a duplicate is named, and whether a new folder blends Through (Layer/Frame preferences). */
             copyName: LayerCopyName = LayerCopyName.COPY, throughFolders: Boolean = false,
-            /** CSP's Remove cel when deleting/moving layer. */
+            /** Remove cel when deleting/moving layer. */
             removeCels: Boolean = true): LayerTreeEdit {
             fun reject(reason: LayerTreeRejection): Nothing = throw LayerTreeRejected(reason)
             val original = page.layers
@@ -121,7 +121,7 @@ data class LayerTreeEdit(
                     nextSelection = mapping.getValue(targetId)
                 }
                 LayerTreeAction.DELETE -> {
-                    // Every selected layer goes in one step, as Clip Studio Paint and Photoshop delete a multi-selection.
+                    // Every selected layer goes in one step, as Photoshop deletes a multi-selection.
                     val roots = original.filter { it.id == targetId || it.id in selectedIds }
                     if (roots.any { !LayerDeletion.allowed(it) }) reject(LayerTreeRejection.BACKGROUND)
                     val subtree = roots.flatMapTo(hashSetOf()) { descendants(it.id) }
@@ -138,7 +138,7 @@ data class LayerTreeEdit(
             return LayerTreeEdit(original, afterLayers, page.elements, afterElements, targetId, nextSelection)
         }
 
-        /** The duplicate's name: CSP's " Copy" (then " Copy 2"…), a number after the name (" 2", " 3"…), or the same name. */
+        /** The duplicate's name: " Copy" (then " Copy 2"…), a number after the name (" 2", " 3"…), or the same name. */
         internal fun copyName(name: String, names: List<String>, style: LayerCopyName): String {
             val used = names.mapTo(hashSetOf()) { it.lowercase() }
             return when (style) {

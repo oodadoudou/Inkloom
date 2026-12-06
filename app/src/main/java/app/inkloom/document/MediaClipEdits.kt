@@ -5,7 +5,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
- * CSP's timeline editing of audio and movie clips on the frame grid: move a clip, trim either end
+ * Timeline editing of audio and movie clips on the frame grid: move a clip, trim either end
  * (the other end stays where it is on the timeline), split at a frame and merge a split back; and
  * the audio layer's volume, mute, name and delete, which act on every clip of its track.
  */

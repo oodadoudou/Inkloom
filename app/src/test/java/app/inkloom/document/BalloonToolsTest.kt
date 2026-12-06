@@ -11,7 +11,7 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** CSP's Balloon tools: drawing balloons, taking text in, tails, and balloons on one layer combining. */
+/** Balloon tools: drawing balloons, taking text in, tails, and balloons on one layer combining. */
 class BalloonToolsTest {
     private val page = InkPage(width = 1000f, height = 1000f, layers = listOf(InkLayer(id = "ink", name = "Ink")))
     private val black = 0xFF000000.toInt()

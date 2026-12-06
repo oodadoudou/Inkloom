@@ -7,7 +7,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Frame outlines beyond rectangles (CSP's ellipse frame, polyline frame and frame border pen) and
+ * Frame outlines beyond rectangles (ellipse frame, polyline frame and frame border pen) and
  * combining frames of any shape. Frames are page fractions; distances are page units.
  */
 object FrameShapes {
@@ -53,7 +53,7 @@ object FrameShapes {
     }
 
     /**
-     * CSP's Combine frames: one frame covering the frames and the gutters between them. Each frame
+     * Combine frames: one frame covering the frames and the gutters between them. Each frame
      * is grown across the gutter, the outlines are joined, and the result is shrunk back, so frames
      * in an L give an L. Frames too far apart to join fall back to their convex hull.
      */

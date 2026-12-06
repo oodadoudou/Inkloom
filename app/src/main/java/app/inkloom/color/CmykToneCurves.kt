@@ -3,7 +3,7 @@ package app.inkloom.color
 import app.inkloom.document.AdjustmentCurvePoint
 import app.inkloom.engine.v5.composite.PreparedToneCurve
 
-/** CSP's Tonal correction for a CMYK preview: each ink's tone curve as a 256-entry table. */
+/** Tonal correction for a CMYK preview: each ink's tone curve as a 256-entry table. */
 internal object CmykToneCurves {
     /** The identity curve a channel starts with. */
     val IDENTITY: List<AdjustmentCurvePoint> = listOf(AdjustmentCurvePoint(0f, 0f), AdjustmentCurvePoint(1f, 1f))

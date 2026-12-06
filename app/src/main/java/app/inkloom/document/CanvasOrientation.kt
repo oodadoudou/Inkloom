@@ -8,7 +8,7 @@ import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 
-/** CSP Edit > Rotate/Flip canvas: permanent changes to the artwork, unlike the view-only mirror. */
+/** Edit > Rotate/Flip canvas: permanent changes to the artwork, unlike the view-only mirror. */
 enum class CanvasOrientationChange(val clockwiseQuarterTurns: Int, val flip: CanvasFlip?) {
     ROTATE_CLOCKWISE(1, null),
     ROTATE_180(2, null),

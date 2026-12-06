@@ -8,7 +8,7 @@ data class TextSpread(val gap: Float, private val offsets: List<Int>) {
     fun extraBefore(offset: Int): Float = if (none) 0f else gap * offsets.count { it < offset }
 }
 
-/** CSP's Justify: wrapped lines spread to the frame's edges; each paragraph's last line aligned as the setting names. */
+/** Justify: wrapped lines spread to the frame's edges; each paragraph's last line aligned as the setting names. */
 object TextJustification {
     private val NONE = TextSpread(0f, emptyList())
 
@@ -46,9 +46,9 @@ object TextJustification {
     }
 }
 
-/** CSP's Ruby alignment and shifts, for horizontal lines and vertical columns. */
+/** Ruby alignment and shifts, for horizontal lines and vertical columns. */
 object RubyPlacement {
-    /** Ruby [text] over base characters from [left] to [right], with CSP's Ruby word space between its letters. */
+    /** Ruby [text] over base characters from [left] to [right], with Ruby word space between its letters. */
     fun row(text: String, left: Float, right: Float, baseline: Float, size: Float, spec: TextLayoutSpec, measure: TextMeasure, index: Int): List<PlacedRun> {
         val letters = TextJustification.letters(text)
         val space = spec.rubySpace * size

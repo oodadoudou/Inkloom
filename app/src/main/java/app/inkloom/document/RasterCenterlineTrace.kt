@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * CSP's Convert layer > Vector: centre-line tracing of raster line art into vector lines.
+ * Convert layer > Vector: centre-line tracing of raster line art into vector lines.
  *
  * Ink is the opaque pixels of a transparent layer, or the dark pixels of an opaque (scanned)
  * one. The ink is thinned to a one-pixel skeleton, walked into lines split at junctions, short

@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The paint bucket's region for the options the native fill does not have, as Clip Studio Paint's
+ * The paint bucket's region for the options the native fill does not have, as the
  * Fill tool: "Apply to connected pixels only" off, Close gap with "Fill narrow areas", and Area
  * scaling's "To darkest pixel". Pure pixel-buffer code on unpremultiplied ARGB ints.
  */

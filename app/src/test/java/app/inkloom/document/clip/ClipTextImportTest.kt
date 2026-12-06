@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * CSP PRO 1.5 text layers (1000 × 1000 px, 350 dpi, Iwata Antic Std B 30 pt, colour #052321):
+ * .clip text layers (1000 × 1000 px, 350 dpi, Iwata Antic Std B 30 pt, colour #052321):
  * - sample_text_horizontal: "Hello" / "中文 ab", horizontal, bold, underlined, centred;
  * - sample_text_vertical_set: "あ12ABCい", vertical, horizontal ratio 60 %, vertical 109 %, line space
  *   117.4 %, character spacing 0.8, black background at 25 %.
@@ -55,12 +55,12 @@ class ClipTextImportTest {
         assertEquals(1.25f, text.lineSpacing, 1e-4f)
         assertEquals(1f, text.horizontalRatio); assertNull(text.backgroundArgb)
         assertEquals("Iwata Antic Std B", text.sourceFont?.family)
-        // CSP's frame: x -123…372, y 194…522 px.
+        // The file's frame: x -123…372, y 194…522 px.
         assertEquals(-123f / 1000f, text.x, 1e-5f); assertEquals(194f / 1000f, text.y, 1e-5f); assertEquals(495f, text.width, .01f)
         assertTrue(text.height >= 328f)
     }
 
-    /** sample_text_circular: "ABCDEF" made with CSP's Circular text sub tool (radius 100, clockwise). */
+    /** sample_text_circular: "ABCDEF" made with the Circular text sub tool (radius 100, clockwise). */
     @Test fun circularTextKeepsItsImageInsteadOfReadingAsStraightText() {
         val result = read("sample_text_circular.clip")
         assertTrue("no straight text in its place", result.page.elements.isEmpty())
@@ -80,7 +80,7 @@ class ClipTextImportTest {
     }
 
     @Test fun verticalRatiosLineSpaceAndBackgroundMap() {
-        // The same CSP layer with its character spacing record emptied: everything else maps.
+        // The same layer with its character spacing record emptied: everything else maps.
         val project = ClipProject.read(AndroidClipTables.open(File(temp.root, "db").also { ClipContainer.open(fixture("sample_text_vertical_set.clip")).extractDatabase(it) }))
         val row = project.layers.values.single { it.text }
         val attributes = ClipText.records(requireNotNull(row.textAttributes)).let { records ->
@@ -98,7 +98,7 @@ class ClipTextImportTest {
         assertEquals(1.174f, text.lineSpacing, 1e-5f)
         assertEquals(0x40000000L, text.backgroundArgb)
         assertEquals(2, text.tateChuYoko)
-        // The column's right edge stays where CSP put it (x 817 px).
+        // The column's right edge stays where the file put it (x 817 px).
         assertEquals(817f, text.x * 1000f + text.width, .01f)
         assertNotNull(text.sourceFont)
     }

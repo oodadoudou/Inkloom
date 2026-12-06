@@ -2,7 +2,7 @@ package app.inkloom.document
 
 import java.io.File
 
-/** CSP's favourite fonts: font references (`system:` / `font:`, "" for the default) the font list shows first. */
+/** Favourite fonts: font references (`system:` / `font:`, "" for the default) the font list shows first. */
 class FontFavorites(root: File) {
     private val file = File(File(root, "fonts"), "favorites.txt")
 

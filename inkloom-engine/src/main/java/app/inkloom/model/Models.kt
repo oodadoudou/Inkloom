@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class BrushFormat(val label: String) {
-    SYSTEM("System"), INKLOOM("Inkloom"), ABR("ABR"), SUT("CSP / SUT"), PROCREATE("Procreate"), IMAGE("Image tip"), UNKNOWN("Unknown")
+    SYSTEM("System"), INKLOOM("Inkloom"), ABR("ABR"), SUT("SUT"), PROCREATE("Procreate"), IMAGE("Image tip"), UNKNOWN("Unknown")
 }
 
 @Serializable
@@ -129,20 +129,20 @@ data class ImportedBrush(
     val grainEmphasized: Boolean = false,
     val grainOffsetJitter: Boolean = false,
     val grainCompositeMode: Int = TextureComposite.MULTIPLY,
-    /** CSP Texture > Apply by each plot. False textures the combined stroke once. */
+    /** Texture > Apply by each plot. False textures the combined stroke once. */
     val grainApplyPerPlot: Boolean = true,
     val grainFilteringMode: Int = ProcreateFiltering.NONE,
     val procreateRenderingMode: ProcreateRenderingMode = ProcreateRenderingMode.UNIFORM_GLAZE,
-    /** Brush blending mode as stored by the source: Procreate `CGBlendMode`, or CSP Variant.CompositeMode for SUT. */
+    /** Brush blending mode as stored by the source: Procreate `CGBlendMode`, or Variant.CompositeMode for SUT. */
     val procreateBrushBlendMode: Int = ProcreateBrushBlend.NORMAL,
     val procreateBurntEdgeBlendMode: Int = ProcreateBrushBlend.MULTIPLY,
     val procreateLuminanceBlending: Boolean = false,
     val alphaThresholdEnabled: Boolean = false,
     val alphaThreshold: Float = 0f,
     val defaultSize: Float = 8f,
-    /** CSP Brush size > Specify by size on screen (`BrushSizeSyncViewScale`). */
+    /** Brush size > Specify by size on screen (`BrushSizeSyncViewScale`). */
     val sizeSyncViewScale: Boolean = false,
-    /** Procreate StreamLine > Amount. Independent from CSP stabilization. */
+    /** Procreate StreamLine > Amount. Independent from .sut stabilization. */
     val streamLine: Float = 0f,
     /** Procreate StreamLine > Pressure. Smooths pressure onset separately from path input. */
     val streamLinePressure: Float = 0f,
@@ -164,19 +164,19 @@ data class ImportedBrush(
      * grain). Kept as a nested struct so the ImportedBrush constructor stays under the JVM
      * 255-argument method-signature limit. */
     val graphite: ImportedBrushGraphite = ImportedBrushGraphite(),
-    /** CSP Correction > Stabilization. */
+    /** Correction > Stabilization. */
     val stabilization: Float = 0f,
     val stabilizationBySpeed: Boolean = false,
     val stabilizationBySpeedMode: Int = 1,
-    /** CSP Correction > Post correction. Keep the enable bit separate because SUT files retain
+    /** Correction > Post correction. Keep the enable bit separate because SUT files retain
      * stale non-zero amounts while the feature is switched off. */
     val postCorrectionEnabled: Boolean = false,
     val postCorrection: Float = 0f,
     val postCorrectionAdjustBySpeed: Boolean = false,
     val postCorrectionAdjustByScale: Boolean = true,
-    /** True selects CSP's quadratic-Bezier post-correction profile; false uses its spline profile. */
+    /** True selects the quadratic-Bezier post-correction profile; false uses its spline profile. */
     val postCorrectionBezier: Boolean = false,
-    /** CSP Correction > Sharp angles. */
+    /** Correction > Sharp angles. */
     val correctionSharpAngles: Boolean = false,
     val spacing: Float = .12f,
     /** Procreate Stroke Path > Fall Off. Zero disables distance-based opacity decay. */

@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Color mixing (Blend, Running color, Smear, Color stretch, Perceptual), judged by the stroke it leaves. */
+/** Color mixing (Blend, Running color, Smear, Color stretch, Perceptual), judged by the stroke it leaves. */
 class ColorMixingTest {
     private val red = 0xffff0000.toInt()
     private val blue = 0xff0000ff.toInt()

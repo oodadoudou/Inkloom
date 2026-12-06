@@ -176,7 +176,7 @@ object BrushSemanticMapper {
                 else "Stamp, stroke, pressure, tilt and secondary-color dynamics are retained but not executed by V5.")
         }
         if (hasAdvancedMainDynamics(brush)) executed("$prefix.advancedDynamics", "DynamicsSettings.gap/thickness", SemanticFidelity.APPROXIMATE,
-            "Gap and thickness follow pressure, tilt, speed and Random between their minimum and full; Gap's only while it is Fixed, as CSP. Pressure curves are not used.")
+            "Gap and thickness follow pressure, tilt, speed and Random between their minimum and full; Gap's only while it is Fixed. Pressure curves are not used.")
         if (brush.motionFiltering > 0f) executed("$prefix.motionFiltering", "StrokeSettings.motionFiltering", SemanticFidelity.APPROXIMATE, "Independent causal motion filtering with expression; not the proprietary FFT algorithm.")
         if (brush.streamLinePressure != 0f || brush.tiltGradation != 0f ||
             brush.tiltBleed != 0f || brush.tiltSizeCompression
@@ -208,13 +208,13 @@ object BrushSemanticMapper {
         if (!brush.procreateTaper.isDisabled() && (brush.procreateTaper.pressureTip != 0f || brush.procreateTaper.touchTip != 0f ||
             brush.procreateTaper.pressureResponse != 0f
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
-        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedMix", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics remain source-only. Running color blends at Blending quality Normal, as .sut files from CSP 4.0 store no quality and draw.")
+        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedMix", "Mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics remain source-only. Running color blends at Blending quality Normal, as .sut files from version 4.0 store no quality and draw.")
         if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum depth, stroke rotation and filtering of the texture remain source-only.")
         if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "The dual brush's spray size and density dynamics remain source-only.")
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken
         ) executed("$prefix.tipSequence", "TipTextureSettings.flipHorizontal/flipVertical/darken")
         if (brush.waterEdgeEnabled) executed("$prefix.waterEdge", "BrushPresetV5.watercolorEdge", SemanticFidelity.APPROXIMATE,
-            "The edge mask is the stroke alpha minus its box-blurred alpha; CSP's private kernel is not published.")
+            "The edge mask is the stroke alpha minus its box-blurred alpha; the original kernel is not published.")
 
         if (brush.dualBrush && !wetPrimary) {
             if (brush.dualTipPreviewPaths.isEmpty()) rejected("$prefix.dualBrush.asset", "Dual brush is enabled but its secondary tip asset is missing.")

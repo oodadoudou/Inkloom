@@ -1,8 +1,8 @@
 package app.inkloom.document
 
 /**
- * How the page sits in the window. [mirrored] is a view-only horizontal flip, like Clip Studio's
- * View > Rotate/Invert > Flip horizontal, and [flippedVertically] its Flip vertical: the page is
+ * How the page sits in the window. [mirrored] is a view-only horizontal flip, like
+ * View > Rotate/Invert > Flip horizontal, and [flippedVertically] like Flip vertical: the page is
  * mirrored about its own centre before scaling, rotating and panning, and the artwork itself never changes.
  */
 data class ViewportState(val scale: Float, val panX: Float, val panY: Float, val rotationDegrees: Float = 0f, val mirrored: Boolean = false,
@@ -228,7 +228,7 @@ object ViewportTransform {
 
     /**
      * Turns the view about a screen point given as an offset from the viewport centre, so the page point
-     * under the fingers stays under them (CSP, Procreate). [rotateBy] turns about the page centre instead.
+     * under the fingers stays under them. [rotateBy] turns about the page centre instead.
      */
     fun rotateAroundScreen(
         current: ViewportState,

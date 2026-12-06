@@ -70,7 +70,7 @@ class LayerMaskBrushStrokeTest {
     }
 }
 
-/** The selected V5 brush deposits coverage; CSP-style masks use alpha, never the selected RGB. */
+/** The selected V5 brush deposits coverage; masks use alpha, never the selected RGB. */
 private class LayerMaskBrushStroke(
     private val mask: MaskTileSurface,
     val coverage: PixelTileSurface,

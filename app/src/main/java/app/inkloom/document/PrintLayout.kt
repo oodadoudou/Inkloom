@@ -1,10 +1,10 @@
 package app.inkloom.document
 
-/** CSP's Print size: the page's own size, a percentage of it, or fitted to the paper. */
+/** Print size: the page's own size, a percentage of it, or fitted to the paper. */
 enum class PrintSize { ACTUAL, SCALED, FIT }
 
 /**
- * CSP's File > Print settings that make sense on Android: print size, the output range and marks
+ * File > Print settings that make sense on Android: print size, the output range and marks
  * as the PDF export has them, and the output colour. The paper itself is the print service's choice.
  */
 data class PrintSettings(

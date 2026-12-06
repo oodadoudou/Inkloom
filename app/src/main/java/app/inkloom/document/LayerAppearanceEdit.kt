@@ -83,7 +83,7 @@ data class LayerSoloVisibilityEdit(
 
     companion object {
         /**
-         * CSP's Hide all except selected layers, pressed on [layerId]'s eye: every layer but [layerId]
+         * Hide all except selected layers, pressed on [layerId]'s eye: every layer but [layerId]
          * and the [selected] ones hides; pressing it again on a layer the view keeps restores.
          */
         fun create(page: InkPage, layerId: String, selected: Set<String> = emptySet()): LayerSoloVisibilityEdit? {

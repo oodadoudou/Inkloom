@@ -51,7 +51,7 @@ class EngineTransactionJournal(
         }
 
     /**
-     * CSP's Undo interval between actions, in nanoseconds: the same tool's next step within this
+     * Undo interval between actions, in nanoseconds: the same tool's next step within this
      * long of the last joins it as one undo step. 0 keeps every step apart.
      */
     var mergeWithinNanos: Long = 0L

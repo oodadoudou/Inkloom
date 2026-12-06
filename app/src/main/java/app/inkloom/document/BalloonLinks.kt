@@ -43,7 +43,7 @@ object BalloonLinks {
     }
 
     /**
-     * CSP: a text typed with the Text tool at a point inside a balloon goes into it. [text] is new on
+     * A text typed with the Text tool at a point inside a balloon goes into it. [text] is new on
      * [page] and stored at the tap; the result is the balloon linked to it and the text fitted inside,
      * or the text alone when no balloon without text, on a layer open for editing, is under the tap.
      */

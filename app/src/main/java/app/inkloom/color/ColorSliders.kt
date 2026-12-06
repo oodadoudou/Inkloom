@@ -2,7 +2,7 @@ package app.inkloom.color
 
 import kotlin.math.roundToInt
 
-/** The slider sets of CSP's Color Slider palette. */
+/** The slider sets of the Color Slider palette. */
 enum class ColorSliderMode { RGB, HSV, CMYK, LAB }
 
 /** One slider: its short name and range, in the units it is typed in. */
@@ -23,7 +23,7 @@ interface CmykConversion {
 }
 
 object ColorSliders {
-    /** CSP: under View > Color profile > Preview with a CMYK profile, the CMYK sliders follow it; null is plain CMYK. */
+    /** Under View > Color profile > Preview with a CMYK profile, the CMYK sliders follow it; null is plain CMYK. */
     @Volatile var cmykConversion: CmykConversion? = null
 
     private val RGB = listOf(ColorChannel("R", 0f..255f), ColorChannel("G", 0f..255f), ColorChannel("B", 0f..255f))

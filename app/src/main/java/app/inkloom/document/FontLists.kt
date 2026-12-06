@@ -4,11 +4,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** One of CSP's font lists: a name and its fonts, as [FontFavorites] keeps entries (`system:` / `font:`, "default"). */
+/** One font list: a name and its fonts, as [FontFavorites] keeps entries (`system:` / `font:`, "default"). */
 @Serializable
 data class FontList(val name: String, val entries: List<String> = emptyList())
 
-/** CSP's font lists, kept beside the imported fonts. */
+/** Font lists, kept beside the imported fonts. */
 class FontLists(root: File) {
     private val file = File(File(root, "fonts"), "lists.json")
     private val json = Json { ignoreUnknownKeys = true }

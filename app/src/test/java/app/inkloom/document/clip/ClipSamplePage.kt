@@ -15,7 +15,7 @@ import app.inkloom.document.PageBackground
 import java.io.File
 
 /**
- * A synthetic page for the writer tests and for sample files opened in CSP: 600 × 530 px (not a
+ * A synthetic page for the writer tests and for sample files opened in a .clip editor: 600 × 530 px (not a
  * multiple of 256, so edge blocks and odd mip sizes are exercised), cream paper, a draft layer,
  * a masked folder (mask off) holding a base, a clipped multiply layer at 50 % and a soft-masked
  * layer, a closed pass-through folder with a locked, transparency-locked red-tagged layer, and a
@@ -142,7 +142,7 @@ object ClipSamplePage {
         target.outputStream().use { ClipWriter(template, directory).write(plan, source(), it) }
     }
 
-    /** Text layers: a horizontal, bold, centred one with a background; a vertical one with ratios; one CSP cannot model. */
+    /** Text layers: a horizontal, bold, centred one with a background; a vertical one with ratios; one .clip cannot model. */
     val texts = listOf(
         app.inkloom.document.PageElement.Text(id = "t1", x = 60f / WIDTH, y = 40f / HEIGHT, width = 420f, height = 150f, layerId = "text1",
             text = "Inkloom 文字\nsecond line", colorArgb = 0xFF2050A0L, textSize = 48f, bold = true, underline = true,
@@ -167,6 +167,6 @@ object ClipSamplePage {
         target.outputStream().use { ClipWriter(template, directory).write(plan(includeBackground), source(), it) }
     }
 
-    /** The CSP-made template the app ships (the module directory is the test working directory). */
+    /** The .clip template the app ships (the module directory is the test working directory). */
     val template: File get() = File("src/main/assets/clip/blank_template.clip").also { require(it.isFile) { "Template asset missing at ${it.absolutePath}" } }
 }

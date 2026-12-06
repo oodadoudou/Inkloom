@@ -3,7 +3,7 @@ package app.inkloom.document
 import kotlin.math.max
 
 /**
- * Comic page marks for export (CSP's Export settings > Output image: crop marks, inner border,
+ * Comic page marks for export (Export settings > Output image: crop marks, inner border,
  * safety margins): shapes on a layer of their own on top, so every export format draws them. The
  * saved file never holds them.
  */

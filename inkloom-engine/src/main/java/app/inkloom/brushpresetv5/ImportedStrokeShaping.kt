@@ -5,7 +5,7 @@ import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 
 /**
- * Carries decoded CSP and Procreate taper, post correction, speed-adjusted stabilization and speed
+ * Carries decoded .sut and Procreate taper, post correction, speed-adjusted stabilization and speed
  * dynamics into a V5 preset. Values that would change nothing stay off.
  */
 internal object ImportedStrokeShaping {
@@ -14,7 +14,7 @@ internal object ImportedStrokeShaping {
     private const val MEANINGFUL = .0001f
 
     fun apply(source: ImportedBrush, base: StrokeSettings): StrokeSettings {
-        // Native and factory brushes author these in the editor; only CSP and Procreate carry them in.
+        // Native and factory brushes author these in the editor; only .sut and Procreate carry them in.
         if (source.format != BrushFormat.SUT && source.format != BrushFormat.PROCREATE) return base
         val mode = when (source.taperMode) {
             BrushTaperMode.DISTANCE -> TaperLengthMode.LENGTH
@@ -29,7 +29,7 @@ internal object ImportedStrokeShaping {
         }.coerceAtLeast(0f)
         fun meaningful(enabled: Boolean, value: Float, minimum: Float) =
             enabled && value > MEANINGFUL && (minimum < 1f - MEANINGFUL || opacity > MEANINGFUL)
-        // CSP "Fade" only shapes the end, measured from the start of the stroke.
+        // "Fade" only shapes the end, measured from the start of the stroke.
         val startEnabled = source.taperMode != BrushTaperMode.FADE &&
             meaningful(source.taperStartEnabled, source.taperStartLength, source.taperStartMinimum)
         val endEnabled = meaningful(source.taperEndEnabled, source.taperEndLength, source.taperEndMinimum)
@@ -72,7 +72,7 @@ internal object ImportedStrokeShaping {
         )
     }
 
-    /** CSP's Random input for size, opacity and density, from the source effectors; null when none uses it. */
+    /** Random input for size, opacity and density, from the source effectors; null when none uses it. */
     fun random(source: ImportedBrush): RandomMappings? {
         val size = source.sizeSecondaryDynamics
         val opacity = source.opacitySecondaryDynamics

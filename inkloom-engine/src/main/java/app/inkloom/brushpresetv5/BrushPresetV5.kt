@@ -51,11 +51,11 @@ data class BrushPresetV5(
     val wetMix: WetMixSettings? = null,
     /** Optional second independently-authored stamp stream. */
     val dual: DualBrushSettings? = null,
-    /** CSP watercolor edge; null draws no edge. */
+    /** Watercolor edge; null draws no edge. */
     val watercolorEdge: WatercolorEdgeSettings? = null,
-    /** CSP's Erase category for erasers; null erases the editing layer only. */
+    /** Erase category for erasers; null erases the editing layer only. */
     val erase: EraseSettings? = null,
-    /** CSP's Anti-overflow for painting brushes; null paints across reference lines. */
+    /** Anti-overflow for painting brushes; null paints across reference lines. */
     val antiOverflow: AntiOverflowSettings? = null,
     /** Reserved for family-specific knobs that are not part of the common contract. */
     val engineOptions: EngineOptions = EngineOptions(),
@@ -89,9 +89,9 @@ data class TipSettings(
     val rotationDegrees: Float = 0f,
     /** 0 (soft) .. 1 (hard) edge. */
     val hardness: Float = 1f,
-    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    /** Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
-    /** CSP's Specify by size on screen; null keeps the brush record's own setting. */
+    /** Specify by size on screen; null keeps the brush record's own setting. */
     val sizeOnScreen: Boolean? = null,
 )
 
@@ -111,9 +111,9 @@ data class SpacingSettings(
     val mode: SpacingMode = SpacingMode.RELATIVE,
     /** Fraction of diameter (RELATIVE) or absolute value (FIXED). */
     val value: Float = .12f,
-    /** CSP's Gap: Fixed, Wide, Normal or Narrow (BrushGap codes); the last three set the spacing themselves. */
+    /** Gap: Fixed, Wide, Normal or Narrow (BrushGap codes); the last three set the spacing themselves. */
     val gap: Int = app.inkloom.document.BrushGap.FIXED,
-    /** CSP's Adjust brush density by gap: tighter spacing lays thinner dabs, so the stroke keeps its density. */
+    /** Adjust brush density by gap: tighter spacing lays thinner dabs, so the stroke keeps its density. */
     val adjustDensityByGap: Boolean = false,
 )
 
@@ -126,9 +126,9 @@ data class DynamicsSettings(
     val tilt: TiltMappings,
     val velocity: VelocityMappings? = null,
     val direction: DirectionMappings? = null,
-    /** CSP's Random input for size, opacity and density. */
+    /** Random input for size, opacity and density. */
     val random: RandomMappings? = null,
-    /** CSP's dynamics on Thickness, Gap (Fixed only), Texture density and Color jitter; null is none. */
+    /** Dynamics on Thickness, Gap (Fixed only), Texture density and Color jitter; null is none. */
     val thickness: InputDynamics? = null,
     val gap: InputDynamics? = null,
     val textureDensity: InputDynamics? = null,
@@ -141,7 +141,7 @@ data class DynamicsSettings(
     val subColorJitter: InputDynamics? = null,
 )
 
-/** One value's CSP dynamics: each input on or off, and the value's minimum under it. */
+/** One value's dynamics: each input on or off, and the value's minimum under it. */
 @Serializable
 data class InputDynamics(
     val pressureEnabled: Boolean = false,
@@ -156,7 +156,7 @@ data class InputDynamics(
     val active: Boolean get() = pressureEnabled || tiltEnabled || speedEnabled || randomEnabled
 }
 
-/** Random (CSP's dynamics input): each sample takes a value between the minimum and full. */
+/** Random (a dynamics input): each sample takes a value between the minimum and full. */
 @Serializable
 data class RandomMappings(
     val sizeEnabled: Boolean = false,
@@ -196,12 +196,12 @@ data class TiltMappings(
     val grainStart: Float = 0f,
     /** Max grain-density multiplier at full tilt (0..2). */
     val grainMaximum: Float = 0f,
-    /** Tilt (CSP's dynamics input) for opacity and density: the minimum while upright, full when laid flat. */
+    /** Tilt (a dynamics input) for opacity and density: the minimum while upright, full when laid flat. */
     val opacityEnabled: Boolean = false,
     val opacityMinimum: Float = 0f,
     val flowEnabled: Boolean = false,
     val flowMinimum: Float = 0f,
-    /** CSP's tilt Maximum for size: the size when the tilt curve's output is full (1 keeps full size; G pen 1.5). */
+    /** Tilt Maximum for size: the size when the tilt curve's output is full (1 keeps full size; G pen 1.5). */
     val sizeMaximum: Float = 1f,
 )
 
@@ -253,12 +253,12 @@ data class TextureGrainSettings(
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
     val offsetJitter: Boolean = false,
-    /** CSP's Texture mode, as CSP codes it (TextureComposite); Multiply by default. */
+    /** Texture mode, as .sut codes it (TextureComposite); Multiply by default. */
     @SerialName("textureMode")
     val mode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
-    /** CSP's Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
+    /** Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
     val perPlot: Boolean = true,
-    /** The mode as saved before CSP's own codes; [BrushPresetV5Codec] reads it into [mode] and drops it on save. */
+    /** The mode as saved before the .sut codes; [BrushPresetV5Codec] reads it into [mode] and drops it on save. */
     @SerialName("mode")
     val legacyMode: Int? = null,
 ) {
@@ -281,12 +281,12 @@ data class TipTextureSettings(
     val toothStrength: Float = .8f,
     /** Null disables thresholding; otherwise source alpha is binarized at this normalized cutoff. */
     val alphaThreshold: Float? = null,
-    /** CSP's Flip horizontal and Flip vertical for the tip. */
+    /** Flip horizontal and Flip vertical for the tip. */
     val flipHorizontal: TipFlip = TipFlip.OFF,
     val flipVertical: TipFlip = TipFlip.OFF,
-    /** CSP's Blend brush tips with Darken: overlapping dabs keep the darker one. */
+    /** Blend brush tips with Darken: overlapping dabs keep the darker one. */
     val darken: Boolean = false,
-    /** A CSP grey tip image: its black paints the main colour, its white the sub colour, greys in between. */
+    /** A grey tip image: its black paints the main colour, its white the sub colour, greys in between. */
     val subColorFromWhite: Boolean = false,
 )
 
@@ -294,7 +294,7 @@ data class TipTextureSettings(
 @Serializable
 enum class TipFlip {
     OFF, ON, RANDOM,
-    /** CSP's Flip on reversed strokes: with Reverse, the tips on their way back are flipped. */
+    /** Flip on reversed strokes: with Reverse, the tips on their way back are flipped. */
     REVERSED,
 }
 
@@ -332,40 +332,40 @@ data class StrokeSettings(
     val taperEndMinimum: Float = 0f,
     /** How far a taper also fades opacity (0 = size only, 1 = fully transparent tip). */
     val taperOpacity: Float = 0f,
-    /** CSP's Sharpen corners: Post correction keeps corners instead of rounding them. */
+    /** Sharpen corners: Post correction keeps corners instead of rounding them. */
     val postCorrectionSharpAngles: Boolean = false,
-    /** CSP's Post correction switch (BrushUseRevision), apart from its level: off keeps the level but corrects nothing. */
+    /** Post correction switch (BrushUseRevision), apart from its level: off keeps the level but corrects nothing. */
     val postCorrectionEnabled: Boolean = true,
-    /** CSP's Post correction > Bezier curve (BrushRevisionBezier): the corrected line is refitted as a smooth curve. */
+    /** Post correction > Bezier curve (BrushRevisionBezier): the corrected line is refitted as a smooth curve. */
     val postCorrectionBezier: Boolean = false,
     /** Stabilization eases off as the pen speeds up. */
     val smoothingBySpeed: Boolean = false,
-    /** CSP's Starting and ending targets besides brush size, each with its own minimum. */
+    /** Starting and ending targets besides brush size, each with its own minimum. */
     val taperTargets: TaperTargets = TaperTargets(),
-    /** CSP's Starting and ending by speed: slow strokes start and end less sharply. */
+    /** Starting and ending by speed: slow strokes start and end less sharply. */
     val taperBySpeed: Boolean = false,
-    /** CSP's At least 1 pixel: a dab never gets thinner than one pixel, so a tapered line does not vanish. */
+    /** At least 1 pixel: a dab never gets thinner than one pixel, so a tapered line does not vanish. */
     val atLeastOnePixel: Boolean = false,
-    /** CSP's Stabilization mode while Adjust by speed is on. */
+    /** Stabilization mode while Adjust by speed is on. */
     val smoothingSpeedMode: SpeedStabilizationMode = SpeedStabilizationMode.LESS_WHEN_FAST,
-    /** CSP's Post correction > Adjust by speed: faster strokes are corrected more. */
+    /** Post correction > Adjust by speed: faster strokes are corrected more. */
     val postCorrectionBySpeed: Boolean = false,
-    /** CSP's Post correction > Adjust by scale: the correction follows the screen, so it is wider in the canvas when zoomed out. */
+    /** Post correction > Adjust by scale: the correction follows the screen, so it is wider in the canvas when zoomed out. */
     val postCorrectionByScale: Boolean = false,
-    /** CSP's Enable snapping for this sub tool: strokes follow rulers, special rulers and guides. */
+    /** Enable snapping for this sub tool: strokes follow rulers, special rulers and guides. */
     val snapping: Boolean = true,
-    /** CSP's Vector magnet for this sub tool, and how far it reaches (0..1). */
+    /** Vector magnet for this sub tool, and how far it reaches (0..1). */
     val vectorMagnet: Boolean = false,
     val vectorMagnetStrength: Float = .5f,
 )
 
-/** CSP's Stabilization mode: more stabilization when drawing slowly, or less when drawing quickly. */
+/** Stabilization mode: more stabilization when drawing slowly, or less when drawing quickly. */
 @Serializable
 enum class SpeedStabilizationMode { MORE_WHEN_SLOW, LESS_WHEN_FAST }
 
 /**
- * What Starting and ending shapes (CSP's targets). Brush size uses the start and end minimums of
- * [StrokeSettings]; the others take one minimum each, for both ends, as CSP stores them.
+ * What Starting and ending shapes (its targets). Brush size uses the start and end minimums of
+ * [StrokeSettings]; the others take one minimum each, for both ends, as .sut stores them.
  */
 @Serializable
 data class TaperTargets(
@@ -388,7 +388,7 @@ data class TaperTargets(
     val dual: DualTaperTargets? = null,
 )
 
-/** CSP's Starting and ending targets of the dual brush: a minimum per target, null is off. */
+/** Starting and ending targets of the dual brush: a minimum per target, null is off. */
 @Serializable
 data class DualTaperTargets(
     val size: Float? = null,
@@ -409,7 +409,7 @@ enum class TaperLengthMode {
     LENGTH,
     /** A share of the finished stroke; both ends are drawn at pen-up. */
     FRACTION,
-    /** CSP's Fade: from the start of the stroke the targets move toward their minimum over the end length, then hold. */
+    /** Fade: from the start of the stroke the targets move toward their minimum over the end length, then hold. */
     FADE,
 }
 
@@ -431,7 +431,7 @@ data class StampSettings(
     val particlesPerPlotJitter: Float = 0f,
     /** Which of several tips each dab uses. */
     val tipOrder: TipOrder = TipOrder.RANDOM,
-    /** CSP ribbon: tips are laid end to end along the stroke, their vertical axis following it, without gaps. */
+    /** Ribbon: tips are laid end to end along the stroke, their vertical axis following it, without gaps. */
     val ribbon: Boolean = false,
     /** Per-dab colour variation; null keeps every dab the brush colour. */
     val colorJitter: ColorJitterSettings? = null,
@@ -439,7 +439,7 @@ data class StampSettings(
 
 /**
  * How far each dab's colour may stray from the brush colour, and how far each stroke's colour may
- * stray before its dabs do (CSP Randomize per stroke). Sub colour mixes are the most a colour may
+ * stray before its dabs do (Randomize per stroke). Sub colour mixes are the most a colour may
  * move toward the sub colour.
  */
 @Serializable
@@ -452,7 +452,7 @@ data class ColorJitterSettings(
     val strokeSaturation: Float = 0f,
     val strokeValue: Float = 0f,
     val strokeSubColorMix: Float = 0f,
-    /** CSP's Change target: 0 main and sub colour, 1 main colour, 2 sub colour. */
+    /** Change target: 0 main and sub colour, 1 main colour, 2 sub colour. */
     val target: Int = 0,
 ) {
     init {
@@ -476,15 +476,15 @@ enum class TipOrder {
     PING_PONG,
     /** One tip, chosen per stroke. */
     PER_STROKE,
-    /** CSP's Do not repeat: 1, 2, 3, then the last tip on. */
+    /** Do not repeat: 1, 2, 3, then the last tip on. */
     DO_NOT_REPEAT,
-    /** CSP's One time only: 1, 2, 3, then nothing more is drawn. */
+    /** One time only: 1, 2, 3, then nothing more is drawn. */
     ONCE,
-    /** CSP's One random cycle: every tip once in random order, then nothing more. */
+    /** One random cycle: every tip once in random order, then nothing more. */
     RANDOM_CYCLE;
 
     companion object {
-        /** CSP's Repeat method (BrushPatternOrderType) in its manual's order: Repeat, Reverse, Do not repeat, Random, One time only, One random cycle. */
+        /** Repeat method (BrushPatternOrderType) in its manual's order: Repeat, Reverse, Do not repeat, Random, One time only, One random cycle. */
         fun fromSut(value: Int): TipOrder = when (value) {
             0 -> REPEAT
             1 -> PING_PONG
@@ -520,11 +520,11 @@ data class SpraySettings(
     val followStrokeDirection: Boolean = false,
     val followStylusOrientation: Boolean = false,
     val randomRotationDegrees: Float = 0f,
-    /** CSP's Direction of particle: Spray toward center points each particle at the spray's centre. */
+    /** Direction of particle: Spray toward center points each particle at the spray's centre. */
     val particlesTowardCenter: Boolean = false,
-    /** CSP's Direction of whole spray: every particle of a plot takes the brush tip's Angle (and shares its randomness). */
+    /** Direction of whole spray: every particle of a plot takes the brush tip's Angle (and shares its randomness). */
     val particlesShareDirection: Boolean = false,
-    /** Pen pressure for particle size and particle density (CSP's dynamics on the spray settings). */
+    /** Pen pressure for particle size and particle density (dynamics on the spray settings). */
     val particleSizePressureEnabled: Boolean = false,
     val particleSizePressureMinimum: Float = 0f,
     val densityPressureEnabled: Boolean = false,
@@ -537,7 +537,7 @@ data class WetMixSettings(
     val charge: Float = 0f,
     val attack: Float = 0f,
     val pull: Float = 0f,
-    /** CSP's Color mixing (ColorMixMode); null runs the Procreate four values above instead. */
+    /** Color mixing (ColorMixMode); null runs the Procreate four values above instead. */
     @kotlinx.serialization.json.JsonNames(app.inkloom.document.LegacyKeys.WET_MIX_MODE) val mixMode: Int? = null,
     val amountOfPaint: Float = 1f,
     val densityOfPaint: Float = 1f,
@@ -569,7 +569,7 @@ data class DualBrushSettings(
     val compositeMode: DualCompositeMode = DualCompositeMode.NORMAL,
     val textureGrain: TextureGrainSettings? = null,
     val spray: SpraySettings? = null,
-    /** CSP's Dual brush switch: off draws with the main tip alone and keeps these settings for when it is on again. */
+    /** Dual brush switch: off draws with the main tip alone and keeps these settings for when it is on again. */
     val enabled: Boolean = true,
     /** The dual tip's own Flip horizontal / vertical, Blend tips with Darken and Repeat method. */
     val flipHorizontal: TipFlip = TipFlip.OFF,

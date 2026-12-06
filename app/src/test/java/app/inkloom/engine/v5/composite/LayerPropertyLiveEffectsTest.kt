@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The CSP Layer property settings as they show: tone density, reflect opacity, posterization, edge and watercolour options. */
+/** The Layer property settings as they show: tone density, reflect opacity, posterization, edge and watercolour options. */
 class LayerPropertyLiveEffectsTest {
     private val size = 60
 

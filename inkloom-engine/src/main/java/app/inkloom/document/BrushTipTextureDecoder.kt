@@ -36,7 +36,7 @@ object BrushTipTextureDecoder {
         alphaThresholdEnabled: Boolean = false,
         alphaThreshold: Float = 0f,
         preserveRgb: Boolean = false,
-        /** A CSP grey tip: RGB carries the source's grey level where it had authored alpha, black otherwise. */
+        /** A grey tip: RGB carries the source's grey level where it had authored alpha, black otherwise. */
         greyLevels: Boolean = false,
     ): Bitmap? = runCatching {
         val source = decodeSampled(tipPath, MAX_RENDER_TEXTURE_DIMENSION) ?: return null
@@ -64,7 +64,7 @@ object BrushTipTextureDecoder {
             val pixels = IntArray(source.width * source.height)
             source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
             // Shape PNG alpha is authored coverage. It remains coverage whether the RGB payload is
-            // black (CSP/ABR-style), white (common Procreate shapes), or preserved for a dual-tip
+            // black (SUT/ABR-style), white (common Procreate shapes), or preserved for a dual-tip
             // RGB operation. Gating this on preserveRgb made transparent white shapes decode to an
             // empty mask and could turn transparent thumbnail margins into rectangular dabs.
             val sourceHasTransparency = hasAuthoredAlphaCoverage(pixels)
@@ -87,7 +87,7 @@ object BrushTipTextureDecoder {
             pixels.indices.forEach { index ->
                 val pixel = pixels[index]
                 val luminance = (Color.red(pixel) * .299f + Color.green(pixel) * .587f + Color.blue(pixel) * .114f).toInt()
-                // CSP/ABR commonly store black paint on white. Procreate also
+                // SUT/ABR commonly store black paint on white. Procreate also
                 // permits the inverse convention, so infer it from the quiet
                 // corners and normalize both sources to a white alpha mask.
                 val base = if (sourceHasTransparency) {
@@ -98,7 +98,7 @@ object BrushTipTextureDecoder {
                     (255 - luminance) / 255f
                 }
                 // Imported bitmap tips already contain their final grayscale
-                // density. CSP's Hardness control applies to circular tips, not
+                // density. The Hardness control applies to circular tips, not
                 // material tips, so applying another gamma curve here destroys
                 // the authored edge and texture values.
                 val shaped = BrushAntiAlias.shapeCoverage(base, antiAliasMode)

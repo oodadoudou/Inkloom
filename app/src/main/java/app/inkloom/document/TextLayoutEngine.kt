@@ -18,23 +18,23 @@ data class TextLayoutSpec(
     /** Drops lines (or columns) that start past the box, as text always has. */
     val clip: Boolean = true,
     val centered: Boolean = false,
-    /** Glyph width and height scale (CSP's horizontal and vertical ratio). */
+    /** Glyph width and height scale (horizontal and vertical ratio). */
     val horizontalRatio: Float = 1f,
     val verticalRatio: Float = 1f,
     /** Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */
     val tateChuYoko: Int = VerticalGlyphs.DEFAULT_ACROSS,
-    /** CSP's style per character on display lines; empty lays the text out in one style. */
+    /** Style per character on display lines; empty lays the text out in one style. */
     val styles: List<LineStyle> = emptyList(),
-    /** CSP's Justify and Position in frame. */
+    /** Justify and Position in frame. */
     val justify: TextJustify = TextJustify.NONE,
     val framePosition: TextFramePosition = TextFramePosition.START,
-    /** CSP's Ruby settings, the shifts in output pixels. */
+    /** Ruby settings, the shifts in output pixels. */
     val rubyScale: Float = TextLayoutEngine.RUBY_SCALE,
     val rubyAlignment: RubyAlignment = RubyAlignment.CENTER,
     val rubyShift: Float = 0f,
     val rubyLift: Float = 0f,
     val rubyFont: String? = null,
-    /** CSP's Ruby word space, as a share of the ruby size. */
+    /** Ruby word space, as a share of the ruby size. */
     val rubySpace: Float = 0f,
 )
 
@@ -186,7 +186,7 @@ object TextLayoutEngine {
     }
 
     /**
-     * Text with CSP's style per character: each line as tall as its largest letters; each run in its own
+     * Text with style per character: each line as tall as its largest letters; each run in its own
      * size, colour and font. Lines wrap where the letters in their own sizes reach the edge.
      */
     private fun styled(spec: TextLayoutSpec, measure: TextMeasure): TextLayout {
@@ -286,7 +286,7 @@ object TextLayoutEngine {
         return runs + rubyColumn(spec, measure, ruby, tops, bottoms, center + tallest / 2f, index)
     }
 
-    /** CSP's Manual kerning after one letter of [style] in letters [size] tall. */
+    /** Manual kerning after one letter of [style] in letters [size] tall. */
     private fun kerning(style: LineStyle?, size: Float): Float = (style?.kern?.takeIf(Float::isFinite) ?: 0f) * size
 
     /** Below the last baseline, as a share of the text size. */

@@ -53,7 +53,7 @@ class AdvancedFillMaskTest {
         assertTrue(round.count { it } < grown.count { it })
     }
 
-    @Test fun `only targets offered by CSP for each mode`() {
+    @Test fun `only targets offered for each mode`() {
         assertTrue(AdvancedFillTarget.OTHER_THAN_BLACK !in AdvancedFillTarget.offered(closedArea = true))
         assertTrue(AdvancedFillTarget.SURROUNDED_BY_BLACK !in AdvancedFillTarget.offered(closedArea = false))
     }

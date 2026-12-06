@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's four AntiAlias modes. Measured in CSP 1.5 (hard round tip, size 40): the ramp lies inside
+ * The four AntiAlias modes. Measured on sample strokes (hard round tip, size 40): the ramp lies inside
  * the nominal edge, so the stroke keeps its width; the edge pixels, outermost first, carry
  * Weak .51; Middle .33, .93; Strong .25, .81, .99 of full ink.
  */

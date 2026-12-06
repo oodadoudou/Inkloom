@@ -5,11 +5,11 @@ data class StoryPage(val index: Int, val page: InkPage, val number: String, val 
 
 /** Story editor changes: new text by text object id, and lines added under pages by page index. */
 data class StoryEdits(val texts: Map<String, String> = emptyMap(), val added: Map<Int, List<String>> = emptyMap(),
-    /** CSP's Apply Tool Settings to text: the text objects that take the Text tool's settings. */
+    /** Apply Tool Settings to text: the text objects that take the Text tool's settings. */
     val styled: Set<String> = emptySet())
 
 /**
- * CSP's Story editor: every page's text objects listed in reading order. Text is read in rows from
+ * Story editor: every page's text objects listed in reading order. Text is read in rows from
  * the top; within a row left to right, or right to left when the book is bound on the right.
  */
 object StoryText {

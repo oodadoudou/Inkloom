@@ -5,7 +5,7 @@ import kotlin.math.cos
 
 /**
  * Reads a four-component (CMYK or YCCK) baseline JPEG as its inks, with the embedded ICC profile
- * (APP2), so it can be converted through that profile as CSP does. Android's decoder turns CMYK into
+ * (APP2), so it can be converted through that profile. Android's decoder turns CMYK into
  * RGB without the profile. An Adobe APP14 marker means the components are stored inverted (255 is
  * no ink) and says whether they are YCCK. Progressive and other files return null.
  */

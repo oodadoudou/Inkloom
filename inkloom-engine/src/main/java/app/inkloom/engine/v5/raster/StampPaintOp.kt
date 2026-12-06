@@ -68,7 +68,7 @@ data class StampBrushDefinition(
     /** Spray: pen pressure for each particle's size and for how many particles a plot lays. */
     val particleSizePressure: PressureResponse = PressureResponse.CONSTANT,
     val particleDensityPressure: PressureResponse = PressureResponse.CONSTANT,
-    /** CSP's At least 1 pixel: no dab is laid thinner than one pixel. */
+    /** At least 1 pixel: no dab is laid thinner than one pixel. */
     val atLeastOnePixel: Boolean = false,
     val sizeTilt: TiltResponse = TiltResponse.CONSTANT,
     val opacityPressure: PressureResponse = PressureResponse.CONSTANT,
@@ -93,24 +93,24 @@ data class StampBrushDefinition(
     val particlesPerPlotJitter: Float = 0f,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val tipOrder: app.inkloom.brushpresetv5.TipOrder = app.inkloom.brushpresetv5.TipOrder.RANDOM,
-    /** CSP's Anti-aliasing (BrushAntiAlias): how the tip's edge pixels are kept. */
+    /** Anti-aliasing (BrushAntiAlias): how the tip's edge pixels are kept. */
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
-    /** CSP's Texture mode (TextureComposite) for [grain]. */
+    /** Texture mode (TextureComposite) for [grain]. */
     val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
-    /** CSP's Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
+    /** Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
     val grainPerPlot: Boolean = true,
-    /** CSP's tip flips. */
+    /** Tip flips. */
     val flipHorizontal: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
     val flipVertical: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
-    /** CSP's Blend brush tips with Darken: overlapping dabs keep the darker, not build up. */
+    /** Blend brush tips with Darken: overlapping dabs keep the darker, not build up. */
     val darkenTips: Boolean = false,
-    /** Lay tips end to end along the stroke, turned to follow it (CSP ribbon). */
+    /** Lay tips end to end along the stroke, turned to follow it (ribbon). */
     val ribbon: Boolean = false,
-    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    /** Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
-    /** CSP's Color jitter Change target (DabColorJitter.TARGET_*). */
+    /** Color jitter Change target (DabColorJitter.TARGET_*). */
     val colorJitterTarget: Int = DabColorJitter.TARGET_BOTH,
-    /** CSP's Spray toward center and Direction of whole spray. */
+    /** Spray toward center and Direction of whole spray. */
     val particlesTowardCenter: Boolean = false,
     val particlesShareRotation: Boolean = false,
     /** Per-dab colour variation: hue in degrees either way, saturation and value as fractions either way. */
@@ -120,7 +120,7 @@ data class StampBrushDefinition(
     /** The colour dabs may mix toward, up to [subColorJitter] of the way. */
     val subColorArgb: Int = colorArgb,
     val subColorJitter: Float = 0f,
-    /** Drawn once per stroke, before each dab's own jitter (CSP Randomize per stroke). */
+    /** Drawn once per stroke, before each dab's own jitter (Randomize per stroke). */
     val strokeColorJitter: ColorJitterAmounts = ColorJitterAmounts.NONE,
 ) {
     val dabColorJitter: ColorJitterAmounts get() = ColorJitterAmounts(hueJitterDegrees, saturationJitter, valueJitter, subColorJitter)
@@ -414,7 +414,7 @@ class StampPaintOp(
                 (if (definition.thicknessVertical) 1f else thickness)).coerceAtLeast(.05f)
             val radiusY = (if (aspect <= 1f) size * .5f else size / aspect * .5f)
                 .times(verticalRoundness * (if (definition.thicknessVertical) thickness else 1f)).coerceAtLeast(.05f)
-            // A ribbon runs the tip's vertical axis along the stroke, as CSP does: each band is its share of the
+            // A ribbon runs the tip's vertical axis along the stroke: each band is its share of the
             // tip's height, and the next band starts where this one ends.
             if (bands != null) {
                 val bandHeight = radiusY * tip.height / fullTip.height
@@ -455,7 +455,7 @@ class StampPaintOp(
                 radiusX = radiusX,
                 radiusY = dabRadiusY,
                 angleRadians = angle,
-                // CSP: Brush density is each tip's own alpha and builds up within the stroke;
+                // Brush density is each tip's own alpha and builds up within the stroke;
                 // Opacity (with its pressure and taper) is the stroke's ceiling.
                 depositedAlpha = if (exhausted) 0f else definition.flow * definition.flowPressure.evaluate(sample.pressure),
                 ceiling = definition.opacity * definition.opacityPressure.evaluate(sample.pressure) * sample.opacityScale,
@@ -847,7 +847,7 @@ class StampPaintOp(
         val colorArgb: Int,
         val flipX: Boolean = false,
         val flipY: Boolean = false,
-        /** The sub colour a CSP grey tip's white paints. */
+        /** The sub colour a grey tip's white paints. */
         val subColorArgb: Int = 0,
         /** Texture density for this dab, after Texture density's dynamics. */
         val grainDensity: Float = 0f,
@@ -876,7 +876,7 @@ class StampPaintOp(
             return tip.coverageAtPixel(localX, localY, radiusX, radiusY, cosine, sine, tipLevel)
         }
 
-        /** The colour at (x, y): a CSP grey tip mixes toward the sub colour as its grey lightens. */
+        /** The colour at (x, y): a grey tip mixes toward the sub colour as its grey lightens. */
         fun colorAt(x: Float, y: Float): Int {
             if (tip.subShare == null) return colorArgb
             val dx = x - centerX

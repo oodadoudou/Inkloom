@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's rounded, rectangle and curve balloons and the tail's width as a length. */
+/** Rounded, rectangle and curve balloons and the tail's width as a length. */
 class BalloonSubToolsTest {
     private val page = InkPage(width = 1000f, height = 1000f, layers = listOf(InkLayer(id = "ink", name = "Ink")))
     private val black = 0xFF000000.toInt()

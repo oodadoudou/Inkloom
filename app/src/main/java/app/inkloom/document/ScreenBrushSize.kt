@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP Brush size > Specify by size on screen.
+/** Brush size > Specify by size on screen.
  *
  * The editor canvas is transformed as a whole. Dividing the authored diameter by the scale before
  * a gesture is materialized keeps its physical screen footprint equal to the 100% view footprint.

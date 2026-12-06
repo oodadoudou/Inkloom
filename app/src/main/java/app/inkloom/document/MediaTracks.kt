@@ -5,7 +5,7 @@ import java.util.UUID
 import kotlin.math.ceil
 
 /**
- * CSP's audio layer on the timeline: [assetPath]'s sound from [inMs] for [lengthMs], starting at
+ * Audio layer on the timeline: [assetPath]'s sound from [inMs] for [lengthMs], starting at
  * timeline frame [startFrame] (from 0), at [volume] (0 silent to 1 full).
  */
 @Serializable
@@ -29,7 +29,7 @@ data class AudioClip(
     val track: String get() = trackId ?: id
 }
 
-/** CSP's movie layer: the movie at [assetPath] from [inMs] for [lengthMs], its first shown frame at timeline frame [startFrame]. */
+/** Movie layer: the movie at [assetPath] from [inMs] for [lengthMs], its first shown frame at timeline frame [startFrame]. */
 @Serializable
 data class MovieSource(
     val assetPath: String,

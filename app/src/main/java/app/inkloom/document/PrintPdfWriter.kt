@@ -37,7 +37,7 @@ internal class PrintPdfWriter(output: OutputStream) {
         check(!finished)
         require(widthPoints in 1..PrintResolution.MAX_POINTS && heightPoints in 1..PrintResolution.MAX_POINTS)
         require(pixelWidth in 1..PrintResolution.MAX_SIDE && pixelHeight in 1..PrintResolution.MAX_SIDE)
-        // CSP's JPEG compression: colour and grey pictures as JPEG; black and white stays lossless.
+        // JPEG compression: colour and grey pictures as JPEG; black and white stays lossless.
         val colorSpace = if (channels == ExportChannels.RGBA) rgbColorSpace(rgbProfile) else "/DeviceGray"
         val image = if (jpegQuality != null && channels != ExportChannels.BILEVEL) writeJpeg(pixelWidth, pixelHeight, channels, jpegQuality, colorSpace, rows)
             else writeImage(pixelWidth, pixelHeight, channels, colorSpace, rows)

@@ -3,7 +3,7 @@ package app.inkloom.brushpresetv5
 import app.inkloom.settings.CommandCatalog
 
 /**
- * CSP's Reduce / Increase brush density (Ctrl+Shift+O / P) and particle density (Ctrl+Shift+K / L):
+ * Reduce / Increase brush density (Ctrl+Shift+O / P) and particle density (Ctrl+Shift+K / L):
  * one step on the brush's Flow and on its spray's Particle density, as a drag of those bars would.
  */
 object BrushDensityCommands {

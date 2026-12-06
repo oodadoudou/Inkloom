@@ -63,7 +63,7 @@ object ComicPageNumbers {
 
     const val STORY_LAYER_ID = "comic-story-information"
 
-    /** [page] with CSP's Story information line added on a layer of its own; unchanged when there is none. */
+    /** [page] with the Story information line added on a layer of its own; unchanged when there is none. */
     fun stampedStory(document: InkDocument, page: InkPage): InkPage {
         val setup = document.comic ?: return page
         if (document.kind == DocumentKind.PIXEL || !setup.story.show) return page

@@ -17,7 +17,7 @@ class BrushTipFlipTest {
         assertTrue(first.map { it.second }.toSet().size > 1)
     }
 
-    @Test fun `reverse-only flip follows the descending half of CSP reverse repeat`() {
+    @Test fun `reverse-only flip follows the descending half of reverse repeat`() {
         val signs = (0..6).map { BrushTipFlip.signs(BrushTipFlip.ON_REVERSED_SEQUENCE, BrushTipFlip.OFF, BrushTipSequence.REVERSE, it, 3, 7).x }
         assertEquals(listOf(1f, 1f, 1f, -1f, 1f, 1f, 1f), signs)
     }

@@ -12,7 +12,7 @@ data class Hsv(val hue: Float, val saturation: Float, val value: Float)
 /** Device CMYK, each ink 0..1, as the Color Slider palette shows it without an output profile. */
 data class Cmyk(val cyan: Float, val magenta: Float, val yellow: Float, val black: Float)
 
-/** CIE L*a*b* under D50, as CSP and ICC profiles use: L 0..100, a and b about −128..127. */
+/** CIE L*a*b* under D50, as ICC profiles use: L 0..100, a and b about −128..127. */
 data class Lab(val lightness: Float, val a: Float, val b: Float)
 
 /**

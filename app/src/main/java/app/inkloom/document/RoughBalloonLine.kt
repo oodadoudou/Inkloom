@@ -11,7 +11,7 @@ import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
 
 /**
- * CSP's Rough rounded balloon line: the balloon's outline painted as one closed line through a
+ * The Rough rounded balloon line: the balloon's outline painted as one closed line through a
  * brush program whose dabs change size at random and have a soft edge, so the line reads as drawn
  * by hand. The same balloon always paints the same dabs (the seed is its id).
  */

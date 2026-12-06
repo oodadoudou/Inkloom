@@ -7,8 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SutReferenceDecoderTest {
-    @Test fun `a CSP brush that stops at reference lines keeps every anti-overflow setting`() {
-        // The Variant row of a real CSP watercolour brush with Anti-overflow on.
+    @Test fun `a sut brush that stops at reference lines keeps every anti-overflow setting`() {
+        // The Variant row of a real .sut watercolour brush with Anti-overflow on.
         val row = mapOf("BrushUseReferLayer" to 1f, "FillReferVectorCenter" to 1f, "FillColorMargin" to 10f, "FillUseExpand" to 1f,
             "FillExpandLength" to 10f, "FillExpandLengthUnit" to 0f, "FillExpandType" to 2f)
         val settings = SutReferenceDecoder.antiOverflow { name, default -> row[name] ?: default }
@@ -28,7 +28,7 @@ class SutReferenceDecoderTest {
         assertEquals(true, SutReferenceDecoder.erase { name, default -> row[name] ?: default }?.allLayers)
     }
 
-    @Test fun `a CSP brush that ends in texture density, thickness and the dual brush's gap by speed keeps its targets and gap settings`() {
+    @Test fun `a sut brush that ends in texture density, thickness and the dual brush's gap by speed keeps its targets and gap settings`() {
         val row = mapOf("BrushUseIn" to 1f, "BrushUseOut" to 1f, "BrushInOutBySpeed" to 1f, "BrushAtLeast1Pixel" to 1f, "BrushAdjustFlowByInterval" to 1f)
         val preset = app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.brushes.first { it.id == "system-hb-pencil" }).copy(spacing = app.inkloom.brushpresetv5.SpacingSettings(app.inkloom.brushpresetv5.SpacingMode.RELATIVE, .05f))
         val targets = listOf(Triple(SutReferenceDecoder.TARGET_SIZE, false, 0f), Triple(SutReferenceDecoder.TARGET_TEXTURE_DENSITY, true, .3f),

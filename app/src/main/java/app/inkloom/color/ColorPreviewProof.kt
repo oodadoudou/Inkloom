@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * CSP's colour profile preview for the colour palettes: with a CMYK proof profile under preview,
+ * The colour profile preview for the colour palettes: with a CMYK proof profile under preview,
  * the colour wheel shows colours as they print and the CMYK sliders read and set inks through
  * the profile. Set by the editor from the page's colour management.
  */

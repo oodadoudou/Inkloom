@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Inkloom text written as CSP text layers and read back. */
+/** Inkloom text written as .clip text layers and read back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class ClipTextRoundTripTest {
@@ -41,7 +41,7 @@ class ClipTextRoundTripTest {
             assertEquals(written.x * ClipSamplePage.WIDTH, read.x * ClipSamplePage.WIDTH, 1f)
             assertEquals(written.y * ClipSamplePage.HEIGHT, read.y * ClipSamplePage.HEIGHT, 1f)
         }
-        // The spaced text has no CSP equivalent: its layer was written as pixels, not as a text layer.
+        // The spaced text has no .clip equivalent: its layer was written as pixels, not as a text layer.
         val spaced = result.page.layers.single { it.name == "文字 spaced" }
         assertTrue(result.page.elements.none { it.layerId == spaced.id })
     }

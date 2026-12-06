@@ -9,7 +9,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * A layer mask carried by a keyframe map, as CSP moves a mask with its layer (linked) or by the mask's
+ * A layer mask carried by a keyframe map, moved with its layer (linked) or by the mask's
  * own keys (unlinked). Outside the mask's own pixels it keeps its default (hide all or show all).
  */
 object MaskMotionRaster {

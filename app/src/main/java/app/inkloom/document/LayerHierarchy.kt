@@ -10,7 +10,7 @@ object LayerHierarchy {
     fun effectiveReference(layers: List<InkLayer>, layer: InkLayer): Boolean =
         layer.reference || ancestors(layers, layer).any(InkLayer::reference)
 
-    /** Draft, or a selection layer (CSP never outputs those): left out of exports. */
+    /** Draft, or a selection layer (never output): left out of exports. */
     fun effectiveDraft(layers: List<InkLayer>, layer: InkLayer): Boolean =
         layer.draft || layer.selectionLayer || ancestors(layers, layer).any(InkLayer::draft)
 

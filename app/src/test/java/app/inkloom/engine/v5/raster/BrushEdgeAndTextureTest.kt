@@ -14,7 +14,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Anti-aliasing, Texture mode, Apply by each plot, tip flips and Darken, judged by the pixels they leave. */
+/** Anti-aliasing, Texture mode, Apply by each plot, tip flips and Darken, judged by the pixels they leave. */
 class BrushEdgeAndTextureTest {
     private val solid = BrushTipMask(16, 16, ByteArray(256) { i ->
         val x = i % 16 - 7.5f; val y = i / 16 - 7.5f

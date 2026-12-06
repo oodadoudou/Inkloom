@@ -37,11 +37,11 @@ object TextElementRenderer {
         typeface = TextTypefaces.styled(fontsRoot, text.fontFamily, text.bold, text.italic)
         fontFeatureSettings = text.look.fontFeatures(text.vertical)
         letterSpacing = text.letterSpacing.coerceIn(-.1f, .5f)
-        // CSP's Skew slants every letter; positive leans right.
+        // Skew slants every letter; positive leans right.
         textSkewX = -kotlin.math.tan(Math.toRadians(text.skewDegrees.coerceIn(-SKEW_LIMIT, SKEW_LIMIT).toDouble())).toFloat()
     }
 
-    /** The largest slant CSP's Skew takes, in degrees. */
+    /** The largest slant Skew takes, in degrees. */
     const val SKEW_LIMIT = 45f
 
     /** The typeface a styled run's font reference names, in the text's bold and italic. */
@@ -88,7 +88,7 @@ object TextElementRenderer {
         canvas.restore()
     }
 
-    /** CSP's Circular text: each letter on the circle round ([cx], [cy]), edge first, then the letters. */
+    /** Circular text: each letter on the circle round ([cx], [cy]), edge first, then the letters. */
     private fun drawCircular(canvas: Canvas, text: PageElement.Text, circle: TextCircle, paint: Paint, cx: Float, cy: Float, scale: Float) {
         paint.textSize = text.textSize * scale
         val glyphs = CircularTextLayout.place(text.text, circle, scale, text.alignment) { paint.measureText(it) }
@@ -116,7 +116,7 @@ object TextElementRenderer {
 
     private fun drawRun(canvas: Canvas, paint: Paint, run: PlacedRun, text: PageElement.Text) {
         paint.textSize = run.size
-        // CSP: no underline or strikethrough on vertical text.
+        // No underline or strikethrough on vertical text.
         paint.isUnderlineText = text.underline && !text.vertical && !run.ruby
         paint.isStrikeThruText = text.look.strikethrough && !text.vertical && !run.ruby
         val scaled = run.scaleX != 1f || run.scaleY != 1f
@@ -130,7 +130,7 @@ object TextElementRenderer {
     }
 }
 
-/** CSP's Transform and Outline settings of a text, as canvas and paint changes. */
+/** Transform and Outline settings of a text, as canvas and paint changes. */
 object TextLookDrawing {
     /** Flips and vertical skew about the box centre ([cx], [cy]). */
     fun transform(canvas: Canvas, look: TextLook, cx: Float, cy: Float) {

@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** Converts CSP BrushBlur metadata into a bounded render-space blur radius. */
+/** Converts .sut BrushBlur metadata into a bounded render-space blur radius. */
 object BrushBlur {
 
     fun radiusPixels(

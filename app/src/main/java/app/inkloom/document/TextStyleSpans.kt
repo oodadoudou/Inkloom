@@ -3,12 +3,12 @@ package app.inkloom.document
 import kotlinx.serialization.Serializable
 
 /**
- * CSP's style on part of a text: characters [start] until [end] in their own size (page units),
+ * Style on part of a text: characters [start] until [end] in their own size (page units),
  * colour or font (`system:` / `font:` reference); a null value keeps the text object's own.
  */
 @Serializable
 data class TextStyleSpan(val start: Int, val end: Int, val size: Float? = null, val colorArgb: Long? = null, val fontFamily: String? = null,
-                         /** CSP's Manual kerning: extra space after each of these characters, in em of their size. */
+                         /** Manual kerning: extra space after each of these characters, in em of their size. */
                          val kern: Float? = null) {
     val plain: Boolean get() = size == null && colorArgb == null && fontFamily == null && (kern == null || kern == 0f)
     fun sameStyle(other: TextStyleSpan) = size == other.size && colorArgb == other.colorArgb && fontFamily == other.fontFamily && kern == other.kern

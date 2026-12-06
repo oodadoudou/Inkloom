@@ -1,7 +1,7 @@
 package app.inkloom.engine.v5.fill
 
 /**
- * Close-and-fill without gaps (CSP's Enclose and fill, done the way the popular "fill without gaps"
+ * Close-and-fill without gaps (Enclose and fill, done the way the popular "fill without gaps"
  * assets set it up). Within an enclosure the user draws, every region that the reference's lines
  * close off and that lies wholly inside the enclosure is filled. Gaps in the lines up to
  * [Options.closeGapPixels] wide count as closed, and the fill then spreads [Options.underLinePixels]

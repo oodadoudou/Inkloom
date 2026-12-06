@@ -37,13 +37,13 @@ object DabColorJitter {
     /** Salt for the once-per-stroke draw, so it never repeats a dab's. */
     const val STROKE_SALT = 300
 
-    /** CSP's Change target, in its order: Main color and sub color, Main color, Sub color. */
+    /** Change target, in its order: Main color and sub color, Main color, Sub color. */
     const val TARGET_BOTH = 0
     const val TARGET_MAIN = 1
     const val TARGET_SUB = 2
 
     /**
-     * [color] moved by up to [amounts]: toward [subColor] and in hue, saturation and value. CSP's
+     * [color] moved by up to [amounts]: toward [subColor] and in hue, saturation and value. The
      * Change target picks which colour the hue, saturation and value change: both (the mix),
      * the main colour before it is mixed, or the sub colour it is mixed with. Alpha is kept.
      */

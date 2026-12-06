@@ -16,13 +16,13 @@ data class StrokeSample(
     val sizeScale: Float = 1f,
     /** Opacity factor from taper and speed or direction dynamics. */
     val opacityScale: Float = 1f,
-    /** Thickness factor from Starting and ending (CSP's Thickness target) and Thickness dynamics; 1 leaves the tip's aspect. */
+    /** Thickness factor from Starting and ending (Thickness target) and Thickness dynamics; 1 leaves the tip's aspect. */
     val thicknessScale: Float = 1f,
-    /** Factors from CSP's dynamics on gap, texture density, spray particles and colour jitter. */
+    /** Factors from dynamics on gap, texture density, spray particles and colour jitter. */
     val channels: ChannelScales = ChannelScales.NONE,
 )
 
-/** Per-sample factors from CSP's dynamics on values other than size, opacity and thickness; 1 leaves each as the brush set it. */
+/** Per-sample factors from dynamics on values other than size, opacity and thickness; 1 leaves each as the brush set it. */
 data class ChannelScales(
     val gap: Float = 1f,
     val textureDensity: Float = 1f,

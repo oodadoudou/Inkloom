@@ -4,10 +4,10 @@ import app.inkloom.engine.v5.composite.ExtendedSrgb
 import app.inkloom.engine.v5.surface.*
 import kotlin.math.*
 
-/** CSP Filter > Effect > Artistic: what to process. */
+/** Filter > Effect > Artistic: what to process. */
 enum class ArtisticProcess { COLOR_AND_LINES, COLOR_ONLY, LINES_ONLY }
 
-/** CSP's Artistic settings; lengths in pixels, the rest in 0..100 percent. */
+/** Artistic settings; lengths in pixels, the rest in 0..100 percent. */
 data class ArtisticParameters(
     val process: ArtisticProcess = ArtisticProcess.COLOR_AND_LINES,
     val lineWidth: Float = 2f,
@@ -27,7 +27,7 @@ data class ArtisticParameters(
     }
 }
 
-/** CSP Filter > Effect > Pencil drawing. */
+/** Filter > Effect > Pencil drawing. */
 data class PencilParameters(
     val outline: Boolean = true,
     val hatching: Boolean = true,
@@ -40,7 +40,7 @@ data class PencilParameters(
     init { require(size in 1f..10f && roughness in 0f..100f && angle.isFinite()) { "Pencil settings are out of range" } }
 }
 
-/** CSP Filter > Effect > Film looks. */
+/** Filter > Effect > Film looks. */
 enum class FilmLook { VINTAGE, MODERN, WARM }
 
 data class FilmParameters(

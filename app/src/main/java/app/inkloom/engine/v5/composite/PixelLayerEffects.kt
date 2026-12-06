@@ -14,7 +14,7 @@ import kotlin.math.sqrt
 
 /**
  * Layer property effects resolved for one projection: [scale] projection pixels per page pixel,
- * at the page's [dpi]. Effects are applied in CSP order: expression colour, tone, border.
+ * at the page's [dpi]. Effects are applied in this order: expression colour, tone, border.
  */
 data class PixelLayerEffects(
     val border: LayerBorderEffect? = null,
@@ -24,11 +24,11 @@ data class PixelLayerEffects(
     val dpi: Float = 300f,
     /** Display decrease color: applied after the expression colour, before tone and border. */
     val decrease: LayerExpressionColor? = null,
-    /** CSP's How to scale down screentones > Show gray: the tone effect shows its density as flat grey instead of dots. */
+    /** How to scale down screentones > Show gray: the tone effect shows its density as flat grey instead of dots. */
     val toneGray: Boolean = false,
     /** The same for a tone layer's own dots: averaged over one screen cell of this many projection pixels (0 leaves them). */
     val grayCellPx: Float = 0f,
-    /** CSP's Extract line: the layer is shown as its lines, before every other effect. */
+    /** Extract line: the layer is shown as its lines, before every other effect. */
     val lines: app.inkloom.document.LayerLineExtract? = null,
 ) {
     /** [lines] at this projection's scale. */
@@ -66,7 +66,7 @@ data class PixelLayerEffects(
     val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0 && lines == null
 
     companion object {
-        /** CSP's Edge is full out to its width + 0.5 px and fades out over the next pixel. */
+        /** Edge is full out to its width + 0.5 px and fades out over the next pixel. */
         const val EDGE_REACH = 1.5f
         /** The widest grey averaging window kept to a tile's reach. */
         const val MAX_GRAY_RADIUS = 32
@@ -144,8 +144,8 @@ object LayerEffectPixels {
     }
 
     /**
-     * CSP's darkness for tone dots, measured against CSP's own export: the BT.601 weights fall on
-     * the channels in the order blue, red, green (csp-format V6 §6).
+     * The darkness for tone dots, measured on exported samples: the BT.601 weights fall on
+     * the channels in the order blue, red, green (format notes V6 §6).
      */
     fun toneDarkness(argb: Int): Float {
         val alpha = argb ushr 24 and 255
@@ -182,7 +182,7 @@ object LayerEffectPixels {
     }
 
     /**
-     * CSP's Extract line as a layer property: the layer's pixels, seen over white, become the lines
+     * Extract line as a layer property: the layer's pixels, seen over white, become the lines
      * Convert to lines and tones finds in them, in black; areas without lines are left clear.
      */
     fun lines(pixels: IntArray, width: Int, height: Int, p: app.inkloom.engine.v5.tools.LineExtractionParameters): IntArray {
@@ -237,7 +237,7 @@ object LayerEffectPixels {
     }
 
     /**
-     * CSP's Edge: an outline of [color] full out to [widthPx] + 0.5 px from the layer's pixel centres,
+     * Edge: an outline of [color] full out to [widthPx] + 0.5 px from the layer's pixel centres,
      * fading to nothing over the next pixel (hard at the middle of that pixel without [antiAlias]).
      * The layer stays on top and the outline only fills the alpha up to its own: alpha = max(layer, edge).
      */

@@ -5,7 +5,7 @@ import app.inkloom.engine.v5.tools.RasterImageFilter
 import org.junit.Assert.*
 import org.junit.Test
 
-/** CSP 5.0: tonal correction and filters on every selected layer, as one undo step. */
+/** Tonal correction and filters on every selected layer, as one undo step. */
 class RasterLayersFilterEditTest {
     private fun ref(id: String, revision: Long = 1) = RasterTileSurfaceRef("/$id.json", id, 64, 64, 64, revision)
 

@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** CSP's Output size: a scale, pixels, or a resolution, from a 2480 × 3508 px A4 page at 300 dpi. */
+/** Output size: a scale, pixels, or a resolution, from a 2480 × 3508 px A4 page at 300 dpi. */
 class ExportSizingTest {
     private fun size(mode: ExportSizeMode, scale: Float = 100f, width: Int = 0, height: Int = 0, dpi: Float = 300f) =
         ExportSizing.pixels(mode, 2480f, 3508f, 300f, scale, width, height, dpi)

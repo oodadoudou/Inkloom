@@ -5,7 +5,7 @@ import app.inkloom.document.BrushCurvePoint
 /** The pressure mapping a value follows: width, deposition (opacity) or flow. */
 enum class PressureTarget { WIDTH, DEPOSITION, FLOW }
 
-/** CSP's dynamics inputs besides pen pressure. */
+/** Dynamics inputs besides pen pressure. */
 enum class DynamicsInput { TILT, SPEED, RANDOM }
 
 /** One input's switch and minimum option ids for a value. */

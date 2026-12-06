@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's cel commands, for shortcuts and the timeline. */
+/** Cel commands, for shortcuts and the timeline. */
 enum class CelCommand { PREVIOUS, NEXT, NEW }
 
 object AnimationCelNavigation {
@@ -8,7 +8,7 @@ object AnimationCelNavigation {
      * The drawing [by] steps from the shown one in timeline order, wrapping at the ends. A linked cel
      * (one drawing in several places) counts once, so stepping always reaches every drawing. A cel
      * pasted by name only has no layer yet and is passed over. With the cel locked as editing target,
-     * steps from the locked cel, as CSP's Select previous/next cel move the fixed edited cel.
+     * steps from the locked cel, as Select previous/next cel move the fixed edited cel.
      */
     fun step(folder: AnimationFolder, by: Int): String? {
         val drawings = folder.cels.filterNot { it.isEmpty || AnimationClips.pendingName(it.layerId) != null }.map { it.layerId }.distinct()

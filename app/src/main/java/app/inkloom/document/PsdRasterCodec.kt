@@ -17,11 +17,11 @@ object PsdRasterCodec {
         val maskDefault: Int = 255, val maskEnabled: Boolean = true,
         /** `lspf` lock all, and transparency protection (flags bit 0, `lspf` bit 0). */
         val locked: Boolean = false, val alphaLock: Boolean = false,
-        /** `tsly`: false for CSP's glow modes, whose transparency acts like fill opacity. */
+        /** `tsly`: false for glow modes, whose transparency acts like fill opacity. */
         val transparencyShapes: Boolean = true,
         /** `lclr` colour label: 0 none, 1 red, 2 orange, 3 yellow, 4 green, 5 blue, 6 violet, 7 grey. */
         val colorLabel: Int = 0,
-        /** `curv` or `levl`: an adjustment layer, as CSP exports its correction layers. */
+        /** `curv` or `levl`: an adjustment layer, as correction layers are exported. */
         val adjustment: LayerAdjustment? = null,
         /** A CMYK file's layer: its C, M, Y, K a pixel (0 none, 255 full); [pixels] holds them as plain RGB. */
         val inks: ByteArray? = null)

@@ -44,7 +44,7 @@ class MaskTileSurfaceSnapshot constructor(
 ) {
     private val thresholdCache = mutableMapOf<Int, MaskTileSurfaceSnapshot>()
 
-    /** Display-only CSP mask expression. The source mask and its editable alpha stay unchanged. */
+    /** Display-only mask expression. The source mask and its editable alpha stay unchanged. */
     fun thresholded(cutoff: Int): MaskTileSurfaceSnapshot = synchronized(thresholdCache) {
         require(cutoff in 0..255)
         thresholdCache[cutoff]?.let { return@synchronized it }

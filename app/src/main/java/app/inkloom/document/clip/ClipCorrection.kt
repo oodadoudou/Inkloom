@@ -15,15 +15,15 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * CSP correction layers (`Layer.FilterLayerInfo`, docs/clip-psd-format.md §3.6) to and from
+ * .clip correction layers (`Layer.FilterLayerInfo`, docs/clip-psd-format.md §3.6) to and from
  * Inkloom adjustments. The BLOB is big-endian: kind, payload length, payload. Layouts measured
- * on CSP PRO 1.5 samples (flags2, tags and channels in §8):
+ * on sample .clip files (flags2, tags and channels in §8):
  *
  * - 1 brightness/contrast: two i32, −100..100 each.
  * - 2 levels: 32 entries of five u16 (input black, mid point, input white, output black, output
  *   white; 0..65535); entry 0 is RGB, 1 red, 2 green, 3 blue; the mid point is absolute.
  * - 3 tone curve: 32 blocks of a u16 point count and 32 (input, output) u16 pairs; block 0 RGB,
- *   1 red, 2 green, 3 blue. CSP draws a smooth curve through the points.
+ *   1 red, 2 green, 3 blue. A smooth curve runs through the points.
  * - 4 hue/saturation/luminosity: three i32 (−180..180, −100..100, −100..100).
  * - 5 colour balance: preserve-luminosity flag, then shadows, midtones and highlights as
  *   (cyan–red, magenta–green, yellow–blue) i32 triples, −100..100.
@@ -33,8 +33,8 @@ import kotlin.math.roundToInt
  *   (0..32768) and a colour source word (0 = the stop's own colour).
  *
  * Inkloom's ranges are fractions: brightness, contrast, saturation and luminosity map 100 to 1,
- * colour balance maps 100 to 0.5 (its slider's end). The formulas differ from CSP's, so the look
- * is close rather than identical; the numbers round-trip exactly.
+ * colour balance maps 100 to 0.5 (its slider's end). The formulas are Inkloom's own, so the look
+ * may differ slightly; the numbers round-trip exactly.
  */
 object ClipCorrection {
     const val BRIGHTNESS_CONTRAST = 1
@@ -87,7 +87,7 @@ object ClipCorrection {
         }
     }
 
-    /** The BLOB CSP stores for [adjustment]. */
+    /** The BLOB .clip stores for [adjustment]. */
     fun encode(adjustment: LayerAdjustment): ByteArray {
         val (kind, payload) = when (adjustment.kind) {
             LayerAdjustmentKind.BRIGHTNESS_CONTRAST -> BRIGHTNESS_CONTRAST to ints(scaled(adjustment.brightness, 100), scaled(adjustment.contrast, 100))

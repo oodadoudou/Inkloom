@@ -12,7 +12,7 @@ data class LayerCompState(
     val passThrough: Boolean = false,
 )
 
-/** CSP's layer comp: a named look of the page's layers, keyed by layer ID. */
+/** Layer comp: a named look of the page's layers, keyed by layer ID. */
 @Serializable
 data class LayerComp(
     val id: String = UUID.randomUUID().toString(),
@@ -30,7 +30,7 @@ object LayerComps {
         LayerComp(id, name.trim().take(48), page.layers.associate { it.id to stateOf(it) })
 
     /**
-     * The page with [comp]'s look. Layers the comp does not know keep theirs, as CSP keeps new
+     * The page with [comp]'s look. Layers the comp does not know keep theirs, and so do new
      * layers; the background only shows or hides. A solo view ends, since the comp sets visibility.
      */
     fun apply(page: InkPage, comp: LayerComp): InkPage = page.copy(

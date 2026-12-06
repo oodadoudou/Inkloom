@@ -8,7 +8,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A CSP grey tip paints its black in the main colour and its white in the sub colour. */
+/** A grey tip paints its black in the main colour and its white in the sub colour. */
 class GreyTipColorTest {
     @Test fun `the tip's black half paints the main colour and its white half the sub colour`() {
         // Opaque everywhere; the left half black (share 0), the right half white (share 255).

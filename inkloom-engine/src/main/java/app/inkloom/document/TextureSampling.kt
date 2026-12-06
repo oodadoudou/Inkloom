@@ -78,7 +78,7 @@ object TextureSampling {
 
     /**
      * Converts an RGBA texture pixel into the effective luminance expected by [mask].
-     * CSP material thumbnails frequently carry their density in alpha over black RGB;
+     * Material thumbnails frequently carry their density in alpha over black RGB;
      * treating RGB alone turns those textures into a uniform solid mask.
      */
     fun effectiveLuminance(luminance: Float, alpha: Float): Float {

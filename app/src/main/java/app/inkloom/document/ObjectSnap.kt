@@ -13,7 +13,7 @@ data class SnapBox(val left: Float, val top: Float, val right: Float, val bottom
 data class SnapResult(val dx: Float = 0f, val dy: Float = 0f, val guideX: Float? = null, val guideY: Float? = null)
 
 /**
- * CSP's View > Snap for a moved object: its edges and centre snap to the edges and centres of the
+ * View > Snap for a moved object: its edges and centre snap to the edges and centres of the
  * other objects (Snap between objects) and to the canvas edges and centre (Snap to canvas), each
  * axis to the nearest line within [threshold].
  */

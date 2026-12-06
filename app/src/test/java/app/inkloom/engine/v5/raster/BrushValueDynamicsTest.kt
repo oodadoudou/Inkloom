@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's dynamics on thickness, gap and colour jitter, Direction of thickness, the new repeat methods and wet anti-aliasing, judged by the stroke. */
+/** Dynamics on thickness, gap and colour jitter, Direction of thickness, the new repeat methods and wet anti-aliasing, judged by the stroke. */
 class BrushValueDynamicsTest {
     private val square = BrushTipMask(16, 16, ByteArray(256) { 255.toByte() })
 

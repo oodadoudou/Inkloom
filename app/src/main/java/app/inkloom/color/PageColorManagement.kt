@@ -17,7 +17,7 @@ data class PageColorManagement(
     /** While soft proofing, colours the proof profile cannot reproduce show grey. */
     val gamutWarning: Boolean = false,
     /**
-     * CSP's Tonal correction for a CMYK preview: a tone curve for C, M, Y and K (in that order)
+     * Tonal correction for a CMYK preview: a tone curve for C, M, Y and K (in that order)
      * applied to the inks before they are shown; null is none.
      */
     val cmykCurves: List<List<app.inkloom.document.AdjustmentCurvePoint>>? = null,

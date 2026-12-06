@@ -48,7 +48,7 @@ object StructuredElementTransform {
         return element.withGeometry(x, y, width, height, rotation)
     }
 
-    /** CSP's Change line width with scale: a shape's or balloon's line widened as the object is. */
+    /** Change line width with scale: a shape's or balloon's line widened as the object is. */
     fun lineScaled(element: PageElement, factor: Float): PageElement = when (element) {
         is PageElement.Shape -> element.copy(strokeWidth = (element.strokeWidth * factor).coerceIn(0f, 2000f))
         is PageElement.Balloon -> element.copy(lineWidth = (element.lineWidth * factor).coerceIn(0f, 2000f))

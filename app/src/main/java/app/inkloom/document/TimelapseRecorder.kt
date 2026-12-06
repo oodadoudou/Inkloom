@@ -12,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * CSP's timelapse recording: after committed edits to a file that records, the edited page is
+ * Timelapse recording: after committed edits to a file that records, the edited page is
  * rendered small and saved as the next JPEG frame. Frames are taken on one background thread, at
  * most once a second per file, and only one small render is held at a time.
  */

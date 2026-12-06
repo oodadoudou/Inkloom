@@ -6,7 +6,7 @@ import java.io.OutputStream
 /**
  * A GIF89a writer for animation export: each frame gets its own 256-colour palette by median cut,
  * pixels below half opacity become transparent, and the animation plays [loops] times (0 for ever,
- * as CSP's Unlimited). [dithering] spreads each pixel's colour error to its neighbours
+ * as Unlimited). [dithering] spreads each pixel's colour error to its neighbours
  * (Floyd–Steinberg). Delays are in hundredths of a second, as GIF stores them.
  */
 class GifEncoder(private val out: OutputStream, private val width: Int, private val height: Int,

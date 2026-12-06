@@ -8,21 +8,21 @@ import java.io.File
 import java.util.UUID
 
 /**
- * CSP's material palette: pictures, page templates, animation folders, frame templates, balloons,
+ * Material palette: pictures, page templates, animation folders, frame templates, balloons,
  * text, tones (fill, gradient, tone and effect-line layer settings), brush tips, and the sub tools,
  * gradient sets, colour sets and auto action sets registered as materials.
  */
 @Serializable
 enum class MaterialKind {
     IMAGE, TEMPLATE, ANIMATION, FRAMES, BALLOON, TEXT, TONE, BRUSH_TIP, SUB_TOOL, GRADIENT_SET, COLOR_SET, AUTO_ACTION_SET,
-    /** CSP's Window > Workspace > Register workspace as material: the palette layout and tool rail. */
+    /** Window > Workspace > Register workspace as material: the palette layout and tool rail. */
     WORKSPACE;
 
     /** Kinds kept as a file of their own and brought back into their palette rather than placed. */
     val isPayload: Boolean get() = this == SUB_TOOL || this == GRADIENT_SET || this == COLOR_SET || this == AUTO_ACTION_SET || this == WORKSPACE
 }
 
-/** CSP's Material property > Scale up/down: how an image material is sized when pasted. */
+/** Material property > Scale up/down: how an image material is sized when pasted. */
 @Serializable
 enum class MaterialPaste { ADJUST_AFTER_PASTING, EXPAND_IN_FULL, FIT_TO_SCALE, ADJUST_TO_DESTINATION, FIT_TO_TEXT }
 

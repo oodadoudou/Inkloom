@@ -124,7 +124,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     }
 
     /**
-     * The size and opacity factors this sample's own inputs give: CSP's Random (per sample, from its
+     * The size and opacity factors this sample's own inputs give: Random (per sample, from its
      * sequence, so a repaint draws the same) and Tilt for opacity and density. Density (flow)
      * multiplies deposition as opacity does.
      */
@@ -139,7 +139,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
     }
 
     /**
-     * One value's factor from its CSP dynamics: each input on moves it between its minimum and full,
+     * One value's factor from its dynamics: each input on moves it between its minimum and full,
      * pressure and tilt (upright is the minimum) as the pen reads them, speed as it is so far (full
      * until known), Random per sample from its sequence.
      */
@@ -231,7 +231,7 @@ class StrokeShaper(private val program: StrokeShapingProgram, private val totalL
 
     private fun ramp(minimum: Float, progress: Float) = minimum + (1f - minimum) * progress
 
-    /** CSP's Starting and ending curve, a quarter sine: measured in CSP 4.0 with the Line tool (width .391 at a quarter, .712 at half). */
+    /** Starting and ending curve, a quarter sine: measured on sample strokes with the Line tool (width .391 at a quarter, .712 at half). */
     private fun ease(progress: Float): Float = sin(progress.coerceIn(0f, 1f) * PI.toFloat() / 2f)
 
     companion object {

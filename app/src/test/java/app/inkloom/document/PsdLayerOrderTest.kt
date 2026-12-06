@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Standard PSD record order, built byte by byte as Photoshop and CSP write it: records bottom to
+ * Standard PSD record order, built byte by byte as Photoshop writes it: records bottom to
  * top, a group as divider, children, folder record. Also old Inkloom files and tolerant reading.
  */
 class PsdLayerOrderTest {

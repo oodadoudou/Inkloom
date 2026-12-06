@@ -16,7 +16,7 @@ import app.inkloom.brushpresetv5.TipTextureSettings
  */
 object SystemBrushCatalog {
     val brushes: List<ImportedBrush> = listOf(
-        // CSP-style inking tools: a responsive G pen plus general painting and monoline pens.
+        // Inking tools: a responsive G pen plus general painting and monoline pens.
         systemBrush(
             id = "system-g-pen",
             name = "G Pen",
@@ -114,7 +114,7 @@ object SystemBrushCatalog {
 
         systemBrush(id = "system-hard-eraser", name = "Hard Eraser", group = "Erasers", size = 24f, hardness = 1f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "hard")),
         systemBrush(id = "system-soft-eraser", name = "Soft Eraser", group = "Erasers", size = 68f, hardness = .12f, blur = .28f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "soft")),
-        // CSP's other default erasers: a toothy edge, a light pass that lifts paint a little at a
+        // The other default erasers: a toothy edge, a light pass that lifts paint a little at a
         // time, the vector eraser, and one that erases every layer under it.
         systemBrush(id = "system-rough-eraser", name = "Rough Eraser", group = "Erasers", size = 40f, hardness = .7f, spacing = .1f, sizePressureMinimum = .6f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "rough")),
         systemBrush(id = "system-kneaded-eraser", name = "Kneaded Eraser", group = "Erasers", size = 60f, opacity = .3f, hardness = .2f, blur = .3f, sizePressureEnabled = false, opacityPressureEnabled = true, opacityPressureMinimum = .2f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "kneaded")),
@@ -209,7 +209,7 @@ object SystemBrushCatalog {
             preset.copy(dynamics = preset.dynamics.copy(pressure = preset.dynamics.pressure.copy(
                 widthCurve = curve(0f to 0f, .2f to .32f, .6f to .82f, 1f to 1f))))
         },
-        // As CSP's own default erasers carry them: Hard erases the touched area of vector lines, Rough whole lines.
+        // As the default erasers carry them: Hard erases the touched area of vector lines, Rough whole lines.
         "system-hard-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.TOUCHED_AREA)) },
         "system-rough-eraser" to { preset -> chalkStick(preset, tooth = .8f).copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.WHOLE_LINE)) },
         "system-vector-eraser" to { preset -> preset.copy(erase = app.inkloom.brushpresetv5.EraseSettings(vector = app.inkloom.brushpresetv5.VectorEraseKind.UP_TO_INTERSECTION)) },

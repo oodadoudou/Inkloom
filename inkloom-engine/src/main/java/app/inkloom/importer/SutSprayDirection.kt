@@ -1,6 +1,6 @@
 package app.inkloom.importer
 
-/** CSP's Spray > Direction of particle, as `BrushRotationEffectorInSpray` stores it (Random is its own bit). */
+/** Spray > Direction of particle, as `BrushRotationEffectorInSpray` stores it (Random is its own bit). */
 enum class SutSprayDirection {
     NONE, LINE, WHOLE_SPRAY, TOWARD_CENTER;
 

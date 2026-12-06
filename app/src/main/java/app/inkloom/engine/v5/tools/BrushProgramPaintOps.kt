@@ -46,9 +46,9 @@ data class BrushPaintRequest(
     val selection: MaskTileSurfaceSnapshot? = null,
     val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
     val widthFromSamples: Boolean = false,
-    /** CSP's Anti-aliasing for the brush (BrushAntiAlias). */
+    /** Anti-aliasing for the brush (BrushAntiAlias). */
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
-    /** CSP's Anti-overflow, decided by each dab's centre. */
+    /** Anti-overflow, decided by each dab's centre. */
     val clip: app.inkloom.engine.v5.raster.DabClip? = null,
 ) {
     val erase: Boolean get() = blend == DryBlend.DESTINATION_OUT
@@ -80,7 +80,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
 
     /** How far, in pixels, the brush paints from the centre line at [diameterPixels]; needs no tip. */
     fun maximumRadius(program: CompiledBrushProgramV5, authoredDiameter: Float, surfaceWidth: Float): Float {
-        // CSP's tilt Maximum can make a laid-flat stroke larger than the brush size.
+        // Tilt Maximum can make a laid-flat stroke larger than the brush size.
         val diameterPixels = authoredDiameter * if (program.tilt.widthEnabled) program.tilt.sizeMaximum.coerceIn(1f, 10f) else 1f
         if (program.backend in STAMP_BACKENDS || program.dual != null) {
             val stamp = program.stamp
@@ -262,7 +262,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
 
     companion object {
         /**
-         * CSP's Adjust brush density by gap: dabs closer than Normal's spacing lay less each, so the
+         * Adjust brush density by gap: dabs closer than Normal's spacing lay less each, so the
          * built-up stroke keeps about the density it has at Normal.
          */
         fun gapAdjustedFlow(program: CompiledBrushProgramV5): Float {
@@ -273,11 +273,11 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             return (1f - Math.pow((1f - flow).toDouble(), (spacing / normal).toDouble()).toFloat()).coerceIn(0f, flow)
         }
 
-        /** CSP's usual round-pen gap, for a ribbon brush that stores none. */
+        /** The usual round-pen gap, for a ribbon brush that stores none. */
         private const val ROUND_PEN_GAP = .1f
 
         /**
-         * A continuous ribbon's density: CSP lays a round tip every gap, each at Brush density, and
+         * A continuous ribbon's density: a round tip is laid every gap, each at Brush density, and
          * those tips build up within the stroke, so the middle of the line reaches
          * 1 − (1 − density)^(1 / gap) of the stroke's opacity.
          */

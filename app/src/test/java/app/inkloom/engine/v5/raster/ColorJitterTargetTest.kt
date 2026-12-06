@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Color jitter > Change target: which colour the hue, saturation and value jitter moves. */
+/** Color jitter > Change target: which colour the hue, saturation and value jitter moves. */
 class ColorJitterTargetTest {
     private val red = 0xffff0000.toInt()
     private val blue = 0xff0000ff.toInt()

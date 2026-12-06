@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 import java.util.UUID
 
 /**
- * One light table layer (CSP's Animation cels palette): a layer or cel of the page, or an image file
- * kept by where it is ([fileUri]; it hides when the file is gone, as CSP's does). Moving, turning,
+ * One light table layer (Animation cels palette): a layer or cel of the page, or an image file
+ * kept by where it is ([fileUri]; it hides when the file is gone). Moving, turning,
  * scaling and flipping it, its opacity and colour mode change only how it shows, never the source.
  * [x] and [y] move it in fractions of the page; [rotation] is in degrees about the page centre.
  */
@@ -24,7 +24,7 @@ data class LightTableLayer(
     val opacity: Float = LightTable.DEFAULT_OPACITY,
     val colorMode: AnimationColorMode = AnimationColorMode.COLOR,
     val colorArgb: Long = DEFAULT_LAYER_COLOR.darkArgb,
-    /** CSP's sub colour: what the light parts become in Monochrome and Half color. */
+    /** Sub colour: what the light parts become in Monochrome and Half color. */
     val subColorArgb: Long = 0xFFFFFFFFL,
     /** The Light table tool's Move center: where it turns and flips about (offsets like [x] and [y]); null is its own centre. */
     val pivotX: Float? = null,
@@ -50,7 +50,7 @@ data class LightTableLayer(
 }
 
 /**
- * CSP's light table for an animation folder: a cel-specific light table for each cel ([perCel]),
+ * Light table for an animation folder: a cel-specific light table for each cel ([perCel]),
  * shown while that cel is the one being drawn, and a general light table shown under every cel.
  * [shown] is Enable light table. [layerIds] and [opacity] are the pins older files kept, which show
  * on the general light table.
@@ -64,7 +64,7 @@ data class LightTable(
     val perCel: Map<String, List<LightTableLayer>> = emptyMap(),
     val showCelSpecific: Boolean = true,
     val showGeneral: Boolean = true,
-    /** CSP's Lock current animation cel as editing target: this cel's light table shows whichever cel is shown. */
+    /** Lock current animation cel as editing target: this cel's light table shows whichever cel is shown. */
     val lockedCel: String? = null,
 ) {
     /** The general light table, with older files' pins as its first layers. */
@@ -145,7 +145,7 @@ object AnimationLightTable {
         AnimationEdits.update(page, folderId) { it.copy(lightTable = it.lightTable.toggled(layerId)) }
 
     /**
-     * CSP's Register selected layer: [layerIds] go on the cel-specific light table of [celId], or the
+     * Register selected layer: [layerIds] go on the cel-specific light table of [celId], or the
      * general one without a cel. The cel itself and layers already there are skipped.
      */
     fun register(page: InkPage, folderId: String, celId: String?, layerIds: List<String>, look: LightTableLayer = LightTableLayer()): InkPage = edit(page, folderId, celId) { list ->
@@ -153,12 +153,12 @@ object AnimationLightTable {
             .map { id -> look.copy(id = java.util.UUID.randomUUID().toString(), layerId = id, name = page.layers.first { it.id == id }.name) }
     }
 
-    /** CSP's Select and register file: the image at [uri] on the cel-specific light table of [celId], or the general one. */
+    /** Select and register file: the image at [uri] on the cel-specific light table of [celId], or the general one. */
     fun registerFile(page: InkPage, folderId: String, celId: String?, uri: String, name: String, look: LightTableLayer = LightTableLayer()): InkPage =
         edit(page, folderId, celId) { it + look.copy(id = java.util.UUID.randomUUID().toString(), fileUri = uri, name = name) }
 
     /**
-     * CSP's Register onion skin images: the cels onion skin shows now go on the cel's own light table,
+     * Register onion skin images: the cels onion skin shows now go on the cel's own light table,
      * keeping their onion skin colour but not its opacity. Onion skin then stops showing them.
      */
     fun registerOnionSkin(page: InkPage, folderId: String): InkPage {
@@ -180,19 +180,19 @@ object AnimationLightTable {
         }
     }
 
-    /** CSP's Lock current animation cel as editing target, on or off. */
+    /** Lock current animation cel as editing target, on or off. */
     fun toggleLock(page: InkPage, folderId: String): InkPage = update(page, folderId) { table ->
         val current = page.layers.firstOrNull { it.id == folderId }?.animation?.current
         table.copy(lockedCel = if (table.lockedCel != null) null else current)
     }
 
-    /** CSP's Deregister selected image from light table; the layer or file it shows stays. */
+    /** Deregister selected image from light table; the layer or file it shows stays. */
     fun deregister(page: InkPage, folderId: String, entryId: String): InkPage = update(page, folderId) { table ->
         table.copy(general = table.general.filterNot { it.id == entryId },
             perCel = table.perCel.mapValues { (_, list) -> list.filterNot { it.id == entryId } }.filterValues { it.isNotEmpty() })
     }
 
-    /** CSP's Deregister all images from light table: the cel's own light table and the general one. */
+    /** Deregister all images from light table: the cel's own light table and the general one. */
     fun deregisterAll(page: InkPage, folderId: String, celId: String?): InkPage = update(page, folderId) { table ->
         table.copy(general = emptyList(), perCel = if (celId == null) table.perCel else table.perCel - celId)
     }
@@ -203,7 +203,7 @@ object AnimationLightTable {
         table.copy(general = table.general.changed(), perCel = table.perCel.mapValues { (_, list) -> list.changed() })
     }
 
-    /** CSP's opacity for All light table layers at once. */
+    /** Opacity for All light table layers at once. */
     fun setAllOpacity(page: InkPage, folderId: String, opacity: Float): InkPage = update(page, folderId) { table ->
         val value = opacity.coerceIn(LightTable.MIN_OPACITY, 1f)
         table.copy(opacity = value, general = table.general.map { it.copy(opacity = value) },

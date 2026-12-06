@@ -8,7 +8,7 @@ internal object OutputProfiles {
 
     /**
      * A canvas with its own output profile (or Display P3) keeps it; one with none takes [preferencesRgb] when
-     * [usePreferences] (CSP's "Preferences' RGB profile"), or stays plain sRGB ("Document's profile").
+     * [usePreferences] ("Preferences' RGB profile"), or stays plain sRGB ("Document's profile").
      */
     fun forSaving(settings: PageColorManagement, preferencesRgb: String?, usePreferences: Boolean): PageColorManagement =
         if (usePreferences && settings.outputProfile == null && settings.outputSpace == RgbOutputSpace.SRGB)

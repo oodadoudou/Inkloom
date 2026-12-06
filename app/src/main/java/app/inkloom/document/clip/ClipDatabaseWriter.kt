@@ -7,7 +7,7 @@ import java.io.File
 
 /**
  * Typed row edits on a copy of the template's database. Values are bound with their own storage
- * class (Long, Double, String, ByteArray, null), never through string coercion, because CSP reads
+ * class (Long, Double, String, ByteArray, null), never through string coercion, because .clip readers check
  * storage classes (Offscreen.BlockData must be a BLOB, ExternalChunk.ExternalID TEXT; §3.2).
  *
  * Opened with NO_LOCALIZED_COLLATORS so Android adds no `android_metadata` table, and without
@@ -36,7 +36,7 @@ class ClipDatabaseWriter private constructor(private val db: SQLiteDatabase) : A
         }
     }
 
-    /** Adds [column] to [table] when CSP has not created it yet (CSP adds columns on first use). */
+    /** Adds [column] to [table] when it is not there yet (.clip adds columns on first use). */
     fun ensureColumn(table: String, column: String, declaration: String = "INTEGER DEFAULT NULL") {
         requireName(table); requireName(column)
         if (column in columns(table)) return
@@ -47,7 +47,7 @@ class ClipDatabaseWriter private constructor(private val db: SQLiteDatabase) : A
     fun deleteAll(table: String) {
         requireName(table)
         db.execSQL("DELETE FROM \"$table\"")
-        // AUTOINCREMENT ids restart at 1, as in a file CSP wrote from scratch.
+        // AUTOINCREMENT ids restart at 1, as in a .clip file written from scratch.
         db.execSQL("UPDATE sqlite_sequence SET seq = 0 WHERE name = ?", arrayOf(table))
     }
 

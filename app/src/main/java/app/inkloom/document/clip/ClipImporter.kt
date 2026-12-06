@@ -28,20 +28,20 @@ data class ClipImportResult(val page: InkPage, val notes: List<String>)
 /**
  * Maps a `.clip` file onto one Inkloom page (docs/clip-psd-format.md §3.4–3.8 and §6).
  *
- * Carried over as Inkloom structure: canvas size and dpi, paper colour, the layer tree in CSP's
+ * Carried over as Inkloom structure: canvas size and dpi, paper colour, the layer tree in the file's
  * bottom-to-top order, names, opacity, visibility, all 28 blend modes, pass-through folders,
  * open/closed folders, clipping, edit and transparency locks, layer masks (enabled state), draft
  * and reference flags, colour tags, layer colour, grey/monochrome expression colour, and all nine
  * correction layer kinds with their values ([ClipCorrection]).
  *
  * Text layers become editable Inkloom text when every setting maps ([ClipText]); the rest keep
- * CSP's rendered text image.
+ * the stored rendered text image.
  *
- * Rasterised from CSP's stored full-size render (no live re-editing in Inkloom): other text, vector,
+ * Rasterised from the stored full-size render (no live re-editing in Inkloom): other text, vector,
  * gradient and fill, 3D, image material and any other kind that carries pixels. Vector layers
  * usually store no pixels, so they arrive empty. A correction layer of an unknown kind or with
  * damaged settings becomes an empty raster layer (no effect, flags kept). Skipped with a note: layer property effects, story-info and camera layers, animation
- * timing (folders stay plain folders), and masks CSP rebuilds on open (frame border folders).
+ * timing (folders stay plain folders), and masks rebuilt on open (frame border folders).
  */
 class ClipImporter(
     private val project: ClipProject,
@@ -56,7 +56,7 @@ class ClipImporter(
 
     fun read(): ClipImportResult {
         val root = project.layers[project.canvas.rootFolder]
-            ?: clipFailure("The Clip Studio file has no layers.", "Clip Studio 文件没有图层。")
+            ?: clipFailure("The .clip file has no layers.", ".clip 文件没有图层。")
         emitChildren(root, parentId = null, depth = 0, visited = HashSet<Long>().apply { add(root.id) })
         val canvas = project.canvas
         val paperRow = paper
@@ -73,11 +73,11 @@ class ClipImporter(
     }
 
     private fun emitChildren(folder: ClipLayerRow, parentId: String?, depth: Int, visited: MutableSet<Long>) {
-        if (depth > MAX_DEPTH) clipFailure("The Clip Studio file's folders are nested too deeply.", "Clip Studio 文件的文件夹嵌套过深。")
+        if (depth > MAX_DEPTH) clipFailure("The .clip file's folders are nested too deeply.", ".clip 文件的文件夹嵌套过深。")
         var id = folder.firstChild
         while (id != 0L) {
-            if (!visited.add(id)) clipFailure("The Clip Studio file's layer list is damaged.", "Clip Studio 文件的图层列表已损坏。")
-            val row = project.layers[id] ?: clipFailure("The Clip Studio file's layer list is damaged.", "Clip Studio 文件的图层列表已损坏。")
+            if (!visited.add(id)) clipFailure("The .clip file's layer list is damaged.", ".clip 文件的图层列表已损坏。")
+            val row = project.layers[id] ?: clipFailure("The .clip file's layer list is damaged.", ".clip 文件的图层列表已损坏。")
             emit(row, parentId, depth, visited)
             id = row.next
         }
@@ -120,7 +120,7 @@ class ClipImporter(
         val passThrough = row.composite == COMPOSITE_PASS_THROUGH
         layers += common(row, InkLayer(id = id, name = row.name.ifBlank { "Folder" }, role = LayerRole.FOLDER, parentId = parentId,
             passThrough = passThrough,
-            // Bit 4 of LayerFolder marks a closed folder (CSP PRO 1.5 sample flags2).
+            // Bit 4 of LayerFolder marks a closed folder (sample flags2).
             collapsed = (row.folder and FOLDER_CLOSED) != 0L),
             blend = if (passThrough) LayerBlendMode.NORMAL else blend(row))
     }
@@ -140,7 +140,7 @@ class ClipImporter(
     private fun pixelLayer(row: ClipLayerRow, parentId: String?) {
         if (row.text && editableText(row, parentId)) return
         val full = project.fullOffscreen(row.renderMipmap)
-        // Classified in csp-format's order (§3.5); only plain raster layers are not rasterised copies.
+        // Classified in the format notes' order (§3.5); only plain raster layers are not rasterised copies.
         val described = when {
             row.text -> "text"
             row.gradientFill -> "gradient or fill"
@@ -202,7 +202,7 @@ class ClipImporter(
         if (row.maskMipmap == 0L) return null
         val offscreen = project.fullOffscreen(row.maskMipmap)
         if (!pixels.hasPixels(offscreen)) {
-            note(if (row.frameBorder) "${row.name}: frame border mask not imported (CSP rebuilds it)" else "${row.name}: mask has no stored pixels; skipped")
+            note(if (row.frameBorder) "${row.name}: frame border mask not imported (rebuilt on open)" else "${row.name}: mask has no stored pixels; skipped")
             return null
         }
         val surface = pixels.mask(requireNotNull(offscreen),
@@ -212,7 +212,7 @@ class ClipImporter(
 
     /**
      * A text layer as an editable Inkloom text on its own layer, when every setting maps
-     * ([ClipText]); otherwise false, and the layer keeps CSP's rendered image.
+     * ([ClipText]); otherwise false, and the layer keeps its stored rendered image.
      */
     private fun editableText(row: ClipLayerRow, parentId: String?): Boolean {
         val layerId = UUID.randomUUID().toString()
@@ -225,7 +225,7 @@ class ClipImporter(
         return true
     }
 
-    /** CSP's rendered text image: Offscreen from text attribute 50, placed at the bbox (attribute 42) plus the layer offset. */
+    /** The stored rendered text image: Offscreen from text attribute 50, placed at the bbox (attribute 42) plus the layer offset. */
     private fun textImage(row: ClipLayerRow): PixelTileSurface? {
         val attributes = row.textAttributes ?: return null
         var offscreenId = 0L; var x0 = 0; var y0 = 0
@@ -247,7 +247,7 @@ class ClipImporter(
         note("${row.name}: blend mode ${row.composite} shown as normal"); LayerBlendMode.NORMAL
     }
 
-    /** The paper colour: the layer colour CSP shows for the paper, else the Offscreen's init colour. */
+    /** The paper colour: the layer colour stored for the paper, else the Offscreen's init colour. */
     private fun paperColor(row: ClipLayerRow): Long {
         if (row.drawColorEnable) return row.drawColorMain.toLong() and 0xFFFFFFFFL
         val attribute = project.fullOffscreen(row.renderMipmap)?.attribute?.let { runCatching { ClipOffscreenAttribute.parse(it) }.getOrNull() }
@@ -270,7 +270,7 @@ class ClipImporter(
         private const val TEXT_BOUNDS = 42
         private const val TEXT_IMAGE = 50
 
-        /** `LayerComposite` ids (§3.7); every Inkloom mode has a CSP id. */
+        /** `LayerComposite` ids (§3.7); every Inkloom mode has a .clip id. */
         val BLEND_MODES: Map<Int, LayerBlendMode> = mapOf(
             0 to LayerBlendMode.NORMAL, 1 to LayerBlendMode.DARKEN, 2 to LayerBlendMode.MULTIPLY, 3 to LayerBlendMode.COLOR_BURN,
             4 to LayerBlendMode.LINEAR_BURN, 5 to LayerBlendMode.SUBTRACT, 6 to LayerBlendMode.DARKER_COLOR, 7 to LayerBlendMode.LIGHTEN,
@@ -282,8 +282,8 @@ class ClipImporter(
         )
 
         /**
-         * Tag colours as read and written: CSP's six preset layer colours (CSP PRO 1.5 sample tags);
-         * CSP has no grey preset, so grey is written as a custom colour.
+         * Tag colours as read and written: the six preset .clip layer colours (sample tags);
+         * .clip has no grey preset, so grey is written as a custom colour.
          */
         internal val TAGS = listOf(
             LayerPaletteColor.RED to 0xFF5A5A, LayerPaletteColor.ORANGE to 0xFFAA82, LayerPaletteColor.YELLOW to 0xFFFF82,
@@ -291,7 +291,7 @@ class ClipImporter(
             LayerPaletteColor.GRAY to 0x909090,
         )
 
-        /** CSP tags take any colour; Inkloom has seven, so the nearest one is used. */
+        /** .clip tags take any colour; Inkloom has seven, so the nearest one is used. */
         fun nearestTag(argb: Int): LayerPaletteColor = TAGS.minBy { (_, rgb) ->
             val dr = (argb ushr 16 and 255) - (rgb ushr 16 and 255)
             val dg = (argb ushr 8 and 255) - (rgb ushr 8 and 255)
@@ -320,9 +320,9 @@ class ClipImporter(
             } catch (failure: ClipImportException) {
                 throw failure
             } catch (failure: OutOfMemoryError) {
-                throw ClipImportException("Not enough memory to import this Clip Studio file.", "内存不足，无法导入此 Clip Studio 文件。", failure)
+                throw ClipImportException("Not enough memory to import this .clip file.", "内存不足，无法导入此 .clip 文件。", failure)
             } catch (failure: Exception) {
-                throw ClipImportException("This Clip Studio file could not be read.", "无法读取此 Clip Studio 文件。", failure)
+                throw ClipImportException("This .clip file could not be read.", "无法读取此 .clip 文件。", failure)
             } finally {
                 database.delete()
                 File(database.path + "-journal").delete()

@@ -10,7 +10,7 @@ import kotlin.math.min
 /** One comic frame (panel): a simple polygon, convex or not, x, y pairs in fractions of the whole page. */
 @Serializable
 data class ComicFrame(val id: String = UUID.randomUUID().toString(), val points: List<Float>,
-                      /** CSP's Rough rectangle frame: its line is drawn with the rough brush of [RoughBalloonLine]. */
+                      /** Rough rectangle frame: its line is drawn with the rough brush of [RoughBalloonLine]. */
                       val rough: Boolean = false) {
     init { require(points.size >= 6 && points.size % 2 == 0) { "A frame needs at least three corners" } }
     val count: Int get() = points.size / 2
@@ -19,7 +19,7 @@ data class ComicFrame(val id: String = UUID.randomUUID().toString(), val points:
 }
 
 /**
- * CSP's frame border folder: the folder's contents are masked to its frames and the frame lines
+ * Frame border folder: the folder's contents are masked to its frames and the frame lines
  * are drawn [lineWidth] page units wide.
  */
 @Serializable
@@ -32,11 +32,11 @@ data class FrameBorder(
     val useAsRuler: Boolean = false,
 )
 
-/** How a division treats the folder, as in CSP's Divide frame border. */
+/** How a division treats the folder, as in Divide frame border. */
 enum class FrameDivision { BORDER_ONLY, FOLDERS_EMPTY, FOLDERS_DUPLICATE }
 
 /**
- * CSP's frame border sub tools: divide and cut, rectangle, polyline and ellipse frames, the frame
+ * Frame border sub tools: divide and cut, rectangle, polyline and ellipse frames, the frame
  * border pen, editing corners and edges, and Select for choosing frames to combine, divide or delete.
  */
 enum class FrameToolMode { DIVIDE, CUT, RECTANGLE, ROUGH_RECTANGLE, POLYLINE, ELLIPSE, PEN, EDIT, SELECT }
@@ -72,7 +72,7 @@ object FrameGeometry {
         return listOf(frameOf(first, frame.id), frameOf(second, UUID.randomUUID().toString()))
     }
 
-    /** CSP's Divide frame border equally: [columns] × [rows] frames with the folder's gutters. */
+    /** Divide frame border equally: [columns] × [rows] frames with the folder's gutters. */
     fun divideEqually(frame: ComicFrame, columns: Int, rows: Int, horizontalGutter: Float, verticalGutter: Float,
                       pageWidth: Float, pageHeight: Float): List<ComicFrame> {
         val polygon = (0 until frame.count).map { frame.x(it) * pageWidth to frame.y(it) * pageHeight }
@@ -93,7 +93,7 @@ object FrameGeometry {
     }
 
     /**
-     * CSP's Divide frame border equally with Fit to side direction of frame: a four-sided frame is divided along
+     * Divide frame border equally with Fit to side direction of frame: a four-sided frame is divided along
      * lines running between its opposite sides, so slanted frames divide into slanted cells. Other shapes divide
      * vertically and horizontally.
      */
@@ -128,7 +128,7 @@ object FrameGeometry {
         } }
     }
 
-    /** CSP's Combine frames: one frame covering the selected frames (their convex hull). */
+    /** Combine frames: one frame covering the selected frames (their convex hull). */
     fun combine(frames: List<ComicFrame>): ComicFrame {
         require(frames.size >= 2) { "Choose at least two frames to combine" }
         val hull = convexHull(frames.flatMap { frame -> (0 until frame.count).map { frame.x(it) to frame.y(it) } })

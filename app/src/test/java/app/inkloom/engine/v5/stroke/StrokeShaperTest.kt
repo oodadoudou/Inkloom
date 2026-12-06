@@ -21,7 +21,7 @@ class StrokeShaperTest {
     }
 
     @Test fun startingWidensAsTheLineDoes() {
-        // Measured in CSP 4.0: Line tool, size 60, Starting 300 px on Brush size, minimum 0 (width / 60 at d / 300).
+        // Measured: Line tool, size 60, Starting 300 px on Brush size, minimum 0 (width / 60 at d / 300).
         val measured = listOf(.1f to .159f, .25f to .391f, .5f to .712f, .75f to .925f, 1f to .999f)
         val shaper = StrokeShaper(StrokeShapingProgram(taperStartLength = 300f))
         val sizes = line(count = 301, step = 1f).map { shaper.next(it).sizeScale }

@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * CSP's Circular text: the text set along a circle of [radius] page units around the box centre,
+ * Circular text: the text set along a circle of [radius] page units around the box centre,
  * glyph baselines on the circle. [clockwise] runs it round the top, heads outward; otherwise round
  * the bottom, heads inward. [even] spreads the letters evenly round the whole circle.
  */

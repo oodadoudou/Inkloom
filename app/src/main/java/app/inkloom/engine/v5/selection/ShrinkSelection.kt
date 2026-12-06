@@ -3,7 +3,7 @@ package app.inkloom.engine.v5.selection
 import app.inkloom.engine.v5.fill.EncloseFill
 
 /**
- * CSP's Shrink selection: a loose lasso closes onto the drawn content inside it. The result is
+ * Shrink selection: a loose lasso closes onto the drawn content inside it. The result is
  * the drawn pixels inside the lasso plus every region they close off there (the regions
  * Enclose and fill would fill), so empty space reaching the lasso's edge drops out.
  */

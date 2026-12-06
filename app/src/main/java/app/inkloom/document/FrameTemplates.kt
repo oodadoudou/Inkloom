@@ -3,7 +3,7 @@ package app.inkloom.document
 import java.util.UUID
 
 /**
- * Frame-only templates (CSP's frame border materials): a frame folder's frames, kept as page
+ * Frame-only templates (frame border materials): a frame folder's frames, kept as page
  * fractions, placed on any page as a new frame folder scaled to that page.
  */
 object FrameTemplates {

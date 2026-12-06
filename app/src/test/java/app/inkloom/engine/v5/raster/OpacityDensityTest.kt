@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * CSP's Opacity caps a whole stroke and its Brush density is each tip's own alpha, building up
+ * Opacity caps a whole stroke and its Brush density is each tip's own alpha, building up
  * within the stroke; pressure graphs are smooth curves through their points.
  */
 class OpacityDensityTest {

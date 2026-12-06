@@ -3,10 +3,10 @@ package app.inkloom.engine.v5.tools
 import app.inkloom.engine.v5.surface.*
 import kotlin.math.*
 
-/** CSP Filter > Blur > Blur / Strong blur / Smoothing: fixed kernels without parameters. */
+/** Filter > Blur > Blur / Strong blur / Smoothing: fixed kernels without parameters. */
 enum class FixedBlurKind { BLUR, STRONG_BLUR, SMOOTH }
 
-/** CSP Filter > Distort. Each kind reads only the [DistortParameters] its dialog shows. */
+/** Filter > Distort. Each kind reads only the [DistortParameters] its dialog shows. */
 enum class DistortKind { PINCH, CURVED_SURFACE, WAVE, TWIRL, PANORAMA, GEOMETRIC, POLAR, ZIGZAG, FISHEYE, RIPPLE }
 
 /** Shapes for [DistortKind.WAVE] and modes for [DistortKind.POLAR] and [DistortKind.CURVED_SURFACE]. */
@@ -17,7 +17,7 @@ object DistortModes {
 }
 
 /**
- * Distortion settings in CSP's units: strengths and shapes in −100..100 percent, angles in
+ * Distortion settings in the dialog's units: strengths and shapes in −100..100 percent, angles in
  * degrees, lengths in pixels. [radius] 0 means the whole selection (or layer); otherwise it is a
  * fraction of half the longer layer side.
  */
@@ -265,7 +265,7 @@ internal object RasterDistortFilter {
                 if (p.mode == DistortModes.SURFACE_CYLINDER) { if (abs(u) >= 1f) x to y else cx + curve(u) * rx to y }
                 else { val r = hypot(u, v); if (r >= 1f || r < 1e-6f) x to y else (curve(r) / r).let { cx + u * it * rx to cy + v * it * ry } }
             }
-            // CSP's Ripple: rings that turn back and forth [count] times out to the edge, by up to [angle] degrees, fading outwards.
+            // Ripple: rings that turn back and forth [count] times out to the edge, by up to [angle] degrees, fading outwards.
             DistortKind.RIPPLE -> { x, y ->
                 val u = (x - cx) / rx; val v = (y - cy) / ry; val r = hypot(u, v)
                 if (r >= 1f) x to y else {
@@ -344,7 +344,7 @@ internal object RasterDistortFilter {
 
     private data class Wave(val wavelength: Float, val amplitude: Float, val phase: Float)
 
-    /** CSP's Regenerate picks each wave's length and height between the minimum and maximum. */
+    /** Regenerate picks each wave's length and height between the minimum and maximum. */
     private fun waves(p: DistortParameters): List<Wave> {
         val random = java.util.Random(p.seed.toLong())
         return List(p.count) {

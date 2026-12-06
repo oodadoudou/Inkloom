@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's Window > Canvas > Next canvas / Previous canvas. Inkloom opens one canvas at a time, so
+ * Window > Canvas > Next canvas / Previous canvas. Inkloom opens one canvas at a time, so
  * these step through the library's files (not in the trash) in the order they were made, wrapping.
  */
 object CanvasCycle {

@@ -52,7 +52,7 @@ internal object SpreadEdits {
     }
 
     /**
-     * CSP's switch of cover layout in Change page settings: a spread cover is cut into the front and back
+     * The switch of cover layout in Change page settings: a spread cover is cut into the front and back
      * covers it shows, or the front and back covers join into one spread cover with [after]'s spine.
      * The pages keep [before]'s size; the page setup's resize brings them to [after]'s.
      */

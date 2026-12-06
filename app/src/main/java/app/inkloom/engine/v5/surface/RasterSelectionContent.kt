@@ -122,7 +122,7 @@ object RasterSelectionContent {
         opacity: Float,
         edgeUnderpaintPixels: Int = 0,
         preserveAlpha: Boolean = false,
-        /** CSP fill blending mode; RGBA8 layers only. */
+        /** Fill blending mode; RGBA8 layers only. */
         blendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     ): RasterSelectionEdit? {
         val coreBounds = selectionBoundsInPixels(mask, surface.logicalWidth, surface.logicalHeight) ?: return null
@@ -241,7 +241,7 @@ object RasterSelectionContent {
     }
 
     /**
-     * Clears the whole layer (CSP Edit > Clear with nothing selected, Procreate Layer > Clear) as one
+     * Clears the whole layer (Edit > Clear with nothing selected, Procreate Layer > Clear) as one
      * edit, visiting only the tiles that hold pixels. Null when the layer is already empty.
      */
     fun clearAll(surface: PixelTileSurface): RasterSelectionEdit? {

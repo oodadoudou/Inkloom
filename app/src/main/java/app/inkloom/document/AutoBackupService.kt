@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class AutoBackupEntry(val documentId: String, val title: String, val createdAt: Long, val file: File)
 
 /**
- * Unattended local backups, as Clip Studio's automatic backup: files changed since their last
+ * Unattended local backups: files changed since their last
  * backup are written as Inkloom packages under `<root>/<documentId>/<time>.zip`, keeping the newest
  * generations of each. A failed backup leaves the file marked so the next run tries again.
  */

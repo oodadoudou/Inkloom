@@ -2,14 +2,14 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** CSP's ruler Scale: a length unit, Equal division or Golden ratio. */
+/** Ruler Scale: a length unit, Equal division or Golden ratio. */
 @Serializable
 enum class RulerScaleUnit { PX, CM, MM, IN, PT, Q, EQUAL, GOLDEN }
 
 /** A scale mark [at] page pixels along a ruler; [major] marks are drawn longer. */
 data class RulerTick(val at: Float, val major: Boolean)
 
-/** CSP's scale shown on a ruler: its [unit] and, for Equal division, the number of [divisions]. */
+/** Scale shown on a ruler: its [unit] and, for Equal division, the number of [divisions]. */
 @Serializable
 data class RulerScale(val unit: RulerScaleUnit = RulerScaleUnit.MM, val divisions: Int = 4) {
     fun normalized(): RulerScale = copy(divisions = divisions.coerceIn(MIN_DIVISIONS, MAX_DIVISIONS))
@@ -47,7 +47,7 @@ data class RulerScale(val unit: RulerScaleUnit = RulerScaleUnit.MM, val division
     }
 }
 
-/** CSP's quadratic and cubic Bezier rulers: anchors with one or two control points between them. */
+/** Quadratic and cubic Bezier rulers: anchors with one or two control points between them. */
 object RulerCurves {
     private const val SAMPLES = 24
 

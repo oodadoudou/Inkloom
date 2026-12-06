@@ -4,9 +4,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** CSP's canvasruler… commands: the editing layer's rulers moved, turned or scaled by one step. */
+/** The canvasruler… commands: the editing layer's rulers moved, turned or scaled by one step. */
 object RulerNudge {
-    /** One page pixel per move, as CSP's arrow keys move an object. */
+    /** One page pixel per move, as the arrow keys move an object. */
     const val MOVE_PIXELS = 1f
     const val ROTATE_DEGREES = 1f
     const val SCALE_STEP = .01f
@@ -61,7 +61,7 @@ object RulerNudge {
     }
 }
 
-/** CSP's canvasvanish… commands on a perspective ruler's vanishing points. */
+/** The canvasvanish… commands on a perspective ruler's vanishing points. */
 object VanishingPointSnap {
     /** Snapping to point [index] (from 0) switched; null when the ruler has no such point. */
     fun toggled(ruler: PerspectiveRuler, index: Int): PerspectiveRuler? =
@@ -76,7 +76,7 @@ object VanishingPointSnap {
         if (index !in 0 until ruler.count) null else ruler.copy(snap = List(ruler.count) { it == index })
 }
 
-/** CSP's Previous / Next timeline: the timelines in their list order, round from the last to the first. */
+/** Previous / Next timeline: the timelines in their list order, round from the last to the first. */
 object TimelineSteps {
     fun stepped(page: InkPage, by: Int): InkPage? {
         val others = page.timelines.others
@@ -91,7 +91,7 @@ object TimelineSteps {
     }
 }
 
-/** CSP's Delete all keyframes: every keyframe of the layer, motion and mask. */
+/** Delete all keyframes: every keyframe of the layer, motion and mask. */
 object KeyframeEdits {
     fun deleteAll(page: InkPage, layerId: String): InkPage? {
         val motion = page.layers.firstOrNull { it.id == layerId }?.motion ?: return null
@@ -100,7 +100,7 @@ object KeyframeEdits {
     }
 }
 
-/** CSP's Layer > Layer order > To front / To back: the drop that moves a layer within its own folder. */
+/** Layer > Layer order > To front / To back: the drop that moves a layer within its own folder. */
 object LayerOrderTargets {
     private fun siblings(page: InkPage, layer: InkLayer) =
         page.layers.filter { it.parentId == layer.parentId && it.role != LayerRole.BACKGROUND }
@@ -119,7 +119,7 @@ object LayerOrderTargets {
         return if (bottom.id == layerId) null else LayerDrop(bottom.id, LayerDropPosition.BELOW)
     }
 
-    /** CSP's Bring forward / Send backward: one step past the layer beside it ([delta] 1 up, -1 down); null at the end. */
+    /** Bring forward / Send backward: one step past the layer beside it ([delta] 1 up, -1 down); null at the end. */
     fun step(page: InkPage, layerId: String, delta: Int): LayerDrop? {
         val layer = page.layers.firstOrNull { it.id == layerId }?.takeIf { it.role != LayerRole.BACKGROUND } ?: return null
         val siblings = siblings(page, layer)
@@ -128,7 +128,7 @@ object LayerOrderTargets {
     }
 }
 
-/** CSP's layerpropuse… commands: one layer property effect switched on with the registered defaults (else CSP's), or off. */
+/** The layerpropuse… commands: one layer property effect switched on with the registered defaults (else the standard ones), or off. */
 object LayerPropertyToggle {
     enum class Kind { BORDER, TONE, REDUCE_COLORS, TEXTURE, LINES }
 
@@ -150,7 +150,7 @@ object LayerPropertyToggle {
 }
 
 /**
- * CSP's Show editing cel only: while the layer being edited is an animation cel, the canvas shows
+ * Show editing cel only: while the layer being edited is an animation cel, the canvas shows
  * that cel (with its folders and the paper) and hides every other layer. Display only.
  */
 object EditingCelOnly {

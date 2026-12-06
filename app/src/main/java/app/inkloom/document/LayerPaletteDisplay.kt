@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** Where a layer's palette colour shows besides its own row: its parent folders and the canvas (CSP's Layer settings). */
+/** Where a layer's palette colour shows besides its own row: its parent folders and the canvas (Layer settings). */
 object LayerPaletteDisplay {
     /** Opacity of the canvas overlay. */
     const val CANVAS_OVERLAY_ALPHA = .25f

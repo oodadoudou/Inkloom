@@ -5,7 +5,7 @@ import kotlin.math.floor
 import kotlin.math.ceil
 
 /**
- * CSP's Change image resolution interpolation: Smooth edges (bilinear), Hard edges (nearest
+ * Change image resolution interpolation: Smooth edges (bilinear), Hard edges (nearest
  * neighbour), Clear edges (bicubic), High accuracy (average colours) and Super resolution, which
  * enlarges with a model elsewhere and resamples as Smooth edges here.
  */

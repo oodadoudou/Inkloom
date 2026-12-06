@@ -18,7 +18,7 @@ class ColorMixingImportTest {
             paintMix = .75f, colorStretch = .2f, pigmentMixingMode = PigmentMixingMode.PERCEPTUAL, colorMixBlurAutomatic = false, colorMixBlur = 8f)
     }
 
-    @Test fun `an old sut mixing brush takes CSP's color mixing once and Brush Studio shows its rows`() {
+    @Test fun `an old sut mixing brush takes the sut color mixing once and Brush Studio shows its rows`() {
         val repaired = BrushPresetV5Import.requirePreset(BrushPresetV5Import.repairTipSequence(oldSutRecord()))
         val wet = repaired.wetMix!!
         assertEquals(ColorMixMode.RUNNING_COLOR, wet.mixMode)

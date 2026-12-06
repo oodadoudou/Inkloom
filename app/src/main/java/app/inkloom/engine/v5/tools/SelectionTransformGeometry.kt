@@ -4,16 +4,16 @@ import kotlin.math.*
 
 enum class SelectionTransformMode {
     FREEFORM, UNIFORM,
-    /** CSP's Scale up/Scale down: handles only scale; dragging outside does not turn. */
+    /** Scale up/Scale down: handles only scale; dragging outside does not turn. */
     SCALE,
-    /** CSP's Rotate: every handle turns the image round the reference point. */
+    /** Rotate: every handle turns the image round the reference point. */
     ROTATE,
-    /** CSP's Free transform: each corner moves freely. */
+    /** Free transform: each corner moves freely. */
     DISTORT,
-    /** CSP's Distort: a corner moves along one of its edges, a side handle slides its edge along itself. */
+    /** Distort: a corner moves along one of its edges, a side handle slides its edge along itself. */
     EDGE_DISTORT,
     SKEW,
-    /** CSP's Perspective: a corner dragged along an edge moves the corner across that edge the other way. */
+    /** Perspective: a corner dragged along an edge moves the corner across that edge the other way. */
     PERSPECTIVE,
     WARP, PUPPET;
 
@@ -208,7 +208,7 @@ data class SelectionTransformPose(
     }
 
     /**
-     * CSP's Distort: a corner moves along whichever of its two edges the drag follows more, and a
+     * Distort: a corner moves along whichever of its two edges the drag follows more, and a
      * side handle slides its edge along that edge's own direction.
      */
     fun edgeDistort(node: SelectionTransformNode, dx: Float, dy: Float): SelectionTransformPose? {
@@ -244,7 +244,7 @@ data class SelectionTransformPose(
         return SelectionTransformPose((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, corners = next)
     }
 
-    /** The scale of each axis against [original], in percent, as CSP's Scale ratio fields show it. */
+    /** The scale of each axis against [original], in percent, as the Scale ratio fields show it. */
     fun scalePercent(original: SelectionTransformPose): Pair<Float, Float> =
         width / original.width * 100f to height / original.height * 100f
 

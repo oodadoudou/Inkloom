@@ -2,7 +2,7 @@ package app.inkloom.brushpresetv5
 
 import kotlinx.serialization.Serializable
 
-/** CSP sub tool Ink > Blending mode, in CSP's menu order. */
+/** Sub tool Ink > Blending mode, in menu order. */
 @Serializable
 enum class BrushBlendMode {
     NORMAL,
@@ -32,7 +32,7 @@ enum class BrushBlendMode {
 }
 
 /**
- * CSP watercolor edge. Distances are reference pixels on a 1600 px wide page; opacity and
+ * Watercolor edge. Distances are reference pixels on a 1600 px wide page; opacity and
  * darkness are 0..1. Vivid darkens by deepening colour instead of mixing toward black.
  */
 @Serializable
@@ -42,7 +42,7 @@ data class WatercolorEdgeSettings(
     val darkness: Float = 0f,
     val blur: Float = 0f,
     val vivid: Boolean = false,
-    /** CSP's Process after brush stroke: the edge appears once the stroke ends; Blurring width needs it. */
+    /** Process after brush stroke: the edge appears once the stroke ends; Blurring width needs it. */
     val afterStroke: Boolean = false,
 ) {
     init {

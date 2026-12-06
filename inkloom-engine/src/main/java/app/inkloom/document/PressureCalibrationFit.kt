@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 data class PressureFit(val minimumInput: Float, val maximumInput: Float, val responseCurve: List<Float>)
 
 /**
- * CSP's Pen pressure settings > Adjust by drawing. The lightest pressures the strokes used become
+ * Pen pressure settings > Adjust by drawing. The lightest pressures the strokes used become
  * the onset and the firmest become full pressure, so the whole of the user's own range is used; the
  * curve then sends their usual (median) pressure to the middle of the output.
  */

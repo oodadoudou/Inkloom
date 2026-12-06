@@ -24,7 +24,7 @@ data class BrushTipMaskRequest(
     val antiAliasMode: Int = BrushAntiAlias.MEDIUM,
     val alphaThresholdEnabled: Boolean = false,
     val alphaThreshold: Float = 0f,
-    /** A CSP grey tip: keep its grey levels as the sub colour's share. */
+    /** A grey tip: keep its grey levels as the sub colour's share. */
     val subColorFromWhite: Boolean = false,
 )
 

@@ -2,13 +2,13 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** CSP's project frame rate and play length for playing the whole page; unset, both follow the animation. */
+/** The project frame rate and play length for playing the whole page; unset, both follow the animation. */
 @Serializable
 data class PageTimeline(val frameRate: Int = 12, val frames: Int = 24)
 
 /** What one frame of playback shows: each animation folder's cel, each keyframed layer's pose, and the camera. */
 data class FrameState(val cels: Map<String, String> = emptyMap(), val poses: Map<String, LayerPose> = emptyMap(), val camera: CameraPose? = null,
-    /** Unlinked layer masks' own poses (CSP's mask keyframes). */
+    /** Unlinked layer masks' own poses (mask keyframes). */
     val maskPoses: Map<String, LayerPose> = emptyMap(),
     /** Each movie image's source time in ms ([MediaTracks.movieTimes]), -1 where it shows nothing. */
     val movieTimes: Map<String, Long> = emptyMap())

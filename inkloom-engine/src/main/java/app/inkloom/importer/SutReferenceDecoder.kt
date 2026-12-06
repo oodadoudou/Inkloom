@@ -6,12 +6,12 @@ import app.inkloom.brushpresetv5.EraseSettings
 import app.inkloom.brushpresetv5.VectorEraseKind
 
 /**
- * CSP's Anti-overflow and Erase categories as a .sut Variant row stores them.
+ * Anti-overflow and Erase categories as a .sut Variant row stores them.
  *
- * Column names come from real CSP brushes. BrushVectorEraserType's codes are settled by CSP's own
+ * Column names come from real .sut brushes. BrushVectorEraserType's codes are settled by the
  * default sub tools (EditImageTool.todb): Hard 0 (erase touched area), Vector 1 (up to intersection),
- * Rough 2 (whole line). FillExpandType follows the order CSP's Tool property lists it in (Round,
- * Rectangle, To darkest pixel); every brush seen, CSP's defaults included, carries 2.
+ * Rough 2 (whole line). FillExpandType follows the order the Tool property lists it in (Round,
+ * Rectangle, To darkest pixel); every brush seen, the defaults included, carries 2.
  */
 object SutReferenceDecoder {
     val COLUMNS = listOf(
@@ -55,11 +55,11 @@ object SutReferenceDecoder {
     val STROKE_COLUMNS = listOf("BrushInOutBySpeed", "BrushAtLeast1Pixel", "BrushAdjustFlowByInterval", "BrushUseIn", "BrushUseOut")
 
     /**
-     * Starting and ending target ids in .sut's BrushInOutTarget. CSP's pop-up lists seven targets (Brush size,
+     * Starting and ending target ids in .sut's BrushInOutTarget. The pop-up lists seven targets (Brush size,
      * Brush density, Gap, Thickness, Particle size, Particle density, Texture density) and the dual brush's seven
-     * at [DUAL_TARGET] + the same id. CSP 4.0's tool database stores exactly these seven ids for both, in the
+     * at [DUAL_TARGET] + the same id. The default tool database stores exactly these seven ids for both, in the
      * order of its effector columns (Size, Flow, Interval, Thickness, Spray size, Spray density) with Texture
-     * density's older id first; only size and density are seen switched on in CSP's own tools.
+     * density's older id first; only size and density are seen switched on in the default tools.
      */
     const val TARGET_SIZE = 1001
     const val TARGET_DENSITY = 1021
@@ -115,7 +115,7 @@ object SutReferenceDecoder {
     val VALUE_EFFECTORS = listOf("BrushThicknessEffector", "BrushIntervalEffector", "TextureDensityEffector", "BrushSpraySizeEffector",
         "BrushSprayDensityEffector", "BrushHueChangeEffector", "BrushSaturationChangeEffector", "BrushValueChangeEffector", "BrushSubColorEffector")
 
-    /** One value's CSP dynamics from its effector; null when no input is on. Colour jitter has no Random input. */
+    /** One value's dynamics from its effector; null when no input is on. Colour jitter has no Random input. */
     fun inputDynamics(effector: SutEffector?, random: Boolean = true): app.inkloom.brushpresetv5.InputDynamics? = effector?.let {
         app.inkloom.brushpresetv5.InputDynamics(
             pressureEnabled = it.pressureEnabled, pressureMinimum = it.pressureMinimum.coerceIn(0f, 1f),

@@ -4,7 +4,7 @@ import app.inkloom.engine.v5.composite.ExtendedSrgb
 import app.inkloom.engine.v5.surface.*
 import kotlin.math.*
 
-/** CSP Layer > Convert layer: expression colour. */
+/** Layer > Convert layer: expression colour. */
 enum class LayerExpression { COLOR, GRAY, MONOCHROME }
 
 /**

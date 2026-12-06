@@ -24,7 +24,7 @@ internal object BrushTipRows {
     private fun BrushPresetV5.dualSpray(change: (SpraySettings?) -> SpraySettings?) =
         copy(dual = requireNotNull(dual).let { it.copy(spray = change(it.spray)) })
 
-    /** CSP's flip choices in its order: Off, Flip, Random, Flip on reversed strokes. */
+    /** The flip choices in order: Off, Flip, Random, Flip on reversed strokes. */
     val FLIPS = listOf(TipFlip.OFF, TipFlip.ON, TipFlip.RANDOM, TipFlip.REVERSED)
 
     val tip = listOf(

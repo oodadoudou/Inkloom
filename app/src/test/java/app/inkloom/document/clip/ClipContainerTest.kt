@@ -106,7 +106,7 @@ class ClipContainerTest {
         }
     }
 
-    // --- The user's own CSP PRO sample: an empty 1000 × 1000 canvas with paper and Layer 1. ---
+    // --- The user's own .clip sample: an empty 1000 × 1000 canvas with paper and Layer 1. ---
 
     /** `Offscreen.Attribute` of the raster layer's 100 % level (MainId 8), as stored in the sample's database. */
     private val rasterAttribute = hex(

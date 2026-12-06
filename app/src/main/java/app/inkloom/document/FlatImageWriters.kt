@@ -7,11 +7,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * The single-image formats CSP's File > Export (Single Layer) offers beside PNG, JPEG and TIFF.
+ * The single-image formats File > Export (Single Layer) offers beside PNG, JPEG and TIFF.
  * Rows come top to bottom as unpremultiplied ARGB, one [IntArray] of the image width each.
  */
 object FlatImageWriters {
-    /** WebP: lossless at quality 100 (CSP's "Prioritize quality"), lossy below it ("Prioritize file size"). */
+    /** WebP: lossless at quality 100 ("Prioritize quality"), lossy below it ("Prioritize file size"). */
     fun writeWebp(bitmap: Bitmap, quality: Int, output: OutputStream) {
         val lossless = quality >= MAX_QUALITY
         val format = when {

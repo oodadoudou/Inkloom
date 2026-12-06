@@ -17,9 +17,9 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import java.io.File
 
 /**
- * A page as a Clip Studio Paint `.clip`, from the CSP-made template in the app's assets. Layers
+ * A page as a `.clip`, from the template in the app's assets. Layers
  * are rendered one at a time at export size, like the PSD export; see [ClipExportPlanner] for
- * what stays CSP structure and what is flattened into pixels.
+ * what stays .clip structure and what is flattened into pixels.
  */
 internal class ClipPageExport(private val context: Context, private val assets: DocumentAssetService) {
     fun export(page: InkPage, uri: Uri, options: PageRasterExportOptions, width: Int, height: Int) {
@@ -38,8 +38,8 @@ internal class ClipPageExport(private val context: Context, private val assets: 
                                private val options: PageRasterExportOptions) : ClipExportSource {
         override fun pixels(layer: ClipLayerPlan): ClipArgbSource {
             if (layer.source.role == LayerRole.BACKGROUND) return background(width, height) ?: ClipArgbSource { _, rows, w, out -> out.fill(0, 0, rows * w) }
-            // Rendered alone at full opacity; expression colour and what CSP cannot model stay in the pixels,
-            // while the effects and layer colour the plan writes as CSP properties are left out.
+            // Rendered alone at full opacity; expression colour and what .clip cannot model stay in the pixels,
+            // while the effects and layer colour the plan writes as .clip properties are left out.
             val isolated = layer.source.copy(parentId = null, visible = true, opacity = 1f, blendMode = LayerBlendMode.NORMAL,
                 clippedToBelow = false, mask = null, alphaLock = false, draft = false,
                 borderEffect = if (layer.effects != null) null else layer.source.borderEffect,

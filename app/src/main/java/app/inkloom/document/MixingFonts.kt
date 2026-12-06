@@ -2,7 +2,7 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** The character types a CSP mixing font sets a font and letter size for. */
+/** The character types a mixing font sets a font and letter size for. */
 @Serializable
 enum class MixingCharacterType {
     KANJI, HIRAGANA, KATAKANA, FULL_WIDTH_ALPHANUMERIC, HALF_WIDTH_ALPHANUMERIC, SYMBOL;
@@ -33,14 +33,14 @@ data class MixingFontPart(val type: MixingCharacterType, val enabled: Boolean = 
     }
 }
 
-/** CSP's Mixing font: a named font that sets each character type in its own font and size; [defaultFont] for the rest. */
+/** Mixing font: a named font that sets each character type in its own font and size; [defaultFont] for the rest. */
 @Serializable
 data class MixingFont(val name: String, val defaultFont: String? = null,
                       val parts: List<MixingFontPart> = MixingCharacterType.entries.map { MixingFontPart(it) }) {
     fun part(type: MixingCharacterType): MixingFontPart? = parts.firstOrNull { it.type == type && it.enabled }?.normalized()
 }
 
-/** Applies a mixing font to newly entered text, as CSP does; text entered before keeps its fonts. */
+/** Applies a mixing font to newly entered text; text entered before keeps its fonts. */
 object MixingFonts {
     /**
      * [text] with characters from [from] on set in [mixing]: the default font for them, and per enabled

@@ -6,7 +6,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * CSP's Stabilization for a tool drawn with a pen, point by point as the pen moves: each point is
+ * Stabilization for a tool drawn with a pen, point by point as the pen moves: each point is
  * pulled toward the pen by a share that falls as [level] (0..100) rises. With [bySpeed] a fast
  * stroke is steadied more than a slow one. [pxPerUnit] turns the points' units into screen pixels.
  */
@@ -45,7 +45,7 @@ class StrokeSteadier(private val level: Int, private val bySpeed: Boolean, priva
     }
 }
 
-/** CSP's Post correction for a tool drawn with a pen, on the finished line. */
+/** Post correction for a tool drawn with a pen, on the finished line. */
 object StrokeCorrection {
     private const val REACH_PER_LEVEL_PX = .5f
     private const val CORNER_DEGREES = 70.0
@@ -101,7 +101,7 @@ object StrokeCorrection {
         return out
     }
 
-    /** CSP's "Bezier curve": the line between fixed points reduced to a few anchors and drawn as a smooth curve through them. */
+    /** "Bezier curve": the line between fixed points reduced to a few anchors and drawn as a smooth curve through them. */
     private fun bezier(px: FloatArray, fixed: BooleanArray, reach: Float): FloatArray {
         val count = px.size / 2
         val result = ArrayList<Float>()

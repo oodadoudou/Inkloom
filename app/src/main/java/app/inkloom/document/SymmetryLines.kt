@@ -9,7 +9,7 @@ sealed interface SymmetryCopy {
 }
 
 /**
- * CSP's symmetry ruler. [rays] leave the centre at even angles from the guide angle. Turned only,
+ * The symmetry ruler. [rays] leave the centre at even angles from the guide angle. Turned only,
  * a stroke repeats once per ray. With line symmetry every ray is a mirror line, which for an even
  * count gives one copy per ray and for an odd count twice as many.
  */

@@ -9,7 +9,7 @@ import app.inkloom.engine.v5.android.PixelTileBitmapAdapter
 import app.inkloom.engine.v5.surface.PixelTileFormat
 
 /**
- * CSP's Flash sub tools as balloon objects: the flash lines ([PageElement.Balloon.flash]) laid out in
+ * Flash sub tools as balloon objects: the flash lines ([PageElement.Balloon.flash]) laid out in
  * the balloon's own box (centre and inner ellipse as fractions of it), so the balloon moves and
  * scales with the Object tool like any balloon.
  */

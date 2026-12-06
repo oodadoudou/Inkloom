@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP Stroke > Gap modes. The integer order follows the SUT Variant schema. */
+/** Stroke > Gap modes. The integer order follows the SUT Variant schema. */
 object BrushGap {
     const val FIXED = 0
     const val WIDE = 1
@@ -8,7 +8,7 @@ object BrushGap {
     const val NARROW = 3
 
     /**
-     * Normal's spacing (fraction of the size) against hardness (0–1), measured in CSP 1.5 with a
+     * Normal's spacing (fraction of the size) against hardness (0–1), measured on sample strokes with a
      * round tip: softer tips are spaced wider. Wide is 1.5 × and Narrow 0.5 × Normal.
      */
     private val HARDNESS = floatArrayOf(.01f, .30f, .60f, .95f, 1f)
@@ -17,7 +17,7 @@ object BrushGap {
 
     fun normalize(mode: Int): Int = mode.coerceIn(FIXED, NARROW)
 
-    /** The spacing CSP uses for [mode]; a fixed gap keeps [fixedRatio]. */
+    /** The spacing for [mode]; a fixed gap keeps [fixedRatio]. */
     fun ratio(mode: Int, fixedRatio: Float, hardness: Float = 1f): Float = when (normalize(mode)) {
         WIDE -> normalSpacing(hardness) * 1.5f
         NORMAL -> normalSpacing(hardness)

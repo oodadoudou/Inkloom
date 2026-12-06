@@ -11,10 +11,10 @@ import java.io.DataOutputStream
 import java.nio.ByteBuffer
 
 /**
- * CSP's layer property effects, `Layer.LayerEffectInfo` (docs/clip-psd-format.md §3.11; csp-format V6 §4, §6),
- * measured on files CSP PRO 1.5 saved. Big endian: total size, version 2, then named sections (a u32
+ * .clip layer property effects, `Layer.LayerEffectInfo` (docs/clip-psd-format.md §3.11; format notes V6 §4, §6),
+ * measured on sample .clip files. Big endian: total size, version 2, then named sections (a u32
  * count of UTF-16BE units and the name). `EffectEdge` (24 bytes) and `EffectTone` (76) have fixed sizes;
- * every later section starts with its own size, and CSP appends bytes past `EffectLine`'s stated size.
+ * every later section starts with its own size, and the file appends bytes past `EffectLine`'s stated size.
  * `LayerEffectAttached` = 1 switches the stored effects on; switched-off effects keep their settings.
  *
  * - `EffectEdge`: on, width (f64, canvas px), RGB as u32 with the value in the top byte. Off = no border.
@@ -24,7 +24,7 @@ import java.nio.ByteBuffer
  *   2 fixed), fixed density %, lpi (f64), +40 angle.
  * - `EffectApplyOpacity`: Tone's "Reflect layer opacity".
  * - `EffectTonePosterize`: on, count, then (brightness threshold 0–255, density %) pairs.
- * - `EffectLine` byte 120: Edge anti-aliasing (CSP offers it on vector layers; raster edges are always smooth).
+ * - `EffectLine` byte 120: Edge anti-aliasing (offered on vector layers; raster edges are always smooth).
  */
 object ClipLayerEffects {
     /** What Inkloom reads from a row; [kept] names what it could not carry. */
@@ -71,7 +71,7 @@ object ClipLayerEffects {
 
     /**
      * A `LayerEffectInfo` for [border] and [tone] (a tone [writable] refuses must be null here), on a
-     * canvas of [dpi] with [canvasPerPage] canvas pixels per page pixel. Unset effects keep CSP's starting values.
+     * canvas of [dpi] with [canvasPerPage] canvas pixels per page pixel. Unset effects keep the format's starting values.
      */
     fun encode(border: LayerBorderEffect?, tone: LayerToneEffect?, dpi: Float, canvasPerPage: Float = 1f): ByteArray {
         val scale = canvasPerPage.takeIf { it.isFinite() && it > 0f } ?: 1f
@@ -141,7 +141,7 @@ object ClipLayerEffects {
         return count in 6..64 && (0 until 6).all { buffer.getChar(at + 4 + it * 2) == "Effect"[it] }
     }
 
-    /** A 0–1 fraction as CSP's percentage, without the float's binary tail (0.2f is 20, not 20.0000003). */
+    /** A 0–1 fraction as the stored percentage, without the float's binary tail (0.2f is 20, not 20.0000003). */
     private fun percent(fraction: Float): Double = Math.round(fraction * 1_000_000.0) / 10_000.0
 
     private fun buffer(bytes: ByteArray): ByteBuffer = ByteBuffer.wrap(bytes)
@@ -160,7 +160,7 @@ object ClipLayerEffects {
     private val FIXED = mapOf("EffectEdge" to 24, "EffectTone" to TONE_SIZE)
     private val DOTS = mapOf(1 to ToneDotShape.CIRCLE, 2 to ToneDotShape.SQUARE, 4 to ToneDotShape.LINE)
 
-    /** CSP PRO 1.5's Extract lines section as it saves it on a raster layer, switched off (EX only; carried as is). */
+    /** The Extract lines section as stored on a raster layer, switched off (EX only; carried as is). */
     private val LINE_TEMPLATE = hex("000000740000000000000001f0f0f0f0000000000000000000000000000000000000000f40140000000000004014000000000000" +
         "00000004000000000000000100000001000000010000000200000001000000030000000100000003000000400000004b0000008000000032000000c0" +
         "000000190000000100000001000000c8")

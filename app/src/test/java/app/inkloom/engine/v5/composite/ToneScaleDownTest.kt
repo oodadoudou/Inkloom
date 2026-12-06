@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's How to scale down screentones > Show gray: tones read as flat grey, with no dot pattern left to cause moiré. */
+/** How to scale down screentones > Show gray: tones read as flat grey, with no dot pattern left to cause moiré. */
 class ToneScaleDownTest {
     private val gray50 = (255 shl 24) or (128 shl 16) or (128 shl 8) or 128
 

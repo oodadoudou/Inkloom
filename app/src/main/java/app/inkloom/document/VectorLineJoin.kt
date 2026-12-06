@@ -9,7 +9,7 @@ object VectorLineJoin {
     /**
      * Joins the two closest ends of different lines that [path] passes within [reach] pixels of,
      * when they are at most [maxGap] pixels apart. Without [different], lines of another colour or
-     * brush are not joined (CSP's VectorConnectDifferent). The joined line keeps the lower line's
+     * brush are not joined (VectorConnectDifferent). The joined line keeps the lower line's
      * place, id and style; widths carry over from both.
      */
     fun connect(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float,
@@ -54,7 +54,7 @@ object VectorLineJoin {
     /**
      * Redraws the line nearest the start of [path] along [path]. When the path ends near the same
      * line, the part between the two spots is replaced; otherwise the line is redrawn from the
-     * start spot to the end it heads for. The new part keeps the line's widths. [ends] is CSP's Fix end:
+     * start spot to the end it heads for. The new part keeps the line's widths. [ends] is Fix end:
      * both of the line's ends stay put, the far end (from the start spot) stays, or both may move; a
      * pinned end that the new part replaced pulls the new part back onto it.
      */

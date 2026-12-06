@@ -8,17 +8,17 @@ import kotlin.math.sin
 /** The colour of an export: as drawn, grey, or 1-bit black and white for manga print. */
 enum class ExportColorMode {
     COLOR, GRAYSCALE, MONOCHROME,
-    /** CSP's Auto detect appropriate color depth: the layers' expression colours decide. */
+    /** Auto detect appropriate color depth: the layers' expression colours decide. */
     AUTO,
-    /** CSP's CMYK Color: JPEG, TIFF, PSD and PSB through the CMYK profile. */
+    /** CMYK Color: JPEG, TIFF, PSD and PSB through the CMYK profile. */
     CMYK;
 
     companion object {
-        /** The formats CSP writes CMYK in. */
+        /** The formats written in CMYK. */
         val CMYK_FORMATS = setOf(RasterFileFormat.JPEG, RasterFileFormat.TIFF, RasterFileFormat.PSD, RasterFileFormat.PSB)
 
         /**
-         * CSP's Auto detect: monochrome when every shown drawing layer is monochrome, gray when
+         * Auto detect: monochrome when every shown drawing layer is monochrome, gray when
          * none is in colour, otherwise colour.
          */
         fun auto(page: InkPage): ExportColorMode {
@@ -35,7 +35,7 @@ enum class ExportColorMode {
 }
 
 /**
- * How monochrome output turns shades into black and white, as CSP's export colour settings: ink
+ * How monochrome output turns shades into black and white, as the export colour settings: ink
  * where the luma is below [threshold], or, with [toneLines], every shade as round halftone dots of
  * that many lines per inch on a screen turned [toneAngle] degrees.
  */
@@ -66,7 +66,7 @@ enum class ExportChannels {
     }
 }
 
-/** Converts straight ARGB rows to an [ExportColorMode] after compositing, as CSP's export colour setting. */
+/** Converts straight ARGB rows to an [ExportColorMode] after compositing, as the export colour setting. */
 object ExportColorConversion {
     /** Default monochrome threshold: luma and alpha at or above half become white and opaque. */
     const val THRESHOLD = 128

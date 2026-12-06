@@ -17,7 +17,7 @@ internal object GeneratedLayerEdits {
     }
 
     /**
-     * A new generated layer directly above [targetId] (or inside it, for a folder). As in CSP an
+     * A new generated layer directly above [targetId] (or inside it, for a folder). An
      * active selection becomes the layer's mask; on a cropped page the layer is left unmasked.
      */
     fun create(assets: DocumentAssetService, page: InkPage, targetId: String, generator: LayerGenerator, name: String,
@@ -39,7 +39,7 @@ internal object GeneratedLayerEdits {
     }
 
     /**
-     * CSP's New layer > Paper goes to the bottom of the stack, outside any folder; here that is just
+     * New layer > Paper goes to the bottom of the stack, outside any folder; here that is just
      * above the page's own paper, which nothing goes under. A selection does not mask it.
      */
     fun paperInsertion(page: InkPage, targetId: String): LayerInsertionEdit {
@@ -97,14 +97,14 @@ internal object GeneratedLayerEdits {
         return assets.saveRasterTileSurface(converted)
     }
 
-    /** CSP's 3D layer perspective ruler: vanishing points matching the camera, kept in step with it. */
+    /** 3D layer perspective ruler: vanishing points matching the camera, kept in step with it. */
     private fun cameraRuler(page: InkPage, figure: DrawingFigure, withRuler: Boolean, current: LayerRulers?): LayerRulers? {
         if (!withRuler) return current?.copy(perspective = null)?.takeUnless { it.isEmpty }
         val perspective = FigureRig.perspective(figure, page.width, page.height) ?: return current
         return (current ?: LayerRulers()).copy(perspective = perspective, visible = true)
     }
 
-    /** CSP Layer > Rasterize: the pixels stay, the settings or vector lines go, and every tool works again. */
+    /** Layer > Rasterize: the pixels stay, the settings or vector lines go, and every tool works again. */
     fun rasterize(page: InkPage, layerId: String): PageGeometryEdit {
         require(page.layers.any { it.id == layerId && (it.generator != null || it.vector != null || it.figure != null) }) { "This layer is already a pixel layer" }
         return PageGeometryEdit(page, page.copy(layers = page.layers.map { if (it.id == layerId) it.copy(generator = null, vector = null, figure = null) else it }))

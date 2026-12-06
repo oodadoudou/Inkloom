@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
 /**
- * CSP's Animated WebP: each frame compressed by Android's WebP encoder (lossless for Prioritize
+ * Animated WebP: each frame compressed by Android's WebP encoder (lossless for Prioritize
  * quality, lossy at a quality for Prioritize file size), its image chunks wrapped as an animation
  * frame in one extended WebP file (VP8X, ANIM, ANMF), every frame the full canvas and not blended.
  */

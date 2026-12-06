@@ -16,7 +16,7 @@ object VectorLineShape {
      * dropped. Returns [stroke] itself when nothing is dropped.
      */
     /**
-     * CSP's Simplify vector line under the gesture. Without [smoothCorner] the line's corners stay as
+     * Simplify vector line under the gesture. Without [smoothCorner] the line's corners stay as
      * they are; with [convertCurve] the simplified stretch becomes a smooth curve through the points kept.
      */
     fun simplify(stroke: VectorStroke, frame: VectorFrame, path: VectorGesturePath, reach: Float, tolerance: Float,
@@ -186,7 +186,7 @@ object VectorLineShape {
     }
 
     /**
-     * CSP's Pinch vector line: the line nearest the gesture's start, within [reach], is pulled by its
+     * Pinch vector line: the line nearest the gesture's start, within [reach], is pulled by its
      * touched spot along the drag. Points within [PinchSettings.area] pixels along the line follow,
      * less the farther they are; [level] from 0 to 1 makes the pull narrower and sharper, scaled by
      * the drag's mean pressure when [PinchSettings.pressure]. [PinchSettings.ends] keeps both ends,

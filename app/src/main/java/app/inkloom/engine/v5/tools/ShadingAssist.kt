@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * CSP's Shading Assist settings. The light comes from [angleDegrees] (0 = from the right, 90 = from
+ * Shading Assist settings. The light comes from [angleDegrees] (0 = from the right, 90 = from
  * below, screen coordinates) at [elevation] (0 = grazing, 1 = straight on). [amount] widens the
  * shadow, [softness] blends its edge; cel shading gives a hard edge. [reverse] lights the shapes
  * from behind, leaving shadow in the middle and light on the rims.
@@ -26,20 +26,20 @@ data class ShadingSettings(
     val shadowColorArgb: Int = 0xFF7A6A9A.toInt(),
     val opacity: Float = .6f,
     val linesAreBoundaries: Boolean = true,
-    /** CSP's Ball light: a light at ([lightX], [lightY]) on the page (fractions); off is Directional light from [angleDegrees]. */
+    /** Ball light: a light at ([lightX], [lightY]) on the page (fractions); off is Directional light from [angleDegrees]. */
     val ballLight: Boolean = false,
     val lightX: Float = .25f,
     val lightY: Float = .2f,
-    /** CSP's Color: Use layer color shades each colour itself (with [hueShift] and [saturationShift]); off uses [shadowColorArgb] in [blendModeName]. */
+    /** Color: Use layer color shades each colour itself (with [hueShift] and [saturationShift]); off uses [shadowColorArgb] in [blendModeName]. */
     val useLayerColor: Boolean = false,
     val hueShift: Float = 0f,
     val saturationShift: Float = 0f,
     val blendModeName: String = "MULTIPLY",
-    /** CSP's Blur: the shadow's edge blurred by this many pixels of the page width / 1000. */
+    /** Blur: the shadow's edge blurred by this many pixels of the page width / 1000. */
     val blur: Float = 0f,
-    /** CSP's Refer to lines on reference layer Strength: how much line art stops the shading (0 to 1). */
+    /** Refer to lines on reference layer Strength: how much line art stops the shading (0 to 1). */
     val lineStrength: Float = 1f,
-    /** CSP's Cel shading levels (up to four), each on its own layer: where it starts on the shadow (0 to 1), its colour and blending mode. */
+    /** Cel shading levels (up to four), each on its own layer: where it starts on the shadow (0 to 1), its colour and blending mode. */
     val celLevels: List<CelLevel> = emptyList(),
 ) {
     init {
@@ -51,7 +51,7 @@ data class ShadingSettings(
 @kotlinx.serialization.Serializable
 data class CelLevel(val start: Float, val colorArgb: Int, val blendModeName: String = "MULTIPLY")
 
-/** CSP's lighting presets, as starting points for the settings. */
+/** Lighting presets, as starting points for the settings. */
 enum class ShadingPreset(val settings: ShadingSettings) {
     STANDARD(ShadingSettings()),
     MORNING(ShadingSettings(angleDegrees = 315f, elevation = .35f, amount = .4f, shadowColorArgb = 0xFF8A86B8.toInt(), opacity = .45f)),
@@ -79,7 +79,7 @@ object ShadingAssist {
         layers(colours, lines, settings, cancelled).first().first
 
     /**
-     * The shading as CSP lays it out: one layer, or for cel shading with levels one layer per level, each with
+     * The shading's layers: one layer, or for cel shading with levels one layer per level, each with
      * its blending mode name, lowest first.
      */
     fun layers(colours: PixelTileSurfaceSnapshot, lines: PixelTileSurfaceSnapshot?, settings: ShadingSettings,
@@ -116,7 +116,7 @@ object ShadingAssist {
         }
     }
 
-    /** CSP's Use layer color: the colour underneath, darker, its hue turned by [ShadingSettings.hueShift] and saturation changed. */
+    /** Use layer color: the colour underneath, darker, its hue turned by [ShadingSettings.hueShift] and saturation changed. */
     private fun shadowOf(colours: PixelTileSurfaceSnapshot, x: Int, y: Int, settings: ShadingSettings): Int {
         val p = colours.linearPixelAt(x.coerceIn(0, colours.logicalWidth - 1), y.coerceIn(0, colours.logicalHeight - 1))
         if (p.alpha <= 0f) return 0

@@ -5,8 +5,8 @@ import app.inkloom.model.ImportedBrush
 import kotlin.math.abs
 
 /**
- * Carries CSP Change brush tip color and Randomize per stroke into a V5 preset: hue in degrees,
- * saturation and value as fractions, and the sub colour mix. CSP stores signed amounts; the
+ * Carries .sut Change brush tip color and Randomize per stroke into a V5 preset: hue in degrees,
+ * saturation and value as fractions, and the sub colour mix. .sut stores signed amounts; the
  * jitter runs either way, so only their size counts. A switched-off group keeps its stale values
  * in the source and draws nothing.
  */
@@ -31,7 +31,7 @@ internal object ImportedColorJitter {
         return settings.takeUnless { it.copy(target = 0) == ColorJitterSettings() }
     }
 
-    /** CSP brushes imported before colour jitter executed: copy it into the stored preset once. */
+    /** Brushes imported before colour jitter executed: copy it into the stored preset once. */
     fun repair(source: ImportedBrush): ImportedBrush {
         val jitter = of(source) ?: return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source

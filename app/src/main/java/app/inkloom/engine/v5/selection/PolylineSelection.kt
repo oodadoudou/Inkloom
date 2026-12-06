@@ -3,7 +3,7 @@ package app.inkloom.engine.v5.selection
 import app.inkloom.document.StrokePoint
 
 /**
- * CSP's Polyline selection. Each tap places a corner joined to the last one by a straight edge.
+ * Polyline selection. Each tap places a corner joined to the last one by a straight edge.
  * Tapping the first corner, or double tapping, closes the shape once it has three corners.
  * [hover] is where the pen is now, so the next edge can be drawn before it is placed.
  */

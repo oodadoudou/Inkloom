@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * CSP's frame rotation with the Object tool: a frame turns about the centre of its bounding box.
+ * Frame rotation with the Object tool: a frame turns about the centre of its bounding box.
  * Frames are page fractions; the turn is done in page units so the shape keeps its proportions.
  */
 object FrameRotation {
@@ -28,13 +28,13 @@ object FrameRotation {
 
     /**
      * The turn of a drag about ([cx], [cy]) from ([fromX], [fromY]) to ([toX], [toY]), all in one
-     * square unit, in steps of [step] radians when given (CSP's Shift: 45°).
+     * square unit, in steps of [step] radians when given (Shift: 45°).
      */
     fun angle(cx: Float, cy: Float, fromX: Float, fromY: Float, toX: Float, toY: Float, step: Float? = null): Float {
         val turn = atan2(toY - cy, toX - cx) - atan2(fromY - cy, fromX - cx)
         return if (step == null || step <= 0f) turn else (turn / step).roundToInt() * step
     }
 
-    /** CSP's Shift step while rotating. */
+    /** Shift step while rotating. */
     const val SHIFT_STEP = (Math.PI / 4).toFloat()
 }

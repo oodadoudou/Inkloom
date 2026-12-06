@@ -23,7 +23,7 @@ enum class PageNumberPlace { INSIDE, OUTSIDE }
 data class ComicMargins(val top: Float, val bottom: Float, val inner: Float, val outer: Float)
 
 /**
- * CSP's inner border: a [width] × [height] mm box centred on the page, moved right by [offsetX] and
+ * Inner border: a [width] × [height] mm box centred on the page, moved right by [offsetX] and
  * down by [offsetY] mm.
  */
 @Serializable
@@ -52,16 +52,16 @@ data class PageNumbering(
     val place: PageNumberPlace = PageNumberPlace.INSIDE,
     val startAt: Int = 1,
     val fontSize: Float = 9f,
-    /** CSP's folio Format: text before and after the number. */
+    /** Folio Format: text before and after the number. */
     val prefix: String = "",
     val suffix: String = "",
     /** The folio's font (`system:` or `font:` as text objects take it); null is the default font. */
     val fontFamily: String? = null,
-    /** CSP's Blind folio: small hidden numbers low in the gutter instead; font and size do not apply. */
+    /** Blind folio: small hidden numbers low in the gutter instead; font and size do not apply. */
     val blind: Boolean = false,
 )
 
-/** CSP's Story information, printed outside the bleed's print area at the top of each page. */
+/** Story information, printed outside the bleed's print area at the top of each page. */
 @Serializable
 data class StoryInformation(
     val show: Boolean = false,
@@ -78,12 +78,12 @@ data class StoryInformation(
         listOfNotNull(page.takeIf { pageNumber })).joinToString("  ")
 }
 
-/** CSP's cover page layout: front and back as one spread with the spine, or as separate pages. */
+/** Cover page layout: front and back as one spread with the spine, or as separate pages. */
 @Serializable
 enum class CoverLayout { SPREAD, SEPARATE }
 
 /**
- * CSP's Cover page: the layout, and the spine width in millimetres when [specifySpine]; otherwise it is
+ * Cover page: the layout, and the spine width in millimetres when [specifySpine]; otherwise it is
  * estimated from the number of body pages.
  */
 @Serializable
@@ -98,7 +98,7 @@ data class ComicCover(val layout: CoverLayout = CoverLayout.SPREAD, val specifyS
 }
 
 /**
- * A comic or book page setup (CSP's New > Comic): finish (trim) size, bleed and safe area in
+ * A comic or book page setup (New > Comic): finish (trim) size, bleed and safe area in
  * millimetres, binding, and page numbers. Page pixels follow from each page's dpi.
  */
 @Serializable

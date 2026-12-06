@@ -6,7 +6,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** CMYK output as CSP writes it, and Auto detect's choice of colour depth. */
+/** CMYK output, and Auto detect's choice of colour depth. */
 class CmykExportTest {
     private val profile = ByteArray(500) { (it * 11).toByte() }
 

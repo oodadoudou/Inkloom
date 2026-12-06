@@ -3,7 +3,7 @@ package app.inkloom.document
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** CSP: with several layers selected, opacity and blending mode go to all of them, as one undo step. */
+/** With several layers selected, opacity and blending mode go to all of them, as one undo step. */
 class LayerSelectionEditTest {
     private val page = InkPage(layers = listOf(
         InkLayer(id = "paper", name = "Paper", role = LayerRole.BACKGROUND),

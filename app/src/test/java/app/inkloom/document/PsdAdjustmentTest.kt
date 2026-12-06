@@ -9,18 +9,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * PSD adjustment layers (`curv`, `levl`) as CSP PRO 1.5 exports its correction layers
- * (docs/clip-psd-format.md §8). The fixtures psd/sample_channels.psd and .psb are CSP's own exports of
+ * PSD adjustment layers (`curv`, `levl`) as sample files export their correction layers
+ * (docs/clip-psd-format.md §8). The fixtures psd/sample_channels.psd and .psb are exports of
  * channels.clip: paper, an empty 圖層 1, a tone curve whose green channel goes through
  * (0.504, 0.297), and levels whose blue output white is 0xC652 (198 of 255).
  */
 class PsdAdjustmentTest {
     private fun hex(text: String) = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
-    /** CSP's `curv` block: green (64 → 38) on an otherwise identity curve set. */
+    /** The sample's `curv` block: green (64 → 38) on an otherwise identity curve set. */
     private val sampleCurves = hex("0000010000000f00020000000000ff00ff00020000000000ff00ff0003000000000026004000ff00ff00020000000000ff00ff000000")
 
-    /** CSP's `levl` block: 29 records, blue output white 198, then CSP's short extension. */
+    /** The sample's `levl` block: 29 records, blue output white 198, then its short extension. */
     private val sampleLevels = hex("0002" + (0 until 29).joinToString("") { if (it == 3) "0000" + "00ff" + "0000" + "00c6" + "0064" else "000000ff000000ff0064" } +
         "6c7300030021" + "000000ff000000ff0064".repeat(3) + "0000")
 
@@ -86,7 +86,7 @@ class PsdAdjustmentTest {
     }
 }
 
-/** Adjustment layers written as CSP writes them: no pixels, five empty channels, a 0 × 0 white mask, then the block. */
+/** Adjustment layers written as the samples hold them: no pixels, five empty channels, a 0 × 0 white mask, then the block. */
 class PsdAdjustmentWriteTest {
     private fun write(large: Boolean, block: (PsdStreamWriter) -> Unit): ByteArray {
         val out = java.io.ByteArrayOutputStream()

@@ -9,7 +9,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * CSP's figure input shared by every tool that drags a figure or places points: Start from center,
+ * Figure input shared by every tool that drags a figure or places points: Start from center,
  * Aspect type, Snap angle and the Continuous curve's Curve. Coordinates are in any units; [unitX] and
  * [unitY] say how many of them make one page pixel on each axis, so ratios, sizes and angles are
  * measured on the page whatever the units (view pixels, page fractions).

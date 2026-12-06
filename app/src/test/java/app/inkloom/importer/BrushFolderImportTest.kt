@@ -7,14 +7,14 @@ class BrushFolderImportTest {
     private fun dir(id:String,name:String=id)=BrushFolderImport.Node(id,name,true)
     private fun file(id:String,name:String=id)=BrushFolderImport.Node(id,name,false)
     @Test fun preservesRootNestedAndEmptyGroupsAndCountsPreviewFiles() {
-        val plan=BrushFolderImport.scan(dir("root","CSP 笔刷"),{ id -> when(id) {
+        val plan=BrushFolderImport.scan(dir("root","SUT 笔刷"),{ id -> when(id) {
             "root" -> listOf(dir("ink","勾线"),dir("paint","绘画"),file("cover.png"))
             "ink" -> listOf(file("pen.sut"),dir("nested","软笔"))
             "paint" -> emptyList()
             else -> listOf(file("soft.SUT"))
         } })
-        assertEquals(listOf("CSP 笔刷","CSP 笔刷/勾线","CSP 笔刷/绘画","CSP 笔刷/勾线/软笔"),plan.groups)
-        assertEquals(listOf("CSP 笔刷/勾线/pen.sut","CSP 笔刷/勾线/软笔/soft.SUT"),plan.files.map { it.path })
+        assertEquals(listOf("SUT 笔刷","SUT 笔刷/勾线","SUT 笔刷/绘画","SUT 笔刷/勾线/软笔"),plan.groups)
+        assertEquals(listOf("SUT 笔刷/勾线/pen.sut","SUT 笔刷/勾线/软笔/soft.SUT"),plan.files.map { it.path })
         assertEquals(1,plan.skipped);assertTrue(plan.errors.isEmpty())
     }
     @Test fun unreadableAndCyclicDirectoriesDoNotLoseHealthySiblings() {

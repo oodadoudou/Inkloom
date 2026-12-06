@@ -156,7 +156,7 @@ class StrokeShapingPaintOpTest {
 
     private fun pixels(snapshot: PixelTileSurfaceSnapshot) = snapshot.copyPremultipliedPixels(PixelRect(0, 0, WIDTH, HEIGHT))
 
-    // Any visible ink: CSP's anti-aliasing ramp lies inside the edge, so the edge pixels are light.
+    // Any visible ink: the anti-aliasing ramp lies inside the edge, so the edge pixels are light.
     private fun thickness(pixels: IntArray, x: Int) = (0 until HEIGHT).count { y -> pixels[y * WIDTH + x] ushr 24 > 63 }
 
     private fun alphaAt(pixels: IntArray, x: Int) = pixels[64 * WIDTH + x] ushr 24

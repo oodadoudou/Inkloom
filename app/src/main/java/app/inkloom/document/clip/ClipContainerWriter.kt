@@ -49,7 +49,7 @@ class ClipContainerWriter(directory: File) : AutoCloseable {
         out.writeBytes(MAGIC); out.writeLong(total); out.writeLong(FILE_HEADER)
         out.writeBytes("CHNKHead"); out.writeLong(HEAD_BODY)
         out.writeLong(256); out.writeLong(sqliteOffset); out.writeLong(16)
-        // CSP renews the file id on every save; a reused id shows a cached old picture on open.
+        // The file id is renewed on every save; a reused id shows a cached old picture on open.
         out.write(ByteArray(16).also(SecureRandom()::nextBytes))
         spool.inputStream().use { it.copyTo(out, 1 shl 16) }
         out.writeBytes("CHNKSQLi"); out.writeLong(database.length())
@@ -72,7 +72,7 @@ class ClipContainerWriter(directory: File) : AutoCloseable {
         const val EXTERNAL_PREFIX = "extrnlid"
         const val FIRST_CHUNK_OFFSET = FILE_HEADER + CHUNK_HEADER + HEAD_BODY
 
-        /** A fresh external id: `extrnlid` and 32 uppercase hex digits, as CSP names them. */
+        /** A fresh external id: `extrnlid` and 32 uppercase hex digits, as .clip names them. */
         fun newExternalId(): String = EXTERNAL_PREFIX + UUID.randomUUID().toString().replace("-", "").uppercase()
     }
 }

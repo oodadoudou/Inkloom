@@ -37,7 +37,7 @@ data class SpecialRulerState(
     val curve: List<SpecialRulerPoint> = emptyList(),
     /** Concentric rulers: width over height of the rings. */
     val aspect: Float = 1f,
-    /** Curve rulers: CSP's Curve joining the placed points; null is the curve through start, middle and end. */
+    /** Curve rulers: the Curve joining the placed points; null is the curve through start, middle and end. */
     val curveKind: app.inkloom.settings.PolylineCurve? = null,
 ) {
     fun normalized(): SpecialRulerState {

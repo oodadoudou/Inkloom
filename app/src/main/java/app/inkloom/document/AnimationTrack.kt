@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's Edit track: assigned cels are blocks on a row of frames. A block moves or is copied to
+ * Edit track: assigned cels are blocks on a row of frames. A block moves or is copied to
  * another frame (overwriting what was there), is held longer or shorter by its end, and is
  * removed leaving empty frames; a cel is assigned to a frame, or several from a frame on.
  * Every edit then shows the current frame again, so the canvas shows what the timeline says.
@@ -28,7 +28,7 @@ object AnimationTrack {
         span(this, index)?.forEach { slots[it] = Slot.EMPTY }
     }
 
-    /** Drags the block at [index] to start at [frame]; with [copy] (CSP's Alt + drag, or Copy and Paste) the original stays. */
+    /** Drags the block at [index] to start at [frame]; with [copy] (Alt + drag, or Copy and Paste) the original stays. */
     fun move(page: InkPage, folderId: String, index: Int, frame: Int, copy: Boolean = false, labels: Boolean = false): InkPage {
         val from = page.layers.firstOrNull { it.id == folderId }?.animation?.let { span(it, index) }
         val moved = edit(page, folderId) { slots, next ->
@@ -37,7 +37,7 @@ object AnimationTrack {
             if (!copy) span.forEach { slots[it] = Slot.EMPTY }
             write(slots, frame, span.count(), Slot(layerId, next()))
         }
-        // CSP's Link clip operations with track labels: the block's labels go with it.
+        // Link clip operations with track labels: the block's labels go with it.
         return if (labels && !copy && from != null && moved !== page) AnimationLabels.moveTrackLabels(moved, folderId, from, frame - from.first) else moved
     }
 
@@ -56,7 +56,7 @@ object AnimationTrack {
     }
 
     /**
-     * CSP's Assign cel to frame: on an empty frame the cel shows for that frame; on a frame with a
+     * Assign cel to frame: on an empty frame the cel shows for that frame; on a frame with a
      * cel it starts there and holds until the next cel, as a new key in a timesheet does.
      */
     fun assign(page: InkPage, folderId: String, frame: Int, layerId: String): InkPage = edit(page, folderId) { slots, next ->
@@ -68,7 +68,7 @@ object AnimationTrack {
     }
 
     /**
-     * CSP's Assign multiple cels: from [frame] on, each of [layerIds] for [framesEach] frames with
+     * Assign multiple cels: from [frame] on, each of [layerIds] for [framesEach] frames with
      * [gap] empty frames after it, the run repeated [repeats] times, or up to [until] (inclusive)
      * when given. Frames it reaches are replaced; frames after it keep their cels.
      */
@@ -94,7 +94,7 @@ object AnimationTrack {
         }
     }
 
-    /** CSP's clip drag: the frames of [clip] move by [by] frames, overwriting what was there; the frames left behind show nothing. */
+    /** Clip drag: the frames of [clip] move by [by] frames, overwriting what was there; the frames left behind show nothing. */
     internal fun shiftFrames(page: InkPage, folderId: String, clip: IntRange, by: Int): InkPage = edit(page, folderId) { slots, _ ->
         val moved = clip.map { slots.getOrElse(it) { Slot.EMPTY } }
         clip.forEach { if (it < slots.size) slots[it] = Slot.EMPTY }
@@ -102,7 +102,7 @@ object AnimationTrack {
     }
 
     /**
-     * CSP's clip end drags: [startBy] frames off the clip's start (negative holds its first cel from
+     * Clip end drags: [startBy] frames off the clip's start (negative holds its first cel from
      * earlier) and [endBy] frames onto its end (negative leaves its last frames empty).
      */
     internal fun trimFrames(page: InkPage, folderId: String, clip: IntRange, startBy: Int, endBy: Int): InkPage = edit(page, folderId) { slots, _ ->
@@ -148,8 +148,8 @@ object AnimationTrack {
     }
 
     /**
-     * Applies [change] to [folderId]'s frames. Drawings no longer on the timeline hide, as CSP shows
-     * only assigned cels, and the current frame is shown again.
+     * Applies [change] to [folderId]'s frames. Drawings no longer on the timeline hide, so only
+     * assigned cels show, and the current frame is shown again.
      */
     private fun edit(page: InkPage, folderId: String, change: AnimationFolder.(MutableList<Slot>, () -> Int) -> Unit): InkPage {
         val folder = page.layers.firstOrNull { it.id == folderId }?.animation ?: return page

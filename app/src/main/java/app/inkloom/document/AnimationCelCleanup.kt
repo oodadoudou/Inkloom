@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's Preferences > Animation > Remove cel when deleting/moving layer: a cel layer deleted, or moved
+ * Preferences > Animation > Remove cel when deleting/moving layer: a cel layer deleted, or moved
  * out of its animation folder, leaves its frames empty on that folder's track.
  */
 object AnimationCelCleanup {

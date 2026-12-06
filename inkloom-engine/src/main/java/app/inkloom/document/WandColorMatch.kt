@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * The magic wand with Contiguous off (Photoshop, CSP "Follow adjacent pixels" off): every pixel whose
+ * The magic wand with Contiguous off ("Follow adjacent pixels" off): every pixel whose
  * channels, alpha included, are each within [tolerance] (0..255) of the touched colour. Uses the same
  * per-channel rule as the contiguous flood fill, so switching the option keeps the same tolerance.
  */

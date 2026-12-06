@@ -2,7 +2,7 @@ package app.inkloom.document
 
 import kotlinx.serialization.Serializable
 
-/** CSP's Keyframe interpolation: Linear (a steady rate), Smooth (easing in and out) or Hold (unchanged until the next key). */
+/** Keyframe interpolation: Linear (a steady rate), Smooth (easing in and out) or Hold (unchanged until the next key). */
 @Serializable
 enum class KeyEase { LINEAR, EASE, HOLD }
 
@@ -47,7 +47,7 @@ object Keyframes {
 
 /**
  * A layer's place, size, turn and opacity at one moment; x and y are page pixels, rotation degrees
- * clockwise, about CSP's centre of rotation ([pivotX], [pivotY], fractions of the page; the centre by default).
+ * clockwise, about the centre of rotation ([pivotX], [pivotY], fractions of the page; the centre by default).
  */
 data class LayerPose(val x: Float = 0f, val y: Float = 0f, val scale: Float = 1f, val rotation: Float = 0f, val opacity: Float = 1f,
                      val pivotX: Float = .5f, val pivotY: Float = .5f) {
@@ -77,7 +77,7 @@ data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val s
     val opacity: Float = 1f, val ease: KeyEase = KeyEase.LINEAR, val pivotX: Float = .5f, val pivotY: Float = .5f,
     /** The graph editor's Bezier handles on the way to the next key (x1, y1, x2, y2); null follows [ease]. */
     val curve: List<Float>? = null,
-    /** CSP's Split curve before and after keyframe: the handles on either side move apart; else they stay in line. */
+    /** Split curve before and after keyframe: the handles on either side move apart; else they stay in line. */
     val split: Boolean = false) {
     val pose: LayerPose get() = LayerPose(x, y, scale, rotation, opacity, pivotX, pivotY)
 
@@ -88,13 +88,13 @@ data class MotionKey(val frame: Int, val x: Float = 0f, val y: Float = 0f, val s
 }
 
 /**
- * CSP's layer keyframes: position, scale, rotation, opacity and centre of rotation at frame numbers.
+ * Layer keyframes: position, scale, rotation, opacity and centre of rotation at frame numbers.
  * The canvas shows the layer where they put it at the current frame, as playback and exports do.
- * [enabled] is CSP's Enable keyframes on this layer; off, the keys are kept but nothing moves.
+ * [enabled] is Enable keyframes on this layer; off, the keys are kept but nothing moves.
  */
 @Serializable
 data class LayerMotion(val keys: List<MotionKey> = emptyList(), val enabled: Boolean = true,
-    /** CSP's mask keyframes: where an unlinked layer mask sits at each key; a linked mask moves with the layer. */
+    /** Mask keyframes: where an unlinked layer mask sits at each key; a linked mask moves with the layer. */
     val maskKeys: List<MotionKey> = emptyList()) {
     private val sorted: List<MotionKey> get() = keys.sortedBy { it.frame }
 
@@ -130,7 +130,7 @@ object LayerMotionEdits {
         motion.with(MotionKey.of(frame, pose, old?.ease ?: KeyEase.LINEAR).copy(curve = old?.curve, split = old?.split == true))
     }
 
-    /** CSP's mask keyframe: the unlinked mask of [layerId] keyed at [frame]. */
+    /** Mask keyframe: the unlinked mask of [layerId] keyed at [frame]. */
     fun setMaskPose(page: InkPage, layerId: String, frame: Int, pose: LayerPose): InkPage = update(page, layerId) { motion ->
         motion.withMask(MotionKey.of(frame, pose, motion.maskKeyAt(frame)?.ease ?: KeyEase.LINEAR))
     }

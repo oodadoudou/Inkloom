@@ -4,7 +4,7 @@ import app.inkloom.engine.v5.surface.PixelRect
 import kotlin.math.abs
 
 /**
- * The lines of the reference layers as a brush's Anti-overflow sees them (Clip Studio Paint's
+ * The lines of the reference layers as a brush's Anti-overflow sees them (its
  * "Do not cross lines of reference layer").
  *
  * [ink] holds one byte per document pixel: how strongly the reference reads as line there, 0 for
@@ -108,7 +108,7 @@ class ReferenceLineBarrier private constructor(val width: Int, val height: Int, 
         return area(x, y, options)
     }
 
-    /** CSP's rule as a [DabClip]: each pixel is painted only when it lies in the area of the dab's centre. */
+    /** The rule as a [DabClip]: each pixel is painted only when it lies in the area of the dab's centre. */
     fun clip(options: Options): DabClip = object : DabClip {
         @Volatile private var last: Area? = null
         @Volatile private var lastCentre = -1L

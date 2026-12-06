@@ -124,12 +124,12 @@ object BrushPresetV5Import {
             smoothing=smoothing, motionFiltering=MotionFilteringSettings(source.motionFiltering.coerceIn(0f,1f),source.motionFilteringExpression.coerceIn(0f,1f))))))
     }
 
-    /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
+    /** Brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
     fun repairTipSequence(source: ImportedBrush): ImportedBrush =
         repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source))))))
 
-    /** CSP's Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
+    /** Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
     fun sutWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
         dilution = 0f, charge = 1f, attack = 1f, pull = 0f,
         mixMode = app.inkloom.document.ColorMixMode.normalize(source.colorMixMode),
@@ -145,7 +145,7 @@ object BrushPresetV5Import {
     )
 
     /**
-     * .sut mixing brushes imported when their mixing ran as Procreate's four values get CSP's own
+     * .sut mixing brushes imported when their mixing ran as Procreate's four values get the .sut
      * Color mixing once; the marker keeps later Brush Studio edits.
      */
     private fun repairColorMixing(source: ImportedBrush): ImportedBrush {
@@ -204,7 +204,7 @@ object BrushPresetV5Import {
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(stamp = stamp.copy(ribbon = source.ribbon, tipOrder = order))))
     }
 
-    /** CSP's tip flip codes: 0 off, 1 flip, 2 random, 3 on reversed strokes. */
+    /** Tip flip codes: 0 off, 1 flip, 2 random, 3 on reversed strokes. */
     private fun tipFlip(code: Int): TipFlip = when (code) {
         0 -> TipFlip.OFF
         2 -> TipFlip.RANDOM
@@ -212,16 +212,16 @@ object BrushPresetV5Import {
         else -> TipFlip.ON
     }
 
-    /** A .sut texture mode (CSP's own code); codes CSP does not list keep Multiply. */
+    /** A .sut texture mode (the file's own code); codes .sut does not list keep Multiply. */
     private fun textureMode(code: Int): Int =
         if (app.inkloom.document.TextureComposite.isDocumented(code)) code else app.inkloom.document.TextureComposite.MULTIPLY
 
-    /** What the importer saved for a .sut texture code before CSP's own codes: 1–9 as read, else 2. */
+    /** What the importer saved for a .sut texture code before the .sut codes: 1–9 as read, else 2. */
     private fun oldImportedMode(code: Int): Int = if (code in 1..9) code else 2
 
     /**
-     * A .sut brush saved before CSP's own texture codes, whose mode is still what the importer put
-     * there, takes the mode CSP shows for its stored code (the pencils' Subtract was drawn as
+     * A .sut brush saved before the .sut texture codes, whose mode is still what the importer put
+     * there, takes the mode its stored code stands for (the pencils' Subtract was drawn as
      * Multiply). A mode changed in Brush Studio keeps its look.
      */
     private fun repairTextureCodes(source: ImportedBrush): ImportedBrush {

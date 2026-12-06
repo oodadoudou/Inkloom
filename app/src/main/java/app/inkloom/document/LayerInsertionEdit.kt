@@ -6,7 +6,7 @@ data class LayerInsertionEdit(
     val previousTargetId: String,
     val belowSiblingId: String?,
     val expandedParentId: String?,
-    /** CSP's Add cel to frame when adding layer: what the new layer does to its animation folder's timeline. */
+    /** Add cel to frame when adding layer: what the new layer does to its animation folder's timeline. */
     val adoption: AnimationAdoption? = null,
 ) {
     fun apply(page: InkPage, undo: Boolean = false): InkPage? {
@@ -37,9 +37,9 @@ data class LayerInsertionEdit(
     companion object {
         fun create(page: InkPage, targetId: String, folder: Boolean, id: String = java.util.UUID.randomUUID().toString(),
             adjustment: LayerAdjustment? = null, vector: Boolean = false,
-            /** CSP's Use Through blending mode for new layer folders. */
+            /** Use Through blending mode for new layer folders. */
             throughFolder: Boolean = false,
-            /** CSP's Add cel to frame when adding layer. */
+            /** Add cel to frame when adding layer. */
             addCel: Boolean = true): LayerInsertionEdit? {
             if ((folder || vector) && adjustment != null || folder && vector) return null
             val target = page.layers.firstOrNull { it.id == targetId } ?: return null

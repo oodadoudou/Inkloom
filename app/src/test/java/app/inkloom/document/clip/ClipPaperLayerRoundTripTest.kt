@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** New layer > Paper goes to CSP as a paper layer and comes back as one. */
+/** New layer > Paper goes to .clip as a paper layer and comes back as one. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class ClipPaperLayerRoundTripTest {

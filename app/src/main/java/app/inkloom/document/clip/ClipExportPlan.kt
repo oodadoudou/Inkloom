@@ -12,7 +12,7 @@ import app.inkloom.document.PageCropTransform
 import app.inkloom.document.PageElement
 import app.inkloom.document.canHavePropertyEffects
 
-/** One CSP layer to write; siblings run bottom to top, as in Inkloom and CSP. */
+/** One .clip layer to write; siblings run bottom to top, as in Inkloom and .clip. */
 data class ClipLayerPlan(
     /** The Inkloom layer whose pixels and mask this is (the page's paper layer for a patterned paper). */
     val source: InkLayer,
@@ -20,7 +20,7 @@ data class ClipLayerPlan(
     val folder: Boolean,
     val visible: Boolean = true,
     val opacity: Float = 1f,
-    /** `LayerComposite`: CSP's blend mode id, 30 for pass-through folders. */
+    /** `LayerComposite`: the .clip blend mode id, 30 for pass-through folders. */
     val composite: Int = 0,
     val clipped: Boolean = false,
     val locked: Boolean = false,
@@ -31,24 +31,24 @@ data class ClipLayerPlan(
     val palette: LayerPaletteColor = LayerPaletteColor.NONE,
     val hasMask: Boolean = false,
     val maskEnabled: Boolean = true,
-    /** Set for a correction layer: written as CSP's correction layer of the same kind, without pixels. */
+    /** Set for a correction layer: written as a .clip correction layer of the same kind, without pixels. */
     val adjustment: LayerAdjustment? = null,
-    /** Set for a layer holding one text CSP can model: written as a CSP text layer, which CSP lays out. */
+    /** Set for a layer holding one text .clip can model: written as a .clip text layer, laid out on open. */
     val text: ClipTextPlan? = null,
-    /** `LayerEffectInfo` ([ClipLayerEffects]): the border, and the tone when [effectTone], are CSP effects, not pixels. */
+    /** `LayerEffectInfo` ([ClipLayerEffects]): the border, and the tone when [effectTone], are .clip effects, not pixels. */
     val effects: ByteArray? = null,
     val effectTone: Boolean = false,
-    /** CSP's layer colour (`DrawColor*`), not drawn into the pixels. */
+    /** The .clip layer colour (`DrawColor*`), not drawn into the pixels. */
     val layerColor: LayerColorReplacement? = null,
-    /** Set for a paper layer (New layer > Paper): written as CSP's paper layer of this opaque colour, without pixels. */
+    /** Set for a paper layer (New layer > Paper): written as a .clip paper layer of this opaque colour, without pixels. */
     val paperArgb: Long? = null,
     val children: List<ClipLayerPlan> = emptyList(),
 )
 
-/** A CSP text layer's `TextLayerString` and `TextLayerAttributes` ([ClipText]). */
+/** A .clip text layer's `TextLayerString` and `TextLayerAttributes` ([ClipText]). */
 class ClipTextPlan(val string: ByteArray, val attributes: ByteArray)
 
-/** What a page becomes in CSP: canvas, paper and the layer tree under the root folder. */
+/** What a page becomes in .clip: canvas, paper and the layer tree under the root folder. */
 data class ClipPagePlan(
     val width: Int,
     val height: Int,
@@ -69,28 +69,28 @@ data class ClipPagePlan(
 }
 
 /**
- * Maps an Inkloom page onto CSP layers (docs/clip-psd-format.md §6). Folders, names, order,
+ * Maps an Inkloom page onto .clip layers (docs/clip-psd-format.md §6). Folders, names, order,
  * opacity, visibility, all blend modes, pass-through, clipping, locks, draft and reference flags,
- * colour tags, collapsed state and masks carry over as CSP structure.
+ * colour tags, collapsed state and masks carry over as .clip structure.
  *
- * A layer holding nothing but one text CSP can model becomes a CSP text layer ([ClipText]).
- * Everything else CSP would model as its own layer kind is flattened to plain raster layers:
+ * A layer holding nothing but one text .clip can model becomes a .clip text layer ([ClipText]).
+ * Everything else .clip would model as its own layer kind is flattened to plain raster layers:
  * vector strokes, other text and page objects, fill/gradient/tone generators, 3D figures, images
  * and expression colour are rendered into the layer's pixels. Layer colour, Edge, Watercolor edge
- * and Tone stay CSP layer properties ([ClipLayerEffects]); a tone CSP cannot model stays in the pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
+ * and Tone stay .clip layer properties ([ClipLayerEffects]); a tone .clip cannot model stays in the pixels. Frame border folders become plain folders with their frame mask (Inkloom keeps it as
  * the folder's mask) and their line layer, with the "outside frame" layers placed just above
  * them, as Inkloom composites them. Animation
- * folders become plain folders. Adjustment layers become CSP correction layers of the same kind
+ * folders become plain folders. Adjustment layers become .clip correction layers of the same kind
  * with their values ([ClipCorrection]).
  */
 object ClipExportPlanner {
-    /** Inkloom blend modes to CSP's `LayerComposite` ids. */
+    /** Inkloom blend modes to .clip `LayerComposite` ids. */
     val COMPOSITE: Map<LayerBlendMode, Int> = ClipImporter.BLEND_MODES.entries.associate { (id, mode) -> mode to id }
     const val COMPOSITE_PASS_THROUGH = 30
 
     fun plan(page: InkPage, width: Int, height: Int, dpi: Float, includeBackground: Boolean): ClipPagePlan {
         require(width in 1..ClipProject.MAX_CANVAS_SIDE && height in 1..ClipProject.MAX_CANVAS_SIDE &&
-            width.toLong() * height <= ClipProject.MAX_CANVAS_PIXELS) { "Clip Studio export supports up to 8192 px a side and 64 megapixels" }
+            width.toLong() * height <= ClipProject.MAX_CANVAS_PIXELS) { ".clip export supports up to 8192 px a side and 64 megapixels" }
         val background = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }
         val paper = page.background as? PageBackground.Paper
         val plainPaper = paper != null && paper.pattern == app.inkloom.document.PaperPattern.PLAIN
@@ -115,7 +115,7 @@ object ClipExportPlanner {
     }
 
     /**
-     * Layers that hold nothing but one text CSP can model ([ClipText.writable]), with that text
+     * Layers that hold nothing but one text .clip can model ([ClipText.writable]), with that text
      * placed on the [width] × [height] export canvas at [dpi]. Other text stays in the pixels.
      */
     private fun texts(page: InkPage, width: Int, height: Int, dpi: Float): Map<String, ClipTextPlan> {
@@ -140,7 +140,7 @@ object ClipExportPlanner {
         layer.lineExtract == null && layer.textureOverlay == null && layer.frame == null
 
     /**
-     * A paper layer CSP's own paper layer shows the same: an opaque colour at full opacity, normal
+     * A paper layer a .clip paper layer shows the same: an opaque colour at full opacity, normal
      * blend, unclipped, outside folders, with no mask or layer property. Any other stays in the pixels.
      */
     private fun paperColor(layer: InkLayer): Long? {
@@ -152,7 +152,7 @@ object ClipExportPlanner {
         return if (plain) fill.colorArgb and 0xFFFFFFFFL else null
     }
 
-    /** Border, tone and layer colour as CSP layer properties where CSP can model them. */
+    /** Border, tone and layer colour as .clip layer properties where .clip can model them. */
     private fun properties(plan: ClipLayerPlan, dpi: Float, canvasPerPage: Float): ClipLayerPlan {
         val layer = plan.source
         // A flattened folder has every property in its pixels.
@@ -163,7 +163,7 @@ object ClipExportPlanner {
     }
 
     /**
-     * A folder whose own properties CSP has no folder property for (Extract line, expression and
+     * A folder whose own properties .clip has no folder property for (Extract line, expression and
      * reduced colour, texture, layer colour): written as one raster layer of what it shows. Frame
      * border folders stay folders.
      */

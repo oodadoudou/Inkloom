@@ -51,7 +51,7 @@ class BrushDynamicsChannelsTest {
         assertEquals("tiltWidthEnabled" in offered, size.inputs.any { it.ids.input == DynamicsInput.TILT })
         val noInputs = requireNotNull(BrushDynamicsChannels.forPreset("size", pencil, setOf("pressureSizeEnabled")))
         assertTrue(noInputs.inputs.isEmpty())
-        assertEquals("every value takes tilt, speed and random, as CSP", listOf(DynamicsInput.TILT, DynamicsInput.SPEED, DynamicsInput.RANDOM),
+        assertEquals("every value takes tilt, speed and random", listOf(DynamicsInput.TILT, DynamicsInput.SPEED, DynamicsInput.RANDOM),
             BrushDynamicsChannels.forPreset("flow", pencil, everyId)!!.inputs.map { it.ids.input })
     }
 

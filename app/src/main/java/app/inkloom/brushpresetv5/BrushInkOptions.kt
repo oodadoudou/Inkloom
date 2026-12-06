@@ -47,7 +47,7 @@ internal object BrushInkOptions {
         return when {
         preset.output == BrushOutput.ERASE -> emptyList()
         edge == null -> listOf(blendMode, edgeEnabled)
-        // CSP: Blurring width is there only with Process after brush stroke.
+        // Blurring width is there only with Process after brush stroke.
         edge.afterStroke || edge.blur > 0f -> all
         else -> all.filterNot { it.id == "waterEdgeBlur" }
         }

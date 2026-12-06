@@ -21,7 +21,7 @@ object BrushPresetV5Codec {
             ?.let { preset -> textures(preset, TextureGrainSettings::migrated) }
     }
 
-    /** Texture modes saved before CSP's own codes are read under the new ones (the old value stays in legacyMode until saved). */
+    /** Texture modes saved before the .sut codes are read under the new ones (the old value stays in legacyMode until saved). */
     private fun textures(preset: BrushPresetV5, change: (TextureGrainSettings) -> TextureGrainSettings): BrushPresetV5 =
         if (preset.textureGrain?.legacyMode == null && preset.dual?.textureGrain?.legacyMode == null) preset
         else preset.copy(textureGrain = preset.textureGrain?.let(change), dual = preset.dual?.let { it.copy(textureGrain = it.textureGrain?.let(change)) })

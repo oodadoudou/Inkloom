@@ -3,19 +3,19 @@ package app.inkloom.document
 import kotlinx.serialization.Serializable
 
 /**
- * CSP's Timeline palette transport, kept with the page: the current frame (null until one is
+ * Timeline palette transport, kept with the page: the current frame (null until one is
  * chosen, then the shown cel's frame), the start and end frame handles (null end: the last frame)
  * and Loop play, on as before so old pages play as they did.
  */
 @Serializable
 data class AnimationTransport(val frame: Int? = null, val start: Int = 0, val end: Int? = null, val loop: Boolean = true,
-    /** CSP's Playback settings › Render 2D camera: playback shows the camera's framing. */
+    /** Playback settings › Render 2D camera: playback shows the camera's framing. */
     val renderCamera: Boolean = true,
-    /** CSP's Show camera path: the camera's centre over every frame, drawn on the canvas. */
+    /** Show camera path: the camera's centre over every frame, drawn on the canvas. */
     val showCameraPath: Boolean = false,
-    /** CSP's field guide: the camera frame drawn at its keyframes or at every frame. */
+    /** Field guide: the camera frame drawn at its keyframes or at every frame. */
     val fieldGuide: CameraFieldGuide = CameraFieldGuide.OFF,
-    /** CSP's Timeline > Enable timeline: off, every cel of an animation folder shows and the tracks cannot be edited. */
+    /** Timeline > Enable timeline: off, every cel of an animation folder shows and the tracks cannot be edited. */
     val timelineEnabled: Boolean = true)
 
 /** Where the camera's field guides show. */
@@ -65,7 +65,7 @@ object AnimationFrames {
         return shown.copy(transport = shown.transport.copy(frame = at))
     }
 
-    /** CSP's Go to previous / next frame: the frame [by] away, held at the first and last frame. */
+    /** Go to previous / next frame: the frame [by] away, held at the first and last frame. */
     fun step(page: InkPage, by: Int): InkPage = goTo(page, current(page) + by)
 
     fun goToStart(page: InkPage): InkPage = goTo(page, start(page))
@@ -97,7 +97,7 @@ object AnimationFrames {
     }
 }
 
-/** CSP's Animation > Timeline > Enable timeline. */
+/** Animation > Timeline > Enable timeline. */
 object AnimationTimelineSwitch {
     /** Off: every cel of every animation folder shows; on again: the current frame's cels only. */
     fun toggle(page: InkPage): InkPage {

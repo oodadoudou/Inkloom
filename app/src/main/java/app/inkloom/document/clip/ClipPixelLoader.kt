@@ -19,7 +19,7 @@ class ClipPixelLoader(
     private val argb = IntArray(BLOCK * BLOCK)
     private val alpha = ByteArray(BLOCK * BLOCK)
 
-    /** The chunk behind [offscreen]; null when CSP stored no pixels for it. */
+    /** The chunk behind [offscreen]; null when the file stores no pixels for it. */
     private fun chunk(offscreen: ClipOffscreen): ClipExternalChunk? {
         val id = offscreen.externalId?.takeIf { it.isNotEmpty() } ?: return null
         // Only ExternalChunk decides whether a surface has pixels (stale BlockSize values exist).
@@ -44,7 +44,7 @@ class ClipPixelLoader(
         } else 0
         var wrote = false
         val reader = ClipBlockReader(attribute)
-        surface.beginWrite("import Clip Studio layer").use { write ->
+        surface.beginWrite("import .clip layer").use { write ->
             try {
                 reader.read(file, chunk) { column, row, raw ->
                     val target = blockRect(attribute, column, row, left, top).intersect(canvas)
@@ -65,7 +65,7 @@ class ClipPixelLoader(
 
     /**
      * A layer mask: inside the Offscreen, blocks without data are hidden unless the Offscreen
-     * asks for initialisation; outside it, the init colour's alpha decides (CSP: shown).
+     * asks for initialisation; outside it, the init colour's alpha decides (shown).
      */
     fun mask(offscreen: ClipOffscreen, left: Int, top: Int): MaskTileSurface? {
         val chunk = chunk(offscreen) ?: return null
@@ -75,7 +75,7 @@ class ClipPixelLoader(
         val surface = MaskTileSurface(width, height, initialDefaultAlpha = outside)
         val canvas = PixelRect(0, 0, width, height)
         val reader = ClipBlockReader(attribute)
-        surface.beginWrite("import Clip Studio mask").use { write ->
+        surface.beginWrite("import .clip mask").use { write ->
             try {
                 reader.read(file, chunk) { column, row, raw ->
                     val target = blockRect(attribute, column, row, left, top).intersect(canvas)

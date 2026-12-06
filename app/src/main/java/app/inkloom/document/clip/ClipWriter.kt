@@ -13,18 +13,18 @@ interface ClipExportSource {
     fun pixels(layer: ClipLayerPlan): ClipArgbSource
     /** The mask as displayed (already expressed); null when the layer has none after all. */
     fun mask(layer: ClipLayerPlan): ClipAlphaSource?
-    /** The page composited at [width] × [height] without the paper colour, for CSP's preview. */
+    /** The page composited at [width] × [height] without the paper colour, for the file's preview. */
     fun preview(width: Int, height: Int): ClipArgbSource
 }
 
 /**
- * Writes a page as a Clip Studio Paint `.clip` (docs/clip-psd-format.md §4), starting from a file
- * CSP made ([template]: CSP PRO, root folder, paper, one raster layer). Every table, column and
+ * Writes a page as a `.clip` (docs/clip-psd-format.md §4), starting from a sample
+ * .clip file ([template]: root folder, paper, one raster layer). Every table, column and
  * schema row comes from the template; the writer replaces the layer tree and its surfaces
  * (Layer, Mipmap, MipmapInfo, Offscreen, LayerThumbnail, ExternalChunk), updates Canvas, Project,
- * ElemScheme and CanvasPreview, and keeps every other row as CSP wrote it.
+ * ElemScheme and CanvasPreview, and keeps every other row as stored.
  *
- * Measured in CSP PRO 1.5 files (§8 samples flags2, tags): `LayerLock` bits (1 lock, 16
+ * Measured in sample .clip files (§8 samples flags2, tags): `LayerLock` bits (1 lock, 16
  * transparency), `LayerFolder` 16 = closed, `ReferLayer` 1, `OutputAttribute` 1 for a draft
  * (these columns are added when needed), the six preset tag colours.
  *
@@ -32,14 +32,14 @@ interface ClipExportSource {
  * block checksums, MipmapCount equal to the chain, a chunk for every raster level, a refreshed
  * canvas preview, a live current layer, a new file id, MaxIndex updated, no orphan rows.
  *
- * Unverified against real CSP (the lead checks written files in CSP; see the report):
+ * Unverified against real files (the lead checks written files; see the report):
  * - folders are cloned from the root row with `LayerType` 0 and keep its `LayerMasking` 32;
  * - mask Offscreen geometry words and InitColor ([ClipAttributeWriter]);
  * - thumbnails are written without pixels and with every `Thumbnail…NeedRefresh` set to
- *   [THUMBNAIL_REFRESH] so CSP redraws them, as clipparse reports CSP does for new layers;
- * - correction layers ([correctionRow]) as measured in CSP's own files;
+ *   [THUMBNAIL_REFRESH] so they are redrawn, as clipparse reports for new layers;
+ * - correction layers ([correctionRow]) as measured in sample .clip files;
  * - `LayerUuid` follows the template's 10-4-4-4-10 digit grouping;
- * - lower mip levels are stored too (csp-format does; CSP itself sometimes omits them).
+ * - lower mip levels are stored too (the format notes say so; sample files sometimes omit them).
  */
 class ClipWriter(private val template: File, private val directory: File) {
 
@@ -78,12 +78,12 @@ class ClipWriter(private val template: File, private val directory: File) {
         init {
             val layers = db.rows("Layer")
             fun proto(test: (Map<String, Any?>) -> Boolean, what: String) =
-                layers.firstOrNull(test) ?: error("The Clip Studio template has no $what layer")
+                layers.firstOrNull(test) ?: error("The .clip template has no $what layer")
             rootProto = proto({ it["LayerType"] == TYPE_ROOT }, "root")
             paperProto = proto({ it["LayerType"] == TYPE_PAPER }, "paper")
             rasterProto = proto({ it["LayerType"] == TYPE_RASTER }, "raster")
             thumbnailProto = db.rows("LayerThumbnail").associateBy { it["LayerId"] as Long }
-            canvasId = db.rows("Canvas").firstOrNull()?.get("MainId") as? Long ?: error("The Clip Studio template has no canvas")
+            canvasId = db.rows("Canvas").firstOrNull()?.get("MainId") as? Long ?: error("The .clip template has no canvas")
         }
 
         fun run() {
@@ -92,7 +92,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             val rootId = next("Layer"); val paperId = next("Layer")
             layers.forEach { layerIds[it] = next("Layer") }
             val current = layers.lastOrNull { !it.folder }?.let(layerIds::get) ?: paperId
-            // CSP adds these columns on first use, in this order; the template has none of them.
+            // The format adds these columns on first use, in this order; the template has none of them.
             if (layers.any { it.draft }) db.ensureColumn("Layer", "OutputAttribute")
             if (layers.any { it.reference }) db.ensureColumn("Layer", "ReferLayer")
             if (layers.any { it.adjustment != null }) db.ensureColumn("Layer", "FilterLayerInfo", "BLOB DEFAULT NULL")
@@ -134,7 +134,7 @@ class ClipWriter(private val template: File, private val directory: File) {
                 else -> rasterRow(id, layer, rows)
             }
             // Loaded after the pixels are written, so one surface is held at a time. A correction
-            // layer always has a mask in CSP, stored with pixels (a chunkless mask reads as damaged):
+            // layer always has a mask in .clip, stored with pixels (a chunkless mask reads as damaged):
             // a fully shown one when Inkloom has none.
             val maskSource = (if (layer.hasMask) source.mask(layer) else null)
                 ?: if (correction != null) SHOWN_MASK else null
@@ -156,11 +156,11 @@ class ClipWriter(private val template: File, private val directory: File) {
                 "LayerLayerMaskMipmap" to (mask?.first ?: 0L),
                 "LayerLayerMaskThumbnail" to (mask?.second ?: 0L),
             ) + palette(layer) + effects(layer) + (if (layer.reference) mapOf("ReferLayer" to 1L) else emptyMap()) +
-                // CSP PRO 1.5 stores a draft as OutputAttribute 1 and leaves DraftLayer empty.
+                // The file stores a draft as OutputAttribute 1 and leaves DraftLayer empty.
                 (if (layer.draft) mapOf("OutputAttribute" to 1L) else emptyMap())
         }
 
-        /** Layer property effects and layer colour as CSP stores them (sample fx, CSP PRO 1.5). */
+        /** Layer property effects and layer colour as .clip stores them (sample fx). */
         private fun effects(layer: ClipLayerPlan): Map<String, Any?> {
             val effects = layer.effects?.let { blob -> EFFECT_COLUMNS.dropLast(2).associate { it.first to EFFECT_TYPE as Any? } +
                 mapOf("LayerEffectAttached" to 1L, "LayerEffectInfo" to blob) }.orEmpty()
@@ -177,7 +177,7 @@ class ClipWriter(private val template: File, private val directory: File) {
         }
 
         /**
-         * A correction layer as CSP writes one (sample flags2): a white, chunkless render surface
+         * A correction layer as stored in .clip (sample flags2): a white, chunkless render surface
          * like the paper's, `LayerMasking` 33, `SpecialRenderType` 13, thumbnail types 20, the
          * settings BLOB, and for a gradient map the two colour-mixing flags.
          */
@@ -194,9 +194,9 @@ class ClipWriter(private val template: File, private val directory: File) {
         }
 
         /**
-         * A text layer as CSP writes one (samples s4/text_*): `LayerType` 0, material content 110,
+         * A text layer as stored in .clip (samples s4/text_*): `LayerType` 0, material content 110,
          * render types 40/40/50, a chunkless render surface, and the string and attributes with
-         * no rendered image (attribute 50 is 0), so CSP lays the text out when it opens the file.
+         * no rendered image (attribute 50 is 0), so the text is laid out when the file opens.
          */
         private fun textRow(id: Long, text: ClipTextPlan, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
             val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, thumbnailKind = TYPE_RASTER)
@@ -220,7 +220,7 @@ class ClipWriter(private val template: File, private val directory: File) {
             paperSurface(id, plan.paperArgb, rows) + mapOf("LayerName" to plan.paperName, "LayerNextIndex" to next,
                 "LayerVisibility" to if (plan.paperVisible) 1L else 0L)
 
-        /** A paper layer as CSP writes one: a chunkless surface filled with [argb] and the colour as `DrawColorMain`. */
+        /** A paper layer as stored in .clip: a chunkless surface filled with [argb] and the colour as `DrawColorMain`. */
         private fun paperSurface(id: Long, argb: Long, rows: MutableList<Pair<String, Map<String, Any?>>>): Map<String, Any?> {
             val init = ClipAttributeWriter.Init.Paper(ClipAttributeWriter.rgba(argb))
             val (mipmap, thumbnail) = surfaces(id, ClipPixelKind.COLOR, rows, init = init, thumbnailKind = TYPE_PAPER, paperArgb = argb)
@@ -236,7 +236,7 @@ class ClipWriter(private val template: File, private val directory: File) {
 
         /**
          * One surface's mip chain and thumbnail rows. With [argb] or [alpha] every level gets a
-         * chunk; without, the Offscreens have none (root, folders and paper, as CSP stores them).
+         * chunk; without, the Offscreens have none (root, folders and paper, as .clip stores them).
          * Returns the Mipmap and LayerThumbnail ids.
          */
         private fun surfaces(layerId: Long, kind: ClipPixelKind, rows: MutableList<Pair<String, Map<String, Any?>>>,
@@ -269,7 +269,7 @@ class ClipWriter(private val template: File, private val directory: File) {
 
         private fun thumbnail(layerId: Long, kind: Long, rows: MutableList<Pair<String, Map<String, Any?>>>, paperArgb: Long): Long {
             val protoLayer = when (kind) { TYPE_ROOT -> rootProto; TYPE_PAPER -> paperProto; else -> rasterProto }
-            val proto = thumbnailProto[protoLayer["MainId"] as Long] ?: error("The Clip Studio template has no layer thumbnail")
+            val proto = thumbnailProto[protoLayer["MainId"] as Long] ?: error("The .clip template has no layer thumbnail")
             val id = next("LayerThumbnail"); val offscreenId = next("Offscreen")
             rows += "Offscreen" to offscreen(offscreenId, layerId, ClipAttributeWriter.attribute(THUMBNAIL, THUMBNAIL, ClipPixelKind.COLOR,
                 ClipAttributeWriter.Init.None), ClipContainerWriter.newExternalId())
@@ -283,7 +283,7 @@ class ClipWriter(private val template: File, private val directory: File) {
 
         private fun offscreen(id: Long, layerId: Long, attribute: ByteArray, externalId: String) = mapOf(
             "MainId" to id, "CanvasId" to canvasId, "LayerId" to layerId, "Attribute" to attribute,
-            // Stored as a BLOB: CSP shows a TEXT id as a fully transparent layer.
+            // Stored as a BLOB: a TEXT id opens as a fully transparent layer.
             "BlockData" to externalId.toByteArray(Charsets.US_ASCII))
 
         private fun updateCanvas(rootId: Long, current: Long) {
@@ -326,14 +326,14 @@ class ClipWriter(private val template: File, private val directory: File) {
         const val TEXT_RENDER = 40L
         const val TEXT_MOVE = 50L
 
-        /** The text columns CSP adds to `Layer`, with CSP's declarations (sample s4/text_right). */
+        /** The text columns added to `Layer`, with their declarations (sample s4/text_right). */
         private val TEXT_COLUMNS = listOf("MaterialContentType" to "INTEGER DEFAULT NULL", "TextLayerType" to "INTEGER DEFAULT NULL",
             "TextLayerString" to "BLOB DEFAULT NULL", "TextLayerAttributes" to "BLOB DEFAULT NULL",
             "TextLayerStringArray" to "NULL DEFAULT NULL", "TextLayerAttributesArray" to "NULL DEFAULT NULL",
             "TextLayerAddAttributesV01" to "BLOB DEFAULT NULL", "TextLayerAttributesVersion" to "INTEGER DEFAULT NULL",
             "TextLayerVersion" to "NULL DEFAULT NULL", "TextLayerNameAutoChangeEnabled" to "INTEGER DEFAULT NULL")
 
-        /** Added by CSP, in this order, when a layer first gets an effect; the six render types are 10 on such a layer. */
+        /** Added in this order when a layer first gets an effect; the six render types are 10 on such a layer. */
         private val EFFECT_COLUMNS = listOf("EffectLayerRenderType", "EffectRenderType", "EffectReferAreaType", "EffectSetUpdateRectType",
             "EffectOffscreenFixType", "EffectOffscreenMoveType", "LayerEffectAttached").map { it to "INTEGER DEFAULT NULL" } +
             ("LayerEffectInfo" to "BLOB DEFAULT NULL")
@@ -342,7 +342,7 @@ class ClipWriter(private val template: File, private val directory: File) {
         /** A mask that shows everything. */
         private val SHOWN_MASK = ClipAlphaSource { _, rows, width, out -> out.fill(-1, 0, rows * width) }
 
-        /** CSP colour channels: the 8-bit value repeated through a u32 (255 → 0xFFFFFFFF). */
+        /** .clip colour channels: the 8-bit value repeated through a u32 (255 → 0xFFFFFFFF). */
         fun channel(value: Int): Long = (value and 255).toLong() * 0x01010101L
 
         /** A random id in the template's grouping of 32 hex digits: 10-4-4-4-10. */

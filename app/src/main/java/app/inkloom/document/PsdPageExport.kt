@@ -7,7 +7,7 @@ import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import java.io.OutputStream
 
-/** Photoshop blend keys of Inkloom's blend modes; CSP's glow modes have none. */
+/** Photoshop blend keys of Inkloom's blend modes; glow modes have none. */
 internal val PSD_BLEND_KEYS = mapOf(LayerBlendMode.NORMAL to "norm", LayerBlendMode.MULTIPLY to "mul ", LayerBlendMode.SCREEN to "scrn",
     LayerBlendMode.ADD to "lddg", LayerBlendMode.OVERLAY to "over", LayerBlendMode.DARKEN to "dark", LayerBlendMode.LIGHTEN to "lite",
     LayerBlendMode.COLOR_DODGE to "div ", LayerBlendMode.COLOR_BURN to "idiv", LayerBlendMode.HARD_LIGHT to "hLit",
@@ -16,7 +16,7 @@ internal val PSD_BLEND_KEYS = mapOf(LayerBlendMode.NORMAL to "norm", LayerBlendM
     LayerBlendMode.SUBTRACT to "fsub", LayerBlendMode.DIVIDE to "fdiv", LayerBlendMode.VIVID_LIGHT to "vLit", LayerBlendMode.LINEAR_LIGHT to "lLit",
     LayerBlendMode.PIN_LIGHT to "pLit", LayerBlendMode.HARD_MIX to "hMix", LayerBlendMode.DARKER_COLOR to "dkCl", LayerBlendMode.LIGHTER_COLOR to "lgCl")
 
-/** CSP's glow modes: Photoshop's dodge keys with `tsly` off, as CSP itself writes them. */
+/** Glow modes: Photoshop's dodge keys with `tsly` off. */
 internal val PSD_GLOW_KEYS = mapOf(LayerBlendMode.GLOW_DODGE to "div ", LayerBlendMode.ADD_GLOW to "lddg")
 
 internal fun psdBlendKey(mode: LayerBlendMode): String = PSD_BLEND_KEYS[mode] ?: PSD_GLOW_KEYS.getValue(mode)
@@ -91,7 +91,7 @@ internal class PsdPageExport(private val context: Context, private val assets: D
     }
 
     /**
-     * CSP's CMYK Color as a layered PSD/PSB: every layer, the paper and the merged image go through
+     * CMYK Color as a layered PSD/PSB: every layer, the paper and the merged image go through
      * the page's CMYK profile (or Preferences'), each keeping its own transparency.
      */
     private fun writeCmykLayers(output: OutputStream, page: InkPage, options: PageRasterExportOptions, width: Int, height: Int, format: PsdFormat, dpi: Float) {

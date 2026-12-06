@@ -832,7 +832,7 @@ class DocumentAssetService(private val context: Context) {
 
     /** [renderPageBitmap] with layers moved by keyframe maps in render pixels, by layer ID (playback and export only). */
     fun renderPageBitmap(page: InkPage, width: Int, transforms: Map<String, Affine2D>, includeBackground: Boolean = true,
-                         /** Where layer masks go when they do not simply follow [transforms] (CSP's mask keyframes). */
+                         /** Where layer masks go when they do not simply follow [transforms] (mask keyframes). */
                          maskTransforms: Map<String, Affine2D> = emptyMap()): Bitmap {
         require(width in 1..8192) { "Render width must be between 1 and 8192 pixels" }
         val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page).coerceAtLeast(1f)).toInt().coerceAtLeast(1)
@@ -1830,7 +1830,7 @@ class DocumentAssetService(private val context: Context) {
 
     /**
      * [copyAsset] for an image. A CMYK JPEG opens as RGB through its own profile (or Preferences'
-     * CMYK profile), as CSP converts on opening, kept beside the original as a PNG.
+     * CMYK profile), converted on opening, kept beside the original as a PNG.
      */
     private fun copyImageAsset(uri: Uri, extension: String): File {
         val asset = copyAsset(uri, extension)

@@ -39,7 +39,7 @@ class ImportedColorJitterTest {
         assertEquals(0f, tipOff.subColorMix, 0f)
         assertEquals(61f, tipOff.strokeHueDegrees, 1e-4f)
         assertNull(ImportedColorJitter.of(sutBrush().copy(colorJitterPerTipEnabled = false, colorJitterPerStrokeEnabled = false)))
-        assertNull("only CSP stores these fields", ImportedColorJitter.of(sutBrush(BrushFormat.PROCREATE)))
+        assertNull("only .sut stores these fields", ImportedColorJitter.of(sutBrush(BrushFormat.PROCREATE)))
     }
 
     @Test fun importWritesTheJitterIntoTheStampAndReportsItExecuted() {

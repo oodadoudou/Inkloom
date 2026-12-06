@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 /** PDF export settings: resolution and output colour. */
 data class PdfExportOptions(val dpi: Int = PrintResolution.DEFAULT_DPI, val colorMode: ExportColorMode = ExportColorMode.COLOR,
                             val monochrome: MonochromeOptions = MonochromeOptions(),
-                            /** CSP's PDF Page layout and Compression. */
+                            /** PDF Page layout and Compression. */
                             val layout: PdfPageLayout = PdfPageLayout.SINGLE_PAGE,
                             val compression: PdfCompression = PdfCompression.ZIP,
                             val output: PageOutputOptions = PageOutputOptions(),
@@ -65,8 +65,8 @@ object PrintResolution {
     }
 }
 
-/** CSP's PDF Page layout: how a reader opens the pages. */
+/** PDF Page layout: how a reader opens the pages. */
 enum class PdfPageLayout(val name_: String) { SINGLE_PAGE("SinglePage"), SINGLE_PAGE_CONTINUOUS("OneColumn"), TWO_UP("TwoPageRight"), TWO_UP_CONTINUOUS("TwoColumnRight") }
 
-/** CSP's PDF Compression: lossless ZIP, or JPEG at four qualities. */
+/** PDF Compression: lossless ZIP, or JPEG at four qualities. */
 enum class PdfCompression(val jpegQuality: Int?) { ZIP(null), JPEG_HIGHEST(100), JPEG_HIGH(90), JPEG_MEDIUM(75), JPEG_LOW(50) }

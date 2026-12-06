@@ -60,7 +60,7 @@ data class VectorStroke(
 data class VectorLayerContent(val strokes: List<VectorStroke> = emptyList())
 
 /**
- * CSP's vector eraser: cut away what the eraser touches, remove every line it touches, or cut a
+ * Vector eraser: cut away what the eraser touches, remove every line it touches, or cut a
  * line back to its nearest crossings with other lines.
  */
 enum class VectorEraseMode { TOUCHED_AREA, WHOLE_LINE, UP_TO_INTERSECTION }
@@ -135,7 +135,7 @@ object VectorGeometry {
     fun eraseWhere(content: VectorLayerContent, frame: VectorFrame, inside: (Float, Float) -> Boolean): VectorLayerContent =
         VectorLayerContent(content.strokes.flatMap { stroke -> split(stroke, frame, 1f, inside) ?: listOf(stroke) })
 
-    /** CSP's vector selection: lines crossing the selection, or only lines entirely inside it. */
+    /** Vector selection: lines crossing the selection, or only lines entirely inside it. */
     fun select(content: VectorLayerContent, frame: VectorFrame, containedOnly: Boolean, inside: (Float, Float) -> Boolean): Set<String> =
         content.strokes.filter { stroke ->
             val dense = densified(stroke, frame, 1.5f)

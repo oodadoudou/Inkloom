@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 
 /**
- * CSP's embedded material thumbnail is the only unencrypted raster fallback in
+ * The embedded material thumbnail is the only unencrypted raster fallback in
  * many SUT files. The thumbnail canvas can contain large transparent margins;
  * keeping those margins changes the brush-tip aspect ratio and stamp scale.
  */

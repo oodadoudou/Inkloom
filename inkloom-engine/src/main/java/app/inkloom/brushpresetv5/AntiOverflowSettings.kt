@@ -2,7 +2,7 @@ package app.inkloom.brushpresetv5
 
 import kotlinx.serialization.Serializable
 
-/** Clip Studio Paint's Anti-overflow: the brush stops at the lines of the reference layers. */
+/** Anti-overflow: the brush stops at the lines of the reference layers. */
 @Serializable
 data class AntiOverflowSettings(
     /** Do not cross lines of reference layer. */

@@ -3,7 +3,7 @@ package app.inkloom.document
 import app.inkloom.engine.v5.tools.LineExtractionParameters
 
 /**
- * CSP Layer > LT conversion settings. The lines come from [lines]; [toneLevels] shading levels
+ * Layer > LT conversion settings. The lines come from [lines]; [toneLevels] shading levels
  * (0 for lines only, up to [MAX_TONE_LEVELS]) become tone layers whose screens use the tone
  * layer's frequency, angle and dot settings.
  */

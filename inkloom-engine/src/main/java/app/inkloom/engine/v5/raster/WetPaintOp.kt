@@ -38,9 +38,9 @@ data class WetPaintDefinition(
     val tips: List<BrushTipMask> = emptyList(),
     val grain: BrushTipMask? = null,
     val grainDensity: Float = 0f,
-    /** CSP's Texture mode for [grain] (TextureComposite); the native depositor knows Multiply only. */
+    /** Texture mode for [grain] (TextureComposite); the native depositor knows Multiply only. */
     val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
-    /** CSP's At least 1 pixel. */
+    /** At least 1 pixel. */
     val atLeastOnePixel: Boolean = false,
     val grainScalePercent: Float = 100f,
     val grainMovement: Float = 0f,
@@ -69,11 +69,11 @@ data class WetPaintDefinition(
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val transferMode: DabTransferMode = DabTransferMode.UNIFORM_GLAZE,
     val flow: Float = 1f,
-    /** CSP's Color mixing; when its mode is set it decides the paint colour instead of [dilution], [charge] and [pull]. */
+    /** Color mixing; when its mode is set it decides the paint colour instead of [dilution], [charge] and [pull]. */
     val mixSettings: app.inkloom.brushpresetv5.WetMixSettings? = null,
-    /** CSP's Anti-aliasing (BrushAntiAlias); the native depositors know Middle only. */
+    /** Anti-aliasing (BrushAntiAlias); the native depositors know Middle only. */
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
-    /** CSP's Direction of thickness: true thins the tip's height, false its width. */
+    /** Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
 ) {
     init {
@@ -236,7 +236,7 @@ class WetPaintOp(
                 definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             if (diameter <= 0f) return null
             val mix = definition.mixSettings?.takeIf { it.mixMode != null }
-            // CSP's mixing reads the layer as it was before this stroke, so a stroke never re-mixes its own fresh paint.
+            // Mixing reads the layer as it was before this stroke, so a stroke never re-mixes its own fresh paint.
             val picked = sampleColour(sample.point.x, sample.point.y, if (mix?.mixMode == ColorMixMode.RUNNING_COLOR)
                 ColorMixing.runningPickupOffset(diameter * .5f, mix.blurAutomatic, mix.blurPixels) else diameter * .5f * .22f,
                 backdrop = mix != null)
@@ -265,7 +265,7 @@ class WetPaintOp(
             return dirty
         }
 
-        /** CSP's Color mixing for one dab: the paint the brush lays down, from what it carries and what lies under it. */
+        /** Color mixing for one dab: the paint the brush lays down, from what it carries and what lies under it. */
         private fun mixedPaint(mix: app.inkloom.brushpresetv5.WetMixSettings, sample: StrokeSample, track: WetTrack,
                              picked: PremultipliedColor, diameter: Float): PremultipliedColor {
             track.lastDab?.let { track.travelled += hypot(sample.point.x - it.x, sample.point.y - it.y) }
@@ -333,7 +333,7 @@ class WetPaintOp(
             val innerRadius = (outerRadius - edge).coerceAtLeast(0f)
             val innerRadiusSquared = innerRadius * innerRadius
             val inverseEdge = 1f / edge
-            // CSP's anti-aliasing ramp, as the round pens draw it: inside the edge of a hard round tip
+            // The anti-aliasing ramp, as the round pens draw it: inside the edge of a hard round tip
             // at least as wide as the ramp; softer tips keep their own wider ramp.
             val measuredEdge = tip == null && radius * (1f - definition.hardness) * .85f <= edgeRamp && radius >= edgeRamp
             val baseDeposition = definition.opacity * definition.flow * definition.opacityPressure.evaluate(sample.pressure) *
@@ -536,7 +536,7 @@ class WetPaintOp(
             var distanceToNextDab = 0f
             var reservoir = PremultipliedColor.fromStraight(definition.colorArgb)
             var reservoirInitialized = false
-            /** CSP's Color mixing: the colours the brush has passed over, the distance drawn and the last dab. */
+            /** Color mixing: the colours the brush has passed over, the distance drawn and the last dab. */
             var carried = MixColor.CLEAR
             var travelled = 0f
             var lastDab: app.inkloom.engine.v5.coordinates.DocumentPoint? = null

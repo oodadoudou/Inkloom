@@ -22,7 +22,7 @@ class SutEffectorDecoderTest {
         buffer.putInt(44)
         buffer.putInt(150)
         putCurve(buffer, listOf(0.0 to 0.0, .55 to .3, 1.0 to 1.0))
-        // CSP's tilt graph: full output laid flat (x 0), none upright (x 1).
+        // The .sut tilt graph: full output laid flat (x 0), none upright (x 1).
         putCurve(buffer, listOf(0.0 to 1.0, 1.0 to 0.0))
 
         val decoded = SutEffectorDecoder.decode(buffer.array())!!

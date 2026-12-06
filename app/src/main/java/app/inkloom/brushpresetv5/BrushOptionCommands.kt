@@ -1,7 +1,7 @@
 package app.inkloom.brushpresetv5
 
 /**
- * CSP's Tool property commands that have no menu item (its shortcut file's tool… ids): each one
+ * Tool property commands that have no menu item (the shortcut file's tool… ids): each one
  * steps, sets or switches one of the brush's own options, as a tap or drag on that row would.
  */
 object BrushOptionCommands {
@@ -17,7 +17,7 @@ object BrushOptionCommands {
 
     private const val PREFIX = app.inkloom.settings.ExtraCommandCatalog.PREFIX
 
-    /** CSP's command id (as in its shortcut file) to the option change it makes. */
+    /** The command id (as in the shortcut file) to the option change it makes. */
     val changes: Map<String, Change> = buildMap {
         put("toolpressuretosize", Change.Toggle("pressureSizeEnabled"))
         put("toolpressuretoflow", Change.Toggle("pressureFlowEnabled"))
@@ -54,7 +54,7 @@ object BrushOptionCommands {
         put("tooluseout", Change.Toggle("taperEndEnabled"))
     }
 
-    /** The command id Inkloom registers for CSP's [commandKey]. */
+    /** The command id Inkloom registers for [commandKey]. */
     fun id(commandKey: String): String = PREFIX + commandKey
 
     private val byId: Map<String, Change> = changes.mapKeys { id(it.key) }

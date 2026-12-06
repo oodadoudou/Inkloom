@@ -5,7 +5,7 @@ import kotlin.math.floor
 import kotlin.math.max
 
 /**
- * Fill and automatic selection referring to vector centre lines (CSP's "Vector center line"):
+ * Fill and automatic selection referring to vector centre lines ("Vector center line"):
  * vector lines take part as one-pixel centre lines rather than their drawn width, so flat colour
  * reaches the middle of the ink with no halo. A line end that visibly touches another line, or
  * comes within [closeGap] pixels of it, is bridged to that line's centre, so drawn outlines stay

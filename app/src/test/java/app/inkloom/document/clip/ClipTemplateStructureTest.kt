@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Keeps written files structurally identical to the CSP template, and checks the rules CSP
+ * Keeps written files structurally identical to the .clip template, and checks the rules the format
  * enforces (docs/clip-psd-format.md §4.1) that a reader of our own cannot notice.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -50,7 +50,7 @@ class ClipTemplateStructureTest {
         val schema = "SELECT type, name, sql FROM sqlite_master WHERE name <> 'Layer' ORDER BY name"
         assertEquals(templateDb.strings(schema), writtenDb.strings(schema))
         val layerColumns = "SELECT name, type FROM pragma_table_info('Layer')"
-        // The writer adds only the columns CSP adds on first use, in CSP's order: the sample has a draft and a reference layer.
+        // The writer adds only the columns the format adds on first use, in its order: the sample has a draft and a reference layer.
         assertEquals(templateDb.strings(layerColumns) + "OutputAttribute|INTEGER" + "ReferLayer|INTEGER", writtenDb.strings(layerColumns))
         assertTrue(writtenDb.strings("SELECT name FROM sqlite_master WHERE name = 'android_metadata'").isEmpty())
         val header = ByteArray(20).also { bytes -> RandomAccessFile(File(temp.root, "written.sqlite"), "r").use { it.readFully(bytes) } }
@@ -86,7 +86,7 @@ class ClipTemplateStructureTest {
         assertEquals(container.externalChunks.mapValues { it.value.offset }, rows.toMap())
         val blockIds = writtenDb.strings("SELECT CAST(BlockData AS TEXT) FROM Offscreen").toSet()
         assertTrue(blockIds.containsAll(container.externalChunks.keys))
-        // MipmapCount is the chain length (CSP crashes otherwise).
+        // MipmapCount is the chain length (the file fails to open otherwise).
         writtenDb.strings("SELECT MainId, MipmapCount, BaseMipmapInfo FROM Mipmap").forEach { row ->
             val (_, count, first) = row.split("|").map(String::toLong)
             var info = first; var length = 0
@@ -155,7 +155,7 @@ class ClipTemplateStructureTest {
     }
 
     @Test fun aTemplateShapedPageKeepsTheTemplateRowValues() {
-        // Paper and one empty raster layer, like the template: every Layer column but ids and links equals CSP's.
+        // Paper and one empty raster layer, like the template: every Layer column but ids and links equals the template's.
         val page = app.inkloom.document.InkPage(width = 1000f, height = 1000f, dpi = 350f,
             layers = listOf(app.inkloom.document.InkLayer(name = "紙張", role = app.inkloom.document.LayerRole.BACKGROUND),
                 app.inkloom.document.InkLayer(name = "圖層 1")))

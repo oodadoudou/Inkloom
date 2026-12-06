@@ -213,7 +213,7 @@ class CompiledBrushProgramV5 private constructor(
                     },
                 ),
                 deposition = CompiledDeposition(preset.deposition.opacity, preset.deposition.flow, preset.deposition.buildup),
-                // CSP's Wide, Normal and Narrow gaps set the spacing themselves.
+                // Wide, Normal and Narrow gaps set the spacing themselves.
                 spacingPolicy = preset.spacing?.let { CompiledSpacing(it.mode, if (it.gap == app.inkloom.document.BrushGap.FIXED) it.value
                     else app.inkloom.document.BrushGap.ratio(it.gap, it.value, preset.tip.hardness)) },
                 pressure = CompiledPressure(
@@ -255,7 +255,7 @@ class CompiledBrushProgramV5 private constructor(
                     taperEndMinimum = preset.stroke?.taperEndMinimum ?: 0f,
                     taperOpacity = preset.stroke?.taperOpacity ?: 0f,
                     postCorrectionSharpAngles = preset.stroke?.postCorrectionSharpAngles ?: false,
-                    // CSP: Increase stabilization when drawing slowly has no effect at Stabilization 30 or more.
+                    // Increase stabilization when drawing slowly has no effect at Stabilization 30 or more.
                     smoothingBySpeed = preset.stroke?.takeIf { it.smoothingBySpeed }?.let { stroke ->
                         stroke.smoothingSpeedMode.takeUnless { it == SpeedStabilizationMode.MORE_WHEN_SLOW && stroke.smoothing >= .3f } },
                 ),

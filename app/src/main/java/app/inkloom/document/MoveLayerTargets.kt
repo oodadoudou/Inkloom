@@ -4,7 +4,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
-/** CSP's Move layer tool on a layer's tone: the dots slide with the drag, the layer stays. */
+/** The Move layer tool on a layer's tone: the dots slide with the drag, the layer stays. */
 object MoveLayerTargets {
     /** [page] with [layerId]'s tone dots moved by [dx], [dy] page pixels; unchanged without a tone. */
     fun moveTone(page: InkPage, layerId: String, dx: Float, dy: Float): InkPage {

@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * CSP's material categories, as its Window > Material menu lists them. Each is a top-level folder of
+ * Material categories, as the Window > Material menu lists them. Each is a top-level folder of
  * the material library, stored under its English name and shown in the interface language.
  */
 enum class MaterialCategory(val path: String, val zh: String) {
@@ -31,6 +31,6 @@ object MaterialCategories {
     /** [folders] with every category folder the library does not have yet, after them. */
     fun seeded(folders: List<String>): List<String> = folders + MaterialCategory.entries.map { it.path }.filter { it !in folders }
 
-    /** Where a top-level folder sorts: the categories first in CSP's order, then the user's folders. */
+    /** Where a top-level folder sorts: the categories first in their order, then the user's folders. */
     fun rank(topFolder: String): Int = MaterialCategory.ofPath(topFolder)?.ordinal ?: MaterialCategory.entries.size
 }

@@ -7,7 +7,7 @@ import java.nio.ByteOrder
 /**
  * A .sut Effector blob: a 44-byte header (words: 44, format flags, source flags, pressure, tilt,
  * speed and random minimums in %, reserved, the pressure and tilt curve chunk lengths, the tilt
- * maximum in %), then the pressure curve and the tilt curve. CSP's speed input has no curve.
+ * maximum in %), then the pressure curve and the tilt curve. The speed input has no curve.
  */
 data class SutEffector(
     val formatFlags: Int,
@@ -20,7 +20,7 @@ data class SutEffector(
     /** Tilt's Maximum: the size (as a fraction) when the curve's output is full; G pen 1.5. */
     val tiltMaximum: Float,
     val pressureCurve: List<BrushCurvePoint>,
-    /** CSP's Set tilt graph as stored: x from laid flat (0) to upright (1). */
+    /** Set tilt graph as stored: x from laid flat (0) to upright (1). */
     val rawTiltCurve: List<BrushCurvePoint>,
 ) {
     val pressureEnabled: Boolean get() = sourceFlags and PRESSURE != 0
@@ -37,7 +37,7 @@ data class SutEffector(
         const val VELOCITY = 0x40
         const val RANDOM = 0x80
 
-        /** Turns a tilt graph between CSP's direction (flat to upright) and Inkloom's (upright to flat). */
+        /** Turns a tilt graph between the .sut direction (flat to upright) and Inkloom's (upright to flat). */
         fun flipTilt(points: List<BrushCurvePoint>): List<BrushCurvePoint> =
             points.map { BrushCurvePoint(1f - it.x, it.y) }.sortedBy(BrushCurvePoint::x)
     }

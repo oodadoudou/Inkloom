@@ -32,7 +32,7 @@ class ComicMarksTest {
     @Test fun `View Crop marks and Safety margin off hide every page mark, on show them all`() {
         val off = app.inkloom.settings.ViewSnapSettings(cropMarksInnerBorder = false, safetyMargin = false)
         assertNull(ComicPageLayout.guides(document, page, off.comicMarks))
-        // Safety margin is its own View switch, as in CSP.
+        // Safety margin is its own View switch.
         val safetyOnly = app.inkloom.settings.ViewSnapSettings(cropMarksInnerBorder = false)
         assertEquals(ComicMarks.NONE.copy(safetyMargin = true), ComicPageLayout.guides(document, page, safetyOnly.comicMarks)!!.shown)
         assertEquals(ComicMarks(), ComicPageLayout.guides(document, page, app.inkloom.settings.ViewSnapSettings().comicMarks)!!.shown)

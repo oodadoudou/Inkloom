@@ -1,6 +1,6 @@
 package app.inkloom.brushpresetv5
 
-/** CSP's dynamics inputs besides pressure: Tilt, Speed and Random for size, opacity and density (flow). */
+/** Dynamics inputs besides pressure: Tilt, Speed and Random for size, opacity and density (flow). */
 internal object BrushDynamicsInputOptions {
     private fun option(id: String, label: String, group: BrushOptionGroup, get: (BrushPresetV5) -> Float, set: (BrushPresetV5, Float) -> BrushPresetV5) =
         BrushOptionDescriptor(id, label, group, 0f..1f, 0f, null, get = get, set = set)
@@ -36,7 +36,7 @@ internal object BrushDynamicsInputOptions {
     val all: List<BrushOptionDescriptor> = listOf(
         option("tiltWidthMinimum", "Tilt size minimum", BrushOptionGroup.TILT, { it.dynamics.tilt.widthMinimum.coerceIn(0f, 1f) },
             { p, v -> p.withTilt { it.copy(widthMinimum = v) } }),
-        // CSP's tilt Maximum: laid flat, the size can grow past full (G pen 150 %).
+        // Tilt Maximum: laid flat, the size can grow past full (G pen 150 %).
         BrushOptionDescriptor("tiltWidthMaximum", "Tilt size maximum", BrushOptionGroup.TILT, 1f..5f, 1f, null,
             get = { it.dynamics.tilt.sizeMaximum.coerceIn(1f, 5f) }, set = { p, v -> p.withTilt { it.copy(sizeMaximum = v) } }),
         option("tiltOpacityEnabled", "Tilt → Opacity", BrushOptionGroup.TILT, { switch(it.dynamics.tilt.opacityEnabled) },

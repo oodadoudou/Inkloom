@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** How a character stands in a vertical column (after UAX #50, as CSP sets Japanese text). */
+/** How a character stands in a vertical column (after UAX #50, as Japanese text is set). */
 enum class VerticalForm {
     /** Ideographs and kana stand upright. */
     UPRIGHT,
@@ -40,11 +40,11 @@ object VerticalGlyphs {
     /** Ideographic text: lines may break between any two of these characters. */
     fun isIdeographic(codePoint: Int): Boolean = codePoint >= 0x2E80 || codePoint in 0x1100..0x11FF
 
-    /** CSP's default Auto TateChuYoko: 2 letters. */
+    /** Default Auto TateChuYoko: 2 letters. */
     const val DEFAULT_ACROSS = 2
 
     /**
-     * Half-width runs CSP's Auto TateChuYoko sets across the column in one cell: letters and digits
+     * Half-width runs Auto TateChuYoko sets across the column in one cell: letters and digits
      * ("12", "AB", "2026" at 4), or "!?" marks, of at most [max] characters; 0 sets none across.
      */
     fun isAcross(run: String, max: Int = DEFAULT_ACROSS): Boolean = run.length in 1..max.coerceIn(0, 4) &&

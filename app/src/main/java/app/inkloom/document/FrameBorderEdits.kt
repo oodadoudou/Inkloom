@@ -28,11 +28,11 @@ internal object FrameBorderEdits {
 
     private fun requireUncropped(page: InkPage) = require(page.crop == PageCrop()) { "Remove the page crop to use frame border folders" }
 
-    /** CSP's New frame border folder: one frame inset [margin] page units, above [targetId]. */
+    /** New frame border folder: one frame inset [margin] page units, above [targetId]. */
     /**
      * A new frame border folder above [targetId] with [border]'s frames: with a raster layer in
-     * [expression] when [raster], and a white fill layer named [fillName] under it when given (CSP's
-     * Create frame Raster layer and Fill inside the frame).
+     * [expression] when [raster], and a white fill layer named [fillName] under it when given
+     * (Create frame Raster layer and Fill inside the frame).
      */
     fun create(assets: DocumentAssetService, page: InkPage, targetId: String, border: FrameBorder, names: FrameNames,
                raster: Boolean = true, expression: LayerExpressionMode? = null, fillName: String? = null): PreparedPageGeometry {
@@ -84,7 +84,7 @@ internal object FrameBorderEdits {
         } catch (failure: Throwable) { releases.forEach { it() }; throw failure }
     }
 
-    /** CSP's Delete frame border: the folder becomes an ordinary folder; its layers stay. */
+    /** Delete frame border: the folder becomes an ordinary folder; its layers stay. */
     fun removeBorder(page: InkPage, folderId: String): PageGeometryEdit {
         require(page.layers.any { it.id == folderId && it.frame != null }) { "This is not a frame border folder" }
         return PageGeometryEdit(page, page.copy(layers = page.layers.filterNot { it.frameBorderOf == folderId }

@@ -190,7 +190,7 @@ object SelectionMaskCompositor {
         }
     }
 
-    /** Builds a cached two-sided alpha ring for CSP-style marching-ants feedback. The ring is
+    /** Builds a cached two-sided alpha ring for marching-ants feedback. The ring is
      * derived from the authoritative mask once per geometry change, never once per animation
      * frame. */
     fun boundaryMask(source: Bitmap?): Bitmap? {

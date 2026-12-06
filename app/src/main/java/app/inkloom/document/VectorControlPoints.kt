@@ -7,7 +7,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /**
- * CSP's Correct line > Control point on a vector line: add, delete, switch corner, split and line
+ * Correct line > Control point on a vector line: add, delete, switch corner, split and line
  * width at a control point. A line keeps the control points a user edits ([VectorStroke.controls],
  * fractions of its length, both ends implied) and which of them are corners; a line never edited
  * this way derives its control points from its shape. Positions are frame pixels.

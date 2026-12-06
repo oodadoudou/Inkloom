@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * The layers Delete removes: user layers and Layer 1, as in CSP. The paper and the comic page-number,
+ * The layers Delete removes: user layers and Layer 1. The paper and the comic page-number,
  * page-mark and story-information layers stay.
  */
 object LayerDeletion {

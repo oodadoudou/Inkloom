@@ -5,7 +5,7 @@ import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 
 /**
- * A locked brush's state at lock time, as Clip Studio Paint's sub tool lock keeps it: [snapshot] is
+ * A locked brush's state at lock time, as the sub tool lock keeps it: [snapshot] is
  * the brush's record then (null when it was the factory brush itself), with its size and opacity.
  */
 data class BrushLock(val snapshot: ImportedBrush?, val size: Float, val opacity: Float)

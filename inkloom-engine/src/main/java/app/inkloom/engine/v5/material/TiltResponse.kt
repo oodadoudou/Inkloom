@@ -6,7 +6,7 @@ class TiltResponse(
     minimum: Float,
     start: Float = 0f,
     points: List<Pair<Float, Float>> = emptyList(),
-    /** CSP's tilt Maximum: the value at full curve output; above 1 the size grows when laid flat. */
+    /** Tilt Maximum: the value at full curve output; above 1 the size grows when laid flat. */
     maximum: Float = 1f,
 ) {
     val minimum = minimum.coerceIn(0f, 1f)

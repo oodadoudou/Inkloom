@@ -4,7 +4,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * What the canvas draws for CSP's Show camera path and Show all layer borders, as page fractions:
+ * What the canvas draws for Show camera path and Show all layer borders, as page fractions:
  * the path of the 2D camera or of the layer being edited, its field guides, and each shown layer's
  * border where its keyframes put it at the current frame.
  */
@@ -24,7 +24,7 @@ object AnimationGuides {
         return FloatArray(frames.coerceAtLeast(track.keys.maxOf { it.frame } + 1) * 2) { i -> track.at(i / 2).let { if (i % 2 == 0) it.centerX else it.centerY } }
     }
 
-    /** CSP's field guides: the camera frame, or [layerId]'s border, at its keyframes or at every frame, first to last. */
+    /** Field guides: the camera frame, or [layerId]'s border, at its keyframes or at every frame, first to last. */
     fun fieldGuides(page: InkPage, editingLayer: Boolean, layerId: String?): List<FloatArray> {
         if (page.transport.fieldGuide == CameraFieldGuide.OFF) return emptyList()
         val keysOnly = page.transport.fieldGuide == CameraFieldGuide.KEYFRAMES
@@ -39,7 +39,7 @@ object AnimationGuides {
         return frames.map { CameraFraming.frameCorners(track.at(it), page.width.toFloat(), page.height.toFloat()) }
     }
 
-    /** CSP's Show all layer borders: every shown layer's border, moved by [poses]; the same border once. */
+    /** Show all layer borders: every shown layer's border, moved by [poses]; the same border once. */
     fun layerBorders(page: InkPage, poses: Map<String, LayerPose>): List<FloatArray> =
         page.layers.filter { it.role != LayerRole.FOLDER && LayerHierarchy.effectiveVisible(page.layers, it) }
             .map { border(page, it, poses) }.distinctBy { it.toList() }

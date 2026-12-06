@@ -110,7 +110,7 @@ class CursorValueFilter(private val deadZone: Float, private val smoothing: Floa
  * The stroke's direction for a "direction of line" brush cursor, only while drawing: measured from the
  * last point once the pen has gone [minimumDistance] screen pixels, then eased by an angle filter, so
  * tremor never turns the cursor. Before a stroke starts there is no direction and the tip shows at its
- * own angle, as CSP shows it.
+ * own angle.
  */
 class StrokeDirectionTracker(private val minimumDistance: Float = 3f) {
     private var anchorX = Float.NaN

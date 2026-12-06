@@ -42,7 +42,7 @@ internal class PsdStreamWriter(private val width: Int, private val height: Int, 
         val channels = mutableListOf<Pair<Int, Long>>()
         val adjustment = layer.adjustment?.let { requireNotNull(PsdAdjustment.encode(it)) { "PSD carries curves and levels adjustments only" } }
         if (adjustment != null) {
-            // As CSP writes its corrections: no bounds, every channel empty (raw, no rows), a mask that defaults to white.
+            // Corrections are written with no bounds, every channel empty (raw, no rows), a mask that defaults to white.
             require(layer.width == 0 && layer.height == 0 && layer.section == 0)
             val ids = listOf(-1) + (0 until format.mode.colorChannels) + (if (mask == null) listOf(-2) else emptyList())
             ids.forEach { id -> spoolOut.writeShort(0); channels += id to 2L }

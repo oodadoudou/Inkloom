@@ -25,7 +25,7 @@ object BrushDynamics {
         // not established (no history), so velocity/tilt dynamics cannot pop its first dab.
         if (dynamics.tiltEnabled && point.hasSensor(BrushSensorFlags.TILT)) {
             val tiltInput = BrushTilt.response(point, dynamics.tiltStart)
-            // CSP's tilt runs from the minimum to the maximum, which can enlarge (G pen 100 % to 150 %).
+            // Tilt runs from the minimum to the maximum, which can enlarge (G pen 100 % to 150 %).
             val minimum = dynamics.tiltMinimum.coerceIn(0f, 1f)
             factor *= minimum + (dynamics.tiltMaximum.coerceIn(minimum, 10f) - minimum) * curve(dynamics.tiltCurve, tiltInput).coerceIn(0f, 1f)
         }

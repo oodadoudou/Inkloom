@@ -12,7 +12,7 @@ object LayerEditingTarget {
             layer.role == LayerRole.BACKGROUND -> Rejection.BACKGROUND
             LayerHierarchy.effectiveLocked(layers, layer) -> Rejection.LOCKED
             !LayerHierarchy.effectiveVisible(layers, layer) -> Rejection.HIDDEN
-            // As in CSP, fill, gradient and tone layers are edited by their settings or mask.
+            // Fill, gradient and tone layers are edited by their settings or mask.
             layer.generator != null -> Rejection.GENERATED
             // 3D layers are edited by posing the figure; rasterize them to paint.
             layer.figure != null -> Rejection.FIGURE
@@ -23,7 +23,7 @@ object LayerEditingTarget {
     }
 
     /**
-     * Free transform, mesh and puppet warp and Move layer: as CSP, a folder takes them, and every layer inside goes with it;
+     * Free transform, mesh and puppet warp and Move layer: a folder takes them, and every layer inside goes with it;
      * other layers as [rejection], vector layers included.
      */
     fun transformRejection(layers: List<InkLayer>, layerId: String): Rejection? {

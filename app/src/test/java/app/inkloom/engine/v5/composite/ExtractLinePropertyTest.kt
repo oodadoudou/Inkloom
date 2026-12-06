@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's Extract line as a live layer property: a filled shape shows as its outline, and the layer keeps its pixels. */
+/** Extract line as a live layer property: a filled shape shows as its outline, and the layer keeps its pixels. */
 class ExtractLinePropertyTest {
     private val size = 40
     private val square = IntArray(size * size) { val x = it % size; val y = it / size; if (x in 10 until 30 && y in 10 until 30) 0xFF000000.toInt() else 0 }

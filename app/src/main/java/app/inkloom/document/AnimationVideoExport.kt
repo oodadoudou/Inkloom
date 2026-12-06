@@ -5,7 +5,7 @@ import java.io.FileDescriptor
 import kotlin.math.roundToInt
 
 /**
- * MP4 (H.264) export of an animation folder, as CSP's File > Export animation > Movie: every
+ * MP4 (H.264) export of an animation folder, as File > Export animation > Movie: every
  * animation frame at the folder's frame rate, each cel repeated for its duration. Frames are
  * rendered like the animated GIF (paper and the other layers, never onion skin) and given to the
  * encoder as YUV with explicit timestamps, so timing is exact whatever the device's encoder.
@@ -35,7 +35,7 @@ object AnimationVideoExport {
         return folder.played.filter { cel -> cel.isEmpty || page.layers.any { it.id == cel.layerId } }.flatMap { cel -> List(cel.frames) { cel.layerId } }
     }
 
-    /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4, at CSP's Movie size, range and frame rate. */
+    /** Writes [clip] (an animation folder, or [AnimationClock.WHOLE_PAGE]) as an MP4, at the Movie size, range and frame rate. */
     fun write(assets: DocumentAssetService, page: InkPage, clip: String, options: AnimationExportOptions, output: FileDescriptor, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val (states, rate) = AnimationExportFrames.states(page, clip, options)
         require(states.isNotEmpty()) { "The animation has no cels" }

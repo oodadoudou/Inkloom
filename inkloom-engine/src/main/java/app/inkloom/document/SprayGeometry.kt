@@ -14,7 +14,7 @@ object SprayGeometry {
 
     fun particlesPerPlot(density: Float): Int = ceil(density.coerceIn(1f, 100f) / 20f).toInt().coerceIn(1, 5)
 
-    /** Bias follows CSP's documented direction: positive values concentrate toward center. */
+    /** Bias follows the documented direction: positive values concentrate toward center. */
     fun offset(radius: Float, angleUnit: Float, distanceUnit: Float, bias: Float): SprayOffset {
         val normalizedBias = bias.coerceIn(-100f, 100f) / 100f
         val exponent = when {

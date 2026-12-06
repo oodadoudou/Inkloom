@@ -7,7 +7,7 @@ import kotlin.math.hypot
 private typealias Point = Pair<Float, Float>
 
 /**
- * CSP's Cut frame border: a frame of any shape is cut in two along a drawn line, straight or
+ * Cut frame border: a frame of any shape is cut in two along a drawn line, straight or
  * freehand, leaving a gutter between the pieces. The line is extended at both ends so it always
  * runs through the frame's edge; the part of it inside the frame is the cut.
  */

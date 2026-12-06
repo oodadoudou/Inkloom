@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class VolumeKey(val frame: Int, val volume: Float)
 
 /**
- * CSP's volume keyframes on an audio layer: once a layer has keyframes its volume comes from them,
+ * Volume keyframes on an audio layer: once a layer has keyframes its volume comes from them,
  * held before the first and after the last and mixed linearly between two. The keyframes belong to
  * the layer (track), so every clip of the track carries the same list.
  */
@@ -57,7 +57,7 @@ object AudioVolumeKeys {
 
     /**
      * The layer's Volume set to [volume] at [frame]: without keyframes the layer's volume; with them,
-     * the keyframe at [frame], added when there is none, as CSP keys a changed value.
+     * the keyframe at [frame], added when there is none, as a changed value is keyed.
      */
     fun set(page: InkPage, track: String, frame: Int, volume: Float): InkPage? {
         val keys = keys(page, track)

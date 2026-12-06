@@ -1,6 +1,6 @@
 package app.inkloom.document
 
-/** CSP's Stroke > Repeat method values used by SUT brushes. */
+/** Stroke > Repeat method values used by SUT brushes. */
 object BrushTipSequence {
     const val REPEAT = 0
     const val REVERSE = 1

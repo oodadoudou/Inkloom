@@ -54,7 +54,7 @@ object VectorCorrection {
                     o.simplifySmoothCorner, o.simplifyConvertCurve)
             }
             CorrectLineMode.ADJUST_WIDTH -> gesture.options.let { o ->
-                // CSP's values are in pixels; frame pixels are the layer's pixels.
+                // Values are in pixels; frame pixels are the layer's pixels.
                 val px = 1f
                 val values = VectorLineWidthEdit.WidthValues(o.widthAdd * px, o.widthSubtract * px, o.widthMultiply, o.widthDivide, o.widthConstant * px, o.widthAddPoints)
                 content.strokes.map { VectorLineWidthEdit.process(it, frame, path, reach, o.widthProcess, gesture.amount, gesture.penDiameter, o.wholeLine, values) }
@@ -66,7 +66,7 @@ object VectorCorrection {
         return if (edited.size == content.strokes.size && edited.indices.all { edited[it] === content.strokes[it] }) content else content.copy(strokes = edited)
     }
 
-    /** Redraw vector line with CSP's Fix end, then its Connect lines (ends the redraw left touching) and Simplify. */
+    /** Redraw vector line with Fix end, then its Connect lines (ends the redraw left touching) and Simplify. */
     private fun redrawLine(content: VectorLayerContent, frame: VectorFrame, path: VectorGesturePath, reach: Float,
                            o: app.inkloom.settings.VectorEditOptions): VectorLayerContent {
         var edited = VectorLineJoin.redraw(content, frame, path, reach, o.redrawEnds)

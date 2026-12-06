@@ -25,7 +25,7 @@ data class CameraKey(val frame: Int, val centerX: Float = .5f, val centerY: Floa
     }
 }
 
-/** CSP's 2D camera folder, kept on the page: keyframed pan, zoom and turn that frame every exported frame. */
+/** A 2D camera folder, kept on the page: keyframed pan, zoom and turn that frame every exported frame. */
 @Serializable
 data class CameraTrack(val keys: List<CameraKey> = emptyList()) {
     fun at(frame: Int): CameraPose = Keyframes.sample(keys.sortedBy { it.frame }, frame, { it.frame }, { it.ease }, { it.pose }) { a, b, t ->

@@ -45,7 +45,7 @@ object ClipFixtures {
         return bytes { writeInt(body.size + 4); write(body) }
     }
 
-    /** The Adler-32 CSP stores for a data block: over the little-endian length and the zlib bytes. */
+    /** The Adler-32 .clip stores for a data block: over the little-endian length and the zlib bytes. */
     fun checksum(record: ByteArray): Long {
         val n = Integer.reverseBytes(java.nio.ByteBuffer.wrap(record).getInt(70))
         return Adler32().apply { update(record, 70, 4 + n) }.value

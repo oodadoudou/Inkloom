@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 /** CLONE is the Blend tool's copy stamp: it paints pixels taken from a source point. */
 enum class BrushToolRole { PAINT, ERASE, SMUDGE, LIQUIFY, UNSUPPORTED, CLONE }
 
-/** How a SMUDGE brush moves pixels: drags them (CSP Smear) or softens them in place (CSP Blur). */
+/** How a SMUDGE brush moves pixels: drags them (Smear) or softens them in place (Blur). */
 @Serializable
 enum class BlendToolMode { SMEAR, BLUR }
 

@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * ED-34, CSP's Obtain screen color by hiding windows, on Android: one frame of the whole display
+ * ED-34, Obtain screen color by hiding windows, on Android: one frame of the whole display
  * is captured with the user's screen-capture consent, kept in memory only, and shown frozen in
  * Inkloom so a colour can be tapped. The projection stops as soon as the frame is taken.
  */

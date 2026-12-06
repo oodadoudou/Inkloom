@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** CSP's text properties: ratios, Auto TateChuYoko, and the tool settings reaching the text. */
+/** Text properties: ratios, Auto TateChuYoko, and the tool settings reaching the text. */
 class TextTypographyTest {
     private fun layout(line: String, vertical: Boolean = false, h: Float = 1f, v: Float = 1f, across: Int = 2, lines: Int = 1) =
         TextLayoutEngine.layout(TextLayoutSpec(List(lines) { line }, size = 10f, lineSpacing = 1f, boxWidth = 100f, boxHeight = 100f,
@@ -64,7 +64,7 @@ class TextTypographyTest {
     }
 }
 
-/** CSP's How to add: a new text, or the selected text gaining a line. */
+/** How to add: a new text, or the selected text gaining a line. */
 class TextInsertionTest {
     private val selected = PageElement.Text(id = "s", x = .1f, y = .1f, width = 400f, height = 200f, text = "first")
     private val fresh = PageElement.Text(id = "n", x = .7f, y = .7f, text = "second")

@@ -21,8 +21,8 @@ class PressureResponse(
         }
 
     /**
-     * Tangents for a monotone cubic through the points (Fritsch–Carlson): CSP draws its pressure
-     * graphs as smooth curves through their control points, never overshooting them.
+     * Tangents for a monotone cubic through the points (Fritsch–Carlson): pressure
+     * graphs are drawn as smooth curves through their control points, never overshooting them.
      */
     private val tangents: FloatArray = run {
         val n = curve.size

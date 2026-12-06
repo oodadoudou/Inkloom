@@ -72,7 +72,7 @@ object EffectLines {
         }
     }
 
-    /** CSP's Grouping: the line indices drawn, in groups of [LayerGenerator.EffectLines.grouping] with gaps between. */
+    /** Grouping: the line indices drawn, in groups of [LayerGenerator.EffectLines.grouping] with gaps between. */
     fun grouped(lines: LayerGenerator.EffectLines, count: Int, random: Random): Set<Int> {
         if (lines.grouping <= 0) return (0 until count).toSet()
         val kept = HashSet<Int>()
@@ -141,7 +141,7 @@ object EffectLines {
     fun coverage(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray {
         val out = ByteArray(width * height)
         segments(lines, width, height).forEach { draw(out, width, height, it) }
-        // CSP's Anti-aliasing: None puts every pixel in or out, Weak hardens the edge and Strong softens it.
+        // Anti-aliasing: None puts every pixel in or out, Weak hardens the edge and Strong softens it.
         val mode = lines.shape?.antiAliasMode ?: BrushAntiAlias.MEDIUM
         if (mode != BrushAntiAlias.MEDIUM) for (i in out.indices) {
             val c = out[i].toInt() and 255
@@ -151,8 +151,8 @@ object EffectLines {
     }
 
     /**
-     * Fill center as coverage 0/255, or null when there is none: the reference ellipse, or with CSP's
-     * settings the drawn reference curve with its spikes.
+     * Fill center as coverage 0/255, or null when there is none: the reference ellipse, or with
+     * the settings the drawn reference curve with its spikes.
      */
     fun fillMask(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray? {
         if (!lines.fillCenter || lines.kind == EffectLineKind.SPEED) return null

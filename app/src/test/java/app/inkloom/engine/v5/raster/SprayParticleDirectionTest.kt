@@ -11,7 +11,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** CSP's Direction of particle: Spray toward center turns each particle at the centre. */
+/** Direction of particle: Spray toward center turns each particle at the centre. */
 class SprayParticleDirectionTest {
     /** A thin bar: its long axis is the particle's direction. */
     private val bar = BrushTipMask(16, 16, ByteArray(256) { i -> if (i / 16 in 7..8) 255.toByte() else 0 })

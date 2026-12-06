@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** File > New and Canvas properties as CSP: what the new or changed work holds. */
+/** File > New and Canvas properties: what the new or changed work holds. */
 class NewWorkTest {
     private fun picture() = DocumentKinds.picture("Work", DocumentKind.CANVAS, 1000, 800, PaperColorCatalog.WHITE)
 

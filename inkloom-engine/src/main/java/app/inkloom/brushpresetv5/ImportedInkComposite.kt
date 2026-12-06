@@ -5,7 +5,7 @@ import app.inkloom.document.WaterEdge
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.ImportedBrush
 
-/** Carries a CSP or Procreate brush's blending mode and watercolor edge into a V5 preset. */
+/** Carries a .sut or Procreate brush's blending mode and watercolor edge into a V5 preset. */
 internal object ImportedInkComposite {
     private const val REFERENCE_PAGE_WIDTH = 1600f
 
@@ -35,7 +35,7 @@ internal object ImportedInkComposite {
     }
 
     /**
-     * CSP Variant.CompositeMode, numbered like CSP's layer blending modes. Codes for modes the
+     * Variant.CompositeMode, numbered like the layer blending modes. Codes for modes the
      * sub tool menu does not offer, and unknown codes, fall back to Normal.
      */
     fun sut(code: Int): BrushBlendMode = when (code) {

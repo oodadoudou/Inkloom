@@ -1,8 +1,8 @@
 package app.inkloom.document
 
 /**
- * One property set on every selected layer at once, as one undo step: CSP applies opacity, blending
- * mode and layer colour to all selected layers. [layerId] is the active layer; [edits] run in order.
+ * One property set on every selected layer at once, as one undo step: opacity, blending
+ * mode and layer colour apply to all selected layers. [layerId] is the active layer; [edits] run in order.
  */
 data class LayerSelectionEdit(override val layerId: String, val edits: List<LayerAppearanceEdit>) : LayerAppearanceEdit {
     override val isNoOp: Boolean get() = edits.all { it.isNoOp }

@@ -11,10 +11,10 @@ import kotlin.math.min
 import kotlin.math.round
 import kotlin.math.sin
 
-/** What the shape tool makes: page shape objects, or strokes of the current brush (CSP's Direct draw). */
+/** What the shape tool makes: page shape objects, or strokes of the current brush (Direct draw). */
 enum class ShapeOutput { OBJECT, BRUSH }
 
-/** CSP's Direct draw figures, painted with the current brush. */
+/** Direct draw figures, painted with the current brush. */
 enum class FigureKind {
     LINE, CURVE, POLYLINE, RECTANGLE, ELLIPSE, POLYGON, SPLINE,
     /** A freehand outline filled in the main colour when the pen lifts. */
@@ -32,7 +32,7 @@ enum class FigureKind {
     val cornered: Boolean get() = this == RECTANGLE || this == POLYGON
 }
 
-/** How a dragged box is shaped: CSP's Start from center and Aspect type, and Shift's square. */
+/** How a dragged box is shaped: Start from center and Aspect type, and Shift's square. */
 data class FigureBoxRule(
     val fromCenter: Boolean = false,
     /** Width over height to keep, or null. */
@@ -167,7 +167,7 @@ object FigureGeometry {
 
     /**
      * Cubic Bézier segments through [anchors] (x, y pairs). [handles] holds each anchor's outgoing
-     * handle as an offset (dx, dy); the incoming handle is its mirror, as a smooth anchor in CSP.
+     * handle as an offset (dx, dy); the incoming handle is its mirror, as a smooth anchor.
      */
     fun bezier(anchors: FloatArray, handles: FloatArray, closed: Boolean): FloatArray {
         require(anchors.size >= 4 && anchors.size % 2 == 0 && handles.size == anchors.size) { "A Bezier curve needs two anchors and their handles" }

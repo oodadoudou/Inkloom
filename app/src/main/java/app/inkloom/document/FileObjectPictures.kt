@@ -5,9 +5,9 @@ import android.net.Uri
 import java.io.File
 
 /**
- * What a file object shows. Pictures are read as they are; Clip Studio (.clip), Photoshop (PSD/PSB),
+ * What a file object shows. Pictures are read as they are; .clip, Photoshop (PSD/PSB),
  * OpenRaster, TIFF and Inkloom files are opened by Inkloom's own readers and their first page drawn
- * to a picture, as CSP shows a linked file's whole image.
+ * to a picture, the linked file's whole image.
  */
 internal object FileObjectPictures {
     enum class Kind { PICTURE, LAYERED, INKLOOM }

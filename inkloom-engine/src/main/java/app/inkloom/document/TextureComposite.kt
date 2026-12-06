@@ -4,10 +4,10 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * CSP Texture > Texture mode, coded as CSP stores Variant.TextureCompositeMode and
- * DualTextureCompositeMode: the position in CSP's list, from 0 (measured in CSP 1.5).
+ * Texture > Texture mode, coded as .sut stores Variant.TextureCompositeMode and
+ * DualTextureCompositeMode: the position in the list, from 0 (measured on sample .sut files).
  *
- * CSP publishes the nine mode names and the qualitative edge behavior of Outline
+ * The manual gives the nine mode names and the qualitative edge behavior of Outline
  * and Height, but not its private raster equations. Inkloom applies the corresponding
  * standard scalar blend equation to normalized paint density; Normal uses the
  * neutral-midpoint soft-light transfer so a 50% texture does not change authored
@@ -26,11 +26,11 @@ object TextureComposite {
     const val HARD_MIX = 8
     const val HEIGHT = 9
 
-    /** CSP's Texture mode list, in its order. */
+    /** Texture mode list, in its order. */
     val documentedModes: List<Int> = (NORMAL..HEIGHT).toList()
 
     /**
-     * A mode as Inkloom saved it before CSP's own codes: 1 Normal … 7 Color dodge, 8 Hard mix,
+     * A mode as Inkloom saved it before the .sut codes: 1 Normal … 7 Color dodge, 8 Hard mix,
      * 9 Height (no Color burn). Anything else was Multiply.
      */
     fun fromLegacy(code: Int): Int = when (code) {
@@ -63,7 +63,7 @@ object TextureComposite {
         (kotlin.math.abs(sample(x + step, y) - sample(x - step, y)) +
             kotlin.math.abs(sample(x, y + step) - sample(x, y - step))).coerceIn(0f, 1f)
 
-    /** Combines authored tip density with the normalized CSP texture density. */
+    /** Combines authored tip density with the normalized .sut texture density. */
     fun density(
         baseDensity: Float,
         textureDensity: Float,

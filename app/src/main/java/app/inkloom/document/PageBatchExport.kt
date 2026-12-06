@@ -7,12 +7,12 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Every page of a notebook as images (flat, or layered PSD/PSB/Clip Studio, one .clip per page) in one zip, one page at a time through the per-page
+ * Every page of a notebook as images (flat, or layered PSD/PSB/.clip, one .clip per page) in one zip, one page at a time through the per-page
  * export, named by page number so the files sort in page order.
  */
 internal class PageBatchExport(private val directory: File, private val exportPage: (InkPage, File, PageRasterExportOptions) -> Unit) {
     fun write(document: InkDocument, output: OutputStream, options: PageRasterExportOptions) {
-        require(options.format in FORMATS) { "Batch export writes PNG, JPEG, TIFF, PSD, PSB or Clip Studio" }
+        require(options.format in FORMATS) { "Batch export writes PNG, JPEG, TIFF, PSD, PSB or .clip" }
         require(document.pages.isNotEmpty()) { "Nothing to export" }
         // Each page keeps its own size; pixel art stays at its native pixels.
         val pageOptions = options.copy(width = null, height = null)

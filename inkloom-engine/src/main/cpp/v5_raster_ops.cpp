@@ -834,7 +834,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeMorphAlpha(
     std::vector<std::uint8_t> output;
     std::vector<int> distance;
     const int radius = std::max(0, static_cast<int>(radius_value));
-    // Shape -1 is the old four-neighbour growth; 0 grows round corners and 1 square ones (CSP's
+    // Shape -1 is the old four-neighbour growth; 0 grows round corners and 1 square ones (the
     // Expansion type), as area scaling does.
     bool non_empty;
     if (shape < 0 || radius == 0) {

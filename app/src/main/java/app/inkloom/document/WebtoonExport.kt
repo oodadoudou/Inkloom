@@ -18,7 +18,7 @@ object WebtoonExport {
               onProgress: (Int, Int) -> Unit = { _, _ -> }) =
         write(assets, document, WebtoonExportOptions(width, divideHeight = sliceHeight), output, onProgress)
 
-    /** CSP's Export webtoon with [options]: format, width, page range and how the images are cut. */
+    /** Export webtoon with [options]: format, width, page range and how the images are cut. */
     fun write(assets: DocumentAssetService, document: InkDocument, options: WebtoonExportOptions, output: OutputStream,
               onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         val width = options.width

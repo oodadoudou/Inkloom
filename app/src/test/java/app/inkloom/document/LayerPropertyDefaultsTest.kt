@@ -19,7 +19,7 @@ class LayerPropertyDefaultsTest {
         val on = LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.BORDER, stored)
         assertEquals(edge, on.border)
         assertEquals(tone, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.TONE, stored).tone)
-        // Nothing registered: CSP's own values.
+        // Nothing registered: the standard values.
         assertEquals(LayerBorderEffect.Edge.STANDARD, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.BORDER).border)
     }
 

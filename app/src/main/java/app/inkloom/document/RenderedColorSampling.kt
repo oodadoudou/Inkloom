@@ -4,7 +4,7 @@ object RenderedColorSampling {
     /** A transparent hit has no drawing color; keep the selected swatch unchanged. */
     fun pick(argb: Int): Int? = argb.takeIf { (it ushr 24) != 0 }
 
-    /** CSP's Average color: the mean of [pixels] (unpremultiplied ARGB), each colour weighed by its alpha. */
+    /** Average color: the mean of [pixels] (unpremultiplied ARGB), each colour weighed by its alpha. */
     fun average(pixels: IntArray): Int {
         if (pixels.isEmpty()) return 0
         var a = 0L; var r = 0L; var g = 0L; var b = 0L

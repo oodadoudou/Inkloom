@@ -5,7 +5,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 
 /**
- * One stroke painted on several layers at once, as Clip Studio Paint's "Erase on all layers".
+ * One stroke painted on several layers at once, as "Erase on all layers".
  *
  * [primary] paints the editing layer; each of [others] paints its own layer with the same batches,
  * and [presentation] shows each of them live, as the editing layer's stroke is shown. Publishing the

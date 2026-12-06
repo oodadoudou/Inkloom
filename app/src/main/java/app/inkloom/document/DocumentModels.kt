@@ -31,9 +31,9 @@ data class InkDocument(
     val webtoon: Boolean = false,
     /** Timelapse recording is on: committed edits are captured as small frames. */
     val timelapse: Boolean = false,
-    /** CSP's Basic expression color: new layers show in gray or monochrome; null is colour. */
+    /** Basic expression color: new layers show in gray or monochrome; null is colour. */
     val expression: LayerExpressionMode? = null,
-    /** CSP's Default frequency (lines per inch) for tones made in a gray or monochrome work. */
+    /** Default frequency (lines per inch) for tones made in a gray or monochrome work. */
     val toneFrequency: Float = WorkSettings.DEFAULT_FREQUENCY,
 )
 
@@ -62,7 +62,7 @@ enum class CoverStyle {
     CUSTOM_IMAGE,
 }
 
-/** CSP's cover pages: the front cover (a spread is back cover and front cover with the spine), the inside covers and the back cover. */
+/** Cover pages: the front cover (a spread is back cover and front cover with the spine), the inside covers and the back cover. */
 @Serializable
 enum class CoverPage { FRONT, SPREAD, INSIDE_FRONT, INSIDE_BACK, BACK }
 
@@ -101,28 +101,28 @@ data class InkPage(
     /** Visibility before the current solo preview; keyed by layer ID so reorder is harmless. */
     val soloVisibilityBefore: Map<String, Boolean> = emptyMap(),
     val soloLayerId: String? = null,
-    /** Every layer the solo view keeps showing (CSP's Hide all except selected); empty keeps [soloLayerId] alone. */
+    /** Every layer the solo view keeps showing (Hide all except selected); empty keeps [soloLayerId] alone. */
     val soloKeptLayerIds: Set<String> = emptySet(),
     val handwritingIndexFingerprint: String = "",
     val imageOcrFingerprint: String = "",
-    /** Saved looks of the layers, switched between like CSP's layer comps. */
+    /** Saved looks of the layers, switched between like layer comps. */
     val layerComps: List<LayerComp> = emptyList(),
     /** The page clock for playing every animation folder together; null follows the animation. */
     val timeline: PageTimeline? = null,
-    /** CSP's Timeline palette: the current frame, the start and end frame handles, and Loop play. */
+    /** Timeline palette: the current frame, the start and end frame handles, and Loop play. */
     val transport: AnimationTransport = AnimationTransport(),
-    /** CSP's animation project: output frame, title-safe area, playback time display, start frame. */
+    /** Animation project: output frame, title-safe area, playback time display, start frame. */
     val animationProject: AnimationProject = AnimationProject(),
-    /** CSP's timelines (Manage timeline) and timeline labels. */
+    /** Timelines (Manage timeline) and timeline labels. */
     val timelines: AnimationTimelines = AnimationTimelines(),
     val timelineLabels: List<TimelineLabel> = emptyList(),
     /** The 2D camera that frames every exported frame; null for none. */
     val camera: CameraTrack? = null,
-    /** CSP's audio tracks on the timeline ([MediaTracks]). */
+    /** Audio tracks on the timeline ([MediaTracks]). */
     val audioTracks: List<AudioClip> = emptyList(),
     /** A two-page spread: both facing pages in one, counted as two page numbers. */
     val spread: Boolean = false,
-    /** CSP's cover pages: which cover this page is; null is a body page. */
+    /** Cover pages: which cover this page is; null is a body page. */
     val cover: CoverPage? = null,
 )
 
@@ -203,12 +203,12 @@ enum class LayerBlendMode {
 @Serializable
 enum class LayerPaletteColor { NONE, GRAY, RED, ORANGE, YELLOW, GREEN, BLUE, VIOLET }
 
-/** CSP-style display replacement: black maps to dark, white maps to light; source pixels remain intact. */
+/** Display replacement: black maps to dark, white maps to light; source pixels remain intact. */
 @Serializable
 data class LayerColorReplacement(
     val darkArgb: Long = 0xff000000L,
     val lightArgb: Long = 0xffffffffL,
-    /** How much of the replacement shows over the layer's own colours: 1 replaces them (CSP's Monochrome), .5 is Half color. */
+    /** How much of the replacement shows over the layer's own colours: 1 replaces them (Monochrome), .5 is Half color. */
     val strength: Float = 1f,
 )
 
@@ -262,7 +262,7 @@ data class InkLayer(
     val clippedToBelow: Boolean = false,
     val reference: Boolean = false,
     val draft: Boolean = false,
-    /** CSP's selection layer: a saved selection painted as a layer; its opacity is the selection. Never exported. */
+    /** Selection layer: a saved selection painted as a layer; its opacity is the selection. Never exported. */
     val selectionLayer: Boolean = false,
     /** When any page layer opts in, guides constrain only layers carrying this flag. */
     val drawingAssist: Boolean = false,
@@ -274,9 +274,9 @@ data class InkLayer(
     /** Folder-only: child blending participates in the parent backdrop. */
     val passThrough: Boolean = false,
     val paletteColor: LayerPaletteColor = LayerPaletteColor.NONE,
-    /** CSP's Layer settings > Display palette color in parent folder: a folder without its own colour shows the topmost such child's. */
+    /** Layer settings > Display palette color in parent folder: a folder without its own colour shows the topmost such child's. */
     val paletteColorOnFolder: Boolean = false,
-    /** CSP's Layer settings > Display palette color on canvas: a semi-transparent overlay of the colour over the canvas (the uppermost such layer's). */
+    /** Layer settings > Display palette color on canvas: a semi-transparent overlay of the colour over the canvas (the uppermost such layer's). */
     val paletteColorOnCanvas: Boolean = false,
     val colorReplacement: LayerColorReplacement? = null,
     /** Non-destructive color operation applied to the composited siblings below this layer. */
@@ -291,13 +291,13 @@ data class InkLayer(
      * re-render the pixels; tools that only change pixels refuse the layer until it is rasterized.
      */
     val vector: VectorLayerContent? = null,
-    /** CSP rulers kept on this layer, with their display range and links. */
+    /** Rulers kept on this layer, with their display range and links. */
     val rulers: LayerRulers? = null,
     /** Folders only: a frame border folder's frames; the folder's mask is rendered from them. */
     val frame: FrameBorder? = null,
     /** The locked layer holding the frame lines of the frame border folder with this ID. */
     val frameBorderOf: String? = null,
-    /** A frame folder's child shown outside the frames too (CSP's mask outside frame turned off). */
+    /** A frame folder's child shown outside the frames too (mask outside frame turned off). */
     val outsideFrame: Boolean = false,
     /** 3D layers: the posed drawing figure the pixels are rendered from. */
     val figure: DrawingFigure? = null,
@@ -317,7 +317,7 @@ data class InkLayer(
     val textureOverlay: LayerTextureOverlay? = null,
     /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */
     val motion: LayerMotion? = null,
-    /** CSP's 2D camera folder: the page's camera frames only what is inside it. */
+    /** 2D camera folder: the page's camera frames only what is inside it. */
     val cameraFolder: Boolean = false,
 )
 
@@ -325,12 +325,12 @@ data class InkLayer(
 @Serializable
 data class FileObjectSource(val uri: String, val name: String, val modified: Long = 0L, val size: Long = -1L)
 
-/** CSP's fill, gradient and tone layers. */
+/** Fill, gradient and tone layers. */
 @Serializable
 sealed interface LayerGenerator {
     @Serializable @SerialName("fill")
     data class Fill(val colorArgb: Long = 0xFF808080,
-        /** CSP's Paper layer: the whole page in one colour, at the bottom of the stack. */
+        /** Paper layer: the whole page in one colour, at the bottom of the stack. */
         val paper: Boolean = false) : LayerGenerator
     /** Start and end are fractions of the page; the definition carries shape, stops and edges. */
     @Serializable @SerialName("gradient")
@@ -345,32 +345,32 @@ sealed interface LayerGenerator {
         val angleDegrees: Float = 45f, val colorArgb: Long = 0xFF000000, val offsetX: Float = 0f, val offsetY: Float = 0f,
         val noiseSize: Float = 1f) : LayerGenerator
     /**
-     * CSP saturated, speed and flash lines. The centre and the empty inner ellipse are page
+     * Saturated, speed and flash lines. The centre and the empty inner ellipse are page
      * fractions; thickness is in page pixels; the seed fixes the random spacing and lengths.
      */
     @Serializable @SerialName("effectLines")
     data class EffectLines(val kind: EffectLineKind = EffectLineKind.FOCUS, val centerX: Float = .5f, val centerY: Float = .5f,
         val innerWidth: Float = .5f, val innerHeight: Float = .35f, val angleDegrees: Float = 0f, val count: Int = 120,
         val lengthJitter: Float = .3f, val thickness: Float = 8f, val colorArgb: Long = 0xFF000000, val seed: Int = 1,
-        /** CSP's Drawing interval: Disarray of the gap between lines (0..1). */
+        /** Drawing interval: Disarray of the gap between lines (0..1). */
         val gapDisarray: Float = .8f,
-        /** CSP's Grouping: lines per group (0 is off), its Disarray (0..1), and the Gap between groups in lines. */
+        /** Grouping: lines per group (0 is off), its Disarray (0..1), and the Gap between groups in lines. */
         val grouping: Int = 0, val groupingDisarray: Float = 0f, val groupGap: Int = 2,
-        /** CSP's Drawing position: Extend lines to the page edge; otherwise each line is [length] of the way out, placed by [reference]. */
+        /** Drawing position: Extend lines to the page edge; otherwise each line is [length] of the way out, placed by [reference]. */
         val extendLines: Boolean = true, val length: Float = .6f, val reference: EffectLineReference = EffectLineReference.INNER,
-        /** CSP's Uneven reference position: how many lines start further out, and by how much (0..1). */
+        /** Uneven reference position: how many lines start further out, and by how much (0..1). */
         val unevenCount: Int = 0, val unevenHeight: Float = .3f,
-        /** CSP's Fill center: the inside of the reference ellipse filled with [fillArgb] at [fillOpacity]. */
+        /** Fill center: the inside of the reference ellipse filled with [fillArgb] at [fillOpacity]. */
         val fillCenter: Boolean = false, val fillArgb: Long = 0xFFFFFFFF, val fillOpacity: Float = 1f,
-        /** CSP's Destination layer "Draw on editing layer": the lines go onto the editing layer instead of a layer of their own. */
+        /** Destination layer "Draw on editing layer": the lines go onto the editing layer instead of a layer of their own. */
         val onEditingLayer: Boolean = false,
-        /** CSP's Toning: the lines layer shows as tone dots, at the work's default frequency. */
+        /** Toning: the lines layer shows as tone dots, at the work's default frequency. */
         val toning: Boolean = false,
-        /** CSP's settings as the effect line sub tools draw them; null keeps the older look of this layer. */
+        /** Settings as the effect line sub tools draw them; null keeps the older look of this layer. */
         @kotlinx.serialization.json.JsonNames(LegacyKeys.EFFECT_LINE_SHAPE) val shape: EffectLineShape? = null,
     ) : LayerGenerator
     /**
-     * CSP image material layer: a placed picture kept as its file, so scaling and rotating never
+     * Image material layer: a placed picture kept as its file, so scaling and rotating never
      * lose detail. Its centre is a page fraction, [scale] is page pixels per image pixel, and with
      * [tiling] it repeats ([mirror] reflects every other copy). [offsetX] and [offsetY] slide the
      * pattern by fractions of one copy.
@@ -390,7 +390,7 @@ sealed interface LayerGenerator {
 @Serializable
 enum class EffectLineKind { FOCUS, SPEED, FLASH }
 
-/** CSP's Reference position: which part of each line sits on the reference line (inner side, middle or outer side). */
+/** Reference position: which part of each line sits on the reference line (inner side, middle or outer side). */
 @Serializable
 enum class EffectLineReference { INNER, MIDDLE, OUTER }
 
@@ -557,7 +557,7 @@ enum class FillSubTool {
 
 fun defaultInkLayers(): List<InkLayer> = listOf(
     InkLayer(LayerIds.BACKGROUND, "Background", LayerRole.BACKGROUND, locked = true),
-    // CSP's first layer; older files keep the name they were saved with.
+    // The first layer; older files keep the name they were saved with.
     InkLayer(LayerIds.INK, "Layer 1", LayerRole.INK),
 )
 
@@ -600,20 +600,20 @@ sealed interface PageElement {
         /** Extra space between letters, in em. */ val letterSpacing: Float = 0f,
         /** Breaks lines at the box edge. */ val wrap: Boolean = false,
         /** Fits the box to its lines: the height, or the width of vertical text. */ val autoFit: Boolean = false,
-        /** CSP text edge: an outline around the glyphs, in page units; 0 is none. */ val edgeWidth: Float = 0f,
+        /** Text edge: an outline around the glyphs, in page units; 0 is none. */ val edgeWidth: Float = 0f,
         val edgeArgb: Long = 0xFFFFFFFF,
         /** Vertical writing: top-to-bottom columns, placed right to left. */ val vertical: Boolean = false,
         /** Furigana over (or, in vertical text, beside) spans of [text]. */ val ruby: List<RubySpan> = emptyList(),
         /** Centres the lines in the box across the line direction, as text inside a balloon. */ val centered: Boolean = false,
-        /** CSP's horizontal and vertical ratio: glyph width and height scale, 1 is 100 %. */ val horizontalRatio: Float = 1f,
+        /** Horizontal and vertical ratio: glyph width and height scale, 1 is 100 %. */ val horizontalRatio: Float = 1f,
         val verticalRatio: Float = 1f,
-        /** CSP's background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
-        /** CSP's Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2,
-        /** The font another app set this text in (a Clip Studio text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null,
-        /** CSP's Circular text: set along this circle round the box centre; null is ordinary text. */ val circle: TextCircle? = null,
-        /** CSP's style per character: parts of the text in their own size, colour or font. */ val styles: List<TextStyleSpan> = emptyList(),
-        /** CSP's Skew: the letters slanted by this many degrees (positive leans right). */ val skewDegrees: Float = 0f,
-        /** CSP's further text settings: strikethrough, outline, justify, position in frame, anti-aliasing, OpenType, vertical skew, flips, ruby. */ val look: TextLook = TextLook()) : PageElement
+        /** Background colour behind the text frame, its alpha the opacity; null is none. */ val backgroundArgb: Long? = null,
+        /** Auto TateChuYoko: half-width runs up to this many letters stand across a vertical column; 0 is none. */ val tateChuYoko: Int = 2,
+        /** The font another app set this text in (a .clip text layer), written back when the text is exported there. */ val sourceFont: SourceFont? = null,
+        /** Circular text: set along this circle round the box centre; null is ordinary text. */ val circle: TextCircle? = null,
+        /** Style per character: parts of the text in their own size, colour or font. */ val styles: List<TextStyleSpan> = emptyList(),
+        /** Skew: the letters slanted by this many degrees (positive leans right). */ val skewDegrees: Float = 0f,
+        /** Further text settings: strikethrough, outline, justify, position in frame, anti-aliasing, OpenType, vertical skew, flips, ruby. */ val look: TextLook = TextLook()) : PageElement
 
     @Serializable @SerialName("sticky")
     data class Sticky(
@@ -635,9 +635,9 @@ sealed interface PageElement {
 
     @Serializable @SerialName("image")
     data class Image(override val id: String = UUID.randomUUID().toString(), override val x: Float, override val y: Float, override val width: Float, override val height: Float, override val rotationDegrees: Float = 0f, override val opacity: Float = 1f, override val layerId: String = LayerIds.INK, override val deformation: ElementDeformation? = null, val assetPath: String, val crop: ImageCrop = ImageCrop(), val mask: ImageMask = ImageMask.RECTANGLE, val cornerRadius: Float = 24f,
-        /** CSP file object: the linked file this image was last read from; null for a plain imported image. */
+        /** File object: the linked file this image was last read from; null for a plain imported image. */
         val source: FileObjectSource? = null,
-        /** CSP's movie layer: the movie this image shows a frame of, by the current frame ([MediaTracks]); [assetPath] is its first frame. */
+        /** Movie layer: the movie this image shows a frame of, by the current frame ([MediaTracks]); [assetPath] is its first frame. */
         val movie: MovieSource? = null) : PageElement
 
     @Serializable @SerialName("fill")
@@ -657,11 +657,11 @@ sealed interface PageElement {
         val smooth: Boolean = false,
         /** [BalloonShape.ROUNDED]: roundness of corner, 0..1 of the shorter half side; null keeps the default. */
         val cornerRoundness: Float? = null,
-        /** CSP's anti-aliasing for the balloon line: 0 none to 3 strong. */
+        /** Anti-aliasing for the balloon line: 0 none to 3 strong. */
         val antiAlias: Int = 2,
-        /** CSP's Rough rounded balloon: the line is painted along the outline by a rough brush instead of a clean pen. */
+        /** Rough rounded balloon: the line is painted along the outline by a rough brush instead of a clean pen. */
         val roughLine: Boolean = false,
-        /** CSP's Flash balloon: these flash lines, laid out in the balloon's box, drawn instead of its outline and fill. */ val flash: LayerGenerator.EffectLines? = null) : PageElement
+        /** Flash balloon: these flash lines, laid out in the balloon's box, drawn instead of its outline and fill. */ val flash: LayerGenerator.EffectLines? = null) : PageElement
 
     @Serializable @SerialName("link")
     data class Link(
@@ -683,14 +683,14 @@ sealed interface PageElement {
 @Serializable
 enum class BalloonShape {
     ELLIPSE, ROUNDED, RECTANGLE, CLOUD, FLASH,
-    /** Drawn with CSP's Curve balloon or Balloon pen: the balloon's own outline. */
+    /** Drawn with Curve balloon or Balloon pen: the balloon's own outline. */
     CUSTOM,
 }
 
 /**
  * A tail from the balloon's centre to ([tipX], [tipY]) in box fractions. With no [points] it is
- * straight, or curved sideways by [bend]; [points] are CSP's polyline or spline control points on
- * the way (a spline when [curved]). [rounded] is CSP's Rounded tail: a trail of shrinking ovals.
+ * straight, or curved sideways by [bend]; [points] are polyline or spline control points on
+ * the way (a spline when [curved]). [rounded] is Rounded tail: a trail of shrinking ovals.
  */
 @Serializable
 data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = false, val bend: Float = .3f, val baseWidth: Float = .22f,
@@ -700,7 +700,7 @@ data class BalloonTail(val tipX: Float, val tipY: Float, val curved: Boolean = f
 @Serializable
 data class RubySpan(val start: Int, val end: Int, val text: String)
 
-/** A font by its family and PostScript name, as Clip Studio stores it. */
+/** A font by its family and PostScript name, as a .clip file stores it. */
 @Serializable
 data class SourceFont(val family: String, val postScript: String = "")
 

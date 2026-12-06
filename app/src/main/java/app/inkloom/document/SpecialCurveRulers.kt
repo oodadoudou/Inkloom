@@ -9,7 +9,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * CSP's parallel, multiple and radial curve rulers. The reference curve runs through three points
+ * Parallel, multiple and radial curve rulers. The reference curve runs through three points
  * (start, middle, end); each mode turns it into a family of curves, and a stroke follows the member
  * of the family that passes through its pen-down point.
  */
@@ -44,7 +44,7 @@ object SpecialCurveRulers {
         text?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size >= 4 && it.size % 2 == 0 && it.all(Float::isFinite) } ?: emptyList()
 
     /**
-     * The reference curve in pixels: the placed points joined by CSP's Curve ([kind]), or without one
+     * The reference curve in pixels: the placed points joined by Curve ([kind]), or without one
      * a quadratic whose middle point lies on the curve.
      */
     fun reference(curve: List<SpecialRulerPoint>, width: Float, height: Float, kind: PolylineCurve? = null): List<SpecialRulerPoint> {

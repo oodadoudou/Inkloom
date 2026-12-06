@@ -5,7 +5,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 
 /**
- * CSP Filter > Correct line > Remove dust. Ink specks, and with [RasterImageFilter.Effect.RemoveDust.holes]
+ * Filter > Correct line > Remove dust. Ink specks, and with [RasterImageFilter.Effect.RemoveDust.holes]
  * paper holes in ink, whose bounds fit in a square of the dust size take the colour around them.
  * Paper is transparent or near-white, so a speck on a white scan turns white and one on a
  * transparent layer turns transparent.
@@ -15,7 +15,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
  * and tile edges never show.
  */
 /**
- * CSP's Remove dust modes: specks made transparent (Remove dust from transparency) or white (Remove
+ * Remove dust modes: specks made transparent (Remove dust from transparency) or white (Remove
  * dust from white background); transparent gaps filled with the surrounding colour or the drawing colour.
  */
 enum class DustMode { TRANSPARENCY, WHITE_BACKGROUND, SURROUNDING, FOREGROUND }
@@ -77,7 +77,7 @@ internal object RasterDustFilter {
     }
 
     /**
-     * CSP's Select dust: the pixels of every small area of ink ([ink]; on transparency or white)
+     * Select dust: the pixels of every small area of ink ([ink]; on transparency or white)
      * or of transparent gaps, as a mask, without changing anything.
      */
     fun dustMask(rgba: FloatArray, width: Int, height: Int, size: Int, ink: Boolean, others: BooleanArray? = null): BooleanArray {

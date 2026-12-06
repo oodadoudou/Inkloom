@@ -7,7 +7,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 
 /**
- * CSP file objects: a picture placed from a file that stays linked to it. Clip Studio, Photoshop and
+ * File objects: a picture placed from a file that stays linked to it. .clip, Photoshop and
  * Inkloom files show their first page, drawn by Inkloom's own readers ([FileObjectPictures]). The notebook keeps its
  * own copy, so it still opens when the file is gone; Update reads the file again when it has
  * changed, and a missing or no longer readable file is reported by name instead of failing quietly.
@@ -57,7 +57,7 @@ class FileObjects(private val context: Context, private val assets: DocumentAsse
     }
 }
 
-/** CSP Convert layer to file object: the layer's pixels are written to a file and replaced by an image linked to it. */
+/** Convert layer to file object: the layer's pixels are written to a file and replaced by an image linked to it. */
 internal object FileObjectConversion {
     fun prepare(context: Context, assets: DocumentAssetService, page: InkPage, layerId: String, destination: Uri): PreparedPageGeometry {
         val layer = requireNotNull(page.layers.firstOrNull { it.id == layerId && it.isPaintSurfaceLayer() }) { "Choose a pixel layer to convert" }

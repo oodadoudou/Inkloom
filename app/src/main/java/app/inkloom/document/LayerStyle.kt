@@ -1,7 +1,7 @@
 package app.inkloom.document
 
 /**
- * What CSP's New layer and Convert layer dialogs set on a layer: its name, its expression colour
+ * What the New layer and Convert layer dialogs set on a layer: its name, its expression colour
  * (null is colour) and its blending mode.
  */
 data class LayerStyle(val name: String, val expression: LayerExpressionMode?, val blend: LayerBlendMode = LayerBlendMode.NORMAL) {
@@ -20,7 +20,7 @@ data class LayerStyle(val name: String, val expression: LayerExpressionMode?, va
 
 object LayerConvert {
     /**
-     * CSP's Convert layer to a raster layer: [layerId] takes [style]; with [keepOriginal] an
+     * Convert layer to a raster layer: [layerId] takes [style]; with [keepOriginal] an
      * unchanged copy of it stays just below, as the original.
      */
     fun toRaster(page: InkPage, layerId: String, style: LayerStyle, keepOriginal: Boolean,

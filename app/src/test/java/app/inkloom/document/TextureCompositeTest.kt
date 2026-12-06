@@ -46,8 +46,8 @@ class TextureCompositeTest {
         assertEquals(.5f, TextureComposite.density(.5f, 0f, 0f, TextureComposite.HEIGHT), .0001f)
     }
 
-    /** CSP 1.5 stores the list position: G pen 0 Normal, pencils 2 Subtract, crayon 4 Outline. */
-    @Test fun `codes read as CSP stores them`() {
+    /** .sut stores the list position: G pen 0 Normal, pencils 2 Subtract, crayon 4 Outline. */
+    @Test fun `codes read as sut stores them`() {
         assertEquals(listOf("Normal", "Multiply", "Subtract", "Darken", "Outline", "Overlay", "Color dodge", "Color burn", "Hard mix", "Height"),
             (0..9).map(TextureComposite::displayName))
         assertEquals(.2f, TextureComposite.density(.6f, .4f, 1f, 2), .0001f)

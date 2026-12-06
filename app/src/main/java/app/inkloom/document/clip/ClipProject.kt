@@ -90,9 +90,9 @@ data class ClipProject(
 
         fun read(tables: ClipTables): ClipProject {
             val canvas = tables.rows("Canvas", listOf("MainId", "CanvasUnit", "CanvasWidth", "CanvasHeight", "CanvasResolution", "CanvasRootFolder"))
-                .firstOrNull() ?: clipFailure("The Clip Studio file has no canvas.", "Clip Studio 文件没有画布。")
+                .firstOrNull() ?: clipFailure("The .clip file has no canvas.", ".clip 文件没有画布。")
             val layers = tables.rows("Layer", LAYER_COLUMNS).map(::layer).associateBy { it.id }
-            if (layers.size > MAX_LAYERS) clipFailure("The Clip Studio file has more than $MAX_LAYERS layers.", "Clip Studio 文件的图层超过 $MAX_LAYERS 个。")
+            if (layers.size > MAX_LAYERS) clipFailure("The .clip file has more than $MAX_LAYERS layers.", ".clip 文件的图层超过 $MAX_LAYERS 个。")
             val mipmaps = tables.rows("Mipmap", listOf("MainId", "BaseMipmapInfo")).associate { it.long("MainId") to it.long("BaseMipmapInfo") }
             val infos = tables.rows("MipmapInfo", listOf("MainId", "Offscreen")).associate { it.long("MainId") to it.long("Offscreen") }
             val offscreens = tables.rows("Offscreen", listOf("MainId", "Attribute", "BlockData")).associate { row ->
@@ -123,13 +123,13 @@ data class ClipProject(
                 width = attribute?.width?.toLong() ?: 0L; height = attribute?.height?.toLong() ?: 0L
             }
             if (width !in 1..MAX_CANVAS_SIDE || height !in 1..MAX_CANVAS_SIDE || width * height > MAX_CANVAS_PIXELS) {
-                clipFailure("Clip Studio canvases up to $MAX_CANVAS_SIDE px a side and 64 megapixels can be imported; this one is $width × $height px.",
-                    "可导入每边不超过 $MAX_CANVAS_SIDE 像素、总计 6400 万像素以内的 Clip Studio 画布；此画布为 $width × $height 像素。")
+                clipFailure(".clip canvases up to $MAX_CANVAS_SIDE px a side and 64 megapixels can be imported; this one is $width × $height px.",
+                    "可导入每边不超过 $MAX_CANVAS_SIDE 像素、总计 6400 万像素以内的 .clip 画布；此画布为 $width × $height 像素。")
             }
             return ClipCanvas(width.toInt(), height.toInt(), dpi.toFloat(), row.long("CanvasRootFolder"))
         }
 
-        /** CSP colour channels are u32 with the 8-bit value in the top byte (white = 0xFFFFFFFF). */
+        /** .clip colour channels are u32 with the 8-bit value in the top byte (white = 0xFFFFFFFF). */
         private fun channel(row: ClipRow, column: String): Int {
             val v = row.long(column) and 0xFFFFFFFFL
             return (if (v > 255) v ushr 24 else v).toInt() and 255
@@ -162,7 +162,7 @@ data class ClipProject(
             usePaletteColor = row.long("LayerUsePaletteColor") != 0L,
             paletteRgb = rgb(row, "LayerPalette"),
             colorTypeIndex = row.int("LayerColorTypeIndex"),
-            // CSP PRO 1.5 writes drafts as OutputAttribute bit 0 and still reads the older DraftLayer = 1.
+            // Newer files store drafts as OutputAttribute bit 0; the older DraftLayer = 1 is still read.
             draft = row.long("DraftLayer") != 0L || (row.long("OutputAttribute") and 1L) != 0L,
             reference = row.long("ReferLayer") != 0L,
             text = row.has("TextLayerString"),

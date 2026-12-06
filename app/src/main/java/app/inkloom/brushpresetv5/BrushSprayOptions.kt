@@ -37,15 +37,15 @@ internal object BrushSprayOptions {
         0f..TipOrder.entries.lastIndex.toFloat(), 0f,
         { it.tipOrder.ordinal.toFloat() }, { s, v -> s.copy(tipOrder = TipOrder.entries[v.toInt().coerceIn(TipOrder.entries.indices)]) })
 
-    /** CSP's Continuous spraying: the brush keeps laying while the pen stays still. */
+    /** Continuous spraying: the brush keeps laying while the pen stays still. */
     val continuousPlot = stampOption("continuousPlotEnabled", "Continuous spraying", "连续喷洒", BrushOptionGroup.SPRAY, 0f..1f, 0f,
         { if (it.continuousPlot) 1f else 0f }, { s, v -> s.copy(continuousPlot = v >= .5f) })
 
-    /** CSP's Direction of particle: its angle, and None, Direction of line or Random. */
+    /** Direction of particle: its angle, and None, Direction of line or Random. */
     private val particleDirection = listOf(
         spray("sprayParticleRotation", "Direction of particle", "粒子方向", -180f..180f, 0f,
             { it.particleRotationDegrees }, { s, v -> s.copy(particleRotationDegrees = v) }),
-        // CSP's order: None, Direction of line, Direction of whole spray, Spray toward center, Random.
+        // Order: None, Direction of line, Direction of whole spray, Spray toward center, Random.
         spray("particleDirection", "Particle direction by", "粒子方向依据", 0f..4f, 0f,
             { when {
                 it.followStrokeDirection -> 1f

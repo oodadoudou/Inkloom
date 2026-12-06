@@ -7,8 +7,8 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * Writes a sub tool as a CSP .sut file: the SQLite Node and Variant rows CSP keeps a sub tool in,
- * with the brush's settings in CSP's columns and units, its pressure, tilt, speed and random
+ * Writes a sub tool as a .sut file: the SQLite Node and Variant rows a .sut keeps a sub tool in,
+ * with the brush's settings in its columns and units, its pressure, tilt, speed and random
  * curves as effector records, its starting and ending, and its tip and texture images as
  * material files ([SutBrushParser] reads them all back). Settings changed in the brush studio
  * (the V5 preset) take the place of the imported ones.
@@ -61,7 +61,7 @@ object SutBrushWriter {
                 tiltMinimum = tilt.widthMinimum, tiltCurve = tilt.widthCurve, tiltMaximum = tilt.sizeMaximum) },
             stabilization = stroke?.smoothing ?: brush.stabilization, stabilizationBySpeed = stroke?.smoothingBySpeed ?: brush.stabilizationBySpeed,
             stabilizationBySpeedMode = stroke?.let { if (it.smoothingSpeedMode == app.inkloom.brushpresetv5.SpeedStabilizationMode.MORE_WHEN_SLOW) 0 else 1 } ?: brush.stabilizationBySpeedMode,
-            // The switch is CSP's own (BrushUseRevision), apart from the level.
+            // The switch is the file's own (BrushUseRevision), apart from the level.
             postCorrectionEnabled = stroke?.postCorrectionEnabled ?: brush.postCorrectionEnabled,
             postCorrectionBezier = stroke?.postCorrectionBezier ?: brush.postCorrectionBezier,
             postCorrection = stroke?.postCorrection ?: brush.postCorrection,
@@ -75,7 +75,7 @@ object SutBrushWriter {
         )
     }
 
-    /** Effector records and the starting and ending targets, as CSP stores them. */
+    /** Effector records and the starting and ending targets, as .sut stores them. */
     fun blobs(brush: ImportedBrush): Map<String, ByteArray> = linkedMapOf(
         "BrushSizeEffector" to effector(brush.sizePressureEnabled, brush.sizePressureMinimum, brush.sizePressureCurve, brush.sizeSecondaryDynamics),
         "BrushOpacityEffector" to effector(brush.opacityPressureEnabled, brush.opacityPressureMinimum, brush.opacityPressureCurve, brush.opacitySecondaryDynamics),
@@ -85,7 +85,7 @@ object SutBrushWriter {
         "BrushInOutTarget" to inOutTarget(brush),
     ) + materialReferences(brush)
 
-    /** CSP's effector record: a 44-byte header (sources and minimums), then the pressure and speed curves. */
+    /** The .sut effector record: a 44-byte header (sources and minimums), then the pressure and speed curves. */
     fun effector(pressure: Boolean, pressureMinimum: Float, pressureCurve: List<app.inkloom.document.BrushCurvePoint>,
         secondary: app.inkloom.document.BrushSecondaryDynamics): ByteArray {
         fun curve(points: List<app.inkloom.document.BrushCurvePoint>): ByteArray {
@@ -95,7 +95,7 @@ object SutBrushWriter {
                 used.forEach { putDouble(it.x.toDouble()); putDouble(it.y.toDouble()) }
             }.array()
         }
-        // CSP keeps the tilt graph from laid flat to upright; Inkloom's runs upright to flat.
+        // .sut keeps the tilt graph from laid flat to upright; Inkloom's runs upright to flat.
         val pressureChunk = curve(pressureCurve)
         val tiltChunk = curve(SutEffector.flipTilt(secondary.tiltCurve.ifEmpty {
             listOf(app.inkloom.document.BrushCurvePoint(0f, 0f), app.inkloom.document.BrushCurvePoint(1f, 1f)) }))
@@ -136,7 +136,7 @@ object SutBrushWriter {
         tipPaths(brush).mapIndexed { i, path -> materialName("tip", i) to File(path).readBytes() } +
             listOfNotNull(brush.grainPreviewPath?.takeIf { File(it).isFile }?.let { materialName("texture", 0) to File(it).readBytes() })
 
-    /** One file in a TAR archive, as CSP keeps a material's pieces. */
+    /** One file in a TAR archive, as .sut keeps a material's pieces. */
     private fun tar(name: String, data: ByteArray): ByteArray {
         val header = ByteArray(512)
         name.encodeToByteArray().copyInto(header, 0)
@@ -151,7 +151,7 @@ object SutBrushWriter {
         return header + padded + ByteArray(1024)
     }
 
-    /** The Variant columns for [brush], as CSP stores them (percentages 0–100, sizes in pixels). */
+    /** The Variant columns for [brush], as .sut stores them (percentages 0–100, sizes in pixels). */
     fun variant(brush: ImportedBrush): Map<String, Double> = linkedMapOf(
         "Opacity" to brush.defaultOpacity * 100.0,
         "BrushSize" to brush.defaultSize.toDouble(),
@@ -206,7 +206,7 @@ object SutBrushWriter {
     ).apply { putAll(references(brush)) }
 
     /**
-     * Anti-overflow and Erase as CSP stores them ([SutReferenceDecoder] reads them back), from the
+     * Anti-overflow and Erase as .sut stores them ([SutReferenceDecoder] reads them back), from the
      * brush's V5 preset; none when it has neither. Refer all layers has no column Inkloom has seen, so it is not written.
      */
     private fun references(brush: ImportedBrush): Map<String, Double> {

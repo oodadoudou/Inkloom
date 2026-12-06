@@ -10,19 +10,19 @@ import java.util.zip.Deflater
 
 /**
  * Builds `Offscreen.Attribute` BLOBs (docs/clip-psd-format.md §3.8), the writing side of
- * [ClipOffscreenAttribute.parse]. Colour attributes match the CSP template byte for byte
+ * [ClipOffscreenAttribute.parse]. Colour attributes match the .clip template byte for byte
  * (checked by `ClipTemplateStructureTest`); alpha (mask) attributes are not in the template.
  */
 object ClipAttributeWriter {
     private const val BLOCK = ClipOffscreenAttribute.BLOCK
-    /** Fully opaque white in CSP's packed R, G, B, A order. */
+    /** Fully opaque white in the packed R, G, B, A order of .clip. */
     const val OPAQUE_WHITE = 0xFFFFFFFFL
 
     /** How blocks without data are filled. */
     sealed interface Init {
         /** Empty blocks stay transparent (raster layers, folders, thumbnails). */
         data object None : Init
-        /** The paper: every block takes [rgba]; CSP stores no pixels for it. */
+        /** The paper: every block takes [rgba]; .clip stores no pixels for it. */
         data class Paper(val rgba: Long) : Init
         /** Masks: blocks without data are shown; the writer stores every mask block anyway. */
         data object MaskShown : Init
@@ -33,7 +33,7 @@ object ClipAttributeWriter {
 
     /**
      * [blockSizes] are the record sizes of a stored chunk, or null for an Offscreen without a
-     * chunk (every block recorded as an empty 104-byte record, as CSP does for lower mip levels).
+     * chunk (every block recorded as an empty 104-byte record, as .clip stores lower mip levels).
      */
     fun attribute(width: Int, height: Int, kind: ClipPixelKind, init: Init, blockSizes: IntArray? = null): ByteArray {
         require(kind == ClipPixelKind.COLOR || kind == ClipPixelKind.ALPHA) { "Only colour and alpha Offscreens are written" }
@@ -47,7 +47,7 @@ object ClipAttributeWriter {
                 Init.None -> listOf(20, 0, 0, 0, 4).forEach(::writeInt)
                 // The paper's record carries four extra zero words, as in the template.
                 is Init.Paper -> { writeInt(20); writeInt(1); writeInt(init.rgba.toInt()); writeInt(4); writeInt(4); repeat(4) { writeInt(0) } }
-                // Unverified against real CSP: values clipparse measured on CSP masks (1, 0xFFFFFFFF, 0, 4).
+                // Unverified against real files: values clipparse measured on .clip masks (1, 0xFFFFFFFF, 0, 4).
                 Init.MaskShown -> { writeInt(20); writeInt(1); writeInt(OPAQUE_WHITE.toInt()); writeInt(0); writeInt(4) }
             }
         }
@@ -61,7 +61,7 @@ object ClipAttributeWriter {
         }
     }
 
-    /** CSP's packed colour for [argb]: R, G, B, A from the most significant byte. */
+    /** The .clip packed colour for [argb]: R, G, B, A from the most significant byte. */
     fun rgba(argb: Long): Long = ((argb and 0xFFFFFFL) shl 8) or (argb ushr 24 and 0xFF)
 
     /**
@@ -70,7 +70,7 @@ object ClipAttributeWriter {
      */
     private val COLOR_WORDS = listOf(0x21, 1, 4, 5, 65_536, 4, 1024, 1, 256, 65_536, 256, 256, 8, 8, 0, 0)
     /**
-     * Unverified against real CSP: masks per csp-format and clipparse (channel order 1, no image
+     * Unverified against real files: masks per the format notes and clipparse (channel order 1, no image
      * channels, image geometry zero, 256-byte alpha rows); the remaining words copy the colour form.
      */
     private val ALPHA_WORDS = listOf(0x01, 1, 0, 1, 0, 0, 0, 1, 256, 65_536, 256, 256, 8, 8, 0, 0)
@@ -88,7 +88,7 @@ class ClipEncodedLevel(val width: Int, val height: Int, val file: File, val bloc
 
 /**
  * Writes the block records of one Offscreen chunk (§2.5) to a spool file, one 256 × 256 block at
- * a time: zlib level 1 as CSP uses, BlockStatus 1 for every block, and the Adler-32 checksum CSP
+ * a time: zlib level 1 as .clip uses, BlockStatus 1 for every block, and the Adler-32 checksum .clip
  * stores (over the little-endian length and the zlib bytes; confirmed on the template's blocks).
  */
 class ClipLevelWriter(
@@ -160,7 +160,7 @@ class ClipLevelWriter(
             return any != 0
         }
         raw.fill(0, 0, PLANE)
-        // Transparent pixels keep white colour, as in CSP's own empty thumbnails.
+        // Transparent pixels keep white colour, as in the template's empty thumbnails.
         raw.fill(-1, PLANE, raw.size)
         for (y in 0 until stripRows) {
             val row = y * width + left; val out = y * BLOCK

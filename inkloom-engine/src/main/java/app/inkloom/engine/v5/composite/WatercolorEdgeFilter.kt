@@ -8,7 +8,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * CSP-style watercolor edge on a stroke's own pixels. The edge mask is the stroke's alpha minus
+ * Watercolor edge on a stroke's own pixels. The edge mask is the stroke's alpha minus
  * its box-blurred alpha (radius = range), normalised so a hard boundary reads 1 and the interior
  * at range distance reads 0; blur softens that mask. Near the edge the stroke gains opacity and
  * darkens. Pixels the stroke does not cover stay untouched.

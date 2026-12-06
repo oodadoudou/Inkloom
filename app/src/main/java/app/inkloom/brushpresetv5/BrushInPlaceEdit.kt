@@ -8,7 +8,7 @@ import app.inkloom.model.ImportedBrush
 data class InPlaceResult(val brushes: List<ImportedBrush>, val active: ImportedBrush)
 
 /**
- * Edits apply to the brush the user sees, as in Clip Studio Paint: no renamed copy, no Save As.
+ * Edits apply to the brush the user sees: no renamed copy, no Save As.
  *
  * A factory brush can't change, so its first edit stores one user record in its place: same name,
  * group and slot, a fixed id derived from the factory's ([recordId]), and the factory hidden while
@@ -150,7 +150,7 @@ object BrushInPlaceEdit {
     }
 
     /**
-     * The brush shown as [visibleId] back to its settings at lock time, as CSP's sub tool lock does on
+     * The brush shown as [visibleId] back to its settings at lock time, as the sub tool lock does on
      * switching away: [snapshot] null stands for the factory brush itself, so its in-place record goes.
      * The brush keeps its place, name and group. Null when its settings are already those, or it is gone.
      */
