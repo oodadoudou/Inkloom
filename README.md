@@ -34,7 +34,7 @@ For a release APK, run `./gradlew assembleRelease`. It is signed with the key in
 
 - **Notes**: notebooks and folders; ruled, grid, dot and Cornell paper; page templates, bookmarks and outlines; PDF and image annotation. Search covers typed text, PDF text, images and handwriting, and lassoed handwriting converts to text.
 - **Painting**: pressure and tilt with low-latency ink; pens, pencils, watercolor, oil, airbrush and marker brushes, plus brushes imported from Clip Studio Paint (`.sut`), Photoshop (`.abr`) and Procreate (`.brush`, `.brushset`); blending, smudge and liquify; selections and transforms; layers with masks, clipping and adjustment layers; filters, rulers, perspective and symmetry.
-- **Familiar from day one**: Clip Studio Paint keyboard shortcuts and dockable palettes, Procreate gestures, and PSD, ORA, TIFF, PNG and PDF in and out.
+- **Familiar from day one**: keyboard shortcuts, dockable palettes, Procreate gestures, and .clip, PSD, ORA, TIFF, PNG and PDF in and out.
 - **Private**: notebooks, brushes and settings stay on the tablet; text recognition and super resolution run on the device. Inkloom goes online only to check GitHub for a new release.
 
 ### Gestures

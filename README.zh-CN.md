@@ -34,7 +34,7 @@ cd Inkloom
 
 - **笔记**：笔记本与文件夹；横线、方格、点阵和康奈尔纸；页面模板、书签与大纲；PDF 与图片批注。搜索覆盖输入的文字、PDF 文字、图片和手写内容，圈选的手写可以转成文字。
 - **绘画**：支持压感与倾斜，低延迟笔迹；钢笔、铅笔、水彩、油画、喷枪和马克笔笔刷，并可导入 Clip Studio Paint（`.sut`）、Photoshop（`.abr`）和 Procreate（`.brush`、`.brushset`）笔刷；混色、涂抹与液化；选区与变换；带蒙版、剪贴和调整图层的图层系统；滤镜、尺规、透视与对称。
-- **上手即熟悉**：Clip Studio Paint 的快捷键与可停靠面板、Procreate 的手势，以及 PSD、ORA、TIFF、PNG 和 PDF 的导入导出。
+- **上手即熟悉**：快捷键与可停靠面板、Procreate 的手势，以及 .clip、PSD、ORA、TIFF、PNG 和 PDF 的导入导出。
 - **隐私**：笔记、笔刷和设置都保存在平板上；文字识别与超分辨率在本机运行。Inkloom 只在检查 GitHub 新版本时联网。
 
 ### 手势

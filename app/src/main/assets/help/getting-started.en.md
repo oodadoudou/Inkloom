@@ -9,4 +9,4 @@
 ## 4. Colour
 - Fill with the Fill tool, referring to the line layer, then shade on clipped layers above.
 ## 5. Save and share
-- Inkloom saves as you work. File > Export writes PNG, PSD or CSP files; File > Print prints.
+- Inkloom saves as you work. File > Export writes PNG, PSD or .clip files; File > Print prints.
