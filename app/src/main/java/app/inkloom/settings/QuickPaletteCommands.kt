@@ -27,5 +27,5 @@ object QuickPaletteCommands {
     fun encode(values: List<String>): String = normalize(values).joinToString("|")
 
     /** Settings saved before the palette was editable get [DEFAULT]. */
-    fun decode(text: String?): List<String> = if (text == null) DEFAULT else normalize(text.split('|'))
+    fun decode(text: String?): List<String> = if (text == null) DEFAULT else normalize(text.split('|').map(app.inkloom.document.LegacyKeys::command))
 }

@@ -63,7 +63,7 @@ class ToolPopupContentTest {
     }
 
     @Test
-    fun fillShowsCspsPinnedSettingsAndTheRestUnderMore() {
+    fun fillShowsItsPinnedSettingsAndTheRestUnderMore() {
         val settings = AppSettings()
         val rows = toolSettings(EditorTool.FILL, ToolSettingsInput(settings, {}))
         val ids = rows.map(ToolSetting::id)

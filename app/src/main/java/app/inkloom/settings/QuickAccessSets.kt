@@ -140,7 +140,7 @@ object QuickAccessCodec {
                     set["items"]?.jsonArray?.mapNotNull { item ->
                         runCatching {
                             val kind = QuickAccessItem.Kind.entries.first { it.name == item.jsonObject.getValue("kind").jsonPrimitive.content }
-                            QuickAccessItem(kind, item.jsonObject["value"]?.jsonPrimitive?.content.orEmpty())
+                            QuickAccessItem(kind, item.jsonObject["value"]?.jsonPrimitive?.content.orEmpty().let { if (kind == QuickAccessItem.Kind.COMMAND) app.inkloom.document.LegacyKeys.command(it) else it })
                         }.getOrNull()
                     }.orEmpty())
             }.getOrNull()

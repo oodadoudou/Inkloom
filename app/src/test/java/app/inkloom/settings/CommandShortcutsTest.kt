@@ -31,8 +31,8 @@ class CommandShortcutsTest {
 
     @Test fun `a menu command binds through the command action and resolves`() {
         val chord = ShortcutChord(KeyEvent.KEYCODE_K, ctrl = true)
-        val bindings = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.CLEAR_LAYER, chord, ShortcutTrigger.HOLD)
-        val resolved = CspShortcutResolver.resolveBinding(chord, bindings)
+        val bindings = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.CLEAR_LAYER, chord, ShortcutTrigger.HOLD)
+        val resolved = DefaultShortcutResolver.resolveBinding(chord, bindings)
         assertEquals(ShortcutAction.COMMAND, resolved?.action)
         assertEquals(CommandCatalog.CLEAR_LAYER, resolved?.command)
         assertEquals("commands only tap", ShortcutTrigger.PRESS, resolved?.trigger)
@@ -42,22 +42,22 @@ class CommandShortcutsTest {
 
     @Test fun `an action command keeps its own binding and hold trigger`() {
         val chord = ShortcutChord(KeyEvent.KEYCODE_J)
-        val bindings = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, ShortcutAction.EYEDROPPER_TOOL.name, chord, ShortcutTrigger.HOLD)
-        val binding = CspShortcutResolver.resolveBinding(chord, bindings)
+        val bindings = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, ShortcutAction.EYEDROPPER_TOOL.name, chord, ShortcutTrigger.HOLD)
+        val binding = DefaultShortcutResolver.resolveBinding(chord, bindings)
         assertEquals(ShortcutAction.EYEDROPPER_TOOL, binding?.action)
         assertNull(binding?.command)
         assertEquals(ShortcutTrigger.HOLD, binding?.trigger)
-        assertNull("the old I key is replaced", CspShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_I), bindings))
+        assertNull("the old I key is replaced", DefaultShortcutResolver.resolve(ShortcutChord(KeyEvent.KEYCODE_I), bindings))
     }
 
     @Test fun `binding a used chord reports and removes the conflict`() {
         val undo = ShortcutChord(KeyEvent.KEYCODE_Z, ctrl = true)
-        val conflict = CommandShortcuts.conflict(CspShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo)
+        val conflict = CommandShortcuts.conflict(DefaultShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo)
         assertEquals(ShortcutAction.UNDO, conflict?.action)
-        assertNull("no conflict with itself", CommandShortcuts.conflict(CspShortcutResolver.defaultBindings, ShortcutAction.UNDO.name, undo))
-        assertNull("another device scope is separate", CommandShortcuts.conflict(CspShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo, "pad"))
-        val bindings = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo)
-        assertEquals(CommandCatalog.FILL_SELECTION, CspShortcutResolver.resolveBinding(undo, bindings)?.command)
+        assertNull("no conflict with itself", CommandShortcuts.conflict(DefaultShortcutResolver.defaultBindings, ShortcutAction.UNDO.name, undo))
+        assertNull("another device scope is separate", CommandShortcuts.conflict(DefaultShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo, "pad"))
+        val bindings = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.FILL_SELECTION, undo)
+        assertEquals(CommandCatalog.FILL_SELECTION, DefaultShortcutResolver.resolveBinding(undo, bindings)?.command)
         assertTrue("Ctrl+Y still redoes", bindings.any { it.action == ShortcutAction.REDO })
         val other = CommandShortcuts.bind(bindings, CommandCatalog.INVERT_SELECTION, ShortcutChord(KeyEvent.KEYCODE_I, ctrl = true))
         assertEquals("binding one command leaves the others", 1, CommandShortcuts.bindingsFor(other, CommandCatalog.FILL_SELECTION).size)
@@ -65,17 +65,17 @@ class CommandShortcutsTest {
 
     @Test fun `restoring defaults and unbinding work for both kinds`() {
         val chord = ShortcutChord(KeyEvent.KEYCODE_F10)
-        val menu = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.CLEAR_LAYER, chord)
-        assertEquals(CspShortcutResolver.defaultBindings, CommandShortcuts.restoreDefaults(menu, CommandCatalog.CLEAR_LAYER))
+        val menu = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.CLEAR_LAYER, chord)
+        assertEquals(DefaultShortcutResolver.defaultBindings, CommandShortcuts.restoreDefaults(menu, CommandCatalog.CLEAR_LAYER))
         assertTrue(CommandShortcuts.defaultsFor(CommandCatalog.CLEAR_LAYER).isEmpty())
-        val action = CommandShortcuts.unbind(CspShortcutResolver.defaultBindings, ShortcutAction.UNDO.name)
+        val action = CommandShortcuts.unbind(DefaultShortcutResolver.defaultBindings, ShortcutAction.UNDO.name)
         assertTrue(CommandShortcuts.bindingsFor(action, ShortcutAction.UNDO.name).isEmpty())
         assertEquals(CommandShortcuts.defaultsFor(ShortcutAction.UNDO.name),
             CommandShortcuts.bindingsFor(CommandShortcuts.restoreDefaults(action, ShortcutAction.UNDO.name), ShortcutAction.UNDO.name))
     }
 
     @Test fun `command bindings survive preferences and profiles while old values still decode`() {
-        val bindings = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.filterId(0),
+        val bindings = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.filterId(0),
             ShortcutChord(KeyEvent.KEYCODE_G, alt = true), deviceDescriptor = "pad", deviceName = "Pad")
         assertEquals(bindings, ShortcutBindingCodec.decode(ShortcutBindingCodec.encode(bindings)))
         assertEquals("action bindings keep the ten field form", 10, ShortcutBindingCodec.encode(listOf(bindings.first())).split(',').size)

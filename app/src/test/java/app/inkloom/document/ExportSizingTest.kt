@@ -9,7 +9,7 @@ class ExportSizingTest {
     private fun size(mode: ExportSizeMode, scale: Float = 100f, width: Int = 0, height: Int = 0, dpi: Float = 300f) =
         ExportSizing.pixels(mode, 2480f, 3508f, 300f, scale, width, height, dpi)
 
-    @Test fun eachModeGivesThePixelsCspWould() {
+    @Test fun eachModeGivesItsStandardPixels() {
         assertEquals(1240 to 1754, size(ExportSizeMode.SCALE, scale = 50f))
         assertEquals(1000 to 1415, size(ExportSizeMode.PIXELS, width = 1000, height = 1415))
         assertEquals(1190 to 1684, size(ExportSizeMode.DPI, dpi = 144f))

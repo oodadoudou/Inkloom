@@ -445,7 +445,7 @@ private fun PaintingLayerPanel(
                 toggles = LayerPropertyToggles(onClip = { onToggleClippedToBelow(activeLayerId) },
                     onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) },
                     onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
-                    onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else CSP_LAYER_COLOR) } }))
+                    onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else DEFAULT_LAYER_COLOR) } }))
             // One compact command row (CSP's Layer command bar); "…" holds the rest, and stays when the row is hidden.
             val commands: @Composable (Boolean) -> Unit = { shown -> LayerCommandRow(propertyLayer, page.layers, settings, onSettingsChange, LayerCommands(
                 onAdd = onAdd, onFolder = onAddFolder, onAdjustment = onAddAdjustment, onGenerated = onAddGenerated, onVector = onAddVector,
@@ -738,7 +738,7 @@ private fun PaintingLayerPanel(
                                 StudioMenuItem(text = { Text(tr("Palette color", "图层颜色标签")) }, trailingIcon = { Icon(InkloomIcons.ChevronRight, null) }, onClick = { menu = false; paletteColorMenu = true })
                                 if (layer.isPaintSurfaceLayer()) StudioMenuItem(text = { Text(tr("Layer color", "图层颜色")) },
                                     trailingIcon = { if (layer.colorReplacement != null) Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) },
-                                    onClick = { menu = false; onLayerColor(layer.id, if (layer.colorReplacement != null) null else CSP_LAYER_COLOR) })
+                                    onClick = { menu = false; onLayerColor(layer.id, if (layer.colorReplacement != null) null else DEFAULT_LAYER_COLOR) })
                                 if (layer.canHavePropertyEffects()) StudioMenuItem(text = { Text(tr("Layer property…", "图层属性…")) },
                                     enabled = !LayerHierarchy.effectiveLocked(page.layers, layer), onClick = { menu = false; effectsLayer = layer })
                                 StudioMenuItem(text = { Text(tr("Rename", "重命名")) }, onClick = { menu = false; inlineRename = layer.id })

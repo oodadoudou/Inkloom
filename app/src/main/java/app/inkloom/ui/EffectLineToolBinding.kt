@@ -85,7 +85,7 @@ internal object EffectLineToolDraw {
     /** Draw on lines layer: [existing]'s settings with [made]'s reference line. */
     fun redrawn(existing: LayerGenerator.EffectLines, made: LayerGenerator.EffectLines): LayerGenerator.EffectLines =
         existing.copy(centerX = made.centerX, centerY = made.centerY, innerWidth = made.innerWidth, innerHeight = made.innerHeight,
-            csp = (existing.csp ?: made.csp)?.copy(points = made.csp?.points, smooth = made.csp?.smooth == true, bezierOrder = made.csp?.bezierOrder ?: 0, bends = emptyMap(), placedBends = emptyList()))
+            shape = (existing.shape ?: made.shape)?.copy(points = made.shape?.points, smooth = made.shape?.smooth == true, bezierOrder = made.shape?.bezierOrder ?: 0, bends = emptyMap(), placedBends = emptyList()))
 
     private fun rulerOf(page: InkPage, mode: SpecialRulerMode) =
         page.layers.filter { it.visible }.flatMap { it.rulers?.takeIf { r -> r.visible }?.specials.orEmpty() }.firstOrNull { it.snap && it.mode == mode }

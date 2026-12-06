@@ -1,7 +1,7 @@
 package app.inkloom.engine.v5.raster
 
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspColorMixing
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.ColorMixing
 import app.inkloom.document.MixColor
 import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.material.PressureResponse
@@ -38,8 +38,8 @@ data class WetPaintDefinition(
     val tips: List<BrushTipMask> = emptyList(),
     val grain: BrushTipMask? = null,
     val grainDensity: Float = 0f,
-    /** CSP's Texture mode for [grain] (CspTextureComposite); the native depositor knows Multiply only. */
-    val grainMode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    /** CSP's Texture mode for [grain] (TextureComposite); the native depositor knows Multiply only. */
+    val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** CSP's At least 1 pixel. */
     val atLeastOnePixel: Boolean = false,
     val grainScalePercent: Float = 100f,
@@ -70,9 +70,9 @@ data class WetPaintDefinition(
     val transferMode: DabTransferMode = DabTransferMode.UNIFORM_GLAZE,
     val flow: Float = 1f,
     /** CSP's Color mixing; when its mode is set it decides the paint colour instead of [dilution], [charge] and [pull]. */
-    val cspMix: app.inkloom.brushpresetv5.WetMixSettings? = null,
-    /** CSP's Anti-aliasing (CspAntiAlias); the native depositors know Middle only. */
-    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    val mixSettings: app.inkloom.brushpresetv5.WetMixSettings? = null,
+    /** CSP's Anti-aliasing (BrushAntiAlias); the native depositors know Middle only. */
+    val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     /** CSP's Direction of thickness: true thins the tip's height, false its width. */
     val thicknessVertical: Boolean = true,
 ) {
@@ -117,7 +117,7 @@ class WetPaintOp(
     private val clip: DabClip? = null,
 ) : PaintOp {
     private val grainCosine = cos(definition.grainRotationRadians)
-    private val edgeRamp = app.inkloom.document.CspAntiAlias.rampWidth(definition.antiAlias)
+    private val edgeRamp = app.inkloom.document.BrushAntiAlias.rampWidth(definition.antiAlias)
     private val grainSine = sin(definition.grainRotationRadians)
     private val grainWavelength = (
         definition.diameterPixels * definition.grainScalePercent / 100f *
@@ -235,12 +235,12 @@ class WetPaintOp(
             val diameter = (definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) *
                 definition.sizeTilt.evaluate(sample.tiltRadians) * sample.sizeScale).let { if (definition.atLeastOnePixel) it.coerceAtLeast(1f) else it }
             if (diameter <= 0f) return null
-            val csp = definition.cspMix?.takeIf { it.cspMode != null }
+            val mix = definition.mixSettings?.takeIf { it.mixMode != null }
             // CSP's mixing reads the layer as it was before this stroke, so a stroke never re-mixes its own fresh paint.
-            val picked = sampleColour(sample.point.x, sample.point.y, if (csp?.cspMode == CspColorMixMode.RUNNING_COLOR)
-                CspColorMixing.runningPickupOffset(diameter * .5f, csp.blurAutomatic, csp.blurPixels) else diameter * .5f * .22f,
-                backdrop = csp != null)
-            if (csp != null) track.reservoir = cspPaint(csp, sample, track, picked, diameter)
+            val picked = sampleColour(sample.point.x, sample.point.y, if (mix?.mixMode == ColorMixMode.RUNNING_COLOR)
+                ColorMixing.runningPickupOffset(diameter * .5f, mix.blurAutomatic, mix.blurPixels) else diameter * .5f * .22f,
+                backdrop = mix != null)
+            if (mix != null) track.reservoir = mixedPaint(mix, sample, track, picked, diameter)
             else if (!track.reservoirInitialized) {
                 if (picked.a > .001f) track.reservoir = picked
                 track.reservoirInitialized = true
@@ -248,7 +248,7 @@ class WetPaintOp(
                 val pickup = definition.pull * (1f - definition.dilution * .5f)
                 track.reservoir = track.reservoir.mix(picked, pickup)
             }
-            if (csp == null) {
+            if (mix == null) {
                 val fresh = PremultipliedColor.fromStraight(definition.colorArgb)
                 val freshRatio = definition.charge * (1f - definition.dilution)
                 track.reservoir = track.reservoir.mix(fresh, freshRatio)
@@ -266,22 +266,22 @@ class WetPaintOp(
         }
 
         /** CSP's Color mixing for one dab: the paint the brush lays down, from what it carries and what lies under it. */
-        private fun cspPaint(csp: app.inkloom.brushpresetv5.WetMixSettings, sample: StrokeSample, track: WetTrack,
+        private fun mixedPaint(mix: app.inkloom.brushpresetv5.WetMixSettings, sample: StrokeSample, track: WetTrack,
                              picked: PremultipliedColor, diameter: Float): PremultipliedColor {
             track.lastDab?.let { track.travelled += hypot(sample.point.x - it.x, sample.point.y - it.y) }
             track.lastDab = sample.point
             val under = picked.straight()
-            val canvas = if (csp.cspMode == CspColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
-                else CspColorMixing.carry(track.carried, under, CspColorMixing.carriedPickup(definition.spacingRatio))
+            val canvas = if (mix.mixMode == ColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
+                else ColorMixing.carry(track.carried, under, ColorMixing.carriedPickup(definition.spacingRatio))
             track.reservoirInitialized = true
             track.carried = canvas
-            val canvasWeight = CspColorMixing.stretchCanvasWeight(track.travelled, diameter, csp.colorStretch)
-            val amount = 1f - (1f - csp.amountOfPaint * CspColorMixing.pressureScale(csp.amountPressureMinimum, sample.pressure)) * canvasWeight
-            val density = 1f - (1f - csp.densityOfPaint * CspColorMixing.pressureScale(csp.densityPressureMinimum, sample.pressure)) * canvasWeight
+            val canvasWeight = ColorMixing.stretchCanvasWeight(track.travelled, diameter, mix.colorStretch)
+            val amount = 1f - (1f - mix.amountOfPaint * ColorMixing.pressureScale(mix.amountPressureMinimum, sample.pressure)) * canvasWeight
+            val density = 1f - (1f - mix.densityOfPaint * ColorMixing.pressureScale(mix.densityPressureMinimum, sample.pressure)) * canvasWeight
             val paint = MixColor.fromArgb(definition.colorArgb).copy(a = 1f)
-            val rgb = CspColorMixing.mixRgb(canvas, paint, amount, csp.perceptual, csp.brightnessCorrection)
-            val alpha = if (csp.cspMode == CspColorMixMode.SMEAR) CspColorMixing.smearAlpha(canvas.a, amount)
-                else CspColorMixing.mixAlpha(canvas.a, density)
+            val rgb = ColorMixing.mixRgb(canvas, paint, amount, mix.perceptual, mix.brightnessCorrection)
+            val alpha = if (mix.mixMode == ColorMixMode.SMEAR) ColorMixing.smearAlpha(canvas.a, amount)
+                else ColorMixing.mixAlpha(canvas.a, density)
             return PremultipliedColor(alpha, rgb.r * alpha, rgb.g * alpha, rgb.b * alpha)
         }
 
@@ -357,9 +357,9 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
+                    if (selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
                         (definition.grain == null ||
-                            definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)) {
+                            definition.grainMode == app.inkloom.document.TextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
                         val grainLevelData = definition.grain?.nativeLevel(0)
                         val nativeResult = if (tipLevelData == null && grainLevelData == null) NativeRasterOps.depositRoundWet(
@@ -439,13 +439,13 @@ class WetPaintOp(
                             if (distanceSquared >= outerRadiusSquared) continue
                             // Most pixels in a hard or medium-hard dab are fully covered. Avoiding
                             // a sqrt for the interior preserves the original round-tip fast path.
-                            if (measuredEdge) app.inkloom.document.CspAntiAlias.edgeCoverage(radius - sqrt(distanceSquared), definition.antiAlias)
+                            if (measuredEdge) app.inkloom.document.BrushAntiAlias.edgeCoverage(radius - sqrt(distanceSquared), definition.antiAlias)
                             else if (distanceSquared <= innerRadiusSquared) 1f else {
                                 (outerRadius - sqrt(distanceSquared)) * inverseEdge
                             }
                         }
-                        if (!measuredEdge && definition.antiAlias != app.inkloom.document.CspAntiAlias.MEDIUM)
-                            coverage = app.inkloom.document.CspAntiAlias.shapeCoverage(coverage, definition.antiAlias)
+                        if (!measuredEdge && definition.antiAlias != app.inkloom.document.BrushAntiAlias.MEDIUM)
+                            coverage = app.inkloom.document.BrushAntiAlias.shapeCoverage(coverage, definition.antiAlias)
                         if (coverage <= 0f) continue
                         definition.grain?.let { grain ->
                             fun repeat(value: Float): Float = value - floor(value)
@@ -460,11 +460,11 @@ class WetPaintOp(
                                 )
                             }
                             val sampled = textureAt(x + .5f, y + .5f)
-                            coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
+                            coverage = if (definition.grainMode == app.inkloom.document.TextureComposite.MULTIPLY)
                                 coverage * (1f - grainDensity + sampled * grainDensity)
-                            else app.inkloom.document.CspTextureComposite.density(coverage, sampled, grainDensity, definition.grainMode,
-                                if (definition.grainMode != app.inkloom.document.CspTextureComposite.OUTLINE) 0f
-                                else app.inkloom.document.CspTextureComposite.edge(x + .5f, y + .5f,
+                            else app.inkloom.document.TextureComposite.density(coverage, sampled, grainDensity, definition.grainMode,
+                                if (definition.grainMode != app.inkloom.document.TextureComposite.OUTLINE) 0f
+                                else app.inkloom.document.TextureComposite.edge(x + .5f, y + .5f,
                                     (grainWavelength / grain.width.coerceAtLeast(1)).coerceAtLeast(1f), ::textureAt))
                         }
                         if (coverage <= 0f) continue

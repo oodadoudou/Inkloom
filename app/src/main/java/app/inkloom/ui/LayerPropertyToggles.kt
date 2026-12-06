@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.inkloom.document.CSP_LAYER_COLOR
+import app.inkloom.document.DEFAULT_LAYER_COLOR
 import app.inkloom.document.InkLayer
 import app.inkloom.document.LayerRole
 import app.inkloom.document.canClipToBelow
@@ -79,7 +79,7 @@ private fun LayerToggle(icon: ImageVector, description: String, enabled: Boolean
 @Composable
 private fun LayerColorToggle(layer: InkLayer?, enabled: Boolean, language: UiLanguage, onClick: () -> Unit) {
     val on = layer?.colorReplacement != null
-    val swatch = Color((layer?.colorReplacement ?: CSP_LAYER_COLOR).darkArgb.toInt())
+    val swatch = Color((layer?.colorReplacement ?: DEFAULT_LAYER_COLOR).darkArgb.toInt())
     val description = language.text("Layer color", "图层颜色")
     IconButton(onClick, Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(if (on) SageContainer else Color.Transparent)
         .semantics { contentDescription = description }, enabled = enabled) {

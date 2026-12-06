@@ -71,7 +71,7 @@ class TextInsertionTest {
     private fun place(mode: TextAddMode, x: Float?, y: Float?, selection: PageElement.Text? = selected) =
         TextInsertion.place(mode, selection, "second", fresh, x, y, 1000f, 1000f)
 
-    @Test fun eachModeGoesWhereCspPutsIt() {
+    @Test fun eachModeGoesToItsStandardPlace() {
         assertEquals(fresh, place(TextAddMode.NEW, .2f, .2f))
         assertEquals(selected.copy(text = "first\nsecond"), place(TextAddMode.SELECTED, .9f, .9f))
         assertEquals(selected.copy(text = "first\nsecond"), place(TextAddMode.AUTO, .3f, .2f))

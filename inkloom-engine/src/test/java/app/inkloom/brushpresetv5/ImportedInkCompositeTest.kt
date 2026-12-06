@@ -22,14 +22,14 @@ class ImportedInkCompositeTest {
         assertEquals(BrushBlendMode.OVERLAY, ImportedInkComposite.blendMode(source))
     }
 
-    @Test fun cspCompositeCodesFollowTheLayerModeTable() {
-        assertEquals(BrushBlendMode.NORMAL, ImportedInkComposite.csp(0))
-        assertEquals(BrushBlendMode.MULTIPLY, ImportedInkComposite.csp(2))
-        assertEquals(BrushBlendMode.GLOW_DODGE, ImportedInkComposite.csp(10))
-        assertEquals(BrushBlendMode.ADD_GLOW, ImportedInkComposite.csp(12))
-        assertEquals(BrushBlendMode.OVERLAY, ImportedInkComposite.csp(14))
-        assertEquals(BrushBlendMode.BRIGHTNESS, ImportedInkComposite.csp(26))
-        assertEquals("Darker color is not a sub tool mode", BrushBlendMode.NORMAL, ImportedInkComposite.csp(6))
+    @Test fun sutCompositeCodesFollowTheLayerModeTable() {
+        assertEquals(BrushBlendMode.NORMAL, ImportedInkComposite.sut(0))
+        assertEquals(BrushBlendMode.MULTIPLY, ImportedInkComposite.sut(2))
+        assertEquals(BrushBlendMode.GLOW_DODGE, ImportedInkComposite.sut(10))
+        assertEquals(BrushBlendMode.ADD_GLOW, ImportedInkComposite.sut(12))
+        assertEquals(BrushBlendMode.OVERLAY, ImportedInkComposite.sut(14))
+        assertEquals(BrushBlendMode.BRIGHTNESS, ImportedInkComposite.sut(26))
+        assertEquals("Darker color is not a sub tool mode", BrushBlendMode.NORMAL, ImportedInkComposite.sut(6))
         assertEquals(BrushBlendMode.LINEAR_BURN, ImportedInkComposite.blendMode(brush(BrushFormat.SUT).copy(procreateBrushBlendMode = 4)))
         assertEquals("Native brushes author their own mode", BrushBlendMode.NORMAL,
             ImportedInkComposite.blendMode(brush(BrushFormat.INKLOOM).copy(procreateBrushBlendMode = 4)))

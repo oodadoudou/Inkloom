@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import app.inkloom.document.CSP_LAYER_COLOR
+import app.inkloom.document.DEFAULT_LAYER_COLOR
 import app.inkloom.document.LayerBorderEffect
 import app.inkloom.document.LayerColorReplacement
 import app.inkloom.document.LayerExpressionColor
@@ -114,7 +114,7 @@ private fun BorderControls(border: LayerBorderEffect?, onChange: (LayerBorderEff
 /** CSP's Extract line as a layer property: on / off and the line settings of Convert to lines and tones. */
 @Composable
 private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, onChange: (app.inkloom.document.LayerLineExtract?) -> Unit) {
-    PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: ActiveCanvasPreferences.value.layerPropertyDefaults.linesOrCsp else null) })
+    PropertySwitch(tr("Extract line", "提取线条"), lines != null, { onChange(if (it) lines ?: ActiveCanvasPreferences.value.layerPropertyDefaults.linesOrDefault else null) })
     if (lines == null) return
     LineExtractionRows(lines.parameters()) { onChange(app.inkloom.document.LayerLineExtract.of(it)) }
 }
@@ -123,7 +123,7 @@ private fun ExtractLineControls(lines: app.inkloom.document.LayerLineExtract?, o
 @Composable
 private fun LayerColorControls(color: LayerColorReplacement?, drawingColor: Int, subDrawingColor: Int,
     onChange: (LayerColorReplacement?) -> Unit, onPick: (PickedColor) -> Unit) {
-    PropertySwitch(tr("Layer color", "图层颜色"), color != null, { onChange(if (it) color ?: CSP_LAYER_COLOR else null) })
+    PropertySwitch(tr("Layer color", "图层颜色"), color != null, { onChange(if (it) color ?: DEFAULT_LAYER_COLOR else null) })
     if (color == null) return
     @Composable
     fun row(label: String, argb: Long, pick: PickedColor, drawing: Int, set: (Long) -> LayerColorReplacement) {

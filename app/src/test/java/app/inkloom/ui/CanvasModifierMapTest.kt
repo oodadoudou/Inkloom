@@ -3,7 +3,7 @@ package app.inkloom.ui
 import android.view.KeyEvent
 import app.inkloom.document.LiquifyMode
 import app.inkloom.model.EditorTool
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.ReferenceTarget
 import app.inkloom.settings.SelectionMode
 import app.inkloom.settings.SelectionShape
@@ -105,7 +105,7 @@ class CanvasModifierMapTest {
     }
 
     @Test fun spaceCombinationsAreTheViewToolsOfTheDefaultShortcuts() {
-        fun held(modifiers: CanvasModifiers) = CspShortcutResolver.resolveBinding(
+        fun held(modifiers: CanvasModifiers) = DefaultShortcutResolver.resolveBinding(
             ShortcutChord(KeyEvent.KEYCODE_SPACE, ctrl = modifiers.ctrl, alt = modifiers.alt, shift = modifiers.shift))
         val shortcut = mapOf(ModifierAction.HAND to ShortcutAction.HAND_TOOL, ModifierAction.ROTATE_VIEW to ShortcutAction.ROTATE_VIEW_TOOL,
             ModifierAction.ZOOM_IN to ShortcutAction.ZOOM_VIEW_TOOL, ModifierAction.ZOOM_OUT to ShortcutAction.ZOOM_VIEW_TOOL)

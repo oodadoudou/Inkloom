@@ -95,7 +95,7 @@ internal class ClipPageExport(private val context: Context, private val assets: 
     }
 
     private companion object {
-        const val TEMPLATE = "clip/csp_template.clip"
+        const val TEMPLATE = "clip/blank_template.clip"
 
         fun argb(snapshot: PixelTileSurfaceSnapshot): ClipArgbSource = ClipArgbSource { top, rows, width, out ->
             require(width == snapshot.logicalWidth && top + rows <= snapshot.logicalHeight)

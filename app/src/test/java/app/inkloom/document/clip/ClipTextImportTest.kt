@@ -21,8 +21,8 @@ import org.robolectric.annotation.Config
 
 /**
  * CSP PRO 1.5 text layers (1000 × 1000 px, 350 dpi, Iwata Antic Std B 30 pt, colour #052321):
- * - csp_text_horizontal: "Hello" / "中文 ab", horizontal, bold, underlined, centred;
- * - csp_text_vertical_set: "あ12ABCい", vertical, horizontal ratio 60 %, vertical 109 %, line space
+ * - sample_text_horizontal: "Hello" / "中文 ab", horizontal, bold, underlined, centred;
+ * - sample_text_vertical_set: "あ12ABCい", vertical, horizontal ratio 60 %, vertical 109 %, line space
  *   117.4 %, character spacing 0.8, black background at 25 %.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -41,7 +41,7 @@ class ClipTextImportTest {
     private fun read(name: String) = ClipImporter.import(fixture(name), temp.root, ::saveRaster, ::saveMask, AndroidClipTables::open)
 
     @Test fun horizontalTextImportsAsEditableText() {
-        val result = read("csp_text_horizontal.clip")
+        val result = read("sample_text_horizontal.clip")
         val page = result.page
         val layer = page.layers.single { it.name == "Hello 中文 ab" }
         assertNull(result.notes.toString(), layer.rasterTileSurface)
@@ -60,9 +60,9 @@ class ClipTextImportTest {
         assertTrue(text.height >= 328f)
     }
 
-    /** csp_text_circular: "ABCDEF" made with CSP's Circular text sub tool (radius 100, clockwise). */
-    @Test fun circularTextKeepsCspsImageInsteadOfReadingAsStraightText() {
-        val result = read("csp_text_circular.clip")
+    /** sample_text_circular: "ABCDEF" made with CSP's Circular text sub tool (radius 100, clockwise). */
+    @Test fun circularTextKeepsItsImageInsteadOfReadingAsStraightText() {
+        val result = read("sample_text_circular.clip")
         assertTrue("no straight text in its place", result.page.elements.isEmpty())
         val layer = result.page.layers.single { it.name == "ABCDEF" }
         val pixels = rasters.getValue(requireNotNull(layer.rasterTileSurface).manifestAssetPath).snapshot()
@@ -70,8 +70,8 @@ class ClipTextImportTest {
         assertTrue(result.notes.any { "circular text" in it })
     }
 
-    @Test fun textWithCharacterSpacingKeepsCspsImage() {
-        val result = read("csp_text_vertical_set.clip")
+    @Test fun textWithCharacterSpacingKeepsItsImage() {
+        val result = read("sample_text_vertical_set.clip")
         assertTrue(result.page.elements.isEmpty())
         val layer = result.page.layers.single { it.name == "あ12ABCい" }
         val pixels = rasters.getValue(requireNotNull(layer.rasterTileSurface).manifestAssetPath).snapshot()
@@ -81,7 +81,7 @@ class ClipTextImportTest {
 
     @Test fun verticalRatiosLineSpaceAndBackgroundMap() {
         // The same CSP layer with its character spacing record emptied: everything else maps.
-        val project = ClipProject.read(AndroidClipTables.open(File(temp.root, "db").also { ClipContainer.open(fixture("csp_text_vertical_set.clip")).extractDatabase(it) }))
+        val project = ClipProject.read(AndroidClipTables.open(File(temp.root, "db").also { ClipContainer.open(fixture("sample_text_vertical_set.clip")).extractDatabase(it) }))
         val row = project.layers.values.single { it.text }
         val attributes = ClipText.records(requireNotNull(row.textAttributes)).let { records ->
             val out = java.io.ByteArrayOutputStream()

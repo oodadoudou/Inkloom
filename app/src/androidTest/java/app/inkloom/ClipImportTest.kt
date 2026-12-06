@@ -37,7 +37,7 @@ class ClipImportTest {
 
     private fun sample(): ByteArray = InstrumentationRegistry.getInstrumentation().context.assets.open("clip/template_empty.clip").use { it.readBytes() }
 
-    @Test fun theCspEmptyTemplateOpensWithItsPaperAndLayer() {
+    @Test fun theEmptyTemplateOpensWithItsPaperAndLayer() {
         val page = import(sample(), "template_empty.clip").pages.single()
         assertEquals(1000f, page.width); assertEquals(1000f, page.height); assertEquals(350f, page.dpi)
         assertEquals(0xFFFFFFFFL, (page.background as PageBackground.Paper).colorArgb)

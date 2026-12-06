@@ -13,7 +13,7 @@ class SutDynamicsImportTest {
             sizeSecondaryDynamics = BrushSecondaryDynamics(randomEnabled = true, randomMinimum = .3f),
             flowSecondaryDynamics = BrushSecondaryDynamics(tiltEnabled = true, tiltMinimum = .4f, velocityEnabled = true, velocityMinimum = .5f),
             sprayParticleSizePressureEnabled = true, sprayParticleSizePressureMinimum = .2f, sprayDensityPressureEnabled = true)
-        val repaired = BrushPresetV5Import.requirePreset(BrushPresetV5Import.repairCspTipSequence(old))
+        val repaired = BrushPresetV5Import.requirePreset(BrushPresetV5Import.repairTipSequence(old))
         assertEquals(RandomMappings(sizeEnabled = true, sizeMinimum = .3f), repaired.dynamics.random)
         assertEquals(true, repaired.dynamics.tilt.flowEnabled)
         assertEquals(.4f, repaired.dynamics.tilt.flowMinimum, 0f)
@@ -24,7 +24,7 @@ class SutDynamicsImportTest {
         assertEquals(true, spray.densityPressureEnabled)
         // Once repaired, a later edit stays.
         val edited = repaired.copy(dynamics = repaired.dynamics.copy(random = null))
-        val again = BrushPresetV5Import.repairCspTipSequence(old.copy(v5PresetJson = BrushPresetV5Codec.encode(edited)))
+        val again = BrushPresetV5Import.repairTipSequence(old.copy(v5PresetJson = BrushPresetV5Codec.encode(edited)))
         assertEquals(null, BrushPresetV5Import.requirePreset(again).dynamics.random)
     }
 }

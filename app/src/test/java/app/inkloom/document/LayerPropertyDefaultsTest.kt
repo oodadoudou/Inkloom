@@ -11,7 +11,7 @@ class LayerPropertyDefaultsTest {
     @Test
     fun registeredBorderAndToneComeBackWhenSwitchedOn() {
         val edge = LayerBorderEffect.Edge(widthPx = 9f, colorArgb = 0xFF112233)
-        val tone = LayerToneEffect.CSP.copy(linesPerInch = 85f)
+        val tone = LayerToneEffect.STANDARD.copy(linesPerInch = 85f)
         val defaults = LayerPropertyDefaults().registered(LayerPropertyEffects(border = edge, tone = tone))
         // Survives the preferences round trip.
         val stored = CanvasPreferences.decode(CanvasPreferences(layerPropertyDefaults = defaults).encode()).layerPropertyDefaults
@@ -20,7 +20,7 @@ class LayerPropertyDefaultsTest {
         assertEquals(edge, on.border)
         assertEquals(tone, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.TONE, stored).tone)
         // Nothing registered: CSP's own values.
-        assertEquals(LayerBorderEffect.Edge.CSP, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.BORDER).border)
+        assertEquals(LayerBorderEffect.Edge.STANDARD, LayerPropertyToggle.toggled(LayerPropertyEffects(), LayerPropertyToggle.Kind.BORDER).border)
     }
 
     @Test

@@ -26,14 +26,14 @@ class ThirdPassLeftoversTest {
         assertEquals("300", info.length(300, "px"))
     }
 
-    @Test fun colourSetViewsIncludeCspsExtraSizesAndRows() {
+    @Test fun colourSetViewsIncludeTheExtraSizesAndRows() {
         val json = Json { ignoreUnknownKeys = true }
         val library = ColorSetLibrary(view = ColorSetView.ROW_16)
         assertEquals(ColorSetView.ROW_16, json.decodeFromString(ColorSetLibrary.serializer(), json.encodeToString(ColorSetLibrary.serializer(), library)).view)
         assertEquals(listOf(ColorSetView.EX_SMALL, ColorSetView.SMALL, ColorSetView.MEDIUM, ColorSetView.LARGE, ColorSetView.EX_LARGE), ColorSetView.shown.take(5))
     }
 
-    @Test fun defaultErasersEraseVectorLinesAsCspsDo() {
+    @Test fun defaultErasersEraseVectorLines() {
         fun vector(id: String) = BrushPresetV5Codec.decodeOrNull(SystemBrushCatalog.brushes.first { it.id == id }.v5PresetJson)?.erase?.vector
         assertEquals(VectorEraseKind.TOUCHED_AREA, vector("system-hard-eraser"))
         assertEquals(VectorEraseKind.UP_TO_INTERSECTION, vector("system-vector-eraser"))

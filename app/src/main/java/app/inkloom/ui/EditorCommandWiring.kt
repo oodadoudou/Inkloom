@@ -170,7 +170,7 @@ internal class EditorCommandWiring(
             CommandCatalog.TOGGLE_SPECIAL_RULER_SNAP -> canvas()?.toggleSpecialRulerSnap()
             in app.inkloom.settings.FigureInputCommands.ids -> bridge?.changeSettings { app.inkloom.settings.FigureInputCommands.toggled(id, it, editor.tool()) ?: it }
             CommandCatalog.LAYER_COLOR -> layer()?.let { current ->
-                appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.CSP_LAYER_COLOR)
+                appearance.setColorReplacement(current.id, if (current.colorReplacement != null) null else app.inkloom.document.DEFAULT_LAYER_COLOR)
             }
             in app.inkloom.brushpresetv5.BrushDensityCommands.ids -> densityStep(id)?.let { (brush, preset) -> saveBrushInPlace(brush, preset) }
             // CSP's Reload workspace: the workspace in use as saved, its tool rail with it.

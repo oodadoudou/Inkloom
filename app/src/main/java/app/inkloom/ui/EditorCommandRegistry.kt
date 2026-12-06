@@ -58,14 +58,14 @@ internal class EditorCommandHandlers(
     /** Opens Save as (false) or Save duplicate (true); null leaves those commands unavailable. */
     val fileSave: ((Boolean) -> Unit)? = null,
     /** CSP's commands with no menu item; null leaves them registered but unavailable. */
-    val csp: EditorCommandTarget? = null,
+    val extra: EditorCommandTarget? = null,
     /** Edit > Align/Distribute; null leaves those commands registered but unavailable. */
     val align: AlignCommandHandlers? = null,
 )
 
 /** Builds the registry for every command in [CommandCatalog], reporting runs to [onRun]. */
 internal fun editorCommandRegistry(handlers: EditorCommandHandlers, autoActions: List<AutoAction>, onRun: (String) -> Unit): CommandRegistry =
-    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + filesPrintCommands(handlers.fileSave != null) + mediaCommands(handlers.fileSave != null) + cspCommands(handlers) + alignCommands(handlers.align) + autoActions.map { action ->
+    CommandRegistry(shortcutCommands(handlers) + menuCommands(handlers) + filterCommands(handlers) + targetCommands(handlers) + viewSnapCommands(handlers.viewSnap) + selectionCommands(handlers.selection) + fileCommands(handlers.fileSave) + filesPrintCommands(handlers.fileSave != null) + mediaCommands(handlers.fileSave != null) + extraCommands(handlers) + alignCommands(handlers.align) + autoActions.map { action ->
         EditorCommand(CommandCatalog.autoActionCommandId(action.id)) { handlers.playAutoAction(action.id) }
     }, onRun)
 
@@ -115,8 +115,8 @@ private fun targetCommands(h: EditorCommandHandlers): List<EditorCommand> = Comm
     EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
 }
 
-private fun cspCommands(h: EditorCommandHandlers): List<EditorCommand> = app.inkloom.settings.CspCommandCatalog.commands.map { spec ->
-    val target = h.csp
+private fun extraCommands(h: EditorCommandHandlers): List<EditorCommand> = app.inkloom.settings.ExtraCommandCatalog.commands.map { spec ->
+    val target = h.extra
     EditorCommand(spec.id, enabled = { target?.enabled(spec.id, h) == true }, selected = { target?.selected(spec.id, h) == true }) { target?.run(spec.id, h) }
 }
 

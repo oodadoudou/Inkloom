@@ -131,7 +131,7 @@ object ShortcutProfileCodec {
                 trigger = enumValueOf(item.requiredText("trigger")),
                 deviceDescriptor = descriptor,
                 deviceName = name,
-                command = item.optionalText("command")?.take(MAX_COMMAND_ID_LENGTH),
+                command = item.optionalText("command")?.take(MAX_COMMAND_ID_LENGTH)?.let(app.inkloom.document.LegacyKeys::command),
             ).takeIf { (it.action == ShortcutAction.COMMAND) == (it.command != null) }
         }.distinct()
         val targets = if (version >= 2) root["brushGroupTargets"]?.jsonObject?.let { item ->

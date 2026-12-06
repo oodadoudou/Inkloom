@@ -10,7 +10,7 @@ import org.junit.Test
 
 /**
  * PSD adjustment layers (`curv`, `levl`) as CSP PRO 1.5 exports its correction layers
- * (docs/clip-psd-format.md §8). The fixtures psd/csp_channels.psd and .psb are CSP's own exports of
+ * (docs/clip-psd-format.md §8). The fixtures psd/sample_channels.psd and .psb are CSP's own exports of
  * channels.clip: paper, an empty 圖層 1, a tone curve whose green channel goes through
  * (0.504, 0.297), and levels whose blue output white is 0xC652 (198 of 255).
  */
@@ -18,14 +18,14 @@ class PsdAdjustmentTest {
     private fun hex(text: String) = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     /** CSP's `curv` block: green (64 → 38) on an otherwise identity curve set. */
-    private val cspCurves = hex("0000010000000f00020000000000ff00ff00020000000000ff00ff0003000000000026004000ff00ff00020000000000ff00ff000000")
+    private val sampleCurves = hex("0000010000000f00020000000000ff00ff00020000000000ff00ff0003000000000026004000ff00ff00020000000000ff00ff000000")
 
     /** CSP's `levl` block: 29 records, blue output white 198, then CSP's short extension. */
-    private val cspLevels = hex("0002" + (0 until 29).joinToString("") { if (it == 3) "0000" + "00ff" + "0000" + "00c6" + "0064" else "000000ff000000ff0064" } +
+    private val sampleLevels = hex("0002" + (0 until 29).joinToString("") { if (it == 3) "0000" + "00ff" + "0000" + "00c6" + "0064" else "000000ff000000ff0064" } +
         "6c7300030021" + "000000ff000000ff0064".repeat(3) + "0000")
 
-    @Test fun cspCurvesDecode() {
-        val adjustment = requireNotNull(PsdAdjustment.decode("curv", cspCurves))
+    @Test fun sampleCurvesDecode() {
+        val adjustment = requireNotNull(PsdAdjustment.decode("curv", sampleCurves))
         assertEquals(LayerAdjustmentKind.CURVES, adjustment.kind)
         val identity = listOf(AdjustmentCurvePoint(0f, 0f), AdjustmentCurvePoint(1f, 1f))
         assertEquals(identity, adjustment.curve); assertEquals(identity, adjustment.redCurve); assertEquals(identity, adjustment.blueCurve)
@@ -33,17 +33,17 @@ class PsdAdjustmentTest {
         assertTrue(adjustment.curveSmooth && adjustment.greenCurveSmooth)
     }
 
-    @Test fun cspLevelsDecode() {
-        val adjustment = requireNotNull(PsdAdjustment.decode("levl", cspLevels))
+    @Test fun sampleLevelsDecode() {
+        val adjustment = requireNotNull(PsdAdjustment.decode("levl", sampleLevels))
         assertEquals(LayerAdjustmentKind.LEVELS, adjustment.kind)
         assertEquals(0f, adjustment.inputBlack); assertEquals(1f, adjustment.inputGamma); assertEquals(1f, adjustment.outputWhite)
         assertEquals(AdjustmentLevels(), adjustment.redLevels); assertEquals(AdjustmentLevels(), adjustment.greenLevels)
         assertEquals(AdjustmentLevels(outputWhite = 198 / 255f), adjustment.blueLevels)
     }
 
-    @Test fun encodingMatchesCspBytes() {
-        assertArrayEquals(cspCurves, PsdAdjustment.encode(requireNotNull(PsdAdjustment.decode("curv", cspCurves)))?.second)
-        assertArrayEquals(cspLevels, PsdAdjustment.encode(requireNotNull(PsdAdjustment.decode("levl", cspLevels)))?.second)
+    @Test fun encodingMatchesTheSampleBytes() {
+        assertArrayEquals(sampleCurves, PsdAdjustment.encode(requireNotNull(PsdAdjustment.decode("curv", sampleCurves)))?.second)
+        assertArrayEquals(sampleLevels, PsdAdjustment.encode(requireNotNull(PsdAdjustment.decode("levl", sampleLevels)))?.second)
         assertEquals("curv", PsdAdjustment.encode(LayerAdjustment(kind = LayerAdjustmentKind.CURVES))?.first)
         assertEquals("levl", PsdAdjustment.encode(LayerAdjustment(kind = LayerAdjustmentKind.LEVELS))?.first)
     }
@@ -62,15 +62,15 @@ class PsdAdjustmentTest {
     @Test fun otherKindsAndDamagedBlocksAreNotAdjustments() {
         assertNull(PsdAdjustment.encode(LayerAdjustment(kind = LayerAdjustmentKind.POSTERIZE)))
         assertNull(PsdAdjustment.decode("post", byteArrayOf(0, 4, 0, 0)))
-        assertNull(PsdAdjustment.decode("curv", cspCurves.copyOf(12)))
-        assertNull(PsdAdjustment.decode("levl", cspLevels.copyOf(20)))
+        assertNull(PsdAdjustment.decode("curv", sampleCurves.copyOf(12)))
+        assertNull(PsdAdjustment.decode("levl", sampleLevels.copyOf(20)))
         assertNull(PsdAdjustment.decode("curv", ByteArray(0)))
     }
 
-    @Test fun cspPsdAndPsbExportsReadWithTheirAdjustments() = listOf("psd", "psb").forEach { extension ->
-        val file = File.createTempFile("csp_channels", ".$extension")
+    @Test fun sampledPsdAndPsbExportsReadWithTheirAdjustments() = listOf("psd", "psb").forEach { extension ->
+        val file = File.createTempFile("sample_channels", ".$extension")
         try {
-            file.writeBytes(requireNotNull(PsdAdjustmentTest::class.java.getResourceAsStream("/psd/csp_channels.$extension")) { "fixture $extension missing" }.use { it.readBytes() })
+            file.writeBytes(requireNotNull(PsdAdjustmentTest::class.java.getResourceAsStream("/psd/sample_channels.$extension")) { "fixture $extension missing" }.use { it.readBytes() })
             val image = PsdRasterCodec.read(file)
             assertEquals(1000, image.width); assertEquals(1000, image.height); assertEquals(350f, image.dpi, .01f)
             assertEquals(listOf("紙張", "圖層 1", "色調曲線 1", "色階 1"), image.layers.map { it.name })
@@ -114,7 +114,7 @@ class PsdAdjustmentWriteTest {
         image.layers[2].let { assertEquals(curves, it.adjustment); assertEquals(8, it.maskWidth); assertEquals(0, it.mask!![0].toInt()); assertEquals(-1, it.mask!![63].toInt()) }
     }
 
-    @Test fun recordLayoutMatchesCsp() {
+    @Test fun recordLayoutMatchesTheFormat() {
         val bytes = write(true) { psd -> psd.add(PsdRasterCodec.Layer("c", adjustment = curves), null, null) }
         val data = java.nio.ByteBuffer.wrap(bytes)
         val at = (0 until bytes.size - 4).first { bytes[it] == 'c'.code.toByte() && bytes[it - 1] == 1.toByte() } // the Pascal name

@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.BrushToolKind
 import app.inkloom.settings.BrushToolKinds
@@ -102,7 +102,7 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
     val label = tr("Anti-aliasing", "抗锯齿")
     val names = listOf(tr("None", "无"), tr("Weak", "弱"), tr("Medium", "中"), tr("Strong", "强"))
     val icons = listOf(InkloomIcons.AntiAliasNone, InkloomIcons.AntiAliasWeak, InkloomIcons.AntiAliasMedium, InkloomIcons.AntiAliasStrong)
-    val current = CspAntiAlias.normalize(mode)
+    val current = BrushAntiAlias.normalize(mode)
     Row(modifier.fillMaxWidth().height(32.dp).testTag(AntiAliasRowTag), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = MutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
@@ -126,15 +126,15 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
 internal fun textureModeLabel(mode: Int, language: app.inkloom.settings.UiLanguage): String {
     val zh = language == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE
     return when (mode) {
-        app.inkloom.document.CspTextureComposite.NORMAL -> if (zh) "标准" else "Normal"
-        app.inkloom.document.CspTextureComposite.MULTIPLY -> if (zh) "正片叠底" else "Multiply"
-        app.inkloom.document.CspTextureComposite.SUBTRACT -> if (zh) "减去" else "Subtract"
-        app.inkloom.document.CspTextureComposite.DARKEN -> if (zh) "变暗" else "Darken"
-        app.inkloom.document.CspTextureComposite.OUTLINE -> if (zh) "轮廓" else "Outline"
-        app.inkloom.document.CspTextureComposite.OVERLAY -> if (zh) "叠加" else "Overlay"
-        app.inkloom.document.CspTextureComposite.COLOR_DODGE -> if (zh) "颜色减淡" else "Color dodge"
-        app.inkloom.document.CspTextureComposite.COLOR_BURN -> if (zh) "颜色加深" else "Color burn"
-        app.inkloom.document.CspTextureComposite.HARD_MIX -> if (zh) "实色混合" else "Hard mix"
+        app.inkloom.document.TextureComposite.NORMAL -> if (zh) "标准" else "Normal"
+        app.inkloom.document.TextureComposite.MULTIPLY -> if (zh) "正片叠底" else "Multiply"
+        app.inkloom.document.TextureComposite.SUBTRACT -> if (zh) "减去" else "Subtract"
+        app.inkloom.document.TextureComposite.DARKEN -> if (zh) "变暗" else "Darken"
+        app.inkloom.document.TextureComposite.OUTLINE -> if (zh) "轮廓" else "Outline"
+        app.inkloom.document.TextureComposite.OVERLAY -> if (zh) "叠加" else "Overlay"
+        app.inkloom.document.TextureComposite.COLOR_DODGE -> if (zh) "颜色减淡" else "Color dodge"
+        app.inkloom.document.TextureComposite.COLOR_BURN -> if (zh) "颜色加深" else "Color burn"
+        app.inkloom.document.TextureComposite.HARD_MIX -> if (zh) "实色混合" else "Hard mix"
         else -> if (zh) "高度" else "Height"
     }
 }

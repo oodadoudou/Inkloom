@@ -24,14 +24,14 @@ object FlashBalloon {
         val reach = reach(lines)
         val width = innerWidth + 2f * reach; val height = innerHeight + 2f * reach
         val boxed = lines.copy(centerX = .5f, centerY = .5f, innerWidth = innerWidth / width, innerHeight = innerHeight / height,
-            onEditingLayer = false, csp = lines.csp?.copy(points = null, bends = emptyMap(), placedBends = emptyList()))
+            onEditingLayer = false, shape = lines.shape?.copy(points = null, bends = emptyMap(), placedBends = emptyList()))
         return PageElement.Balloon(x = (cx - width / 2f) / pageWidth, y = (cy - height / 2f) / pageHeight, width = width, height = height,
             layerId = layerId, shape = BalloonShape.ELLIPSE, fillArgb = 0, lineWidth = 0f, flash = boxed)
     }
 
     /** How far the lines can reach out from the inner ellipse, in page units. */
     private fun reach(lines: LayerGenerator.EffectLines): Float {
-        val shape = lines.csp ?: return lines.thickness * 4f + 200f
+        val shape = lines.shape ?: return lines.thickness * 4f + 200f
         return shape.length + shape.startGap + shape.jagHeight + lines.thickness * 2f
     }
 
@@ -49,7 +49,7 @@ object FlashBalloon {
         val key = "${flash.hashCode()}:$w:$h"
         cache.get(key)?.let { return it }
         // Lines, gaps and lengths are page units; a box drawn smaller than the page scales them with it.
-        val scaled = if (fit == 1f) flash else flash.copy(thickness = flash.thickness * fit, csp = flash.csp?.let {
+        val scaled = if (fit == 1f) flash else flash.copy(thickness = flash.thickness * fit, shape = flash.shape?.let {
             it.copy(length = it.length * fit, startGap = it.startGap * fit, gapDistance = it.gapDistance * fit, jagHeight = it.jagHeight * fit)
         })
         val surface = GeneratedLayerRenderer.render(scaled, w, h, 72f, PixelTileFormat.PREMULTIPLIED_SRGB_8888)

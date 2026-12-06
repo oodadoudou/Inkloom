@@ -21,7 +21,7 @@ object EffectLines {
     const val MAX_COUNT = 1000
 
     fun segments(lines: LayerGenerator.EffectLines, width: Int, height: Int): List<TaperedSegment> {
-        lines.csp?.let { return EffectLineShapes.segments(lines, it, width, height) }
+        lines.shape?.let { return EffectLineShapes.segments(lines, it, width, height) }
         val random = Random(lines.seed)
         val count = lines.count.coerceIn(1, MAX_COUNT)
         val jitter = lines.lengthJitter.coerceIn(0f, 1f)
@@ -142,10 +142,10 @@ object EffectLines {
         val out = ByteArray(width * height)
         segments(lines, width, height).forEach { draw(out, width, height, it) }
         // CSP's Anti-aliasing: None puts every pixel in or out, Weak hardens the edge and Strong softens it.
-        val mode = lines.csp?.antiAliasMode ?: CspAntiAlias.MEDIUM
-        if (mode != CspAntiAlias.MEDIUM) for (i in out.indices) {
+        val mode = lines.shape?.antiAliasMode ?: BrushAntiAlias.MEDIUM
+        if (mode != BrushAntiAlias.MEDIUM) for (i in out.indices) {
             val c = out[i].toInt() and 255
-            if (c != 0 && c != 255) out[i] = (CspAntiAlias.shapeCoverage(c / 255f, mode) * 255f).roundToInt().coerceIn(0, 255).toByte()
+            if (c != 0 && c != 255) out[i] = (BrushAntiAlias.shapeCoverage(c / 255f, mode) * 255f).roundToInt().coerceIn(0, 255).toByte()
         }
         return out
     }
@@ -156,7 +156,7 @@ object EffectLines {
      */
     fun fillMask(lines: LayerGenerator.EffectLines, width: Int, height: Int): ByteArray? {
         if (!lines.fillCenter || lines.kind == EffectLineKind.SPEED) return null
-        val shape = lines.csp
+        val shape = lines.shape
         val out = ByteArray(width * height)
         if (shape == null) {
             for (y in 0 until height) for (x in 0 until width) if (insideCenter(lines, width, height, x + .5f, y + .5f)) out[y * width + x] = -1

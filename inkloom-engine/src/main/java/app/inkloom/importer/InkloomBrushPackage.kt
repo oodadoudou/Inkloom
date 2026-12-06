@@ -8,10 +8,10 @@ import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.BrushTaperMode
 import app.inkloom.document.ProcreateColorDynamics
 import app.inkloom.document.ProcreateFiltering
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspBrightnessCorrection
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspPigmentMixingMode
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.BrightnessCorrection
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.PigmentMixingMode
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
@@ -312,10 +312,10 @@ class InkloomBrushPackage(private val assetDirectory: File) {
         strokeFalloff = finite(source.strokeFalloff, 0f).coerceIn(0f, 1f),
         strokePathJitter = finite(source.strokePathJitter, 0f).coerceIn(0f, 4f),
         strokePathLongitudinalJitter = finite(source.strokePathLongitudinalJitter, 0f).coerceIn(0f, 4f),
-        spacingMode = app.inkloom.document.CspBrushGap.normalize(source.spacingMode),
+        spacingMode = app.inkloom.document.BrushGap.normalize(source.spacingMode),
         flow = finite(source.flow, 1f).coerceIn(0f, 1f),
         hardness = finite(source.hardness, 1f).coerceIn(0f, 1f),
-        antiAliasMode = CspAntiAlias.normalize(source.antiAliasMode),
+        antiAliasMode = BrushAntiAlias.normalize(source.antiAliasMode),
         blur = finite(source.blur, 0f).coerceIn(0f, 400f),
         blurUnit = source.blurUnit.coerceIn(0, 2),
         thickness = finite(source.thickness, 1f).coerceIn(.05f, 2f),
@@ -365,7 +365,7 @@ class InkloomBrushPackage(private val assetDirectory: File) {
             pressureResponse = finite(source.procreateTaper.pressureResponse, 0f).coerceIn(0f, 1f),
         ),
         colorMix = finite(source.colorMix, 0f).coerceIn(0f, 1f),
-        cspColorMixMode = CspColorMixMode.normalize(source.cspColorMixMode),
+        colorMixMode = ColorMixMode.normalize(source.colorMixMode),
         colorMixPressureMinimum = finite(source.colorMixPressureMinimum, 0f).coerceIn(0f, 1f),
         colorMixPressureCurve = curve(source.colorMixPressureCurve),
         colorMixSecondaryDynamics = secondary(source.colorMixSecondaryDynamics),
@@ -374,8 +374,8 @@ class InkloomBrushPackage(private val assetDirectory: File) {
         paintMixPressureCurve = curve(source.paintMixPressureCurve),
         paintMixSecondaryDynamics = secondary(source.paintMixSecondaryDynamics),
         colorStretch = finite(source.colorStretch, 0f).coerceIn(0f, 1f),
-        cspPigmentMixingMode = CspPigmentMixingMode.normalize(source.cspPigmentMixingMode),
-        cspBrightnessCorrection = CspBrightnessCorrection.normalize(source.cspBrightnessCorrection),
+        pigmentMixingMode = PigmentMixingMode.normalize(source.pigmentMixingMode),
+        brightnessCorrection = BrightnessCorrection.normalize(source.brightnessCorrection),
         colorMixBlur = finite(source.colorMixBlur, 0f).coerceIn(0f, 400f),
         colorMixBlurUnit = source.colorMixBlurUnit.coerceIn(0, 2),
         colorMixBlurDynamics = source.colorMixBlurDynamics.copy(
@@ -402,12 +402,12 @@ class InkloomBrushPackage(private val assetDirectory: File) {
         dualSizeScale = finite(source.dualSizeScale, 1f).coerceIn(.01f, 8f),
         dualSizeDynamics = parameterDynamics(source.dualSizeDynamics),
         dualSpacing = finite(source.dualSpacing, .12f).coerceIn(.01f, 2f),
-        dualSpacingMode = app.inkloom.document.CspBrushGap.normalize(source.dualSpacingMode),
+        dualSpacingMode = app.inkloom.document.BrushGap.normalize(source.dualSpacingMode),
         dualSpacingDynamics = parameterDynamics(source.dualSpacingDynamics),
         dualFlow = finite(source.dualFlow, 1f).coerceIn(0f, 1f),
         dualFlowDynamics = parameterDynamics(source.dualFlowDynamics),
         dualHardness = finite(source.dualHardness, 1f).coerceIn(0f, 1f),
-        dualAntiAliasMode = CspAntiAlias.normalize(source.dualAntiAliasMode),
+        dualAntiAliasMode = BrushAntiAlias.normalize(source.dualAntiAliasMode),
         dualThickness = finite(source.dualThickness, 1f).coerceIn(.05f, 2f),
         dualShapeRoundnessHorizontalJitter = finite(source.dualShapeRoundnessHorizontalJitter, 0f).coerceIn(0f, 1f),
         dualShapeRoundnessVerticalJitter = finite(source.dualShapeRoundnessVerticalJitter, 0f).coerceIn(0f, 1f),

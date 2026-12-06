@@ -3,7 +3,7 @@ package app.inkloom.settings
 /** CSP's Brush Size palette: its sizes (px), the user's to add to or delete from. */
 object BrushSizeList {
     /** CSP's own list, up to Inkloom's largest brush. */
-    val CSP: List<Float> = listOf(.7f, 1f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 6f, 7f, 8f, 10f, 12f, 15f, 17f, 20f, 25f, 30f, 40f, 50f,
+    val STANDARD: List<Float> = listOf(.7f, 1f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 6f, 7f, 8f, 10f, 12f, 15f, 17f, 20f, 25f, 30f, 40f, 50f,
         60f, 70f, 80f, 100f, 120f, 150f, 170f, 200f, 250f, 300f, 400f)
     const val MAX = 60
 

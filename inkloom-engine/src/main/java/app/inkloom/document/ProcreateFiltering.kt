@@ -16,8 +16,8 @@ object ProcreateFiltering {
     }
 
     fun shapeAntiAlias(mode: Int): Int = when (normalize(mode)) {
-        NONE -> CspAntiAlias.NONE
-        CLASSIC -> CspAntiAlias.MEDIUM
-        else -> CspAntiAlias.STRONG
+        NONE -> BrushAntiAlias.NONE
+        CLASSIC -> BrushAntiAlias.MEDIUM
+        else -> BrushAntiAlias.STRONG
     }
 }

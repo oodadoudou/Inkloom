@@ -198,7 +198,7 @@ object AutoActionCodec {
         AutoAction(
             id = item.getValue("id").jsonPrimitive.content,
             name = item["name"]?.jsonPrimitive?.content.orEmpty(),
-            steps = item["steps"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
+            steps = item["steps"]?.jsonArray?.map { app.inkloom.document.LegacyKeys.command(it.jsonPrimitive.content) }.orEmpty(),
             skipped = item["skipped"]?.jsonArray?.mapTo(linkedSetOf()) { it.jsonPrimitive.int }.orEmpty(),
             set = item["set"]?.jsonPrimitive?.content ?: AutoActions.DEFAULT_SET,
             settings = item["settings"]?.jsonObject?.entries?.mapNotNull { (index, value) ->

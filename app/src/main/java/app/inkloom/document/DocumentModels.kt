@@ -367,7 +367,7 @@ sealed interface LayerGenerator {
         /** CSP's Toning: the lines layer shows as tone dots, at the work's default frequency. */
         val toning: Boolean = false,
         /** CSP's settings as the effect line sub tools draw them; null keeps the older look of this layer. */
-        val csp: EffectLineShape? = null,
+        @kotlinx.serialization.json.JsonNames(LegacyKeys.EFFECT_LINE_SHAPE) val shape: EffectLineShape? = null,
     ) : LayerGenerator
     /**
      * CSP image material layer: a placed picture kept as its file, so scaling and rotating never

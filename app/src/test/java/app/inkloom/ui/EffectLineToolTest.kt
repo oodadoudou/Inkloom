@@ -76,33 +76,33 @@ class EffectLineToolTest {
         val made = draw(EffectLineTool.DARK_FOCUS_CURVED, EffectLineGesture.Curve(listOf(.6f, .6f, .8f, .6f, .7f, .8f)))
         val redrawn = EffectLineToolDraw.redrawn(existing, made)
         assertEquals(42f, redrawn.thickness, 0f)
-        assertEquals(listOf(.6f, .6f, .8f, .6f, .7f, .8f), redrawn.csp?.points)
+        assertEquals(listOf(.6f, .6f, .8f, .6f, .7f, .8f), redrawn.shape?.points)
     }
 
     @Test
     fun theObjectToolMovesTheReferenceLineAndBendsOneLineByItsOwnControlPoint() {
         val speed = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Line(.2f, .2f, .2f, .8f)) { it.copy(makeCurve = true, angle = 0f) }
         val moved = EffectLineHandles.dragged(speed, EffectLineHandle.Move, Offset(200f, 400f), Offset(300f, 400f), 1000f, 800f)
-        assertEquals(.3f, moved.csp!!.points!![0], 1e-4f)
+        assertEquals(.3f, moved.shape!!.points!![0], 1e-4f)
         val bends = EffectLineHandles.handles(speed, 1000f, 800f).filter { it.first is EffectLineHandle.Bend }
-        assertEquals(EffectLineShapes.axes(speed, speed.csp!!, 1000f, 800f).size, bends.size)
+        assertEquals(EffectLineShapes.axes(speed, speed.shape!!, 1000f, 800f).size, bends.size)
         val (handle, at) = bends[bends.size / 2]
         val bent = EffectLineHandles.dragged(speed, handle, at, at + Offset(0f, 50f), 1000f, 800f)
         val line = (handle as EffectLineHandle.Bend).line
         // Only the dragged line bows, by the 50 px its control point moved; the others stay straight.
-        val axes = EffectLineShapes.axes(bent, bent.csp!!, 1000f, 800f)
-        val resolved = EffectLineShapes.bends(axes, bent.csp!!, around = false)
+        val axes = EffectLineShapes.axes(bent, bent.shape!!, 1000f, 800f)
+        val resolved = EffectLineShapes.bends(axes, bent.shape!!, around = false)
         axes.forEach { axis ->
-            assertEquals(if (axis.index == line) 50f else 0f, EffectLineShapes.bow(axis, bent.csp!!, resolved), .5f)
+            assertEquals(if (axis.index == line) 50f else 0f, EffectLineShapes.bow(axis, bent.shape!!, resolved), .5f)
         }
         // A wider gap renumbers the lines; the bend stays on the line at the same place.
-        val wider = bent.copy(csp = bent.csp!!.copy(gapDistance = bent.csp!!.gapDistance * 2f))
-        val widerAxes = EffectLineShapes.axes(wider, wider.csp!!, 1000f, 800f)
-        val widerBends = EffectLineShapes.bends(widerAxes, wider.csp!!, around = false)
-        val bowed = widerAxes.filter { EffectLineShapes.bow(it, wider.csp!!, widerBends) > 1f }
+        val wider = bent.copy(shape = bent.shape!!.copy(gapDistance = bent.shape!!.gapDistance * 2f))
+        val widerAxes = EffectLineShapes.axes(wider, wider.shape!!, 1000f, 800f)
+        val widerBends = EffectLineShapes.bends(widerAxes, wider.shape!!, around = false)
+        val bowed = widerAxes.filter { EffectLineShapes.bow(it, wider.shape!!, widerBends) > 1f }
         val place = axes.first { it.index == line }.place
         assertEquals(1, bowed.size)
-        assertEquals(place, bowed.single().place, 3f * wider.csp!!.gapDistance / 480f)
+        assertEquals(place, bowed.single().place, 3f * wider.shape!!.gapDistance / 480f)
         val shown = EffectLineHandles.handles(bent, 1000f, 800f).first { it.first == handle }.second
         assertEquals(at.y + 50f, shown.y, .5f)
         // The layer's pixels, which the canvas and every export (PNG, PSD, .clip) show, bow there too.
@@ -120,11 +120,11 @@ class EffectLineToolTest {
         val lines = draw(EffectLineTool.SCATTERED_SPEED, EffectLineGesture.Spline(listOf(.2f, .2f, .5f, .5f, .2f, .8f))) {
             it.copy(angle = 0f, extend = false, base = EffectLineBase.START, startGapOn = false, curve = app.inkloom.settings.EffectLineCurve.SPLINE)
         }
-        val reference = EffectLineShapes.referenceLine(lines, lines.csp!!, 1000f, 800f)
+        val reference = EffectLineShapes.referenceLine(lines, lines.shape!!, 1000f, 800f)
         assertTrue(reference.size > 3)
         assertTrue(reference.minOf { hypot(it.first - 500f, it.second - 400f) } < 1f)
         // The lines start on the curve: near its middle they start well right of the straight line between the ends.
-        assertTrue(EffectLineShapes.axes(lines, lines.csp!!, 1000f, 800f).any { it.x0 > 450f })
+        assertTrue(EffectLineShapes.axes(lines, lines.shape!!, 1000f, 800f).any { it.x0 > 450f })
     }
 
     @Test
@@ -141,9 +141,9 @@ class EffectLineToolTest {
         val speed = EffectLineTool.entries.first { it.kind == app.inkloom.document.EffectLineKind.SPEED }
         val drawn = EffectLineToolDraw.lines(speed, EffectLineValues.defaults(speed).copy(curve = app.inkloom.settings.EffectLineCurve.CUBIC),
             EffectLineGesture.Spline(listOf(.1f, .5f, .3f, .2f, .6f, .8f, .9f, .5f)), InkPage(), 0, 0, 1)
-        assertEquals(3, drawn.csp!!.bezierOrder)
+        assertEquals(3, drawn.shape!!.bezierOrder)
         val restyled = EffectLineBuild.restyled(drawn, EffectLineValues.defaults(speed).copy(brushSize = 9f))
-        assertEquals(3, restyled.csp!!.bezierOrder)
+        assertEquals(3, restyled.shape!!.bezierOrder)
     }
 
     @Test

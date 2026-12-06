@@ -1,8 +1,8 @@
 package app.inkloom.engine.v5.material
 
 import app.inkloom.document.BrushTipTextureDecoder
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspTextureComposite
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.TextureComposite
 import app.inkloom.document.ProcreateFiltering
 import app.inkloom.document.TextureSampling
 import android.graphics.Color
@@ -19,9 +19,9 @@ data class BrushTipMaskRequest(
     val grainContrast: Float = 0f,
     val grainReversed: Boolean = false,
     val grainEmphasized: Boolean = false,
-    val grainCompositeMode: Int = CspTextureComposite.MULTIPLY,
+    val grainCompositeMode: Int = TextureComposite.MULTIPLY,
     val grainFilteringMode: Int = ProcreateFiltering.NONE,
-    val antiAliasMode: Int = CspAntiAlias.MEDIUM,
+    val antiAliasMode: Int = BrushAntiAlias.MEDIUM,
     val alphaThresholdEnabled: Boolean = false,
     val alphaThreshold: Float = 0f,
     /** A CSP grey tip: keep its grey levels as the sub colour's share. */

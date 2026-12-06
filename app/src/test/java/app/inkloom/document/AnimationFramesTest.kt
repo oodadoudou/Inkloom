@@ -57,7 +57,7 @@ class AnimationFramesTest {
         assertEquals(listOf("1" to 2, "2" to 2, "1" to 2), toEnd.track())
     }
 
-    @Test fun newCelsAreNamedAsCspNamesThem() {
+    @Test fun newCelsAreNamedByTheStandardScheme() {
         assertEquals("1", AnimationCelNames.next(emptySet(), null))
         assertEquals("2", AnimationCelNames.next(setOf("1"), "1"))
         assertEquals("1a", AnimationCelNames.next(setOf("1", "2"), "1"))

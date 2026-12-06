@@ -10,7 +10,7 @@ import org.junit.Test
 
 /** Parts of a text in their own size or colour stay so in a CSP text layer, across a line break. */
 class ClipStyledTextTest {
-    @Test fun ownSizeAndColourSurviveTheCspTextLayer() {
+    @Test fun ownSizeAndColourSurviveTheClipTextLayer() {
         val styles = listOf(TextStyleSpan(1, 3, colorArgb = 0xFFCC2020), TextStyleSpan(6, 8, size = 60f))
         val written = PageElement.Text(x = .1f, y = .1f, width = 400f, height = 200f, layerId = "l",
             text = "Abcd\nefgh", textSize = 40f, styles = styles)

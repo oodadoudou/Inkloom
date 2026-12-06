@@ -21,7 +21,7 @@ import org.junit.rules.TemporaryFolder
 class ClipBlockWriterTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun mipLevelsFollowCspsRule() {
+    @Test fun mipLevelsFollowTheStandardRule() {
         assertEquals(listOf(1000 to 1000, 500 to 500, 250 to 250, 125 to 125), ClipPyramid.levelSizes(1000, 1000))
         assertEquals(listOf(600 to 530, 300 to 265, 150 to 132, 75 to 66), ClipPyramid.levelSizes(600, 530))
         assertEquals(listOf(6000, 3000, 1500, 750, 375, 187, 93), ClipPyramid.levelSizes(6000, 4000).map { it.first })
@@ -39,7 +39,7 @@ class ClipBlockWriterTest {
         assertEquals(0xFFF4EBDD.toInt(), paper.initArgb)
     }
 
-    @Test fun blocksReadBackWithTheReaderAndCarryCspsChecksum() {
+    @Test fun blocksReadBackWithTheReaderAndCarryTheBlockChecksum() {
         val width = 300; val height = 260
         fun pixel(x: Int, y: Int) = if ((x + y) % 3 == 0) 0 else ClipPixels.premultiply((x * 7) % 256, x % 256, y % 256, 90)
         val levels = ClipPyramid(width, height, ClipPixelKind.COLOR, temp.root).encodeArgb { top, rows, w, out ->
@@ -71,7 +71,7 @@ class ClipBlockWriterTest {
     }
 
     @Test fun theTemplatesOwnChecksumIsAdler32OfLengthAndZlib() {
-        val template = File("src/main/assets/clip/csp_template.clip")
+        val template = File("src/main/assets/clip/blank_template.clip")
         val container = ClipContainer.open(template)
         // The empty raster layer's thumbnail: four blocks, block 2 stored.
         val chunk = requireNotNull(container.chunk("extrnlid2F80607814F94048BC58C3ADE021211E"))

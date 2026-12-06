@@ -6,35 +6,35 @@ import org.junit.Test
 
 class BrushSizeListTest {
     @Test fun addingKeepsTheListSortedWithoutDoubles() {
-        val added = BrushSizeList.added(BrushSizeList.CSP, 13f)
+        val added = BrushSizeList.added(BrushSizeList.STANDARD, 13f)
         assertEquals(added.sorted(), added)
         assertTrue(13f in added)
         assertEquals(added, BrushSizeList.added(added, 13.02f))
-        assertEquals(BrushSizeList.CSP, BrushSizeList.removed(added, 13f))
+        assertEquals(BrushSizeList.STANDARD, BrushSizeList.removed(added, 13f))
     }
 
     @Test fun pixelPagesShowWholeSizesOnly() {
-        val shown = BrushSizeList.shown(BrushSizeList.CSP, pixel = true)
+        val shown = BrushSizeList.shown(BrushSizeList.STANDARD, pixel = true)
         assertTrue(shown.all { it >= 1f && it == kotlin.math.round(it) })
         assertEquals(shown.distinct(), shown)
     }
 
     @Test fun bracketKeysStepThroughTheWholePalette() {
         // ] goes past the context bar's 48 to the palette's 50, and on up to 400.
-        assertEquals(50f, BrushSizeList.step(BrushSizeList.CSP, 48f, up = true, pixel = false))
-        assertEquals(400f, BrushSizeList.step(BrushSizeList.CSP, 300f, up = true, pixel = false))
-        assertEquals(null, BrushSizeList.step(BrushSizeList.CSP, 400f, up = true, pixel = false))
+        assertEquals(50f, BrushSizeList.step(BrushSizeList.STANDARD, 48f, up = true, pixel = false))
+        assertEquals(400f, BrushSizeList.step(BrushSizeList.STANDARD, 300f, up = true, pixel = false))
+        assertEquals(null, BrushSizeList.step(BrushSizeList.STANDARD, 400f, up = true, pixel = false))
         // A size added to the palette is reached.
-        val added = BrushSizeList.added(BrushSizeList.CSP, 13f)
+        val added = BrushSizeList.added(BrushSizeList.STANDARD, 13f)
         assertEquals(13f, BrushSizeList.step(added, 12f, up = true, pixel = false))
         assertEquals(12f, BrushSizeList.step(added, 13f, up = false, pixel = false))
         // Pixel pages step whole pixels up to 32.
-        assertEquals(30f, BrushSizeList.step(BrushSizeList.CSP, 25f, up = true, pixel = true))
+        assertEquals(30f, BrushSizeList.step(BrushSizeList.STANDARD, 25f, up = true, pixel = true))
     }
 
     @Test fun deletingATileOnAPixelPageTakesItAway() {
-        BrushSizeList.shown(BrushSizeList.CSP, pixel = true).forEach { size ->
-            assertTrue("$size", size !in BrushSizeList.shown(BrushSizeList.removed(BrushSizeList.CSP, size), pixel = true))
+        BrushSizeList.shown(BrushSizeList.STANDARD, pixel = true).forEach { size ->
+            assertTrue("$size", size !in BrushSizeList.shown(BrushSizeList.removed(BrushSizeList.STANDARD, size), pixel = true))
         }
     }
 }

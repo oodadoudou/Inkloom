@@ -32,9 +32,9 @@ class BrushValueDynamicsImportTest {
         assertNull(dynamics.particleDensity)
     }
 
-    @Test fun `csp's repeat methods and flips map in its own order`() {
+    @Test fun `sut repeat methods and flips map in their own order`() {
         assertEquals(listOf(TipOrder.REPEAT, TipOrder.PING_PONG, TipOrder.DO_NOT_REPEAT, TipOrder.RANDOM, TipOrder.ONCE, TipOrder.RANDOM_CYCLE),
-            (0..5).map(TipOrder::fromCsp))
+            (0..5).map(TipOrder::fromSut))
     }
 
     @Test fun `brush studio shows the tip, spray and dual spray rows a brush has`() {

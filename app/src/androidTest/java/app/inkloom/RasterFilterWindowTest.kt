@@ -226,7 +226,7 @@ class RasterFilterWindowTest {
         compose.waitUntil(15_000) { fingerprint(reopened) == stronger }
     }
 
-    @Test fun cspDistortRenderAndFixedBlurFiltersApplyFromTheirMenuGroups() {
+    @Test fun distortRenderAndFixedBlurFiltersApplyFromTheirMenuGroups() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         val view = canvas()
@@ -275,7 +275,7 @@ class RasterFilterWindowTest {
         applied(ink, twirled, noise)
     }
 
-    @Test fun cspEffectFiltersAndTonalCorrectionApplyFromTheirGroups() {
+    @Test fun effectFiltersAndTonalCorrectionApplyFromTheirGroups() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         val view = canvas()

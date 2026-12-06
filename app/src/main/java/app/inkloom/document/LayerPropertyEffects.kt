@@ -11,7 +11,7 @@ sealed interface LayerBorderEffect {
     data class Edge(val widthPx: Float = 4f, val colorArgb: Long = 0xFFFFFFFF, val antiAlias: Boolean = true) : LayerBorderEffect {
         companion object {
             /** CSP's Edge when first switched on: 3 px, white, anti-aliased. */
-            val CSP = Edge(widthPx = 3f, colorArgb = 0xFFFFFFFF, antiAlias = true)
+            val STANDARD = Edge(widthPx = 3f, colorArgb = 0xFFFFFFFF, antiAlias = true)
         }
     }
 
@@ -20,7 +20,7 @@ sealed interface LayerBorderEffect {
     data class Watercolor(val rangePx: Float = 6f, val opacity: Float = .8f, val darkness: Float = .5f, val blurPx: Float = 0f) : LayerBorderEffect {
         companion object {
             /** CSP's Watercolor edge when first chosen: range 5, opacity 50, darkness 20, blur width 10. */
-            val CSP = Watercolor(rangePx = 5f, opacity = .5f, darkness = .2f, blurPx = 10f)
+            val STANDARD = Watercolor(rangePx = 5f, opacity = .5f, darkness = .2f, blurPx = 10f)
         }
     }
 }
@@ -40,7 +40,7 @@ data class TonePosterizeStep(val threshold: Int, val densityPercent: Int)
 
 /** CSP's tone Posterization: the image's brightness falls into bands, each one dot density; above the last band, none. */
 @Serializable
-data class TonePosterize(val steps: List<TonePosterizeStep> = CSP_STEPS) {
+data class TonePosterize(val steps: List<TonePosterizeStep> = DEFAULT_STEPS) {
     /** Bands sorted by threshold, values clamped to CSP's ranges. */
     val normalized: List<TonePosterizeStep> get() = steps
         .map { TonePosterizeStep(it.threshold.coerceIn(0, 255), it.densityPercent.coerceIn(0, 100)) }
@@ -54,7 +54,7 @@ data class TonePosterize(val steps: List<TonePosterizeStep> = CSP_STEPS) {
 
     companion object {
         /** CSP's starting bands: below 60 → 50 %, below 120 → 30 %. */
-        val CSP_STEPS = listOf(TonePosterizeStep(60, 50), TonePosterizeStep(120, 30))
+        val DEFAULT_STEPS = listOf(TonePosterizeStep(60, 50), TonePosterizeStep(120, 30))
         const val MAX_STEPS = 8
     }
 }
@@ -78,7 +78,7 @@ data class LayerToneEffect(
 ) {
     companion object {
         /** CSP's Tone when first switched on: 60 lpi, 45°, circle, image colour, reflect layer opacity. */
-        val CSP = LayerToneEffect(linesPerInch = 60f, angleDegrees = 45f, density = ToneDensitySource.IMAGE_COLOR, reflectOpacity = true)
+        val STANDARD = LayerToneEffect(linesPerInch = 60f, angleDegrees = 45f, density = ToneDensitySource.IMAGE_COLOR, reflectOpacity = true)
     }
 }
 
@@ -132,7 +132,7 @@ data class LayerLineExtract(
 data class LayerTextureOverlay(val strength: Float = 1f)
 
 /** CSP's layer colour when first switched on: #3E8CEC for black, white kept white. */
-val CSP_LAYER_COLOR = LayerColorReplacement(darkArgb = 0xFF3E8CEC, lightArgb = 0xFFFFFFFF)
+val DEFAULT_LAYER_COLOR = LayerColorReplacement(darkArgb = 0xFF3E8CEC, lightArgb = 0xFFFFFFFF)
 
 /** The layer properties together, as one undoable value. */
 data class LayerPropertyEffects(

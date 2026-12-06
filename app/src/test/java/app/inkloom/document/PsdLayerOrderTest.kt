@@ -112,7 +112,7 @@ class PsdLayerOrderTest {
         assertTrue(layer.locked); assertTrue(layer.alphaLock)
     }
 
-    @Test fun cspGlowModesRoundTripThroughTsly() {
+    @Test fun glowModesRoundTripThroughTsly() {
         val glow = read(build(2, 2, listOf(Fixture("Glow", size = 1, blend = "lddg", blocks = listOf("tsly" to byteArrayOf(0, 0, 0, 0))),
             Fixture("Add", size = 1, blend = "lddg")))).layers
         assertEquals(LayerBlendMode.ADD_GLOW, psdBlendMode(glow[0].blend, glow[0].transparencyShapes))

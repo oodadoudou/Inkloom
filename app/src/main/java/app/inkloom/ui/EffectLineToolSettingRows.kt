@@ -188,6 +188,6 @@ internal fun effectLineObjectRows(input: ToolSettingsInput, layerId: String, lin
     if (lines.kind != EffectLineKind.SPEED) rows += colorSetting("object.lines.sub", language.text("Sub color", "辅色"), lines.fillArgb.toInt(), language) {
         commit(lines.copy(fillArgb = (it.toLong() and 0xFFFFFFL) or 0xFF000000L))
     }
-    rows += effectLineValueRows("object.lines", lines.kind, lines.csp?.smooth == true, v, language, objectMode = true) { commit(EffectLineBuild.restyled(lines, it)) }
+    rows += effectLineValueRows("object.lines", lines.kind, lines.shape?.smooth == true, v, language, objectMode = true) { commit(EffectLineBuild.restyled(lines, it)) }
     return rows
 }

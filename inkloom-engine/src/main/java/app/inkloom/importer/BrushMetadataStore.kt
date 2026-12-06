@@ -2,11 +2,11 @@ package app.inkloom.importer
 
 import android.content.Context
 import app.inkloom.model.BrushToolBinding
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspBrightnessCorrection
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspPigmentMixingMode
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.BrightnessCorrection
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.PigmentMixingMode
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
@@ -220,7 +220,7 @@ class BrushMetadataStore(
                             reversed = item.optBoolean("dualGrainReversed", false),
                             emphasized = item.optBoolean("dualGrainEmphasized", false),
                             offsetJitter = item.optBoolean("dualGrainOffsetJitter", false),
-                            compositeMode = item.optInt("dualGrainCompositeMode", CspTextureComposite.MULTIPLY).coerceIn(0, 64),
+                            compositeMode = item.optInt("dualGrainCompositeMode", TextureComposite.MULTIPLY).coerceIn(0, 64),
                             applyPerPlot = item.optBoolean("dualGrainApplyPerPlot", true),
                             filteringMode = ProcreateFiltering.normalize(item.optInt("dualGrainFilteringMode", ProcreateFiltering.NONE)),
                             sourceTipReference = item.optString("sourceTipAssetReference").takeIf { it.isNotBlank() },
@@ -242,7 +242,7 @@ class BrushMetadataStore(
                         grainReversed = item.optBoolean("grainReversed", false),
                         grainEmphasized = item.optBoolean("grainEmphasized", false),
                         grainOffsetJitter = item.optBoolean("grainOffsetJitter", false),
-                        grainCompositeMode = item.optInt("grainCompositeMode", CspTextureComposite.MULTIPLY).coerceIn(0, 64),
+                        grainCompositeMode = item.optInt("grainCompositeMode", TextureComposite.MULTIPLY).coerceIn(0, 64),
                         grainApplyPerPlot = item.optBoolean("grainApplyPerPlot", true),
                         grainFilteringMode = ProcreateFiltering.normalize(item.optInt("grainFilteringMode", ProcreateFiltering.NONE)),
                         procreateRenderingMode = runCatching {
@@ -278,10 +278,10 @@ class BrushMetadataStore(
                         strokeFalloff = item.optDouble("strokeFalloff", 0.0).toFloat().coerceIn(0f, 1f),
                         strokePathJitter = item.optDouble("strokePathJitter", 0.0).toFloat().coerceIn(0f, 4f),
                         strokePathLongitudinalJitter = item.optDouble("strokePathLongitudinalJitter", 0.0).toFloat().coerceIn(0f, 4f),
-                        spacingMode = app.inkloom.document.CspBrushGap.normalize(item.optInt("spacingMode", app.inkloom.document.CspBrushGap.FIXED)),
+                        spacingMode = app.inkloom.document.BrushGap.normalize(item.optInt("spacingMode", app.inkloom.document.BrushGap.FIXED)),
                         flow = item.optDouble("flow", 1.0).toFloat(),
                         hardness = item.optDouble("hardness", 1.0).toFloat(),
-                        antiAliasMode = item.optInt("antiAliasMode", CspAntiAlias.MEDIUM).coerceIn(CspAntiAlias.NONE, CspAntiAlias.STRONG),
+                        antiAliasMode = item.optInt("antiAliasMode", BrushAntiAlias.MEDIUM).coerceIn(BrushAntiAlias.NONE, BrushAntiAlias.STRONG),
                         blur = item.optDouble("blur", 0.0).toFloat().coerceIn(0f, 400f),
                         blurUnit = item.optInt("blurUnit", 0).coerceIn(0, 2),
                         blurLinkedToSize = item.optBoolean("blurLinkedToSize", false),
@@ -318,7 +318,7 @@ class BrushMetadataStore(
                         procreateWetMix = procreateWetMix("procreateWetMix"),
                         procreateTaper = procreateTaper("procreateTaper"),
                         watercolor = item.optBoolean("watercolor", false),
-                        cspColorMixMode = CspColorMixMode.normalize(item.optInt("cspColorMixMode", CspColorMixMode.BLEND)),
+                        colorMixMode = ColorMixMode.normalize(item.optInt("colorMixMode", item.optInt(app.inkloom.document.LegacyKeys.COLOR_MIX_MODE, ColorMixMode.BLEND))),
                         colorMix = item.optDouble("colorMix", 0.0).toFloat(),
                         colorMixPressureEnabled = item.optBoolean("colorMixPressureEnabled", false),
                         colorMixPressureMinimum = item.optDouble("colorMixPressureMinimum", 0.0).toFloat().coerceIn(0f, 1f),
@@ -330,8 +330,8 @@ class BrushMetadataStore(
                         paintMixPressureCurve = curve("paintMixPressureCurve"),
                         paintMixSecondaryDynamics = secondary("paintMixSecondaryDynamics"),
                         colorStretch = item.optDouble("colorStretch", 0.0).toFloat().coerceIn(0f, 1f),
-                        cspPigmentMixingMode = CspPigmentMixingMode.normalize(item.optInt("cspPigmentMixingMode", CspPigmentMixingMode.STANDARD)),
-                        cspBrightnessCorrection = CspBrightnessCorrection.normalize(item.optInt("cspBrightnessCorrection", CspBrightnessCorrection.NEUTRAL)),
+                        pigmentMixingMode = PigmentMixingMode.normalize(item.optInt("pigmentMixingMode", item.optInt(app.inkloom.document.LegacyKeys.PIGMENT_MIXING_MODE, PigmentMixingMode.STANDARD))),
+                        brightnessCorrection = BrightnessCorrection.normalize(item.optInt("brightnessCorrection", item.optInt(app.inkloom.document.LegacyKeys.BRIGHTNESS_CORRECTION, BrightnessCorrection.NEUTRAL))),
                         colorMixBlur = item.optDouble("colorMixBlur", 0.0).toFloat().coerceIn(0f, 400f),
                         colorMixBlurUnit = item.optInt("colorMixBlurUnit", 0).coerceIn(0, 2),
                         colorMixBlurAutomatic = item.optBoolean("colorMixBlurAutomatic", true),
@@ -364,12 +364,12 @@ class BrushMetadataStore(
                         dualSizeScale = item.optDouble("dualSizeScale", 1.0).toFloat().coerceIn(.01f, 8f),
                         dualSizeDynamics = parameterDynamics("dualSizeDynamics"),
                         dualSpacing = item.optDouble("dualSpacing", .12).toFloat().coerceIn(.01f, 2f),
-                        dualSpacingMode = app.inkloom.document.CspBrushGap.normalize(item.optInt("dualSpacingMode", app.inkloom.document.CspBrushGap.FIXED)),
+                        dualSpacingMode = app.inkloom.document.BrushGap.normalize(item.optInt("dualSpacingMode", app.inkloom.document.BrushGap.FIXED)),
                         dualSpacingDynamics = parameterDynamics("dualSpacingDynamics"),
                         dualFlow = item.optDouble("dualFlow", 1.0).toFloat().coerceIn(0f, 1f),
                         dualFlowDynamics = parameterDynamics("dualFlowDynamics"),
                         dualHardness = item.optDouble("dualHardness", 1.0).toFloat().coerceIn(0f, 1f),
-                        dualAntiAliasMode = item.optInt("dualAntiAliasMode", CspAntiAlias.MEDIUM).coerceIn(CspAntiAlias.NONE, CspAntiAlias.STRONG),
+                        dualAntiAliasMode = item.optInt("dualAntiAliasMode", BrushAntiAlias.MEDIUM).coerceIn(BrushAntiAlias.NONE, BrushAntiAlias.STRONG),
                         dualThickness = item.optDouble("dualThickness", 1.0).toFloat().coerceIn(.05f, 2f),
                         dualShapeRoundnessHorizontalJitter = item.optDouble("dualShapeRoundnessHorizontalJitter", 0.0).toFloat().coerceIn(0f, 1f),
                         dualShapeRoundnessVerticalJitter = item.optDouble("dualShapeRoundnessVerticalJitter", 0.0).toFloat().coerceIn(0f, 1f),
@@ -475,7 +475,7 @@ class BrushMetadataStore(
             }
         }
     }.getOrDefault(emptyList()).map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairImportedMotionSettings)
-        .map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairCspTipSequence)
+        .map(app.inkloom.brushpresetv5.BrushPresetV5Import::repairTipSequence)
         .map(app.inkloom.brushpresetv5.ImportedInkComposite::repair).map(BrushSemanticMapper::apply)
 
     /** Read old explicit semantics once; never infer executable roles from editable labels. */
@@ -632,7 +632,7 @@ class BrushMetadataStore(
                     .put("procreateWetMix", procreateWetMixJson(brush.procreateWetMix))
                     .put("procreateTaper", procreateTaperJson(brush.procreateTaper))
                     .put("watercolor", brush.watercolor)
-                    .put("cspColorMixMode", brush.cspColorMixMode)
+                    .put("colorMixMode", brush.colorMixMode)
                     .put("colorMix", brush.colorMix)
                     .put("colorMixPressureEnabled", brush.colorMixPressureEnabled)
                     .put("colorMixPressureMinimum", brush.colorMixPressureMinimum)
@@ -644,8 +644,8 @@ class BrushMetadataStore(
                     .put("paintMixPressureCurve", curveJson(brush.paintMixPressureCurve))
                     .put("paintMixSecondaryDynamics", secondaryJson(brush.paintMixSecondaryDynamics))
                     .put("colorStretch", brush.colorStretch)
-                    .put("cspPigmentMixingMode", brush.cspPigmentMixingMode)
-                    .put("cspBrightnessCorrection", brush.cspBrightnessCorrection)
+                    .put("pigmentMixingMode", brush.pigmentMixingMode)
+                    .put("brightnessCorrection", brush.brightnessCorrection)
                     .put("colorMixBlur", brush.colorMixBlur)
                     .put("colorMixBlurUnit", brush.colorMixBlurUnit)
                     .put("colorMixBlurAutomatic", brush.colorMixBlurAutomatic)

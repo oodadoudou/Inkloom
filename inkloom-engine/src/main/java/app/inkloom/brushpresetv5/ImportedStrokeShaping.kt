@@ -89,7 +89,7 @@ internal object ImportedStrokeShaping {
     fun repairDynamics(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
-        if (preset.engineOptions.values[DYNAMICS_REPAIR_KEY] != null) return source
+        if (app.inkloom.document.LegacyKeys.option(preset.engineOptions.values, DYNAMICS_REPAIR_KEY) != null) return source
         val repaired = withSourceDynamics(preset, source).let {
             it.copy(engineOptions = it.engineOptions.copy(values = it.engineOptions.values + (DYNAMICS_REPAIR_KEY to "1")))
         }
@@ -117,7 +117,7 @@ internal object ImportedStrokeShaping {
         return preset.copy(dynamics = dynamics, stamp = stamp)
     }
 
-    const val DYNAMICS_REPAIR_KEY = "csp.dynamics" 
+    const val DYNAMICS_REPAIR_KEY = "repair.dynamics" 
 
     /** Brushes imported before taper executed were stored with it off; switch it on once from the source fields. */
     fun repair(source: ImportedBrush): ImportedBrush {

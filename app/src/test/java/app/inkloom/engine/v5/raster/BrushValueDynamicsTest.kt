@@ -2,7 +2,7 @@ package app.inkloom.engine.v5.raster
 
 import app.inkloom.brushpresetv5.InputDynamics
 import app.inkloom.brushpresetv5.TipOrder
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.material.BrushTipMask
 import app.inkloom.engine.v5.stroke.ChannelScales
@@ -94,7 +94,7 @@ class BrushValueDynamicsTest {
             stroke(WetPaintOp(it, WetPaintDefinition(diameterPixels = 9.3f, colorArgb = 0xff000000.toInt(), hardness = .6f, dilution = 0f, charge = 1f, attack = 1f, antiAlias = mode)),
                 it, line().take(8))
         }.let { surface -> (0 until 120).flatMap { x -> (0 until 80).map { y -> surface.pixelAt(x, y) ushr 24 } } }
-        assertTrue("None leaves no half pixels", alphas(CspAntiAlias.NONE).all { it == 0 || it >= 250 })
-        assertTrue(alphas(CspAntiAlias.MEDIUM).any { it in 5..245 })
+        assertTrue("None leaves no half pixels", alphas(BrushAntiAlias.NONE).all { it == 0 || it >= 250 })
+        assertTrue(alphas(BrushAntiAlias.MEDIUM).any { it in 5..245 })
     }
 }

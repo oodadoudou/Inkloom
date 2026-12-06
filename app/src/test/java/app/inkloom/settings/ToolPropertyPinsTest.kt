@@ -11,7 +11,7 @@ import org.junit.Test
 
 class ToolPropertyPinsTest {
     @Test
-    fun everyToolStartsOnCspDefaults() {
+    fun everyToolStartsOnItsDefaults() {
         val pins = ToolPropertyPins()
         assertEquals(listOf(ToolPropertyPins.FILL_CLOSE_GAP, ToolPropertyPins.FILL_TOLERANCE, ToolPropertyPins.FILL_AREA_SCALING), pins.stored(EditorTool.FILL))
         assertEquals(ToolPropertyPins.SELECT_MODE, pins.stored(EditorTool.SELECT).first())

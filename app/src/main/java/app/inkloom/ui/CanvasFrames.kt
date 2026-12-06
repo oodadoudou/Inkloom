@@ -179,7 +179,7 @@ internal class FrameToolController(private val density: Float) {
         turn.box?.takeIf { active in TURN_MODES }?.let { b ->
             dragging = false
             // A tap fixes the turned frame; drags only turn it.
-            if ((stroke + (rawX to rawY)).maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale) {
+            if ((stroke + (rawX to rawY)).maxOf { (px, py) -> hypot(px - startX, py - startY) } < dragStartSlopPx() / scale) {
                 val folder = if (createsFolder) NEW_FOLDER else folderId
                 val l = b[0] / width; val t = b[1] / height; val r = b[2] / width; val bt = b[3] / height
                 folder?.let { onRequest(it, if (active == FrameToolMode.ELLIPSE) FrameEditRequest.AddEllipse(l, t, r, bt, turn.angle)
@@ -193,7 +193,7 @@ internal class FrameToolController(private val density: Float) {
         val folder = if (createsFolder) NEW_FOLDER else folderId ?: return
         // A tap never travels: a closed freehand frame ends where it began but is not a tap.
         val travel = (stroke + (x to y)).maxOf { (px, py) -> hypot(px - startX, py - startY) }
-        val tap = travel < cspDragStartPx() / scale
+        val tap = travel < dragStartSlopPx() / scale
         if (objectTool && tap) transform.frameId = handle?.frameId ?: triangle?.first ?: FrameGeometry.frameAt(frames, x / width, y / height)?.let { frames[it].id }
         fun fractions(points: List<Pair<Float, Float>>) = points.map { (px, py) -> px / width to py / height }
         fun box(build: (Float, Float, Float, Float) -> FrameEditRequest) = dragBox(width, height).let { b ->

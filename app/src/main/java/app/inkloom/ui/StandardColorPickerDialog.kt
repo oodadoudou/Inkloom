@@ -69,7 +69,7 @@ internal fun StandardColorPickerDialog(
             val focus = LocalFocusManager.current; val keyboard = LocalSoftwareKeyboardController.current
             SideEffect { dialogFocus = focus; dialogKeyboard = keyboard }
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                CspColorPanel(
+                ColorWheelPanel(
                     color = draft,
                     onColorPreview = ::update,
                     onColorCommit = ::update,

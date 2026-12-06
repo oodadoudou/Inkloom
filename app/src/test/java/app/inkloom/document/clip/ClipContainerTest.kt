@@ -116,7 +116,7 @@ class ClipContainerTest {
         "00650000000c000000100000000400000068000000680000006800000068000000680000006800000068000000680000006800000068000000680000" +
         "006800000068000000680000006800000068")
 
-    @Test fun readsTheCspSampleContainer() {
+    @Test fun readsTheSampleContainer() {
         val container = ClipContainer.open(sample())
         assertEquals(229_376L, container.sqliteLength)
         assertEquals(0x1AFFL + 16, container.sqliteOffset) // CHNKHead names the chunk header at 0x1AFF
@@ -138,7 +138,7 @@ class ClipContainerTest {
         assertEquals(16, empty)
     }
 
-    @Test fun cspBlockChecksumIsAdler32OfTheLengthAndZlibBytes() {
+    @Test fun blockChecksumIsAdler32OfTheLengthAndZlibBytes() {
         // The paper thumbnail (512 × 512, 2 × 2 blocks): block 2 holds opaque white.
         val container = ClipContainer.open(sample())
         val chunk = requireNotNull(container.chunk("extrnlid3C58C4EE313647C48A6D650D2360577D"))

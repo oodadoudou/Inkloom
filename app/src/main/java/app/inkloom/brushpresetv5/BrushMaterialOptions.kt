@@ -2,8 +2,8 @@ package app.inkloom.brushpresetv5
 
 /** Only offers material controls for material blocks that the source preset actually owns. */
 internal object BrushMaterialOptions {
-    /** CSP's texture modes in its own order (CspTextureComposite codes). */
-    val TEXTURE_MODES: List<Int> = app.inkloom.document.CspTextureComposite.documentedModes
+    /** CSP's texture modes in its own order (TextureComposite codes). */
+    val TEXTURE_MODES: List<Int> = app.inkloom.document.TextureComposite.documentedModes
 
     private fun grain(id: String, label: String, range: ClosedFloatingPointRange<Float>,
         get: (TextureGrainSettings) -> Float, set: (TextureGrainSettings, Float) -> TextureGrainSettings) =
@@ -39,7 +39,7 @@ internal object BrushMaterialOptions {
         wet("wetAttack", "Attack", { it.attack }, { p, v -> p.copy(attack = v) }),
         wet("wetPull", "Pull", { it.pull }, { p, v -> p.copy(pull = v) }),
     )
-    private fun csp(id: String, label: String, range: ClosedFloatingPointRange<Float>, get: (WetMixSettings) -> Float,
+    private fun mixOption(id: String, label: String, range: ClosedFloatingPointRange<Float>, get: (WetMixSettings) -> Float,
         set: (WetMixSettings, Float) -> WetMixSettings) =
         BrushOptionDescriptor(id, label, BrushOptionGroup.WET_MIX, range, range.start, null,
             get = { get(requireNotNull(it.wetMix)) },
@@ -50,21 +50,21 @@ internal object BrushMaterialOptions {
 
     /** CSP's Ink > Color mixing, for brushes that mix as CSP does. */
     val colorMixing = listOf(
-        csp("colorMixMode", "Color mixing", 0f..2f, { (it.cspMode ?: 0).toFloat() }, { p, v -> p.copy(cspMode = v.toInt().coerceIn(0, 2)) }),
-        csp("paintAmount", "Amount of paint", 0f..1f, { it.amountOfPaint }, { p, v -> p.copy(amountOfPaint = v) }),
-        csp("paintDensity", "Density of paint", 0f..1f, { it.densityOfPaint }, { p, v -> p.copy(densityOfPaint = v) }),
-        csp("colorStretch", "Color stretch", 0f..1f, { it.colorStretch }, { p, v -> p.copy(colorStretch = v) }),
-        csp("blurAutomaticEnabled", "Automatic blur", 0f..1f, { it.blurAutomatic.value() }, { p, v -> p.copy(blurAutomatic = flag(v)) }),
-        csp("blurIntensity", "Intensity of blur", 0f..100f, { it.blurPixels }, { p, v -> p.copy(blurPixels = v) }),
-        csp("mixingMode", "Mixing mode", 0f..1f, { it.perceptual.value() }, { p, v -> p.copy(perceptual = flag(v)) }),
+        mixOption("colorMixMode", "Color mixing", 0f..2f, { (it.mixMode ?: 0).toFloat() }, { p, v -> p.copy(mixMode = v.toInt().coerceIn(0, 2)) }),
+        mixOption("paintAmount", "Amount of paint", 0f..1f, { it.amountOfPaint }, { p, v -> p.copy(amountOfPaint = v) }),
+        mixOption("paintDensity", "Density of paint", 0f..1f, { it.densityOfPaint }, { p, v -> p.copy(densityOfPaint = v) }),
+        mixOption("colorStretch", "Color stretch", 0f..1f, { it.colorStretch }, { p, v -> p.copy(colorStretch = v) }),
+        mixOption("blurAutomaticEnabled", "Automatic blur", 0f..1f, { it.blurAutomatic.value() }, { p, v -> p.copy(blurAutomatic = flag(v)) }),
+        mixOption("blurIntensity", "Intensity of blur", 0f..100f, { it.blurPixels }, { p, v -> p.copy(blurPixels = v) }),
+        mixOption("mixingMode", "Mixing mode", 0f..1f, { it.perceptual.value() }, { p, v -> p.copy(perceptual = flag(v)) }),
     )
 
     /** The Color mixing rows a CSP brush shows: Density only outside Smear, blur only in Running color. */
     private fun colorMixingFor(wet: WetMixSettings): List<BrushOptionDescriptor> = colorMixing.filter { option ->
         when (option.id) {
-            "paintDensity" -> wet.cspMode != app.inkloom.document.CspColorMixMode.SMEAR
-            "blurAutomaticEnabled" -> wet.cspMode == app.inkloom.document.CspColorMixMode.RUNNING_COLOR
-            "blurIntensity" -> wet.cspMode == app.inkloom.document.CspColorMixMode.RUNNING_COLOR && !wet.blurAutomatic
+            "paintDensity" -> wet.mixMode != app.inkloom.document.ColorMixMode.SMEAR
+            "blurAutomaticEnabled" -> wet.mixMode == app.inkloom.document.ColorMixMode.RUNNING_COLOR
+            "blurIntensity" -> wet.mixMode == app.inkloom.document.ColorMixMode.RUNNING_COLOR && !wet.blurAutomatic
             else -> true
         }
     }
@@ -76,7 +76,7 @@ internal object BrushMaterialOptions {
         val hasGrainConsumer = backend in setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP, RenderBackend.WET_PAINT)
         return (if (preset.textureGrain != null && hasGrainConsumer) grain else emptyList()) +
             (preset.wetMix?.takeIf { backend == RenderBackend.WET_PAINT && preset.dual == null }?.let { mix ->
-                if (mix.cspMode != null) colorMixingFor(mix) else wet
+                if (mix.mixMode != null) colorMixingFor(mix) else wet
             } ?: emptyList())
     }
 }

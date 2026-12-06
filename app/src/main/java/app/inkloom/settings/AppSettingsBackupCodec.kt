@@ -248,7 +248,7 @@ object AppSettingsBackupCodec {
             frameVerticalGutter = float("frameVerticalGutter", defaults.frameVerticalGutter).coerceIn(0f, 500f),
             correctLineMode = enum("correctLineMode", defaults.correctLineMode), correctLineAmount = float("correctLineAmount", defaults.correctLineAmount).coerceIn(0f, 1f), vectorEditOptions = text("vectorEditOptions"),
             rasterFilterPresets = RasterFilterPresetsCodec.decode(get("rasterFilterPresets")?.toString()),
-            quickPaletteCommands = runCatching { get("quickPaletteCommands")?.jsonArray?.map { it.jsonPrimitive.content } }.getOrNull()
+            quickPaletteCommands = runCatching { get("quickPaletteCommands")?.jsonArray?.map { app.inkloom.document.LegacyKeys.command(it.jsonPrimitive.content) } }.getOrNull()
                 ?.let(QuickPaletteCommands::normalize) ?: defaults.quickPaletteCommands,
             autoActions = AutoActionCodec.decode(get("autoActions")?.toString()),
             autoActionSets = AutoActionCodec.decodeSets(get("autoActionSets")?.toString()),

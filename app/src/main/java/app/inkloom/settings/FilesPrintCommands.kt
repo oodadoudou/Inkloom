@@ -16,8 +16,8 @@ object FilesPrintCommands {
     const val NEXT_CANVAS = "window.nextCanvas"
     const val PREVIOUS_CANVAS = "window.previousCanvas"
     /** CSP's about and version: About Clip Studio Paint and Version information. */
-    const val HELP_ABOUT = "csp.about"
-    const val HELP_VERSION = "csp.version"
+    const val HELP_ABOUT = ExtraCommandCatalog.PREFIX + "about"
+    const val HELP_VERSION = ExtraCommandCatalog.PREFIX + "version"
 
     /** The Help menu, in CSP's order: the command id, English and Chinese names. */
     val helpMenu: List<Triple<String, String, String>> = listOf(

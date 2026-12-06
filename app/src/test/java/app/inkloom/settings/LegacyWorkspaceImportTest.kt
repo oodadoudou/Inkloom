@@ -66,6 +66,6 @@ class LegacyWorkspaceImportTest {
     @Test fun genericShortcutDecodingNoLongerReinterpretsAUserSavedOldDefaultList() {
         val custom=LegacyShortcutImport.defaultsBeforeCommandKeys.filterNot { it.action in setOf(ShortcutAction.TOGGLE_RULER,ShortcutAction.TOGGLE_GRID_SNAP,ShortcutAction.TOGGLE_ALIGNMENT_GUIDES) }
         assertEquals(custom,ShortcutBindingCodec.decode(ShortcutBindingCodec.encode(custom)))
-        assertEquals(CspShortcutResolver.defaultBindings,LegacyShortcutImport.migrateLegacyDefaults(custom))
+        assertEquals(DefaultShortcutResolver.defaultBindings,LegacyShortcutImport.migrateLegacyDefaults(custom))
     }
 }

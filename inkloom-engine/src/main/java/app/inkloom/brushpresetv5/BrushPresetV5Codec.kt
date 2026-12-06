@@ -17,6 +17,7 @@ object BrushPresetV5Codec {
         runCatching { json.decodeFromString(BrushPresetV5.serializer(), raw) }
             .getOrNull()
             ?.takeIf { it.schemaVersion == 5 }
+            ?.let { it.copy(engineOptions = EngineOptions(app.inkloom.document.LegacyKeys.options(it.engineOptions.values))) }
             ?.let { preset -> textures(preset, TextureGrainSettings::migrated) }
     }
 

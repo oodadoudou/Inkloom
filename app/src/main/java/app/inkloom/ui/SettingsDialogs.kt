@@ -44,7 +44,7 @@ import app.inkloom.settings.AxisShortcutBinding
 import app.inkloom.settings.ButtonShortcutBinding
 import app.inkloom.settings.ShortcutAction
 import app.inkloom.settings.ShortcutCategory
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.CommandShortcuts
 import app.inkloom.settings.CommandSpec
@@ -131,8 +131,8 @@ internal fun SettingsDialog(
                 displayColorItems(settings, onChange)
                 animationPreferenceItems(settings, onChange)
                 rulerPreferenceItems(settings, onChange)
-                cspCommandItems(settings, onChange)
-                cspFileItems(settings, onChange)
+                commandDetailItems(settings, onChange)
+                fileDetailItems(settings, onChange)
 
                 }
                 if (settingsTab == 1) {
@@ -272,7 +272,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                 commandLabel(spec, settings, language),
                 shortcutCategoryLabel(category, language),
                 spec.id,
-                CommandShortcuts.bindingsFor(settings.shortcutBindings, spec.id).joinToString(" ") { CspShortcutResolver.display(it.chord) },
+                CommandShortcuts.bindingsFor(settings.shortcutBindings, spec.id).joinToString(" ") { DefaultShortcutResolver.display(it.chord) },
             ).any { it.contains(search.trim(), ignoreCase = true) })
         }
         matches.takeIf(List<CommandSpec>::isNotEmpty)?.let { category to it }
@@ -311,7 +311,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             val other = conflict?.let { CommandCatalog.find(CommandShortcuts.commandOf(it), settings.autoActions) }
                             if (conflict == null) bind() else {
                                 pendingBinding = bind
-                                pendingConflict = CspShortcutResolver.display(chord) to (other?.let { commandLabel(it, settings, language) } ?: CommandShortcuts.commandOf(conflict))
+                                pendingConflict = DefaultShortcutResolver.display(chord) to (other?.let { commandLabel(it, settings, language) } ?: CommandShortcuts.commandOf(conflict))
                             }
                             listeningFor = null
                             true
@@ -386,7 +386,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             val defaultBindings = CommandShortcuts.defaultsFor(action)
                             val chords = actionBindings.map { binding ->
                                 buildString {
-                                    append(CspShortcutResolver.display(binding.chord))
+                                    append(DefaultShortcutResolver.display(binding.chord))
                                     if (binding.trigger == ShortcutTrigger.HOLD) append(tr(" · hold", " · 按住"))
                                     binding.deviceName?.let { append(" · "); append(it) }
                                 }
@@ -418,7 +418,7 @@ private fun ShortcutEditorDialog(settings: AppSettings, brushes: List<ImportedBr
                             )
                         }
                     }
-                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = CspShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore CSP defaults", "恢复 CSP 默认键位")) } }
+                    item { OutlinedButton(onClick = { onChange(settings.copy(shortcutBindings = DefaultShortcutResolver.defaultBindings)); listeningFor = null }, modifier = Modifier.fillMaxWidth()) { Icon(InkloomIcons.Reset, null); Spacer(Modifier.width(8.dp)); Text(tr("Restore CSP defaults", "恢复 CSP 默认键位")) } }
                 }
             }
         },

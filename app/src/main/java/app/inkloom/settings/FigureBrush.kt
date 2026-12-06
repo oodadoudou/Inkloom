@@ -4,7 +4,7 @@ import app.inkloom.brushpresetv5.BrushBlendMode
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.StrokeSettings
 import app.inkloom.brushpresetv5.TaperLengthMode
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import kotlinx.serialization.Serializable
 
 /** CSP's Starting and ending > Specify: by length, by a share of the line, or fading out from the start. */
@@ -19,7 +19,7 @@ enum class FigureTaper { LENGTH, PERCENTAGE, FADE }
 @Serializable
 data class FigureBrush(
     val blendMode: BrushBlendMode = BrushBlendMode.NORMAL,
-    val antiAlias: Int = CspAntiAlias.MEDIUM,
+    val antiAlias: Int = BrushAntiAlias.MEDIUM,
     val taper: FigureTaper = FigureTaper.LENGTH,
     val starting: Boolean = false,
     val ending: Boolean = false,
@@ -34,7 +34,7 @@ data class FigureBrush(
     val vectorMagnetStrength: Float = .3f,
 ) {
     fun normalized() = copy(
-        antiAlias = CspAntiAlias.normalize(antiAlias),
+        antiAlias = BrushAntiAlias.normalize(antiAlias),
         startLength = startLength.finite(20f).coerceIn(1f, MAX_LENGTH),
         endLength = endLength.finite(20f).coerceIn(1f, MAX_LENGTH),
         startShare = startShare.finite(.3f).coerceIn(.01f, 1f),

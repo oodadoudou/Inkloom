@@ -764,7 +764,7 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
         }
     }
     if (vertical) {
-        CspToolbarColorSwatches(brushColor, onColor)
+        ToolbarColorSwatches(brushColor, onColor)
         HorizontalDivider(Modifier.width(30.dp).padding(vertical = 2.dp), color = OutlineSoft)
     } else {
         BrushColorPicker(brushColor, onColor, square = true)
@@ -876,7 +876,7 @@ internal fun BrushColorPicker(color: Int, onColor: (Int) -> Unit, square: Boolea
 }
 
 @Composable
-private fun CspToolbarColorSwatches(color: Int, onColor: (Int) -> Unit) {
+private fun ToolbarColorSwatches(color: Int, onColor: (Int) -> Unit) {
     val description = tr("Foreground and background colors", "前景色和背景色")
     Box(
         Modifier.size(width = 38.dp, height = 43.dp).semantics { contentDescription = description },

@@ -1,8 +1,8 @@
 package app.inkloom.engine.v5.raster
 
 import app.inkloom.brushpresetv5.TipFlip
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspTextureComposite
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.TextureComposite
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.material.BrushTipMask
 import app.inkloom.engine.v5.stroke.PaintBatch
@@ -41,33 +41,33 @@ class BrushEdgeAndTextureTest {
     }
 
     @Test fun `anti-aliasing none leaves only full or empty pixels on a pen, and strong softens the edge most`() {
-        val none = pen(CspAntiAlias.NONE)
+        val none = pen(BrushAntiAlias.NONE)
         assertTrue(none.any { it == 255 })
         assertTrue("a None edge has no half pixels", none.all { it == 0 || it == 255 })
-        val partial = listOf(CspAntiAlias.WEAK, CspAntiAlias.MEDIUM, CspAntiAlias.STRONG).map { mode -> pen(mode).count { it in 1..254 } }
+        val partial = listOf(BrushAntiAlias.WEAK, BrushAntiAlias.MEDIUM, BrushAntiAlias.STRONG).map { mode -> pen(mode).count { it in 1..254 } }
         assertTrue("weaker anti-aliasing keeps fewer soft pixels: $partial", partial[0] < partial[1] && partial[1] < partial[2])
     }
 
     private fun stamp(definition: StampBrushDefinition, points: List<Pair<Float, Float>>, size: Int = 48): PixelTileSurface =
         PixelTileSurface(size, size).also { stroke(StampPaintOp(it, definition), points) }
 
-    private fun tipStamp(antiAlias: Int = CspAntiAlias.MEDIUM, mode: Int = CspTextureComposite.MULTIPLY, perPlot: Boolean = true,
+    private fun tipStamp(antiAlias: Int = BrushAntiAlias.MEDIUM, mode: Int = TextureComposite.MULTIPLY, perPlot: Boolean = true,
                          grainDensity: Float = 0f) = StampBrushDefinition(diameterPixels = 15f, colorArgb = 0xff000000.toInt(), spacingRatio = .1f,
         tips = listOf(solid), grain = stripes.takeIf { grainDensity > 0f }, grainDensity = grainDensity, grainMovement = 1f,
         antiAlias = antiAlias, grainMode = mode, grainPerPlot = perPlot)
 
     @Test fun `anti-aliasing none leaves only full or empty pixels on a stamped tip too`() {
-        val none = alphas(stamp(tipStamp(CspAntiAlias.NONE), listOf(24.3f to 24.6f)))
+        val none = alphas(stamp(tipStamp(BrushAntiAlias.NONE), listOf(24.3f to 24.6f)))
         assertTrue(none.any { it == 255 } && none.all { it == 0 || it == 255 })
         assertTrue(alphas(stamp(tipStamp(), listOf(24.3f to 24.6f))).any { it in 1..254 })
     }
 
     @Test fun `each texture mode paints its own stroke`() {
         val line = listOf(6f to 24f, 42f to 24f)
-        val strokes = CspTextureComposite.documentedModes.associateWith { mode -> alphas(stamp(tipStamp(mode = mode, grainDensity = .7f), line)) }
-        val multiply = strokes.getValue(CspTextureComposite.MULTIPLY)
-        CspTextureComposite.documentedModes.filter { it != CspTextureComposite.MULTIPLY && it != CspTextureComposite.HEIGHT && it != CspTextureComposite.OUTLINE }
-            .forEach { mode -> assertFalse("${CspTextureComposite.displayName(mode)} paints as Multiply", strokes.getValue(mode) == multiply) }
+        val strokes = TextureComposite.documentedModes.associateWith { mode -> alphas(stamp(tipStamp(mode = mode, grainDensity = .7f), line)) }
+        val multiply = strokes.getValue(TextureComposite.MULTIPLY)
+        TextureComposite.documentedModes.filter { it != TextureComposite.MULTIPLY && it != TextureComposite.HEIGHT && it != TextureComposite.OUTLINE }
+            .forEach { mode -> assertFalse("${TextureComposite.displayName(mode)} paints as Multiply", strokes.getValue(mode) == multiply) }
     }
 
     @Test fun `with apply by each plot off the texture holes stay open however many dabs overlap`() {

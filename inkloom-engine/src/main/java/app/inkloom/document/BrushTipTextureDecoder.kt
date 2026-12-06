@@ -30,9 +30,9 @@ object BrushTipTextureDecoder {
         grainEmphasized: Boolean = false,
         grainOffsetX: Float = 0f,
         grainOffsetY: Float = 0f,
-        grainCompositeMode: Int = CspTextureComposite.MULTIPLY,
+        grainCompositeMode: Int = TextureComposite.MULTIPLY,
         grainFilteringMode: Int = ProcreateFiltering.NONE,
-        antiAliasMode: Int = CspAntiAlias.MEDIUM,
+        antiAliasMode: Int = BrushAntiAlias.MEDIUM,
         alphaThresholdEnabled: Boolean = false,
         alphaThreshold: Float = 0f,
         preserveRgb: Boolean = false,
@@ -68,7 +68,7 @@ object BrushTipTextureDecoder {
             // RGB operation. Gating this on preserveRgb made transparent white shapes decode to an
             // empty mask and could turn transparent thumbnail margins into rectangular dabs.
             val sourceHasTransparency = hasAuthoredAlphaCoverage(pixels)
-            val outlineMasks = if (grain != null && grainPixels != null && grainCompositeMode == CspTextureComposite.OUTLINE) {
+            val outlineMasks = if (grain != null && grainPixels != null && grainCompositeMode == TextureComposite.OUTLINE) {
                 FloatArray(pixels.size) { index ->
                     grainMask(
                         grainPixels = grainPixels,
@@ -101,7 +101,7 @@ object BrushTipTextureDecoder {
                 // density. CSP's Hardness control applies to circular tips, not
                 // material tips, so applying another gamma curve here destroys
                 // the authored edge and texture values.
-                val shaped = CspAntiAlias.shapeCoverage(base, antiAliasMode)
+                val shaped = BrushAntiAlias.shapeCoverage(base, antiAliasMode)
                 val x = index % source.width
                 val y = index / source.width
                 val grainMask = if (outlineMasks != null) {
@@ -118,7 +118,7 @@ object BrushTipTextureDecoder {
                     val bottom = masks[(y + 1).floorMod(source.height) * source.width + x]
                     (kotlin.math.abs(right - left) + kotlin.math.abs(bottom - top)).coerceIn(0f, 1f)
                 } ?: 0f
-                val composedDensity = CspTextureComposite.density(shaped, grainMask, grainDensity, grainCompositeMode, textureEdge)
+                val composedDensity = TextureComposite.density(shaped, grainMask, grainDensity, grainCompositeMode, textureEdge)
                 val sourceAlpha = if (sourceHasTransparency) {
                     (composedDensity * 255).toInt().coerceIn(0, 255)
                 } else {

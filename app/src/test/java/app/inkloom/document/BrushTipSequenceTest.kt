@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BrushTipSequenceTest {
-    @Test fun repeatAndReverseFollowCspOrder() {
+    @Test fun repeatAndReverseFollowTheStandardOrder() {
         assertEquals(listOf(0, 1, 2, 0, 1, 2), (0..5).map { BrushTipSequence.index(BrushTipSequence.REPEAT, it, 3, 7) })
         assertEquals(listOf(0, 1, 2, 1, 0, 1, 2), (0..6).map { BrushTipSequence.index(BrushTipSequence.REVERSE, it, 3, 7) })
     }

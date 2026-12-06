@@ -33,7 +33,7 @@ object SelectionLauncherLayout {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return defaultItems
         if (text == EMPTY) return emptyList()
-        return text.split(',').map(String::trim).filter { it.isNotEmpty() && (isLauncherItem(it) || known(it)) }.distinct()
+        return text.split(',').map { app.inkloom.document.LegacyKeys.command(it.trim()) }.filter { it.isNotEmpty() && (isLauncherItem(it) || known(it)) }.distinct()
     }
 
     fun encode(items: List<String>): String = items.distinct().joinToString(",").ifEmpty { EMPTY }

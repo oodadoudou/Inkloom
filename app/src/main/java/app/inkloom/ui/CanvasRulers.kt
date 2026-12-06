@@ -125,7 +125,7 @@ internal class RulerToolController(private val density: Float) {
         if (!dragging) return
         move(x, y, width, height)
         dragging = false
-        val tap = hypot(x - dragStartX, y - dragStartY) < cspDragStartPx() / scale
+        val tap = hypot(x - dragStartX, y - dragStartY) < dragStartSlopPx() / scale
         if (turn.shape != null) { if (tap) turn.current(width, height)?.let { val degrees = turn.degrees; turn.clear(); turningSpecial?.let { s -> turningSpecial = null; addSpecial(s.copy(angleDegrees = degrees).let { r -> r.placed(r.state()) }) } ?: add(it) }; onChanged(); return }
         when (mode) {
             RulerToolMode.EDIT -> {

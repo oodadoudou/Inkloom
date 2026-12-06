@@ -474,7 +474,7 @@ class InkloomLaunchTest {
         composeRule.onNodeWithText("Export profile").assertIsDisplayed()
     }
 
-    @Test fun shortcutEditorMapsCspRolesToRealBrushGroups() {
+    @Test fun shortcutEditorMapsRolesToRealBrushGroups() {
         composeRule.onNode(hasText("Settings") and hasClickAction()).performClick()
         composeRule.onNodeWithText("Shortcuts").performClick()
         composeRule.onNodeWithText("Customize shortcuts").performClick()

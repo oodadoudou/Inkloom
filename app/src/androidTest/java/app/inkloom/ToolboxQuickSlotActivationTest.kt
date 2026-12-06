@@ -11,7 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.AppSettingsStore
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.ShortcutAction
 import app.inkloom.settings.ShortcutBinding
 import app.inkloom.settings.ShortcutChord
@@ -36,7 +36,7 @@ class ToolboxQuickSlotActivationTest {
         object : Statement() {
             override fun evaluate() {
                 val context = ApplicationProvider.getApplicationContext<Context>()
-                val bindings = CspShortcutResolver.defaultBindings + ShortcutBinding(ShortcutAction.QUICK_SLOT_1, ShortcutChord(KeyEvent.KEYCODE_F12))
+                val bindings = DefaultShortcutResolver.defaultBindings + ShortcutBinding(ShortcutAction.QUICK_SLOT_1, ShortcutChord(KeyEvent.KEYCODE_F12))
                 AppSettingsStore(context).save(
                     AppSettings(
                         language = UiLanguage.ENGLISH,

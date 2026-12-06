@@ -8,12 +8,12 @@ import app.inkloom.model.ImportedBrushGrain
 import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.BrushParameterDynamics
 import app.inkloom.document.BrushColorDynamics
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspBrushGap
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspPigmentMixingMode
-import app.inkloom.document.CspBrightnessCorrection
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.BrushGap
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.PigmentMixingMode
+import app.inkloom.document.BrightnessCorrection
 import java.io.File
 import java.io.FileInputStream
 import java.io.ByteArrayOutputStream
@@ -70,7 +70,7 @@ class SutBrushParser(private val assetDirectory: File) {
             val runningBlurAutomatic = values.float("BrushBlurLinkSize") > 0f
             // BrushUseWaterColor2 is a second-generation enable bit, not a mode selector.
             val colorMixEnabled = values.float("BrushUseWaterColor") > 0f || values.float("BrushUseWaterColor2") > 0f
-            val colorMixMode = CspColorMixMode.inferFromSut(
+            val colorMixMode = ColorMixMode.inferFromSut(
                 colorMixEnabled, colorMixAmount, paintDensity, values.float("BrushWaterColor") > 0f,
             )
             val watercolor = colorMixMode != null
@@ -111,7 +111,7 @@ class SutBrushParser(private val assetDirectory: File) {
                     contrast = values.float("DualTextureContrast").coerceIn(-100f, 100f),
                     reversed = values.float("DualTextureReverseDensity") > 0f,
                     emphasized = values.float("DualTextureStressDensity") > 0f,
-                    compositeMode = values.float("DualTextureCompositeMode", CspTextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
+                    compositeMode = values.float("DualTextureCompositeMode", TextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
                     applyPerPlot = values.float("DualTextureForPlot", 1f) > 0f,
                 ),
                 grainPreviewPath = grain?.absolutePath,
@@ -123,7 +123,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 grainContrast = values.float("TextureContrast").coerceIn(-100f, 100f),
                 grainReversed = values.float("TextureReverseDensity") > 0f,
                 grainEmphasized = values.float("TextureStressDensity") > 0f,
-                grainCompositeMode = values.float("TextureCompositeMode", CspTextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
+                grainCompositeMode = values.float("TextureCompositeMode", TextureComposite.NORMAL.toFloat()).toInt().coerceIn(0, 64),
                 grainApplyPerPlot = values.float("TextureForPlot", 1f) > 0f,
                 defaultSize = SutUnitConverter.referencePixels(values.float("BrushSize", 8f), values.float("BrushSizeUnit").toInt()),
                 sizeSyncViewScale = values.float("BrushSizeSyncViewScale") > 0f,
@@ -138,10 +138,10 @@ class SutBrushParser(private val assetDirectory: File) {
                 correctionSharpAngles = values.float("BrushSharpenCorner") > 0f,
                 defaultOpacity = (values.float("Opacity", 100f) / 100f).coerceIn(.01f, 1f),
                 spacing = (values.float("BrushInterval", 12f) / 100f).coerceIn(.01f, 2f),
-                spacingMode = CspBrushGap.normalize(values.float("BrushAutoIntervalType").toInt()),
+                spacingMode = BrushGap.normalize(values.float("BrushAutoIntervalType").toInt()),
                 flow = (values.float("BrushFlow", 100f) / 100f).coerceIn(0f, 1f),
                 hardness = (values.float("BrushHardness", 100f) / 100f).coerceIn(0f, 1f),
-                antiAliasMode = CspAntiAlias.normalize(values.float("AntiAlias", CspAntiAlias.MEDIUM.toFloat()).toInt()),
+                antiAliasMode = BrushAntiAlias.normalize(values.float("AntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt()),
                 // BrushBlur is CSP Running color's blur radius, not a tip-shape blur.
                 blur = 0f,
                 blurUnit = 0,
@@ -169,7 +169,7 @@ class SutBrushParser(private val assetDirectory: File) {
                 colorJitterStrokeValue = values.float("BrushStrokeValueChange").coerceIn(-100f, 100f),
                 colorJitterStrokeSubColorMix = (values.float("BrushStrokeSubColor") / 100f).coerceIn(0f, 1f),
                 watercolor = watercolor,
-                cspColorMixMode = colorMixMode ?: CspColorMixMode.BLEND,
+                colorMixMode = colorMixMode ?: ColorMixMode.BLEND,
                 colorMix = colorMixAmount,
                 colorMixPressureEnabled = colorMixEffector?.pressureEnabled == true,
                 colorMixPressureMinimum = colorMixEffector?.pressureMinimum ?: 0f,
@@ -181,8 +181,8 @@ class SutBrushParser(private val assetDirectory: File) {
                 paintMixPressureCurve = paintMixEffector?.pressureCurve.orEmpty(),
                 paintMixSecondaryDynamics = paintMixEffector.secondaryDynamics(),
                 colorStretch = stretch,
-                cspPigmentMixingMode = CspPigmentMixingMode.normalize(values.float("BrushColorMixingMode").toInt()),
-                cspBrightnessCorrection = CspBrightnessCorrection.normalize(values.float("BrushLMSLinearity", CspBrightnessCorrection.NEUTRAL.toFloat()).toInt()),
+                pigmentMixingMode = PigmentMixingMode.normalize(values.float("BrushColorMixingMode").toInt()),
+                brightnessCorrection = BrightnessCorrection.normalize(values.float("BrushLMSLinearity", BrightnessCorrection.NEUTRAL.toFloat()).toInt()),
                 colorMixBlur = runningBlur,
                 colorMixBlurUnit = values.float("BrushBlurUnit").toInt().coerceIn(0, 2),
                 colorMixBlurAutomatic = runningBlurAutomatic,
@@ -214,12 +214,12 @@ class SutBrushParser(private val assetDirectory: File) {
                 dualSizeScale = if (values.float("SyncDualBrushSize") > 0f) (values.float("DualSize", 100f) / 100f).coerceIn(.01f, 8f) else (values.float("DualSize", values.float("BrushSize", 8f)) / values.float("BrushSize", 8f).coerceAtLeast(.5f)).coerceIn(.01f, 8f),
                 dualSizeDynamics = dualSizeEffector.parameterDynamics(),
                 dualSpacing = (values.float("DualInterval", 12f) / 100f).coerceIn(.01f, 2f),
-                dualSpacingMode = CspBrushGap.normalize(values.float("DualAutoIntervalType").toInt()),
+                dualSpacingMode = BrushGap.normalize(values.float("DualAutoIntervalType").toInt()),
                 dualSpacingDynamics = dualSpacingEffector.parameterDynamics(),
                 dualFlow = (values.float("DualFlow", 100f) / 100f).coerceIn(0f, 1f),
                 dualFlowDynamics = dualFlowEffector.parameterDynamics(),
                 dualHardness = (values.float("DualHardness", 100f) / 100f).coerceIn(0f, 1f),
-                dualAntiAliasMode = CspAntiAlias.normalize(values.float("DualAntiAlias", CspAntiAlias.MEDIUM.toFloat()).toInt()),
+                dualAntiAliasMode = BrushAntiAlias.normalize(values.float("DualAntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt()),
                 dualThickness = (values.float("DualThickness", 100f) / 100f).coerceIn(.05f, 2f),
                 dualThicknessDynamics = dualThicknessEffector.parameterDynamics(),
                 dualThicknessVertical = values.float("DualVerticalThicknes").toInt() != 0,
@@ -294,14 +294,14 @@ class SutBrushParser(private val assetDirectory: File) {
                     if (tips.isNotEmpty()) add("The protected CSP C2F material layer is retained inside the original SUT; Inkloom uses its normalized preview raster until that proprietary layer encoding can be decoded safely")
                     if (grain != null) add("Referenced CSP paper texture mapped at ${values.float("TextureDensity").toInt()}% density${textureDensityEffector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { " with $it dynamics" }.orEmpty()}, ${values.float("TextureScale2", 100f)}% scale, ${values.float("TextureRotate")}° rotation, brightness ${values.float("TextureBrightness").toInt()}, contrast ${values.float("TextureContrast").toInt()}, invert ${values.float("TextureReverseDensity") > 0f}, emphasize ${values.float("TextureStressDensity") > 0f}")
                     val textureMode = values.float("TextureCompositeMode").toInt()
-                    if (grain != null && CspTextureComposite.isDocumented(textureMode)) add("CSP ${CspTextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
+                    if (grain != null && TextureComposite.isDocumented(textureMode)) add("CSP ${TextureComposite.displayName(textureMode)} Texture Mode mapped from real-corpus mode $textureMode using its documented blend and edge behavior")
                     else if (grain != null) add("CSP texture mode $textureMode is not in CSP's list; drawn as Multiply")
                     if (grain != null) add(if (values.float("TextureForPlot", 1f) > 0f) "CSP Apply by each plot enabled: texture repeats and accumulates independently on every plotted brush tip" else "CSP Apply by each plot disabled: texture is composited once across the combined stroke")
                     if (dualGrain != null) add("CSP 2-Texture material mapped independently at ${values.float("DualTextureDensity").toInt()}% density, ${values.float("DualTextureScale", 100f)}% scale and ${values.float("DualTextureRotate")}° rotation; primary texture settings were not inherited")
                     add("Size${if (values.float("BrushSizeUnit").toInt() == SutUnitConverter.MILLIMETERS) " converted from mm to the 1600 px reference page" else ""}, opacity, flow, hardness, spacing, thickness and rotation mapped")
                     if (values.float("BrushSizeSyncViewScale") > 0f) add("CSP Specify by size on screen enabled: the authored diameter is divided by the pen-down canvas scale so its physical footprint stays equal to 100% view")
-                    if (values.float("BrushAutoIntervalType") > 0f) add("CSP ${CspBrushGap.displayName(values.float("BrushAutoIntervalType").toInt())} automatic brush-tip gap mapped; stale Fixed interval ${values.float("BrushInterval")}% is not used while this mode is active")
-                    add("CSP main anti-alias mode ${CspAntiAlias.normalize(values.float("AntiAlias", CspAntiAlias.MEDIUM.toFloat()).toInt())} mapped before material grain composition")
+                    if (values.float("BrushAutoIntervalType") > 0f) add("CSP ${BrushGap.displayName(values.float("BrushAutoIntervalType").toInt())} automatic brush-tip gap mapped; stale Fixed interval ${values.float("BrushInterval")}% is not used while this mode is active")
+                    add("CSP main anti-alias mode ${BrushAntiAlias.normalize(values.float("AntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} mapped before material grain composition")
                     if (watercolor && values.float("BrushBlur") > 0f) add("CSP Running color blur stored at ${values.float("BrushBlur")} ${if (values.float("BrushBlurUnit").toInt() == SutUnitConverter.MILLIMETERS) "mm" else "reference px"}${if (values.float("BrushBlurLinkSize") > 0f) ", Automatic relative to the live brush diameter" else ", Fixed radius"}")
                     if (values.float("FlickerReduction") > 0f) add("CSP stabilization ${values.float("FlickerReduction").toInt()} mapped${if (values.float("FlickerReductionBySpeed") > 0f && values.float("FlickerReduction") < 30f) " with speed adjustment mode ${values.float("FlickerReductionBySpeedType", 1f).toInt()}" else ""}")
                     if (values.float("BrushUseRevision") > 0f) add("CSP Post correction ${values.float("BrushRevision").toInt()} mapped with ${if (values.float("BrushRevisionBezier") > 0f) "quadratic Bezier" else "spline"} correction${if (values.float("BrushRevisionBySpeed") > 0f) ", speed adjustment" else ""}${if (values.float("BrushRevisionByViewScale") > 0f) ", canvas-scale adjustment" else ""}${if (values.float("BrushSharpenCorner") > 0f) ", and sharp-angle preservation" else ""}")
@@ -314,14 +314,14 @@ class SutBrushParser(private val assetDirectory: File) {
                     if (decodedCurves.isNotEmpty()) add("CSP pressure dynamics decoded: ${decodedCurves.joinToString()}")
                     val secondarySources = listOf("size" to sizeEffector, "opacity" to opacityEffector, "flow" to flowEffector, "spacing" to spacingEffector, "thickness" to thicknessEffector, "blur" to blurEffector, "color mix" to colorMixEffector, "paint load" to paintMixEffector, "spray particle size" to sprayParticleSizeEffector, "spray density" to sprayDensityEffector).mapNotNull { (label, effector) -> effector?.sourceSummary()?.takeIf(String::isNotBlank)?.let { "$label $it" } }
                     if (secondarySources.isNotEmpty()) add("CSP secondary dynamics decoded: ${secondarySources.joinToString()}")
-                    if (watercolor) add("CSP Color mixing enabled by ${buildList { if (values.float("BrushUseWaterColor") > 0f) add("BrushUseWaterColor"); if (values.float("BrushUseWaterColor2") > 0f) add("BrushUseWaterColor2"); if (values.float("BrushWaterColor") > 0f) add("legacy BrushWaterColor") }.joinToString("+")} in ${when (colorMixMode) { CspColorMixMode.RUNNING_COLOR -> "Running color"; CspColorMixMode.SMEAR -> "Smear"; else -> "Blend" }} mode: amount ${values.float("BrushMixColor")}, density ${values.float("BrushMixAlpha")}, color stretch ${values.float("BrushMixColorExtension")}, ${if (values.float("BrushColorMixingMode") > 0f) "Perceptual" else "Standard"} pigment mixing")
+                    if (watercolor) add("CSP Color mixing enabled by ${buildList { if (values.float("BrushUseWaterColor") > 0f) add("BrushUseWaterColor"); if (values.float("BrushUseWaterColor2") > 0f) add("BrushUseWaterColor2"); if (values.float("BrushWaterColor") > 0f) add("legacy BrushWaterColor") }.joinToString("+")} in ${when (colorMixMode) { ColorMixMode.RUNNING_COLOR -> "Running color"; ColorMixMode.SMEAR -> "Smear"; else -> "Blend" }} mode: amount ${values.float("BrushMixColor")}, density ${values.float("BrushMixAlpha")}, color stretch ${values.float("BrushMixColorExtension")}, ${if (values.float("BrushColorMixingMode") > 0f) "Perceptual" else "Standard"} pigment mixing")
                     else if (stretch != 0f || runningBlur != 0f) add("CSP Color mixing is disabled; stale stretch and Running-color blur values are retained for editing but are not rendered")
-                    if (colorMixMode == CspColorMixMode.RUNNING_COLOR) add("CSP Running color blur mapped as ${if (values.float("BrushBlurLinkSize") > 0f) "Automatic brush-size-relative" else "Fixed ${values.float("BrushBlur")} (unit ${values.float("BrushBlurUnit").toInt()})"}")
+                    if (colorMixMode == ColorMixMode.RUNNING_COLOR) add("CSP Running color blur mapped as ${if (values.float("BrushBlurLinkSize") > 0f) "Automatic brush-size-relative" else "Fixed ${values.float("BrushBlur")} (unit ${values.float("BrushBlurUnit").toInt()})"}")
                     if (dual) {
                         val compositeCode = values.float("DualBrushCompositeMode").toInt()
-                        val composite = app.inkloom.document.CspDualBrushMode.fromCode(compositeCode)
+                        val composite = app.inkloom.document.DualBrushMode.fromCode(compositeCode)
                         add(if (dualTips.isNotEmpty()) "CSP Dual Brush mapped with ${dualTips.size} referenced secondary material preview(s), independent size/flow/spacing/hardness/thickness/rotation and ${composite?.displayName ?: "unknown $compositeCode"} composite mode${if (values.float("ChangeRGBByDual") > 0f) "; secondary RGB flag retained" else " using alpha-only combination"}" else "Dual Brush detected, but no referenced secondary-tip thumbnail could be extracted; main-tip fallback retained")
-                        add("CSP secondary anti-alias mode ${CspAntiAlias.normalize(values.float("DualAntiAlias", CspAntiAlias.MEDIUM.toFloat()).toInt())} retained independently from the main tip")
+                        add("CSP secondary anti-alias mode ${BrushAntiAlias.normalize(values.float("DualAntiAlias", BrushAntiAlias.MEDIUM.toFloat()).toInt())} retained independently from the main tip")
                         val dualDynamics = listOf("size" to dualSizeEffector, "flow" to dualFlowEffector, "spacing" to dualSpacingEffector, "thickness" to dualThicknessEffector).mapNotNull { (label, effector) ->
                             effector?.parameterSourceSummary()?.takeIf(String::isNotBlank)?.let { "$label $it" }
                         }

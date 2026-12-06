@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SutPostCorrectionParserTest {
-    @Test fun enabledAndDisabledCspPostCorrectionProgramsRetainTheirExactSwitches() {
+    @Test fun enabledAndDisabledPostCorrectionProgramsRetainTheirExactSwitches() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "sut-post-correction-${System.nanoTime()}").apply { mkdirs() }
         try {

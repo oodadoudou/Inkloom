@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.sp
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.CommandShortcuts
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.ShortcutCategory
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.MutedInk
@@ -31,7 +31,7 @@ internal fun shortcutList(settings: AppSettings, search: String = ""): List<Pair
     val commands = CommandCatalog.all(settings.autoActions)
     return ShortcutCategory.entries.mapNotNull { category ->
         val rows = commands.filter { it.category == category }.mapNotNull { spec ->
-            val keys = CommandShortcuts.bindingsFor(settings.shortcutBindings, spec.id).joinToString("  ") { CspShortcutResolver.display(it.chord) }
+            val keys = CommandShortcuts.bindingsFor(settings.shortcutBindings, spec.id).joinToString("  ") { DefaultShortcutResolver.display(it.chord) }
             val name = commandLabel(spec, settings, settings.language)
             (name to keys).takeIf { keys.isNotBlank() && (search.isBlank() || name.contains(search.trim(), true) || keys.contains(search.trim(), true)) }
         }

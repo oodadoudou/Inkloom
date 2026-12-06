@@ -238,7 +238,7 @@ class StampPaintOpTest {
         assertTrue("Texturized grain must retain document phase", !fixedAt30.contentEquals(fixedAt71))
     }
 
-    @Test fun tipOrdersWalkTheTipsAsCspDoes() {
+    @Test fun tipOrdersWalkTheTipsInTheirOrder() {
         fun walk(order: app.inkloom.brushpresetv5.TipOrder, stroke: Long = 7L) =
             (0L until 8L).map { StampPaintOp.tipIndex(order, it, stroke, 43, 3) }
         assertEquals(listOf(0, 1, 2, 0, 1, 2, 0, 1), walk(app.inkloom.brushpresetv5.TipOrder.REPEAT))

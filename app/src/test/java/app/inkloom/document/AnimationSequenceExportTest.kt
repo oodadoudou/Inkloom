@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnimationSequenceExportTest {
-    @Test fun filesAreNamedAsCspNamesThemWithPrefixSeparatorStartNumberAndSuffix() {
+    @Test fun filesAreNamedWithPrefixSeparatorStartNumberAndSuffix() {
         val plain = AnimationExportOptions(100)
         assertEquals("0001.png", AnimationExportFrames.fileName(plain, 0, 3))
         assertEquals("10000.png", AnimationExportFrames.fileName(plain, 9999, 10000))

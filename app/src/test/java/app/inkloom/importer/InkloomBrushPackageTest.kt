@@ -5,8 +5,8 @@ import app.inkloom.document.BrushCurvePoint
 import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.BrushParameterDynamics
 import app.inkloom.document.BrushTaperMode
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
@@ -52,7 +52,7 @@ class InkloomBrushPackageTest {
                     zoom = .62f,
                     strokeRotation = -.4f,
                     offsetJitter = true,
-                    compositeMode = CspTextureComposite.HEIGHT,
+                    compositeMode = TextureComposite.HEIGHT,
                     applyPerPlot = false,
                     filteringMode = app.inkloom.document.ProcreateFiltering.CLASSIC,
                 ),
@@ -65,7 +65,7 @@ class InkloomBrushPackageTest {
                 grainZoom = .7f,
                 grainStrokeRotation = .75f,
                 grainOffsetJitter = true,
-                grainCompositeMode = CspTextureComposite.HEIGHT,
+                grainCompositeMode = TextureComposite.HEIGHT,
                 grainApplyPerPlot = false,
                 grainFilteringMode = app.inkloom.document.ProcreateFiltering.IMPROVED,
                 procreateRenderingMode = app.inkloom.document.ProcreateRenderingMode.HEAVY_GLAZE,
@@ -78,7 +78,7 @@ class InkloomBrushPackageTest {
                 sizeSyncViewScale = true,
                 defaultOpacity = .72f,
                 spacing = .18f,
-                spacingMode = app.inkloom.document.CspBrushGap.NARROW,
+                spacingMode = app.inkloom.document.BrushGap.NARROW,
                 stabilization = .4f,
                 postCorrectionEnabled = true,
                 postCorrection = .37f,
@@ -109,7 +109,7 @@ class InkloomBrushPackageTest {
                 dualShapeRoundnessVerticalJitter = .68f,
                 dualShapeTouchRotation = .64f,
                 dualShapeOrientToScreen = true,
-                antiAliasMode = CspAntiAlias.WEAK,
+                antiAliasMode = BrushAntiAlias.WEAK,
                 blur = 9.5f,
                 blurUnit = 2,
                 blurLinkedToSize = true,
@@ -133,7 +133,7 @@ class InkloomBrushPackageTest {
                 tipFlipVerticalMode = 3,
                 blendTipsWithDarken = true,
                 dualBrush = true,
-                dualSpacingMode = app.inkloom.document.CspBrushGap.WIDE,
+                dualSpacingMode = app.inkloom.document.BrushGap.WIDE,
                 dualCompositeMode = 7,
                 dualApplyRgb = true,
                 dualTipFlipHorizontalMode = 1,
@@ -144,7 +144,7 @@ class InkloomBrushPackageTest {
                 dualFlowDynamics = BrushParameterDynamics(secondary = BrushSecondaryDynamics(velocityEnabled = true, velocityMinimum = .3f)),
                 dualSpacingDynamics = BrushParameterDynamics(secondary = BrushSecondaryDynamics(tiltEnabled = true, tiltMinimum = .4f)),
                 dualThicknessDynamics = BrushParameterDynamics(secondary = BrushSecondaryDynamics(randomEnabled = true, randomMinimum = .5f)),
-                dualAntiAliasMode = CspAntiAlias.STRONG,
+                dualAntiAliasMode = BrushAntiAlias.STRONG,
                 dualStrokeRotationJitterDegrees = 90f,
                 dualSpray = true,
                 dualSprayParticleSizeDynamics = BrushParameterDynamics(pressureEnabled = true, pressureMinimum = .6f),
@@ -191,10 +191,10 @@ class InkloomBrushPackageTest {
                 paintMixPressureEnabled = true,
                 paintMixPressureMinimum = .3f,
                 paintMixSecondaryDynamics = BrushSecondaryDynamics(velocityEnabled = true, velocityMinimum = .4f),
-                cspColorMixMode = app.inkloom.document.CspColorMixMode.RUNNING_COLOR,
+                colorMixMode = app.inkloom.document.ColorMixMode.RUNNING_COLOR,
                 colorStretch = .68f,
-                cspPigmentMixingMode = app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL,
-                cspBrightnessCorrection = 4,
+                pigmentMixingMode = app.inkloom.document.PigmentMixingMode.PERCEPTUAL,
+                brightnessCorrection = 4,
                 colorMixBlur = 24f,
                 colorMixBlurUnit = 2,
                 colorMixBlurAutomatic = false,
@@ -260,9 +260,9 @@ class InkloomBrushPackageTest {
             assertEquals(original.dualShapeRoundnessVerticalJitter, restored.dualShapeRoundnessVerticalJitter, .0001f)
             assertEquals(original.dualShapeTouchRotation, restored.dualShapeTouchRotation, .0001f)
             assertTrue(restored.dualShapeOrientToScreen)
-            assertEquals(app.inkloom.document.CspBrushGap.NARROW, restored.spacingMode)
-            assertEquals(CspAntiAlias.WEAK, restored.antiAliasMode)
-            assertEquals(CspAntiAlias.STRONG, restored.dualAntiAliasMode)
+            assertEquals(app.inkloom.document.BrushGap.NARROW, restored.spacingMode)
+            assertEquals(BrushAntiAlias.WEAK, restored.antiAliasMode)
+            assertEquals(BrushAntiAlias.STRONG, restored.dualAntiAliasMode)
             assertEquals(original.blur, restored.blur, .0001f)
             assertEquals(original.blurUnit, restored.blurUnit)
             assertTrue(restored.blurLinkedToSize)
@@ -279,7 +279,7 @@ class InkloomBrushPackageTest {
             assertEquals(original.grainZoom, restored.grainZoom, .0001f)
             assertEquals(original.grainStrokeRotation, restored.grainStrokeRotation, .0001f)
             assertTrue(restored.grainOffsetJitter)
-            assertEquals(CspTextureComposite.HEIGHT, restored.grainCompositeMode)
+            assertEquals(TextureComposite.HEIGHT, restored.grainCompositeMode)
             assertFalse(restored.grainApplyPerPlot)
             assertEquals(app.inkloom.document.ProcreateFiltering.IMPROVED, restored.grainFilteringMode)
             assertEquals(app.inkloom.document.ProcreateRenderingMode.HEAVY_GLAZE, restored.procreateRenderingMode)
@@ -299,7 +299,7 @@ class InkloomBrushPackageTest {
             assertEquals(original.sizeSecondaryDynamics, restored.sizeSecondaryDynamics)
             assertEquals(original.tags, restored.tags)
             assertTrue(restored.dualBrush)
-            assertEquals(app.inkloom.document.CspBrushGap.WIDE, restored.dualSpacingMode)
+            assertEquals(app.inkloom.document.BrushGap.WIDE, restored.dualSpacingMode)
             assertEquals(7, restored.dualCompositeMode)
             assertTrue(restored.dualApplyRgb)
             assertEquals(2, restored.tipFlipHorizontalMode)
@@ -309,10 +309,10 @@ class InkloomBrushPackageTest {
             assertEquals(2, restored.dualTipFlipVerticalMode)
             assertTrue(restored.dualBlendTipsWithDarken)
             assertTrue(restored.watercolor)
-            assertEquals(app.inkloom.document.CspColorMixMode.RUNNING_COLOR, restored.cspColorMixMode)
+            assertEquals(app.inkloom.document.ColorMixMode.RUNNING_COLOR, restored.colorMixMode)
             assertEquals(.68f, restored.colorStretch, .0001f)
-            assertEquals(app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL, restored.cspPigmentMixingMode)
-            assertEquals(4, restored.cspBrightnessCorrection)
+            assertEquals(app.inkloom.document.PigmentMixingMode.PERCEPTUAL, restored.pigmentMixingMode)
+            assertEquals(4, restored.brightnessCorrection)
             assertEquals(24f, restored.colorMixBlur, .0001f)
             assertEquals(2, restored.colorMixBlurUnit)
             assertFalse(restored.colorMixBlurAutomatic)

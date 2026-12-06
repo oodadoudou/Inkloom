@@ -138,13 +138,13 @@ import app.inkloom.document.BrushTipSequence
 import app.inkloom.document.BrushTipFlip
 import app.inkloom.document.BrushTipTransform
 import app.inkloom.document.BrushTaperMode
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspBrushGap
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspPigmentMixingMode
-import app.inkloom.document.CspBrightnessCorrection
-import app.inkloom.document.CspScreenBrushSize
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.BrushGap
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.PigmentMixingMode
+import app.inkloom.document.BrightnessCorrection
+import app.inkloom.document.ScreenBrushSize
 import app.inkloom.document.CanvasGuideGestureMode
 import app.inkloom.document.CanvasGuideState
 import app.inkloom.document.CanvasGuides
@@ -214,7 +214,7 @@ import app.inkloom.model.EditorTool
 import app.inkloom.model.ImportedBrush
 import app.inkloom.model.SymmetryMode
 import app.inkloom.settings.category
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.AxisShortcutBinding
 import app.inkloom.settings.ButtonShortcutBinding
 import app.inkloom.settings.KeyInputDiagnostic
@@ -524,7 +524,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (!ActiveCanvasPreferences.value.command.transformDoubleTapConfirm || event.pointerCount > 1) {
             transformTapDown = null; return false
         }
-        val slop = cspDragStartPx() / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
+        val slop = dragStartSlopPx() / viewportScale.coerceAtLeast(ViewportTransform.MINIMUM_SCALE)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> transformTapDown = Triple(point.first, point.second, event.eventTime)
             MotionEvent.ACTION_MOVE -> transformTapDown?.let { (x, y, _) ->
@@ -1352,8 +1352,8 @@ class InkCanvasView(context: Context) : View(context) {
     var pagePaperPattern: PaperPattern? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     var brushSpacing: Float = .12f
-    var brushSpacingMode: Int = CspBrushGap.FIXED
-    var brushAntiAliasMode: Int = CspAntiAlias.MEDIUM
+    var brushSpacingMode: Int = BrushGap.FIXED
+    var brushAntiAliasMode: Int = BrushAntiAlias.MEDIUM
     var brushColorMix: Float = 0f
     var smudgeHardness: Float = .5f
     /** Blur softens in place; smear drags pixels along the stroke. */
@@ -1656,12 +1656,12 @@ class InkCanvasView(context: Context) : View(context) {
         if (binding.trigger != ShortcutTrigger.PRESS) return false
         if (binding.action == ShortcutAction.COMMAND) {
             val id = binding.command ?: return false
-            return !id.startsWith("csp.") && app.inkloom.settings.CommandCatalog.find(id)?.category == app.inkloom.settings.ShortcutCategory.TOOLS
+            return !id.startsWith(app.inkloom.settings.ExtraCommandCatalog.PREFIX) && app.inkloom.settings.CommandCatalog.find(id)?.category == app.inkloom.settings.ShortcutCategory.TOOLS
         }
         return binding.action !in setOf(ShortcutAction.PREVIOUS_BRUSH, ShortcutAction.NEXT_BRUSH) &&
             binding.action.category().let { it == app.inkloom.settings.ShortcutCategory.TOOLS || it == app.inkloom.settings.ShortcutCategory.BRUSH_GROUPS }
     }
-    var shortcutBindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings
+    var shortcutBindings: List<ShortcutBinding> = DefaultShortcutResolver.defaultBindings
     var shortcutAxisBindings: List<AxisShortcutBinding> = emptyList()
     var shortcutButtonBindings: List<ButtonShortcutBinding> = emptyList()
     private val shortcutAxisAccumulator = ShortcutAxisAccumulator()
@@ -1756,7 +1756,7 @@ class InkCanvasView(context: Context) : View(context) {
             onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, null))
             return true
         }
-        val binding = CspShortcutResolver.resolveBinding(
+        val binding = DefaultShortcutResolver.resolveBinding(
             ShortcutChord(
                 keyCode = keyCode,
                 ctrl = event.isCtrlPressed || heldModifiers().ctrl,
@@ -1770,7 +1770,7 @@ class InkCanvasView(context: Context) : View(context) {
         onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.PRESS, binding?.action))
         binding ?: return viewToolKey(keyCode, event) || super.onKeyDown(keyCode, event)
         if (event.repeatCount == 0 && ActiveCanvasPreferences.value.tool.temporarySwitch && isToolKey(binding)) onToolKeyPressed()
-        if (event.repeatCount == 0 || CspShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
+        if (event.repeatCount == 0 || DefaultShortcutResolver.isRepeatable(binding.action)) onShortcutAction(ShortcutActivation(binding.action, ShortcutPhase.PRESS, binding.trigger, binding.command))
         return true
     }
 
@@ -1784,7 +1784,7 @@ class InkCanvasView(context: Context) : View(context) {
             onKeyInputDiagnostic(event.toDiagnostic(ShortcutPhase.RELEASE, null))
             return true
         }
-        val binding = CspShortcutResolver.resolveBinding(
+        val binding = DefaultShortcutResolver.resolveBinding(
             ShortcutChord(
                 keyCode = keyCode,
                 ctrl = event.isCtrlPressed || heldModifiers().ctrl,
@@ -1824,7 +1824,7 @@ class InkCanvasView(context: Context) : View(context) {
     internal fun pressVirtualSpace(pressed: Boolean) {
         if (pressed) {
             val held = heldModifiers()
-            val binding = CspShortcutResolver.resolveBinding(
+            val binding = DefaultShortcutResolver.resolveBinding(
                 // 57 is Space's Linux scan code, for bindings matched by scan code.
                 ShortcutChord(keyCode = KeyEvent.KEYCODE_SPACE, ctrl = held.ctrl, alt = held.alt, shift = held.shift, scanCode = 57),
                 shortcutBindings, null,
@@ -4350,7 +4350,7 @@ class InkCanvasView(context: Context) : View(context) {
     private val sizeOnScreen: Boolean get() = compiledBrushProgramV5?.preset?.tip?.sizeOnScreen ?: brushSizeSyncViewScale
 
     private fun documentBrushSize(authoredSize: Float = baseWidth): Float =
-        CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
+        ScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
     /** The authored size whose shape has [radius] in view pixels, as the size preview draws it. */
     private fun sizeForRadius(radius: Float): Float {
@@ -4363,7 +4363,7 @@ class InkCanvasView(context: Context) : View(context) {
         (if (activeTool == EditorTool.ERASER) documentEraserSize(size) else documentBrushSize(size)) * width.coerceAtLeast(1) / REFERENCE_WIDTH * viewportScale
 
     private fun documentEraserSize(authoredSize: Float = eraserWidth): Float =
-        CspScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
+        ScreenBrushSize.documentSize(authoredSize, viewportScale, sizeOnScreen)
 
     private fun drawBrushSizePreview(canvas: Canvas) {
         if (!brushSizeDragActive) return
@@ -9162,7 +9162,7 @@ class InkCanvasView(context: Context) : View(context) {
                     diameterPixels = diameterPixels,
                     colorArgb = if (maskCoverage) Color.WHITE else Color.TRANSPARENT,
                     opacity = eraserOpacity.coerceIn(0f, 1f),
-                    spacingRatio = CspBrushGap.ratio(brushSpacingMode, brushSpacing),
+                    spacingRatio = BrushGap.ratio(brushSpacingMode, brushSpacing),
                     tips = listOf(mask),
                     sizePressure = PressureResponse(eraserPressureSize, .15f),
                     blend = if (maskCoverage) DryBlend.SOURCE_OVER else DryBlend.DESTINATION_OUT,

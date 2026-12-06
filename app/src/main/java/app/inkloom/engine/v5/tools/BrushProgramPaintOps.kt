@@ -46,8 +46,8 @@ data class BrushPaintRequest(
     val selection: MaskTileSurfaceSnapshot? = null,
     val sampleTransforms: List<PaintSampleTransform> = listOf(PaintSampleTransform.Identity),
     val widthFromSamples: Boolean = false,
-    /** CSP's Anti-aliasing for the brush (CspAntiAlias). */
-    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's Anti-aliasing for the brush (BrushAntiAlias). */
+    val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     /** CSP's Anti-overflow, decided by each dab's centre. */
     val clip: app.inkloom.engine.v5.raster.DabClip? = null,
 ) {
@@ -193,7 +193,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             charge = authored.charge.coerceIn(0f, 1f),
             attack = authored.attack.coerceIn(0f, 1f),
             pull = authored.pull.coerceIn(0f, 1f),
-            cspMix = authored.takeIf { it.cspMode != null },
+            mixSettings = authored.takeIf { it.mixMode != null },
             antiAlias = request.antiAlias,
             thicknessVertical = program.preset.tip.thicknessVertical,
             tips = wetTips,
@@ -206,7 +206,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             grainPhaseX = grainOffset.x,
             grainPhaseY = grainOffset.y,
             grainOffsetJitter = program.textureGrain?.offsetJitter == true,
-            grainMode = program.textureGrain?.mode ?: app.inkloom.document.CspTextureComposite.MULTIPLY,
+            grainMode = program.textureGrain?.mode ?: app.inkloom.document.TextureComposite.MULTIPLY,
             atLeastOnePixel = program.preset.stroke?.atLeastOnePixel == true,
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.005f, 4f) ?: .16f,
             roundness = program.tip.aspect.coerceIn(.01f, 1f),
@@ -268,7 +268,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         fun gapAdjustedFlow(program: CompiledBrushProgramV5): Float {
             val flow = program.deposition.flow.coerceIn(0f, 1f)
             val spacing = program.spacingPolicy?.value ?: return flow
-            val normal = app.inkloom.document.CspBrushGap.normalSpacing(program.preset.tip.hardness)
+            val normal = app.inkloom.document.BrushGap.normalSpacing(program.preset.tip.hardness)
             if (program.preset.spacing?.adjustDensityByGap != true || spacing >= normal) return flow
             return (1f - Math.pow((1f - flow).toDouble(), (spacing / normal).toDouble()).toFloat()).coerceIn(0f, flow)
         }

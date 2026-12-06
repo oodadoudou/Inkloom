@@ -21,7 +21,7 @@ data class SutEffector(
     val tiltMaximum: Float,
     val pressureCurve: List<BrushCurvePoint>,
     /** CSP's Set tilt graph as stored: x from laid flat (0) to upright (1). */
-    val cspTiltCurve: List<BrushCurvePoint>,
+    val rawTiltCurve: List<BrushCurvePoint>,
 ) {
     val pressureEnabled: Boolean get() = sourceFlags and PRESSURE != 0
     val tiltEnabled: Boolean get() = sourceFlags and TILT != 0
@@ -29,7 +29,7 @@ data class SutEffector(
     val randomEnabled: Boolean get() = sourceFlags and RANDOM != 0
 
     /** The tilt graph with x as Inkloom reads tilt, from upright (0) to laid flat (1). */
-    val tiltCurve: List<BrushCurvePoint> get() = flipTilt(cspTiltCurve)
+    val tiltCurve: List<BrushCurvePoint> get() = flipTilt(rawTiltCurve)
 
     companion object {
         const val PRESSURE = 0x10

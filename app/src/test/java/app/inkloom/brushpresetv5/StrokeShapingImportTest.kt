@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StrokeShapingImportTest {
-    @Test fun cspLengthTaperKeepsItsLengthMinimumAndUnit() {
+    @Test fun sutLengthTaperKeepsItsLengthMinimumAndUnit() {
         val preset = convert(sut().copy(
             taperMode = BrushTaperMode.DISTANCE,
             taperStartEnabled = true, taperStartLength = 20f, taperStartLengthUnit = 2, taperStartMinimum = .1f,

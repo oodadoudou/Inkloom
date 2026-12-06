@@ -42,7 +42,7 @@ internal fun guideColor(color: Long, opacity: Float): Int =
     (color.toInt() and 0x00FFFFFF) or ((opacity.coerceIn(0f, 1f) * 255).toInt() shl 24)
 
 /** Preferences > Tool > Movement before a drag starts, in screen pixels: a shorter press is a tap. */
-internal fun cspDragStartPx(): Float = ActiveCanvasPreferences.value.tool.dragStartPx.coerceIn(1, 50).toFloat()
+internal fun dragStartSlopPx(): Float = ActiveCanvasPreferences.value.tool.dragStartPx.coerceIn(1, 50).toFloat()
 
 /** The preferences the canvas last took in, for code outside composition (layer creation and duplication). */
 internal object ActiveCanvasPreferences {
@@ -92,7 +92,7 @@ internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange
         PropertyBar(tr("Angle step", "角度步长"), preferences.angleStep, 1f..90f, { change(preferences.copy(angleStep = it.roundToInt().toFloat())) }, {},
             { "${it.roundToInt()}°" }, step = 1f)
     }
-    cspPrintSizeItem(settings, onChange, android.content.res.Resources.getSystem().displayMetrics.xdpi)
+    printSizeDetailItem(settings, onChange, android.content.res.Resources.getSystem().displayMetrics.xdpi)
     item { Text(tr("CURSOR", "光标"), color = MutedInk, fontSize = 12.sp) }
     CursorToolType.entries.forEach { type ->
         item {
@@ -123,7 +123,7 @@ internal fun LazyListScope.canvasPreferenceItems(settings: AppSettings, onChange
         PropertyBar(tr("Handle size", "控制点大小"), preferences.handleSizeDp, 3f..20f, { change(preferences.copy(handleSizeDp = it.roundToInt().toFloat())) }, {},
             { "${it.roundToInt()} dp" }, step = 1f)
     }
-    cspToolItems(settings, onChange)
+    toolDetailItems(settings, onChange)
 }
 
 /** CSP's Preferences > Layer/Frame: Name of copies and Through for new layer folders. */
@@ -148,7 +148,7 @@ internal fun LazyListScope.layerPreferenceItems(settings: AppSettings, onChange:
     }
     item { SettingSwitch(tr("Use Through blending mode for new layer folders", "新建图层文件夹使用穿透混合模式"), preferences.throughNewFolders) {
         change(preferences.copy(throughNewFolders = it)) } }
-    cspLayerItems(settings, onChange)
+    layerDetailItems(settings, onChange)
 }
 
 /**
@@ -240,7 +240,7 @@ internal fun LazyListScope.animationPreferenceItems(settings: AppSettings, onCha
         PropertyBar(tr("Camera path opacity", "摄像机路径不透明度"), animation.cameraPathOpacity * 100f, 0f..100f,
             { change(animation.copy(cameraPathOpacity = it.roundToInt() / 100f)) }, {}, { "${it.roundToInt()}%" }, step = 1f)
     }
-    cspAnimationItems(settings, onChange)
+    animationDetailItems(settings, onChange)
 }
 
 /** Performance's Undo interval between actions, beside Undo steps. */
@@ -253,7 +253,7 @@ internal fun LazyListScope.rulerPreferenceItems(settings: AppSettings, onChange:
             onChange(settings.copy(canvasPreferences = preferences.copy(perspectiveRedecide = it).encode()))
         }
     }
-    cspRulerItems(settings, onChange)
+    rulerDetailItems(settings, onChange)
     // Ruler/Unit > Unit: Unit of length and Text unit.
     item {
         StudioSegmented(listOf("px", "mm"), if (preferences.lengthUnit == DisplayUnits.MM) 1 else 0,

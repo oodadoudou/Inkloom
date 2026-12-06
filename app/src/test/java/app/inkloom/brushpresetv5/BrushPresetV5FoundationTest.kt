@@ -36,7 +36,7 @@ class BrushPresetV5FoundationTest {
         val wet = BrushPresetV5Import.convertOrReject(source.copy(watercolor = true))
         val wetPreset = BrushPresetV5Import.requirePreset(wet)
         assertEquals(BrushFamily.WET_PAINT, wetPreset.identity.family)
-        assertEquals(app.inkloom.document.CspColorMixMode.BLEND, wetPreset.wetMix?.cspMode)
+        assertEquals(app.inkloom.document.ColorMixMode.BLEND, wetPreset.wetMix?.mixMode)
         assertEquals(.3f, wetPreset.wetMix?.amountOfPaint ?: 0f, 0f)
         assertEquals(.5f, wetPreset.wetMix?.densityOfPaint ?: 0f, 0f)
         assertEquals(null, wetPreset.dual)
@@ -130,7 +130,7 @@ class BrushPresetV5FoundationTest {
         assertEquals(null, oldInkloom.v5PresetJson)
     }
 
-    @Test fun cspRibbonAndTipOrderReachTheExecutableStamp() {
+    @Test fun sutRibbonAndTipOrderReachTheExecutableStamp() {
         fun convert(ribbon: Boolean, order: Int, format: BrushFormat = BrushFormat.SUT) = BrushPresetV5Import.requirePreset(
             BrushPresetV5Import.convertDecodedSource(ImportedBrush(
                 id = "sut-lace", name = "Lace", format = format, compatibility = Compatibility.HIGH, sizeBytes = 42, report = emptyList(),
@@ -145,17 +145,17 @@ class BrushPresetV5FoundationTest {
         assertEquals(false, convert(true, 0, BrushFormat.ABR)?.ribbon)
     }
 
-    @Test fun cspBrushesImportedEarlierGainTheirRibbonOnLoad() {
+    @Test fun sutBrushesImportedEarlierGainTheirRibbonOnLoad() {
         val fresh = BrushPresetV5Import.convertDecodedSource(ImportedBrush(
             id = "sut-old-lace", name = "Old lace", format = BrushFormat.SUT, compatibility = Compatibility.HIGH, sizeBytes = 42,
             report = emptyList(), tipPreviewPath = "/tips/a.png", ribbon = true, tipSequenceMode = 0))
         val preset = BrushPresetV5Import.requirePreset(fresh)
         // As stored before this change: the preset never had the ribbon.
         val old = fresh.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(stamp = preset.stamp!!.copy(ribbon = false, tipOrder = TipOrder.RANDOM))))
-        val repaired = BrushPresetV5Import.requirePreset(BrushPresetV5Import.repairCspTipSequence(old)).stamp!!
+        val repaired = BrushPresetV5Import.requirePreset(BrushPresetV5Import.repairTipSequence(old)).stamp!!
         assertEquals(true, repaired.ribbon)
         assertEquals(TipOrder.REPEAT, repaired.tipOrder)
-        assertTrue("an up-to-date brush is left untouched", BrushPresetV5Import.repairCspTipSequence(fresh) === fresh)
+        assertTrue("an up-to-date brush is left untouched", BrushPresetV5Import.repairTipSequence(fresh) === fresh)
     }
 
     @Test fun importBoundaryPreservesEraserMultiTipSprayAndWetProgramsInV5Truth() {

@@ -133,20 +133,20 @@ class ClipWriterRoundTripTest {
         }
     }
 
-    @Test fun draftIsWrittenAsCspWritesIt() {
+    @Test fun draftIsWrittenInTheStandardForm() {
         val rows = layerRows(written())
         val draft = rows.getValue("下書き 草稿")
         assertEquals(1L, draft.long("OutputAttribute")); assertFalse(draft.has("DraftLayer"))
         assertFalse(rows.getValue("base 底色").has("OutputAttribute"))
     }
 
-    @Test fun colourTagsUseCspTagColours() {
+    @Test fun colourTagsUseTheStandardTagColours() {
         val locked = layerRows(written()).getValue("鎖 locked")
         assertEquals(listOf(0xFFFFFFFFL, 0x5A5A5A5AL, 0x5A5A5A5AL),
             listOf("LayerPaletteRed", "LayerPaletteGreen", "LayerPaletteBlue").map { locked.long(it) and 0xFFFFFFFFL })
     }
 
-    @Test fun correctionLayersAreWrittenAsCspCorrectionLayers() {
+    @Test fun correctionLayersAreWrittenAsClipCorrectionLayers() {
         val file = writtenAdjusted()
         val rows = layerRows(file)
         adjustments.forEach { adjustment ->

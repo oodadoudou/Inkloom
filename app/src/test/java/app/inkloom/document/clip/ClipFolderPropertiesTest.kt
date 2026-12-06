@@ -22,7 +22,7 @@ class ClipFolderPropertiesTest {
         assertTrue(plan.children.isEmpty())
     }
 
-    @Test fun aFolderWithOnlyAnEdgeStaysAFolderWithTheEdgeAsACspProperty() {
+    @Test fun aFolderWithOnlyAnEdgeStaysAFolderWithTheEdgeAsALayerProperty() {
         val folder = InkLayer(id = "f", name = "Folder", role = LayerRole.FOLDER, borderEffect = LayerBorderEffect.Edge(2f, 0xFFFFFFFF, antiAlias = true))
         val plan = ClipExportPlanner.plan(page(folder), 100, 100, 72f, true).layers.single()
         assertTrue(plan.folder && plan.effects != null)

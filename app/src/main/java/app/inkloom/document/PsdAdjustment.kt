@@ -28,7 +28,7 @@ object PsdAdjustment {
     private const val MAX_POINTS = 19
     private val IDENTITY = listOf(AdjustmentCurvePoint(0f, 0f), AdjustmentCurvePoint(1f, 1f))
     private val NEUTRAL_LEVEL = byteArrayOf(0, 0, 0, -1, 0, 0, 0, -1, 0, 100)
-    private val CSP_LEVELS_TAIL = byteArrayOf(0x6c, 0x73, 0, 3, 0, 0x21) + NEUTRAL_LEVEL + NEUTRAL_LEVEL + NEUTRAL_LEVEL + byteArrayOf(0, 0)
+    private val LEVELS_TAIL = byteArrayOf(0x6c, 0x73, 0, 3, 0, 0x21) + NEUTRAL_LEVEL + NEUTRAL_LEVEL + NEUTRAL_LEVEL + byteArrayOf(0, 0)
 
     /** The adjustment block [key] holds, or null for another key or a damaged block. */
     fun decode(key: String, payload: ByteArray): LayerAdjustment? = try {
@@ -103,7 +103,7 @@ object PsdAdjustment {
             val gamma = levels.inputGamma.takeIf { it.isFinite() } ?: 1f
             writeShort((gamma * 100f).roundToInt().coerceIn(10, 999))
         }
-        write(CSP_LEVELS_TAIL)
+        write(LEVELS_TAIL)
     }
 
     private fun byte(value: Float, fallback: Float = 0f): Int = ((value.takeIf { it.isFinite() } ?: fallback).coerceIn(0f, 1f) * 255f).roundToInt()

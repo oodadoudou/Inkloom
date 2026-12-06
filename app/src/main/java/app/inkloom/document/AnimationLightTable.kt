@@ -23,7 +23,7 @@ data class LightTableLayer(
     val flipVertical: Boolean = false,
     val opacity: Float = LightTable.DEFAULT_OPACITY,
     val colorMode: AnimationColorMode = AnimationColorMode.COLOR,
-    val colorArgb: Long = CSP_LAYER_COLOR.darkArgb,
+    val colorArgb: Long = DEFAULT_LAYER_COLOR.darkArgb,
     /** CSP's sub colour: what the light parts become in Monochrome and Half color. */
     val subColorArgb: Long = 0xFFFFFFFFL,
     /** The Light table tool's Move center: where it turns and flips about (offsets like [x] and [y]); null is its own centre. */

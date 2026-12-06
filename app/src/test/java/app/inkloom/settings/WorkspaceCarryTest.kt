@@ -9,7 +9,7 @@ import org.junit.Test
 
 /** CSP's workspace: the palette layout with the shortcut settings and the command bar, and Reload. */
 class WorkspaceCarryTest {
-    private val myKeys = CommandShortcuts.bind(CspShortcutResolver.defaultBindings, CommandCatalog.FLATTEN, ShortcutChord(KeyEvent.KEYCODE_F9))
+    private val myKeys = CommandShortcuts.bind(DefaultShortcutResolver.defaultBindings, CommandCatalog.FLATTEN, ShortcutChord(KeyEvent.KEYCODE_F9))
     private val myBar = QuickAccessSets.withItem(QuickAccess(), QuickAccessItem.command(CommandCatalog.FLATTEN))
     private val painting = AppSettings(shortcutBindings = myKeys, quickAccess = myBar, showToolbar = false)
 
@@ -51,11 +51,11 @@ class WorkspaceCarryTest {
     }
 
     @Test fun `shortcuts carried from older defaults gain the keys added since`() {
-        val former = LegacyShortcutImport.defaultsBeforeCspExactKeys.filterNot { it.action == ShortcutAction.HAND_TOOL }
+        val former = LegacyShortcutImport.defaultsBeforeExactKeys.filterNot { it.action == ShortcutAction.HAND_TOOL }
         val saved = NamedPanelLayout("Old keys", EditorPanelLayout(), shortcuts = ShortcutBindingCodec.encode(former), shortcutDefaults = 5)
         val applied = WorkspaceCarry.apply(AppSettings(), saved, shortcuts = true, commandBar = true).shortcutBindings
-        assertEquals(CommandCatalog.SELECT_LAYER_TOOL, CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_D), applied)?.command)
-        assertNull("a key the workspace had removed stays removed", CspShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_H), applied))
+        assertEquals(CommandCatalog.SELECT_LAYER_TOOL, DefaultShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_D), applied)?.command)
+        assertNull("a key the workspace had removed stays removed", DefaultShortcutResolver.resolveBinding(ShortcutChord(KeyEvent.KEYCODE_H), applied))
     }
 
     @Test fun `a workspace file keeps what the workspace carries, and files from before still open`() {

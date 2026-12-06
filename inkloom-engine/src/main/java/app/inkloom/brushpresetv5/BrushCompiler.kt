@@ -214,8 +214,8 @@ class CompiledBrushProgramV5 private constructor(
                 ),
                 deposition = CompiledDeposition(preset.deposition.opacity, preset.deposition.flow, preset.deposition.buildup),
                 // CSP's Wide, Normal and Narrow gaps set the spacing themselves.
-                spacingPolicy = preset.spacing?.let { CompiledSpacing(it.mode, if (it.gap == app.inkloom.document.CspBrushGap.FIXED) it.value
-                    else app.inkloom.document.CspBrushGap.ratio(it.gap, it.value, preset.tip.hardness)) },
+                spacingPolicy = preset.spacing?.let { CompiledSpacing(it.mode, if (it.gap == app.inkloom.document.BrushGap.FIXED) it.value
+                    else app.inkloom.document.BrushGap.ratio(it.gap, it.value, preset.tip.hardness)) },
                 pressure = CompiledPressure(
                     widthEnabled = preset.dynamics.pressure.widthEnabled,
                     widthMinimum = preset.dynamics.pressure.widthMinimum,

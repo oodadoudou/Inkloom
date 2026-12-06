@@ -95,8 +95,8 @@ object BrushOptionDescriptors {
         BrushOptionDescriptor(
             id = "gapKind", label = "Gap", group = BrushOptionGroup.SPACING,
             valueRange = 0f..3f, defaultValue = 0f, capability = BrushCapability.STAMP_SPACING,
-            get = { (it.spacing?.gap ?: app.inkloom.document.CspBrushGap.FIXED).toFloat() },
-            set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(gap = app.inkloom.document.CspBrushGap.normalize(v.toInt()))) },
+            get = { (it.spacing?.gap ?: app.inkloom.document.BrushGap.FIXED).toFloat() },
+            set = { p, v -> p.copy(spacing = (p.spacing ?: SpacingSettings()).copy(gap = app.inkloom.document.BrushGap.normalize(v.toInt()))) },
         ),
         BrushOptionDescriptor(
             id = "adjustDensityByGapEnabled", label = "Adjust density by gap", group = BrushOptionGroup.SPACING,

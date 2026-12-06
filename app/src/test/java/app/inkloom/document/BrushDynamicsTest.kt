@@ -31,7 +31,7 @@ class BrushDynamicsTest {
         assertEquals(.3f, BrushDynamics.secondary(dynamics, point, 1, 2), .0001f)
     }
 
-    @Test fun cspVelocityScaleChangesTheCurveInputBeforeEvaluation() {
+    @Test fun sutVelocityScaleChangesTheCurveInputBeforeEvaluation() {
         val point = StrokePoint(0f, 0f, velocity = .2f)
         val unscaled = BrushSecondaryDynamics(velocityEnabled = true, velocityScale = 1f)
         val amplified = BrushSecondaryDynamics(velocityEnabled = true, velocityScale = 5f)

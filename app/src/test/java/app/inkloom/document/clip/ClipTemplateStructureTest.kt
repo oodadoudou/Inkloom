@@ -71,7 +71,7 @@ class ClipTemplateStructureTest {
         assertEquals(templateDb.strings(elem), writtenDb.strings(elem))
     }
 
-    @Test fun storageClassesAreTheOnesCspReads() {
+    @Test fun storageClassesAreTheReadableOnes() {
         assertEquals(listOf("text"), writtenDb.strings("SELECT DISTINCT typeof(ExternalID) FROM ExternalChunk"))
         assertEquals(listOf("blob"), writtenDb.strings("SELECT DISTINCT typeof(BlockData) FROM Offscreen"))
         assertEquals(listOf("blob"), writtenDb.strings("SELECT DISTINCT typeof(Attribute) FROM Offscreen"))
@@ -143,7 +143,7 @@ class ClipTemplateStructureTest {
         assertEquals(listOf("0|600.0|530.0|350.0"), writtenDb.strings("SELECT CanvasUnit, quote(CanvasWidth), quote(CanvasHeight), quote(CanvasResolution) FROM Canvas"))
     }
 
-    @Test fun offscreenAttributesMatchCspBytes() {
+    @Test fun offscreenAttributesMatchTheSampleBytes() {
         fun template(id: Long): ByteArray = templateDb.rawQuery("SELECT Attribute FROM Offscreen WHERE MainId = $id", null).use { it.moveToFirst(); it.getBlob(0) }
         val empty = { n: Int -> IntArray(n) { ClipBlockReader.EMPTY_RECORD } }
         // Template Offscreens: 8 the raster layer at 100 %, 10 its 50 %, 4 a thumbnail, 13 the paper.
@@ -154,7 +154,7 @@ class ClipTemplateStructureTest {
             ClipAttributeWriter.Init.Paper(ClipAttributeWriter.rgba(0xFFFFFFFFL))))
     }
 
-    @Test fun aTemplateShapedPageKeepsCspsRowValues() {
+    @Test fun aTemplateShapedPageKeepsTheTemplateRowValues() {
         // Paper and one empty raster layer, like the template: every Layer column but ids and links equals CSP's.
         val page = app.inkloom.document.InkPage(width = 1000f, height = 1000f, dpi = 350f,
             layers = listOf(app.inkloom.document.InkLayer(name = "紙張", role = app.inkloom.document.LayerRole.BACKGROUND),

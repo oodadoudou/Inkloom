@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolRulerSnappingTest {
-    @Test fun eachToolKeepsItsOwnSnappingWithCspDefaults() {
+    @Test fun eachToolKeepsItsOwnSnappingWithItsDefaults() {
         assertTrue("pens snap", ToolRulerSnapping.enabled("", RulerSnapTool.BRUSH))
         assertFalse("CSP's eraser does not, until turned on", ToolRulerSnapping.enabled("", RulerSnapTool.ERASER))
         assertFalse("Fill's Snap to symmetry ruler starts off", ToolRulerSnapping.enabled("", RulerSnapTool.FILL_SYMMETRY))

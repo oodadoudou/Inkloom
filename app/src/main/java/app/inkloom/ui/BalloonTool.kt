@@ -84,12 +84,12 @@ internal class BalloonToolController(private val density: Float) {
         dragging = false; currentX = x; currentY = y
         turn.box?.let { b ->
             // A tap fixes the turned balloon.
-            if (stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale) { emitBox(b, width, height, turn.degrees); turn.clear() }
+            if (stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < dragStartSlopPx() / scale) { emitBox(b, width, height, turn.degrees); turn.clear() }
             stroke.clear(); onChanged(); return
         }
         snapToAngle()
         stroke += if (drawsWithPen) pen.steady(x, y) else x to y
-        val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < cspDragStartPx() / scale
+        val tap = stroke.maxOf { (px, py) -> hypot(px - startX, py - startY) } < dragStartSlopPx() / scale
         fun page(points: List<Pair<Float, Float>>) = points.map { (px, py) -> ShapeVertex(px / width * pageWidth, py / height * pageHeight) }
         when (tool) {
             BalloonTool.ELLIPSE, BalloonTool.ROUNDED, BalloonTool.RECTANGLE, BalloonTool.ROUGH_ROUNDED -> if (!tap) ellipseBox().let { b ->

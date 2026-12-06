@@ -9,8 +9,8 @@ object VectorPinchCommands {
     const val AREA_STEP = 5f
 
     val ids: Map<String, Pair<Boolean, Int>> = mapOf(
-        CspCommandCatalog.id("toolvectorpinchlevelminus") to (true to -1), CspCommandCatalog.id("toolvectorpinchlevelplus") to (true to 1),
-        CspCommandCatalog.id("toolvectorpinchareaminus") to (false to -1), CspCommandCatalog.id("toolvectorpinchareaplus") to (false to 1),
+        ExtraCommandCatalog.id("toolvectorpinchlevelminus") to (true to -1), ExtraCommandCatalog.id("toolvectorpinchlevelplus") to (true to 1),
+        ExtraCommandCatalog.id("toolvectorpinchareaminus") to (false to -1), ExtraCommandCatalog.id("toolvectorpinchareaplus") to (false to 1),
     )
 
     fun stepped(settings: AppSettings, id: String): AppSettings {

@@ -33,24 +33,24 @@ internal object EffectLineBuild {
         unevenCount = if (v.jagOn && kind != EffectLineKind.SPEED) v.jagNumber else 0, fillCenter = v.fillOn && kind != EffectLineKind.SPEED,
         fillArgb = fill, fillOpacity = v.fillOpacity / 100f, onEditingLayer = v.destination == EffectLineDestination.EDITING_LAYER,
         toning = v.toning && v.destination != EffectLineDestination.EDITING_LAYER,
-        csp = EffectLineShape(points = placement.points, smooth = placement.smooth, bezierOrder = placement.bezierOrder, gapAngle = if (v.gapByDistance || kind == EffectLineKind.SPEED) null else v.gapAngle,
+        shape = EffectLineShape(points = placement.points, smooth = placement.smooth, bezierOrder = placement.bezierOrder, gapAngle = if (v.gapByDistance || kind == EffectLineKind.SPEED) null else v.gapAngle,
             gapDistance = v.gapDistance, maxLines = v.maxLines, length = v.length, sizeDisarray = pct(v.sizeDisarrayOn, v.sizeDisarray),
             startGap = if (v.startGapOn) v.startGap else 0f, taperIn = pct(v.taperInOn, v.taperIn), taperOut = pct(v.taperOutOn, v.taperOut),
             jagHeight = v.jagLength, makeCurve = v.makeCurve, bend = bend, antiAlias = v.antiAlias > 0, antiAliasLevel = v.antiAlias),
     )
 
-    fun placement(g: LayerGenerator.EffectLines) = EffectLinePlacement(g.centerX, g.centerY, g.innerWidth, g.innerHeight, g.csp?.points, g.csp?.smooth == true,
-        g.csp?.bezierOrder ?: 0)
+    fun placement(g: LayerGenerator.EffectLines) = EffectLinePlacement(g.centerX, g.centerY, g.innerWidth, g.innerHeight, g.shape?.points, g.shape?.smooth == true,
+        g.shape?.bezierOrder ?: 0)
 
     /** [g] with [v]'s settings, keeping where it is, its colours and its seed (the Object tool's rows). */
     fun restyled(g: LayerGenerator.EffectLines, v: EffectLineValues): LayerGenerator.EffectLines =
-        generator(g.kind, v, placement(g), g.colorArgb, g.fillArgb, g.seed, g.csp?.bend ?: 0f).let { made ->
-            made.copy(onEditingLayer = false, toning = g.toning, csp = made.csp?.copy(bends = g.csp?.bends.orEmpty(), placedBends = g.csp?.placedBends.orEmpty()))
+        generator(g.kind, v, placement(g), g.colorArgb, g.fillArgb, g.seed, g.shape?.bend ?: 0f).let { made ->
+            made.copy(onEditingLayer = false, toning = g.toning, shape = made.shape?.copy(bends = g.shape?.bends.orEmpty(), placedBends = g.shape?.placedBends.orEmpty()))
         }
 
     /** [g]'s settings as the rows show them; switches that are off keep [base]'s values. */
     fun values(g: LayerGenerator.EffectLines, base: EffectLineValues): EffectLineValues {
-        val s = g.csp ?: EffectLineShape()
+        val s = g.shape ?: EffectLineShape()
         fun on(value: Float) = value > 0f
         fun percent(value: Float, fallback: Int) = if (value > 0f) (value * 100f).roundToInt() else fallback
         return base.copy(

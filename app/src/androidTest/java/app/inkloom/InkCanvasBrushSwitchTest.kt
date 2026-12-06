@@ -61,7 +61,7 @@ class InkCanvasBrushSwitchTest {
     }
 
     @Test
-    fun cspScreenSizedBrushKeepsPhysicalCursorAndWritesThroughV5AtZoom() {
+    fun screenSizedBrushKeepsPhysicalCursorAndWritesThroughV5AtZoom() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val surface = PixelTileSurface(1600, 1200)
         val view = InkCanvasView(instrumentation.targetContext).apply {
@@ -69,9 +69,9 @@ class InkCanvasBrushSwitchTest {
             viewportScale = 4f
             setRasterLayerSurfaces(mapOf(app.inkloom.document.LayerIds.INK to surface))
         }
-        val synchronized = brush("csp-screen-size", "Screen size").copy(sizeSyncViewScale = true, sizePressureEnabled = false).v5()
-        val documentSized = brush("csp-document-size", "Document size").copy(sizePressureEnabled = false).v5()
-        val synchronizedEraser = brush("csp-screen-eraser", "Screen eraser").copy(sizeSyncViewScale = true, sizePressureEnabled = false, toolBinding = BrushToolBinding(BrushToolRole.ERASE)).v5()
+        val synchronized = brush("sut-screen-size", "Screen size").copy(sizeSyncViewScale = true, sizePressureEnabled = false).v5()
+        val documentSized = brush("sut-document-size", "Document size").copy(sizePressureEnabled = false).v5()
+        val synchronizedEraser = brush("sut-screen-eraser", "Screen eraser").copy(sizeSyncViewScale = true, sizePressureEnabled = false, toolBinding = BrushToolBinding(BrushToolRole.ERASE)).v5()
 
         instrumentation.runOnMainSync {
             view.applyBrushConfiguration(EditorTool.PEN, AppSettings(), synchronized, 40f, 1f, Color.BLACK, EraserPreset.NORMAL_FREE)
@@ -369,13 +369,13 @@ class InkCanvasBrushSwitchTest {
     }
 
     @Test
-    fun cspColorMixProgramPaintsAndPublishesThroughV5WetOp() {
+    fun colorMixProgramPaintsAndPublishesThroughV5WetOp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val surface = PixelTileSurface(1200, 1200)
         var committed: app.inkloom.engine.v5.tools.RasterLayerPatch? = null
-        val brush = brush("csp-running-color", "Running color").copy(
+        val brush = brush("sut-running-color", "Running color").copy(
             watercolor = true,
-            cspColorMixMode = app.inkloom.document.CspColorMixMode.RUNNING_COLOR,
+            colorMixMode = app.inkloom.document.ColorMixMode.RUNNING_COLOR,
             colorMix = .42f,
             paintMix = .63f,
             colorStretch = .71f,

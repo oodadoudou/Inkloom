@@ -206,7 +206,7 @@ data class CanvasPreferences(
     /** CSP's Layer Property > Register as default. */
     val layerPropertyDefaults: app.inkloom.document.LayerPropertyDefaults = app.inkloom.document.LayerPropertyDefaults(),
     /** CSP's Brush Size palette sizes (px). */
-    val brushSizePalette: List<Float> = BrushSizeList.CSP,
+    val brushSizePalette: List<Float> = BrushSizeList.STANDARD,
     /** CSP's Command Bar: command ids in order. */
     val commandBar: List<String> = CommandBarItems.DEFAULT,
 ) {
@@ -250,6 +250,8 @@ data class CanvasPreferences(
             raw?.takeIf { it.isNotBlank() }?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }?.sanitized() ?: CanvasPreferences()
 
         private fun CanvasPreferences.sanitized() = copy(
+            edgeTouchKeys = edgeTouchKeys.map(app.inkloom.document.LegacyKeys::command),
+            commandBar = commandBar.map(app.inkloom.document.LegacyKeys::command),
             scaleList = scaleList.filter { it.isFinite() && it in 1f..6400f }.distinct().sorted().ifEmpty { DEFAULT_SCALES },
             angleStep = angleStep.takeIf(Float::isFinite)?.coerceIn(1f, 180f) ?: 5f,
             smallCursorBelowDp = smallCursorBelowDp.takeIf(Float::isFinite)?.coerceIn(1f, 64f) ?: 4f,

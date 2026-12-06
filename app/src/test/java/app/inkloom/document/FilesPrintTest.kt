@@ -20,7 +20,7 @@ class FilesPrintTest {
         assertEquals(-52.5f, box.left, .01f)
     }
 
-    @Test fun scaledPrintsAShareOfThePageWithinCspRange() {
+    @Test fun scaledPrintsAShareOfThePageWithinRange() {
         assertEquals(250f, PrintLayout.place(500f, 500f, a4.first, a4.second, PrintSize.SCALED, 50).width, .01f)
         assertEquals(50f, PrintLayout.place(500f, 500f, a4.first, a4.second, PrintSize.SCALED, 1).width, .01f)
     }

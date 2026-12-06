@@ -54,7 +54,7 @@ class ClipLayerEffectsTest {
             "00000000000100000001000000010000000200000001000000030000000100000003000000400000004B0000008000000032000000C0000000190000" +
             "000100000000000000C8")
 
-    @Test fun cspEdgeAndToneReadAsTheirSettings() {
+    @Test fun clipEdgeAndToneReadAsTheirSettings() {
         val read = ClipLayerEffects.read(edgeTone, attached = true)!!
         assertEquals(LayerBorderEffect.Edge(3f, 0xFFFFFFFF, antiAlias = true), read.border)
         assertEquals(LayerToneEffect(60f, 45f, ToneDotShape.CIRCLE, density = ToneDensitySource.IMAGE_COLOR,
@@ -63,7 +63,7 @@ class ClipLayerEffectsTest {
         assertNull("switched off as a whole", ClipLayerEffects.read(edgeTone, attached = false))
     }
 
-    @Test fun cspWatercolorAndHardEdgeReadAsTheirSettings() {
+    @Test fun clipWatercolorAndHardEdgeReadAsTheirSettings() {
         val read = ClipLayerEffects.read(watercolor, attached = true)!!
         assertEquals(LayerBorderEffect.Watercolor(5f, .5f, .2f, 10f), read.border)
         assertEquals(false, read.tone?.reflectOpacity); assertNull(read.tone?.posterize)
@@ -72,10 +72,10 @@ class ClipLayerEffectsTest {
         assertNull(hard.tone)
     }
 
-    @Test fun writtenEffectsAreTheBytesCspWrites() {
-        val tone = LayerToneEffect.CSP.copy(posterize = TonePosterize())
-        assertArrayEquals(edgeTone, ClipLayerEffects.encode(LayerBorderEffect.Edge.CSP, tone, 350f))
-        assertArrayEquals(watercolor, ClipLayerEffects.encode(LayerBorderEffect.Watercolor.CSP, LayerToneEffect.CSP.copy(reflectOpacity = false), 350f))
+    @Test fun writtenEffectsAreTheSampleBytes() {
+        val tone = LayerToneEffect.STANDARD.copy(posterize = TonePosterize())
+        assertArrayEquals(edgeTone, ClipLayerEffects.encode(LayerBorderEffect.Edge.STANDARD, tone, 350f))
+        assertArrayEquals(watercolor, ClipLayerEffects.encode(LayerBorderEffect.Watercolor.STANDARD, LayerToneEffect.STANDARD.copy(reflectOpacity = false), 350f))
     }
 
     @Test fun borderWidthsFollowTheCanvasScale() {

@@ -168,5 +168,5 @@ object ClipSamplePage {
     }
 
     /** The CSP-made template the app ships (the module directory is the test working directory). */
-    val template: File get() = File("src/main/assets/clip/csp_template.clip").also { require(it.isFile) { "Template asset missing at ${it.absolutePath}" } }
+    val template: File get() = File("src/main/assets/clip/blank_template.clip").also { require(it.isFile) { "Template asset missing at ${it.absolutePath}" } }
 }

@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TextureSamplingTest {
-    @Test fun alphaOnlyCspTextureRetainsDensity() {
+    @Test fun alphaOnlySutTextureRetainsDensity() {
         assertEquals(1f, TextureSampling.effectiveLuminance(0f, 0f), .0001f)
         assertEquals(.75f, TextureSampling.effectiveLuminance(0f, .25f), .0001f)
         assertEquals(0f, TextureSampling.effectiveLuminance(0f, 1f), .0001f)

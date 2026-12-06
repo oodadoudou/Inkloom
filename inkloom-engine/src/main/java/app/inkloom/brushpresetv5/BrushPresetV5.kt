@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package app.inkloom.brushpresetv5
 
 import app.inkloom.document.BrushCurvePoint
@@ -109,8 +111,8 @@ data class SpacingSettings(
     val mode: SpacingMode = SpacingMode.RELATIVE,
     /** Fraction of diameter (RELATIVE) or absolute value (FIXED). */
     val value: Float = .12f,
-    /** CSP's Gap: Fixed, Wide, Normal or Narrow (CspBrushGap codes); the last three set the spacing themselves. */
-    val gap: Int = app.inkloom.document.CspBrushGap.FIXED,
+    /** CSP's Gap: Fixed, Wide, Normal or Narrow (BrushGap codes); the last three set the spacing themselves. */
+    val gap: Int = app.inkloom.document.BrushGap.FIXED,
     /** CSP's Adjust brush density by gap: tighter spacing lays thinner dabs, so the stroke keeps its density. */
     val adjustDensityByGap: Boolean = false,
 )
@@ -251,9 +253,9 @@ data class TextureGrainSettings(
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
     val offsetJitter: Boolean = false,
-    /** CSP's Texture mode, as CSP codes it (CspTextureComposite); Multiply by default. */
+    /** CSP's Texture mode, as CSP codes it (TextureComposite); Multiply by default. */
     @SerialName("textureMode")
-    val mode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    val mode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** CSP's Apply by each plot: on, every dab is textured; off, the texture lies on the stroke once. */
     val perPlot: Boolean = true,
     /** The mode as saved before CSP's own codes; [BrushPresetV5Codec] reads it into [mode] and drops it on save. */
@@ -262,7 +264,7 @@ data class TextureGrainSettings(
 ) {
     /** [mode] taken from [legacyMode] when this was saved under the old numbers. */
     fun migrated(): TextureGrainSettings =
-        legacyMode?.let { copy(mode = app.inkloom.document.CspTextureComposite.fromLegacy(it)) } ?: this
+        legacyMode?.let { copy(mode = app.inkloom.document.TextureComposite.fromLegacy(it)) } ?: this
 }
 
 @Serializable
@@ -483,7 +485,7 @@ enum class TipOrder {
 
     companion object {
         /** CSP's Repeat method (BrushPatternOrderType) in its manual's order: Repeat, Reverse, Do not repeat, Random, One time only, One random cycle. */
-        fun fromCsp(value: Int): TipOrder = when (value) {
+        fun fromSut(value: Int): TipOrder = when (value) {
             0 -> REPEAT
             1 -> PING_PONG
             2 -> DO_NOT_REPEAT
@@ -535,13 +537,13 @@ data class WetMixSettings(
     val charge: Float = 0f,
     val attack: Float = 0f,
     val pull: Float = 0f,
-    /** CSP's Color mixing (CspColorMixMode); null runs the Procreate four values above instead. */
-    val cspMode: Int? = null,
+    /** CSP's Color mixing (ColorMixMode); null runs the Procreate four values above instead. */
+    @kotlinx.serialization.json.JsonNames(app.inkloom.document.LegacyKeys.WET_MIX_MODE) val mixMode: Int? = null,
     val amountOfPaint: Float = 1f,
     val densityOfPaint: Float = 1f,
     val colorStretch: Float = 0f,
     val perceptual: Boolean = false,
-    /** Perceptual mixing's Brightness correction, 1..5 (CspBrightnessCorrection). */
+    /** Perceptual mixing's Brightness correction, 1..5 (BrightnessCorrection). */
     val brightnessCorrection: Int = 3,
     /** Running color's Intensity of blur: Automatic, or [blurPixels]. */
     val blurAutomatic: Boolean = true,

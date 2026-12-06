@@ -1033,8 +1033,8 @@ internal fun InkCanvasView.applyBrushConfiguration(
         ?: if (selectedTool == EditorTool.HIGHLIGHTER) "system-highlighter" else "system-pen"
     brushRenderSeed = activeBrush?.renderSeed ?: brushId.hashCode()
     brushSpacing = activeBrush?.spacing ?: .12f
-    brushSpacingMode = activeBrush?.spacingMode ?: CspBrushGap.FIXED
-    brushAntiAliasMode = figureBrush?.antiAlias ?: activeBrush?.antiAliasMode ?: CspAntiAlias.MEDIUM
+    brushSpacingMode = activeBrush?.spacingMode ?: BrushGap.FIXED
+    brushAntiAliasMode = figureBrush?.antiAlias ?: activeBrush?.antiAliasMode ?: BrushAntiAlias.MEDIUM
     brushColorMix = activeBrush?.colorMix ?: 0f
     val borrowedSmudge = if (selectedTool == EditorTool.SMUDGE && borrowPaintTipForSmudge)
         BrushToolTipReuse.forSmudge(activeBrush?.v5PresetJson).getOrNull() else null
@@ -1149,7 +1149,7 @@ internal fun ObjectElementView(
                 change.consume()
                 // View > Snap: the object snaps to the others and the canvas as it moves, with the guides shown.
                 // Preferences > Tool > Movement before a drag starts: pen jitter on a tap moves nothing.
-                if (!moved && kotlin.math.hypot(dx, dy) <= cspDragStartPx()) { if (!change.pressed) break else continue }
+                if (!moved && kotlin.math.hypot(dx, dy) <= dragStartSlopPx()) { if (!change.pressed) break else continue }
                 moved = true
                 val snap = snappedElementMove(currentElement, currentPage, dx / canvasWidthPx, dy / canvasHeightPx, currentSettings, canvasWidthPx)
                 ActiveViewSnap.guideX = snap.guideX; ActiveViewSnap.guideY = snap.guideY

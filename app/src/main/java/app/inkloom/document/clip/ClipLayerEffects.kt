@@ -75,9 +75,9 @@ object ClipLayerEffects {
      */
     fun encode(border: LayerBorderEffect?, tone: LayerToneEffect?, dpi: Float, canvasPerPage: Float = 1f): ByteArray {
         val scale = canvasPerPage.takeIf { it.isFinite() && it > 0f } ?: 1f
-        val edge = border as? LayerBorderEffect.Edge ?: LayerBorderEffect.Edge.CSP
-        val water = border as? LayerBorderEffect.Watercolor ?: LayerBorderEffect.Watercolor.CSP
-        val t = tone ?: LayerToneEffect.CSP
+        val edge = border as? LayerBorderEffect.Edge ?: LayerBorderEffect.Edge.STANDARD
+        val water = border as? LayerBorderEffect.Watercolor ?: LayerBorderEffect.Watercolor.STANDARD
+        val t = tone ?: LayerToneEffect.STANDARD
         val posterize = t.posterize ?: TonePosterize()
         val steps = posterize.normalized
         val sections = linkedMapOf(

@@ -7,7 +7,7 @@ import app.inkloom.model.BrushToolBinding
 import app.inkloom.model.BrushToolRole
 import app.inkloom.model.ImportedBrushGraphite
 import app.inkloom.model.SemanticExecutionDisposition
-import app.inkloom.document.CspBrushGap
+import app.inkloom.document.BrushGap
 import app.inkloom.document.ProcreateRenderingMode
 import app.inkloom.importer.BrushSemanticMapper
 
@@ -81,7 +81,7 @@ object BrushPresetV5Import {
         }
         audited.v5PresetJson?.let { encoded ->
             require(BrushPresetV5Codec.decodeOrNull(encoded) != null) { "Invalid Brush Preset Format V5 payload" }
-            return ImportedColorJitter.repair(ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairCspTipSequence(repairImportedMotionSettings(withCurrentCapabilities(audited))))))
+            return ImportedColorJitter.repair(ImportedInkComposite.repair(ImportedStrokeShaping.repair(repairTipSequence(repairImportedMotionSettings(withCurrentCapabilities(audited))))))
         }
         val auditedSource = audited.copy(
             report = (audited.report + BrushSemanticMapper.compatibilityReport(audited)).distinct(),
@@ -126,18 +126,18 @@ object BrushPresetV5Import {
 
     /** CSP brushes imported before ribbon and the tip order executed carry them only in the source
      * fields; copy them into the stored preset once, when the library loads. */
-    fun repairCspTipSequence(source: ImportedBrush): ImportedBrush =
-        repairCspColorMixing(ImportedStrokeShaping.repairDynamics(repairCspTextureAndTips(repairCspTipOrder(repairCspDualTips(repairCspTextureCodes(source))))))
+    fun repairTipSequence(source: ImportedBrush): ImportedBrush =
+        repairColorMixing(ImportedStrokeShaping.repairDynamics(repairTextureAndTips(repairTipOrder(repairDualTips(repairTextureCodes(source))))))
 
     /** CSP's Color mixing from a .sut brush record: mode, Amount and Density of paint, Color stretch, mixing mode, blur. */
-    fun cspWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
+    fun sutWetMix(source: ImportedBrush): WetMixSettings = WetMixSettings(
         dilution = 0f, charge = 1f, attack = 1f, pull = 0f,
-        cspMode = app.inkloom.document.CspColorMixMode.normalize(source.cspColorMixMode),
+        mixMode = app.inkloom.document.ColorMixMode.normalize(source.colorMixMode),
         amountOfPaint = source.colorMix.coerceIn(0f, 1f),
         densityOfPaint = source.paintMix.coerceIn(0f, 1f),
         colorStretch = source.colorStretch.coerceIn(0f, 1f),
-        perceptual = source.cspPigmentMixingMode == app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL,
-        brightnessCorrection = app.inkloom.document.CspBrightnessCorrection.normalize(source.cspBrightnessCorrection),
+        perceptual = source.pigmentMixingMode == app.inkloom.document.PigmentMixingMode.PERCEPTUAL,
+        brightnessCorrection = app.inkloom.document.BrightnessCorrection.normalize(source.brightnessCorrection),
         blurAutomatic = source.colorMixBlurAutomatic,
         blurPixels = source.colorMixBlur.coerceIn(0f, 400f),
         amountPressureMinimum = source.colorMixPressureMinimum.coerceIn(0f, 1f).takeIf { source.colorMixPressureEnabled },
@@ -148,26 +148,26 @@ object BrushPresetV5Import {
      * .sut mixing brushes imported when their mixing ran as Procreate's four values get CSP's own
      * Color mixing once; the marker keeps later Brush Studio edits.
      */
-    private fun repairCspColorMixing(source: ImportedBrush): ImportedBrush {
+    private fun repairColorMixing(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT || !source.watercolor) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
         val wet = preset.wetMix ?: return source
-        if (preset.engineOptions.values[COLOR_MIX_REPAIR_KEY] != null || wet.cspMode != null) return source
-        val repaired = preset.copy(wetMix = cspWetMix(source),
+        if (app.inkloom.document.LegacyKeys.option(preset.engineOptions.values, COLOR_MIX_REPAIR_KEY) != null || wet.mixMode != null) return source
+        val repaired = preset.copy(wetMix = sutWetMix(source),
             engineOptions = preset.engineOptions.copy(values = preset.engineOptions.values + (COLOR_MIX_REPAIR_KEY to "1")))
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
     }
 
-    private const val COLOR_MIX_REPAIR_KEY = "csp.colorMix"
+    private const val COLOR_MIX_REPAIR_KEY = "repair.colorMix"
 
     /**
      * Brushes imported before texture mode, Apply by each plot, tip flips and Darken were kept get
      * them from their .sut values once; the marker stops later edits from being put back.
      */
-    private fun repairCspTextureAndTips(source: ImportedBrush): ImportedBrush {
+    private fun repairTextureAndTips(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
-        if (preset.engineOptions.values[TEXTURE_REPAIR_KEY] != null) return source
+        if (app.inkloom.document.LegacyKeys.option(preset.engineOptions.values, TEXTURE_REPAIR_KEY) != null) return source
         val repaired = preset.copy(
             textureGrain = preset.textureGrain?.copy(mode = textureMode(source.grainCompositeMode), perPlot = source.grainApplyPerPlot),
             tipTexture = preset.tipTexture?.takeIf { !it.procedural }?.copy(flipHorizontal = tipFlip(source.tipFlipHorizontalMode),
@@ -177,29 +177,29 @@ object BrushPresetV5Import {
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
     }
 
-    private const val TEXTURE_REPAIR_KEY = "csp.textureAndTips"
+    private const val TEXTURE_REPAIR_KEY = "repair.textureAndTips"
 
     /** .sut dual brushes imported before the dual tip kept its flips, Darken and order get them once. */
-    private fun repairCspDualTips(source: ImportedBrush): ImportedBrush {
+    private fun repairDualTips(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT || !source.dualBrush) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
         val dual = preset.dual ?: return source
-        if (preset.engineOptions.values[DUAL_TIPS_REPAIR_KEY] != null) return source
+        if (app.inkloom.document.LegacyKeys.option(preset.engineOptions.values, DUAL_TIPS_REPAIR_KEY) != null) return source
         val repaired = preset.copy(
             dual = dual.copy(flipHorizontal = tipFlip(source.dualTipFlipHorizontalMode), flipVertical = tipFlip(source.dualTipFlipVerticalMode),
-                darken = source.dualBlendTipsWithDarken, tipOrder = TipOrder.fromCsp(source.dualTipSequenceMode)),
+                darken = source.dualBlendTipsWithDarken, tipOrder = TipOrder.fromSut(source.dualTipSequenceMode)),
             engineOptions = preset.engineOptions.copy(values = preset.engineOptions.values + (DUAL_TIPS_REPAIR_KEY to "1")),
         )
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(repaired))
     }
 
-    private const val DUAL_TIPS_REPAIR_KEY = "csp.dualTips"
+    private const val DUAL_TIPS_REPAIR_KEY = "repair.dualTips"
 
-    private fun repairCspTipOrder(source: ImportedBrush): ImportedBrush {
+    private fun repairTipOrder(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT || (!source.ribbon && source.tipSequenceMode == 0)) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
         val stamp = preset.stamp ?: return source
-        val order = TipOrder.fromCsp(source.tipSequenceMode)
+        val order = TipOrder.fromSut(source.tipSequenceMode)
         if (stamp.ribbon == source.ribbon && stamp.tipOrder == order) return source
         return source.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(stamp = stamp.copy(ribbon = source.ribbon, tipOrder = order))))
     }
@@ -214,7 +214,7 @@ object BrushPresetV5Import {
 
     /** A .sut texture mode (CSP's own code); codes CSP does not list keep Multiply. */
     private fun textureMode(code: Int): Int =
-        if (app.inkloom.document.CspTextureComposite.isDocumented(code)) code else app.inkloom.document.CspTextureComposite.MULTIPLY
+        if (app.inkloom.document.TextureComposite.isDocumented(code)) code else app.inkloom.document.TextureComposite.MULTIPLY
 
     /** What the importer saved for a .sut texture code before CSP's own codes: 1–9 as read, else 2. */
     private fun oldImportedMode(code: Int): Int = if (code in 1..9) code else 2
@@ -224,7 +224,7 @@ object BrushPresetV5Import {
      * there, takes the mode CSP shows for its stored code (the pencils' Subtract was drawn as
      * Multiply). A mode changed in Brush Studio keeps its look.
      */
-    private fun repairCspTextureCodes(source: ImportedBrush): ImportedBrush {
+    private fun repairTextureCodes(source: ImportedBrush): ImportedBrush {
         if (source.format != BrushFormat.SUT) return source
         val preset = BrushPresetV5Codec.decodeOrNull(source.v5PresetJson) ?: return source
         fun fixed(grain: TextureGrainSettings?, code: Int, oldDefault: Boolean): TextureGrainSettings? =
@@ -316,8 +316,8 @@ object BrushPresetV5Import {
             spacing = if (family in setOf(BrushFamily.PENCIL, BrushFamily.AIRBRUSH, BrushFamily.DECORATION) ||
                 source.tipPreviewPath != null || source.tipPreviewPaths.isNotEmpty() || source.continuousPlot || source.format == BrushFormat.SUT
             ) {
-                SpacingSettings(SpacingMode.RELATIVE, CspBrushGap.ratio(source.spacingMode, source.spacing, source.hardness),
-                    gap = if (source.format == BrushFormat.SUT) CspBrushGap.normalize(source.spacingMode) else CspBrushGap.FIXED)
+                SpacingSettings(SpacingMode.RELATIVE, BrushGap.ratio(source.spacingMode, source.spacing, source.hardness),
+                    gap = if (source.format == BrushFormat.SUT) BrushGap.normalize(source.spacingMode) else BrushGap.FIXED)
             } else null,
             dynamics = DynamicsSettings(
                 pressure = PressureMappings(
@@ -424,7 +424,7 @@ object BrushPresetV5Import {
                     directionRotationFactor = it.shapeTouchRotation.coerceIn(-1f, 1f),
                     strokeRotationJitterDegrees = kotlin.math.abs(it.strokeRotationJitterDegrees).coerceIn(0f, 180f),
                     particlesPerPlotJitter = it.stampCountJitter.coerceIn(0f, 1f),
-                    tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromCsp(it.tipSequenceMode) else TipOrder.RANDOM,
+                    tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromSut(it.tipSequenceMode) else TipOrder.RANDOM,
                     ribbon = source.format == BrushFormat.SUT && it.ribbon,
                     colorJitter = ImportedColorJitter.of(it),
                     spray = it.takeIf(ImportedBrush::spray)?.let { spray ->
@@ -462,7 +462,7 @@ object BrushPresetV5Import {
                         authored.attack.takeIf { value -> value > .0001f } ?: .7f,
                         authored.pull,
                     )
-                } else if (source.format == BrushFormat.SUT) cspWetMix(it) else WetMixSettings(
+                } else if (source.format == BrushFormat.SUT) sutWetMix(it) else WetMixSettings(
                     dilution = it.colorMix,
                     charge = it.paintMix.coerceAtLeast(.15f),
                     attack = .7f,
@@ -481,7 +481,7 @@ object BrushPresetV5Import {
                     sizeScale = it.dualSizeScale.coerceIn(.01f, 8f),
                     spacing = SpacingSettings(
                         SpacingMode.RELATIVE,
-                        CspBrushGap.ratio(it.dualSpacingMode, it.dualSpacing, it.dualHardness),
+                        BrushGap.ratio(it.dualSpacingMode, it.dualSpacing, it.dualHardness),
                     ),
                     flow = it.dualFlow.coerceIn(0f, 1f),
                     hardness = it.dualHardness.coerceIn(0f, 1f),
@@ -494,7 +494,7 @@ object BrushPresetV5Import {
                     flipHorizontal = if (source.format == BrushFormat.SUT) tipFlip(it.dualTipFlipHorizontalMode) else TipFlip.OFF,
                     flipVertical = if (source.format == BrushFormat.SUT) tipFlip(it.dualTipFlipVerticalMode) else TipFlip.OFF,
                     darken = source.format == BrushFormat.SUT && it.dualBlendTipsWithDarken,
-                    tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromCsp(it.dualTipSequenceMode) else TipOrder.RANDOM,
+                    tipOrder = if (source.format == BrushFormat.SUT) TipOrder.fromSut(it.dualTipSequenceMode) else TipOrder.RANDOM,
                     textureGrain = it.dualGrainPreviewPath?.takeIf { _ -> it.dualGrainDensity > .0001f }?.let { path ->
                         TextureGrainSettings(
                             assetPath = path,
@@ -508,7 +508,7 @@ object BrushPresetV5Import {
                             reversed = it.dualGrainReversed,
                             emphasized = it.dualGrainEmphasized,
                             offsetJitter = it.dualGrainOffsetJitter,
-                            mode = if (source.format == BrushFormat.SUT) textureMode(it.dualGrainCompositeMode) else app.inkloom.document.CspTextureComposite.MULTIPLY,
+                            mode = if (source.format == BrushFormat.SUT) textureMode(it.dualGrainCompositeMode) else app.inkloom.document.TextureComposite.MULTIPLY,
                             perPlot = it.dualGrainApplyPerPlot,
                         )
                     },

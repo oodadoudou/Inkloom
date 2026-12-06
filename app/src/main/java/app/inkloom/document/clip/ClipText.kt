@@ -54,7 +54,7 @@ object ClipText {
     const val VERTICAL = 0x10
     /** What CSP wrote for a plain horizontal text (sample text_right). */
     private const val HORIZONTAL = 0x02
-    const val CSP_ACROSS = 2
+    const val STANDARD_ACROSS = 2
     private const val BOLD = 1
     private const val ITALIC = 2
     private const val PERCENT = 1
@@ -156,8 +156,8 @@ object ClipText {
         val vertical = ratio?.let { (le(it).getDouble(8) / 100.0).toFloat() } ?: 1f
         if (horizontal !in RATIO_RANGE || vertical !in RATIO_RANGE) return Read.Kept("ratio")
         records[EDGE]?.let { if (it.size >= 4 && le(it).int != 0) return Read.Kept("text edge") }
-        val autoAcross = records[AUTO_ACROSS]?.takeIf { it.size >= 4 }?.let { le(it).int } ?: CSP_ACROSS
-        if (autoAcross != CSP_ACROSS) return Read.Kept("TateChuYoko")
+        val autoAcross = records[AUTO_ACROSS]?.takeIf { it.size >= 4 }?.let { le(it).int } ?: STANDARD_ACROSS
+        if (autoAcross != STANDARD_ACROSS) return Read.Kept("TateChuYoko")
         val quad = records[QUAD]
         if (quad != null && quad.size >= 32 && !axisAligned(quad)) return Read.Kept("rotated text")
         val bounds = records[BOUNDS]?.takeIf { it.size >= 16 }?.let(::le) ?: return Read.Kept("no text frame")
@@ -186,7 +186,7 @@ object ClipText {
             bold = styleFlags and BOLD != 0, italic = styleFlags and ITALIC != 0, underline = underline != null,
             alignment = alignment, lineSpacing = lineSpacing, vertical = verticalText,
             horizontalRatio = horizontal, verticalRatio = vertical,
-            backgroundArgb = records[BACKGROUND]?.let(::background), tateChuYoko = CSP_ACROSS,
+            backgroundArgb = records[BACKGROUND]?.let(::background), tateChuYoko = STANDARD_ACROSS,
             sourceFont = font(records), styles = styles,
         ))
     }
@@ -258,7 +258,7 @@ object ClipText {
      */
     fun writable(text: PageElement.Text): Boolean = text.text.isNotBlank() && text.circle == null && text.rotationDegrees == 0f && text.deformation == null &&
         text.opacity >= 1f && text.ruby.isEmpty() && !text.wrap && !text.centered && text.listStyle == app.inkloom.document.TextListStyle.NONE &&
-        text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == CSP_ACROSS && text.fontFamily == null &&
+        text.letterSpacing == 0f && text.edgeWidth <= 0f && text.tateChuYoko == STANDARD_ACROSS && text.fontFamily == null &&
         text.styles.none { it.fontFamily != null || (it.kern ?: 0f) != 0f } &&
         // Skew, Justify, Manual kerning, outline, flips and the OpenType switches have no record Inkloom has seen CSP write.
         text.skewDegrees == 0f && text.look.normalized() == app.inkloom.document.TextLook() &&
@@ -299,7 +299,7 @@ object ClipText {
         records[FLAGS] = int(if (vertical) VERTICAL else HORIZONTAL)
         records[COLOR] = bytes(12) { channels(text.colorArgb).forEach { putInt(it) } }
         records[ALIGN_ALL] = int(alignment)
-        records[AUTO_ACROSS] = int(CSP_ACROSS)
+        records[AUTO_ACROSS] = int(STANDARD_ACROSS)
         records[LENGTH] = bytes(8) { putInt(units); putInt(0) }
         records[BOUNDS] = bytes(16) { putInt(left); putInt(top); putInt(left + width); putInt(top + height) }
         records[FONT_LIST] = bytes(12 + familyBytes.size) { putShort(4); putInt(50); putInt(0); putShort(familyBytes.size.toShort()); put(familyBytes) }

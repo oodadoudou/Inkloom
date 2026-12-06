@@ -106,7 +106,7 @@ data class StrokeShapingProgram(
                 val d = preset.dynamics
                 fun on(value: app.inkloom.brushpresetv5.InputDynamics?) = value?.takeIf { it.active }
                 // CSP: Gap's dynamics act only while Gap is Fixed.
-                val fixedGap = preset.spacing?.gap?.let { it == app.inkloom.document.CspBrushGap.FIXED } ?: true
+                val fixedGap = preset.spacing?.gap?.let { it == app.inkloom.document.BrushGap.FIXED } ?: true
                 return ChannelInputs(on(d.thickness), on(d.gap)?.takeIf { fixedGap }, on(d.textureDensity),
                     on(d.particleSize?.copy(pressureEnabled = false)), on(d.particleDensity?.copy(pressureEnabled = false)),
                     on(d.hueJitter), on(d.saturationJitter), on(d.valueJitter), on(d.subColorJitter))

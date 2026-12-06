@@ -15,7 +15,7 @@ object BrushOptionCommands {
         data class Toggle(override val option: String) : Change
     }
 
-    private const val PREFIX = "csp."
+    private const val PREFIX = app.inkloom.settings.ExtraCommandCatalog.PREFIX
 
     /** CSP's command id (as in its shortcut file) to the option change it makes. */
     val changes: Map<String, Change> = buildMap {
@@ -54,8 +54,8 @@ object BrushOptionCommands {
         put("tooluseout", Change.Toggle("taperEndEnabled"))
     }
 
-    /** The command id Inkloom registers for CSP's [cspId]. */
-    fun id(cspId: String): String = PREFIX + cspId
+    /** The command id Inkloom registers for CSP's [commandKey]. */
+    fun id(commandKey: String): String = PREFIX + commandKey
 
     private val byId: Map<String, Change> = changes.mapKeys { id(it.key) }
 

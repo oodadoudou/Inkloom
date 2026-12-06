@@ -47,11 +47,11 @@ data class EffectLineShape(
     /** Make curve's control point of each line dragged with the Object tool, kept by where the line is so it stays with it when the gap or the number of lines changes; others use [bend]. */
     val placedBends: List<PlacedBend> = emptyList(),
     val antiAlias: Boolean = false,
-    /** CSP's Anti-aliasing None, Weak, Medium or Strong ([CspAntiAlias]); older layers have only [antiAlias]. */
+    /** CSP's Anti-aliasing None, Weak, Medium or Strong ([BrushAntiAlias]); older layers have only [antiAlias]. */
     val antiAliasLevel: Int? = null,
 ) {
     /** The Anti-aliasing level the lines are drawn with. */
-    val antiAliasMode: Int get() = antiAliasLevel?.let(CspAntiAlias::normalize) ?: if (antiAlias) CspAntiAlias.MEDIUM else CspAntiAlias.NONE
+    val antiAliasMode: Int get() = antiAliasLevel?.let(BrushAntiAlias::normalize) ?: if (antiAlias) BrushAntiAlias.MEDIUM else BrushAntiAlias.NONE
 }
 
 /** A Make curve control point at [place] (a share of the turn round the centre, or of the way along the reference line). */

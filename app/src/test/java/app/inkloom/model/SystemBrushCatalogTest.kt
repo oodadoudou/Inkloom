@@ -165,7 +165,7 @@ class SystemBrushCatalogTest {
     }
 
     @Test
-    fun liquifyCatalogExposesCspAndProcreateModesAsPeerPresets() {
+    fun liquifyCatalogExposesStandardAndProcreateModesAsPeerPresets() {
         val names = SystemBrushCatalog.brushes.filter { it.groupName == "Liquify" }.map(ImportedBrush::name)
 
         assertTrue(names.containsAll(listOf(

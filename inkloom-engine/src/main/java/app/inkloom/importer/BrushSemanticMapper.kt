@@ -3,7 +3,7 @@ package app.inkloom.importer
 import app.inkloom.document.BrushColorDynamics
 import app.inkloom.document.BrushParameterDynamics
 import app.inkloom.document.BrushSecondaryDynamics
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.document.ProcreateBrushBlend
 import app.inkloom.document.ProcreateRenderingMode
 import app.inkloom.model.BrushFormat
@@ -189,7 +189,7 @@ object BrushSemanticMapper {
             preserved("$prefix.blur", "Brush-tip blur and its dynamics are retained but not executed by V5.")
         }
         if (brush.alphaThresholdEnabled) executed("$prefix.alphaThreshold", "TipTextureSettings.alphaThreshold")
-        if (brush.antiAliasMode != CspAntiAlias.MEDIUM) executed("$prefix.antiAlias", "BrushPaintRequest.antiAlias")
+        if (brush.antiAliasMode != BrushAntiAlias.MEDIUM) executed("$prefix.antiAlias", "BrushPaintRequest.antiAlias")
         if (brush.format == BrushFormat.PROCREATE && brush.procreateRenderingMode != ProcreateRenderingMode.UNIFORM_GLAZE) {
             executed(
                 "PROCREATE.renderingMode",
@@ -208,7 +208,7 @@ object BrushSemanticMapper {
         if (!brush.procreateTaper.isDisabled() && (brush.procreateTaper.pressureTip != 0f || brush.procreateTaper.touchTip != 0f ||
             brush.procreateTaper.pressureResponse != 0f
         )) preserved("$prefix.taper.advanced", "Taper tip shape and pressure response are retained beyond V5's size and opacity taper.")
-        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedCsp", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics remain source-only. Running color blends at Blending quality Normal, as .sut files from CSP 4.0 store no quality and draw.")
+        if (hasAdvancedColorMix(brush)) preserved("$prefix.wetMix.advancedMix", "CSP mode, Amount and Density of paint, Color stretch, mixing mode, brightness, blur and pressure run; pressure curves, speed and tilt dynamics remain source-only. Running color blends at Blending quality Normal, as .sut files from CSP 4.0 store no quality and draw.")
         if (hasAdvancedGrain(brush)) preserved("$prefix.grain.advanced", "Minimum depth, stroke rotation and filtering of the texture remain source-only.")
         if (hasAdvancedSpray(brush)) preserved("$prefix.spray.dynamics", "The dual brush's spray size and density dynamics remain source-only.")
         if (brush.tipFlipHorizontalMode != 0 || brush.tipFlipVerticalMode != 0 || brush.blendTipsWithDarken

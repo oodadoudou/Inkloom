@@ -10,11 +10,11 @@ object CommandShortcuts {
 
     fun bindingsFor(bindings: List<ShortcutBinding>, id: String): List<ShortcutBinding> = bindings.filter { commandOf(it) == id }
 
-    fun defaultsFor(id: String): List<ShortcutBinding> = bindingsFor(CspShortcutResolver.defaultBindings, id)
+    fun defaultsFor(id: String): List<ShortcutBinding> = bindingsFor(DefaultShortcutResolver.defaultBindings, id)
 
     /** The binding of another command that [chord] would replace in the same device scope. */
     fun conflict(bindings: List<ShortcutBinding>, id: String, chord: ShortcutChord, deviceDescriptor: String? = null): ShortcutBinding? =
-        bindings.firstOrNull { it.deviceDescriptor == deviceDescriptor && commandOf(it) != id && CspShortcutResolver.sameInput(it.chord, chord) }
+        bindings.firstOrNull { it.deviceDescriptor == deviceDescriptor && commandOf(it) != id && DefaultShortcutResolver.sameInput(it.chord, chord) }
 
     /** Binds [chord] to [id], replacing the command's other keys in that scope and any command already on [chord]. */
     fun bind(
@@ -29,7 +29,7 @@ object CommandShortcuts {
         val binding = if (action != null) ShortcutBinding(action, chord, trigger, deviceDescriptor, deviceName)
             else ShortcutBinding(ShortcutAction.COMMAND, chord, ShortcutTrigger.PRESS, deviceDescriptor, deviceName, command = id)
         return bindings.filterNot { existing ->
-            existing.deviceDescriptor == deviceDescriptor && (commandOf(existing) == id || CspShortcutResolver.sameInput(existing.chord, chord))
+            existing.deviceDescriptor == deviceDescriptor && (commandOf(existing) == id || DefaultShortcutResolver.sameInput(existing.chord, chord))
         } + binding
     }
 
@@ -37,10 +37,10 @@ object CommandShortcuts {
 
     /** Gives [id] its default keys back, taking them from whatever holds them now. */
     fun restoreDefaults(bindings: List<ShortcutBinding>, id: String): List<ShortcutBinding> {
-        CommandCatalog.shortcutAction(id)?.let { return CspShortcutResolver.restoreActionDefaults(bindings, it) }
+        CommandCatalog.shortcutAction(id)?.let { return DefaultShortcutResolver.restoreActionDefaults(bindings, it) }
         val defaults = defaultsFor(id)
         return unbind(bindings, id).filterNot { existing ->
-            defaults.any { default -> existing.deviceDescriptor == default.deviceDescriptor && CspShortcutResolver.sameInput(existing.chord, default.chord) }
+            defaults.any { default -> existing.deviceDescriptor == default.deviceDescriptor && DefaultShortcutResolver.sameInput(existing.chord, default.chord) }
         } + defaults
     }
 }

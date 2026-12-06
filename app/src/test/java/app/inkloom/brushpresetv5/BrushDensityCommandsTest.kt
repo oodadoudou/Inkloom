@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import app.inkloom.model.SystemBrushCatalog
 import app.inkloom.settings.CommandCatalog
 import app.inkloom.settings.CommandShortcuts
-import app.inkloom.settings.CspShortcutResolver
+import app.inkloom.settings.DefaultShortcutResolver
 import app.inkloom.settings.LegacyShortcutImport
 import app.inkloom.settings.ShortcutChord
 import org.junit.Assert.assertEquals
@@ -15,13 +15,13 @@ import org.junit.Test
 class BrushDensityCommandsTest {
     private val pencil = BrushPresetV5Import.requirePreset(SystemBrushCatalog.brushes.first { it.id == "system-hb-pencil" })
 
-    private fun key(code: Int, bindings: List<app.inkloom.settings.ShortcutBinding> = CspShortcutResolver.defaultBindings) =
-        CspShortcutResolver.resolveBinding(ShortcutChord(code, ctrl = true, shift = true), bindings)?.let(CommandShortcuts::commandOf)
+    private fun key(code: Int, bindings: List<app.inkloom.settings.ShortcutBinding> = DefaultShortcutResolver.defaultBindings) =
+        DefaultShortcutResolver.resolveBinding(ShortcutChord(code, ctrl = true, shift = true), bindings)?.let(CommandShortcuts::commandOf)
 
     @Test fun `density commands have no default key, as CSP's shortcut file`() {
         val codes = listOf(KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_L)
         assertEquals(listOf(null, null, null, null), codes.map { key(it) })
-        assertEquals(listOf(null, null, null, null), codes.map { key(it, LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeCspExactKeys)) })
+        assertEquals(listOf(null, null, null, null), codes.map { key(it, LegacyShortcutImport.migrated(LegacyShortcutImport.defaultsBeforeExactKeys)) })
     }
 
     @Test fun `brush density steps the flow and particle density steps the spray, within range`() {

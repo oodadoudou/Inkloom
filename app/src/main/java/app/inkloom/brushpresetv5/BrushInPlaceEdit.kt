@@ -83,11 +83,11 @@ object BrushInPlaceEdit {
         return InPlaceResult(updated, edited)
     }
 
-    /** Saves [target]'s anti-aliasing ([app.inkloom.document.CspAntiAlias]) in place, as Tool property's four buttons do. */
+    /** Saves [target]'s anti-aliasing ([app.inkloom.document.BrushAntiAlias]) in place, as Tool property's four buttons do. */
     fun withAntiAlias(brushes: List<ImportedBrush>, target: ImportedBrush, mode: Int): InPlaceResult {
         val base = if (target.format == BrushFormat.SYSTEM) brushes.firstOrNull { it.id == recordId(target.id) } ?: target else target
         val applied = apply(brushes, target, BrushPresetV5Import.requirePreset(base))
-        val edited = applied.active.copy(antiAliasMode = app.inkloom.document.CspAntiAlias.normalize(mode))
+        val edited = applied.active.copy(antiAliasMode = app.inkloom.document.BrushAntiAlias.normalize(mode))
         return InPlaceResult(applied.brushes.map { if (it.id == edited.id) edited else it }, edited)
     }
 

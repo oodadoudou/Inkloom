@@ -6,10 +6,10 @@ import app.inkloom.model.EditorTool
 /**
  * Which tools follow rulers, special rulers, the perspective ruler and the symmetrical ruler: CSP's
  * per tool "Enable snapping" (Correction), and Fill's and Auto select's "Snap to symmetry ruler".
- * [cspDefault] is CSP's: drawing tools and figures snap, the eraser does not (CSP's FAQ), and the
+ * [defaultOn] is CSP's: drawing tools and figures snap, the eraser does not (CSP's FAQ), and the
  * Fill / Auto select symmetry option starts off (the manual says to turn it on).
  */
-enum class RulerSnapTool(val cspDefault: Boolean) {
+enum class RulerSnapTool(val defaultOn: Boolean) {
     /** Pen, pencil, brush, airbrush, decoration and marker. */
     BRUSH(true),
     ERASER(false),
@@ -37,7 +37,7 @@ object ToolRulerSnapping {
     fun encode(values: Map<RulerSnapTool, Boolean>): String =
         RulerSnapTool.entries.filter { it in values }.joinToString(",") { "${it.name}=${if (values.getValue(it)) 1 else 0}" }
 
-    fun enabled(raw: String?, tool: RulerSnapTool): Boolean = decode(raw)[tool] ?: tool.cspDefault
+    fun enabled(raw: String?, tool: RulerSnapTool): Boolean = decode(raw)[tool] ?: tool.defaultOn
 
     fun with(raw: String?, tool: RulerSnapTool, on: Boolean): String = encode(decode(raw) + (tool to on))
 

@@ -445,7 +445,7 @@ object CommandCatalog {
         FigureInputCommands.specs
 
     /** Every command, with one per auto action in [autoActions]. */
-    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands + fileCommands + CspCommandCatalog.commands + AlignCommandCatalog.commands + FilesPrintCommands.specs + MediaCommands.specs
+    private val fixed: List<CommandSpec> = shortcutCommands + menuCommands + filterCommands + targetCommands + viewCommands + selectionCommands + comicViewCommands + fileCommands + ExtraCommandCatalog.commands + AlignCommandCatalog.commands + FilesPrintCommands.specs + MediaCommands.specs
     private val fixedById: Map<String, CommandSpec> = fixed.associateBy(CommandSpec::id)
 
     private fun autoActionSpec(action: AutoAction) =
@@ -454,5 +454,5 @@ object CommandCatalog {
     fun all(autoActions: List<AutoAction> = emptyList()): List<CommandSpec> = fixed + autoActions.map(::autoActionSpec)
 
     fun find(id: String, autoActions: List<AutoAction> = emptyList()): CommandSpec? =
-        fixedById[id] ?: autoActions.firstOrNull { autoActionCommandId(it.id) == id }?.let(::autoActionSpec)
+        fixedById[id] ?: fixedById[app.inkloom.document.LegacyKeys.command(id)] ?: autoActions.firstOrNull { autoActionCommandId(it.id) == id }?.let(::autoActionSpec)
 }

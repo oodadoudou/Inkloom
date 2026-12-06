@@ -7,7 +7,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.model.EditorTool
@@ -43,10 +43,10 @@ class BrushAntiAliasCanvasTest {
             }
             return surface.snapshot().copyPremultipliedPixels(PixelRect(0, 0, 300, 200))
         }
-        val none = draw(CspAntiAlias.NONE).map { it ushr 24 }
+        val none = draw(BrushAntiAlias.NONE).map { it ushr 24 }
         assertTrue(none.any { it == 255 })
         assertTrue("None leaves no half-covered edge pixels", none.all { it == 0 || it == 255 })
-        assertTrue("Middle softens the edge", draw(CspAntiAlias.MEDIUM).any { (it ushr 24) in 1..254 })
+        assertTrue("Middle softens the edge", draw(BrushAntiAlias.MEDIUM).any { (it ushr 24) in 1..254 })
     }
 
     private fun InkCanvasView.stylus(action: Int, x: Float, y: Float, time: Long) {

@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package app.inkloom.model
 
 import app.inkloom.document.BrushCurvePoint
@@ -11,12 +13,12 @@ import app.inkloom.document.ProcreateWetMix
 import app.inkloom.document.ProcreateTaper
 import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.BrushTaperMode
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
-import app.inkloom.document.CspBrushGap
-import app.inkloom.document.CspColorMixMode
-import app.inkloom.document.CspPigmentMixingMode
-import app.inkloom.document.CspBrightnessCorrection
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
+import app.inkloom.document.BrushGap
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.PigmentMixingMode
+import app.inkloom.document.BrightnessCorrection
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
@@ -57,7 +59,7 @@ data class ImportedBrushGrain(
     val reversed: Boolean = false,
     val emphasized: Boolean = false,
     val offsetJitter: Boolean = false,
-    val compositeMode: Int = CspTextureComposite.MULTIPLY,
+    val compositeMode: Int = TextureComposite.MULTIPLY,
     val applyPerPlot: Boolean = true,
     val filteringMode: Int = ProcreateFiltering.NONE,
     /** External source-library references named by a preset but absent from its container. These
@@ -126,7 +128,7 @@ data class ImportedBrush(
     val grainReversed: Boolean = false,
     val grainEmphasized: Boolean = false,
     val grainOffsetJitter: Boolean = false,
-    val grainCompositeMode: Int = CspTextureComposite.MULTIPLY,
+    val grainCompositeMode: Int = TextureComposite.MULTIPLY,
     /** CSP Texture > Apply by each plot. False textures the combined stroke once. */
     val grainApplyPerPlot: Boolean = true,
     val grainFilteringMode: Int = ProcreateFiltering.NONE,
@@ -183,10 +185,10 @@ data class ImportedBrush(
     val strokePathJitter: Float = 0f,
     /** Procreate's independent along-path jitter. */
     val strokePathLongitudinalJitter: Float = 0f,
-    val spacingMode: Int = CspBrushGap.FIXED,
+    val spacingMode: Int = BrushGap.FIXED,
     val flow: Float = 1f,
     val hardness: Float = 1f,
-    val antiAliasMode: Int = CspAntiAlias.MEDIUM,
+    val antiAliasMode: Int = BrushAntiAlias.MEDIUM,
     val blur: Float = 0f,
     val blurUnit: Int = 0,
     val blurLinkedToSize: Boolean = false,
@@ -224,7 +226,7 @@ data class ImportedBrush(
     val procreateWetMix: ProcreateWetMix = ProcreateWetMix(),
     val procreateTaper: ProcreateTaper = ProcreateTaper(),
     val watercolor: Boolean = false,
-    val cspColorMixMode: Int = CspColorMixMode.BLEND,
+    @kotlinx.serialization.json.JsonNames(app.inkloom.document.LegacyKeys.COLOR_MIX_MODE) val colorMixMode: Int = ColorMixMode.BLEND,
     val colorMix: Float = 0f,
     val colorMixPressureEnabled: Boolean = false,
     val colorMixPressureMinimum: Float = 0f,
@@ -236,8 +238,8 @@ data class ImportedBrush(
     val paintMixPressureCurve: List<BrushCurvePoint> = emptyList(),
     val paintMixSecondaryDynamics: BrushSecondaryDynamics = BrushSecondaryDynamics(),
     val colorStretch: Float = 0f,
-    val cspPigmentMixingMode: Int = CspPigmentMixingMode.STANDARD,
-    val cspBrightnessCorrection: Int = CspBrightnessCorrection.NEUTRAL,
+    @kotlinx.serialization.json.JsonNames(app.inkloom.document.LegacyKeys.PIGMENT_MIXING_MODE) val pigmentMixingMode: Int = PigmentMixingMode.STANDARD,
+    @kotlinx.serialization.json.JsonNames(app.inkloom.document.LegacyKeys.BRIGHTNESS_CORRECTION) val brightnessCorrection: Int = BrightnessCorrection.NEUTRAL,
     val colorMixBlur: Float = 0f,
     val colorMixBlurUnit: Int = 0,
     val colorMixBlurAutomatic: Boolean = true,
@@ -270,12 +272,12 @@ data class ImportedBrush(
     val dualSizeScale: Float = 1f,
     val dualSizeDynamics: BrushParameterDynamics = BrushParameterDynamics(),
     val dualSpacing: Float = .12f,
-    val dualSpacingMode: Int = CspBrushGap.FIXED,
+    val dualSpacingMode: Int = BrushGap.FIXED,
     val dualSpacingDynamics: BrushParameterDynamics = BrushParameterDynamics(),
     val dualFlow: Float = 1f,
     val dualFlowDynamics: BrushParameterDynamics = BrushParameterDynamics(),
     val dualHardness: Float = 1f,
-    val dualAntiAliasMode: Int = CspAntiAlias.MEDIUM,
+    val dualAntiAliasMode: Int = BrushAntiAlias.MEDIUM,
     val dualThickness: Float = 1f,
     val dualShapeRoundnessHorizontalJitter: Float = 0f,
     val dualShapeRoundnessVerticalJitter: Float = 0f,

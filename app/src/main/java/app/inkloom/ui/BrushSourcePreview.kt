@@ -2,7 +2,7 @@ package app.inkloom.ui
 
 import android.graphics.Bitmap
 import app.inkloom.brushpresetv5.*
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.document.TextureSampling
 import app.inkloom.engine.v5.material.*
 import app.inkloom.settings.UiLanguage
@@ -53,7 +53,7 @@ private fun builtInMask(source: BuiltInBrushSource): BrushTipMask {
     val image = BrushSourceImages.generate(source)
     val coverage = ByteArray(image.argb.size) { index ->
         val pixel = image.argb[index]
-        if (!source.grain) (CspAntiAlias.shapeCoverage((pixel ushr 24) / 255f, CspAntiAlias.MEDIUM) * 255).toInt().coerceIn(0, 255).toByte() else {
+        if (!source.grain) (BrushAntiAlias.shapeCoverage((pixel ushr 24) / 255f, BrushAntiAlias.MEDIUM) * 255).toInt().coerceIn(0, 255).toByte() else {
             val luminance = ((pixel ushr 16 and 255) * .299f + (pixel ushr 8 and 255) * .587f + (pixel and 255) * .114f) / 255f
             val effective = TextureSampling.effectiveLuminance(luminance, (pixel ushr 24) / 255f)
             (TextureSampling.mask(effective, 0f, 0f, false, false) * 255f + .5f).toInt().coerceIn(0, 255).toByte()

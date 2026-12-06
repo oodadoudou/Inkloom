@@ -17,30 +17,30 @@ object LegacyShortcutImport {
     /** Each of CSP's View keys (version 9) and what the same key did before. */
     private val formerSnapKeys: Map<ShortcutBinding, ShortcutBinding> by lazy {
         mapOf(
-            CspShortcutResolver.rulerBarKey to formerRulerBarKey,
-            CspShortcutResolver.snapKeys[0] to ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_1, ctrl = true)),
-            CspShortcutResolver.snapKeys[1] to ShortcutBinding(ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutChord(KeyEvent.KEYCODE_2, ctrl = true)),
-            CspShortcutResolver.snapKeys[2] to ShortcutBinding(ShortcutAction.TOGGLE_GRID_SNAP, ShortcutChord(KeyEvent.KEYCODE_3, ctrl = true)),
+            DefaultShortcutResolver.rulerBarKey to formerRulerBarKey,
+            DefaultShortcutResolver.snapKeys[0] to ShortcutBinding(ShortcutAction.TOGGLE_RULER, ShortcutChord(KeyEvent.KEYCODE_1, ctrl = true)),
+            DefaultShortcutResolver.snapKeys[1] to ShortcutBinding(ShortcutAction.TOGGLE_ALIGNMENT_GUIDES, ShortcutChord(KeyEvent.KEYCODE_2, ctrl = true)),
+            DefaultShortcutResolver.snapKeys[2] to ShortcutBinding(ShortcutAction.TOGGLE_GRID_SNAP, ShortcutChord(KeyEvent.KEYCODE_3, ctrl = true)),
         )
     }
 
     /** The defaults of versions 7 and 8, before Ctrl+R and Ctrl+1 / 2 / 3 became CSP's View keys. */
     internal val defaultsBeforeSnapKeys: List<ShortcutBinding> by lazy {
-        CspShortcutResolver.defaultsVersion10.map { formerSnapKeys[it] ?: it }
+        DefaultShortcutResolver.defaultsVersion10.map { formerSnapKeys[it] ?: it }
     }
 
     /**
      * The defaults before the keys were made exactly CSP's (version 6): ] made the brush smaller
      * and [ larger, U only picked Figure, B only the Brush group, and D, 0 and Ctrl+B were free.
      */
-    internal val defaultsBeforeCspExactKeys: List<ShortcutBinding> by lazy {
-        defaultsBeforeSnapKeys.filterNot { it in CspShortcutResolver.cspExactKeyDefaults || it in CspShortcutResolver.densityKeyDefaults ||
-            it in CspShortcutResolver.rulerKeyDefaults }.map { binding ->
+    internal val defaultsBeforeExactKeys: List<ShortcutBinding> by lazy {
+        defaultsBeforeSnapKeys.filterNot { it in DefaultShortcutResolver.exactKeyDefaults || it in DefaultShortcutResolver.densityKeyDefaults ||
+            it in DefaultShortcutResolver.rulerKeyDefaults }.map { binding ->
             when (binding) {
-                CspShortcutResolver.sizeDownKey -> formerSizeDown
-                CspShortcutResolver.sizeUpKey -> formerSizeUp
-                CspShortcutResolver.figureKey -> formerFigureOnU
-                CspShortcutResolver.brushKey -> formerBrushOnB
+                DefaultShortcutResolver.sizeDownKey -> formerSizeDown
+                DefaultShortcutResolver.sizeUpKey -> formerSizeUp
+                DefaultShortcutResolver.figureKey -> formerFigureOnU
+                DefaultShortcutResolver.brushKey -> formerBrushOnB
                 else -> binding
             }
         }
@@ -48,7 +48,7 @@ object LegacyShortcutImport {
 
     /** The defaults before / and K became shortcut entries. */
     internal val defaultsBeforeViewToolKeys: List<ShortcutBinding> by lazy {
-        defaultsBeforeCspExactKeys.filterNot { it in CspShortcutResolver.viewToolKeyDefaults }
+        defaultsBeforeExactKeys.filterNot { it in DefaultShortcutResolver.viewToolKeyDefaults }
     }
 
     /** A list from an older version, stored or imported, brought up to today's defaults. */
@@ -66,8 +66,8 @@ object LegacyShortcutImport {
 
     /** The defaults before CSP's command keys joined them and O moved from Selection to Object; every former list is derived from these. */
     internal val defaultsBeforeCommandKeys: List<ShortcutBinding> by lazy {
-        defaultsBeforeViewToolKeys.filterNot { it in CspShortcutResolver.commandKeyDefaults || it == formerRulerBarKey }
-            .map { if (it == CspShortcutResolver.objectToolKey) formerSelectionOnO else it }
+        defaultsBeforeViewToolKeys.filterNot { it in DefaultShortcutResolver.commandKeyDefaults || it == formerRulerBarKey }
+            .map { if (it == DefaultShortcutResolver.objectToolKey) formerSelectionOnO else it }
     }
 
     /** The defaults before J joined them for CSP's Blend tool. */
@@ -85,7 +85,7 @@ object LegacyShortcutImport {
         defaultsBeforeBlend.filterNot { it.action in canvasSnapActionsAddedAfterPreviousDefaults }
     }
 
-    private val cspCommonActionsAddedAfterPreviousDefaults = setOf(
+    private val commonActionsAddedAfterPreviousDefaults = setOf(
         ShortcutAction.SELECT_ALL,
         ShortcutAction.DESELECT,
         ShortcutAction.SELECT_LAYER_ABOVE,
@@ -94,15 +94,15 @@ object LegacyShortcutImport {
         ShortcutAction.ROTATE_VIEW_RIGHT,
     )
 
-    private val cspCommonAliasesAddedAfterPreviousDefaults = setOf(
+    private val commonAliasesAddedAfterPreviousDefaults = setOf(
         ShortcutBinding(ShortcutAction.FIT_PAGE, ShortcutChord(KeyEvent.KEYCODE_AT, ctrl = true)),
     )
 
-    private val defaultsBeforeCspCommonCommands: List<ShortcutBinding> by lazy {
-        defaultsBeforeCanvasSnapCommands.filterNot { it.action in cspCommonActionsAddedAfterPreviousDefaults || it in cspCommonAliasesAddedAfterPreviousDefaults }
+    private val defaultsBeforeCommonCommands: List<ShortcutBinding> by lazy {
+        defaultsBeforeCanvasSnapCommands.filterNot { it.action in commonActionsAddedAfterPreviousDefaults || it in commonAliasesAddedAfterPreviousDefaults }
     }
 
-    private val additionalCspAliases: Set<ShortcutBinding> by lazy {
+    private val standardAliases: Set<ShortcutBinding> by lazy {
         setOf(
             ShortcutBinding(ShortcutAction.ZOOM_OUT, ShortcutChord(KeyEvent.KEYCODE_MINUS, ctrl = true)),
             ShortcutBinding(ShortcutAction.ZOOM_IN, ShortcutChord(KeyEvent.KEYCODE_SEMICOLON, ctrl = true)),
@@ -115,8 +115,8 @@ object LegacyShortcutImport {
         )
     }
 
-    private val defaultsBeforeAdditionalCspAliases: List<ShortcutBinding> by lazy {
-        defaultsBeforeCspCommonCommands.filterNot { it in additionalCspAliases }
+    private val defaultsBeforeStandardAliases: List<ShortcutBinding> by lazy {
+        defaultsBeforeCommonCommands.filterNot { it in standardAliases }
     }
 
     private val toolCommandsAddedAfterClipboardDefaults = setOf(
@@ -127,7 +127,7 @@ object LegacyShortcutImport {
     )
 
     private val defaultsBeforeEyedropper: List<ShortcutBinding> by lazy {
-        defaultsBeforeAdditionalCspAliases.filterNot { it.action == ShortcutAction.EYEDROPPER_TOOL }
+        defaultsBeforeStandardAliases.filterNot { it.action == ShortcutAction.EYEDROPPER_TOOL }
     }
 
     private val defaultsBeforeActualSize: List<ShortcutBinding> by lazy {
@@ -178,7 +178,7 @@ object LegacyShortcutImport {
 
     /** Every former default list; each older one is also recognised as saved before the cel commands existed. */
     private val formerDefaults: List<List<ShortcutBinding>> by lazy {
-        val older = listOf(defaultsBeforeCanvasSnapCommands, defaultsBeforeCspCommonCommands, defaultsBeforeAdditionalCspAliases, defaultsBeforeEyedropper,
+        val older = listOf(defaultsBeforeCanvasSnapCommands, defaultsBeforeCommonCommands, defaultsBeforeStandardAliases, defaultsBeforeEyedropper,
             defaultsBeforeActualSize, clipboardDefaultsBeforeToolCommands, workspaceDefaultsBeforeClipboard, legacyReversedBrushSizeDefaults, previousDefaultBindings)
         listOf(defaultsBeforeBlend, defaultsBeforeBlend.filterNot { it.action in celCommandsAddedAfterPreviousDefaults }) + older +
             older.map { list -> list.filterNot { it.action in celCommandsAddedAfterPreviousDefaults } }
@@ -196,11 +196,11 @@ object LegacyShortcutImport {
 
     /** A former default list, with or without the Blend tool's J, becomes today's defaults; a customized list is kept. */
     fun migrateLegacyDefaults(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
-        val core = bindings.filterNot { it.action == ShortcutAction.BLEND_TOOL && it in CspShortcutResolver.defaultBindings }
-        val recent = listOf(defaultsBeforeViewToolKeys, defaultsBeforeCspExactKeys, defaultsBeforeSnapKeys,
-            defaultsBeforeSnapKeys.filterNot { it in CspShortcutResolver.rulerKeyDefaults }).map { list -> list.filterNot { it.action == ShortcutAction.BLEND_TOOL } }
+        val core = bindings.filterNot { it.action == ShortcutAction.BLEND_TOOL && it in DefaultShortcutResolver.defaultBindings }
+        val recent = listOf(defaultsBeforeViewToolKeys, defaultsBeforeExactKeys, defaultsBeforeSnapKeys,
+            defaultsBeforeSnapKeys.filterNot { it in DefaultShortcutResolver.rulerKeyDefaults }).map { list -> list.filterNot { it.action == ShortcutAction.BLEND_TOOL } }
         return if (core in formerDefaults || core in formerDefaultsBeforeZoomTool || core in formerDefaultsBeforeZoomOutHold || core in recent)
-            CspShortcutResolver.defaultBindings else bindings
+            DefaultShortcutResolver.defaultBindings else bindings
     }
 
     /**
@@ -210,28 +210,28 @@ object LegacyShortcutImport {
      * they are still what the defaults used to be.
      */
     fun withCommandKeys(bindings: List<ShortcutBinding>, fromVersion: Int = 0): List<ShortcutBinding> {
-        if (bindings == CspShortcutResolver.defaultBindings) return bindings
+        if (bindings == DefaultShortcutResolver.defaultBindings) return bindings
         val moved = if (formerSelectionOnO in bindings && selectionOnM in bindings)
-            bindings.map { if (it == formerSelectionOnO) CspShortcutResolver.objectToolKey else it } else bindings
+            bindings.map { if (it == formerSelectionOnO) DefaultShortcutResolver.objectToolKey else it } else bindings
         // [ and ] swap only where both are still the old defaults; a pair the user set differently stays. U and B likewise.
         val swap = formerSizeDown in moved && formerSizeUp in moved
         val exact = moved.map { binding ->
             when {
-                swap && binding == formerSizeDown -> CspShortcutResolver.sizeDownKey
-                swap && binding == formerSizeUp -> CspShortcutResolver.sizeUpKey
-                binding == formerFigureOnU -> CspShortcutResolver.figureKey
-                binding == formerBrushOnB -> CspShortcutResolver.brushKey
+                swap && binding == formerSizeDown -> DefaultShortcutResolver.sizeDownKey
+                swap && binding == formerSizeUp -> DefaultShortcutResolver.sizeUpKey
+                binding == formerFigureOnU -> DefaultShortcutResolver.figureKey
+                binding == formerBrushOnB -> DefaultShortcutResolver.brushKey
                 // A View key still doing what it did before version 9 becomes CSP's; one the user set stays.
                 else -> formerSnapKeys.entries.firstOrNull { it.value == binding }?.key ?: binding
             }
         }
         // Only the keys added after the version the list was saved at: one the user deleted since stays deleted.
-        val (saveAs, commands) = CspShortcutResolver.commandKeyDefaults.partition { it.command == CommandCatalog.SAVE_AS }
-        val added = listOf(FIRST_VERSION to commands, FIRST_VERSION to CspShortcutResolver.viewToolKeyDefaults,
-            6 to CspShortcutResolver.cspExactKeyDefaults, 8 to CspShortcutResolver.rulerKeyDefaults, 9 to CspShortcutResolver.snapKeys, 10 to saveAs)
+        val (saveAs, commands) = DefaultShortcutResolver.commandKeyDefaults.partition { it.command == CommandCatalog.SAVE_AS }
+        val added = listOf(FIRST_VERSION to commands, FIRST_VERSION to DefaultShortcutResolver.viewToolKeyDefaults,
+            6 to DefaultShortcutResolver.exactKeyDefaults, 8 to DefaultShortcutResolver.rulerKeyDefaults, 9 to DefaultShortcutResolver.snapKeys, 10 to saveAs)
             .filter { (version, _) -> version > fromVersion }.flatMap { it.second }
         return added.fold(withVersion11Keys(exact)) { list, default ->
-            val taken = list.any { it.deviceDescriptor == null && CspShortcutResolver.sameInput(it.chord, default.chord) }
+            val taken = list.any { it.deviceDescriptor == null && DefaultShortcutResolver.sameInput(it.chord, default.chord) }
             if (taken) list else list + default
         }
     }
@@ -241,9 +241,9 @@ object LegacyShortcutImport {
      * X, and the four density keys only when all four are still set (a list that kept some chose them).
      */
     private fun withVersion11Keys(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
-        val keys = CspShortcutResolver.version11Keys
+        val keys = DefaultShortcutResolver.version11Keys
         val pairs = listOf(keys.keys.take(2), keys.keys.drop(3).take(2))
-        val density = CspShortcutResolver.densityKeyDefaults
+        val density = DefaultShortcutResolver.densityKeyDefaults
         val moving = buildSet {
             pairs.filter { pair -> pair.all(bindings::contains) }.forEach(::addAll)
             keys.keys.elementAt(2).takeIf(bindings::contains)?.let(::add)
@@ -254,8 +254,8 @@ object LegacyShortcutImport {
 
     /** A customized list gains CSP's J for the Blend tool unless J, alone, or the Blend tool is already bound. */
     fun withBlendKey(bindings: List<ShortcutBinding>): List<ShortcutBinding> {
-        val blend = CspShortcutResolver.defaultBindings.first { it.action == ShortcutAction.BLEND_TOOL }
-        val taken = bindings.any { it.action == ShortcutAction.BLEND_TOOL || CspShortcutResolver.sameInput(it.chord, blend.chord) }
+        val blend = DefaultShortcutResolver.defaultBindings.first { it.action == ShortcutAction.BLEND_TOOL }
+        val taken = bindings.any { it.action == ShortcutAction.BLEND_TOOL || DefaultShortcutResolver.sameInput(it.chord, blend.chord) }
         return if (taken) bindings else bindings + blend
     }
 

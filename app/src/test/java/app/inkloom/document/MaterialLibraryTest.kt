@@ -6,7 +6,7 @@ import org.junit.Test
 import java.nio.file.Files
 
 class MaterialLibraryTest {
-    @Test fun cspCategoryFoldersComeFirstBesideTheUsersFoldersAndAreAddedOnce() {
+    @Test fun categoryFoldersComeFirstBesideTheUsersFoldersAndAreAddedOnce() {
         val seeded = MaterialCategories.seeded(listOf("Mine", "Pose"))
         assertEquals(1, seeded.count { it == "Pose" })
         assertTrue(seeded.containsAll(listOf("Mine", "Monochromatic pattern", "3D")))

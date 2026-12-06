@@ -27,8 +27,8 @@ data class DryInkDefinition(
     val opacityPressureMinimum: Float = 1f,
     val flowPressureMinimum: Float = 1f,
     val hardness: Float = 1f,
-    /** CSP's Anti-aliasing (CspAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
-    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
+    /** CSP's Anti-aliasing (BrushAntiAlias): the width of the hard edge's ramp, from none to 2 px. */
+    val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     /** CSP's At least 1 pixel: the line never gets thinner than one pixel. */
     val atLeastOnePixel: Boolean = false,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
@@ -288,7 +288,7 @@ class DryInkPaintOp(
                 coverage = if (soft > edgeRamp) ((radius + minOf(.5f, soft * .5f) - distance) / soft).coerceIn(0f, 1f)
                     // A line thinner than the ramp keeps a one-pixel edge, so thin and tapered lines stay visible.
                     else if (radius < edgeRamp) (radius + .5f - distance).coerceIn(0f, 1f)
-                    else app.inkloom.document.CspAntiAlias.edgeCoverage(radius - distance, definition.antiAlias),
+                    else app.inkloom.document.BrushAntiAlias.edgeCoverage(radius - distance, definition.antiAlias),
                 pressure = start.pressure + (end.pressure - start.pressure) * t,
                 opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
                 centreX = centerX,
@@ -296,7 +296,7 @@ class DryInkPaintOp(
             )
         }
 
-        private val edgeRamp = app.inkloom.document.CspAntiAlias.rampWidth(definition.antiAlias)
+        private val edgeRamp = app.inkloom.document.BrushAntiAlias.rampWidth(definition.antiAlias)
 
         private fun grain(x: Int, y: Int): Float {
             var value = x * 0x1f1f1f1f + y * 0x45d9f3b + definition.grainSeed

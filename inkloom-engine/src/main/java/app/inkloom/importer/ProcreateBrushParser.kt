@@ -5,7 +5,7 @@ import app.inkloom.document.BrushParameterDynamics
 import app.inkloom.document.BrushSecondaryDynamics
 import app.inkloom.document.BrushTaperMode
 import app.inkloom.document.BrushTipFlip
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.document.ProcreateColorDynamics
 import app.inkloom.document.ProcreateBrushBlend
 import app.inkloom.document.ProcreateFiltering
@@ -373,7 +373,7 @@ class ProcreateBrushParser(
             dualSpacing = dualMapped?.spacing ?: .12f,
             dualFlow = dualMapped?.flow ?: 1f,
             dualHardness = dualMapped?.hardness ?: 1f,
-            dualAntiAliasMode = dualMapped?.antiAliasMode ?: CspAntiAlias.MEDIUM,
+            dualAntiAliasMode = dualMapped?.antiAliasMode ?: BrushAntiAlias.MEDIUM,
             dualThickness = dualMapped?.thickness ?: 1f,
             dualShapeRoundnessHorizontalJitter = dualMapped?.roundnessHorizontalJitter ?: 0f,
             dualShapeRoundnessVerticalJitter = dualMapped?.roundnessVerticalJitter ?: 0f,

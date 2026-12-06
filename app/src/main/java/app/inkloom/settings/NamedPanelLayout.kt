@@ -85,7 +85,7 @@ object WorkspaceCarry {
         } ?: railed
         if (!commandBar) return keyed
         val quick = saved.commandBar?.let { keyed.copy(quickAccess = QuickAccessCodec.decode(it)) } ?: keyed
-        return saved.commandBarItems?.let { quick.copy(canvasPreferences = CanvasPreferences.decode(quick.canvasPreferences).copy(commandBar = it).encode()) } ?: quick
+        return saved.commandBarItems?.let { quick.copy(canvasPreferences = CanvasPreferences.decode(quick.canvasPreferences).copy(commandBar = it.map(app.inkloom.document.LegacyKeys::command)).encode()) } ?: quick
     }
 
     /** The name kept for a built-in workspace in use. */

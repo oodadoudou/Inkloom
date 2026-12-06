@@ -61,7 +61,7 @@ internal class EffectLineToolController(private val density: Float) {
         if (!dragging) return
         dragging = false; currentX = x; currentY = y
         val tool = tool ?: return
-        val tap = hypot(x - startX, y - startY) < cspDragStartPx() / scale
+        val tap = hypot(x - startX, y - startY) < dragStartSlopPx() / scale
         when {
             tool.curvedReference -> {
                 val reach = CLOSE_DP * density / scale

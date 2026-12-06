@@ -62,7 +62,7 @@ class StoreInspiredBrushRasterTest {
     }
 
     /** Optional: real CSP ribbon brushes pushed to /data/local/tmp/inkloom-ribbon-samples render as unbroken ribbons. */
-    @Test fun cspRibbonSamplesDraw() {
+    @Test fun sutRibbonSamplesDraw() {
         val samples = java.io.File("/data/local/tmp/inkloom-ribbon-samples").listFiles { file -> file.extension.equals("sut", true) }
             ?.sortedBy { it.name }.orEmpty()
         if (samples.isEmpty()) return

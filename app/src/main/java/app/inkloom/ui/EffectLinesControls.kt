@@ -22,7 +22,7 @@ internal fun EffectLinesControls(current: LayerGenerator.EffectLines, language: 
     fun applied(tool: EffectLineTool) = EffectLineBuild.restyled(current, EffectLineValues.defaults(tool))
     PropertyChoice(tr("Sub tool", "辅助工具"), listOf(tr("Custom", "自定义")) + subTools.map { effectLineToolLabel(it, language) },
         subTools.indexOfFirst { applied(it) == current } + 1, { index -> subTools.getOrNull(index - 1)?.let { onChange(applied(it)) } })
-    if (current.csp == null) StudioSliderRow(tr("Count", "数量"), current.count.toFloat(), 4f..EffectLines.MAX_COUNT.toFloat() / 2f,
+    if (current.shape == null) StudioSliderRow(tr("Count", "数量"), current.count.toFloat(), 4f..EffectLines.MAX_COUNT.toFloat() / 2f,
         { onChange(current.copy(count = it.roundToInt())) })
     StudioSliderRow(tr("Thickness", "粗细"), current.thickness, 1f..60f, { onChange(current.copy(thickness = it)) }, unit = "px")
     StudioSliderRow(tr("Length jitter", "长度随机"), current.lengthJitter * 100f, 0f..100f, { onChange(current.copy(lengthJitter = it / 100f)) }, unit = "%")

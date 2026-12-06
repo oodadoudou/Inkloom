@@ -2816,7 +2816,7 @@ private fun EditorScreen(
                                 view.selectionMaskSurfaceSnapshot()).let { prepared ->
                                 createdId = prepared.edit.after.layers.firstOrNull { layer -> page.layers.none { it.id == layer.id } }?.id
                                 // CSP's Toning: the new lines layer shows as tone dots at the work's default frequency; the sub tool's Ink sets its opacity and blending.
-                                val tone = app.inkloom.document.LayerToneEffect.CSP.copy(linesPerInch = document.toneFrequency)
+                                val tone = app.inkloom.document.LayerToneEffect.STANDARD.copy(linesPerInch = document.toneFrequency)
                                     .takeIf { (generator as? LayerGenerator.EffectLines)?.toning == true }
                                 if (tone != null || opacity < 1f || blend != app.inkloom.document.LayerBlendMode.NORMAL) {
                                     val after = prepared.edit.after.copy(layers = prepared.edit.after.layers.map {
@@ -4422,7 +4422,7 @@ private fun EditorScreen(
                         viewFlippedVertically = { viewFlippedVertically },
                         viewSnap = ViewSnapHandlers({ settings }, onSettingsChange, openPageSetup = { overlays.pageSetupOpen = true }, display = viewDisplay) { ViewSnapState.gridSettingsOpen = true },
                         fileSave = { SaveAsState.duplicate = it }, align = AlignCommandHandlers({ settings }, onSettingsChange, ::alignHost, context.filesDir),
-                        csp = CspCommandWiring(CspCommandHandlers(
+                        extra = ExtraCommandWiring(ExtraCommandHandlers(
                             page = { selectedPage }, activeLayerId = { activeLayerId }, settings = { settings },
                             changeSettings = { change -> onSettingsChange(change(settings)) },
                             activeBrush = { activeBrush }, saveBrushInPlace = ::saveBrushInPlace,
@@ -4432,7 +4432,7 @@ private fun EditorScreen(
                             canResetBrush = { brushInPlaceEditor.canReset(brushes, it) },
                             resetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) } },
                             saveBrushInitial = brushInPlaceEditor::saveAsInitial,
-                            sized = { activeBrush != null || tool in CspSizedTools }, brushSize = { brushSize }, setBrushSize = ::changeCurrentBrushSize,
+                            sized = { activeBrush != null || tool in SizedTools }, brushSize = { brushSize }, setBrushSize = ::changeCurrentBrushSize,
                             pixelSizes = { pixelSizes && tool != EditorTool.SMUDGE },
                             opacity = { brushOpacity }, setOpacity = ::changeCurrentBrushOpacity,
                             stepSubtool = { delta ->

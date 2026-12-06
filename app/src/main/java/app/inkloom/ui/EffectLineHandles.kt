@@ -50,7 +50,7 @@ internal sealed interface EffectLineHandle {
 /** Where a lines layer's handles sit and what dragging them does, in page pixels on a [width] × [height] page. */
 internal object EffectLineHandles {
     fun handles(g: LayerGenerator.EffectLines, width: Float, height: Float): List<Pair<EffectLineHandle, Offset>> {
-        val shape = g.csp
+        val shape = g.shape
         val points = shape?.points?.chunked(2)?.map { (x, y) -> Offset(x * width, y * height) }
         val out = mutableListOf<Pair<EffectLineHandle, Offset>>()
         if (points != null && points.isNotEmpty()) {
@@ -81,13 +81,13 @@ internal object EffectLineHandles {
 
     /** [g] after dragging [handle] from [from] to [to], page pixels. */
     fun dragged(g: LayerGenerator.EffectLines, handle: EffectLineHandle, from: Offset, to: Offset, width: Float, height: Float): LayerGenerator.EffectLines {
-        val shape = g.csp
+        val shape = g.shape
         val dx = (to.x - from.x) / width; val dy = (to.y - from.y) / height
         return when (handle) {
             EffectLineHandle.Move -> g.copy(centerX = g.centerX + dx, centerY = g.centerY + dy,
-                csp = shape?.copy(points = shape.points?.mapIndexed { i, v -> if (i % 2 == 0) v + dx else v + dy }))
+                shape = shape?.copy(points = shape.points?.mapIndexed { i, v -> if (i % 2 == 0) v + dx else v + dy }))
             EffectLineHandle.Size -> g.copy(innerWidth = abs(to.x / width - g.centerX) * 2f, innerHeight = abs(to.y / height - g.centerY) * 2f)
-            is EffectLineHandle.Point -> g.copy(csp = shape?.copy(points = shape.points?.mapIndexed { i, v ->
+            is EffectLineHandle.Point -> g.copy(shape = shape?.copy(points = shape.points?.mapIndexed { i, v ->
                 when (i) { handle.index * 2 -> to.x / width; handle.index * 2 + 1 -> to.y / height; else -> v }
             }))
             is EffectLineHandle.Bend -> {
@@ -100,14 +100,14 @@ internal object EffectLineHandles {
                 // The control point is kept by where the line is, replacing any that belonged to this line.
                 val around = g.kind != EffectLineKind.SPEED
                 val others = s.placedBends.filter { EffectLineShapes.nearest(axes, it.place, around).index != handle.line }
-                g.copy(csp = s.copy(bends = s.bends - handle.line, placedBends = others + PlacedBend(axis.place, (off / length).coerceIn(-.5f, .5f))))
+                g.copy(shape = s.copy(bends = s.bends - handle.line, placedBends = others + PlacedBend(axis.place, (off / length).coerceIn(-.5f, .5f))))
             }
         }
     }
 
     /** The reference line or figure as drawn on the canvas, page pixels. */
     fun reference(g: LayerGenerator.EffectLines, width: Float, height: Float): Pair<List<Offset>, Boolean> {
-        val shape = g.csp ?: EffectLineShape()
+        val shape = g.shape ?: EffectLineShape()
         return if (g.kind == EffectLineKind.SPEED) EffectLineShapes.referenceLine(g, shape, width, height).map { Offset(it.first, it.second) } to false
         else EffectLineShapes.outline(g, shape, width, height).map { Offset(it.first, it.second) } to true
     }

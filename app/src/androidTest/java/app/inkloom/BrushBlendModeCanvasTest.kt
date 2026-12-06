@@ -32,7 +32,7 @@ class BrushBlendModeCanvasTest {
     @Test
     fun multiplyBrushDarkensTheLayerInsteadOfCoveringIt() {
         val surface = graySurface()
-        val pixels = drawLine(surface, brush(compositeMode = CSP_MULTIPLY), Color.RED)
+        val pixels = drawLine(surface, brush(compositeMode = MULTIPLY_CODE), Color.RED)
         assertEquals("One contact publishes exactly one generation", 2L, surface.revision)
         val centre = pixels[600 * SIZE + 600]
         assertEquals(0xFF, centre ushr 24)
@@ -105,6 +105,6 @@ class BrushBlendModeCanvasTest {
 
     private companion object {
         const val SIZE = 1200
-        const val CSP_MULTIPLY = 2
+        const val MULTIPLY_CODE = 2
     }
 }

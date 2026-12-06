@@ -45,17 +45,17 @@ class BrushInPlaceEditTest {
     }
 
     @Test fun antiAliasingIsSavedInPlaceLikeAnyOtherSetting() {
-        val strong = BrushInPlaceEdit.withAntiAlias(emptyList(), gPen, app.inkloom.document.CspAntiAlias.STRONG)
+        val strong = BrushInPlaceEdit.withAntiAlias(emptyList(), gPen, app.inkloom.document.BrushAntiAlias.STRONG)
         val record = strong.brushes.single()
         assertEquals(BrushInPlaceEdit.recordId(gPen.id), record.id)
-        assertEquals(app.inkloom.document.CspAntiAlias.STRONG, record.antiAliasMode)
+        assertEquals(app.inkloom.document.BrushAntiAlias.STRONG, record.antiAliasMode)
         assertEquals(record, strong.active)
         assertEquals(BrushPresetV5Import.requirePreset(gPen).identity.version + 1, BrushPresetV5Import.requirePreset(record).identity.version)
         val none = BrushInPlaceEdit.withAntiAlias(strong.brushes, gPen, 9)
-        assertEquals("out of range is clamped", app.inkloom.document.CspAntiAlias.STRONG, none.active.antiAliasMode)
-        val off = BrushInPlaceEdit.withAntiAlias(none.brushes, gPen, app.inkloom.document.CspAntiAlias.NONE)
+        assertEquals("out of range is clamped", app.inkloom.document.BrushAntiAlias.STRONG, none.active.antiAliasMode)
+        val off = BrushInPlaceEdit.withAntiAlias(none.brushes, gPen, app.inkloom.document.BrushAntiAlias.NONE)
         assertEquals(1, off.brushes.size)
-        assertEquals(app.inkloom.document.CspAntiAlias.NONE, off.active.antiAliasMode)
+        assertEquals(app.inkloom.document.BrushAntiAlias.NONE, off.active.antiAliasMode)
     }
 
     @Test fun anEditKeepsRenderIdentitySeedNameAndToolBinding() {
@@ -137,7 +137,7 @@ class BrushInPlaceEditTest {
 
     @Test fun aLaceEditedBeforeDecorationWasSplitListsUnderClothing() {
         val lace = factory.first { it.id == "system-decoration-lace" }
-        val record = BrushInPlaceEdit.withAntiAlias(emptyList(), lace, app.inkloom.document.CspAntiAlias.WEAK).active
+        val record = BrushInPlaceEdit.withAntiAlias(emptyList(), lace, app.inkloom.document.BrushAntiAlias.WEAK).active
         val old = record.copy(groupName = "Decoration")
         val moved = BrushInPlaceEdit.followFactoryGroups(listOf(old), factory).single()
         assertEquals("Clothing", moved.groupName)

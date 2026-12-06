@@ -1,6 +1,6 @@
 package app.inkloom.brushpresetv5
 
-import app.inkloom.document.CspBrushGap
+import app.inkloom.document.BrushGap
 
 /**
  * CSP's dynamics on Thickness, Gap (Fixed only), Texture density, spray Particle size and density,
@@ -31,7 +31,7 @@ internal object BrushValueDynamicsOptions {
         Value("thickness", "Thickness", "厚度", BrushOptionGroup.TIP, all4, { it.thickness }, { d, v -> d.copy(thickness = v) }, ::stampOrWet),
         // CSP: Gap's dynamics act only while Gap is Fixed.
         Value("gap", "Gap", "间隔", BrushOptionGroup.SPACING, all4, { it.gap }, { d, v -> d.copy(gap = v) },
-            { stampOrWet(it) && (it.spacing?.gap ?: CspBrushGap.FIXED) == CspBrushGap.FIXED }),
+            { stampOrWet(it) && (it.spacing?.gap ?: BrushGap.FIXED) == BrushGap.FIXED }),
         Value("textureDensity", "Texture density", "纹理浓度", BrushOptionGroup.PAPER, all4, { it.textureDensity },
             { d, v -> d.copy(textureDensity = v) }, { it.textureGrain != null && stampOrWet(it) }),
         // Particle pressure is the spray's own setting; these are its other inputs.

@@ -113,7 +113,7 @@ class LayerEffectPixelsTest {
         assertTrue(result.indices.all { (source[it] == 0) == (result[it] == 0) })
     }
 
-    @Test fun effectsApplyInCspOrderExpressionToneBorder() {
+    @Test fun effectsApplyInOrderExpressionToneBorder() {
         val effects = PixelLayerEffects(border = LayerBorderEffect.Edge(2f, 0xFFFFFFFF),
             expression = LayerExpressionColor(LayerExpressionMode.MONOCHROME, .5f))
         val result = LayerEffectPixels.apply(square(20, 8, 12, red), 20, 20, 0, 0, effects)

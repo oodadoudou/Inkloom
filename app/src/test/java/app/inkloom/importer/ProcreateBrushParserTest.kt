@@ -3,7 +3,7 @@ package app.inkloom.importer
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.document.ProcreateFiltering
 import app.inkloom.document.ProcreateRenderingMode
 import app.inkloom.document.ProcreateBrushBlend
@@ -87,7 +87,7 @@ class ProcreateBrushParserTest {
             assertEquals(sourceMetadata.float("dynamicsBlurJitter"), brush.procreateWetMix.blurJitter, .0001f)
             assertEquals(sourceMetadata.float("dynamicsWetnessJitter"), brush.procreateWetMix.wetnessJitter, .0001f)
             assertEquals(sourceMetadata.float("dynamicsMixSoftening"), brush.procreateWetMix.legacyMixSoftening, .0001f)
-            assertEquals(CspAntiAlias.MEDIUM, brush.antiAliasMode)
+            assertEquals(BrushAntiAlias.MEDIUM, brush.antiAliasMode)
             assertEquals(ProcreateFiltering.CLASSIC, brush.grainFilteringMode)
             assertEquals(ProcreateRenderingMode.INTENSE_GLAZE, brush.procreateRenderingMode)
             assertEquals(sourceMetadata.int("blendMode"), brush.procreateBrushBlendMode)

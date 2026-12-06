@@ -24,19 +24,19 @@ class ShortcutBindingCodecTest {
 
     @Test
     fun `invalid stored value falls back to CSP defaults`() {
-        assertEquals(CspShortcutResolver.defaultBindings, ShortcutBindingCodec.decode("broken"))
+        assertEquals(DefaultShortcutResolver.defaultBindings, ShortcutBindingCodec.decode("broken"))
     }
 
     @Test
     fun `replacement removes old action and chord conflicts`() {
         val replacement = ShortcutChord(KeyEvent.KEYCODE_B)
-        val updated = CspShortcutResolver.replace(
-            CspShortcutResolver.defaultBindings,
+        val updated = DefaultShortcutResolver.replace(
+            DefaultShortcutResolver.defaultBindings,
             ShortcutAction.TOGGLE_ERASER,
             replacement,
         )
 
-        assertEquals(ShortcutAction.TOGGLE_ERASER, CspShortcutResolver.resolve(replacement, updated))
+        assertEquals(ShortcutAction.TOGGLE_ERASER, DefaultShortcutResolver.resolve(replacement, updated))
         assertFalse(updated.any { it.action == ShortcutAction.BRUSH_GROUP })
         assertFalse(updated.any { it.action == ShortcutAction.TOGGLE_ERASER && it.chord != replacement })
     }
@@ -50,7 +50,7 @@ class ShortcutBindingCodecTest {
             deviceDescriptor = "toolbox-1",
         )
 
-        val updated = CspShortcutResolver.replace(
+        val updated = DefaultShortcutResolver.replace(
             listOf(global, toolbox),
             ShortcutAction.BRUSH_GROUP,
             ShortcutChord(KeyEvent.KEYCODE_F2, scanCode = 60, matchMode = ShortcutMatchMode.SCAN_CODE),

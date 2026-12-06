@@ -5,8 +5,8 @@ import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.document.BrushTipTextureDecoder
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -42,7 +42,7 @@ class BrushTipTextureDecoderTest {
     }
 
     @Test
-    fun cspDualRgbDecodePreservesTransparentMaterialColorWithoutChangingDefaultMask() {
+    fun sutDualRgbDecodePreservesTransparentMaterialColorWithoutChangingDefaultMask() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "brush-tip-rgb-${System.nanoTime()}").apply { mkdirs() }
         try {
@@ -75,7 +75,7 @@ class BrushTipTextureDecoderTest {
     }
 
     @Test
-    fun cspAntiAliasModesProduceFourDeterministicMaterialEdgeLevels() {
+    fun antiAliasModesProduceFourDeterministicMaterialEdgeLevels() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "brush-tip-aa-${System.nanoTime()}").apply { mkdirs() }
         try {
@@ -83,7 +83,7 @@ class BrushTipTextureDecoderTest {
             val pixels = IntArray(64) { Color.WHITE }.also { it[27] = Color.rgb(191, 191, 191) }
             writePng(tipFile, pixels, 8, 8)
 
-            val alphas = listOf(CspAntiAlias.NONE, CspAntiAlias.WEAK, CspAntiAlias.MEDIUM, CspAntiAlias.STRONG).map { mode ->
+            val alphas = listOf(BrushAntiAlias.NONE, BrushAntiAlias.WEAK, BrushAntiAlias.MEDIUM, BrushAntiAlias.STRONG).map { mode ->
                 BrushTipTextureDecoder.decode(tipFile.absolutePath, 1f, null, 0f, antiAliasMode = mode)!!.let { bitmap ->
                     Color.alpha(bitmap.getPixel(3, 3)).also { bitmap.recycle() }
                 }
@@ -243,7 +243,7 @@ class BrushTipTextureDecoderTest {
     }
 
     @Test
-    fun cspHeightTexturePreservesSolidTipCenterAndTexturesItsEdge() {
+    fun sutHeightTexturePreservesSolidTipCenterAndTexturesItsEdge() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "brush-height-texture-${System.nanoTime()}").apply { mkdirs() }
         try {
@@ -261,7 +261,7 @@ class BrushTipTextureDecoderTest {
                 hardness = 1f,
                 grainPath = grainFile.absolutePath,
                 grainDensity = 1f,
-                grainCompositeMode = CspTextureComposite.HEIGHT,
+                grainCompositeMode = TextureComposite.HEIGHT,
             )!!
 
             assertEquals(255, Color.alpha(height.getPixel(3, 3)))
@@ -273,7 +273,7 @@ class BrushTipTextureDecoderTest {
     }
 
     @Test
-    fun cspOutlineTextureUsesTheTextureContourInsteadOfItsFlatRegions() {
+    fun sutOutlineTextureUsesTheTextureContourInsteadOfItsFlatRegions() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "brush-outline-texture-${System.nanoTime()}").apply { mkdirs() }
         try {
@@ -287,7 +287,7 @@ class BrushTipTextureDecoderTest {
                 hardness = 1f,
                 grainPath = grainFile.absolutePath,
                 grainDensity = 1f,
-                grainCompositeMode = CspTextureComposite.OUTLINE,
+                grainCompositeMode = TextureComposite.OUTLINE,
             )!!
 
             assertEquals("Flat texture region must not become an outline", 0, Color.alpha(outline.getPixel(1, 3)))

@@ -288,7 +288,7 @@ data class AppSettings(
     /** Gutters between divided frames, in page units: left–right and top–bottom. */
     val frameHorizontalGutter: Float = 50f,
     val frameVerticalGutter: Float = 20f,
-    val shortcutBindings: List<ShortcutBinding> = CspShortcutResolver.defaultBindings,
+    val shortcutBindings: List<ShortcutBinding> = DefaultShortcutResolver.defaultBindings,
     val shortcutAxisBindings: List<AxisShortcutBinding> = emptyList(),
     val shortcutButtonBindings: List<ButtonShortcutBinding> = emptyList(),
     val shortcutBrushGroupTargets: ShortcutBrushGroupTargets = ShortcutBrushGroupTargets(),
@@ -835,7 +835,7 @@ object ShortcutBindingCodec {
     }
 
     fun decode(raw: String?): List<ShortcutBinding> {
-        if (raw.isNullOrBlank()) return CspShortcutResolver.defaultBindings
+        if (raw.isNullOrBlank()) return DefaultShortcutResolver.defaultBindings
         val decoded = raw.split('|').mapNotNull { entry ->
             val fields = entry.split(',')
             runCatching {
@@ -859,12 +859,12 @@ object ShortcutBindingCodec {
                         trigger = enumValueOf(fields[7]),
                         deviceDescriptor = decodeText(fields[8]),
                         deviceName = decodeText(fields[9]),
-                        command = fields.getOrNull(10)?.let(::decodeText),
+                        command = fields.getOrNull(10)?.let(::decodeText)?.let(app.inkloom.document.LegacyKeys::command),
                     )
                 }
             }.getOrNull()?.takeIf { (it.action == ShortcutAction.COMMAND) == (it.command != null) }
         }
-        return decoded.takeIf(List<ShortcutBinding>::isNotEmpty) ?: CspShortcutResolver.defaultBindings
+        return decoded.takeIf(List<ShortcutBinding>::isNotEmpty) ?: DefaultShortcutResolver.defaultBindings
     }
 
     private fun encodeText(value: String?): String = value?.toByteArray(Charsets.UTF_8)?.let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }.orEmpty()

@@ -11,7 +11,7 @@ internal object ImportedInkComposite {
 
     fun blendMode(source: ImportedBrush): BrushBlendMode = when (source.format) {
         BrushFormat.PROCREATE -> procreate(source.procreateBrushBlendMode)
-        BrushFormat.SUT -> csp(source.procreateBrushBlendMode)
+        BrushFormat.SUT -> sut(source.procreateBrushBlendMode)
         else -> BrushBlendMode.NORMAL
     }
 
@@ -38,7 +38,7 @@ internal object ImportedInkComposite {
      * CSP Variant.CompositeMode, numbered like CSP's layer blending modes. Codes for modes the
      * sub tool menu does not offer, and unknown codes, fall back to Normal.
      */
-    fun csp(code: Int): BrushBlendMode = when (code) {
+    fun sut(code: Int): BrushBlendMode = when (code) {
         1 -> BrushBlendMode.DARKEN
         2 -> BrushBlendMode.MULTIPLY
         3 -> BrushBlendMode.COLOR_BURN

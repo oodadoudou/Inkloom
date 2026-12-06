@@ -24,7 +24,7 @@ class ShortcutProfileCodecTest {
 
     @Test fun `portable profile preserves semantic Toolbox brush group targets`() {
         val profile = ShortcutProfile(
-            bindings = CspShortcutResolver.defaultBindings,
+            bindings = DefaultShortcutResolver.defaultBindings,
             brushGroupTargets = ShortcutBrushGroupTargets("Favorites/Pens", "Favorites/Pencils", "Paint/Brushes"),
             quickSlots = listOf(ToolboxQuickSlot(ToolboxQuickSlotKind.BRUSH, "Favorite ink", brushId = "brush-1")),
             axisBindings = listOf(AxisShortcutBinding(ToolboxAxis.ROTARY, ToolboxAxisMode.BRUSH_SIZE, sensitivity = 1.5f, deviceDescriptor = "dial-1")),
@@ -40,7 +40,7 @@ class ShortcutProfileCodecTest {
     }
 
     @Test fun `profile is readable JSON with an explicit format version`() {
-        val text = ShortcutProfileCodec.encode(CspShortcutResolver.defaultBindings).toString(Charsets.UTF_8)
+        val text = ShortcutProfileCodec.encode(DefaultShortcutResolver.defaultBindings).toString(Charsets.UTF_8)
 
         assertTrue(text.contains("\"format\": \"inkloom-shortcuts\""))
         assertTrue(text.contains("\"version\": 4"))
@@ -64,7 +64,7 @@ class ShortcutProfileCodecTest {
         val actions = ShortcutProfileCodec.decode(profile.toByteArray()).getOrThrow().map { it.action }
         assertEquals(ShortcutAction.BRUSH_GROUP, actions.first())
         assertEquals("only default keys added since were joined to it", emptyList<ShortcutAction>(),
-            actions.drop(1).filterNot { action -> CspShortcutResolver.defaultBindings.any { it.action == action } })
+            actions.drop(1).filterNot { action -> DefaultShortcutResolver.defaultBindings.any { it.action == action } })
     }
 
     @Test fun `malformed oversized and unknown version profiles are rejected`() {

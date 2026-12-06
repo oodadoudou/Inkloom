@@ -93,10 +93,10 @@ data class StampBrushDefinition(
     val particlesPerPlotJitter: Float = 0f,
     val blend: DryBlend = DryBlend.SOURCE_OVER,
     val tipOrder: app.inkloom.brushpresetv5.TipOrder = app.inkloom.brushpresetv5.TipOrder.RANDOM,
-    /** CSP's Anti-aliasing (CspAntiAlias): how the tip's edge pixels are kept. */
-    val antiAlias: Int = app.inkloom.document.CspAntiAlias.MEDIUM,
-    /** CSP's Texture mode (CspTextureComposite) for [grain]. */
-    val grainMode: Int = app.inkloom.document.CspTextureComposite.MULTIPLY,
+    /** CSP's Anti-aliasing (BrushAntiAlias): how the tip's edge pixels are kept. */
+    val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
+    /** CSP's Texture mode (TextureComposite) for [grain]. */
+    val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** CSP's Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
     val grainPerPlot: Boolean = true,
     /** CSP's tip flips. */
@@ -167,8 +167,8 @@ data class StampBrushDefinition(
     }
 
     /** The native depositors know only Middle anti-aliasing, Multiply texture by each plot, no flips and build-up. */
-    val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM &&
-        (grain == null || grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY && grainPerPlot) &&
+    val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
+        (grain == null || grainMode == app.inkloom.document.TextureComposite.MULTIPLY && grainPerPlot) &&
         flipHorizontal == app.inkloom.brushpresetv5.TipFlip.OFF && flipVertical == app.inkloom.brushpresetv5.TipFlip.OFF && !darkenTips &&
         tips.none { it.subShare != null }
 }
@@ -731,17 +731,17 @@ class StampPaintOp(
             y: Int,
         ): Float {
             val shape = dab.coverageAt(x + .5f, y + .5f)
-            var coverage = (if (definition.antiAlias == app.inkloom.document.CspAntiAlias.MEDIUM) shape
-                else app.inkloom.document.CspAntiAlias.shapeCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
+            var coverage = (if (definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM) shape
+                else app.inkloom.document.BrushAntiAlias.shapeCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
             if (coverage <= 0f) return 0f
             definition.paperGrain?.let { paper ->
                 coverage *= paper.coverageAt(x + .5f, y + .5f, dab.paperAttenuation)
             }
             if (definition.grain != null && definition.grainPerPlot) {
                 val sampled = grainAt(definition, stream, x + .5f, y + .5f, dab.centerX, dab.centerY)
-                coverage = if (definition.grainMode == app.inkloom.document.CspTextureComposite.MULTIPLY)
+                coverage = if (definition.grainMode == app.inkloom.document.TextureComposite.MULTIPLY)
                     coverage * (1f - dab.grainDensity + sampled * dab.grainDensity)
-                else app.inkloom.document.CspTextureComposite.density(coverage, sampled, dab.grainDensity, definition.grainMode,
+                else app.inkloom.document.TextureComposite.density(coverage, sampled, dab.grainDensity, definition.grainMode,
                     grainEdgeAt(definition, stream, x, y, dab.centerX, dab.centerY))
             }
             return coverage.coerceIn(0f, 1f)
@@ -764,10 +764,10 @@ class StampPaintOp(
 
         /** Outline's texture edge at (x, y): how fast the texture changes across one of its pixels. */
         private fun grainEdgeAt(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int, centerX: Float, centerY: Float): Float {
-            if (definition.grainMode != app.inkloom.document.CspTextureComposite.OUTLINE) return 0f
+            if (definition.grainMode != app.inkloom.document.TextureComposite.OUTLINE) return 0f
             val grain = requireNotNull(definition.grain)
             val step = (stream.grainWavelength / grain.width.coerceAtLeast(1)).coerceAtLeast(1f)
-            return app.inkloom.document.CspTextureComposite.edge(x + .5f, y + .5f, step) { u, v -> grainAt(definition, stream, u, v, centerX, centerY) }
+            return app.inkloom.document.TextureComposite.edge(x + .5f, y + .5f, step) { u, v -> grainAt(definition, stream, u, v, centerX, centerY) }
         }
 
         /**
@@ -777,7 +777,7 @@ class StampPaintOp(
         private fun strokeTextureCap(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int): Float {
             if (definition.grain == null || definition.grainPerPlot || definition.grainDensity <= 0f) return 1f
             val sampled = grainAt(definition, stream, x + .5f, y + .5f, 0f, 0f)
-            return app.inkloom.document.CspTextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode,
+            return app.inkloom.document.TextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode,
                 grainEdgeAt(definition, stream, x, y, 0f, 0f)).coerceIn(0f, 1f)
         }
 

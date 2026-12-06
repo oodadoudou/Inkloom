@@ -20,7 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.brushpresetv5.BrushInPlaceEdit
 import app.inkloom.brushpresetv5.BrushPresetV5Import
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.importer.BrushMetadataStore
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
@@ -125,7 +125,7 @@ class BrushToolKindsWindowTest {
         listOf("Import brushes", "Duplicate brush", "Delete brush").forEach { has(it) }
         compose.onAllNodes(hasTestTag(AntiAliasRowTag)).assertCountEquals(1)
         compose.onNode(inBrushPopup(hasContentDescription("Anti-aliasing Strong"))).performClick()
-        compose.waitUntil(5_000) { saved(BrushInPlaceEdit.recordId("system-g-pen"))?.antiAliasMode == CspAntiAlias.STRONG }
+        compose.waitUntil(5_000) { saved(BrushInPlaceEdit.recordId("system-g-pen"))?.antiAliasMode == BrushAntiAlias.STRONG }
         assertEquals("the record stands in for G Pen", "system-g-pen", saved(BrushInPlaceEdit.recordId("system-g-pen"))?.derivedFromFactoryId)
         compose.onNode(inBrushPopup(hasContentDescription("Duplicate brush"))).performClick()
         compose.waitUntil(5_000) { BrushMetadataStore(context).load().count { it.groupName == "Pen" } >= 2 }

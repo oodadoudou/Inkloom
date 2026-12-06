@@ -60,7 +60,7 @@ class TextLayoutEngineTest {
         assertTrue(runs.none(PlacedRun::sideways))
     }
 
-    @Test fun verticalPunctuationMovesOrTurnsAsInCsp() {
+    @Test fun verticalPunctuationMovesOrTurns() {
         val runs = layout("あ。「abc」12", vertical = true, lineSpacing = 1f).runs
         val stop = runs.single { it.text == "。" }
         assertEquals(95f, stop.x, .001f); assertEquals(14f, stop.y, .001f)

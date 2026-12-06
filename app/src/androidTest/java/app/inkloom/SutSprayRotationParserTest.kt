@@ -7,8 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.inkloom.importer.BrushMetadataStore
 import app.inkloom.importer.SutBrushParser
-import app.inkloom.document.CspTextureComposite
-import app.inkloom.document.CspAntiAlias
+import app.inkloom.document.TextureComposite
+import app.inkloom.document.BrushAntiAlias
 import app.inkloom.model.BrushFormat
 import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
@@ -62,11 +62,11 @@ class SutSprayRotationParserTest {
                 assertFalse(brush.report.any { it.startsWith("SUT parameter parsing failed") })
                 brush.tipPreviewPaths.forEach { path -> assertTrue(path.contains("-sut-v35-")) }
             }
-            assertTrue("Expected a real CSP Blend preset", parsed.any { it.cspColorMixMode == app.inkloom.document.CspColorMixMode.BLEND && it.watercolor })
-            assertTrue("Expected a real CSP Running-color preset", parsed.any { it.cspColorMixMode == app.inkloom.document.CspColorMixMode.RUNNING_COLOR && it.watercolor })
-            assertTrue("Expected a real CSP Smear preset", parsed.any { it.cspColorMixMode == app.inkloom.document.CspColorMixMode.SMEAR && it.watercolor })
+            assertTrue("Expected a real CSP Blend preset", parsed.any { it.colorMixMode == app.inkloom.document.ColorMixMode.BLEND && it.watercolor })
+            assertTrue("Expected a real CSP Running-color preset", parsed.any { it.colorMixMode == app.inkloom.document.ColorMixMode.RUNNING_COLOR && it.watercolor })
+            assertTrue("Expected a real CSP Smear preset", parsed.any { it.colorMixMode == app.inkloom.document.ColorMixMode.SMEAR && it.watercolor })
             assertTrue("Expected multiple CSP AntiAlias modes in the supplied corpus", parsed.map(ImportedBrush::antiAliasMode).distinct().size >= 3)
-            assertTrue(parsed.all { it.antiAliasMode in CspAntiAlias.NONE..CspAntiAlias.STRONG })
+            assertTrue(parsed.all { it.antiAliasMode in BrushAntiAlias.NONE..BrushAntiAlias.STRONG })
             assertTrue("CSP BrushBlur belongs to Running color and must not soften the tip shape", parsed.all { it.blur == 0f && !it.blurLinkedToSize })
             assertTrue("Expected the supplied Running-color blur preset", parsed.any { it.colorMixBlur > 0f })
             assertTrue("Expected the supplied Automatic Running-color blur preset", parsed.any { it.colorMixBlurAutomatic })
@@ -84,8 +84,8 @@ class SutSprayRotationParserTest {
             val paintingBrush = parsed.firstOrNull { it.name.contains("Painting brush", ignoreCase = true) }
             assertTrue("Expected the supplied CSP Dual Brush sample", paintingBrush?.dualBrush == true)
             assertEquals(7, paintingBrush?.dualCompositeMode)
-            assertEquals(CspAntiAlias.MEDIUM, paintingBrush?.antiAliasMode)
-            assertEquals(CspAntiAlias.MEDIUM, paintingBrush?.dualAntiAliasMode)
+            assertEquals(BrushAntiAlias.MEDIUM, paintingBrush?.antiAliasMode)
+            assertEquals(BrushAntiAlias.MEDIUM, paintingBrush?.dualAntiAliasMode)
             assertFalse(paintingBrush?.dualApplyRgb ?: true)
             assertEquals(.5f, paintingBrush?.dualGrainDensity ?: -1f, .001f)
             assertEquals(100f, paintingBrush?.dualGrainScale ?: -1f, .001f)
@@ -95,7 +95,7 @@ class SutSprayRotationParserTest {
             assertEquals(1f, paintingBrush?.dualGrainDensityDynamics?.secondary?.tiltMinimum ?: -1f, .001f)
             assertEquals(5f, paintingBrush?.dualGrainDensityDynamics?.secondary?.tiltMaximum ?: -1f, .001f)
             assertEquals(2, paintingBrush?.dualTipFlipHorizontalMode)
-            assertEquals(CspTextureComposite.HEIGHT, paintingBrush?.grainCompositeMode)
+            assertEquals(TextureComposite.HEIGHT, paintingBrush?.grainCompositeMode)
             assertTrue("The supplied painting brush enables CSP TextureForPlot", paintingBrush?.grainApplyPerPlot == true)
             assertTrue(paintingBrush?.report?.any { it.contains("Screen composite mode") } == true)
             assertTrue(paintingBrush?.report?.any { it.contains("secondary brush-tip flip modes mapped") } == true)
@@ -111,7 +111,7 @@ class SutSprayRotationParserTest {
             assertEquals(-1f, paintingBrush?.colorJitterHueDynamics?.randomMinimum ?: 0f, .001f)
             assertFalse("CSP stores stale 7/6 values while Change brush tip color is disabled", paintingBrush?.colorJitterPerTipEnabled ?: true)
             assertTrue(paintingBrush?.report?.any { it.contains("stale stored color values") } == true)
-            assertTrue("Expected a supplied Darken-texture sample", parsed.any { it.grainCompositeMode == CspTextureComposite.DARKEN })
+            assertTrue("Expected a supplied Darken-texture sample", parsed.any { it.grainCompositeMode == TextureComposite.DARKEN })
             val silkPen = parsed.firstOrNull { it.name.contains("丝丝笔") }
             assertTrue("Expected the supplied Darken-overlap pen", silkPen?.blendTipsWithDarken == true)
             assertTrue("Expected the supplied pen to enable Change brush tip color", silkPen?.colorJitterPerTipEnabled == true)
@@ -119,11 +119,11 @@ class SutSprayRotationParserTest {
             val continuousBrushes = parsed.filter(ImportedBrush::continuousPlot)
             assertTrue("Expected supplied CSP Continuous spraying brushes", continuousBrushes.size >= 2)
             assertTrue(continuousBrushes.all { brush -> brush.report.any { it.contains("Continuous spraying mapped") } })
-            val automaticGapBrushes = parsed.filter { it.spacingMode != app.inkloom.document.CspBrushGap.FIXED }
+            val automaticGapBrushes = parsed.filter { it.spacingMode != app.inkloom.document.BrushGap.FIXED }
             assertTrue("Expected supplied CSP automatic-gap brushes", automaticGapBrushes.size >= 6)
-            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.CspBrushGap.WIDE })
-            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.CspBrushGap.NORMAL })
-            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.CspBrushGap.NARROW })
+            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.BrushGap.WIDE })
+            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.BrushGap.NORMAL })
+            assertTrue(automaticGapBrushes.any { it.spacingMode == app.inkloom.document.BrushGap.NARROW })
             assertTrue(automaticGapBrushes.all { brush -> brush.report.any { it.contains("automatic brush-tip gap mapped") } })
             val particleDynamicsBrush = parsed.firstOrNull { it.sprayParticleSizePressureEnabled && it.sprayParticleSizeSecondaryDynamics.velocityEnabled }
             assertTrue("Expected the supplied pressure+velocity particle-size dynamics", particleDynamicsBrush != null)
@@ -187,9 +187,9 @@ class SutSprayRotationParserTest {
             assertTrue(brush.dualSprayParticleFollowStylusOrientation)
             assertFalse(brush.dualSprayParticleFollowStrokeDirection)
             assertEquals(90f, brush.dualSprayParticleRandomRotationDegrees, .0001f)
-            assertEquals(CspTextureComposite.HEIGHT, brush.grainCompositeMode)
-            assertEquals(CspAntiAlias.WEAK, brush.antiAliasMode)
-            assertEquals(CspAntiAlias.STRONG, brush.dualAntiAliasMode)
+            assertEquals(TextureComposite.HEIGHT, brush.grainCompositeMode)
+            assertEquals(BrushAntiAlias.WEAK, brush.antiAliasMode)
+            assertEquals(BrushAntiAlias.STRONG, brush.dualAntiAliasMode)
             assertTrue(brush.dualSizeDynamics.pressureEnabled)
             assertEquals(.25f, brush.dualSizeDynamics.pressureMinimum, .001f)
             assertTrue(brush.dualFlowDynamics.secondary.velocityEnabled)
@@ -266,14 +266,14 @@ class SutSprayRotationParserTest {
             val blend = create("Blend", 70, 50, 20, 0f, false, true)
             val running = create("Running", 20, 40, 30, 18f, true, false)
             val smear = create("Smear", 20, 0, 60, 0f, false, false)
-            assertEquals(app.inkloom.document.CspColorMixMode.BLEND, blend.cspColorMixMode)
-            assertEquals(app.inkloom.document.CspColorMixMode.RUNNING_COLOR, running.cspColorMixMode)
-            assertEquals(app.inkloom.document.CspColorMixMode.SMEAR, smear.cspColorMixMode)
+            assertEquals(app.inkloom.document.ColorMixMode.BLEND, blend.colorMixMode)
+            assertEquals(app.inkloom.document.ColorMixMode.RUNNING_COLOR, running.colorMixMode)
+            assertEquals(app.inkloom.document.ColorMixMode.SMEAR, smear.colorMixMode)
             assertEquals(.2f, blend.colorStretch, .001f)
             assertEquals(18f, running.colorMixBlur, .001f)
             assertTrue(running.colorMixBlurAutomatic)
-            assertEquals(app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL, blend.cspPigmentMixingMode)
-            assertEquals(5, blend.cspBrightnessCorrection)
+            assertEquals(app.inkloom.document.PigmentMixingMode.PERCEPTUAL, blend.pigmentMixingMode)
+            assertEquals(5, blend.brightnessCorrection)
             assertTrue(blend.report.any { it.contains("Blend mode") })
             assertTrue(running.report.any { it.contains("Running color") })
             assertTrue(smear.report.any { it.contains("Smear mode") })
@@ -330,10 +330,10 @@ class SutSprayRotationParserTest {
                 paintMixPressureEnabled = true,
                 paintMixPressureMinimum = .3f,
                 paintMixSecondaryDynamics = app.inkloom.document.BrushSecondaryDynamics(velocityEnabled = true, velocityMinimum = .4f, velocityScale = 5f),
-                cspColorMixMode = app.inkloom.document.CspColorMixMode.RUNNING_COLOR,
+                colorMixMode = app.inkloom.document.ColorMixMode.RUNNING_COLOR,
                 colorStretch = .63f,
-                cspPigmentMixingMode = app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL,
-                cspBrightnessCorrection = 5,
+                pigmentMixingMode = app.inkloom.document.PigmentMixingMode.PERCEPTUAL,
+                brightnessCorrection = 5,
                 colorMixBlur = 27f,
                 colorMixBlurUnit = 2,
                 colorMixBlurAutomatic = false,
@@ -348,8 +348,8 @@ class SutSprayRotationParserTest {
                 tipFlipHorizontalMode = 2,
                 blendTipsWithDarken = true,
                 continuousPlot = true,
-                spacingMode = app.inkloom.document.CspBrushGap.NARROW,
-                dualSpacingMode = app.inkloom.document.CspBrushGap.WIDE,
+                spacingMode = app.inkloom.document.BrushGap.NARROW,
+                dualSpacingMode = app.inkloom.document.BrushGap.WIDE,
                 postCorrectionEnabled = true,
                 postCorrection = .39f,
                 postCorrectionAdjustBySpeed = true,
@@ -393,8 +393,8 @@ class SutSprayRotationParserTest {
                 blurPressureMinimum = .2f,
                 blurPressureCurve = listOf(app.inkloom.document.BrushCurvePoint(0f, .2f), app.inkloom.document.BrushCurvePoint(1f, 1f)),
                 blurSecondaryDynamics = app.inkloom.document.BrushSecondaryDynamics(tiltEnabled = true, tiltMinimum = .4f, tiltStart = .36f, tiltCurve = listOf(app.inkloom.document.BrushCurvePoint(0f, 1f), app.inkloom.document.BrushCurvePoint(1f, 0f))),
-                antiAliasMode = CspAntiAlias.NONE,
-                grainCompositeMode = CspTextureComposite.HEIGHT,
+                antiAliasMode = BrushAntiAlias.NONE,
+                grainCompositeMode = TextureComposite.HEIGHT,
                 grainApplyPerPlot = false,
                 grainFilteringMode = app.inkloom.document.ProcreateFiltering.IMPROVED,
                 procreateRenderingMode = app.inkloom.document.ProcreateRenderingMode.HEAVY_GLAZE,
@@ -413,7 +413,7 @@ class SutSprayRotationParserTest {
                 dualThicknessDynamics = app.inkloom.document.BrushParameterDynamics(secondary = app.inkloom.document.BrushSecondaryDynamics(randomEnabled = true, randomMinimum = .51f)),
                 dualCompositeMode = 7,
                 dualApplyRgb = true,
-                dualAntiAliasMode = CspAntiAlias.STRONG,
+                dualAntiAliasMode = BrushAntiAlias.STRONG,
                 dualTipFlipVerticalMode = 3,
                 dualBlendTipsWithDarken = true,
                 dualSpray = true,
@@ -468,10 +468,10 @@ class SutSprayRotationParserTest {
             assertEquals(.3f, restored.paintMixPressureMinimum, .0001f)
             assertTrue(restored.paintMixSecondaryDynamics.velocityEnabled)
             assertEquals(5f, restored.paintMixSecondaryDynamics.velocityScale, .0001f)
-            assertEquals(app.inkloom.document.CspColorMixMode.RUNNING_COLOR, restored.cspColorMixMode)
+            assertEquals(app.inkloom.document.ColorMixMode.RUNNING_COLOR, restored.colorMixMode)
             assertEquals(.63f, restored.colorStretch, .0001f)
-            assertEquals(app.inkloom.document.CspPigmentMixingMode.PERCEPTUAL, restored.cspPigmentMixingMode)
-            assertEquals(5, restored.cspBrightnessCorrection)
+            assertEquals(app.inkloom.document.PigmentMixingMode.PERCEPTUAL, restored.pigmentMixingMode)
+            assertEquals(5, restored.brightnessCorrection)
             assertEquals(27f, restored.colorMixBlur, .0001f)
             assertEquals(2, restored.colorMixBlurUnit)
             assertFalse(restored.colorMixBlurAutomatic)
@@ -488,8 +488,8 @@ class SutSprayRotationParserTest {
             assertEquals(2, restored.tipFlipHorizontalMode)
             assertTrue(restored.blendTipsWithDarken)
             assertTrue(restored.continuousPlot)
-            assertEquals(app.inkloom.document.CspBrushGap.NARROW, restored.spacingMode)
-            assertEquals(app.inkloom.document.CspBrushGap.WIDE, restored.dualSpacingMode)
+            assertEquals(app.inkloom.document.BrushGap.NARROW, restored.spacingMode)
+            assertEquals(app.inkloom.document.BrushGap.WIDE, restored.dualSpacingMode)
             assertEquals(14f, restored.colorJitterHueDegrees, .0001f)
             assertEquals(9f, restored.colorJitterSaturation, .0001f)
             assertEquals(1, restored.colorJitterTarget)
@@ -515,9 +515,9 @@ class SutSprayRotationParserTest {
             assertEquals(.2f, restored.blurPressureMinimum, .0001f)
             assertEquals(2, restored.blurPressureCurve.size)
             assertTrue(restored.blurSecondaryDynamics.tiltEnabled)
-            assertEquals(CspAntiAlias.NONE, restored.antiAliasMode)
+            assertEquals(BrushAntiAlias.NONE, restored.antiAliasMode)
             assertEquals(.4f, restored.blurSecondaryDynamics.tiltMinimum, .0001f)
-            assertEquals(CspTextureComposite.HEIGHT, restored.grainCompositeMode)
+            assertEquals(TextureComposite.HEIGHT, restored.grainCompositeMode)
             assertFalse(restored.grainApplyPerPlot)
             assertEquals(app.inkloom.document.ProcreateFiltering.IMPROVED, restored.grainFilteringMode)
             assertEquals(app.inkloom.document.ProcreateRenderingMode.HEAVY_GLAZE, restored.procreateRenderingMode)
@@ -545,7 +545,7 @@ class SutSprayRotationParserTest {
             assertEquals(81f, restored.dualSprayParticleRandomRotationDegrees, .0001f)
             assertEquals(7, restored.dualCompositeMode)
             assertTrue(restored.dualApplyRgb)
-            assertEquals(CspAntiAlias.STRONG, restored.dualAntiAliasMode)
+            assertEquals(BrushAntiAlias.STRONG, restored.dualAntiAliasMode)
             assertEquals(3, restored.dualTipFlipVerticalMode)
             assertTrue(restored.dualBlendTipsWithDarken)
             assertTrue(restored.dualSizeDynamics.pressureEnabled)
@@ -576,10 +576,10 @@ class SutSprayRotationParserTest {
                 put("VariantID", 1)
                 put("Opacity", 100)
                 put("BrushSize", 20)
-                put("AntiAlias", CspAntiAlias.WEAK)
-                put("DualAntiAlias", CspAntiAlias.STRONG)
+                put("AntiAlias", BrushAntiAlias.WEAK)
+                put("DualAntiAlias", BrushAntiAlias.STRONG)
                 put("BrushContinuousPlot", 1)
-                put("TextureCompositeMode", CspTextureComposite.HEIGHT)
+                put("TextureCompositeMode", TextureComposite.HEIGHT)
                 put("TextureDensityEffector", effector(0x20, tiltMinimum = 65))
                 put("BrushUseSpray", 1)
                 put("BrushRotation", 5)
