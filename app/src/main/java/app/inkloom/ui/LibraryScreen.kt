@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
+internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onPurgeFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
     /** File > New from clipboard: the image on the clipboard as a new canvas of its size. */
     onNewFromClipboard: () -> Unit = {}) {
     val folderContext=LocalContext.current
@@ -83,6 +83,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
     var selectedNoteIds by remember { mutableStateOf(emptySet<String>()) }
     var batchMoveOpen by remember { mutableStateOf(false) }
     var batchMoveError by remember { mutableStateOf(false) }
+    var purgingFolder by remember { mutableStateOf<InkFolder?>(null) }
     var draggingDocumentId by remember { mutableStateOf<String?>(null) }
     var documentDragPosition by remember { mutableStateOf<Offset?>(null) }
     val documentCardBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -272,6 +273,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         items(trashedRoots,key={it.id}){f->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                             Icon(InkloomIcons.Folder,null);Text(f.name,Modifier.weight(1f).padding(horizontal=8.dp),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             TextButton({if(!onRestoreFolder(f.id))Toast.makeText(folderContext,libraryLanguage.text("Could not restore folder","无法恢复文件夹"),Toast.LENGTH_LONG).show()},modifier=Modifier.semantics{contentDescription="Restore folder ${f.name}"}){Text(tr("Restore","恢复"))}
+                            IconButton({ purgingFolder = f }) { Icon(InkloomIcons.Trash, tr("Delete permanently", "永久删除"), tint = MutedInk) }
                         }}
                     }
                 }
@@ -328,6 +330,22 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     {compactFoldersOpen=false;onSettings()},false,null,{_,_->},Modifier.fillMaxWidth().weight(1f))
             }
         }
+    }
+    purgingFolder?.let { folder ->
+        val notebooks = documents.count { it.trashedAt != null && it.folderTrashBatchId == folder.trashBatchId }
+        val notebooksLine: (@Composable () -> Unit)? = if (notebooks > 0) {
+            { Text(tr("Its $notebooks notebooks are deleted too.", "其中 $notebooks 本笔记本也会删除。")) }
+        } else null
+        StudioDialog(
+            onDismissRequest = { purgingFolder = null },
+            title = { Text(tr("Delete “${folder.name}” permanently?", "永久删除「${folder.name}」？")) },
+            text = notebooksLine,
+            confirmButton = { TextButton(onClick = {
+                purgingFolder = null
+                if (!onPurgeFolder(folder.id)) Toast.makeText(folderContext, libraryLanguage.text("Could not delete folder", "无法删除文件夹"), Toast.LENGTH_LONG).show()
+            }) { Text(tr("Delete", "删除")) } },
+            dismissButton = { TextButton(onClick = { purgingFolder = null }) { Text(tr("Cancel", "取消")) } },
+        )
     }
     if (batchMoveOpen) StudioDialog(
         onDismissRequest = { batchMoveOpen = false },
@@ -720,6 +738,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
     var kindOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var tagsOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
     var title by remember(document.title) { mutableStateOf(document.title) }
     var tags by remember(document.tags) { mutableStateOf(document.tags.joinToString(", ")) }
     // Shared by the cover card and the list row so both expose the same actions.
@@ -758,7 +777,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
                     StudioMenuItem(text = { Text(tr("Move to Trash", "移到废纸篓")) }, onClick = { menu = false; onTrash(document.id) })
                 } else {
                     StudioMenuItem(text = { Text(tr("Restore", "恢复")) }, onClick = { menu = false; onRestore(document.id) })
-                    StudioMenuItem(text = { Text(tr("Delete permanently", "永久删除")) }, onClick = { menu = false; onDelete(document.id) })
+                    StudioMenuItem(text = { Text(tr("Delete permanently", "永久删除")) }, onClick = { menu = false; deleteOpen = true })
                 }
             }
         }
@@ -792,6 +811,10 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
             if (document.tags.isNotEmpty()) Text(document.tags.take(3).joinToString("  ") { "#$it" }, color = MutedInk, fontSize = 10.sp, maxLines = 1)
         }
     }
+    if (deleteOpen) StudioDialog(onDismissRequest = { deleteOpen = false },
+        title = { Text(tr("Delete “${document.title}” permanently?", "永久删除「${document.title}」？")) },
+        confirmButton = { TextButton(onClick = { deleteOpen = false; onDelete(document.id) }) { Text(tr("Delete", "删除")) } },
+        dismissButton = { TextButton(onClick = { deleteOpen = false }) { Text(tr("Cancel", "取消")) } })
     if (kindOpen) DocumentKindDialog(document, { kindOpen = false }) { kind, split -> onChangeKind(document.id, kind, split) }
     if (renameOpen) StudioDialog(onDismissRequest = { renameOpen = false }, title = { Text(tr("Rename note", "重命名笔记")) }, text = { StudioOutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true) }, confirmButton = { TextButton(onClick = { onRename(document.id, title); renameOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { renameOpen = false }) { Text(tr("Cancel", "取消")) } })
     if (tagsOpen) StudioDialog(onDismissRequest = { tagsOpen = false }, title = { Text(tr("Note tags", "笔记标签")) }, text = { StudioOutlinedTextField(value = tags, onValueChange = { tags = it }, supportingText = { Text(tr("Separate tags with commas", "使用逗号分隔标签")) }) }, confirmButton = { TextButton(onClick = { onTags(document.id, tags.split(',', '，')); tagsOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { tagsOpen = false }) { Text(tr("Cancel", "取消")) } })

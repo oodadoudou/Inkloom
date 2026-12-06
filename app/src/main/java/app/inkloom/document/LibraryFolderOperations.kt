@@ -85,6 +85,17 @@ object LibraryFolderOperations {
         })
     }
 
+    /** A trashed folder deleted for good: the folders trashed with it go, and so do the notebooks they took to Trash. */
+    data class Purge(val folders: List<InkFolder>, val documentIds: Set<String>)
+
+    fun purge(folders: List<InkFolder>, documents: List<InkDocument>, folderId: String): Purge? {
+        val batch = folders.firstOrNull { it.id == folderId && it.trashedAt != null }?.trashBatchId ?: return null
+        val removing = folders.filter { it.trashBatchId == batch && it.trashedAt != null }.mapTo(hashSetOf(), InkFolder::id)
+        val notebooks = documents.filter { it.trashedAt != null && it.folderTrashBatchId == batch && it.folderId in removing }
+            .mapTo(linkedSetOf(), InkDocument::id)
+        return Purge(folders.filter { it.id !in removing }, notebooks)
+    }
+
     fun restore(folders:List<InkFolder>,documents:List<InkDocument>,folderId:String,now:Long=System.currentTimeMillis()):Removal? {
         val folder=folders.firstOrNull{it.id==folderId && it.trashedAt!=null}?:return null
         val batch=folder.trashBatchId ?: return null

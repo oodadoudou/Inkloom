@@ -1047,6 +1047,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onMoveToFolder = viewModel::moveToFolder,
             onMoveNotesToFolder = viewModel::moveNotesToFolder,
             onRestoreFolder = viewModel::restoreFolder,
+            onPurgeFolder = viewModel::purgeFolder,
             onDeleteFolder = viewModel::deleteFolder,
             onMoveFolders = viewModel::moveFolders,
             onDeleteFolders = viewModel::deleteFolders,

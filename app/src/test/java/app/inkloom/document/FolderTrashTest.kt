@@ -35,4 +35,13 @@ class FolderTrashTest {
         assertNull(restored.folders.first{it.id=="b"}.parentId)
         assertNotNull(restored.folders.first{it.id=="a"}.trashedAt)
     }
+    @Test fun purgingATrashedFolderDeletesItsBatchAndKeepsEverythingElse(){
+        val folders=listOf(InkFolder(id="root",name="Art"),InkFolder(id="child",name="Ink",parentId="root"),InkFolder(id="other",name="Other"))
+        val notes=listOf(InkDocument(id="inside",title="Inside",folderId="child"),InkDocument(id="earlier",title="Earlier",folderId="child",trashedAt=1),InkDocument(id="outside",title="Outside",folderId="other"))
+        val trash=LibraryFolderOperations.trashMany(folders,notes,setOf("root"),now=99)!!
+        val purge=LibraryFolderOperations.purge(trash.folders,trash.documents,"root")!!
+        assertEquals(listOf("other"),purge.folders.map{it.id})
+        assertEquals("notebooks trashed on their own stay in Trash",setOf("inside"),purge.documentIds)
+        assertNull("an active folder cannot be purged",LibraryFolderOperations.purge(folders,notes,"other"))
+    }
 }

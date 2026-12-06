@@ -710,6 +710,13 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         }catch(_:Exception){saved.asReversed().forEach{runCatching{store.save(it)}};runCatching{saveFolders(oldFolders)};refresh();false}
     }
 
+    /** Deletes a trashed folder for good, with the notebooks it took to Trash; false if any could not be deleted. */
+    fun purgeFolder(folderId: String): Boolean {
+        val purge = LibraryFolderOperations.purge(mutableState.value.folders, store.list(), folderId) ?: return false
+        if (!purge.documentIds.all(::deletePermanently)) { refresh(); return false }
+        return runCatching { saveFolders(purge.folders); refresh(); true }.getOrElse { refresh(); false }
+    }
+
     fun deleteFolder(folderId: String) {
         deleteFolders(setOf(folderId))
     }
