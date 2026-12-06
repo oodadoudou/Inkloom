@@ -8,7 +8,9 @@ class PageViewportStore {
         if (pageId.isNotBlank()) states[pageId] = ViewportTransform.sanitize(state)
     }
 
-    fun restore(pageId: String): ViewportState = states[pageId]?.let(ViewportTransform::sanitize) ?: DEFAULT
+    /** The page's last view, or [fallback] for a page not yet shown. */
+    fun restore(pageId: String, fallback: ViewportState = DEFAULT): ViewportState =
+        states[pageId]?.let(ViewportTransform::sanitize) ?: ViewportTransform.sanitize(fallback)
 
     fun retainPages(pageIds: Set<String>) {
         states.keys.retainAll(pageIds)

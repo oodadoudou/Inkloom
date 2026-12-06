@@ -1730,6 +1730,15 @@ private fun EditorScreen(
     var viewFlippedVertically by remember(document.id) { mutableStateOf(false) }
     var viewportWidthPx by remember { mutableFloatStateOf(0f) }
     var viewportHeightPx by remember { mutableFloatStateOf(0f) }
+    // The whole editor area, palettes included: the page box is fitted to it, so palettes never rescale the page.
+    var editorAreaWidthPx by remember { mutableFloatStateOf(0f) }
+    var editorAreaHeightPx by remember { mutableFloatStateOf(0f) }
+    /** The page box before zoom, in pixels. */
+    fun pageFitSize(page: InkPage): androidx.compose.ui.geometry.Size =
+        if (editorAreaWidthPx > 0f && editorAreaHeightPx > 0f) PageFitBox.size(editorAreaWidthPx, editorAreaHeightPx, pageDisplayAspect(page))
+        else PageFitBox.size(viewportWidthPx, viewportHeightPx, pageDisplayAspect(page))
+    /** The page at the zoom that fits it into the canvas area visible now. */
+    fun fittedViewport(page: InkPage) = ViewportState(PageFitBox.fitZoom(pageFitSize(page), viewportWidthPx, viewportHeightPx, pageDisplayAspect(page)), 0f, 0f, 0f)
     fun currentViewportGeometry(): ViewportGeometry? {
         val view = canvasView ?: return null
         if (viewportWidthPx <= 0f || viewportHeightPx <= 0f || view.width <= 0 || view.height <= 0) return null
@@ -1749,17 +1758,13 @@ private fun EditorScreen(
         }
         if (pageId == viewportPageId) { onSelectPage(pageId); return }
         pageViewportStore.save(viewportPageId, ViewportState(zoom, panX, panY, viewRotation))
-        applyViewport(pageViewportStore.restore(pageId))
+        applyViewport(pageViewportStore.restore(pageId, fittedViewport(document.pages.firstOrNull { it.id == pageId } ?: selectedPage)))
         viewportPageId = pageId
         onSelectPage(pageId)
     }
     // Continuous pages: each page's fit-to-window box as the canvas sizes it, in pixels before zoom.
     val stripGapPx = if (document.webtoon) 0f else with(LocalDensity.current) { 24.dp.toPx() }
-    fun stripFitSize(page: InkPage): androidx.compose.ui.geometry.Size {
-        val ratio = (PageCropTransform.visibleWidth(page) / PageCropTransform.visibleHeight(page).coerceAtLeast(1f)).coerceAtLeast(.01f)
-        val width = minOf(viewportWidthPx * .88f, viewportHeightPx * .88f * ratio).coerceAtLeast(1f)
-        return androidx.compose.ui.geometry.Size(width, width / ratio)
-    }
+    fun stripFitSize(page: InkPage): androidx.compose.ui.geometry.Size = pageFitSize(page)
     fun stripActiveIndex() = document.pages.indexOfFirst { it.id == viewportPageId }
     // A vertically flipped view shows the strip upside down: the next page sits above the live one.
     fun stripSign() = if (viewFlippedVertically) -1f else 1f
@@ -1811,7 +1816,7 @@ private fun EditorScreen(
     LaunchedEffect(selectedPage.id) {
         if (selectedPage.id != viewportPageId) {
             pageViewportStore.save(viewportPageId, ViewportState(zoom, panX, panY, viewRotation))
-            applyViewport(pageViewportStore.restore(selectedPage.id))
+            applyViewport(pageViewportStore.restore(selectedPage.id, fittedViewport(selectedPage)))
             viewportPageId = selectedPage.id
         }
     }
@@ -1820,7 +1825,7 @@ private fun EditorScreen(
         pageViewportStore.retainPages(existing)
         pageHistory = pageHistory.retain(existing)
     }
-    fun fitPage() { applyViewport(ViewportState(1f, 0f, 0f, 0f)); exitCanvasNavigation() }
+    fun fitPage() { applyViewport(fittedViewport(selectedPage)); exitCanvasNavigation() }
     fun actualSize() {
         val view = canvasView ?: return
         if (view.width <= 0) return
@@ -1846,6 +1851,12 @@ private fun EditorScreen(
     // View > Fit to navigator: the page fits again whenever the canvas window changes size.
     val fitToNavigator = settings.viewSnapSettings.fitToNavigator
     LaunchedEffect(viewportWidthPx, viewportHeightPx, fitToNavigator) { if (fitToNavigator) fitPage() }
+    // A notebook opens fitted to the canvas area it has, whatever palettes are docked.
+    val canvasMeasured = viewportWidthPx > 0f && editorAreaWidthPx > 0f
+    var openedFitted by remember(document.id) { mutableStateOf(false) }
+    LaunchedEffect(document.id, canvasMeasured) {
+        if (canvasMeasured && !openedFitted) { openedFitted = true; applyViewport(fittedViewport(selectedPage)) }
+    }
     fun rotateViewByShortcut(degrees: Float) {
         applyViewport(ViewportTransform.rotateBy(ViewportState(zoom, panX, panY, viewRotation), degrees, currentViewportGeometry()))
         exitCanvasNavigation()
@@ -3061,7 +3072,7 @@ private fun EditorScreen(
         HorizontalDivider(color = OutlineSoft)
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
     if (settings.showPanelRail && settings.panelRailLeft) panelRail()
-    Box(Modifier.weight(1f).clipToBounds()) {
+    Box(Modifier.weight(1f).clipToBounds().onSizeChanged { editorAreaWidthPx = it.width.toFloat(); editorAreaHeightPx = it.height.toFloat() }) {
         // CSP's material palette: placing is one undo step, and a material dropped on the canvas lands where it was dropped.
         val materialsPanel: @Composable () -> Unit = {
             MaterialsPanel(settings.language, maskAssets, activeLayerId, onPlain = { change -> applyPlainPageEdit(change) },
@@ -3294,6 +3305,8 @@ private fun EditorScreen(
             ) {
                 val toolbarAreaWidth = maxWidth
                 val toolbarAreaHeight = maxHeight
+                // The page keeps its box when palettes open or close; the area only clips it.
+                val pageBox = pageFitSize(selectedPage).let { with(LocalDensity.current) { androidx.compose.ui.unit.DpSize(it.width.toDp(), it.height.toDp()) } }
                 // Neighbouring pages of the continuous view, drawn beside the live canvas.
                 stripNeighbours().forEach { placement ->
                     val neighbour = document.pages[placement.index]
@@ -3304,7 +3317,7 @@ private fun EditorScreen(
                             renderWidthPx = fit.width.toInt(), scale = zoom, translationX = panX,
                             translationY = panY + stripSign() * placement.centerOffset * zoom,
                             mirrored = viewMirrored, flippedVertically = viewFlippedVertically,
-                            modifier = with(density) { Modifier.size(fit.width.toDp(), fit.height.toDp()) })
+                            modifier = with(density) { Modifier.requiredSize(fit.width.toDp(), fit.height.toDp()) })
                     }
                 }
                 PaperCanvas(
@@ -3314,7 +3327,7 @@ private fun EditorScreen(
                     onApplyLayerTreeEdit = onApplyLayerTreeEdit,
                     onApplySelectionLayerTransfer = onApplySelectionLayerTransfer,
                     onSelectionTransferLayerChosen = { activeLayerId = it; canvasView?.activeLayerId = it },
-                    modifier = Modifier.sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f).aspectRatio(pageDisplayAspect(selectedPage)),
+                    modifier = Modifier.requiredSize(pageBox),
                     tool = tool,
                     layerPickMode = layerPickMode,
                     onLayerPickCandidates = { candidates ->
@@ -3769,8 +3782,7 @@ private fun EditorScreen(
                     pageTurnVeil.animateTo(0f, androidx.compose.animation.core.tween(180))
                 }
                 if (pageTurnVeil.value > 0f) Box(Modifier
-                    .sizeIn(maxWidth = toolbarAreaWidth * .88f, maxHeight = toolbarAreaHeight * .88f)
-                    .aspectRatio(pageDisplayAspect(selectedPage))
+                    .requiredSize(pageBox)
                     .graphicsLayer(scaleX = if (viewMirrored) -zoom else zoom, scaleY = if (viewFlippedVertically) -zoom else zoom, translationX = panX, translationY = panY, rotationZ = viewRotation)
                     .background(Workspace.copy(alpha = pageTurnVeil.value)))
                 // Page objects need their own transformed interaction plane above the stable
@@ -3779,8 +3791,7 @@ private fun EditorScreen(
                 val interactionPage = remember(selectedPage) { PageCropTransform.project(selectedPage) }
                 BoxWithConstraints(
                     Modifier
-                        .fillMaxHeight(.88f)
-                        .aspectRatio((pageDisplayAspect(selectedPage)).coerceIn(.35f, 5.6f))
+                        .requiredSize(pageBox)
                         .graphicsLayer(
                             scaleX = if (viewMirrored) -zoom else zoom,
                             scaleY = if (viewFlippedVertically) -zoom else zoom,
