@@ -46,6 +46,8 @@ data class PdfImportProgress(
     val addingPages: Boolean = false,
     val fileIndex: Int = 1,
     val fileCount: Int = 1,
+    /** A layered file or an Inkloom package rather than a PDF. */
+    val file: Boolean = false,
 )
 
 /** Width the ink is rendered at for the handwriting search index. */
@@ -191,20 +193,33 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun cancelPdfImport() { if (mutablePdfImportProgress.value?.committing != true) pdfImportJob?.cancel(CancellationException("PDF import cancelled")) }
     fun importArtworkAsync(uri: Uri, title: String, onWarning: (app.inkloom.document.ImportWarning) -> Unit = {},
         onComplete: (Result<InkDocument>) -> Unit) {
+        var warning: app.inkloom.document.ImportWarning? = null
+        importFileAsync({ checkCancelled -> assets.importArtwork(uri, title, { warning = it }, checkCancelled) },
+            { result -> onComplete(result); if (result.isSuccess) warning?.let(onWarning) })
+    }
+
+    /** An Inkloom package, read off the main thread. */
+    fun importBundleAsync(uri: Uri, onComplete: (Result<InkDocument>) -> Unit) =
+        importFileAsync({ checkCancelled -> assets.importBundle(uri, checkCancelled) }, onComplete)
+
+    /** Reads one file into a new document in the background; a cancelled import reports nothing. */
+    private fun importFileAsync(read: (checkCancelled: () -> Unit) -> InkDocument, onComplete: (Result<InkDocument>) -> Unit) {
         if (pdfImportJob?.isActive == true) return
-        mutablePdfImportProgress.value = PdfImportProgress(0, 0)
+        mutablePdfImportProgress.value = PdfImportProgress(0, 0, file = true)
         pdfImportJob = viewModelScope.launch {
-            var warning: app.inkloom.document.ImportWarning? = null
             val result = runCatching { withContext(Dispatchers.IO) {
-                val document = assets.importArtwork(uri, title) { warning = it }
-                coroutineContext.ensureActive()
-                store.save(document)
+                val running = coroutineContext
+                val document = read { running.ensureActive() }
+                running.ensureActive()
+                mutablePdfImportProgress.value = PdfImportProgress(0, 0, committing = true, file = true)
+                withContext(NonCancellable) { store.save(document) }
                 document
             } }
-            result.getOrNull()?.let { refresh(); select(it.id) }
             mutablePdfImportProgress.value = null
+            pdfImportJob = null
+            if (result.exceptionOrNull() is CancellationException) { scheduleAssetGarbageCollection(); return@launch }
+            result.getOrNull()?.let { refresh(); select(it.id) }
             onComplete(result)
-            if (result.isSuccess) warning?.let(onWarning)
         }
     }
 
@@ -258,7 +273,6 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
             pdfImportJob = null
         }
     }
-    fun importBundle(uri: Uri) = assets.importBundle(uri).also { store.save(it); refresh(); select(it.id) }
     fun insertImage(uri: Uri) {
         val documentId = mutableState.value.selectedDocumentId ?: return
         val pageId = mutableState.value.selectedPageId ?: return

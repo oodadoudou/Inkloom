@@ -467,8 +467,8 @@ class DocumentAssetService(private val context: Context) {
             LayerCompExport(context.cacheDir) { comp, file, options -> exportPageRaster(comp, Uri.fromFile(file), options) }.write(page, output)
         } ?: error("Could not open export destination")
     }
-    fun importArtwork(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}): InkDocument =
-        RasterFormatService(context, this).import(uri, name, onWarning)
+    fun importArtwork(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}, checkCancelled: () -> Unit = {}): InkDocument =
+        RasterFormatService(context, this).import(uri, name, onWarning, checkCancelled)
 
     fun exportPagePng(page: InkPage, uri: Uri, options: PageRasterExportOptions = PageRasterExportOptions()) {
         val width=options.width ?: PagePngExportSize.from(page).width
@@ -1111,8 +1111,9 @@ class DocumentAssetService(private val context: Context) {
         return surface
     }
 
+    /** A package carries one document; the brush library is not part of it. */
     fun exportBundle(document: InkDocument, uri: Uri) {
-        context.contentResolver.openOutputStream(uri)?.use { exportBundle(document, it) }
+        context.contentResolver.openOutputStream(uri)?.use { exportBundle(document, it, includeBrushSources = false) }
             ?: error("Could not open package destination")
     }
 
@@ -1170,14 +1171,15 @@ class DocumentAssetService(private val context: Context) {
         }
     }
 
-    fun importBundle(uri: Uri): InkDocument {
-        return context.contentResolver.openInputStream(uri)?.use(::importBundle)
+    fun importBundle(uri: Uri, checkCancelled: () -> Unit = {}): InkDocument {
+        return context.contentResolver.openInputStream(uri)?.use { importBundle(it, checkCancelled) }
             ?: error("Selected bundle is unreadable")
     }
 
-    fun importBundle(input: InputStream): InkDocument = readingFile("Inkloom package") { importBundleEntries(input) }
+    fun importBundle(input: InputStream, checkCancelled: () -> Unit = {}): InkDocument =
+        readingFile("Inkloom package") { importBundleEntries(input, checkCancelled) }
 
-    private fun importBundleEntries(input: InputStream): InkDocument {
+    private fun importBundleEntries(input: InputStream, checkCancelled: () -> Unit): InkDocument {
         val temporaryRoot = File(context.cacheDir, "bundle-import-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             var entries = 0
@@ -1185,6 +1187,7 @@ class DocumentAssetService(private val context: Context) {
             ZipInputStream(input.buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
+                    checkCancelled()
                     entries += 1
                     require(entries <= 10_000) { "Bundle contains too many entries" }
                     val normalized = entry.name.replace('\\', '/')

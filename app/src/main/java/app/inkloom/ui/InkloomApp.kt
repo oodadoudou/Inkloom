@@ -590,7 +590,12 @@ fun InkloomApp(initialIntent: Intent?) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: settings.language.text("Imported document", "导入的文档")
             when {
-                name.endsWith(".inkloom.zip", true) || name.endsWith(".inkloom", true) -> viewModel.importBundle(uri)
+                name.endsWith(".inkloom", true) || isInkloomPackage(context, uri) -> {
+                    viewModel.importBundleAsync(uri) { result ->
+                        result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
+                    }
+                    return@runCatching
+                }
                 name.endsWith(".pdf", true) -> {
                     viewModel.importPdfAsync(uri, name) { result ->
                         result.onSuccess { destination = AppDestination.EDITOR }
@@ -909,7 +914,9 @@ fun InkloomApp(initialIntent: Intent?) {
                 // A damaged shared file reports an import issue instead of crashing the app.
                 runCatching {
                     when {
-                        name.endsWith(".inkloom.zip", true) || name.endsWith(".inkloom", true) -> { viewModel.importBundle(uri); destination = AppDestination.EDITOR }
+                        name.endsWith(".inkloom", true) || isInkloomPackage(context, uri) -> viewModel.importBundleAsync(uri) { result ->
+                            result.onSuccess { destination = AppDestination.EDITOR }.onFailure { importError = ImportFailure.opening(it, settings.language) }
+                        }
                         type == "application/pdf" || name.endsWith(".pdf", true) -> viewModel.importPdfAsync(uri, name) { result ->
                             result.onSuccess { destination = AppDestination.EDITOR }
                                 .onFailure { if (it !is kotlinx.coroutines.CancellationException) importError = ImportFailure.opening(it, settings.language) }
@@ -958,10 +965,10 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     pdfImportProgress?.let { progress -> StudioDialog(
         onDismissRequest = {},
-        title = { Text(if (progress.addingPages) tr("Adding pages", "正在追加页面") else tr("Importing PDF", "正在导入 PDF")) },
+        title = { Text(when { progress.addingPages -> tr("Adding pages", "正在追加页面"); progress.file -> tr("Opening file", "正在打开文件"); else -> tr("Importing PDF", "正在导入 PDF") }) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (progress.addingPages && progress.fileCount > 1 && !progress.committing) Text(tr("File ${progress.fileIndex} of ${progress.fileCount}", "第 ${progress.fileIndex} / ${progress.fileCount} 个文件"))
-            Text(if (progress.committing) tr("Saving notebook…", "正在保存笔记本…") else if (progress.total > 0) tr("Page ${progress.completed} of ${progress.total}", "第 ${progress.completed} / ${progress.total} 页") else tr("Copying file…", "正在复制文件…"))
+            if (!progress.file) Text(if (progress.committing) tr("Saving notebook…", "正在保存笔记本…") else if (progress.total > 0) tr("Page ${progress.completed} of ${progress.total}", "第 ${progress.completed} / ${progress.total} 页") else tr("Copying file…", "正在复制文件…"))
             if (progress.total > 0) LinearProgressIndicator(progress = { progress.completed.toFloat() / progress.total }, modifier = Modifier.fillMaxWidth())
             else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         } },
@@ -5177,6 +5184,11 @@ private fun isClipFile(context: android.content.Context, uri: Uri): Boolean = ru
         while (read < head.size) { val n = input.read(head, read, head.size - read); if (n < 0) break; read += n }
         app.inkloom.document.clip.ClipContainer.isClipHeader(head.copyOf(read))
     }
+}.getOrDefault(false)
+
+/** True when [uri] holds an Inkloom package, whatever it is called. */
+private fun isInkloomPackage(context: android.content.Context, uri: Uri): Boolean = runCatching {
+    requireNotNull(context.contentResolver.openInputStream(uri)).use(app.inkloom.document.InkloomPackageSniffer::isPackage)
 }.getOrDefault(false)
 
 /** True when [uri] is a zip holding a pixel canvas's project.json (豆豆速写's and 像素's hand-over format). */

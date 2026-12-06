@@ -162,16 +162,17 @@ internal class RasterFormatService(private val context: Context, private val ass
     }
 
     /** [onWarning] hears of a file that opened but not wholly as saved. */
-    fun import(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}): InkDocument {
+    /** [checkCancelled] throws to stop; it is called while copying and before each layer is stored. */
+    fun import(uri: Uri, name: String, onWarning: (ImportWarning) -> Unit = {}, checkCancelled: () -> Unit = {}): InkDocument {
         val extension = name.substringAfterLast('.').lowercase()
         val temporary = File.createTempFile("artwork-import-", ".$extension", context.cacheDir)
         val reservations = mutableListOf<RasterTileSurfaceRef>(); val masks = mutableListOf<String>()
         try {
             context.contentResolver.openInputStream(uri)?.use { input -> temporary.outputStream().use { output ->
                 val buffer = ByteArray(64*1024); var count = 0L
-                while(true) { val n = input.read(buffer); if(n < 0) break; count += n; require(count <= 1_073_741_824L) { "Artwork exceeds 1 GB import limit" }; output.write(buffer,0,n) }
+                while(true) { checkCancelled(); val n = input.read(buffer); if(n < 0) break; count += n; require(count <= 1_073_741_824L) { "Artwork exceeds 1 GB import limit" }; output.write(buffer,0,n) }
             } } ?: error("Unreadable artwork")
-            fun save(surface: PixelTileSurface) = assets.saveRasterTileSurface(surface).also(reservations::add)
+            fun save(surface: PixelTileSurface): RasterTileSurfaceRef { checkCancelled(); return assets.saveRasterTileSurface(surface).also(reservations::add) }
             // .clip files are recognised by their CSFCHUNK magic, whatever the name says.
             val format = if (app.inkloom.document.clip.ClipContainer.isClip(temporary)) "clip" else extension
             val pages = when(format) {
@@ -202,6 +203,7 @@ internal class RasterFormatService(private val context: Context, private val ass
                 "aseprite", "ase" -> listOf(importAseprite(app.inkloom.pixel.AsepriteReader.read(temporary.readBytes()), ::save))
                 else -> error("Unsupported layered artwork extension")
             }
+            checkCancelled()
             val pixel = pages.all { it.pixelArt }
             return InkDocument(title=name.substringBeforeLast('.'), pages=pages, kind=if (pixel) DocumentKind.PIXEL else DocumentKind.NOTEBOOK)
         } finally {
