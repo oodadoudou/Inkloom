@@ -179,6 +179,30 @@ class DrawAndHoldWindowTest {
         compose.waitUntil(5_000) { view.activeRasterSnapshotForTest()?.tileCount == 0 }
     }
 
+    @Test fun tapAwayFromHeldShapeEndsEditingWithoutPainting() {
+        tap("New Note"); tap("Create")
+        val view = canvas()
+        val time = roughStroke(view, curved = false)
+        compose.waitUntil(4_000) { view.heldStrokeKind != null }
+        event(MotionEvent.ACTION_UP, pagePoint(view, .65f, .45f), time, MotionEvent.TOOL_TYPE_STYLUS)
+        view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
+        compose.waitUntil(5_000) { view.shapeEditor != null }
+        val line = requireNotNull(view.activeRasterSnapshotForTest())
+        // A pen tap well away from the line and its handles.
+        val away = pagePoint(view, .5f, .85f)
+        val tapTime = SystemClock.uptimeMillis()
+        event(MotionEvent.ACTION_DOWN, away, tapTime, MotionEvent.TOOL_TYPE_STYLUS)
+        event(MotionEvent.ACTION_UP, away, tapTime, MotionEvent.TOOL_TYPE_STYLUS)
+        view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
+        assertEquals(null, view.shapeEditor)
+        val after = requireNotNull(view.activeRasterSnapshotForTest())
+        assertEquals("the tap painted nothing", line.revision, after.revision)
+        // The next stroke draws as usual.
+        stroke(pagePoint(view, .3f, .7f), pagePoint(view, .6f, .7f))
+        view.awaitV5StrokeWorkerIdleForTest(); compose.waitForIdle()
+        assertNotEquals(line.revision, view.activeRasterSnapshotForTest()?.revision)
+    }
+
     @Test fun cancellationDropsHeldPreviewAndNextStrokeStillDraws() {
         tap("New Note"); tap("Create")
         val view = canvas()

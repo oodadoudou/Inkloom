@@ -936,6 +936,7 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) {
             if (field == value) return
             finishPendingFill()
+            dismissShapeEditor()
             if (field == EditorTool.LIQUIFY) clearLiquifyReconstruction()
             // A figure still waiting to be turned keeps a preview stroke open; it goes with the tool.
             if (field == EditorTool.SHAPE) { figureTool.reset(); figureFillPreview = null; dropFigureStroke() }
@@ -3655,6 +3656,8 @@ class InkCanvasView(context: Context) : View(context) {
                             (inputPoint.first / width.coerceAtLeast(1)).coerceIn(0f, 1f),
                             (inputPoint.second / height.coerceAtLeast(1)).coerceIn(0f, 1f),
                         )
+                        // A finger tap ends a held shape's editing too; a second tap can still undo.
+                        dismissShapeEditor()
                         if (link != null) {
                             singleFingerDoubleTapUndoGesture.cancel()
                             onPdfGotoLink(link)
@@ -3712,6 +3715,8 @@ class InkCanvasView(context: Context) : View(context) {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
+            // A tap off the page also ends a held shape's editing.
+            dismissShapeEditor()
             pageContactRejected = true
             return true
         }
@@ -8016,7 +8021,19 @@ class InkCanvasView(context: Context) : View(context) {
         return x * surface.logicalWidth / width.coerceAtLeast(1) to y * surface.logicalHeight / height.coerceAtLeast(1)
     }
 
-    /** Handles of the held shape: true when this contact grabbed one (or is dragging it). */
+    /** Ends editing the held shape's handles; true when they were showing. */
+    private fun dismissShapeEditor(): Boolean {
+        val editor = shapeEditor ?: return false
+        if (editor.dragging) return false
+        shapeEditor = null
+        invalidate()
+        return true
+    }
+
+    /**
+     * Handles of the held shape: true when this contact belongs to them. A contact that misses
+     * every handle only ends the editing, as QuickShape's tap away does: it never paints.
+     */
     private fun handleShapeEditor(action: Int, x: Float, y: Float, canceled: Boolean): Boolean {
         val editor = shapeEditor ?: return false
         if (editor.layerId != activeLayerId) { shapeEditor = null; invalidate(); return false }
@@ -8026,7 +8043,7 @@ class InkCanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 val radius = 22f * resources.displayMetrics.density / rulerScale() * surface.logicalWidth / width.coerceAtLeast(1)
                 val handle = editor.handleAt(sx, sy, radius)
-                if (handle == null) { shapeEditor = null; invalidate(); return false }
+                if (handle == null) { shapeEditor = null; invalidate(); return true }
                 editor.beginDrag(handle)
                 shapeDragTime = 0L
                 return true
