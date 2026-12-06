@@ -235,6 +235,9 @@ internal fun ColorSetPanel(color: Int, language: UiLanguage, availableHeight: Dp
                             onClick = { menu = false; register { library, _ -> MaterialPayloads.registerColorSet(library, set, set.name) } }) }
                         StudioMenuItem(text = { Text(tr("Rename color set", "重命名色板")) }, onClick = { startName("rename", set.name) })
                         StudioMenuItem(text = { Text(tr("Duplicate color set", "复制色板")) }, onClick = { edit { it.duplicateSet(set.id, "${set.name} ${tr("copy", "副本")}".take(120)) }; menu = false })
+                        val setIndex = library.sets.indexOfFirst { it.id == set.id }
+                        if (setIndex > 0) StudioMenuItem(text = { Text(tr("Move color set up", "上移色板")) }, onClick = { edit { it.moveSet(set.id, setIndex - 1) }; menu = false })
+                        if (setIndex in 0 until library.sets.lastIndex) StudioMenuItem(text = { Text(tr("Move color set down", "下移色板")) }, onClick = { edit { it.moveSet(set.id, setIndex + 1) }; menu = false })
                         StudioMenuItem(text = { Text(tr("Delete color set", "删除色板")) }, onClick = { deletion = true; menu = false })
                         // A hand-shaded ramp of the current colour: darker and cooler, lighter and warmer.
                         StudioMenuItem(text = { Text(tr("Add ramp of current color", "添加当前颜色的色阶")) }, onClick = {
