@@ -163,6 +163,19 @@ object ColorMixing {
  * counts the stroke's own fresh paint, so a stroke stays solid where it passes over nothing.
  * Every formula is one function here, matched against sample strokes.
  */
+/** How a paint-blend brush joins the colour it carries to its drawing colour (WetMixSettings.paintMode). */
+object PaintMixMode {
+    const val NORMAL = 0
+    /** Takes up the carried colour readily and keeps the mix bright. */
+    const val VIVID = 1
+    /** Takes up the carried colour readily and darkens toward it. */
+    const val DEEP = 2
+    /** Shades the paint by the carried colour, as pigments layered over each other. */
+    const val MULTIPLY = 3
+
+    fun normalize(value: Int): Int = value.coerceIn(NORMAL, MULTIPLY)
+}
+
 object PaintBlending {
     /** Share of its carried colour the brush keeps per dab a tenth of the brush apart, at Persistence 0 and 100%. */
     const val KEEP_PER_TENTH_AT_NONE = .94f
@@ -188,16 +201,57 @@ object PaintBlending {
     fun waterOpacity(water: Float): Float = (1f - water.coerceIn(0f, 1f)).pow(WATER_OPACITY_POWER)
 
     /**
+     * Water under pen [pressure]: with [byPressure] and some water, a lighter touch holds more water,
+     * all of it at no pressure; a full press keeps [water] as set.
+     */
+    fun waterAt(water: Float, byPressure: Boolean, pressure: Float): Float {
+        val w = water.coerceIn(0f, 1f)
+        return if (!byPressure || w <= 0f) w else 1f - (1f - w) * pressure.coerceIn(0f, 1f)
+    }
+
+    /** Whether a dab at [pressure] only blurs: below [blurPressure] the brush lays none of its own colour. */
+    fun blursOnly(blurPressure: Float, pressure: Float): Boolean = pressure < blurPressure.coerceIn(0f, 1f)
+
+    /** A blur-only dab: the colour the brush carries, as opaque as what it picked up. */
+    fun blur(carried: MixColor): MixColor = carried.copy(a = carried.a.coerceIn(0f, 1f))
+
+    /** Share of the shading a Deep dab takes from the carried colour, per unit of its blending. */
+    const val DEEP_SHADE = .33f
+
+    /**
      * The straight colour one dab lays down: the drawing colour [paint] against the [carried] colour.
      * [layerAlpha] is the opacity under the brush now, the stroke's own paint included.
      */
-    fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, keepOpacity: Boolean, layerAlpha: Float = carried.a): MixColor {
+    fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, keepOpacity: Boolean, layerAlpha: Float = carried.a,
+              mode: Int = PaintMixMode.NORMAL): MixColor {
         val b = blending.coerceIn(0f, 1f)
-        // Blending: the carried colour takes the share [b] of the colour, by how much colour it holds.
-        val blended = weighted(paint, 1f - b, carried, b)
+        val blended = mixed(paint, carried, b, PaintMixMode.normalize(mode))
         val blendedAlpha = if (keepOpacity) 1f else (1f - b) + b * maxOf(carried.a, layerAlpha.coerceIn(0f, 1f))
         return blended.copy(a = (blendedAlpha * waterOpacity(water)).coerceIn(0f, 1f))
     }
+
+    /**
+     * The colour of [paint] and [carried] at blending [b], by [mode]. Normal: the carried colour takes
+     * the share [b], by how much colour it holds. Vivid, Deep and Multiply take up the carried colour
+     * faster (1 - (1 - b)^2): Deep also shades toward it, Vivid shades the same but keeps the
+     * brightness of the plain mix, and Multiply shades the normal mix by the carried colour.
+     */
+    private fun mixed(paint: MixColor, carried: MixColor, b: Float, mode: Int): MixColor {
+        if (mode == PaintMixMode.NORMAL) return weighted(paint, 1f - b, carried, b)
+        val strong = 1f - (1f - b) * (1f - b)
+        val share = strong * carried.a.coerceIn(0f, 1f)
+        if (mode == PaintMixMode.MULTIPLY) return shade(weighted(paint, 1f - b, carried, b), carried, share)
+        val base = weighted(paint, 1f - strong, carried, strong)
+        val deep = shade(base, carried, DEEP_SHADE * share)
+        if (mode == PaintMixMode.DEEP) return deep
+        val top = maxOf(deep.r, deep.g, deep.b)
+        val scale = if (top > 1e-4f) (maxOf(base.r, base.g, base.b) / top) else 1f
+        return MixColor((deep.r * scale).coerceIn(0f, 1f), (deep.g * scale).coerceIn(0f, 1f), (deep.b * scale).coerceIn(0f, 1f), 1f)
+    }
+
+    /** [colour] multiplied by [by], at strength [k]: none at 0, a full multiply at 1. */
+    private fun shade(colour: MixColor, by: MixColor, k: Float): MixColor =
+        MixColor(colour.r * (1f - k + k * by.r), colour.g * (1f - k + k * by.g), colour.b * (1f - k + k * by.b), 1f)
 
     /** Colour of [a] and [b] mixed by their weights times their alpha; [a] as-is when neither holds colour. */
     private fun weighted(a: MixColor, aWeight: Float, b: MixColor, bWeight: Float): MixColor {

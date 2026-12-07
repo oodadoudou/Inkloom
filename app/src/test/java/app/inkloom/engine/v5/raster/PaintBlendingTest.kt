@@ -92,6 +92,54 @@ class PaintBlendingTest {
         assertTrue("a light touch mixes in more red", light.pixelAt(60, 32).red() > firm.pixelAt(60, 32).red() + 60)
     }
 
+    @Test fun `with pressure driving water a lighter touch holds more water, and dry paint stays dry`() {
+        assertEquals(.3f, PaintBlending.waterAt(.3f, true, 1f), 1e-4f)
+        assertEquals(1f, PaintBlending.waterAt(.3f, true, 0f), 1e-4f)
+        assertEquals(.65f, PaintBlending.waterAt(.3f, true, .5f), 1e-4f)
+        assertEquals(0f, PaintBlending.waterAt(0f, true, .1f), 1e-4f)
+        assertEquals(.3f, PaintBlending.waterAt(.3f, false, .1f), 1e-4f)
+        val light = blended(WetMixSettings(water = .3f, waterByPressure = true), pressure = .2f)
+        val firm = blended(WetMixSettings(water = .3f, waterByPressure = true), pressure = 1f)
+        assertTrue("a light touch lays thinner paint over the empty side",
+            light.pixelAt(180, 32).alpha() + 40 < firm.pixelAt(180, 32).alpha())
+    }
+
+    @Test fun `below the blur pressure the brush spreads what it carries and lays none of its own colour`() {
+        assertTrue(PaintBlending.blursOnly(.5f, .3f))
+        assertTrue(!PaintBlending.blursOnly(.5f, .5f))
+        assertTrue(!PaintBlending.blursOnly(0f, 0f))
+        val blur = blended(WetMixSettings(blurPressure = .5f), pressure = .3f)
+        assertTrue("over the band it drags red, no blue", blur.pixelAt(60, 32).red() > 200 && blur.pixelAt(60, 32).blue() < 30)
+        assertTrue("past the carried colour it lays nothing", blur.pixelAt(215, 32).alpha() < 20)
+        val paint = blended(WetMixSettings(blurPressure = .5f), pressure = .8f)
+        assertTrue("above it the brush paints blue", paint.pixelAt(180, 32).blue() > 200 && paint.pixelAt(180, 32).alpha() > 200)
+    }
+
+    /**
+     * The four paint modes against sample strokes: an amber brush (224, 163, 20) at Blending 30%
+     * drawn across violet (130, 75, 241) left Normal (202, 142, 88), Vivid (177, 104, 130),
+     * Deep (165, 102, 127) and Multiply (152, 87, 88).
+     */
+    @Test fun `the paint modes mix the carried colour as the sample strokes do`() {
+        val amber = MixColor(224 / 255f, 163 / 255f, 20 / 255f, 1f)
+        val violet = MixColor(130 / 255f, 75 / 255f, 241 / 255f, 1f)
+        fun mixed(mode: Int) = PaintBlending.paint(amber, violet, .3f, 0f, false, 1f, mode).let {
+            listOf(it.r * 255f, it.g * 255f, it.b * 255f)
+        }
+        fun near(name: String, expected: List<Int>, mode: Int, tolerance: Float) = mixed(mode).zip(expected).forEach { (got, want) ->
+            assertEquals("$name ${mixed(mode)}", want.toFloat(), got, tolerance)
+        }
+        near("normal", listOf(202, 142, 88), app.inkloom.document.PaintMixMode.NORMAL, 8f)
+        near("vivid", listOf(177, 104, 130), app.inkloom.document.PaintMixMode.VIVID, 14f)
+        near("deep", listOf(165, 102, 127), app.inkloom.document.PaintMixMode.DEEP, 5f)
+        near("multiply", listOf(152, 87, 88), app.inkloom.document.PaintMixMode.MULTIPLY, 6f)
+        // Over nothing every mode lays the drawing colour.
+        listOf(0, 1, 2, 3).forEach { mode ->
+            val alone = PaintBlending.paint(amber, MixColor.CLEAR, .3f, 0f, true, 0f, mode)
+            assertEquals(224 / 255f, alone.r, .01f); assertEquals(20 / 255f, alone.b, .01f)
+        }
+    }
+
     @Test fun `older saved mix modes are unchanged and the new one survives normalizing`() {
         assertEquals(ColorMixMode.SMEAR, ColorMixMode.normalize(ColorMixMode.SMEAR))
         assertEquals(ColorMixMode.PAINT_BLEND, ColorMixMode.normalize(ColorMixMode.PAINT_BLEND))

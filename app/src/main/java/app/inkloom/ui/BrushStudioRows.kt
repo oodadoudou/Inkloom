@@ -206,5 +206,10 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
     "colorMixMode" -> listOf(language.text("Blend", "混合"), language.text("Running color", "运色"), language.text("Smear", "涂抹"),
         language.text("Paint blend", "颜料混合"))
     "mixingMode" -> listOf(language.text("Standard", "标准"), language.text("Perceptual", "感知"))
+    "paintMixMode" -> paintMixModeLabels(language)
     else -> DualCompositeMode.entries.map { it.localizedLabel(language) }
 }
+
+/** A paint-blend brush's ways of joining the carried colour to its own (PaintMixMode order). */
+internal fun paintMixModeLabels(language: UiLanguage): List<String> = listOf(language.text("Normal", "正常"),
+    language.text("Vivid", "鲜艳"), language.text("Deep", "深沉"), language.text("Multiply", "正片叠底"))

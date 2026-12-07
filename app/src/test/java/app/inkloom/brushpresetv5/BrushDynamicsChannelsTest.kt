@@ -33,7 +33,7 @@ class BrushDynamicsChannelsTest {
         val decoration = pencil.copy(identity = pencil.identity.copy(family = BrushFamily.DECORATION))
         BrushDynamicsChannels.all.forEach { assertNull(BrushDynamicsChannels.forPreset(it.valueId, decoration, everyId)) }
         val wet = pencil.copy(identity = pencil.identity.copy(family = BrushFamily.WET_PAINT))
-        assertNull("wet paint has no pressure width", BrushDynamicsChannels.forPreset("size", wet, everyId))
+        assertNotNull("wet paint sizes its dabs by pressure", BrushDynamicsChannels.forPreset("size", wet, everyId))
         assertNotNull(BrushDynamicsChannels.forPreset("opacity", wet, everyId))
         assertNull(BrushDynamicsChannels.forPreset("hardness", pencil, everyId))
     }

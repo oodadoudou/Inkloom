@@ -140,7 +140,7 @@ internal fun PropertyChoice(label: String, options: List<String>, selected: Int,
                 .border(1.dp, OutlineSoft, ControlShape)
                 .clickable(enabled = options.isNotEmpty(), role = Role.DropdownList) { open = true }
                 .semantics { contentDescription = label; stateDescription = current; role = Role.DropdownList }
-                .padding(start = 10.dp, end = 6.dp),
+                .padding(start = if (showLabel) 10.dp else 6.dp, end = if (showLabel) 6.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showLabel) {

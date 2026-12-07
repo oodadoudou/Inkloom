@@ -38,8 +38,10 @@ object BrushCapabilities {
             BrushCapability.TIP_TEXTURE,
         )
 
+        // Wet paint sizes each dab by pressure like the stamped families, so it offers the minimum size.
         BrushFamily.WET_PAINT -> setOf(
             BrushCapability.PRESSURE_DEPOSITION,
+            BrushCapability.PRESSURE_WIDTH,
             BrushCapability.DIRECTION,
         )
     }

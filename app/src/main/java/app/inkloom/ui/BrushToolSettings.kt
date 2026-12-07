@@ -28,10 +28,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.inkloom.brushpresetv5.BrushBlendMode
 import app.inkloom.brushpresetv5.BrushOptionDescriptor
 import app.inkloom.brushpresetv5.BrushPresetV5
 import app.inkloom.brushpresetv5.QuickBrushEditSession
 import app.inkloom.model.ImportedBrush
+import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.isPinnableBrushOption
 import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
@@ -79,7 +81,8 @@ internal fun BrushToolSettings(
         BrushSettingsHeader(brush, onReset, onOpenDetail, locked, onLocked)
         val compact = LocalCompactPanels.current
         key(brush.id, brush.v5PresetJson, compact) {
-            val leading = if (compact) pins + CompactBrushOrder + MinimumSizeOption + MinimumOpacityOption else pins
+            val leading = if (compact) pins + CompactHeadOptions + MinimumSizeOption + MinimumOpacityOption + CompactBrushOrder +
+                CompactPressureSwitches.values else pins
             val initial = remember { runCatching { QuickBrushEditSession.start(brush, allSettings(brush, leading)) } }
             var session by remember { mutableStateOf(initial.getOrNull()) }
             var error by remember { mutableStateOf<String?>(null) }
@@ -96,26 +99,48 @@ internal fun BrushToolSettings(
                 onValue = { session = requireNotNull(session).change(option.id, it) },
                 onFinished = ::commit, onCancel = ::cancel, modifier = rowModifier,
             )
-            // A compact column keeps one order for every brush: each minimum under its own bar,
-            // then the everyday settings, then whatever else the user pinned.
-            val fixed = if (compact) CompactBrushOrder.filter { it in byId } else emptyList()
             fun state(on: Boolean?) = if (on == true) DynamicsState.ON else DynamicsState.OFF
+            /** A value with its pressure switch on the row, as the row's pressure button. */
+            @Composable fun PressureRow(option: BrushOptionDescriptor) {
+                val switch = CompactPressureSwitches[option.id]?.let(byId::get)
+                val draft = session
+                if (switch == null || draft == null) SettingRow(option)
+                else {
+                    val on = switch.get(draft.current) >= .5f
+                    PropertyBar(brushSettingLabel(option, language), option.get(draft.current), option.valueRange,
+                        { session = requireNotNull(session).change(option.id, it) }, ::commit, brushSettingFormat(option),
+                        state(on), { session = requireNotNull(session).change(switch.id, if (on) 0f else 1f); commit() }, onCancel = ::cancel)
+                }
+            }
+            // A compact column keeps one order for every brush: the mode and the tip's edge, each
+            // minimum under its own bar, then the everyday settings, then whatever else the user pinned.
+            val fixed = if (compact) CompactBrushOrder.filter { it in byId } else emptyList()
+            val mode = if (compact) CompactHeadOptions.take(2).firstOrNull { it in byId }?.let(byId::get) else null
+            if (compact && session != null) CompactHeadRow(mode, requireNotNull(session).current, "hardness" in byId, language,
+                onMode = { value -> session = requireNotNull(session).change(requireNotNull(mode).id, value.toFloat()); commit() },
+                onEdge = { step ->
+                    val chosen = app.inkloom.brushpresetv5.EdgeSoftness.steps[step]
+                    session = requireNotNull(session).change("hardness", chosen.hardness)
+                        .let { if ("flow" in byId) it.change("flow", chosen.flow) else it }
+                    commit()
+                })
             ToolSizeBar(size, onSize, onValueFinished, pixelSizes, state(preset?.dynamics?.pressure?.widthEnabled),
                 onDynamics?.let { { it("size") } }, dynamicsAnchor("size"))
-            if (compact) byId[MinimumSizeOption]?.let { SettingRow(it) }
+            if (compact) byId[MinimumSizeOption]?.let { PressureRow(it) }
             if (showOpacity) {
                 PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onValueFinished,
                     { "${it.toInt()}%" }, state(preset?.dynamics?.pressure?.depositionEnabled), onDynamics?.let { { it("opacity") } },
                     modifier = dynamicsAnchor("opacity"))
-                if (compact) byId[MinimumOpacityOption]?.let { SettingRow(it) }
+                if (compact) byId[MinimumOpacityOption]?.let { PressureRow(it) }
             }
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
             val dual = preset?.dual
             if (dual != null && onDualBrush != null) PropertySwitch(tr("Dual brush", "双重画笔"), dual.enabled, onDualBrush)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
-                fixed.forEach { id -> SettingRow(byId.getValue(id)) }
-                val placed = if (compact) fixed.toSet() + MinimumSizeOption + MinimumOpacityOption else emptySet()
+                fixed.forEach { id -> PressureRow(byId.getValue(id)) }
+                val placed = if (compact) fixed.toSet() + MinimumSizeOption + MinimumOpacityOption + listOfNotNull(mode?.id) +
+                    CompactPressureSwitches.filterKeys { it in byId }.values else emptySet()
                 val pinned = pins.filterNot { it in placed }.mapNotNull(byId::get)
                 pinned.forEach { option ->
                     if (more) PinnableBrushSettingRow(option, pinned = true, onPinned = { on -> onPinned(option.id, on) }) { row -> SettingRow(option, row) }
@@ -140,13 +165,39 @@ private const val MinimumSizeOption = "pressureSizeMinimum"
 private const val MinimumOpacityOption = "pressureOpacityMinimum"
 
 /**
- * A compact column's settings after Size and Opacity, for every brush that has them: blend mode,
- * edge, grain, then how paint mixes (blending, water, persistence, keep opacity, blending by pressure).
+ * A compact column's settings after Size and Opacity, for every brush that has them: grain, then
+ * how paint mixes (blending, water, persistence, keep opacity) and the pressure that only blurs.
  */
 internal val CompactBrushOrder = listOf(
-    "blendMode", "hardness", "paperGrainStrength", "textureDensity",
-    "paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blendingPressureEnabled",
+    "paperGrainStrength", "textureDensity",
+    "paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blurPressure",
 )
+
+/**
+ * The compact column's first row: how a paint-blend brush mixes, or how any other brush composites
+ * (the first of the two it has), beside the edge buttons, which set hardness and flow.
+ */
+internal val CompactHeadOptions = listOf("paintMixMode", "blendMode", "hardness", "flow")
+
+/** Pressure switches a compact column shows as their value's pressure button, by that value. */
+internal val CompactPressureSwitches = mapOf(
+    MinimumSizeOption to "pressureSizeEnabled", MinimumOpacityOption to "pressureOpacityEnabled",
+    "paintBlending" to "blendingPressureEnabled", "paintWater" to "waterPressureEnabled",
+)
+
+/** The mode as a menu beside the five edge buttons; either one alone when the brush lacks the other. */
+@Composable
+private fun CompactHeadRow(mode: BrushOptionDescriptor?, preset: BrushPresetV5, edge: Boolean, language: UiLanguage,
+                           onMode: (Int) -> Unit, onEdge: (Int) -> Unit) {
+    if (mode == null && !edge) return
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (mode != null) {
+            val labels = if (mode.id == "paintMixMode") paintMixModeLabels(language) else BrushBlendMode.entries.map { it.localizedLabel(language) }
+            PropertyChoice(brushSettingLabel(mode, language), labels, mode.get(preset).toInt(), onMode, Modifier.weight(1f), showLabel = !edge)
+        } else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        if (edge) EdgeSoftnessButtons(app.inkloom.brushpresetv5.EdgeSoftness.stepOf(preset), onEdge)
+    }
+}
 
 /** Every setting this brush offers, pinned ones first in their order. */
 private fun allSettings(brush: ImportedBrush, pins: List<String>): List<String> {

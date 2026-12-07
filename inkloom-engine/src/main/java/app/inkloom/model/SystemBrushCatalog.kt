@@ -28,8 +28,8 @@ object SystemBrushCatalog {
             spacing = .1f, flow = .5f, sizePressureEnabled = false, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("fluid", "airbrush")),
         systemBrush(id = "system-fluid-brush", name = "Fluid Brush", group = PAINT_BLEND_GROUP, size = 24f, hardness = .85f, spacing = .1f, watercolor = true,
             colorMix = .5f, sizePressureMinimum = .3f, tags = listOf("fluid", "brush", "blend")),
-        systemBrush(id = "system-fluid-watercolor", name = "Fluid Watercolor", group = PAINT_BLEND_GROUP, size = 40f, hardness = .6f, spacing = .1f, watercolor = true,
-            colorMix = .5f, sizePressureMinimum = .5f, tags = listOf("fluid", "watercolor", "blend")),
+        systemBrush(id = "system-fluid-watercolor", name = "Fluid Watercolor", group = PAINT_BLEND_GROUP, size = 40f, hardness = .9f, spacing = .1f, watercolor = true,
+            colorMix = .5f, sizePressureMinimum = .6f, tags = listOf("fluid", "watercolor", "blend")),
         systemBrush(id = "system-fluid-marker", name = "Fluid Marker", group = PAINT_BLEND_GROUP, size = 18f, opacity = .75f, hardness = .9f, spacing = .1f, watercolor = true,
             colorMix = .2f, sizePressureMinimum = .6f, tags = listOf("fluid", "marker", "blend")),
 
@@ -207,9 +207,11 @@ object SystemBrushCatalog {
     )
 
     /** Paint blend with full charge and attack, so the brush's opacity and flow alone set how much each dab lays down. */
-    private fun paintBlend(preset: BrushPresetV5, blending: Float, water: Float, persistence: Float, keepOpacity: Boolean, byPressure: Boolean) =
+    private fun paintBlend(preset: BrushPresetV5, blending: Float, water: Float, persistence: Float, keepOpacity: Boolean, byPressure: Boolean,
+                           blurPressure: Float = 0f) =
         preset.copy(wetMix = WetMixSettings(charge = 1f, attack = 1f, mixMode = app.inkloom.document.ColorMixMode.PAINT_BLEND,
-            blending = blending, water = water, persistence = persistence, keepOpacity = keepOpacity, blendingByPressure = byPressure))
+            blending = blending, water = water, persistence = persistence, keepOpacity = keepOpacity, blendingByPressure = byPressure,
+            blurPressure = blurPressure))
 
     private fun chalkStick(preset: BrushPresetV5, tooth: Float) = preset.copy(
         tipTexture = TipTextureSettings(procedural = true, proceduralKind = ProceduralTipKind.CHALK, toothStrength = tooth),
@@ -222,7 +224,7 @@ object SystemBrushCatalog {
      */
     private fun authored(id: String): ((BrushPresetV5) -> BrushPresetV5)? = mapOf<String, (BrushPresetV5) -> BrushPresetV5>(
         "system-fluid-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .5f, keepOpacity = false, byPressure = false) },
-        "system-fluid-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = false) },
+        "system-fluid-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = false, blurPressure = .5f) },
         "system-fluid-marker" to { preset -> paintBlend(preset, blending = .15f, water = 0f, persistence = .5f, keepOpacity = true, byPressure = false) },
         // The raster engine draws no stroke taper, so these pens taper through pressure: almost no
         // width at the lightest touch, which a pen stroke passes through as it lands and lifts.

@@ -64,10 +64,16 @@ internal object BrushMaterialOptions {
         mixOption("keepOpacityEnabled", "Keep opacity", 0f..1f, { it.keepOpacity.value() }, { p, v -> p.copy(keepOpacity = flag(v)) }),
         mixOption("blendingPressureEnabled", "Pressure drives blending", 0f..1f, { it.blendingByPressure.value() },
             { p, v -> p.copy(blendingByPressure = flag(v)) }),
+        mixOption("paintMixMode", "Paint mode", 0f..app.inkloom.document.PaintMixMode.MULTIPLY.toFloat(), { it.paintMode.toFloat() },
+            { p, v -> p.copy(paintMode = app.inkloom.document.PaintMixMode.normalize(v.toInt())) }),
+        mixOption("waterPressureEnabled", "Pressure drives water", 0f..1f, { it.waterByPressure.value() },
+            { p, v -> p.copy(waterByPressure = flag(v)) }),
+        mixOption("blurPressure", "Blur pressure", 0f..1f, { it.blurPressure }, { p, v -> p.copy(blurPressure = v.coerceIn(0f, 1f)) }),
     )
 
     private const val PAINT_BLEND = app.inkloom.document.ColorMixMode.PAINT_BLEND
-    private val paintBlendRows = setOf("paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blendingPressureEnabled")
+    private val paintBlendRows = setOf("paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blendingPressureEnabled",
+        "paintMixMode", "waterPressureEnabled", "blurPressure")
     private val amountRows = setOf("paintAmount", "paintDensity", "colorStretch")
 
     /**

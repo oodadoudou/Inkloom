@@ -559,6 +559,12 @@ data class WetMixSettings(
     val keepOpacity: Boolean = false,
     /** Paint blend: pen pressure drives Blending, a light touch blending most. */
     val blendingByPressure: Boolean = false,
+    /** Paint blend: how the carried colour joins the drawing colour (PaintMixMode). */
+    val paintMode: Int = 0,
+    /** Paint blend: with Water above 0, a lighter touch holds more water. */
+    val waterByPressure: Boolean = false,
+    /** Paint blend: below this pen pressure, 0..1, the brush only blurs and lays no colour of its own. */
+    val blurPressure: Float = 0f,
 )
 
 @Serializable

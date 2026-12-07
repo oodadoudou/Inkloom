@@ -277,11 +277,16 @@ class WetPaintOp(
                     else PaintBlending.carry(track.carried, under, mix.persistence, definition.spacingRatio)
                 track.reservoirInitialized = true
                 track.carried = carried
+                // Below the blur pressure the brush only spreads the colour it carries, and over nothing lays nothing.
+                if (PaintBlending.blursOnly(mix.blurPressure, sample.pressure)) {
+                    val blur = PaintBlending.blur(carried)
+                    return PremultipliedColor(blur.a, blur.r * blur.a, blur.g * blur.a, blur.b * blur.a)
+                }
                 val blending = PaintBlending.blendingAt(mix.blending, mix.blendingByPressure, sample.pressure)
                 // The opacity under the brush counts this stroke's own paint, so the stroke stays solid over an empty layer.
                 val layerAlpha = sampleColour(sample.point.x, sample.point.y, diameter * .5f * .22f).a
-                val paint = PaintBlending.paint(MixColor.fromArgb(definition.colorArgb).copy(a = 1f), carried, blending, mix.water,
-                    mix.keepOpacity, layerAlpha)
+                val paint = PaintBlending.paint(MixColor.fromArgb(definition.colorArgb).copy(a = 1f), carried, blending,
+                    PaintBlending.waterAt(mix.water, mix.waterByPressure, sample.pressure), mix.keepOpacity, layerAlpha, mix.paintMode)
                 return PremultipliedColor(paint.a, paint.r * paint.a, paint.g * paint.a, paint.b * paint.a)
             }
             val canvas = if (mix.mixMode == ColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
