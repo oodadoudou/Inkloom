@@ -142,7 +142,7 @@ internal fun LayerEyeColumn(layer: InkLayer, columns: LayerSwitchColumns) {
     val cols by rememberUpdatedState(columns)
     val description = tr("Show or hide layer", "显示或隐藏图层")
     val menuLabel = tr("Visibility menu", "可见性菜单")
-    Box(Modifier.width(if (LocalCompactPanels.current) 24.dp else 30.dp).fillMaxHeight().background(Paper)
+    Box(Modifier.width(panelMetrics.layerEyeWidth).fillMaxHeight().background(Paper)
         .semantics {
             contentDescription = description
             onClick { cols.onVisibility(current.id); true }

@@ -33,12 +33,12 @@ import app.inkloom.ui.theme.SageContainer
 @Composable
 internal fun ColorStackToggles(open: Set<EditorPanel>, onToggle: (EditorPanel, Boolean) -> Unit) {
     val language = LocalUiLanguage.current
-    Row(Modifier.fillMaxWidth().height(26.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
+    Row(Modifier.fillMaxWidth().height(PanelMetrics.ColorToggleRowHeight).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel ->
             val on = panel in open
             val shape = RoundedCornerShape(4.dp)
-            Box(Modifier.size(32.dp, 24.dp).clip(shape).background(if (on) SageContainer else Color.Transparent)
+            Box(Modifier.size(PanelMetrics.ColorToggleWidth, PanelMetrics.ColorToggleHeight).clip(shape).background(if (on) SageContainer else Color.Transparent)
                 .toggleable(on, role = Role.Switch) { onToggle(panel, it) }
                 .semantics { contentDescription = editorPanelTitle(panel, language) }, contentAlignment = Alignment.Center) {
                 Icon(editorPanelIcon(panel), null, Modifier.size(15.dp), tint = if (on) Ink else MutedInk)

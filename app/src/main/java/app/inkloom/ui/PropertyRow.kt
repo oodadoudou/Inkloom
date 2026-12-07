@@ -48,15 +48,9 @@ import app.inkloom.ui.theme.SageContainer
 /** Whether a value follows pen pressure (or another input), shown on its row's trailing button. */
 enum class DynamicsState { OFF, ON }
 
-/**
- * True inside the panels of a compact workspace: setting rows drop to 28 dp with a 2 dp gap, so a
- * narrow column shows a brush's everyday settings without scrolling. Dialogs keep the roomy rows.
- */
-internal val LocalCompactPanels = staticCompositionLocalOf { false }
-
-/** The height of one setting row. */
+/** The height of one setting row ([PanelMetrics]). */
 internal val PropertyRowHeight: Dp
-    @Composable @ReadOnlyComposable get() = if (LocalCompactPanels.current) 28.dp else 32.dp
+    @Composable @ReadOnlyComposable get() = panelMetrics.rowHeight
 
 private val RowHeight: Dp
     @Composable @ReadOnlyComposable get() = PropertyRowHeight
@@ -65,7 +59,7 @@ private val MenuShape = RoundedCornerShape(10.dp)
 
 /** The gap between property rows in a column. */
 internal val PropertyRowGap: Dp
-    @Composable @ReadOnlyComposable get() = if (LocalCompactPanels.current) 2.dp else 6.dp
+    @Composable @ReadOnlyComposable get() = panelMetrics.rowGap
 
 /**
  * One numeric setting as a value bar: label and value inside, drag anywhere, slow down by moving
@@ -131,9 +125,13 @@ internal fun PropertySwitch(label: String, checked: Boolean, onChecked: (Boolean
     }
 }
 
-/** A setting with a few named values: a boxed field showing the current one, which opens a menu. */
+/**
+ * A setting with a few named values: a boxed field showing the current one, which opens a menu.
+ * Without [showLabel] the field shows the value alone, for a narrow spot; the label is still read out.
+ */
 @Composable
-internal fun PropertyChoice(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun PropertyChoice(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
+                            showLabel: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     val current = options.getOrNull(selected).orEmpty()
     Box(modifier.fillMaxWidth()) {
@@ -145,9 +143,12 @@ internal fun PropertyChoice(label: String, options: List<String>, selected: Int,
                 .padding(start = 10.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, Modifier.weight(1f), color = MutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(8.dp))
-            Text(current, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (showLabel) {
+                Text(label, Modifier.weight(1f), color = MutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(current, if (showLabel) Modifier else Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(InkloomIcons.ChevronDown, null, Modifier.padding(start = 2.dp).size(16.dp), tint = MutedInk)
         }
         DropdownMenu(open, { open = false }, shape = MenuShape) {

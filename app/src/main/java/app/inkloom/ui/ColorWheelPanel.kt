@@ -85,8 +85,8 @@ internal fun ColorWheelPanel(
     val density = LocalDensity.current
     val preferences = remember(context) { context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE) }
     // A compact column starts on the saturation/value square; a choice the user made is kept everywhere.
-    val compactPanels = LocalCompactPanels.current
-    var triangleMode by remember { mutableStateOf(preferences.getBoolean("wheelHlsTriangle", !compactPanels)) }
+    val defaultTriangle = panelMetrics.wheelTriangle
+    var triangleMode by remember { mutableStateOf(preferences.getBoolean("wheelHlsTriangle", defaultTriangle)) }
     var rgbValues by remember { mutableStateOf(preferences.getBoolean("wheelRgbValues", true)) }
     var draft by remember { mutableStateOf(initialDraft ?: ColorPickerDraft.fromColor(color)) }
     var editStart by remember { mutableStateOf<ColorPickerDraft?>(null) }
@@ -123,7 +123,7 @@ internal fun ColorWheelPanel(
     val fieldLabel = tr("Saturation and brightness field", "饱和度和明度区域")
     val screenDensity = LocalDensity.current
     var panelWidth by remember { mutableStateOf(Dp.Unspecified) }
-    val narrow = panelWidth != Dp.Unspecified && panelWidth < NARROW_VALUES_WIDTH
+    val narrow = panelWidth != Dp.Unspecified && panelWidth < PanelMetrics.NarrowWheelWidth
     // Short as well as narrow (a palette stacked under the wheel): the wheel keeps the room and the
     // values stay one tap away on the edit button.
     val valuesLine = narrow && maximumHeight >= SHORT_VALUES_HEIGHT
@@ -358,7 +358,6 @@ private suspend fun PointerInputScope.pickerGesture(
 }
 
 /** Below this width the swatch row has no room left for the channel values, so they get their own line. */
-private val NARROW_VALUES_WIDTH = 250.dp
 
 /** Below this height a narrow wheel drops its line of channel values. */
 private val SHORT_VALUES_HEIGHT = 200.dp

@@ -71,8 +71,7 @@ internal fun ViewBarPanel(host: ViewBarHost) {
     val preferences = LocalCanvasPreferences.current
     fun zoomStep(zoomIn: Boolean) {
         val t = target ?: return
-        val current = t.pixelPercent.takeIf { it.isFinite() && it > 0f } ?: return
-        val scale = t.viewport.scale * preferences.nextScale(current, zoomIn) / current
+        val scale = t.steppedScale(preferences, zoomIn) ?: return
         host.onViewport(ViewportTransform.zoomAroundScreen(t.viewport, scale / t.viewport.scale.coerceAtLeast(.0001f), 0f, 0f, geometry = t.geometry))
     }
     fun rotate(degrees: Float) {
@@ -159,6 +158,6 @@ private fun ViewBarValue(value: String, label: String, onClick: () -> Unit) {
 private fun ViewBarDivider() = Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(OutlineSoft))
 
 /** A pen-sized button that still fits the 36 dp bar (about 6.7 mm on a 14" tablet). */
-private val TILE = 32.dp
+private val TILE = PanelMetrics.BarButton
 /** One tap on a rotate button turns the view this far. */
 private const val ROTATION_STEP = 15f

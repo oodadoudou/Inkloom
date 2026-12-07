@@ -71,6 +71,9 @@ internal class NavigatorTarget(val page: InkPage, val viewport: ViewportState, v
     val geometry get() = ViewportGeometry(windowWidth, windowHeight, viewWidth, viewHeight)
     /** Zoom as a share of the page's own pixels, as the zoom menu shows it. */
     val pixelPercent get() = viewport.scale * viewWidth / PageCropTransform.visibleWidth(page).coerceAtLeast(1f) * 100f
+    /** The view scale at the next step of Preferences > Canvas's Scale list, as View > Zoom in / out step; null before the page has a size. */
+    fun steppedScale(preferences: app.inkloom.settings.CanvasPreferences, zoomIn: Boolean): Float? =
+        pixelPercent.takeIf { it.isFinite() && it > 0f }?.let { current -> viewport.scale * preferences.nextScale(current, zoomIn) / current }
 }
 
 /**
@@ -192,8 +195,7 @@ private fun NavigatorZoomRow(target: NavigatorTarget, language: UiLanguage, onSc
     val low = ln(ViewportTransform.MINIMUM_SCALE); val high = ln(ViewportTransform.MAXIMUM_SCALE)
     // The buttons step through Preferences > Canvas's Scale list, as View > Zoom in / out do.
     val preferences = LocalCanvasPreferences.current
-    fun step(zoomIn: Boolean) = target.pixelPercent.takeIf { it.isFinite() && it > 0f }
-        ?.let { current -> target.viewport.scale * preferences.nextScale(current, zoomIn) / current }
+    fun step(zoomIn: Boolean) = target.steppedScale(preferences, zoomIn)
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton({ step(false)?.let(onScale) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Minus, language.text("Zoom out", "缩小")) }
         Slider(ln(target.viewport.scale.coerceIn(ViewportTransform.MINIMUM_SCALE, ViewportTransform.MAXIMUM_SCALE)), { onScale(exp(it)) },

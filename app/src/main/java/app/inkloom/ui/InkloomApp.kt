@@ -2301,6 +2301,9 @@ private fun EditorScreen(
         overlays.workspaceMenu = false
         syncRestoredPanelSettings(panelState.applyBuiltIn(workspace))
     }
+    // Every editor opens in the default workspace; an install moves to it once, keeping its own layout by name.
+    val previousLayoutName = tr("Previous layout", "之前的布局")
+    LaunchedEffect(panelState) { panelState.adoptDefault(previousLayoutName, settings)?.let(::syncRestoredPanelSettings) }
     val allChangesSavedMessage = tr("All changes are saved.", "所有更改均已保存。")
     fun clipboard() = EditorClipboard(context, settings.language, canvasView, selectedPage, activeLayerId, selectedElementId,
         { selectedElementId = null }, { onElement(document.id, selectedPage.id, it) }, { onRemoveElement(document.id, selectedPage.id, it) },

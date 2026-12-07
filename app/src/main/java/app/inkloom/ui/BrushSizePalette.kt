@@ -56,11 +56,10 @@ internal fun BrushSizePalette() {
     }
     val sizes = BrushSizeList.shown(preferences.brushSizePalette, access.pixel)
     val largest = sizes.maxOrNull() ?: 1f
-    // A compact column fits five small tiles across its 190 dp.
-    val compact = LocalCompactPanels.current
-    val tile = if (compact) COMPACT_TILE else TILE
-    val gap = if (compact) 2.dp else 4.dp
-    FlowRow(Modifier.verticalScroll(rememberScrollState()).padding(if (compact) 3.dp else 6.dp),
+    val metrics = panelMetrics
+    val tile = metrics.sizeTile
+    val gap = metrics.sizeTileGap
+    FlowRow(Modifier.verticalScroll(rememberScrollState()).padding(metrics.sizeTilePadding),
         horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
         sizes.forEach { size ->
             var menu by remember { mutableStateOf(false) }
@@ -70,10 +69,10 @@ internal fun BrushSizePalette() {
                     .combinedClickable(onLongClick = { menu = true }) { access.set(size) }.semantics { contentDescription = label(size, access.pixel) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     // Dots grow with the size on a log scale.
-                    val area = if (compact) 18f else 24f
+                    val area = metrics.sizeDotArea.value
                     val dot = (2f + (area - 3f) * (ln(size + 1f) / ln(largest + 1f))).dp
-                    Box(Modifier.size(area.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(dot).clip(CircleShape).background(Ink)) }
-                    Text(label(size, access.pixel).substringBefore(' ').removeSuffix(".0"), fontSize = if (compact) 9.sp else 10.sp,
+                    Box(Modifier.size(metrics.sizeDotArea), contentAlignment = Alignment.Center) { Box(Modifier.size(dot).clip(CircleShape).background(Ink)) }
+                    Text(label(size, access.pixel).substringBefore(' ').removeSuffix(".0"), fontSize = metrics.sizeLabel,
                         color = if (selected) Ink else MutedInk, maxLines = 1)
                 }
                 DropdownMenu(menu, { menu = false }) {
@@ -92,8 +91,6 @@ internal fun BrushSizePalette() {
     }
 }
 
-private val TILE = 46.dp
-private val COMPACT_TILE = 34.dp
 
 /** The size in the unit of length; on a pixel page a size is page pixels. */
 private fun label(size: Float, pixel: Boolean): String = if (pixel) DisplayUnits.length(size) else DisplayUnits.brushLength(size)

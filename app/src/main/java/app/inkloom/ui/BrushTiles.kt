@@ -168,7 +168,7 @@ internal fun BrushTilesPane(host: BrushTilesHost, modifier: Modifier = Modifier)
             pages.pages.forEachIndexed { index, page ->
                 Box {
                     val shown = index == current
-                    Text(page.name, Modifier.height(26.dp).clip(RoundedCornerShape(4.dp))
+                    Text(page.name, Modifier.height(PanelMetrics.BrushPageTagHeight).clip(RoundedCornerShape(4.dp))
                         .background(if (shown) SageContainer else Color.Transparent)
                         .border(1.dp, if (shown) Accent else Color.Transparent, RoundedCornerShape(4.dp))
                         .onGloballyPositioned { tabBounds[index] = it.boundsInWindow() }
@@ -195,7 +195,7 @@ internal fun BrushTilesPane(host: BrushTilesHost, modifier: Modifier = Modifier)
                     }
                 }
             }
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).clickable { host.onPages(latestPages.addPage(newPageName)) }
+            Box(Modifier.size(PanelMetrics.BrushPageTagHeight).clip(RoundedCornerShape(4.dp)).clickable { host.onPages(latestPages.addPage(newPageName)) }
                 .semantics { contentDescription = newPageName }, contentAlignment = Alignment.Center) {
                 Icon(InkloomIcons.Plus, null, Modifier.size(15.dp), tint = MutedInk)
             }
@@ -352,5 +352,5 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } })
 }
 
-private val TILE_HEIGHT = 48.dp
+private val TILE_HEIGHT = PanelMetrics.BrushTileHeight
 private val TileShape = RoundedCornerShape(4.dp)

@@ -50,6 +50,7 @@ import app.inkloom.ui.theme.*
 
 internal class EditorPanelState(context: Context) {
     private val store = EditorWorkspaceStore(context)
+    private val hadOwnLayout = store.hasSaved()
     private val initial = store.load()
     var layout by mutableStateOf(initial.layout)
     var namedLayouts by mutableStateOf(initial.namedLayouts)
@@ -111,6 +112,18 @@ internal class EditorPanelState(context: Context) {
         commit(saved.layout)
         use(WorkspaceCarry.builtInKey(workspace))
         return saved
+    }
+    /**
+     * Opens [DefaultWorkspace] once on this install, whatever document the editor shows; a layout
+     * the user had is kept as the workspace [previousName]. The caller applies the returned tool rail.
+     */
+    fun adoptDefault(previousName: String, settings: AppSettings): NamedPanelLayout? {
+        val key = WorkspaceCarry.builtInKey(DefaultWorkspace.workspace)
+        val moved = store.adoptDefault(previousName, settings, hadOwnLayout, alreadyThere = currentWorkspace == key) ?: return null
+        layout = moved.layout
+        namedLayouts = moved.namedLayouts
+        use(key)
+        return BuiltInWorkspaces.snapshot(DefaultWorkspace.workspace)
     }
     /** Reload workspace: the workspace in use as it was saved. The caller applies its tool rail. */
     fun reload(): NamedPanelLayout? {

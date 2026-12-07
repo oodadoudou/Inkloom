@@ -13,6 +13,21 @@ class EditorWorkspaceStore(private val context: Context) {
 
     fun load(): PanelWorkspaceBackup = synchronized(lock) { readSelected() }
 
+    /** Whether this install has a layout of its own, saved now or by an older version. Ask before [load], which saves one. */
+    fun hasSaved(): Boolean = preferences.contains("workspace") || preferences.contains("layout")
+
+    /**
+     * Moves the workspace to [DefaultWorkspace] once per install ([DefaultWorkspace.adopt]); null
+     * when it already moved, or when [alreadyThere] (only the move is marked done then).
+     */
+    fun adoptDefault(previousName: String, settings: AppSettings, hadOwnLayout: Boolean, alreadyThere: Boolean): PanelWorkspaceBackup? =
+        synchronized(lock) {
+            if (preferences.getBoolean(DEFAULT_ADOPTED, false)) return null
+            val moved = if (alreadyThere) null else change { DefaultWorkspace.adopt(it, hadOwnLayout, previousName, settings) }
+            check(preferences.edit().putBoolean(DEFAULT_ADOPTED, true).commit())
+            moved
+        }
+
     fun updateLayout(layout: EditorPanelLayout): PanelWorkspaceBackup = change { it.copy(layout = layout) }
     fun updateNamedLayouts(named: NamedPanelLayouts): PanelWorkspaceBackup = change { it.copy(namedLayouts = named) }
     fun updateToolRail(rail: ToolRailLayout): PanelWorkspaceBackup = change { it.copy(toolRail = rail) }
@@ -120,5 +135,8 @@ class EditorWorkspaceStore(private val context: Context) {
         preferences.getString("workspace",null)?.takeIf { runCatching { decode(it) }.isSuccess }?.let { editor.putString("workspace.previous",it) }
         if (durable) check(editor.commit()) { "Could not save workspace" } else editor.apply()
     }
-    companion object { private val lock = Any() }
+    companion object {
+        private val lock = Any()
+        private const val DEFAULT_ADOPTED = "defaultWorkspaceAdopted"
+    }
 }

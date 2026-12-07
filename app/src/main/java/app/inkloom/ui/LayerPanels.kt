@@ -485,12 +485,12 @@ private fun PaintingLayerPanel(
             }
             // A compact column (160 dp) needs room for the name: a smaller thumbnail, no checkbox
             // column (a swipe still adds a layer to the selection) and a narrower menu button.
-            val compactPanels = LocalCompactPanels.current
+            val metrics = panelMetrics
             val thumbnailSize = when (settings.layerRowDensity) {
                 LayerRowDensity.COMPACT -> 30.dp
                 LayerRowDensity.COMFORTABLE -> 42.dp
                 LayerRowDensity.LARGE -> 54.dp
-            }.let { if (compactPanels) minOf(it, 32.dp) else it }
+            }.let { size -> metrics.layerThumbnailLimit?.let { minOf(size, it) } ?: size }
             val renderLayerList: @Composable (Modifier, androidx.compose.foundation.lazy.LazyListState, LayerPanelDrag, String) -> Unit = { listModifier, listState, drag, description ->
             // A search looks inside collapsed folders too.
             val filteredLayers = layerSearch.rows(page.layers, LayerHierarchy.panelOrder(page.layers.map {
@@ -557,12 +557,12 @@ private fun PaintingLayerPanel(
                     ) {
                         Box(Modifier.width(4.dp).fillMaxHeight().background(layerPaletteColor(app.inkloom.document.LayerPaletteDisplay.rowColor(page.layers, layer))))
                         LayerEyeColumn(layer, switchColumns)
-                        if (!compactPanels) LayerSelectColumn(layer, checked = selected, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND,
+                        if (metrics.layerSelectColumn) LayerSelectColumn(layer, checked = selected, enabled = layer.id == activeLayerId || layer.role != LayerRole.BACKGROUND,
                             onToggle = {
                                 if (layer.id != activeLayerId && layer.role != LayerRole.BACKGROUND)
                                     onSecondarySelection(app.inkloom.document.LayerSecondarySelection.toggle(activeLayerId, selectedLayerIds, layer.id))
                             }, columns = switchColumns)
-                        Spacer(Modifier.width(((if (compactPanels) 2 else 4) + depth * (if (compactPanels) 10 else 16)).dp))
+                        Spacer(Modifier.width(metrics.layerIndent + metrics.layerIndentPerDepth * depth))
                         if (settings.layerShowThumbnails) {
                             val thumbnailDescription = when (layer.role) {
                                 LayerRole.FOLDER -> "${tr("Toggle folder", "折叠或展开文件夹")} ${layer.name}"
@@ -599,7 +599,7 @@ private fun PaintingLayerPanel(
                             }
                         }
                         }
-                        Spacer(Modifier.width(if (compactPanels) 4.dp else 7.dp))
+                        Spacer(Modifier.width(metrics.layerNameGap))
                         val reorderDescription = "${tr("Reorder layer", "拖动排序图层")} ${layer.name}"
                         Column(Modifier.weight(1f).semantics { contentDescription = reorderDescription }.layerNameDoubleTap { inlineRename = layer.id }) {
                             if (settings.layerShowDetails && layer.role != LayerRole.BACKGROUND) Text(
@@ -638,7 +638,7 @@ private fun PaintingLayerPanel(
                         }
                         val layerActionsDescription = "${tr("Layer actions", "图层操作")} ${layer.name}"
                         Box(Modifier.semantics { contentDescription = layerActionsDescription }) {
-                            IconButton(onClick = { menu = true }, modifier = Modifier.size(if (compactPanels) 22.dp else 32.dp, 32.dp)) { Icon(InkloomIcons.MoreVertical, tr("Layer actions", "图层操作"), tint = rowInk) }
+                            IconButton(onClick = { menu = true }, modifier = Modifier.size(metrics.layerMenuWidth, 32.dp)) { Icon(InkloomIcons.MoreVertical, tr("Layer actions", "图层操作"), tint = rowInk) }
                             DropdownMenu(frameMenu, { frameMenu = false }) {
                                 listOf(FrameAction.DIVIDE_EQUALLY to tr("Divide frame border equally…", "等分分格…"),
                                     FrameAction.COMBINE to tr("Combine selected frames", "合并所选分格"),
