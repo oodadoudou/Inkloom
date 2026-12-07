@@ -50,19 +50,36 @@ internal object BrushMaterialOptions {
 
     /** Ink > Color mixing, for brushes that mix colour. */
     val colorMixing = listOf(
-        mixOption("colorMixMode", "Color mixing", 0f..2f, { (it.mixMode ?: 0).toFloat() }, { p, v -> p.copy(mixMode = v.toInt().coerceIn(0, 2)) }),
+        mixOption("colorMixMode", "Color mixing", 0f..PAINT_BLEND.toFloat(), { (it.mixMode ?: 0).toFloat() },
+            { p, v -> p.copy(mixMode = v.toInt().coerceIn(0, PAINT_BLEND)) }),
         mixOption("paintAmount", "Amount of paint", 0f..1f, { it.amountOfPaint }, { p, v -> p.copy(amountOfPaint = v) }),
         mixOption("paintDensity", "Density of paint", 0f..1f, { it.densityOfPaint }, { p, v -> p.copy(densityOfPaint = v) }),
         mixOption("colorStretch", "Color stretch", 0f..1f, { it.colorStretch }, { p, v -> p.copy(colorStretch = v) }),
         mixOption("blurAutomaticEnabled", "Automatic blur", 0f..1f, { it.blurAutomatic.value() }, { p, v -> p.copy(blurAutomatic = flag(v)) }),
         mixOption("blurIntensity", "Intensity of blur", 0f..100f, { it.blurPixels }, { p, v -> p.copy(blurPixels = v) }),
         mixOption("mixingMode", "Mixing mode", 0f..1f, { it.perceptual.value() }, { p, v -> p.copy(perceptual = flag(v)) }),
+        mixOption("paintBlending", "Blending", 0f..1f, { it.blending }, { p, v -> p.copy(blending = v) }),
+        mixOption("paintWater", "Water", 0f..1f, { it.water }, { p, v -> p.copy(water = v) }),
+        mixOption("paintPersistence", "Persistence", 0f..1f, { it.persistence }, { p, v -> p.copy(persistence = v) }),
+        mixOption("keepOpacityEnabled", "Keep opacity", 0f..1f, { it.keepOpacity.value() }, { p, v -> p.copy(keepOpacity = flag(v)) }),
+        mixOption("blendingPressureEnabled", "Pressure drives blending", 0f..1f, { it.blendingByPressure.value() },
+            { p, v -> p.copy(blendingByPressure = flag(v)) }),
     )
 
-    /** The Color mixing rows a brush shows: Density only outside Smear, blur only in Running color. */
+    private const val PAINT_BLEND = app.inkloom.document.ColorMixMode.PAINT_BLEND
+    private val paintBlendRows = setOf("paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blendingPressureEnabled")
+    private val amountRows = setOf("paintAmount", "paintDensity", "colorStretch")
+
+    /**
+     * The Color mixing rows a brush shows: Density only outside Smear, blur only in Running color;
+     * Paint blend shows its own four values in place of Amount, Density and Color stretch.
+     */
     private fun colorMixingFor(wet: WetMixSettings): List<BrushOptionDescriptor> = colorMixing.filter { option ->
+        val paintBlend = wet.mixMode == PAINT_BLEND
         when (option.id) {
-            "paintDensity" -> wet.mixMode != app.inkloom.document.ColorMixMode.SMEAR
+            in paintBlendRows -> paintBlend
+            in amountRows -> !paintBlend && (option.id != "paintDensity" || wet.mixMode != app.inkloom.document.ColorMixMode.SMEAR)
+            "mixingMode" -> !paintBlend
             "blurAutomaticEnabled" -> wet.mixMode == app.inkloom.document.ColorMixMode.RUNNING_COLOR
             "blurIntensity" -> wet.mixMode == app.inkloom.document.ColorMixMode.RUNNING_COLOR && !wet.blurAutomatic
             else -> true

@@ -68,7 +68,7 @@ class RealtimeStrokeController {
         landed = null
         lastModelTimeNanos = sample.eventTimeNanos
         val transactionId = nextTransactionId++
-        val stroke: StrokeSession = if (smoothing > 0f || globalSmoothing > 0f || globalMotion.amount > 0f || brushMotion.amount > 0f) {
+        val stroke: StrokeSession = if (smoothing > 0f || globalSmoothing > 0f || globalMotion.active || brushMotion.amount > 0f) {
             CausalStrokeSession(transactionId, maximumRadius, smoothing.coerceIn(0f, 1f), globalSmoothing.coerceIn(0f, 1f), globalMotion, brushMotion, smoothingBySpeed)
         } else {
             DirectStrokeSession(transactionId, maximumRadius)

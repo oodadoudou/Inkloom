@@ -1,0 +1,113 @@
+package app.inkloom.engine.v5.raster
+
+import app.inkloom.brushpresetv5.WetMixSettings
+import app.inkloom.document.ColorMixMode
+import app.inkloom.document.MixColor
+import app.inkloom.document.PaintBlending
+import app.inkloom.engine.v5.coordinates.DocumentPoint
+import app.inkloom.engine.v5.stroke.PaintBatch
+import app.inkloom.engine.v5.stroke.StrokeSample
+import app.inkloom.engine.v5.surface.PixelTileSurface
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Paint blend (Blending, Water, Persistence, Keep opacity), by its formulas and by the stroke it leaves. */
+class PaintBlendingTest {
+    private val red = 0xffff0000.toInt()
+    private val blue = 0xff0000ff.toInt()
+    private val redColor = MixColor(1f, 0f, 0f, 1f)
+    private val blueColor = MixColor(0f, 0f, 1f, 1f)
+
+    private fun stroke(surface: PixelTileSurface, op: PaintOp, from: Float, to: Float, transaction: Long, pressure: Float = 1f) {
+        val session = op.begin(PaintOpContext(transaction, surface.revision, "blend")) as PublishablePaintOpSession
+        val samples = (0..40).map { i -> StrokeSample(i.toLong(), DocumentPoint(from + (to - from) * i / 40f, 32f), i * 8_000_000L, pressure, 0f, 0f) }
+        session.apply(PaintBatch(transaction, 0L, samples, null, false))
+        session.finish(PaintBatch.empty(transaction, 1L, true))
+        session.publish().record.close()
+    }
+
+    /** A red band on x 10..90, then a blue paint-blend stroke from 20 across the empty right side. */
+    private fun blended(mix: WetMixSettings, pressure: Float = 1f): PixelTileSurface {
+        val surface = PixelTileSurface(240, 64)
+        stroke(surface, DryInkPaintOp(surface, DryInkDefinition(30f, red, minimumPressureScale = 1f)), 10f, 90f, 1L)
+        stroke(surface, WetPaintOp(surface, WetPaintDefinition(diameterPixels = 20f, colorArgb = blue, hardness = 1f, dilution = 0f, charge = 1f,
+            attack = 1f, pull = 0f, spacingRatio = .1f, mixSettings = mix.copy(mixMode = ColorMixMode.PAINT_BLEND))), 20f, 220f, 2L, pressure)
+        return surface
+    }
+
+    private fun Int.red() = (this ushr 16) and 255
+    private fun Int.blue() = this and 255
+    private fun Int.alpha() = this ushr 24
+
+    @Test fun `no blending and no water lays the drawing colour as it is`() {
+        val paint = PaintBlending.paint(blueColor, redColor, 0f, 0f, keepOpacity = false)
+        assertEquals(1f, paint.b, 1e-4f); assertEquals(0f, paint.r, 1e-4f); assertEquals(1f, paint.a, 1e-4f)
+        val surface = blended(WetMixSettings())
+        assertTrue("blue over the band: ${Integer.toHexString(surface.pixelAt(60, 32))}", surface.pixelAt(60, 32).blue() > 240 && surface.pixelAt(60, 32).red() < 15)
+    }
+
+    @Test fun `blending takes the colour under the brush, and thins the paint over an empty canvas unless opacity is kept`() {
+        val half = PaintBlending.paint(blueColor, redColor, .5f, 0f, keepOpacity = false)
+        assertEquals(.5f, half.r, .01f); assertEquals(.5f, half.b, .01f); assertEquals(1f, half.a, 1e-4f)
+        val overEmpty = PaintBlending.paint(blueColor, MixColor.CLEAR, .6f, 0f, keepOpacity = false)
+        assertEquals("the empty canvas gives no colour of its own", 1f, overEmpty.b, .01f)
+        assertEquals("but thins the paint", .4f, overEmpty.a, .01f)
+        assertEquals("keep opacity holds it", 1f, PaintBlending.paint(blueColor, MixColor.CLEAR, .6f, 0f, keepOpacity = true).a, 1e-4f)
+        val surface = blended(WetMixSettings(blending = .6f))
+        assertTrue("on the band red mixes in: ${Integer.toHexString(surface.pixelAt(60, 32))}",
+            surface.pixelAt(60, 32).red() > 80 && surface.pixelAt(60, 32).blue() > 60)
+    }
+
+    @Test fun `water thins the paint to nothing over an empty canvas`() {
+        assertEquals(0f, PaintBlending.paint(blueColor, MixColor.CLEAR, 0f, 1f, keepOpacity = false).a, 1e-4f)
+        val wet = blended(WetMixSettings(water = .7f))
+        val dry = blended(WetMixSettings())
+        assertTrue("past the band the watered stroke is fainter: ${wet.pixelAt(150, 32).alpha()} vs ${dry.pixelAt(150, 32).alpha()}",
+            wet.pixelAt(150, 32).alpha() < dry.pixelAt(150, 32).alpha() - 60)
+    }
+
+    @Test fun `persistence carries the red further past the band`() {
+        assertTrue("even none keeps most per dab", PaintBlending.keptPerDab(0f, .1f) > .9f)
+        assertTrue("full keeps more", PaintBlending.keptPerDab(1f, .1f) > PaintBlending.keptPerDab(0f, .1f))
+        assertTrue("a wider gap keeps less per dab", PaintBlending.keptPerDab(.8f, .2f) < PaintBlending.keptPerDab(.8f, .1f))
+        val short = blended(WetMixSettings(blending = .8f, persistence = 0f, keepOpacity = true))
+        val long = blended(WetMixSettings(blending = .8f, persistence = .9f, keepOpacity = true))
+        val past = 200
+        assertTrue("long persistence drags red further: ${Integer.toHexString(long.pixelAt(past, 32))} vs ${Integer.toHexString(short.pixelAt(past, 32))}",
+            long.pixelAt(past, 32).red() > short.pixelAt(past, 32).red() + 40)
+    }
+
+    @Test fun `a blending stroke stays solid where it passes over nothing`() {
+        val surface = blended(WetMixSettings(blending = .5f))
+        assertTrue("past the band: ${Integer.toHexString(surface.pixelAt(200, 32))}", surface.pixelAt(200, 32).alpha() > 240)
+    }
+
+    @Test fun `with pressure driving blending a light touch blends and a full press lays the colour`() {
+        assertEquals(.8f, PaintBlending.blendingAt(.8f, true, 0f), 1e-4f)
+        assertEquals(0f, PaintBlending.blendingAt(.8f, true, 1f), 1e-4f)
+        assertEquals(.8f, PaintBlending.blendingAt(.8f, false, 1f), 1e-4f)
+        val light = blended(WetMixSettings(blending = .8f, blendingByPressure = true), pressure = .1f)
+        val firm = blended(WetMixSettings(blending = .8f, blendingByPressure = true), pressure = 1f)
+        assertTrue("a light touch mixes in more red", light.pixelAt(60, 32).red() > firm.pixelAt(60, 32).red() + 60)
+    }
+
+    @Test fun `older saved mix modes are unchanged and the new one survives normalizing`() {
+        assertEquals(ColorMixMode.SMEAR, ColorMixMode.normalize(ColorMixMode.SMEAR))
+        assertEquals(ColorMixMode.PAINT_BLEND, ColorMixMode.normalize(ColorMixMode.PAINT_BLEND))
+    }
+
+    @Test fun `the fluid brush set runs, and its blending brushes are paint blend`() {
+        val fluid = app.inkloom.model.SystemBrushCatalog.brushes.filter { it.groupName == app.inkloom.model.SystemBrushCatalog.PAINT_BLEND_GROUP }
+        assertEquals(5, fluid.size)
+        fluid.forEach { brush -> assertTrue(brush.name, app.inkloom.importer.BrushLibraryInventory.executable(brush)) }
+        val presets = fluid.map { app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(it) }.filter { it.wetMix != null }
+        assertEquals(3, presets.size)
+        assertTrue(presets.all { it.wetMix?.mixMode == ColorMixMode.PAINT_BLEND })
+        // The settings only take effect when the wet engine draws the brush.
+        presets.forEach { preset ->
+            assertEquals(preset.identity.name, app.inkloom.brushpresetv5.RenderBackend.WET_PAINT,
+                app.inkloom.brushpresetv5.CompiledBrushProgramV5.compile(preset).backend)
+        }
+    }
+}

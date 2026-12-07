@@ -24,6 +24,7 @@ class BrushToolKindsTest {
         assertEquals(BrushToolKind.PEN, BrushToolKinds.ofCategory("Pen"))
         assertEquals("Crayon and pastel are in the Pencil tool", BrushToolKind.PENCIL, BrushToolKinds.ofCategory("Crayon"))
         assertEquals("Watercolour is in the Brush tool", BrushToolKind.BRUSH, BrushToolKinds.ofCategory("Watercolor"))
+        assertEquals("The paint blend set is in the Brush tool", BrushToolKind.BRUSH, BrushToolKinds.ofCategory("Paint Blend"))
         assertEquals(BrushToolKind.AIRBRUSH, BrushToolKinds.ofCategory("Airbrush"))
         assertEquals(BrushToolKind.DECORATION, BrushToolKinds.ofCategory("Clothing"))
         assertEquals(BrushToolKind.ERASER, BrushToolKinds.ofCategory("Erasers"))

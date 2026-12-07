@@ -15,12 +15,14 @@ class StrokeCoordinateStabilizer(global: Float, brush: Float,
         require(global.isFinite() && global in 0f..1f)
         require(brush.isFinite() && brush in 0f..1f)
     }
+    private val levelFilter = globalMotion.level.takeIf { it > 0 }?.let(::LevelStabilizer)
     private val globalFilter = global.takeIf { it > 0f }?.let(::CoordinateFilter)
     private val brushFilter = brush.takeIf { it > 0f }?.let { CoordinateFilter(it, brushBySpeed) }
     private val globalMotionFilter = globalMotion.takeIf { it.amount > 0f }?.let(::MotionFilter)
     private val brushMotionFilter = brushMotion.takeIf { it.amount > 0f }?.let(::MotionFilter)
     fun apply(point: DocumentPoint, timeNanos: Long = 0L): DocumentPoint {
-        val globalStable = globalFilter?.apply(point, timeNanos) ?: point
+        val levelled = levelFilter?.apply(point, timeNanos) ?: point
+        val globalStable = globalFilter?.apply(levelled, timeNanos) ?: levelled
         val globalFiltered = globalMotionFilter?.apply(globalStable) ?: globalStable
         val brushStable = brushFilter?.apply(globalFiltered, timeNanos) ?: globalFiltered
         return brushMotionFilter?.apply(brushStable) ?: brushStable

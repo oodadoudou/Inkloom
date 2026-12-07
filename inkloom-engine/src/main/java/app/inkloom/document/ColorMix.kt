@@ -5,8 +5,10 @@ object ColorMixMode {
     const val BLEND = 0
     const val RUNNING_COLOR = 1
     const val SMEAR = 2
+    /** Paint blend: blending, water and colour persistence, as one painter's brush ([PaintBlending]). */
+    const val PAINT_BLEND = 3
 
-    fun normalize(value: Int): Int = value.coerceIn(BLEND, SMEAR)
+    fun normalize(value: Int): Int = value.coerceIn(BLEND, PAINT_BLEND)
 
     /**
      * The .sut keeps no mode code. Read from the user's 45 mixing brushes by their names:
@@ -146,6 +148,64 @@ object ColorMixing {
         return MixColor(gamma(4.0767416621f * l - 3.3077115913f * m + .2309699292f * s),
             gamma(-1.2684380046f * l + 2.6097574011f * m - .3413193965f * s),
             gamma(-.0041960863f * l - .7034186147f * m + 1.7076147010f * s), 1f)
+    }
+
+    private fun Float.pow(exponent: Float): Float = Math.pow(toDouble(), exponent.toDouble()).toFloat()
+}
+
+/**
+ * Paint blend, the brush model of the fluid painting feel. Four values decide each dab's paint:
+ * Blending (how much of the colour under the brush replaces the drawing colour), Water (how
+ * transparent the paint is: a stroke settles at that opacity however often it passes), Persistence
+ * (how long the brush keeps the colour it picked up) and Keep opacity (blending changes the colour
+ * but never thins the paint). The colour comes from the layer as it was before the stroke and
+ * fades slowly from the brush even at Persistence 0, so it trails out behind; the opacity also
+ * counts the stroke's own fresh paint, so a stroke stays solid where it passes over nothing.
+ * Every formula is one function here, matched against sample strokes.
+ */
+object PaintBlending {
+    /** Share of its carried colour the brush keeps per dab a tenth of the brush apart, at Persistence 0 and 100%. */
+    const val KEEP_PER_TENTH_AT_NONE = .94f
+    const val KEEP_PER_TENTH_AT_FULL = .98f
+    /** Water's opacity curve: the paint's opacity is (1 - water) to this power. */
+    const val WATER_OPACITY_POWER = .6f
+
+    /** Share of the carried colour kept per dab [spacingRatio] apart. */
+    fun keptPerDab(persistence: Float, spacingRatio: Float): Float {
+        val perTenth = KEEP_PER_TENTH_AT_NONE + (KEEP_PER_TENTH_AT_FULL - KEEP_PER_TENTH_AT_NONE) * persistence.coerceIn(0f, 1f)
+        return perTenth.pow((spacingRatio / .1f).coerceIn(.05f, 10f))
+    }
+
+    /** The colour the brush carries after one dab over [under]. */
+    fun carry(carried: MixColor, under: MixColor, persistence: Float, spacingRatio: Float): MixColor =
+        ColorMixing.carry(carried, under, 1f - keptPerDab(persistence, spacingRatio))
+
+    /** Blending under pen [pressure]: with [byPressure] a light touch blends fully and a full press lays the drawing colour. */
+    fun blendingAt(blending: Float, byPressure: Boolean, pressure: Float): Float =
+        blending.coerceIn(0f, 1f) * if (byPressure) 1f - pressure.coerceIn(0f, 1f) else 1f
+
+    /** Water as the paint's opacity: 1 when dry, 0 at full water. */
+    fun waterOpacity(water: Float): Float = (1f - water.coerceIn(0f, 1f)).pow(WATER_OPACITY_POWER)
+
+    /**
+     * The straight colour one dab lays down: the drawing colour [paint] against the [carried] colour.
+     * [layerAlpha] is the opacity under the brush now, the stroke's own paint included.
+     */
+    fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, keepOpacity: Boolean, layerAlpha: Float = carried.a): MixColor {
+        val b = blending.coerceIn(0f, 1f)
+        // Blending: the carried colour takes the share [b] of the colour, by how much colour it holds.
+        val blended = weighted(paint, 1f - b, carried, b)
+        val blendedAlpha = if (keepOpacity) 1f else (1f - b) + b * maxOf(carried.a, layerAlpha.coerceIn(0f, 1f))
+        return blended.copy(a = (blendedAlpha * waterOpacity(water)).coerceIn(0f, 1f))
+    }
+
+    /** Colour of [a] and [b] mixed by their weights times their alpha; [a] as-is when neither holds colour. */
+    private fun weighted(a: MixColor, aWeight: Float, b: MixColor, bWeight: Float): MixColor {
+        val wa = aWeight * a.a.coerceAtLeast(1e-3f)
+        val wb = bWeight * b.a
+        val total = wa + wb
+        if (total <= 1e-6f) return a.copy(a = 1f)
+        return ColorMixing.standardMix(a, b, wb / total)
     }
 
     private fun Float.pow(exponent: Float): Float = Math.pow(toDouble(), exponent.toDouble()).toFloat()

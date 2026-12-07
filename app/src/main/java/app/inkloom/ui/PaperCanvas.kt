@@ -838,7 +838,7 @@ internal fun InkCanvasView.applyBrushPresetV5Configuration(
     val compiled = CompiledBrushProgramV5.compile(preset)
     feedbackLanguage = settings.language
     globalStrokeStabilization = settings.globalStrokeStabilization
-    globalMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings(settings.globalMotionFiltering, settings.globalMotionExpression)
+    globalMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings(settings.globalMotionFiltering, settings.globalMotionExpression, settings.stabilizerLevel)
     switchInputConfiguration(EditorTool.PEN, preset.identity.id)
     setCompiledBrushProgramV5(compiled, prepareAssets = prepareAssets)
     fingerDrawingEnabled = settings.fingerDrawing
@@ -964,7 +964,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     threeFingerTapRedo = settings.threeFingerTapRedo
     fingerGestureSettings = FingerGestureSettings.from(settings)
     globalStrokeStabilization = settings.globalStrokeStabilization
-    globalMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings(settings.globalMotionFiltering, settings.globalMotionExpression)
+    globalMotionFiltering = app.inkloom.brushpresetv5.MotionFilteringSettings(settings.globalMotionFiltering, settings.globalMotionExpression, settings.stabilizerLevel)
     pressureSensitivity = settings.pressureSensitivity
     pressureMinimumInput = settings.pressureMinimumInput
     pressureMaximumInput = settings.pressureMaximumInput

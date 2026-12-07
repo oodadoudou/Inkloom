@@ -3,6 +3,7 @@ package app.inkloom.engine.v5.raster
 import app.inkloom.document.ColorMixMode
 import app.inkloom.document.ColorMixing
 import app.inkloom.document.MixColor
+import app.inkloom.document.PaintBlending
 import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.material.PressureResponse
 import app.inkloom.engine.v5.material.TiltResponse
@@ -271,6 +272,18 @@ class WetPaintOp(
             track.lastDab?.let { track.travelled += hypot(sample.point.x - it.x, sample.point.y - it.y) }
             track.lastDab = sample.point
             val under = picked.straight()
+            if (mix.mixMode == ColorMixMode.PAINT_BLEND) {
+                val carried = if (!track.reservoirInitialized) under
+                    else PaintBlending.carry(track.carried, under, mix.persistence, definition.spacingRatio)
+                track.reservoirInitialized = true
+                track.carried = carried
+                val blending = PaintBlending.blendingAt(mix.blending, mix.blendingByPressure, sample.pressure)
+                // The opacity under the brush counts this stroke's own paint, so the stroke stays solid over an empty layer.
+                val layerAlpha = sampleColour(sample.point.x, sample.point.y, diameter * .5f * .22f).a
+                val paint = PaintBlending.paint(MixColor.fromArgb(definition.colorArgb).copy(a = 1f), carried, blending, mix.water,
+                    mix.keepOpacity, layerAlpha)
+                return PremultipliedColor(paint.a, paint.r * paint.a, paint.g * paint.a, paint.b * paint.a)
+            }
             val canvas = if (mix.mixMode == ColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
                 else ColorMixing.carry(track.carried, under, ColorMixing.carriedPickup(definition.spacingRatio))
             track.reservoirInitialized = true
@@ -343,6 +356,7 @@ class WetPaintOp(
             val selectionScaleY = selection?.let { it.logicalHeight.toFloat() / document.logicalHeight } ?: 1f
             val tipLevel = tip?.levelForOutput(radiusX * 2f, radiusY * 2f) ?: 0
             val fineTip = radiusX < 1f || radiusY < 1f
+            val settles = definition.mixSettings?.mixMode == ColorMixMode.PAINT_BLEND
             if (!fineTip) finePixelColors.clear()
             var wrotePixel = false
             for (row in firstRow..lastRow) for (column in firstColumn..lastColumn) {
@@ -357,7 +371,7 @@ class WetPaintOp(
                 if (overlap.isEmpty) continue
                 val local = PixelRect(overlap.left - tileLeft, overlap.top - tileTop, overlap.right - tileLeft, overlap.bottom - tileTop)
                 delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
-                    if (selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
+                    if (!settles && selection == null && clip == null && !fineTip && !measuredEdge && definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
                         (definition.grain == null ||
                             definition.grainMode == app.inkloom.document.TextureComposite.MULTIPLY)) {
                         val tipLevelData = tip?.nativeLevel(tipLevel)
@@ -481,7 +495,14 @@ class WetPaintOp(
                         )
                         val index = (y - tileTop) * stride + x - tileLeft
                         val before = pixels[index]
-                        val after = if (fineTip) {
+                        val after = if (settles) {
+                            // Paint blend keeps its fine-tip remainders the same way, so a hairline stays whole.
+                            val key = y.toLong() * document.logicalWidth + x
+                            val previous = (if (fineTip) finePixelColors[key] else null) ?: PremultipliedColor.fromPacked(before)
+                            val settled = track.reservoir.towards(previous, deposition).limitAlpha(definition.opacity)
+                            if (fineTip) finePixelColors[key] = settled
+                            settled.packedVisible()
+                        } else if (fineTip) {
                             // Do not round each tiny deposit back to zero before the next dab.
                             val key = y.toLong() * document.logicalWidth + x
                             val previous = finePixelColors[key] ?: PremultipliedColor.fromPacked(before)
@@ -584,6 +605,12 @@ private data class PremultipliedColor(val a: Float, val r: Float, val g: Float, 
             r * coverage + destination.r * inverse, g * coverage + destination.g * inverse,
             b * coverage + destination.b * inverse)
     }
+
+    /**
+     * Paint blend's transfer: the pixel moves [coverage] of the way to this colour, alpha too, so
+     * overlapping dabs of one stroke settle on the paint rather than building up past it.
+     */
+    fun towards(destination: PremultipliedColor, coverage: Float): PremultipliedColor = destination.mix(this, coverage)
 
     fun limitAlpha(maximum: Float): PremultipliedColor =
         if (a <= maximum || a <= 0f) this else {

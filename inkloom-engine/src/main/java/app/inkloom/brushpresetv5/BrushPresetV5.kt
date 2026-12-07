@@ -551,6 +551,14 @@ data class WetMixSettings(
     /** Pen pressure's minimum for Amount and Density of paint; null when pressure doesn't drive them. */
     val amountPressureMinimum: Float? = null,
     val densityPressureMinimum: Float? = null,
+    /** Paint blend (ColorMixMode.PAINT_BLEND): Blending, Water and Persistence, 0..1 (PaintBlending). */
+    val blending: Float = 0f,
+    val water: Float = 0f,
+    val persistence: Float = 0f,
+    /** Paint blend: blending changes the colour but never thins the paint. */
+    val keepOpacity: Boolean = false,
+    /** Paint blend: pen pressure drives Blending, a light touch blending most. */
+    val blendingByPressure: Boolean = false,
 )
 
 @Serializable
@@ -602,6 +610,14 @@ data class EngineOptions(
 )
 
 @Serializable
-data class MotionFilteringSettings(val amount: Float = 0f, val expression: Float = 0f) {
-    init { require(amount.isFinite() && amount in 0f..1f && expression.isFinite() && expression in 0f..1f) }
+data class MotionFilteringSettings(val amount: Float = 0f, val expression: Float = 0f,
+    /** Stabilizer level (StabilizerLevel): 0 off, 1..15, or S-1..S-7 as 16..22. Global only, kept in the
+     * app settings: never written into a brush. */
+    @kotlinx.serialization.Transient val level: Int = 0) {
+    init {
+        require(amount.isFinite() && amount in 0f..1f && expression.isFinite() && expression in 0f..1f)
+        require(level in app.inkloom.engine.v5.stroke.StabilizerLevel.OFF..app.inkloom.engine.v5.stroke.StabilizerLevel.SPEED_LAST)
+    }
+    /** Whether any of these settings changes the stroke. */
+    val active: Boolean get() = amount > 0f || level > 0
 }

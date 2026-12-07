@@ -144,8 +144,10 @@ private fun ProcreateBrushLibrary(
     val kind = kinds?.current
     val groupKinds = kinds?.assignments.orEmpty()
     // A factory brush edited in place is hidden while its record stands in its slot.
-    val systemBrushes = remember(brushes) { BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes) }
-    val systemCategories = listOf("Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape", "Blend", "Liquify")
+    val systemBrushes = remember(brushes, settings.fluidPainting) {
+        BrushInPlaceEdit.catalog(systemBrushCatalog(), brushes).filter { settings.fluidPainting || it.groupName != SystemBrushCatalog.PAINT_BLEND_GROUP }
+    }
+    val systemCategories = listOfNotNull(SystemBrushCatalog.PAINT_BLEND_GROUP.takeIf { settings.fluidPainting }, "Pen", "Pencil", "Crayon", "Brush", "Watercolor", "Erasers", "Airbrush", "Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape", "Blend", "Liquify")
     val usableImportedBrushes = remember(brushes) { BrushGroupOperations.orderForDisplay(BrushLibraryInventory.importedUsable(brushes)) }
     val importedCategories = remember(usableImportedBrushes, registeredGroups) { BrushGroupOperations.treePaths(usableImportedBrushes, registeredGroups) }
     val manageableCategories = remember(importedCategories) { importedCategories.filterNot { category -> systemCategories.any { it.equals(category, true) } } }
@@ -260,6 +262,7 @@ private fun ProcreateBrushLibrary(
         "Landscape" -> tr("Landscape", "风景")
         "Blend" -> tr("Blend", "混色")
         "Liquify" -> tr("Liquify", "液化")
+        SystemBrushCatalog.PAINT_BLEND_GROUP -> tr("Paint Blend", "颜料混合")
         "Airbrush" -> tr("Airbrush", "喷枪")
         "Erasers" -> tr("Erasers", "橡皮")
         else -> BrushGroupOperations.displayName(category).ifBlank { category }

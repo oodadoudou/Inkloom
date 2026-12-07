@@ -20,8 +20,8 @@ enum class BrushToolKind(val engineTool: EditorTool, val categories: List<String
     PEN(EditorTool.PEN, listOf("Pen")),
     /** Crayon, chalk and pastel live in the Pencil tool's Pastel group. */
     PENCIL(EditorTool.PEN, listOf("Pencil", "Crayon")),
-    /** Brush tool holds the Watercolor and Thick paint groups. */
-    BRUSH(EditorTool.PEN, listOf("Brush", "Watercolor")),
+    /** Brush tool holds the Watercolor and Thick paint groups, and the Paint Blend set when it is turned on. */
+    BRUSH(EditorTool.PEN, listOf("Brush", "Watercolor", "Paint Blend")),
     AIRBRUSH(EditorTool.PEN, listOf("Airbrush")),
     /** Decoration tool groups, each filled from the factory decoration brushes. */
     DECORATION(EditorTool.PEN, listOf("Effect", "Hatching", "Pattern", "Clothing", "Plant", "Landscape")),

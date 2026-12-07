@@ -83,7 +83,7 @@ object AppSettingsBackupCodec {
         put("toolPropertyPins", ToolPropertyPins.encode(toolPropertyPins)); put("textTool", TextToolSettings.encode(textTool))
         put("exportPresets", ExportPresets.encode(exportPresets))
         put("balloonTool", BalloonToolSettings.encode(balloonTool))
-        put("brushGridLayout", brushGridLayout); put("brushCategoryWidthDp",brushCategoryWidthDp);
+        put("brushGridLayout", brushGridLayout); put("brushPages", brushPages); put("brushCategoryWidthDp",brushCategoryWidthDp);
         put("brushPopupWidthDp", brushPopupWidthDp); put("brushPopupHeightDp", brushPopupHeightDp); put("brushPopupSplit", brushPopupSplit)
         put("layerPanelDualList", layerPanelDualList); put("layerPanelSplitFraction", layerPanelSplitFraction); put("layerRowDensity", layerRowDensity.name)
         put("layerShowThumbnails", layerShowThumbnails); put("layerShowDetails", layerShowDetails); put("vectorEraseWholeLine", vectorEraseWholeLine)
@@ -111,6 +111,8 @@ object AppSettingsBackupCodec {
         put("globalMotionFiltering", globalMotionFiltering)
         put("globalMotionExpression", globalMotionExpression)
         put("globalStrokeStabilization", globalStrokeStabilization)
+        put("stabilizerLevel", stabilizerLevel)
+        put("fluidPainting", fluidPainting)
         put("pressureSensitivity", pressureSensitivity); put("pressureMinimumInput", pressureMinimumInput); put("pressureMaximumInput", pressureMaximumInput)
         put("pressureResponseCurve", buildJsonArray { PressureResponseCurve.normalize(pressureResponseCurve).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("contextBarSizePresets", buildJsonArray { BrushSizePresets.normalize(contextBarSizePresets, pixel = false).forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
@@ -158,6 +160,7 @@ object AppSettingsBackupCodec {
 
             showToolbar = boolean("showToolbar", defaults.showToolbar),
             brushGridLayout = boolean("brushGridLayout", defaults.brushGridLayout),
+            brushPages = text("brushPages"),
             brushCategoryWidthDp = float("brushCategoryWidthDp",defaults.brushCategoryWidthDp).coerceIn(56f,360f),
             brushPopupWidthDp = BrushPopupSettings.width(float("brushPopupWidthDp", defaults.brushPopupWidthDp)),
             brushPopupHeightDp = BrushPopupSettings.height(float("brushPopupHeightDp", defaults.brushPopupHeightDp)),
@@ -220,6 +223,8 @@ object AppSettingsBackupCodec {
             globalMotionFiltering = float("globalMotionFiltering", defaults.globalMotionFiltering).coerceIn(0f, 1f),
             globalMotionExpression = float("globalMotionExpression", defaults.globalMotionExpression).coerceIn(0f, 1f),
             globalStrokeStabilization = float("globalStrokeStabilization", defaults.globalStrokeStabilization).coerceIn(0f, 1f),
+            stabilizerLevel = app.inkloom.engine.v5.stroke.StabilizerLevel.normalize(int("stabilizerLevel", defaults.stabilizerLevel)),
+            fluidPainting = boolean("fluidPainting", defaults.fluidPainting),
             pressureSensitivity = float("pressureSensitivity", defaults.pressureSensitivity).coerceIn(.25f, 2.5f), pressureMinimumInput = minimum, pressureMaximumInput = maximum,
             pressureResponseCurve = PressureResponseCurve.normalize(floatList("pressureResponseCurve", defaults.pressureResponseCurve)),
             contextBarSizePresets = BrushSizePresets.normalize(floatList("contextBarSizePresets", defaults.contextBarSizePresets), pixel = false),

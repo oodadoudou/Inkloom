@@ -172,6 +172,17 @@ internal fun SettingsDialog(
                 }
                 if (settingsTab == 2) {
                 item {
+                    SettingSwitch(tr("Fluid painting feel", "流畅绘画手感"), settings.fluidPainting) { onChange(settings.copy(fluidPainting = it)) }
+                    Text(tr("Adds the paint-blend brush set. Your own brushes stay as they are.",
+                        "加入颜料混合笔刷组。你自己的笔刷保持不变。"), color = MutedInk, fontSize = 12.sp)
+                }
+                item {
+                    val level = app.inkloom.engine.v5.stroke.StabilizerLevel
+                    Text("${tr("Stabilizer level", "手抖修正等级")}  ${level.label(settings.stabilizerLevel)}")
+                    BrushParameterSlider(settings.stabilizerLevel.toFloat(), { onChange(settings.copy(stabilizerLevel = level.normalize(Math.round(it)))) },
+                        valueRange = 0f..level.SPEED_LAST.toFloat(), steps = level.SPEED_LAST - 1)
+                }
+                item {
                     BrushSettingSlider(tr("Motion filtering (%)", "运动过滤（%）"), settings.globalMotionFiltering * 100f, 0f..100f) {
                         onChange(settings.copy(globalMotionFiltering = it / 100f))
                     }

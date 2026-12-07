@@ -73,6 +73,8 @@ data class AppSettings(
     val brushPopupHeightDp: Float = BrushPopupSettings.DEFAULT_HEIGHT_DP,
     val brushPopupSplit: Float = BrushPopupSettings.DEFAULT_SPLIT,
     val brushGridLayout: Boolean = false,
+    /** The brush tiles' pages ([BrushPages], encoded); blank until the user first sees the tiles. */
+    val brushPages: String = "",
     val layerPanelDualList: Boolean = false,
     val layerPanelSplitFraction: Float = .5f,
     val layerRowDensity: LayerRowDensity = LayerRowDensity.COMFORTABLE,
@@ -200,6 +202,10 @@ data class AppSettings(
     val globalMotionFiltering: Float = 0f,
     val globalMotionExpression: Float = 0f,
     val globalStrokeStabilization: Float = 0f,
+    /** Stabilizer level for every stroke (StabilizerLevel): 0 off, 1..15, S-1..S-7 as 16..22. */
+    val stabilizerLevel: Int = 0,
+    /** Fluid painting feel: the paint-blend brush set and the stabilizer level up front. Off keeps the standard feel. */
+    val fluidPainting: Boolean = false,
     val pressureSensitivity: Float = 1f,
     val pressureMinimumInput: Float = 0f,
     val pressureMaximumInput: Float = 1f,
@@ -408,6 +414,7 @@ class AppSettingsStore(context: Context) {
             exportPresets = ExportPresets.decode(preferences.getString("exportPresets", null)),
             balloonTool = BalloonToolSettings.decode(preferences.getString("balloonTool", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
+            brushPages = preferences.getString("brushPages", null).orEmpty(),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
             brushPopupWidthDp = popupSize.first,
             brushPopupHeightDp = popupSize.second,
@@ -494,6 +501,8 @@ class AppSettingsStore(context: Context) {
             globalMotionFiltering = preferences.getFloat("globalMotionFiltering", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             globalMotionExpression = preferences.getFloat("globalMotionExpression", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             globalStrokeStabilization = preferences.getFloat("globalStrokeStabilization", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
+            stabilizerLevel = app.inkloom.engine.v5.stroke.StabilizerLevel.normalize(preferences.getInt("stabilizerLevel", 0)),
+            fluidPainting = preferences.getBoolean("fluidPainting", false),
             pressureSensitivity = preferences.getFloat("pressureSensitivity", 1f).coerceIn(.25f, 2.5f),
             pressureMinimumInput = pressureMinimum,
             pressureMaximumInput = pressureMaximum,
@@ -645,6 +654,7 @@ class AppSettingsStore(context: Context) {
             .putString("exportPresets", ExportPresets.encode(persisted.exportPresets))
             .putString("balloonTool", BalloonToolSettings.encode(persisted.balloonTool))
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
+            .putString("brushPages", persisted.brushPages)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))
             .putFloat("brushPopupHeightDp", BrushPopupSettings.height(persisted.brushPopupHeightDp))
@@ -733,6 +743,8 @@ class AppSettingsStore(context: Context) {
             .putFloat("globalMotionFiltering", persisted.globalMotionFiltering)
             .putFloat("globalMotionExpression", persisted.globalMotionExpression)
             .putFloat("globalStrokeStabilization", persisted.globalStrokeStabilization.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f)
+            .putInt("stabilizerLevel", app.inkloom.engine.v5.stroke.StabilizerLevel.normalize(persisted.stabilizerLevel))
+            .putBoolean("fluidPainting", persisted.fluidPainting)
             .putFloat("pressureSensitivity", persisted.pressureSensitivity)
             .putFloat("pressureMinimumInput", persisted.pressureMinimumInput)
             .putFloat("pressureMaximumInput", persisted.pressureMaximumInput)

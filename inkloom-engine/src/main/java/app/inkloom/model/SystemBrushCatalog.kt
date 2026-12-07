@@ -15,7 +15,24 @@ import app.inkloom.brushpresetv5.TipTextureSettings
  * resizing, grouping, and deleting user content can never mutate the factory catalog.
  */
 object SystemBrushCatalog {
+    /** The fluid painting feel's brush set: shown only while that feel is on. */
+    const val PAINT_BLEND_GROUP = "Paint Blend"
+
     val brushes: List<ImportedBrush> = listOf(
+        // The fluid painting feel: a hard pencil and a soft airbrush that lay colour as it is, and
+        // three paint-blend brushes that pick up the colour under them (Blending), thin it (Water)
+        // and carry it along (Persistence). Starting values, to be matched against sample strokes.
+        systemBrush(id = "system-fluid-pencil", name = "Fluid Pencil", group = PAINT_BLEND_GROUP, size = 4f, hardness = 1f, spacing = .08f,
+            sizePressureMinimum = .25f, opacityPressureEnabled = true, opacityPressureMinimum = .6f, tags = listOf("fluid", "pencil")),
+        systemBrush(id = "system-fluid-airbrush", name = "Fluid Airbrush", group = PAINT_BLEND_GROUP, size = 60f, opacity = .6f, hardness = .05f,
+            spacing = .1f, flow = .5f, sizePressureEnabled = false, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("fluid", "airbrush")),
+        systemBrush(id = "system-fluid-brush", name = "Fluid Brush", group = PAINT_BLEND_GROUP, size = 24f, hardness = .85f, spacing = .1f, watercolor = true,
+            colorMix = .5f, sizePressureMinimum = .3f, tags = listOf("fluid", "brush", "blend")),
+        systemBrush(id = "system-fluid-watercolor", name = "Fluid Watercolor", group = PAINT_BLEND_GROUP, size = 40f, hardness = .6f, spacing = .1f, watercolor = true,
+            colorMix = .5f, sizePressureMinimum = .5f, tags = listOf("fluid", "watercolor", "blend")),
+        systemBrush(id = "system-fluid-marker", name = "Fluid Marker", group = PAINT_BLEND_GROUP, size = 18f, opacity = .75f, hardness = .9f, spacing = .1f, watercolor = true,
+            colorMix = .2f, sizePressureMinimum = .6f, tags = listOf("fluid", "marker", "blend")),
+
         // Inking tools: a responsive G pen plus general painting and monoline pens.
         systemBrush(
             id = "system-g-pen",
@@ -189,6 +206,11 @@ object SystemBrushCatalog {
             horizontalRoundnessJitter = .3f, verticalRoundnessJitter = .3f, colorJitter = jitter),
     )
 
+    /** Paint blend with full charge and attack, so the brush's opacity and flow alone set how much each dab lays down. */
+    private fun paintBlend(preset: BrushPresetV5, blending: Float, water: Float, persistence: Float, keepOpacity: Boolean, byPressure: Boolean) =
+        preset.copy(wetMix = WetMixSettings(charge = 1f, attack = 1f, mixMode = app.inkloom.document.ColorMixMode.PAINT_BLEND,
+            blending = blending, water = water, persistence = persistence, keepOpacity = keepOpacity, blendingByPressure = byPressure))
+
     private fun chalkStick(preset: BrushPresetV5, tooth: Float) = preset.copy(
         tipTexture = TipTextureSettings(procedural = true, proceduralKind = ProceduralTipKind.CHALK, toothStrength = tooth),
         stamp = (preset.stamp ?: StampSettings()).copy(randomRotationDegrees = 180f),
@@ -199,6 +221,9 @@ object SystemBrushCatalog {
      * not a map, because [brushes] is built before later properties of this object are initialized.
      */
     private fun authored(id: String): ((BrushPresetV5) -> BrushPresetV5)? = mapOf<String, (BrushPresetV5) -> BrushPresetV5>(
+        "system-fluid-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .5f, keepOpacity = false, byPressure = false) },
+        "system-fluid-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = false) },
+        "system-fluid-marker" to { preset -> paintBlend(preset, blending = .15f, water = 0f, persistence = .5f, keepOpacity = true, byPressure = false) },
         // The raster engine draws no stroke taper, so these pens taper through pressure: almost no
         // width at the lightest touch, which a pen stroke passes through as it lands and lifts.
         "system-clean-liner" to { preset ->
