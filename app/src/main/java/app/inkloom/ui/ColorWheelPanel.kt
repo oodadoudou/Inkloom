@@ -84,7 +84,9 @@ internal fun ColorWheelPanel(
     val context = LocalContext.current
     val density = LocalDensity.current
     val preferences = remember(context) { context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE) }
-    var triangleMode by remember { mutableStateOf(preferences.getBoolean("wheelHlsTriangle", true)) }
+    // A compact column starts on the saturation/value square; a choice the user made is kept everywhere.
+    val compactPanels = LocalCompactPanels.current
+    var triangleMode by remember { mutableStateOf(preferences.getBoolean("wheelHlsTriangle", !compactPanels)) }
     var rgbValues by remember { mutableStateOf(preferences.getBoolean("wheelRgbValues", true)) }
     var draft by remember { mutableStateOf(initialDraft ?: ColorPickerDraft.fromColor(color)) }
     var editStart by remember { mutableStateOf<ColorPickerDraft?>(null) }
@@ -119,7 +121,13 @@ internal fun ColorWheelPanel(
     val vertexPaint = remember { Paint().apply { this.color = Color.White } }
     val ringLabel = tr("Hue ring", "色相环")
     val fieldLabel = tr("Saturation and brightness field", "饱和度和明度区域")
-    Column(Modifier.fillMaxWidth().background(Paper)) {
+    val screenDensity = LocalDensity.current
+    var panelWidth by remember { mutableStateOf(Dp.Unspecified) }
+    val narrow = panelWidth != Dp.Unspecified && panelWidth < NARROW_VALUES_WIDTH
+    // Short as well as narrow (a palette stacked under the wheel): the wheel keeps the room and the
+    // values stay one tap away on the edit button.
+    val valuesLine = narrow && maximumHeight >= SHORT_VALUES_HEIGHT
+    Column(Modifier.fillMaxWidth().background(Paper).onSizeChanged { panelWidth = with(screenDensity) { it.width.toDp() } }) {
         var visibleWheelSize by remember { mutableStateOf(IntSize.Zero) }
         val wheelInput = Modifier.onSizeChanged { visibleWheelSize = it }.pointerInput(triangleMode, visibleWheelSize) {
             if (size.width == 0 || size.height == 0) return@pointerInput
@@ -152,7 +160,7 @@ internal fun ColorWheelPanel(
                 }
             }, { updateLatest(it) }, { publishLatest(it) })
         }
-        ColorWheelLayout((maximumHeight - 42.dp).coerceAtLeast(132.dp), triangleMode, wheelInput) {
+        ColorWheelLayout((maximumHeight - if (valuesLine) 62.dp else 42.dp).coerceAtLeast(if (narrow) 72.dp else 132.dp), triangleMode, wheelInput) {
                 Canvas(Modifier.semantics { contentDescription = ringLabel }) {
                     val outer = size.minDimension / 2f - 3.dp.toPx()
                     val thickness = outer * .17f
@@ -183,6 +191,19 @@ internal fun ColorWheelPanel(
                     drawCircle(Color.White, 4.dp.toPx(), marker, style = Stroke(1.dp.toPx()))
                 }
         }
+        // The channel values; beside the swatches when there is room, on their own line under them in a narrow column.
+        @Composable fun channelValues(modifier: Modifier) {
+            Row(modifier.semantics { contentDescription = tr("Color channel values", "颜色通道数值") }
+                .combinedClickable(onClick = { rgbValues = !rgbValues; preferences.edit { putBoolean("wheelRgbValues", rgbValues) } }, onLongClick = { editStart = draft }),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                val values = if (rgbValues) listOf("R" to AndroidColor.red(draft.color).toString(), "G" to AndroidColor.green(draft.color).toString(), "B" to AndroidColor.blue(draft.color).toString())
+                    else if (triangleMode) listOf("H" to "${draft.hue.roundToInt()}°", "L" to "${(draft.lightness * 100).roundToInt()}", "S" to "${(draft.hlsSaturation * 100).roundToInt()}")
+                    else listOf("H" to "${draft.hue.roundToInt()}°", "S" to "${(draft.saturation * 100).roundToInt()}", "V" to "${(draft.value * 100).roundToInt()}")
+                values.forEach { (label, value) -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = MutedInk, fontSize = 10.sp); Spacer(Modifier.width(4.dp)); Text(value, color = Ink, fontSize = 11.sp)
+                } }
+            }
+        }
         Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val pair = colorPair
             Row(Modifier.width(68.dp).height(32.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,16 +224,7 @@ internal fun ColorWheelPanel(
             if (pair != null && onSwapColors != null) IconButton(onClick = onSwapColors, modifier = Modifier.size(32.dp)) {
                 Icon(InkloomIcons.Swap, tr("Swap foreground and background colors", "交换前景色和背景色"), Modifier.size(17.dp), tint = Ink)
             }
-            Row(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = tr("Color channel values", "颜色通道数值") }
-                .combinedClickable(onClick = { rgbValues = !rgbValues; preferences.edit { putBoolean("wheelRgbValues", rgbValues) } }, onLongClick = { editStart = draft }),
-                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                val values = if (rgbValues) listOf("R" to AndroidColor.red(draft.color).toString(), "G" to AndroidColor.green(draft.color).toString(), "B" to AndroidColor.blue(draft.color).toString())
-                    else if (triangleMode) listOf("H" to "${draft.hue.roundToInt()}°", "L" to "${(draft.lightness * 100).roundToInt()}", "S" to "${(draft.hlsSaturation * 100).roundToInt()}")
-                    else listOf("H" to "${draft.hue.roundToInt()}°", "S" to "${(draft.saturation * 100).roundToInt()}", "V" to "${(draft.value * 100).roundToInt()}")
-                values.forEach { (label, value) -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = MutedInk, fontSize = 10.sp); Spacer(Modifier.width(4.dp)); Text(value, color = Ink, fontSize = 11.sp)
-                } }
-            }
+            if (!narrow) channelValues(Modifier.weight(1f).fillMaxHeight()) else Spacer(Modifier.weight(1f))
             IconButton(onClick = { editStart = draft }, modifier = Modifier.size(28.dp)) {
                 Icon(InkloomIcons.Properties, tr("Edit color values", "编辑颜色数值"), Modifier.size(17.dp), tint = MutedInk)
             }
@@ -225,6 +237,7 @@ internal fun ColorWheelPanel(
                 Icon(InkloomIcons.Grip, null, Modifier.size(14.dp), tint = MutedInk)
             }
         }
+        if (valuesLine) channelValues(Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 4.dp))
     }
     editStart?.let { original ->
         fun cancel() {
@@ -343,3 +356,9 @@ private suspend fun PointerInputScope.pickerGesture(
         }
     } finally { if (!committed) preview(original) }
 }
+
+/** Below this width the swatch row has no room left for the channel values, so they get their own line. */
+private val NARROW_VALUES_WIDTH = 250.dp
+
+/** Below this height a narrow wheel drops its line of channel values. */
+private val SHORT_VALUES_HEIGHT = 200.dp

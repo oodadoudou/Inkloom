@@ -772,6 +772,16 @@ private fun ToolDockItems(tool: EditorTool, toolPaletteLayout: String, onTool: (
     }
 }
 
+/** One entry of the tool palette, as the rail shows it; the toolbox panel uses the same buttons. */
+@Composable
+internal fun ToolPaletteEntryButton(entry: ToolPaletteEntry, tool: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
+                                    onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) = when (entry) {
+    ToolPaletteEntry.Separator -> Unit
+    is ToolPaletteEntry.Tool -> ToolPaletteButton(entry.tool, tool, brushes, selectedBrushId, onTool, onBrushPreset)
+    is ToolPaletteEntry.Kind -> BrushKindButton(entry.kind, BrushPopupSide.BESIDE)
+    is ToolPaletteEntry.View -> ViewToolButton(entry.kind)
+}
+
 @Composable
 private fun ToolPaletteButton(value: EditorTool, selected: EditorTool, brushes: List<ImportedBrush>, selectedBrushId: String?,
                               onTool: (EditorTool) -> Unit, onBrushPreset: (ImportedBrush) -> Unit) {

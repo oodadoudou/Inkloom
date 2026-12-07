@@ -10,7 +10,7 @@ import kotlin.math.abs
  */
 /** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
 /** The colour palettes stay last (WHEEL onwards); Timeline, Animation Cels and Auto Action come before them. */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, VIEW_BAR, TOOLBOX, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -70,6 +70,8 @@ data class EditorPanelLayout(
         FloatingPanels(PanelNode.Tabs("align", listOf(EditorPanel.ALIGN)), PanelRect(128f, 120f, 280f, 340f)),
         FloatingPanels(PanelNode.Tabs("brush-size", listOf(EditorPanel.BRUSH_SIZE)), PanelRect(128f, 120f, 240f, 300f)),
         FloatingPanels(PanelNode.Tabs("command-bar", listOf(EditorPanel.COMMAND_BAR)), PanelRect(128f, 12f, 520f, 56f)),
+        FloatingPanels(PanelNode.Tabs("view-bar", listOf(EditorPanel.VIEW_BAR)), PanelRect(128f, 12f, 720f, 52f)),
+        FloatingPanels(PanelNode.Tabs("toolbox", listOf(EditorPanel.TOOLBOX)), PanelRect(128f, 80f, 200f, 220f)),
         FloatingPanels(PanelNode.Tabs("timeline", listOf(EditorPanel.TIMELINE)), PanelRect(128f, 360f, 640f, 320f)),
         FloatingPanels(PanelNode.Tabs("animation-cels", listOf(EditorPanel.ANIMATION_CELS)), PanelRect(880f, 120f, 300f, 420f)),
         FloatingPanels(PanelNode.Tabs("auto-actions", listOf(EditorPanel.AUTO_ACTIONS)), PanelRect(880f, 120f, 300f, 420f)),
@@ -90,6 +92,11 @@ data class EditorPanelLayout(
     val minimized: Set<String> = emptySet(),
     /** Palettes that an icon dock opens by expanding the whole dock ("display palette as tab"); the others pop up. */
     val tabPalettes: Set<EditorPanel> = emptySet(),
+    /**
+     * The dense painting style: docked palettes show a thin grip (or a short tab row) instead of a
+     * title row with a close button, and the docks have no header row.
+     */
+    val compact: Boolean = false,
 )
 
 /** The window holding the brush detail panel in the default layout. */
@@ -112,6 +119,10 @@ object EditorPanelLayouts {
     const val groupGripWidth = 30f
     /** Title row owning the group grip, tab grips and close button. */
     const val titleHeight = 32f
+    /** One-row bars: drawn without a title row, with a grip at their left end to move them. */
+    fun isBar(panel: EditorPanel): Boolean = panel == EditorPanel.VIEW_BAR
+    /** A bar's height docked: one row of 32 dp buttons. */
+    const val barHeight = 36f
 
     /** A title grip owns the complete window or the highest docked group without canvas. */
     fun groupSourceId(layout: EditorPanelLayout, tabId: String): String? {
@@ -135,6 +146,15 @@ object EditorPanelLayouts {
     const val minimizeWidth = 26f
     /** Bar above each dock column with its hide and icon buttons. */
     const val dockHeaderHeight = 22f
+    /** The compact style's grip over a docked palette, and its tab row when palettes share a place. */
+    const val compactGripHeight = 10f
+    const val compactTabsHeight = 24f
+    /** The row above a palette's content: its title row, or in the compact style a dock's grip or tab row. */
+    fun headerHeight(layout: EditorPanelLayout, tabs: PanelNode.Tabs, floating: Boolean): Float = when {
+        !layout.compact || floating -> titleHeight
+        tabs.panels.size > 1 -> compactTabsHeight
+        else -> compactGripHeight
+    }
     const val iconDockWidth = 48f
     const val hiddenDockWidth = 20f
 
@@ -144,7 +164,7 @@ object EditorPanelLayouts {
         EditorPanel.BRUSHES -> 160f
         EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES -> 140f
         EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
-        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> 110f
+        EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.TOOLBOX -> 110f
         EditorPanel.MATERIALS, EditorPanel.ALIGN, EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> 160f
         EditorPanel.BRUSH_DETAIL -> 200f
     }
@@ -259,7 +279,8 @@ object EditorPanelLayouts {
     fun minimumHeight(node: PanelNode): Float = when(node) {
         is PanelNode.Space -> 24f
         is PanelNode.Canvas -> 160f
-        is PanelNode.Tabs -> 72f
+        // A bar is one row of buttons.
+        is PanelNode.Tabs -> if (node.panels.singleOrNull()?.let(::isBar) == true) barHeight else 72f
         is PanelNode.Split -> if(!node.horizontal) minimumHeight(node.first)+minimumHeight(node.second)+4f else maxOf(minimumHeight(node.first),minimumHeight(node.second))
     }
     private fun cut(total: Float, fraction: Float, first: Float, second: Float): Float =
@@ -272,7 +293,7 @@ object EditorPanelLayouts {
             when (id) { expanded -> DockDisplay.NORMAL; in layout.hiddenDocks -> DockDisplay.HIDDEN; in layout.iconDocks -> DockDisplay.ICONS; else -> DockDisplay.NORMAL }
         }
         fun place(node: PanelNode, outer: PanelRect, rootId: String, floating: Boolean, column: DockColumn? = null) {
-            val header = if (column?.display == DockDisplay.NORMAL) outer.copy(height = minOf(dockHeaderHeight, outer.height / 2f)) else null
+            val header = if (column?.display == DockDisplay.NORMAL && !layout.compact) outer.copy(height = minOf(dockHeaderHeight, outer.height / 2f)) else null
             val rect = header?.let { outer.copy(y = it.bottom, height = outer.height - it.height) } ?: outer
             add(PanelSlot(node, rect, rootId, floating, column?.copy(header = header)))
             if (node !is PanelNode.Split || (column != null && column.display != DockDisplay.NORMAL)) return

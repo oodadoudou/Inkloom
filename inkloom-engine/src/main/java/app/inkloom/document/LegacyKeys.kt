@@ -16,6 +16,11 @@ object LegacyKeys {
         "repair.dynamics" to "csp.dynamics",
     )
 
+    /** Built-in workspaces saved under an earlier name, to the name they have now. */
+    private val workspaceNames = mapOf("SAI" to "TWO_COLUMN")
+
+    fun workspace(name: String): String = workspaceNames[name] ?: name
+
     private val renamedOptions = engineOptions.entries.associate { (new, old) -> old to new }
 
     fun command(id: String): String =

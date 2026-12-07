@@ -94,7 +94,7 @@ object WorkspaceCarry {
     /** The workspace [current] names as it was saved (a built-in one as shipped), for Reload; null when it is gone or none is in use. */
     fun reloadTarget(current: String?, named: NamedPanelLayouts): NamedPanelLayout? = when {
         current == null -> null
-        current.startsWith(BUILT_IN_PREFIX) -> BuiltInWorkspace.entries.firstOrNull { it.name == current.removePrefix(BUILT_IN_PREFIX) }?.let(BuiltInWorkspaces::snapshot)
+        current.startsWith(BUILT_IN_PREFIX) -> BuiltInWorkspace.entries.firstOrNull { it.name == app.inkloom.document.LegacyKeys.workspace(current.removePrefix(BUILT_IN_PREFIX)) }?.let(BuiltInWorkspaces::snapshot)
         else -> named.entries.firstOrNull { it.name == current }
     }
 }

@@ -87,6 +87,7 @@ import app.inkloom.importer.BrushRoleClassifier
 import app.inkloom.model.*
 import app.inkloom.engine.v5.selection.DocumentSelectionRuntime
 import app.inkloom.settings.AppSettings
+import app.inkloom.settings.BrushPages
 import app.inkloom.settings.brushFigure
 import app.inkloom.settings.AppSettingsBackupCodec
 import app.inkloom.settings.AppSettingsStore
@@ -1715,6 +1716,7 @@ private fun EditorScreen(
     }
     fun toggleBrushPanel() = setBrushPanelOpen(!panelState.isActive(EditorPanel.BRUSHES))
     val brushPopup = remember { BrushPopupState() }
+    val toolPicks = remember { ToolPicks() }
     val toolPopup = remember { BrushPopupState() }
     /** Every other tool's pop-up: its sub tools and their settings, beside the button that opened it. */
     fun openToolPopup(anchor: androidx.compose.ui.unit.IntRect, side: BrushPopupSide) {
@@ -2399,8 +2401,24 @@ private fun EditorScreen(
         if (settings.panelRailLeft) VerticalDivider(color = OutlineSoft)
         }
     }
+    // Offered after a fill: keep filling with the same colour, from the header or the view bar.
+    @Composable fun ContinueFillChip(fillColor: Int) =
+        AssistChip(
+            onClick = {
+                if (modes.continueFilling) stopContinueFilling() else {
+                    modes.continueFilling = true
+                    continueFillStartedWithTool = tool
+                    canvasView?.setContinueFilling(true, fillColor)
+                }
+            },
+            label = { Text(if (modes.continueFilling) tr("Done filling", "完成填充") else tr("Continue filling", "继续填充"), fontSize = 10.sp) },
+            leadingIcon = { Icon(if (modes.continueFilling) InkloomIcons.Check else InkloomIcons.Fill, null, Modifier.size(16.dp)) },
+            modifier = Modifier.height(32.dp),
+        )
+    // The compact style shows back and Actions in the view bar instead of this header, while the bar is open.
+    val compactHeader = panelState.layout.compact && EditorPanel.VIEW_BAR in panelState.layout.open
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        BoxWithConstraints(Modifier.height(52.dp).fillMaxWidth().background(Paper).padding(horizontal = 10.dp)) {
+        if (!compactHeader) BoxWithConstraints(Modifier.height(52.dp).fillMaxWidth().background(Paper).padding(horizontal = 10.dp)) {
             // Narrow windows and large fonts: the title yields first, the command row scrolls, and
             // Actions stays reachable at the end instead of being pushed off-screen.
             val titleMaxWidth = minOf(180.dp, maxWidth * .18f)
@@ -2466,20 +2484,7 @@ private fun EditorScreen(
                         ProcreateTopButton(InkloomIcons.Move, tr("Move canvas", "移动画布"), selected = modes.handToolEnabled, onClick = { modes.handToolEnabled = !modes.handToolEnabled; modes.rotateToolEnabled = false })
                     }
                     Spacer(Modifier.weight(1f))
-                    offeredContinueFillColor?.let { fillColor ->
-                        AssistChip(
-                            onClick = {
-                                if (modes.continueFilling) stopContinueFilling() else {
-                                    modes.continueFilling = true
-                                    continueFillStartedWithTool = tool
-                                    canvasView?.setContinueFilling(true, fillColor)
-                                }
-                            },
-                            label = { Text(if (modes.continueFilling) tr("Done filling", "完成填充") else tr("Continue filling", "继续填充"), fontSize = 10.sp) },
-                            leadingIcon = { Icon(if (modes.continueFilling) InkloomIcons.Check else InkloomIcons.Fill, null, Modifier.size(16.dp)) },
-                            modifier = Modifier.height(32.dp),
-                        )
-                    }
+                    offeredContinueFillColor?.let { ContinueFillChip(it) }
                 }
                 ProcreateTopButton(InkloomIcons.More, tr("Actions", "操作"),
                     selected = overlays.workspaceMenu, onClick = { overlays.workspaceMenu = true })
@@ -2692,7 +2697,7 @@ private fun EditorScreen(
                         // The default Rails layout, then the layouts painters know from other apps.
                         listOf(
                             BuiltInWorkspace.STUDIO to tr("Rails layout", "Rails 布局"),
-                            BuiltInWorkspace.SAI to tr("SAI layout", "SAI 布局"),
+                            BuiltInWorkspace.TWO_COLUMN to tr("Two-column layout", "双栏布局"),
                             BuiltInWorkspace.PHOTOSHOP to tr("Photoshop layout", "Photoshop 布局"),
                             BuiltInWorkspace.PROCREATE to tr("Procreate layout", "Procreate 布局"),
                             BuiltInWorkspace.PAINTING to tr("Painting workspace", "绘画面板工作区"),
@@ -3096,7 +3101,7 @@ private fun EditorScreen(
                 EditorPanel.LAYERS -> panelState.show(EditorPanel.LAYERS, false)
                 EditorPanel.BRUSHES -> setBrushPanelOpen(false)
                 EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.BRUSH_DETAIL, EditorPanel.HISTORY, EditorPanel.ALIGN,
-                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> Unit
+                EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.TOOLBOX -> Unit
                 else -> if (panelState.layout.open.none { it.ordinal >= EditorPanel.WHEEL.ordinal }) {
                     colorPreview.clear()
                     canvasView?.inkColor = drawingInk; canvasView?.secondaryInkColor = backgroundColor
@@ -3145,6 +3150,29 @@ private fun EditorScreen(
                 kinds = BrushLibraryKinds(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds).takeIf { popup }, settings.brushGroupKinds) {
                     onSettingsChange(settings.copy(brushGroupKinds = it))
                 },
+            )
+        }
+        /** The compact style's brush tiles: the user's pages, built from the library the first time they show. */
+        @Composable fun brushTilesHost(): BrushTilesHost {
+            val names = Triple(tr("Basic", "基本"), tr("Paint mixing", "颜料混合"), tr("My brushes", "我的笔刷"))
+            val pages = remember(settings.brushPages, brushes, settings.fluidPainting) {
+                BrushPages.decode(settings.brushPages) ?: BrushPages.initial(
+                    systemBrushCatalog().filter { settings.fluidPainting || it.groupName != SystemBrushCatalog.PAINT_BLEND_GROUP },
+                    app.inkloom.importer.BrushLibraryInventory.importedUsable(brushes), names)
+            }
+            return BrushTilesHost(
+                library = availableBrushes, stored = brushes, pages = pages,
+                onPages = { onSettingsChange(settings.copy(brushPages = BrushPages.encode(it))) },
+                selectedBrushId = selectedBrushId, groupKinds = settings.brushGroupKinds,
+                onSelect = ::selectWorkspaceBrush, onOpenSettings = ::openBrushDetail,
+                onReplaceStored = { updated ->
+                    onReplaceBrushes(updated)
+                    // A factory brush in use is not among the stored records and stays in use.
+                    activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } ?: current.takeIf { c -> brushes.none { it.id == c.id } } }
+                    if (activeBrush == null) selectedBrushId = null
+                },
+                onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
+                onExport = onExportBrush, onImport = { onImportBrushes(null) },
             )
         }
         /** What a non-brush tool's settings read and change, for its pop-up, its palette and the context bar. */
@@ -4102,6 +4130,7 @@ private fun EditorScreen(
                 fun pickBrushKind(kind: BrushToolKind) {
                     when (val pick = brushKindPick(kind, activeBrush, settings, availableBrushes)) { is BrushKindPick.Tool -> chooseTool(pick.tool); is BrushKindPick.Brush -> selectWorkspaceBrush(pick.brush) }
                 }
+                toolPicks.tool = ::chooseTool; toolPicks.kind = ::pickBrushKind
                 if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = viewSnapOn(CommandCatalog.SHOW_GRID, settings), gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { toggledViewSnap(CommandCatalog.SHOW_GRID, settings)?.let(onSettingsChange) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
                     toolbarDragOrigin = Triple(settings.toolbarDock, toolbarX, toolbarY)
                     toolbarDragTravel = 0f
@@ -4702,7 +4731,16 @@ private fun EditorScreen(
                 modifier = Modifier.fillMaxSize(),
             )
                     }
-                    EditorPanel.BRUSHES -> BrushLibraryPane(Modifier.fillMaxSize())
+                    // The compact style shows the user's pages of brush tiles; the others the whole library.
+                    EditorPanel.BRUSHES -> if (panelState.layout.compact) BrushTilesPane(brushTilesHost(), Modifier.fillMaxSize())
+                        else BrushLibraryPane(Modifier.fillMaxSize())
+                    EditorPanel.TOOLBOX -> CompositionLocalProvider(
+                        LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds)) { toolPicks.kind(it) },
+                        LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) },
+                        LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) {
+                        ToolboxPanel(ToolboxHost(tool, settings.toolPaletteLayout, brushes, selectedBrushId, { toolPicks.tool(it) },
+                            ::selectWorkspaceBrush, brushColor, ::changeBrushColor))
+                    }
                     EditorPanel.SUBTOOLS -> SubtoolsPane()
                     EditorPanel.PROPERTIES -> ToolPropertiesPane()
                     EditorPanel.NAVIGATOR -> NavigatorPanel(canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
@@ -4710,6 +4748,16 @@ private fun EditorScreen(
                     }, assets, settings.language, ::applyViewport, ::fitPage, ::actualSize,
                         wrapPreview = selectedPage.pixelArt && settings.pixelWrap, onToggleFlip = { viewFlippedVertically = !viewFlippedVertically }) { viewMirrored = !viewMirrored }
                     EditorPanel.SUBVIEW -> SubViewPanel(settings.language, ::changeBrushColor)
+                    EditorPanel.VIEW_BAR -> ViewBarPanel(ViewBarHost(
+                        onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() },
+                        onDeselect = { if (canvasView?.clearSelection() == true) selectionFeather = 0f },
+                        onInvertSelection = { commandHost.registry.run(CommandCatalog.INVERT_SELECTION) },
+                        target = canvasView?.takeIf { it.width > 0 && it.height > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
+                            NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically), it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx)
+                        },
+                        onViewport = ::applyViewport, onActualSize = ::actualSize, onToggleMirror = { viewMirrored = !viewMirrored },
+                        onBack = onBack.takeIf { compactHeader }, onMenu = { overlays.workspaceMenu = true }.takeIf { compactHeader },
+                        trailing = offeredContinueFillColor?.takeIf { compactHeader }?.let { color -> { ContinueFillChip(color) } }))
                     EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR -> UtilityPanel(panel, historyList, settings.language) { canvasView?.jumpToHistory(it) }
                     EditorPanel.MATERIALS -> materialsPanel(); EditorPanel.ALIGN -> AlignDistributePanel(settings, onSettingsChange, alignHost())
                     EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> AnimationPalette(panel, AnimationPaletteHost(selectedPage, maskAssets,
@@ -4723,7 +4771,11 @@ private fun EditorScreen(
                             onRestored = ::updateLibraryBrush,
                             onDelete = { id -> onDeleteBrush(id); if (activeBrush?.id == id) { activeBrush = null; selectedBrushId = null } }),
                         modifier = Modifier.fillMaxSize())
-                    else -> BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)) {
+                    else -> Column(Modifier.fillMaxSize()) {
+                    // A compact column stacks the colour palettes under the wheel; the strip turns each on or off.
+                    if (panel == EditorPanel.WHEEL && panelState.layout.compact)
+                        ColorStackToggles(panelState.layout.open) { shown, on -> setManagedPanelVisible(shown, on) }
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(6.dp)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,
                         colorPair = ColorPairControls(mainColor, backgroundColor, modes.editSecondaryColor, ::selectDrawingSlot),
@@ -4761,6 +4813,7 @@ private fun EditorScreen(
                             appWideColorHistory = appWide
                         },
                     )
+                    }
                     }
                 }
             }

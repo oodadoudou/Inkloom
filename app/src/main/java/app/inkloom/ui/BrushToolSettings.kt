@@ -77,8 +77,10 @@ internal fun BrushToolSettings(
     val language = LocalUiLanguage.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
         BrushSettingsHeader(brush, onReset, onOpenDetail, locked, onLocked)
-        key(brush.id, brush.v5PresetJson) {
-            val initial = remember { runCatching { QuickBrushEditSession.start(brush, allSettings(brush, pins)) } }
+        val compact = LocalCompactPanels.current
+        key(brush.id, brush.v5PresetJson, compact) {
+            val leading = if (compact) pins + CompactBrushOrder + MinimumSizeOption + MinimumOpacityOption else pins
+            val initial = remember { runCatching { QuickBrushEditSession.start(brush, allSettings(brush, leading)) } }
             var session by remember { mutableStateOf(initial.getOrNull()) }
             var error by remember { mutableStateOf<String?>(null) }
             val latestPreset by rememberUpdatedState(onPreset)
@@ -88,21 +90,33 @@ internal fun BrushToolSettings(
                 if (draft.changed) runCatching { latestPreset(draft.current) }.onFailure { error = it.message; cancel() }
             }
             val preset = session?.current
-            BrushSizeAndOpacity(size, opacity.takeIf { showOpacity }, onSize, onOpacity, onValueFinished, pixelSizes,
-                sizeDynamics = preset?.dynamics?.pressure?.widthEnabled, opacityDynamics = preset?.dynamics?.pressure?.depositionEnabled,
-                onDynamics = onDynamics, anchor = dynamicsAnchor)
+            val byId = session?.options?.associateBy(BrushOptionDescriptor::id).orEmpty()
+            @Composable fun SettingRow(option: BrushOptionDescriptor, rowModifier: Modifier = Modifier) = BrushSettingRow(
+                option, option.get(requireNotNull(session).current), language,
+                onValue = { session = requireNotNull(session).change(option.id, it) },
+                onFinished = ::commit, onCancel = ::cancel, modifier = rowModifier,
+            )
+            // A compact column keeps one order for every brush: each minimum under its own bar,
+            // then the everyday settings, then whatever else the user pinned.
+            val fixed = if (compact) CompactBrushOrder.filter { it in byId } else emptyList()
+            fun state(on: Boolean?) = if (on == true) DynamicsState.ON else DynamicsState.OFF
+            ToolSizeBar(size, onSize, onValueFinished, pixelSizes, state(preset?.dynamics?.pressure?.widthEnabled),
+                onDynamics?.let { { it("size") } }, dynamicsAnchor("size"))
+            if (compact) byId[MinimumSizeOption]?.let { SettingRow(it) }
+            if (showOpacity) {
+                PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onValueFinished,
+                    { "${it.toInt()}%" }, state(preset?.dynamics?.pressure?.depositionEnabled), onDynamics?.let { { it("opacity") } },
+                    modifier = dynamicsAnchor("opacity"))
+                if (compact) byId[MinimumOpacityOption]?.let { SettingRow(it) }
+            }
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
             val dual = preset?.dual
             if (dual != null && onDualBrush != null) PropertySwitch(tr("Dual brush", "双重画笔"), dual.enabled, onDualBrush)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
             session?.let { draft ->
-                val byId = draft.options.associateBy(BrushOptionDescriptor::id)
-                val pinned = pins.mapNotNull(byId::get)
-                @Composable fun SettingRow(option: BrushOptionDescriptor, rowModifier: Modifier = Modifier) = BrushSettingRow(
-                    option, option.get(draft.current), language,
-                    onValue = { session = requireNotNull(session).change(option.id, it) },
-                    onFinished = ::commit, onCancel = ::cancel, modifier = rowModifier,
-                )
+                fixed.forEach { id -> SettingRow(byId.getValue(id)) }
+                val placed = if (compact) fixed.toSet() + MinimumSizeOption + MinimumOpacityOption else emptySet()
+                val pinned = pins.filterNot { it in placed }.mapNotNull(byId::get)
                 pinned.forEach { option ->
                     if (more) PinnableBrushSettingRow(option, pinned = true, onPinned = { on -> onPinned(option.id, on) }) { row -> SettingRow(option, row) }
                     else SettingRow(option)
@@ -111,7 +125,7 @@ internal fun BrushToolSettings(
                 AntiOverflowRows(draft.current) { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } }
                 MoreToggle(more) { more = !more }
                 if (more) {
-                    draft.options.filterNot { it in pinned }.forEach { option ->
+                    draft.options.filterNot { it in pinned || it.id in placed }.forEach { option ->
                         PinnableBrushSettingRow(option, pinned = false, onPinned = { on -> onPinned(option.id, on) }) { row -> SettingRow(option, row) }
                     }
                     onSaveAsInitial?.let { save -> SaveAsInitialRow(save) }
@@ -120,6 +134,19 @@ internal fun BrushToolSettings(
         }
     }
 }
+
+/** The minimums that sit under Size and Opacity in a compact column. */
+private const val MinimumSizeOption = "pressureSizeMinimum"
+private const val MinimumOpacityOption = "pressureOpacityMinimum"
+
+/**
+ * A compact column's settings after Size and Opacity, for every brush that has them: blend mode,
+ * edge, grain, then how paint mixes (blending, water, persistence, keep opacity, blending by pressure).
+ */
+internal val CompactBrushOrder = listOf(
+    "blendMode", "hardness", "paperGrainStrength", "textureDensity",
+    "paintBlending", "paintWater", "paintPersistence", "keepOpacityEnabled", "blendingPressureEnabled",
+)
 
 /** Every setting this brush offers, pinned ones first in their order. */
 private fun allSettings(brush: ImportedBrush, pins: List<String>): List<String> {
@@ -149,26 +176,6 @@ private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, on
             Icon(InkloomIcons.Wrench, tr("All brush settings", "全部笔刷设置"), Modifier.size(18.dp), tint = Ink)
         }
     }
-}
-
-/** Size and Opacity on the context bar's own scale, so the two always show the same value. */
-@Composable
-private fun BrushSizeAndOpacity(
-    size: Float,
-    opacity: Float?,
-    onSize: (Float) -> Unit,
-    onOpacity: (Float) -> Unit,
-    onFinished: () -> Unit,
-    pixelSizes: Boolean,
-    sizeDynamics: Boolean?,
-    opacityDynamics: Boolean?,
-    onDynamics: ((String) -> Unit)?,
-    anchor: (String) -> Modifier,
-) {
-    fun state(on: Boolean?) = if (on == true) DynamicsState.ON else DynamicsState.OFF
-    ToolSizeBar(size, onSize, onFinished, pixelSizes, state(sizeDynamics), onDynamics?.let { { it("size") } }, anchor("size"))
-    if (opacity != null) PropertyBar(tr("Opacity", "不透明度"), (opacity * 100f).coerceIn(5f, 100f), 5f..100f, { onOpacity(it / 100f) }, onFinished,
-        { "${it.toInt()}%" }, state(opacityDynamics), onDynamics?.let { { it("opacity") } }, modifier = anchor("opacity"))
 }
 
 /** A tool's size on the context bar's scale: square-root from 0.5 to 400 px, or whole pixels on a pixel page. */

@@ -50,8 +50,8 @@ class BuiltInWorkspaceTest {
         EditorPanelLayouts.slots(preset.layout, 1280f, 700f).single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect
     private fun canvas(preset: NamedPanelLayout) = EditorPanelLayouts.slots(preset.layout, 1280f, 700f).single { it.node is PanelNode.Canvas }.rect
 
-    @Test fun saiDocksTwoColumnsLeftOfTheCanvasWithToolsOnTop() {
-        val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.SAI)
+    @Test fun twoColumnDocksTwoColumnsLeftOfTheCanvasWithTheViewBarOnTop() {
+        val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
         assertTrue(EditorPanelLayouts.isValid(preset.layout))
         val canvas = canvas(preset)
         val navigator = rect(preset, EditorPanel.NAVIGATOR); val layers = rect(preset, EditorPanel.LAYERS)
@@ -60,9 +60,68 @@ class BuiltInWorkspaceTest {
         assertTrue("navigator over layers", navigator.bottom <= layers.y + 1f)
         assertTrue("colour over tools", colors.bottom <= brushes.y + 1f)
         assertTrue("navigator and layers outside, colour beside the canvas", layers.right <= colors.x + 1f)
-        assertEquals(ToolbarDock.TOP, preset.toolRail!!.applyTo(AppSettings()).toolbarDock)
-        assertFalse(preset.toolRail!!.vertical)
+        // The tools are in the toolbox, between the colours and the brushes; the rail is hidden and,
+        // shown again, stands down the canvas's left side, as the view bar owns the top edge.
+        val toolbox = rect(preset, EditorPanel.TOOLBOX)
+        assertTrue("the toolbox is open", EditorPanel.TOOLBOX in preset.layout.open)
+        assertTrue("colour over the toolbox over the brushes", colors.bottom <= toolbox.y + 1f && toolbox.bottom <= brushes.y + 1f)
+        assertFalse("no tool rail", preset.toolRail!!.applyTo(AppSettings()).showToolbar)
+        assertEquals(ToolbarDock.LEFT, preset.toolRail!!.applyTo(AppSettings()).toolbarDock)
+        assertTrue(preset.toolRail!!.vertical)
         assertTrue("the canvas keeps most of the window", canvas.width >= 700f)
+        val bar = rect(preset, EditorPanel.VIEW_BAR)
+        assertTrue("the view bar is open", EditorPanel.VIEW_BAR in preset.layout.open)
+        assertTrue("the view bar runs along the top of the canvas only", bar.bottom <= canvas.y + 1f && bar.x >= colors.right - 1f)
+        assertTrue("the view bar is one row: ${bar.height}", bar.height <= 40f)
+    }
+
+    @Test fun twoColumnEndsTheMiddleColumnWithSizesAndStacksColourPalettesUnderTheWheel() {
+        val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
+        val sizes = rect(preset, EditorPanel.BRUSH_SIZE); val properties = rect(preset, EditorPanel.PROPERTIES)
+        assertTrue("the size dots are open", EditorPanel.BRUSH_SIZE in preset.layout.open)
+        assertTrue("sizes under the brush settings", properties.bottom <= sizes.y + 1f)
+        assertEquals(BuiltInWorkspaces.TWO_COLUMN_INNER, sizes.width, 2f)
+        // Each palette has its own place under the wheel, closed until its switch opens it.
+        val tabs = mutableListOf<PanelNode.Tabs>()
+        fun collect(node: PanelNode) { when (node) { is PanelNode.Tabs -> tabs += node; is PanelNode.Split -> { collect(node.first); collect(node.second) } else -> Unit } }
+        collect(preset.layout.dock)
+        BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel ->
+            assertEquals("$panel alone", listOf(panel), tabs.single { panel in it.panels }.panels)
+            assertFalse("$panel starts closed", panel in preset.layout.open)
+        }
+        val opened = preset.layout.copy(open = preset.layout.open + EditorPanel.SLIDERS + EditorPanel.MIX)
+        val slots = EditorPanelLayouts.slots(opened, 1440f, 860f)
+        fun at(panel: EditorPanel) = slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect
+        val wheel = at(EditorPanel.WHEEL); val sliders = at(EditorPanel.SLIDERS); val mix = at(EditorPanel.MIX)
+        assertTrue("wheel, then sliders, then mixer", wheel.bottom <= sliders.y + 1f && sliders.bottom <= mix.y + 1f)
+        assertTrue("toolbox still under the colours", mix.bottom <= at(EditorPanel.TOOLBOX).y + 1f)
+        // One palette open: the wheel keeps most of the colour space.
+        val one = EditorPanelLayouts.slots(preset.layout.copy(open = preset.layout.open + EditorPanel.SLIDERS), 1440f, 860f)
+        fun inOne(panel: EditorPanel) = one.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
+        assertTrue("the wheel keeps most: ${inOne(EditorPanel.WHEEL)} vs ${inOne(EditorPanel.SLIDERS)}", inOne(EditorPanel.WHEEL) > inOne(EditorPanel.SLIDERS) * 1.4f)
+        // With the palettes closed each part of the column has room for what it shows.
+        val closed = EditorPanelLayouts.slots(preset.layout, 1440f, 860f)
+        fun tall(panel: EditorPanel) = closed.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
+        assertTrue("the wheel and its row: ${tall(EditorPanel.WHEEL)}", tall(EditorPanel.WHEEL) >= 230f)
+        assertTrue("the toolbox: ${tall(EditorPanel.TOOLBOX)}", tall(EditorPanel.TOOLBOX) >= 180f)
+        assertTrue("two rows of sizes: ${tall(EditorPanel.BRUSH_SIZE)}", tall(EditorPanel.BRUSH_SIZE) in 76f..110f)
+        assertTrue("the layer list gets most of the left column", tall(EditorPanel.LAYERS) > tall(EditorPanel.NAVIGATOR) * 1.6f)
+    }
+
+    @Test fun twoColumnIsCompactAndLeavesATabletMostOfTheWidth() {
+        val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
+        assertTrue("the compact style", preset.layout.compact)
+        // A 14" tablet at 320 dpi is 1440 x 900 dp; the status bar and view bar take some height.
+        val slots = EditorPanelLayouts.slots(preset.layout, 1440f, 860f)
+        val canvas = slots.single { it.node is PanelNode.Canvas }.rect
+        fun width(panel: EditorPanel) = slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.width
+        assertEquals(BuiltInWorkspaces.TWO_COLUMN_OUTER, width(EditorPanel.NAVIGATOR), 2f)
+        assertEquals(BuiltInWorkspaces.TWO_COLUMN_INNER, width(EditorPanel.WHEEL), 2f)
+        assertTrue("the canvas keeps about three quarters: ${canvas.width}", canvas.width / 1440f >= .74f)
+        assertTrue("compact docks have no header row", slots.none { it.column?.header != null })
+        BuiltInWorkspace.entries.filter { it != BuiltInWorkspace.TWO_COLUMN }.forEach {
+            assertFalse("$it keeps the usual style", BuiltInWorkspaces.snapshot(it).layout.compact)
+        }
     }
 
     @Test fun photoshopStacksColorPropertiesAndLayersOnTheRightWithToolsLeft() {
@@ -86,7 +145,7 @@ class BuiltInWorkspaceTest {
     }
 
     @Test fun otherLayoutsUseTheContextBarAndLayoutsKeepItsPlace() {
-        listOf(BuiltInWorkspace.STUDIO, BuiltInWorkspace.PAINTING, BuiltInWorkspace.SAI, BuiltInWorkspace.PHOTOSHOP).forEach { workspace ->
+        listOf(BuiltInWorkspace.STUDIO, BuiltInWorkspace.PAINTING, BuiltInWorkspace.TWO_COLUMN, BuiltInWorkspace.PHOTOSHOP).forEach { workspace ->
             assertTrue("$workspace", BuiltInWorkspaces.snapshot(workspace).toolRail!!.applyTo(AppSettings(contextBar = false)).contextBar)
         }
         val moved = AppSettings(contextBarXDp = 120f, contextBarYDp = -40f)
@@ -102,6 +161,8 @@ class BuiltInWorkspaceTest {
         val cleared = AppSettings(showToolbar = false, showToolOptions = false, showPanelRail = false)
         BuiltInWorkspace.entries.filterNot { it == BuiltInWorkspace.READING }.forEach { workspace ->
             val restored = BuiltInWorkspaces.snapshot(workspace).toolRail!!.applyTo(cleared)
+            // The two-column layout has its tools and size in the middle column instead.
+            if (workspace == BuiltInWorkspace.TWO_COLUMN) return@forEach
             assertTrue("$workspace tools", restored.showToolbar)
             assertTrue("$workspace tool options", restored.showToolOptions)
             assertTrue("$workspace panel rail", restored.showPanelRail)

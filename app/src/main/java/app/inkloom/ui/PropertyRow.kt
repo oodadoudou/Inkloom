@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.ui.theme.Field
@@ -45,12 +48,24 @@ import app.inkloom.ui.theme.SageContainer
 /** Whether a value follows pen pressure (or another input), shown on its row's trailing button. */
 enum class DynamicsState { OFF, ON }
 
-private val RowHeight = 32.dp
+/**
+ * True inside the panels of a compact workspace: setting rows drop to 28 dp with a 2 dp gap, so a
+ * narrow column shows a brush's everyday settings without scrolling. Dialogs keep the roomy rows.
+ */
+internal val LocalCompactPanels = staticCompositionLocalOf { false }
+
+/** The height of one setting row. */
+internal val PropertyRowHeight: Dp
+    @Composable @ReadOnlyComposable get() = if (LocalCompactPanels.current) 28.dp else 32.dp
+
+private val RowHeight: Dp
+    @Composable @ReadOnlyComposable get() = PropertyRowHeight
 private val ControlShape = RoundedCornerShape(8.dp)
 private val MenuShape = RoundedCornerShape(10.dp)
 
 /** The gap between property rows in a column. */
-internal val PropertyRowGap = 6.dp
+internal val PropertyRowGap: Dp
+    @Composable @ReadOnlyComposable get() = if (LocalCompactPanels.current) 2.dp else 6.dp
 
 /**
  * One numeric setting as a value bar: label and value inside, drag anywhere, slow down by moving

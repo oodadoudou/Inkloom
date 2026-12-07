@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.inkloom.brushpresetv5.BrushBlendMode
@@ -49,7 +51,8 @@ import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
 
-private val RowHeight = 32.dp
+private val RowHeight: Dp
+    @Composable @ReadOnlyComposable get() = PropertyRowHeight
 private val ControlShape = RoundedCornerShape(8.dp)
 private val PinWidth = 28.dp
 
@@ -200,7 +203,8 @@ private fun choiceLabels(id: String, language: UiLanguage): List<String> = when 
     "colorJitterTarget" -> listOf(language.text("Main color and sub color", "主色和辅助色"), language.text("Main color", "主色"),
         language.text("Sub color", "辅助色"))
     "thicknessDirection" -> listOf(language.text("Horizontal", "水平"), language.text("Vertical", "垂直"))
-    "colorMixMode" -> listOf(language.text("Blend", "混合"), language.text("Running color", "运色"), language.text("Smear", "涂抹"))
+    "colorMixMode" -> listOf(language.text("Blend", "混合"), language.text("Running color", "运色"), language.text("Smear", "涂抹"),
+        language.text("Paint blend", "颜料混合"))
     "mixingMode" -> listOf(language.text("Standard", "标准"), language.text("Perceptual", "感知"))
     else -> DualCompositeMode.entries.map { it.localizedLabel(language) }
 }

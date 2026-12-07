@@ -169,7 +169,7 @@ class QuickAccessPersistenceTest {
         assertEquals("the user's windows are kept", older.floating, upgraded.floating.take(older.floating.size))
         assertEquals(added, upgraded.floating.drop(older.floating.size).flatMap { EditorPanelLayouts.members(it.node) }.toSet())
         assertEquals("they arrive closed", setOf(EditorPanel.LAYERS), upgraded.open)
-        listOf(BuiltInWorkspace.SAI, BuiltInWorkspace.PHOTOSHOP, BuiltInWorkspace.PROCREATE).forEach { workspace ->
+        listOf(BuiltInWorkspace.TWO_COLUMN, BuiltInWorkspace.PHOTOSHOP, BuiltInWorkspace.PROCREATE).forEach { workspace ->
             val layout = BuiltInWorkspaces.snapshot(workspace).layout
             assertTrue("$workspace lists them", (layout.floating.flatMap { EditorPanelLayouts.members(it.node) }).containsAll(added))
             assertTrue("$workspace opens neither", layout.open.none { it in added })

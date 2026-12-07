@@ -267,9 +267,12 @@ internal fun EditorPanels(
     val currentClose by rememberUpdatedState(onClose)
     val holder=rememberSaveableStateHolder()
     val currentContent by rememberUpdatedState(content)
+    val compactPanels by rememberUpdatedState(state.layout.compact)
     val bodies = remember {
         EditorPanel.entries.associateWith { panel -> movableContentOf {
-            holder.SaveableStateProvider(panel.name) { currentContent(panel) }
+            holder.SaveableStateProvider(panel.name) {
+                CompositionLocalProvider(LocalCompactPanels provides compactPanels) { currentContent(panel) }
+            }
         } }
     }
     val releaseInput by rememberUpdatedState(onReleaseInput)
@@ -429,7 +432,30 @@ internal fun EditorPanels(
                     .then(frame).pointerInput(slot.rootId) {
                         awaitEachGesture { awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial);state.raise(slot.rootId,tabs.id) }
                     }) {
-                    Row(Modifier.fillMaxWidth().height(EditorPanelLayouts.titleHeight.dp).background(Paper),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    if (tabs.panels.singleOrNull()?.let(EditorPanelLayouts::isBar) == true) Row(Modifier.fillMaxSize(),
+                        verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                        Box(Modifier.width(EditorPanelLayouts.groupGripWidth.dp).fillMaxHeight()
+                            .semantics { contentDescription=language.text("Move ${title(active).lowercase()}","移动${title(active)}") }
+                            .then(if (layout.locked) Modifier else Modifier.pointerInput(tabs.id,slot.rootId) {
+                                detectDragGestures(onDragStart={ begin(currentSlot,null) },onDragEnd={ finish() },onDragCancel={ cancel() }) { change,_ -> change.consume() }
+                            }),contentAlignment=androidx.compose.ui.Alignment.Center) {
+                            Icon(InkloomIcons.Grip,null,Modifier.size(17.dp),tint=MutedInk)
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds(),contentAlignment=androidx.compose.ui.Alignment.CenterStart) {
+                            bodies.getValue(active).invoke()
+                        }
+                    } else {
+                    // The compact style: a docked palette has a thin grip, or a short tab row without close.
+                    val thin = layout.compact && !slot.floating && !moving
+                    val headerHeight = EditorPanelLayouts.headerHeight(layout, tabs, slot.floating || moving)
+                    if (thin && tabs.panels.size == 1) Box(Modifier.fillMaxWidth().height(headerHeight.dp).background(Paper)
+                        .semantics { contentDescription=language.text("Move ${title(active).lowercase()}","移动${title(active)}") }
+                        .then(if (layout.locked) Modifier else Modifier.pointerInput(tabs.id,slot.rootId) {
+                            detectDragGestures(onDragStart={ begin(currentSlot,null) },onDragEnd={ finish() },onDragCancel={ cancel() }) { change,_ -> change.consume() }
+                        }),contentAlignment=androidx.compose.ui.Alignment.Center) {
+                        Box(Modifier.width(28.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(OutlineSoft))
+                    } else
+                    Row(Modifier.fillMaxWidth().height(headerHeight.dp).background(Paper),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                         Box(Modifier.width(EditorPanelLayouts.groupGripWidth.dp).fillMaxHeight()
                             .semantics { contentDescription=language.text("Move panel group","移动面板组合") }
                             .pointerInput(tabs.id,slot.rootId) {
@@ -451,22 +477,22 @@ internal fun EditorPanels(
                                     .padding(horizontal=6.dp), contentAlignment=androidx.compose.ui.Alignment.CenterStart) {
                                     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                                         Icon(icon(panel), language.text("Move ${title(panel).lowercase()} tab","移动${title(panel)}标签"),
-                                            Modifier.size(15.dp), tint=MutedInk)
+                                            Modifier.size(if (thin) 13.dp else 15.dp), tint=MutedInk)
                                         Spacer(Modifier.width(4.dp))
-                                        Text(title(panel),fontSize=11.sp,lineHeight=14.sp,color=Ink,maxLines=1,
+                                        Text(title(panel),fontSize=if (thin) 10.sp else 11.sp,lineHeight=14.sp,color=Ink,maxLines=1,
                                             overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     }
                                 }
                             }
                         }
                         // A palette shown by itself folds to its title bar.
-                        if (minimizable) IconButton(onClick={ state.commit(EditorPanelLayouts.toggleMinimized(state.layout,tabs.id)) },
+                        if (minimizable && !thin) IconButton(onClick={ state.commit(EditorPanelLayouts.toggleMinimized(state.layout,tabs.id)) },
                             modifier=Modifier.size(EditorPanelLayouts.minimizeWidth.dp,30.dp)) {
                             Icon(if (minimized) InkloomIcons.ChevronDown else InkloomIcons.ChevronUp,
                                 if (minimized) language.text("Restore ${title(active).lowercase()} panel","展开${title(active)}面板")
                                 else language.text("Minimize ${title(active).lowercase()} panel","最小化${title(active)}面板"),Modifier.size(18.dp),tint=Ink)
                         }
-                        IconButton(onClick={ closeCurrent(tabs) },modifier=Modifier.size(30.dp)) {
+                        if (!thin) IconButton(onClick={ closeCurrent(tabs) },modifier=Modifier.size(30.dp)) {
                             Icon(InkloomIcons.Close,language.text("Close ${title(active).lowercase()} panel","关闭${title(active)}面板"),Modifier.size(16.dp),tint=Ink)
                         }
                     }
@@ -485,6 +511,7 @@ internal fun EditorPanels(
                     } else Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().ignoringFingers(LocalCanvasPreferences.current.paletteIgnoresFingers)) {
                         // While its pop-up shows at the pen the palette is there, not here: one body, never two.
                         if (state.penPopup?.first != active) bodies.getValue(active).invoke()
+                    }
                     }
                 }
             }

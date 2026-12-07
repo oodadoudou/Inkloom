@@ -4,12 +4,25 @@ package app.inkloom.settings
 enum class BuiltInWorkspace {
     STUDIO, READING, PAINTING,
     /** For painters coming from other apps: their default layouts, on the same panels. */
-    SAI, PHOTOSHOP, PROCREATE,
+    TWO_COLUMN, PHOTOSHOP, PROCREATE,
 }
 
 object BuiltInWorkspaces {
     /** Below this window width (dp) a fresh install keeps the Layers dock as icons, so the page stays drawable. */
     const val ICON_DOCK_BELOW_DP = 600f
+
+    /** The view bar docked along the top: one row of 32 dp buttons. */
+    const val VIEW_BAR_HEIGHT = EditorPanelLayouts.barHeight
+
+    /**
+     * The two-column layout's columns, dp: narrow, so the canvas keeps about three quarters of a 14"
+     * tablet (1440 dp wide at 320 dpi), and still wide enough for a pen (about 33 and 40 mm there).
+     */
+    const val TWO_COLUMN_OUTER = 160f
+    const val TWO_COLUMN_INNER = 190f
+
+    /** The colour palettes the two-column layout stacks under its wheel, top to bottom. */
+    val STACKED_COLOR_PANELS = listOf(EditorPanel.SLIDERS, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY)
 
     /**
      * The layout of a fresh install: the tablet Studio layout docks the Layer palette, so Layers sits
@@ -20,6 +33,27 @@ object BuiltInWorkspaces {
         val docked = EditorPanelLayouts.move(defaults, BrushPanelPairing.LAYERS_ID, null, PanelDropTarget("canvas", PanelEdge.RIGHT), PanelRect(0f, 0f, 280f, 600f))
         val opened = docked.copy(open = docked.open + EditorPanel.LAYERS)
         return if (windowWidthDp >= ICON_DOCK_BELOW_DP) opened else EditorPanelLayouts.setDockDisplay(opened, BrushPanelPairing.LAYERS_ID, DockDisplay.ICONS)
+    }
+
+    /**
+     * Takes the colour palettes out of the colour tabs and stacks them one under another below the
+     * wheel, closed, so the wheel's switches can show any of them at once. The wheel keeps most of
+     * the height when one opens.
+     */
+    private fun EditorPanelLayout.withFraction(splitId: String, fraction: Float): EditorPanelLayout =
+        EditorPanelLayouts.update(this, splitId) { (it as? PanelNode.Split)?.copy(fraction = fraction) ?: it }
+
+    private fun stackedColors(layout: EditorPanelLayout): EditorPanelLayout {
+        var result = layout
+        var above = "colors"
+        STACKED_COLOR_PANELS.forEachIndexed { index, panel ->
+            val id = "moved-${result.nextId}"
+            val split = "split-${result.nextId}"
+            result = EditorPanelLayouts.move(result, "colors", panel, PanelDropTarget(above, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 120f))
+            if (index == 0) result = result.withFraction(split, .68f)
+            above = id
+        }
+        return result
     }
 
     fun snapshot(workspace: BuiltInWorkspace): NamedPanelLayout {
@@ -38,14 +72,29 @@ object BuiltInWorkspaces {
                     // The colour wheel, as the colour chips open it, plus layers; other colour palettes join as tabs.
                     .copy(open = setOf(EditorPanel.WHEEL, EditorPanel.LAYERS, EditorPanel.BRUSHES, EditorPanel.PROPERTIES))
             }
-            // PaintTool SAI: two columns left of the canvas, navigator over layers outside, colour over
-            // the tool panel beside the canvas; tools along the top like SAI's quick bar.
-            BuiltInWorkspace.SAI -> {
-                val navigator = EditorPanelLayouts.move(defaults, "navigator", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 220f, 260f))
-                val layers = EditorPanelLayouts.move(navigator, "layers", null, PanelDropTarget("navigator", PanelEdge.BOTTOM), PanelRect(0f, 0f, 220f, 440f))
-                val colors = EditorPanelLayouts.move(layers, "colors", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, 260f, 300f))
-                EditorPanelLayouts.move(colors, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, 260f, 400f))
-                    .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.BRUSHES, EditorPanel.PROPERTIES))
+            // Two columns left of the canvas: navigator over layers outside; colour, toolbox, brush
+            // tiles with their settings and the size dots beside the canvas; the view bar along the
+            // top of the canvas only.
+            BuiltInWorkspace.TWO_COLUMN -> {
+                val navigator = EditorPanelLayouts.move(defaults, "navigator", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, TWO_COLUMN_OUTER, 260f))
+                // The navigator with its zoom and angle rows needs about 280 dp; the layers get the rest.
+                val layers = EditorPanelLayouts.move(navigator, "layers", null, PanelDropTarget("navigator", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_OUTER, 440f))
+                    .withFraction("split-${navigator.nextId}", .33f)
+                val colors = EditorPanelLayouts.move(layers, "colors", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, TWO_COLUMN_INNER, 300f))
+                // The middle column shares a 14" tablet's height (about 860 dp) as colour 250, toolbox
+                // 200, brush tiles with their settings 320 and sizes 90; the splits keep those shares.
+                val tools = EditorPanelLayouts.move(colors, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 400f))
+                    .withFraction("split-${colors.nextId}", .52f)
+                val toolbox = EditorPanelLayouts.move(tools, "toolbox", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 130f))
+                    .withFraction("split-${tools.nextId}", .56f)
+                // Brush sizes as dots under the settings: two rows show, the rest scroll.
+                val sizes = EditorPanelLayouts.move(toolbox, "brush-size", null, PanelDropTarget(BrushPanelPairing.WINDOW_ID, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 96f))
+                    .withFraction("split-${toolbox.nextId}", .78f)
+                    // Three rows of tiles over the settings, which get the rest.
+                    .withFraction(BrushPanelPairing.WINDOW_ID, .55f)
+                EditorPanelLayouts.move(stackedColors(sizes), "view-bar", null, PanelDropTarget("canvas", PanelEdge.TOP), PanelRect(0f, 0f, 720f, VIEW_BAR_HEIGHT))
+                    .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.TOOLBOX, EditorPanel.BRUSHES,
+                        EditorPanel.PROPERTIES, EditorPanel.BRUSH_SIZE, EditorPanel.VIEW_BAR), compact = true)
             }
             // Photoshop's Essentials: tools down the left; one column on the right with Color, then
             // Properties, then Layers.
@@ -60,8 +109,12 @@ object BuiltInWorkspaces {
             BuiltInWorkspace.STUDIO -> defaults
         }
         val rail = when (workspace) {
-            BuiltInWorkspace.SAI ->
-                ToolRailLayout(visible = true, vertical = false, dock = ToolbarDock.TOP.name, xDp = 16f, yDp = 16f)
+            // The tools are in the middle column's toolbox and the panels are docked, so neither the
+            // tool rail, its floating tool options nor the panel rail show. Shown again from the View
+            // menu, the rail stands down the canvas's left side, as the view bar owns the top.
+            BuiltInWorkspace.TWO_COLUMN ->
+                ToolRailLayout(visible = false, vertical = true, dock = ToolbarDock.LEFT.name, xDp = 16f, yDp = 16f,
+                    toolOptions = false, panelRail = false)
             // Procreate keeps size and opacity in a column at the side rather than a context bar.
             BuiltInWorkspace.PROCREATE ->
                 ToolRailLayout(visible = true, vertical = true, dock = ToolbarDock.LEFT.name, xDp = 16f, yDp = 16f, contextBar = false)

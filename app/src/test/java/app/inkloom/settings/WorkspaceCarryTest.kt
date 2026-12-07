@@ -77,8 +77,10 @@ class WorkspaceCarryTest {
         assertEquals(layouts.entries.single(), WorkspaceCarry.reloadTarget("Inking", layouts))
         assertNull("none in use", WorkspaceCarry.reloadTarget(null, layouts))
         assertNull("deleted since", WorkspaceCarry.reloadTarget("Inking", layouts.delete("Inking")))
-        val sai = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.SAI), layouts)
-        assertEquals("a built-in one reloads as shipped", BuiltInWorkspaces.snapshot(BuiltInWorkspace.SAI), sai)
+        val twoColumn = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.TWO_COLUMN), layouts)
+        assertEquals("a built-in one reloads as shipped", BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN), twoColumn)
+        val renamed = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.TWO_COLUMN).replace("TWO_COLUMN", "SAI"), layouts)
+        assertEquals("one saved under its earlier name still reloads", twoColumn, renamed)
     }
 
     @Test fun `every palette has a pop-up command in its own group`() {
