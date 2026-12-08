@@ -278,6 +278,8 @@ internal fun EditorPanels(
     backDismissEnabled: Boolean = true,
     onBackBeforePanels: () -> Boolean = { false },
     canvas: @Composable () -> Unit,
+    /** A strip under the canvas, inside the canvas area: the open canvases and the status line. */
+    canvasFooter: (@Composable () -> Unit)? = null,
     content: @Composable (EditorPanel) -> Unit,
 ) {
     val density=LocalDensity.current.density
@@ -438,7 +440,13 @@ internal fun EditorPanels(
             }
         }) {
         val canvasRect=slots.firstOrNull { it.node is PanelNode.Canvas }?.rect ?: PanelRect(0f,0f,w,h)
-        Box(geometry(canvasRect)) { canvas() }
+        Box(geometry(canvasRect)) {
+            if (canvasFooter == null) canvas()
+            else Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { canvas() }
+                canvasFooter()
+            }
+        }
         slots.filter { it.node is PanelNode.Tabs && !it.collapsed }.forEach { slot ->
             val tabs=slot.node as PanelNode.Tabs
             key(tabs.id) {

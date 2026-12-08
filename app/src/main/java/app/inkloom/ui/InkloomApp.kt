@@ -362,6 +362,8 @@ internal fun localizedBrushLabel(raw: String): String {
 @Composable
 fun InkloomApp(initialIntent: Intent?) {
     var destination by rememberSaveable { mutableStateOf(AppDestination.LIBRARY) }
+    // The canvases open in the editor's tab row; a deleted or trashed document leaves it.
+    val canvasTabs = remember { mutableStateOf(OpenCanvasTabs()) }
     val librarySavedState = rememberSaveableStateHolder()
     var importError by remember { mutableStateOf<String?>(null) }
     // Saveable: changing the interface size recreates the activity with Settings still open.
@@ -371,6 +373,9 @@ fun InkloomApp(initialIntent: Intent?) {
     val viewModel: InkloomViewModel = viewModel()
     val colorStudioState: ColorStudioState = viewModel()
     val libraryState by viewModel.state.collectAsState()
+    LaunchedEffect(libraryState.documents) {
+        canvasTabs.value = canvasTabs.value.retained(libraryState.documents.filter { it.trashedAt == null }.mapTo(HashSet()) { it.id })
+    }
     val pdfImportProgress by viewModel.pdfImportProgress.collectAsState()
     val pageTemplates by viewModel.pageTemplates.collectAsState()
     val repository = remember { BrushImportRepository(context, ProductionBrushRenderProbe(context)::probe) }
@@ -1191,6 +1196,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onConvertHandwriting = viewModel::convertRecognizedHandwritingToText,
             onOpenInternalLink = { documentId, pageId -> viewModel.select(documentId); viewModel.selectPage(pageId) },
             onOpenNotebook = viewModel::select,
+            canvasTabs = canvasTabs,
             onSettings = { settingsOpen = true },
             onSettingsChange = ::updateSettings,
             onSetComicSetup = viewModel::setComicSetup,
@@ -1338,6 +1344,7 @@ private fun EditorScreen(
     onConvertHandwriting: (String, String, String) -> Unit,
     onOpenInternalLink: (String, String) -> Unit,
     onOpenNotebook: (String) -> Unit,
+    canvasTabs: MutableState<OpenCanvasTabs>,
     onSettings: () -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
     onSetComicSetup: (String, app.inkloom.document.ComicSetup?) -> Unit,
@@ -1392,6 +1399,8 @@ private fun EditorScreen(
     }
     val storedPage = document.pages.firstOrNull { it.id == selectedPageId } ?: document.pages.first()
     var canvasView by remember { mutableStateOf<InkCanvasView?>(null) }
+    // The document [canvasView] was built for: a switch shows the new document before its canvas exists.
+    var canvasViewDocument by remember { mutableStateOf<String?>(null) }
     // Register material > Selection reads the open editor's selection.
     DisposableEffect(Unit) { MaterialSelectionSource.picture = { canvasView?.selectedPicture() }; onDispose { MaterialSelectionSource.picture = null } }
     val modifierKeyHost = rememberModifierKeyHost(canvasView, settings.modifierKey || edgeKeyboardOn(settings), settings.modifierKeyAssignment)
@@ -3301,6 +3310,41 @@ private fun EditorScreen(
                 collapsedHeader = { modifier -> BrushPopupCollapsedHeader(activeBrush, toolLabel(tool, settings.language), modifier) { brushPopup.settingsCollapsed = false } },
             ),
         )
+        // Open canvases: only the current one holds a live canvas. Leaving one finishes and saves its
+        // work, then the canvas is rebuilt for the next document, which releases the old one's display
+        // caches and undo history; its tab then says the history was cleared.
+        val tabRecord = remember(document.id) { CanvasTabRecord() }
+        val liveZoomPercent = canvasView?.takeIf { canvasViewDocument == document.id && it.width > 0 && viewportWidthPx > 0f && viewportHeightPx > 0f }?.let {
+            NavigatorTarget(selectedPage, ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
+                it.width.toFloat(), it.height.toFloat(), viewportWidthPx, viewportHeightPx).pixelPercent
+        }
+        SideEffect {
+            if (canvasViewDocument == document.id) tabRecord.undoSteps = historyList.steps.size
+            liveZoomPercent?.let { tabRecord.zoomPercent = it }
+        }
+        DisposableEffect(document.id) {
+            val id = document.id
+            canvasTabs.value = canvasTabs.value.opened(id)
+            onDispose { canvasTabs.value = canvasTabs.value.left(id, tabRecord.undoSteps, tabRecord.zoomPercent) }
+        }
+        LaunchedEffect(historyList, canvasViewDocument) {
+            if (canvasViewDocument == document.id && historyList.steps.isNotEmpty()) canvasTabs.value = canvasTabs.value.edited(document.id)
+        }
+        val canvasTabScope = rememberCoroutineScope()
+        /** Finishes what is in progress on the canvas, waits for it to be saved, then runs [then]. */
+        fun leaveCanvas(then: () -> Unit) {
+            canvasView?.takeIf { it.selectionTransformUiState != null }?.finishSelectionTransform(apply = true)
+            if (imageCanvasTransform != null) finishImageTransform(true)
+            canvasTabScope.launch {
+                kotlinx.coroutines.withTimeoutOrNull(10_000) { while (canvasView?.hasUnsavedWork() == true) kotlinx.coroutines.delay(16) }
+                then()
+            }
+        }
+        fun closeCanvas(id: String) {
+            val (rest, next) = canvasTabs.value.closed(id)
+            if (id != document.id) { canvasTabs.value = rest; return }
+            leaveCanvas { canvasTabs.value = rest; if (next != null) onOpenNotebook(next) else onBack() }
+        }
         EditorPanels(panelState, onBackBeforePanels = {
             when {
                 canvasView?.selectionTransformUiState != null -> { canvasView?.finishSelectionTransform(apply = false); true }
@@ -3308,7 +3352,10 @@ private fun EditorScreen(
                 selectionActive -> { finishSelectionTool(deselect = true); true }
                 else -> false
             }
-        }, onReleaseInput = { canvasView?.requestFocus() }, onClose = ::closeEditorPanel, canvas = {
+        }, onReleaseInput = { canvasView?.requestFocus() }, onClose = ::closeEditorPanel, canvasFooter = {
+            CanvasTabStrip(canvasTabs.value, document.id, documents.associate { it.id to it.title }, liveZoomPercent, settings.language,
+                onSelect = { id -> leaveCanvas { onOpenNotebook(id) } }, onClose = ::closeCanvas)
+        }, canvas = {
             val dockVertical = settings.toolbarDock in setOf(ToolbarDock.LEFT, ToolbarDock.RIGHT) || (settings.toolbarDock == ToolbarDock.FREE && settings.verticalToolbar)
             // Start from the rail's real width so a docked rail does not shift the page once it is measured.
             val railOnly = settings.contextBar || !settings.showToolOptions
@@ -3359,7 +3406,8 @@ private fun EditorScreen(
                             modifier = with(density) { Modifier.requiredSize(fit.width.toDp(), fit.height.toDp()) })
                     }
                 }
-                PaperCanvas(
+                // One canvas per document: switching rebuilds it, so the old one saves and lets go of its caches.
+                key(document.id) { PaperCanvas(
                     onApplyRasterLayerMerge = onApplyRasterLayerMerge,
                     onApplyRasterLayerFilter = onApplyRasterLayerFilter,
                     onApplyLayerInsertion = onApplyLayerInsertion,
@@ -3381,6 +3429,7 @@ private fun EditorScreen(
                     onLayerPickPreview = { layerPickPreviewId = it },
                     onView = { view ->
                         canvasView = view
+                        canvasViewDocument = document.id
                         view.onHistoryChanged = { historyList = it }
                         historyList = view.historyList
                         view.onSelectionTransformChanged = { selectionTransformState = it }
@@ -3779,7 +3828,7 @@ private fun EditorScreen(
                     comicGuides = app.inkloom.document.ComicPageLayout.guides(document, selectedPage, settings.viewSnapSettings.comicMarks),
                     cameraFrame = animationCameraFrame,
                     shapeFigure = settings.brushFigure(document.kind.isPicture),
-                )
+                ) }
                 // One stable, untransformed input plane owns every pen and navigation packet.
                 // A transformed AndroidView reports feedback-dependent coordinates while it is
                 // itself moving under a pinch, which is the source of selection-mode jitter and

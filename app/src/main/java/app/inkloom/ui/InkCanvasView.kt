@@ -9804,6 +9804,12 @@ class InkCanvasView(context: Context) : View(context) {
     /** Called on the main thread whenever a step is recorded, undone, redone or cleared. */
     var onHistoryChanged: ((HistoryList) -> Unit)? = null
 
+    /** Raster layer writes the host still has in flight for this page. */
+    var pendingDocumentSaves: () -> Int = { 0 }
+
+    /** Whether a stroke, fill or layer write has not reached the document yet; leaving now could lose it. */
+    internal fun hasUnsavedWork() = hasPendingPaintPublicationForMerge() || pendingDocumentSaves() > 0
+
     /** Preferences > Performance > Number of undo. */
     var undoSteps: Int
         get() = editHistory.capacity

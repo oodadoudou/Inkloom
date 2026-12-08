@@ -627,6 +627,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
             update = { host ->
                 val view = host.canvasView
                 view.bindDocumentSelectionState(documentSelectionState)
+                view.pendingDocumentSaves = pendingRasterSaves::get
                 view.tool = tool
                 view.layerPickMode = layerPickMode
                 view.onLayerPickCandidates = onLayerPickCandidates
