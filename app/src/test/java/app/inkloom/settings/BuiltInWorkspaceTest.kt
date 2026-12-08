@@ -107,7 +107,7 @@ class BuiltInWorkspaceTest {
     /**
      * On a 14" 2880 x 1800 pen display at 320 dpi, at its automatic interface size and at the larger
      * size the emulator measures, the middle column shows the brush's everyday settings whole, with
-     * room for the wheel, every group of tools, two rows of brush tiles and two rows of sizes.
+     * room for the wheel, every tool, three rows of brush tiles and two rows of sizes.
      */
     @Test fun twoColumnShowsTheEverydayBrushSettingsWholeOnAFourteenInchPenDisplay() {
         val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
@@ -123,10 +123,15 @@ class BuiltInWorkspaceTest {
             val settings = dense.settingsHeight(app.inkloom.ui.BrushSettingsRows, grip)
             assertTrue("at $scale the settings show ${app.inkloom.ui.BrushSettingsRows} rows: ${tall(EditorPanel.PROPERTIES)} < $settings",
                 tall(EditorPanel.PROPERTIES) >= settings)
-            val tiles = grip + 30f + 6f + 2 * app.inkloom.ui.PanelMetrics.BrushTileHeight.value + 2f
-            assertTrue("at $scale two rows of brush tiles: ${tall(EditorPanel.BRUSHES)}", tall(EditorPanel.BRUSHES) >= tiles)
-            val tools = grip + 8f + 6 * (dense.toolButton.value + dense.toolGroupGap.value * 2f)
-            assertTrue("at $scale every group of tools: ${tall(EditorPanel.TOOLBOX)}", tall(EditorPanel.TOOLBOX) >= tools)
+            val tiles = grip + 30f + 6f + 3 * app.inkloom.ui.PanelMetrics.BrushTileHeight.value + 2f
+            assertTrue("at $scale three rows of brush tiles: ${tall(EditorPanel.BRUSHES)}", tall(EditorPanel.BRUSHES) >= tiles)
+            // The compact toolbox is one even grid: every tool and the colour, as many across as fit.
+            val toolbox = slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(EditorPanel.TOOLBOX) == true }.rect
+            val across = ((toolbox.width - 2f) / dense.toolButton.value).toInt()
+            val buttons = ToolPaletteLayout.defaultEntries.count { it != ToolPaletteEntry.Separator } + 1
+            val tools = grip + 4f + (buttons + across - 1) / across * dense.toolButton.value
+            assertTrue("at $scale every tool: ${toolbox.height} < $tools", toolbox.height >= tools)
+            assertTrue("at $scale no more than a row to spare under the tools: ${toolbox.height}", toolbox.height <= tools + 2 * dense.toolButton.value)
             val sizes = grip + 2 * dense.sizeTilePadding.value + 2 * dense.sizeTile.value + dense.sizeTileGap.value
             assertTrue("at $scale two rows of sizes: ${tall(EditorPanel.BRUSH_SIZE)}", tall(EditorPanel.BRUSH_SIZE) in sizes..sizes + 40f)
             assertTrue("at $scale the wheel and its row: ${tall(EditorPanel.WHEEL)}", tall(EditorPanel.WHEEL) >= 230f)

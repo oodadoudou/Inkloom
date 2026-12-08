@@ -1,6 +1,11 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -43,7 +48,8 @@ internal class ToolboxHost(
 /**
  * Toolbox: the tool palette as a panel, its buttons wrapping to the panel's width. Each group of the
  * palette (view tools, selection, drawing tools, …) starts a row of its own; the current colour
- * follows the last group. The buttons behave as on the tool rail: a tap on the current tool opens its pop-up.
+ * follows the last group. In the compact style the buttons fill an even grid instead, the groups following
+ * on. The buttons behave as on the tool rail: a tap on the current tool opens its pop-up.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,6 +60,28 @@ internal fun ToolboxPanel(host: ToolboxHost) {
     }
     val entries = remember(host.toolPaletteLayout) { ToolPaletteLayout.decode(host.toolPaletteLayout) }
     val metrics = panelMetrics
+    if (metrics.compact) {
+        // The compact style: one even grid across the panel, the groups following on without empty ends.
+        BoxWithConstraints(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 1.dp, vertical = 2.dp)) {
+            val columns = (maxWidth / metrics.toolButton).toInt().coerceAtLeast(1)
+            val cell = maxWidth / columns
+            // The tools, then the current colour (null).
+            val items: List<ToolPaletteEntry?> = entries.filter { it != ToolPaletteEntry.Separator } + null
+            Column {
+                items.chunked(columns).forEach { row ->
+                    Row {
+                        row.forEach { entry ->
+                            Box(Modifier.width(cell).height(metrics.toolButton), contentAlignment = Alignment.Center) {
+                                if (entry == null) BrushColorPicker(host.color, host.onColor, square = true)
+                                else ToolPaletteEntryButton(entry, host.tool, presets, host.selectedBrushId, host.onTool, host.onBrushPreset)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     FlowRow(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(metrics.toolGroupGap),
         itemVerticalAlignment = Alignment.CenterVertically) {

@@ -11,9 +11,10 @@ object DefaultWorkspace {
     /**
      * Raised when [workspace] itself changes enough that installs should get it again. Version 1
      * moved installs to the two-column workspace; version 2 gives its middle column room for a
-     * brush's everyday settings.
+     * brush's everyday settings; version 3 packs its palettes edge to edge, each about as tall as
+     * what it shows.
      */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /**
      * [backup] brought up to [VERSION], once. A workspace from before any move (version 0) moves

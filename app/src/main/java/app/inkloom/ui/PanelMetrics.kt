@@ -75,7 +75,7 @@ internal data class PanelMetrics(
          * settings on a 14" pen display.
          */
         val Dense = PanelMetrics(
-            compact = true, rowHeight = 24.dp, rowGap = 2.dp, settingsHeader = 30.dp, panelPadding = 6.dp, panelPaddingVertical = 4.dp,
+            compact = true, rowHeight = 24.dp, rowGap = 2.dp, settingsHeader = 30.dp, panelPadding = 4.dp, panelPaddingVertical = 2.dp,
             toolButton = 28.dp, toolGroupGap = .5.dp,
             sizeTile = 34.dp, sizeTileGap = 2.dp, sizeTilePadding = 3.dp, sizeDotArea = 18.dp, sizeLabel = 9.sp,
             layerThumbnailLimit = 32.dp, layerEyeWidth = 24.dp, layerIndent = 2.dp, layerIndentPerDepth = 10.dp, layerNameGap = 4.dp,

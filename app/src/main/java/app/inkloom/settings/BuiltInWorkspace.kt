@@ -82,19 +82,19 @@ object BuiltInWorkspaces {
                     .withFraction("split-${navigator.nextId}", .33f)
                 val colors = EditorPanelLayouts.move(layers, "colors", null, PanelDropTarget("canvas", PanelEdge.LEFT), PanelRect(0f, 0f, TWO_COLUMN_INNER, 300f))
                 // The middle column of a 14" pen display (about 1030 dp tall at its interface size)
-                // as colour 240, toolbox 195, two rows of brush tiles 145, the brush's everyday
-                // settings 345 and two rows of sizes 85, as a third of it goes to the settings in
-                // the painting app it follows. The splits keep those shares; the tiles, the
-                // settings and the sizes scroll when they get less.
+                // as colour 240, the toolbox's grid 150, three rows of brush tiles 185, the brush's
+                // everyday settings 360 and two rows of sizes 88, each about as tall as what it
+                // shows, as a third of it goes to the settings in the painting app it follows. The
+                // splits keep those shares; the tiles, the settings and the sizes scroll when they get less.
                 val tools = EditorPanelLayouts.move(colors, BrushPanelPairing.WINDOW_ID, null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 400f))
-                    .withFraction("split-${colors.nextId}", .432f)
+                    .withFraction("split-${colors.nextId}", .38f)
                 val toolbox = EditorPanelLayouts.move(tools, "toolbox", null, PanelDropTarget("colors", PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 130f))
-                    .withFraction("split-${tools.nextId}", .55f)
+                    .withFraction("split-${tools.nextId}", .615f)
                 // Brush sizes as dots under the settings: two rows show, the rest scroll.
                 val sizes = EditorPanelLayouts.move(toolbox, "brush-size", null, PanelDropTarget(BrushPanelPairing.WINDOW_ID, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 96f))
-                    .withFraction("split-${toolbox.nextId}", .846f)
-                    // Two rows of tiles over the settings, which get the rest.
-                    .withFraction(BrushPanelPairing.WINDOW_ID, .30f)
+                    .withFraction("split-${toolbox.nextId}", .861f)
+                    // Three rows of tiles over the settings, which get the rest.
+                    .withFraction(BrushPanelPairing.WINDOW_ID, .338f)
                 EditorPanelLayouts.move(stackedColors(sizes), "view-bar", null, PanelDropTarget("canvas", PanelEdge.TOP), PanelRect(0f, 0f, 720f, VIEW_BAR_HEIGHT))
                     .copy(open = setOf(EditorPanel.NAVIGATOR, EditorPanel.LAYERS, EditorPanel.WHEEL, EditorPanel.TOOLBOX, EditorPanel.BRUSHES,
                         EditorPanel.PROPERTIES, EditorPanel.BRUSH_SIZE, EditorPanel.VIEW_BAR), compact = true)

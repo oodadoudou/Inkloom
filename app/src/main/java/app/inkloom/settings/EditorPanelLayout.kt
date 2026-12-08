@@ -146,8 +146,11 @@ object EditorPanelLayouts {
     const val minimizeWidth = 26f
     /** Bar above each dock column with its hide and icon buttons. */
     const val dockHeaderHeight = 22f
-    /** The compact style's grip over a docked palette, and its tab row when palettes share a place. */
-    const val compactGripHeight = 10f
+    /**
+     * The compact style's grip over a docked palette: none, palettes meet at a hairline that
+     * resizes them; its tab row when palettes share a place.
+     */
+    const val compactGripHeight = 0f
     const val compactTabsHeight = 24f
     /** The row above a palette's content: its title row, or in the compact style a dock's grip or tab row. */
     fun headerHeight(layout: EditorPanelLayout, tabs: PanelNode.Tabs, floating: Boolean): Float = when {
@@ -283,8 +286,12 @@ object EditorPanelLayouts {
         is PanelNode.Tabs -> if (node.panels.singleOrNull()?.let(::isBar) == true) barHeight else 72f
         is PanelNode.Split -> if(!node.horizontal) minimumHeight(node.first)+minimumHeight(node.second)+4f else maxOf(minimumHeight(node.first),minimumHeight(node.second))
     }
-    private fun cut(total: Float, fraction: Float, first: Float, second: Float): Float =
-        if (total >= first+second+4f) (total*fraction).coerceIn(first+2f,total-second-2f)
+    /** Space between two palettes of a split: a hairline in the compact style. */
+    const val splitGap = 4f
+    const val compactSplitGap = 1f
+    fun splitGap(layout: EditorPanelLayout): Float = if (layout.compact) compactSplitGap else splitGap
+    private fun cut(total: Float, fraction: Float, first: Float, second: Float, gap: Float): Float =
+        if (total >= first+second+gap) (total*fraction).coerceIn(first+gap/2f,total-second-gap/2f)
         else total*first/(first+second)
     /** [expanded]: an icon dock shown in full for now because a palette in it opens as a tab. */
     fun slots(layout: EditorPanelLayout, width: Float, height: Float, expanded: String? = null): List<PanelSlot> = buildList {
@@ -292,6 +299,8 @@ object EditorPanelLayouts {
         fun display(column: PanelNode): DockDisplay = full.firstOrNull { find(it.first, column.id) != null }?.first?.id.let { id ->
             when (id) { expanded -> DockDisplay.NORMAL; in layout.hiddenDocks -> DockDisplay.HIDDEN; in layout.iconDocks -> DockDisplay.ICONS; else -> DockDisplay.NORMAL }
         }
+        val gap = splitGap(layout)
+        val half = gap / 2f
         fun place(node: PanelNode, outer: PanelRect, rootId: String, floating: Boolean, column: DockColumn? = null) {
             val header = if (column?.display == DockDisplay.NORMAL && !layout.compact) outer.copy(height = minOf(dockHeaderHeight, outer.height / 2f)) else null
             val rect = header?.let { outer.copy(y = it.bottom, height = outer.height - it.height) } ?: outer
@@ -306,25 +315,25 @@ object EditorPanelLayouts {
             val strip = when (shown) { DockDisplay.ICONS -> iconDockWidth; DockDisplay.HIDDEN -> hiddenDockWidth; DockDisplay.NORMAL -> null }
             val fixed = node.dockSize?.takeIf { docked != null && it.isFinite() && it > 0f }
             val cut = when {
-                strip != null && total > strip + 4f -> if (canvasFirst) total - strip - 2f else strip + 2f
+                strip != null && total > strip + gap -> if (canvasFirst) total - strip - half else strip + half
                 fixed != null && docked != null -> {
                     val canvas = if (canvasFirst) node.first else node.second
                     val dockMinimum = if (node.horizontal) minimumWidth(docked) else minimumHeight(docked)
                     val canvasMinimum = if (node.horizontal) minimumWidth(canvas) else minimumHeight(canvas)
-                    val size = fixed.coerceAtMost(total - canvasMinimum - 4f).coerceAtLeast(minOf(dockMinimum, total / 2f))
-                    if (canvasFirst) total - size - 2f else size + 2f
+                    val size = fixed.coerceAtMost(total - canvasMinimum - gap).coerceAtLeast(minOf(dockMinimum, total / 2f))
+                    if (canvasFirst) total - size - half else size + half
                 }
-                node.horizontal -> cut(total,f,minimumWidth(node.first),minimumWidth(node.second))
-                else -> cut(total,f,minimumHeight(node.first),minimumHeight(node.second))
+                node.horizontal -> cut(total,f,minimumWidth(node.first),minimumWidth(node.second),gap)
+                else -> cut(total,f,minimumHeight(node.first),minimumHeight(node.second),gap)
             }
             val side = when { node.horizontal && canvasFirst -> PanelEdge.RIGHT; node.horizontal -> PanelEdge.LEFT; canvasFirst -> PanelEdge.BOTTOM; else -> PanelEdge.TOP }
             fun columnOf(child: PanelNode) = if (docked != null && child.id == docked.id) DockColumn(child.id, side, shown, null) else null
             if(node.horizontal) {
-                place(node.first,rect.copy(width=cut-2f),rootId,floating,columnOf(node.first))
-                place(node.second,PanelRect(rect.x+cut+2f,rect.y,rect.width-cut-2f,rect.height),rootId,floating,columnOf(node.second))
+                place(node.first,rect.copy(width=cut-half),rootId,floating,columnOf(node.first))
+                place(node.second,PanelRect(rect.x+cut+half,rect.y,rect.width-cut-half,rect.height),rootId,floating,columnOf(node.second))
             } else {
-                place(node.first,rect.copy(height=cut-2f),rootId,floating,columnOf(node.first))
-                place(node.second,PanelRect(rect.x,rect.y+cut+2f,rect.width,rect.height-cut-2f),rootId,floating,columnOf(node.second))
+                place(node.first,rect.copy(height=cut-half),rootId,floating,columnOf(node.first))
+                place(node.second,PanelRect(rect.x,rect.y+cut+half,rect.width,rect.height-cut-half),rootId,floating,columnOf(node.second))
             }
         }
         visible(layout.dock,layout.open)?.let { place(it,PanelRect(0f,0f,width,height),layout.dock.id,false) }

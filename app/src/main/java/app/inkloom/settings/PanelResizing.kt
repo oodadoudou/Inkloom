@@ -62,14 +62,15 @@ object PanelResizing {
         // A dock column's header belongs to its share of the split.
         val first = firstSlot.rect.let { r -> firstSlot.column?.header?.let { PanelRect(r.x, it.y, r.width, r.bottom - it.y) } ?: r }
         val total = if (split.horizontal) slot.rect.width else slot.rect.height
-        val initial = if (split.horizontal) first.width + 2f else first.height + 2f
+        val half = EditorPanelLayouts.splitGap(layout) / 2f
+        val initial = if (split.horizontal) first.width + half else first.height + half
         val minFirst = if (split.horizontal) EditorPanelLayouts.minimumWidth(split.first) else EditorPanelLayouts.minimumHeight(split.first)
         val minSecond = if (split.horizontal) EditorPanelLayouts.minimumWidth(split.second) else EditorPanelLayouts.minimumHeight(split.second)
-        if (total < minFirst + minSecond + 4f) return layout
-        val cut = (initial + if (split.horizontal) dx else dy).coerceIn(minFirst + 2f, total - minSecond - 2f)
+        if (total < minFirst + minSecond + half * 2f) return layout
+        val cut = (initial + if (split.horizontal) dx else dy).coerceIn(minFirst + half, total - minSecond - half)
         return EditorPanelLayouts.update(layout, id) { node ->
             (node as PanelNode.Split).copy(fraction = cut / total,
-                dockSize = node.dockSize?.let { if (EditorPanelLayouts.containsCanvas(node.first)) total - cut - 2f else cut - 2f })
+                dockSize = node.dockSize?.let { if (EditorPanelLayouts.containsCanvas(node.first)) total - cut - half else cut - half })
         }
     }
 

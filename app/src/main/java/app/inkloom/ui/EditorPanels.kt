@@ -448,12 +448,15 @@ internal fun EditorPanels(
                 val moving=!individual && d!=null && (d.sourceId==tabs.id || (d.panel==null && EditorPanelLayouts.find(EditorPanelLayouts.node(d.original,d.sourceId) ?: tabs,tabs.id)!=null))
                 val rect=if(moving) slot.rect.moved(d!!.dx,d.dy) else slot.rect
                 val active=if(individual && tabs.active==d?.panel) tabs.panels.first { it != d.panel } else tabs.active
-                val compact = rect.width < EditorPanelLayouts.compactThreshold(active) || rect.height < 80f
+                // A compact dock keeps short palettes whole; elsewhere one shorter than its title shows as an icon.
+                val compact = rect.width < EditorPanelLayouts.compactThreshold(active) || rect.height < if (layout.compact) 40f else 80f
                 val minimizable = EditorPanelLayouts.minimizable(slot)
                 val minimized = minimizable && tabs.id in layout.minimized
-                // Windows float as rounded cards with a shadow; docked palettes sit flush.
+                // Windows float as rounded cards with a shadow; docked palettes sit flush, outlined, and
+                // in the compact style meet their neighbours at the dividers' hairline with no outline of their own.
                 val frame = if (slot.floating || moving) Modifier.shadow(if (moving) 14.dp else 8.dp, WindowShape).clip(WindowShape)
-                    .background(Paper).border(1.dp, OutlineSoft, WindowShape) else Modifier.background(Paper).border(1.dp, OutlineSoft)
+                    .background(Paper).border(1.dp, OutlineSoft, WindowShape)
+                    else if (layout.compact) Modifier.background(Paper) else Modifier.background(Paper).border(1.dp, OutlineSoft)
                 Column(geometry(rect).testTag("editor-panel-${tabs.id}").zIndex(if(moving) 100f else if(slot.floating) 5f+layout.floating.indexOfFirst { it.node.id==slot.rootId } else 1f)
                     .then(frame).pointerInput(slot.rootId) {
                         awaitEachGesture { awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial);state.raise(slot.rootId,tabs.id) }
@@ -474,7 +477,8 @@ internal fun EditorPanels(
                     // The compact style: a docked palette has a thin grip, or a short tab row without close.
                     val thin = layout.compact && !slot.floating && !moving
                     val headerHeight = EditorPanelLayouts.headerHeight(layout, tabs, slot.floating || moving)
-                    if (thin && tabs.panels.size == 1) Box(Modifier.fillMaxWidth().height(headerHeight.dp).background(Paper)
+                    if (thin && tabs.panels.size == 1 && headerHeight <= 0f) Unit
+                    else if (thin && tabs.panels.size == 1) Box(Modifier.fillMaxWidth().height(headerHeight.dp).background(Paper)
                         .semantics { contentDescription=language.text("Move ${title(active).lowercase()}","移动${title(active)}") }
                         .then(if (layout.locked) Modifier else Modifier.pointerInput(tabs.id,slot.rootId) {
                             detectDragGestures(onDragStart={ begin(currentSlot,null) },onDragEnd={ finish() },onDragCancel={ cancel() }) { change,_ -> change.consume() }
@@ -645,8 +649,13 @@ internal fun EditorPanels(
                 val split = slot.node as PanelNode.Split
                 val r = slot.rect
                 val firstRect = slots.first { it.node.id == split.first.id }.rect
-                val divider = if (split.horizontal) PanelRect(firstRect.right - 7f, r.y + 24f, 18f, (r.height - 48f).coerceAtLeast(1f))
-                    else PanelRect(r.x + 24f, firstRect.bottom - 7f, (r.width - 48f).coerceAtLeast(1f), 18f)
+                // A strip centred on the space between the two palettes. The compact style spans the
+                // whole edge with a narrower strip, so the palettes' edge rows keep their taps.
+                val middle = EditorPanelLayouts.splitGap(layout) / 2f
+                val inset = if (layout.compact) 0f else 24f
+                val reach = if (layout.compact) 12f else 18f
+                val divider = if (split.horizontal) PanelRect(firstRect.right + middle - reach / 2f, r.y + inset, reach, (r.height - inset * 2f).coerceAtLeast(1f))
+                    else PanelRect(r.x + inset, firstRect.bottom + middle - reach / 2f, (r.width - inset * 2f).coerceAtLeast(1f), reach)
                 Box(geometry(divider).zIndex(if (slot.floating) 5.6f + layout.floating.indexOfFirst { it.node.id == slot.rootId } else 1.6f)
                     .semantics { contentDescription=language.text("Resize panel divider", "调整面板分隔线") }
                     .pointerHoverIcon(cursor(if (split.horizontal) PanelGrip.RIGHT else PanelGrip.BOTTOM))
