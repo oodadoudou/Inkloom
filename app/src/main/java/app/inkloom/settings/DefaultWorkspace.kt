@@ -9,6 +9,27 @@ object DefaultWorkspace {
     val workspace = BuiltInWorkspace.TWO_COLUMN
 
     /**
+     * Raised when [workspace] itself changes enough that installs should get it again. Version 1
+     * moved installs to the two-column workspace; version 2 gives its middle column room for a
+     * brush's everyday settings.
+     */
+    const val VERSION = 2
+
+    /**
+     * [backup] brought up to [VERSION], once. A workspace from before any move (version 0) moves
+     * to [workspace], keeping its own layout as [previousName] when [hadOwnLayout]. Later on, only
+     * an install still in [workspace] ([inDefault]) gets the newer version of it: a workspace the
+     * user switched to stays. Null when there is nothing to do.
+     */
+    fun upgrade(backup: PanelWorkspaceBackup, inDefault: Boolean, hadOwnLayout: Boolean, previousName: String,
+                settings: AppSettings): PanelWorkspaceBackup? = when {
+        backup.defaultWorkspaceVersion >= VERSION -> null
+        backup.defaultWorkspaceVersion == 0 || inDefault ->
+            adopt(backup, hadOwnLayout = hadOwnLayout && !inDefault, previousName, settings).copy(defaultWorkspaceVersion = VERSION)
+        else -> backup.copy(defaultWorkspaceVersion = VERSION)
+    }
+
+    /**
      * [backup] in [workspace], in every orientation it has a layout for. With [hadOwnLayout] the
      * layout in use is first saved as [previousName], with its tool rail and the settings it carries.
      */

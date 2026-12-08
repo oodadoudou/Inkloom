@@ -66,6 +66,17 @@ internal class EditorPanelState(context: Context) {
         layout = restored.layout
         namedLayouts = restored.namedLayouts
     }
+    /**
+     * Restores the workspace of a settings backup. One made before the move to [DefaultWorkspace]
+     * moves now, as an install does, its layout kept as [previousName]: the moved workspace's tool
+     * rail comes back for the caller to apply, or null when the backup's own layout stays.
+     */
+    fun restoreSettingsBackup(backup: PanelWorkspaceBackup, previousName: String, settings: AppSettings): NamedPanelLayout? {
+        val restored = store.restore(backup, keepVersion = true)
+        layout = restored.layout
+        namedLayouts = restored.namedLayouts
+        return moveToDefault(previousName, settings, hadOwnLayout = true, inDefault = false)
+    }
 
     private val workspacePreferences = context.getSharedPreferences("inkloom_workspace", Context.MODE_PRIVATE)
     /** The workspace in use: the one last saved or switched to. Reload goes back to it as saved. */
@@ -117,12 +128,14 @@ internal class EditorPanelState(context: Context) {
      * Opens [DefaultWorkspace] once on this install, whatever document the editor shows; a layout
      * the user had is kept as the workspace [previousName]. The caller applies the returned tool rail.
      */
-    fun adoptDefault(previousName: String, settings: AppSettings): NamedPanelLayout? {
-        val key = WorkspaceCarry.builtInKey(DefaultWorkspace.workspace)
-        val moved = store.adoptDefault(previousName, settings, hadOwnLayout, alreadyThere = currentWorkspace == key) ?: return null
+    fun adoptDefault(previousName: String, settings: AppSettings): NamedPanelLayout? = moveToDefault(previousName, settings,
+        hadOwnLayout, inDefault = WorkspaceCarry.isBuiltIn(currentWorkspace, DefaultWorkspace.workspace))
+
+    private fun moveToDefault(previousName: String, settings: AppSettings, hadOwnLayout: Boolean, inDefault: Boolean): NamedPanelLayout? {
+        val moved = store.adoptDefault(previousName, settings, hadOwnLayout, inDefault) ?: return null
         layout = moved.layout
         namedLayouts = moved.namedLayouts
-        use(key)
+        use(WorkspaceCarry.builtInKey(DefaultWorkspace.workspace))
         return BuiltInWorkspaces.snapshot(DefaultWorkspace.workspace)
     }
     /** Reload workspace: the workspace in use as it was saved. The caller applies its tool rail. */

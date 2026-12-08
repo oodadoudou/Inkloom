@@ -33,4 +33,48 @@ class DefaultWorkspaceTest {
         adopted.orientationLayouts.values.forEach { assertEquals(shipped.layout, it.layout) }
         adopted.validate()
     }
+
+    @Test fun `a workspace from before the move moves once and keeps the user's layouts`() {
+        val saved = NamedPanelLayouts().save("Inking", EditorPanelLayout())
+        val old = PanelWorkspaceBackup(mine, saved)
+        val moved = requireNotNull(DefaultWorkspace.upgrade(old, inDefault = false, hadOwnLayout = true, previousName = "Previous layout", settings = settings))
+        assertEquals(shipped.layout, moved.layout)
+        assertEquals(listOf("Inking", "Previous layout"), moved.namedLayouts.entries.map { it.name })
+        assertEquals(saved.entries.single(), moved.namedLayouts.entries.first())
+        assertEquals(DefaultWorkspace.VERSION, moved.defaultWorkspaceVersion)
+        assertEquals("only once", null, DefaultWorkspace.upgrade(moved.copy(layout = mine), inDefault = false, hadOwnLayout = true,
+            previousName = "Previous layout", settings = settings))
+    }
+
+    @Test fun `an install already in the default workspace gets its newer version without a copy of the old one`() {
+        val earlier = PanelWorkspaceBackup(mine, NamedPanelLayouts(), defaultWorkspaceVersion = 1)
+        val moved = requireNotNull(DefaultWorkspace.upgrade(earlier, inDefault = true, hadOwnLayout = true, previousName = "Previous layout", settings = settings))
+        assertEquals(shipped.layout, moved.layout)
+        assertEquals(emptyList<NamedPanelLayout>(), moved.namedLayouts.entries)
+        assertEquals(DefaultWorkspace.VERSION, moved.defaultWorkspaceVersion)
+    }
+
+    @Test fun `a workspace the user switched to after the first move stays`() {
+        val switched = PanelWorkspaceBackup(mine, NamedPanelLayouts(), defaultWorkspaceVersion = 1)
+        val kept = requireNotNull(DefaultWorkspace.upgrade(switched, inDefault = false, hadOwnLayout = true, previousName = "Previous layout", settings = settings))
+        assertEquals(mine, kept.layout)
+        assertEquals(DefaultWorkspace.VERSION, kept.defaultWorkspaceVersion)
+    }
+
+    @Test fun `a settings backup carries how far its workspace moved and an old one reads as not moved`() {
+        val moved = PanelWorkspaceBackup(shipped.layout, NamedPanelLayouts(), defaultWorkspaceVersion = DefaultWorkspace.VERSION)
+        val restored = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(settings, panelWorkspace = moved)).getOrThrow().panelWorkspace
+        assertEquals(DefaultWorkspace.VERSION, restored?.defaultWorkspaceVersion)
+        val old = AppSettingsBackupCodec.decode(AppSettingsBackupCodec.encode(settings, panelWorkspace = PanelWorkspaceBackup(mine, NamedPanelLayouts())))
+            .getOrThrow().panelWorkspace
+        assertEquals(0, old?.defaultWorkspaceVersion)
+    }
+
+    @Test fun `the default workspace in use is known under its earlier name too`() {
+        assertTrue(WorkspaceCarry.isBuiltIn(WorkspaceCarry.builtInKey(DefaultWorkspace.workspace), DefaultWorkspace.workspace))
+        assertTrue(WorkspaceCarry.isBuiltIn("builtin:" + app.inkloom.document.LegacyKeys.EARLIER_TWO_COLUMN_WORKSPACE, DefaultWorkspace.workspace))
+        assertEquals(false, WorkspaceCarry.isBuiltIn(WorkspaceCarry.builtInKey(BuiltInWorkspace.PHOTOSHOP), DefaultWorkspace.workspace))
+        assertEquals(false, WorkspaceCarry.isBuiltIn("MyInking", DefaultWorkspace.workspace))
+        assertEquals(false, WorkspaceCarry.isBuiltIn(null, DefaultWorkspace.workspace))
+    }
 }

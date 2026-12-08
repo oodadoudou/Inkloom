@@ -91,6 +91,10 @@ object WorkspaceCarry {
     /** The name kept for a built-in workspace in use. */
     fun builtInKey(workspace: BuiltInWorkspace): String = BUILT_IN_PREFIX + workspace.name
 
+    /** Whether [current] names [workspace], also under a name it had in an earlier version. */
+    fun isBuiltIn(current: String?, workspace: BuiltInWorkspace): Boolean =
+        current?.takeIf { it.startsWith(BUILT_IN_PREFIX) }?.let { app.inkloom.document.LegacyKeys.workspace(it.removePrefix(BUILT_IN_PREFIX)) } == workspace.name
+
     /** The workspace [current] names as it was saved (a built-in one as shipped), for Reload; null when it is gone or none is in use. */
     fun reloadTarget(current: String?, named: NamedPanelLayouts): NamedPanelLayout? = when {
         current == null -> null
@@ -128,6 +132,8 @@ data class PanelWorkspaceBackup(
     val toolRail: ToolRailLayout? = null,
     val orientationLayouts: Map<String, NamedPanelLayout> = emptyMap(),
     val activeOrientation: String? = null,
+    /** How far this workspace has moved to [DefaultWorkspace]; backups made before the move have 0. */
+    val defaultWorkspaceVersion: Int = 0,
 ) {
     /** Every saved layout with the panels added since it was saved. */
     fun withAllPanels(): PanelWorkspaceBackup = copy(layout = EditorPanelLayouts.withAllPanels(layout),

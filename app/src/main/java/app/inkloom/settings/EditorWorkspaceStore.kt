@@ -17,22 +17,32 @@ class EditorWorkspaceStore(private val context: Context) {
     fun hasSaved(): Boolean = preferences.contains("workspace") || preferences.contains("layout")
 
     /**
-     * Moves the workspace to [DefaultWorkspace] once per install ([DefaultWorkspace.adopt]); null
-     * when it already moved, or when [alreadyThere] (only the move is marked done then).
+     * Brings the workspace up to [DefaultWorkspace.VERSION] once ([DefaultWorkspace.upgrade]);
+     * the moved workspace, or null when there was nothing to move. [inDefault]: the default
+     * workspace is the one in use.
      */
-    fun adoptDefault(previousName: String, settings: AppSettings, hadOwnLayout: Boolean, alreadyThere: Boolean): PanelWorkspaceBackup? =
+    fun adoptDefault(previousName: String, settings: AppSettings, hadOwnLayout: Boolean, inDefault: Boolean): PanelWorkspaceBackup? =
         synchronized(lock) {
-            if (preferences.getBoolean(DEFAULT_ADOPTED, false)) return null
-            val moved = if (alreadyThere) null else change { DefaultWorkspace.adopt(it, hadOwnLayout, previousName, settings) }
-            check(preferences.edit().putBoolean(DEFAULT_ADOPTED, true).commit())
-            moved
+            val stored = readSelected()
+            // Versions before the number was kept marked the first move with a flag.
+            val current = if (stored.defaultWorkspaceVersion == 0 && preferences.getBoolean(LEGACY_DEFAULT_ADOPTED, false))
+                stored.copy(defaultWorkspaceVersion = 1) else stored
+            val upgraded = DefaultWorkspace.upgrade(current, inDefault, hadOwnLayout, previousName, settings)
+            val next = change { upgraded ?: current }
+            preferences.edit().remove(LEGACY_DEFAULT_ADOPTED).apply()
+            next.takeIf { upgraded != null && upgraded.layout != current.layout }
         }
 
     fun updateLayout(layout: EditorPanelLayout): PanelWorkspaceBackup = change { it.copy(layout = layout) }
     fun updateNamedLayouts(named: NamedPanelLayouts): PanelWorkspaceBackup = change { it.copy(namedLayouts = named) }
     fun updateToolRail(rail: ToolRailLayout): PanelWorkspaceBackup = change { it.copy(toolRail = rail) }
-    fun restore(workspace: PanelWorkspaceBackup): PanelWorkspaceBackup = change { old ->
-        workspace.copy(toolRail = workspace.toolRail ?: old.toolRail, activeOrientation = orientation)
+    /**
+     * Puts [workspace] in place. A settings backup brings its own [PanelWorkspaceBackup.defaultWorkspaceVersion]
+     * ([keepVersion]), so one made before the move moves too; a layout file keeps this install's.
+     */
+    fun restore(workspace: PanelWorkspaceBackup, keepVersion: Boolean = false): PanelWorkspaceBackup = change { old ->
+        workspace.copy(toolRail = workspace.toolRail ?: old.toolRail, activeOrientation = orientation,
+            defaultWorkspaceVersion = if (keepVersion) workspace.defaultWorkspaceVersion else old.defaultWorkspaceVersion)
     }
 
     private fun change(update: (PanelWorkspaceBackup) -> PanelWorkspaceBackup): PanelWorkspaceBackup = synchronized(lock) {
@@ -137,6 +147,6 @@ class EditorWorkspaceStore(private val context: Context) {
     }
     companion object {
         private val lock = Any()
-        private const val DEFAULT_ADOPTED = "defaultWorkspaceAdopted"
+        private const val LEGACY_DEFAULT_ADOPTED = "defaultWorkspaceAdopted"
     }
 }

@@ -733,8 +733,8 @@ fun InkloomApp(initialIntent: Intent?) {
                             toolboxQuickSlots = ToolboxQuickSlots.remapBrushIds(preferences.settings.toolboxQuickSlots, restored.brushIdMappings),
                         )
                         val workspace = preferences.panelWorkspace
-                        workspace?.let(panelState::restoreBackup)
-                        updateSettings(workspace?.toolRail?.applyTo(restoredSettings) ?: restoredSettings)
+                        val moved = workspace?.let { panelState.restoreSettingsBackup(it, settings.language.text("Previous layout", "之前的布局"), restoredSettings) }
+                        updateSettings((moved?.toolRail ?: workspace?.toolRail)?.applyTo(restoredSettings) ?: restoredSettings)
                         val savedColors = settings.language.text("Saved colors", "已存颜色")
                         colorPaletteStore.replace(ColorSetLibrary.restored(colorPaletteStore.load(savedColors), preferences.colorSetLibrary, preferences.colorPalette, savedColors))
                     }.onFailure { error ->
