@@ -108,6 +108,11 @@ private fun StudioPalette(
     var selectedGroup by remember(source.id) {
         mutableStateOf(BrushStudioLayout.initial(panels.map { it.first }, categories.load(source.id)))
     }
+    // A menu asked for a page (Other > Brush pressure settings): show it if this brush has it.
+    LaunchedEffect(BrushStudioRequests.group, panels) {
+        BrushStudioRequests.group?.takeIf { group -> panels.any { it.first == group } }?.let { selectedGroup = it }
+        BrushStudioRequests.group = null
+    }
     val pins = rememberBrushStudioPins(brush, preset)
     Column(Modifier.fillMaxSize()) {
         BrushStudioHeader(brush.name, language, actions, padShown) { padShown = it; padStore.setShown(it) }
@@ -129,4 +134,9 @@ private fun StudioPalette(
     }
     sourceRole?.let { role -> BrushSourceEditor(preset, role, sources, language,
         onDismiss = { sourceRole = null }, onApply = { edit.set(it); sourceRole = null }, initialIndex = sourceIndex) }
+}
+
+/** A page of the brush detail palette that a menu asks to open on; the palette shows it and clears the request. */
+internal object BrushStudioRequests {
+    var group by mutableStateOf<app.inkloom.brushpresetv5.BrushOptionGroup?>(null)
 }

@@ -127,6 +127,8 @@ import app.inkloom.settings.ToolboxQuickSlotKind
 import app.inkloom.settings.ToolboxQuickSlots
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.EditorPanel
+import app.inkloom.settings.EditorMenus
+import app.inkloom.settings.MenuHostAction
 import app.inkloom.settings.EditorPanelLayouts
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
@@ -368,6 +370,7 @@ fun InkloomApp(initialIntent: Intent?) {
     var importError by remember { mutableStateOf<String?>(null) }
     // Saveable: changing the interface size recreates the activity with Settings still open.
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsSection by rememberSaveable { mutableStateOf(SettingsSection.GENERAL) }
     val context = LocalContext.current
     val importScope = rememberCoroutineScope()
     val viewModel: InkloomViewModel = viewModel()
@@ -1057,7 +1060,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onDeleteFolder = viewModel::deleteFolder,
             onMoveFolders = viewModel::moveFolders,
             onDeleteFolders = viewModel::deleteFolders,
-            onSettings = { settingsOpen = true },
+            onSettings = { settingsSection = SettingsSection.GENERAL; settingsOpen = true },
         ) }
         // The timeline's exports open this shell's file pickers; a local keeps EditorScreen's parameter list unchanged.
         AppDestination.EDITOR -> CompositionLocalProvider(LocalAnimationExport provides { folderId, options, name, format ->
@@ -1197,7 +1200,8 @@ fun InkloomApp(initialIntent: Intent?) {
             onOpenInternalLink = { documentId, pageId -> viewModel.select(documentId); viewModel.selectPage(pageId) },
             onOpenNotebook = viewModel::select,
             canvasTabs = canvasTabs,
-            onSettings = { settingsOpen = true },
+            onSettings = { settingsSection = SettingsSection.GENERAL; settingsOpen = true },
+            onSettingsSection = { settingsSection = it; settingsOpen = true },
             onSettingsChange = ::updateSettings,
             onSetComicSetup = viewModel::setComicSetup,
         ) }
@@ -1245,6 +1249,7 @@ fun InkloomApp(initialIntent: Intent?) {
         onImportShortcuts = { shortcutProfileImportPicker.launch(arrayOf(ShortcutProfileCodec.MIME_TYPE, "text/plain", "application/octet-stream")) },
         onDismiss = { settingsOpen = false },
         onOpenAutoBackups = { documentTools.backupsOpen = true },
+        initialSection = settingsSection,
     )
     }
 }
@@ -1346,6 +1351,7 @@ private fun EditorScreen(
     onOpenNotebook: (String) -> Unit,
     canvasTabs: MutableState<OpenCanvasTabs>,
     onSettings: () -> Unit,
+    onSettingsSection: (SettingsSection) -> Unit,
     onSettingsChange: (AppSettings) -> Unit,
     onSetComicSetup: (String, app.inkloom.document.ComicSetup?) -> Unit,
 ) {
@@ -2707,15 +2713,9 @@ private fun EditorScreen(
                     }
                     4 -> {
                         // The default Rails layout, then the layouts painters know from other apps.
-                        listOf(
-                            BuiltInWorkspace.STUDIO to tr("Rails layout", "Rails 布局"),
-                            BuiltInWorkspace.TWO_COLUMN to tr("Two-column layout", "双栏布局"),
-                            BuiltInWorkspace.PHOTOSHOP to tr("Photoshop layout", "Photoshop 布局"),
-                            BuiltInWorkspace.PROCREATE to tr("Procreate layout", "Procreate 布局"),
-                            BuiltInWorkspace.PAINTING to tr("Painting workspace", "绘画面板工作区"),
-                            BuiltInWorkspace.READING to tr("Reading workspace", "阅读工作区"),
-                        ).forEach { (workspace, name) ->
-                            StudioMenuItem(text = { Text(name) }, onClick = { applyBuiltInWorkspace(workspace) })
+                        listOf(BuiltInWorkspace.STUDIO, BuiltInWorkspace.TWO_COLUMN, BuiltInWorkspace.PHOTOSHOP, BuiltInWorkspace.PROCREATE,
+                            BuiltInWorkspace.PAINTING, BuiltInWorkspace.READING).forEach { workspace ->
+                            StudioMenuItem(text = { Text(builtInWorkspaceName(workspace, settings.language)) }, onClick = { applyBuiltInWorkspace(workspace) })
                         }
                         HorizontalDivider(color = OutlineSoft)
                         StudioMenuItem(
@@ -3094,6 +3094,41 @@ private fun EditorScreen(
             ) }
         }
         actionDialogs()
+        // The compact style's menu bar: every setting and system entry one tap from the top edge.
+        if (panelState.layout.compact) EditorMenuBar(
+            remember(document.kind, document.comic != null) { EditorMenus.menus(EditorMenus.Context(document.kind, comic = document.comic != null)) },
+            EditorMenuHost(
+                registry = { commandHost.registry },
+                panelShown = panelState::shown,
+                togglePanel = { panel ->
+                    val open = !panelState.shown(panel)
+                    if (panel == EditorPanel.BRUSHES) setBrushPanelOpen(open) else panelState.show(panel, open)
+                },
+                applyWorkspace = ::applyBuiltInWorkspace,
+                layoutLocked = { panelState.layout.locked },
+                run = { action -> when (action) {
+                    MenuHostAction.LIBRARY -> onBack()
+                    MenuHostAction.CLEAR_HISTORY -> overlays.clearHistoryOpen = true
+                    MenuHostAction.PREFERENCES -> onSettingsSection(SettingsSection.GENERAL)
+                    MenuHostAction.GESTURES -> onSettingsSection(SettingsSection.GESTURES)
+                    MenuHostAction.PEN_PRESSURE -> onSettingsSection(SettingsSection.PRESSURE)
+                    MenuHostAction.BRUSH_PRESSURE -> {
+                        BrushStudioRequests.group = app.inkloom.brushpresetv5.BrushOptionGroup.PRESSURE
+                        panelState.show(EditorPanel.BRUSH_DETAIL, true)
+                    }
+                    MenuHostAction.SHORTCUTS -> onSettingsSection(SettingsSection.SHORTCUTS)
+                    MenuHostAction.BACKUP -> onSettingsSection(SettingsSection.BACKUP)
+                    MenuHostAction.ABOUT -> onSettingsSection(SettingsSection.ABOUT)
+                    MenuHostAction.VIEWS -> overlays.viewManagerOpen = true
+                    MenuHostAction.SAVE_LAYOUT -> { renamingPanelLayout = null; panelLayoutName = ""; overlays.savePanelLayoutOpen = true }
+                    MenuHostAction.MANAGE_LAYOUTS -> overlays.managePanelLayoutsOpen = true
+                    MenuHostAction.IMPORT_LAYOUT -> workspaceLayoutImportPicker.launch(arrayOf(WorkspaceLayoutCodec.MIME_TYPE, "text/plain", "application/octet-stream"))
+                    MenuHostAction.EXPORT_LAYOUT -> workspaceLayoutExportPicker.launch("Inkloom-workspace.${WorkspaceLayoutCodec.FILE_EXTENSION}")
+                    MenuHostAction.LOCK_LAYOUT -> panelState.commit(panelState.layout.copy(locked = !panelState.layout.locked))
+                } },
+            ),
+            settings, settings.language,
+        )
         HorizontalDivider(color = OutlineSoft)
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {
     if (settings.showPanelRail && settings.panelRailLeft) panelRail()

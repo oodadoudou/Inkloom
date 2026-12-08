@@ -58,6 +58,8 @@ internal data class PanelMetrics(
         val ColorToggleHeight = 24.dp
         /** A view bar button, and an edge step button's width. */
         val BarButton = 32.dp
+        /** The editor's menu bar: thin like the reference bar, tall enough for a pen tip to land on a title. */
+        val MenuBarHeight = 30.dp
         val EdgeStepWidth = 22.dp
         /** Below this width the colour wheel puts its values on their own line. */
         val NarrowWheelWidth = 250.dp

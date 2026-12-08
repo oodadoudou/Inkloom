@@ -64,6 +64,9 @@ import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
 
+/** The Settings dialog's tabs, in order; the editor's Other menu opens each one directly. */
+internal enum class SettingsSection { GENERAL, GESTURES, PRESSURE, SHORTCUTS, BACKUP, ABOUT }
+
 @Composable
 internal fun SettingsDialog(
     settings: AppSettings,
@@ -76,8 +79,9 @@ internal fun SettingsDialog(
     onImportShortcuts: () -> Unit,
     onDismiss: () -> Unit,
     onOpenAutoBackups: () -> Unit = {},
+    initialSection: SettingsSection = SettingsSection.GENERAL,
 ) {
-    var settingsTab by rememberSaveable { mutableIntStateOf(0) }
+    var settingsTab by rememberSaveable { mutableIntStateOf(initialSection.ordinal) }
     var shortcutEditorOpen by remember { mutableStateOf(false) }
     var shortcutListOpen by remember { mutableStateOf(false) }
     var resetAllOpen by remember { mutableStateOf(false) }
