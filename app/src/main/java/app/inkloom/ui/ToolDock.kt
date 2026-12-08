@@ -847,7 +847,7 @@ private fun RailToolButton(icon: ImageVector, label: String, current: Boolean, t
     val openToolPopup = LocalOpenToolPopup.current
     val bounds = remember { arrayOf(IntRect.Zero) }
     HoverTooltip(label, longPressShows = false) {
-        Box(Modifier.size(32.dp).onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect() }
+        Box(Modifier.size(panelMetrics.toolButton).onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect() }
             .background(if (selected) SageContainer else Color.Transparent)
             .clickable { if (selected && tool != null) openToolPopup(tool, bounds[0], BrushPopupSide.BESIDE) else onClick() },
             contentAlignment = Alignment.Center) {

@@ -53,12 +53,13 @@ internal fun ToolboxPanel(host: ToolboxHost) {
         defaults + host.brushes.filterNot { imported -> defaults.any { it.id == imported.id } }
     }
     val entries = remember(host.toolPaletteLayout) { ToolPaletteLayout.decode(host.toolPaletteLayout) }
+    val metrics = panelMetrics
     FlowRow(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(metrics.toolGroupGap),
         itemVerticalAlignment = Alignment.CenterVertically) {
         entries.forEach { entry ->
             // A group ends its row: an empty line as wide as the panel.
-            if (entry == ToolPaletteEntry.Separator) Spacer(Modifier.fillMaxWidth().height(2.dp))
+            if (entry == ToolPaletteEntry.Separator) Spacer(Modifier.fillMaxWidth().height(metrics.toolGroupGap))
             else ToolPaletteEntryButton(entry, host.tool, presets, host.selectedBrushId, host.onTool, host.onBrushPreset)
         }
         BrushColorPicker(host.color, host.onColor, square = true)

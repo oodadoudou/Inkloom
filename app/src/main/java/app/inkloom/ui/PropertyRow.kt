@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -102,7 +103,7 @@ private fun DynamicsButton(label: String, state: DynamicsState, onClick: () -> U
     val on = state == DynamicsState.ON
     val stateText = if (on) tr("On", "开") else tr("Off", "关")
     Box(
-        Modifier.size(28.dp).clip(ControlShape).background(if (on) SageContainer else Field)
+        Modifier.size(minOf(RowHeight, 28.dp)).clip(ControlShape).background(if (on) SageContainer else Field)
             .border(1.dp, OutlineSoft, ControlShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description; stateDescription = stateText; selected = on },
@@ -121,7 +122,10 @@ internal fun PropertySwitch(label: String, checked: Boolean, onChecked: (Boolean
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f), color = Ink, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Switch(checked = checked, onCheckedChange = null)
+        // A dense row draws the switch smaller, so the row keeps the dense height.
+        val scale = if (panelMetrics.compact) .75f else 1f
+        Switch(checked = checked, onCheckedChange = null,
+            modifier = if (scale < 1f) Modifier.size(52.dp * scale, 32.dp * scale).scale(scale) else Modifier)
     }
 }
 

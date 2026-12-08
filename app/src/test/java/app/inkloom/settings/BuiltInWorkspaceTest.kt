@@ -99,13 +99,38 @@ class BuiltInWorkspaceTest {
         val one = EditorPanelLayouts.slots(preset.layout.copy(open = preset.layout.open + EditorPanel.SLIDERS), 1440f, 860f)
         fun inOne(panel: EditorPanel) = one.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
         assertTrue("the wheel keeps most: ${inOne(EditorPanel.WHEEL)} vs ${inOne(EditorPanel.SLIDERS)}", inOne(EditorPanel.WHEEL) > inOne(EditorPanel.SLIDERS) * 1.4f)
-        // With the palettes closed each part of the column has room for what it shows.
         val closed = EditorPanelLayouts.slots(preset.layout, 1440f, 860f)
         fun tall(panel: EditorPanel) = closed.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
-        assertTrue("the wheel and its row: ${tall(EditorPanel.WHEEL)}", tall(EditorPanel.WHEEL) >= 230f)
-        assertTrue("the toolbox: ${tall(EditorPanel.TOOLBOX)}", tall(EditorPanel.TOOLBOX) >= 180f)
-        assertTrue("two rows of sizes: ${tall(EditorPanel.BRUSH_SIZE)}", tall(EditorPanel.BRUSH_SIZE) in 76f..110f)
         assertTrue("the layer list gets most of the left column", tall(EditorPanel.LAYERS) > tall(EditorPanel.NAVIGATOR) * 1.6f)
+    }
+
+    /**
+     * On a 14" 2880 x 1800 pen display at 320 dpi, at its automatic interface size and at the larger
+     * size the emulator measures, the middle column shows the brush's everyday settings whole, with
+     * room for the wheel, every group of tools, two rows of brush tiles and two rows of sizes.
+     */
+    @Test fun twoColumnShowsTheEverydayBrushSettingsWholeOnAFourteenInchPenDisplay() {
+        val preset = BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN)
+        val dense = app.inkloom.ui.PanelMetrics.Dense
+        val grip = EditorPanelLayouts.compactGripHeight
+        val automatic = InterfaceScale.auto(density = 2f, xdpi = 242.6f, ydpi = 242.6f, smallestWidthDp = 900)
+        assertEquals("the panel's own size", .75f, automatic, .001f)
+        // The window below the 48 px status bar, at 2 px per dp times the interface size.
+        listOf(automatic, .85f).forEach { scale ->
+            val width = 2880f / (2f * scale); val height = (1800f - 48f) / (2f * scale)
+            val slots = EditorPanelLayouts.slots(preset.layout, width, height)
+            fun tall(panel: EditorPanel) = slots.single { (it.node as? PanelNode.Tabs)?.panels?.contains(panel) == true }.rect.height
+            val settings = dense.settingsHeight(app.inkloom.ui.BrushSettingsRows, grip)
+            assertTrue("at $scale the settings show ${app.inkloom.ui.BrushSettingsRows} rows: ${tall(EditorPanel.PROPERTIES)} < $settings",
+                tall(EditorPanel.PROPERTIES) >= settings)
+            val tiles = grip + 30f + 6f + 2 * app.inkloom.ui.PanelMetrics.BrushTileHeight.value + 2f
+            assertTrue("at $scale two rows of brush tiles: ${tall(EditorPanel.BRUSHES)}", tall(EditorPanel.BRUSHES) >= tiles)
+            val tools = grip + 8f + 6 * (dense.toolButton.value + dense.toolGroupGap.value * 2f)
+            assertTrue("at $scale every group of tools: ${tall(EditorPanel.TOOLBOX)}", tall(EditorPanel.TOOLBOX) >= tools)
+            val sizes = grip + 2 * dense.sizeTilePadding.value + 2 * dense.sizeTile.value + dense.sizeTileGap.value
+            assertTrue("at $scale two rows of sizes: ${tall(EditorPanel.BRUSH_SIZE)}", tall(EditorPanel.BRUSH_SIZE) in sizes..sizes + 40f)
+            assertTrue("at $scale the wheel and its row: ${tall(EditorPanel.WHEEL)}", tall(EditorPanel.WHEEL) >= 230f)
+        }
     }
 
     @Test fun twoColumnIsCompactAndLeavesATabletMostOfTheWidth() {

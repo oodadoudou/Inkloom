@@ -79,7 +79,7 @@ class WorkspaceCarryTest {
         assertNull("deleted since", WorkspaceCarry.reloadTarget("Inking", layouts.delete("Inking")))
         val twoColumn = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.TWO_COLUMN), layouts)
         assertEquals("a built-in one reloads as shipped", BuiltInWorkspaces.snapshot(BuiltInWorkspace.TWO_COLUMN), twoColumn)
-        val renamed = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.TWO_COLUMN).replace("TWO_COLUMN", "SAI"), layouts)
+        val renamed = WorkspaceCarry.reloadTarget(WorkspaceCarry.builtInKey(BuiltInWorkspace.TWO_COLUMN).replace(BuiltInWorkspace.TWO_COLUMN.name, app.inkloom.document.LegacyKeys.EARLIER_TWO_COLUMN_WORKSPACE), layouts)
         assertEquals("one saved under its earlier name still reloads", twoColumn, renamed)
     }
 

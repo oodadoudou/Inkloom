@@ -103,7 +103,7 @@ internal fun BrushKindButton(kind: BrushToolKind, side: BrushPopupSide, lit: Boo
     DisposableEffect(kind) { onDispose { BrushGroupToolDrag.unregister(kind) } }
     val receiving = BrushGroupToolDrag.group != null && BrushGroupToolDrag.hovered == kind
     HoverTooltip(label, longPressShows = false) {
-        Box(Modifier.size(32.dp).testTag(brushKindTag(kind)).semantics { this.selected = selected }
+        Box(Modifier.size(panelMetrics.toolButton).testTag(brushKindTag(kind)).semantics { this.selected = selected }
             .onGloballyPositioned { bounds[0] = it.boundsInWindow().roundToIntRect()
                 BrushGroupToolDrag.register(kind, androidx.compose.ui.geometry.Rect(it.positionOnScreen(), it.size.toSize())) }
             .background(if (selected || receiving) SageContainer else Color.Transparent)

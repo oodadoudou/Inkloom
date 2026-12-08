@@ -103,7 +103,7 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
     val names = listOf(tr("None", "无"), tr("Weak", "弱"), tr("Medium", "中"), tr("Strong", "强"))
     val icons = listOf(InkloomIcons.AntiAliasNone, InkloomIcons.AntiAliasWeak, InkloomIcons.AntiAliasMedium, InkloomIcons.AntiAliasStrong)
     val current = BrushAntiAlias.normalize(mode)
-    Row(modifier.fillMaxWidth().height(32.dp).testTag(AntiAliasRowTag), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(PropertyRowHeight).testTag(AntiAliasRowTag), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = MutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(8.dp))
         val shape = RoundedCornerShape(8.dp)
@@ -111,7 +111,7 @@ internal fun AntiAliasRow(mode: Int, onMode: (Int) -> Unit, modifier: Modifier =
             icons.forEachIndexed { index, icon ->
                 val on = index == current
                 val description = "$label ${names[index]}"
-                Box(Modifier.size(34.dp, 30.dp).background(if (on) SageContainer else Color.Transparent)
+                Box(Modifier.size(34.dp, PropertyRowHeight - 2.dp).background(if (on) SageContainer else Color.Transparent)
                     .clickable(role = Role.RadioButton) { if (!on) onMode(index) }
                     .semantics { contentDescription = description; selected = on },
                     contentAlignment = Alignment.Center) {

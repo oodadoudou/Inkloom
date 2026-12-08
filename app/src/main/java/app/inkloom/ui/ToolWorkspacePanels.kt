@@ -148,7 +148,8 @@ internal fun WorkspaceToolPropertiesPanel(
             HorizontalDivider(color = app.inkloom.ui.theme.OutlineSoft)
         }
         // Short docked panels and large fonts: every property stays reachable by scrolling.
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+            .padding(horizontal = panelMetrics.panelPadding, vertical = panelMetrics.panelPaddingVertical),
             verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
             if (tool == EditorTool.PEN || tool == EditorTool.ERASER || brushSettings != null) {
                 if (brushSettings != null) brushSettings(dynamicsPopup) else {

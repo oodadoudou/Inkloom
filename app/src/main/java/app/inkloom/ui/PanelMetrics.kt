@@ -21,6 +21,14 @@ internal data class PanelMetrics(
     /** One setting row, and the gap between rows. */
     val rowHeight: Dp,
     val rowGap: Dp,
+    /** The brush settings' header (stroke preview, name, lock, reset, all settings). */
+    val settingsHeader: Dp,
+    /** The padding around a palette's rows, across and down. */
+    val panelPadding: Dp,
+    val panelPaddingVertical: Dp,
+    /** A toolbox button, and the gap that ends a group of tools. */
+    val toolButton: Dp,
+    val toolGroupGap: Dp,
     /** Brush size palette: a tile, the gap and padding around tiles, the dot's area and the label. */
     val sizeTile: Dp,
     val sizeTileGap: Dp,
@@ -55,20 +63,40 @@ internal data class PanelMetrics(
         val NarrowWheelWidth = 250.dp
 
         val Roomy = PanelMetrics(
-            compact = false, rowHeight = 32.dp, rowGap = 6.dp,
+            compact = false, rowHeight = 32.dp, rowGap = 6.dp, settingsHeader = 40.dp, panelPadding = 12.dp, panelPaddingVertical = 8.dp,
+            toolButton = 32.dp, toolGroupGap = 2.dp,
             sizeTile = 46.dp, sizeTileGap = 4.dp, sizeTilePadding = 6.dp, sizeDotArea = 24.dp, sizeLabel = 10.sp,
             layerThumbnailLimit = null, layerEyeWidth = 30.dp, layerIndent = 4.dp, layerIndentPerDepth = 16.dp, layerNameGap = 7.dp,
             layerMenuWidth = 32.dp, layerSelectColumn = true, wheelTriangle = true,
         )
-        /** Five size tiles fit across a 190 dp column; a 160 dp layer column keeps room for the name. */
+        /**
+         * Five size tiles fit across a 190 dp column; a 160 dp layer column keeps room for the name.
+         * The brush settings' everyday rows ([BrushSettingsRows]) fit the two-column layout's
+         * settings on a 14" pen display.
+         */
         val Dense = PanelMetrics(
-            compact = true, rowHeight = 28.dp, rowGap = 2.dp,
+            compact = true, rowHeight = 24.dp, rowGap = 2.dp, settingsHeader = 30.dp, panelPadding = 6.dp, panelPaddingVertical = 4.dp,
+            toolButton = 28.dp, toolGroupGap = .5.dp,
             sizeTile = 34.dp, sizeTileGap = 2.dp, sizeTilePadding = 3.dp, sizeDotArea = 18.dp, sizeLabel = 9.sp,
             layerThumbnailLimit = 32.dp, layerEyeWidth = 24.dp, layerIndent = 2.dp, layerIndentPerDepth = 10.dp, layerNameGap = 4.dp,
             layerMenuWidth = 22.dp, layerSelectColumn = false, wheelTriangle = false,
         )
     }
+
+    /**
+     * The height the brush settings need to show [rows] rows without scrolling, dp: the palette's
+     * grip, its padding, the header and the rows.
+     */
+    fun settingsHeight(rows: Int, grip: Float): Float =
+        grip + 1f + panelPaddingVertical.value * 2f + settingsHeader.value + rows * (rowHeight.value + rowGap.value)
 }
+
+/**
+ * The rows a compact column shows for a paint-blend brush, in order: the mode and edge, size,
+ * minimum size, opacity, minimum opacity, anti-aliasing, blending, water, colour stretch, keep
+ * opacity and blur pressure. The two-column layout leaves room for all of them.
+ */
+internal const val BrushSettingsRows = 11
 
 /**
  * True inside the palettes of a compact workspace; it picks [PanelMetrics.Dense]. Dialogs keep

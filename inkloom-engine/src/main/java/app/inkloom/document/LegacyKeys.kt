@@ -16,8 +16,11 @@ object LegacyKeys {
         "repair.dynamics" to "csp.dynamics",
     )
 
+    /** The name the two-column workspace was saved under before it was renamed. */
+    const val EARLIER_TWO_COLUMN_WORKSPACE = "SAI"
+
     /** Built-in workspaces saved under an earlier name, to the name they have now. */
-    private val workspaceNames = mapOf("SAI" to "TWO_COLUMN")
+    private val workspaceNames = mapOf(EARLIER_TWO_COLUMN_WORKSPACE to "TWO_COLUMN")
 
     fun workspace(name: String): String = workspaceNames[name] ?: name
 

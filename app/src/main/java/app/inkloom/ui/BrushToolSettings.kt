@@ -210,8 +210,8 @@ private fun allSettings(brush: ImportedBrush, pins: List<String>): List<String> 
 @Composable
 private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, onOpenDetail: () -> Unit,
                                 locked: Boolean, onLocked: ((Boolean) -> Unit)?) {
-    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-        BrushStrokePreview(brush, LocalUiLanguage.current, Modifier.size(56.dp, 28.dp))
+    Row(Modifier.fillMaxWidth().height(panelMetrics.settingsHeader), verticalAlignment = Alignment.CenterVertically) {
+        BrushStrokePreview(brush, LocalUiLanguage.current, Modifier.size(56.dp, panelMetrics.settingsHeader - 12.dp))
         Text(brush.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink, fontSize = 13.sp,
             fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         onLocked?.let { toggle ->

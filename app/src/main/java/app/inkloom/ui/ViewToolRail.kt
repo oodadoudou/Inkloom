@@ -63,7 +63,7 @@ internal fun ViewToolButton(kind: ViewToolKind) {
     val selected = ViewToolSelection.current == kind
     val label = viewToolLabel(kind, LocalUiLanguage.current)
     HoverTooltip(label, longPressShows = false) {
-        Box(Modifier.size(32.dp).testTag(viewToolTag(kind)).semantics { this.selected = selected }
+        Box(Modifier.size(panelMetrics.toolButton).testTag(viewToolTag(kind)).semantics { this.selected = selected }
             .background(if (selected) SageContainer else Color.Transparent)
             .clickable { ViewToolSelection.pick(kind) },
             contentAlignment = Alignment.Center) {
