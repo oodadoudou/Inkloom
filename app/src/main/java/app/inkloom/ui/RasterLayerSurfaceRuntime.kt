@@ -18,7 +18,7 @@ import app.inkloom.engine.v5.surface.PixelTileSurface
  * (undo, clear, crop, rotation, layer replacement) is reloaded by [reconcile].
  */
 internal class RasterLayerSurfaceRuntime(
-    private val renderWidth: Int,
+    val renderWidth: Int,
     private val loader: (InkPage, String, Int) -> PixelTileSurface,
 ) {
     init {

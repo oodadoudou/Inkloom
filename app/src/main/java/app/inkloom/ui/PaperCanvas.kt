@@ -102,9 +102,6 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
             app.inkloom.document.EditingCelOnly.shown(shown, activeLayerId) else shown
     }
     val renderedPage = remember(page) { PageCropTransform.project(page) }
-    val rasterRenderWidth = remember(renderedPage.width, renderedPage.height, page.pixelArt) {
-        CanvasRasterResolution.forDimensions(renderedPage.width, renderedPage.height, page.pixelArt)
-    }
     val selectionMaskSize = remember(renderedPage.width, renderedPage.height) {
         requireNotNull(SelectionMaskCompositor.maskSize(renderedPage.width, renderedPage.height))
     }
@@ -124,9 +121,10 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val rasterCommitMutex = remember(documentId, page.id) { Mutex() }
     val pendingRasterSaves = remember(documentId, page.id) { java.util.concurrent.atomic.AtomicInteger() }
     val currentMergePage by rememberUpdatedState(page)
-    val rasterSurfaceRuntime = remember(documentId, page.id, rasterRenderWidth, page.colorManagement.highPrecision) {
-        RasterLayerSurfaceRuntime(renderWidth = rasterRenderWidth, loader = assets::renderRasterLayerSurface)
-    }
+    // The render width is read from the runtime, never held in a local of this very large function:
+    // the debug dexer gave that local a register it later overwrote with 0 (see rememberRasterSurfaceRuntime).
+    val rasterSurfaceRuntime = rememberRasterSurfaceRuntime(documentId, page.id, renderedPage.width, renderedPage.height,
+        page.pixelArt, page.colorManagement.highPrecision, assets::renderRasterLayerSurface)
     val latestRasterAssets = remember(documentId, page.id) {
         page.layers.associate { layer ->
             layer.id to (layer.rasterTileSurface to layer.rasterRotationQuarterTurns)
@@ -443,7 +441,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
         }
     }
     val backgroundVisible = page.layers.firstOrNull { it.role == LayerRole.BACKGROUND }?.visible != false
-    val background = remember(page.id, page.background, page.backgroundRotationQuarterTurns, page.crop, page.backgroundFrame, page.backgroundSourceCrop, page.colorManagement, backgroundVisible, rasterRenderWidth) { if (backgroundVisible) runCatching { if(page.colorManagement.highPrecision || page.colorManagement.assignedProfile!=null || page.colorManagement.softProof) assets.renderManagedBackground(page,rasterRenderWidth) else assets.renderBackground(page.background, rasterRenderWidth, page.backgroundRotationQuarterTurns, page.backgroundSourceCrop ?: page.crop) }.getOrNull() else null }
+    val background = remember(page.id, page.background, page.backgroundRotationQuarterTurns, page.crop, page.backgroundFrame, page.backgroundSourceCrop, page.colorManagement, backgroundVisible, rasterSurfaceRuntime.renderWidth) { if (backgroundVisible) runCatching { if(page.colorManagement.highPrecision || page.colorManagement.assignedProfile!=null || page.colorManagement.softProof) assets.renderManagedBackground(page,rasterSurfaceRuntime.renderWidth) else assets.renderBackground(page.background, rasterSurfaceRuntime.renderWidth, page.backgroundRotationQuarterTurns, page.backgroundSourceCrop ?: page.crop) }.getOrNull() else null }
     DisposableEffect(background) { onDispose { background?.recycle() } }
     val paperColor = (page.background as? PageBackground.Paper)?.colorArgb?.let(::Color) ?: Color.White
     val lockedLayerIds = page.layers.filter { LayerHierarchy.effectiveLocked(page.layers, it) || it.role == LayerRole.FOLDER }.mapTo(mutableSetOf()) { it.id }
@@ -457,7 +455,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     val onionSkin = remember(page.layers, page.transport.frame, fastKeyCheck) {
         if (fastKeyCheck) emptyMap() else app.inkloom.document.AnimationOnionSkin.cels(page.layers, page.transport.frame)
     }
-    val lightTable = rememberLightTableImages(page, assets, rasterRenderWidth)
+    val lightTable = rememberLightTableImages(page, assets, rasterSurfaceRuntime.renderWidth)
     // Keyframed layers at the current frame, and the camera's path over the page clock when asked for.
     val keyFrame = app.inkloom.document.AnimationFrames.current(page)
     val checkerLook = LocalCanvasPreferences.current
@@ -477,7 +475,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
     }
     // Movie layers show their frame at the current frame (Package K media hook).
     val elementPage = rememberMovieFramePage(page, keyFrame, assets)
-    val layerElementBitmaps = remember(page.id, page.width, page.height, elementPage.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterRenderWidth, page.colorManagement, onionSkin.keys) {
+    val layerElementBitmaps = remember(page.id, page.width, page.height, elementPage.elements, retainedLayerKeys, page.crop, page.backgroundRotationQuarterTurns, rasterSurfaceRuntime.renderWidth, page.colorManagement, onionSkin.keys) {
         elementPage.layers.mapNotNull { layer ->
             val elementIds = elementPage.elements.filter { it.layerId == layer.id }.mapTo(linkedSetOf(), PageElement::id)
             val onion = layer.id in onionSkin
@@ -485,7 +483,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
             // An onion-skin cel is a hidden layer: draw its objects as if it were shown.
             val shown = if (onion) layer.copy(visible = true) else layer
             val source = if (onion) elementPage.copy(layers = elementPage.layers.map { if (it.id == layer.id) shown else it }) else elementPage
-            layer.id to renderRetainedLayerElements(assets, source, shown, rasterRenderWidth)
+            layer.id to renderRetainedLayerElements(assets, source, shown, rasterSurfaceRuntime.renderWidth)
         }.toMap()
     }
     DisposableEffect(layerElementBitmaps) { onDispose { layerElementBitmaps.values.forEach(LayerElementBitmaps::recycle) } }
@@ -658,7 +656,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.pageHasImportedBackground = page.background !is PageBackground.Paper
                 view.renderTextFreeReferenceLayer = { layerId, elements ->
                     renderRetainedLayerElements(assets, page.copy(elements = elements),
-                        page.layers.first { it.id == layerId }, rasterRenderWidth, excludeText = true)
+                        page.layers.first { it.id == layerId }, rasterSurfaceRuntime.renderWidth, excludeText = true)
                 }
                 view.setRasterLayerSurfaces(filterController.presentationSurfaces(rasterLayerSurfaces))
                 view.activeLayerId = activeLayerId
@@ -1492,3 +1490,17 @@ private fun openLink(context: android.content.Context, rawUrl: String, language:
 
 private inline fun <reified T : Enum<T>> enumOrDefault(name: String, fallback: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: fallback
+
+/**
+ * The page's raster surfaces at its render width. A function of its own on purpose: inside PaperCanvas
+ * the debug build's dexer (D8, debug mode) overwrote the render width's register with 0, so opening any
+ * page threw "renderWidth must be positive"; release-mode dexing was not affected.
+ */
+@Composable
+private fun rememberRasterSurfaceRuntime(
+    documentId: String, pageId: String, width: Float, height: Float, pixelArt: Boolean, highPrecision: Boolean,
+    loader: (InkPage, String, Int) -> app.inkloom.engine.v5.surface.PixelTileSurface,
+): RasterLayerSurfaceRuntime {
+    val renderWidth = remember(width, height, pixelArt) { CanvasRasterResolution.forDimensions(width, height, pixelArt) }
+    return remember(documentId, pageId, renderWidth, highPrecision) { RasterLayerSurfaceRuntime(renderWidth = renderWidth, loader = loader) }
+}
