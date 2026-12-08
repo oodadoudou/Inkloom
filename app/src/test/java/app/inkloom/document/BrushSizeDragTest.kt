@@ -10,7 +10,7 @@ class BrushSizeDragTest {
     }
 
     @Test fun `drag stays inside every brush legal range`() {
-        assertEquals(400f, BrushSizeDrag.resolve(300f, 2_000f), .001f)
+        assertEquals(5000f, BrushSizeDrag.resolve(3000f, 2_000f), .001f)
         assertEquals(.5f, BrushSizeDrag.resolve(1f, -2_000f), .001f)
     }
 }

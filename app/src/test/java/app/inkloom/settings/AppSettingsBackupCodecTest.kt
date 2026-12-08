@@ -284,7 +284,7 @@ class AppSettingsBackupCodecTest {
 
         val restored = AppSettingsBackupCodec.decode(hostile.toByteArray()).getOrThrow().settings
 
-        assertEquals(400f, restored.penSize)
+        assertEquals(5000f, restored.penSize)
         assertEquals(.25f, restored.pressureSensitivity)
     }
 }

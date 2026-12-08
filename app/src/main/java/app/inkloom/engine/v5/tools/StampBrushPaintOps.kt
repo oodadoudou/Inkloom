@@ -40,7 +40,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
                 // is Ink or Wet; DRY_INK is a continuous depositor and is not a stamp kind.
                 else -> PaintOpKind.PENCIL
             },
-            diameterPixels = particleDiameter.coerceIn(.1f, 4096f),
+            diameterPixels = particleDiameter.coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS),
             spacingReferencePixels = diameter,
             colorArgb = request.inkColor,
             // The master opacity initialized from the preset; multiplying the preset value again
@@ -125,7 +125,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
         val stampProgram = program.stamp
         val masks = dual.tipAssetPaths.map { path -> ops.tip(BrushTipMaskRequest(path, dual.hardness.coerceIn(0f, 1f))) ?: return null }
         val (grain, grainOffset) = ops.textureGrain(dual.textureGrain, program.renderSeed xor 0x4D2A61C7)
-        val dualDiameter = (request.diameterPixels * dual.sizeScale).coerceIn(.1f, 4096f)
+        val dualDiameter = (request.diameterPixels * dual.sizeScale).coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         val dualSpray = dual.spray
         return StampBrushDefinition(
             kind = if (request.erase) PaintOpKind.ERASER else if (dualSpray != null) PaintOpKind.AIRBRUSH else PaintOpKind.DECORATION,

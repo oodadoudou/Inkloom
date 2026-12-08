@@ -73,7 +73,7 @@ internal val ContextBarBrushTools = setOf(app.inkloom.model.EditorTool.LIQUIFY)
 internal const val ContextBarToolTag = "context-bar-tool"
 
 /** The brush size range the bar spans, on a square-root curve. */
-internal val ContextBarSizes = .5f..400f
+internal val ContextBarSizes = app.inkloom.document.BrushSizeLimits.RANGE
 
 /** On a pixel-art page: whole pixels and a linear bar. */
 internal val ContextBarPixelSizes = 1f..32f
@@ -150,8 +150,7 @@ internal fun ContextBar(
                 onChangeFinished = onChangeFinished, height = 36.dp)
             else if (sizeAndOpacity) ValueBar(tr("Size", "大小"), size, ContextBarSizes, onSize, Modifier.width(168.dp),
                 format = BrushLength, onChangeFinished = onChangeFinished,
-                height = 36.dp, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) },
-                fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+                height = 36.dp, toFraction = app.inkloom.document.BrushSizeLimits::fraction, fromFraction = app.inkloom.document.BrushSizeLimits::size)
             if (sizeAndOpacity) ValueBar(tr("Opacity", "不透明度"), opacity * 100f, 5f..100f, { onOpacity(it / 100f) }, Modifier.width(150.dp),
                 format = { "${it.toInt()}%" }, onChangeFinished = onChangeFinished, height = 36.dp)
             extra()

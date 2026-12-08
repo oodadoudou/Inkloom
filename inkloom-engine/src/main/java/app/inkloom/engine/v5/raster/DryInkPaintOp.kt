@@ -40,7 +40,7 @@ data class DryInkDefinition(
     val flowPressure: PressureResponse? = null,
 ) {
     init {
-        require(diameterPixels.isFinite() && diameterPixels in .1f..4096f)
+        require(diameterPixels.isFinite() && diameterPixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         require(opacity.isFinite() && opacity in 0f..1f)
         require(minimumPressureScale.isFinite() && minimumPressureScale in 0f..1f)
         require(opacityPressureMinimum.isFinite() && opacityPressureMinimum in 0f..1f)

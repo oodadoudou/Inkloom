@@ -149,7 +149,7 @@ internal fun sizeSetting(input: ToolSettingsInput): ToolSetting {
     val range = if (input.pixelSizes) ContextBarPixelSizes else ContextBarSizes
     val value = if (input.pixelSizes) ToolSettingValue(input.brushSize.coerceIn(range), range, DisplayUnits::wholeLength, { input.onBrushSize(kotlin.math.round(it)) })
         else ToolSettingValue(input.brushSize.coerceIn(range), range, BrushLength, input.onBrushSize,
-            { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+            app.inkloom.document.BrushSizeLimits::fraction, app.inkloom.document.BrushSizeLimits::size)
     return barSetting(Ids.SIZE, label, value)
 }
 

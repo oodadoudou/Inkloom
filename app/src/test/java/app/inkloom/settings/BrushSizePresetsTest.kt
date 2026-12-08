@@ -29,7 +29,8 @@ class BrushSizePresetsTest {
     @Test fun settingAPresetToTheCurrentSizeKeepsTheListSortedAndDistinct() {
         assertEquals(listOf(3f, 6f, 24f, 48f, 60f), BrushSizePresets.replace(BrushSizePresets.DEFAULT, 12f, 60f, pixel = false))
         assertEquals("a size already there merges", listOf(3f, 6f, 24f, 48f), BrushSizePresets.replace(BrushSizePresets.DEFAULT, 12f, 24f, pixel = false))
-        assertEquals(listOf(400f), BrushSizePresets.replace(listOf(5f), 5f, 900f, pixel = false))
+        assertEquals(listOf(900f), BrushSizePresets.replace(listOf(5f), 5f, 900f, pixel = false))
+        assertEquals(listOf(5000f), BrushSizePresets.replace(listOf(5f), 5f, 9000f, pixel = false))
     }
 
     @Test fun pixelPagesKeepWholeNumbers() {

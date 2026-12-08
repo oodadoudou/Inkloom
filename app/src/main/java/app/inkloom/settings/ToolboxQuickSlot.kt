@@ -58,7 +58,7 @@ object ToolboxQuickSlots {
         label = value.label.trim().take(64),
         brushId = value.brushId.trim().take(128),
         groupPath = value.groupPath.trim().trim('/').split('/').map(String::trim).filter(String::isNotEmpty).joinToString("/").take(240),
-        size = value.size.coerceIn(.5f, 400f),
+        size = app.inkloom.document.BrushSizeLimits.clamp(value.size),
         opacity = value.opacity.coerceIn(.05f, 1f),
     )
 }

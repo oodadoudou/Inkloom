@@ -441,7 +441,7 @@ private fun ProcreateSidebar(
     dragModifier: Modifier,
 ) {
     var gradientOpen by remember { mutableStateOf(false) }
-    val sizeProgress = kotlin.math.sqrt(((brushSize.coerceIn(.5f, 400f) - .5f) / 399.5f).coerceIn(0f, 1f))
+    val sizeProgress = app.inkloom.document.BrushSizeLimits.fraction(brushSize)
     Column(
         Modifier.width(64.dp).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -458,10 +458,10 @@ private fun ProcreateSidebar(
             gestureOwnerKey = gestureOwnerKey,
             memoryKind = "size",
             display = { progress ->
-                DisplayUnits.brushLength(.5f + progress * progress * 399.5f)
+                DisplayUnits.brushLength(app.inkloom.document.BrushSizeLimits.size(progress))
             },
-            onProgress = { onSize(.5f + it * it * 399.5f) },
-            onStep = { direction -> onSize((brushSize + direction).coerceIn(.5f, 400f)) },
+            onProgress = { onSize(app.inkloom.document.BrushSizeLimits.size(it)) },
+            onStep = { direction -> onSize(app.inkloom.document.BrushSizeLimits.clamp(brushSize + direction)) },
         )
         IconButton(onClick = onModify, modifier = Modifier.size(32.dp)) {
             Surface(Modifier.size(17.dp), shape = RoundedCornerShape(4.dp), color = Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.5.dp, Ink)) {}

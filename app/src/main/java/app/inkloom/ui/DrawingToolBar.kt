@@ -92,11 +92,11 @@ internal fun DrawingToolBar(tool: EditorTool, settings: AppSettings, brushSize: 
             })
         val sliders = @Composable {
             BrushMasterSlider(
-                progress = kotlin.math.sqrt(((brushSize.coerceIn(.5f, 400f) - .5f) / 399.5f).coerceIn(0f, 1f)),
+                progress = app.inkloom.document.BrushSizeLimits.fraction(brushSize),
                 description = tr("Brush size", "笔刷大小"), gestureOwnerKey = owner, memoryKind = "size",
-                display = { p -> DisplayUnits.brushLength(.5f + p * p * 399.5f) },
-                onProgress = { onSize(.5f + it * it * 399.5f) },
-                onStep = { d -> onSize((brushSize + d).coerceIn(.5f, 400f)) },
+                display = { p -> DisplayUnits.brushLength(app.inkloom.document.BrushSizeLimits.size(p)) },
+                onProgress = { onSize(app.inkloom.document.BrushSizeLimits.size(it)) },
+                onStep = { d -> onSize(app.inkloom.document.BrushSizeLimits.clamp(brushSize + d)) },
             )
             BrushMasterSlider(
                 progress = (brushOpacity.coerceIn(.05f, 1f) - .05f) / .95f,

@@ -98,8 +98,8 @@ internal fun BrushStudioSizeRow(size: BrushStudioSize, value: Float, language: U
         PropertyBar(
             language.text("Size", "大小"), value, range, { onValue(size.normalized(it)) }, onFinished = {},
             format = size::format,
-            toFraction = if (size.pixels) ({ ValueBarMath.fraction(it, range) }) else ({ ValueBarMath.sqrtFraction(it, range) }),
-            fromFraction = if (size.pixels) ({ range.start + it * (range.endInclusive - range.start) }) else ({ ValueBarMath.sqrtValue(it, range) }),
+            toFraction = if (size.pixels) ({ ValueBarMath.fraction(it, range) }) else ({ app.inkloom.document.BrushSizeLimits.fraction(it) }),
+            fromFraction = if (size.pixels) ({ range.start + it * (range.endInclusive - range.start) }) else ({ app.inkloom.document.BrushSizeLimits.size(it) }),
         )
     }
 }

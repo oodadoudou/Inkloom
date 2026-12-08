@@ -26,7 +26,7 @@ class AbrBrushParser(private val assetDirectory: File) {
                 compatibility = Compatibility.EXTRACTED,
                 tipPreviewPath = output.absolutePath,
                 tipPreviewPaths = listOf(output.absolutePath),
-                defaultSize = brushSettings?.diameterPixels?.coerceIn(1f, 400f) ?: fallback.defaultSize,
+                defaultSize = brushSettings?.diameterPixels?.coerceIn(1f, app.inkloom.document.BrushSizeLimits.MAX) ?: fallback.defaultSize,
                 spacing = brushSettings?.spacingPercent?.coerceIn(.01f, 2f) ?: fallback.spacing,
                 hardness = brushSettings?.hardnessPercent?.coerceIn(0f, 1f) ?: fallback.hardness,
                 thickness = brushSettings?.roundnessPercent?.coerceIn(.05f, 2f) ?: fallback.thickness,

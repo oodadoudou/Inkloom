@@ -2,9 +2,10 @@ package app.inkloom.settings
 
 /** Brush Size palette: its sizes (px), the user's to add to or delete from. */
 object BrushSizeList {
-    /** The default list, up to Inkloom's largest brush. */
-    val STANDARD: List<Float> = listOf(.7f, 1f, 1.5f, 2f, 2.5f, 3f, 4f, 5f, 6f, 7f, 8f, 10f, 12f, 15f, 17f, 20f, 25f, 30f, 40f, 50f,
-        60f, 70f, 80f, 100f, 120f, 150f, 170f, 200f, 250f, 300f, 400f)
+    /** The default list, from 0.7 px up to Inkloom's largest brush ([app.inkloom.document.BrushSizeLimits.MAX]). */
+    val STANDARD: List<Float> = listOf(.7f, .8f, 1f, 1.5f, 2f, 2.3f, 2.6f, 3f, 3.5f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 12f, 14f, 16f, 20f,
+        25f, 30f, 35f, 40f, 50f, 60f, 70f, 80f, 100f, 120f, 160f, 200f, 250f, 300f, 350f, 400f, 450f, 500f, 600f, 700f,
+        800f, 1000f, 1200f, 1600f, 2000f, 2500f, 3000f, 3500f, 4000f, 5000f)
     const val MAX = 60
 
     /**

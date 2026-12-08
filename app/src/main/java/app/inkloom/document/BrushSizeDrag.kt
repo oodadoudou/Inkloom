@@ -7,8 +7,8 @@ object BrushSizeDrag {
         startSize: Float,
         horizontalDeltaPixels: Float,
         pixelsPerDoubling: Float = 180f,
-        minimumSize: Float = .5f,
-        maximumSize: Float = 400f,
+        minimumSize: Float = BrushSizeLimits.MIN,
+        maximumSize: Float = BrushSizeLimits.MAX,
     ): Float {
         val multiplier = 2.0.pow((horizontalDeltaPixels / pixelsPerDoubling.coerceAtLeast(1f)).toDouble()).toFloat()
         return (startSize * multiplier).coerceIn(minimumSize, maximumSize)

@@ -28,14 +28,14 @@ class ToolboxQuickSlotTest {
                 kind = ToolboxQuickSlotKind.TOOL_PRESET,
                 label = "  Preset  ",
                 groupPath = " / Favorites / Ink / ",
-                size = 999f,
+                size = 9999f,
                 opacity = 0f,
             ),
         )
 
         assertEquals("Preset", normalized.label)
         assertEquals("Favorites/Ink", normalized.groupPath)
-        assertEquals(400f, normalized.size)
+        assertEquals(5000f, normalized.size)
         assertEquals(.05f, normalized.opacity)
     }
 

@@ -625,7 +625,7 @@ private fun ToolboxQuickSlotEditorDialog(
                                 onSelect = { updateSlot(slot.copy(brushId = it)) },
                             )
                         }
-                        item { BrushSettingSlider(tr("Size", "大小"), slot.size, .5f..400f) { updateSlot(slot.copy(size = it)) } }
+                        item { BrushSettingSlider(tr("Size", "大小"), slot.size, app.inkloom.document.BrushSizeLimits.RANGE) { updateSlot(slot.copy(size = it)) } }
                         item { BrushSettingSlider(tr("Opacity", "不透明度"), slot.opacity, .05f..1f) { updateSlot(slot.copy(opacity = it)) } }
                         item {
                             StudioOutlinedTextField(

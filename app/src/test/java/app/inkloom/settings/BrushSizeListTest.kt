@@ -20,10 +20,11 @@ class BrushSizeListTest {
     }
 
     @Test fun bracketKeysStepThroughTheWholePalette() {
-        // ] goes past the context bar's 48 to the palette's 50, and on up to 400.
+        // ] goes past the context bar's 48 to the palette's 50, and on up to 5000.
         assertEquals(50f, BrushSizeList.step(BrushSizeList.STANDARD, 48f, up = true, pixel = false))
-        assertEquals(400f, BrushSizeList.step(BrushSizeList.STANDARD, 300f, up = true, pixel = false))
-        assertEquals(null, BrushSizeList.step(BrushSizeList.STANDARD, 400f, up = true, pixel = false))
+        assertEquals(450f, BrushSizeList.step(BrushSizeList.STANDARD, 400f, up = true, pixel = false))
+        assertEquals(5000f, BrushSizeList.step(BrushSizeList.STANDARD, 4000f, up = true, pixel = false))
+        assertEquals(null, BrushSizeList.step(BrushSizeList.STANDARD, 5000f, up = true, pixel = false))
         // A size added to the palette is reached.
         val added = BrushSizeList.added(BrushSizeList.STANDARD, 13f)
         assertEquals(13f, BrushSizeList.step(added, 12f, up = true, pixel = false))

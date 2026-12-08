@@ -295,7 +295,7 @@ class InkloomBrushPackage(private val assetDirectory: File) {
         procreateLuminanceBlending = source.procreateLuminanceBlending,
         alphaThresholdEnabled = source.alphaThresholdEnabled,
         alphaThreshold = finite(source.alphaThreshold, 0f).coerceIn(0f, 1f),
-        defaultSize = finite(source.defaultSize, 8f).coerceIn(.5f, 400f),
+        defaultSize = app.inkloom.document.BrushSizeLimits.clamp(finite(source.defaultSize, 8f)),
         streamLine = finite(source.streamLine, 0f).coerceIn(0f, 1f),
         streamLinePressure = finite(source.streamLinePressure, 0f).coerceIn(0f, 1f),
         procreateStabilization = finite(source.procreateStabilization, 0f).coerceIn(0f, 1f),

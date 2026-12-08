@@ -229,7 +229,7 @@ private fun BrushSettingsHeader(brush: ImportedBrush, onReset: (() -> Unit)?, on
     }
 }
 
-/** A tool's size on the context bar's scale: square-root from 0.5 to 400 px, or whole pixels on a pixel page. */
+/** A tool's size on the context bar's scale: logarithmic from 0.5 to 5000 px ([BrushSizeLimits]), or whole pixels on a pixel page. */
 @Composable
 internal fun ToolSizeBar(
     size: Float,
@@ -244,7 +244,7 @@ internal fun ToolSizeBar(
     if (pixelSizes) PropertyBar(label, size.coerceIn(ContextBarPixelSizes), ContextBarPixelSizes, { onSize(kotlin.math.round(it)) },
         onFinished, { "${kotlin.math.round(it).toInt()} px" }, dynamics, onDynamics, modifier = anchor)
     else PropertyBar(label, size.coerceIn(ContextBarSizes), ContextBarSizes, onSize, onFinished, BrushLength, dynamics, onDynamics,
-        modifier = anchor, toFraction = { ValueBarMath.sqrtFraction(it, ContextBarSizes) }, fromFraction = { ValueBarMath.sqrtValue(it, ContextBarSizes) })
+        modifier = anchor, toFraction = app.inkloom.document.BrushSizeLimits::fraction, fromFraction = app.inkloom.document.BrushSizeLimits::size)
 }
 
 @Composable

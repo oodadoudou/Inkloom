@@ -78,7 +78,7 @@ data class WetPaintDefinition(
     val thicknessVertical: Boolean = true,
 ) {
     init {
-        require(diameterPixels.isFinite() && diameterPixels in .1f..4096f)
+        require(diameterPixels.isFinite() && diameterPixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         require(opacity.isFinite() && opacity in 0f..1f)
         require(flow.isFinite() && flow in 0f..1f)
         require(hardness.isFinite() && hardness in 0f..1f)

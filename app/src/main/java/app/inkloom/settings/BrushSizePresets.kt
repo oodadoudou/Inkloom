@@ -12,7 +12,7 @@ object BrushSizePresets {
     const val MIN = 1
     val DEFAULT = listOf(3f, 6f, 12f, 24f, 48f)
     val PIXEL_DEFAULT = listOf(1f, 2f, 4f, 8f, 16f)
-    private val sizes = .5f..400f
+    private val sizes = app.inkloom.document.BrushSizeLimits.RANGE
     private val pixelSizes = 1f..32f
 
     fun defaults(pixel: Boolean): List<Float> = if (pixel) PIXEL_DEFAULT else DEFAULT

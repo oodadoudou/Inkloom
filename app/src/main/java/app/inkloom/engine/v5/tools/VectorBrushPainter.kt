@@ -81,7 +81,7 @@ class VectorBrushPainter(masks: BrushTipMaskCache = BrushTipMaskCache(DEFAULT_MA
             return if (flow > 0f) (lineOpacity / flow).coerceIn(0f, 1f) else lineOpacity
         }
 
-        fun diameterPixels(stroke: VectorStroke, frame: VectorFrame): Float = (stroke.diameter * frame.pixelsPerUnit).coerceIn(.1f, 4096f)
+        fun diameterPixels(stroke: VectorStroke, frame: VectorFrame): Float = (stroke.diameter * frame.pixelsPerUnit).coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
 
         /** The style a new line gets from [program]: the round pen's settings and, when lines can keep it, the brush. */
         fun penStyle(program: CompiledBrushProgramV5?, masterOpacity: Float, subColorArgb: Int) = VectorPenStyle(

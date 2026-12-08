@@ -21,7 +21,7 @@ import app.inkloom.engine.v5.surface.PixelTileTransactionRecord
  */
 object VectorLayerRenderer {
     fun definition(stroke: VectorStroke, pixelsPerUnit: Float) = DryInkDefinition(
-        diameterPixels = (stroke.diameter * pixelsPerUnit).coerceIn(.1f, 4096f),
+        diameterPixels = (stroke.diameter * pixelsPerUnit).coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX * 4f),
         colorArgb = stroke.colorArgb,
         opacity = stroke.opacity,
         minimumPressureScale = stroke.minimumPressureScale,

@@ -88,7 +88,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             val particle = particleDiameter(diameterPixels, stamp?.spray, surfaceWidth)
             val scatter = scatterRadius(diameterPixels, stamp?.spray)
             val dualReach = dual?.let {
-                val dualDiameter = (diameterPixels * it.sizeScale).coerceIn(.1f, 4096f)
+                val dualDiameter = (diameterPixels * it.sizeScale).coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
                 particleDiameter(dualDiameter, it.spray, surfaceWidth) to scatterRadius(dualDiameter, it.spray)
             }
             val maximumDiameter = dualReach?.first?.coerceAtLeast(particle) ?: particle
@@ -139,7 +139,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         val particleDiameter = particleDiameter(diameter, sprayProgram, request.surface.logicalWidth.toFloat())
         val stamp = StampBrushDefinition(
             kind = PaintOpKind.AIRBRUSH,
-            diameterPixels = particleDiameter.coerceIn(.1f, 4096f),
+            diameterPixels = particleDiameter.coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS),
             spacingReferencePixels = diameter,
             colorArgb = request.inkColor,
             opacity = request.opacity.coerceIn(0f, 1f),

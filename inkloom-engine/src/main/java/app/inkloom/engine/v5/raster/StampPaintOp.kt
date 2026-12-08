@@ -138,11 +138,11 @@ data class StampBrushDefinition(
     }
 
     init {
-        require(diameterPixels.isFinite() && diameterPixels in .1f..4096f)
+        require(diameterPixels.isFinite() && diameterPixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         require(opacity.isFinite() && opacity in 0f..1f)
         require(flow.isFinite() && flow in 0f..1f)
         require(spacingRatio.isFinite() && spacingRatio in .005f..4f)
-        require(spacingReferencePixels.isFinite() && spacingReferencePixels in .1f..4096f)
+        require(spacingReferencePixels.isFinite() && spacingReferencePixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         require(tips.isNotEmpty())
         require(grainDensity.isFinite() && grainDensity in 0f..1f)
         require(grainScalePercent.isFinite() && grainScalePercent in 1f..4000f)

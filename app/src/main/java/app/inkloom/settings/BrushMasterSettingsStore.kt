@@ -26,7 +26,7 @@ class BrushMasterSettingsStore(context: Context) {
 
     fun loadSize(tool: EditorTool, brushId: String, fallback: Float): Float {
         val default = normalize(fallback, .5f, 400f, .5f)
-        return normalize(read(key("size", tool, brushId), default), .5f, 400f, default)
+        return normalize(read(key("size", tool, brushId), default), app.inkloom.document.BrushSizeLimits.MIN, app.inkloom.document.BrushSizeLimits.MAX, default)
     }
 
     fun loadOpacity(tool: EditorTool, brushId: String, fallback: Float): Float =
@@ -34,13 +34,13 @@ class BrushMasterSettingsStore(context: Context) {
             normalize(fallback, .05f, 1f, 1f))
 
     fun saveSize(tool: EditorTool, brushId: String, size: Float): Float =
-        save(key("size", tool, brushId), normalize(size, .5f, 400f, .5f))
+        save(key("size", tool, brushId), normalize(size, app.inkloom.document.BrushSizeLimits.MIN, app.inkloom.document.BrushSizeLimits.MAX, .5f))
 
     fun saveOpacity(tool: EditorTool, brushId: String, opacity: Float): Float =
         save(key("opacity", tool, brushId), normalize(opacity, .05f, 1f, .05f))
 
     fun save(tool: EditorTool, brushId: String, size: Float, opacity: Float) {
-        val normalizedSize = normalize(size, .5f, 400f, .5f)
+        val normalizedSize = normalize(size, app.inkloom.document.BrushSizeLimits.MIN, app.inkloom.document.BrushSizeLimits.MAX, .5f)
         val normalizedOpacity = normalize(opacity, .05f, 1f, .05f)
         val sizeKey = key("size", tool, brushId)
         val opacityKey = key("opacity", tool, brushId)
