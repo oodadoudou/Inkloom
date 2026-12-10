@@ -49,7 +49,8 @@ internal fun LayerPropertiesBar(
 ) {
     Column(Modifier.fillMaxWidth()) {
         LayerBlendOpacityRow(layer, editable, language, onOpacity, onMode, onThrough)
-        LayerPropertyToggleRow(layer, editable, language, toggles)
+        if (panelMetrics.layerSwitchRows) LayerSwitchRows(layer, editable, language, toggles)
+        else LayerPropertyToggleRow(layer, editable, language, toggles)
     }
 }
 
@@ -64,12 +65,13 @@ private fun LayerBlendOpacityRow(
 ) {
     var modesOpen by remember(layer?.id) { mutableStateOf(false) }
     var numberOpen by remember(layer?.id) { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp)
+    val rowHeight = panelMetrics.layerBarRow
+    Row(Modifier.fillMaxWidth().height(rowHeight).padding(horizontal = 6.dp)
         .semantics { contentDescription = language.text("Layer properties", "图层属性") },
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1.1f)) {
             TextButton(onClick = { modesOpen = true }, enabled = editable,
-                modifier = Modifier.fillMaxWidth().height(40.dp).semantics {
+                modifier = Modifier.fillMaxWidth().height(rowHeight - 4.dp).semantics {
                     contentDescription = language.text("Layer blend mode", "图层混合模式")
                 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text(layer?.let { LayerBlendModeDisplayName.of(it, language) } ?: "—",
@@ -102,7 +104,7 @@ private fun LayerBlendOpacityRow(
             LayerOpacitySlider(layer.opacity, language.text("Layer opacity", "图层不透明度"), onOpacity, Modifier.weight(1f))
         } else Spacer(Modifier.weight(1f))
         TextButton({ numberOpen = true }, enabled = editable,
-            modifier = Modifier.width(46.dp).height(40.dp).semantics {
+            modifier = Modifier.width(46.dp).height(rowHeight - 4.dp).semantics {
                 contentDescription = language.text("Edit layer opacity", "输入图层不透明度")
             }, contentPadding = PaddingValues(0.dp)) {
             Text(layer?.let { "${(it.opacity * 100).roundToInt()}%" } ?: "—", fontSize = 12.sp, maxLines = 1)

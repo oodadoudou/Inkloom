@@ -3,6 +3,8 @@ package app.inkloom.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,8 +73,10 @@ internal class LayerCommands(
 private enum class LayerMenuPage { MAIN, ADJUSTMENT, NEW, MASK, MERGE, DISPLAY }
 
 /**
- * Layer command bar as one compact row: new layer, new folder, new special layer, mask,
- * merge down and delete, then "…" for everything else; clip and the locks are on the property bar. [commandsShown] false keeps only "…".
+ * Layer command bar: new layer, new folder, new special layer, mask, merge down and delete, then
+ * "…" for everything else; clip and the locks are on the property bar. One row, or two in a narrow
+ * column ([PanelMetrics.layerSwitchRows]) so every button stays on screen. [commandsShown] false
+ * keeps only "…".
  */
 @Composable
 internal fun LayerCommandRow(
@@ -85,21 +89,32 @@ internal fun LayerCommandRow(
 ) {
     val content = layer?.isPaintSurfaceLayer() == true
     val editable = layer != null && layer.role != LayerRole.BACKGROUND && !LayerHierarchy.effectiveLocked(layers, layer)
-    Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (commandsShown) Arrangement.SpaceBetween else Arrangement.End) {
-        if (commandsShown) {
-            // Alt with the button opens the New layer dialog first.
-            LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false,
-                onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.RASTER, commands.onAdd) }, onClick = commands.onAdd)
-            LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false,
-                onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.FOLDER, commands.onFolder) }, onClick = commands.onFolder)
-            NewSpecialLayerButton(commands)
-            LayerMaskButton(layer, editable, commands)
-            LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onClick = commands.onMergeDown)
-            LayerCommandIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"),
-                editable && layer?.let(app.inkloom.document.LayerDeletion::allowed) == true, false, onClick = commands.onDelete)
+    val create: @Composable () -> Unit = {
+        // Alt with the button opens the New layer dialog first.
+        LayerCommandIcon(InkloomIcons.DocumentAdd, tr("Add layer", "添加图层"), true, false,
+            onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.RASTER, commands.onAdd) }, onClick = commands.onAdd)
+        LayerCommandIcon(InkloomIcons.FolderAdd, tr("Add layer group", "添加图层组"), true, false,
+            onAltClick = { LayerDialogState.openNewLayer(NewLayerKind.FOLDER, commands.onFolder) }, onClick = commands.onFolder)
+        NewSpecialLayerButton(commands)
+        LayerMaskButton(layer, editable, commands)
+    }
+    val change: @Composable () -> Unit = {
+        LayerCommandIcon(InkloomIcons.Merge, tr("Merge active layer down", "当前图层向下合并"), editable && content, false, onClick = commands.onMergeDown)
+        LayerCommandIcon(InkloomIcons.Trash, tr("Delete active layer", "删除当前图层"),
+            editable && layer?.let(app.inkloom.document.LayerDeletion::allowed) == true, false, onClick = commands.onDelete)
+    }
+    val menu: @Composable () -> Unit = { LayerMenuButton(layer, editable, content, settings, onSettingsChange, commands) }
+    val row = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+    if (commandsShown && panelMetrics.layerSwitchRows) Column {
+        Row(row.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { create() }
+        Row(row.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            // Four slots, under the four buttons above.
+            change(); Spacer(Modifier.size(30.dp)); menu()
         }
-        LayerMenuButton(layer, editable, content, settings, onSettingsChange, commands)
+    } else Row(row.height(36.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (commandsShown) Arrangement.SpaceBetween else Arrangement.End) {
+        if (commandsShown) { create(); change() }
+        menu()
     }
 }
 

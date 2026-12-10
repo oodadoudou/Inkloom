@@ -1893,7 +1893,7 @@ class InkCanvasView(context: Context) : View(context) {
         if (boundDocumentLayers == layers) return
         finishPendingFill()
         boundDocumentLayers = layers
-        referenceLayerIds = layers.filter { app.inkloom.document.LayerHierarchy.effectiveReference(layers, it) }.mapTo(hashSetOf()) { it.id }
+        referenceLayerIds = app.inkloom.document.LayerSwitches.selectionSources(layers)
         draftLayerIds = layers.filter { app.inkloom.document.LayerHierarchy.effectiveDraft(layers, it) }.mapTo(hashSetOf()) { it.id }
         invalidate()
         val targets = layers.associate { it.id to app.inkloom.document.LayerEditingTarget.rejection(layers, it.id) }
@@ -9140,12 +9140,8 @@ class InkCanvasView(context: Context) : View(context) {
                 }
                 val erase = !maskCoverage && program.output == BrushOutputV5.ERASE
                 // An eraser-type brush in the pen erases too, so it is rejected on an alpha-locked layer like the eraser.
-                if (erase && activeLayerId in alphaLockedLayers) return null
-                val blend = when {
-                    erase -> DryBlend.DESTINATION_OUT
-                    !maskCoverage && activeLayerId in alphaLockedLayers -> DryBlend.SOURCE_ATOP
-                    else -> DryBlend.SOURCE_OVER
-                }
+                val blend = app.inkloom.document.LayerSwitches.strokeBlend(erase,
+                    alphaLocked = !maskCoverage && activeLayerId in alphaLockedLayers) ?: return null
                 val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, surface, diameterPixels, inkColor,
                     inkOpacity, if (maskCoverage) inkColor else secondaryInkColor, blend, selection, sampleTransforms, antiAlias = brushAntiAliasMode, clip = antiOverflow)) ?: return null
                 return V5PaintConfiguration(paint.paintOp, paint.maximumRadius, "preset-v5:${paint.backend}:${program.identity.id}",

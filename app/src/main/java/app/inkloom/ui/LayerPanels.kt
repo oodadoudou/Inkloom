@@ -478,14 +478,14 @@ private fun PaintingLayerPanel(
                     IconButton({ onSecondarySelection(emptySet()) }, Modifier.size(32.dp)) { Icon(InkloomIcons.Close, tr("Exit layer selection", "退出图层多选"), Modifier.size(17.dp)) }
                 }
             }
+            // A compact column needs room for the name: a lower row, a smaller thumbnail, no checkbox
+            // column (a swipe still adds a layer to the selection) and a narrower menu button.
+            val metrics = panelMetrics
             val rowHeight = when (settings.layerRowDensity) {
                 LayerRowDensity.COMPACT -> 46.dp
                 LayerRowDensity.COMFORTABLE -> 62.dp
                 LayerRowDensity.LARGE -> 76.dp
-            }
-            // A compact column (160 dp) needs room for the name: a smaller thumbnail, no checkbox
-            // column (a swipe still adds a layer to the selection) and a narrower menu button.
-            val metrics = panelMetrics
+            }.let { height -> metrics.layerRowLimit?.let { minOf(height, it) } ?: height }
             val thumbnailSize = when (settings.layerRowDensity) {
                 LayerRowDensity.COMPACT -> 30.dp
                 LayerRowDensity.COMFORTABLE -> 42.dp
@@ -532,6 +532,7 @@ private fun PaintingLayerPanel(
                         if (app.inkloom.document.LayerDeletion.allowed(layer)) add(tr("Delete", "删除") to { onDelete(layer.id) })
                     }
                     val layerRowDescription = tr("Select layer", "选择图层")
+                    val clippedDescription = tr("Clipped to layer below", "已剪贴到下方图层")
                     val rowInk = if (layer.id == activeLayerId) Color.White else Ink
                     LayerRowActions(swipeActions, destructiveLabel = tr("Delete", "删除"), onSelectSecondary = {
                         if (layer.id != activeLayerId && layer.role != LayerRole.BACKGROUND) {
@@ -563,6 +564,16 @@ private fun PaintingLayerPanel(
                                     onSecondarySelection(app.inkloom.document.LayerSecondarySelection.toggle(activeLayerId, selectedLayerIds, layer.id))
                             }, columns = switchColumns)
                         Spacer(Modifier.width(metrics.layerIndent + metrics.layerIndentPerDepth * depth))
+                        // A clipped layer is marked beside its thumbnail and stepped in under its base.
+                        if (layer.clippedToBelow) Box(Modifier.padding(end = 3.dp).width(3.dp).height(thumbnailSize)
+                            .background(app.inkloom.ui.theme.Accent).semantics { contentDescription = clippedDescription })
+                        if (layer.role == LayerRole.FOLDER) {
+                            val folderDescription = "${if (layer.collapsed) tr("Expand folder", "展开文件夹") else tr("Collapse folder", "折叠文件夹")} ${layer.name}"
+                            Box(Modifier.width(16.dp).fillMaxHeight().semantics { contentDescription = folderDescription }
+                                .clickable { onToggleFolderCollapsed(layer.id) }, contentAlignment = Alignment.Center) {
+                                Icon(if (layer.collapsed) InkloomIcons.ChevronRight else InkloomIcons.ChevronDown, null, Modifier.size(14.dp), tint = rowInk)
+                            }
+                        }
                         if (settings.layerShowThumbnails) {
                             val thumbnailDescription = when (layer.role) {
                                 LayerRole.FOLDER -> "${tr("Toggle folder", "折叠或展开文件夹")} ${layer.name}"
@@ -601,18 +612,19 @@ private fun PaintingLayerPanel(
                         }
                         Spacer(Modifier.width(metrics.layerNameGap))
                         val reorderDescription = "${tr("Reorder layer", "拖动排序图层")} ${layer.name}"
+                        // The name, with the blend mode and opacity under it.
                         Column(Modifier.weight(1f).semantics { contentDescription = reorderDescription }.layerNameDoubleTap { inlineRename = layer.id }) {
-                            if (settings.layerShowDetails && layer.role != LayerRole.BACKGROUND) Text(
-                                "${(layer.opacity * 100).roundToInt()}%  ${LayerBlendModeDisplayName.of(layer, LocalUiLanguage.current)}",
-                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                fontSize = 10.sp, color = MutedInk,
-                            )
                             val shownName = LayerDisplayName.of(layer.name, LocalUiLanguage.current)
                             if (inlineRename == layer.id) LayerNameField(layer.name) { name ->
                                 inlineRename = null
                                 name?.let { onRename(layer.id, it) }
-                            } else Text(if (drag.origin == layer.id) "↕ $shownName" else shownName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 13.sp, color = rowInk)
-
+                            } else Text(if (drag.origin == layer.id) "↕ $shownName" else shownName, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontSize = 13.sp, lineHeight = 16.sp, color = rowInk)
+                            if (settings.layerShowDetails && layer.role != LayerRole.BACKGROUND) Text(
+                                "${LayerBlendModeDisplayName.of(layer, LocalUiLanguage.current)}  ${(layer.opacity * 100).roundToInt()}%",
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                fontSize = 10.sp, lineHeight = 12.sp, color = if (layer.id == activeLayerId) rowInk.copy(alpha = .75f) else MutedInk,
+                            )
                         }
                         if (layer.locked) Icon(InkloomIcons.Lock, tr("Locked", "已锁定"), Modifier.size(15.dp), tint = MutedInk)
                         if (layer.reference) Icon(InkloomIcons.Bulb, tr("Reference layer", "参考图层"), Modifier.size(15.dp), tint = MutedInk)

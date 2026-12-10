@@ -1115,12 +1115,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun toggleLayerAlphaLockNow(documentId: String, pageId: String, layerId: String) = updatePage(documentId, pageId) { page ->
-        val existingContentIds = page.elements.filter { it.layerId == layerId }.map(PageElement::id)
-        page.copy(layers = page.layers.map { layer ->
-            if (layer.id != layerId || !layer.isPaintSurfaceLayer()) layer
-            else if (layer.alphaLock) layer.copy(alphaLock = false, alphaLockBaseContentIds = emptyList())
-            else layer.copy(alphaLock = true, alphaLockBaseContentIds = existingContentIds)
-        })
+        app.inkloom.document.LayerSwitches.toggleAlphaLock(page, layerId)
     }
 
     fun toggleLayerDrawingAssist(documentId: String, pageId: String, layerId: String, guide: app.inkloom.document.LayerDrawingGuide) = updatePage(documentId, pageId) { page ->
@@ -1138,7 +1133,7 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleLayerFolderCollapsed(documentId: String, pageId: String, folderId: String) = updatePage(documentId, pageId) { page ->
-        page.copy(layers = page.layers.map { if (it.id == folderId && it.role == LayerRole.FOLDER) it.copy(collapsed = !it.collapsed) else it })
+        app.inkloom.document.LayerSwitches.toggleFolderCollapsed(page, folderId)
     }
 
     fun applyRasterLayerMerge(documentId: String, pageId: String, edit: RasterLayerMergeEdit, undo: Boolean, expected: InkPage?): Boolean {

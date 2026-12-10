@@ -44,6 +44,15 @@ internal data class PanelMetrics(
     val layerMenuWidth: Dp,
     /** The selection checkbox column; a compact row selects by swiping instead. */
     val layerSelectColumn: Boolean,
+    /** The tallest layer row (null: the row density decides). */
+    val layerRowLimit: Dp?,
+    /** The layer palette's blend mode and opacity row. */
+    val layerBarRow: Dp,
+    /**
+     * The layer switches as labelled rows (clip, lock transparent pixels, selection source) and
+     * the commands on two rows, as a narrow column needs; otherwise one row of icons each.
+     */
+    val layerSwitchRows: Boolean,
     /** The colour wheel opens as the HLS triangle unless the user chose otherwise. */
     val wheelTriangle: Boolean,
 ) {
@@ -69,6 +78,14 @@ internal data class PanelMetrics(
         /** The size bar's multiplier button (×0.1 … ×50) in the compact brush settings. */
         val SizeScaleButton = 30.dp
         val EdgeStepWidth = 22.dp
+        /**
+         * A compact layer row: the 32 dp thumbnail with 6 dp above and below, room for the name over
+         * the blend mode and opacity. On a MovinkPad (2880 × 1800 at 320 dpi) that is 88 px, about
+         * 9 mm, so a pen lands on a row without touching its neighbours.
+         */
+        val CompactLayerRow = 44.dp
+        /** One labelled layer switch (clip, lock transparent pixels, selection source). */
+        val LayerSwitchRowHeight = 24.dp
         /** Below this width the colour wheel puts its values on their own line. */
         val NarrowWheelWidth = 250.dp
 
@@ -77,7 +94,8 @@ internal data class PanelMetrics(
             toolButton = 32.dp, toolGroupGap = 2.dp,
             sizeTile = 46.dp, sizeTileGap = 4.dp, sizeTilePadding = 6.dp, sizeDotArea = 24.dp, sizeLabel = 10.sp,
             layerThumbnailLimit = null, layerEyeWidth = 30.dp, layerIndent = 4.dp, layerIndentPerDepth = 16.dp, layerNameGap = 7.dp,
-            layerMenuWidth = 32.dp, layerSelectColumn = true, wheelTriangle = true,
+            layerMenuWidth = 32.dp, layerSelectColumn = true, layerRowLimit = null, layerBarRow = 44.dp, layerSwitchRows = false,
+            wheelTriangle = true,
         )
         /**
          * Five size tiles fit across a 190 dp column; a 160 dp layer column keeps room for the name.
@@ -89,7 +107,8 @@ internal data class PanelMetrics(
             toolButton = 28.dp, toolGroupGap = .5.dp,
             sizeTile = 34.dp, sizeTileGap = 2.dp, sizeTilePadding = 3.dp, sizeDotArea = 18.dp, sizeLabel = 9.sp,
             layerThumbnailLimit = 32.dp, layerEyeWidth = 24.dp, layerIndent = 2.dp, layerIndentPerDepth = 10.dp, layerNameGap = 4.dp,
-            layerMenuWidth = 22.dp, layerSelectColumn = false, wheelTriangle = false,
+            layerMenuWidth = 22.dp, layerSelectColumn = false, layerRowLimit = CompactLayerRow, layerBarRow = 30.dp, layerSwitchRows = true,
+            wheelTriangle = false,
         )
     }
 
