@@ -9,6 +9,8 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.DataFormatException
@@ -43,7 +45,7 @@ internal object PixelTileArchiveCodec {
     )
 
     @Serializable
-    private data class Manifest(
+    internal data class Manifest(
         val surfaceId: String,
         val logicalWidth: Int,
         val logicalHeight: Int,
@@ -54,7 +56,7 @@ internal object PixelTileArchiveCodec {
     )
 
     @Serializable
-    private data class TileEntry(
+    internal data class TileEntry(
         val column: Int,
         val row: Int,
         val generation: Long = -1L,
@@ -84,11 +86,21 @@ internal object PixelTileArchiveCodec {
         val blobHashes: Set<String>,
     )
 
-    fun encode(snapshot: PixelTileSurfaceSnapshot): Encoded = encode(snapshot, previous = null)
+    /** A manifest that has passed every check, so the same file need not be read and checked again. */
+    class Parsed internal constructor(internal val manifest: Manifest) {
+        val tileCount: Int get() = manifest.tiles.size
+    }
+
+    fun parse(manifestText: String): Parsed = Parsed(verifiedManifest(manifestText))
+
+    fun encode(snapshot: PixelTileSurfaceSnapshot, decoded: DecodedTileCache? = null): Encoded = encode(snapshot, previous = null, decoded)
 
     /** Reuses immutable tile entries whose persisted generation still matches [snapshot]. */
-    fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: String): Encoded {
-        val previous = verifiedManifest(previousManifest)
+    fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: String, decoded: DecodedTileCache? = null): Encoded =
+        encodeIncremental(snapshot, parse(previousManifest), decoded)
+
+    fun encodeIncremental(snapshot: PixelTileSurfaceSnapshot, previousManifest: Parsed, decoded: DecodedTileCache? = null): Encoded {
+        val previous = previousManifest.manifest
         require(previous.surfaceId == snapshot.surfaceId &&
             previous.logicalWidth == snapshot.logicalWidth &&
             previous.logicalHeight == snapshot.logicalHeight &&
@@ -96,10 +108,10 @@ internal object PixelTileArchiveCodec {
             previous.pixelFormat == snapshot.pixelFormat.manifestId
         ) { "Incremental base belongs to another pixel surface" }
         require(previous.revision <= snapshot.revision) { "Incremental base is newer than the snapshot" }
-        return encode(snapshot, previous)
+        return encode(snapshot, previous, decoded)
     }
 
-    private fun encode(snapshot: PixelTileSurfaceSnapshot, previous: Manifest?): Encoded {
+    private fun encode(snapshot: PixelTileSurfaceSnapshot, previous: Manifest?, decoded: DecodedTileCache?): Encoded {
         val codec = codecFor(snapshot.pixelFormat)
         val blobs = linkedMapOf<String, ByteArray>()
         val previousEntries = previous?.tiles.orEmpty().associateBy { PixelTileKey(it.column, it.row) }
@@ -112,16 +124,22 @@ internal object PixelTileArchiveCodec {
                     reusedTileCount++
                     return@map entry
                 }
+                // The tile is read where it is: a published tile is never written again.
+                var published: Any? = null
                 val raw = when (snapshot.pixelFormat) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 ->
-                        encodeLittleEndian(requireNotNull(snapshot.copyTilePixels(info.key)))
+                        requireNotNull(snapshot.readRgba8Tile(info.key) { published = it; encodeLittleEndian(it) })
                     PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 ->
-                        encodeLittleEndian(requireNotNull(snapshot.copyTileF16(info.key)))
+                        requireNotNull(snapshot.readF16Tile(info.key) { published = it; encodeLittleEndian(it) })
                 }
                 val compressed = deflate(raw)
                 val hash = sha256(compressed)
                 blobs.putIfAbsent(hash, compressed)
                 encodedTileCount++
+                val rawCrc = crc32(raw)
+                // A later read of this blob shows the live tile instead of decoding a second copy.
+                // Preview tiles (negative generations) may still change, so they are left out.
+                if (info.generation >= 0L) published?.let { decoded?.put(hash, codec, rawCrc, it) }
                 TileEntry(
                     column = info.key.column,
                     row = info.key.row,
@@ -130,7 +148,7 @@ internal object PixelTileArchiveCodec {
                     codec = codec,
                     uncompressedBytes = raw.size,
                     compressedBytes = compressed.size,
-                    rawCrc32 = crc32(raw),
+                    rawCrc32 = rawCrc,
                 )
             }
         val payload = json.encodeToString(
@@ -155,13 +173,24 @@ internal object PixelTileArchiveCodec {
     fun decode(manifestText: String, resolveBlob: (sha256: String) -> ByteArray?): PixelTileSurface =
         decode(manifestText, { false }, resolveBlob)
 
-    /** [skip] leaves tiles out, for a caller that is about to overwrite them whole. */
+    /**
+     * [skip] leaves tiles out, for a caller that is about to overwrite them whole. A tile already
+     * in [decoded] is shared instead of read and expanded again.
+     */
     fun decode(
         manifestText: String,
         skip: (PixelTileKey) -> Boolean,
         resolveBlob: (sha256: String) -> ByteArray?,
+        decoded: DecodedTileCache? = null,
+    ): PixelTileSurface = decode(parse(manifestText), skip, resolveBlob, decoded)
+
+    fun decode(
+        parsed: Parsed,
+        skip: (PixelTileKey) -> Boolean,
+        resolveBlob: (sha256: String) -> ByteArray?,
+        decoded: DecodedTileCache? = null,
     ): PixelTileSurface {
-        val manifest = verifiedManifest(manifestText)
+        val manifest = parsed.manifest
         val pixelFormat = PixelTileFormat.fromManifestId(manifest.pixelFormat)
         val codec = codecFor(pixelFormat)
         val expectedBytes = Math.multiplyExact(
@@ -171,6 +200,9 @@ internal object PixelTileArchiveCodec {
         val restoredRgba8 = linkedMapOf<PixelTileKey, IntArray>()
         val restoredF16 = linkedMapOf<PixelTileKey, LongArray>()
         val restoredGenerations = linkedMapOf<PixelTileKey, Long>()
+        val pixelCount = manifest.tileSize * manifest.tileSize
+        // One expansion buffer for the whole surface, not one per tile.
+        var raw: ByteArray? = null
         manifest.tiles.forEach { entry ->
             require(entry.codec == codec) { "Unsupported tile codec ${entry.codec}" }
             require(entry.uncompressedBytes == expectedBytes) { "Unexpected tile byte capacity" }
@@ -186,14 +218,31 @@ internal object PixelTileArchiveCodec {
                 restoredGenerations.remove(key)
                 return@forEach
             }
+            when (val shared = decoded?.find(entry.blobSha256, entry.codec, entry.rawCrc32)) {
+                is IntArray -> if (pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 && shared.size == pixelCount) {
+                    restoredRgba8[key] = shared
+                    return@forEach
+                }
+                is LongArray -> if (pixelFormat == PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 && shared.size == pixelCount) {
+                    restoredF16[key] = shared
+                    return@forEach
+                }
+            }
             val blob = requireNotNull(resolveBlob(entry.blobSha256)) { "Missing tile blob ${entry.blobSha256}" }
             require(blob.size == entry.compressedBytes) { "Compressed tile size mismatch" }
             require(sha256(blob) == entry.blobSha256) { "Tile blob SHA-256 mismatch" }
-            val raw = inflateExact(blob, expectedBytes)
-            require(crc32(raw) == entry.rawCrc32) { "Tile raw CRC mismatch" }
+            val expanded = raw ?: ByteArray(expectedBytes).also { raw = it }
+            inflateExact(blob, expanded)
+            require(crc32(expanded) == entry.rawCrc32) { "Tile raw CRC mismatch" }
             when (pixelFormat) {
-                PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> restoredRgba8[key] = decodeIntLittleEndian(raw)
-                PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> restoredF16[key] = decodeLongLittleEndian(raw)
+                PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> decodeIntLittleEndian(expanded).also {
+                    restoredRgba8[key] = it
+                    decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, it)
+                }
+                PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> decodeLongLittleEndian(expanded).also {
+                    restoredF16[key] = it
+                    decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, it)
+                }
             }
         }
         return when (pixelFormat) {
@@ -220,7 +269,9 @@ internal object PixelTileArchiveCodec {
         }
     }
 
-    fun inspect(manifestText: String): Metadata = verifiedManifest(manifestText).let { manifest ->
+    fun inspect(manifestText: String): Metadata = inspect(parse(manifestText))
+
+    fun inspect(parsed: Parsed): Metadata = parsed.manifest.let { manifest ->
         Metadata(
             surfaceId = manifest.surfaceId,
             logicalWidth = manifest.logicalWidth,
@@ -300,25 +351,12 @@ internal object PixelTileArchiveCodec {
 
     private fun decodeIntLittleEndian(bytes: ByteArray): IntArray {
         require(bytes.size % Int.SIZE_BYTES == 0)
-        return IntArray(bytes.size / Int.SIZE_BYTES) { index ->
-            val offset = index * Int.SIZE_BYTES
-            (bytes[offset].toInt() and 0xff) or
-                ((bytes[offset + 1].toInt() and 0xff) shl 8) or
-                ((bytes[offset + 2].toInt() and 0xff) shl 16) or
-                ((bytes[offset + 3].toInt() and 0xff) shl 24)
-        }
+        return IntArray(bytes.size / Int.SIZE_BYTES).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(it) }
     }
 
     private fun decodeLongLittleEndian(bytes: ByteArray): LongArray {
         require(bytes.size % Long.SIZE_BYTES == 0)
-        return LongArray(bytes.size / Long.SIZE_BYTES) { index ->
-            val offset = index * Long.SIZE_BYTES
-            var value = 0L
-            repeat(Long.SIZE_BYTES) { byteIndex ->
-                value = value or ((bytes[offset + byteIndex].toLong() and 0xffL) shl (byteIndex * 8))
-            }
-            value
-        }
+        return LongArray(bytes.size / Long.SIZE_BYTES).also { ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asLongBuffer().get(it) }
     }
 
     private fun codecFor(pixelFormat: PixelTileFormat): String = when (pixelFormat) {
@@ -344,11 +382,12 @@ internal object PixelTileArchiveCodec {
         }
     }
 
-    private fun inflateExact(compressed: ByteArray, expectedBytes: Int): ByteArray {
+    /** Expands one tile into [output], which it must fill exactly. */
+    private fun inflateExact(compressed: ByteArray, output: ByteArray) {
+        val expectedBytes = output.size
         val inflater = Inflater(false)
-        return try {
+        try {
             inflater.setInput(compressed)
-            val output = ByteArray(expectedBytes)
             var offset = 0
             while (!inflater.finished() && offset < output.size) {
                 val count = try {
@@ -365,7 +404,6 @@ internal object PixelTileArchiveCodec {
             }
             require(inflater.finished() && offset == expectedBytes) { "Tile blob has an invalid expanded size" }
             require(inflater.remaining == 0) { "Tile blob contains trailing compressed data" }
-            output
         } finally {
             inflater.end()
         }

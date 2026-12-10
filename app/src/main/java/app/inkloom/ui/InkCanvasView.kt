@@ -2631,7 +2631,10 @@ class InkCanvasView(context: Context) : View(context) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
         if (width != oldWidth || height != oldHeight) {
             releaseActiveStrokePreview()
-            invalidateLayerComposition()
+            // The layer projection is in document pixels and is drawn into whatever size the view
+            // has; it replaces itself when its own geometry changes. Dropping it here recomposited
+            // the whole page each time the editor's layout settled, twice on opening a file.
+            invalidate()
         }
     }
 

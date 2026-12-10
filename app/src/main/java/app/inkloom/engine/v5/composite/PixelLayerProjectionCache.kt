@@ -111,10 +111,16 @@ class PixelLayerProjectionCache(
             )
         }
 
+        // Where one layer, drawn as it is, is all there is at a tile, the projection shows that
+        // layer's own tile: a page-wide layer does not get a second copy of itself.
+        val shared = linkedMapOf<PixelTileSurfaceSnapshot, MutableList<PixelTileKey>>()
+        dirtyKeys.forEach { key -> soleUnchangedLayer(prepared, key)?.let { shared.getOrPut(it.input.pixels) { mutableListOf() } += key } }
+        val sharedKeys = shared.values.flatMapTo(hashSetOf()) { it }
         val write = projection.beginWrite("incremental layer projection")
         val scratch = FloatArray(4)
         try {
             dirtyKeys.forEach { key ->
+                if (key in sharedKeys) return@forEach
                 val bounds = tileBounds(key)
                 val dirtyLocal = PixelRect(0, 0, bounds.width, bounds.height)
                 when (projection.pixelFormat) {
@@ -138,6 +144,8 @@ class PixelLayerProjectionCache(
                 }
             }
             write.commit().close()
+            shared.forEach { (source, keys) -> projection.shareTiles(source, keys) }
+            if (sharedKeys.isNotEmpty()) rgba8Checkpoints.keys.removeAll { it.key in sharedKeys }
             signatures = nextSignatures
             lastInputState = inputState
         } catch (failure: Throwable) {
@@ -149,6 +157,31 @@ class PixelLayerProjectionCache(
             recomposedTileCount = dirtyKeys.size,
             reusedTileCount = (nextSignatures.keys - dirtyKeys).size,
         )
+    }
+
+    /**
+     * The layer whose tile is the whole result at [key]: the only one with anything there, opaque,
+     * Normal, with no mask, clipping, colour change, texture or effect on it, and no live stroke
+     * over this tile.
+     */
+    private fun soleUnchangedLayer(layers: List<PreparedLayer>, key: PixelTileKey): PreparedLayer? {
+        var sole: PreparedLayer? = null
+        for (layer in layers) {
+            if (!layer.contributes(key)) continue
+            if (sole != null) return null
+            sole = layer
+        }
+        val layer = sole ?: return null
+        val input = layer.input
+        // A stroke with a live watercolor edge reads the tiles around it, so it keeps every tile composited.
+        val strokeElsewhere = input.activeDelta == null ||
+            (input.activeDeltaComposite.liveEdge == null && input.activeDelta.generationAt(key) == null)
+        val unchanged = layer.opacity >= 1f && layer.coverage == null && input.blendMode == PixelBlendMode.NORMAL &&
+            strokeElsewhere && input.colorReplacement == null && input.paper == null && input.effects == null &&
+            input.pixels.generationAt(key) != null
+        // A tile that reaches past the page edge is composited, so nothing outside the page is carried over.
+        val bounds = tileBounds(key)
+        return layer.takeIf { unchanged && bounds.width == projection.tileSize && bounds.height == projection.tileSize }
     }
 
     private fun compositeRgba8Layers(

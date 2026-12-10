@@ -10,8 +10,44 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
+/**
+ * Manifests already read and checked, by file. A manifest is named by its content and replaced
+ * only whole, so one that still has its length and time is the one read before. Opening a file
+ * reads each layer's manifest several times over (the canvas, the layer list, the navigator, each
+ * inspecting it first); without this every one of them built the whole text again.
+ */
+private object ParsedManifests {
+    /** About 2 MB of entries: several page-sized layers, or one very large one. */
+    private const val MAX_TILES = 8192
+
+    private class Entry(val length: Long, val modified: Long, val parsed: PixelTileArchiveCodec.Parsed)
+
+    private val entries = LinkedHashMap<String, Entry>(16, .75f, true)
+    private var tiles = 0
+
+    @Synchronized
+    fun of(file: File, read: () -> PixelTileArchiveCodec.Parsed): PixelTileArchiveCodec.Parsed {
+        val length = file.length()
+        val modified = file.lastModified()
+        entries[file.path]?.takeIf { it.length == length && it.modified == modified }?.let { return it.parsed }
+        val parsed = read()
+        entries.put(file.path, Entry(length, modified, parsed))?.let { tiles -= it.parsed.tileCount }
+        tiles += parsed.tileCount
+        val eldest = entries.entries.iterator()
+        while (tiles > MAX_TILES && entries.size > 1) {
+            tiles -= eldest.next().value.parsed.tileCount
+            eldest.remove()
+        }
+        return parsed
+    }
+}
+
 /** Atomic file store for [PixelTileArchiveCodec] manifests and immutable tile blobs. */
-internal class PixelTileArchiveStore(root: File) {
+internal class PixelTileArchiveStore(
+    root: File,
+    /** Tiles read or written earlier that are still on screen somewhere. */
+    private val decodedTiles: DecodedTileCache = DecodedTileCache.shared,
+) {
     private val rootDirectory = root.canonicalFile
     private val manifestDirectory = File(rootDirectory, "manifests")
     private val blobDirectory = File(rootDirectory, "blobs")
@@ -30,8 +66,8 @@ internal class PixelTileArchiveStore(root: File) {
         val encoded = previousManifest?.let { previous ->
             val safePrevious = requireInside(manifestDirectory, previous)
             require(safePrevious.isFile) { "Incremental tile manifest does not exist" }
-            PixelTileArchiveCodec.encodeIncremental(snapshot, safePrevious.readText())
-        } ?: PixelTileArchiveCodec.encode(snapshot)
+            PixelTileArchiveCodec.encodeIncremental(snapshot, parsed(safePrevious), decodedTiles)
+        } ?: PixelTileArchiveCodec.encode(snapshot, decodedTiles)
         var writtenBlobCount = 0
         encoded.blobs.forEach { (hash, bytes) ->
             require(hash == sha256(bytes)) { "Codec returned a mismatched tile hash" }
@@ -68,10 +104,10 @@ internal class PixelTileArchiveStore(root: File) {
     fun load(manifestFile: File, skip: (PixelTileKey) -> Boolean = { false }): PixelTileSurface = synchronized(monitor) {
         val safeManifest = requireInside(manifestDirectory, manifestFile)
         require(safeManifest.isFile) { "Tile manifest does not exist" }
-        PixelTileArchiveCodec.decode(safeManifest.readText(), skip) { hash ->
+        PixelTileArchiveCodec.decode(parsed(safeManifest), skip, { hash ->
             val blob = File(blobDirectory, "$hash.tile")
             if (blob.isFile) blob.readBytes() else null
-        }
+        }, decodedTiles)
     }
 
     /** Verifies a portable archive closure and republishes it under this store's ownership. */
@@ -84,8 +120,11 @@ internal class PixelTileArchiveStore(root: File) {
     fun inspect(manifestFile: File): PixelTileArchiveCodec.Metadata = synchronized(monitor) {
         val safeManifest = requireInside(manifestDirectory, manifestFile)
         require(safeManifest.isFile) { "Tile manifest does not exist" }
-        PixelTileArchiveCodec.inspect(safeManifest.readText())
+        PixelTileArchiveCodec.inspect(parsed(safeManifest))
     }
+
+    private fun parsed(safeManifest: File): PixelTileArchiveCodec.Parsed =
+        ParsedManifests.of(safeManifest) { PixelTileArchiveCodec.parse(safeManifest.readText()) }
 
     /**
      * Resolves every immutable file needed to reopen a surface. This is the single tracing boundary
@@ -94,7 +133,7 @@ internal class PixelTileArchiveStore(root: File) {
     fun referencedFiles(manifestFile: File): List<File> = synchronized(monitor) {
         val safeManifest = requireInside(manifestDirectory, manifestFile)
         require(safeManifest.isFile) { "Tile manifest does not exist" }
-        val metadata = PixelTileArchiveCodec.inspect(safeManifest.readText())
+        val metadata = PixelTileArchiveCodec.inspect(parsed(safeManifest))
         listOf(safeManifest) + metadata.blobHashes.sorted().map { hash ->
             File(blobDirectory, "$hash.tile").also { blob ->
                 require(blob.isFile) { "Retained tile blob $hash does not exist" }

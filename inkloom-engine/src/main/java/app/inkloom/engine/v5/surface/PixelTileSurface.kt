@@ -450,6 +450,26 @@ class PixelTileSurface(
         if (changed) revisionValue++
     }
 
+    /**
+     * Shows [source]'s tiles at [keys] here without copying them: the pixels are shared, under
+     * generations of this surface's own, so nothing that follows this surface's generations can
+     * mistake one source's tile for another's. A projection whose whole content at a tile is one
+     * layer, drawn as it is, needs no second copy of that tile. Not a history step.
+     */
+    fun shareTiles(source: PixelTileSurfaceSnapshot, keys: Collection<PixelTileKey>) = synchronized(monitor) {
+        require(source.logicalWidth == logicalWidth && source.logicalHeight == logicalHeight &&
+            source.tileSize == tileSize && source.pixelFormat == pixelFormat) { "Tiles come from a differently shaped surface" }
+        check(activeTransactionId == null) { "Cannot share tiles while a write is active" }
+        var changed = false
+        keys.forEach { key ->
+            val tile = source.tileGeneration(key) ?: return@forEach
+            if (generations[key]?.pixels === tile.pixels) return@forEach
+            generations[key] = PixelTileGeneration(generationIds.incrementAndGet(), tile.pixels, tile.nonTransparentPixelCount)
+            changed = true
+        }
+        if (changed) revisionValue++
+    }
+
     fun publishedTile(key: PixelTileKey): PixelTileGeneration? = synchronized(monitor) {
         generations[key]
     }
