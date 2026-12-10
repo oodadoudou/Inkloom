@@ -97,6 +97,11 @@ data class EditorPanelLayout(
      * title row with a close button, and the docks have no header row.
      */
     val compact: Boolean = false,
+    /**
+     * The compact colour palette with its wheel folded away: it keeps only its switches, colour
+     * chips and history, and the column gives the wheel's height to the palettes under it.
+     */
+    val wheelFolded: Boolean = false,
 )
 
 /** The window holding the brush detail panel in the default layout. */
@@ -289,19 +294,51 @@ object EditorPanelLayouts {
     /** Space between two palettes of a split: a hairline in the compact style. */
     const val splitGap = 4f
     const val compactSplitGap = 1f
+    /**
+     * A folded colour palette in a compact column, dp: its switch row, padding, colour chip row and
+     * history row (PanelMetrics.FoldedColorPanelHeight).
+     */
+    const val foldedWheelHeight = 108f
+    /** The docked colour palette whose wheel is folded, or null when nothing is folded. */
+    private fun foldedPalette(layout: EditorPanelLayout, visibleDock: PanelNode?): PanelNode.Tabs? {
+        if (!layout.compact || !layout.wheelFolded || visibleDock == null) return null
+        fun search(node: PanelNode): PanelNode.Tabs? = when (node) {
+            is PanelNode.Tabs -> node.takeIf { it.active == EditorPanel.WHEEL }
+            is PanelNode.Split -> search(node.first) ?: search(node.second)
+            else -> null
+        }
+        return search(visibleDock)
+    }
     fun splitGap(layout: EditorPanelLayout): Float = if (layout.compact) compactSplitGap else splitGap
     private fun cut(total: Float, fraction: Float, first: Float, second: Float, gap: Float): Float =
         if (total >= first+second+gap) (total*fraction).coerceIn(first+gap/2f,total-second-gap/2f)
         else total*first/(first+second)
     /** [expanded]: an icon dock shown in full for now because a palette in it opens as a tab. */
-    fun slots(layout: EditorPanelLayout, width: Float, height: Float, expanded: String? = null): List<PanelSlot> = buildList {
+    /**
+     * A folded colour palette keeps [foldedWheelHeight]. Every other palette keeps the height it has
+     * with the wheel shown, and the column's last palette takes what the wheel gave up.
+     */
+    fun slots(layout: EditorPanelLayout, width: Float, height: Float, expanded: String? = null): List<PanelSlot> {
+        val folded = foldedPalette(layout, visible(layout.dock, layout.open)) ?: return placedSlots(layout, width, height, expanded, null, 0f)
+        val shown = placedSlots(layout, width, height, expanded, null, 0f).firstOrNull { it.node.id == folded.id && !it.floating }
+            ?: return placedSlots(layout, width, height, expanded, null, 0f)
+        val release = shown.rect.height - foldedWheelHeight
+        return if (release > 0f) placedSlots(layout, width, height, expanded, folded.id, release) else placedSlots(layout, width, height, expanded, null, 0f)
+    }
+
+    private fun placedSlots(layout: EditorPanelLayout, width: Float, height: Float, expanded: String?,
+        folded: String?, release: Float): List<PanelSlot> = buildList {
         val full = columns(layout.dock)
         fun display(column: PanelNode): DockDisplay = full.firstOrNull { find(it.first, column.id) != null }?.first?.id.let { id ->
             when (id) { expanded -> DockDisplay.NORMAL; in layout.hiddenDocks -> DockDisplay.HIDDEN; in layout.iconDocks -> DockDisplay.ICONS; else -> DockDisplay.NORMAL }
         }
         val gap = splitGap(layout)
         val half = gap / 2f
-        fun place(node: PanelNode, outer: PanelRect, rootId: String, floating: Boolean, column: DockColumn? = null) {
+        // [extra]: height the folded palette gave up, on its way to the column's last palette.
+        // [shrink]: height this subtree loses because it holds the folded palette.
+        // Splits keep the shares they have with the wheel shown, so the palettes in between keep their size.
+        fun place(node: PanelNode, outer: PanelRect, rootId: String, floating: Boolean, column: DockColumn? = null,
+            extra: Float = 0f, shrink: Float = 0f) {
             val header = if (column?.display == DockDisplay.NORMAL && !layout.compact) outer.copy(height = minOf(dockHeaderHeight, outer.height / 2f)) else null
             val rect = header?.let { outer.copy(y = it.bottom, height = outer.height - it.height) } ?: outer
             add(PanelSlot(node, rect, rootId, floating, column?.copy(header = header)))
@@ -314,6 +351,16 @@ object EditorPanelLayouts {
             val shown = docked?.let(::display) ?: DockDisplay.NORMAL
             val strip = when (shown) { DockDisplay.ICONS -> iconDockWidth; DockDisplay.HIDDEN -> hiddenDockWidth; DockDisplay.NORMAL -> null }
             val fixed = node.dockSize?.takeIf { docked != null && it.isFinite() && it > 0f }
+            // Only splits inside a palette column take part: never one that holds the canvas.
+            val inColumn = !node.horizontal && !floating && folded != null && !containsCanvas(node)
+            val foldFirst = inColumn && find(node.first, requireNotNull(folded)) != null
+            val foldSecond = inColumn && find(node.second, requireNotNull(folded)) != null
+            // The height this split shares as it does with the wheel shown.
+            val budget = if (node.horizontal) total else total - extra + shrink
+            // The highest split over the folded palette hands what it gave up to its other side.
+            val handed = if (shrink == 0f && (foldFirst || foldSecond)) release else 0f
+            val shared = if (node.horizontal) cut(total,f,minimumWidth(node.first),minimumWidth(node.second),gap)
+                else cut(budget,f,minimumHeight(node.first),minimumHeight(node.second),gap)
             val cut = when {
                 strip != null && total > strip + gap -> if (canvasFirst) total - strip - half else strip + half
                 fixed != null && docked != null -> {
@@ -323,8 +370,9 @@ object EditorPanelLayouts {
                     val size = fixed.coerceAtMost(total - canvasMinimum - gap).coerceAtLeast(minOf(dockMinimum, total / 2f))
                     if (canvasFirst) total - size - half else size + half
                 }
-                node.horizontal -> cut(total,f,minimumWidth(node.first),minimumWidth(node.second),gap)
-                else -> cut(total,f,minimumHeight(node.first),minimumHeight(node.second),gap)
+                foldFirst -> shared - shrink - handed
+                foldSecond -> shared + handed
+                else -> shared
             }
             val side = when { node.horizontal && canvasFirst -> PanelEdge.RIGHT; node.horizontal -> PanelEdge.LEFT; canvasFirst -> PanelEdge.BOTTOM; else -> PanelEdge.TOP }
             fun columnOf(child: PanelNode) = if (docked != null && child.id == docked.id) DockColumn(child.id, side, shown, null) else null
@@ -332,8 +380,10 @@ object EditorPanelLayouts {
                 place(node.first,rect.copy(width=cut-half),rootId,floating,columnOf(node.first))
                 place(node.second,PanelRect(rect.x+cut+half,rect.y,rect.width-cut-half,rect.height),rootId,floating,columnOf(node.second))
             } else {
-                place(node.first,rect.copy(height=cut-half),rootId,floating,columnOf(node.first))
-                place(node.second,PanelRect(rect.x,rect.y+cut+half,rect.width,rect.height-cut-half),rootId,floating,columnOf(node.second))
+                place(node.first,rect.copy(height=cut-half),rootId,floating,columnOf(node.first),
+                    extra = if (foldSecond) handed else 0f, shrink = if (foldFirst) shrink + handed else 0f)
+                place(node.second,PanelRect(rect.x,rect.y+cut+half,rect.width,rect.height-cut-half),rootId,floating,columnOf(node.second),
+                    extra = if (foldFirst) handed else extra, shrink = if (foldSecond) shrink + handed else 0f)
             }
         }
         visible(layout.dock,layout.open)?.let { place(it,PanelRect(0f,0f,width,height),layout.dock.id,false) }

@@ -78,6 +78,8 @@ internal fun ColorWheelPanel(
     onSwapColors: (() -> Unit)? = null,
     language: UiLanguage = UiLanguage.ENGLISH,
     onOpenQuickPicker: (Int) -> Unit = {},
+    /** False when the wheel is folded away: only the colour chips and their buttons show. */
+    showWheel: Boolean = true,
 ) {
     SideEffect { ColorPickerInteractionTrace.panelComposition() }
     fun tr(en: String, zh: String) = language.text(en, zh)
@@ -160,7 +162,7 @@ internal fun ColorWheelPanel(
                 }
             }, { updateLatest(it) }, { publishLatest(it) })
         }
-        ColorWheelLayout((maximumHeight - if (valuesLine) 62.dp else 42.dp).coerceAtLeast(if (narrow) 72.dp else 132.dp), triangleMode, wheelInput) {
+        if (showWheel) ColorWheelLayout((maximumHeight - if (valuesLine) 62.dp else 42.dp).coerceAtLeast(if (narrow) 72.dp else 132.dp), triangleMode, wheelInput) {
                 Canvas(Modifier.semantics { contentDescription = ringLabel }) {
                     val outer = size.minDimension / 2f - 3.dp.toPx()
                     val thickness = outer * .17f
@@ -204,7 +206,7 @@ internal fun ColorWheelPanel(
                 } }
             }
         }
-        Row(Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(PanelMetrics.ColorChipRowHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val pair = colorPair
             Row(Modifier.width(68.dp).height(32.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (pair != null) {
@@ -237,7 +239,7 @@ internal fun ColorWheelPanel(
                 Icon(InkloomIcons.Grip, null, Modifier.size(14.dp), tint = MutedInk)
             }
         }
-        if (valuesLine) channelValues(Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 4.dp))
+        if (valuesLine && showWheel) channelValues(Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 4.dp))
     }
     editStart?.let { original ->
         fun cancel() {

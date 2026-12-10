@@ -56,6 +56,8 @@ internal fun ColorStudioPanel(
     onTransparent: (() -> Unit)? = null,
     appWideHistory: Boolean = false,
     onAppWideHistory: ((Boolean) -> Unit)? = null,
+    /** False when a compact column folds the wheel away; the colour chips and history stay. */
+    wheelShown: Boolean = true,
 ) {
     val context = LocalContext.current
     if (fixedTab == null) RelayoutPaletteOnWindowResize()
@@ -63,10 +65,11 @@ internal fun ColorStudioPanel(
     val tab = fixedTab ?: state.tab
     val nearbyFooterHeight = if (tab == 3) 38.dp else 0.dp
     // Reserve this row before the first color commit so the wheel never shrinks mid-session.
-    val historyHeight = 32.dp
+    val historyHeight = PanelMetrics.ColorHistoryRowHeight
     // A docked palette has no tab row; the colour chips already say which colour is being set.
     val header = if (fixedTab != null) 0.dp else 22.dp
-    val contentHeight = availableHeight?.let { (it - header - nearbyFooterHeight - historyHeight).coerceAtLeast(100.dp) }
+    val contentHeight = if (!wheelShown && tab == 0) PanelMetrics.ColorChipRowHeight
+        else availableHeight?.let { (it - header - nearbyFooterHeight - historyHeight).coerceAtLeast(100.dp) }
         ?: (LocalConfiguration.current.screenHeightDp - 200).coerceIn(160, 420).dp - nearbyFooterHeight - historyHeight
     val density = LocalDensity.current
     var visibleContentHeight by remember { mutableStateOf(contentHeight) }
@@ -93,7 +96,7 @@ internal fun ColorStudioPanel(
             key(tab) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     when (tab) {
-                        0 -> ColorWheelPanel(color, onColorPreview, ::pick, onResizeWidth = onResizeWidth, initialDraft = draft, onDraftChange = { draft = it }, maximumHeight = visibleContentHeight, colorPair = colorPair, onSwapColors = onSwapColors, language = language, onOpenQuickPicker = { pickerStart = it })
+                        0 -> ColorWheelPanel(color, onColorPreview, ::pick, onResizeWidth = onResizeWidth, initialDraft = draft, onDraftChange = { draft = it }, maximumHeight = visibleContentHeight, colorPair = colorPair, onSwapColors = onSwapColors, language = language, onOpenQuickPicker = { pickerStart = it }, showWheel = wheelShown)
                         1 -> ColorSetPanel(color, language, visibleContentHeight, ::pick, onOpenQuickPicker = { pickerStart = it })
                         2 -> {
                             val mixingView = remember(context, state) { ColorMixingView(context, state.mixing) }

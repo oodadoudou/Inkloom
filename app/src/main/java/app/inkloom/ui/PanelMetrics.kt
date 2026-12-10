@@ -56,6 +56,12 @@ internal data class PanelMetrics(
         val ColorToggleRowHeight = 26.dp
         val ColorToggleWidth = 32.dp
         val ColorToggleHeight = 24.dp
+        /** The colour palette's padding, its colour chip row under the wheel, and its colour history row. */
+        val ColorPanelPadding = 6.dp
+        val ColorChipRowHeight = 38.dp
+        val ColorHistoryRowHeight = 32.dp
+        /** A compact colour palette with its wheel folded: switches, chips and history only. */
+        val FoldedColorPanelHeight = ColorToggleRowHeight + ColorPanelPadding * 2 + ColorChipRowHeight + ColorHistoryRowHeight
         /** A view bar button, and an edge step button's width. */
         val BarButton = 32.dp
         /** The editor's menu bar: thin like the reference bar, tall enough for a pen tip to land on a title. */

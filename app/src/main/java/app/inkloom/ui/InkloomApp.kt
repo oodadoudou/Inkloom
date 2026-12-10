@@ -4861,8 +4861,9 @@ private fun EditorScreen(
                     else -> Column(Modifier.fillMaxSize()) {
                     // A compact column stacks the colour palettes under the wheel; the strip turns each on or off.
                     if (panel == EditorPanel.WHEEL && panelState.layout.compact)
-                        ColorStackToggles(panelState.layout.open) { shown, on -> setManagedPanelVisible(shown, on) }
-                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(6.dp)) {
+                        ColorStackToggles(panelState.layout.open, wheelShown = !panelState.layout.wheelFolded,
+                            onWheel = { shown -> panelState.commit(panelState.layout.copy(wheelFolded = !shown)) }) { shown, on -> setManagedPanelVisible(shown, on) }
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(PanelMetrics.ColorPanelPadding)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,
                         colorPair = ColorPairControls(mainColor, backgroundColor, modes.editSecondaryColor, ::selectDrawingSlot),
@@ -4899,6 +4900,7 @@ private fun EditorScreen(
                             drawingColorStore.appWideHistory = appWide
                             appWideColorHistory = appWide
                         },
+                        wheelShown = !(panel == EditorPanel.WHEEL && panelState.layout.compact && panelState.layout.wheelFolded),
                     )
                     }
                     }

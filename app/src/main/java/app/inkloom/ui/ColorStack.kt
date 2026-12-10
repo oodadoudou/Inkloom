@@ -27,22 +27,26 @@ import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.SageContainer
 
 /**
- * One small switch per palette in [BuiltInWorkspaces.STACKED_COLOR_PANELS]: on puts it under the wheel, off takes it
- * away. Several can be on at once, each in its own part of the column.
+ * The wheel's own switch, then one small switch per palette in [BuiltInWorkspaces.STACKED_COLOR_PANELS]: on puts
+ * it under the wheel, off takes it away. Several can be on at once, each in its own part of the column. The
+ * wheel's switch folds the wheel away, so the palettes under it get its height.
  */
 @Composable
-internal fun ColorStackToggles(open: Set<EditorPanel>, onToggle: (EditorPanel, Boolean) -> Unit) {
-    val language = LocalUiLanguage.current
+internal fun ColorStackToggles(open: Set<EditorPanel>, wheelShown: Boolean, onWheel: (Boolean) -> Unit, onToggle: (EditorPanel, Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(PanelMetrics.ColorToggleRowHeight).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel ->
-            val on = panel in open
-            val shape = RoundedCornerShape(4.dp)
-            Box(Modifier.size(PanelMetrics.ColorToggleWidth, PanelMetrics.ColorToggleHeight).clip(shape).background(if (on) SageContainer else Color.Transparent)
-                .toggleable(on, role = Role.Switch) { onToggle(panel, it) }
-                .semantics { contentDescription = editorPanelTitle(panel, language) }, contentAlignment = Alignment.Center) {
-                Icon(editorPanelIcon(panel), null, Modifier.size(15.dp), tint = if (on) Ink else MutedInk)
-            }
-        }
+        ColorStackToggle(EditorPanel.WHEEL, wheelShown, onWheel)
+        BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel -> ColorStackToggle(panel, panel in open) { onToggle(panel, it) } }
+    }
+}
+
+@Composable
+private fun ColorStackToggle(panel: EditorPanel, on: Boolean, onChange: (Boolean) -> Unit) {
+    val language = LocalUiLanguage.current
+    val shape = RoundedCornerShape(4.dp)
+    Box(Modifier.size(PanelMetrics.ColorToggleWidth, PanelMetrics.ColorToggleHeight).clip(shape).background(if (on) SageContainer else Color.Transparent)
+        .toggleable(on, role = Role.Switch, onValueChange = onChange)
+        .semantics { contentDescription = editorPanelTitle(panel, language) }, contentAlignment = Alignment.Center) {
+        Icon(editorPanelIcon(panel), null, Modifier.size(15.dp), tint = if (on) Ink else MutedInk)
     }
 }
