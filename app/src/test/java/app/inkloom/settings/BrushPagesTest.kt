@@ -5,18 +5,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrushPagesTest {
-    private val names = Triple("Basic", "Paint mixing", "My brushes")
+    private val names = BrushPageNames("Basic", "Paint mixing", "My brushes", "Binary")
     private val sample = BrushPages(listOf(BrushPage("A", listOf("a", "b", "c")), BrushPage("B", listOf("x"))))
 
     @Test fun firstPagesComeFromTheLibrary() {
         val system = SystemBrushCatalog.brushes
         val pages = BrushPages.initial(system, emptyList(), names)
-        assertEquals("no imported brushes, no page for them", listOf("Basic", "Paint mixing"), pages.pages.map { it.name })
+        assertEquals("no imported brushes, no page for them", listOf("Basic", "Paint mixing", "Binary"), pages.pages.map { it.name })
+        assertEquals(BrushPages.BINARY_IDS, pages.pages[2].brushIds)
         assertTrue("the everyday brushes exist", pages.pages[0].brushIds.size >= 6)
         assertTrue("every id is a real brush", pages.pages.flatMap { it.brushIds }.all { id -> system.any { it.id == id } })
         assertTrue("the paint mixing set", "system-fluid-brush" in pages.pages[1].brushIds)
         val imported = system.first().copy(id = "imported-1", name = "Mine")
         assertEquals(listOf("imported-1"), BrushPages.initial(system, listOf(imported), names).pages.last().brushIds)
+    }
+
+    @Test fun theBinaryPageReachesSavedPagesOnce() {
+        val system = SystemBrushCatalog.brushes
+        val saved = sample.select(1)
+        val grown = saved.withNewPages(system, names)
+        assertEquals("it comes after the user's own pages", listOf("A", "B", "Binary"), grown.pages.map { it.name })
+        assertEquals("the page shown stays shown", "B", grown.currentPage?.name)
+        assertSame("it is added only once", grown, grown.withNewPages(system, names))
+        val deleted = BrushPages.decode(BrushPages.encode(grown.deletePage(2)))!!
+        assertEquals("a deleted binary page stays deleted", listOf("A", "B"), deleted.withNewPages(system, names).pages.map { it.name })
+        assertSame("new pages already have it", BrushPages.initial(system, emptyList(), names).let { it.withNewPages(system, names) === it }, true)
     }
 
     @Test fun pagesAreAddedRenamedMovedAndDeleted() {

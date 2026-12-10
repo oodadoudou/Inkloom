@@ -10,12 +10,17 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class BrushPage(val name: String, val brushIds: List<String> = emptyList())
 
+/** The names of the first pages, in the user's language. */
+data class BrushPageNames(val basic: String, val mixing: String, val mine: String, val binary: String)
+
 /**
  * The brush tiles' pages, as the user arranges them: each page holds brushes from the library by id.
  * A brush may sit on several pages; taking it off a page never deletes it. [current] is the page shown.
+ * [added] names the factory pages already handed out, so a page that came later reaches saved pages once
+ * and stays away after the user deletes it.
  */
 @Serializable
-data class BrushPages(val pages: List<BrushPage> = emptyList(), val current: Int = 0) {
+data class BrushPages(val pages: List<BrushPage> = emptyList(), val current: Int = 0, val added: List<String> = emptyList()) {
     val currentIndex: Int get() = current.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
     val currentPage: BrushPage? get() = pages.getOrNull(currentIndex)
 
@@ -110,6 +115,18 @@ data class BrushPages(val pages: List<BrushPage> = emptyList(), val current: Int
     fun brushes(index: Int, library: Map<String, ImportedBrush>): List<ImportedBrush> =
         pages.getOrNull(index)?.brushIds.orEmpty().mapNotNull { id -> library[BrushInPlaceEdit.recordId(id)] ?: library[id]?.takeUnless { it.hidden } }
 
+    /**
+     * Pages added to the factory set after these pages were first made, after the user's own; the page
+     * shown stays the same. Brushes missing from [system] are left out, and a page with none is not added.
+     */
+    fun withNewPages(system: List<ImportedBrush>, names: BrushPageNames): BrushPages {
+        if (BINARY_PAGE in added) return this
+        val ids = system.filterNot { it.hidden }.map { it.id }.toSet()
+        val page = BrushPage(names.binary, BINARY_IDS.filter { it in ids })
+        if (page.brushIds.isEmpty() || pages.size >= MAX_PAGES) return copy(added = added + BINARY_PAGE)
+        return copy(pages = pages + page, added = added + BINARY_PAGE)
+    }
+
     private fun replace(index: Int, page: BrushPage) = copy(pages = pages.mapIndexed { i, old -> if (i == index) page else old })
 
     companion object {
@@ -131,17 +148,23 @@ data class BrushPages(val pages: List<BrushPage> = emptyList(), val current: Int
             "system-marker", "system-g-pen", "system-hard-eraser", "system-soft-eraser", "system-blend-blur",
         )
 
+        /** The binary page: the pen and eraser that leave no soft edge. */
+        val BINARY_IDS = listOf(SystemBrushCatalog.BINARY_PEN_ID, SystemBrushCatalog.BINARY_ERASER_ID)
+        private const val BINARY_PAGE = "binary"
+
         /**
          * The first pages, from the library as it is: Basic (the everyday brushes), Paint mixing (the
-         * paint-blend set) and, when there are imported brushes, My brushes. [names] gives the three page
-         * names in the user's language.
+         * paint-blend set), Binary (the pen and eraser with no soft edge) and, when there are imported
+         * brushes, My brushes.
          */
-        fun initial(system: List<ImportedBrush>, imported: List<ImportedBrush>, names: Triple<String, String, String>): BrushPages {
+        fun initial(system: List<ImportedBrush>, imported: List<ImportedBrush>, names: BrushPageNames): BrushPages {
             val systemIds = system.filterNot { it.hidden }.map { it.id }.toSet()
-            val basic = BrushPage(names.first, BASIC_IDS.filter { it in systemIds })
-            val blend = BrushPage(names.second, system.filter { !it.hidden && it.groupName.equals(SystemBrushCatalog.PAINT_BLEND_GROUP, ignoreCase = true) }.map { it.id })
+            val basic = BrushPage(names.basic, BASIC_IDS.filter { it in systemIds })
+            val blend = BrushPage(names.mixing, system.filter { !it.hidden && it.groupName.equals(SystemBrushCatalog.PAINT_BLEND_GROUP, ignoreCase = true) }.map { it.id })
             val mine = imported.filterNot { it.hidden }.map { it.id }.distinct().take(MAX_BRUSHES)
-            return BrushPages(listOfNotNull(basic, blend.takeIf { it.brushIds.isNotEmpty() }, mine.takeIf { it.isNotEmpty() }?.let { BrushPage(names.third, it) }))
+            val binary = BrushPage(names.binary, BINARY_IDS.filter { it in systemIds })
+            return BrushPages(listOfNotNull(basic, blend.takeIf { it.brushIds.isNotEmpty() }, binary.takeIf { it.brushIds.isNotEmpty() },
+                mine.takeIf { it.isNotEmpty() }?.let { BrushPage(names.mine, it) }), added = listOf(BINARY_PAGE))
         }
     }
 }

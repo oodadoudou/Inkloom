@@ -17,6 +17,9 @@ import app.inkloom.brushpresetv5.TipTextureSettings
 object SystemBrushCatalog {
     /** The fluid painting feel's brush set: shown only while that feel is on. */
     const val PAINT_BLEND_GROUP = "Paint Blend"
+    /** The binary pen and eraser: anti-aliasing off, so a pixel is either inked or untouched. */
+    const val BINARY_PEN_ID = "system-binary-pen"
+    const val BINARY_ERASER_ID = "system-binary-eraser"
 
     val brushes: List<ImportedBrush> = listOf(
         // The fluid painting feel: a hard pencil and a soft airbrush that lay colour as it is, and
@@ -58,6 +61,9 @@ object SystemBrushCatalog {
             tags = listOf("pen", "painting"),
         ),
         systemBrush(id = "system-studio-pen", name = "Studio Pen", group = "Pen", size = 9f, hardness = 1f, spacing = .055f, sizePressureMinimum = .12f, tags = listOf("pen", "inking")),
+        // Binary: every pixel is fully inked or left alone, with no soft edge. Pressure sets the width only.
+        systemBrush(id = BINARY_PEN_ID, name = "Binary Pen", group = "Pen", size = 4f, hardness = 1f, spacing = .045f, sizePressureMinimum = .2f,
+            antiAliasMode = app.inkloom.document.BrushAntiAlias.NONE, tags = listOf("pen", "binary", "aliased")),
         systemBrush(id = "system-monoline", name = "Monoline", group = "Pen", size = 18f, hardness = 1f, spacing = .05f, sizePressureEnabled = false, tags = listOf("pen", "monoline")),
         // Line-art pens after the store's most-used inking pens: a clean liner that stays thin under
         // light pressure, and an inky G pen that swells quickly and lifts off softly.
@@ -137,6 +143,8 @@ object SystemBrushCatalog {
         systemBrush(id = "system-kneaded-eraser", name = "Kneaded Eraser", group = "Erasers", size = 60f, opacity = .3f, hardness = .2f, blur = .3f, sizePressureEnabled = false, opacityPressureEnabled = true, opacityPressureMinimum = .2f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "kneaded")),
         systemBrush(id = "system-vector-eraser", name = "Vector Eraser", group = "Erasers", size = 24f, hardness = 1f, sizePressureEnabled = false, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "vector")),
         systemBrush(id = "system-multi-layer-eraser", name = "Multiple Layers Eraser", group = "Erasers", size = 24f, hardness = 1f, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "all-layers")),
+        systemBrush(id = BINARY_ERASER_ID, name = "Binary Eraser", group = "Erasers", size = 16f, hardness = 1f, sizePressureEnabled = false,
+            antiAliasMode = app.inkloom.document.BrushAntiAlias.NONE, toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("eraser", "binary", "aliased")),
         systemBrush(id = "system-blend-smear", toolBinding = BrushToolBinding(BrushToolRole.SMUDGE), name = "Finger Smear", group = "Blend", size = 56f, colorMix = .82f, paintMix = 0f, tags = listOf("blend", "smear")),
         systemBrush(id = "system-blend-copy-stamp", toolBinding = BrushToolBinding(BrushToolRole.CLONE), name = "Copy Stamp", group = "Blend", size = 48f, hardness = .6f, tags = listOf("blend", "clone")),
         systemBrush(id = "system-textured-blender", toolBinding = BrushToolBinding(BrushToolRole.SMUDGE), name = "Textured Blender", group = "Blend", size = 48f, hardness = .55f, colorMix = .6f, tags = listOf("blend", "texture")),
@@ -288,6 +296,7 @@ object SystemBrushCatalog {
         hardness: Float = 1f,
         spacing: Float = .12f,
         flow: Float = 1f,
+        antiAliasMode: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
         blur: Float = 0f,
         stabilization: Float = 0f,
         stabilizationBySpeed: Boolean = false,
@@ -333,6 +342,7 @@ object SystemBrushCatalog {
         hardness = hardness,
         spacing = spacing,
         flow = flow,
+        antiAliasMode = antiAliasMode,
         blur = blur,
         stabilization = stabilization,
         stabilizationBySpeed = stabilizationBySpeed,

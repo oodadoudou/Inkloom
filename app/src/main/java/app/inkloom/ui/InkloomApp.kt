@@ -3201,11 +3201,11 @@ private fun EditorScreen(
         }
         /** The compact style's brush tiles: the user's pages, built from the library the first time they show. */
         @Composable fun brushTilesHost(): BrushTilesHost {
-            val names = Triple(tr("Basic", "基本"), tr("Paint mixing", "颜料混合"), tr("My brushes", "我的笔刷"))
+            val names = app.inkloom.settings.BrushPageNames(tr("Basic", "基本"), tr("Paint mixing", "颜料混合"), tr("My brushes", "我的笔刷"), tr("Binary", "二值"))
             val pages = remember(settings.brushPages, brushes, settings.fluidPainting) {
-                BrushPages.decode(settings.brushPages) ?: BrushPages.initial(
-                    systemBrushCatalog().filter { settings.fluidPainting || it.groupName != SystemBrushCatalog.PAINT_BLEND_GROUP },
-                    app.inkloom.importer.BrushLibraryInventory.importedUsable(brushes), names)
+                val system = systemBrushCatalog().filter { settings.fluidPainting || it.groupName != SystemBrushCatalog.PAINT_BLEND_GROUP }
+                BrushPages.decode(settings.brushPages)?.withNewPages(system, names)
+                    ?: BrushPages.initial(system, app.inkloom.importer.BrushLibraryInventory.importedUsable(brushes), names)
             }
             return BrushTilesHost(
                 library = availableBrushes, stored = brushes, pages = pages,
