@@ -70,6 +70,50 @@ class StrokeCompositePublishTest {
         active.rollback()
     }
 
+    @Test fun largeWatercolorAndPaintStrokesShareTheirPreviewButErasersAndBlendModesCopy() {
+        fun shares(blend: ActiveStrokeDeltaBlend, composite: StrokeComposite): Boolean {
+            val layer = document(0xFF808080.toInt()).apply { reusedPreviewBytes = 1L }
+            val active = ActiveStrokeDeltaTileSurface(layer, "big", blend, composite)
+            active.paint(3, 3, 0x80402010.toInt())
+            val preview = active.previewSnapshot()
+            active.paint(9, 9, 0x80402010.toInt())
+            return (preview.pixelAt(9, 9) != 0).also { active.rollback() }
+        }
+        val edge = StrokeComposite(edge = WatercolorEdge(4f))
+        assertTrue(shares(ActiveStrokeDeltaBlend.SOURCE_OVER, StrokeComposite.NORMAL))
+        assertTrue(shares(ActiveStrokeDeltaBlend.SOURCE_OVER, edge))
+        assertTrue(shares(ActiveStrokeDeltaBlend.SOURCE_ATOP, edge))
+        assertTrue(!shares(ActiveStrokeDeltaBlend.DESTINATION_OUT, StrokeComposite.NORMAL))
+        assertTrue(!shares(ActiveStrokeDeltaBlend.SOURCE_OVER, StrokeComposite(BrushBlendMode.MULTIPLY)))
+    }
+
+    @Test fun aWideWatercolorEdgeOverManyTileRowsMatchesTheFilterOnTheWholeStroke() {
+        val edge = WatercolorEdge(rangePixels = 90f, opacity = .6f, darkness = .7f, blurPixels = 20f)
+        val layer = PixelTileSurface(256, 320, 64)
+        val active = ActiveStrokeDeltaTileSurface(layer, "wide wash", ActiveStrokeDeltaBlend.SOURCE_OVER, StrokeComposite(edge = edge))
+        val whole = PixelTileSurface(256, 320, 64)
+        val write = whole.beginWrite("whole")
+        for (y in 30 until 290) for (x in 20 + y / 8 until 230 - y / 10) {
+            val color = if ((x + y) % 7 == 0) 0xc0204060.toInt() else 0x80408040.toInt()
+            active.paint(x, y, color); write.setPixel(x, y, color)
+        }
+        write.commit().close()
+        active.publish().close()
+
+        val filter = app.inkloom.engine.v5.composite.WatercolorEdgeFilter(edge)
+        val region = PixelRect(0, 0, 256, 320)
+        val expected = IntArray(256 * 320)
+        for (row in 0 until 5) for (column in 0 until 4) {
+            val tile = PixelRect(column * 64, row * 64, column * 64 + 64, row * 64 + 64)
+            val out = IntArray(64 * 64)
+            filter.render(whole.snapshot(), tile, out)
+            for (y in 0 until 64) for (x in 0 until 64) expected[(tile.top + y) * region.width + tile.left + x] = out[y * 64 + x]
+        }
+        for (y in 0 until 320 step 3) for (x in 0 until 256 step 3) {
+            assertEquals("pixel $x,$y", expected[y * 256 + x], layer.pixelAt(x, y))
+        }
+    }
+
     @Test fun watercolorEdgeDarkensTheStrokeBorderAtPublication() {
         val layer = PixelTileSurface(128, 64, 64)
         val edge = WatercolorEdge(rangePixels = 4f, opacity = .5f, darkness = .8f)

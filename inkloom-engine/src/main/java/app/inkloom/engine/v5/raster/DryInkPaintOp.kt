@@ -161,6 +161,7 @@ class DryInkPaintOp(
         }
 
         override val supportsCheckpoints: Boolean get() = true
+        override val checkpointedBytes: Long get() = delta.workingByteSize
 
         override fun checkpoint(): PaintCheckpoint {
             requireActive()

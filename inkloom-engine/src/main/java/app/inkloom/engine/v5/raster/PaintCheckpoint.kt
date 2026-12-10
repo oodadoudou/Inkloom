@@ -11,6 +11,8 @@ class PaintCheckpoint(val id: Long, val state: Any)
 interface CheckpointablePaintOpSession : PublishablePaintOpSession {
     /** False when this configuration keeps state that a checkpoint cannot capture. */
     val supportsCheckpoints: Boolean
+    /** Bytes an open checkpoint can come to hold: a copy of each tile the stroke touches. */
+    val checkpointedBytes: Long get() = 0L
     fun checkpoint(): PaintCheckpoint
     fun restore(checkpoint: PaintCheckpoint)
     fun releaseOldestCheckpoint()

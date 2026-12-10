@@ -19,6 +19,11 @@ import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 class StrokeShapingPaintOp(
     private val inner: PaintOp,
     val program: StrokeShapingProgram,
+    /**
+     * Each open tail checkpoint can copy every tile the stroke touches. A stroke larger than this
+     * drops them and repaints whole at pen-up instead, so a page-wide tip never holds page copies.
+     */
+    private val maxCheckpointedBytes: Long = Runtime.getRuntime().maxMemory() / CHECKPOINT_HEAP_SHARE,
 ) : PaintOp {
     override val capabilities: PaintOpCapabilities get() = inner.capabilities
 
@@ -47,6 +52,8 @@ class StrokeShapingPaintOp(
         private val marks = ArrayDeque<TailMark>()
         private val markSpacing = (program.taperEndLength * .5f).coerceAtLeast(MINIMUM_MARK_SPACING)
         private var nextMarkDistance = 0f
+        /** Set once the stroke is too large to checkpoint; pen-up then repaints the whole stroke. */
+        private var tailDropped = false
 
         /** Open tail checkpoints; exposed for tests. */
         val openMarkCount: Int get() = marks.size
@@ -58,7 +65,7 @@ class StrokeShapingPaintOp(
             for (sample in batch.samples) {
                 record(sample)
                 val shaped = live.nextSegment(sample)
-                if (tail != null && samples.size > 1 && live.distance >= nextMarkDistance) {
+                if (tail != null && !tailDropped && samples.size > 1 && live.distance >= nextMarkDistance) {
                     changed = flush(terminal = false) || changed
                     marks.addLast(TailMark(samples.lastIndex, tail.checkpoint()))
                     nextMarkDistance = live.distance + markSpacing
@@ -67,6 +74,11 @@ class StrokeShapingPaintOp(
             }
             changed = flush(terminal = false) || changed
             releaseStaleMarks()
+            if (tail != null && !tailDropped && tail.checkpointedBytes > maxCheckpointedBytes) {
+                tailDropped = true
+                repeat(marks.size) { tail.releaseOldestCheckpoint() }
+                marks.clear()
+            }
             return PaintResult(context.transactionId, batch.ordinal, changed, callDirty)
         }
 
@@ -164,6 +176,7 @@ class StrokeShapingPaintOp(
         private const val BATCH_SAMPLES = 64
         private const val INITIAL_CAPACITY = 256
         private const val MINIMUM_MARK_SPACING = 4f
+        private const val CHECKPOINT_HEAP_SHARE = 12L
 
         /** Wraps [paintOp] when [program] shapes its strokes; otherwise returns it unchanged. */
         fun shapeIfNeeded(

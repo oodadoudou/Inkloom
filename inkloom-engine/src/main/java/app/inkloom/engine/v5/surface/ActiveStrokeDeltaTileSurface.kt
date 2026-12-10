@@ -36,7 +36,7 @@ class ActiveStrokeDeltaTileSurface(
         tileSize = document.tileSize,
         surfaceId = "${document.surfaceId}:active:${nextSurfaceId()}",
         pixelFormat = document.pixelFormat,
-    )
+    ).also { it.reusedPreviewBytes = document.reusedPreviewBytes }
     private val transaction = deltaSurface.beginWrite(label)
     private var state = State.ACTIVE
     private val checkpoints = ArrayDeque<CheckpointLog>()
@@ -85,7 +85,8 @@ class ActiveStrokeDeltaTileSurface(
     /** Forgets the oldest checkpoint; the delta keeps its pixels. */
     fun releaseOldestCheckpoint() {
         val log = checkpoints.removeFirstOrNull() ?: return
-        log.saved.values.forEach(tilePool::addLast)
+        // With no checkpoint left nothing will save tiles again soon: let the copies go.
+        if (checkpoints.isNotEmpty()) log.saved.values.forEach(tilePool::addLast) else tilePool.clear()
         log.saved.clear()
     }
 
@@ -127,11 +128,11 @@ class ActiveStrokeDeltaTileSurface(
     /** Transparent source/coverage contribution, never a copy of committed pixels. */
     fun previewSnapshot(): PixelTileSurfaceSnapshot {
         requireActive()
-        // A plain paint stroke shows its working tiles as they are when it is large. Publishing
-        // composites into those tiles, but by then the canvas shows the published layer instead;
-        // an erase, a blend mode or a watercolor edge would show the change, so they keep copies.
-        return transaction.previewSnapshot(shareWhenLarge = blend == ActiveStrokeDeltaBlend.SOURCE_OVER &&
-            composite.mode == BrushBlendMode.NORMAL && composite.edge == null)
+        // A large paint stroke shows its working tiles as they are. Publishing composites the layer
+        // and any watercolor edge into those tiles; a frame still drawing the old preview then shows
+        // nearly the same picture. An erase or a blend mode would show the change, so they keep copies.
+        return transaction.previewSnapshot(shareWhenLarge = blend != ActiveStrokeDeltaBlend.DESTINATION_OUT &&
+            composite.mode == BrushBlendMode.NORMAL)
     }
 
     fun publish(): PixelTileTransactionRecord {
@@ -139,10 +140,9 @@ class ActiveStrokeDeltaTileSurface(
         check(document.revision == backdropSnapshot.revision) {
             "Committed layer changed during active stroke"
         }
-        val edgeSource = composite.edge?.let { transaction.previewSnapshot() }
         val frozen = transaction.freezeRgba8WorkingTiles()
         return try {
-            if (edgeSource != null) applyWatercolorEdge(frozen, edgeSource, requireNotNull(composite.edge))
+            composite.edge?.let { applyWatercolorEdge(frozen, it) }
             val compositor = composite.mode.takeIf { it != BrushBlendMode.NORMAL }
                 ?.let { StrokeBlend.compositor(it, blend == ActiveStrokeDeltaBlend.SOURCE_ATOP) }
             document.publishFrozenRgba8Tiles(
@@ -160,17 +160,37 @@ class ActiveStrokeDeltaTileSurface(
         }
     }
 
-    /** Rewrites each frozen tile with its watercolor edge, reading neighbours from [source]. */
-    private fun applyWatercolorEdge(tiles: List<FrozenRgba8Tile>, source: PixelTileSurfaceSnapshot, edge: WatercolorEdge) {
+    /**
+     * Rewrites each frozen tile with its watercolor edge. The filter reads the stroke as it was
+     * before any edge, up to [WatercolorEdgeFilter.halo] around a tile, so tiles are done a row at
+     * a time and only the rows that reach can still see keep their unedged pixels: a page-wide
+     * stroke never needs a second page of tiles.
+     */
+    private fun applyWatercolorEdge(tiles: List<FrozenRgba8Tile>, edge: WatercolorEdge) {
         val filter = WatercolorEdgeFilter(edge)
         val size = document.tileSize
         val output = IntArray(size * size)
-        tiles.forEach { tile ->
-            val region = tileRect(tile.key)
-            if (region.isEmpty) return@forEach
-            filter.render(source, region, output)
-            for (row in 0 until region.height) {
-                output.copyInto(tile.pixels, row * size, row * region.width, (row + 1) * region.width)
+        val reachRows = (filter.halo + size - 1) / size
+        val byRow = tiles.groupBy { it.key.row }.toSortedMap()
+        val unedged = HashMap<PixelTileKey, PixelTileGeneration>()
+        byRow.forEach { (row, rowTiles) ->
+            unedged.keys.removeAll { it.row < row - reachRows }
+            rowTiles.forEach { unedged[it.key] = PixelTileGeneration(-1L, Argb8888TileBuffer(it.pixels.copyOf()), it.nonTransparentPixelCount) }
+            val visible = HashMap<PixelTileKey, PixelTileGeneration>(unedged)
+            tiles.forEach { tile ->
+                if (tile.key.row > row && tile.key.row <= row + reachRows) {
+                    visible[tile.key] = PixelTileGeneration(-1L, Argb8888TileBuffer(tile.pixels), tile.nonTransparentPixelCount)
+                }
+            }
+            val source = PixelTileSurfaceSnapshot(document.surfaceId, document.logicalWidth, document.logicalHeight,
+                size, PixelTileFormat.PREMULTIPLIED_SRGB_8888, document.revision, visible)
+            rowTiles.forEach { tile ->
+                val region = tileRect(tile.key)
+                if (region.isEmpty) return@forEach
+                filter.render(source, region, output)
+                for (line in 0 until region.height) {
+                    output.copyInto(tile.pixels, line * size, line * region.width, (line + 1) * region.width)
+                }
             }
         }
     }

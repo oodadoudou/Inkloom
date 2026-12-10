@@ -43,6 +43,14 @@ class StrokeShapingPaintOpTest {
         assertArrayEquals(whole.pixels, tail.pixels)
     }
 
+    @Test fun aStrokeTooLargeToCheckpointRepaintsWholeAtPenUp() {
+        val dropped = drawInk(taper, maxCheckpointedBytes = 1L)
+        val whole = drawInk(taper, checkpoints = false)
+        assertTrue("no tail checkpoint stays open", !dropped.usedCheckpoints)
+        assertArrayEquals(whole.pixels, dropped.pixels)
+        assertEquals(1, dropped.publications)
+    }
+
     @Test fun tailCheckpointsStayBoundedOnLongStrokes() {
         val surface = PixelTileSurface(2048, 128, 64)
         val op = StrokeShapingPaintOp(DryInkPaintOp(surface, DryInkDefinition(16f, INK, minimumPressureScale = 1f)), taper)
@@ -116,12 +124,17 @@ class StrokeShapingPaintOpTest {
 
     private class Drawn(val pixels: IntArray, val livePreview: IntArray, val publications: Int, val usedCheckpoints: Boolean)
 
-    private fun drawInk(program: StrokeShapingProgram, checkpoints: Boolean = true, millisecondsPerSample: Long = 8): Drawn {
+    private fun drawInk(
+        program: StrokeShapingProgram,
+        checkpoints: Boolean = true,
+        millisecondsPerSample: Long = 8,
+        maxCheckpointedBytes: Long = Long.MAX_VALUE,
+    ): Drawn {
         val surface = PixelTileSurface(WIDTH, HEIGHT, 64)
         val ink: PaintOp = DryInkPaintOp(surface, DryInkDefinition(16f, INK, minimumPressureScale = 1f))
         val inner = if (checkpoints) ink else WithoutCheckpoints(ink)
         val samples = (0..70).map { i -> sample(i, 20f + i * 4f, 64f, millisecondsPerSample) }
-        return draw(surface, StrokeShapingPaintOp(inner, program), samples)
+        return draw(surface, StrokeShapingPaintOp(inner, program, maxCheckpointedBytes), samples)
     }
 
     private fun draw(

@@ -271,6 +271,7 @@ class StampPaintOp(
 
         /** Dual brushes keep coverage tiles outside the delta, which a checkpoint does not save. */
         override val supportsCheckpoints: Boolean get() = dualComposite == null
+        override val checkpointedBytes: Long get() = delta.workingByteSize
 
         override fun checkpoint(): PaintCheckpoint {
             check(state == State.ACTIVE && supportsCheckpoints)
