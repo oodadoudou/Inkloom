@@ -18,6 +18,8 @@ internal class ColorMixingView @JvmOverloads constructor(context: Context, priva
     var ink = 0xff111111.toInt()
     var brushRadius = 12f
     var backgroundTone: Int? = 0xffeeeeea.toInt()
+    /** Drawn around the board where the view is wider or taller than it, so the board's edge shows; null leaves the background there. */
+    var surroundTone: Int? = null
         set(value) { field = value; invalidate() }
     var zoom: Float
         get() = session.zoom
@@ -73,6 +75,14 @@ internal class ColorMixingView @JvmOverloads constructor(context: Context, priva
         val left = width / 2f - board.width * scale / 2f + panX
         val top = height / 2f - board.height * scale / 2f + panY
         boardBounds.set(left, top, left + board.width * scale, top + board.height * scale)
+        surroundTone?.let { tone ->
+            paint.color = tone
+            canvas.drawRect(0f, 0f, width.toFloat(), boardBounds.top, paint)
+            canvas.drawRect(0f, boardBounds.bottom, width.toFloat(), height.toFloat(), paint)
+            canvas.drawRect(0f, boardBounds.top, boardBounds.left, boardBounds.bottom, paint)
+            canvas.drawRect(boardBounds.right, boardBounds.top, width.toFloat(), boardBounds.bottom, paint)
+            paint.color = android.graphics.Color.WHITE
+        }
         canvas.drawBitmap(bitmap, null, boardBounds, paint)
         if (hoverX >= 0f) {
             val radius = if (tool == MixingBoard.Tool.PICK) 8f * resources.displayMetrics.density else brushRadius * contentScale()

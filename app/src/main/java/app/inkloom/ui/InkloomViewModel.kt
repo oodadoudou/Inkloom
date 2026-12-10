@@ -132,6 +132,28 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         return true
     }
 
+    /**
+     * The colour scratch pad kept with [documentId]: each save is an asset the document refers to, so
+     * the pad is copied, backed up and exported with the file. Loads and saves run on the pad's writer thread.
+     */
+    internal fun colorScratchStore(documentId: String): MixingBoardStore = object : MixingBoardStore {
+        override fun load(width: Int, height: Int): IntArray? {
+            val file = store.get(documentId)?.colorScratchPath?.let(::File)?.takeIf(File::isFile) ?: return null
+            // A pad of another size, from an earlier version, starts over.
+            return app.inkloom.document.ColorScratchCodec.decode(file.readBytes(), width, height)
+        }
+        override fun save(width: Int, height: Int, pixels: IntArray) {
+            val path = assets.saveColorScratch(app.inkloom.document.ColorScratchCodec.encode(width, height, pixels))
+            viewModelScope.launch {
+                try {
+                    // The pad is not an edit of the file: it keeps its place in the recent list.
+                    update(documentId) { it.copy(colorScratchPath = path) }
+                    scheduleAssetGarbageCollection()
+                } finally { assets.releaseAssetReservation(path) }
+            }
+        }
+    }
+
     fun createNoteUsingCover(title: String, coverId: String, templateId: String, paperColorArgb: Long): InkDocument {
         val cover = requireNotNull(pageTemplateStore.load().customCovers.firstOrNull { it.id == coverId }) { "Cover no longer exists" }
         require(java.io.File(cover.assetPath).isFile) { "Cover image is missing" }

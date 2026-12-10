@@ -35,16 +35,18 @@ import app.inkloom.ui.theme.SageContainer
 internal fun ColorStackToggles(open: Set<EditorPanel>, wheelShown: Boolean, onWheel: (Boolean) -> Unit, onToggle: (EditorPanel, Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(PanelMetrics.ColorToggleRowHeight).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        ColorStackToggle(EditorPanel.WHEEL, wheelShown, onWheel)
-        BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel -> ColorStackToggle(panel, panel in open) { onToggle(panel, it) } }
+        // Each switch is its full width while the row has room, and they share the row evenly when it has not.
+        val share = Modifier.weight(1f, fill = false)
+        ColorStackToggle(EditorPanel.WHEEL, wheelShown, share, onWheel)
+        BuiltInWorkspaces.STACKED_COLOR_PANELS.forEach { panel -> ColorStackToggle(panel, panel in open, share) { onToggle(panel, it) } }
     }
 }
 
 @Composable
-private fun ColorStackToggle(panel: EditorPanel, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun ColorStackToggle(panel: EditorPanel, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val language = LocalUiLanguage.current
     val shape = RoundedCornerShape(4.dp)
-    Box(Modifier.size(PanelMetrics.ColorToggleWidth, PanelMetrics.ColorToggleHeight).clip(shape).background(if (on) SageContainer else Color.Transparent)
+    Box(modifier.size(PanelMetrics.ColorToggleWidth, PanelMetrics.ColorToggleHeight).clip(shape).background(if (on) SageContainer else Color.Transparent)
         .toggleable(on, role = Role.Switch, onValueChange = onChange)
         .semantics { contentDescription = editorPanelTitle(panel, language) }, contentAlignment = Alignment.Center) {
         Icon(editorPanelIcon(panel), null, Modifier.size(15.dp), tint = if (on) Ink else MutedInk)

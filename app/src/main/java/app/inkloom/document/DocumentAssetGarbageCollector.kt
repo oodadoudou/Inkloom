@@ -22,6 +22,7 @@ object DocumentAssetGarbageCollector {
         pageTemplates.customCovers.forEach { retain(it.assetPath) }
         documents.forEach { document ->
             retain(document.coverImagePath)
+            retain(document.colorScratchPath)
             document.pages.forEach { page ->
                 page.colorManagement.assetPaths().forEach(::retain)
                 when (val background = page.background) {

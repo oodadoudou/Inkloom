@@ -1084,6 +1084,7 @@ fun InkloomApp(initialIntent: Intent?) {
             editorBridge.shell = shellCommands
             EditorScreen(
             panelState = panelState,
+            colorScratchStore = viewModel::colorScratchStore,
             document = libraryState.documents.firstOrNull { it.id == libraryState.selectedDocumentId } ?: viewModel.currentDocument(),
             documents = libraryState.documents,
             selectedPageId = libraryState.selectedPageId,
@@ -1257,6 +1258,8 @@ fun InkloomApp(initialIntent: Intent?) {
 @Composable
 private fun EditorScreen(
     panelState: EditorPanelState,
+    /** Where each file keeps its colour scratch pad. */
+    colorScratchStore: (String) -> MixingBoardStore,
     document: InkDocument?,
     documents: List<InkDocument>,
     selectedPageId: String?,
@@ -1587,6 +1590,7 @@ private fun EditorScreen(
         }
     }
     val drawingColorStore = remember { DrawingColorStore(context) }
+    val colorStudio = LocalColorStudioState.current
     var drawingColors by remember(document.id) { mutableStateOf(drawingColorStore.load(document.id)) }
     var drawingColorHistory by remember(document.id) { mutableStateOf(drawingColorStore.loadHistory(document.id)) }
     var appColorHistory by remember { mutableStateOf(drawingColorStore.loadAppHistory()) }
@@ -4862,7 +4866,10 @@ private fun EditorScreen(
                     // A compact column stacks the colour palettes under the wheel; the strip turns each on or off.
                     if (panel == EditorPanel.WHEEL && panelState.layout.compact)
                         ColorStackToggles(panelState.layout.open, wheelShown = !panelState.layout.wheelFolded,
-                            onWheel = { shown -> panelState.commit(panelState.layout.copy(wheelFolded = !shown)) }) { shown, on -> setManagedPanelVisible(shown, on) }
+                            onWheel = { shown -> panelState.commit(panelState.layout.copy(wheelFolded = !shown)) }) { shown, on ->
+                            if (on) BuiltInWorkspaces.intoColorStack(panelState.layout, shown).takeIf { it != panelState.layout }?.let(panelState::commit)
+                            setManagedPanelVisible(shown, on)
+                        }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(PanelMetrics.ColorPanelPadding)) {
                     ColorStudioPanel(
                         language = LocalUiLanguage.current,
@@ -4901,6 +4908,7 @@ private fun EditorScreen(
                             appWideColorHistory = appWide
                         },
                         wheelShown = !(panel == EditorPanel.WHEEL && panelState.layout.compact && panelState.layout.wheelFolded),
+                        scratch = if (panel == EditorPanel.SCRATCH) colorStudio.scratch(document.id) { colorScratchStore(document.id) } else null,
                     )
                     }
                     }

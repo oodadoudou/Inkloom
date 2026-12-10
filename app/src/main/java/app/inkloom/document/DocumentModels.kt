@@ -35,6 +35,8 @@ data class InkDocument(
     val expression: LayerExpressionMode? = null,
     /** Default frequency (lines per inch) for tones made in a gray or monochrome work. */
     val toneFrequency: Float = WorkSettings.DEFAULT_FREQUENCY,
+    /** The colour scratch pad painted beside this file: an asset made by [ColorScratchCodec]; null while it is untouched. */
+    val colorScratchPath: String? = null,
 )
 
 /**

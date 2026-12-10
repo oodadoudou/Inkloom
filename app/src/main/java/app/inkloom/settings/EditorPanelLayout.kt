@@ -10,7 +10,7 @@ import kotlin.math.abs
  */
 /** The colour palettes stay last: code tells them from the others by their place after [WHEEL]. */
 /** The colour palettes stay last (WHEEL onwards); Timeline, Animation Cels and Auto Action come before them. */
-enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, VIEW_BAR, TOOLBOX, WHEEL, PALETTES, MIX, NEARBY, SLIDERS }
+enum class EditorPanel { PAGES, BRUSHES, LAYERS, SUBTOOLS, PROPERTIES, NAVIGATOR, SUBVIEW, MATERIALS, BRUSH_DETAIL, HISTORY, QUICK_ACCESS, INFORMATION, ALIGN, TIMELINE, ANIMATION_CELS, AUTO_ACTIONS, BRUSH_SIZE, COMMAND_BAR, VIEW_BAR, TOOLBOX, WHEEL, PALETTES, MIX, NEARBY, SLIDERS, INTERMEDIATE_BAR, SCRATCH }
 
 @Serializable
 data class PanelRect(val x: Float, val y: Float, val width: Float, val height: Float) {
@@ -77,6 +77,9 @@ data class EditorPanelLayout(
         FloatingPanels(PanelNode.Tabs("auto-actions", listOf(EditorPanel.AUTO_ACTIONS)), PanelRect(880f, 120f, 300f, 420f)),
         // Every setting of the current brush, beside the left tool rail so the page stays drawable.
         FloatingPanels(PanelNode.Tabs(BRUSH_DETAIL_ID, listOf(EditorPanel.BRUSH_DETAIL)), PanelRect(128f, 12f, 520f, 620f)),
+        // The intermediate colour bar and the colour scratch pad: small palettes the compact column stacks under its wheel.
+        FloatingPanels(PanelNode.Tabs("intermediate-bar", listOf(EditorPanel.INTERMEDIATE_BAR)), PanelRect(850f, 360f, 260f, 110f)),
+        FloatingPanels(PanelNode.Tabs("color-scratch", listOf(EditorPanel.SCRATCH)), PanelRect(850f, 360f, 260f, 220f)),
         FloatingPanels(PanelNode.Tabs("colors", listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS)), PanelRect(850f, 12f, 324f, 340f)),
     ),
     val open: Set<EditorPanel> = emptySet(),
@@ -171,7 +174,7 @@ object EditorPanelLayouts {
         EditorPanel.PAGES -> 104f
         EditorPanel.BRUSHES -> 160f
         EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES -> 140f
-        EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS -> 120f
+        EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS, EditorPanel.INTERMEDIATE_BAR, EditorPanel.SCRATCH -> 120f
         EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.INFORMATION, EditorPanel.BRUSH_SIZE, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.TOOLBOX -> 110f
         EditorPanel.MATERIALS, EditorPanel.ALIGN, EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS -> 160f
         EditorPanel.BRUSH_DETAIL -> 200f
@@ -230,6 +233,15 @@ object EditorPanelLayouts {
             FloatingPanels(PanelNode.Tabs(id, listOf(panel)), defaults.firstOrNull { panel in members(it.node) }?.rect ?: PanelRect(120f, 120f, 260f, 300f))
         }
         return layout.copy(floating = layout.floating + added, nextId = nextId)
+    }
+    /** The id of the tab group holding [panel], docked or floating. */
+    fun tabsIdOf(layout: EditorPanelLayout, panel: EditorPanel): String? {
+        fun search(node: PanelNode): String? = when (node) {
+            is PanelNode.Tabs -> node.id.takeIf { panel in node.panels }
+            is PanelNode.Split -> search(node.first) ?: search(node.second)
+            else -> null
+        }
+        return search(layout.dock) ?: layout.floating.firstNotNullOfOrNull { search(it.node) }
     }
     fun members(node: PanelNode): List<EditorPanel> = when (node) {
         is PanelNode.Canvas, is PanelNode.Space -> emptyList()

@@ -58,6 +58,8 @@ internal fun ColorStudioPanel(
     onAppWideHistory: ((Boolean) -> Unit)? = null,
     /** False when a compact column folds the wheel away; the colour chips and history stay. */
     wheelShown: Boolean = true,
+    /** The open file's colour scratch pad, for the scratch pad palette. */
+    scratch: ColorMixingSession? = null,
 ) {
     val context = LocalContext.current
     if (fixedTab == null) RelayoutPaletteOnWindowResize()
@@ -65,10 +67,13 @@ internal fun ColorStudioPanel(
     val tab = fixedTab ?: state.tab
     val nearbyFooterHeight = if (tab == 3) 38.dp else 0.dp
     // Reserve this row before the first color commit so the wheel never shrinks mid-session.
-    val historyHeight = PanelMetrics.ColorHistoryRowHeight
+    // The intermediate bar and the scratch pad sit under the wheel's own history row and leave it out.
+    val stackOnly = tab >= 5
+    val historyHeight = if (stackOnly) 0.dp else PanelMetrics.ColorHistoryRowHeight
     // A docked palette has no tab row; the colour chips already say which colour is being set.
     val header = if (fixedTab != null) 0.dp else 22.dp
     val contentHeight = if (!wheelShown && tab == 0) PanelMetrics.ColorChipRowHeight
+        else if (stackOnly && availableHeight != null) availableHeight.coerceAtLeast(0.dp)
         else availableHeight?.let { (it - header - nearbyFooterHeight - historyHeight).coerceAtLeast(100.dp) }
         ?: (LocalConfiguration.current.screenHeightDp - 200).coerceIn(160, 420).dp - nearbyFooterHeight - historyHeight
     val density = LocalDensity.current
@@ -105,12 +110,14 @@ internal fun ColorStudioPanel(
                         }
                         3 -> NearbyColorPalette(draft, language, ::pick, onOpenQuickPicker = { pickerStart = it })
                         4 -> ColorSliderPanel(color, onColorPreview, ::pick)
+                        5 -> IntermediateColorBar(draft.color, language, contentHeight, ::pick)
+                        6 -> scratch?.let { ColorScratchPalette(color, language, ::pick, it, state.mixingTool, state::selectTool, state.mixingRadius, contentHeight) }
                     }
                 }
             }
         }
         var historyMenu by remember { mutableStateOf<Int?>(null) }
-        Row(Modifier.fillMaxWidth().height(historyHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!stackOnly) Row(Modifier.fillMaxWidth().height(historyHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onTransparent != null) {
                 TransparentSwatch(transparentSelected, tr("Transparent color", "透明色"), onTransparent)
                 Spacer(Modifier.width(6.dp))

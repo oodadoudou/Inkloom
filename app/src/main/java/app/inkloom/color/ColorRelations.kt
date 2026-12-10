@@ -20,17 +20,30 @@ object ColorRelations {
     /** Four-corner interpolation in linear RGB prevents the muddy midpoint of direct sRGB averaging. */
     fun cornerMix(topLeft: Int, topRight: Int, bottomLeft: Int, bottomRight: Int, column: Int, row: Int, size: Int): Int {
         require(size >= 2 && column in 0 until size && row in 0 until size)
-        val x = column / (size - 1f)
-        val y = row / (size - 1f)
+        val x = (column / (size - 1f)).toDouble()
+        val y = (row / (size - 1f)).toDouble()
+        return mixLinear { shift ->
+            val top = linear(topLeft, shift) * (1 - x) + linear(topRight, shift) * x
+            val bottom = linear(bottomLeft, shift) * (1 - x) + linear(bottomRight, shift) * x
+            top * (1 - y) + bottom * y
+        }
+    }
+
+    /** The colour [fraction] of the way from [start] to [end], mixed in linear RGB as [cornerMix] mixes. */
+    fun between(start: Int, end: Int, fraction: Float): Int {
+        val t = fraction.coerceIn(0f, 1f).toDouble()
+        return mixLinear { shift -> linear(start, shift) * (1 - t) + linear(end, shift) * t }
+    }
+
+    private fun linear(color: Int, shift: Int): Double {
+        val value = (color ushr shift and 0xff) / 255.0
+        return if (value <= .04045) value / 12.92 else ((value + .055) / 1.055).pow(2.4)
+    }
+
+    private fun mixLinear(mixed: (shift: Int) -> Double): Int {
         fun channel(shift: Int): Int {
-            fun linear(color: Int): Double {
-                val value = (color ushr shift and 0xff) / 255.0
-                return if (value <= .04045) value / 12.92 else ((value + .055) / 1.055).pow(2.4)
-            }
-            val top = linear(topLeft) * (1 - x) + linear(topRight) * x
-            val bottom = linear(bottomLeft) * (1 - x) + linear(bottomRight) * x
-            val mixed = top * (1 - y) + bottom * y
-            val srgb = if (mixed <= .0031308) mixed * 12.92 else 1.055 * mixed.pow(1.0 / 2.4) - .055
+            val value = mixed(shift)
+            val srgb = if (value <= .0031308) value * 12.92 else 1.055 * value.pow(1.0 / 2.4) - .055
             return (srgb * 255).roundToInt().coerceIn(0, 255)
         }
         return (0xff shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)

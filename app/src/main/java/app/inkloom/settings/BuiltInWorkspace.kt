@@ -22,7 +22,8 @@ object BuiltInWorkspaces {
     const val TWO_COLUMN_INNER = 190f
 
     /** The colour palettes the two-column layout stacks under its wheel, top to bottom. */
-    val STACKED_COLOR_PANELS = listOf(EditorPanel.SLIDERS, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY)
+    val STACKED_COLOR_PANELS = listOf(EditorPanel.SLIDERS, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY,
+        EditorPanel.INTERMEDIATE_BAR, EditorPanel.SCRATCH)
 
     /**
      * The layout of a fresh install: the tablet Studio layout docks the Layer palette, so Layers sits
@@ -46,14 +47,38 @@ object BuiltInWorkspaces {
     private fun stackedColors(layout: EditorPanelLayout): EditorPanelLayout {
         var result = layout
         var above = "colors"
+        var upper = EditorPanel.WHEEL
         STACKED_COLOR_PANELS.forEachIndexed { index, panel ->
-            val id = "moved-${result.nextId}"
             val split = "split-${result.nextId}"
-            result = EditorPanelLayouts.move(result, "colors", panel, PanelDropTarget(above, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 120f))
-            if (index == 0) result = result.withFraction(split, .68f)
-            above = id
+            val source = EditorPanelLayouts.tabsIdOf(result, panel) ?: return@forEachIndexed
+            result = EditorPanelLayouts.move(result, source, panel, PanelDropTarget(above, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 120f))
+            (if (index == 0) .68f else stackFraction(upper, panel))?.let { result = result.withFraction(split, it) }
+            above = EditorPanelLayouts.tabsIdOf(result, panel) ?: above
+            upper = panel
         }
         return result
+    }
+
+    /** The upper palette's share when [lower] stacks under [upper]: the intermediate bar is one row, so it takes little. */
+    private fun stackFraction(upper: EditorPanel, lower: EditorPanel): Float? = when {
+        lower == EditorPanel.INTERMEDIATE_BAR -> .75f
+        upper == EditorPanel.INTERMEDIATE_BAR -> .25f
+        else -> null
+    }
+
+    /**
+     * A stacked palette that a compact column does not hold yet, as one added after the layout was
+     * saved, joins the column under the lowest palette it holds when its switch turns it on.
+     */
+    fun intoColorStack(layout: EditorPanelLayout, panel: EditorPanel): EditorPanelLayout {
+        if (!layout.compact || panel !in STACKED_COLOR_PANELS) return layout
+        fun docked(of: EditorPanel) = EditorPanelLayouts.tabsIdOf(layout, of)?.takeIf { EditorPanelLayouts.find(layout.dock, it) != null }
+        val source = EditorPanelLayouts.tabsIdOf(layout, panel) ?: return layout
+        if (docked(panel) != null) return layout
+        val upper = (listOf(EditorPanel.WHEEL) + STACKED_COLOR_PANELS).lastOrNull { it != panel && docked(it) != null } ?: return layout
+        val split = "split-${layout.nextId}"
+        val moved = EditorPanelLayouts.move(layout, source, panel, PanelDropTarget(docked(upper)!!, PanelEdge.BOTTOM), PanelRect(0f, 0f, TWO_COLUMN_INNER, 120f))
+        return stackFraction(upper, panel)?.let { moved.withFraction(split, it) } ?: moved
     }
 
     fun snapshot(workspace: BuiltInWorkspace): NamedPanelLayout {

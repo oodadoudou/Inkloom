@@ -42,6 +42,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.BRUSH_SIZE -> "Brush Size"; EditorPanel.COMMAND_BAR -> "Command Bar"; EditorPanel.VIEW_BAR -> "View Bar"; EditorPanel.TOOLBOX -> "Toolbox"
         EditorPanel.WHEEL -> "Wheel"; EditorPanel.PALETTES -> "Palettes"
         EditorPanel.MIX -> "Mix"; EditorPanel.NEARBY -> "Nearby"; EditorPanel.SLIDERS -> "Sliders"
+        EditorPanel.INTERMEDIATE_BAR -> "Intermediate bar"; EditorPanel.SCRATCH -> "Color scratch pad"
     },
     when (panel) {
         EditorPanel.PAGES -> "页面"; EditorPanel.BRUSHES -> "笔刷"; EditorPanel.LAYERS -> "图层"
@@ -52,6 +53,7 @@ internal fun editorPanelTitle(panel: EditorPanel, language: UiLanguage): String 
         EditorPanel.BRUSH_SIZE -> "笔刷尺寸"; EditorPanel.COMMAND_BAR -> "命令栏"; EditorPanel.VIEW_BAR -> "视图栏"; EditorPanel.TOOLBOX -> "工具箱"
         EditorPanel.WHEEL -> "色环"; EditorPanel.PALETTES -> "色板"
         EditorPanel.MIX -> "混色"; EditorPanel.NEARBY -> "近似色"; EditorPanel.SLIDERS -> "滑块"
+        EditorPanel.INTERMEDIATE_BAR -> "中间色条"; EditorPanel.SCRATCH -> "颜色草稿"
     },
 )
 
@@ -81,6 +83,8 @@ internal fun editorPanelIcon(panel: EditorPanel): ImageVector = when (panel) {
     EditorPanel.MIX -> InkloomIcons.Mix
     EditorPanel.NEARBY -> InkloomIcons.Nearby
     EditorPanel.SLIDERS -> InkloomIcons.Sliders
+    EditorPanel.INTERMEDIATE_BAR -> InkloomIcons.Gradient
+    EditorPanel.SCRATCH -> InkloomIcons.Note
 }
 
 /** A bar of the editor (tool rail, tool options, panel rail) as one row of the Views list. */
@@ -134,7 +138,7 @@ internal fun EditorViewManagerDialog(
                     tr("Notebook", "笔记") to listOf(EditorPanel.PAGES, EditorPanel.NAVIGATOR, EditorPanel.SUBVIEW, EditorPanel.MATERIALS, EditorPanel.HISTORY, EditorPanel.QUICK_ACCESS, EditorPanel.COMMAND_BAR, EditorPanel.VIEW_BAR, EditorPanel.INFORMATION),
                     tr("Painting", "绘画") to listOf(EditorPanel.TOOLBOX, EditorPanel.BRUSHES, EditorPanel.LAYERS, EditorPanel.SUBTOOLS, EditorPanel.PROPERTIES, EditorPanel.BRUSH_DETAIL, EditorPanel.ALIGN, EditorPanel.BRUSH_SIZE),
                     tr("Animation", "动画") to listOf(EditorPanel.TIMELINE, EditorPanel.ANIMATION_CELS, EditorPanel.AUTO_ACTIONS),
-                    tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS),
+                    tr("Colors", "颜色") to listOf(EditorPanel.WHEEL, EditorPanel.PALETTES, EditorPanel.MIX, EditorPanel.NEARBY, EditorPanel.SLIDERS, EditorPanel.INTERMEDIATE_BAR, EditorPanel.SCRATCH),
                 ).forEachIndexed { index, (group, panels) ->
                     if (index > 0) HorizontalDivider(Modifier.padding(vertical = 7.dp), color = OutlineSoft)
                     Text(group, Modifier.padding(start = 12.dp, top = 3.dp, bottom = 3.dp), color = MutedInk, fontSize = 11.sp)

@@ -21,6 +21,11 @@ internal class PanelMemory(context: Context) {
         get() = prefs.getString(CORNERS, null)?.split(',')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 4 }
         set(value) { prefs.edit().apply { if (value == null) remove(CORNERS) else putString(CORNERS, value.joinToString(",")) }.apply() }
 
+    /** The intermediate colour bar's two end colours; null until one is set. */
+    var intermediateEnds: List<Int>?
+        get() = prefs.getString(ENDS, null)?.split(',')?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == 2 }
+        set(value) { prefs.edit().apply { if (value == null) remove(ENDS) else putString(ENDS, value.joinToString(",")) }.apply() }
+
     var selectionDialogs: SelectionDialogMemory
         get() {
             val defaults = SelectionDialogMemory()
@@ -39,6 +44,7 @@ internal class PanelMemory(context: Context) {
 
     private companion object {
         const val CORNERS = "intermediateCorners"
+        const val ENDS = "intermediateEnds"
         const val WIDTH = "selectionModifyWidth"
         const val ROUNDED = "selectionModifyRounded"
         const val MARGIN = "colorGamutMargin"

@@ -85,7 +85,8 @@ class LibraryBackupService(private val filesRoot: File) {
             )
         }
         val portableDocuments = documents.map { document ->
-            document.copy(coverImagePath = writer.file(document.coverImagePath, DOCUMENT_ASSETS), pages = document.pages.map(writer::page))
+            document.copy(coverImagePath = writer.file(document.coverImagePath, DOCUMENT_ASSETS),
+                colorScratchPath = writer.file(document.colorScratchPath, DOCUMENT_ASSETS), pages = document.pages.map(writer::page))
         }
         val portablePageTemplates = pageTemplates.copy(
             customCovers = pageTemplates.customCovers.map { it.copy(assetPath = document(it.assetPath)) },
@@ -168,6 +169,7 @@ class LibraryBackupService(private val filesRoot: File) {
         }
         val validDocuments = validItems(manifest.documents, { "Notebook ${it.title}" }) { document ->
             reader.verify(document.coverImagePath, DOCUMENT_ASSETS)
+            reader.verify(document.colorScratchPath, DOCUMENT_ASSETS)
             document.pages.forEach(reader::verifyPage)
         }
         val validCovers = validItems(manifest.pageTemplates.customCovers, { "Cover ${it.name}" }) { reader.verify(it.assetPath, DOCUMENT_ASSETS) }
@@ -233,6 +235,7 @@ class LibraryBackupService(private val filesRoot: File) {
             document.copy(
                 id = documentIds.getValue(document.id),
                 coverImagePath = reader.retained(document.coverImagePath, DOCUMENT_ASSETS),
+                colorScratchPath = reader.retained(document.colorScratchPath, DOCUMENT_ASSETS),
                 folderId = document.folderId?.let(folderIds::get) ?: rootFolder.id,
                 createdAt = now,
                 updatedAt = now,

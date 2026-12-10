@@ -288,6 +288,9 @@ class DocumentAssetService(private val context: Context) {
 
     internal fun saveMigratedFillImage(bytes: ByteArray): String = assetLifecycle.saveBytes(bytes, "png")
 
+    /** Keeps a colour scratch pad's pixels as a reserved asset; release the reservation once a document refers to it. */
+    fun saveColorScratch(bytes: ByteArray): String = assetLifecycle.saveBytes(bytes, "scratch")
+
     fun releaseAssetReservation(path: String?) = assetLifecycle.releaseAssetReservation(path)
 
     fun releaseRasterTileReservation(reference: RasterTileSurfaceRef?) =
@@ -1150,6 +1153,7 @@ class DocumentAssetService(private val context: Context) {
             val portable = document.copy(
                 timelapse = false,
                 coverImagePath = document.coverImagePath?.let { "assets/${File(it).name}" },
+                colorScratchPath = document.colorScratchPath?.let { "assets/${File(it).name}" },
                 pages = document.pages.map { page -> page.copy(
                 colorManagement = page.colorManagement.mapAssets { "assets/${File(it).name}" },
                 background = when (val background = page.background) {
@@ -1176,7 +1180,7 @@ class DocumentAssetService(private val context: Context) {
                 ) },
             )
             zip.putNextEntry(ZipEntry("manifest.json")); zip.write(DocumentCheckpointCodec.encode(portable).encodeToByteArray()); zip.closeEntry()
-            val assets = listOfNotNull(document.coverImagePath) + document.pages.flatMap { it.colorManagement.assetPaths() } +
+            val assets = listOfNotNull(document.coverImagePath, document.colorScratchPath) + document.pages.flatMap { it.colorManagement.assetPaths() } +
                 document.pages.mapNotNull { page -> when (val background = page.background) { is PageBackground.Pdf -> background.assetPath; is PageBackground.Image -> background.assetPath; else -> null } } +
                 document.pages.flatMap { it.savedSelections }.map { it.surface.assetPath } +
                 document.pages.flatMap(InkPage::layers).mapNotNull { it.mask?.surface?.assetPath } +
@@ -1270,6 +1274,7 @@ class DocumentAssetService(private val context: Context) {
             return decoded.copy(
                 id = UUID.randomUUID().toString(),
                 coverImagePath = decoded.coverImagePath?.let(::retained),
+                colorScratchPath = decoded.colorScratchPath?.let(::retained),
                 createdAt = System.currentTimeMillis(),
                 updatedAt = System.currentTimeMillis(),
                 trashedAt = null,

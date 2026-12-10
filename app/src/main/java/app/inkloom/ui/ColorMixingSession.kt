@@ -10,9 +10,37 @@ import java.io.DataOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 
+/** Where a mixing board keeps its pixels. Both calls run on the session's writer thread. */
+internal interface MixingBoardStore {
+    /** The saved pixels, or null when nothing was saved; throws when they could not be read. */
+    fun load(width: Int, height: Int): IntArray?
+    fun save(width: Int, height: Int, pixels: IntArray)
+}
+
+/** The app-wide mixing board's file. */
+internal class FileMixingBoardStore(context: Context) : MixingBoardStore {
+    private val storage = AtomicFile(File(context.filesDir, "color-mixing-board.bin"))
+    override fun load(width: Int, height: Int): IntArray? =
+        if (!storage.baseFile.exists()) null else DataInputStream(storage.openRead()).use { stream ->
+            require(stream.readInt() == MAGIC)
+            require(stream.readInt() == width && stream.readInt() == height)
+            IntArray(width * height) { stream.readInt() }
+        }
+    override fun save(width: Int, height: Int, pixels: IntArray) {
+        val output = storage.startWrite()
+        try {
+            val stream = DataOutputStream(java.io.BufferedOutputStream(output))
+            stream.writeInt(MAGIC); stream.writeInt(width); stream.writeInt(height)
+            pixels.forEach(stream::writeInt); stream.flush(); storage.finishWrite(output)
+        } catch (error: Exception) { storage.failWrite(output); throw error }
+    }
+    private companion object { const val MAGIC = 0x494d5831 }
+}
+
 /** Main-thread model and a single coalescing writer, independent of palette View lifetimes. */
-internal class ColorMixingSession(context: Context) {
-    val board = MixingBoard()
+internal class ColorMixingSession(private val storage: MixingBoardStore, val board: MixingBoard = MixingBoard()) {
+    constructor(context: Context) : this(FileMixingBoardStore(context))
+
     var zoom = 1f
     // Document-space offset keeps the same board location centered when the palette changes size.
     var panX = 0f
@@ -24,7 +52,6 @@ internal class ColorMixingSession(context: Context) {
     private var owner: Any? = null
     private val observers = mutableSetOf<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
-    private val storage = AtomicFile(File(context.filesDir, "color-mixing-board.bin"))
     private val saveLock = Any()
     private var pendingSave: IntArray? = null
     private var saveQueued = false
@@ -32,13 +59,7 @@ internal class ColorMixingSession(context: Context) {
 
     init {
         IO.execute {
-            val restored = runCatching {
-                if (!storage.baseFile.exists()) null else DataInputStream(storage.openRead()).use { stream ->
-                    require(stream.readInt() == MAGIC)
-                    require(stream.readInt() == board.width && stream.readInt() == board.height)
-                    IntArray(board.width * board.height) { stream.readInt() }
-                }
-            }
+            val restored = runCatching { storage.load(board.width, board.height) }
             main.post {
                 if (closed) return@post
                 restored.getOrNull()?.let(board::restore)
@@ -94,20 +115,12 @@ internal class ColorMixingSession(context: Context) {
                 val pixels = synchronized(saveLock) {
                     pendingSave.also { pendingSave = null; if (it == null) saveQueued = false }
                 } ?: break
-                val result = runCatching {
-                    val output = storage.startWrite()
-                    try {
-                        val stream = DataOutputStream(java.io.BufferedOutputStream(output))
-                        stream.writeInt(MAGIC); stream.writeInt(board.width); stream.writeInt(board.height)
-                        pixels.forEach(stream::writeInt); stream.flush(); storage.finishWrite(output)
-                    } catch (error: Exception) { storage.failWrite(output); throw error }
-                }
+                val result = runCatching { storage.save(board.width, board.height, pixels) }
                 if (result.isFailure) main.post { storageFailed = true; publish() }
             }
         }
     }
     companion object {
-        private const val MAGIC = 0x494d5831
         private val IO = Executors.newSingleThreadExecutor { work -> Thread(work, "Inkloom-mixing-store").apply { isDaemon = true } }
     }
 }
