@@ -30,7 +30,8 @@ data class PixelLayerProjectionInput(
     /** Defines the clipping scope for following inputs without drawing again, after an adjustment
      * has already folded this base into a synthetic backdrop. */
     val clippingBaseOnly: Boolean = false,
-    /** Layer property effects; [PixelGroupProjectionCache] resolves them before compositing. */
+    /** Layer property effects. Those that stay inside the layer's pixels are worked out tile by tile as
+     * the layer is composited ([LayerEffectTiles]); [PixelGroupProjectionCache] resolves the rest first. */
     val effects: PixelLayerEffects? = null,
     /** Texture overlay strength: the layer modulates the composite below instead of drawing itself.
      * [PixelGroupProjectionCache] resolves it before compositing. */
@@ -59,6 +60,8 @@ class PixelLayerProjectionCache(
     tileSize: Int = PixelTileSurface.DEFAULT_TILE_SIZE,
     pixelFormat: PixelTileFormat = PixelTileFormat.PREMULTIPLIED_SRGB_8888,
     surfaceId: String = "projection-${UUID.randomUUID()}",
+    /** Where layer effects worked out tile by tile are kept; shared by the caches of one page. */
+    private val effectTiles: LayerEffectTiles = LayerEffectTiles(),
 ) {
     private val projection = PixelTileSurface(
         logicalWidth = logicalWidth,
@@ -359,7 +362,7 @@ class PixelLayerProjectionCache(
         val base = layer.clippingBase ?: return
         val baseOpacityByte = ((if (base.opacity.isFinite()) base.opacity else 0f).coerceIn(0f, 1f) * 255f + .5f).toInt()
         val baseTilePresent = when (base.pixels.pixelFormat) {
-            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> readResolvedRgba8Tile(base, key) { pixels ->
+            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> readEffectiveRgba8Tile(base, key) { pixels ->
                 if (!NativeCompositeOps.multiplyCoverageByRgba8Alpha(
                         batchCoverage,
                         offset,
@@ -383,7 +386,7 @@ class PixelLayerProjectionCache(
                 }
                 true
             } ?: false
-            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> base.pixels.readF16Tile(key) { pixels ->
+            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> readEffectiveF16Tile(base, key) { pixels ->
                 for (localY in 0 until bounds.height) {
                     var index = localY * stride
                     var coverageIndex = offset + index
@@ -482,6 +485,50 @@ class PixelLayerProjectionCache(
         return block(activeRgba8Scratch)
     }
 
+    /**
+     * [input]'s tile as it is composited: live stroke, layer colour, layer effects and texture
+     * applied. Clipped layers read their base through this too, so they follow its shown shape.
+     */
+    private fun <T> readEffectiveRgba8Tile(input: PixelLayerProjectionInput, key: PixelTileKey, block: (IntArray) -> T): T? {
+        input.effects?.let { effects ->
+            if (input.pixels.generationAt(key) == null && input.activeDelta?.generationAt(key) == null) return null
+            return block(effectTiles.rgba8(input, effects, key))
+        }
+        return readResolvedRgba8Tile(input, key) { source ->
+            val replacement = input.colorReplacement
+            val colored = if (replacement == null) source
+                else IntArray(source.size) { PixelLayerColor.replaceRgba8(source[it], replacement) }
+            val size = projection.tileSize
+            block(input.paper?.rgba8(colored, size, key.column * size, key.row * size) ?: colored)
+        }
+    }
+
+    private fun <T> readEffectiveF16Tile(input: PixelLayerProjectionInput, key: PixelTileKey, block: (LongArray) -> T): T? {
+        input.effects?.let { effects ->
+            if (input.pixels.generationAt(key) == null) return null
+            val argb = effectTiles.rgba8(input, effects, key)
+            return block(LongArray(argb.size) {
+                if (argb[it] == 0) 0L else app.inkloom.engine.v5.surface.PackedRgbaF16.fromPremultipliedArgb8888(argb[it])
+            })
+        }
+        return input.pixels.readF16Tile(key) { source ->
+            val replacement = input.colorReplacement
+            val colored = if (replacement == null) source
+                else LongArray(source.size) { PixelLayerColor.replaceF16(source[it], replacement) }
+            val size = projection.tileSize
+            block(input.paper?.f16(colored, size, key.column * size, key.row * size) ?: colored)
+        }
+    }
+
+    /** [input]'s alpha at one projection pixel as it is composited; see [readEffectiveRgba8Tile]. */
+    private fun effectiveAlphaAt(input: PixelLayerProjectionInput, x: Int, y: Int): Float {
+        val effects = input.effects ?: return alphaAt(input, x, y) * (input.paper?.keepAt(x, y) ?: 1f)
+        val size = projection.tileSize
+        val key = PixelTileKey(x / size, y / size)
+        if (input.pixels.generationAt(key) == null && input.activeDelta?.generationAt(key) == null) return 0f
+        return (effectTiles.rgba8(input, effects, key)[(y % size) * size + x % size] ushr 24 and 0xff) / 255f
+    }
+
     private fun alphaAt(input: PixelLayerProjectionInput, x: Int, y: Int): Float {
         val destination = input.pixels.pixelAt(x, y)
         val source = input.activeDelta?.pixelAt(x, y) ?: 0
@@ -545,7 +592,7 @@ class PixelLayerProjectionCache(
                     val baseAlpha = base?.let {
                         val baseOpacity = if (it.opacity.isFinite()) it.opacity.coerceIn(0f, 1f) else 0f
                         val baseMask = it.mask?.let { mask -> alphaAt(mask, x, y, projection.logicalWidth, projection.logicalHeight) } ?: 1f
-                        alphaAt(it, x, y) * baseMask * baseOpacity
+                        effectiveAlphaAt(it, x, y) * baseMask * baseOpacity
                     } ?: 1f
                     maskAlpha * baseAlpha
                 }
@@ -640,26 +687,12 @@ class PixelLayerProjectionCache(
             (input.pixels.generationAt(key) != null || input.activeDelta?.generationAt(key) != null)
 
         fun isNativeBatchCompatible(): Boolean = input.activeDelta == null &&
-            input.colorReplacement == null && input.paper == null &&
+            input.colorReplacement == null && input.paper == null && input.effects == null &&
             input.blendMode.ordinal <= PixelBlendMode.EXCLUSION.ordinal
 
-        fun <T> readRgba8Tile(key: PixelTileKey, block: (IntArray) -> T): T? =
-            readResolvedRgba8Tile(input, key) { source ->
-                val replacement = input.colorReplacement
-                val colored = if (replacement == null) source
-                    else IntArray(source.size) { PixelLayerColor.replaceRgba8(source[it], replacement) }
-                val size = projection.tileSize
-                block(input.paper?.rgba8(colored, size, key.column * size, key.row * size) ?: colored)
-            }
+        fun <T> readRgba8Tile(key: PixelTileKey, block: (IntArray) -> T): T? = readEffectiveRgba8Tile(input, key, block)
 
-        fun <T> readF16Tile(key: PixelTileKey, block: (LongArray) -> T): T? =
-            input.pixels.readF16Tile(key) { source ->
-                val replacement = input.colorReplacement
-                val colored = if (replacement == null) source
-                    else LongArray(source.size) { PixelLayerColor.replaceF16(source[it], replacement) }
-                val size = projection.tileSize
-                block(input.paper?.f16(colored, size, key.column * size, key.row * size) ?: colored)
-            }
+        fun <T> readF16Tile(key: PixelTileKey, block: (LongArray) -> T): T? = readEffectiveF16Tile(input, key, block)
 
         fun dependency(key: PixelTileKey): LayerDependency? {
             val sourceGeneration = input.pixels.generationAt(key)
@@ -680,6 +713,8 @@ class PixelLayerProjectionCache(
                 blendMode = input.blendMode,
                 colorReplacement = input.colorReplacement,
                 paper = input.paper,
+                effects = input.effects,
+                effectNeighbourhood = input.effects?.let { effectTiles.neighbourhood(input, it, key) },
                 maskSurfaceId = input.mask?.surfaceId,
                 maskGeneration = maskDependency(input.mask, key),
                 maskDefaultAlpha = input.mask?.defaultAlpha,
@@ -692,6 +727,9 @@ class PixelLayerProjectionCache(
                 baseActiveDeltaBlend = clippingBase?.activeDeltaBlend,
                 baseActiveDeltaComposite = clippingBase?.activeDeltaComposite,
                 baseVisible = clippingBase?.visible,
+                basePaper = clippingBase?.paper,
+                baseEffects = clippingBase?.effects,
+                baseEffectNeighbourhood = clippingBase?.let { base -> base.effects?.let { effectTiles.neighbourhood(base, it, key) } },
                 baseOpacityBits = clippingBase?.opacity?.toRawBits(),
                 baseMaskSurfaceId = clippingBase?.mask?.surfaceId,
                 baseMaskGeneration = maskDependency(clippingBase?.mask, key),
@@ -724,6 +762,8 @@ class PixelLayerProjectionCache(
         val blendMode: PixelBlendMode,
         val colorReplacement: LayerColorReplacement?,
         val paper: PixelPaperTexture?,
+        val effects: PixelLayerEffects?,
+        val effectNeighbourhood: Long?,
         val maskSurfaceId: String?,
         val maskGeneration: Long?,
         val maskDefaultAlpha: Int?,
@@ -736,6 +776,9 @@ class PixelLayerProjectionCache(
         val baseActiveDeltaBlend: PixelActiveDeltaBlend?,
         val baseActiveDeltaComposite: StrokeComposite?,
         val baseVisible: Boolean?,
+        val basePaper: PixelPaperTexture?,
+        val baseEffects: PixelLayerEffects?,
+        val baseEffectNeighbourhood: Long?,
         val baseOpacityBits: Int?,
         val baseMaskSurfaceId: String?,
         val baseMaskGeneration: Long?,
@@ -756,6 +799,7 @@ class PixelLayerProjectionCache(
         val blendMode: PixelBlendMode,
         val colorReplacement: LayerColorReplacement?,
         val paper: PixelPaperTexture?,
+        val effects: PixelLayerEffects?,
         val maskSurfaceId: String?,
         val maskRevision: Long?,
         val maskDefaultAlpha: Int?,
@@ -776,6 +820,7 @@ class PixelLayerProjectionCache(
                 blendMode = input.blendMode,
                 colorReplacement = input.colorReplacement,
                 paper = input.paper,
+                effects = input.effects,
                 maskSurfaceId = input.mask?.surfaceId,
                 maskRevision = input.mask?.revision,
                 maskDefaultAlpha = input.mask?.defaultAlpha,

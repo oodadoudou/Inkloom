@@ -79,25 +79,8 @@ class PixelLayerEffectCache(
         }
     }
 
-    /** Layer pixels with the live stroke and layer colour resolved, as premultiplied ARGB8888. */
-    private fun readResolved(input: PixelLayerProjectionInput, region: PixelRect): IntArray {
-        var pixels = when (input.pixels.pixelFormat) {
-            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> input.pixels.copyPremultipliedPixels(region)
-            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 ->
-                input.pixels.copyPremultipliedF16(region).let { f16 -> IntArray(f16.size) { PackedRgbaF16.toPremultipliedArgb8888(f16[it]) } }
-        }
-        input.activeDelta?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }?.let { delta ->
-            val composite = input.activeDeltaComposite
-            val stroke = composite.liveEdge?.let { activeComposite.edgedRegion(delta, it, region) } ?: delta.copyPremultipliedPixels(region)
-            val base = pixels
-            pixels = IntArray(base.size) { activeComposite.resolve(base[it], stroke[it], input.activeDeltaBlend, composite) }
-        }
-        input.colorReplacement?.let { color: LayerColorReplacement ->
-            val base = pixels
-            pixels = IntArray(base.size) { PixelLayerColor.replaceRgba8(base[it], color) }
-        }
-        return pixels
-    }
+    private fun readResolved(input: PixelLayerProjectionInput, region: PixelRect): IntArray =
+        LayerEffectSource.read(input, region, activeComposite)
 
     private fun writeTile(write: app.inkloom.engine.v5.surface.PixelTileWriteTransaction, key: PixelTileKey, bounds: PixelRect, pixels: IntArray?) {
         val local = PixelRect(0, 0, bounds.width, bounds.height)
@@ -160,5 +143,28 @@ internal object ActiveDeltaPixels {
         fun channel(shift: Int) = (((source ushr shift and 255) * destinationAlpha + (destination ushr shift and 255) * inverse) / 255)
             .coerceAtMost(destinationAlpha)
         return (destinationAlpha shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+}
+
+/** What layer effects start from: a layer's pixels with its live stroke and layer colour, shared by both effect caches. */
+internal object LayerEffectSource {
+    /** [input]'s pixels in [region] with the live stroke and layer colour resolved, as premultiplied ARGB8888. */
+    fun read(input: PixelLayerProjectionInput, region: PixelRect, activeComposite: ActiveDeltaComposite): IntArray {
+        var pixels = when (input.pixels.pixelFormat) {
+            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> input.pixels.copyPremultipliedPixels(region)
+            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 ->
+                input.pixels.copyPremultipliedF16(region).let { f16 -> IntArray(f16.size) { PackedRgbaF16.toPremultipliedArgb8888(f16[it]) } }
+        }
+        input.activeDelta?.takeIf { it.pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 }?.let { delta ->
+            val composite = input.activeDeltaComposite
+            val stroke = composite.liveEdge?.let { activeComposite.edgedRegion(delta, it, region) } ?: delta.copyPremultipliedPixels(region)
+            val base = pixels
+            pixels = IntArray(base.size) { activeComposite.resolve(base[it], stroke[it], input.activeDeltaBlend, composite) }
+        }
+        input.colorReplacement?.let { color: LayerColorReplacement ->
+            val base = pixels
+            pixels = IntArray(base.size) { PixelLayerColor.replaceRgba8(base[it], color) }
+        }
+        return pixels
     }
 }

@@ -40,7 +40,9 @@ class PixelGroupProjectionCache(
     private val format: PixelTileFormat = PixelTileFormat.PREMULTIPLIED_SRGB_8888,
     private val surfaceId: String = "group-projection-${java.util.UUID.randomUUID()}",
 ) {
-    private val caches = mutableMapOf("root" to PixelLayerProjectionCache(width, height, tileSize, format, surfaceId))
+    /** Layer effects worked out tile by tile, shared by every projection of this page, within one budget. */
+    private val effectTiles = LayerEffectTiles()
+    private val caches = mutableMapOf("root" to PixelLayerProjectionCache(width, height, tileSize, format, surfaceId, effectTiles))
     private val contributions = mutableMapOf<String, PixelBackdropInterpolationCache>()
     private val adjustments = mutableMapOf<String, PixelAdjustmentProjectionCache>()
     private val effectCaches = mutableMapOf<String, PixelLayerEffectCache>()
@@ -64,7 +66,7 @@ class PixelGroupProjectionCache(
         }
         fun compose(key: String, inputs: List<PixelLayerProjectionInput>): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
             usedCaches += key
-            val cache = caches.getOrPut(key) { PixelLayerProjectionCache(width, height, tileSize, format, "$surfaceId/$key") }
+            val cache = caches.getOrPut(key) { PixelLayerProjectionCache(width, height, tileSize, format, "$surfaceId/$key", effectTiles) }
             return count(cache.update(inputs))
         }
         fun withEffects(input: PixelLayerProjectionInput): PixelLayerProjectionInput {
@@ -74,6 +76,8 @@ class PixelGroupProjectionCache(
             effects.paper?.takeIf { effects.copy(paper = null).isEmpty }?.let { paper ->
                 return input.copy(effects = null, paper = PixelPaperTexture(paper, effects.scale))
             }
+            // Effects that stay inside the layer's pixels are worked out tile by tile as it is composited.
+            if (LayerEffectTiles.handles(effects)) return input.copy(effects = effects)
             usedEffects += input.layerId
             val cache = effectCaches.getOrPut(input.layerId) {
                 PixelLayerEffectCache(width, height, tileSize, format, "$surfaceId/effects/${input.layerId}")

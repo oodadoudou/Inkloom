@@ -121,6 +121,49 @@ class LayerEffectsTest {
         assertTrue(LayerSwitches.toggleWatercolorEdge(outlined.propertyEffects).border is LayerBorderEffect.Watercolor)
     }
 
+    /** A base layer and a layer clipped to it, composited as the editor does, effects included. */
+    private fun clippedOver(base: InkLayer, basePixels: PixelTileSurface): IntArray {
+        val shading = InkLayer(id = "shading", name = "Shading", clippedToBelow = true)
+        val blue = PixelTileSurface(size, size).also { surface ->
+            surface.beginWrite("blue").run { for (y in 0 until size) for (x in 0 until size) setPixel(x, y, 0xff0000ff.toInt()); commit().close() }
+        }
+        val pixels = mapOf(base.id to basePixels, shading.id to blue)
+        val nodes = LayerCompositingTree.project<PixelProjectionNode>(listOf(base, shading),
+            paint = { layer -> pixels[layer.id]?.let { PixelProjectionNode.Paint(PixelLayerProjectionInput(layer.id, it.snapshot(),
+                clipToBaseBelow = layer.clippedToBelow, effects = PixelLayerEffects.of(layer.propertyEffects, 300f, 1f))) } },
+            group = { layer, children -> PixelProjectionNode.Group(layer.id, children, clipToBaseBelow = layer.clippedToBelow) })
+        val result = PixelGroupProjectionCache(size, size).update(nodes).snapshot
+        return IntArray(size * size) { result.pixelAt(it % size, it / size) }
+    }
+
+    @Test fun aLayerClippedToATexturedLayerFollowsTheTexturedShape() {
+        val base = InkLayer(id = "base", name = "Base")
+        // What the base shows with its texture: the clipped blue may cover exactly that much.
+        val textured = withEffects(base, LayerSwitches::toggleTexture)
+        val shownBase = composite(textured, leftHalf())
+        val shown = clippedOver(textured, leftHalf())
+        var thinned = 0
+        for (y in 0 until size) for (x in 0 until size / 2) {
+            val baseAlpha = alpha(shownBase[y * size + x])
+            if (baseAlpha < 255) thinned++
+            val blue = shown[y * size + x] and 255
+            assertTrue("($x, $y): blue $blue follows the base's $baseAlpha", kotlin.math.abs(blue - baseAlpha) <= 2)
+        }
+        assertTrue("the texture thinned part of the base", thinned > 0)
+        assertTrue("nothing outside the base", (0 until size).all { y -> (size / 2 until size).all { x -> shown[y * size + x] == 0 } })
+
+        // Without the texture the clipped layer covers the whole base.
+        val plain = clippedOver(base, leftHalf())
+        assertTrue((0 until size).all { y -> (0 until size / 2).all { x -> plain[y * size + x] and 255 == 255 } })
+
+        // The same holds for the watercolor edge, which thins the inside of the base.
+        val edged = withEffects(base, LayerSwitches::toggleWatercolorEdge)
+        val edgedBase = composite(edged, leftHalf())
+        val overEdge = clippedOver(edged, leftHalf())
+        assertTrue(kotlin.math.abs((overEdge[30 * size + 5] and 255) - alpha(edgedBase[30 * size + 5])) <= 2)
+        assertTrue(alpha(edgedBase[30 * size + 5]) < 250)
+    }
+
     @Test fun effectsAreUndoableAndSurviveSavingAndReopening() {
         val layer = InkLayer(id = "ink", name = "Ink")
         val page = InkPage(layers = listOf(layer))
