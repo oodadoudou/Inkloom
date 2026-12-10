@@ -11,6 +11,18 @@ sealed interface PixelTileBuffer {
     fun nonTransparentPixelCount(): Int
     fun premultipliedArgbAt(index: Int): Int
     fun premultipliedLinearAt(index: Int): LinearRgba
+
+    /** Copies the tile-local [rect] of this square tile ([stride] pixels a row) into [target], which has the same format. */
+    fun copyRectInto(target: PixelTileBuffer, rect: PixelRect, stride: Int) {
+        for (row in rect.top until rect.bottom) {
+            val start = row * stride + rect.left
+            val end = row * stride + rect.right
+            when (this) {
+                is Argb8888TileBuffer -> values.copyInto((target as Argb8888TileBuffer).values, start, start, end)
+                is RgbaF16TileBuffer -> values.copyInto((target as RgbaF16TileBuffer).values, start, start, end)
+            }
+        }
+    }
 }
 
 class Argb8888TileBuffer(val values: IntArray) : PixelTileBuffer {

@@ -408,6 +408,7 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                                 patchTop = capturedPatch.top,
                                 visibleSourceWidth = capturedPatch.sourceWidth,
                                 visibleSourceHeight = capturedPatch.sourceHeight,
+                                source = commit.snapshot,
                             )
                         }
                         newReference = withContext(Dispatchers.IO) {

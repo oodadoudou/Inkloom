@@ -28,6 +28,7 @@ import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.selection.SparseAlphaMask
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelRect
+import app.inkloom.engine.v5.storage.RasterPatchCoverage
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
@@ -262,7 +263,10 @@ class DocumentAssetService(private val context: Context) {
     }
 
     /** Reopens and validates the exact immutable surface generation referenced by a document. */
-    fun loadRasterTileSurface(reference: RasterTileSurfaceRef): PixelTileSurface {
+    fun loadRasterTileSurface(
+        reference: RasterTileSurfaceRef,
+        skip: (app.inkloom.engine.v5.surface.PixelTileKey) -> Boolean = { false },
+    ): PixelTileSurface {
         val manifest = File(reference.manifestAssetPath)
         val metadata = pixelTileStore.inspect(manifest)
         require(metadata.surfaceId == reference.surfaceId &&
@@ -272,7 +276,7 @@ class DocumentAssetService(private val context: Context) {
             metadata.revision == reference.revision &&
             metadata.pixelFormat.manifestId == reference.pixelFormat
         ) { "Raster tile manifest does not match its document reference" }
-        return pixelTileStore.load(manifest)
+        return pixelTileStore.load(manifest, skip)
     }
 
     internal fun referencedRasterTileFiles(reference: RasterTileSurfaceRef): List<File> {
@@ -1062,6 +1066,8 @@ class DocumentAssetService(private val context: Context) {
         patchTop: Int,
         visibleSourceWidth: Int,
         visibleSourceHeight: Int,
+        /** The live layer the patch was taken from; at 1:1 its tiles are kept instead of copied. */
+        source: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot? = null,
     ): PixelTileSurface {
         require(!patch.isRecycled) { "Raster patch has been recycled" }
         require(visibleSourceWidth > 0 && visibleSourceHeight > 0) { "Visible source dimensions must be positive" }
@@ -1072,7 +1078,14 @@ class DocumentAssetService(private val context: Context) {
             ?: error("Raster layer does not exist")
         val turns = layer.rasterRotationQuarterTurns.mod(4)
         val crop = PageCropTransform.normalized(page.crop)
-        val surface = layer.rasterTileSurface?.let(::loadRasterTileSurface) ?: run {
+        // At 1:1 the patch replaces the tiles it covers whole, so those are not read from disk:
+        // a page-wide stroke would otherwise hold the old layer and its replacement at once.
+        val covered = layer.rasterTileSurface?.takeIf { turns == 0 && crop == PageCrop() &&
+            it.logicalWidth == visibleSourceWidth && it.logicalHeight == visibleSourceHeight }?.let { reference ->
+            RasterPatchCoverage(PixelRect(patchLeft, patchTop, patchLeft + patch.width, patchTop + patch.height),
+                reference.tileSize, reference.logicalWidth, reference.logicalHeight)
+        }
+        val surface = layer.rasterTileSurface?.let { loadRasterTileSurface(it) { key -> covered?.coversWhole(key) == true } } ?: run {
                 val rotatedWidth = (visibleSourceWidth / (crop.right - crop.left).coerceAtLeast(.01f))
                     .toInt().coerceIn(visibleSourceWidth, 8192)
                 val rotatedHeight = (visibleSourceHeight / (crop.bottom - crop.top).coerceAtLeast(.01f))
@@ -1107,7 +1120,15 @@ class DocumentAssetService(private val context: Context) {
                 kotlin.math.ceil(normalizedBottom * rotatedHeight).toInt().coerceIn(1, rotatedHeight),
             )
         }
-        PixelTileBitmapAdapter.replaceRotatedRegion(surface, destination, turns, patch)
+        // At 1:1 the tiles the patch covers whole are the live layer's own: keep those, copy the rest.
+        val kept = source?.takeIf { turns == 0 && crop == PageCrop() &&
+            it.logicalWidth == surface.logicalWidth && it.logicalHeight == surface.logicalHeight &&
+            surface.logicalWidth == visibleSourceWidth && surface.logicalHeight == visibleSourceHeight &&
+            it.tileSize == surface.tileSize && it.pixelFormat == surface.pixelFormat
+        }?.let { RasterPatchCoverage(destination, surface.tileSize, surface.logicalWidth, surface.logicalHeight) }
+        if (kept != null) surface.adoptTiles(requireNotNull(source), kept::coversWhole)
+        PixelTileBitmapAdapter.replaceRotatedRegion(surface, destination, turns, patch,
+            skip = { key -> kept?.coversWhole(key) == true })
         return surface
     }
 

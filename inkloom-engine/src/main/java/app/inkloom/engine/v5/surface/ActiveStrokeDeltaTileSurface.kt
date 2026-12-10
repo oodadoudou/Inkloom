@@ -127,7 +127,11 @@ class ActiveStrokeDeltaTileSurface(
     /** Transparent source/coverage contribution, never a copy of committed pixels. */
     fun previewSnapshot(): PixelTileSurfaceSnapshot {
         requireActive()
-        return transaction.previewSnapshot()
+        // A plain paint stroke shows its working tiles as they are when it is large. Publishing
+        // composites into those tiles, but by then the canvas shows the published layer instead;
+        // an erase, a blend mode or a watercolor edge would show the change, so they keep copies.
+        return transaction.previewSnapshot(shareWhenLarge = blend == ActiveStrokeDeltaBlend.SOURCE_OVER &&
+            composite.mode == BrushBlendMode.NORMAL && composite.edge == null)
     }
 
     fun publish(): PixelTileTransactionRecord {

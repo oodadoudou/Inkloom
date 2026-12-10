@@ -148,6 +148,7 @@ class PixelTileSurfaceSnapshot constructor(
     /** Internal immutable views used by frame-time caches without allocating metadata lists. */
     val tileKeys: Set<PixelTileKey> get() = tiles.keys
     fun generationAt(key: PixelTileKey): Long? = tiles[key]?.id
+    internal fun tileGeneration(key: PixelTileKey): PixelTileGeneration? = tiles[key]
 
     val tileCount: Int get() = tiles.size
     val retainedByteSize: Long get() = tiles.size.toLong() * tileSize * tileSize * pixelFormat.bytesPerPixel
@@ -307,6 +308,17 @@ class PixelTileSurface(
 
     private val monitor = Any()
     private val generations = linkedMapOf<PixelTileKey, PixelTileGeneration>()
+
+    /**
+     * From this many working bytes on, a transaction's previews reuse one buffer per tile instead
+     * of copying every changed tile each frame. Such a preview is presentation only: an earlier
+     * preview of the same transaction sees the later frames' pixels.
+     */
+    /**
+     * See [preview]. A shared preview shows the working tiles themselves, so it also sees what
+     * publishing later writes into them: only callers whose presentation ends before that may ask.
+     */
+    @Volatile var reusedPreviewBytes: Long = Runtime.getRuntime().maxMemory() / REUSED_PREVIEW_HEAP_SHARE
     private var activeTransactionId: Long? = null
     private var revisionValue = 0L
 
@@ -348,14 +360,25 @@ class PixelTileSurface(
      * generations use negative ids so generation-keyed render caches can never confuse them with
      * durable generations or with an earlier MOVE frame.
      */
-    fun preview(transaction: PixelTileWriteTransaction): PixelTileSurfaceSnapshot = synchronized(monitor) {
+    fun preview(transaction: PixelTileWriteTransaction, shareWhenLarge: Boolean = false): PixelTileSurfaceSnapshot = synchronized(monitor) {
         requireActive(transaction)
         val previewTiles = generations.toMutableMap()
+        // A stroke this big would copy its whole working set every frame. When the caller allows,
+        // the preview shows the working tiles themselves; otherwise it reuses one preview buffer
+        // per tile and copies in only what changed since the last frame.
+        val large = transaction.workingByteSize >= reusedPreviewBytes
+        val share = large && shareWhenLarge
+        val reuseBuffers = large && !shareWhenLarge
         transaction.workingTiles.forEach { (key, working) ->
             val previewGeneration = if (working.previewVersion == working.mutationVersion) {
                 working.cachedPreviewGeneration
             } else {
-                val pixels = working.pixels.copyBuffer()
+                val pixels = when {
+                    share -> working.pixels
+                    reuseBuffers -> working.refreshedPreviewBuffer(tileSize)
+                    else -> working.pixels.copyBuffer()
+                }
+                working.previewDirtyRect = null
                 val nonTransparent = pixels.nonTransparentPixelCount()
                 val generation = if (nonTransparent == 0) null else PixelTileGeneration(
                     id = previewGenerationIds.getAndDecrement(),
@@ -407,6 +430,24 @@ class PixelTileSurface(
             }
             if (deltas.isNotEmpty()) revisionValue++
         }
+    }
+
+    /**
+     * Takes [source]'s tiles wherever [adopt] says, sharing their immutable pixels: a save can
+     * keep the live layer's tiles instead of copying them. Not a history step.
+     */
+    fun adoptTiles(source: PixelTileSurfaceSnapshot, adopt: (PixelTileKey) -> Boolean) = synchronized(monitor) {
+        require(source.logicalWidth == logicalWidth && source.logicalHeight == logicalHeight &&
+            source.tileSize == tileSize && source.pixelFormat == pixelFormat) { "Tiles come from a differently shaped surface" }
+        check(activeTransactionId == null) { "Cannot adopt tiles while a write is active" }
+        var changed = false
+        for (row in 0 until (logicalHeight + tileSize - 1) / tileSize) for (column in 0 until (logicalWidth + tileSize - 1) / tileSize) {
+            val key = PixelTileKey(column, row)
+            if (!adopt(key)) continue
+            val tile = source.tileGeneration(key)
+            changed = (if (tile == null) generations.remove(key) else generations.put(key, tile)) != tile || changed
+        }
+        if (changed) revisionValue++
     }
 
     fun publishedTile(key: PixelTileKey): PixelTileGeneration? = synchronized(monitor) {
@@ -651,6 +692,8 @@ class PixelTileSurface(
         private val transactionIds = AtomicLong(0L)
         private val generationIds = AtomicLong(0L)
         private val previewGenerationIds = AtomicLong(-1L)
+        /** A twelfth of the heap: 16 MB of tiles at the default 192 MB, a full A4 page at 300 dpi is 35 MB. */
+        private const val REUSED_PREVIEW_HEAP_SHARE = 12L
         private const val MAX_RESTORED_GENERATION = Long.MAX_VALUE / 2L
 
         /** Restores immutable published tiles from a verified persistence boundary. */
@@ -747,7 +790,17 @@ data class WorkingPixelTile(
     var mutationVersion: Long = 0L,
     var previewVersion: Long = -1L,
     var cachedPreviewGeneration: PixelTileGeneration? = null,
-)
+    /** The reused preview copy of [pixels], and the tile-local area written since it was last refreshed. */
+    var previewBuffer: PixelTileBuffer? = null,
+    var previewDirtyRect: PixelRect? = null,
+) {
+    /** [previewBuffer] brought up to date: a full copy the first time, then only [previewDirtyRect]. */
+    fun refreshedPreviewBuffer(tileSize: Int): PixelTileBuffer {
+        val target = previewBuffer ?: return pixels.copyBuffer().also { previewBuffer = it }
+        previewDirtyRect?.let { pixels.copyRectInto(target, it, tileSize) }
+        return target
+    }
+}
 
 /** Ownership-transferred active-stroke pixels. [pixels] must not be mutated after publication. */
 data class FrozenRgba8Tile(
@@ -951,10 +1004,10 @@ class PixelTileWriteTransaction constructor(
     }
 
     /** Bounded immutable presentation state; never publishes or changes undo history. */
-    fun previewSnapshot(): PixelTileSurfaceSnapshot {
+    fun previewSnapshot(shareWhenLarge: Boolean = false): PixelTileSurfaceSnapshot {
         requireActive()
         cachedPreview?.takeIf { previewVersion == mutationVersion }?.let { return it }
-        return surface.preview(this).also { preview ->
+        return surface.preview(this, shareWhenLarge).also { preview ->
             cachedPreview = preview
             previewVersion = mutationVersion
         }
@@ -1052,6 +1105,7 @@ class PixelTileWriteTransaction constructor(
 
     private fun markDirty(tile: WorkingPixelTile, rect: PixelRect) {
         tile.dirtyRect = tile.dirtyRect?.union(rect) ?: rect
+        tile.previewDirtyRect = tile.previewDirtyRect?.union(rect) ?: rect
         tile.mutationVersion++
         tile.cachedPreviewGeneration = null
         mutationVersion++

@@ -152,7 +152,15 @@ internal object PixelTileArchiveCodec {
         )
     }
 
-    fun decode(manifestText: String, resolveBlob: (sha256: String) -> ByteArray?): PixelTileSurface {
+    fun decode(manifestText: String, resolveBlob: (sha256: String) -> ByteArray?): PixelTileSurface =
+        decode(manifestText, { false }, resolveBlob)
+
+    /** [skip] leaves tiles out, for a caller that is about to overwrite them whole. */
+    fun decode(
+        manifestText: String,
+        skip: (PixelTileKey) -> Boolean,
+        resolveBlob: (sha256: String) -> ByteArray?,
+    ): PixelTileSurface {
         val manifest = verifiedManifest(manifestText)
         val pixelFormat = PixelTileFormat.fromManifestId(manifest.pixelFormat)
         val codec = codecFor(pixelFormat)
@@ -174,6 +182,10 @@ internal object PixelTileArchiveCodec {
                 entry.column * manifest.tileSize.toLong() < manifest.logicalWidth &&
                 entry.row * manifest.tileSize.toLong() < manifest.logicalHeight
             ) { "Tile $key is outside the logical surface" }
+            if (skip(key)) {
+                restoredGenerations.remove(key)
+                return@forEach
+            }
             val blob = requireNotNull(resolveBlob(entry.blobSha256)) { "Missing tile blob ${entry.blobSha256}" }
             require(blob.size == entry.compressedBytes) { "Compressed tile size mismatch" }
             require(sha256(blob) == entry.blobSha256) { "Tile blob SHA-256 mismatch" }

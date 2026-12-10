@@ -18,6 +18,9 @@ import kotlin.math.floor
 
 /** Android interop at the edge of the platform-independent sparse pixel engine. */
 object PixelTileBitmapAdapter {
+    /** Rows per band when a large region is copied to or from a bitmap. */
+    private const val RENDER_BAND_ROWS = 128
+
     fun import(bitmap: Bitmap, tileSize: Int = PixelTileSurface.DEFAULT_TILE_SIZE): PixelTileSurface {
         require(!bitmap.isRecycled) { "Bitmap has been recycled" }
         if (bitmap.config == Bitmap.Config.RGBA_F16) return importF16(bitmap, tileSize)
@@ -87,6 +90,8 @@ object PixelTileBitmapAdapter {
         targetHeight: Int,
         conversionScratch: IntArray?,
     ): Bitmap {
+        if (conversionScratch == null && clipped.width == targetWidth && clipped.height == targetHeight &&
+            clipped.height > RENDER_BAND_ROWS) return renderRgba8InBands(snapshot, clipped)
         val output = if (clipped.width == targetWidth && clipped.height == targetHeight) {
             if (conversionScratch != null) {
                 snapshot.copyPremultipliedPixels(clipped, conversionScratch)
@@ -117,6 +122,25 @@ object PixelTileBitmapAdapter {
             }
         }
         return Bitmap.createBitmap(output, targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+    }
+
+    /** A 1:1 copy a band of rows at a time: a page-sized region never needs a page-sized array. */
+    private fun renderRgba8InBands(snapshot: PixelTileSurfaceSnapshot, clipped: PixelRect): Bitmap {
+        val width = clipped.width
+        val bitmap = Bitmap.createBitmap(width, clipped.height, Bitmap.Config.ARGB_8888)
+        val band = IntArray(width * RENDER_BAND_ROWS)
+        var top = clipped.top
+        while (top < clipped.bottom) {
+            val rows = minOf(RENDER_BAND_ROWS, clipped.bottom - top)
+            val pixels = if (rows == RENDER_BAND_ROWS) band else IntArray(width * rows)
+            snapshot.copyPremultipliedPixels(PixelRect(clipped.left, top, clipped.right, top + rows), pixels)
+            if (!NativeRasterOps.unpremultiplyInPlace(pixels)) {
+                for (index in pixels.indices) pixels[index] = unpremultiply(pixels[index])
+            }
+            bitmap.setPixels(pixels, 0, width, 0, top - clipped.top, width, rows)
+            top += rows
+        }
+        return bitmap
     }
 
     private fun renderF16(
@@ -329,6 +353,8 @@ object PixelTileBitmapAdapter {
         rotatedRegion: PixelRect,
         rotationQuarterTurns: Int,
         bitmap: Bitmap,
+        /** Tiles left as they are, for a caller that filled them already. */
+        skip: (PixelTileKey) -> Boolean = { false },
     ) {
         require(!bitmap.isRecycled) { "Bitmap has been recycled" }
         val turns = rotationQuarterTurns.mod(4)
@@ -357,14 +383,21 @@ object PixelTileBitmapAdapter {
                 region.right,
             )
         }
-        val sourcePixels = IntArray(Math.multiplyExact(bitmap.width, bitmap.height))
-        bitmap.getPixels(sourcePixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        var pixelIndex = 0
-        while (pixelIndex < sourcePixels.size) {
-            sourcePixels[pixelIndex] = premultiply(sourcePixels[pixelIndex])
-            pixelIndex++
-        }
         val exactUnrotatedCopy = turns == 0 && region.width == bitmap.width && region.height == bitmap.height
+        // A 1:1 copy reads the bitmap one row of tiles at a time, so a page-wide patch never needs
+        // a page-sized array; a rotated or scaled copy samples anywhere and reads it all.
+        val sourcePixels = IntArray(Math.multiplyExact(bitmap.width, if (exactUnrotatedCopy) minOf(surface.tileSize, bitmap.height) else bitmap.height))
+        var bandTop = -1
+        fun readRows(top: Int, height: Int) {
+            bitmap.getPixels(sourcePixels, 0, bitmap.width, 0, top, bitmap.width, height)
+            var pixelIndex = 0
+            val end = bitmap.width * height
+            while (pixelIndex < end) {
+                sourcePixels[pixelIndex] = premultiply(sourcePixels[pixelIndex])
+                pixelIndex++
+            }
+        }
+        if (!exactUnrotatedCopy) readRows(0, bitmap.height)
         val bitmapXByRotatedX = if (exactUnrotatedCopy) IntArray(0) else IntArray(region.width) { offset ->
             ((offset.toLong() * bitmap.width) / region.width).toInt().coerceIn(0, bitmap.width - 1)
         }
@@ -379,6 +412,12 @@ object PixelTileBitmapAdapter {
             for (row in firstRow..lastRow) for (column in firstColumn..lastColumn) {
                 val tileLeft = column * surface.tileSize
                 val tileTop = row * surface.tileSize
+                if (exactUnrotatedCopy && column == firstColumn) {
+                    // The bitmap rows this row of tiles covers.
+                    bandTop = maxOf(tileTop, region.top)
+                    readRows(bandTop - region.top, minOf(tileTop + surface.tileSize, region.bottom) - bandTop)
+                }
+                if (skip(PixelTileKey(column, row))) continue
                 val tileSource = PixelRect(
                     tileLeft,
                     tileTop,
@@ -396,7 +435,7 @@ object PixelTileBitmapAdapter {
                     if (exactUnrotatedCopy) {
                         for (sourceY in tileSource.top until tileSource.bottom) {
                             val count = tileSource.width
-                            val sourceOffset = (sourceY - region.top) * bitmap.width + tileSource.left - region.left
+                            val sourceOffset = (sourceY - bandTop) * bitmap.width + tileSource.left - region.left
                             val destinationOffset = (sourceY - tileTop) * rowStride + tileSource.left - tileLeft
                             sourcePixels.copyInto(
                                 pixels,

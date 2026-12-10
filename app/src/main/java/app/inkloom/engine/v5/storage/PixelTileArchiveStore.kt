@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.storage
 
+import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
 import java.io.File
@@ -64,10 +65,10 @@ internal class PixelTileArchiveStore(root: File) {
         manifestFile
     }
 
-    fun load(manifestFile: File): PixelTileSurface = synchronized(monitor) {
+    fun load(manifestFile: File, skip: (PixelTileKey) -> Boolean = { false }): PixelTileSurface = synchronized(monitor) {
         val safeManifest = requireInside(manifestDirectory, manifestFile)
         require(safeManifest.isFile) { "Tile manifest does not exist" }
-        PixelTileArchiveCodec.decode(safeManifest.readText()) { hash ->
+        PixelTileArchiveCodec.decode(safeManifest.readText(), skip) { hash ->
             val blob = File(blobDirectory, "$hash.tile")
             if (blob.isFile) blob.readBytes() else null
         }

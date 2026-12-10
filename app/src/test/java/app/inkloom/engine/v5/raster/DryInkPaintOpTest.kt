@@ -42,6 +42,29 @@ class DryInkPaintOpTest {
         assertEquals("independent second stroke composites over first", 110, fast.pixelAt(120, 32) ushr 24)
     }
 
+    @Test fun `a tip wider than the page fills tiles once and still deepens them when pressure rises`() {
+        fun stroke(pressures: List<Float>): PixelTileSurface {
+            val surface = PixelTileSurface(300, 200, 64)
+            val session = DryInkPaintOp(surface, DryInkDefinition(5000f, 0xff000000.toInt(),
+                minimumPressureScale = 1f, opacityPressureMinimum = 0f))
+                .begin(PaintOpContext(7L, surface.revision, "wide")) as DryInkPaintOp.Session
+            val samples = pressures.mapIndexed { i, pressure ->
+                app.inkloom.engine.v5.stroke.StrokeSample(i.toLong(), DocumentPoint(40f + i * 30f, 100f), i * 8_000_000L, pressure, 0f, 0f)
+            }
+            samples.forEachIndexed { i, point -> session.apply(app.inkloom.engine.v5.stroke.PaintBatch(7L, i.toLong(), listOf(point), null, false)) }
+            session.finish(app.inkloom.engine.v5.stroke.PaintBatch.empty(7L, samples.size.toLong(), true))
+            session.publish().record.close()
+            return surface
+        }
+        fun alphas(surface: PixelTileSurface) = (0 until 200 step 7).flatMap { y -> (0 until 300 step 11).map { x -> surface.pixelAt(x, y) ushr 24 } }.toSet()
+
+        assertEquals(setOf(127), alphas(stroke(listOf(.5f, .5f, .5f, .5f))))
+        // Rising pressure deepens every tile the earlier segments already filled.
+        assertEquals(setOf(255), alphas(stroke(listOf(.5f, .5f, 1f, 1f))))
+        // Falling pressure keeps the strongest alpha so far.
+        assertEquals(setOf(255), alphas(stroke(listOf(1f, .5f, .25f))))
+    }
+
     @Test fun `dry ink is visible before up and up does not replay earlier geometry`() {
         val surface = PixelTileSurface(512, 512, 64)
         val stroke = DirectStrokeSession(10L, 8f)

@@ -56,8 +56,16 @@ data class PublishedPaintDelta(
     val dirtyBounds: PixelRect?,
 )
 
-private data class SegmentFootprint(val coverage: Float, val pressure: Float, val opacityScale: Float,
-                                    val centreX: Float = 0f, val centreY: Float = 0f)
+private const val CEILING_PRESSURE_STEPS = 8
+
+/** One pixel's place on a segment; the session reuses one, as a big tip touches millions of pixels a segment. */
+private class SegmentFootprint {
+    var coverage = 0f
+    var pressure = 0f
+    var opacityScale = 0f
+    var centreX = 0f
+    var centreY = 0f
+}
 
 /**
  * Incremental dry ink/pencil/eraser PaintOp. Each batch rasterizes only new segments into one
@@ -118,6 +126,13 @@ class DryInkPaintOp(
         private var lastOrdinal = -1L
         private var dirtyBounds: PixelRect? = null
         private var state = State.ACTIVE
+        private val footprint = SegmentFootprint()
+        /**
+         * The lowest alpha in each tile this stroke has drawn. Every blend here keeps the stronger
+         * of old and new, so a segment that cannot reach above a tile's lowest alpha leaves the
+         * tile as it is: a page-wide tip then skips the tiles it has already filled.
+         */
+        private val tileFloorAlpha = HashMap<PixelTileKey, Int>()
 
         val transactionId: Long get() = delta.transactionId
         val touchedTileCount: Int get() = delta.touchedTileCount
@@ -155,6 +170,7 @@ class DryInkPaintOp(
         override fun restore(checkpoint: PaintCheckpoint) {
             requireActive()
             delta.rollbackToCheckpoint(checkpoint.id)
+            tileFloorAlpha.clear()
             @Suppress("UNCHECKED_CAST")
             (checkpoint.state as List<StrokeSample?>).forEachIndexed { index, sample -> lastSamples[index] = sample }
         }
@@ -210,6 +226,7 @@ class DryInkPaintOp(
                 ceil(maxOf(start.point.y, end.point.y) + padding).toInt().coerceIn(0, document.logicalHeight),
             )
             if (bounds.isEmpty) return null
+            val ceiling = segmentAlphaCeiling(start, end)
             val firstColumn = bounds.left / document.tileSize
             val lastColumn = (bounds.right - 1) / document.tileSize
             val firstRow = bounds.top / document.tileSize
@@ -226,15 +243,17 @@ class DryInkPaintOp(
                     )
                 )
                 if (overlap.isEmpty) continue
+                val key = PixelTileKey(column, row)
+                if ((tileFloorAlpha[key] ?: -1) >= ceiling) continue
                 val local = PixelRect(
                     overlap.left - tileLeft,
                     overlap.top - tileTop,
                     overlap.right - tileLeft,
                     overlap.bottom - tileTop,
                 )
-                delta.editTile(PixelTileKey(column, row), local) { pixels, stride ->
+                delta.editTile(key, local) { pixels, stride ->
                     for (y in overlap.top until overlap.bottom) for (x in overlap.left until overlap.right) {
-                        val footprint = segmentCoverage(x + .5f, y + .5f, start, end, startRadius, endRadius)
+                        segmentCoverage(x + .5f, y + .5f, start, end, startRadius, endRadius)
                         var coverage = footprint.coverage
                         if (coverage <= 0f) continue
                         selection?.let { mask ->
@@ -254,9 +273,44 @@ class DryInkPaintOp(
                             DryBlend.SOURCE_ATOP -> sourceOver(pixels[index], coverage * footprint.opacityScale, footprint.pressure)
                         }
                     }
+                    tileFloorAlpha[key] = lowestAlpha(pixels, stride, minOf(document.tileSize, document.logicalWidth - tileLeft),
+                        minOf(document.tileSize, document.logicalHeight - tileTop))
                 }
             }
             return bounds
+        }
+
+        private fun lowestAlpha(pixels: IntArray, stride: Int, width: Int, height: Int): Int {
+            var lowest = 255
+            for (y in 0 until height) {
+                val row = y * stride
+                for (x in 0 until width) {
+                    val alpha = pixels[row + x] ushr 24
+                    if (alpha < lowest) { lowest = alpha; if (lowest == 0) return 0 }
+                }
+            }
+            return lowest
+        }
+
+        /**
+         * The most alpha this segment can give any pixel: full coverage at the strongest pressure
+         * between its ends. Pressure curves are sampled along the way, with one level to spare.
+         */
+        private fun segmentAlphaCeiling(start: StrokeSample, end: StrokeSample): Int {
+            val opacityScale = maxOf(start.opacityScale, end.opacityScale)
+            if (definition.blend == DryBlend.DESTINATION_OUT) {
+                return minOf(255, (255f * definition.opacity * opacityScale).toInt() + 1)
+            }
+            var strongest = 0f
+            for (step in 0..CEILING_PRESSURE_STEPS) {
+                val pressure = start.pressure + (end.pressure - start.pressure) * step / CEILING_PRESSURE_STEPS
+                val pressureOpacity = definition.opacityPressure?.evaluate(pressure) ?: (definition.opacityPressureMinimum +
+                    (1f - definition.opacityPressureMinimum) * pressure.coerceIn(0f, 1f))
+                val pressureFlow = definition.flowPressure?.evaluate(pressure) ?: (definition.flowPressureMinimum +
+                    (1f - definition.flowPressureMinimum) * pressure.coerceIn(0f, 1f))
+                strongest = maxOf(strongest, pressureOpacity * pressureFlow)
+            }
+            return minOf(255, (((definition.colorArgb ushr 24) and 0xff) * definition.opacity * strongest * opacityScale).toInt() + 1)
         }
 
         private fun radius(pressure: Float, tiltRadians: Float): Float {
@@ -272,7 +326,7 @@ class DryInkPaintOp(
             end: StrokeSample,
             startRadius: Float,
             endRadius: Float,
-        ): SegmentFootprint {
+        ) {
             val dx = end.point.x - start.point.x
             val dy = end.point.y - start.point.y
             val lengthSquared = dx * dx + dy * dy
@@ -283,17 +337,15 @@ class DryInkPaintOp(
             val radius = startRadius + (endRadius - startRadius) * t
             val distance = sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY))
             val soft = radius * (1f - definition.hardness) * .85f
-            return SegmentFootprint(
-                // The anti-aliasing ramp lies inside the edge; a softer tip's own ramp wins when wider.
-                coverage = if (soft > edgeRamp) ((radius + minOf(.5f, soft * .5f) - distance) / soft).coerceIn(0f, 1f)
+            // The anti-aliasing ramp lies inside the edge; a softer tip's own ramp wins when wider.
+            footprint.coverage = if (soft > edgeRamp) ((radius + minOf(.5f, soft * .5f) - distance) / soft).coerceIn(0f, 1f)
                     // A line thinner than the ramp keeps a one-pixel edge, so thin and tapered lines stay visible.
                     else if (radius < edgeRamp) (radius + .5f - distance).coerceIn(0f, 1f)
-                    else app.inkloom.document.BrushAntiAlias.edgeCoverage(radius - distance, definition.antiAlias),
-                pressure = start.pressure + (end.pressure - start.pressure) * t,
-                opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t,
-                centreX = centerX,
-                centreY = centerY,
-            )
+                    else app.inkloom.document.BrushAntiAlias.edgeCoverage(radius - distance, definition.antiAlias)
+            footprint.pressure = start.pressure + (end.pressure - start.pressure) * t
+            footprint.opacityScale = start.opacityScale + (end.opacityScale - start.opacityScale) * t
+            footprint.centreX = centerX
+            footprint.centreY = centerY
         }
 
         private val edgeRamp = app.inkloom.document.BrushAntiAlias.rampWidth(definition.antiAlias)
