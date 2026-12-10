@@ -60,6 +60,8 @@ internal data class PanelMetrics(
         val BarButton = 32.dp
         /** The editor's menu bar: thin like the reference bar, tall enough for a pen tip to land on a title. */
         val MenuBarHeight = 30.dp
+        /** The size bar's multiplier button (×0.1 … ×50) in the compact brush settings. */
+        val SizeScaleButton = 30.dp
         val EdgeStepWidth = 22.dp
         /** Below this width the colour wheel puts its values on their own line. */
         val NarrowWheelWidth = 250.dp

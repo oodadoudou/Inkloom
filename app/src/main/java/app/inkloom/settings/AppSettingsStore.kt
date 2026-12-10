@@ -68,6 +68,8 @@ data class AppSettings(
     val exportPresets: ExportPresets = ExportPresets(),
     val balloonTool: BalloonToolSettings = BalloonToolSettings(),
     val brushCategoryWidthDp: Float = 120f,
+    /** The size bar's multiplier in the compact brush settings; null until one is chosen. */
+    val brushSizeScale: BrushSizeScale? = null,
     /** The brush pop-up beside the tool rail: its size and the list's share of it. */
     val brushPopupWidthDp: Float = BrushPopupSettings.DEFAULT_WIDTH_DP,
     val brushPopupHeightDp: Float = BrushPopupSettings.DEFAULT_HEIGHT_DP,
@@ -416,6 +418,7 @@ class AppSettingsStore(context: Context) {
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushPages = preferences.getString("brushPages", null).orEmpty(),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
+            brushSizeScale = BrushSizeScale.decode(preferences.getString("brushSizeScale", null)),
             brushPopupWidthDp = popupSize.first,
             brushPopupHeightDp = popupSize.second,
             brushPopupSplit = BrushPopupSettings.split(preferences.getFloat("brushPopupSplit", BrushPopupSettings.DEFAULT_SPLIT)),
@@ -656,6 +659,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putString("brushPages", persisted.brushPages)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
+            .putString("brushSizeScale", persisted.brushSizeScale?.name)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))
             .putFloat("brushPopupHeightDp", BrushPopupSettings.height(persisted.brushPopupHeightDp))
             .putFloat("brushPopupSplit", BrushPopupSettings.split(persisted.brushPopupSplit))

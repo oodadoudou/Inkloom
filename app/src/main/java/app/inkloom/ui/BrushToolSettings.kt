@@ -1,6 +1,8 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -241,10 +243,45 @@ internal fun ToolSizeBar(
     anchor: Modifier = Modifier,
 ) {
     val label = tr("Size", "大小")
+    val bridge = LocalEditorBridge.current
     if (pixelSizes) PropertyBar(label, size.coerceIn(ContextBarPixelSizes), ContextBarPixelSizes, { onSize(kotlin.math.round(it)) },
         onFinished, { "${kotlin.math.round(it).toInt()} px" }, dynamics, onDynamics, modifier = anchor)
+    // The compact settings give the bar a multiplier menu, ×0.1 to ×50, each with its own linear range.
+    else if (LocalCompactPanels.current && bridge != null) {
+        val scale = app.inkloom.settings.BrushSizeScale.shown(bridge.appSettings.brushSizeScale, size)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrushSizeScaleButton(scale) { chosen ->
+                bridge.changeSettings { it.copy(brushSizeScale = chosen) }
+                val next = app.inkloom.settings.BrushSizeScale.sizeAfterChoosing(chosen, size)
+                if (next != size) { onSize(next); onFinished() }
+            }
+            PropertyBar(label, size, scale.range, onSize, onFinished, BrushLength, dynamics, onDynamics, modifier = anchor.weight(1f))
+        }
+    }
     else PropertyBar(label, size.coerceIn(ContextBarSizes), ContextBarSizes, onSize, onFinished, BrushLength, dynamics, onDynamics,
         modifier = anchor, toFraction = app.inkloom.document.BrushSizeLimits::fraction, fromFraction = app.inkloom.document.BrushSizeLimits::size)
+}
+
+/** The size multiplier: shows the current one (×1) and lists all five with their ranges. */
+@Composable
+private fun BrushSizeScaleButton(scale: app.inkloom.settings.BrushSizeScale, onChoose: (app.inkloom.settings.BrushSizeScale) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val description = tr("Size range ${scale.label}", "大小倍率 ${scale.label}")
+    Box {
+        Box(Modifier.width(PanelMetrics.SizeScaleButton).height(PropertyRowHeight).clip(RoundedCornerShape(4.dp))
+            .clickable(role = Role.Button) { open = true }.semantics { contentDescription = description },
+            contentAlignment = Alignment.Center) {
+            Text(scale.label, fontSize = 10.sp, color = Ink, maxLines = 1)
+        }
+        DropdownMenu(open, { open = false }) {
+            app.inkloom.settings.BrushSizeScale.entries.forEach { option ->
+                fun number(value: Float) = if (value % 1f == 0f) value.toInt().toString() else value.toString()
+                StudioMenuItem(text = { Text("${option.label}  (${number(option.range.start)}–${number(option.range.endInclusive)})", fontSize = 13.sp) },
+                    leadingIcon = { if (option == scale) Icon(InkloomIcons.Check, null) },
+                    onClick = { open = false; onChoose(option) })
+            }
+        }
+    }
 }
 
 @Composable
