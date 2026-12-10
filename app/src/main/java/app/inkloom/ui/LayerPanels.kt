@@ -445,7 +445,8 @@ private fun PaintingLayerPanel(
                 toggles = LayerPropertyToggles(onClip = { onToggleClippedToBelow(activeLayerId) },
                     onReference = { onToggleReference(activeLayerId) }, onDraft = { onToggleDraft(activeLayerId) },
                     onLock = { onLock(activeLayerId) }, onAlphaLock = { onToggleAlphaLock(activeLayerId) },
-                    onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else DEFAULT_LAYER_COLOR) } }))
+                    onLayerColor = { propertyLayer?.let { onLayerColor(it.id, if (it.colorReplacement != null) null else DEFAULT_LAYER_COLOR) } },
+                    onEffects = { effects -> propertyLayer?.let { if (effects != it.propertyEffects) onLayerEffects(it.id, effects) } }))
             // One compact command row (Layer command bar); "…" holds the rest, and stays when the row is hidden.
             val commands: @Composable (Boolean) -> Unit = { shown -> LayerCommandRow(propertyLayer, page.layers, settings, onSettingsChange, LayerCommands(
                 onAdd = onAdd, onFolder = onAddFolder, onAdjustment = onAddAdjustment, onGenerated = onAddGenerated, onVector = onAddVector,

@@ -51,6 +51,7 @@ internal fun LayerPropertiesBar(
         LayerBlendOpacityRow(layer, editable, language, onOpacity, onMode, onThrough)
         if (panelMetrics.layerSwitchRows) LayerSwitchRows(layer, editable, language, toggles)
         else LayerPropertyToggleRow(layer, editable, language, toggles)
+        LayerEffectRows(layer, editable, language, toggles.onEffects)
     }
 }
 

@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import app.inkloom.document.DEFAULT_LAYER_COLOR
 import app.inkloom.document.InkLayer
 import app.inkloom.document.LayerRole
+import app.inkloom.document.LayerSwitches
+import app.inkloom.document.canHavePropertyEffects
+import app.inkloom.document.propertyEffects
 import app.inkloom.document.canClipToBelow
 import app.inkloom.document.isPaintSurfaceLayer
 import app.inkloom.settings.UiLanguage
@@ -38,6 +45,7 @@ import app.inkloom.ui.theme.Ink
 import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
+import kotlin.math.roundToInt
 
 /** What the property bar's switches do to the current layer. */
 internal class LayerPropertyToggles(
@@ -47,6 +55,8 @@ internal class LayerPropertyToggles(
     val onLock: () -> Unit,
     val onAlphaLock: () -> Unit,
     val onLayerColor: () -> Unit,
+    /** Layer effects (texture, watercolor edge): each change is one undoable step. */
+    val onEffects: (app.inkloom.document.LayerPropertyEffects) -> Unit = {},
 )
 
 /**
@@ -135,4 +145,47 @@ private fun LayerColorToggle(layer: InkLayer?, enabled: Boolean, language: UiLan
         Box(Modifier.size(14.dp).background(if (enabled) swatch else swatch.copy(alpha = .35f), RoundedCornerShape(3.dp))
             .border(1.dp, if (on) Ink else OutlineSoft, RoundedCornerShape(3.dp)))
     }
+}
+
+/**
+ * Layer effects under the switches: Texture (paper grain over the layer) and Watercolor edge (the
+ * rim of the layer's paint darkens), each a labelled switch; when on, its two settings show as value
+ * bars. Both are worked out when the page is shown or composited; the layer's pixels never change.
+ */
+@Composable
+internal fun LayerEffectRows(layer: InkLayer?, editable: Boolean, language: UiLanguage,
+                             onEffects: (app.inkloom.document.LayerPropertyEffects) -> Unit) {
+    val effects = layer?.propertyEffects ?: app.inkloom.document.LayerPropertyEffects()
+    val allowed = editable && layer?.canHavePropertyEffects() == true
+    val paper = effects.paper
+    val edge = effects.border as? app.inkloom.document.LayerBorderEffect.Watercolor
+    Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        LayerSwitchRow(language.text("Texture", "纸纹"), allowed, paper != null) { onEffects(LayerSwitches.toggleTexture(effects)) }
+        if (allowed && paper != null) {
+            var strength by remember(paper) { mutableFloatStateOf(paper.strength) }
+            var scale by remember(paper) { mutableFloatStateOf(paper.scalePercent) }
+            val commit = { onEffects(LayerSwitches.texture(effects, strength, scale)) }
+            LayerEffectBar(language.text("Strength", "强度"), strength, 0f..1f, { strength = it }, commit) { "${(it * 100).roundToInt()}%" }
+            LayerEffectBar(language.text("Scale", "缩放"), scale,
+                app.inkloom.document.LayerPaperTexture.MIN_SCALE..app.inkloom.document.LayerPaperTexture.MAX_SCALE,
+                { scale = it }, commit) { "${it.roundToInt()}%" }
+        }
+        LayerSwitchRow(language.text("Watercolor edge", "水彩边缘"), allowed, edge != null) { onEffects(LayerSwitches.toggleWatercolorEdge(effects)) }
+        if (allowed && edge != null) {
+            var width by remember(edge) { mutableFloatStateOf(edge.rangePx) }
+            var strength by remember(edge) { mutableFloatStateOf(edge.darkness) }
+            val commit = { onEffects(LayerSwitches.watercolorEdge(effects, width, strength)) }
+            LayerEffectBar(language.text("Width", "宽度"), width, 1f..app.inkloom.document.LayerPropertyEffects.MAX_BORDER_PX,
+                { width = it }, commit) { "${it.roundToInt()} px" }
+            LayerEffectBar(language.text("Strength", "强度"), strength, 0f..1f, { strength = it }, commit) { "${(it * 100).roundToInt()}%" }
+        }
+    }
+}
+
+/** One effect setting, set in under its switch; the change is kept when the drag ends. */
+@Composable
+private fun LayerEffectBar(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit,
+                           onFinished: () -> Unit, format: (Float) -> String) {
+    PropertyBar(label, value, range, onValue, onFinished, format,
+        modifier = Modifier.padding(start = 21.dp, top = 1.dp, bottom = 1.dp))
 }

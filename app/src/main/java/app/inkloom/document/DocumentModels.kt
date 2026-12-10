@@ -315,6 +315,8 @@ data class InkLayer(
     val decreaseColor: LayerExpressionColor? = null,
     /** Layer property: a texture over the layers below instead of drawing itself. */
     val textureOverlay: LayerTextureOverlay? = null,
+    /** Layer property: paper grain over the layer's own pixels, shown and composited only. */
+    val paperTexture: LayerPaperTexture? = null,
     /** Keyframed position, scale, rotation and opacity, applied in playback and exports. */
     val motion: LayerMotion? = null,
     /** 2D camera folder: the page's camera frames only what is inside it. */

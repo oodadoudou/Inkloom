@@ -187,6 +187,7 @@ object RasterLayerMerge {
             expressionColor = null,
             decreaseColor = null,
             textureOverlay = null,
+            paperTexture = null,
             rulers = if (copy || request.operation == RasterLayerMergeOperation.TRANSFER_TO_LOWER) bottom.second.rulers
                 else mergedRulers(bottom.second, page.layers.filter { it.id in expanded }),
         )

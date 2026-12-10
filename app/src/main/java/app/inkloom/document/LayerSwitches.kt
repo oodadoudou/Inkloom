@@ -40,4 +40,34 @@ object LayerSwitches {
     /** The layers a tool reads when it refers to reference layers: those flagged, and everything in a flagged folder. */
     fun selectionSources(layers: List<InkLayer>): Set<String> =
         layers.filter { LayerHierarchy.effectiveReference(layers, it) }.mapTo(linkedSetOf(), InkLayer::id)
+
+    /** Watercolor edge from the layer palette when first switched on: 10 px at half strength. */
+    val WATERCOLOR_EDGE = edgeAt(10f, .5f, LayerBorderEffect.Watercolor())
+
+    /**
+     * The palette's two settings in the edge's own terms: [strength] darkens the rim by itself and
+     * thins the inside by half of it, so the rim stands out on dark and translucent paint as well.
+     */
+    private fun edgeAt(widthPx: Float, strength: Float, base: LayerBorderEffect.Watercolor): LayerBorderEffect.Watercolor {
+        val amount = strength.coerceIn(0f, 1f)
+        return base.copy(rangePx = widthPx.coerceIn(1f, LayerPropertyEffects.MAX_BORDER_PX), darkness = amount,
+            opacity = 1f - amount / 2f, blurPx = 0f)
+    }
+
+    /** Texture on or off; on starts at half strength and the paper's own scale. */
+    fun toggleTexture(effects: LayerPropertyEffects): LayerPropertyEffects =
+        effects.copy(paper = if (effects.paper == null) LayerPaperTexture() else null)
+
+    /** Watercolor edge on or off; turning it on replaces an outline edge, which shares the border slot. */
+    fun toggleWatercolorEdge(effects: LayerPropertyEffects): LayerPropertyEffects =
+        effects.copy(border = if (effects.border is LayerBorderEffect.Watercolor) null else WATERCOLOR_EDGE)
+
+    /** Texture at [strength] (0–1) and [scalePercent], kept in their ranges. */
+    fun texture(effects: LayerPropertyEffects, strength: Float, scalePercent: Float): LayerPropertyEffects =
+        effects.copy(paper = LayerPaperTexture(strength.coerceIn(0f, 1f),
+            scalePercent.coerceIn(LayerPaperTexture.MIN_SCALE, LayerPaperTexture.MAX_SCALE)))
+
+    /** Watercolor edge [widthPx] wide (page pixels) at [strength] (0–1). */
+    fun watercolorEdge(effects: LayerPropertyEffects, widthPx: Float, strength: Float): LayerPropertyEffects =
+        effects.copy(border = edgeAt(widthPx, strength, (effects.border as? LayerBorderEffect.Watercolor) ?: WATERCOLOR_EDGE))
 }

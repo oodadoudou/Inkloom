@@ -45,7 +45,7 @@ internal class RasterFormatService(private val context: Context, private val ass
         fun layeredPngLayer(layer: InkLayer): InkLayer {
             val stripped = layer.copy(rasterTileSurface = null, mask = layer.mask?.copy(surface = null))
             return if (layer.role == LayerRole.FOLDER) stripped else stripped.copy(vector = null, figure = null, borderEffect = null,
-                toneEffect = null, lineExtract = null, expressionColor = null, decreaseColor = null, textureOverlay = null)
+                toneEffect = null, lineExtract = null, expressionColor = null, decreaseColor = null, textureOverlay = null, paperTexture = null)
         }
     }
     private val oraModes = mapOf(LayerBlendMode.NORMAL to "svg:src-over", LayerBlendMode.MULTIPLY to "svg:multiply",

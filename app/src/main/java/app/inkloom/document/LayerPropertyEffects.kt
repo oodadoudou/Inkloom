@@ -131,6 +131,18 @@ data class LayerLineExtract(
 @Serializable
 data class LayerTextureOverlay(val strength: Float = 1f)
 
+/**
+ * Layer property "Texture": paper grain laid over the layer's own pixels, which thin out in the
+ * paper's pits by [strength] (0–1). [scalePercent] sizes the grain as the brushes' paper grain does.
+ */
+@Serializable
+data class LayerPaperTexture(val strength: Float = .5f, val scalePercent: Float = 100f) {
+    companion object {
+        const val MIN_SCALE = 25f
+        const val MAX_SCALE = 400f
+    }
+}
+
 /** Layer colour when first switched on: #3E8CEC for black, white kept white. */
 val DEFAULT_LAYER_COLOR = LayerColorReplacement(darkArgb = 0xFF3E8CEC, lightArgb = 0xFFFFFFFF)
 
@@ -142,10 +154,11 @@ data class LayerPropertyEffects(
     val texture: LayerTextureOverlay? = null,
     val decrease: LayerExpressionColor? = null,
     val lines: LayerLineExtract? = null,
+    val paper: LayerPaperTexture? = null,
 ) {
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null && texture == null && decrease == null && lines == null
-    /** Border, lines, tone and the colour views change how the layer's own pixels show; texture overlay works on the layers below. */
-    val hasPixelEffects: Boolean get() = border != null || tone != null || expression != null || decrease != null || lines != null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && texture == null && decrease == null && lines == null && paper == null
+    /** Border, lines, tone, paper and the colour views change how the layer's own pixels show; texture overlay works on the layers below. */
+    val hasPixelEffects: Boolean get() = border != null || tone != null || expression != null || decrease != null || lines != null || paper != null
 
     companion object {
         const val MAX_BORDER_PX = 64f
@@ -155,11 +168,12 @@ data class LayerPropertyEffects(
 }
 
 val InkLayer.propertyEffects: LayerPropertyEffects
-    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor, textureOverlay, decreaseColor, lineExtract)
+    get() = LayerPropertyEffects(borderEffect, toneEffect, expressionColor, textureOverlay, decreaseColor, lineExtract, paperTexture)
 
 fun InkLayer.withPropertyEffects(effects: LayerPropertyEffects): InkLayer =
     copy(borderEffect = effects.border, toneEffect = effects.tone, expressionColor = effects.expression,
-        textureOverlay = effects.texture?.takeIf { isPaintSurfaceLayer() }, decreaseColor = effects.decrease, lineExtract = effects.lines)
+        textureOverlay = effects.texture?.takeIf { isPaintSurfaceLayer() }, decreaseColor = effects.decrease, lineExtract = effects.lines,
+        paperTexture = effects.paper)
 
 /** Texture overlay strength for the compositor, or null when the layer draws itself normally. */
 val InkLayer.textureOverlayStrength: Float?
@@ -173,7 +187,8 @@ fun InkLayer.canHavePropertyEffects(): Boolean =
 
 /** A folder whose own layer properties act on what is inside it (Edge, Tone, Extract line, colours, texture). */
 fun InkLayer.hasFolderProperties(): Boolean = role == LayerRole.FOLDER && (borderEffect != null || toneEffect != null ||
-    expressionColor != null || decreaseColor != null || lineExtract != null || textureOverlay != null || colorReplacement != null)
+    expressionColor != null || decreaseColor != null || lineExtract != null || textureOverlay != null || paperTexture != null ||
+    colorReplacement != null)
 
 /** Every layer inside folder [folderId] at any depth, in [layers]' order. */
 fun layersInside(layers: List<InkLayer>, folderId: String): List<InkLayer> {

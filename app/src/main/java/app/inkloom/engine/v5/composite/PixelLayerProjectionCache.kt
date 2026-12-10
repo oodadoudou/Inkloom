@@ -35,6 +35,8 @@ data class PixelLayerProjectionInput(
     /** Texture overlay strength: the layer modulates the composite below instead of drawing itself.
      * [PixelGroupProjectionCache] resolves it before compositing. */
     val textureOverlay: Float? = null,
+    /** Texture: paper grain applied to this layer's pixels as they are composited, with no copy of the layer. */
+    val paper: PixelPaperTexture? = null,
 )
 
 enum class PixelActiveDeltaBlend { SOURCE_OVER, DESTINATION_OUT, SOURCE_ATOP }
@@ -638,21 +640,25 @@ class PixelLayerProjectionCache(
             (input.pixels.generationAt(key) != null || input.activeDelta?.generationAt(key) != null)
 
         fun isNativeBatchCompatible(): Boolean = input.activeDelta == null &&
-            input.colorReplacement == null &&
+            input.colorReplacement == null && input.paper == null &&
             input.blendMode.ordinal <= PixelBlendMode.EXCLUSION.ordinal
 
         fun <T> readRgba8Tile(key: PixelTileKey, block: (IntArray) -> T): T? =
             readResolvedRgba8Tile(input, key) { source ->
                 val replacement = input.colorReplacement
-                if (replacement == null) block(source)
-                else block(IntArray(source.size) { PixelLayerColor.replaceRgba8(source[it], replacement) })
+                val colored = if (replacement == null) source
+                    else IntArray(source.size) { PixelLayerColor.replaceRgba8(source[it], replacement) }
+                val size = projection.tileSize
+                block(input.paper?.rgba8(colored, size, key.column * size, key.row * size) ?: colored)
             }
 
         fun <T> readF16Tile(key: PixelTileKey, block: (LongArray) -> T): T? =
             input.pixels.readF16Tile(key) { source ->
                 val replacement = input.colorReplacement
-                if (replacement == null) block(source)
-                else block(LongArray(source.size) { PixelLayerColor.replaceF16(source[it], replacement) })
+                val colored = if (replacement == null) source
+                    else LongArray(source.size) { PixelLayerColor.replaceF16(source[it], replacement) }
+                val size = projection.tileSize
+                block(input.paper?.f16(colored, size, key.column * size, key.row * size) ?: colored)
             }
 
         fun dependency(key: PixelTileKey): LayerDependency? {
@@ -673,6 +679,7 @@ class PixelLayerProjectionCache(
                 opacityBits = opacity.toRawBits(),
                 blendMode = input.blendMode,
                 colorReplacement = input.colorReplacement,
+                paper = input.paper,
                 maskSurfaceId = input.mask?.surfaceId,
                 maskGeneration = maskDependency(input.mask, key),
                 maskDefaultAlpha = input.mask?.defaultAlpha,
@@ -716,6 +723,7 @@ class PixelLayerProjectionCache(
         val opacityBits: Int,
         val blendMode: PixelBlendMode,
         val colorReplacement: LayerColorReplacement?,
+        val paper: PixelPaperTexture?,
         val maskSurfaceId: String?,
         val maskGeneration: Long?,
         val maskDefaultAlpha: Int?,
@@ -747,6 +755,7 @@ class PixelLayerProjectionCache(
         val opacityBits: Int,
         val blendMode: PixelBlendMode,
         val colorReplacement: LayerColorReplacement?,
+        val paper: PixelPaperTexture?,
         val maskSurfaceId: String?,
         val maskRevision: Long?,
         val maskDefaultAlpha: Int?,
@@ -766,6 +775,7 @@ class PixelLayerProjectionCache(
                 opacityBits = input.opacity.toRawBits(),
                 blendMode = input.blendMode,
                 colorReplacement = input.colorReplacement,
+                paper = input.paper,
                 maskSurfaceId = input.mask?.surfaceId,
                 maskRevision = input.mask?.revision,
                 maskDefaultAlpha = input.mask?.defaultAlpha,

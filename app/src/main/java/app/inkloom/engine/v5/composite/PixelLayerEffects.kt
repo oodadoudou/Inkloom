@@ -30,6 +30,8 @@ data class PixelLayerEffects(
     val grayCellPx: Float = 0f,
     /** Extract line: the layer is shown as its lines, before every other effect. */
     val lines: app.inkloom.document.LayerLineExtract? = null,
+    /** Texture: paper grain over the result, anchored to the page. */
+    val paper: app.inkloom.document.LayerPaperTexture? = null,
 ) {
     /** [lines] at this projection's scale. */
     val lineParameters: app.inkloom.engine.v5.tools.LineExtractionParameters? get() = lines?.parameters(safeScale)
@@ -63,16 +65,19 @@ data class PixelLayerEffects(
     /** An edge paints outside the layer's own pixels; every other effect stays inside them. */
     val grows: Boolean get() = border is LayerBorderEffect.Edge && borderPx > 0f
 
-    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0 && lines == null
+    val isEmpty: Boolean get() = border == null && tone == null && expression == null && decrease == null && grayRadius == 0 && lines == null && paper == null
 
     companion object {
         /** Edge is full out to its width + 0.5 px and fades out over the next pixel. */
         const val EDGE_REACH = 1.5f
         /** The widest grey averaging window kept to a tile's reach. */
         const val MAX_GRAY_RADIUS = 32
+        /** Texture: half the grain is tooth, half pits, as the brushes' paper at its middle density. */
+        const val PAPER_DENSITY = .5f
+        const val PAPER_SEED = 0x7A9E
 
         fun of(effects: LayerPropertyEffects, dpi: Float, scale: Float): PixelLayerEffects? =
-            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease, lines = effects.lines)
+            if (!effects.hasPixelEffects) null else PixelLayerEffects(effects.border, effects.tone, effects.expression, scale, dpi, effects.decrease, lines = effects.lines, paper = effects.paper)
     }
 }
 
@@ -101,8 +106,13 @@ object LayerEffectPixels {
                 border.opacity.coerceIn(0f, 1f), border.darkness.coerceIn(0f, 1f), effects.blurPx)
             null -> Unit
         }
+        effects.paper?.let { result = paper(result, width, originX, originY, it, effects.scale) }
         return result
     }
+
+    /** Texture over a region whose top-left is projection pixel ([originX], [originY]); see [PixelPaperTexture]. */
+    fun paper(pixels: IntArray, width: Int, originX: Int, originY: Int, paper: app.inkloom.document.LayerPaperTexture, scale: Float): IntArray =
+        PixelPaperTexture(paper, scale).rgba8(pixels, width, originX, originY)
 
     fun luminance(argb: Int): Float {
         val alpha = argb ushr 24 and 255
@@ -333,4 +343,52 @@ object LayerEffectPixels {
 
     private const val SEED_ALPHA = 128
     private const val BLUR_SAMPLES = 9
+}
+
+/**
+ * Layer property "Texture" as the compositor applies it: each pixel keeps the paper's coverage at
+ * its page position, so paint thins out in the pits. The grain is the brushes' document paper;
+ * [scale] is projection pixels per page pixel, which keeps the grain fixed on the page at any zoom.
+ * Only the pixels read for compositing change; the layer's own pixels never do.
+ */
+data class PixelPaperTexture(val paper: app.inkloom.document.LayerPaperTexture, val scale: Float) {
+    private val strength = paper.strength.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
+    private val perPage = if (scale.isFinite() && scale > 0f) 1f / scale else 1f
+    private val grain = app.inkloom.engine.v5.material.DocumentPaperGrain(
+        scale = paper.scalePercent.takeIf(Float::isFinite)?.coerceIn(app.inkloom.document.LayerPaperTexture.MIN_SCALE,
+            app.inkloom.document.LayerPaperTexture.MAX_SCALE) ?: 100f,
+        density = PixelLayerEffects.PAPER_DENSITY, strength = strength, seed = PixelLayerEffects.PAPER_SEED)
+
+    /** How much of a pixel at projection pixel ([x], [y]) stays, 1 on the paper's tooth. */
+    fun keepAt(x: Int, y: Int): Float =
+        if (strength <= 0f) 1f else grain.coverageAt((x + .5f) * perPage, (y + .5f) * perPage, strength)
+
+    /** A premultiplied ARGB8888 region [width] wide whose top-left is projection pixel ([originX], [originY]). */
+    fun rgba8(pixels: IntArray, width: Int, originX: Int, originY: Int): IntArray {
+        if (strength <= 0f) return pixels.copyOf()
+        return IntArray(pixels.size) { index ->
+            val argb = pixels[index]
+            if (argb ushr 24 == 0) return@IntArray argb
+            val keep = keepAt(originX + index % width, originY + index / width)
+            if (keep >= 1f) argb else {
+                fun channel(shift: Int) = ((argb ushr shift and 255) * keep + .5f).toInt().coerceIn(0, 255)
+                (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+            }
+        }
+    }
+
+    /** The same for a premultiplied F16 region. */
+    fun f16(pixels: LongArray, width: Int, originX: Int, originY: Int): LongArray {
+        if (strength <= 0f) return pixels.copyOf()
+        return LongArray(pixels.size) { index ->
+            val value = pixels[index]
+            if (value == 0L) return@LongArray value
+            val keep = keepAt(originX + index % width, originY + index / width)
+            if (keep >= 1f) value else app.inkloom.engine.v5.surface.PackedRgbaF16.packPremultiplied(
+                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedRed(value) * keep,
+                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedGreen(value) * keep,
+                app.inkloom.engine.v5.surface.PackedRgbaF16.premultipliedBlue(value) * keep,
+                app.inkloom.engine.v5.surface.PackedRgbaF16.alpha(value) * keep)
+        }
+    }
 }

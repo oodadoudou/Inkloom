@@ -70,6 +70,10 @@ class PixelGroupProjectionCache(
         fun withEffects(input: PixelLayerProjectionInput): PixelLayerProjectionInput {
             val effects = input.effects?.takeUnless { it.isEmpty } ?: return input.copy(effects = null)
             if (!input.visible || input.clippingBaseOnly) return input.copy(effects = null)
+            // A texture alone is applied per pixel while compositing, so it needs no copy of the layer.
+            effects.paper?.takeIf { effects.copy(paper = null).isEmpty }?.let { paper ->
+                return input.copy(effects = null, paper = PixelPaperTexture(paper, effects.scale))
+            }
             usedEffects += input.layerId
             val cache = effectCaches.getOrPut(input.layerId) {
                 PixelLayerEffectCache(width, height, tileSize, format, "$surfaceId/effects/${input.layerId}")
