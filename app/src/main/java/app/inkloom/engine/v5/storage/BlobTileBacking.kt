@@ -1,0 +1,29 @@
+package app.inkloom.engine.v5.storage
+
+import app.inkloom.engine.v5.surface.PixelTileBuffer
+import app.inkloom.engine.v5.surface.PixelTileFormat
+import app.inkloom.engine.v5.surface.TileBacking
+import java.io.File
+
+/**
+ * A tile's way back to the blob it was read from or saved to. While any tile depends on a blob,
+ * the store's collection keeps the blob, whether a document still refers to it or not (an undo
+ * step can hold pixels no saved document has any more).
+ */
+internal class BlobTileBacking(private val file: File, private val hash: String, private val rawCrc32: String) : TileBacking {
+    override fun read(format: PixelTileFormat, pixelCount: Int): PixelTileBuffer =
+        PixelTileArchiveCodec.readTile(file.readBytes(), rawCrc32, format, pixelCount)
+
+    override fun retain() = synchronized(users) { users[hash] = (users[hash] ?: 0) + 1 }
+
+    override fun release() = synchronized(users) {
+        val count = users[hash] ?: return@synchronized
+        if (count <= 1) users.remove(hash) else users[hash] = count - 1
+    }
+
+    companion object {
+        private val users = HashMap<String, Int>()
+
+        fun inUse(hash: String): Boolean = synchronized(users) { hash in users }
+    }
+}

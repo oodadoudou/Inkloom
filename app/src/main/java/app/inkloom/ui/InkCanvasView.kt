@@ -998,6 +998,7 @@ class InkCanvasView(context: Context) : View(context) {
     var brushRenderSeed: Int = brushId.hashCode()
     var activeLayerId: String = app.inkloom.document.LayerIds.INK
         set(value) {
+            if (field != value) app.inkloom.engine.v5.surface.TileResidency.protect(rasterLayerTileSurfaces[value])
             if (field != value) {
                 finishPendingFill()
                 if (activeTool != null) cancelActiveGestureForNavigation()
@@ -2024,6 +2025,8 @@ class InkCanvasView(context: Context) : View(context) {
         }
         rasterLayerTileSurfaces.clear()
         rasterLayerTileSurfaces.putAll(value)
+        // The layer being painted stays in memory; other layers' tiles may wait on disk.
+        app.inkloom.engine.v5.surface.TileResidency.protect(value[activeLayerId])
         if (value.isEmpty()) releaseRasterLayerProjection()
         resetStrokeTiles()
     }

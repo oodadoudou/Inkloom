@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.storage
 
+import app.inkloom.engine.v5.surface.TilePixels
 import java.lang.ref.ReferenceQueue
 import java.lang.ref.WeakReference
 
@@ -20,19 +21,19 @@ internal class DecodedTileCache {
     }
 
     private class Entry(
-        pixels: Any,
+        pixels: TilePixels,
         val hash: String,
         val codec: String,
         val rawCrc32: String,
-        queue: ReferenceQueue<Any>,
-    ) : WeakReference<Any>(pixels, queue)
+        queue: ReferenceQueue<TilePixels>,
+    ) : WeakReference<TilePixels>(pixels, queue)
 
     private val entries = HashMap<String, Entry>()
-    private val collected = ReferenceQueue<Any>()
+    private val collected = ReferenceQueue<TilePixels>()
 
     /** The tile decoded from [hash] earlier, if it is still in use and was verified against the same [rawCrc32]. */
     @Synchronized
-    fun find(hash: String, codec: String, rawCrc32: String): Any? {
+    fun find(hash: String, codec: String, rawCrc32: String): TilePixels? {
         drain()
         val entry = entries[hash] ?: return null
         return if (entry.codec == codec && entry.rawCrc32 == rawCrc32) entry.get() else null
@@ -40,7 +41,7 @@ internal class DecodedTileCache {
 
     /** [pixels] must be a tile that is never written again. */
     @Synchronized
-    fun put(hash: String, codec: String, rawCrc32: String, pixels: Any) {
+    fun put(hash: String, codec: String, rawCrc32: String, pixels: TilePixels) {
         drain()
         if (entries[hash]?.get() == null) entries[hash] = Entry(pixels, hash, codec, rawCrc32, collected)
     }

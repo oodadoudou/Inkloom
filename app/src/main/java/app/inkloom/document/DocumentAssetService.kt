@@ -47,7 +47,8 @@ internal const val MAX_NOTEBOOK_PAGES = 20_000
 class DocumentAssetService(private val context: Context) {
     private val directory = File(context.filesDir, "document-assets").apply { mkdirs() }
     private val pixelTileDirectory = File(directory, "pixel-tiles")
-    private val pixelTileStore = PixelTileArchiveStore(pixelTileDirectory)
+    // The library's own tiles may leave memory: their blobs stay while any tile needs them.
+    private val pixelTileStore = PixelTileArchiveStore(pixelTileDirectory, pageable = true)
     private val assetLifecycle = DocumentAssetLifecycles.forDirectory(directory, pixelTileStore)
     private val brushAssetDirectory = File(context.filesDir, "brush-assets").apply { mkdirs() }
     @androidx.annotation.VisibleForTesting

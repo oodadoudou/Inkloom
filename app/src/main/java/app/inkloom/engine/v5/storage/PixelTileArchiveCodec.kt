@@ -1,6 +1,12 @@
 package app.inkloom.engine.v5.storage
 
+import app.inkloom.engine.v5.surface.Argb8888TileBuffer
+import app.inkloom.engine.v5.surface.PixelTileBuffer
 import app.inkloom.engine.v5.surface.PixelTileKey
+import app.inkloom.engine.v5.surface.RgbaF16TileBuffer
+import app.inkloom.engine.v5.surface.TileBacking
+import app.inkloom.engine.v5.surface.TilePixels
+import app.inkloom.engine.v5.surface.TileResidency
 import app.inkloom.engine.v5.surface.PixelTileFormat
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
@@ -73,7 +79,11 @@ internal object PixelTileArchiveCodec {
         val blobs: Map<String, ByteArray>,
         val encodedTileCount: Int,
         val reusedTileCount: Int,
+        /** The published tiles written out, with the blob that now holds each. */
+        val written: List<WrittenTile> = emptyList(),
     )
+
+    data class WrittenTile(val hash: String, val codec: String, val rawCrc32: String, val tile: TilePixels)
 
     data class Metadata(
         val surfaceId: String,
@@ -117,6 +127,7 @@ internal object PixelTileArchiveCodec {
         val previousEntries = previous?.tiles.orEmpty().associateBy { PixelTileKey(it.column, it.row) }
         var encodedTileCount = 0
         var reusedTileCount = 0
+        val written = mutableListOf<WrittenTile>()
         val tileEntries = snapshot.tileInfo
             .sortedWith(compareBy<app.inkloom.engine.v5.surface.PixelTileInfo> { it.key.row }.thenBy { it.key.column })
             .map { info ->
@@ -125,21 +136,24 @@ internal object PixelTileArchiveCodec {
                     return@map entry
                 }
                 // The tile is read where it is: a published tile is never written again.
-                var published: Any? = null
                 val raw = when (snapshot.pixelFormat) {
                     PixelTileFormat.PREMULTIPLIED_SRGB_8888 ->
-                        requireNotNull(snapshot.readRgba8Tile(info.key) { published = it; encodeLittleEndian(it) })
+                        requireNotNull(snapshot.readRgba8Tile(info.key) { encodeLittleEndian(it) })
                     PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 ->
-                        requireNotNull(snapshot.readF16Tile(info.key) { published = it; encodeLittleEndian(it) })
+                        requireNotNull(snapshot.readF16Tile(info.key) { encodeLittleEndian(it) })
                 }
                 val compressed = deflate(raw)
                 val hash = sha256(compressed)
                 blobs.putIfAbsent(hash, compressed)
                 encodedTileCount++
                 val rawCrc = crc32(raw)
-                // A later read of this blob shows the live tile instead of decoding a second copy.
+                // A later read of this blob shows the live tile instead of decoding a second copy,
+                // and the blob is where the tile's pixels come back from once they leave memory.
                 // Preview tiles (negative generations) may still change, so they are left out.
-                if (info.generation >= 0L) published?.let { decoded?.put(hash, codec, rawCrc, it) }
+                if (info.generation >= 0L) snapshot.tilePixelsAt(info.key)?.let { tile ->
+                    decoded?.put(hash, codec, rawCrc, tile)
+                    written += WrittenTile(hash, codec, rawCrc, tile)
+                }
                 TileEntry(
                     column = info.key.column,
                     row = info.key.row,
@@ -167,6 +181,7 @@ internal object PixelTileArchiveCodec {
             blobs = blobs,
             encodedTileCount = encodedTileCount,
             reusedTileCount = reusedTileCount,
+            written = written,
         )
     }
 
@@ -184,11 +199,16 @@ internal object PixelTileArchiveCodec {
         decoded: DecodedTileCache? = null,
     ): PixelTileSurface = decode(parse(manifestText), skip, resolveBlob, decoded)
 
+    /**
+     * [backingFor] gives each tile read from a blob a way back to it, so its pixels may leave
+     * memory: only for blobs that stay where they are while the tile lives.
+     */
     fun decode(
         parsed: Parsed,
         skip: (PixelTileKey) -> Boolean,
         resolveBlob: (sha256: String) -> ByteArray?,
         decoded: DecodedTileCache? = null,
+        backingFor: ((sha256: String, rawCrc32: String) -> TileBacking)? = null,
     ): PixelTileSurface {
         val manifest = parsed.manifest
         val pixelFormat = PixelTileFormat.fromManifestId(manifest.pixelFormat)
@@ -197,8 +217,7 @@ internal object PixelTileArchiveCodec {
             Math.multiplyExact(manifest.tileSize, manifest.tileSize),
             pixelFormat.bytesPerPixel,
         )
-        val restoredRgba8 = linkedMapOf<PixelTileKey, IntArray>()
-        val restoredF16 = linkedMapOf<PixelTileKey, LongArray>()
+        val restored = linkedMapOf<PixelTileKey, TilePixels>()
         val restoredGenerations = linkedMapOf<PixelTileKey, Long>()
         val pixelCount = manifest.tileSize * manifest.tileSize
         // One expansion buffer for the whole surface, not one per tile.
@@ -208,7 +227,7 @@ internal object PixelTileArchiveCodec {
             require(entry.uncompressedBytes == expectedBytes) { "Unexpected tile byte capacity" }
             require(entry.compressedBytes > 0) { "Invalid compressed tile size" }
             val key = PixelTileKey(entry.column, entry.row)
-            require(key !in restoredRgba8 && key !in restoredF16) { "Duplicate tile key $key" }
+            require(key !in restored) { "Duplicate tile key $key" }
             if (entry.generation >= 0L) restoredGenerations[key] = entry.generation
             require(entry.column >= 0 && entry.row >= 0 &&
                 entry.column * manifest.tileSize.toLong() < manifest.logicalWidth &&
@@ -218,54 +237,48 @@ internal object PixelTileArchiveCodec {
                 restoredGenerations.remove(key)
                 return@forEach
             }
-            when (val shared = decoded?.find(entry.blobSha256, entry.codec, entry.rawCrc32)) {
-                is IntArray -> if (pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888 && shared.size == pixelCount) {
-                    restoredRgba8[key] = shared
+            decoded?.find(entry.blobSha256, entry.codec, entry.rawCrc32)
+                ?.takeIf { it.format == pixelFormat && it.pixelCount == pixelCount }
+                ?.let { shared ->
+                    restored[key] = shared
                     return@forEach
                 }
-                is LongArray -> if (pixelFormat == PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 && shared.size == pixelCount) {
-                    restoredF16[key] = shared
-                    return@forEach
-                }
-            }
             val blob = requireNotNull(resolveBlob(entry.blobSha256)) { "Missing tile blob ${entry.blobSha256}" }
             require(blob.size == entry.compressedBytes) { "Compressed tile size mismatch" }
             require(sha256(blob) == entry.blobSha256) { "Tile blob SHA-256 mismatch" }
             val expanded = raw ?: ByteArray(expectedBytes).also { raw = it }
             inflateExact(blob, expanded)
             require(crc32(expanded) == entry.rawCrc32) { "Tile raw CRC mismatch" }
-            when (pixelFormat) {
-                PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> decodeIntLittleEndian(expanded).also {
-                    restoredRgba8[key] = it
-                    decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, it)
-                }
-                PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> decodeLongLittleEndian(expanded).also {
-                    restoredF16[key] = it
-                    decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, it)
-                }
-            }
+            val tile = TilePixels(when (pixelFormat) {
+                PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> Argb8888TileBuffer(decodeIntLittleEndian(expanded))
+                PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> RgbaF16TileBuffer(decodeLongLittleEndian(expanded))
+            })
+            backingFor?.let { tile.attachBacking(it(entry.blobSha256, entry.rawCrc32)) }
+            decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, tile)
+            restored[key] = tile
+            // A page-wide layer is many megabytes: older tiles make room while it is read, not after.
+            if (backingFor != null) TileResidency.trimIfOver()
         }
-        return when (pixelFormat) {
-            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> PixelTileSurface.restore(
-                logicalWidth = manifest.logicalWidth,
-                logicalHeight = manifest.logicalHeight,
-                tileSize = manifest.tileSize,
-                surfaceId = manifest.surfaceId,
-                revision = manifest.revision,
-                tiles = restoredRgba8,
-                tileGenerations = restoredGenerations,
-                copyTiles = false,
-            )
-            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> PixelTileSurface.restoreF16(
-                logicalWidth = manifest.logicalWidth,
-                logicalHeight = manifest.logicalHeight,
-                tileSize = manifest.tileSize,
-                surfaceId = manifest.surfaceId,
-                revision = manifest.revision,
-                tiles = restoredF16,
-                tileGenerations = restoredGenerations,
-                copyTiles = false,
-            )
+        return PixelTileSurface.restoreTiles(
+            logicalWidth = manifest.logicalWidth,
+            logicalHeight = manifest.logicalHeight,
+            tileSize = manifest.tileSize,
+            surfaceId = manifest.surfaceId,
+            revision = manifest.revision,
+            pixelFormat = pixelFormat,
+            tiles = restored,
+            tileGenerations = restoredGenerations,
+        )
+    }
+
+    /** One tile read back from its [blob], checked against the [rawCrc32] its manifest gave. */
+    internal fun readTile(blob: ByteArray, rawCrc32: String, format: PixelTileFormat, pixelCount: Int): PixelTileBuffer {
+        val raw = ByteArray(pixelCount * format.bytesPerPixel)
+        inflateExact(blob, raw)
+        check(crc32(raw) == rawCrc32) { "Tile raw CRC mismatch" }
+        return when (format) {
+            PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> Argb8888TileBuffer(decodeIntLittleEndian(raw))
+            PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> RgbaF16TileBuffer(decodeLongLittleEndian(raw))
         }
     }
 

@@ -109,11 +109,23 @@ class PixelTileTransactionRecord constructor(
     }
 }
 
-data class PixelTileGeneration(
+/**
+ * One published state of a tile. Its pixels are a [TilePixels], which may leave memory and is
+ * read back on use; generations sharing pixels share that object.
+ */
+class PixelTileGeneration(
     val id: Long,
-    val pixels: PixelTileBuffer,
+    val tile: TilePixels,
     val nonTransparentPixelCount: Int,
-)
+) {
+    constructor(id: Long, pixels: PixelTileBuffer, nonTransparentPixelCount: Int) :
+        this(id, TilePixels(pixels, nonTransparentPixelCount), nonTransparentPixelCount)
+
+    /** The pixels, read back first if they had left memory. Must not be modified or kept. */
+    val pixels: PixelTileBuffer get() = tile.buffer
+
+    override fun toString(): String = "PixelTileGeneration(id=$id, nonTransparentPixelCount=$nonTransparentPixelCount)"
+}
 
 data class PixelTileDelta(
     val key: PixelTileKey,
@@ -149,6 +161,9 @@ class PixelTileSurfaceSnapshot constructor(
     val tileKeys: Set<PixelTileKey> get() = tiles.keys
     fun generationAt(key: PixelTileKey): Long? = tiles[key]?.id
     internal fun tileGeneration(key: PixelTileKey): PixelTileGeneration? = tiles[key]
+
+    /** The pixels object of the tile at [key], without reading pixels that have left memory. */
+    fun tilePixelsAt(key: PixelTileKey): TilePixels? = tiles[key]?.tile
 
     val tileCount: Int get() = tiles.size
     val retainedByteSize: Long get() = tiles.size.toLong() * tileSize * tileSize * pixelFormat.bytesPerPixel
@@ -463,8 +478,8 @@ class PixelTileSurface(
         var changed = false
         keys.forEach { key ->
             val tile = source.tileGeneration(key) ?: return@forEach
-            if (generations[key]?.pixels === tile.pixels) return@forEach
-            generations[key] = PixelTileGeneration(generationIds.incrementAndGet(), tile.pixels, tile.nonTransparentPixelCount)
+            if (generations[key]?.tile === tile.tile) return@forEach
+            generations[key] = PixelTileGeneration(generationIds.incrementAndGet(), tile.tile, tile.nonTransparentPixelCount)
             changed = true
         }
         if (changed) revisionValue++
@@ -483,12 +498,26 @@ class PixelTileSurface(
         generations.entries.forEach { entry ->
             val theirs = source.tileGeneration(entry.key) ?: return@forEach
             val mine = entry.value
-            if (mine.pixels === theirs.pixels) { shared++; return@forEach }
+            if (mine.tile === theirs.tile) { shared++; return@forEach }
             if (!mine.pixels.contentEquals(theirs.pixels)) return@forEach
-            entry.setValue(PixelTileGeneration(generationIds.incrementAndGet(), theirs.pixels, theirs.nonTransparentPixelCount))
+            entry.setValue(PixelTileGeneration(generationIds.incrementAndGet(), theirs.tile, theirs.nonTransparentPixelCount))
             shared++
         }
         shared
+    }
+
+    /** The tiles now published, read without the lock; null if a write got in the way. */
+    internal fun tilesForResidency(): List<TilePixels>? = try {
+        generations.values.toTypedArray().map { it.tile }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /** Lets [TileResidency] follow every tile now published here; it may then page some out. */
+    private fun trackPublished() {
+        val tiles = synchronized(monitor) { generations.values.map { it.tile } }
+        tiles.forEach { TileResidency.track(it, trim = false) }
+        TileResidency.trimIfOver()
     }
 
     fun publishedTile(key: PixelTileKey): PixelTileGeneration? = synchronized(monitor) {
@@ -496,6 +525,9 @@ class PixelTileSurface(
     }
 
     fun commit(transaction: PixelTileWriteTransaction): PixelTileTransactionRecord =
+        commitLocked(transaction).also { TileResidency.trimIfOver() }
+
+    private fun commitLocked(transaction: PixelTileWriteTransaction): PixelTileTransactionRecord =
         synchronized(monitor) {
             requireActive(transaction)
             val deltas = transaction.workingTiles.mapNotNull { (key, working) ->
@@ -522,6 +554,7 @@ class PixelTileSurface(
                 if (delta.after == null) generations.remove(delta.key)
                 else generations[delta.key] = delta.after
             }
+            deltas.forEach { delta -> delta.after?.let { TileResidency.track(it.tile, trim = false) } }
             activeTransactionId = null
             transaction.markCommitted()
             if (deltas.isNotEmpty()) revisionValue++
@@ -539,6 +572,15 @@ class PixelTileSurface(
         adoptOnEmpty: Boolean,
         blendMode: Int,
         compositor: StrokePixelCompositor? = null,
+    ): PixelTileTransactionRecord =
+        publishFrozenRgba8TilesLocked(label, tiles, adoptOnEmpty, blendMode, compositor).also { TileResidency.trimIfOver() }
+
+    private fun publishFrozenRgba8TilesLocked(
+        label: String,
+        tiles: List<FrozenRgba8Tile>,
+        adoptOnEmpty: Boolean,
+        blendMode: Int,
+        compositor: StrokePixelCompositor?,
     ): PixelTileTransactionRecord = synchronized(monitor) {
         require(pixelFormat == PixelTileFormat.PREMULTIPLIED_SRGB_8888)
         require(blendMode in 0..2)
@@ -599,6 +641,7 @@ class PixelTileSurface(
         deltas.forEach { delta ->
             if (delta.after == null) generations.remove(delta.key) else generations[delta.key] = delta.after
         }
+        deltas.forEach { delta -> delta.after?.let { TileResidency.track(it.tile, trim = false) } }
         if (deltas.isNotEmpty()) revisionValue++
         PixelTileTransactionRecord(surfaceId, transactionId, label, deltas)
     }
@@ -737,6 +780,41 @@ class PixelTileSurface(
         private const val REUSED_PREVIEW_HEAP_SHARE = 12L
         private const val MAX_RESTORED_GENERATION = Long.MAX_VALUE / 2L
 
+        /**
+         * Restores published tiles from a verified persistence boundary, taking the pixels objects
+         * as they are (their pixels may be on disk): an already read tile is not read again.
+         */
+        fun restoreTiles(
+            logicalWidth: Int,
+            logicalHeight: Int,
+            tileSize: Int,
+            surfaceId: String,
+            revision: Long,
+            pixelFormat: PixelTileFormat,
+            tiles: Map<PixelTileKey, TilePixels>,
+            tileGenerations: Map<PixelTileKey, Long> = emptyMap(),
+        ): PixelTileSurface {
+            require(revision >= 0L) { "revision must not be negative" }
+            val surface = PixelTileSurface(logicalWidth, logicalHeight, tileSize, surfaceId, pixelFormat)
+            synchronized(surface.monitor) {
+                tiles.forEach { (key, tile) ->
+                    require(tile.pixelCount == tileSize * tileSize && tile.format == pixelFormat) { "Tile $key has invalid pixel capacity" }
+                    require(key.column * tileSize in 0 until logicalWidth && key.row * tileSize in 0 until logicalHeight) {
+                        "Tile $key is outside the logical surface"
+                    }
+                    if (tile.nonTransparentPixelCount == 0) return@forEach
+                    val restoredGeneration = tileGenerations[key]?.also { id ->
+                        require(id in 0L..MAX_RESTORED_GENERATION) { "Tile $key has an invalid generation" }
+                        generationIds.updateAndGet { current -> maxOf(current, id) }
+                    } ?: generationIds.incrementAndGet()
+                    surface.generations[key] = PixelTileGeneration(restoredGeneration, tile, tile.nonTransparentPixelCount)
+                }
+                surface.revisionValue = revision
+            }
+            surface.trackPublished()
+            return surface
+        }
+
         /** Restores immutable published tiles from a verified persistence boundary. */
         fun restore(
             logicalWidth: Int,
@@ -774,6 +852,7 @@ class PixelTileSurface(
                 }
                 surface.revisionValue = revision
             }
+            surface.trackPublished()
             return surface
         }
 
@@ -819,6 +898,7 @@ class PixelTileSurface(
                 }
                 surface.revisionValue = revision
             }
+            surface.trackPublished()
             return surface
         }
     }

@@ -16,6 +16,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Layer tiles beyond this share of the heap wait on disk until they are used again.
+        app.inkloom.engine.v5.surface.TileResidency.configure(
+            java.io.File(cacheDir, "tile-swap"), Runtime.getRuntime().maxMemory() * 45 / 100,
+        )
         val gray = app.inkloom.settings.UiGrayTheme.decode(getSharedPreferences("inkloom_settings", MODE_PRIVATE).getString("uiGrayTheme", null))
         window.decorView.setBackgroundColor(gray.argb(gray.workspace))
         window.statusBarColor = gray.argb(gray.workspace)
@@ -33,6 +37,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         PixelMemoryPressureCoordinator.onTrimMemory(level)
+        app.inkloom.engine.v5.surface.TileResidency.onTrimMemory(level)
         super.onTrimMemory(level)
     }
 }

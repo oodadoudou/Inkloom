@@ -3,6 +3,7 @@ package app.inkloom.engine.v5.storage
 import app.inkloom.engine.v5.surface.PixelTileKey
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
+import app.inkloom.engine.v5.surface.TileBacking
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -47,6 +48,12 @@ internal class PixelTileArchiveStore(
     root: File,
     /** Tiles read or written earlier that are still on screen somewhere. */
     private val decodedTiles: DecodedTileCache = DecodedTileCache.shared,
+    /**
+     * Tiles read from or written to this store may leave memory and be read back from their
+     * blobs. Only for the library's own store, whose blobs stay while any tile needs them; a
+     * temporary store (an import being checked) is deleted under its tiles.
+     */
+    private val pageable: Boolean = false,
 ) {
     private val rootDirectory = root.canonicalFile
     private val manifestDirectory = File(rootDirectory, "manifests")
@@ -93,6 +100,10 @@ internal class PixelTileArchiveStore(
         if (!manifestFile.exists() || !manifestFile.readBytes().contentEquals(manifestBytes)) {
             atomicWrite(manifestFile, manifestBytes)
         }
+        // The blobs are written: the tiles just saved may now leave memory and come back from them.
+        if (pageable) encoded.written.forEach { written ->
+            written.tile.attachBacking(blobBacking(written.hash, written.rawCrc32))
+        }
         lastSaveMetrics = SaveMetrics(
             encodedTileCount = encoded.encodedTileCount,
             reusedTileCount = encoded.reusedTileCount,
@@ -107,8 +118,10 @@ internal class PixelTileArchiveStore(
         PixelTileArchiveCodec.decode(parsed(safeManifest), skip, { hash ->
             val blob = File(blobDirectory, "$hash.tile")
             if (blob.isFile) blob.readBytes() else null
-        }, decodedTiles)
+        }, decodedTiles, if (pageable) ::blobBacking else null)
     }
+
+    private fun blobBacking(hash: String, rawCrc32: String): TileBacking = BlobTileBacking(File(blobDirectory, "$hash.tile"), hash, rawCrc32)
 
     /** Verifies a portable archive closure and republishes it under this store's ownership. */
     fun import(manifestText: String, resolveBlob: (sha256: String) -> ByteArray?): File = synchronized(monitor) {
@@ -167,7 +180,8 @@ internal class PixelTileArchiveStore(
         var blobsDeleted = 0
         blobDirectory.listFiles().orEmpty().filter(File::isFile).forEach { file ->
             val hash = file.name.removeSuffix(".tile")
-            if (hash !in retainedBlobHashes && file.delete()) blobsDeleted++
+            // A tile whose pixels left memory comes back from its blob, referenced or not.
+            if (hash !in retainedBlobHashes && !BlobTileBacking.inUse(hash) && file.delete()) blobsDeleted++
         }
         GarbageCollectionResult(manifestsDeleted, blobsDeleted)
     }
