@@ -32,6 +32,15 @@ internal class RasterFilterMemory(context: Context) {
     private companion object { const val KEY = "last" }
 }
 
+/** Whether another preview fits in the heap beside the one on screen. */
+internal object FilterPreviewMemory {
+    /** [bytes]: about what one preview holds. Asks for a quarter more, for what working it out needs. */
+    fun fitsBesideTheShownOne(bytes: Long, runtime: Runtime = Runtime.getRuntime()): Boolean =
+        fits(bytes, runtime.maxMemory(), runtime.totalMemory() - runtime.freeMemory())
+
+    fun fits(bytes: Long, limit: Long, used: Long): Boolean = limit - used > bytes + bytes / 4
+}
+
 /**
  * Page-scoped filter transaction over the active layer and any other selected layers. One dialog
  * previews the same effect on every layer; Apply publishes all of them as one undo step. The
@@ -133,13 +142,17 @@ internal class RasterFilterController(
         current.previews = null
         current.worker?.cancel()
         val generation = ++current.generation
+        // The preview on screen stays up while the next one is worked out, unless the two would
+        // not fit in memory together: then it goes first, and the layer shows unfiltered meanwhile.
+        if (current.displayed.isNotEmpty() && !FilterPreviewMemory.fitsBesideTheShownOne(current.targets.sumOf { it.snapshot.retainedByteSize })) {
+            current.displayed = emptyMap()
+            if (view.isBoundToSelectionPage(documentId, pageId)) view.setRasterLayerSurfaces(runtime.reconcile(pageProvider()))
+        }
         current.worker = scope.launch {
             try {
                 val outputs = withContext(Dispatchers.Default) {
                     current.targets.associate { target ->
-                        target.layerId to RasterImageFilter.apply(target.snapshot, effect, current.selection) {
-                            !isActive || current.generation != generation
-                        }
+                        target.layerId to filtered(target, effect, current.selection) { !isActive || current.generation != generation }
                     }
                 }
                 if (session !== current || generation != current.generation || finishing) return@launch
@@ -163,15 +176,24 @@ internal class RasterFilterController(
         return durable + current.displayed
     }
 
-    /** What Apply made for one layer: its new pixels, and the saved references to release when history drops them. */
-    private class Published(val target: Target, val output: PixelTileSurface, val after: RasterTileSurfaceRef,
-        val beforeReservation: RasterTileSurfaceRef?)
+    /** A layer's filtered pixels; tiles the filter left as they were are the layer's own, not copies. */
+    private fun filtered(target: Target, effect: RasterImageFilter.Effect, selection: MaskTileSurfaceSnapshot?,
+        cancelled: () -> Boolean = { false }): PixelTileSurface =
+        RasterImageFilter.apply(target.snapshot, effect, selection, cancelled).also { it.shareTilesEqualTo(target.snapshot) }
+
+    /**
+     * What Apply saved for one layer: the references to release when history drops the step. The
+     * pixels of both sides are on disk under those references and are read back on undo and redo;
+     * a step in the history does not keep two page-sized layers in memory.
+     */
+    private class Published(val layerId: String, val after: RasterTileSurfaceRef, val beforeReservation: RasterTileSurfaceRef?)
 
     fun finish(view: InkCanvasView, apply: Boolean) {
         if (finishing) return
         finishing = true
         scope.launch(NonCancellable) {
             val prepared = mutableListOf<Published>()
+            val outputs = mutableMapOf<String, PixelTileSurface>()
             var published = false
             try {
                 starting?.join()
@@ -181,16 +203,16 @@ internal class RasterFilterController(
                 mutex.withLock {
                     check(view.isBoundToSelectionPage(documentId, pageId))
                     val page = pageProvider()
-                    current.targets.forEach { target -> prepared += prepare(page, current, target) }
-                    val edit = RasterLayerFilterEdit(prepared.map { item ->
-                        RasterLayerFilterEdit.Patch(item.target.layerId, item.target.layer.rasterTileSurface,
-                            item.target.layer.rasterRotationQuarterTurns, item.after)
+                    current.targets.forEach { target -> prepared += prepare(page, current, target, outputs) }
+                    val edit = RasterLayerFilterEdit(current.targets.zip(prepared) { target, item ->
+                        RasterLayerFilterEdit.Patch(target.layerId, target.layer.rasterTileSurface,
+                            target.layer.rasterRotationQuarterTurns, item.after)
                     })
                     val afterPage = checkNotNull(edit.apply(page, false)) { "The layer changed while saving the filter" }
                     withContext(Dispatchers.Main.immediate) {
                         check(applyEdit(edit, false, page)) { "The layer changed while saving the filter" }
                         published = true
-                        retain(afterPage, prepared, undo = false)
+                        retain(afterPage, outputs)
                         view.setRasterLayerSurfaces(runtime.reconcile(afterPage))
                         val history = prepared.toList()
                         view.recordExternalEdit(undo = { restore(view, edit, history, true) }, redo = { restore(view, edit, history, false) },
@@ -198,7 +220,7 @@ internal class RasterFilterController(
                                 history.forEach { item ->
                                     assets.releaseRasterTileReservation(item.after)
                                     assets.releaseRasterTileReservation(item.beforeReservation)
-                                    runtime.releaseHistoryLayer(item.target.layerId)
+                                    runtime.releaseHistoryLayer(item.layerId)
                                 }
                             }, step = HistoryStep.FILTER)
                     }
@@ -224,31 +246,39 @@ internal class RasterFilterController(
         }
     }
 
-    /** Filters (or reuses the preview of) one layer and saves the result; the old pixels stay reserved for undo. */
-    private suspend fun prepare(page: InkPage, current: Session, target: Target): Published {
+    /**
+     * Filters (or reuses the preview of) one layer and saves the result; the old pixels stay
+     * reserved for undo. The new pixels go into [outputs], for the canvas to show.
+     */
+    private suspend fun prepare(page: InkPage, current: Session, target: Target, outputs: MutableMap<String, PixelTileSurface>): Published {
         val layer = checkNotNull(page.layers.firstOrNull { it.id == target.layerId })
         check(layer.rasterTileSurface == target.layer.rasterTileSurface && layer.rasterRotationQuarterTurns == target.layer.rasterRotationQuarterTurns) {
             "The layer changed while the filter was open"
         }
         val output = current.previews?.get(target.layerId) ?: withContext(Dispatchers.Default) {
-            RasterImageFilter.apply(target.snapshot, checkNotNull(current.effect), current.selection)
+            filtered(target, checkNotNull(current.effect), current.selection)
         }
-        val bitmap = withContext(Dispatchers.Default) { PixelTileBitmapAdapter.render(output.snapshot()) }
-        val durable = try {
-            withContext(Dispatchers.Default) {
-                assets.composeVisibleRasterTilePatch(page, target.layerId, bitmap, 0, 0, output.logicalWidth, output.logicalHeight)
-            }
-        } finally { bitmap.recycle() }
+        // A layer stored as it is shown is saved from the filtered tiles themselves. Only a rotated
+        // layer or a cropped page goes through a bitmap, which is one more page-sized copy.
+        val durable = withContext(Dispatchers.Default) { assets.composeRasterLayerTiles(page, target.layerId, output.snapshot()) } ?: run {
+            val bitmap = withContext(Dispatchers.Default) { PixelTileBitmapAdapter.render(output.snapshot()) }
+            try {
+                withContext(Dispatchers.Default) {
+                    assets.composeVisibleRasterTilePatch(page, target.layerId, bitmap, 0, 0, output.logicalWidth, output.logicalHeight)
+                }
+            } finally { bitmap.recycle() }
+        }
         val after = withContext(Dispatchers.IO) { assets.saveRasterTileSurface(durable) }
         val before = layer.rasterTileSurface
         val reservation = try {
-            before?.let { withContext(Dispatchers.IO) { assets.saveRasterTileSurface(assets.loadRasterTileSurface(it), it) } }
+            before?.let { withContext(Dispatchers.IO) { assets.reserveRasterTileSurface(it) } }
         } catch (failure: Throwable) { assets.releaseRasterTileReservation(after); throw failure }
-        return Published(target, output, after, reservation)
+        outputs[target.layerId] = output
+        return Published(target.layerId, after, reservation)
     }
 
-    private fun retain(page: InkPage, items: List<Published>, undo: Boolean) = items.forEach { item ->
-        runtime.retainHistoryLayer(page, page.layers.first { it.id == item.target.layerId }, if (undo) item.target.source else item.output)
+    private fun retain(page: InkPage, surfaces: Map<String, PixelTileSurface>) = surfaces.forEach { (layerId, surface) ->
+        runtime.retainHistoryLayer(page, page.layers.first { it.id == layerId }, surface)
     }
 
     private fun restore(view: InkCanvasView, edit: RasterLayerFilterEdit, items: List<Published>, undo: Boolean) {
@@ -259,10 +289,17 @@ internal class RasterFilterController(
                     while (view.hasPendingPaintPublicationForMerge() || pendingSaves.get() > 0) delay(8)
                 }
                 mutex.withLock {
+                    // Read the other side's pixels back before the page changes, off the main thread.
+                    // Tiles of it that are still in memory are found again and not decoded twice.
+                    val planned = checkNotNull(edit.apply(pageProvider(), undo))
+                    val surfaces = withContext(Dispatchers.Default) {
+                        items.associate { it.layerId to assets.renderRasterLayerSurface(planned, it.layerId, CanvasRasterResolution.forPage(planned)) }
+                    }
                     val beforeRestore = pageProvider()
                     val restored = checkNotNull(edit.apply(beforeRestore, undo))
                     check(applyEdit(edit, undo, beforeRestore))
-                    retain(restored, items, undo)
+                    // Had the page changed meanwhile, the canvas reads the layers again for the page as it is now.
+                    if (restored == planned) retain(restored, surfaces)
                     if (view.isBoundToSelectionPage(documentId, pageId)) view.setRasterLayerSurfaces(runtime.reconcile(restored))
                 }
             } catch (error: Exception) {

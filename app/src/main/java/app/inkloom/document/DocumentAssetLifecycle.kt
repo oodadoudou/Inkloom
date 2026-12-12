@@ -67,6 +67,21 @@ internal class DocumentAssetLifecycle(
         )
     }
 
+    /**
+     * Keeps an already saved layer from being collected, as saving it again would, without
+     * reading its pixels: undo of a filter needs the old layer on disk, not in memory.
+     */
+    fun reserveRasterTileSurface(reference: RasterTileSurfaceRef): RasterTileSurfaceRef = synchronized(lock) {
+        val manifest = File(reference.manifestAssetPath)
+        val metadata = pixelTileStore.inspect(manifest)
+        require(metadata.surfaceId == reference.surfaceId && metadata.revision == reference.revision) {
+            "The saved layer does not match its reference"
+        }
+        val path = manifest.canonicalPath
+        pendingRasterTileManifests[path] = (pendingRasterTileManifests[path] ?: 0) + 1
+        reference
+    }
+
     fun importRasterTileManifest(
         manifest: String,
         blobLoader: (String) -> ByteArray?,

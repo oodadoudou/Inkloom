@@ -256,6 +256,10 @@ class DocumentAssetService(private val context: Context) {
         previousReference: RasterTileSurfaceRef? = null,
     ): RasterTileSurfaceRef = assetLifecycle.saveRasterTileSurface(surface, previousReference)
 
+    /** See [DocumentAssetLifecycle.reserveRasterTileSurface]; release with [releaseRasterTileReservation]. */
+    fun reserveRasterTileSurface(reference: RasterTileSurfaceRef): RasterTileSurfaceRef =
+        assetLifecycle.reserveRasterTileSurface(reference)
+
     /** Imports an external bitmap into the native V5 sparse tile format. */
     fun importRasterTileSurface(bitmap: Bitmap): RasterTileSurfaceRef {
         val surface = PixelTileBitmapAdapter.import(bitmap)
@@ -1056,6 +1060,31 @@ class DocumentAssetService(private val context: Context) {
         visibleSourceWidth = visibleSurface.width,
         visibleSourceHeight = visibleSurface.height,
     )
+
+    /**
+     * The layer's surface with all of its pixels replaced by [content], taking [content]'s tiles
+     * as they are: nothing is rendered to a bitmap and nothing is copied. Only for a layer that is
+     * stored the way it is shown (not rotated, page not cropped, same size and pixel format);
+     * null otherwise, and the caller goes through [composeVisibleRasterTilePatch].
+     */
+    fun composeRasterLayerTiles(
+        page: InkPage,
+        layerId: String,
+        content: app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot,
+    ): PixelTileSurface? {
+        val layer = page.layers.firstOrNull { it.id == layerId && it.isPaintSurfaceLayer() }
+            ?: error("Raster layer does not exist")
+        if (layer.rasterRotationQuarterTurns.mod(4) != 0 || PageCropTransform.normalized(page.crop) != PageCrop()) return null
+        val reference = layer.rasterTileSurface
+        if (reference != null && (reference.logicalWidth != content.logicalWidth || reference.logicalHeight != content.logicalHeight ||
+                reference.tileSize != content.tileSize)) return null
+        // Every tile is replaced, so none of the saved ones is read: only the layer's identity is.
+        val surface = reference?.let { loadRasterTileSurface(it) { true } }
+            ?: PixelTileSurface(content.logicalWidth, content.logicalHeight, content.tileSize, pixelFormat = content.pixelFormat)
+        if (surface.pixelFormat != content.pixelFormat) return null
+        surface.adoptTiles(content) { true }
+        return surface
+    }
 
     /**
      * Replaces one dirty rectangle of the visible crop in the authoritative sparse surface.

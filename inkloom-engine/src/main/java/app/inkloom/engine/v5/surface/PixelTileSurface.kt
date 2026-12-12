@@ -470,6 +470,27 @@ class PixelTileSurface(
         if (changed) revisionValue++
     }
 
+    /**
+     * Where this surface's tile holds exactly what [source]'s does, it takes [source]'s tile in
+     * place of its own equal copy: what a filter leaves as it was costs no second tile. Returns
+     * how many tiles are now shared; a differently shaped [source] shares none. Not a history step.
+     */
+    fun shareTilesEqualTo(source: PixelTileSurfaceSnapshot): Int = synchronized(monitor) {
+        if (source.logicalWidth != logicalWidth || source.logicalHeight != logicalHeight ||
+            source.tileSize != tileSize || source.pixelFormat != pixelFormat) return@synchronized 0
+        check(activeTransactionId == null) { "Cannot share tiles while a write is active" }
+        var shared = 0
+        generations.entries.forEach { entry ->
+            val theirs = source.tileGeneration(entry.key) ?: return@forEach
+            val mine = entry.value
+            if (mine.pixels === theirs.pixels) { shared++; return@forEach }
+            if (!mine.pixels.contentEquals(theirs.pixels)) return@forEach
+            entry.setValue(PixelTileGeneration(generationIds.incrementAndGet(), theirs.pixels, theirs.nonTransparentPixelCount))
+            shared++
+        }
+        shared
+    }
+
     fun publishedTile(key: PixelTileKey): PixelTileGeneration? = synchronized(monitor) {
         generations[key]
     }
