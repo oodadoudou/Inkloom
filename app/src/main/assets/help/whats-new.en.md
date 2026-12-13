@@ -3,8 +3,12 @@
 - A new two-column workspace: tools, colour, brushes and layers sit in seamless columns in every painting editor, and a menu bar gathers preferences, pen pressure, shortcuts and other settings.
 - Canvas tabs: a strip under the canvas switches between open canvases and shows memory and disk use.
 - Brushes: colour blending, stabiliser levels and detailed settings; sizes up to 5000 px with a ×0.1–×50 multiplier; a new binary pen and eraser.
+- One brush tree: Basic, your own categories and My brushes, with sub-categories up to five levels; long-press to select several brushes and make a category, move, copy or export a brush pack; imported brushes and folders land in the open category; earlier categories carry over automatically.
+- Basic gains a set of everyday brushes: pencil, airbrush, brush, watercolour, marker, eraser, blur and smudge, effect, scatter and binary; the older brushes of the same kinds move to Basic › More.
+- Infinite canvas: pick it when creating a canvas, and the page grows in every direction as you paint near an edge; export crops to the drawn area.
+- New canvas from an image: pick an image or use one on the clipboard, and it becomes an editable background layer.
 - A compact layer palette with clipping, transparent-pixel lock and selection source, plus texture and watercolour edge layer effects.
-- Colour column: the wheel can fold away, with an intermediate colour bar and a colour scratch pad kept with each file.
+- Colour column: the wheel can fold away, with an intermediate colour bar and a colour scratch pad kept with each file; the mixing board mixes by pen pressure and the pad erases with the eraser.
 - Big files are steadier: large brushes, filters and many-layer files no longer run out of memory, and files with many layers open in the background without freezing the screen.
 
 ## 1.0.2
