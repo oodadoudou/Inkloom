@@ -56,6 +56,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             },
             grain = grain,
             grainDensity = program.textureGrain?.density ?: 0f,
+            grainLightPressure = app.inkloom.brushpresetv5.BrushMaterials.lightPressure(program.preset),
             grainScalePercent = program.textureGrain?.scale ?: 100f,
             grainMovement = program.textureGrain?.movement ?: 0f,
             grainZoom = program.textureGrain?.zoom ?: 0f,

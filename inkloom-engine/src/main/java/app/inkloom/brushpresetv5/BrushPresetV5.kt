@@ -84,7 +84,19 @@ data class BrushMaterialSettings(
     val strength: Float = .5f,
     /** The image's size: 1 as drawn, .25 to 4 times. */
     val scale: Float = 1f,
+    /**
+     * Texture only: pen pressure sets how much paper shows. A light touch shows more paper, up to
+     * [pressureAmount] of the way from [strength] to full at the lightest; a firm one keeps [strength].
+     */
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val pressureEnabled: Boolean = false,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val pressureAmount: Float = DEFAULT_PRESSURE_AMOUNT,
 ) {
+    companion object {
+        const val DEFAULT_PRESSURE_AMOUNT = .5f
+    }
+
     val builtIn: String? get() = source.takeIf { it.startsWith(BrushMaterials.BUILT_IN) }?.removePrefix(BrushMaterials.BUILT_IN)
     /** The user's image file, for packages and backups; null for a built-in one. */
     val assetPath: String? get() = source.takeUnless { it.startsWith(BrushMaterials.BUILT_IN) }
@@ -102,7 +114,16 @@ object BrushMaterials {
         require(material.source.isNotBlank()) { "A shape or texture needs an image" }
         require(material.strength.isFinite() && material.strength in 0f..1f) { "Shape and texture strength must be within 0..1" }
         require(material.scale.isFinite() && material.scale in MIN_SCALE..MAX_SCALE) { "Shape and texture scale must be within .25..4" }
+        require(material.pressureAmount.isFinite() && material.pressureAmount in 0f..1f) { "Texture pressure must be within 0..1" }
     }
+
+    /** How much more paper the lightest touch shows (the engines' light-pressure amount); 0 without pressure. */
+    fun lightPressure(preset: BrushPresetV5): Float =
+        preset.texture?.takeIf { it.pressureEnabled && it.strength < 1f }?.pressureAmount?.coerceIn(0f, 1f) ?: 0f
+
+    /** [density] at [pressure] with the light-pressure [amount]: firm keeps it, lighter moves it toward full. */
+    fun pressedDensity(density: Float, amount: Float, pressure: Float): Float =
+        if (amount <= 0f) density else (density + (1f - density) * amount * (1f - pressure.coerceIn(0f, 1f))).coerceIn(0f, 1f)
 
     /**
      * The texture as the stamp and wet engines take it: on the page, the same size at every brush

@@ -99,6 +99,8 @@ data class StampBrushDefinition(
     val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
     val grainPerPlot: Boolean = true,
+    /** The texture's light-pressure amount (BrushMaterials.pressedDensity); 0 leaves its density as it is. */
+    val grainLightPressure: Float = 0f,
     /**
      * The brush settings' Shape: a pattern lying on the page that eats into each dab's soft edge
      * where it is light, so the stroke's rim breaks up as paint bleeding into paper. Every dab sees
@@ -155,6 +157,7 @@ data class StampBrushDefinition(
         require(spacingReferencePixels.isFinite() && spacingReferencePixels in .1f..app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
         require(tips.isNotEmpty())
         require(grainDensity.isFinite() && grainDensity in 0f..1f)
+        require(grainLightPressure.isFinite() && grainLightPressure in 0f..1f)
         require(grainScalePercent.isFinite() && grainScalePercent in 1f..4000f)
         require(grainMovement.isFinite() && grainMovement in 0f..1f)
         require(grainZoom.isFinite() && grainZoom in 0f..1f)
@@ -470,7 +473,8 @@ class StampPaintOp(
                 // Opacity (with its pressure and taper) is the stroke's ceiling.
                 depositedAlpha = if (exhausted) 0f else definition.flow * definition.flowPressure.evaluate(sample.pressure),
                 ceiling = definition.opacity * definition.opacityPressure.evaluate(sample.pressure) * sample.opacityScale,
-                grainDensity = (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f),
+                grainDensity = app.inkloom.brushpresetv5.BrushMaterials.pressedDensity(
+                    (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f), definition.grainLightPressure, sample.pressure),
                 tip = tip,
                 paperAttenuation = definition.paperGrain?.strengthAt(sample.tiltRadians) ?: 0f,
                 sequence = dabSequence,
@@ -572,7 +576,7 @@ class StampPaintOp(
                             }
                             if (coverage <= 0f) continue
                             val index = (y - tileTop) * stride + x - tileLeft
-                            val cap = strokeTextureCap(definition, stream, x, y) * dab.ceiling
+                            val cap = strokeTextureCap(definition, stream, x, y, dab) * dab.ceiling
                             val color = dab.colorAt(x + .5f, y + .5f)
                             pixels[index] = when (definition.blend) {
                                 DryBlend.SOURCE_OVER -> if (definition.darkenTips || definition.transferMode.usesMaximumTransfer()) {
@@ -663,7 +667,7 @@ class StampPaintOp(
                         val existing = alpha[index].toInt() and 0xff
                         // The same three ways the colour path lays a dab: Darken keeps the most,
                         // a per-stroke texture fills toward its ceiling, otherwise build up.
-                        val cap = strokeTextureCap(definition, stream, x, y) * dab.ceiling
+                        val cap = strokeTextureCap(definition, stream, x, y, dab) * dab.ceiling
                         alpha[index] = when {
                             darken -> maxOf(existing, (coverage * cap * 255f + .5f).toInt().coerceIn(0, 255))
                             cap < FULL_CEILING -> {
@@ -812,12 +816,14 @@ class StampPaintOp(
 
         /**
          * Apply by each plot off: the texture is laid on the stroke once, as the most alpha the
-         * stroke may reach at (x, y). The texture then sits in the document, as Movement 1.
+         * stroke may reach at (x, y). The texture then sits in the document, as Movement 1. With a
+         * light-pressure amount the cap follows the dab's pressure, so a firmer pass fills in more.
          */
-        private fun strokeTextureCap(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int): Float {
-            if (definition.grain == null || definition.grainPerPlot || definition.grainDensity <= 0f) return 1f
+        private fun strokeTextureCap(definition: StampBrushDefinition, stream: StreamRuntime, x: Int, y: Int, dab: ResolvedDab): Float {
+            val density = if (definition.grainLightPressure > 0f) dab.grainDensity else definition.grainDensity
+            if (definition.grain == null || definition.grainPerPlot || density <= 0f) return 1f
             val sampled = grainAt(definition, stream, x + .5f, y + .5f, 0f, 0f)
-            return app.inkloom.document.TextureComposite.density(1f, sampled, definition.grainDensity, definition.grainMode,
+            return app.inkloom.document.TextureComposite.density(1f, sampled, density, definition.grainMode,
                 grainEdgeAt(definition, stream, x, y, 0f, 0f)).coerceIn(0f, 1f)
         }
 

@@ -117,13 +117,13 @@ class BrushMaterialsTest {
     private val width = 200
     private val height = 64
 
-    private fun draw(preset: BrushPresetV5, diameter: Float = 28f): IntArray {
+    private fun draw(preset: BrushPresetV5, diameter: Float = 28f, pressure: Float = 1f): IntArray {
         val surface = PixelTileSurface(width, height)
         val program = CompiledBrushProgramV5.compile(preset)
         val ink = 0xff203040.toInt()
         val paint = requireNotNull(ops.build(BrushPaintRequest(program, surface, diameter, ink, 1f, ink, DryBlend.SOURCE_OVER)))
         val session = paint.paintOp.begin(PaintOpContext(1L, surface.revision, "test")) as PublishablePaintOpSession
-        val samples = (0..24).map { i -> StrokeSample(i.toLong(), DocumentPoint(24f + i * 6f, 32f), i * 4_000_000L, 1f, 0f, 0f) }
+        val samples = (0..24).map { i -> StrokeSample(i.toLong(), DocumentPoint(24f + i * 6f, 32f), i * 4_000_000L, pressure, 0f, 0f) }
         samples.chunked(4).forEachIndexed { n, batch -> session.apply(PaintBatch(1L, n.toLong(), batch, null, false)) }
         session.finish(PaintBatch.empty(1L, 7L, true))
         session.publish().record.close()
@@ -144,6 +144,32 @@ class BrushMaterialsTest {
         // The paper shows: the stroke's middle is no longer even.
         val spread = full.max() - full.min()
         assertTrue("strength 100 leaves the paper's pattern: spread $spread", spread > 60)
+    }
+
+    @Test fun textureDepthFollowsPenPressureOnlyWithItsButtonOn() {
+        val pencil = preset("system-everyday-pencil")
+        val texture = BrushMaterialSettings(canvas.source, .4f)
+        val pressed = pencil.copy(texture = texture.copy(pressureEnabled = true, pressureAmount = 1f))
+        // How much of the stroke the paper leaves, against the same stroke with no texture.
+        fun kept(preset: BrushPresetV5, pressure: Float) =
+            draw(preset, 40f, pressure).sum().toDouble() / draw(pencil, 40f, pressure).sum()
+        val light = kept(pressed, .3f)
+        val firm = kept(pressed, 1f)
+        assertTrue("a light touch shows clearly more paper: $light vs $firm", light < firm - .15)
+        assertEquals("a firm touch keeps Strength", kept(pencil.copy(texture = texture), 1f), firm, .02)
+        // With the button off the stroke is today's, whatever the amount says.
+        val off = pencil.copy(texture = texture.copy(pressureAmount = .9f))
+        assertArrayEquals(draw(pencil.copy(texture = texture), 40f, .3f), draw(off, 40f, .3f))
+        assertFalse(BrushPresetV5Codec.encode(off).contains("pressureEnabled"))
+        assertFalse(BrushPresetV5Codec.encode(pencil.copy(texture = texture)).contains("pressureAmount"))
+        // The setting is saved with the brush.
+        assertEquals(pressed.texture, BrushPresetV5Codec.decodeOrNull(BrushPresetV5Codec.encode(pressed))?.texture)
+        // The wet engine takes it as well.
+        val wet = preset("system-everyday-watercolor")
+        val wetPressed = wet.copy(texture = texture.copy(pressureEnabled = true, pressureAmount = 1f))
+        fun wetKept(pressure: Float) = draw(wetPressed, 40f, pressure).sum().toDouble() /
+            draw(wet.copy(texture = texture), 40f, pressure).sum()
+        assertTrue("watercolor: light ${wetKept(.3f)} vs firm ${wetKept(1f)}", wetKept(.3f) < wetKept(1f) - .05)
     }
 
     @Test fun aTextureWorksOnAirbrushesAndPenLines() {

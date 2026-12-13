@@ -127,9 +127,20 @@ private fun MaterialRows(kind: Kind, preset: BrushPresetV5, onPreset: (BrushPres
     if (current == null) return
     var strength by remember(current) { mutableStateOf(current.strength * 100f) }
     var scale by remember(current) { mutableStateOf(current.scale * 100f) }
+    // A texture's strength can follow pen pressure, with its own button as Size and Opacity have.
+    val pressure = if (kind == Kind.TEXTURE) (if (current.pressureEnabled) DynamicsState.ON else DynamicsState.OFF) else null
     PropertyBar(tr("Strength", "强度"), strength, 0f..100f, { strength = it },
         { if (strength / 100f != current.strength) onPreset(with(current.copy(strength = (strength / 100f).coerceIn(0f, 1f)))) },
-        { "${it.toInt()}" }, onCancel = { strength = current.strength * 100f })
+        { "${it.toInt()}" }, dynamics = pressure,
+        onDynamics = pressure?.let { { onPreset(with(current.copy(pressureEnabled = !current.pressureEnabled))) } },
+        onCancel = { strength = current.strength * 100f })
+    if (kind == Kind.TEXTURE && current.pressureEnabled) {
+        var amount by remember(current) { mutableStateOf(current.pressureAmount * 100f) }
+        // How much more paper the lightest touch shows; a firm touch keeps Strength.
+        PropertyBar(tr("Light pressure", "飞白笔压"), amount, 0f..100f, { amount = it },
+            { if (amount / 100f != current.pressureAmount) onPreset(with(current.copy(pressureAmount = (amount / 100f).coerceIn(0f, 1f)))) },
+            { "${it.toInt()}%" }, onCancel = { amount = current.pressureAmount * 100f })
+    }
     PropertyBar(tr("Scale", "比例"), scale, BrushMaterials.MIN_SCALE * 100f..BrushMaterials.MAX_SCALE * 100f, { scale = it },
         { if (scale / 100f != current.scale) onPreset(with(current.copy(scale = (scale / 100f).coerceIn(BrushMaterials.MIN_SCALE, BrushMaterials.MAX_SCALE)))) },
         { "${it.toInt()}%" }, onCancel = { scale = current.scale * 100f })

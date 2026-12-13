@@ -39,6 +39,8 @@ data class WetPaintDefinition(
     val tips: List<BrushTipMask> = emptyList(),
     val grain: BrushTipMask? = null,
     val grainDensity: Float = 0f,
+    /** The texture's light-pressure amount (BrushMaterials.pressedDensity); 0 leaves its density as it is. */
+    val grainLightPressure: Float = 0f,
     /** Texture mode for [grain] (TextureComposite); the native depositor knows Multiply only. */
     val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** At least 1 pixel. */
@@ -88,6 +90,7 @@ data class WetPaintDefinition(
         require(pull.isFinite() && pull in 0f..1f)
         require(spacingRatio.isFinite() && spacingRatio in .005f..4f)
         require(grainDensity.isFinite() && grainDensity in 0f..1f)
+        require(grainLightPressure.isFinite() && grainLightPressure in 0f..1f)
         require(grainScalePercent.isFinite() && grainScalePercent in 1f..4000f)
         require(grainMovement.isFinite() && grainMovement in 0f..1f)
         require(grainZoom.isFinite() && grainZoom in 0f..1f)
@@ -321,7 +324,8 @@ class WetPaintOp(
                 (if (definition.thicknessVertical) 1f else thickness)).coerceAtLeast(.05f)
             val radiusY = (if (tipAspect <= 1f) diameter * .5f else diameter / tipAspect * .5f)
                 .times(vertical * (if (definition.thicknessVertical) thickness else 1f)).coerceAtLeast(.05f)
-            val grainDensity = (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f)
+            val grainDensity = app.inkloom.brushpresetv5.BrushMaterials.pressedDensity(
+                (definition.grainDensity * sample.channels.textureDensity).coerceIn(0f, 1f), definition.grainLightPressure, sample.pressure)
             val randomRotation = (randomUnit(track.dabSequence, particle, definition.renderSeed) * 2f - 1f) *
                 definition.randomRotationRadians
             val angle = definition.rotationRadians + randomRotation + when {
