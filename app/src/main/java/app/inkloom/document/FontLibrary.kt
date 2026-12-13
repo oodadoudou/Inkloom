@@ -124,10 +124,7 @@ class FontLibrary(root: File) {
     }
 
     private fun write(fonts: List<ImportedFont>) {
-        directory.mkdirs()
-        val temporary = File(directory, "index.json.tmp")
-        temporary.writeText(json.encodeToString(ListSerializer(ImportedFont.serializer()), fonts))
-        check(temporary.renameTo(index)) { "Could not save the font list" }
+        IndexFiles.write(index, json.encodeToString(ListSerializer(ImportedFont.serializer()), fonts), "Could not save the font list")
     }
 
     companion object {

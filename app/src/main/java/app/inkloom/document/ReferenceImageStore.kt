@@ -63,10 +63,7 @@ class ReferenceImageStore(root: File) {
     fun file(image: ReferenceImage): File = File(directory, image.file)
 
     private fun write(images: List<ReferenceImage>) {
-        directory.mkdirs()
-        val temporary = File(directory, "index.json.tmp")
-        temporary.writeText(json.encodeToString(ListSerializer(ReferenceImage.serializer()), images))
-        check(temporary.renameTo(index)) { "Could not save the Sub view list" }
+        IndexFiles.write(index, json.encodeToString(ListSerializer(ReferenceImage.serializer()), images), "Could not save the Sub view list")
     }
 
     companion object {

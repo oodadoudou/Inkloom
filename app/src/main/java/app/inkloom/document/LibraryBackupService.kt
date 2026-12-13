@@ -2,7 +2,7 @@
 
 package app.inkloom.document
 
-import app.inkloom.brushpresetv5.BrushMaterials
+import app.inkloom.brushpresetv5.BrushPresetAssets
 import app.inkloom.model.ImportedBrush
 import app.inkloom.importer.BrushGroupOperations
 import app.inkloom.settings.AppSettingsBackupCodec
@@ -83,8 +83,8 @@ class LibraryBackupService(private val filesRoot: File) {
                 dualTipPreviewPaths = brush.dualTipPreviewPaths.mapNotNull { writer.file(it, BRUSH_ASSETS) },
                 dualGrain = brush.dualGrain.copy(previewPath = writer.file(brush.dualGrainPreviewPath, BRUSH_ASSETS)),
                 grainPreviewPath = writer.file(brush.grainPreviewPath, BRUSH_ASSETS),
-                // The images picked in the brush settings' Shape and Texture menus go with the brush.
-                v5PresetJson = BrushMaterials.remappedEncoded(brush.v5PresetJson) { writer.file(it, BRUSH_ASSETS) },
+                // Every image the preset points at (tips, dual tips, textures, Shape and Texture) goes with the brush.
+                v5PresetJson = BrushPresetAssets.remappedEncoded(brush.v5PresetJson) { writer.file(it, BRUSH_ASSETS) },
             )
         }
         val portableDocuments = documents.map { document ->
@@ -169,7 +169,7 @@ class LibraryBackupService(private val filesRoot: File) {
             brush.dualTipPreviewPaths.forEach { reader.verify(it, BRUSH_ASSETS) }
             reader.verify(brush.dualGrainPreviewPath, BRUSH_ASSETS)
             reader.verify(brush.grainPreviewPath, BRUSH_ASSETS)
-            BrushMaterials.assetPaths(brush.v5PresetJson).forEach { reader.verify(it, BRUSH_ASSETS) }
+            BrushPresetAssets.paths(brush.v5PresetJson).forEach { reader.verify(it, BRUSH_ASSETS) }
         }
         val validDocuments = validItems(manifest.documents, { "Notebook ${it.title}" }) { document ->
             reader.verify(document.coverImagePath, DOCUMENT_ASSETS)
@@ -233,7 +233,7 @@ class LibraryBackupService(private val filesRoot: File) {
                 dualTipPreviewPaths = brush.dualTipPreviewPaths.mapNotNull { reader.retained(it, BRUSH_ASSETS) },
                 dualGrain = brush.dualGrain.copy(previewPath = reader.retained(brush.dualGrainPreviewPath, BRUSH_ASSETS)),
                 grainPreviewPath = reader.retained(brush.grainPreviewPath, BRUSH_ASSETS),
-                v5PresetJson = BrushMaterials.remappedEncoded(brush.v5PresetJson) { reader.retained(it, BRUSH_ASSETS) },
+                v5PresetJson = BrushPresetAssets.remappedEncoded(brush.v5PresetJson) { reader.retained(it, BRUSH_ASSETS) },
             )
         }
         val restoredDocuments = manifest.documents.map { document ->

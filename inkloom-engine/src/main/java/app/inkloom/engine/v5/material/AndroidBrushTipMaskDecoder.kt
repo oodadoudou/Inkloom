@@ -105,18 +105,23 @@ object AndroidBrushTipMaskDecoder {
 }
 
 /** Small bounded cache of immutable V5 tip masks. No Android Bitmap survives admission. */
-class BrushTipMaskCache(private val maximumBytes: Long = 24L * 1024L * 1024L) {
+class BrushTipMaskCache(
+    private val maximumBytes: Long = 24L * 1024L * 1024L,
+    /** How tips and textures are read from files: Android's decoder, or a test's own. */
+    private val decodeTip: (BrushTipMaskRequest) -> BrushTipMask? = AndroidBrushTipMaskDecoder::decode,
+    private val decodeGrain: (GrainMaskRequest) -> BrushTipMask? = AndroidBrushTipMaskDecoder::decodeGrain,
+) {
     private val values = object : LinkedHashMap<Any, BrushTipMask>(16, .75f, true) {}
     private var retainedBytes = 0L
 
     @Synchronized
     fun resolve(request: BrushTipMaskRequest): BrushTipMask? = resolve(request) {
-        AndroidBrushTipMaskDecoder.decode(request)
+        decodeTip(request)
     }
 
     @Synchronized
     fun resolveGrain(request: GrainMaskRequest): BrushTipMask? = resolve(request) {
-        AndroidBrushTipMaskDecoder.decodeGrain(request)
+        decodeGrain(request)
     }
 
     private fun resolve(key: Any, decoder: () -> BrushTipMask?): BrushTipMask? {
