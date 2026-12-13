@@ -4942,6 +4942,7 @@ private fun EditorScreen(
                         },
                         wheelShown = !(panel == EditorPanel.WHEEL && panelState.layout.compact && panelState.layout.wheelFolded),
                         scratch = if (panel == EditorPanel.SCRATCH) colorStudio.scratch(document.id) { colorScratchStore(document.id) } else null,
+                        erasing = tool == EditorTool.ERASER || transparentDrawing || activeBrush?.let(BrushRoleClassifier::isEraser) == true,
                     )
                     }
                     }

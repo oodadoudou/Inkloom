@@ -35,6 +35,21 @@ class MixingBoardTest {
         restored.restore(preview); assertArrayEquals(preview, restored.snapshot())
     }
 
+    @Test fun erasingTakesPaintOffWithAnExactPreviewAndUndo() {
+        val board = MixingBoard(120, 80)
+        board.begin(10f, 40f, MixingBoard.Tool.PAINT, 0xff0000ff.toInt(), 12f)
+        board.move(110f, 40f); board.finish()
+        val painted = board.snapshot()
+        board.begin(60f, 10f, MixingBoard.Tool.ERASE, 0xffffff00.toInt(), 12f)
+        board.move(60f, 70f)
+        val preview = board.snapshot()
+        assertEquals("the erased crossing is clear during the stroke", MixingBoard.PAPER, board.sample(60f, 40f))
+        assertEquals("paint away from the eraser stays", 0xff0000ff.toInt(), board.sample(20f, 40f))
+        assertTrue(board.finish()); assertArrayEquals(preview, board.snapshot())
+        assertTrue("the eraser never lays its colour down", board.snapshot().none { it and 0xffffff == 0xffff00 && it ushr 24 > 0 })
+        board.undo(); assertArrayEquals(painted, board.snapshot())
+    }
+
     @Test fun fastSparseStrokeHasNoHoles() {
         val board = MixingBoard(180, 60)
         board.begin(10f, 30f, MixingBoard.Tool.PAINT, 0xff112244.toInt(), 8f)

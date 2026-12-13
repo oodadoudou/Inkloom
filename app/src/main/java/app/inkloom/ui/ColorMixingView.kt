@@ -15,6 +15,8 @@ import app.inkloom.color.MixingBoard
 internal class ColorMixingView @JvmOverloads constructor(context: Context, private val session: ColorMixingSession = ColorMixingSession(context)) : View(context) {
     val board get() = session.board
     var tool = MixingBoard.Tool.PAINT
+    /** The editor is erasing (eraser tool, an eraser brush or the transparent colour): paint strokes erase here too. */
+    var erasing = false
     var ink = 0xff111111.toInt()
     var brushRadius = 12f
     var backgroundTone: Int? = 0xffeeeeea.toInt()
@@ -145,7 +147,7 @@ internal class ColorMixingView @JvmOverloads constructor(context: Context, priva
                 }
                 parent?.requestDisallowInterceptTouchEvent(true)
                 pointer = event.getPointerId(0); session.claim(this)
-                board.begin(x(event.x), y(event.y), tool, ink, brushRadius, pressure(0))
+                board.begin(x(event.x), y(event.y), strokeTool(event.getToolType(0)), ink, brushRadius, pressure(0))
             }
             MotionEvent.ACTION_MOVE -> {
                 val index = event.findPointerIndex(pointer)
@@ -177,6 +179,12 @@ internal class ColorMixingView @JvmOverloads constructor(context: Context, priva
             }
         }
         session.publish(); return true
+    }
+    /** A pen's eraser end, or painting while the editor erases, takes paint off; blending and picking stay as chosen. */
+    internal fun strokeTool(toolType: Int) = when {
+        tool == MixingBoard.Tool.PAINT && erasing -> MixingBoard.Tool.ERASE
+        toolType == MotionEvent.TOOL_TYPE_ERASER && tool != MixingBoard.Tool.PICK -> MixingBoard.Tool.ERASE
+        else -> tool
     }
     private fun contentScale() = min(width.toFloat() / board.width, height.toFloat() / board.height).coerceAtLeast(.001f) * zoom
     private fun boardX(x: Float) = (x - width / 2f - panX) / contentScale() + board.width / 2f

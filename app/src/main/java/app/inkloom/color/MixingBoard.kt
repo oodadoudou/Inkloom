@@ -1,6 +1,7 @@
 package app.inkloom.color
 
 import app.inkloom.engine.v5.coordinates.DocumentPoint
+import app.inkloom.engine.v5.raster.DryBlend
 import app.inkloom.engine.v5.raster.DryInkDefinition
 import app.inkloom.engine.v5.raster.DryInkPaintOp
 import app.inkloom.engine.v5.raster.PaintOpContext
@@ -18,12 +19,15 @@ import kotlin.math.roundToInt
 
 /** Independent pigment surface using the same incremental paint and spatial blend as the canvas. */
 class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
-    enum class Tool { PAINT, BLEND, PICK }
+    /** ERASE takes paint off with the same round tip PAINT lays it on with. New tools go last: the order is saved. */
+    enum class Tool { PAINT, BLEND, PICK, ERASE }
     private val surface = PixelTileSurface(width, height, tileSize = 64)
     private val bounds = PixelRect(0, 0, width, height)
     private val undo = ArrayDeque<PixelTileTransactionRecord>()
     private val redo = ArrayDeque<PixelTileTransactionRecord>()
     private var paint: PublishablePaintOpSession? = null
+    /** The stroke in progress erases: its preview is how much it takes away, not paint to lay over. */
+    private var erasing = false
     private var blend: RasterTileBlendSession? = null
     private val contribution = IntArray(width * height)
     private var transactionId = 0L
@@ -46,7 +50,8 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         (blend?.previewSnapshot() ?: surface.snapshot()).copyPremultipliedPixels(bounds, target)
         paint?.let { active ->
             active.previewSnapshot().copyPremultipliedPixels(bounds, contribution)
-            if (!NativeRasterOps.compositePremultipliedTile(target, contribution, width, 0, 0, width, height, 0)) {
+            if (erasing) for (i in target.indices) target[i] = erasedPremultiplied(target[i], contribution[i] ushr 24)
+            else if (!NativeRasterOps.compositePremultipliedTile(target, contribution, width, 0, 0, width, height, 0)) {
                 for (i in target.indices) target[i] = overPremultiplied(target[i], contribution[i])
             }
         }
@@ -63,7 +68,10 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         val px = x.toInt().coerceIn(0, width - 1)
         val py = y.toInt().coerceIn(0, height - 1)
         val base = (blend?.previewSnapshot() ?: surface.snapshot()).pixelAt(px, py)
-        return straight(paint?.let { overPremultiplied(base, it.previewSnapshot().pixelAt(px, py)) } ?: base)
+        return straight(paint?.let {
+            val stroke = it.previewSnapshot().pixelAt(px, py)
+            if (erasing) erasedPremultiplied(base, stroke ushr 24) else overPremultiplied(base, stroke)
+        } ?: base)
     }
     fun begin(x: Float, y: Float, tool: Tool, color: Int, radius: Float, pressure: Float = 1f) {
         cancel()
@@ -72,10 +80,12 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         dabX = x; dabY = y; distanceToNext = spacing
         transactionId++; ordinal = 0; sequence = 0
         when (tool) {
-            Tool.PAINT -> {
+            Tool.PAINT, Tool.ERASE -> {
+                erasing = tool == Tool.ERASE
                 paint = DryInkPaintOp(surface, DryInkDefinition(
-                    diameterPixels = this.radius * 2f, colorArgb = color or (0xff shl 24),
+                    diameterPixels = this.radius * 2f, colorArgb = if (erasing) 0xff000000.toInt() else color or (0xff shl 24),
                     hardness = .65f, minimumPressureScale = .2f,
+                    blend = if (erasing) DryBlend.DESTINATION_OUT else DryBlend.SOURCE_OVER,
                 )).begin(PaintOpContext(transactionId, surface.revision, "mixing-paint")) as PublishablePaintOpSession
                 applyPaint(x, y, lastPressure)
             }
@@ -118,7 +128,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     fun finish(): Boolean {
         val record = paint?.let { active ->
             active.finish(PaintBatch.empty(transactionId, ordinal++, true))
-            active.publish().record.also { paint = null }
+            active.publish().record.also { paint = null; erasing = false }
         } ?: blend?.let { active ->
             val remainder = hypot(lastX - dabX, lastY - dabY)
             if (remainder > .001f) depositBlend(active, lastX, lastY, lastPressure, (remainder / spacing).coerceAtMost(1f))
@@ -127,7 +137,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         return record(record)
     }
     fun cancel() {
-        paint?.cancel(); paint = null
+        paint?.cancel(); paint = null; erasing = false
         blend?.close(); blend = null
     }
     fun clear(): Boolean {
@@ -175,6 +185,15 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
             if (a == 255) return color
             fun c(shift: Int) = (((color ushr shift and 255) * 255 + a / 2) / a).coerceAtMost(255)
             return (a shl 24) or (c(16) shl 16) or (c(8) shl 8) or c(0)
+        }
+        /**
+         * A premultiplied pixel with [amount] (0..255) taken away. Rounds down, as the eraser's
+         * finished stroke does, so the preview and the result are the same pixels.
+         */
+        private fun erasedPremultiplied(pixel: Int, amount: Int): Int {
+            val keep = 255 - amount.coerceIn(0, 255)
+            fun c(shift: Int) = (pixel ushr shift and 255) * keep / 255
+            return (c(24) shl 24) or (c(16) shl 16) or (c(8) shl 8) or c(0)
         }
         private fun overPremultiplied(destination: Int, source: Int): Int {
             val inverse = 255 - (source ushr 24)

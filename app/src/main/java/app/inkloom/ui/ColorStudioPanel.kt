@@ -60,6 +60,8 @@ internal fun ColorStudioPanel(
     wheelShown: Boolean = true,
     /** The open file's colour scratch pad, for the scratch pad palette. */
     scratch: ColorMixingSession? = null,
+    /** The editor erases (eraser tool, eraser brush or transparent colour): painting on the boards erases too. */
+    erasing: Boolean = false,
 ) {
     val context = LocalContext.current
     if (fixedTab == null) RelayoutPaletteOnWindowResize()
@@ -106,12 +108,12 @@ internal fun ColorStudioPanel(
                         2 -> {
                             val mixingView = remember(context, state) { ColorMixingView(context, state.mixing) }
                             MixingPalette(color, language, ::pick, mixingView, state.mixingTool, state::selectTool,
-                                state.mixingRadius, state::setRadius, contentHeight, onOpenQuickPicker = { pickerStart = it })
+                                state.mixingRadius, state::setRadius, contentHeight, onOpenQuickPicker = { pickerStart = it }, erasing = erasing)
                         }
                         3 -> NearbyColorPalette(draft, language, ::pick, onOpenQuickPicker = { pickerStart = it })
                         4 -> ColorSliderPanel(color, onColorPreview, ::pick)
                         5 -> IntermediateColorBar(draft.color, language, contentHeight, ::pick)
-                        6 -> scratch?.let { ColorScratchPalette(color, language, ::pick, it, state.mixingTool, state::selectTool, state.mixingRadius, contentHeight) }
+                        6 -> scratch?.let { ColorScratchPalette(color, language, ::pick, it, state.mixingTool, state::selectTool, state.mixingRadius, contentHeight, erasing) }
                     }
                 }
             }
@@ -361,6 +363,7 @@ private fun MixingPalette(
     radius: Float, onRadius: (Float) -> Unit,
     availableHeight: androidx.compose.ui.unit.Dp,
     onOpenQuickPicker: (Int) -> Unit,
+    erasing: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("inkloom_color_palette", Context.MODE_PRIVATE) }
@@ -386,7 +389,7 @@ private fun MixingPalette(
                 modifier = Modifier.fillMaxWidth().height(boardHeight).clipToBounds().border(.5.dp, OutlineSoft)
                     .semantics { contentDescription = tr("Color mixing board", "混色画板") },
                 update = {
-                    it.ink = color; it.tool = tool; it.brushRadius = radius; it.onPick = onPick
+                    it.ink = color; it.tool = tool; it.erasing = erasing; it.brushRadius = radius; it.onPick = onPick
                     it.backgroundTone = tones[background]
                     it.contentDescription = tr("Color mixing board", "混色画板")
                     it.onHistory = { undo, redo -> canUndo = undo; canRedo = redo }
@@ -429,7 +432,8 @@ private fun MixingPalette(
                     }
                 }
             }
-            listOf(Triple(MixingBoard.Tool.PAINT, InkloomIcons.Brush, tr("Paint on mixing board", "混色画笔")),
+            listOf(if (erasing) Triple(MixingBoard.Tool.PAINT, InkloomIcons.Eraser, tr("Erase on mixing board", "在混色画板上擦除"))
+                else Triple(MixingBoard.Tool.PAINT, InkloomIcons.Brush, tr("Paint on mixing board", "混色画笔")),
                 Triple(MixingBoard.Tool.BLEND, InkloomIcons.Drop, tr("Blend on mixing board", "混合颜色")),
                 Triple(MixingBoard.Tool.PICK, InkloomIcons.Eyedropper, tr("Pick from mixing board", "吸取混色"))).forEach { (value, icon, label) ->
                 StudioIcon(icon, label, selected = tool == value) { onTool(value) }

@@ -123,6 +123,7 @@ internal fun IntermediateColorBar(current: Int, language: UiLanguage, availableH
 internal fun ColorScratchPalette(
     color: Int, language: UiLanguage, onPick: (Int) -> Unit, session: ColorMixingSession,
     tool: MixingBoard.Tool, onTool: (MixingBoard.Tool) -> Unit, radius: Float, availableHeight: Dp,
+    erasing: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = remember(session) { ColorMixingView(context, session) }
@@ -137,14 +138,15 @@ internal fun ColorScratchPalette(
             modifier = Modifier.fillMaxWidth().height((availableHeight - PanelMetrics.ScratchToolRowHeight).coerceAtLeast(24.dp))
                 .clipToBounds().semantics { contentDescription = tr("Color scratch pad", "颜色草稿") },
             update = {
-                it.ink = color; it.tool = tool; it.brushRadius = radius; it.onPick = onPick
+                it.ink = color; it.tool = tool; it.erasing = erasing; it.brushRadius = radius; it.onPick = onPick
                 it.backgroundTone = 0xffffffff.toInt(); it.surroundTone = surround
                 it.contentDescription = tr("Color scratch pad", "颜色草稿")
                 it.onHistory = { undo, redo -> canUndo = undo; canRedo = redo }
                 it.onStorageError = { storageError = true }
             }) }
         Row(Modifier.fillMaxWidth().height(PanelMetrics.ScratchToolRowHeight), verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple(MixingBoard.Tool.PAINT, InkloomIcons.Brush, tr("Paint on scratch pad", "在草稿上涂抹")),
+            listOf(if (erasing) Triple(MixingBoard.Tool.PAINT, InkloomIcons.Eraser, tr("Erase on scratch pad", "在草稿上擦除"))
+                else Triple(MixingBoard.Tool.PAINT, InkloomIcons.Brush, tr("Paint on scratch pad", "在草稿上涂抹")),
                 Triple(MixingBoard.Tool.BLEND, InkloomIcons.Drop, tr("Blend on scratch pad", "在草稿上混色")),
                 Triple(MixingBoard.Tool.PICK, InkloomIcons.Eyedropper, tr("Pick from scratch pad", "从草稿取色"))).forEach { (value, icon, label) ->
                 ScratchTool(icon, label, selected = tool == value) { onTool(value) }
