@@ -16,6 +16,7 @@ import app.inkloom.engine.v5.material.BrushTipMaskRequest
 import app.inkloom.engine.v5.material.GrainMaskRequest
 import app.inkloom.engine.v5.material.PressureResponse
 import app.inkloom.engine.v5.material.TiltResponse
+import app.inkloom.engine.v5.material.shapedBy
 import app.inkloom.engine.v5.raster.DryBlend
 import app.inkloom.engine.v5.raster.DryInkDefinition
 import app.inkloom.engine.v5.raster.DryInkPaintOp
@@ -122,9 +123,33 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         return assets.map { path -> masks.resolve(tipRequest(program, path)) ?: return null }
     }
 
+    /** The image of the program's Shape, from Inkloom's own or the user's file; null without one or when unreadable. */
+    private fun shapeImage(program: CompiledBrushProgramV5): BrushTipMask? {
+        val shape = program.preset.shape?.takeIf { it.strength > 0f } ?: return null
+        return app.inkloom.brushpresetv5.BrushMaterialCatalog.mask(shape.source)
+            ?: masks.resolveGrain(GrainMaskRequest(shape.source, 0f, 0f, false, false))
+    }
+
+    /** The Shape as the stamp engine's edge pattern: its image, strength and page size. */
+    internal data class EdgePattern(val image: BrushTipMask?, val strength: Float, val wavelength: Float)
+
+    internal fun edgePattern(program: CompiledBrushProgramV5): EdgePattern {
+        val shape = program.preset.shape
+        val image = shapeImage(program) ?: return EdgePattern(null, 0f, SHAPE_PATTERN_PIXELS)
+        return EdgePattern(image, requireNotNull(shape).strength.coerceIn(0f, 1f),
+            SHAPE_PATTERN_PIXELS * shape.scale.coerceIn(app.inkloom.brushpresetv5.BrushMaterials.MIN_SCALE, app.inkloom.brushpresetv5.BrushMaterials.MAX_SCALE))
+    }
+
+    /** A wet brush's tips with the Shape laid over each, turned from dab to dab, as its engine has no page pattern. */
+    private fun shapedWetTips(program: CompiledBrushProgramV5, tips: List<BrushTipMask>): List<BrushTipMask> {
+        val shape = program.preset.shape ?: return tips
+        val image = shapeImage(program) ?: return tips
+        return tips.map { it.shapedBy(image, shape.strength, shape.scale) }
+    }
+
     internal fun textureGrain(settings: TextureGrainSettings?, seed: Int): Pair<BrushTipMask?, GrainOffset> {
         if (settings == null) return null to GrainOffset(0f, 0f)
-        val mask = masks.resolveGrain(
+        val mask = app.inkloom.brushpresetv5.BrushMaterialCatalog.mask(settings.assetPath) ?: masks.resolveGrain(
             GrainMaskRequest(settings.assetPath, settings.brightness, settings.contrast, settings.reversed, settings.emphasized),
         ) ?: return null to GrainOffset(0f, 0f)
         return mask to GrainBehavior.offset(seed, settings.offsetJitter)
@@ -137,6 +162,9 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         val stampProgram = program.stamp
         val sprayProgram = stampProgram?.spray
         val particleDiameter = particleDiameter(diameter, sprayProgram, request.surface.logicalWidth.toFloat())
+        // The texture picked in the brush settings; an airbrush had none before.
+        val airbrushGrain = if (program.preset.texture != null) textureGrain(program.textureGrain, program.renderSeed) else null to GrainOffset(0f, 0f)
+        val shapePattern = edgePattern(program)
         val stamp = StampBrushDefinition(
             kind = PaintOpKind.AIRBRUSH,
             diameterPixels = particleDiameter.coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS),
@@ -146,6 +174,20 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             flow = gapAdjustedFlow(program),
             spacingRatio = program.spacingPolicy?.value?.coerceIn(.01f, 2f) ?: .12f,
             tips = listOf(BrushTipMask.solidCircle(96, program.tip.hardness.coerceIn(0f, 1f))),
+            edgePattern = shapePattern.image,
+            edgePatternStrength = shapePattern.strength,
+            edgePatternWavelength = shapePattern.wavelength,
+            grain = airbrushGrain.first,
+            grainDensity = program.textureGrain?.density ?: 0f,
+            grainScalePercent = program.textureGrain?.scale ?: 100f,
+            grainMovement = program.textureGrain?.movement ?: 0f,
+            grainZoom = program.textureGrain?.zoom ?: 0f,
+            grainRotationRadians = Math.toRadians((program.textureGrain?.rotationDegrees ?: 0f).toDouble()).toFloat(),
+            grainPhaseX = airbrushGrain.second.x,
+            grainPhaseY = airbrushGrain.second.y,
+            grainOffsetJitter = program.textureGrain?.offsetJitter == true,
+            grainMode = program.textureGrain?.mode ?: app.inkloom.document.TextureComposite.MULTIPLY,
+            grainPerPlot = program.textureGrain?.perPlot != false,
             sizePressure = responses.size,
             sizeTilt = responses.sizeTilt,
             opacityPressure = responses.opacity,
@@ -181,6 +223,10 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
                 listOf(BrushTipMask.procedural(texture.proceduralKind, 96, program.renderSeed,
                     texture.toothStrength.coerceIn(0f, 1f), program.tip.hardness.coerceIn(0f, 1f)))
             }.orEmpty()
+        }.let { tips ->
+            // A shape needs a tip to roughen: the wet engine's own round one becomes a mask.
+            if ((program.preset.shape?.strength ?: 0f) <= 0f) tips
+            else shapedWetTips(program, tips.ifEmpty { listOf(BrushTipMask.solidCircle(SHAPED_TIP_PIXELS, program.tip.hardness.coerceIn(0f, 1f))) })
         }
         val (grain, grainOffset) = textureGrain(program.textureGrain, program.renderSeed)
         val wet = WetPaintDefinition(
@@ -213,7 +259,9 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             rotationRadians = Math.toRadians(program.tip.rotationDegrees.toDouble()).toFloat(),
             followStrokeDirection = stampProgram?.followStrokeDirection == true,
             followStylusOrientation = stampProgram?.followStylusOrientation == true,
-            randomRotationRadians = Math.toRadians((stampProgram?.randomRotationDegrees ?: 0f).toDouble()).toFloat(),
+            // A shaped wet tip turns from dab to dab, so its image roughens the rim instead of drawing lines along it.
+            randomRotationRadians = Math.toRadians((stampProgram?.randomRotationDegrees ?: 0f).toDouble()).toFloat()
+                .let { if ((program.preset.shape?.strength ?: 0f) > 0f) maxOf(it, (2.0 * Math.PI).toFloat()) else it },
             renderSeed = program.renderSeed,
             particlesPerPlot = stampProgram?.particlesPerPlot ?: 1,
             particlesPerPlotJitter = stampProgram?.particlesPerPlotJitter ?: 0f,
@@ -287,6 +335,12 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             val gap = (program.spacingPolicy?.value ?: ROUND_PEN_GAP).coerceIn(.01f, 2f)
             return (1f - Math.pow((1f - flow).toDouble(), (1f / gap).toDouble()).toFloat()).coerceIn(flow, 1f)
         }
+
+        /** A shaped wet tip's grid, so the shape's image keeps its detail. */
+        private const val SHAPED_TIP_PIXELS = 192
+
+        /** The page pixels a Shape image spans at scale 1. */
+        private const val SHAPE_PATTERN_PIXELS = 256f
 
         private val STAMP_BACKENDS = setOf(RenderBackend.ASSET_STAMP, RenderBackend.PROCEDURAL_STAMP)
 

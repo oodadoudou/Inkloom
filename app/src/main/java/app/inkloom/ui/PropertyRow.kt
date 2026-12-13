@@ -135,7 +135,9 @@ internal fun PropertySwitch(label: String, checked: Boolean, onChecked: (Boolean
  */
 @Composable
 internal fun PropertyChoice(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
-                            showLabel: Boolean = true) {
+                            showLabel: Boolean = true,
+                            /** A small picture in front of an option in the menu, such as a texture's swatch. */
+                            picture: ((Int) -> androidx.compose.ui.graphics.ImageBitmap?)? = null) {
     var open by remember { mutableStateOf(false) }
     val current = options.getOrNull(selected).orEmpty()
     Box(modifier.fillMaxWidth()) {
@@ -157,9 +159,13 @@ internal fun PropertyChoice(label: String, options: List<String>, selected: Int,
         }
         DropdownMenu(open, { open = false }, shape = MenuShape) {
             options.forEachIndexed { index, name ->
+                val swatch = picture?.invoke(index)
                 StudioMenuItem(
                     text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = { open = false; if (index != selected) onSelect(index) },
+                    leadingIcon = swatch?.let { image -> {
+                        androidx.compose.foundation.Image(image, null, Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)))
+                    } },
                     modifier = Modifier.semantics { this.selected = index == selected },
                     trailingIcon = if (index == selected) ({ Icon(InkloomIcons.Check, null, Modifier.size(16.dp)) }) else null,
                 )

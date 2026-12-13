@@ -136,6 +136,11 @@ internal fun BrushToolSettings(
                 if (compact) byId[MinimumOpacityOption]?.let { PressureRow(it) }
             }
             onAntiAlias?.let { AntiAliasRow(brush.antiAliasMode, it) }
+            // Shape and texture under the minimums, as in the reference; not for Liquify or a pixel page's brush.
+            if (showOpacity && !pixelSizes) preset?.let { current ->
+                BrushMaterialRows(current, { next -> runCatching { latestPreset(next) }.onFailure { failure -> error = failure.message } },
+                    { message -> error = message })
+            }
             val dual = preset?.dual
             if (dual != null && onDualBrush != null) PropertySwitch(tr("Dual brush", "双重画笔"), dual.enabled, onDualBrush)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }

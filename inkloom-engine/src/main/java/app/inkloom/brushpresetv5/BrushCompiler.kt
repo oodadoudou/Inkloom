@@ -165,6 +165,8 @@ class CompiledBrushProgramV5 private constructor(
                 }
             }
             preset.textureGrain?.let(::requireValidTextureGrain)
+            preset.shape?.let(BrushMaterials::requireValid)
+            preset.texture?.let(BrushMaterials::requireValid)
             preset.stroke?.let(::requireValidStroke)
             preset.dynamics.velocity?.let { velocity ->
                 require(velocity.scale.isFinite() && velocity.scale in 0f..10f) { "Speed scale must be within 0..10" }
@@ -191,11 +193,13 @@ class CompiledBrushProgramV5 private constructor(
             }.orEmpty().distinct()
             val hasImportedTip = importedTipPaths.isNotEmpty()
             val hasProceduralTip = preset.tipTexture?.procedural == true
+            // A pen line has no tip to shape or texture: with either set it is stamped with its round tip.
+            val stampsForMaterials = family == BrushFamily.INK && (preset.shape != null || preset.texture != null)
             return CompiledBrushProgramV5(
                 preset = preset,
                 output = preset.output,
                 capabilities = capabilities,
-                backend = BrushCapabilities.backend(family, hasImportedTip, hasProceduralTip),
+                backend = BrushCapabilities.backend(family, hasImportedTip, hasProceduralTip || stampsForMaterials),
                 tip = CompiledTip(
                     size = preset.tip.size,
                     aspect = preset.tip.aspect,
@@ -241,7 +245,7 @@ class CompiledBrushProgramV5 private constructor(
                 grainSampler = preset.paperGrain?.let {
                     CompiledGrainSampler(it.scale, it.density, it.strength)
                 },
-                textureGrain = preset.textureGrain,
+                textureGrain = preset.texture?.let(BrushMaterials::textureGrain) ?: preset.textureGrain,
                 strokeShaping = CompiledStrokeShaping(
                     smoothing = preset.stroke?.smoothing ?: 0f,
                     taperStartEnabled = preset.stroke?.taperStartEnabled ?: false,

@@ -99,6 +99,16 @@ data class StampBrushDefinition(
     val grainMode: Int = app.inkloom.document.TextureComposite.MULTIPLY,
     /** Apply by each plot: on, every dab is textured; off, the texture caps the stroke once. */
     val grainPerPlot: Boolean = true,
+    /**
+     * The brush settings' Shape: a pattern lying on the page that eats into each dab's soft edge
+     * where it is light, so the stroke's rim breaks up as paint bleeding into paper. Every dab sees
+     * the same pattern at a spot, so going over it keeps the rim. Null draws the tip as it is.
+     */
+    val edgePattern: BrushTipMask? = null,
+    /** How far [edgePattern] eats in, 0 to 1. */
+    val edgePatternStrength: Float = 0f,
+    /** The page pixels [edgePattern] spans before it repeats. */
+    val edgePatternWavelength: Float = 128f,
     /** Tip flips. */
     val flipHorizontal: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
     val flipVertical: app.inkloom.brushpresetv5.TipFlip = app.inkloom.brushpresetv5.TipFlip.OFF,
@@ -167,7 +177,7 @@ data class StampBrushDefinition(
     }
 
     /** The native depositors know only Middle anti-aliasing, Multiply texture by each plot, no flips and build-up. */
-    val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM &&
+    val nativeCoverage: Boolean get() = antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM && edgePattern == null &&
         (grain == null || grainMode == app.inkloom.document.TextureComposite.MULTIPLY && grainPerPlot) &&
         flipHorizontal == app.inkloom.brushpresetv5.TipFlip.OFF && flipVertical == app.inkloom.brushpresetv5.TipFlip.OFF && !darkenTips &&
         tips.none { it.subShare != null }
@@ -731,7 +741,8 @@ class StampPaintOp(
             x: Int,
             y: Int,
         ): Float {
-            val shape = dab.coverageAt(x + .5f, y + .5f)
+            val shape = definition.edgePattern?.let { edged(dab, it, definition, x, y) }
+                ?: dab.coverageAt(x + .5f, y + .5f)
             var coverage = (if (definition.antiAlias == app.inkloom.document.BrushAntiAlias.MEDIUM) shape
                 else app.inkloom.document.BrushAntiAlias.shapeCoverage(shape, definition.antiAlias)) * dab.depositedAlpha
             if (coverage <= 0f) return 0f
@@ -746,6 +757,34 @@ class StampPaintOp(
                     grainEdgeAt(definition, stream, x, y, dab.centerX, dab.centerY))
             }
             return coverage.coerceIn(0f, 1f)
+        }
+
+        /**
+         * The dab's coverage at (x, y) with the Shape pattern: the lighter the pattern there, the
+         * further in from the dab's outline paint is taken away, so a hard pen's rim tears as well
+         * as a soft brush's; the middle lightens a little where the pattern is lightest.
+         */
+        private fun edged(dab: ResolvedDab, pattern: BrushTipMask, definition: StampBrushDefinition, x: Int, y: Int): Float {
+            val tip = dab.coverageAt(x + .5f, y + .5f)
+            if (tip <= 0f) return 0f
+            val strength = definition.edgePatternStrength
+            if (strength <= 0f) return tip
+            fun repeat(value: Float): Float = value - kotlin.math.floor(value)
+            val wavelength = definition.edgePatternWavelength
+            val keep = pattern.coverageAt(repeat((x + .5f) / wavelength), repeat((y + .5f) / wavelength))
+            val eaten = strength * (1f - keep)
+            // How far out from the centre (x, y) lies, 1 at the dab's outline.
+            val dx = x + .5f - dab.centerX
+            val dy = y + .5f - dab.centerY
+            val along = (dab.cosine * dx + dab.sine * dy) / dab.radiusX.coerceAtLeast(.5f)
+            val across = (-dab.sine * dx + dab.cosine * dy) / dab.radiusY.coerceAtLeast(.5f)
+            val reach = kotlin.math.sqrt(along * along + across * across)
+            // The outer part of the dab, up to half its radius at full strength on the lightest
+            // pattern, fades out; the soft rim of a soft tip goes the same way.
+            val inner = 1f - eaten * .5f
+            val outline = if (reach <= inner) 1f else ((1f - reach) / (1f - inner).coerceAtLeast(1e-3f)).coerceIn(0f, 1f)
+            val rim = ((tip - eaten * .5f) / (1f - eaten * .5f)).coerceIn(0f, 1f)
+            return minOf(rim, tip * outline) * (1f - eaten * .3f)
         }
 
         /** The texture at (x, y): in the document with Movement 1, following the dab with Movement 0. */

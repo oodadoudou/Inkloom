@@ -30,6 +30,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
         val tips = ops.programTips(program) ?: return null
         val (grain, grainOffset) = ops.textureGrain(program.textureGrain, program.renderSeed)
         val particleDiameter = ops.particleDiameter(diameter, sprayProgram, surfaceWidth)
+        val shapePattern = ops.edgePattern(program)
         val stamp = StampBrushDefinition(
             kind = if (request.erase) PaintOpKind.ERASER else when (program.backend) {
                 RenderBackend.AIRBRUSH -> PaintOpKind.AIRBRUSH
@@ -64,6 +65,9 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
             grainOffsetJitter = program.textureGrain?.offsetJitter == true,
             grainMode = program.textureGrain?.mode ?: app.inkloom.document.TextureComposite.MULTIPLY,
             grainPerPlot = program.textureGrain?.perPlot != false,
+            edgePattern = shapePattern.image,
+            edgePatternStrength = shapePattern.strength,
+            edgePatternWavelength = shapePattern.wavelength,
             antiAlias = request.antiAlias,
             flipHorizontal = program.preset.tipTexture?.flipHorizontal ?: app.inkloom.brushpresetv5.TipFlip.OFF,
             flipVertical = program.preset.tipTexture?.flipVertical ?: app.inkloom.brushpresetv5.TipFlip.OFF,

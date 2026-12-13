@@ -137,6 +137,10 @@ internal fun LazyListScope.studioRows(
     if (group == BrushOptionGroup.BASIC && size != null) item(key = "canvasSize") {
         BrushStudioSizeRow(size.size, size.value, language, size.onValue)
     }
+    // Shape and Texture, the same rows as the Tool property's.
+    if (group == BrushOptionGroup.BASIC) item(key = "materials") {
+        androidx.compose.foundation.layout.Column { BrushMaterialRows(preset, edit::set) }
+    }
     if (group == BrushOptionGroup.TIP) item(key = "shapePresets") { BrushShapePresetRow(preset, language, edit::set) }
     if (BrushStudioLayout.hasSources(group)) item(key = "sources") {
         if (preset.identity.family == BrushFamily.AIRBRUSH && group == BrushOptionGroup.SOURCES)

@@ -90,7 +90,7 @@ internal class BrushSourceWorkspace(private val context:Context): AutoCloseable 
             return BuiltInBrushSource.entries.firstOrNull { it.grain==grain && builtInName(it)==name }
         }
         fun contentHash(bytes:ByteArray):String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        fun paths(p:BrushPresetV5):List<String> = p.tipTexture?.let { it.assetPaths.ifEmpty { listOfNotNull(it.assetPath) } }.orEmpty()+listOfNotNull(p.textureGrain?.assetPath)+p.dual?.tipAssetPaths.orEmpty()+listOfNotNull(p.dual?.textureGrain?.assetPath)
+        fun paths(p:BrushPresetV5):List<String> = p.tipTexture?.let { it.assetPaths.ifEmpty { listOfNotNull(it.assetPath) } }.orEmpty()+listOfNotNull(p.textureGrain?.assetPath)+p.dual?.tipAssetPaths.orEmpty()+listOfNotNull(p.dual?.textureGrain?.assetPath)+app.inkloom.brushpresetv5.BrushMaterials.assetPaths(p)
         fun replace(p:BrushPresetV5,role:BrushSourceRole,path:String,index:Int=0):BrushPresetV5 {
             fun replaced(paths:List<String>):List<String> = paths.toMutableList().apply { if(index in indices) set(index,path) else add(path) }
             return when(role) {

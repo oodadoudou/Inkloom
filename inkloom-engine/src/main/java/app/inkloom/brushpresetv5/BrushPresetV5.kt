@@ -59,7 +59,87 @@ data class BrushPresetV5(
     val antiOverflow: AntiOverflowSettings? = null,
     /** Reserved for family-specific knobs that are not part of the common contract. */
     val engineOptions: EngineOptions = EngineOptions(),
+    /**
+     * Shape: an image that roughens the tip, from none at strength 0 to the full image at 1.
+     * Null keeps the tip as it is; absent from presets saved before it, which stay byte for byte.
+     */
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val shape: BrushMaterialSettings? = null,
+    /**
+     * Texture: a paper image that lies on the page and takes paint out of the stroke where the paper
+     * is low. It takes the place of [textureGrain] while set; null leaves the brush's own texture.
+     */
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val texture: BrushMaterialSettings? = null,
 )
+
+/**
+ * A shape or texture picked from the brush settings: one of Inkloom's own ([BrushMaterials.BUILT_IN]
+ * followed by its id) or an image the user added (its file path), with its strength and scale.
+ */
+@Serializable
+data class BrushMaterialSettings(
+    val source: String,
+    /** 0 leaves the brush as it is; 1 applies the image in full. */
+    val strength: Float = .5f,
+    /** The image's size: 1 as drawn, .25 to 4 times. */
+    val scale: Float = 1f,
+) {
+    val builtIn: String? get() = source.takeIf { it.startsWith(BrushMaterials.BUILT_IN) }?.removePrefix(BrushMaterials.BUILT_IN)
+    /** The user's image file, for packages and backups; null for a built-in one. */
+    val assetPath: String? get() = source.takeUnless { it.startsWith(BrushMaterials.BUILT_IN) }
+}
+
+/** What the shape and texture settings mean to the compiler and the brush files. */
+object BrushMaterials {
+    const val BUILT_IN = "builtin:"
+    const val MIN_SCALE = .25f
+    const val MAX_SCALE = 4f
+    /** A built-in texture's tile, in page pixels at scale 1. */
+    const val TEXTURE_TILE_PIXELS = 256f
+
+    fun requireValid(material: BrushMaterialSettings) {
+        require(material.source.isNotBlank()) { "A shape or texture needs an image" }
+        require(material.strength.isFinite() && material.strength in 0f..1f) { "Shape and texture strength must be within 0..1" }
+        require(material.scale.isFinite() && material.scale in MIN_SCALE..MAX_SCALE) { "Shape and texture scale must be within .25..4" }
+    }
+
+    /**
+     * The texture as the stamp and wet engines take it: on the page, the same size at every brush
+     * size, and laid on the stroke once as the most paint each spot may take, so going over a spot
+     * again does not fill the paper's low parts.
+     */
+    fun textureGrain(texture: BrushMaterialSettings): TextureGrainSettings = TextureGrainSettings(
+        assetPath = texture.source,
+        density = texture.strength.coerceIn(0f, 1f),
+        scale = (TEXTURE_TILE_PIXELS * texture.scale.coerceIn(MIN_SCALE, MAX_SCALE)).coerceIn(1f, 4000f),
+        movement = 1f,
+        zoom = 1f,
+        perPlot = false,
+    )
+
+    /** The user images a preset's shape and texture use, for packages and backups. */
+    fun assetPaths(preset: BrushPresetV5): List<String> = listOfNotNull(preset.shape?.assetPath, preset.texture?.assetPath)
+
+    /** The user images in an encoded preset; none when it has none or cannot be read. */
+    fun assetPaths(encoded: String?): List<String> = BrushPresetV5Codec.decodeOrNull(encoded)?.let(::assetPaths).orEmpty()
+
+    /**
+     * [encoded] with its shape's and texture's user images moved by [move] (a backup's own names, and
+     * back); unchanged, byte for byte, when it has none.
+     */
+    fun remappedEncoded(encoded: String?, move: (String) -> String?): String? {
+        val preset = BrushPresetV5Codec.decodeOrNull(encoded) ?: return encoded
+        if (assetPaths(preset).isEmpty()) return encoded
+        return BrushPresetV5Codec.encode(remapped(preset) { path -> requireNotNull(move(path)) { "A brush's shape or texture image is missing" } })
+    }
+
+    /** [preset] with its shape's and texture's user images moved by [move]. */
+    fun remapped(preset: BrushPresetV5, move: (String) -> String): BrushPresetV5 = preset.copy(
+        shape = preset.shape?.let { it.assetPath?.let { path -> it.copy(source = move(path)) } ?: it },
+        texture = preset.texture?.let { it.assetPath?.let { path -> it.copy(source = move(path)) } ?: it },
+    )
+}
 
 @Serializable
 enum class BrushOutput { PAINT, ERASE }

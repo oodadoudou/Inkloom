@@ -31,6 +31,17 @@ enum class BuiltInBrushSource(val grain: Boolean, val english: String, val chine
 }
 
 /**
+ * A built-in shape for the brush settings' Shape menu: a tileable grey image laid over the tip, its
+ * dark parts keeping the paint and its light parts taking it away, drawn by code.
+ */
+enum class BuiltInBrushShape(val english: String, val chinese: String) {
+    BLEED("Bleed", "晕开"),
+    BLEED_GRAIN("Bleed and grain", "晕开带颗粒"),
+    RAGGED("Ragged", "毛边"),
+    SPECKLE("Speckle", "斑点"),
+}
+
+/**
  * Brush source image edits that need no Android types: trimming to the drawn content, squaring a
  * tip so it rotates evenly, and generating the built-in sources. Paper textures wrap at their edges,
  * so they repeat without seams.
@@ -38,6 +49,7 @@ enum class BuiltInBrushSource(val grain: Boolean, val english: String, val chine
 object BrushSourceImages {
     const val GRAIN_SIZE = 512
     const val TIP_SIZE = 256
+    const val SHAPE_SIZE = 256
 
     /** The area that differs from the background: opaque content of a transparent image, or what stands out from the border colour. */
     fun contentBounds(image: SourcePixels): IntArray? {
@@ -85,6 +97,21 @@ object BrushSourceImages {
         BuiltInBrushSource.SPLATTER -> tip { x, y, _ -> splatter(x, y) }
         BuiltInBrushSource.BRISTLES -> tip { x, y, _ -> bristles(x, y) }
         BuiltInBrushSource.CHARCOAL -> tip { x, y, _ -> charcoal(x, y) }
+    }
+
+    /** A Shape menu image, [SHAPE_SIZE] square; it wraps at its edges like the paper textures. */
+    fun generate(shape: BuiltInBrushShape): SourcePixels = gray(SHAPE_SIZE) { px, py ->
+        // The noise lattices wrap across GRAIN_SIZE, so the half-size image is read at twice the step.
+        val x = px * (GRAIN_SIZE / SHAPE_SIZE); val y = py * (GRAIN_SIZE / SHAPE_SIZE)
+        val keep = when (shape) {
+            // Soft islands with torn rims, as paint gathers on damp paper.
+            // fbm keeps mostly within ±0.2, so it is stretched to reach from paper to full paint.
+            BuiltInBrushShape.BLEED -> smooth(fbm(x, y, 131, 8, 5) * 2.4f + .6f, 1f)
+            BuiltInBrushShape.BLEED_GRAIN -> smooth(fbm(x, y, 131, 8, 5) * 2.4f + .6f, 1f) * (.5f + .5f * smooth(fbm(x, y, 137, 96, 2) * 3f + .6f, 1f))
+            BuiltInBrushShape.RAGGED -> smooth(fbm(x, y, 139, 32, 4) * 3f + .55f, 1f)
+            BuiltInBrushShape.SPECKLE -> .15f + .85f * (1f - smooth(cells(x, y, 24, 149) - .25f, .2f))
+        }
+        1f - keep.coerceIn(0f, 1f)
     }
 
     // ----- generators: coordinates are in [0, size); grain noise wraps every GRAIN_SIZE pixels -----

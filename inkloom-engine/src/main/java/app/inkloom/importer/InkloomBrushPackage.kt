@@ -184,6 +184,7 @@ class InkloomBrushPackage(private val assetDirectory: File) {
             preset.textureGrain?.assetPath?.let(::add)
             preset.dual?.tipAssetPaths?.let(::addAll)
             preset.dual?.textureGrain?.assetPath?.let(::add)
+            addAll(app.inkloom.brushpresetv5.BrushMaterials.assetPaths(preset))
         }.filter(String::isNotBlank)
     }
 
@@ -191,7 +192,7 @@ class InkloomBrushPackage(private val assetDirectory: File) {
         val encoded = brush.v5PresetJson ?: return null
         val preset = requireNotNull(BrushPresetV5Codec.decodeOrNull(encoded)) { "Invalid brush preset" }
         fun required(path: String): String = requireNotNull(map(path)) { "Brush preset references a missing asset" }
-        return BrushPresetV5Codec.encode(preset.copy(
+        return BrushPresetV5Codec.encode(app.inkloom.brushpresetv5.BrushMaterials.remapped(preset, ::required).copy(
             tipTexture = preset.tipTexture?.let { it.copy(
                 assetPath = it.assetPath?.let(::required), assetPaths = it.assetPaths.map(::required)) },
             textureGrain = preset.textureGrain?.let { it.copy(assetPath = required(it.assetPath)) },
