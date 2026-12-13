@@ -404,6 +404,14 @@ fun InkloomApp(initialIntent: Intent?) {
     var brushImportFailures by remember { mutableStateOf(brushImportFailureStore.load()) }
     var brushImportFailuresOpen by remember { mutableStateOf(false) }
     var pendingBrushImportGroup by remember { mutableStateOf<String?>(null) }
+    /** The brush tree as it stands: as saved, or made once from the old pages and groups. */
+    fun currentBrushTree() = resolveBrushTree(settings, importedBrushes, brushGroups)
+    fun saveBrushTree(tree: app.inkloom.settings.BrushTree) {
+        val text = app.inkloom.settings.BrushTree.encode(tree)
+        if (text != settings.brushTree) updateSettings(settings.copy(brushTree = text))
+    }
+    val deepFolderNote = settings.language.text("Some folders were deeper than five levels; their brushes were put in the fifth level.",
+        "部分文件夹超过 5 层，其中的笔刷已放入第 5 层。")
 
     fun brushSourceName(uri: Uri): String = runCatching {
         context.contentResolver.query(
@@ -438,12 +446,60 @@ fun InkloomApp(initialIntent: Intent?) {
         if (refreshed != importedBrushes) { importedBrushes = refreshed; brushStore.save(refreshed) }
         val reconciledGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, refreshed)
         if (reconciledGroups != brushGroups) { brushGroups = reconciledGroups; brushGroupStore.save(reconciledGroups) }
+        // The first start after an update builds the brush tree from the old pages and groups, once.
+        saveBrushTree(currentBrushTree())
     }
 
-    val brushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    /** Brush packs: each recreates its categories inside the category open in the brushes panel. */
+    fun importBrushPacks(uris: List<Uri>) = importScope.launch {
+        for (uri in uris) {
+            val work = java.io.File(context.cacheDir, "brush-pack-${System.nanoTime()}")
+            try {
+                val (pack, imported) = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    work.mkdirs()
+                    val source = java.io.File(work, "pack.zip")
+                    context.contentResolver.openInputStream(uri)?.use { input -> source.outputStream().use { input.copyTo(it) } }
+                        ?: error(settings.language.text("The brush pack could not be opened", "无法打开笔刷包"))
+                    val read = app.inkloom.importer.BrushPackCodec.read(source, java.io.File(work, "brushes"))
+                    fun paths(node: app.inkloom.settings.BrushPackNode): List<String> = node.brushes + node.children.flatMap(::paths)
+                    read to paths(read).distinct().associateWith { path ->
+                        repository.importDetailed(Uri.fromFile(java.io.File(path))).getOrNull()?.renderableBrushes.orEmpty()
+                    }
+                }
+                val before = currentBrushTree()
+                val merged = BrushGroupOperations.mergeImports(importedBrushes, imported.values.flatten())
+                // A brush already in the library is placed as the one there.
+                fun idsFor(path: String) = imported[path].orEmpty().mapNotNull { brush ->
+                    (merged.firstOrNull { it.id == brush.id } ?: merged.firstOrNull { it.sha256 != null && it.sha256 == brush.sha256 && it.name == brush.name })?.id
+                }
+                fun mapped(node: app.inkloom.settings.BrushPackNode): app.inkloom.settings.BrushPackNode =
+                    node.copy(brushes = node.brushes.flatMap(::idsFor).distinct(), children = node.children.map(::mapped))
+                val (placed, flattened) = before.placePack(before.openCategory?.id ?: app.inkloom.settings.BrushTree.MINE, mapped(pack))
+                saveBrushTree(placed)
+                importedBrushes = merged
+                brushGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, merged)
+                withContext(Dispatchers.IO) { brushStore.save(merged); brushGroupStore.save(brushGroups) }
+                val count = imported.values.sumOf { it.size }
+                val missing = imported.count { it.value.isEmpty() }
+                Toast.makeText(context, listOfNotNull(
+                    settings.language.text("Brush pack \"${pack.name}\": $count brushes.", "笔刷包「${pack.name}」：$count 支笔刷。"),
+                    settings.language.text("$missing could not be read.", "$missing 支无法读取。").takeIf { missing > 0 },
+                    deepFolderNote.takeIf { flattened },
+                ).joinToString(" "), Toast.LENGTH_LONG).show()
+            } catch (failure: Exception) {
+                importError = ImportFailure.opening(failure, settings.language)
+            } finally {
+                withContext(Dispatchers.IO) { work.deleteRecursively() }
+            }
+        }
+    }
+    val brushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
         val targetGroup = pendingBrushImportGroup
         pendingBrushImportGroup = null
-        importScope.launch {
+        val (packUris, uris) = picked.partition { brushSourceName(it).endsWith(".${app.inkloom.importer.BrushPackCodec.EXTENSION}", ignoreCase = true) }
+        if (packUris.isNotEmpty()) importBrushPacks(packUris)
+        if (uris.isNotEmpty()) importScope.launch {
             val results = withContext(Dispatchers.IO) {
                 uris.map { uri ->
                     runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -466,10 +522,27 @@ fun InkloomApp(initialIntent: Intent?) {
                 val groupsCreated = additions.map(ImportedBrush::groupName).map(String::trim)
                     .filter(String::isNotEmpty).distinctBy(String::lowercase)
                     .count { it.lowercase() !in existingGroupKeys }
-                importedBrushes = BrushGroupOperations.mergeImports(importedBrushes, additions)
+                val merged = BrushGroupOperations.mergeImports(importedBrushes, additions)
+                var flattened = false
+                if (targetGroup == null) {
+                    // Into the category open in the brushes panel; a file holding several groups keeps them as sub-categories.
+                    val known = importedBrushes.mapTo(mutableSetOf(), ImportedBrush::id)
+                    val added = merged.filter { it.id !in known }
+                    val entries = batches.flatMap { batch ->
+                        val ids = batch.renderableBrushes.mapTo(mutableSetOf(), ImportedBrush::id)
+                        val mine = added.filter { it.id in ids }
+                        val grouped = mine.map { it.groupName }.distinct().size > 1
+                        mine.map { (if (grouped) app.inkloom.settings.BrushTree.groupSegments(it.groupName) else emptyList()) to it.id }
+                    }
+                    val before = currentBrushTree()
+                    val (placed, cut) = before.place(before.openCategory?.id ?: app.inkloom.settings.BrushTree.MINE, entries)
+                    saveBrushTree(placed); flattened = cut
+                }
+                importedBrushes = merged
                 brushStore.save(importedBrushes)
                 brushGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, importedBrushes)
                 brushGroupStore.save(brushGroups)
+                if (flattened) Toast.makeText(context, deepFolderNote, Toast.LENGTH_LONG).show()
                 val importLedger = BrushImportLedger.combine(batches.map(BrushImportBatch::ledger))
                     .withGroupsCreated(groupsCreated)
                 val importSummary = importLedger.summary
@@ -509,6 +582,10 @@ fun InkloomApp(initialIntent: Intent?) {
             importScope.launch {
                 val issues=mutableListOf<String>()
                 var imported=0; var duplicates=0; var rejected=0; var processed=0; var skipped=0; var total=0
+                // The folder stands for the category open in the brushes panel; its sub-folders become sub-categories.
+                val target=currentBrushTree().openCategory?.id ?: app.inkloom.settings.BrushTree.MINE
+                var flattened=false
+                fun below(groupName: String)=app.inkloom.settings.BrushTree.groupSegments(groupName).drop(1)
                 try {
                     val tree=app.inkloom.importer.BrushDocumentTree(context.contentResolver,uri)
                     val plan=withContext(Dispatchers.IO) {
@@ -517,6 +594,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     }
                     issues += plan.errors; skipped=plan.skipped; total=plan.files.size
                     brushGroups=BrushGroupOperations.reconcileRegisteredGroups(brushGroups+plan.groups,importedBrushes)
+                    currentBrushTree().place(target, emptyList(), plan.groups.map(::below).filter { it.isNotEmpty() }).let { (tree, cut) -> saveBrushTree(tree); flattened=flattened || cut }
                     withContext(Dispatchers.IO) { brushGroupStore.save(brushGroups) }
                     for(source in plan.files) {
                         if(stopFolderImport.get()) break
@@ -534,6 +612,8 @@ fun InkloomApp(initialIntent: Intent?) {
                             }
                             val merged=app.inkloom.importer.BrushFolderImport.merge(importedBrushes,additions)
                             imported += merged.size-importedBrushes.size; duplicates += additions.size-(merged.size-importedBrushes.size)
+                            val known=importedBrushes.mapTo(mutableSetOf(),ImportedBrush::id)
+                            currentBrushTree().place(target, merged.filter { it.id !in known }.map { below(it.groupName) to it.id }).let { (tree, cut) -> saveBrushTree(tree); flattened=flattened || cut }
                             importedBrushes=merged
                             brushGroups=BrushGroupOperations.reconcileRegisteredGroups(brushGroups,merged)
                             // Persist each completed file before allowing Stop or another source.
@@ -547,7 +627,7 @@ fun InkloomApp(initialIntent: Intent?) {
                     val summary=settings.language.text(
                         "${if(stopFolderImport.get()) "Stopped" else "Finished"}: $processed / $total files. Imported $imported brushes; $duplicates duplicates; $rejected rejected or failed brushes; $skipped non-brush files skipped.",
                         "${if(stopFolderImport.get()) "已停止" else "已完成"}：$processed / $total 个文件。新增 $imported 支笔刷，跳过 $duplicates 支重复笔刷，$rejected 支笔刷不支持或失败，跳过 $skipped 个非笔刷文件。")
-                    folderImportReport=(listOf(summary)+issues).joinToString("\n\n")
+                    folderImportReport=(listOf(summary)+listOfNotNull(deepFolderNote.takeIf { flattened })+issues).joinToString("\n\n")
                 }
             }
         }
@@ -821,6 +901,26 @@ fun InkloomApp(initialIntent: Intent?) {
             updateSettings(settings.copy(shortcutBindings = imported.bindings, shortcutAxisBindings = imported.axisBindings, shortcutButtonBindings = imported.buttonBindings, shortcutBrushGroupTargets = imported.brushGroupTargets, toolboxQuickSlots = imported.quickSlots))
             Toast.makeText(context, settings.language.text("Shortcut profile restored.", "快捷键配置已恢复。"), Toast.LENGTH_LONG).show()
         }.onFailure { importError = ImportFailure.opening(it, settings.language) }
+    }
+    var pendingBrushPack by remember { mutableStateOf<app.inkloom.settings.BrushPackNode?>(null) }
+    val brushPackExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val pack = pendingBrushPack
+        pendingBrushPack = null
+        if (uri != null && pack != null) importScope.launch {
+            val library = (systemBrushCatalog() + importedBrushes).associateBy(ImportedBrush::id)
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                        app.inkloom.importer.BrushPackCodec.write(pack, library, repository::writePackage, output)
+                    } ?: error(settings.language.text("The selected destination could not be opened", "无法打开所选位置"))
+                }
+            }.onSuccess { written ->
+                Toast.makeText(context, listOfNotNull(
+                    settings.language.text("Exported ${written.brushes} brushes.", "已导出 ${written.brushes} 支笔刷。"),
+                    settings.language.text("Left out: ${written.skipped.joinToString()}", "未能导出：${written.skipped.joinToString("、")}").takeIf { written.skipped.isNotEmpty() },
+                ).joinToString(" "), Toast.LENGTH_LONG).show()
+            }.onFailure { importError = ImportFailure.saving(it, settings.language) }
+        }
     }
     val brushExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.inkloom.brush+zip")) { uri ->
         val brush = pendingBrushExport
@@ -1129,6 +1229,12 @@ fun InkloomApp(initialIntent: Intent?) {
                 brushPicker.launch(arrayOf("*/*"))
             },
             onImportBrushFolder = { brushFolderPicker.launch(null) },
+            onBrushTree = ::saveBrushTree,
+            onExportBrushPack = { pack ->
+                pendingBrushPack = pack
+                val safeName = pack.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "Brushes" }
+                brushPackExportPicker.launch("$safeName.${app.inkloom.importer.BrushPackCodec.EXTENSION}")
+            },
             brushImportFailureCount = brushImportFailures.size,
             onOpenBrushImportFailures = { brushImportFailures = brushImportFailureStore.load(); brushImportFailuresOpen = true },
             onBrushGridLayout = { updateSettings(settings.copy(brushGridLayout = it)) },
@@ -1301,6 +1407,10 @@ private fun EditorScreen(
     onBack: () -> Unit,
     onImportBrushes: (String?) -> Unit,
     onImportBrushFolder: () -> Unit,
+    /** Saves the brush tree; it reads the settings as they are at the call, so it can follow another change. */
+    onBrushTree: (app.inkloom.settings.BrushTree) -> Unit,
+    /** Writes a category of the brush tree, with its sub-categories, to a brush pack file the user picks. */
+    onExportBrushPack: (app.inkloom.settings.BrushPackNode) -> Unit,
     brushImportFailureCount: Int,
     onOpenBrushImportFailures: () -> Unit,
     onBrushGridLayout: (Boolean) -> Unit,
@@ -1770,18 +1880,30 @@ private fun EditorScreen(
     val brushPopup = remember { BrushPopupState() }
     val toolPicks = remember { ToolPicks() }
     val toolPopup = remember { BrushPopupState() }
+    /** Shows [brush]'s category in the brushes panel (the first one holding it), unfolding those above it. */
+    fun showBrushCategory(brush: ImportedBrush?) {
+        val id = brush?.id?.let(app.inkloom.brushpresetv5.BrushInPlaceEdit::visibleId) ?: return
+        val tree = resolveBrushTree(settings, brushes, brushGroups)
+        val shown = tree.locate(id)?.let(tree::select) ?: return
+        if (shown != tree) onBrushTree(shown)
+    }
     /** Every other tool's pop-up: its sub tools and their settings, beside the button that opened it. */
     fun openToolPopup(anchor: androidx.compose.ui.unit.IntRect, side: BrushPopupSide) {
         brushPopup.close()
+        // A tool whose only choices are brushes has no pop-up: its brushes are a category of the brushes panel.
+        if (tool in BrushOnlyTools) { toolPopup.close(); showBrushCategory(activeBrush); setBrushPanelOpen(true); return }
         toolPopup.toggle(BrushPopupRequest(anchor, side))
     }
     val contextToolBounds = remember { arrayOf(androidx.compose.ui.unit.IntRect.Zero) }
-    /** The brush pop-up from a drawing tool's button: its sub tool groups, on the current brush's group. */
+    /**
+     * A drawing tool's button tapped again: its brushes are a category of the brushes panel, so the
+     * panel opens on the current brush's category; there is no second brush list in a pop-up.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun openBrushPopup(from: EditorTool, anchor: androidx.compose.ui.unit.IntRect, side: BrushPopupSide) {
-        val group = BrushToolKinds.current(from, activeBrush, settings.brushGroupKinds)
-            ?.let { BrushToolKinds.popupGroup(it, activeBrush, settings.brushGroupKinds) }
-        toolPopup.close()
-        brushPopup.toggle(BrushPopupRequest(anchor, side, group))
+        toolPopup.close(); brushPopup.close()
+        showBrushCategory(activeBrush)
+        setBrushPanelOpen(true)
     }
     var zoom by remember(document.id) { mutableFloatStateOf(1f) }
     var panX by remember(document.id) { mutableFloatStateOf(0f) }
@@ -3192,73 +3314,25 @@ private fun EditorScreen(
                 }
             }
         }
-        /** The brush library: the Brushes palette, or the list of the brush pop-up ([popup]). */
-        @Composable
-        fun BrushLibraryPane(modifier: Modifier, popup: Boolean = false, popupGroup: String? = null, headerAction: (@Composable () -> Unit)? = null) {
-            BrushPanel(
-                brushes = brushes,
-                usage = brushUsage,
-                onUsage = ::changeBrushUsage,
-                registeredGroups = brushGroups,
-                selectedBrushId = selectedBrushId,
-                requestedGroup = activeBrush?.groupName ?: if (tool == EditorTool.ERASER) "Erasers" else null,
-                settings = settings,
-                onClose = { if (popup) brushPopup.close() else setBrushPanelOpen(false) },
-                onBrushSelected = ::selectWorkspaceBrush,
-                onImportBrushes = onImportBrushes,
-                onImportBrushFolder = onImportBrushFolder,
-                brushImportFailureCount = brushImportFailureCount,
-                onOpenBrushImportFailures = onOpenBrushImportFailures,
-                onBrushGridLayout = onBrushGridLayout,
-                onBrushCategoryWidth = onBrushCategoryWidth,
-                onExportBrush = onExportBrush,
-                onUpdateBrush = ::updateLibraryBrush,
-                onReplaceBrushes = { updated ->
-                    onReplaceBrushes(updated)
-                    activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } }
-                    if (activeBrush == null) selectedBrushId = null
-                },
-                onReplaceGroups = onReplaceBrushGroups,
-                onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
-                onReorderBrush = onReorderBrush,
-                modifier = modifier,
-                savedSize = { brush ->
-                    if (brush.id == activeBrush?.id) brushSize
-                    else savedBrushSize(brush, brush.defaultSize, BrushRoleClassifier.editorTool(brush))
-                },
-                onOpenStudio = ::openBrushDetail,
-                onResetBrush = { brush -> runCatching { brushInPlaceEditor.reset(brushes, brush) }.onSuccess { showBrushInPlace(brush, it) }
-                    .onFailure { Toast.makeText(context, it.message ?: "Reset failed", Toast.LENGTH_LONG).show() } },
-                groupTabs = popup, openGroup = popupGroup, headerAction = headerAction,
-                // The pop-up is the tool's own palette; the Brushes window stays the whole library.
-                kinds = BrushLibraryKinds(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds).takeIf { popup }, settings.brushGroupKinds) {
-                    onSettingsChange(settings.copy(brushGroupKinds = it))
-                },
-            )
+        /** The brushes panel's tree: as saved, or made once from the old pages and groups. */
+        val brushTree = remember(settings.brushTree, settings.brushPages, brushes, brushGroups, settings.language, settings.fluidPainting) {
+            resolveBrushTree(settings, brushes, brushGroups)
         }
-        /** The compact style's brush tiles: the user's pages, built from the library the first time they show. */
-        @Composable fun brushTilesHost(): BrushTilesHost {
-            val names = app.inkloom.settings.BrushPageNames(tr("Basic", "基本"), tr("Paint mixing", "颜料混合"), tr("My brushes", "我的笔刷"), tr("Binary", "二值"))
-            val pages = remember(settings.brushPages, brushes, settings.fluidPainting) {
-                val system = systemBrushCatalog().filter { settings.fluidPainting || it.groupName != SystemBrushCatalog.PAINT_BLEND_GROUP }
-                BrushPages.decode(settings.brushPages)?.withNewPages(system, names)
-                    ?: BrushPages.initial(system, app.inkloom.importer.BrushLibraryInventory.importedUsable(brushes), names)
-            }
-            return BrushTilesHost(
-                library = availableBrushes, stored = brushes, pages = pages,
-                onPages = { onSettingsChange(settings.copy(brushPages = BrushPages.encode(it))) },
-                selectedBrushId = selectedBrushId, groupKinds = settings.brushGroupKinds,
-                onSelect = ::selectWorkspaceBrush, onOpenSettings = ::openBrushDetail,
-                onReplaceStored = { updated ->
-                    onReplaceBrushes(updated)
-                    // A factory brush in use is not among the stored records and stays in use.
-                    activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } ?: current.takeIf { c -> brushes.none { it.id == c.id } } }
-                    if (activeBrush == null) selectedBrushId = null
-                },
-                onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
-                onExport = onExportBrush, onImport = { onImportBrushes(null) },
-            )
-        }
+        fun brushTreeHost() = BrushTreeHost(
+            library = availableBrushes, stored = brushes, tree = brushTree, onTree = onBrushTree,
+            selectedBrushId = selectedBrushId, groupKinds = settings.brushGroupKinds,
+            onSelect = ::selectWorkspaceBrush, onOpenSettings = ::openBrushDetail,
+            onReplaceStored = { updated ->
+                onReplaceBrushes(updated)
+                // A factory brush in use is not among the stored records and stays in use.
+                activeBrush = activeBrush?.let { current -> updated.firstOrNull { it.id == current.id } ?: current.takeIf { c -> brushes.none { it.id == c.id } } }
+                if (activeBrush == null) selectedBrushId = null
+            },
+            onDeleteBrush = { brushId -> onDeleteBrush(brushId); if (activeBrush?.id == brushId) { activeBrush = null; selectedBrushId = null } },
+            onExport = onExportBrush, onExportPack = onExportBrushPack,
+            onImportFiles = { onImportBrushes(null) }, onImportFolder = onImportBrushFolder,
+            importFailureCount = brushImportFailureCount, onOpenImportFailures = onOpenBrushImportFailures,
+        )
         /** What a non-brush tool's settings read and change, for its pop-up, its palette and the context bar. */
         val editorBridge = LocalEditorBridge.current
         fun toolSettingsInput() = ToolSettingsInput(
@@ -3370,17 +3444,6 @@ private fun EditorScreen(
             ),
             title = toolLabel(tool, settings.language), tag = ToolPopupTag,
             pinDescription = tr("Keep tool settings open", "固定工具设置窗口"),
-        )
-        @Composable
-        fun BrushPopupHost() = BrushPopup(brushPopup,
-            saved = BrushPopupSize(settings.brushPopupWidthDp, settings.brushPopupHeightDp, settings.brushPopupSplit),
-            onSaved = { onSettingsChange(settings.copy(brushPopupWidthDp = it.widthDp, brushPopupHeightDp = it.heightDp, brushPopupSplit = it.split)) },
-            onPin = ::pinBrushPopup,
-            content = BrushPopupContent(
-                list = { group, pin, modifier -> BrushLibraryPane(modifier, popup = true, popupGroup = group, headerAction = pin) },
-                settings = { modifier -> ToolPropertiesPane(modifier, topDivider = false) },
-                collapsedHeader = { modifier -> BrushPopupCollapsedHeader(activeBrush, toolLabel(tool, settings.language), modifier) { brushPopup.settingsCollapsed = false } },
-            ),
         )
         // Open canvases: only the current one holds a live canvas. Leaving one finishes and saves its
         // work, then the canvas is rebuilt for the next document, which releases the old one's display
@@ -4253,6 +4316,8 @@ private fun EditorScreen(
                 }
                 fun pickBrushKind(kind: BrushToolKind) {
                     when (val pick = brushKindPick(kind, activeBrush, settings, availableBrushes)) { is BrushKindPick.Tool -> chooseTool(pick.tool); is BrushKindPick.Brush -> selectWorkspaceBrush(pick.brush) }
+                    // The brushes panel follows to the picked brush's category.
+                    showBrushCategory(activeBrush)
                 }
                 toolPicks.tool = ::chooseTool; toolPicks.kind = ::pickBrushKind
                 if (settings.showToolbar) CompositionLocalProvider(LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds), ::pickBrushKind), LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) }, LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) { ToolDock(tool = tool, toolPaletteLayout = settings.toolPaletteLayout, onTool = ::chooseTool, onUndo = { canvasView?.undo() }, onRedo = { canvasView?.redo() }, referenceTarget = settings.referenceTarget, onReferenceTarget = { onSettingsChange(settings.copy(referenceTarget = it)) }, correctLineMode = settings.correctLineMode, correctLineAmount = settings.correctLineAmount, onCorrectLineMode = { onSettingsChange(settings.copy(correctLineMode = it)) }, onCorrectLineAmount = { onSettingsChange(settings.copy(correctLineAmount = it.coerceIn(0f, 1f))) }, eraserPreset = settings.eraserPreset, onEraserPreset = { preset -> onSettingsChange(settings.copy(eraserPreset = preset)) }, rulerEnabled = settings.rulerEnabled, rulerSnapDegrees = settings.rulerSnapDegrees, onToggleRuler = { onSettingsChange(settings.copy(rulerEnabled = !settings.rulerEnabled)) }, onRulerSnap = { onSettingsChange(settings.copy(rulerSnapDegrees = it)) }, onResetRuler = { onSettingsChange(settings.copy(rulerCenterX = .5f, rulerCenterY = .5f, rulerAngleDegrees = 0f)) }, gridSnapEnabled = viewSnapOn(CommandCatalog.SHOW_GRID, settings), gridSpacing = settings.gridSpacing, alignmentGuidesEnabled = settings.alignmentGuidesEnabled, onToggleGridSnap = { toggledViewSnap(CommandCatalog.SHOW_GRID, settings)?.let(onSettingsChange) }, onGridSpacing = { onSettingsChange(settings.copy(gridSpacing = it)) }, onToggleAlignmentGuides = { onSettingsChange(settings.copy(alignmentGuidesEnabled = !settings.alignmentGuidesEnabled)) }, onResetAlignmentGuides = { onSettingsChange(settings.copy(verticalGuideX = .5f, horizontalGuideY = .5f)) }, onDragStart = {
@@ -4855,9 +4920,8 @@ private fun EditorScreen(
                 modifier = Modifier.fillMaxSize(),
             )
                     }
-                    // The compact style shows the user's pages of brush tiles; the others the whole library.
-                    EditorPanel.BRUSHES -> if (panelState.layout.compact) BrushTilesPane(brushTilesHost(), Modifier.fillMaxSize())
-                        else BrushLibraryPane(Modifier.fillMaxSize())
+                    // One brush tree in every layout: its tabs, sub-categories and brushes.
+                    EditorPanel.BRUSHES -> BrushTreePane(brushTreeHost(), Modifier.fillMaxSize())
                     EditorPanel.TOOLBOX -> CompositionLocalProvider(
                         LocalBrushKindRail provides BrushKindRail(BrushToolKinds.current(tool, activeBrush, settings.brushGroupKinds)) { toolPicks.kind(it) },
                         LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) },
@@ -4949,7 +5013,6 @@ private fun EditorScreen(
                 }
             }
         })
-        BrushPopupHost()
         ToolPopupHost()
         // Where the dragged panel rail will land.
         if (panelRailDrag != null) Box(Modifier.align(if (panelRailLandsLeft()) Alignment.CenterStart else Alignment.CenterEnd)

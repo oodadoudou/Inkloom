@@ -83,7 +83,7 @@ object AppSettingsBackupCodec {
         put("toolPropertyPins", ToolPropertyPins.encode(toolPropertyPins)); put("textTool", TextToolSettings.encode(textTool))
         put("exportPresets", ExportPresets.encode(exportPresets))
         put("balloonTool", BalloonToolSettings.encode(balloonTool))
-        put("brushGridLayout", brushGridLayout); put("brushPages", brushPages); put("brushCategoryWidthDp",brushCategoryWidthDp); brushSizeScale?.let { put("brushSizeScale", it.name) };
+        put("brushGridLayout", brushGridLayout); put("brushPages", brushPages); put("brushTree", brushTree); put("brushCategoryWidthDp",brushCategoryWidthDp); brushSizeScale?.let { put("brushSizeScale", it.name) };
         put("brushPopupWidthDp", brushPopupWidthDp); put("brushPopupHeightDp", brushPopupHeightDp); put("brushPopupSplit", brushPopupSplit)
         put("layerPanelDualList", layerPanelDualList); put("layerPanelSplitFraction", layerPanelSplitFraction); put("layerRowDensity", layerRowDensity.name)
         put("layerShowThumbnails", layerShowThumbnails); put("layerShowDetails", layerShowDetails); put("vectorEraseWholeLine", vectorEraseWholeLine)
@@ -161,6 +161,7 @@ object AppSettingsBackupCodec {
             showToolbar = boolean("showToolbar", defaults.showToolbar),
             brushGridLayout = boolean("brushGridLayout", defaults.brushGridLayout),
             brushPages = text("brushPages"),
+            brushTree = text("brushTree"),
             brushCategoryWidthDp = float("brushCategoryWidthDp",defaults.brushCategoryWidthDp).coerceIn(56f,360f),
             brushSizeScale = BrushSizeScale.decode(text("brushSizeScale").ifEmpty { null }),
             brushPopupWidthDp = BrushPopupSettings.width(float("brushPopupWidthDp", defaults.brushPopupWidthDp)),

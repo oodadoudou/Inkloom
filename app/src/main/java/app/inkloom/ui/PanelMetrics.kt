@@ -60,6 +60,8 @@ internal data class PanelMetrics(
     companion object {
         /** A brush tile and a page tag. */
         val BrushTileHeight = 48.dp
+        /** The narrowest a brush tile gets: a wider panel fits more tiles in a row. */
+        val BrushTileMinWidth = 64.dp
         val BrushPageTagHeight = 26.dp
         /** The colour stack's palette toggles above the wheel. */
         val ColorToggleRowHeight = 26.dp

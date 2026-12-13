@@ -75,8 +75,10 @@ data class AppSettings(
     val brushPopupHeightDp: Float = BrushPopupSettings.DEFAULT_HEIGHT_DP,
     val brushPopupSplit: Float = BrushPopupSettings.DEFAULT_SPLIT,
     val brushGridLayout: Boolean = false,
-    /** The brush tiles' pages ([BrushPages], encoded); blank until the user first sees the tiles. */
+    /** The brush tiles' pages of 1.1.0 ([BrushPages], encoded); kept as they were, the brush tree is made from them once. */
     val brushPages: String = "",
+    /** The brushes panel's tree ([BrushTree], encoded); blank until it is first made from the old pages and groups. */
+    val brushTree: String = "",
     val layerPanelDualList: Boolean = false,
     val layerPanelSplitFraction: Float = .5f,
     val layerRowDensity: LayerRowDensity = LayerRowDensity.COMFORTABLE,
@@ -417,6 +419,7 @@ class AppSettingsStore(context: Context) {
             balloonTool = BalloonToolSettings.decode(preferences.getString("balloonTool", null)),
             brushGridLayout = preferences.getBoolean("brushGridLayout", false),
             brushPages = preferences.getString("brushPages", null).orEmpty(),
+            brushTree = preferences.getString("brushTree", null).orEmpty(),
             brushCategoryWidthDp = preferences.getFloat("brushCategoryWidthDp",120f).takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f,
             brushSizeScale = BrushSizeScale.decode(preferences.getString("brushSizeScale", null)),
             brushPopupWidthDp = popupSize.first,
@@ -658,6 +661,7 @@ class AppSettingsStore(context: Context) {
             .putString("balloonTool", BalloonToolSettings.encode(persisted.balloonTool))
             .putBoolean("brushGridLayout", persisted.brushGridLayout)
             .putString("brushPages", persisted.brushPages)
+            .putString("brushTree", persisted.brushTree)
             .putFloat("brushCategoryWidthDp", persisted.brushCategoryWidthDp.takeIf(Float::isFinite)?.coerceIn(56f,360f) ?: 120f)
             .putString("brushSizeScale", persisted.brushSizeScale?.name)
             .putFloat("brushPopupWidthDp", BrushPopupSettings.width(persisted.brushPopupWidthDp))

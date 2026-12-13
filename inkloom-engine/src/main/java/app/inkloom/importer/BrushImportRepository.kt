@@ -84,6 +84,9 @@ class BrushImportRepository(
             .let { brushes -> BrushImportBatch.classify(filesScanned = 1, brushes, renderProbe) }
     }
 
+    /** Writes [brush] as an Inkloom brush file, as [export] does, to [output]; brush packs hold these. */
+    fun writePackage(brush: ImportedBrush, output: java.io.OutputStream) = inkloomPackage.write(brush, output)
+
     fun export(brush: ImportedBrush, uri: Uri): Result<Unit> = runCatching {
         resolver.openOutputStream(uri, "w")?.use { output -> inkloomPackage.write(brush, output) }
             ?: error("The selected destination could not be opened")
