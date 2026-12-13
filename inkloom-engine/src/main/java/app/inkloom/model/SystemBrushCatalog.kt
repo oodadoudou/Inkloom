@@ -20,6 +20,8 @@ object SystemBrushCatalog {
     /** The binary pen and eraser: anti-aliasing off, so a pixel is either inked or untouched. */
     const val BINARY_PEN_ID = "system-binary-pen"
     const val BINARY_ERASER_ID = "system-binary-eraser"
+    /** The everyday set: one brush of each kind at the top of Basic, kept out of Basic › More. */
+    const val EVERYDAY_GROUP = "Everyday"
 
     val brushes: List<ImportedBrush> = listOf(
         // The fluid painting feel: a hard pencil and a soft airbrush that lay colour as it is, and
@@ -35,6 +37,32 @@ object SystemBrushCatalog {
             colorMix = .5f, sizePressureMinimum = .6f, tags = listOf("fluid", "watercolor", "blend")),
         systemBrush(id = "system-fluid-marker", name = "Fluid Marker", group = PAINT_BLEND_GROUP, size = 18f, opacity = .75f, hardness = .9f, spacing = .1f, watercolor = true,
             colorMix = .2f, sizePressureMinimum = .6f, tags = listOf("fluid", "marker", "blend")),
+
+        // The everyday set at the top of Basic, one brush per kind, matched to the classic painting
+        // feel: hard round tips whose width and density follow pressure, paint that mixes into the
+        // colour under it by pressure, and blur and smudge that only move what is there.
+        systemBrush(id = "system-everyday-pencil", name = "Pencil", group = EVERYDAY_GROUP, size = 4f, hardness = 1f, spacing = .08f,
+            sizePressureMinimum = 0f, tags = listOf("everyday", "pencil")),
+        systemBrush(id = "system-everyday-airbrush", name = "Airbrush", group = EVERYDAY_GROUP, size = 50f, hardness = 0f, spacing = .1f,
+            sizePressureMinimum = .5f, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("everyday", "airbrush")),
+        systemBrush(id = "system-everyday-brush", name = "Brush", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, spacing = .1f, watercolor = true,
+            colorMix = .5f, sizePressureMinimum = .5f, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("everyday", "brush", "blend")),
+        systemBrush(id = "system-everyday-watercolor", name = "Watercolor", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, spacing = .1f, watercolor = true,
+            colorMix = .3f, sizePressureMinimum = .6f, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("everyday", "watercolor", "blend")),
+        systemBrush(id = "system-everyday-marker", name = "Marker", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, spacing = .1f, watercolor = true,
+            colorMix = .5f, sizePressureMinimum = .5f, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("everyday", "marker", "blend")),
+        systemBrush(id = "system-everyday-eraser", name = "Eraser", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, sizePressureEnabled = false,
+            toolBinding = BrushToolBinding(BrushToolRole.ERASE), tags = listOf("everyday", "eraser")),
+        systemBrush(id = "system-everyday-blur", name = "Blur Brush", group = EVERYDAY_GROUP, size = 50f, hardness = 0f, sizePressureEnabled = false,
+            opacityPressureEnabled = true, opacityPressureMinimum = 0f, colorMix = .5f,
+            toolBinding = BrushToolBinding(BrushToolRole.SMUDGE, blendMode = BlendToolMode.BLUR), tags = listOf("everyday", "blur")),
+        systemBrush(id = "system-everyday-smudge", name = "Smudge", group = EVERYDAY_GROUP, size = 50f, opacity = .9f, hardness = 0f, sizePressureEnabled = false,
+            colorMix = .9f, paintMix = 0f, toolBinding = BrushToolBinding(BrushToolRole.SMUDGE), tags = listOf("everyday", "smudge")),
+        systemBrush(id = "system-everyday-effect", name = "Effect Pen", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, spacing = .1f,
+            sizePressureMinimum = .5f, opacityPressureEnabled = true, opacityPressureMinimum = 0f, tags = listOf("everyday", "effect", "glow")),
+        systemBrush(id = "system-everyday-scatter", name = "Scatter", group = EVERYDAY_GROUP, size = 50f, hardness = 1f, spray = true,
+            sprayParticleSize = 14f, sprayDensity = 1f, spraySpread = 1f, sizePressureMinimum = .5f, opacityPressureEnabled = true, opacityPressureMinimum = 0f,
+            tags = listOf("everyday", "scatter")),
 
         // Inking tools: a responsive G pen plus general painting and monoline pens.
         systemBrush(
@@ -234,6 +262,11 @@ object SystemBrushCatalog {
         "system-fluid-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .5f, keepOpacity = false, byPressure = false) },
         "system-fluid-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = false, blurPressure = .5f) },
         "system-fluid-marker" to { preset -> paintBlend(preset, blending = .15f, water = 0f, persistence = .5f, keepOpacity = true, byPressure = false) },
+        // The everyday painting brushes mix by pressure: a light touch blends more of the colour under it.
+        "system-everyday-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .01f, keepOpacity = false, byPressure = true, blurPressure = .5f) },
+        "system-everyday-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = true) },
+        "system-everyday-marker" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .8f, keepOpacity = true, byPressure = false) },
+        "system-everyday-effect" to { preset -> preset.copy(deposition = preset.deposition.copy(blendMode = app.inkloom.brushpresetv5.BrushBlendMode.ADD_GLOW)) },
         // The raster engine draws no stroke taper, so these pens taper through pressure: almost no
         // width at the lightest touch, which a pen stroke passes through as it lands and lifts.
         "system-clean-liner" to { preset ->

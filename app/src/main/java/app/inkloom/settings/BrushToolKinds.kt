@@ -38,6 +38,15 @@ object BrushToolKinds {
     fun ofCategory(category: String): BrushToolKind? =
         BrushToolKind.entries.firstOrNull { kind -> kind.categories.any { it.equals(category, ignoreCase = true) } }
 
+    /** The everyday set sits in no kind's category; each brush lights the button of its kind. */
+    private val everydayKinds: Map<String, BrushToolKind> = mapOf(
+        "system-everyday-pencil" to BrushToolKind.PENCIL, "system-everyday-airbrush" to BrushToolKind.AIRBRUSH,
+        "system-everyday-brush" to BrushToolKind.BRUSH, "system-everyday-watercolor" to BrushToolKind.BRUSH,
+        "system-everyday-marker" to BrushToolKind.BRUSH, "system-everyday-effect" to BrushToolKind.DECORATION,
+        "system-everyday-scatter" to BrushToolKind.DECORATION, "system-everyday-eraser" to BrushToolKind.ERASER,
+        "system-everyday-blur" to BrushToolKind.BLEND, "system-everyday-smudge" to BrushToolKind.BLEND,
+    )
+
     private val factoryCategories: List<String> = BrushToolKind.entries.flatMap { it.categories } + "Liquify"
 
     fun isFactoryCategory(path: String): Boolean = factoryCategories.any { it.equals(path, ignoreCase = true) }
@@ -62,7 +71,7 @@ object BrushToolKinds {
 
     /** The kind [brush] belongs to: its group's, or for a brush outside any group its role's and name's. */
     fun of(brush: ImportedBrush, assignments: Map<String, BrushToolKind>): BrushToolKind? {
-        if (brush.format == BrushFormat.SYSTEM) return ofCategory(brush.groupName)
+        if (brush.format == BrushFormat.SYSTEM) return ofCategory(brush.groupName) ?: everydayKinds[brush.id]
         if (brush.groupName.isNotBlank()) return ofGroup(brush.groupName, assignments)
         return when (brush.toolBinding.role) {
             BrushToolRole.ERASE -> BrushToolKind.ERASER

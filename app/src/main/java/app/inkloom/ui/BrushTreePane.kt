@@ -101,9 +101,19 @@ internal fun factoryGroupLabel(group: String, language: UiLanguage): String = wh
     else -> group
 }
 
+/** One of Basic's kinds in the user's language. */
+internal fun basicKindLabel(kind: String, language: UiLanguage): String = when (kind) {
+    "pencil" -> language.text("Pencil", "铅笔"); "airbrush" -> language.text("Airbrush", "喷枪"); "brush" -> language.text("Brush", "画笔")
+    "watercolor" -> language.text("Watercolor", "水彩笔"); "marker" -> language.text("Marker", "马克笔"); "eraser" -> language.text("Eraser", "橡皮擦")
+    "blur" -> language.text("Blur / Smudge", "模糊/涂抹"); "effect" -> language.text("Effect", "特效笔"); "scatter" -> language.text("Scatter", "散布")
+    "binary" -> language.text("Binary", "二值")
+    else -> kind
+}
+
 internal fun brushTreeNames(language: UiLanguage) = BrushTreeNames(
     basic = language.text("Basic", "基本"), mine = language.text("My brushes", "我的笔刷"), everyday = language.text("Basic", "基本"),
     mixing = language.text("Paint mixing", "颜料混合"), binary = language.text("Binary", "二值"), more = language.text("More", "更多"),
+    kind = { basicKindLabel(it, language) },
 ) { factoryGroupLabel(it, language) }
 
 /** The factory brushes the panel offers: the paint-blend set only with fluid painting on. */
@@ -117,8 +127,9 @@ internal fun factoryBrushesShown(settings: AppSettings): List<ImportedBrush> =
 internal fun resolveBrushTree(settings: AppSettings, stored: List<ImportedBrush>, registeredGroups: List<String>): BrushTree {
     val imported = BrushLibraryInventory.importedUsable(stored)
     val names = brushTreeNames(settings.language)
-    return (BrushTree.decode(settings.brushTree)
-        ?: BrushTreeMigration.build(settings.brushPages, factoryBrushesShown(settings), imported, registeredGroups, names, FactoryBrushGroups))
+    val shown = factoryBrushesShown(settings)
+    return (BrushTree.decode(settings.brushTree)?.let { BrushTreeMigration.upgrade(it, names, shown.mapTo(mutableSetOf()) { brush -> brush.id }) }
+        ?: BrushTreeMigration.build(settings.brushPages, shown, imported, registeredGroups, names, FactoryBrushGroups))
         .ensureTops(names).withUnfiled(imported)
 }
 

@@ -31,14 +31,16 @@ class BrushToolKindsTest {
         assertEquals(BrushToolKind.BLEND, BrushToolKinds.ofCategory("Blend"))
         assertNull("Liquify keeps its own tool", BrushToolKinds.ofCategory("Liquify"))
         val categories = factory.map { it.groupName }.toSet()
-        assertTrue(categories.all { it == "Liquify" || BrushToolKinds.ofCategory(it) != null })
+        assertTrue(categories.all { it == "Liquify" || it == SystemBrushCatalog.EVERYDAY_GROUP || BrushToolKinds.ofCategory(it) != null })
+        assertTrue("the everyday set has a tool for each brush instead",
+            factory.filter { it.groupName == SystemBrushCatalog.EVERYDAY_GROUP }.all { BrushToolKinds.of(it, emptyMap()) != null })
         assertEquals(BrushToolKind.PEN, BrushToolKinds.of(SystemBrushCatalog.byId("system-g-pen")!!, emptyMap()))
         assertEquals(BrushToolKind.PENCIL, BrushToolKinds.of(SystemBrushCatalog.byId("system-wax-crayon")!!, emptyMap()))
     }
 
     @Test fun decorationHasItsStandardGroupsAndNoneIsEmpty() {
         val decoration = factory.filter { BrushToolKinds.of(it, emptyMap()) == BrushToolKind.DECORATION }
-        assertEquals(13, decoration.size)
+        assertEquals("the decoration groups' 13 and the everyday effect pen and scatter", 15, decoration.size)
         BrushToolKind.DECORATION.categories.forEach { group ->
             assertTrue("$group has brushes", decoration.any { it.groupName == group })
         }

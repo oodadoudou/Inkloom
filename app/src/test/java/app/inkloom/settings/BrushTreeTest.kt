@@ -27,6 +27,7 @@ class BrushTreeTest {
     private val registered = listOf("Sketching")
 
     private fun BrushTree.names(id: String) = find(id)!!.children.map { it.name }
+    private val kinds = BrushTreeMigration.KINDS.map { it.first }
     private fun BrushTree.child(parentId: String, name: String) = find(parentId)!!.children.single { it.name == name }
 
     @Test fun aLibraryFromBeforeThePagesBecomesLibrariesUnderMyBrushes() {
@@ -41,9 +42,14 @@ class BrushTreeTest {
         assertEquals("deeper folders stay sub-categories", listOf("i2"), inks.children.single().children.single().brushIds)
         assertEquals("a brush with no group sits in My brushes", listOf("loose"), tree.find(BrushTree.MINE)!!.brushIds)
         assertTrue("nothing is left out", imported.all { tree.locate(it.id) != null })
-        assertEquals("the factory pages sit in Basic, then More", listOf("基本", "颜料混合", "二值", "更多"), tree.names(BrushTree.BASIC))
+        assertEquals("Basic holds a sub-category per kind, then More", kinds + "更多", tree.names(BrushTree.BASIC))
+        assertEquals(listOf("system-everyday-pencil"), tree.child(BrushTree.BASIC, "pencil").brushIds)
+        assertEquals("blur and smudge share one", listOf("system-everyday-blur", "system-everyday-smudge"), tree.child(BrushTree.BASIC, "blur").brushIds)
+        assertEquals(BrushPages.BINARY_IDS, tree.child(BrushTree.BASIC, "binary").brushIds)
         val more = tree.child(BrushTree.BASIC, "更多")
         assertTrue("every factory group under More, named in the user's language", "铅笔" in more.children.map { it.name })
+        assertTrue("the everyday set is not repeated under More", more.children.none { it.name == SystemBrushCatalog.EVERYDAY_GROUP })
+        assertTrue("the brushes like the everyday ones stay under More", "system-hb-pencil" in tree.child(more.id, "铅笔").brushIds)
         assertTrue("every factory brush is somewhere", system.filterNot { it.hidden }.all { tree.locate(it.id) != null })
     }
 
@@ -60,11 +66,41 @@ class BrushTreeTest {
         assertEquals("the user's page is a tab between Basic and My brushes", listOf("基本", "Sketch", "我的笔刷"), tree.tops.map { it.name })
         assertEquals(listOf("w3", "system-hb-pencil"), tree.tops[1].brushIds)
         assertEquals("the page shown stays shown", tree.tops[1].id, tree.open)
-        assertEquals("factory pages keep their names and brushes", listOf("Basic", "Paint mixing", "Binary", "更多"), tree.names(BrushTree.BASIC))
-        assertEquals(BrushPages.BINARY_IDS, tree.child(BrushTree.BASIC, "Binary").brushIds)
+        assertEquals("changed factory pages keep their names and brushes after the kinds; Binary as it came adds nothing",
+            kinds + listOf("Basic", "Paint mixing", "更多"), tree.names(BrushTree.BASIC))
+        assertEquals(BrushPages.BASIC_IDS.take(3), tree.child(BrushTree.BASIC, "Basic").brushIds)
         assertEquals("a factory brush put on My brushes stays there", listOf("system-g-pen", "loose"), tree.find(BrushTree.MINE)!!.brushIds)
         assertEquals("the flat page's brushes go back to their libraries", listOf("Sketching", "Watercolours", "Inks"), tree.names(BrushTree.MINE))
         assertEquals("the saved pages are only read", text, BrushPages.encode(pages))
+    }
+
+    @Test fun aTreeSavedBeforeTheKindsGetsThemOnceAtTheTopOfBasic() {
+        val shown = system.mapTo(mutableSetOf()) { it.id }
+        val old = BrushTree(listOf(
+            BrushCategory(BrushTree.BASIC, "基本", children = listOf(BrushCategory("basic/page-0", "基本", listOf("system-g-pen")))),
+            BrushCategory("t", "Mine too", listOf("w1")),
+            BrushCategory(BrushTree.MINE, "我的笔刷", listOf("loose")),
+        ), schema = 1)
+        val upgraded = BrushTreeMigration.upgrade(old, names, shown)
+        assertEquals("the kinds come first, what was there stays after them", kinds + "基本", upgraded.names(BrushTree.BASIC))
+        assertEquals(listOf("system-g-pen"), upgraded.child(BrushTree.BASIC, "基本").brushIds)
+        assertEquals("the user's tabs are untouched", old.tops.drop(1), upgraded.tops.drop(1))
+        assertEquals(BrushTree.SCHEMA, upgraded.schema)
+        assertSame("a tree that has them is left alone", upgraded, BrushTreeMigration.upgrade(upgraded, names, shown))
+        val trimmed = upgraded.delete(BrushTreeMigration.kindId("effect"))
+        assertSame("a kind the user deleted does not come back", trimmed, BrushTreeMigration.upgrade(trimmed, names, shown))
+    }
+
+    @Test fun theEverydayBrushesLightTheirToolButtons() {
+        fun kind(id: String) = BrushToolKinds.of(SystemBrushCatalog.byId(id)!!, emptyMap())
+        assertEquals(BrushToolKind.PENCIL, kind("system-everyday-pencil"))
+        assertEquals(BrushToolKind.AIRBRUSH, kind("system-everyday-airbrush"))
+        assertEquals(BrushToolKind.BRUSH, kind("system-everyday-watercolor"))
+        assertEquals(BrushToolKind.ERASER, kind("system-everyday-eraser"))
+        assertEquals(BrushToolKind.BLEND, kind("system-everyday-smudge"))
+        assertEquals(BrushToolKind.DECORATION, kind("system-everyday-scatter"))
+        assertEquals("the default brush of a button stays one of its own group", "Pencil",
+            BrushToolKinds.rememberedBrush(BrushToolKind.PENCIL, emptyMap(), system, emptyMap())?.groupName)
     }
 
     @Test fun makingTheTreeAgainGivesTheSameTree() {

@@ -309,7 +309,8 @@ data class BrushTree(
     }
 
     companion object {
-        const val SCHEMA = 1
+        /** 2: Basic has a sub-category for each kind of brush. */
+        const val SCHEMA = 2
         /** Sub-categories reach at most this many levels below the tabs. */
         const val MAX_DEPTH = 5
         const val MAX_NAME = 40
@@ -347,6 +348,8 @@ data class BrushTreeNames(
     val mixing: String,
     val binary: String,
     val more: String,
+    /** The name of one of Basic's kinds ("pencil", "blur" …) in the user's language. */
+    val kind: (String) -> String = { it },
     /** A factory brush group's name ("Pencil", "Erasers" …) in the user's language. */
     val factoryGroup: (String) -> String = { it },
 )
