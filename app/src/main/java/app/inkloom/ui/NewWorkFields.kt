@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.inkloom.ui.theme.MutedInk
 import app.inkloom.color.RgbOutputSpace
 import app.inkloom.document.AnimatedIllustration
 import app.inkloom.document.AnimationClock
@@ -44,8 +46,11 @@ internal object NewWorkStart {
     var cels by mutableIntStateOf(8)
     var frameRate by mutableIntStateOf(8)
     var playbackFrames by mutableIntStateOf(24)
+    /** An infinite painting canvas: it starts at the chosen size and grows as the work reaches out. */
+    var infinite by mutableStateOf(false)
 
     fun reset() {
+        infinite = false
         unit = CanvasUnit.PIXELS; expression = null; frequency = WorkSettings.DEFAULT_FREQUENCY; templateId = null
         colorProfile = false; profile = RgbOutputSpace.SRGB; timelapse = false
         // The working profile starts on Preferences' RGB profile when one is set.
@@ -62,6 +67,7 @@ internal object NewWorkStart {
         rgbProfilePath = app.inkloom.color.ColorDefaults.rgbProfile?.takeIf { colorProfile && preferencesRgb },
         cmykProfilePath = app.inkloom.color.ColorDefaults.cmykProfile?.takeIf { colorProfile && preferencesCmyk },
         timelapse = timelapse,
+        infinite = infinite && picture && !animated && !animationUse,
         animation = when {
             !picture -> null
             animationUse -> AnimatedIllustration(1, frameRate, playbackFrames)
@@ -89,7 +95,7 @@ internal fun WorkUseRow(use: WorkUse, onUse: (WorkUse) -> Unit) {
  * profile, timelapse, and the animated illustration (or the animation's frame rate and length).
  */
 @Composable
-internal fun NewWorkFields(use: WorkUse, picture: Boolean, templates: List<Material>) {
+internal fun NewWorkFields(use: WorkUse, picture: Boolean, templates: List<Material>, canvas: Boolean = false) {
     var templateMenu by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(PropertyRowGap)) {
         ExpressionFields(NewWorkStart.expression, { NewWorkStart.expression = it }, NewWorkStart.frequency, { NewWorkStart.frequency = it })
@@ -121,7 +127,12 @@ internal fun NewWorkFields(use: WorkUse, picture: Boolean, templates: List<Mater
             })
         }
         StudioCheckRow(tr("Record timelapse", "记录延时摄影"), NewWorkStart.timelapse, { NewWorkStart.timelapse = it })
-        if (picture && use == WorkUse.ILLUSTRATION) {
+        if (canvas && use == WorkUse.ILLUSTRATION && !NewWorkStart.animated) {
+            StudioCheckRow(tr("Infinite canvas", "无限画布"), NewWorkStart.infinite, { NewWorkStart.infinite = it })
+            if (NewWorkStart.infinite) Text(tr("Starts at this size and grows in every direction as you draw; at least 1600 px wide.",
+                "从此尺寸开始，绘制到边缘时向四周自动扩展；宽度至少 1600 px。"), color = MutedInk, fontSize = 11.sp)
+        }
+        if (picture && use == WorkUse.ILLUSTRATION && !NewWorkStart.infinite) {
             StudioCheckRow(tr("Create animated illustration", "创建动态插画"), NewWorkStart.animated, { NewWorkStart.animated = it })
             if (NewWorkStart.animated) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {

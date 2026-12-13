@@ -54,6 +54,7 @@ internal fun commandIcon(spec: CommandSpec, swapped: Boolean = false): ImageVect
     CommandCatalog.CANVAS_ORIENTATION -> InkloomIcons.Rotate
     CommandCatalog.FLIP_VIEW_VERTICAL -> InkloomIcons.FlipVertical
     CommandCatalog.CANVAS_SIZE -> InkloomIcons.Expand
+    CommandCatalog.INFINITE_CANVAS -> InkloomIcons.Expand
     CommandCatalog.NEW_FOLDER -> InkloomIcons.FolderAdd
     CommandCatalog.CLEAR_LAYER -> InkloomIcons.ClearAll
     CommandCatalog.LAYER_COMPS -> InkloomIcons.Layers

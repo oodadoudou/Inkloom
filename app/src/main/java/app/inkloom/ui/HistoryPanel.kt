@@ -97,6 +97,7 @@ internal fun historyStepIcon(step: HistoryStep): ImageVector = when (step) {
     HistoryStep.FILTER -> InkloomIcons.Filter
     HistoryStep.PAPER -> InkloomIcons.Document
     HistoryStep.PAGE -> InkloomIcons.Pages
+    HistoryStep.GROWTH -> InkloomIcons.Pages
 }
 
 internal fun historyStepName(step: HistoryStep, language: UiLanguage): String = when (step) {
@@ -118,4 +119,5 @@ internal fun historyStepName(step: HistoryStep, language: UiLanguage): String = 
     HistoryStep.FILTER -> language.text("Filter", "滤镜")
     HistoryStep.PAPER -> language.text("Paper", "纸张")
     HistoryStep.PAGE -> language.text("Page", "页面")
+    HistoryStep.GROWTH -> language.text("Canvas grew", "画布扩展")
 }

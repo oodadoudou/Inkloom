@@ -15,7 +15,9 @@ data class CanvasSizeRequest(val width: Float, val height: Float, val dpi: Float
     /** New paper colour for a paper background; null keeps the current one. */
     val paperColorArgb: Long? = null,
     /** Resample mode: Change image resolution interpolation method. */
-    val interpolation: app.inkloom.engine.v5.tools.PixelInterpolation = app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH) {
+    val interpolation: app.inkloom.engine.v5.tools.PixelInterpolation = app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH,
+    /** Canvas mode: where the old page's top-left lands on the new one, in pixels; null places it by [anchor]. */
+    val offset: Pair<Float, Float>? = null) {
     /** Enlarging with Super resolution instead of ordinary interpolation. */
     val superResolution: Boolean get() = interpolation == app.inkloom.engine.v5.tools.PixelInterpolation.SUPER_RESOLUTION
 

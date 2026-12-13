@@ -3328,6 +3328,7 @@ class InkCanvasView(context: Context) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val masked = event.actionMasked
         if (!CanvasInputGate.admits(event, width, height)) return false
+        touchDown = masked != MotionEvent.ACTION_UP && masked != MotionEvent.ACTION_CANCEL
         if (masked == MotionEvent.ACTION_DOWN) { finishPendingFill(); modifierContactCounted = false; modifierContactMultiTouch = false }
         if (masked == MotionEvent.ACTION_POINTER_DOWN && !event.hasStylusPointer()) modifierContactMultiTouch = true
         val handled = handleTouchEvent(event)
@@ -9869,8 +9870,8 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionColorFill(true)
         v5LassoSession?.let { if (it.undoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
         finishSelectionTransform(apply = true)
-        val edit = editHistory.takeUndo() ?: return
-        edit.undo()
+        // An infinite canvas that grew for the work shrinks back with it: one press undoes both.
+        if (!editHistory.undoStep()) return
         notifyHistory()
     }
 
@@ -9883,8 +9884,7 @@ class InkCanvasView(context: Context) : View(context) {
         clearLiquifyReconstruction()
         v5LassoSession?.let { if (it.redoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
         finishSelectionTransform(apply = true)
-        val edit = editHistory.takeRedo() ?: return
-        edit.redo()
+        if (!editHistory.redoStep()) return
         notifyHistory()
     }
 
@@ -9967,7 +9967,29 @@ class InkCanvasView(context: Context) : View(context) {
     fun recordExternalEdit(undo: () -> Unit, redo: () -> Unit, dispose: () -> Unit = {}, step: HistoryStep = HistoryStep.EDIT) {
         editHistory.record(EngineTransaction(undo, redo, dispose, step), key = tool)
         notifyHistory()
+        if (step !in QUIET_STEPS) onEditRecorded?.invoke(step)
     }
+
+    /** A new step of work was recorded (not undo or redo, nor a page-wide or selection step): an infinite canvas may need room. */
+    var onEditRecorded: ((HistoryStep) -> Unit)? = null
+
+    /**
+     * Where this page's layers hold drawn tiles, in raster pixels, from the layers in memory; a
+     * tile coarse. Null when nothing is drawn or the layers are not loaded.
+     */
+    internal fun drawnTileBounds(): PixelRect? {
+        var bounds: PixelRect? = null
+        rasterLayerTileSurfaces.values.forEach { surface ->
+            val snapshot = surface.snapshot()
+            app.inkloom.document.InfiniteCanvas.tileBounds(snapshot.tileInfo.filter { it.nonTransparentPixelCount > 0 }.map { it.key },
+                snapshot.tileSize, snapshot.logicalWidth, snapshot.logicalHeight)?.let { rect -> bounds = bounds?.union(rect) ?: rect }
+        }
+        return bounds
+    }
+
+    /** Whether a pen, finger or tool gesture is under way on the canvas. */
+    internal val gestureInProgress: Boolean get() = touchDown
+    private var touchDown = false
 
     fun scaleSelection(factor: Float) = transformSelection(factor, 0f)
 
@@ -11396,6 +11418,9 @@ class InkCanvasView(context: Context) : View(context) {
 
     private companion object {
         val MAIN_THREAD = android.os.Handler(android.os.Looper.getMainLooper())
+
+        /** Steps that make no room on an infinite canvas: page-wide changes, selections and its own growth. */
+        val QUIET_STEPS = setOf(HistoryStep.GROWTH, HistoryStep.PAGE, HistoryStep.PAPER, HistoryStep.SELECTION, HistoryStep.RULER)
 
         /** Builds new layer projections one at a time, away from the screen. */
         val PROJECTION_BUILDER: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->

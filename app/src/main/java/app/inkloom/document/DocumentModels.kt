@@ -81,6 +81,11 @@ data class InkPage(
     val dpi: Float = 300f,
     /** A pixel-art page: its rasters are exactly its size and show as hard pixels. */
     val pixelArt: Boolean = false,
+    /**
+     * An infinite painting canvas: the page grows by whole tiles toward wherever the work reaches
+     * (see [InfiniteCanvas]), shows no edge, and exports only what is drawn.
+     */
+    val infinite: Boolean = false,
     /** Pixel art's pixel shape, width over height: 1 square, 2 wide, 0.5 tall. Exports stretch to it. */
     val pixelAspect: Float = 1f,
     /** Pixel art's tileset: the tiles a tile map is built from, kept even while unused. */

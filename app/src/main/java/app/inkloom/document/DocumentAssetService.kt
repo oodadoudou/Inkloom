@@ -457,7 +457,34 @@ class DocumentAssetService(private val context: Context) {
         } catch(failure:Throwable){bitmap.recycle();throw failure}
     }
 
-    fun exportPageRaster(page: InkPage, uri: Uri, options: PageRasterExportOptions) = RasterFormatService(context, this).export(page, uri, options)
+    fun exportPageRaster(page: InkPage, uri: Uri, options: PageRasterExportOptions) {
+        // An infinite page exports what is drawn on it, not the room it grew around the work.
+        val shown = if (page.infinite && page.crop == PageCrop()) InfiniteCanvas.forOutput(page, contentBounds(page, exact = true)) else page
+        RasterFormatService(context, this).export(shown, uri, ExportRanges.sized(options, page, shown))
+    }
+
+    /**
+     * Where [page]'s visible layers hold pixels, in page pixels: exactly when [exact], otherwise
+     * to the tile, read from the tile lists without decoding pixels. Null when nothing is drawn.
+     */
+    fun contentBounds(page: InkPage, exact: Boolean): app.inkloom.engine.v5.surface.PixelRect? {
+        var bounds: app.inkloom.engine.v5.surface.PixelRect? = null
+        fun add(rect: app.inkloom.engine.v5.surface.PixelRect?) { if (rect != null) bounds = bounds?.union(rect) ?: rect }
+        page.layers.filter { it.visible }.mapNotNull { it.rasterTileSurface }.forEach { reference ->
+            val sx = page.width / reference.logicalWidth.coerceAtLeast(1); val sy = page.height / reference.logicalHeight.coerceAtLeast(1)
+            fun toPage(r: app.inkloom.engine.v5.surface.PixelRect) = app.inkloom.engine.v5.surface.PixelRect(
+                kotlin.math.floor(r.left * sx).toInt(), kotlin.math.floor(r.top * sy).toInt(),
+                kotlin.math.ceil(r.right * sx).toInt(), kotlin.math.ceil(r.bottom * sy).toInt())
+            val rect = if (exact) app.inkloom.engine.v5.tools.selectionContentBounds(loadRasterTileSurface(reference).snapshot())
+            else {
+                val keys = mutableListOf<app.inkloom.engine.v5.surface.PixelTileKey>()
+                loadRasterTileSurface(reference) { key -> keys += key; true }
+                InfiniteCanvas.tileBounds(keys, reference.tileSize, reference.logicalWidth, reference.logicalHeight)
+            }
+            add(rect?.let(::toPage))
+        }
+        return bounds
+    }
 
     /** Every page of [document] as flat images in one zip at [uri], named by page number. */
     fun exportPages(document: InkDocument, uri: Uri, options: PageRasterExportOptions) {
@@ -605,8 +632,8 @@ class DocumentAssetService(private val context: Context) {
         val visible = PageCropTransform.project(page)
         val sx = if (request.mode == CanvasResizeMode.RESAMPLE) width / visible.width else 1f
         val sy = if (request.mode == CanvasResizeMode.RESAMPLE) height / visible.height else 1f
-        val offset = if (request.mode == CanvasResizeMode.CANVAS)
-            CanvasSizing.anchorOffset(request.anchor, visible.width, visible.height, width.toFloat(), height.toFloat()) else 0f to 0f
+        val offset = if (request.mode == CanvasResizeMode.CANVAS) request.offset
+            ?: CanvasSizing.anchorOffset(request.anchor, visible.width, visible.height, width.toFloat(), height.toFloat()) else 0f to 0f
         val rasterReservations = mutableListOf<RasterTileSurfaceRef>()
         val maskReservations = mutableListOf<String>()
         var releaseHistory: () -> Unit = {}

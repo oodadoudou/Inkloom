@@ -4,6 +4,8 @@ package app.inkloom.engine.v5.history
 enum class HistoryStep {
     EDIT, STROKE, ERASE, FILL, GRADIENT, BLEND, LIQUIFY, TRANSFORM, SELECTION, PASTE, DELETE, VECTOR, RULER, MASK, LAYER, FILTER,
     PAPER, PAGE,
+    /** An infinite canvas grew around the work: undone and redone together with the step before it. */
+    GROWTH,
 }
 
 /**
@@ -109,6 +111,34 @@ class EngineTransactionJournal(
     /** Whether steps fell off the old end since the last [clear], so undoing everything no longer reaches that point. */
     @Volatile var lostOldest: Boolean = false
         private set
+
+    /**
+     * Undoes the newest step. An infinite canvas's growth goes back together with the step before
+     * it, so one undo takes back the work and the room it made. False when there is nothing to undo.
+     */
+    fun undoStep(): Boolean {
+        val edit = takeUndo() ?: return false
+        edit.undo()
+        if (edit.step == HistoryStep.GROWTH) {
+            while (peekUndoStep() == HistoryStep.GROWTH) takeUndo()?.undo()
+            takeUndo()?.undo()
+        }
+        return true
+    }
+
+    /** Redoes the next step and the growth that followed it. False when there is nothing to redo. */
+    fun redoStep(): Boolean {
+        val edit = takeRedo() ?: return false
+        edit.redo()
+        while (peekRedoStep() == HistoryStep.GROWTH) takeRedo()?.redo()
+        return true
+    }
+
+    /** The step undo would take next, or null. */
+    @Synchronized fun peekUndoStep(): HistoryStep? = undo.lastOrNull()?.step
+
+    /** The step redo would take next, or null. */
+    @Synchronized fun peekRedoStep(): HistoryStep? = redo.lastOrNull()?.step
 
     @Synchronized
     fun takeUndo(): EngineTransaction? = undo.removeLastOrNull()?.also(redo::addLast)

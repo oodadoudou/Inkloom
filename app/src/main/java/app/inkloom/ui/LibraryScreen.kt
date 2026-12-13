@@ -420,7 +420,10 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                         }
                         return@TextButton
                     }
-                    val created = if (newKind.isPicture) pictureSize?.let { (w, h) -> onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor, comic, pictureDpi(newKind, newDpi)) } == true
+                    // An infinite canvas starts at least as wide as its raster, so it grows by whole tiles.
+                    val infinite = NewWorkStart.infinite && newKind == app.inkloom.document.DocumentKind.CANVAS && comic == null && !imageCanvas && !NewWorkStart.animated && !NewWorkStart.animationUse
+                    val created = if (newKind.isPicture) pictureSize?.let { size -> val (w, h) = if (infinite) app.inkloom.document.InfiniteCanvas.startSize(size.first, size.second) else size
+                        onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor, comic, pictureDpi(newKind, newDpi)) } == true
                         else onNewNote(newNoteTitle, newNoteCover, newNoteTemplateId, newNotePaperColor, newNoteCoverId, comic)
                     if (created) newNoteOpen = false else newNoteCreateFailed = true
                 }) { Text(tr("Create", "创建")) }
@@ -563,7 +566,8 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 }
                 }
 
-                NewWorkFields(use, newKind.isPicture, templateMaterials)
+                NewWorkFields(use, newKind.isPicture, templateMaterials,
+                    canvas = newKind == app.inkloom.document.DocumentKind.CANVAS && newComic == null && !imageCanvas)
             }
             if (newNoteCreateFailed) Text(if (newKind.isPicture) tr("Could not create this picture.", "无法创建此图片。")
                 else tr("Could not create this notebook. Check the selected cover and try again.", "无法创建笔记，请检查所选封面后重试。"), style = MaterialTheme.typography.bodySmall)

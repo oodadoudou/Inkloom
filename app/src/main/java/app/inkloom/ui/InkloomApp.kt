@@ -138,6 +138,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collectLatest
 
 private enum class AppDestination { LIBRARY, EDITOR }
 internal val LocalUiLanguage = staticCompositionLocalOf { UiLanguage.ENGLISH }
@@ -1924,6 +1925,8 @@ private fun EditorScreen(
     /** The page at the zoom that fits it into the canvas area visible now. */
     fun fittedViewport(page: InkPage) = ViewportState(PageFitBox.fitZoom(pageFitSize(page), viewportWidthPx, viewportHeightPx, pageDisplayAspect(page)), 0f, 0f, 0f)
     fun currentViewportGeometry(): ViewportGeometry? {
+        // An infinite canvas pans without bounds.
+        if (selectedPage.infinite) return null
         val view = canvasView ?: return null
         if (viewportWidthPx <= 0f || viewportHeightPx <= 0f || view.width <= 0 || view.height <= 0) return null
         return ViewportGeometry(viewportWidthPx, viewportHeightPx, view.width.toFloat(), view.height.toFloat())
@@ -2009,7 +2012,95 @@ private fun EditorScreen(
         pageViewportStore.retainPages(existing)
         pageHistory = pageHistory.retain(existing)
     }
-    fun fitPage() { applyViewport(fittedViewport(selectedPage)); exitCanvasNavigation() }
+    fun fitPage() {
+        // On an infinite canvas the drawn work, not the page around it, fills the window.
+        val content = canvasView?.drawnTileBounds()?.takeIf { selectedPage.infinite && viewportWidthPx > 0f && viewportHeightPx > 0f }
+        applyViewport(if (content == null) fittedViewport(selectedPage) else InfiniteCanvas.fitContent(content, selectedPage.width, selectedPage.height,
+            pageFitSize(selectedPage).width, viewportWidthPx, viewportHeightPx))
+        exitCanvasNavigation()
+    }
+    // Infinite canvas: the page grows by whole tiles around the work and the window (InfiniteCanvas).
+    var growingPage by remember(document.id) { mutableStateOf(false) }
+    var growthLimitShown by remember(document.id) { mutableStateOf(false) }
+    /** Work done while the page was growing: it is checked again once the growth lands. */
+    val growthAgain = remember(document.id) { booleanArrayOf(false) }
+    /** Applies one growth (or takes it back) and moves the view with the page, so nothing moves on screen. */
+    fun applyGrowth(edit: PageGeometryEdit, undo: Boolean, offsetX: Float, offsetY: Float): Boolean {
+        val from = if (undo) edit.after else edit.before
+        val to = if (undo) edit.before else edit.after
+        val oldBox = pageFitSize(from).width; val newBox = pageFitSize(to).width
+        if (!onApplyPageGeometry(document.id, edit.before.id, edit, undo)) return false
+        applyViewport(InfiniteCanvas.keepOnScreen(ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
+            from.width, from.height, oldBox, to.width, to.height, newBox, if (undo) -offsetX else offsetX, if (undo) -offsetY else offsetY))
+        return true
+    }
+    /** What the window shows, in page pixels; it may reach past the page. */
+    fun visiblePageRect(page: InkPage): app.inkloom.engine.v5.surface.PixelRect? {
+        val box = pageFitSize(page)
+        if (viewportWidthPx <= 0f || viewportHeightPx <= 0f || box.width <= 0f) return null
+        val state = ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically)
+        val left = (viewportWidthPx - box.width) / 2f; val top = (viewportHeightPx - box.height) / 2f
+        val corners = listOf(0f to 0f, viewportWidthPx to 0f, 0f to viewportHeightPx, viewportWidthPx to viewportHeightPx).map { (x, y) ->
+            ViewportTransform.viewToPage(x - left, y - top, box.width, box.height, state).let { (bx, by) -> bx * page.width / box.width to by * page.height / box.height }
+        }
+        return app.inkloom.engine.v5.surface.PixelRect(kotlin.math.floor(corners.minOf { it.first }).toInt(), kotlin.math.floor(corners.minOf { it.second }).toInt(),
+            kotlin.math.ceil(corners.maxOf { it.first }).toInt(), kotlin.math.ceil(corners.maxOf { it.second }).toInt())
+    }
+    /**
+     * Grows an infinite page when the work nears an edge or the window shows past one. Runs after
+     * the pen lifts and the strokes land, off the screen, and goes into the history as one quiet step.
+     */
+    fun growInfinitePage() {
+        val view = canvasView ?: return
+        if (!currentAppearancePage.infinite) return
+        if (growingPage) { growthAgain[0] = true; return }
+        growingPage = true; growthAgain[0] = false
+        appearanceScope.launch {
+            var prepared: PreparedPageGeometry? = null
+            var published = false
+            try {
+                kotlinx.coroutines.withTimeout(15_000) {
+                    while (view.gestureInProgress || view.selectionLayerTransferPending || view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(16)
+                }
+                val before = currentAppearancePage
+                if (!before.infinite) return@launch
+                val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), view.drawnTileBounds(), visiblePageRect(before))
+                val growth = when (plan) {
+                    InfiniteCanvas.Plan.None -> return@launch
+                    InfiniteCanvas.Plan.AtLimit -> null
+                    is InfiniteCanvas.Plan.Grow -> plan.growth.takeIf { !it.isEmpty }
+                }
+                if (growth == null || (plan as? InfiniteCanvas.Plan.Grow)?.reachedLimit == true) {
+                    if (!growthLimitShown) Toast.makeText(context, settings.language.text("The canvas has reached its largest size", "画布已达最大尺寸，不再扩展"), Toast.LENGTH_SHORT).show()
+                    growthLimitShown = true
+                }
+                if (growth == null) return@launch
+                val offsetX = growth.offsetX.toFloat(); val offsetY = growth.offsetY.toFloat()
+                val request = CanvasSizeRequest(growth.width(before.width.toInt()).toFloat(), growth.height(before.height.toInt()).toFloat(), before.dpi,
+                    offset = offsetX to offsetY)
+                prepared = withContext(Dispatchers.IO) { maskAssets.prepareCanvasSize(before, request) }
+                val transaction = requireNotNull(prepared)
+                // A stroke begun meanwhile lands first; the page is then grown again from it.
+                if (view.gestureInProgress || view.hasPendingPaintPublicationForMerge() || !applyGrowth(transaction.edit, false, offsetX, offsetY)) return@launch
+                view.recordExternalEdit(undo = { applyGrowth(transaction.edit, true, offsetX, offsetY) },
+                    redo = { applyGrowth(transaction.edit, false, offsetX, offsetY) }, dispose = transaction::close, step = HistoryStep.GROWTH)
+                published = true
+            } catch (failure: Throwable) {
+                if (failure is kotlinx.coroutines.CancellationException && failure !is kotlinx.coroutines.TimeoutCancellationException) throw failure
+                android.util.Log.w("InkloomCanvas", "Infinite canvas could not grow", failure)
+            } finally {
+                if (!published) prepared?.close()
+                growingPage = false
+                if (growthAgain[0]) { growthAgain[0] = false; growInfinitePage() }
+            }
+        }
+    }
+    // The page also grows to what the window shows once the view comes to rest.
+    LaunchedEffect(document.id, selectedPage.id, selectedPage.infinite) {
+        if (!selectedPage.infinite) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { listOf(zoom, panX, panY, viewRotation, viewportWidthPx, viewportHeightPx) }
+            .collectLatest { kotlinx.coroutines.delay(450); growInfinitePage() }
+    }
     fun actualSize() {
         val view = canvasView ?: return
         if (view.width <= 0) return
@@ -3516,7 +3607,7 @@ private fun EditorScreen(
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
-                    .background(Workspace)
+                    .background(if (selectedPage.infinite) (selectedPage.background as? PageBackground.Paper)?.colorArgb?.let(::Color) ?: Color.White else Workspace)
                     .padding(toolbarInset)
                     .onGloballyPositioned { coordinates ->
                         viewportWidthPx = coordinates.size.width.toFloat()
@@ -3566,6 +3657,7 @@ private fun EditorScreen(
                         canvasView = view
                         canvasViewDocument = document.id
                         view.onHistoryChanged = { historyList = it }
+                        view.onEditRecorded = { if (currentAppearancePage.infinite) growInfinitePage() }
                         historyList = view.historyList
                         view.onSelectionTransformChanged = { selectionTransformState = it }
                         view.onLayerMaskEditingChanged = { editingMaskId = it }
@@ -4622,6 +4714,19 @@ private fun EditorScreen(
                         panelActive = panelState::isActive,
                         pixelArt = { selectedPage.pixelArt },
                         canFlipCanvas = { app.inkloom.document.CanvasOrientation.canFlip(storedPage) },
+                        infiniteCanvas = { storedPage.infinite },
+                        toggleInfiniteCanvas = {
+                            val page = currentAppearancePage
+                            when {
+                                page.infinite -> applyPlainPageEdit { it.copy(infinite = false) }
+                                document.kind != app.inkloom.document.DocumentKind.CANVAS || document.pages.size != 1 || document.comic != null ->
+                                    Toast.makeText(context, settings.language.text("Only a one-page painting canvas can be infinite", "只有单页的绘画画布可以设为无限画布"), Toast.LENGTH_SHORT).show()
+                                !InfiniteCanvas.canBecomeInfinite(page) ->
+                                    Toast.makeText(context, settings.language.text("An infinite canvas needs a paper background, no crop and at least 1600 px of width; set them in Canvas properties first",
+                                        "无限画布需要纸张背景、未裁剪且宽度至少 1600 px，请先在画布属性中调整"), Toast.LENGTH_LONG).show()
+                                applyPlainPageEdit { it.copy(infinite = true) } -> growInfinitePage()
+                            }
+                        },
                         swapColors = { swapDrawingColors() },
                         colorPanel = { colorChipTapped(secondary = false) },
                         newFolder = { createLayer(folder = true) },

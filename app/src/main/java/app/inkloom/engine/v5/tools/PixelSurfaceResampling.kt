@@ -65,10 +65,56 @@ object PixelSurfaceResampling {
         return resample(rotated, width, height, sx, sy, -left * rotatedWidth * sx, -top * rotatedHeight * sy)
     }
 
+    /**
+     * A canvas grown or cut by whole tiles at the same scale: every tile moves as it is, so the
+     * pixels are copied, never interpolated, and the work is one copy per drawn tile. Null when
+     * the change is anything else.
+     */
+    internal fun shiftedByWholeTiles(source: PixelTileSurfaceSnapshot, width: Int, height: Int, scaleX: Float, scaleY: Float,
+                                     offsetX: Float, offsetY: Float, targetTileSize: Int): PixelTileSurface? {
+        val tile = source.tileSize
+        if (scaleX != 1f || scaleY != 1f || targetTileSize != tile) return null
+        if (offsetX != floor(offsetX) || offsetY != floor(offsetY)) return null
+        val dx = offsetX.toInt(); val dy = offsetY.toInt()
+        if (dx % tile != 0 || dy % tile != 0) return null
+        val shiftColumns = dx / tile; val shiftRows = dy / tile
+        val output = PixelTileSurface(width, height, tile, pixelFormat = source.pixelFormat)
+        output.beginWrite("shift canvas").use { write ->
+            source.tileInfo.forEach { info ->
+                val key = PixelTileKey(info.key.column + shiftColumns, info.key.row + shiftRows)
+                val left = key.column * tile; val top = key.row * tile
+                if (key.column < 0 || key.row < 0 || left >= width || top >= height) return@forEach
+                // The part of the source tile inside the old page, clipped to the new one.
+                val sourceWidth = minOf(tile, source.logicalWidth - info.key.column * tile)
+                val sourceHeight = minOf(tile, source.logicalHeight - info.key.row * tile)
+                val tw = minOf(sourceWidth, width - left); val th = minOf(sourceHeight, height - top)
+                if (tw <= 0 || th <= 0) return@forEach
+                // A tile held in another form is read through its rectangle instead.
+                val area = PixelRect(info.key.column * tile, info.key.row * tile, info.key.column * tile + sourceWidth, info.key.row * tile + sourceHeight)
+                if (source.pixelFormat.isHighPrecision) {
+                    val whole = source.copyTileF16(info.key)
+                    val pixels = whole ?: source.copyPremultipliedF16(area); val from = if (whole != null) tile else sourceWidth
+                    write.editTileF16(key, PixelRect(0, 0, tw, th)) { target, stride ->
+                        for (y in 0 until th) System.arraycopy(pixels, y * from, target, y * stride, tw)
+                    }
+                } else {
+                    val whole = source.copyTilePixels(info.key)
+                    val pixels = whole ?: source.copyPremultipliedPixels(area); val from = if (whole != null) tile else sourceWidth
+                    write.editTile(key, PixelRect(0, 0, tw, th)) { target, stride ->
+                        for (y in 0 until th) System.arraycopy(pixels, y * from, target, y * stride, tw)
+                    }
+                }
+            }
+            write.commit().close()
+        }
+        return output
+    }
+
     fun resample(source: PixelTileSurfaceSnapshot, width: Int, height: Int,
                  scaleX: Float, scaleY: Float, offsetX: Float = 0f, offsetY: Float = 0f, targetTileSize: Int = source.tileSize,
                  interpolation: PixelInterpolation = PixelInterpolation.SMOOTH): PixelTileSurface {
         require(width in 1..8192 && height in 1..8192 && scaleX > 0 && scaleY > 0)
+        shiftedByWholeTiles(source, width, height, scaleX, scaleY, offsetX, offsetY, targetTileSize)?.let { return it }
         if (interpolation != PixelInterpolation.SMOOTH && interpolation != PixelInterpolation.SUPER_RESOLUTION)
             return filtered(source, width, height, scaleX, scaleY, offsetX, offsetY, targetTileSize, interpolation)
         val output = PixelTileSurface(width, height, targetTileSize, pixelFormat = source.pixelFormat)

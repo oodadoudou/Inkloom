@@ -33,6 +33,8 @@ internal object DocumentCheckpointCodec {
     const val LEGACY_ENGINE_ERROR = "This document was created by an unsupported legacy Inkloom engine."
     private const val FORMAT = "inkloom-document-v5"
     private const val SCHEMA_VERSION = 5
+    /** Written only by documents with an infinite page, so builds without infinite canvases refuse them instead of misreading them. */
+    private const val INFINITE_SCHEMA_VERSION = 6
     private const val ENGINE_VERSION = 5
     /** Fields only legacy engines wrote; a checkpoint without any of them skips the structural scan. */
     private val DOCUMENT_KEY = "\"document\":".encodeToByteArray()
@@ -60,14 +62,17 @@ internal object DocumentCheckpointCodec {
     /** A checkpoint read back: the notebook and the last journal entry it includes. */
     class Stored(val document: InkDocument, val journalSequence: Long)
 
-    private fun header(journalSequence: Long = 0L) =
-        """{"format":"$FORMAT","schemaVersion":$SCHEMA_VERSION,"engineVersion":$ENGINE_VERSION,""" +
+    /** The schema [document] needs: 6 when it has an infinite page, 5 otherwise. */
+    fun schemaVersion(document: InkDocument): Int = if (document.pages.any { it.infinite }) INFINITE_SCHEMA_VERSION else SCHEMA_VERSION
+
+    private fun header(document: InkDocument, journalSequence: Long = 0L) =
+        """{"format":"$FORMAT","schemaVersion":${schemaVersion(document)},"engineVersion":$ENGINE_VERSION,""" +
             (if (journalSequence > 0L) "\"journalSequence\":$journalSequence," else "") + "\"document\":"
 
     /** Streams the checkpoint: header, canonical document (checksummed as it is written), checksum. */
     fun write(document: InkDocument, output: OutputStream, journalSequence: Long = 0L) {
         requireNativeV5Assets(document)
-        output.write(header(journalSequence).encodeToByteArray())
+        output.write(header(document, journalSequence).encodeToByteArray())
         val crc = CRC32()
         canonicalJson.encodeToStream(InkDocument.serializer(), document, CheckedOutputStream(UnclosedStream(output), crc))
         output.write(""","checksum":"${crc.hex()}"}""".encodeToByteArray())
@@ -76,7 +81,7 @@ internal object DocumentCheckpointCodec {
     fun encode(document: InkDocument): String {
         requireNativeV5Assets(document)
         val payload = canonicalJson.encodeToString(InkDocument.serializer(), document)
-        return header() + payload + ""","checksum":"${crc32(payload)}"}"""
+        return header(document) + payload + ""","checksum":"${crc32(payload)}"}"""
     }
 
     /** Reads a checkpoint file without holding its text in memory, unless it may be a legacy one. */
@@ -102,7 +107,10 @@ internal object DocumentCheckpointCodec {
      */
     private fun verified(checkpoint: Checkpoint, storedBytes: () -> ByteArray): InkDocument {
         require(checkpoint.format == FORMAT) { "Unsupported document format ${checkpoint.format}" }
-        require(checkpoint.schemaVersion == SCHEMA_VERSION) {
+        require(checkpoint.schemaVersion <= INFINITE_SCHEMA_VERSION) {
+            "This document was made by a newer version of Inkloom (schema ${checkpoint.schemaVersion}); update the app to open it"
+        }
+        require(checkpoint.schemaVersion == SCHEMA_VERSION || checkpoint.schemaVersion == INFINITE_SCHEMA_VERSION) {
             "Unsupported document schema ${checkpoint.schemaVersion}"
         }
         require(checkpoint.engineVersion == ENGINE_VERSION) {

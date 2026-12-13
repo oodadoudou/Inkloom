@@ -525,7 +525,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 translationY = viewportState.panY,
                 rotationZ = viewportState.rotationDegrees,
             )
-            .shadow(3.dp, RoundedCornerShape(4.dp))
+            // An infinite canvas has no edge: no shadow, and the paper runs on around it.
+            .then(if (page.infinite) Modifier else Modifier.shadow(3.dp, RoundedCornerShape(4.dp)))
             .background(paperColor),
     ) {
         val density = LocalDensity.current

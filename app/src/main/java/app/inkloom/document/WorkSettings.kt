@@ -30,6 +30,8 @@ data class NewWorkOptions(
     val cmykProfilePath: String? = null,
     val timelapse: Boolean = false,
     val animation: AnimatedIllustration? = null,
+    /** An infinite painting canvas; see [InfiniteCanvas]. */
+    val infinite: Boolean = false,
 )
 
 object WorkSettings {
@@ -61,7 +63,9 @@ object WorkSettings {
         val profiled = started.copy(colorManagement = colors)
         val expressed = if (options.expression == null) profiled else profiled.copy(layers = profiled.layers.map { expressed(it, options.expression) })
         val animated = options.animation?.let { animatedIllustration(expressed, it, names) } ?: expressed
-        return document.copy(pages = listOf(animated) + document.pages.drop(1), expression = options.expression,
+        val shaped = if (options.infinite && options.animation == null && document.kind == DocumentKind.CANVAS && document.pages.size == 1 &&
+            InfiniteCanvas.canBecomeInfinite(animated)) animated.copy(infinite = true) else animated
+        return document.copy(pages = listOf(shaped) + document.pages.drop(1), expression = options.expression,
             toneFrequency = options.frequency.coerceIn(FREQUENCY_RANGE), timelapse = options.timelapse || document.timelapse)
     }
 

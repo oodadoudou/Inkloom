@@ -1,0 +1,199 @@
+package app.inkloom.document
+
+import app.inkloom.engine.v5.history.EngineTransaction
+import app.inkloom.engine.v5.history.EngineTransactionJournal
+import app.inkloom.engine.v5.history.HistoryStep
+import app.inkloom.engine.v5.storage.DocumentCheckpointCodec
+import app.inkloom.engine.v5.surface.PixelRect
+import app.inkloom.engine.v5.surface.PixelTileSurface
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** An infinite canvas grows by whole tiles around the work, keeps every pixel, saves, exports what is drawn and undoes its growth. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class InfiniteCanvasTest {
+    private val assets by lazy { DocumentAssetService(RuntimeEnvironment.getApplication()) }
+    private val width = 1664
+    private val height = 1280
+    private val red = 0xffff0000.toInt()
+    private val green = 0xff00ff00.toInt()
+    private val blue = 0xff0000ff.toInt()
+    private val white = 0xffffffff.toInt()
+
+    /** A dot near each edge: left, top, right and bottom. */
+    private val dots = listOf(10 to 640, 800 to 12, 1650 to 600, 900 to 1270)
+    private val colours = listOf(red, green, blue, white)
+
+    private fun page(): InkPage {
+        val surface = PixelTileSurface(width, height).apply {
+            beginWrite("dots").run {
+                dots.forEachIndexed { index, (x, y) -> setPixel(x, y, colours[index]) }
+                commit().close()
+            }
+        }
+        val layer = InkLayer(id = "ink", name = "Ink", rasterTileSurface = assets.saveRasterTileSurface(surface))
+        return InkPage(width = width.toFloat(), height = height.toFloat(), layers = listOf(layer), infinite = true)
+    }
+
+    private fun grow(page: InkPage, growth: InfiniteCanvas.Growth): PreparedPageGeometry = assets.prepareCanvasSize(page,
+        CanvasSizeRequest(growth.width(width).toFloat(), growth.height(height).toFloat(), page.dpi,
+            offset = growth.offsetX.toFloat() to growth.offsetY.toFloat()))
+
+    private fun pixels(page: InkPage) = assets.loadRasterTileSurface(page.layers.single().rasterTileSurface!!).snapshot()
+
+    @Test fun workNearEveryEdgeGrowsThePageThatWayByWholeTiles() {
+        val plan = InfiniteCanvas.plan(width, height, PixelRect(10, 12, 1651, 1271))
+        val growth = (plan as InfiniteCanvas.Plan.Grow).growth
+        // Room for 1024 px beyond the work on each side, in 128 px tiles.
+        assertEquals(InfiniteCanvas.Growth(8, 8, 8, 8), growth)
+        assertFalse(plan.reachedLimit)
+        // Work well inside the page asks for nothing.
+        assertEquals(InfiniteCanvas.Plan.None, InfiniteCanvas.plan(width, height, PixelRect(600, 600, 900, 700)))
+        // Only the side the work nears grows.
+        assertEquals(InfiniteCanvas.Growth(0, 0, 8, 0), (InfiniteCanvas.plan(width, height, PixelRect(900, 600, 1664, 700)) as InfiniteCanvas.Plan.Grow).growth)
+    }
+
+    @Test fun growingInAllFourDirectionsKeepsEveryPixel() {
+        val before = page()
+        val growth = InfiniteCanvas.Growth(2, 3, 1, 4)
+        grow(before, growth).use { prepared ->
+            val after = prepared.edit.after
+            assertEquals(width + 3 * 128f, after.width)
+            assertEquals(height + 7 * 128f, after.height)
+            val grown = pixels(after)
+            dots.forEachIndexed { index, (x, y) ->
+                assertEquals("dot $index moved with the page", colours[index], grown.pixelAt(x + 256, y + 384))
+            }
+            assertEquals("the new room is empty", 0, grown.pixelAt(10, 640))
+            assertEquals("no pixel was added or lost", 4, grown.tileInfo.sumOf { it.nonTransparentPixelCount })
+        }
+    }
+
+    @Test fun aWindowThatShowsPastTheEdgeGrowsThePageToCoverIt() {
+        val plan = InfiniteCanvas.plan(width, height, null, PixelRect(-300, -10, 1000, 900))
+        assertEquals(InfiniteCanvas.Growth(3, 1, 0, 0), (plan as InfiniteCanvas.Plan.Grow).growth)
+        // Zoomed far out, the window would make the page huge: it is left as it is.
+        assertEquals(InfiniteCanvas.Plan.None, InfiniteCanvas.plan(width, height, null, PixelRect(-20_000, -20_000, 20_000, 20_000)))
+    }
+
+    @Test fun thePageStopsAtTheCanvasLimitsAndSaysSo() {
+        // Already as wide as a canvas can be, with work across it up to the right edge.
+        assertEquals(InfiniteCanvas.Plan.AtLimit, InfiniteCanvas.plan(8192, 4096, PixelRect(600, 1000, 8190, 1200)))
+        // Near the limit: it grows as far as it can, and reports that it reached it.
+        val near = InfiniteCanvas.plan(7936, 4096, PixelRect(600, 1000, 7930, 1200)) as InfiniteCanvas.Plan.Grow
+        assertEquals(InfiniteCanvas.Growth(0, 0, 2, 0), near.growth)
+        assertTrue(near.reachedLimit)
+        // The pixel budget counts too: 8192 × 8192 is the most.
+        val square = InfiniteCanvas.plan(8192, 8064, PixelRect(700, 700, 7400, 8060))
+        assertEquals(InfiniteCanvas.Growth(0, 0, 0, 1), (square as InfiniteCanvas.Plan.Grow).growth)
+        assertTrue(InfiniteCanvas.fits(8192, 8064, square.growth))
+        assertFalse(InfiniteCanvas.fits(8192, 8192, InfiniteCanvas.Growth(0, 0, 0, 1)))
+    }
+
+    @Test fun atTheLimitEmptyRoomFarFromTheWorkIsGivenBack() {
+        // A page zoomed out to the limit, with the work near its left edge: the empty right gives room back.
+        val plan = InfiniteCanvas.plan(8192, 4096, PixelRect(100, 1500, 900, 2500)) as InfiniteCanvas.Plan.Grow
+        assertEquals(8, plan.growth.left)
+        assertTrue("the far side gives room back", plan.growth.right < 0)
+        assertFalse(plan.reachedLimit)
+        assertTrue(InfiniteCanvas.fits(8192, 4096, plan.growth))
+        // The work keeps its room on the side that gave some back.
+        assertTrue(plan.growth.width(8192) - (900 + 1024) >= 1024)
+        // Room the window shows is not given back.
+        val shown = InfiniteCanvas.plan(8192, 4096, PixelRect(100, 1500, 900, 2500), PixelRect(0, 0, 8192, 4096))
+        assertEquals(InfiniteCanvas.Plan.AtLimit, shown)
+    }
+
+    @Test fun anInfiniteCanvasSavesAndReopensUnderItsOwnSchema() {
+        val plain = DocumentKinds.picture("Plain", DocumentKind.CANVAS, 1600, 1200, 0xffffffffL, 300)
+        val infinite = plain.copy(id = "infinite", pages = plain.pages.map { it.copy(infinite = true) })
+        assertTrue("a file with no infinite page stays on schema 5", DocumentCheckpointCodec.encode(plain).contains("\"schemaVersion\":5"))
+        val encoded = DocumentCheckpointCodec.encode(infinite)
+        assertTrue(encoded.contains("\"schemaVersion\":6"))
+        assertTrue(DocumentCheckpointCodec.decode(encoded).pages.single().infinite)
+        assertFalse(DocumentCheckpointCodec.decode(DocumentCheckpointCodec.encode(plain)).pages.single().infinite)
+        // A file from a newer app is refused with a message that says so.
+        try {
+            DocumentCheckpointCodec.decode(encoded.replace("\"schemaVersion\":6", "\"schemaVersion\":7"))
+            fail("schema 7 should be refused")
+        } catch (refused: IllegalArgumentException) {
+            assertTrue(refused.message.orEmpty().contains("newer version"))
+        }
+    }
+
+    @Test fun exportsCropToTheDrawnWork() {
+        val page = page()
+        val exact = assets.contentBounds(page, exact = true)
+        assertEquals(PixelRect(10, 12, 1651, 1271), exact)
+        val tiles = assets.contentBounds(page, exact = false)
+        assertEquals("tile bounds hold the exact ones", PixelRect(0, 0, width, height), tiles)
+        val shown = InfiniteCanvas.forOutput(page, exact)
+        assertEquals(1641f, PageCropTransform.visibleWidth(shown), .5f)
+        assertEquals(1259f, PageCropTransform.visibleHeight(shown), .5f)
+        // A requested export size shrinks with the crop, as for a comic's export range.
+        val sized = ExportRanges.sized(PageRasterExportOptions(width = width), page, shown)
+        assertEquals(1641, sized.width)
+        // A finite page, or an empty one, is exported whole.
+        assertEquals(page.copy(infinite = false), InfiniteCanvas.forOutput(page.copy(infinite = false), exact))
+        assertEquals(page, InfiniteCanvas.forOutput(page, null))
+    }
+
+    @Test fun oneUndoTakesBackTheWorkAndTheRoomItMade() {
+        val journal = EngineTransactionJournal()
+        val log = mutableListOf<String>()
+        fun step(name: String, step: HistoryStep) = EngineTransaction({ log += "undo $name" }, { log += "redo $name" }, {}, step)
+        journal.record(step("first", HistoryStep.STROKE))
+        journal.record(step("stroke", HistoryStep.STROKE))
+        journal.record(step("growth", HistoryStep.GROWTH))
+        assertTrue(journal.undoStep())
+        assertEquals(listOf("undo growth", "undo stroke"), log)
+        log.clear()
+        assertTrue(journal.redoStep())
+        assertEquals(listOf("redo stroke", "redo growth"), log)
+
+        // The growth itself is one exact page edit: undo restores the page as it was.
+        val before = page()
+        grow(before, InfiniteCanvas.Growth(1, 1, 0, 0)).use { prepared ->
+            assertEquals(before, prepared.edit.before)
+            assertEquals(before.width + 128f, prepared.edit.after.width)
+        }
+    }
+
+    @Test fun growingKeepsEveryPixelWhereItWasOnScreen() {
+        val state = ViewportState(1.7f, 40f, -25f, 30f, mirrored = true)
+        val oldBox = 900f; val newBox = 1000f
+        val grownWidth = width + 384f; val grownHeight = height + 896f
+        val kept = InfiniteCanvas.keepOnScreen(state, width.toFloat(), height.toFloat(), oldBox, grownWidth, grownHeight, newBox, 256f, 384f)
+        fun onScreen(view: ViewportState, x: Float, y: Float, pageWidth: Float, pageHeight: Float, box: Float): Pair<Float, Float> {
+            val boxHeight = box * pageHeight / pageWidth
+            val (vx, vy) = app.inkloom.document.ViewportTransform.pageToView(x * box / pageWidth, y * box / pageWidth, box, boxHeight, view)
+            // The box sits centred in the window: compare from the window centre.
+            return vx - box / 2f to vy - boxHeight / 2f
+        }
+        listOf(0f to 0f, 1200f to 300f, 1664f to 1280f).forEach { (x, y) ->
+            val (bx, by) = onScreen(state, x, y, width.toFloat(), height.toFloat(), oldBox)
+            val (ax, ay) = onScreen(kept, x + 256f, y + 384f, grownWidth, grownHeight, newBox)
+            assertEquals(bx, ax, .05f); assertEquals(by, ay, .05f)
+        }
+    }
+
+    @Test fun anInfiniteCanvasStartsWideEnoughForWholeTiles() {
+        assertEquals(1600 to 1200, InfiniteCanvas.startSize(800, 600))
+        assertEquals(2000 to 1000, InfiniteCanvas.startSize(2000, 1000))
+        assertTrue(InfiniteCanvas.canBecomeInfinite(InkPage(width = 1600f, height = 900f)))
+        assertFalse(InfiniteCanvas.canBecomeInfinite(InkPage(width = 1200f, height = 900f)))
+        assertFalse(InfiniteCanvas.canBecomeInfinite(InkPage(width = 1600f, height = 900f, pixelArt = true)))
+        assertNotNull(InfiniteCanvas.tileBounds(listOf(app.inkloom.engine.v5.surface.PixelTileKey(2, 1)), 128, 1600, 1200))
+    }
+}
