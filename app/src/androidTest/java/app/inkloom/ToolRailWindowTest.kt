@@ -49,27 +49,23 @@ class ToolRailWindowTest {
         assertEquals(EditorTool.FILL, canvas().tool)
     }
 
-    /** The rail's Pen, tapped when it is the current tool, opens the brush pop-up with its group tabs; a second tap closes it. */
-    @Test fun railBrushOpensTheBrushPopup() {
+    /** The rail's Pen, tapped when it is the current tool, opens no pop-up: the Brushes panel shows the pen's category. */
+    @Test fun railBrushShowsItsCategoryInTheBrushesPanel() {
         compose.onNodeWithText("New Note").performClick()
         compose.onNodeWithText("Create").performClick()
         compose.waitUntil(5_000) { runCatching { canvas() }.isSuccess }
         if (canvas().tool != EditorTool.PEN) compose.onNodeWithContentDescription("Pen").performClick()
         compose.waitUntil(5_000) { canvas().tool == EditorTool.PEN }
-        fun popupOpen() = compose.onAllNodesWithTag(app.inkloom.ui.BrushPopupTag).fetchSemanticsNodes().isNotEmpty()
         fun libraryOpen() = app.inkloom.settings.EditorPanel.BRUSHES in app.inkloom.ui.EditorPanelState(compose.activity).layout.open
-        val libraryBefore = libraryOpen()
 
         compose.onNodeWithContentDescription("Pen").performClick()
 
-        compose.waitUntil(5_000) { popupOpen() }
-        assertEquals("the pop-up is not the Brushes window", libraryBefore, libraryOpen())
-        compose.onAllNodesWithContentDescription("Brush group tabs").onFirst().assertExists()
+        compose.waitUntil(5_000) { brushTreeShown(compose) }
+        assertTrue("the Brushes panel is open", libraryOpen())
+        compose.onAllNodesWithTag(app.inkloom.ui.ToolPopupTag).assertCountEquals(0)
         revealBrushCategory(compose, "Brush category Pen"); compose.waitForIdle()
-        compose.onAllNodesWithContentDescription("Brush category Pen").onFirst().assertExists()
-        compose.onAllNodesWithText("Brush library").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Pen").performClick()
-        compose.waitUntil(5_000) { !popupOpen() }
+        compose.onAllNodes(inBrushTree(hasContentDescription("Brush category Pen"))).onFirst().assertExists()
+        assertEquals("the pen is still the tool", EditorTool.PEN, canvas().tool)
     }
 
     /** As in Photoshop, the magic wand and the clone stamp are tools of their own. */

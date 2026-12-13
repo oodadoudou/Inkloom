@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -251,7 +252,7 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
         return BrushPackNode(latestTree.find(selection.first().categoryId)?.name ?: brushesName, ids)
     }
 
-    androidx.compose.foundation.layout.Column(modifier.background(Paper)) {
+    androidx.compose.foundation.layout.Column(modifier.background(Paper).testTag(BrushTreeTag)) {
         if (selecting) SelectionBar(selection.size,
             onNewCategory = { destination = Destination.NEW_FROM_SELECTION to null },
             onMove = { destination = Destination.MOVE_BRUSHES to null },
@@ -483,13 +484,15 @@ private fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 @Composable
 private fun CategoryHeader(category: BrushCategory, depth: Int, open: Boolean, hovered: Boolean, modifier: Modifier,
                            onOpen: () -> Unit, onFold: () -> Unit, onMenu: () -> Unit) {
+    val label = "${tr("Brush category", "笔刷类别")} ${category.name}"
+    val fold = if (category.collapsed) tr("Expand", "展开") else tr("Collapse", "折叠")
     Row(modifier.fillMaxWidth().height(30.dp).padding(start = ((depth - 1) * 12).dp).clip(RoundedCornerShape(4.dp))
         .background(when { hovered -> SageContainer; open -> SageContainer.copy(alpha = .6f); else -> Color.Transparent })
         .combinedClickable(onClick = onOpen, onLongClick = onMenu)
-        .semantics { contentDescription = category.name; selected = open },
+        .semantics { contentDescription = label; selected = open },
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onFold)
-            .semantics { contentDescription = if (category.collapsed) "Expand ${category.name}" else "Collapse ${category.name}" },
+            .semantics { contentDescription = "$fold ${category.name}" },
             contentAlignment = Alignment.Center) {
             Icon(InkloomIcons.ChevronDown, null, Modifier.size(14.dp).rotate(if (category.collapsed) -90f else 0f), tint = MutedInk)
         }
@@ -580,11 +583,12 @@ private fun DestinationRow(name: String, depth: Int, enabled: Boolean, onClick: 
 /** One brush as a tile: its name over its icon, outlined when in use, ticked when selected. */
 @Composable
 private fun BrushTreeTile(brush: ImportedBrush, picked: Boolean, chosen: Boolean, selecting: Boolean, kind: BrushToolKind?, modifier: Modifier) {
+    val label = "${tr("Brush preset", "笔刷预设")} ${brush.name}"
     Box(modifier) {
         Column(Modifier.fillMaxWidth().height(PanelMetrics.BrushTileHeight).clip(TreeTileShape)
             .background(if (picked || chosen) SageContainer else Color.Transparent)
             .border(if (chosen) 2.dp else 1.dp, if (picked || chosen) Accent else OutlineSoft, TreeTileShape)
-            .semantics { contentDescription = brush.name; selected = if (selecting) chosen else picked }
+            .semantics { contentDescription = label; selected = if (selecting) chosen else picked }
             .padding(horizontal = 2.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
             Text(brush.name, color = Ink, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -660,5 +664,8 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
 private val TreeTileShape = RoundedCornerShape(4.dp)
 
 /** Tools whose only choices are brushes: tapped again, they open the brushes panel on their brush, not a pop-up. */
+/** Test tag of the brushes panel's tree. */
+internal const val BrushTreeTag = "brush-tree"
+
 internal val BrushOnlyTools = setOf(app.inkloom.model.EditorTool.PEN, app.inkloom.model.EditorTool.ERASER,
     app.inkloom.model.EditorTool.SMUDGE, app.inkloom.model.EditorTool.LIQUIFY)

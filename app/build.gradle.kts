@@ -88,6 +88,12 @@ android {
         }
     }
 
+    // -PinkloomProfileTests runs the instrumented tests against the profile build (app.inkloom.profile),
+    // so a test run never installs over or uninstalls the debug app on the device.
+    if (providers.gradleProperty("inkloomProfileTests").isPresent) {
+        testBuildType = "profile"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -164,4 +170,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.5.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    if (providers.gradleProperty("inkloomProfileTests").isPresent) add("profileImplementation", "androidx.compose.ui:ui-test-manifest")
 }

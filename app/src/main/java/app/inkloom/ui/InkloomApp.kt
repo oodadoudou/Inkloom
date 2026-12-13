@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -139,7 +140,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class AppDestination { LIBRARY, EDITOR }
-internal enum class BrushBatchGroupOperation { MOVE, COPY }
 internal val LocalUiLanguage = staticCompositionLocalOf { UiLanguage.ENGLISH }
 
 private class ColorDropDragShadow(private val color: Int) : View.DragShadowBuilder() {
@@ -3407,7 +3407,7 @@ private fun EditorScreen(
                         onOpenDetail = { openBrushDetail(brush) }, pixelSizes = pixelSizes, showOpacity = tool != EditorTool.LIQUIFY,
                         onDynamics = popup::open, dynamicsAnchor = { id -> Modifier.brushDynamicsAnchor(popup, id) })
                 } },
-                pixelSizes = pixelSizes, modifier = modifier, topDivider = topDivider,
+                pixelSizes = pixelSizes, modifier = modifier.testTag(ToolPropertiesTag), topDivider = topDivider,
             )
         }
         /** The pin turns the pop-up into the Brushes window where the pop-up was, kept open while drawing. */

@@ -298,12 +298,13 @@ internal fun EditorPanels(
     val compactPanels by rememberUpdatedState(state.layout.compact)
     // Opening the editor: the canvas and the panels' frames come first, then the open panels' insides
     // one per frame, with a short pause between them so touches and other work get a turn; opening
-    // a file is never one long run of frames.
+    // a file is never one long run of frames. The pause is counted in frames, not with a timer, so
+    // a test clock that drives the frames also reveals the panels.
     var panelsShown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (panelsShown < state.layout.open.size) {
-            withFrameNanos {}
-            kotlinx.coroutines.delay(PANEL_REVEAL_PAUSE_MS)
+            val from = withFrameNanos { it }
+            while (withFrameNanos { it } - from < PANEL_REVEAL_PAUSE_MS * 1_000_000L) Unit
             panelsShown++
         }
         panelsShown = Int.MAX_VALUE

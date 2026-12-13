@@ -157,25 +157,6 @@ class DialogLayoutAuditTest {
         check("绘制形状", "绘制", "取消"); close("取消")
     }
 
-    @Test fun brushMoveAndBatchDialogsRemainReachableWithKeyboard() {
-        val brush = app.inkloom.model.SystemBrushCatalog.brushes.first()
-        audit("移动笔刷", "移动", "取消", focus = "分组") {
-            BrushMoveToGroupDialog(brush, listOf("线稿"), {}, {})
-        }
-        audit("移动所选笔刷", "移动所选", "取消", focus = "目标分组") {
-            BrushBatchGroupDialog(3, listOf("线稿"), BrushBatchGroupOperation.MOVE, {}, {})
-        }
-        audit("复制所选笔刷", "复制所选", "取消", focus = "目标分组") {
-            BrushBatchGroupDialog(3, listOf("线稿"), BrushBatchGroupOperation.COPY, {}, {})
-        }
-    }
-
-    @Test fun brushGroupManagerRemainsReachableWithKeyboard() {
-        audit("管理分组", "重命名", "完成", focus = "重命名所选分组") {
-            BrushGroupManagerDialog(listOf("线稿", "上色"), {}, { _, _ -> }, { _, _ -> }, {})
-        }
-    }
-
     @Test fun brushFailureAndHistoryListsKeepActionsReachable() {
         val brush = app.inkloom.model.SystemBrushCatalog.brushes.first()
         audit("笔刷导入问题", "完成", "全部清除") {

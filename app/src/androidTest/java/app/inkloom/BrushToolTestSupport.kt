@@ -13,40 +13,39 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import app.inkloom.ui.BrushPopupTag
+import app.inkloom.ui.ToolPropertiesTag
 
 /**
  * The drawing tools (Pen, Pencil, Brush, Airbrush, Decoration, Eraser, Blend) float no bar over the
- * canvas: their size and opacity live in the pop-up a second tap on the
- * rail button opens. These helpers reach them the way a user does.
+ * canvas and open no pop-up: their size, opacity and switches live in the Tool property panel,
+ * which every built-in workspace keeps open, and a second tap on the rail button shows the brush's
+ * category in the Brushes panel. These helpers reach the settings the way a user does.
  */
-internal fun ComposeTestRule.brushPopupOpen(): Boolean = onAllNodes(hasTestTag(BrushPopupTag)).fetchSemanticsNodes().isNotEmpty()
+internal fun ComposeTestRule.brushPopupOpen(): Boolean =
+    onAllNodes(hasContentDescription("Size") and hasAnyAncestor(hasTestTag(ToolPropertiesTag))).fetchSemanticsNodes().isNotEmpty()
 
 private fun ComposeTestRule.railTool(tool: String) = onAllNodes(hasContentDescription(tool) and hasClickAction()).onFirst()
 
-/** Picks [tool] on the rail if needed, then opens its brush pop-up. */
+/** Picks [tool] on the rail, then waits for its settings in Tool property. */
 internal fun ComposeTestRule.openBrushPopup(tool: String = "Pen") {
-    if (brushPopupOpen()) return
     railTool(tool).performClick()
     waitForIdle()
-    if (!brushPopupOpen()) railTool(tool).performClick()
     waitUntil(5_000) { brushPopupOpen() }
 }
 
-/** Closes the brush pop-up with another tap on [tool], as the user would. */
-internal fun ComposeTestRule.closeBrushPopup(tool: String = "Pen") {
-    if (brushPopupOpen()) railTool(tool).performClick()
-    waitUntil(5_000) { !brushPopupOpen() }
+/** Nothing to close: Tool property stays docked. Kept so a test reads as the user's steps. */
+internal fun ComposeTestRule.closeBrushPopup(@Suppress("UNUSED_PARAMETER") tool: String = "Pen") {
+    waitForIdle()
 }
 
-/** A node inside the open brush pop-up. */
-internal fun inBrushPopup(matcher: SemanticsMatcher): SemanticsMatcher = matcher and hasAnyAncestor(hasTestTag(BrushPopupTag))
+/** A node in the Tool property panel. */
+internal fun inBrushPopup(matcher: SemanticsMatcher): SemanticsMatcher = matcher and hasAnyAncestor(hasTestTag(ToolPropertiesTag))
 
-/** The current tool's size as the pop-up's Size bar shows it. */
+/** The current tool's size as Tool property's Size bar shows it. */
 internal fun ComposeTestRule.brushSizeInPopup(): Float =
     onNode(inBrushPopup(hasContentDescription("Size"))).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
 
-/** Sets [tool]'s size to [px] from its pop-up's Size bar, then closes the pop-up. */
+/** Sets [tool]'s size to [px] from Tool property's Size bar. */
 internal fun ComposeTestRule.setBrushSize(px: Float, tool: String = "Pen") {
     openBrushPopup(tool)
     onNode(inBrushPopup(hasContentDescription("Size"))).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(px) }
@@ -54,7 +53,7 @@ internal fun ComposeTestRule.setBrushSize(px: Float, tool: String = "Pen") {
     closeBrushPopup(tool)
 }
 
-/** Turns a switch in [tool]'s pop-up, such as the pen's Vector magnet, then closes the pop-up. */
+/** Turns a switch in [tool]'s Tool property, such as the pen's Vector magnet. */
 internal fun ComposeTestRule.toggleInBrushPopup(description: String, tool: String = "Pen") {
     openBrushPopup(tool)
     onNode(inBrushPopup((hasContentDescription(description) or hasText(description)) and hasClickAction())).performScrollTo().performClick()

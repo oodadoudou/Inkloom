@@ -43,58 +43,8 @@ import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.Paper
 import app.inkloom.ui.theme.SageContainer
 
-/** A stroke row in the brush column: tall enough for the stroke to read, as the Sub Tool palette. */
-internal val BrushStrokeRowHeight = 52.dp
-
-/** Test tag of the brush column's command row (import, duplicate, delete). */
-internal const val BrushColumnCommandsTag = "brush-column-commands"
-
 /** Test tag of the anti-aliasing row in Tool property. */
 internal const val AntiAliasRowTag = "brush-anti-alias"
-
-/**
- * One brush in a drawing tool's column: the stroke across the whole
- * row, the name right-aligned under it, the current brush filled.
- */
-@Composable
-internal fun BrushStrokeRow(brush: ImportedBrush, marks: BrushRowMarks, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(8.dp)
-    val filled = marks.selected || marks.batchSelected || marks.highlighted
-    Box(modifier.fillMaxWidth().height(BrushStrokeRowHeight).padding(horizontal = 4.dp, vertical = 1.dp)) {
-        Box(Modifier.fillMaxSize().clip(shape).background(if (filled) SageContainer else Paper)) {
-            BrushTipPreview(brush, Modifier.fillMaxWidth().height(30.dp).padding(start = 10.dp, end = 10.dp, top = 4.dp))
-            Row(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (marks.pinned) Icon(InkloomIcons.Pin, tr("Pinned brush", "已置顶笔刷"), Modifier.size(12.dp), tint = MutedInk)
-                if (marks.batchSelected) Icon(InkloomIcons.CheckCircle, null, Modifier.size(14.dp), tint = Ink)
-                Text(brush.name, Modifier.padding(start = 4.dp), color = Ink, fontSize = 12.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
-            }
-        }
-    }
-}
-
-/** A group tab's icon: the drawing tool the group belongs to. */
-internal fun brushGroupIcon(path: String, assignments: Map<String, BrushToolKind>): ImageVector? =
-    BrushToolKinds.ofGroup(path, assignments)?.let(::brushKindIcon)
-
-/** The column's foot, as the Sub Tool palette: import, duplicate the current brush, delete it. */
-@Composable
-internal fun BrushColumnCommands(onImport: () -> Unit, onDuplicate: (() -> Unit)?, onDelete: (() -> Unit)?) {
-    HorizontalDivider(color = OutlineSoft)
-    Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp).testTag(BrushColumnCommandsTag),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        ColumnCommand(InkloomIcons.Download, tr("Import brushes", "导入笔刷"), onImport)
-        ColumnCommand(InkloomIcons.Copy, tr("Duplicate brush", "复制笔刷"), onDuplicate)
-        ColumnCommand(InkloomIcons.Trash, tr("Delete brush", "删除笔刷"), onDelete)
-    }
-}
-
-@Composable
-private fun ColumnCommand(icon: ImageVector, label: String, onClick: (() -> Unit)?) {
-    IconButton(onClick = { onClick?.invoke() }, enabled = onClick != null, modifier = Modifier.size(32.dp)) {
-        Icon(icon, label, Modifier.size(18.dp), tint = if (onClick != null) Ink else OutlineSoft)
-    }
-}
 
 /** Anti-aliasing as the four buttons: none, weak, medium, strong. */
 @Composable

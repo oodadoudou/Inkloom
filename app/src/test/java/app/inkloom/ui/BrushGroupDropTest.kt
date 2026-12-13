@@ -58,7 +58,7 @@ class BrushGroupDropTest {
     }
 
     @Test fun sizesReadAsTheContextBarShowsThem() {
-        assertEquals("4.5 px", brushSizeLabel(4.5f))
-        assertEquals("12 px", brushSizeLabel(12.4f))
+        assertEquals("4.5 px", DisplayUnits.brushLength(4.5f))
+        assertEquals("12 px", DisplayUnits.brushLength(12.4f))
     }
 }

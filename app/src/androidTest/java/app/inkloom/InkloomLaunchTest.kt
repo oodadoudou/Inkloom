@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -854,17 +855,15 @@ class InkloomLaunchTest {
 
     @Test fun factoryBrushGroupsExposeProfessionalPenPencilAndPs19Presets() {
         createNotebookAndOpenEditor()
-        composeRule.onNodeWithContentDescription("Brushes").performClick()
-        // Categories and their brushes are lazy lists: scroll each into view in the library itself.
+        openBrushTree(composeRule)
+        // The tree is lazy: scroll each group and brush into view in Basic, where the factory brushes live.
         fun category(name: String) {
             revealBrushCategory(composeRule, "Brush category $name"); composeRule.waitForIdle()
-            composeRule.onNodeWithContentDescription("Brush category $name").performClick()
-            composeRule.waitForIdle()
+            composeRule.onAllNodes(inBrushTree(hasContentDescription("Brush category $name"))).onFirst().assertExists()
         }
         fun shows(name: String) {
-            composeRule.onNodeWithContentDescription("Brush presets")
-                .performScrollToNode(hasContentDescription("Brush preset $name"))
-            composeRule.onNodeWithContentDescription("Brush preset $name").assertIsDisplayed()
+            revealBrushCategory(composeRule, "Brush preset $name"); composeRule.waitForIdle()
+            composeRule.onAllNodes(inBrushTree(hasContentDescription("Brush preset $name"))).onFirst().assertIsDisplayed()
         }
 
         category("Pen")
@@ -942,8 +941,7 @@ class InkloomLaunchTest {
         }
         composeRule.waitForIdle()
         assertTrue("The window should accept a usable narrow width", width() in 195f..215f)
-        composeRule.onNodeWithContentDescription("Brush group tabs").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Brush presets").assertIsDisplayed()
+        composeRule.onNode(hasTestTag(app.inkloom.ui.BrushTreeTag)).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Resize brush categories").assertDoesNotExist()
     }
 
@@ -1109,11 +1107,9 @@ class InkloomLaunchTest {
 
         composeRule.onNodeWithContentDescription("Colors").performClick()
         composeRule.onNodeWithContentDescription("Brushes").performClick()
-        // The category and brush lists are lazy: scroll each to what is tapped.
-        listOf("Brush category Pencil", "Brush preset Technical Pencil").forEach { label ->
-            revealBrushCategory(composeRule, label); composeRule.waitForIdle()
-            composeRule.onNodeWithContentDescription(label).performClick()
-        }
+        // The tree is lazy: scroll it to the brush that is tapped.
+        revealBrushCategory(composeRule, "Brush preset Technical Pencil"); composeRule.waitForIdle()
+        composeRule.onAllNodes(inBrushTree(hasContentDescription("Brush preset Technical Pencil"))).onFirst().performClick()
         composeRule.waitUntil(5_000) { view.brushId == "system-technical-pencil" }
         assertEquals("Changing a docked brush must retain the shared foreground color", selectedColor, view.inkColor)
 

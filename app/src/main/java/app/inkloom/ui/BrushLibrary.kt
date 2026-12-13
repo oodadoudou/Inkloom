@@ -57,3 +57,11 @@ internal fun BrushSettingSlider(label: String, value: Float, range: ClosedFloati
     val description = tr("$name slider", "$name 滑块")
     Column { Row { Text(name, Modifier.weight(1f), fontSize = 12.sp); Text(if (range.endInclusive > 10f) "%.1f".format(value) else "%.2f".format(value), color = MutedInk, fontSize = 11.sp) }; BrushParameterSlider(value, onValue, valueRange = range, modifier = Modifier.semantics { contentDescription = description }) }
 }
+
+/** The sub tool waiting for its .sut file to be picked. */
+internal object BrushSutExport {
+    private val state = androidx.compose.runtime.mutableStateOf<app.inkloom.model.ImportedBrush?>(null)
+    var pending: app.inkloom.model.ImportedBrush?
+        get() = state.value
+        set(value) { state.value = value }
+}

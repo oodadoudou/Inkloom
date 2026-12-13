@@ -115,6 +115,9 @@ internal fun contextBarSettings(settings: List<ToolSetting>, pins: List<String>,
 /** Test tag of the "More" divider that lists a tool's other settings with their eyes. */
 internal const val ToolSettingsMoreTag = "tool-settings-more"
 
+/** Test tag of the Tool property pane, docked or in a tool's pop-up. */
+internal const val ToolPropertiesTag = "tool-properties"
+
 /**
  * A tool's Tool Settings, as the palette: the pinned settings (and the fixed ones); "More" lists
  * every other setting, each with an eye that pins it to the palette and the context bar.
