@@ -1009,7 +1009,7 @@ fun InkloomApp(initialIntent: Intent?) {
             pageTemplates = pageTemplates,
             layout = settings.libraryLayout,
             onLayout = { updateSettings(settings.copy(libraryLayout = it)) },
-            onOpen = { viewModel.select(it.id); destination = AppDestination.EDITOR },
+            onOpen = { viewModel.selectWhenReady(it.id) { destination = AppDestination.EDITOR } },
             onCreateCustomTemplate = viewModel::createCustomPageTemplate,
             onNewNote = { title, style, templateId, paperColor, coverId, comic ->
                 runCatching {
@@ -1199,7 +1199,7 @@ fun InkloomApp(initialIntent: Intent?) {
             onRecognizeDocument = viewModel::recognizeDocumentText,
             onConvertHandwriting = viewModel::convertRecognizedHandwritingToText,
             onOpenInternalLink = { documentId, pageId -> viewModel.select(documentId); viewModel.selectPage(pageId) },
-            onOpenNotebook = viewModel::select,
+            onOpenNotebook = { viewModel.selectWhenReady(it) },
             canvasTabs = canvasTabs,
             onSettings = { settingsSection = SettingsSection.GENERAL; settingsOpen = true },
             onSettingsSection = { settingsSection = it; settingsOpen = true },

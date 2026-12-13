@@ -20,8 +20,12 @@ class MainActivity : ComponentActivity() {
         app.inkloom.engine.v5.surface.TileResidency.configure(
             java.io.File(cacheDir, "tile-swap"), Runtime.getRuntime().maxMemory() * 45 / 100,
         )
-        // The painting engine's native code is loaded here, away from the screen, not when a canvas first opens.
-        Thread({ app.inkloom.engine.v5.composite.NativeCompositeOps.isAvailable }, "native-load").apply { isDaemon = true }.start()
+        // Native code the canvas needs is loaded here, away from the screen, not when a canvas first
+        // opens: the painting engine's, and the low-latency pen layer's (androidx graphics-core).
+        Thread({
+            app.inkloom.engine.v5.composite.NativeCompositeOps.isAvailable
+            runCatching { System.loadLibrary("graphics-core") }
+        }, "native-load").apply { isDaemon = true }.start()
         val gray = app.inkloom.settings.UiGrayTheme.decode(getSharedPreferences("inkloom_settings", MODE_PRIVATE).getString("uiGrayTheme", null))
         window.decorView.setBackgroundColor(gray.argb(gray.workspace))
         window.statusBarColor = gray.argb(gray.workspace)

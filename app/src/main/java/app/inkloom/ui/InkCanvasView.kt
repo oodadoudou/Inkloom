@@ -2851,7 +2851,7 @@ class InkCanvasView(context: Context) : View(context) {
                 (layerBlendModes[layerId] ?: LayerBlendMode.NORMAL) == LayerBlendMode.NORMAL &&
                 layerColorReplacements[layerId] == null &&
                 layerMasks[layerId]?.enabled != true && layerId !in clippedLayers
-        }
+        } && layersFitOneByOne(orderedIds)
         if (directSourceOverStack) {
             // Skia/HWUI already composites normal premultiplied layers. Sending this common case
             // through PixelLayerProjectionCache needlessly copies every changed tile and replaces
@@ -3014,6 +3014,30 @@ class InkCanvasView(context: Context) : View(context) {
         if (effects == null && cell < 2f) return null
         return (effects ?: app.inkloom.engine.v5.composite.PixelLayerEffects(scale = scale, dpi = pageDpi)).copy(toneGray = true, grayCellPx = cell)
     }
+
+    /** See [layersFitOneByOne]. */
+    private var layersPutTogether = false
+
+    /**
+     * Layers drawn one by one keep all their tiles as bitmaps from frame to frame. When they do not
+     * fit, every frame would turn tiles into bitmaps again, seconds of work for many page-wide
+     * layers; such a page is put together into one picture instead, away from the screen like any
+     * new projection. It stays that way until its layers need half the room, so painting near the
+     * limit does not switch back and forth.
+     */
+    private fun layersFitOneByOne(layerIds: List<String>): Boolean {
+        val bytes = layerIds.sumOf { id ->
+            rasterLayerTileSurfaces[id]?.let { surface ->
+                surface.tileCount.toLong() * surface.tileSize * surface.tileSize * surface.pixelFormat.bytesPerPixel
+            } ?: 0L
+        }
+        val room = layerRoomForTest ?: rasterTileRenderer.cacheCapacityBytes
+        layersPutTogether = if (layersPutTogether) bytes > room / 2 else bytes > room
+        return !layersPutTogether
+    }
+
+    @VisibleForTesting internal val layersPutTogetherForTest: Boolean get() = layersPutTogether
+    @VisibleForTesting internal var layerRoomForTest: Long? = null
 
     @VisibleForTesting internal fun awaitProjectionBuilderIdleForTest() { PROJECTION_BUILDER.submit {}.get() }
     @VisibleForTesting internal fun projectionCacheForTest(): PixelGroupProjectionCache? = rasterLayerProjectionCache

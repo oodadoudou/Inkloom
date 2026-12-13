@@ -62,6 +62,8 @@ class PixelTileCanvasRenderer(
 
     override val memoryTrimPriority: Int get() = 10
 
+    /** How many bytes of tile bitmaps are kept from frame to frame. */
+    val cacheCapacityBytes: Long get() = maximumCacheBytes
     val retainedBitmapByteSize: Long get() = retainedBytes
     val retainedConversionByteSize: Long get() = conversionScratch.size.toLong() * Int.SIZE_BYTES
     val retainedByteSize: Long get() = retainedBitmapByteSize + retainedConversionByteSize

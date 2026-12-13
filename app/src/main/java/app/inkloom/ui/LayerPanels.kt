@@ -499,6 +499,18 @@ private fun PaintingLayerPanel(
             }))
             RevealSelectedItem(listState, page.id to filteredLayers.map(InkLayer::id), activeLayerId,
                 filteredLayers.indexOfFirst { it.id == activeLayerId }, enabled = drag.origin == null)
+            // When the list first appears, its rows fill in a few per frame instead of all in one
+            // long frame; until then a row is a blank strip of the same height.
+            var rowsReady by remember { mutableIntStateOf(LAYER_ROWS_PER_FRAME) }
+            LaunchedEffect(Unit) {
+                while (rowsReady < filteredLayers.size) {
+                    withFrameNanos {}
+                    kotlinx.coroutines.delay(LAYER_ROW_PAUSE_MS)
+                    rowsReady += LAYER_ROWS_PER_FRAME
+                }
+                rowsReady = Int.MAX_VALUE
+            }
+            val rowIndex = filteredLayers.withIndex().associate { (index, layer) -> layer.id to index }
             val switchColumns = LayerSwitchColumns(
                 rows = { drag.rows.filterValues { it.top < drag.viewport.bottom && it.bottom > drag.viewport.top } },
                 layers = { page.layers }, onVisibility = onVisibility, onSolo = onSolo,
@@ -517,6 +529,10 @@ private fun PaintingLayerPanel(
             LazyColumn(listModifier.onGloballyPositioned { drag.viewport = it.boundsInRoot() }.layerPanelDrag(drag).semantics { contentDescription = description }, state = listState, contentPadding = PaddingValues(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 if (!layerSearch.isActive) audioLayerRows(page, rowHeight)
                 items(filteredLayers, key = { it.id }) { layer ->
+                    if ((rowIndex[layer.id] ?: 0) >= rowsReady) {
+                        Box(Modifier.fillMaxWidth().height(rowHeight).background(Paper))
+                        return@items
+                    }
                     var menu by remember { mutableStateOf(false) }
                     var maskMenu by remember { mutableStateOf(false) }
                     var contentsMenu by remember { mutableStateOf(false) }
@@ -837,3 +853,7 @@ private fun PaintingLayerPanel(
         dismissButton = { TextButton(onClick = { expressionLayer = null }) { Text(tr("Cancel", "取消")) } },
     ) }
 }
+
+/** How many layer rows are filled in per frame when the layer list first appears. */
+private const val LAYER_ROWS_PER_FRAME = 4
+private const val LAYER_ROW_PAUSE_MS = 40L

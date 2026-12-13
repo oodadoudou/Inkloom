@@ -296,10 +296,23 @@ internal fun EditorPanels(
     val holder=rememberSaveableStateHolder()
     val currentContent by rememberUpdatedState(content)
     val compactPanels by rememberUpdatedState(state.layout.compact)
+    // Opening the editor: the canvas and the panels' frames come first, then the open panels' insides
+    // one per frame, with a short pause between them so touches and other work get a turn; opening
+    // a file is never one long run of frames.
+    var panelsShown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (panelsShown < state.layout.open.size) {
+            withFrameNanos {}
+            kotlinx.coroutines.delay(PANEL_REVEAL_PAUSE_MS)
+            panelsShown++
+        }
+        panelsShown = Int.MAX_VALUE
+    }
     val bodies = remember {
         EditorPanel.entries.associateWith { panel -> movableContentOf {
             holder.SaveableStateProvider(panel.name) {
-                CompositionLocalProvider(LocalCompactPanels provides compactPanels) { currentContent(panel) }
+                val slot = state.layout.open.sortedBy(EditorPanel::ordinal).indexOf(panel)
+                if (slot < panelsShown) CompositionLocalProvider(LocalCompactPanels provides compactPanels) { currentContent(panel) }
             }
         } }
     }
@@ -768,3 +781,6 @@ private fun WorkspaceImportCheck(label: String, on: Boolean, toggle: () -> Unit)
     Icon(if (on) InkloomIcons.CheckBox else InkloomIcons.Square, null, Modifier.size(18.dp), tint = Ink)
     Text(label, Modifier.padding(start = 10.dp), color = Ink, fontSize = 14.sp)
 }
+
+/** Pause between revealing one open panel and the next when the editor opens. */
+private const val PANEL_REVEAL_PAUSE_MS = 40L

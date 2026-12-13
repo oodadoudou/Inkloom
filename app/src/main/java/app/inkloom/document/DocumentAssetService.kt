@@ -962,7 +962,28 @@ class DocumentAssetService(private val context: Context) {
      * The temporary bitmap is an Android decode/resample boundary only and is released before this
      * method returns; callers retain no page-sized bitmap mirror.
      */
+    /**
+     * Reads [page]'s visible layers at [width], away from the screen, for the canvas that opens the
+     * page next: [renderRasterLayerSurface] hands each one over once instead of reading it again.
+     * Layers read for an earlier page and never taken are let go.
+     */
+    fun preloadRasterLayers(page: InkPage, width: Int) {
+        synchronized(preloadedLayers) { preloadedLayers.clear() }
+        val loaded = page.layers
+            .filter { it.isPaintSurfaceLayer() && it.rasterTileSurface != null && LayerHierarchy.effectiveVisible(page.layers, it) }
+            .associate { layer -> PreloadedLayerKey.of(page, layer, width) to readRasterLayerSurface(page, layer.id, width) }
+        synchronized(preloadedLayers) { preloadedLayers.putAll(loaded) }
+    }
+
     fun renderRasterLayerSurface(page: InkPage, layerId: String, width: Int): PixelTileSurface {
+        val layer = page.layers.firstOrNull { it.id == layerId }
+        if (layer?.rasterTileSurface != null) {
+            synchronized(preloadedLayers) { preloadedLayers.remove(PreloadedLayerKey.of(page, layer, width)) }?.let { return it }
+        }
+        return readRasterLayerSurface(page, layerId, width)
+    }
+
+    private fun readRasterLayerSurface(page: InkPage, layerId: String, width: Int): PixelTileSurface {
         val sourceLayer = page.layers.firstOrNull { it.id == layerId }
         val reference = sourceLayer?.rasterTileSurface
         val height = (width * PageCropTransform.visibleHeight(page) / PageCropTransform.visibleWidth(page)).toInt().coerceAtLeast(1)
@@ -1875,7 +1896,27 @@ class DocumentAssetService(private val context: Context) {
         return scaled
     }
 
+    /** Everything a layer read by [renderRasterLayerSurface] depends on. */
+    private data class PreloadedLayerKey(
+        val layerId: String,
+        val reference: RasterTileSurfaceRef?,
+        val rotationQuarterTurns: Int,
+        val crop: PageCrop,
+        val pageWidth: Float,
+        val pageHeight: Float,
+        val width: Int,
+        val pixelFormat: app.inkloom.engine.v5.surface.PixelTileFormat,
+    ) {
+        companion object {
+            fun of(page: InkPage, layer: InkLayer, width: Int) = PreloadedLayerKey(layer.id, layer.rasterTileSurface,
+                layer.rasterRotationQuarterTurns.mod(4), page.crop, page.width, page.height, width, page.pixelFormat())
+        }
+    }
+
     private companion object {
+        /** Layers read ahead for the page about to open; see [preloadRasterLayers]. */
+        val preloadedLayers = HashMap<PreloadedLayerKey, PixelTileSurface>()
+
         const val PDF_TEXT_INDEX_VERSION = 1
         const val PDF_LINK_INDEX_VERSION = 1
         const val MAX_PDF_TEXT_CHARACTERS_PER_PAGE = 1_000_000

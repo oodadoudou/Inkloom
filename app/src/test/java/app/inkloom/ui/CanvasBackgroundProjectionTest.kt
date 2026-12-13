@@ -81,6 +81,86 @@ class CanvasBackgroundProjectionTest {
             .also { try { onTouchEvent(it) } finally { it.recycle() } }
     }
 
+    /** Premultiplied pixels of every alpha, so the layers really blend. */
+    private fun translucentLayer(seed: Int) = PixelTileSurface(size, size).apply {
+        beginWrite("translucent fixture").run {
+            for (y in 0 until size) for (x in 0 until size) {
+                val alpha = (x * 3 + y * 5 + seed * 41) and 0xff
+                fun channel(value: Int) = value % (alpha + 1)
+                setPixel(x, y, (alpha shl 24) or (channel(x * seed + 7) shl 16) or (channel(y + seed * 3) shl 8) or channel(x + y))
+            }
+            commit().close()
+        }
+    }
+
+    /** Four Normal layers at full opacity, with no folder: the canvas may draw them one by one. */
+    private fun normalCanvas(seed: Int, room: Long) = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+        layout(0, 0, size, size)
+        activeLayerId = "a"
+        layerOrder = ids
+        layerRoomForTest = room
+        setRasterLayerSurfaces(ids.mapIndexed { index, id -> id to translucentLayer(seed + index) }.toMap())
+        tool = EditorTool.PEN
+    }
+
+    private fun InkCanvasView.picture(): IntArray {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        try {
+            draw(Canvas(bitmap))
+            return IntArray(size * size).also { bitmap.getPixels(it, 0, size, 0, 0, size, size) }
+        } finally { bitmap.recycle() }
+    }
+
+    @Test fun normalLayersTooBigToDrawOneByOneArePutTogetherAwayFromTheScreenAndLookTheSame() {
+        val oneByOne = normalCanvas(seed = 9, room = Long.MAX_VALUE)
+        val before = oneByOne.picture()
+        assertFalse(oneByOne.layersPutTogetherForTest)
+        assertFalse(oneByOne.rasterCompositeLoading)
+
+        val together = normalCanvas(seed = 9, room = 1L)
+        together.drawOnce()
+        assertTrue("layers that do not fit are put together away from the screen", together.rasterCompositeLoading)
+        together.finishBuilding()
+        assertTrue(together.layersPutTogetherForTest)
+
+        // Drawn one by one, each layer is rounded to 8 bits as it lands; put together, the page is
+        // blended in one pass, as pages with folders always were. With four translucent layers the
+        // two agree to within three levels (of 255) of each premultiplied channel.
+        val after = together.picture()
+        var largest = 0
+        var differing = 0
+        for (index in before.indices) {
+            val difference = (0..3).maxOf { channel -> kotlin.math.abs(premultiplied(before[index], channel) - premultiplied(after[index], channel)) }
+            if (difference > 0) differing++
+            largest = maxOf(largest, difference)
+        }
+        println("normal layers put together: largest difference $largest, $differing of ${before.size} pixels differ")
+        assertTrue("largest difference $largest", largest <= 3)
+    }
+
+    /** [channel] 0 alpha, 1 red, 2 green, 3 blue, premultiplied by alpha as it is shown. */
+    private fun premultiplied(argb: Int, channel: Int): Int {
+        val alpha = argb ushr 24
+        if (channel == 0) return alpha
+        val value = argb ushr (24 - channel * 8) and 0xff
+        return (value * alpha + 127) / 255
+    }
+
+    @Test fun closingHalfwayThroughNormalLayersStopsTheWorkWithoutHoldingOnToIt() {
+        val view = normalCanvas(seed = 21, room = 1L)
+        view.drawOnce()
+        assertTrue(view.rasterCompositeLoading)
+        val abandoned = WeakReference(requireNotNull(view.projectionCacheForTest()))
+
+        view.setRasterLayerSurfaces(emptyMap())
+        view.finishBuilding()
+
+        assertFalse(view.rasterCompositeLoading)
+        assertNull(view.projectionCacheForTest())
+        repeat(20) { if (abandoned.get() != null) { System.gc(); Thread.sleep(20) } }
+        assertNull("nothing holds the closed file's projection", abandoned.get())
+    }
+
     @Test fun thePageIsPutTogetherAwayFromTheScreenAndMatchesOnePutTogetherAtOnce() {
         val layers = page(3)
         val view = canvas(layers)

@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -28,11 +29,15 @@ import kotlin.math.roundToInt
 @Composable
 internal fun LayerRowActions(actions: List<Pair<String, () -> Unit>>, onSelectSecondary: () -> Unit = {}, destructiveLabel: String? = null, content: @Composable () -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }
-    BoxWithConstraints(Modifier.fillMaxWidth().clipToBounds().semantics {
+    // The row's width is read once it is laid out, not by composing the row inside its own
+    // constraints: a layer list composes many rows at once, and that is costly when a file opens.
+    var rowWidth by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxWidth().clipToBounds().onSizeChanged { rowWidth = it.width }.semantics {
         customActions = actions.map { (label, action) -> CustomAccessibilityAction(label) { action(); true } }
     }) {
-        val revealWidth = minOf(maxWidth, (actions.size * 68).dp)
-        val widthPx = with(LocalDensity.current) { revealWidth.toPx() }
+        val density = LocalDensity.current
+        val revealWidth = minOf(with(density) { rowWidth.toDp() }, (actions.size * 68).dp)
+        val widthPx = with(density) { revealWidth.toPx() }
         val selectThreshold = with(LocalDensity.current) { 40.dp.toPx() }
         Box(Modifier.fillMaxWidth().offset { IntOffset(offset.roundToInt(), 0) }
             .draggable(rememberDraggableState { offset = (offset + it).coerceIn(-widthPx, selectThreshold * 1.5f) }, Orientation.Horizontal,

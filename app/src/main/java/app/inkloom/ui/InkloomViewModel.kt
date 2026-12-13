@@ -510,10 +510,35 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
     fun select(documentId: String) {
         val document = store.get(documentId) ?: return
         mutableState.value = mutableState.value.copy(selectedDocumentId = documentId,
-            // A picture always opens on its picture; pages kept from a notebook wait for a switch back.
-            selectedPageId = (if (document.kind.isPicture) null else notebookResumeStore.restore(document)) ?: document.pages.firstOrNull()?.id,
+            selectedPageId = openingPageId(document),
             migratingLegacyFills = documentId in pendingDocumentUpgrades,
             legacyFillMigrationError = documentUpgradeErrors[documentId])
+    }
+
+    // A picture always opens on its picture; pages kept from a notebook wait for a switch back.
+    private fun openingPageId(document: InkDocument): String? =
+        (if (document.kind.isPicture) null else notebookResumeStore.restore(document)) ?: document.pages.firstOrNull()?.id
+
+    private var openRequest = 0
+
+    /**
+     * [select], once the page that opens has its layers read away from the screen, then [then]:
+     * the editor's first frame finds them ready instead of reading every layer itself. Of several
+     * opened in a row, only the last goes ahead.
+     */
+    fun selectWhenReady(documentId: String, then: () -> Unit = {}) {
+        val document = store.get(documentId) ?: return
+        val request = ++openRequest
+        val page = document.pages.firstOrNull { it.id == openingPageId(document) }
+        viewModelScope.launch {
+            if (page != null) withContext(Dispatchers.IO) {
+                val projected = app.inkloom.document.PageCropTransform.project(page)
+                runCatching { assets.preloadRasterLayers(page, CanvasRasterResolution.forDimensions(projected.width, projected.height, page.pixelArt)) }
+            }
+            if (request != openRequest) return@launch
+            select(documentId)
+            then()
+        }
     }
 
     /** Import/startup boundary. Ordinary notebook switching never scans or reinterprets old data. */
