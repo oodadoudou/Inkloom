@@ -48,6 +48,8 @@ data class PdfImportProgress(
     val fileCount: Int = 1,
     /** A layered file or an Inkloom package rather than a PDF. */
     val file: Boolean = false,
+    /** A new canvas made from an image; [completed] of [total] bands are written. */
+    val image: Boolean = false,
 )
 
 /** Width the ink is rendered at for the handwriting search index. */
@@ -599,6 +601,49 @@ class InkloomViewModel(application: Application) : AndroidViewModel(application)
         refresh()
         select(document.id)
         return document
+    }
+
+    /**
+     * A new painting canvas, [width] × [height], whose bottom layer above the paper is [image],
+     * fitted and centred (or at its own size when that is the canvas size). The image is written
+     * into the layer's tiles in the background; [start] then finishes the new file as New asks
+     * (work settings, comic) before the layer goes in. Cancelled, it leaves no file behind. [image]
+     * is closed either way.
+     */
+    fun createPictureFromImageAsync(
+        image: app.inkloom.document.ImageCanvasSource, title: String, width: Int, height: Int, paperColorArgb: Long, dpi: Int?,
+        layerName: String, start: (documentId: String) -> Unit, onComplete: (Result<InkDocument>) -> Unit,
+    ) {
+        if (pdfImportJob?.isActive == true) {
+            image.close(); onComplete(Result.failure(IllegalStateException("Another import is already running"))); return
+        }
+        mutablePdfImportProgress.value = PdfImportProgress(0, 0, file = true, image = true)
+        pdfImportJob = viewModelScope.launch {
+            var layer: app.inkloom.document.RasterTileSurfaceRef? = null
+            val result = runCatching {
+                layer = withContext(Dispatchers.IO) {
+                    val running = coroutineContext
+                    image.use {
+                        app.inkloom.document.ImageCanvasWriter(assets).write(it, width, height, { running.ensureActive() }) { done, total ->
+                            mutablePdfImportProgress.value = PdfImportProgress(done, total, file = true, image = true)
+                        }
+                    }
+                }
+                ensureActive()
+                mutablePdfImportProgress.value = PdfImportProgress(0, 0, committing = true, file = true, image = true)
+                val created = createPicture(title, app.inkloom.document.DocumentKind.CANVAS, width, height, paperColorArgb, dpi)
+                start(created.id)
+                update(created.id) { app.inkloom.document.DocumentKinds.withBottomLayer(it, InkLayer(name = layerName, rasterTileSurface = layer)) }
+                requireNotNull(store.get(created.id))
+            }
+            image.close()
+            assets.releaseRasterTileReservation(layer)
+            mutablePdfImportProgress.value = null
+            pdfImportJob = null
+            // Tiles written before a cancel or a failure belong to no file: they go now.
+            if (result.isFailure) scheduleAssetGarbageCollection(delayMillis = 0L)
+            onComplete(result)
+        }
     }
 
     /** Makes a just-created file a comic: [setup] stored and its pages sized for it at [dpi]. */

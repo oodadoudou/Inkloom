@@ -26,33 +26,44 @@ object PixelTileBitmapAdapter {
         if (bitmap.config == Bitmap.Config.RGBA_F16) return importF16(bitmap, tileSize)
         val surface = PixelTileSurface(bitmap.width, bitmap.height, tileSize)
         surface.beginWrite("external bitmap import").use { write ->
-            val source = IntArray(tileSize * tileSize)
-            val columns = (bitmap.width + tileSize - 1) / tileSize
-            val rows = (bitmap.height + tileSize - 1) / tileSize
-            for (row in 0 until rows) for (column in 0 until columns) {
-                val left = column * tileSize
-                val top = row * tileSize
-                val width = minOf(tileSize, bitmap.width - left)
-                val height = minOf(tileSize, bitmap.height - top)
-                source.fill(0)
-                bitmap.getPixels(source, 0, tileSize, left, top, width, height)
-                var hasContent = false
-                for (y in 0 until height) for (x in 0 until width) {
-                    val index = y * tileSize + x
-                    source[index] = premultiply(source[index]).also { color ->
-                        if (color ushr 24 != 0) hasContent = true
-                    }
-                }
-                if (hasContent) {
-                    write.editTile(
-                        PixelTileKey(column, row),
-                        PixelRect(0, 0, width, height),
-                    ) { pixels, _ -> source.copyInto(pixels) }
-                }
-            }
+            writeRows(write, bitmap, top = 0, rows = bitmap.height, tileSize = tileSize)
             write.commit().close()
         }
         return surface
+    }
+
+    /**
+     * Writes the first [rows] rows of [bitmap] into an RGBA8 surface as its rows from [top] on,
+     * across its whole width: a large image goes in a band at a time, without a page-sized bitmap.
+     * [top] is on a tile boundary; fully transparent tiles are left out.
+     */
+    fun writeRows(write: PixelTileWriteTransaction, bitmap: Bitmap, top: Int, rows: Int, tileSize: Int) {
+        require(top % tileSize == 0) { "A band starts on a tile row" }
+        require(rows in 0..bitmap.height) { "A band has at most the bitmap's rows" }
+        val source = IntArray(tileSize * tileSize)
+        val columns = (bitmap.width + tileSize - 1) / tileSize
+        val tileRows = (rows + tileSize - 1) / tileSize
+        for (row in 0 until tileRows) for (column in 0 until columns) {
+            val left = column * tileSize
+            val bandTop = row * tileSize
+            val width = minOf(tileSize, bitmap.width - left)
+            val height = minOf(tileSize, rows - bandTop)
+            source.fill(0)
+            bitmap.getPixels(source, 0, tileSize, left, bandTop, width, height)
+            var hasContent = false
+            for (y in 0 until height) for (x in 0 until width) {
+                val index = y * tileSize + x
+                source[index] = premultiply(source[index]).also { color ->
+                    if (color ushr 24 != 0) hasContent = true
+                }
+            }
+            if (hasContent) {
+                write.editTile(
+                    PixelTileKey(column, (top + bandTop) / tileSize),
+                    PixelRect(0, 0, width, height),
+                ) { pixels, _ -> source.copyInto(pixels) }
+            }
+        }
     }
 
     /** Materializes only [source] into the requested output size; the logical full page is not allocated. */

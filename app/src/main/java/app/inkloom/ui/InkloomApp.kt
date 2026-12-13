@@ -592,8 +592,35 @@ fun InkloomApp(initialIntent: Intent?) {
     /** File > New from clipboard: the image on the clipboard as a new canvas of its size, from the library or the editor. */
     fun openImage(uri: Uri, title: String) { runCatching { viewModel.importImage(uri, title) }.onSuccess { destination = AppDestination.EDITOR }
         .onFailure { Toast.makeText(context, it.message ?: "Could not read the image", Toast.LENGTH_LONG).show() } }
-    fun newFromClipboard() { clipboardImage(context)?.let { openImage(it, settings.language.text("Clipboard", "剪贴板") + ".png") }
-        ?: Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show() }
+    /** A new painting canvas made from [image], whose bottom layer it becomes; see [InkloomViewModel.createPictureFromImageAsync]. */
+    fun newPictureFromImage(image: app.inkloom.document.ImageCanvasSource, title: String, width: Int, height: Int, paperColor: Long,
+        dpi: Int?, start: (String) -> Unit, onResult: (Result<Unit>) -> Unit) {
+        viewModel.createPictureFromImageAsync(image, title, width, height, paperColor, dpi,
+            settings.language.text("Background image", "背景图"), start) { result ->
+            if (result.isSuccess) destination = AppDestination.EDITOR
+            onResult(result.map { })
+        }
+    }
+    fun newFromClipboard() {
+        val uri = clipboardImage(context) ?: run {
+            Toast.makeText(context, settings.language.text("No image on the clipboard", "剪贴板中没有图像"), Toast.LENGTH_SHORT).show(); return
+        }
+        fun refused(error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) return
+            val refusal = error as? app.inkloom.document.ImageCanvasRefusal
+            Toast.makeText(context, refusal?.let { settings.language.text(it.english, it.chinese) }
+                ?: settings.language.text("Could not create a canvas from this image.", "无法用这张图片创建画布。"), Toast.LENGTH_LONG).show()
+        }
+        importScope.launch {
+            val image = runCatching { withContext(Dispatchers.IO) { app.inkloom.document.ImageCanvasSource.copy(context, uri) } }
+                .getOrElse { refused(it); return@launch }
+            // The clipboard's image at its own size, on white paper, like New's Create from image.
+            val size = runCatching { app.inkloom.document.ImageCanvasLayout.canvasSize(image.width, image.height,
+                app.inkloom.document.ImagePlacement.IMAGE_SIZE, 0, 0) }.getOrElse { image.close(); refused(it); return@launch }
+            newPictureFromImage(image, settings.language.text("Clipboard", "剪贴板"), size.first, size.second,
+                app.inkloom.document.PaperColorCatalog.WHITE, null, start = {}) { result -> result.exceptionOrNull()?.let(::refused) }
+        }
+    }
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -974,7 +1001,7 @@ fun InkloomApp(initialIntent: Intent?) {
     }
     pdfImportProgress?.let { progress -> StudioDialog(
         onDismissRequest = {},
-        title = { Text(when { progress.addingPages -> tr("Adding pages", "正在追加页面"); progress.file -> tr("Opening file", "正在打开文件"); else -> tr("Importing PDF", "正在导入 PDF") }) },
+        title = { Text(when { progress.addingPages -> tr("Adding pages", "正在追加页面"); progress.image -> tr("Creating canvas from image", "正在从图片创建画布"); progress.file -> tr("Opening file", "正在打开文件"); else -> tr("Importing PDF", "正在导入 PDF") }) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (progress.addingPages && progress.fileCount > 1 && !progress.committing) Text(tr("File ${progress.fileIndex} of ${progress.fileCount}", "第 ${progress.fileIndex} / ${progress.fileCount} 个文件"))
             if (!progress.file) Text(if (progress.committing) tr("Saving notebook…", "正在保存笔记本…") else if (progress.total > 0) tr("Page ${progress.completed} of ${progress.total}", "第 ${progress.completed} / ${progress.total} 页") else tr("Copying file…", "正在复制文件…"))
@@ -1042,6 +1069,12 @@ fun InkloomApp(initialIntent: Intent?) {
             onChangeCover = viewModel::changeNotebookCover,
             onImport = { documentPicker.launch(arrayOf("application/pdf", "image/*", "application/zip", "application/x-aseprite", "application/octet-stream")) },
             onNewFromClipboard = ::newFromClipboard,
+            onNewPictureFromImage = { image, title, width, height, paperColor, comic, dpi, onResult ->
+                newPictureFromImage(image, title, width, height, paperColor, dpi, start = { id ->
+                    startWork(id, picture = true)
+                    comic?.let { viewModel.startComic(id, it.setup, it.dpi) }
+                }, onResult = onResult)
+            },
             onFavorite = viewModel::toggleFavorite,
             onArchive = viewModel::toggleArchive,
             onTags = viewModel::setDocumentTags,

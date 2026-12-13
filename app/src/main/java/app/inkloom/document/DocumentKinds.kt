@@ -43,6 +43,14 @@ object DocumentKinds {
         return InkDocument(title = title.trim().ifBlank { "Untitled" }, kind = kind, pages = listOf(page))
     }
 
+    /** [document] with [layer] as the first page's bottom layer, just above its paper. */
+    fun withBottomLayer(document: InkDocument, layer: InkLayer): InkDocument {
+        val page = document.pages.firstOrNull() ?: return document
+        val above = page.layers.indexOfLast { it.role == LayerRole.BACKGROUND } + 1
+        val layers = page.layers.toMutableList().apply { add(above, layer) }
+        return document.copy(pages = listOf(page.copy(layers = layers)) + document.pages.drop(1))
+    }
+
     /** True when switching [document] to [kind] should first ask whether to split its pages. */
     fun asksToSplit(document: InkDocument, kind: DocumentKind): Boolean =
         document.kind == DocumentKind.NOTEBOOK && kind.isPicture && document.pages.size > 1

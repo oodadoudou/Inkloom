@@ -67,7 +67,10 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.inkloom.document.ImagePaperDraft, onSaveImagePaper: (PageTemplate) -> PageTemplate, onCreateCustomTemplate: (String, Int, Int, PageBackground.Paper) -> PageTemplate?, documents: List<InkDocument>, folders: List<InkFolder>, pageTemplates: PageTemplateLibrary, layout: LibraryLayout, onLayout: (LibraryLayout) -> Unit, onOpen: (InkDocument) -> Unit, onNewNote: (String, CoverStyle, String, Long, String?, app.inkloom.document.ComicStart?) -> Boolean, onNewPicture: (String, app.inkloom.document.DocumentKind, Int, Int, Long, app.inkloom.document.ComicStart?, Int?) -> Boolean, canvasPresets: List<app.inkloom.settings.CanvasPreset>, onCanvasPresets: (List<app.inkloom.settings.CanvasPreset>) -> Unit, templateMaterials: List<app.inkloom.document.Material>, onChangeKind: (String, app.inkloom.document.DocumentKind, Boolean) -> Unit, onImportCover: (Uri, String, PageCrop) -> NotebookCoverTemplate, onDeleteCover: (String) -> Unit, onChangeCover: (String, CoverStyle, String?) -> Boolean, onImport: () -> Unit, onFavorite: (String) -> Unit, onArchive: (String) -> Unit, onTags: (String, List<String>) -> Unit, onTrash: (String) -> Unit, onRestore: (String) -> Unit, onDelete: (String) -> Unit, onRename: (String, String) -> Unit, onDuplicate: (String) -> Unit, onNotebookOutput: (InkDocument, NotebookOutput) -> Unit, onCreateFolder: (String, String?) -> Unit, onRenameFolder: (String, String) -> Unit, onMoveToFolder: (String, String?) -> Unit, onMoveNotesToFolder: (Set<String>, String?) -> Boolean, onRestoreFolder: (String) -> Boolean, onPurgeFolder: (String) -> Boolean, onDeleteFolder: (String) -> Unit, onMoveFolders: (Set<String>, String?) -> Boolean, onDeleteFolders: (Set<String>) -> Boolean, onSettings: () -> Unit,
     /** File > New from clipboard: the image on the clipboard as a new canvas of its size. */
-    onNewFromClipboard: () -> Unit = {}) {
+    onNewFromClipboard: () -> Unit = {},
+    /** New > Create from image: a painting canvas of the given size made from the image, which it closes; the result says how it went. */
+    onNewPictureFromImage: (app.inkloom.document.ImageCanvasSource, String, Int, Int, Long, app.inkloom.document.ComicStart?, Int?, (Result<Unit>) -> Unit) -> Unit =
+        { image, _, _, _, _, _, _, done -> image.close(); done(Result.failure(UnsupportedOperationException("Create from image is not available here"))) }) {
     val folderContext=LocalContext.current
     val activeFolders=remember(folders){folders.filter{it.trashedAt==null}}
     var compactFoldersOpen by remember{mutableStateOf(false)}
@@ -379,6 +382,10 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val creationFocus = remember { FocusRequester() }
+        val imageChoice = rememberImageCanvasChoice()
+        var creatingFromImage by remember { mutableStateOf(false) }
+        // A painting canvas (not notes or pixel art) may start from an image.
+        val imageCanvas = newKind == app.inkloom.document.DocumentKind.CANVAS && imageChoice.source != null
         val nameKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val finishName = { creationFocus.requestFocus(); nameKeyboard?.hide(); Unit }
         // A keyboard session returning from the system picker must not refocus the title
@@ -393,8 +400,26 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 val comic = newComic.takeIf { newKind != app.inkloom.document.DocumentKind.PIXEL }
                 val pictureSize = comic?.let { app.inkloom.document.ComicPageLayout.pageSize(it.setup, it.dpi) } ?: pictureSize(newKind, newSizeKey, newWidth, newHeight, NewWorkStart.unit,
                     pictureDpi(newKind, newDpi) ?: app.inkloom.document.DocumentKinds.defaultDpi(newKind))
-                TextButton(enabled = !coverImporting && (!newKind.isPicture || pictureSize != null && validPictureDpi(newKind, newDpi)), onClick = {
+                val imageSize = if (imageCanvas) imageChoice.canvasSize(pictureSize?.first, pictureSize?.second, comic != null) else null
+                TextButton(enabled = !coverImporting && !creatingFromImage && when {
+                    imageCanvas -> imageSize?.isSuccess == true && validPictureDpi(newKind, newDpi)
+                    newKind.isPicture -> pictureSize != null && validPictureDpi(newKind, newDpi)
+                    else -> true
+                }, onClick = {
                     finishName()
+                    if (imageCanvas) {
+                        val (width, height) = imageSize?.getOrNull() ?: return@TextButton
+                        val image = imageChoice.take() ?: return@TextButton
+                        creatingFromImage = true
+                        onNewPictureFromImage(image, newNoteTitle, width, height, newNotePaperColor, comic, pictureDpi(newKind, newDpi)) { result ->
+                            creatingFromImage = false
+                            val error = result.exceptionOrNull()
+                            if (error == null) newNoteOpen = false
+                            else if (error !is kotlinx.coroutines.CancellationException) imageChoice.refusal = error as? app.inkloom.document.ImageCanvasRefusal
+                                ?: app.inkloom.document.ImageCanvasRefusal("Could not create a canvas from this image.", "无法用这张图片创建画布。")
+                        }
+                        return@TextButton
+                    }
                     val created = if (newKind.isPicture) pictureSize?.let { (w, h) -> onNewPicture(newNoteTitle, newKind, w, h, newNotePaperColor, comic, pictureDpi(newKind, newDpi)) } == true
                         else onNewNote(newNoteTitle, newNoteCover, newNoteTemplateId, newNotePaperColor, newNoteCoverId, comic)
                     if (created) newNoteOpen = false else newNoteCreateFailed = true
@@ -445,9 +470,18 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finishName() }))
                 if (newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic, NewWorkStart.expression) { finishName(); newComic = it }
+                if (newKind == app.inkloom.document.DocumentKind.CANVAS) {
+                    val chosen = pictureSize(newKind, newSizeKey, newWidth, newHeight, NewWorkStart.unit,
+                        pictureDpi(newKind, newDpi) ?: app.inkloom.document.DocumentKinds.defaultDpi(newKind))
+                    val comicSize = newComic?.let { app.inkloom.document.ComicPageLayout.pageSize(it.setup, it.dpi) }
+                    val size = (comicSize ?: chosen).let { imageChoice.canvasSize(it?.first, it?.second, newComic != null) }
+                    ImageCanvasSection(imageChoice, comic = newComic != null,
+                        sizeRefusal = size?.exceptionOrNull() as? app.inkloom.document.ImageCanvasRefusal, onInteract = finishName)
+                }
                 if (newKind.isPicture) PictureCreateFields(newKind, newSizeKey, { finishName(); newSizeKey = it }, newWidth, { newWidth = it },
                     newHeight, { newHeight = it }, newNotePaperColor, { newNotePaperColor = it }, newDpi, { newDpi = it },
-                    showSize = newComic == null || newKind == app.inkloom.document.DocumentKind.PIXEL,
+                    showSize = (newComic == null || newKind == app.inkloom.document.DocumentKind.PIXEL) &&
+                        !(imageCanvas && newComic == null && imageChoice.placement == app.inkloom.document.ImagePlacement.IMAGE_SIZE),
                     unit = NewWorkStart.unit, onUnit = { NewWorkStart.unit = it },
                     saved = canvasPresets, onRegister = { name ->
                         val (w, h) = pictureSize(newKind, newSizeKey, newWidth, newHeight, NewWorkStart.unit,
