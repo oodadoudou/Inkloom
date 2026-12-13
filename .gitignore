@@ -19,6 +19,8 @@ captures/
 # Signing keys and machine-local secrets
 *.jks
 *.keystore
+# The shared debug key is not a secret: it lets test builds from any computer update each other.
+!app/signing/debug.keystore
 *.p12
 keystore.properties
 signing.properties

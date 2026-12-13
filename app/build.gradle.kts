@@ -34,6 +34,14 @@ android {
         Properties().apply { file.inputStream().use(::load) }
     }
     signingConfigs {
+        // One debug key for every computer, so a test build installs over one built elsewhere.
+        // It is Android's standard debug key and password, not a secret.
+        getByName("debug") {
+            storeFile = file("signing/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (releaseKeystore != null) create("release") {
             storeFile = rootProject.file(releaseKeystore.getProperty("storeFile"))
             storePassword = releaseKeystore.getProperty("storePassword")
