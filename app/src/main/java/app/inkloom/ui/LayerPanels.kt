@@ -324,7 +324,7 @@ private fun LayerContentPreview(page: InkPage, layer: InkLayer, modifier: Modifi
     val thumbnail by produceState<android.graphics.Bitmap?>(null, page.id, page.crop, page.width, page.height,
         page.backgroundRotationQuarterTurns, thumbnailLayer,
         page.elements.filter { it.layerId == layer.id }) {
-        value = withContext(Dispatchers.IO) { runCatching { assets.renderLayerThumbnail(page, layer.id) }.getOrNull() }
+        value = PagePreviews.draw { runCatching { assets.renderLayerThumbnail(page, layer.id) }.getOrNull() }
     }
     Box(modifier.layerCheckerboard(), contentAlignment = Alignment.Center) {
         thumbnail?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit) }

@@ -1,0 +1,143 @@
+package app.inkloom.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.InputDevice
+import android.view.MotionEvent
+import app.inkloom.engine.v5.composite.PixelGroupProjectionCache
+import app.inkloom.engine.v5.composite.PixelLayerProjectionInput
+import app.inkloom.engine.v5.composite.PixelProjectionNode
+import app.inkloom.engine.v5.surface.PixelTileSurface
+import app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot
+import app.inkloom.model.EditorTool
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.lang.ref.WeakReference
+
+/**
+ * The canvas puts a many-layer page together away from the screen: contacts wait for it, moving
+ * to another file or closing halfway stops it cleanly, and the finished page is the same as one
+ * put together at once.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class CanvasBackgroundProjectionTest {
+    private val size = 400
+    private val ids = listOf("a", "b", "c", "d")
+
+    private fun layer(seed: Int) = PixelTileSurface(size, size).apply {
+        beginWrite("fixture").run {
+            for (y in 0 until size step 2) for (x in 0 until size) {
+                setPixel(x, y, (0xff shl 24) or ((x * seed and 0xff) shl 16) or ((y + seed and 0xff) shl 8) or (x + y and 0xff))
+            }
+            commit().close()
+        }
+    }
+
+    private fun page(seed: Int) = ids.mapIndexed { index, id -> id to layer(seed + index) }.toMap()
+
+    private fun canvas(layers: Map<String, PixelTileSurface>) = InkCanvasView(RuntimeEnvironment.getApplication()).apply {
+        layout(0, 0, size, size)
+        activeLayerId = "a"
+        layerOrder = ids
+        // Below full opacity the canvas puts the layers together itself instead of drawing each.
+        layerOpacities = ids.associateWith { .8f }
+        setRasterLayerSurfaces(layers)
+        tool = EditorTool.PEN
+    }
+
+    private fun InkCanvasView.drawOnce() {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        try { draw(Canvas(bitmap)) } finally { bitmap.recycle() }
+    }
+
+    private fun InkCanvasView.finishBuilding() {
+        awaitProjectionBuilderIdleForTest()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun pixels(snapshot: PixelTileSurfaceSnapshot) = IntArray(size * size) { snapshot.pixelAt(it % size, it / size) }
+
+    private fun atOnce(layers: Map<String, PixelTileSurface>) = pixels(PixelGroupProjectionCache(size, size).update(ids.map { id ->
+        PixelProjectionNode.Paint(PixelLayerProjectionInput(id, layers.getValue(id).snapshot(), opacity = .8f))
+    }).snapshot)
+
+    private fun InkCanvasView.stylus(action: Int, x: Float, y: Float, time: Long) {
+        val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+        val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = .01f }
+        MotionEvent.obtain(10L, time, action, 1, arrayOf(pointer), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
+            .also { try { onTouchEvent(it) } finally { it.recycle() } }
+    }
+
+    @Test fun thePageIsPutTogetherAwayFromTheScreenAndMatchesOnePutTogetherAtOnce() {
+        val layers = page(3)
+        val view = canvas(layers)
+
+        view.drawOnce()
+        assertTrue("the first frame starts the work instead of doing it", view.rasterCompositeLoading)
+        view.finishBuilding()
+        assertFalse(view.rasterCompositeLoading)
+        view.drawOnce()
+
+        assertArrayEquals(atOnce(layers), pixels(requireNotNull(view.projectionCacheForTest()).snapshot))
+    }
+
+    @Test fun aPenContactWhileThePageIsPutTogetherPaintsNothing() {
+        val layers = page(5)
+        val view = canvas(layers)
+        view.drawOnce()
+        assertTrue(view.rasterCompositeLoading)
+        val before = layers.getValue("a").snapshot().tileInfo
+
+        view.stylus(MotionEvent.ACTION_DOWN, 100f, 100f, 10L)
+        for (step in 1..6) view.stylus(MotionEvent.ACTION_MOVE, 100f + step * 30f, 100f, 10L + step * 8L)
+        view.stylus(MotionEvent.ACTION_UP, 280f, 100f, 70L)
+        view.awaitV5StrokeWorkerIdleForTest()
+        view.finishBuilding()
+
+        assertEquals(before, layers.getValue("a").snapshot().tileInfo)
+    }
+
+    @Test fun movingToAnotherFileHalfwayStopsTheWorkAndShowsTheNewFile() {
+        val first = page(7)
+        val view = canvas(first)
+        view.drawOnce()
+        val abandoned = WeakReference(requireNotNull(view.projectionCacheForTest()))
+
+        val second = page(40)
+        view.setRasterLayerSurfaces(second)
+        view.drawOnce()
+        view.finishBuilding()
+        view.drawOnce()
+
+        assertArrayEquals(atOnce(second), pixels(requireNotNull(view.projectionCacheForTest()).snapshot))
+        repeat(20) { if (abandoned.get() != null) { System.gc(); Thread.sleep(20) } }
+        assertNull("the first file's projection is let go", abandoned.get())
+    }
+
+    @Test fun closingHalfwayStopsTheWorkWithoutHoldingOnToIt() {
+        val view = canvas(page(11))
+        view.drawOnce()
+        val abandoned = WeakReference(requireNotNull(view.projectionCacheForTest()))
+
+        view.setRasterLayerSurfaces(emptyMap())
+        view.finishBuilding()
+
+        assertFalse(view.rasterCompositeLoading)
+        assertNull(view.projectionCacheForTest())
+        repeat(20) { if (abandoned.get() != null) { System.gc(); Thread.sleep(20) } }
+        assertNull("nothing holds the closed file's projection", abandoned.get())
+    }
+}

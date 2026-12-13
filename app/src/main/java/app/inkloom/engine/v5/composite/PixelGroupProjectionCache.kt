@@ -42,15 +42,22 @@ class PixelGroupProjectionCache(
 ) {
     /** Layer effects worked out tile by tile, shared by every projection of this page, within one budget. */
     private val effectTiles = LayerEffectTiles()
-    private val caches = mutableMapOf("root" to PixelLayerProjectionCache(width, height, tileSize, format, surfaceId, effectTiles))
+    private val root = PixelLayerProjectionCache(width, height, tileSize, format, surfaceId, effectTiles)
+    private val caches = mutableMapOf("root" to root)
     private val contributions = mutableMapOf<String, PixelBackdropInterpolationCache>()
     private val adjustments = mutableMapOf<String, PixelAdjustmentProjectionCache>()
     private val effectCaches = mutableMapOf<String, PixelLayerEffectCache>()
     private val textures = mutableMapOf<String, PixelTextureOverlayCache>()
     val emptySnapshot = PixelTileSurface(width, height, tileSize, "$surfaceId/empty", pixelFormat = format).snapshot()
-    val snapshot get() = caches.getValue("root").snapshot
+    /** Safe to read from another thread while an update runs: it shows the batches published so far. */
+    val snapshot get() = root.snapshot
 
-    fun update(nodes: List<PixelProjectionNode>): PixelLayerProjectionUpdate {
+    /** Whether an update has finished: until then the projection is empty or partly built. */
+    @Volatile var composed: Boolean = false
+        private set
+
+    /** [work] lets a long update run off the main thread; see [ProjectionWork]. */
+    fun update(nodes: List<PixelProjectionNode>, work: ProjectionWork? = null): PixelLayerProjectionUpdate {
         val groupIds = hashSetOf<String>()
         val usedCaches = hashSetOf<String>()
         val usedContributions = hashSetOf<String>()
@@ -67,7 +74,7 @@ class PixelGroupProjectionCache(
         fun compose(key: String, inputs: List<PixelLayerProjectionInput>): app.inkloom.engine.v5.surface.PixelTileSurfaceSnapshot {
             usedCaches += key
             val cache = caches.getOrPut(key) { PixelLayerProjectionCache(width, height, tileSize, format, "$surfaceId/$key", effectTiles) }
-            return count(cache.update(inputs))
+            return count(cache.update(inputs, work))
         }
         fun withEffects(input: PixelLayerProjectionInput): PixelLayerProjectionInput {
             val effects = input.effects?.takeUnless { it.isEmpty } ?: return input.copy(effects = null)
@@ -171,6 +178,7 @@ class PixelGroupProjectionCache(
         adjustments.keys.retainAll(usedAdjustments)
         effectCaches.keys.retainAll(usedEffects)
         textures.keys.retainAll(usedTextures)
+        composed = true
         return PixelLayerProjectionUpdate(result, recomposed, reused)
     }
 }

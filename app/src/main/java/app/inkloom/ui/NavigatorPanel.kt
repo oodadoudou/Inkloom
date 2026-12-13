@@ -58,9 +58,7 @@ import app.inkloom.document.ViewportState
 import app.inkloom.document.ViewportTransform
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlin.math.ln
 import kotlin.math.exp
 import kotlin.math.roundToInt
@@ -93,7 +91,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
         if (thumbnail != null) delay(400)
         // Pixel art renders at its own size and is shown without smoothing.
         val width = if (target.page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(target.page).toInt().coerceIn(1, 1024) else 360
-        thumbnail = withContext(Dispatchers.IO) { runCatching { assets.renderPageBitmap(target.page, width) }.getOrNull() } ?: thumbnail
+        thumbnail = PagePreviews.draw { runCatching { assets.renderPageBitmap(target.page, width) }.getOrNull() } ?: thumbnail
     }
     val current by rememberUpdatedState(target)
     val moveViewport by rememberUpdatedState(onViewport)

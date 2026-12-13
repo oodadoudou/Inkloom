@@ -10,9 +10,18 @@ import java.io.File
  * the store's collection keeps the blob, whether a document still refers to it or not (an undo
  * step can hold pixels no saved document has any more).
  */
-internal class BlobTileBacking(private val file: File, private val hash: String, private val rawCrc32: String) : TileBacking {
-    override fun read(format: PixelTileFormat, pixelCount: Int): PixelTileBuffer =
-        PixelTileArchiveCodec.readTile(file.readBytes(), rawCrc32, format, pixelCount)
+internal class BlobTileBacking(
+    private val file: File,
+    private val hash: String,
+    private val rawCrc32: String,
+    /** The blob's size, where the manifest gave it; -1 if not checked. */
+    private val compressedBytes: Int = -1,
+) : TileBacking {
+    override fun read(format: PixelTileFormat, pixelCount: Int): PixelTileBuffer {
+        val blob = file.readBytes()
+        check(compressedBytes < 0 || blob.size == compressedBytes) { "Tile blob $hash has the wrong size" }
+        return PixelTileArchiveCodec.readTile(blob, rawCrc32, format, pixelCount)
+    }
 
     override fun retain() = synchronized(users) { users[hash] = (users[hash] ?: 0) + 1 }
 

@@ -35,12 +35,25 @@ interface TileBacking {
  * pixels (a layer, its undo record, a composite showing it as it is, the decode cache) holds this
  * object, so paging it out frees the memory for all of them at once.
  */
-class TilePixels(buffer: PixelTileBuffer, val nonTransparentPixelCount: Int = buffer.nonTransparentPixelCount()) {
-    val format: PixelTileFormat = buffer.format
-    val pixelCount: Int = buffer.size
-    val byteSize: Long = buffer.byteSize
+class TilePixels private constructor(
+    val format: PixelTileFormat,
+    val pixelCount: Int,
+    @Volatile private var resident: PixelTileBuffer?,
+    nonTransparentPixelCount: Int,
+) {
+    constructor(buffer: PixelTileBuffer, nonTransparentPixelCount: Int = buffer.nonTransparentPixelCount()) :
+        this(buffer.format, buffer.size, buffer, nonTransparentPixelCount)
 
-    @Volatile private var resident: PixelTileBuffer? = buffer
+    val byteSize: Long = pixelCount.toLong() * format.bytesPerPixel
+
+    @Volatile private var knownCount: Int = nonTransparentPixelCount
+
+    /** Pixels that are not fully transparent; read from the pixels the first time for a tile opened on disk. */
+    val nonTransparentPixelCount: Int
+        get() = knownCount.takeIf { it >= 0 } ?: buffer.nonTransparentPixelCount().also { knownCount = it }
+
+    /** The count if it is known without reading the pixels, else -1. */
+    val knownNonTransparentPixelCount: Int get() = knownCount
 
     @Volatile var backing: TileBacking? = null
         private set
@@ -59,6 +72,19 @@ class TilePixels(buffer: PixelTileBuffer, val nonTransparentPixelCount: Int = bu
         }
 
     val isResident: Boolean get() = resident != null
+
+    companion object {
+        /**
+         * A tile whose pixels are only on disk: nothing is read until they are used. Tiles kept
+         * on disk are never empty, so it counts as painted until read.
+         */
+        fun onDisk(format: PixelTileFormat, pixelCount: Int, backing: TileBacking): TilePixels =
+            TilePixels(format, pixelCount, null, -1).also { tile ->
+                backing.retain()
+                tile.backing = backing
+                TileResidency.track(tile, trim = false)
+            }
+    }
 
     internal fun residentOrNull(): PixelTileBuffer? = resident
 
@@ -202,6 +228,21 @@ object TileResidency {
             if (tile.backing == null) waitingForSwap = true else tile.pageOut()
         }
         if (waitingForSwap && residentBytes.get() > targetBytes) swapLater(targetBytes)
+    }
+
+    private val readers = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) { runnable ->
+        Thread(runnable, "tile-read").apply { isDaemon = true }
+    }
+
+    /**
+     * Reads [tiles] back from disk on several threads at once and returns when all are in. A
+     * tile that cannot be read is left out; it fails again where it is used.
+     */
+    fun readAhead(tiles: Collection<TilePixels>) {
+        val waiting = tiles.filterNot(TilePixels::isResident)
+        if (waiting.isEmpty()) return
+        if (waiting.size == 1) { runCatching { waiting.single().buffer }; return }
+        waiting.map { tile -> readers.submit { tile.buffer } }.forEach { runCatching { it.get() } }
     }
 
     /** The system asks for memory: running low keeps half the budget, critical keeps only what cannot go. */

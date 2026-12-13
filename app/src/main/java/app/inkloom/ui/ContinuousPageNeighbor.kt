@@ -19,8 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.inkloom.document.DocumentAssetService
 import app.inkloom.document.InkPage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * A page above or below the active one in the continuous view: a render of the page that takes no
@@ -31,7 +29,7 @@ import kotlinx.coroutines.withContext
 internal fun ContinuousPageNeighbor(page: InkPage, label: String, assets: DocumentAssetService, renderWidthPx: Int,
     scale: Float, translationX: Float, translationY: Float, modifier: Modifier = Modifier, mirrored: Boolean = false, flippedVertically: Boolean = false) {
     val render by produceState<Bitmap?>(initialValue = null, page, renderWidthPx) {
-        value = withContext(Dispatchers.IO) { runCatching { assets.renderPageBitmap(page, renderWidthPx.coerceIn(64, 2048)) }.getOrNull() }
+        value = PagePreviews.draw { runCatching { assets.renderPageBitmap(page, renderWidthPx.coerceIn(64, 2048)) }.getOrNull() }
     }
     Box(modifier
         .graphicsLayer(scaleX = if (mirrored) -scale else scale, scaleY = if (flippedVertically) -scale else scale, translationX = translationX, translationY = translationY)

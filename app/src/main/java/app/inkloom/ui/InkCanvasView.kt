@@ -2023,6 +2023,9 @@ class InkCanvasView(context: Context) : View(context) {
                 if (previous !== value[layerId]) rasterTileRenderer.releaseSurface(previous.surfaceId)
             }
         }
+        // Every layer of a many-layer page replaced is another page or file: its projection starts
+        // over, away from the screen, instead of being redone here tile by tile.
+        if (value.size > 1 && rasterLayerTileSurfaces.size > 1 && value.values.none { it in rasterLayerTileSurfaces.values }) releaseRasterLayerProjection()
         rasterLayerTileSurfaces.clear()
         rasterLayerTileSurfaces.putAll(value)
         // The layer being painted stays in memory; other layers' tiles may wait on disk.
@@ -2647,6 +2650,8 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     override fun onDetachedFromWindow() {
+        projectionWarmup?.cancelled?.set(true)
+        projectionWarmup = null
         // A pen-lift fill still being worked out lands while the document is still bound.
         finishPendingFill()
         fingerGestures.cancel()
@@ -2960,7 +2965,20 @@ class InkCanvasView(context: Context) : View(context) {
                 layer.id in clippedLayers, visible = layer.visible, passThrough = layer.passThrough,
                 effects = layerEffects(layer, geometry.width)) }) }
             ?: inputs.values.map(PixelProjectionNode::Paint)
-        val update = cache.update(ProjectionMotion.withLightTables(nodes, lightTables.orEmpty()))
+        val projectionNodes = ProjectionMotion.withLightTables(nodes, lightTables.orEmpty())
+        // A new projection of a many-layer page is seconds of work: it is built away from the
+        // screen, which shows the part done so far. Later updates are small and stay here.
+        if (!reference && !cache.composed && cache !== projectionWarmupFailed) {
+            if (projectionWarmup?.cache !== cache) startProjectionWarmup(cache, projectionNodes, geometry)
+            projectionWarmup?.let { warmup ->
+                rasterTileRenderer.draw(canvas, cache.snapshot, RectF(0f, 0f, width.toFloat(), height.toFloat()))
+                drawProjectionProgress(canvas, warmup)
+                lastRasterProjectionRecomposedTileCount = 0
+                v5RasterProjectionDrawCount++
+                return true
+            }
+        }
+        val update = cache.update(projectionNodes)
         lastRasterProjectionRecomposedTileCount = update.recomposedTileCount
         v5RasterProjectionDrawCount++
         // A light table the compositor can't take (high-precision pages) shows under the whole drawing.
@@ -2997,7 +3015,83 @@ class InkCanvasView(context: Context) : View(context) {
         return (effects ?: app.inkloom.engine.v5.composite.PixelLayerEffects(scale = scale, dpi = pageDpi)).copy(toneGray = true, grayCellPx = cell)
     }
 
+    @VisibleForTesting internal fun awaitProjectionBuilderIdleForTest() { PROJECTION_BUILDER.submit {}.get() }
+    @VisibleForTesting internal fun projectionCacheForTest(): PixelGroupProjectionCache? = rasterLayerProjectionCache
+
+    /** A projection being built away from the screen, and how far it has got. */
+    private class ProjectionWarmup(val cache: PixelGroupProjectionCache) {
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean()
+        @Volatile var done = 0
+        @Volatile var total = 0
+    }
+
+    private var projectionWarmup: ProjectionWarmup? = null
+
+    /** A projection whose background build failed: it is built here instead, as before. */
+    private var projectionWarmupFailed: PixelGroupProjectionCache? = null
+
+    /** The page's layers are still being put together: contacts would act on half of them. */
+    internal val rasterCompositeLoading: Boolean get() = projectionWarmup != null
+
+    private fun startProjectionWarmup(cache: PixelGroupProjectionCache, nodes: List<PixelProjectionNode>, geometry: RasterProjectionGeometry) {
+        projectionWarmup?.cancelled?.set(true)
+        val warmup = ProjectionWarmup(cache)
+        projectionWarmup = warmup
+        // The middle of the page first: the part that is looked at while the rest comes in.
+        val columns = (geometry.width + geometry.tileSize - 1) / geometry.tileSize
+        val rows = (geometry.height + geometry.tileSize - 1) / geometry.tileSize
+        val order = compareBy<app.inkloom.engine.v5.surface.PixelTileKey> { key ->
+            val dx = 2 * key.column + 1 - columns
+            val dy = 2 * key.row + 1 - rows
+            dx.toLong() * dx + dy.toLong() * dy
+        }
+        val work = app.inkloom.engine.v5.composite.ProjectionWork(order, cancelled = warmup.cancelled::get) { done, total ->
+            warmup.done = done
+            warmup.total = total
+            postInvalidateOnAnimation()
+        }
+        // Thumbnails and the navigator wait until the work stops, finished or not.
+        PagePreviews.compositeStarted()
+        PROJECTION_BUILDER.execute {
+            val failure = try {
+                cache.update(nodes, work)
+                null
+            } catch (cancelled: java.util.concurrent.CancellationException) {
+                null
+            } catch (failure: Throwable) {
+                failure
+            } finally {
+                PagePreviews.compositeFinished()
+            }
+            // Not View.post: a detached view keeps those until it is attached again, and with them the projection.
+            MAIN_THREAD.post {
+                if (projectionWarmup !== warmup) return@post
+                projectionWarmup = null
+                if (failure != null) {
+                    android.util.Log.w("InkCanvasView", "Building the layer projection away from the screen failed", failure)
+                    projectionWarmupFailed = cache
+                }
+                invalidate()
+            }
+        }
+    }
+
+    private val projectionProgressPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** A thin bar along the page's top edge, the same thickness on screen at any zoom. */
+    private fun drawProjectionProgress(canvas: Canvas, warmup: ProjectionWarmup) {
+        val total = warmup.total.takeIf { it > 0 } ?: return
+        val thickness = 3f * resources.displayMetrics.density / viewportScale.coerceAtLeast(.01f)
+        projectionProgressPaint.color = 0x33000000
+        canvas.drawRect(0f, 0f, width.toFloat(), thickness, projectionProgressPaint)
+        projectionProgressPaint.color = 0xCC3D7BD9.toInt()
+        canvas.drawRect(0f, 0f, width * (warmup.done.coerceIn(0, total) / total.toFloat()), thickness, projectionProgressPaint)
+    }
+
     private fun releaseRasterLayerProjection() {
+        projectionWarmup?.cancelled?.set(true)
+        projectionWarmup = null
+        projectionWarmupFailed = null
         rasterLayerProjectionCache?.snapshot?.surfaceId?.let(rasterTileRenderer::releaseSurface)
         rasterLayerProjectionCache = null
         rasterLayerProjectionGeometry = null
@@ -3703,6 +3797,11 @@ class InkCanvasView(context: Context) : View(context) {
                     }
                 }
             }
+            return true
+        }
+        // Until the page's layers are put together, a contact does nothing (moving the view still works).
+        if (effectiveAction == MotionEvent.ACTION_DOWN && rasterCompositeLoading) {
+            pageContactRejected = true
             return true
         }
         if (pageContactRejected) {
@@ -11272,6 +11371,12 @@ class InkCanvasView(context: Context) : View(context) {
     }
 
     private companion object {
+        val MAIN_THREAD = android.os.Handler(android.os.Looper.getMainLooper())
+
+        /** Builds new layer projections one at a time, away from the screen. */
+        val PROJECTION_BUILDER: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "layer-projection").apply { isDaemon = true }
+        }
         @Volatile var rasterSelectionClipboard: RasterSelectionClipboard? = null
         val brushFingerprintWorker = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "Inkloom-Brush-Fingerprint").apply { isDaemon = true }

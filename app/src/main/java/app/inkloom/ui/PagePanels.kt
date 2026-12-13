@@ -47,8 +47,6 @@ import app.inkloom.model.*
 import app.inkloom.settings.AppSettings
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 private fun PageInsertionIcon(after: Boolean, description: String) {
@@ -542,7 +540,7 @@ private object PageThumbnailCache {
 @Composable
 internal fun PageInkPreview(page: InkPage, assets: DocumentAssetService, modifier: Modifier = Modifier) {
     val thumbnail by produceState(initialValue = PageThumbnailCache.get(page), page) {
-        value = PageThumbnailCache.get(page) ?: withContext(Dispatchers.IO) {
+        value = PageThumbnailCache.get(page) ?: PagePreviews.draw {
             runCatching { assets.renderPageBitmap(page, 512) }.getOrNull()?.also { PageThumbnailCache.put(page, it) }
         }
     }

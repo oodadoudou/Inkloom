@@ -46,11 +46,30 @@ data class PixelRect(
 data class PixelTileKey(@JvmField val column: Int, @JvmField val row: Int)
 
 /** Metadata for one immutable tile generation. Pixel storage is intentionally not exposed. */
-data class PixelTileInfo(
+class PixelTileInfo private constructor(
     val key: PixelTileKey,
     val generation: Long,
-    val nonTransparentPixelCount: Int,
-)
+    private val source: PixelTileGeneration?,
+    private val count: Int,
+) {
+    constructor(key: PixelTileKey, generation: Long, nonTransparentPixelCount: Int) : this(key, generation, null, nonTransparentPixelCount)
+
+    /** Listing tiles does not read the ones still on disk; asking for this count does. */
+    internal constructor(key: PixelTileKey, tile: PixelTileGeneration) : this(key, tile.id, tile, -1)
+
+    val nonTransparentPixelCount: Int get() = source?.nonTransparentPixelCount ?: count
+
+    operator fun component1() = key
+    operator fun component2() = generation
+    operator fun component3() = nonTransparentPixelCount
+
+    override fun equals(other: Any?): Boolean = other is PixelTileInfo && key == other.key &&
+        generation == other.generation && nonTransparentPixelCount == other.nonTransparentPixelCount
+
+    override fun hashCode(): Int = (key.hashCode() * 31 + generation.hashCode()) * 31 + nonTransparentPixelCount
+
+    override fun toString(): String = "PixelTileInfo(key=$key, generation=$generation, nonTransparentPixelCount=$nonTransparentPixelCount)"
+}
 
 data class PixelTileDeltaInfo(
     val key: PixelTileKey,
@@ -116,10 +135,15 @@ class PixelTileTransactionRecord constructor(
 class PixelTileGeneration(
     val id: Long,
     val tile: TilePixels,
-    val nonTransparentPixelCount: Int,
+    nonTransparentPixelCount: Int = -1,
 ) {
     constructor(id: Long, pixels: PixelTileBuffer, nonTransparentPixelCount: Int) :
         this(id, TilePixels(pixels, nonTransparentPixelCount), nonTransparentPixelCount)
+
+    private val knownCount = nonTransparentPixelCount
+
+    /** For a tile still on disk this reads its pixels the first time. */
+    val nonTransparentPixelCount: Int get() = if (knownCount >= 0) knownCount else tile.nonTransparentPixelCount
 
     /** The pixels, read back first if they had left memory. Must not be modified or kept. */
     val pixels: PixelTileBuffer get() = tile.buffer
@@ -168,7 +192,7 @@ class PixelTileSurfaceSnapshot constructor(
     val tileCount: Int get() = tiles.size
     val retainedByteSize: Long get() = tiles.size.toLong() * tileSize * tileSize * pixelFormat.bytesPerPixel
     val tileInfo: List<PixelTileInfo> get() = tiles.map { (key, tile) ->
-        PixelTileInfo(key, tile.id, tile.nonTransparentPixelCount)
+        PixelTileInfo(key, tile)
     }
 
     fun pixelAt(x: Int, y: Int): Int {
@@ -802,12 +826,13 @@ class PixelTileSurface(
                     require(key.column * tileSize in 0 until logicalWidth && key.row * tileSize in 0 until logicalHeight) {
                         "Tile $key is outside the logical surface"
                     }
-                    if (tile.nonTransparentPixelCount == 0) return@forEach
+                    // A tile still on disk is not read here: it was saved because it had paint.
+                    if (tile.knownNonTransparentPixelCount == 0) return@forEach
                     val restoredGeneration = tileGenerations[key]?.also { id ->
                         require(id in 0L..MAX_RESTORED_GENERATION) { "Tile $key has an invalid generation" }
                         generationIds.updateAndGet { current -> maxOf(current, id) }
                     } ?: generationIds.incrementAndGet()
-                    surface.generations[key] = PixelTileGeneration(restoredGeneration, tile, tile.nonTransparentPixelCount)
+                    surface.generations[key] = PixelTileGeneration(restoredGeneration, tile, tile.knownNonTransparentPixelCount)
                 }
                 surface.revisionValue = revision
             }

@@ -118,10 +118,17 @@ internal class PixelTileArchiveStore(
         PixelTileArchiveCodec.decode(parsed(safeManifest), skip, { hash ->
             val blob = File(blobDirectory, "$hash.tile")
             if (blob.isFile) blob.readBytes() else null
-        }, decodedTiles, if (pageable) ::blobBacking else null)
+        }, decodedTiles, if (pageable) ::onDiskBacking else null)
     }
 
     private fun blobBacking(hash: String, rawCrc32: String): TileBacking = BlobTileBacking(File(blobDirectory, "$hash.tile"), hash, rawCrc32)
+
+    /** A way back to a tile's blob, if the blob is there whole; else the tile is read now (and fails as before). */
+    private fun onDiskBacking(entry: PixelTileArchiveCodec.TileEntry): TileBacking? {
+        val blob = File(blobDirectory, "${entry.blobSha256}.tile")
+        if (blob.length() != entry.compressedBytes.toLong()) return null
+        return BlobTileBacking(blob, entry.blobSha256, entry.rawCrc32, entry.compressedBytes)
+    }
 
     /** Verifies a portable archive closure and republishes it under this store's ownership. */
     fun import(manifestText: String, resolveBlob: (sha256: String) -> ByteArray?): File = synchronized(monitor) {

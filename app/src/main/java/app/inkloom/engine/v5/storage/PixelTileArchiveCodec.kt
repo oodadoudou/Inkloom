@@ -208,7 +208,7 @@ internal object PixelTileArchiveCodec {
         skip: (PixelTileKey) -> Boolean,
         resolveBlob: (sha256: String) -> ByteArray?,
         decoded: DecodedTileCache? = null,
-        backingFor: ((sha256: String, rawCrc32: String) -> TileBacking)? = null,
+        backingFor: ((entry: TileEntry) -> TileBacking?)? = null,
     ): PixelTileSurface {
         val manifest = parsed.manifest
         val pixelFormat = PixelTileFormat.fromManifestId(manifest.pixelFormat)
@@ -243,6 +243,14 @@ internal object PixelTileArchiveCodec {
                     restored[key] = shared
                     return@forEach
                 }
+            // A tile with a way back to its blob is not read now: opening a many-layer file reads
+            // only what is drawn, once, instead of every layer whole.
+            backingFor?.invoke(entry)?.let { backing ->
+                val tile = TilePixels.onDisk(pixelFormat, pixelCount, backing)
+                decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, tile)
+                restored[key] = tile
+                return@forEach
+            }
             val blob = requireNotNull(resolveBlob(entry.blobSha256)) { "Missing tile blob ${entry.blobSha256}" }
             require(blob.size == entry.compressedBytes) { "Compressed tile size mismatch" }
             require(sha256(blob) == entry.blobSha256) { "Tile blob SHA-256 mismatch" }
@@ -253,11 +261,8 @@ internal object PixelTileArchiveCodec {
                 PixelTileFormat.PREMULTIPLIED_SRGB_8888 -> Argb8888TileBuffer(decodeIntLittleEndian(expanded))
                 PixelTileFormat.PREMULTIPLIED_LINEAR_EXTENDED_SRGB_F16 -> RgbaF16TileBuffer(decodeLongLittleEndian(expanded))
             })
-            backingFor?.let { tile.attachBacking(it(entry.blobSha256, entry.rawCrc32)) }
             decoded?.put(entry.blobSha256, entry.codec, entry.rawCrc32, tile)
             restored[key] = tile
-            // A page-wide layer is many megabytes: older tiles make room while it is read, not after.
-            if (backingFor != null) TileResidency.trimIfOver()
         }
         return PixelTileSurface.restoreTiles(
             logicalWidth = manifest.logicalWidth,
@@ -273,6 +278,7 @@ internal object PixelTileArchiveCodec {
 
     /** One tile read back from its [blob], checked against the [rawCrc32] its manifest gave. */
     internal fun readTile(blob: ByteArray, rawCrc32: String, format: PixelTileFormat, pixelCount: Int): PixelTileBuffer {
+        check(blob.isNotEmpty()) { "Tile blob is empty" }
         val raw = ByteArray(pixelCount * format.bytesPerPixel)
         inflateExact(blob, raw)
         check(crc32(raw) == rawCrc32) { "Tile raw CRC mismatch" }
