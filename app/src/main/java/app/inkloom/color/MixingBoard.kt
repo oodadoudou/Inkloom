@@ -14,10 +14,17 @@ import app.inkloom.engine.v5.surface.PixelTileTransactionRecord
 import app.inkloom.engine.v5.tools.NativeRasterOps
 import app.inkloom.engine.v5.tools.RasterTileBlendSession
 import app.inkloom.engine.v5.tools.RasterBlendMode
+import app.inkloom.document.ColorMixing
+import app.inkloom.document.MixColor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Independent pigment surface using the same incremental paint and spatial blend as the canvas. */
+/**
+ * Independent pigment surface. PAINT is a mixing brush: on a clear area it lays the picked colour
+ * exactly; over paint it mixes the picked colour into it as pigment, more of it the firmer the pen
+ * (light pressure blends, firm pressure covers), and every pass over the same place brings in more.
+ * BLEND moves the colours already there and carries none of the picked colour; ERASE takes paint off.
+ */
 class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     /** ERASE takes paint off with the same round tip PAINT lays it on with. New tools go last: the order is saved. */
     enum class Tool { PAINT, BLEND, PICK, ERASE }
@@ -29,6 +36,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     /** The stroke in progress erases: its preview is how much it takes away, not paint to lay over. */
     private var erasing = false
     private var blend: RasterTileBlendSession? = null
+    private var wet: WetStroke? = null
     private val contribution = IntArray(width * height)
     private var transactionId = 0L
     private var ordinal = 0L
@@ -47,6 +55,11 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     fun snapshot() = IntArray(width * height).also(::copyPixelsTo)
     fun copyPixelsTo(target: IntArray) {
         require(target.size == width * height)
+        wet?.let { stroke ->
+            stroke.working.copyInto(target)
+            if (!NativeRasterOps.unpremultiplyInPlace(target)) for (i in target.indices) target[i] = straight(target[i])
+            return
+        }
         (blend?.previewSnapshot() ?: surface.snapshot()).copyPremultipliedPixels(bounds, target)
         paint?.let { active ->
             active.previewSnapshot().copyPremultipliedPixels(bounds, contribution)
@@ -67,6 +80,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     fun sample(x: Float, y: Float): Int {
         val px = x.toInt().coerceIn(0, width - 1)
         val py = y.toInt().coerceIn(0, height - 1)
+        wet?.let { return straight(it.working[py * width + px]) }
         val base = (blend?.previewSnapshot() ?: surface.snapshot()).pixelAt(px, py)
         return straight(paint?.let {
             val stroke = it.previewSnapshot().pixelAt(px, py)
@@ -80,8 +94,13 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         dabX = x; dabY = y; distanceToNext = spacing
         transactionId++; ordinal = 0; sequence = 0
         when (tool) {
-            Tool.PAINT, Tool.ERASE -> {
-                erasing = tool == Tool.ERASE
+            Tool.PAINT -> {
+                val start = IntArray(width * height).also { surface.snapshot().copyPremultipliedPixels(bounds, it) }
+                wet = WetStroke(start, start.copyOf(), FloatArray(width * height), FloatArray(width * height), color or (0xff shl 24))
+                depositWet(x, y, lastPressure)
+            }
+            Tool.ERASE -> {
+                erasing = true
                 paint = DryInkPaintOp(surface, DryInkDefinition(
                     diameterPixels = this.radius * 2f, colorArgb = if (erasing) 0xff000000.toInt() else color or (0xff shl 24),
                     hardness = .65f, minimumPressureScale = .2f,
@@ -100,7 +119,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     fun move(x: Float, y: Float, pressure: Float = lastPressure) {
         val p = pressure.coerceIn(0f, 1f)
         paint?.let { applyPaint(x, y, p) }
-        blend?.let { active ->
+        if (blend != null || wet != null) {
             val distance = hypot(x - lastX, y - lastY)
             // Carry spacing across packets: repeated/stationary events cannot add pigment,
             // and a fast sparse packet receives exactly the same deposits as dense input.
@@ -109,7 +128,8 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
                 val t = (traveled / distance).coerceIn(0f, 1f)
                 val nextX = lastX + (x - lastX) * t
                 val nextY = lastY + (y - lastY) * t
-                depositBlend(active, nextX, nextY, lastPressure + (p - lastPressure) * t)
+                val dabPressure = lastPressure + (p - lastPressure) * t
+                blend?.let { depositBlend(it, nextX, nextY, dabPressure) } ?: depositWet(nextX, nextY, dabPressure)
                 traveled += spacing
             }
             distanceToNext = traveled - distance
@@ -125,7 +145,46 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
             strength = (.16f + .32f * pressure) * fraction, hardness = .25f)
         dabX = x; dabY = y
     }
+    /**
+     * One dab of the mixing brush. Each pixel takes the largest share it has been given in this stroke,
+     * against the board as it was when the stroke began: a clear pixel takes the picked colour as it
+     * is, a painted one mixes it in by pigment ([ColorMixing.perceptualMix]) at [paintShare].
+     */
+    private fun depositWet(x: Float, y: Float, pressure: Float) {
+        val stroke = wet ?: return
+        val r = radius * (MIN_PRESSURE_SCALE + (1f - MIN_PRESSURE_SCALE) * pressure)
+        val share = paintShare(pressure)
+        val core = r * HARDNESS
+        val left = (x - r - 1f).toInt().coerceAtLeast(0); val right = (x + r + 1f).toInt().coerceAtMost(width - 1)
+        val top = (y - r - 1f).toInt().coerceAtLeast(0); val bottom = (y + r + 1f).toInt().coerceAtMost(height - 1)
+        for (py in top..bottom) for (px in left..right) {
+            val d = hypot(px + .5f - x, py + .5f - y)
+            if (d >= r + .5f) continue
+            val coverage = if (d <= core) 1f else ((r + .5f - d) / (r + .5f - core)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+            val i = py * width + px
+            val startAlpha = (stroke.start[i] ushr 24) / 255f
+            // Paint already there takes the picked colour at the pressure's share; a clear pixel takes it whole.
+            val f = coverage * (share + (1f - share) * (1f - startAlpha))
+            val grows = f > stroke.mask[i] + MASK_STEP || coverage > stroke.cover[i] + MASK_STEP ||
+                (f >= 1f && stroke.mask[i] < 1f) || (coverage >= 1f && stroke.cover[i] < 1f)
+            if (!grows) continue
+            stroke.mask[i] = maxOf(stroke.mask[i], f); stroke.cover[i] = maxOf(stroke.cover[i], coverage)
+            stroke.working[i] = mixed(stroke.start[i], stroke.color, stroke.mask[i], stroke.cover[i])
+            stroke.touch(px, py)
+        }
+        dabX = x; dabY = y
+    }
     fun finish(): Boolean {
+        wet?.let { stroke ->
+            wet = null
+            val dirty = stroke.dirty() ?: return false
+            val pixels = IntArray(dirty.width * dirty.height)
+            for (row in 0 until dirty.height) stroke.working.copyInto(pixels, row * dirty.width,
+                (dirty.top + row) * width + dirty.left, (dirty.top + row) * width + dirty.right)
+            val write = surface.beginWrite("Mix paint")
+            write.replacePremultipliedPixels(dirty, pixels)
+            return record(write.commit())
+        }
         val record = paint?.let { active ->
             active.finish(PaintBatch.empty(transactionId, ordinal++, true))
             active.publish().record.also { paint = null; erasing = false }
@@ -137,6 +196,7 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
         return record(record)
     }
     fun cancel() {
+        wet = null
         paint?.cancel(); paint = null; erasing = false
         blend?.close(); blend = null
     }
@@ -170,8 +230,44 @@ class MixingBoard(val width: Int = 384, val height: Int = 256) : AutoCloseable {
     }
     override fun close() { cancel(); clearHistory(undo); clearHistory(redo) }
 
+    /** A mixing-brush stroke: the board when it began, the board now, and each pixel's share so far. */
+    private inner class WetStroke(val start: IntArray, val working: IntArray, val mask: FloatArray, val cover: FloatArray, val argb: Int) {
+        val color = MixColor.fromArgb(argb)
+        private var left = Int.MAX_VALUE; private var top = Int.MAX_VALUE; private var right = -1; private var bottom = -1
+        fun touch(x: Int, y: Int) {
+            if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y
+        }
+        fun dirty(): PixelRect? = if (right < 0) null else PixelRect(left, top, right + 1, bottom + 1)
+    }
+
     companion object {
         const val PAPER = 0
+        /** The narrowest the brush gets at the lightest touch, as a share of its size. */
+        private const val MIN_PRESSURE_SCALE = .2f
+        private const val HARDNESS = .65f
+        /** A pixel is mixed again only when its share has grown by this much, which keeps long strokes quick. */
+        private const val MASK_STEP = 1f / 128f
+
+        /** The picked colour's share of the mix over paint: light pressure blends, firm pressure covers. */
+        fun paintShare(pressure: Float): Float = .25f + .6f * pressure.coerceIn(0f, 1f)
+
+        /**
+         * [start] (premultiplied) with the opaque [paint] mixed in: [f] is the paint's share of the colour,
+         * [coverage] how much of the brush reached the pixel, which fills its alpha. Exactly [paint] where
+         * [start] is clear or [f] is 1.
+         */
+        internal fun mixed(start: Int, paint: MixColor, f: Float, coverage: Float = f): Int {
+            val share = f.coerceIn(0f, 1f)
+            val startAlpha = (start ushr 24) / 255f
+            val alpha = startAlpha + (1f - startAlpha) * coverage.coerceIn(0f, 1f)
+            val paintArgb = (0xff shl 24) or ((paint.r * 255f).roundToInt() shl 16) or ((paint.g * 255f).roundToInt() shl 8) or (paint.b * 255f).roundToInt()
+            if (startAlpha <= 0f || share >= 1f) return premultiplied((paintArgb and 0xffffff) or ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24))
+            if (share <= 0f && coverage <= 0f) return start
+            val under = MixColor.fromArgb(straight(start))
+            val rgb = ColorMixing.mixRgb(under, paint, share, perceptual = true, brightness = 3)
+            fun c(v: Float) = (v.coerceIn(0f, 1f) * 255f).roundToInt()
+            return premultiplied(((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (c(rgb.r) shl 16) or (c(rgb.g) shl 8) or c(rgb.b))
+        }
         private fun premultiplied(color: Int): Int {
             val a = color ushr 24
             if (a == 0) return 0

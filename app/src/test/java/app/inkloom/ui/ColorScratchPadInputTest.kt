@@ -49,7 +49,9 @@ class ColorScratchPadInputTest {
         assertEquals("the middle of the stroke is the colour picked", blue, pad.board.sample(190f, 128f))
         pad.ink = 0xffffd800.toInt()
         pad.stroke()
-        assertEquals("a new colour paints the next stroke", 0xffffd800.toInt(), pad.board.sample(190f, 128f))
+        val mixed = pad.board.sample(190f, 128f)
+        assertTrue("a new colour over the last one mixes into it (${Integer.toHexString(mixed)})",
+            mixed != blue && mixed != 0xffffd800.toInt() && (mixed ushr 16 and 255) > 0x40)
     }
 
     @Test fun thePadErasesWhenTheEditorErasesOrThePenIsTurnedOver() {
