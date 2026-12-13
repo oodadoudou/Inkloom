@@ -59,6 +59,20 @@ object BrushTreeMigration {
     }
 
     /**
+     * A tree that holds none of the factory brushes [shown] (damaged, or emptied by a fault) gets
+     * Basic's kinds back with their brushes on the next launch; any other tree is left as it is.
+     */
+    fun repair(tree: BrushTree, names: BrushTreeNames, shown: Set<String>): BrushTree {
+        if (shown.isEmpty() || tree.allBrushIds().any { it in shown }) return tree
+        var next = upgrade(tree.copy(schema = 1), names, shown)
+        KINDS.forEach { (kind, ids) ->
+            val id = kindId(kind)
+            if (next.find(id)?.brushIds?.isEmpty() == true) next = next.addBrushes(id, ids.filter { it in shown })
+        }
+        return next.copy(schema = BrushTree.SCHEMA)
+    }
+
+    /**
      * @param pagesText the 1.1.0 brush pages as saved, blank when there were none.
      * @param system the factory brushes the library shows.
      * @param imported the user's usable imported brushes, in their display order.
@@ -137,7 +151,8 @@ object BrushTreeMigration {
         val folders = BrushGroupOperations.treePaths(usable, registeredGroups).map(BrushTree::groupSegments)
         tree = tree.place(BrushTree.MINE, usable.map { BrushTree.groupSegments(it.groupName) to it.id }, folders, BrushTree::pathId).first
 
-        val shown = saved?.let { pageCategory[it.currentIndex] }
-        return tree.copy(known = (tree.allBrushIds() + importedIds).sorted(), open = shown ?: BrushTree.MINE)
+        // With no page saved as shown, the panel opens on Basic's first kind, or on My brushes for a library of the user's own.
+        val shown = saved?.let { pageCategory[it.currentIndex] } ?: if (importedIds.isEmpty()) kindId(KINDS.first().first) else BrushTree.MINE
+        return tree.copy(known = (tree.allBrushIds() + importedIds).sorted(), open = shown)
     }
 }

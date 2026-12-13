@@ -427,6 +427,24 @@ class InkloomBrushPackageTest {
         }
     }
 
+    @Test fun anExportedFactoryBrushImportsUnderItsNewIdAndCompilesAsIt() {
+        val root = temporaryDirectory("factory")
+        try {
+            val pencil = requireNotNull(app.inkloom.model.SystemBrushCatalog.byId("system-everyday-pencil"))
+            val file = File(root, "pencil.inkbrush")
+            file.outputStream().use { InkloomBrushPackage(File(root, "write-assets")).write(pencil, it) }
+            val fallback = ImportedBrush(id = "imported-pencil", name = "Fallback", format = BrushFormat.INKLOOM,
+                compatibility = Compatibility.COMPLETE, sizeBytes = file.length(), report = emptyList())
+            val restored = BrushPresetV5Import.convertOrReject(InkloomBrushPackage(File(root, "read-assets")).read(file, "hash", fallback))
+            assertEquals(Compatibility.COMPLETE, restored.compatibility)
+            val preset = BrushPresetV5Import.requirePreset(restored)
+            assertEquals("the preset answers to the new id", "imported-pencil", preset.identity.id)
+            assertEquals("and still draws as the pencil", pencil.v5PresetJson?.let(BrushPresetV5Codec::decodeOrNull)?.identity?.renderBrushId, preset.identity.renderBrushId)
+            // The check a stroke makes: the selected brush compiles as itself.
+            app.inkloom.engine.v5.diagnostics.BrushExecutionFingerprints.identity(CompiledBrushProgramV5.compile(preset), restored)
+        } finally { root.deleteRecursively() }
+    }
+
     private fun temporaryDirectory(label: String): File =
         File(System.getProperty("java.io.tmpdir"), "inkloom-brush-package-$label-${System.nanoTime()}").apply { mkdirs() }
 }

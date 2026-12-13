@@ -129,10 +129,15 @@ internal fun resolveBrushTree(settings: AppSettings, stored: List<ImportedBrush>
     val imported = BrushLibraryInventory.importedUsable(stored)
     val names = brushTreeNames(settings.language)
     val shown = factoryBrushesShown(settings)
-    return (BrushTree.decode(settings.brushTree)?.let { BrushTreeMigration.upgrade(it, names, shown.mapTo(mutableSetOf()) { brush -> brush.id }) }
+    val shownIds = shown.mapTo(mutableSetOf()) { brush -> brush.id }
+    return (BrushTree.decode(settings.brushTree)?.let { BrushTreeMigration.repair(BrushTreeMigration.upgrade(it, names, shownIds), names, shownIds) }
         ?: BrushTreeMigration.build(settings.brushPages, shown, imported, registeredGroups, names, FactoryBrushGroups))
         .ensureTops(names).withUnfiled(imported)
 }
+
+/** Whether [category]'s add tile comes after its sub-categories: it shows none of its own brushes but has sub-categories. */
+internal fun addTileAfterSubCategories(tree: BrushTree, category: BrushCategory, library: Map<String, ImportedBrush>): Boolean =
+    category.children.isNotEmpty() && tree.brushes(category.id, library).isEmpty()
 
 /** What the brushes panel shows and changes: the library, the tree, and the brush in use. */
 internal class BrushTreeHost(
@@ -380,10 +385,15 @@ internal fun BrushTreePane(host: BrushTreeHost, modifier: Modifier = Modifier) {
                                 })
                     }
                 }
-                // The category the user is on ends with a tile that adds a brush to it.
-                if (category.id == openId && !selecting) item(key = "add:${category.id}") { AddTile(onNew = { newBrush(category.id) },
+                // The category the user is on ends with a tile that adds a brush to it: after its brushes, or after its
+                // sub-categories when it has none of its own (Basic), so a short panel opens on brushes, not on the tile.
+                val addTile = category.id == openId && !selecting
+                val addLast = addTileAfterSubCategories(tree, category, library)
+                fun LazyGridScope.add() = item(key = "add:${category.id}") { AddTile(onNew = { newBrush(category.id) },
                     onImport = host.onImportFiles, onLibrary = { pickFromLibrary = true }) }
+                if (addTile && !addLast) add()
                 category.children.forEach { section(it, depth + 1) }
+                if (addTile && addLast) add()
             }
             section(top, 0)
         }

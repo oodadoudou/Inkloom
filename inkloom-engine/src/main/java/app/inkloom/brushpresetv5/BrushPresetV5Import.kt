@@ -23,7 +23,8 @@ object BrushPresetV5Import {
         val audited = BrushSemanticMapper.apply(source)
         return runCatching {
             require(audited.compatibility != Compatibility.FAILED) {
-                audited.report.firstOrNull { it.contains("failed", ignoreCase = true) }
+                // The reader's own words say why (a package rejected safely, a parser that failed).
+                audited.report.firstOrNull { it.contains("failed", ignoreCase = true) || it.contains("rejected", ignoreCase = true) }
                     ?: "SOURCE_DECODE_OR_ASSET_VALIDATION_FAILED"
             }
             requireNoBlockingSemanticGaps(audited)

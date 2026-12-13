@@ -142,7 +142,12 @@ class InkloomBrushPackage(private val assetDirectory: File) {
             sanitize(
                 manifest.brush.copy(
                     id = fallback.id,
-                    v5PresetJson = remapPresetAssets(manifest.brush, ::local),
+                    // The preset answers to the brush's new id, as a folder import does; it still draws as before.
+                    v5PresetJson = remapPresetAssets(manifest.brush, ::local)?.let { encoded ->
+                        app.inkloom.brushpresetv5.BrushPresetV5Codec.decodeOrNull(encoded)?.let { preset ->
+                            app.inkloom.brushpresetv5.BrushPresetV5Codec.encode(preset.copy(identity = preset.identity.copy(id = fallback.id)))
+                        } ?: encoded
+                    },
                     format = BrushFormat.INKLOOM,
                     compatibility = Compatibility.COMPLETE,
                     sizeBytes = fallback.sizeBytes,

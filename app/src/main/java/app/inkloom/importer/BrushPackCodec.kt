@@ -108,5 +108,23 @@ object BrushPackCodec {
         }
     }
 
+    /** The type a pack is saved as: a generic one, so the file picker does not add ".zip" to the name. */
+    const val MIME_TYPE = "application/octet-stream"
+
+    /**
+     * Whether a picked file is a brush pack: by its name (a picker may have added ".zip"), or for
+     * another zip by the contents list inside. [open] opens the file; it is read only for a plain zip.
+     */
+    fun isPack(name: String, open: () -> java.io.InputStream?): Boolean {
+        val lower = name.lowercase()
+        if (lower.endsWith(".$EXTENSION") || lower.endsWith(".$EXTENSION.zip")) return true
+        if (!lower.endsWith(".zip")) return false
+        return runCatching {
+            open()?.use { input -> java.util.zip.ZipInputStream(input).use { zip ->
+                generateSequence { zip.nextEntry }.take(MAX_ENTRIES).any { it.name == MANIFEST }
+            } } ?: false
+        }.getOrDefault(false)
+    }
+
     private fun safe(name: String) = name.isNotBlank() && !name.startsWith('/') && '\\' !in name && name.split('/').none { it == ".." || it.isBlank() }
 }

@@ -251,4 +251,55 @@ class BrushTreeTest {
         assertFalse("the categories above it unfold", shown.child(BrushTree.MINE, "Watercolours").collapsed)
         assertEquals(BrushPlace(wet, "w2").categoryId, shown.locate("w2"))
     }
+
+    @Test fun aTreeWithoutTheFactoryBrushesRepairsItself() {
+        val shown = system.mapTo(mutableSetOf()) { it.id }
+        val built = BrushTreeMigration.build("", system, imported, registered, names, factoryGroups)
+        assertSame("a tree with factory brushes is left alone", built, BrushTreeMigration.repair(built, names, shown))
+        // Every factory brush gone: the kinds come back with their brushes, the user's own stay.
+        val emptied = built.removeBrushes(built.all().flatMap { c -> c.brushIds.filter { it in shown }.map { BrushPlace(c.id, it) } }.toList())
+        assertTrue(emptied.allBrushIds().none { it in shown })
+        val repaired = BrushTreeMigration.repair(emptied, names, shown)
+        BrushTreeMigration.KINDS.forEach { (kind, ids) ->
+            assertEquals(kind, ids, repaired.find(BrushTreeMigration.kindId(kind))!!.brushIds)
+        }
+        assertTrue("the user's brushes stay", repaired.allBrushIds().containsAll(emptied.allBrushIds()))
+        // A tree that lost Basic's kinds altogether gets them too.
+        val bare = BrushTree(listOf(BrushCategory(BrushTree.BASIC, "基本"), BrushCategory(BrushTree.MINE, "我的笔刷", listOf("loose"))))
+        assertEquals(kinds, BrushTreeMigration.repair(bare, names, shown).names(BrushTree.BASIC))
+    }
+
+    @Test fun anUpdateWithNoPageShownOpensOnBasicsFirstKind() {
+        assertEquals(BrushTreeMigration.kindId("pencil"), BrushTreeMigration.build("", system, emptyList(), emptyList(), names, factoryGroups).open)
+        assertEquals("a library of the user's own opens on My brushes", BrushTree.MINE,
+            BrushTreeMigration.build("", system, imported, registered, names, factoryGroups).open)
+    }
+
+    @Test fun basicShowsItsBrushesBeforeTheAddTile() {
+        val tree = BrushTreeMigration.build("", system, emptyList(), emptyList(), names, factoryGroups)
+        val library = system.associateBy { it.id }
+        // Basic holds no brushes of its own: the add tile goes after its kinds, so a short panel opens on brushes.
+        assertTrue(app.inkloom.ui.addTileAfterSubCategories(tree, tree.find(BrushTree.BASIC)!!, library))
+        // A kind with its brushes keeps the tile right after them.
+        assertFalse(app.inkloom.ui.addTileAfterSubCategories(tree, tree.find(BrushTreeMigration.kindId("pencil"))!!, library))
+        assertFalse("a category with neither", app.inkloom.ui.addTileAfterSubCategories(tree, tree.find(BrushTree.MINE)!!, library))
+    }
+
+    @Test fun aPackSavedWithZipAddedToItsNameStillImportsAsAPack() {
+        val tree = BrushTree().ensureTops().addCategory(null, "Inks", "inks").addBrushes("inks", listOf("i1"))
+        val work = Files.createTempDirectory("inkloom-pack-name").toFile()
+        try {
+            val pack = File(work, "inks.zip")
+            pack.outputStream().use { out -> BrushPackCodec.write(tree.packOf("inks")!!, mapOf("i1" to brush("i1")), { b, o -> o.write(b.id.toByteArray()) }, out) }
+            assertTrue(BrushPackCodec.isPack("Inks.${BrushPackCodec.EXTENSION}") { null })
+            assertTrue("a picker added .zip", BrushPackCodec.isPack("铅笔.${BrushPackCodec.EXTENSION}.zip") { null })
+            assertTrue("any other name: the contents list says so", BrushPackCodec.isPack("download.zip") { pack.inputStream() })
+            // A zip of something else, and a brush file, are not packs.
+            val other = File(work, "brushes.zip").apply { java.util.zip.ZipOutputStream(outputStream()).use { z ->
+                z.putNextEntry(java.util.zip.ZipEntry("a.inkbrush")); z.write(1); z.closeEntry() } }
+            assertFalse(BrushPackCodec.isPack("brushes.zip") { other.inputStream() })
+            assertFalse(BrushPackCodec.isPack("pencil.inkbrush") { pack.inputStream() })
+            assertFalse("an unreadable file is not a pack", BrushPackCodec.isPack("broken.zip") { error("gone") })
+        } finally { work.deleteRecursively() }
+    }
 }

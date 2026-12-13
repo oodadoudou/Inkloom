@@ -498,9 +498,12 @@ fun InkloomApp(initialIntent: Intent?) {
     val brushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
         val targetGroup = pendingBrushImportGroup
         pendingBrushImportGroup = null
-        val (packUris, uris) = picked.partition { brushSourceName(it).endsWith(".${app.inkloom.importer.BrushPackCodec.EXTENSION}", ignoreCase = true) }
-        if (packUris.isNotEmpty()) importBrushPacks(packUris)
-        if (uris.isNotEmpty()) importScope.launch {
+        if (picked.isNotEmpty()) importScope.launch {
+            // Packs by name, or a zip by the contents list inside (a picker may have saved a pack as ".zip").
+            val (packUris, uris) = withContext(Dispatchers.IO) { picked.partition { uri ->
+                app.inkloom.importer.BrushPackCodec.isPack(brushSourceName(uri)) { runCatching { context.contentResolver.openInputStream(uri) }.getOrNull() } } }
+            if (packUris.isNotEmpty()) importBrushPacks(packUris)
+            if (uris.isEmpty()) return@launch
             val results = withContext(Dispatchers.IO) {
                 uris.map { uri ->
                     runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -904,7 +907,7 @@ fun InkloomApp(initialIntent: Intent?) {
         }.onFailure { importError = ImportFailure.opening(it, settings.language) }
     }
     var pendingBrushPack by remember { mutableStateOf<app.inkloom.settings.BrushPackNode?>(null) }
-    val brushPackExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val brushPackExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(app.inkloom.importer.BrushPackCodec.MIME_TYPE)) { uri ->
         val pack = pendingBrushPack
         pendingBrushPack = null
         if (uri != null && pack != null) importScope.launch {
