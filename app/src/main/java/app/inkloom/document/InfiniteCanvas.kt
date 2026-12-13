@@ -77,6 +77,14 @@ object InfiniteCanvas {
         return if (cut.left <= 0 && cut.top <= 0 && cut.right <= 0 && cut.bottom <= 0) Plan.AtLimit else Plan.Grow(cut, reachedLimit = true)
     }
 
+    /**
+     * Whether the window ([reach], page pixels) shows past the edge of a [width] × [height] page
+     * that cannot grow to cover it: then the edge is shown, since the pen stops there.
+     */
+    fun showsEdge(width: Int, height: Int, reach: PixelRect?): Boolean =
+        reach != null && (reach.left < 0 || reach.top < 0 || reach.right > width || reach.bottom > height) &&
+            plan(width, height, null, reach) == Plan.None
+
     fun fits(width: Int, height: Int, growth: Growth): Boolean {
         val w = growth.width(width); val h = growth.height(height)
         return w <= MAX_SIDE && h <= MAX_SIDE && w.toLong() * h <= MAX_PIXELS
@@ -144,6 +152,36 @@ object InfiniteCanvas {
     /** An infinite page as it is shown outside the editor: cropped to [bounds], or whole when nothing is drawn. */
     fun forOutput(page: InkPage, bounds: PixelRect?): InkPage =
         if (!page.infinite || bounds == null || bounds.width <= 0 || bounds.height <= 0) page else page.copy(crop = contentCrop(page, bounds))
+
+    /** Where the page's objects (text, images, shapes, balloons…) sit, in page pixels; null when it has none. */
+    fun elementBounds(page: InkPage): PixelRect? {
+        var bounds: PixelRect? = null
+        page.elements.forEach { element ->
+            val left = element.x * page.width; val top = element.y * page.height
+            // A turned object reaches as far as its diagonal.
+            val reach = if (element.rotationDegrees % 360f == 0f) 0f
+                else (kotlin.math.hypot(element.width, element.height) - minOf(element.width, element.height)) / 2f
+            val l = kotlin.math.floor(left - reach).toInt(); val t = kotlin.math.floor(top - reach).toInt()
+            val r = kotlin.math.ceil(left + element.width.coerceAtLeast(0f) + reach).toInt()
+            val b = kotlin.math.ceil(top + element.height.coerceAtLeast(0f) + reach).toInt()
+            if (r > l && b > t) PixelRect(l, t, r, b).let { rect -> bounds = bounds?.union(rect) ?: rect }
+        }
+        return bounds
+    }
+
+    /** [a] and [b] together; either may be missing. */
+    fun union(a: PixelRect?, b: PixelRect?): PixelRect? = if (a == null) b else if (b == null) a else a.union(b)
+
+    /** [bounds] widened by [margin] page pixels, kept inside a [width] × [height] page; null when nothing is left. */
+    fun padded(bounds: PixelRect, margin: Int, width: Int, height: Int): PixelRect? =
+        clipped(PixelRect(bounds.left - margin, bounds.top - margin, bounds.right + margin, bounds.bottom + margin), width, height)
+
+    /** The part of [bounds] on a [width] × [height] page; null when none of it is. */
+    fun clipped(bounds: PixelRect, width: Int, height: Int): PixelRect? {
+        val l = bounds.left.coerceIn(0, width); val t = bounds.top.coerceIn(0, height)
+        val r = bounds.right.coerceIn(0, width); val b = bounds.bottom.coerceIn(0, height)
+        return if (r > l && b > t) PixelRect(l, t, r, b) else null
+    }
 
     /** Bounds of drawn tiles (any pixel in them), from their keys: cheap, a tile coarse. */
     fun tileBounds(keys: Iterable<app.inkloom.engine.v5.surface.PixelTileKey>, tileSize: Int, width: Int, height: Int): PixelRect? {

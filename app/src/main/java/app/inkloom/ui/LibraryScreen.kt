@@ -824,7 +824,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
     val cardModifier = modifier.then(if (selected) Modifier.border(2.dp, Ink, RoundedCornerShape(12.dp)) else Modifier).clickable { onOpen(document) }
     if (row) Card(cardModifier, colors = CardDefaults.cardColors(containerColor = Paper), border = CardDefaults.outlinedCardBorder()) {
         Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            NotebookCover(document, Modifier.fillMaxHeight().aspectRatio(.75f).clip(RoundedCornerShape(6.dp)).border(1.dp, OutlineSoft, RoundedCornerShape(6.dp)))
+            DocumentCover(document, Modifier.fillMaxHeight().aspectRatio(.75f).clip(RoundedCornerShape(6.dp)).border(1.dp, OutlineSoft, RoundedCornerShape(6.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(document.title, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -838,7 +838,7 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
         }
     } else Card(cardModifier, colors = CardDefaults.cardColors(containerColor = Paper), border = CardDefaults.outlinedCardBorder()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            NotebookCover(document, Modifier.fillMaxSize())
+            DocumentCover(document, Modifier.fillMaxSize())
             if (pdf) Surface(Modifier.padding(12.dp), shape = RoundedCornerShape(4.dp), color = Paper) { Text("PDF", Modifier.padding(7.dp, 4.dp), fontSize = 10.sp) }
             Actions(Modifier.align(Alignment.TopEnd), overlay = true)
         }
@@ -856,6 +856,21 @@ private fun NotebookCard(document: InkDocument, modifier: Modifier, onOpen: (Ink
     if (kindOpen) DocumentKindDialog(document, { kindOpen = false }) { kind, split -> onChangeKind(document.id, kind, split) }
     if (renameOpen) StudioDialog(onDismissRequest = { renameOpen = false }, title = { Text(tr("Rename note", "重命名笔记")) }, text = { StudioOutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true) }, confirmButton = { TextButton(onClick = { onRename(document.id, title); renameOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { renameOpen = false }) { Text(tr("Cancel", "取消")) } })
     if (tagsOpen) StudioDialog(onDismissRequest = { tagsOpen = false }, title = { Text(tr("Note tags", "笔记标签")) }, text = { StudioOutlinedTextField(value = tags, onValueChange = { tags = it }, supportingText = { Text(tr("Separate tags with commas", "使用逗号分隔标签")) }) }, confirmButton = { TextButton(onClick = { onTags(document.id, tags.split(',', '，')); tagsOpen = false }) { Text(tr("Save", "保存")) } }, dismissButton = { TextButton(onClick = { tagsOpen = false }) { Text(tr("Cancel", "取消")) } })
+}
+
+@Composable
+internal fun DocumentCover(document: InkDocument, modifier: Modifier = Modifier) {
+    // An infinite canvas shows its drawing, cropped to the drawn area; everything else its cover.
+    val page = document.pages.singleOrNull()?.takeIf { it.infinite }
+    if (page == null) { NotebookCover(document, modifier); return }
+    val paper = (page.background as? PageBackground.Paper)?.colorArgb ?: 0xFFFFFFFFL
+    Box(modifier.background(Color(paper))) { PageInkPreview(page, rememberLibraryAssets(), Modifier.fillMaxSize().padding(8.dp)) }
+}
+
+@Composable
+private fun rememberLibraryAssets(): app.inkloom.document.DocumentAssetService {
+    val context = LocalContext.current
+    return remember(context) { app.inkloom.document.DocumentAssetService(context.applicationContext) }
 }
 
 @Composable

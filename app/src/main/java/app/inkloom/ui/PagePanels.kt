@@ -524,6 +524,9 @@ internal fun PageRail(
     )
 }
 
+/** Page pixels of paper kept round an infinite page's drawing in its previews. */
+internal const val PREVIEW_MARGIN = 64
+
 /**
  * Rendered page thumbnails, so scrolling back through a long notebook does not render every page
  * again. Pages are immutable: an entry is reused only for the same page snapshot.
@@ -541,7 +544,8 @@ private object PageThumbnailCache {
 internal fun PageInkPreview(page: InkPage, assets: DocumentAssetService, modifier: Modifier = Modifier) {
     val thumbnail by produceState(initialValue = PageThumbnailCache.get(page), page) {
         value = PageThumbnailCache.get(page) ?: PagePreviews.draw {
-            runCatching { assets.renderPageBitmap(page, 512) }.getOrNull()?.also { PageThumbnailCache.put(page, it) }
+            // An infinite page shows its drawing, not the empty room round it.
+            runCatching { assets.renderPreviewBitmap(page, 512, PREVIEW_MARGIN) }.getOrNull()?.also { PageThumbnailCache.put(page, it) }
         }
     }
     if (thumbnail != null) {

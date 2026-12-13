@@ -196,4 +196,66 @@ class InfiniteCanvasTest {
         assertFalse(InfiniteCanvas.canBecomeInfinite(InkPage(width = 1600f, height = 900f, pixelArt = true)))
         assertNotNull(InfiniteCanvas.tileBounds(listOf(app.inkloom.engine.v5.surface.PixelTileKey(2, 1)), 128, 1600, 1200))
     }
+
+    @Test fun textAndOtherObjectsCountAsWorkAndPreviewsShowOnlyTheDrawing() {
+        val bare = page()
+        // A text box near the right edge: x and y are fractions of the page, the size page pixels.
+        val note = PageElement.Text(x = 1400f / width, y = 600f / height, width = 300f, height = 100f, text = "note")
+        val withText = bare.copy(elements = listOf(note))
+        val objects = requireNotNull(InfiniteCanvas.elementBounds(withText))
+        assertEquals(1400, objects.left); assertEquals(1700, objects.right)
+        // The work's bounds take the object in, kept on the page.
+        val content = requireNotNull(assets.contentBounds(withText, exact = true))
+        assertEquals(width, content.right)
+        assertTrue(InfiniteCanvas.plan(width, height, content) is InfiniteCanvas.Plan.Grow)
+        // A turned object reaches as far as its corners.
+        val turned = requireNotNull(InfiniteCanvas.elementBounds(withText.copy(elements = listOf(note.copy(rotationDegrees = 45f)))))
+        assertTrue(turned.top < objects.top && turned.left < objects.left)
+        // A preview of an infinite page shows the drawing; any other page shows whole.
+        val dot = PixelTileSurface(width, height).apply { beginWrite("dot").run { setPixel(800, 640, red); commit().close() } }
+        val small = bare.copy(layers = listOf(bare.layers.single().copy(rasterTileSurface = assets.saveRasterTileSurface(dot))))
+        val area = requireNotNull(assets.previewArea(small))
+        assertTrue(area.width <= 256 && area.height <= 256)
+        assertEquals(null, assets.previewArea(small.copy(infinite = false)))
+        val preview = assets.renderPreviewBitmap(small, 64)
+        assertEquals(64, preview.width)
+        assertTrue(kotlin.math.abs(64 * area.height / area.width - preview.height) <= 1)
+    }
+
+    @Test fun theEdgeShowsOnlyWhenThePageCannotCoverTheWindow() {
+        // Inside the page, or past an edge the page can still grow to: no edge.
+        assertFalse(InfiniteCanvas.showsEdge(width, height, PixelRect(100, 100, 1500, 1100)))
+        assertFalse(InfiniteCanvas.showsEdge(width, height, PixelRect(-400, -300, 1500, 1100)))
+        assertFalse(InfiniteCanvas.showsEdge(width, height, null))
+        // Zoomed so far out that covering the window would pass the limits: the edge shows.
+        assertTrue(InfiniteCanvas.showsEdge(width, height, PixelRect(-6000, -4000, 8000, 6000)))
+        assertTrue(InfiniteCanvas.showsEdge(8192, 7168, PixelRect(-10, 0, 8000, 7000)))
+        // Bounds are clipped to the page, and nothing is left of what lies off it.
+        assertEquals(PixelRect(0, 0, 50, 60), InfiniteCanvas.clipped(PixelRect(-20, -30, 50, 60), width, height))
+        assertEquals(null, InfiniteCanvas.clipped(PixelRect(-200, 10, -100, 60), width, height))
+    }
+
+    @Test fun selectAllOnAnInfinitePageTakesTheDrawingArea() {
+        val area = PixelRect(300, 200, 900, 700)
+        val mask = requireNotNull(app.inkloom.engine.v5.selection.SparseAlphaMask.rectangle(width.toFloat(), height.toFloat(), area))
+        val snapshot = mask.surface.snapshot()
+        assertEquals(255, snapshot.alphaAt(300, 200)); assertEquals(255, snapshot.alphaAt(899, 699))
+        assertEquals(0, snapshot.alphaAt(299, 200)); assertEquals(0, snapshot.alphaAt(900, 699)); assertEquals(0, snapshot.alphaAt(500, 700))
+        assertEquals(null, app.inkloom.engine.v5.selection.SparseAlphaMask.rectangle(width.toFloat(), height.toFloat(), PixelRect(10, 10, 10, 40)))
+    }
+
+    @Test fun aPanRightAfterAGrowthKeepsTheGrowthsMove() {
+        // The canvas as a finger pan reads it, and the view the page's growth moves it to.
+        val view = app.inkloom.ui.InkCanvasView(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 800, 600) }
+        val before = ViewportState(1.4f, 120f, -80f, 0f)
+        view.adoptViewport(before)
+        val grown = InfiniteCanvas.keepOnScreen(before, width.toFloat(), height.toFloat(), 700f,
+            (width + 1024).toFloat(), height.toFloat(), 900f, 1024f, 0f)
+        view.adoptViewport(grown)
+        // A pan in the same frame, before the composition hands the view in, starts from the grown view.
+        val panned = ViewportTransform.panByScreen(view.viewportState(), 30f, 0f, geometry = null)
+        assertEquals(grown.scale, panned.scale, 1e-4f)
+        assertEquals(grown.panX + 30f, panned.panX, 1e-3f)
+        assertEquals(grown.panY, panned.panY, 1e-3f)
+    }
 }

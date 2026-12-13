@@ -483,8 +483,21 @@ class DocumentAssetService(private val context: Context) {
             }
             add(rect?.let(::toPage))
         }
-        return bounds
+        // Text, images and other objects are part of the work too.
+        add(InfiniteCanvas.elementBounds(page))
+        return bounds?.let { InfiniteCanvas.clipped(it, page.width.toInt(), page.height.toInt()) }
     }
+
+    /**
+     * The part of [page] a preview shows: on an infinite page the work with [margin] page pixels
+     * round it, so thumbnails and the navigator show the drawing, not the empty room; else null (the whole page).
+     */
+    fun previewArea(page: InkPage, margin: Int = 0): app.inkloom.engine.v5.surface.PixelRect? =
+        if (!page.infinite) null else contentBounds(page, exact = false)?.let { InfiniteCanvas.padded(it, margin, page.width.toInt(), page.height.toInt()) }
+
+    /** [renderPageBitmap] of what a preview shows ([previewArea]): an infinite page's drawing, any other page whole. */
+    fun renderPreviewBitmap(page: InkPage, width: Int, margin: Int = 0): Bitmap =
+        renderPageBitmap(InfiniteCanvas.forOutput(page, previewArea(page, margin)), width)
 
     /** Every page of [document] as flat images in one zip at [uri], named by page number. */
     fun exportPages(document: InkDocument, uri: Uri, options: PageRasterExportOptions) {

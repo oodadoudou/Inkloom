@@ -1932,6 +1932,8 @@ private fun EditorScreen(
         return ViewportGeometry(viewportWidthPx, viewportHeightPx, view.width.toFloat(), view.height.toFloat())
     }
     fun applyViewport(next: ViewportState) { zoom = next.scale; panX = next.panX; panY = next.panY; viewRotation = next.rotationDegrees }
+    /** [applyViewport], taken by the canvas at once, so a pan in the same frame starts from it (InkCanvasView.adoptViewport). */
+    fun applyViewportNow(next: ViewportState) { applyViewport(next); canvasView?.adoptViewport(next) }
     val pageViewportStore = remember(document.id) { PageViewportStore() }
     var viewportPageId by remember(document.id) { mutableStateOf(selectedPage.id) }
     var pageHistory by remember(document.id) { mutableStateOf(app.inkloom.document.PageNavigationHistory()) }
@@ -2012,11 +2014,17 @@ private fun EditorScreen(
         pageViewportStore.retainPages(existing)
         pageHistory = pageHistory.retain(existing)
     }
+    /** An infinite page's work in page pixels: what the canvas has drawn, and the page's objects. */
+    fun infiniteContent(page: InkPage): app.inkloom.engine.v5.surface.PixelRect? =
+        InfiniteCanvas.union(canvasView?.drawnTileBounds(), InfiniteCanvas.elementBounds(page))
+            ?.let { InfiniteCanvas.clipped(it, page.width.toInt(), page.height.toInt()) }
+    /** The view that fits [content] of an infinite [page] into the window, or the whole page when there is none yet. */
+    fun fittedContentViewport(page: InkPage, content: app.inkloom.engine.v5.surface.PixelRect?): ViewportState =
+        if (content == null || !page.infinite || viewportWidthPx <= 0f || viewportHeightPx <= 0f) fittedViewport(page)
+        else InfiniteCanvas.fitContent(content, page.width, page.height, pageFitSize(page).width, viewportWidthPx, viewportHeightPx)
     fun fitPage() {
         // On an infinite canvas the drawn work, not the page around it, fills the window.
-        val content = canvasView?.drawnTileBounds()?.takeIf { selectedPage.infinite && viewportWidthPx > 0f && viewportHeightPx > 0f }
-        applyViewport(if (content == null) fittedViewport(selectedPage) else InfiniteCanvas.fitContent(content, selectedPage.width, selectedPage.height,
-            pageFitSize(selectedPage).width, viewportWidthPx, viewportHeightPx))
+        applyViewport(fittedContentViewport(selectedPage, if (selectedPage.infinite) infiniteContent(selectedPage) else null))
         exitCanvasNavigation()
     }
     // Infinite canvas: the page grows by whole tiles around the work and the window (InfiniteCanvas).
@@ -2030,7 +2038,8 @@ private fun EditorScreen(
         val to = if (undo) edit.before else edit.after
         val oldBox = pageFitSize(from).width; val newBox = pageFitSize(to).width
         if (!onApplyPageGeometry(document.id, edit.before.id, edit, undo)) return false
-        applyViewport(InfiniteCanvas.keepOnScreen(ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
+        // The canvas takes the moved view at once: a pan before the next frame's composition would read the old one and undo the move.
+        applyViewportNow(InfiniteCanvas.keepOnScreen(ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
             from.width, from.height, oldBox, to.width, to.height, newBox, if (undo) -offsetX else offsetX, if (undo) -offsetY else offsetY))
         return true
     }
@@ -2064,7 +2073,7 @@ private fun EditorScreen(
                 }
                 val before = currentAppearancePage
                 if (!before.infinite) return@launch
-                val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), view.drawnTileBounds(), visiblePageRect(before))
+                val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), infiniteContent(before), visiblePageRect(before))
                 val growth = when (plan) {
                     InfiniteCanvas.Plan.None -> return@launch
                     InfiniteCanvas.Plan.AtLimit -> null
@@ -2094,6 +2103,15 @@ private fun EditorScreen(
                 if (growthAgain[0]) { growthAgain[0] = false; growInfinitePage() }
             }
         }
+    }
+    /**
+     * Round an infinite page: its paper colour, so it has no edge, until the page is too big to
+     * cover the window; then a shade darker, so the edge the pen stops at shows.
+     */
+    fun infiniteWorkspaceColor(page: InkPage): Color {
+        val paper = (page.background as? PageBackground.Paper)?.colorArgb?.let(::Color) ?: Color.White
+        return if (InfiniteCanvas.showsEdge(page.width.toInt(), page.height.toInt(), visiblePageRect(page)))
+            androidx.compose.ui.graphics.lerp(paper, Color.Black, OUTSIDE_PAGE_SHADE) else paper
     }
     // The page also grows to what the window shows once the view comes to rest.
     LaunchedEffect(document.id, selectedPage.id, selectedPage.infinite) {
@@ -2130,7 +2148,13 @@ private fun EditorScreen(
     val canvasMeasured = viewportWidthPx > 0f && editorAreaWidthPx > 0f
     var openedFitted by remember(document.id) { mutableStateOf(false) }
     LaunchedEffect(document.id, canvasMeasured) {
-        if (canvasMeasured && !openedFitted) { openedFitted = true; applyViewport(fittedViewport(selectedPage)) }
+        if (canvasMeasured && !openedFitted) {
+            openedFitted = true
+            val page = selectedPage
+            // An infinite canvas opens on its drawing, read from the saved tiles while the canvas loads.
+            val content = if (page.infinite) withContext(Dispatchers.IO) { runCatching { maskAssets.contentBounds(page, exact = false) }.getOrNull() } else null
+            applyViewport(fittedContentViewport(page, content))
+        }
     }
     fun rotateViewByShortcut(degrees: Float) {
         applyViewport(ViewportTransform.rotateBy(ViewportState(zoom, panX, panY, viewRotation), degrees, currentViewportGeometry()))
@@ -2762,7 +2786,20 @@ private fun EditorScreen(
         // Rotates or flips the whole canvas, from its dialog or a command.
         fun changeCanvasOrientation(change: app.inkloom.document.CanvasOrientationChange, onDone: () -> Unit = {}) {
             canvasView?.let { view -> applyCanvasOrientation(appearanceScope, view, { currentAppearancePage }, maskAssets, change,
-                apply = { edit, undo -> onApplyCanvasOrientation(document.id, edit.before.id, edit, change.clockwiseQuarterTurns, undo) },
+                apply = { edit, undo ->
+                    // An infinite page flips round its middle; the view follows so the drawing turns over where it is.
+                    val from = if (undo) edit.after else edit.before
+                    val content = if (from.infinite && change.flip != null) infiniteContent(from) else null
+                    onApplyCanvasOrientation(document.id, edit.before.id, edit, change.clockwiseQuarterTurns, undo).also { applied ->
+                        if (applied && content != null) {
+                            val box = pageFitSize(from).width
+                            val dx = if (change.flip == app.inkloom.document.CanvasFlip.HORIZONTAL) from.width - (content.left + content.right) else 0f
+                            val dy = if (change.flip == app.inkloom.document.CanvasFlip.VERTICAL) from.height - (content.top + content.bottom) else 0f
+                            applyViewportNow(InfiniteCanvas.keepOnScreen(ViewportState(zoom, panX, panY, viewRotation, viewMirrored, viewFlippedVertically),
+                                from.width, from.height, box, from.width, from.height, box, dx, dy))
+                        }
+                    }
+                },
                 setBusy = { modes.canvasSizeBusy = it }) { onDone(); if (change.flip == null) fitPage() } }
         }
 
@@ -3237,7 +3274,10 @@ private fun EditorScreen(
             }
             if (overlays.pageSetupOpen) ComicPageSetupDialog(document.comic, storedPage, settings.language,
                 onDismiss = { overlays.pageSetupOpen = false }) { setup -> onSetComicSetup(document.id, setup); overlays.pageSetupOpen = false }
-            if (overlays.canvasSizeOpen) CanvasSizeDialog(storedPage, settings.language, modes.canvasSizeBusy,
+            // On an infinite page the size is the drawing's: the room round it is not part of the work.
+            val sizedPage = remember(overlays.canvasSizeOpen, storedPage.id) {
+                if (overlays.canvasSizeOpen && storedPage.infinite) InfiniteCanvas.forOutput(storedPage, infiniteContent(storedPage)) else storedPage }
+            if (overlays.canvasSizeOpen) CanvasSizeDialog(sizedPage, settings.language, modes.canvasSizeBusy,
                 onDismiss = { overlays.canvasSizeOpen = false },
                 work = CanvasWork(document.expression, document.toneFrequency, document.timelapse),
                 templates = canvasTemplates,
@@ -3263,9 +3303,12 @@ private fun EditorScreen(
                                 templated?.let { expected -> kotlinx.coroutines.withTimeoutOrNull(2_000) {
                                     while (currentAppearancePage.layers.lastOrNull()?.id != expected.layers.lastOrNull()?.id) kotlinx.coroutines.delay(8) } }
                                 val before = currentAppearancePage
+                                val source = if (before.infinite) InfiniteCanvas.forOutput(before, infiniteContent(before)) else before
                                 prepared = withContext(Dispatchers.IO) {
-                                    if (!request.superResolution) maskAssets.prepareCanvasSize(before, request)
-                                    else app.inkloom.ml.SuperResolution(context).use { maskAssets.prepareCanvasSize(before, request, it) }
+                                    val sized = if (!request.superResolution) maskAssets.prepareCanvasSize(source, request)
+                                        else app.inkloom.ml.SuperResolution(context).use { maskAssets.prepareCanvasSize(source, request, it) }
+                                    // An infinite page is resized from its drawing; the edit still starts from the page as it is.
+                                    if (source === before) sized else PreparedPageGeometry(PageGeometryEdit(before, sized.edit.after), sized::close)
                                 }
                                 val transaction = requireNotNull(prepared)
                                 check(onApplyPageGeometry(document.id, before.id, transaction.edit, false)) { "Page changed during resize" }
@@ -3607,7 +3650,7 @@ private fun EditorScreen(
                 Modifier
                     .fillMaxSize()
                     .clipToBounds()
-                    .background(if (selectedPage.infinite) (selectedPage.background as? PageBackground.Paper)?.colorArgb?.let(::Color) ?: Color.White else Workspace)
+                    .background(if (selectedPage.infinite) infiniteWorkspaceColor(selectedPage) else Workspace)
                     .padding(toolbarInset)
                     .onGloballyPositioned { coordinates ->
                         viewportWidthPx = coordinates.size.width.toFloat()
@@ -3975,7 +4018,9 @@ private fun EditorScreen(
                             ShortcutAction.PASTE_SELECTION_AT_VIEW -> clipboard().paste(atViewCenter = true)
                             ShortcutAction.PASTE_SELECTION -> clipboard().paste(atViewCenter = false)
                             ShortcutAction.DELETE_SELECTION -> selectedElementId?.let { removeElements(elementSelection.all(it)); selectedElementId = null } ?: canvasView?.deleteSelection()
-                            ShortcutAction.SELECT_ALL -> { selectedElementId = null; tool = EditorTool.SELECT; canvasView?.selectAllEditableStrokes() }
+                            ShortcutAction.SELECT_ALL -> { selectedElementId = null; tool = EditorTool.SELECT
+                                // On an infinite page Select all takes the drawing, not the empty room round it.
+                                canvasView?.selectAllEditableStrokes(if (selectedPage.infinite) infiniteContent(selectedPage) else null) }
                             ShortcutAction.DESELECT -> finishSelectionTool(deselect = true)
                             ShortcutAction.UNDO -> canvasView?.undo()
                             ShortcutAction.REDO -> canvasView?.redo()
@@ -4586,7 +4631,7 @@ private fun EditorScreen(
                         onCut = { canvasView?.requestSelectionLayerTransfer(true) },
                         onTransform = { canvasView?.enterFreeTransform() },
                         onStroke = { width, placement, color, opacity -> canvasView?.strokeSelection(width, placement, color, opacity) == true },
-                        onSelectAll = { canvasView?.selectAllEditableStrokes() },
+                        onSelectAll = { canvasView?.selectAllEditableStrokes(if (selectedPage.infinite) infiniteContent(selectedPage) else null) },
                         onClipboardCopy = { clipboard().copy(cut = false) },
                         onPaste = { clipboard().paste(atViewCenter = false) },
                         onPasteAtView = { clipboard().paste(atViewCenter = true) },
@@ -5567,5 +5612,7 @@ private fun layeredArtworkName(name: String, type: String): String = when {
     else -> "$name.zip"
 }
 
+/** How much darker than the paper the area outside a capped infinite page is. */
+private const val OUTSIDE_PAGE_SHADE = .08f
 /** A selection layer's paint and layer opacity: its painted area is the selection, shown see-through. */
 private const val SELECTION_LAYER_COLOR = 0xFF4CAF7D.toInt()

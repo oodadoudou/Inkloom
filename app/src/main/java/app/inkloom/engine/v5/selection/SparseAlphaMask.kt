@@ -362,6 +362,30 @@ internal class SparseAlphaMask private constructor(
             )
         }
 
+        /** The rectangle [area] (page pixels) of a [pageWidth] × [pageHeight] page fully selected; null when it is empty. */
+        fun rectangle(pageWidth: Float, pageHeight: Float, area: PixelRect): SparseAlphaMask? {
+            val size = SelectionMaskCompositor.maskSize(pageWidth, pageHeight) ?: return null
+            val sx = size.width / pageWidth; val sy = size.height / pageHeight
+            val left = kotlin.math.floor(area.left * sx).toInt().coerceIn(0, size.width)
+            val top = kotlin.math.floor(area.top * sy).toInt().coerceIn(0, size.height)
+            val right = kotlin.math.ceil(area.right * sx).toInt().coerceIn(left, size.width)
+            val bottom = kotlin.math.ceil(area.bottom * sy).toInt().coerceIn(top, size.height)
+            if (right <= left || bottom <= top) return null
+            val surface = MaskTileSurface(size.width, size.height, DEFAULT_TILE_SIZE)
+            surface.beginWrite("select rectangle").run {
+                // A band of rows at a time keeps a big rectangle from needing one page-sized array.
+                val band = ByteArray((right - left) * BAND_ROWS) { 255.toByte() }
+                var y = top
+                while (y < bottom) {
+                    val rows = minOf(BAND_ROWS, bottom - y)
+                    replaceAlpha(PixelRect(left, y, right, y + rows), band, rowStride = right - left)
+                    y += rows
+                }
+                commit().close()
+            }
+            return fromSurface(surface)
+        }
+
         fun fromBitmap(source: Bitmap?, tileSize: Int = DEFAULT_TILE_SIZE): SparseAlphaMask? {
             if (source == null || source.isRecycled || source.width <= 0 || source.height <= 0) return null
             val coordinates = NativeRasterOps.nonEmptyAlphaTiles(source, tileSize)

@@ -86,12 +86,25 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
     fun tr(en: String, zh: String) = language.text(en, zh)
     if (target == null) return
     var thumbnail by remember(target.page.id) { mutableStateOf<Bitmap?>(null) }
+    // An infinite page shows its drawing (page pixels); null: the whole page.
+    var area by remember(target.page.id) { mutableStateOf<app.inkloom.engine.v5.surface.PixelRect?>(null) }
     LaunchedEffect(target.page) {
         // Pages change with every committed stroke; wait for a pause before re-rendering.
         if (thumbnail != null) delay(400)
         // Pixel art renders at its own size and is shown without smoothing.
         val width = if (target.page.pixelArt) app.inkloom.document.PageCropTransform.visibleWidth(target.page).toInt().coerceIn(1, 1024) else 360
-        thumbnail = PagePreviews.draw { runCatching { assets.renderPageBitmap(target.page, width) }.getOrNull() } ?: thumbnail
+        PagePreviews.draw { runCatching {
+            val shown = assets.previewArea(target.page, NAVIGATOR_MARGIN)
+            assets.renderPageBitmap(app.inkloom.document.InfiniteCanvas.forOutput(target.page, shown), width) to shown
+        }.getOrNull() }?.let { (bitmap, shown) -> thumbnail = bitmap; area = shown }
+    }
+    /** The navigator's fit: page-box units to preview pixels, and the preview position of the box's origin. */
+    fun fit(width: Float, height: Float, t: NavigatorTarget): Pair<Float, Offset> {
+        val shown = area?.takeIf { t.page.infinite }
+        if (shown == null) return navigatorFit(width, height, t.viewWidth, t.viewHeight)
+        val k = t.viewWidth / t.page.width.coerceAtLeast(1f)
+        val (scale, offset) = navigatorFit(width, height, shown.width * k, shown.height * k)
+        return scale to Offset(offset.x - shown.left * k * scale, offset.y - shown.top * k * scale)
     }
     val current by rememberUpdatedState(target)
     val moveViewport by rememberUpdatedState(onViewport)
@@ -103,7 +116,7 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
             Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
                 fun moveTo(point: Offset) {
                     val t = current
-                    val (scale, offset) = navigatorFit(size.width.toFloat(), size.height.toFloat(), t.viewWidth, t.viewHeight)
+                    val (scale, offset) = fit(size.width.toFloat(), size.height.toFloat(), t)
                     moveViewport(ViewportTransform.centerOn(t.viewport, (point.x - offset.x) / scale, (point.y - offset.y) / scale, t.viewWidth, t.viewHeight, t.geometry))
                 }
                 detectTapGestures { moveTo(it) }
@@ -123,16 +136,20 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
             }.pointerInput(Unit) {
                 detectDragGestures { change, _ ->
                     val t = current
-                    val (scale, offset) = navigatorFit(size.width.toFloat(), size.height.toFloat(), t.viewWidth, t.viewHeight)
+                    val (scale, offset) = fit(size.width.toFloat(), size.height.toFloat(), t)
                     moveViewport(ViewportTransform.centerOn(t.viewport, (change.position.x - offset.x) / scale, (change.position.y - offset.y) / scale, t.viewWidth, t.viewHeight, t.geometry))
                 }
             }) {
-                val (scale, offset) = navigatorFit(size.width, size.height, target.viewWidth, target.viewHeight)
-                val width = (target.viewWidth * scale).toInt(); val height = (target.viewHeight * scale).toInt()
+                val (scale, offset) = fit(size.width, size.height, target)
+                // The picture covers the drawing on an infinite page, else the whole page box.
+                val k = target.viewWidth / target.page.width.coerceAtLeast(1f)
+                val shown = area?.takeIf { target.page.infinite }
+                val left = offset.x + (shown?.left ?: 0) * k * scale; val top = offset.y + (shown?.top ?: 0) * k * scale
+                val width = ((shown?.width?.times(k) ?: target.viewWidth) * scale).toInt(); val height = ((shown?.height?.times(k) ?: target.viewHeight) * scale).toInt()
                 thumbnail?.takeUnless { it.isRecycled }?.let {
-                    drawImage(it.asImageBitmap(), dstOffset = IntOffset(offset.x.toInt(), offset.y.toInt()), dstSize = IntSize(width, height),
+                    drawImage(it.asImageBitmap(), dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(width, height),
                         filterQuality = if (target.page.pixelArt) androidx.compose.ui.graphics.FilterQuality.None else androidx.compose.ui.graphics.FilterQuality.Low)
-                } ?: drawRect(Color.White, offset, androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat()))
+                } ?: drawRect(Color.White, Offset(left, top), androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat()))
                 val outline = ViewportTransform.visibleOutline(target.viewport, target.windowWidth, target.windowHeight, target.viewWidth, target.viewHeight)
                 val path = Path().apply {
                     moveTo(offset.x + outline[0] * scale, offset.y + outline[1] * scale)
@@ -184,6 +201,9 @@ internal fun NavigatorPanel(target: NavigatorTarget?, assets: DocumentAssetServi
         }
     }
 }
+
+/** Page pixels of paper kept round an infinite page's drawing in the navigator. */
+private const val NAVIGATOR_MARGIN = 256
 
 /** Zoom on a logarithmic slider, labelled in page pixels, with step buttons. */
 @OptIn(ExperimentalMaterial3Api::class)

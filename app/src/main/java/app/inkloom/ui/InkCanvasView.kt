@@ -971,6 +971,14 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { val next = value.takeIf(Float::isFinite) ?: 0f; if (field == next) return; field = next; invalidate() }
     var viewportRotationDegrees: Float = 0f
         set(value) { val next = ViewportTransform.normalizeDegrees(value.takeIf(Float::isFinite) ?: 0f); if (field == next) return; field = next; invalidate() }
+    /**
+     * Takes [state] as the view at once, before the next composition passes it in. A view change made
+     * outside a gesture (an infinite page growing, say) must land here too: a pan or zoom in the
+     * same frame reads the view from these fields and would otherwise undo it.
+     */
+    internal fun adoptViewport(state: ViewportState) {
+        viewportScale = state.scale; viewportPanX = state.panX; viewportPanY = state.panY; viewportRotationDegrees = state.rotationDegrees
+    }
     var inkColor: Int = Color.rgb(17, 17, 17)
         // Preferences > Tool: the transparent colour paints white on a layer with Lock transparent pixels.
         get() = if (app.inkloom.color.TransparentInk.isTransparent(field) && activeLayerId in alphaLockedLayers &&
@@ -10833,11 +10841,13 @@ class InkCanvasView(context: Context) : View(context) {
         }
     }
 
-    fun selectAllEditableStrokes(): Boolean {
+    /** Select all: the whole page, or only [area] (page pixels), as on an infinite page where the drawing is the work. */
+    fun selectAllEditableStrokes(area: PixelRect? = null): Boolean {
         finishSelectionTransform(apply = true)
         val selectionState = documentSelectionState
         val beforeAlpha = selectionState?.snapshot()
-        replaceSelectionAlphaMask(SparseAlphaMask.full(pageModelWidth, pageModelHeight), resetFeather = true)
+        replaceSelectionAlphaMask(area?.let { SparseAlphaMask.rectangle(pageModelWidth, pageModelHeight, it) }
+            ?: SparseAlphaMask.full(pageModelWidth, pageModelHeight), resetFeather = true)
         recordSelectionHistory(selectionState, beforeAlpha)
         invalidate()
         return hasSelection()
