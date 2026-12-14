@@ -72,6 +72,8 @@ internal class ToolSettingsInput(
     val onLayerRulers: (String, (app.inkloom.document.LayerRulers) -> app.inkloom.document.LayerRulers) -> Unit = { _, _ -> },
     /** Gives a focus, speed or flash lines layer new settings (the Object tool's rows). */
     val onEffectLines: (String, app.inkloom.document.LayerGenerator.EffectLines) -> Unit = { _, _ -> },
+    /** An open transform: its settings replace the tool's until OK or Cancel. */
+    val transform: TransformSettingsInput? = null,
 ) {
     val selectedText: app.inkloom.document.PageElement.Text? get() = selectedElement as? app.inkloom.document.PageElement.Text
     val onSelectedText: (app.inkloom.document.PageElement.Text) -> Unit get() = onSelectedElement
@@ -81,7 +83,8 @@ internal class ToolSettingsInput(
 
 /** Every setting [tool] offers now, for its current sub tool, in palette order. */
 internal fun toolSettings(tool: EditorTool, input: ToolSettingsInput): List<ToolSetting> =
-    if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
+    if (input.transform != null) transformSettings(input, input.transform)
+    else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.MOVE_LAYER) moveLayerSettings(input)
     else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ZOOM) zoomToolSettings(input)
     else if (ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ROTATE) rotateToolSettings(input)
     else if (input.layerPick) selectLayerSettings(input)

@@ -4,8 +4,62 @@ import app.inkloom.engine.v5.surface.*
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-enum class SelectionInterpolation { NEAREST, BILINEAR, BICUBIC }
+/**
+ * How transformed pixels are resampled. [halo] is how far, in source pixels, a sample reaches
+ * past the pixel it lands in.
+ */
+enum class SelectionInterpolation(val halo: Int) {
+    NEAREST(0), BILINEAR(1), BICUBIC(2),
+    /** Lanczos with two lobes: sharper than bicubic. */
+    LANCZOS2(2),
+    /** Lanczos with three lobes: the sharpest and slowest. */
+    LANCZOS3(3);
+
+    /** The first tap per axis, relative to the pixel left of (or above) the sample point. */
+    val firstTap: Int get() = when (this) { NEAREST, BILINEAR -> 0; BICUBIC, LANCZOS2 -> -1; LANCZOS3 -> -2 }
+    /** Taps per axis. */
+    val tapCount: Int get() = when (this) { NEAREST -> 1; BILINEAR -> 2; BICUBIC, LANCZOS2 -> 4; LANCZOS3 -> 6 }
+
+    /**
+     * Fills [out] with the [tapCount] weights of one axis for a sample [fraction] (0 until 1) past
+     * the pixel left of (or above) it. Lanczos weights are normalised so a flat colour stays flat.
+     */
+    fun axisWeights(fraction: Float, out: FloatArray) {
+        when (this) {
+            NEAREST -> out[0] = 1f
+            BILINEAR -> { out[0] = 1f - fraction; out[1] = fraction }
+            BICUBIC -> for (i in 0 until 4) out[i] = cubicWeight(fraction - (firstTap + i))
+            LANCZOS2, LANCZOS3 -> {
+                val lobes = if (this == LANCZOS2) 2 else 3
+                var sum = 0f
+                for (i in 0 until tapCount) { out[i] = lanczosWeight(fraction - (firstTap + i), lobes); sum += out[i] }
+                if (sum != 0f) for (i in 0 until tapCount) out[i] /= sum
+            }
+        }
+    }
+
+    companion object {
+        /** Catmull-Rom (a = -0.5), as the native kernels use. */
+        fun cubicWeight(distance: Float): Float {
+            val x = abs(distance)
+            return when {
+                x < 1f -> 1.5f * x * x * x - 2.5f * x * x + 1f
+                x < 2f -> -.5f * x * x * x + 2.5f * x * x - 4f * x + 2f
+                else -> 0f
+            }
+        }
+
+        fun lanczosWeight(distance: Float, lobes: Int): Float {
+            val x = abs(distance.toDouble())
+            if (x < 1e-6) return 1f
+            if (x >= lobes) return 0f
+            val px = Math.PI * x
+            return (lobes * sin(px) * sin(px / lobes) / (px * px)).toFloat()
+        }
+    }
+}
 
 /** Filters premultiplied color and selection coverage together, with transparent page borders. */
 internal class SelectionPixelSampler(
@@ -71,22 +125,23 @@ internal class SelectionPixelSampler(
             consume(left + 1, top, dx * (1f - dy))
             consume(left, top + 1, (1f - dx) * dy)
             consume(left + 1, top + 1, dx * dy)
-        } else {
+        } else if (interpolation == SelectionInterpolation.BICUBIC) {
             for (row in -1..2) for (column in -1..2) {
-                val weight = cubic(px - left - column) * cubic(py - top - row)
+                val weight = SelectionInterpolation.cubicWeight(px - left - column) * SelectionInterpolation.cubicWeight(py - top - row)
                 if (weight != 0f) consume(left + column, top + row, weight)
+            }
+        } else {
+            interpolation.axisWeights(px - left, axisX)
+            interpolation.axisWeights(py - top, axisY)
+            val first = interpolation.firstTap
+            for (row in 0 until interpolation.tapCount) for (column in 0 until interpolation.tapCount) {
+                val weight = axisX[column] * axisY[row]
+                if (weight != 0f) consume(left + first + column, top + first + row, weight)
             }
         }
     }
-
-    private fun cubic(distance: Float): Float {
-        val x = abs(distance)
-        return when {
-            x < 1f -> 1.5f * x * x * x - 2.5f * x * x + 1f
-            x < 2f -> -.5f * x * x * x + 2.5f * x * x - 4f * x + 2f
-            else -> 0f
-        }
-    }
+    private val axisX = FloatArray(6)
+    private val axisY = FloatArray(6)
 
     companion object {
         fun scaleArgb(color: Int, alpha: Int): Int {

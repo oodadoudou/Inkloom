@@ -135,6 +135,7 @@ object AppSettingsBackupCodec {
         put("quickAccess", QuickAccessCodec.toJson(quickAccess))
         put("libraryLayout", libraryLayout.name); put("drawAndHoldEnabled", drawAndHoldEnabled); put("drawAndHoldDelayMillis", drawAndHoldDelayMillis.toFloat())
         put("selectionMaskVisibility", selectionMaskVisibility); put("selectionInterpolation", selectionInterpolation.name)
+        put("transformDragResampling", transformDragResampling.name); put("transformPreviewResampling", transformPreviewResampling.name)
     }
 
     private fun JsonObject.toSettings(): AppSettings {
@@ -265,6 +266,8 @@ object AppSettingsBackupCodec {
             drawAndHoldDelayMillis = float("drawAndHoldDelayMillis", defaults.drawAndHoldDelayMillis.toFloat()).toLong().coerceIn(300L, 1500L),
             selectionMaskVisibility = float("selectionMaskVisibility", defaults.selectionMaskVisibility).coerceIn(0f, 1f),
             selectionInterpolation = enum("selectionInterpolation", defaults.selectionInterpolation),
+            transformDragResampling = enum("transformDragResampling", defaults.transformDragResampling),
+            transformPreviewResampling = enum("transformPreviewResampling", defaults.transformPreviewResampling),
         )
     }
 

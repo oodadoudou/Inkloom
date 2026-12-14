@@ -3494,6 +3494,11 @@ private fun EditorScreen(
             page = selectedPage, activeLayerId = activeLayerId, onEditGenerated = ::editGeneratedLayer,
             onFrameEdit = { id, request -> canvasView?.onFrameEdit?.invoke(id, request) },
             onLayerRulers = { id, change -> canvasView?.editLayerRulers(id) { it?.let(change) } }, onEffectLines = { id, lines -> editorBridge?.effectLines?.draw(lines, id, 1f, app.inkloom.document.LayerBlendMode.NORMAL) },
+            transform = selectionTransformState?.let { state -> TransformSettingsInput(state.mode,
+                onMode = { canvasView?.setSelectionTransformMode(it) },
+                onFinish = { canvasView?.finishSelectionTransform(apply = it) },
+                onFlip = { canvasView?.flipSelection(it) },
+                onRotate90 = { canvasView?.rotateSelectionTransform90(it) }) },
         )
         fun chooseSelectionShape(shape: SelectionShape) { canvasView?.beginSelectionInput(shape); onSettingsChange(settings.copy(selectionShape = shape)) }
         fun toggleQuickMask() {
@@ -3529,6 +3534,9 @@ private fun EditorScreen(
         /** The current tool's settings: the Tool Settings palette, and the settings of the brush pop-up. */
         @Composable
         fun ToolPropertiesPane(modifier: Modifier = Modifier, topDivider: Boolean = true) {
+            // An open transform takes the tool's place: its panel, not the brush's settings.
+            val transforming = selectionTransformState != null
+            val tool = if (transforming) EditorTool.SELECT else tool
             WorkspaceToolPropertiesPanel(
                 brushDynamics = rememberActiveBrushDynamics(activeBrush,
                     modifiedName = { settings.language.text("${it.name} - Modified", "${it.name} - 修改") },
@@ -3538,9 +3546,10 @@ private fun EditorScreen(
                 settings = settings, onBrushSize = ::changeCurrentBrushSize,
                 onBrushOpacity = ::changeCurrentBrushOpacity, onSettings = onSettingsChange,
                 toolSettings = toolSettings(tool, toolSettingsInput()),
-                title = currentSubtoolLabel(tool, settings, subtoolActions()).takeIf { tool != EditorTool.PEN && tool != EditorTool.ERASER },
+                title = if (transforming) tr("Transform", "变换")
+                    else currentSubtoolLabel(tool, settings, subtoolActions()).takeIf { tool != EditorTool.PEN && tool != EditorTool.ERASER },
                 vectorLayer = selectedPage.layers.any { it.id == activeLayerId && it.vector != null },
-                brushSettings = activeBrush?.takeIf { (tool in setOf(EditorTool.PEN, EditorTool.ERASER) && it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE)) ||
+                brushSettings = activeBrush?.takeIf { !transforming }?.takeIf { (tool in setOf(EditorTool.PEN, EditorTool.ERASER) && it.toolBinding.role in setOf(app.inkloom.model.BrushToolRole.PAINT, app.inkloom.model.BrushToolRole.ERASE)) ||
                     BrushPanelTools.ownsPanel(tool, it.toolBinding.role) }?.let { brush -> { popup ->
                     LiveBrushToolSettings(brush, brushes, brushInPlaceEditor, brushSize, brushOpacity,
                         ::changeCurrentBrushSize, ::changeCurrentBrushOpacity, ::showBrushInPlace,
@@ -3690,7 +3699,8 @@ private fun EditorScreen(
                     onApplySelectionLayerTransfer = onApplySelectionLayerTransfer,
                     onSelectionTransferLayerChosen = { activeLayerId = it; canvasView?.activeLayerId = it },
                     modifier = Modifier.requiredSize(pageBox),
-                    tool = tool,
+                    // An open transform holds the canvas on its own tool; the chosen tool comes back when it ends.
+                    tool = if (selectionTransformState != null) EditorTool.SELECT else tool,
                     layerPickMode = layerPickMode,
                     onLayerPickCandidates = { candidates ->
                         layerPickMode = false

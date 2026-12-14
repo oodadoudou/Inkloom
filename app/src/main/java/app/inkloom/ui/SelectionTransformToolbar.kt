@@ -214,6 +214,8 @@ private fun TransformMoreMenu(
                             app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST -> t("Nearest neighbor", "最近邻")
                             app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR -> t("Bilinear", "双线性")
                             app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC -> t("Bicubic", "双三次")
+                            app.inkloom.engine.v5.tools.SelectionInterpolation.LANCZOS2 -> "Lanczos 2"
+                            app.inkloom.engine.v5.tools.SelectionInterpolation.LANCZOS3 -> "Lanczos 3"
                         }, method == interpolation) { onInterpolation(method); open = false }
                     }
                 }

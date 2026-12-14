@@ -514,14 +514,37 @@ class InkCanvasView(context: Context) : View(context) {
         removeCallbacks(liquifyHoldFrame)
     }
     private fun liquifyGestureActive(): Boolean = rasterTileLiquifySession != null
-    /** Pixel art moves, scales and turns as whole pixels whatever the chosen interpolation. */
-    private val transformInterpolation get() = if (pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else selectionInterpolation
-    var selectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR
+    /**
+     * Transform's Resampling: [transformDragInterpolation] while a handle is dragged,
+     * [transformPreviewInterpolation] once it is let go, and [selectionInterpolation] for the result
+     * (OK, and every transform that has no open draft). Pixel art moves, scales and turns as whole
+     * pixels whatever is chosen.
+     */
+    private val transformInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation get() = when {
+        pixelArt -> app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST
+        selectionCanvasTransform == null -> selectionInterpolation
+        selectionCanvasTransform?.gestureActive == true -> transformDragInterpolation
+        else -> transformPreviewInterpolation
+    }
+    private val transformCommitInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation get() = if (pixelArt) app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST else selectionInterpolation
+    /** The quality the open transform's pixels were last drawn at. */
+    private var renderedTransformInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation? = null
+    var selectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC
+    var transformDragInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR
+    var transformPreviewInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR
         set(value) {
             if (field == value) return
             field = value
-            selectionCanvasTransform?.let { updateRasterSelectionTransform(it.pose.rasterMappingFrom(it.original)) }
+            settleTransformPreview()
         }
+
+    /** Redraws an open transform at the preview quality once nothing is being dragged. */
+    private fun settleTransformPreview() {
+        val draft = selectionCanvasTransform ?: return
+        if (draft.gestureActive || renderedTransformInterpolation == transformInterpolation) return
+        runCatching { updateRasterSelectionTransform(draft.pose.rasterMappingFrom(draft.original)) }
+        invalidate()
+    }
     private var selectionCanvasTransform: SelectionCanvasTransform? = null
     private var transformTapDown: Triple<Float, Float, Long>? = null
     private var transformLastTap: Triple<Float, Float, Long>? = null
@@ -3613,6 +3636,7 @@ class InkCanvasView(context: Context) : View(context) {
         }
         if (!forceNavigation && stylusButtonAction != StylusButtonAction.HAND && !stylusHandNavigationContact &&
             selectionCanvasTransform?.touch(event, inputPoint.first, inputPoint.second, width, height, viewportScale) == true) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) settleTransformPreview()
             invalidate()
             return true
         }
@@ -7766,8 +7790,10 @@ class InkCanvasView(context: Context) : View(context) {
         return transform
     }
 
-    private fun updateRasterSelectionTransform(transform: app.inkloom.engine.v5.tools.SelectionRasterTransform) {
+    private fun updateRasterSelectionTransform(transform: app.inkloom.engine.v5.tools.SelectionRasterTransform,
+                                               interpolation: app.inkloom.engine.v5.tools.SelectionInterpolation = transformInterpolation) {
         if (rasterSelectionTransformSessions.isEmpty() && layerMaskTransformOriginals.isEmpty()) return
+        renderedTransformInterpolation = interpolation
         val transformWidth = rasterSelectionTransformWidth.takeIf { it > 0 } ?: return
         val transformHeight = rasterSelectionTransformHeight.takeIf { it > 0 } ?: return
         var activeResult: app.inkloom.engine.v5.tools.RasterSelectionTransformResult? = null
@@ -7777,7 +7803,7 @@ class InkCanvasView(context: Context) : View(context) {
                 translateX = transform.translateX + offset.first,
                 translateY = transform.translateY + offset.second,
             ) ?: transform
-            val result = session.update(adjusted, transformInterpolation)
+            val result = session.update(adjusted, interpolation)
             if (layerId == activeLayerId) activeResult = result
         }
         val originalSelection = rasterSelectionTransformOriginalMask ?: return
@@ -7788,14 +7814,14 @@ class InkCanvasView(context: Context) : View(context) {
                 translateY = transform.translateY + offset.second,
             ) ?: transform
             val result = app.inkloom.engine.v5.tools.LayerMaskSelectionTransform.apply(
-                original, originalSelection, adjusted, transformWidth, transformHeight, transformInterpolation)
+                original, originalSelection, adjusted, transformWidth, transformHeight, interpolation)
             layerMaskTransformPreviews[layerId] = result.mask
             layerMaskSurfaces = layerMaskSurfaces + (layerId to result.mask)
             if (layerId == activeLayerId || activeResult == null) rasterSelectionTransformPreviewMask = result.selection
         }
         val transformedSelection = activeResult?.selection ?: rasterSelectionTransformPreviewMask
             ?: app.inkloom.engine.v5.tools.LayerMaskSelectionTransform.transformSelection(
-                originalSelection, transform, transformWidth, transformHeight, transformInterpolation)
+                originalSelection, transform, transformWidth, transformHeight, interpolation)
         rasterSelectionTransformPreviewMask = transformedSelection
         if (rasterTransformWholeLayer) { invalidate(); return }
         if (documentSelectionState != null) {
@@ -7843,6 +7869,10 @@ class InkCanvasView(context: Context) : View(context) {
         rasterSelectionTransformWidth = 0
         rasterSelectionTransformHeight = 0
         val results = sessions.mapValues { (_, session) -> session.commit() ?: run { session.close(); null } }
+        // Undo and redo go to the surfaces this transform was drawn on, as a stroke's do: one undo also takes back
+        // an infinite page's growth, and the layers it swaps back arrive only with the next composition.
+        val committedSurfaces = results.keys.associateWith { rasterTileSurfaceFor(it) }
+        fun surfaceOf(layerId: String) = committedSurfaces[layerId] ?: rasterTileSurfaceFor(layerId)
         val activeResult = results[activeLayerId]
         rebuildSelectionDerivedState()
         val affine = finalTransform as? SelectionAffineTransform
@@ -7851,7 +7881,7 @@ class InkCanvasView(context: Context) : View(context) {
         // Vector layers: the lines are transformed and their pixels rebuilt from them.
         val vectorEdits = vectorSources.mapNotNull { (layerId, source) ->
             val result = results[layerId] ?: return@mapNotNull null
-            val surface = rasterTileSurfaceFor(layerId) ?: return@mapNotNull null
+            val surface = surfaceOf(layerId) ?: return@mapNotNull null
             val offset = offsets[layerId] ?: (0f to 0f)
             val transform = affine?.copy(translateX = affine.translateX + offset.first, translateY = affine.translateY + offset.second) ?: finalTransform
             val (before, selected) = source
@@ -7866,7 +7896,7 @@ class InkCanvasView(context: Context) : View(context) {
         }.toMap()
         fun publish(layerId: String, useAfter: Boolean) {
             val result = results[layerId] ?: return
-            val surface = rasterTileSurfaceFor(layerId) ?: return
+            val surface = surfaceOf(layerId) ?: return
             val vectorEdit = vectorEdits[layerId]
             if (vectorEdit != null) {
                 val content = if (useAfter) vectorEdit.after else vectorEdit.before
@@ -7898,9 +7928,9 @@ class InkCanvasView(context: Context) : View(context) {
         recordExternalEdit(
             undo = {
                 rulerMoves.forEach { (layerId, before, _) -> changeLayerRulers(layerId) { before } }
-                vectorEdits.forEach { (layerId, edit) -> edit.fixup?.let { rasterTileSurfaceFor(layerId)?.apply(it, PixelTileSurface.HistoryDirection.UNDO) } }
+                vectorEdits.forEach { (layerId, edit) -> edit.fixup?.let { surfaceOf(layerId)?.apply(it, PixelTileSurface.HistoryDirection.UNDO) } }
                 results.forEach { (layerId, result) -> result?.transactionRecord?.let { record ->
-                    rasterTileSurfaceFor(layerId)?.apply(record, PixelTileSurface.HistoryDirection.UNDO)
+                    surfaceOf(layerId)?.apply(record, PixelTileSurface.HistoryDirection.UNDO)
                 } }
                 originalSelection.takeUnless { wholeLayer }?.let { original -> documentSelectionState?.replaceFrom(original)
                     ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(original), resetFeather = false) }
@@ -7911,9 +7941,9 @@ class InkCanvasView(context: Context) : View(context) {
             redo = {
                 rulerMoves.forEach { (layerId, _, after) -> changeLayerRulers(layerId) { after } }
                 results.forEach { (layerId, result) -> result?.transactionRecord?.let { record ->
-                    rasterTileSurfaceFor(layerId)?.apply(record, PixelTileSurface.HistoryDirection.REDO)
+                    surfaceOf(layerId)?.apply(record, PixelTileSurface.HistoryDirection.REDO)
                 } }
-                vectorEdits.forEach { (layerId, edit) -> edit.fixup?.let { rasterTileSurfaceFor(layerId)?.apply(it, PixelTileSurface.HistoryDirection.REDO) } }
+                vectorEdits.forEach { (layerId, edit) -> edit.fixup?.let { surfaceOf(layerId)?.apply(it, PixelTileSurface.HistoryDirection.REDO) } }
                 transformedSelection?.let { selection -> documentSelectionState?.replaceFrom(selection)
                     ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(selection), resetFeather = false) }
                 rebuildSelectionDerivedState()
@@ -10198,9 +10228,18 @@ class InkCanvasView(context: Context) : View(context) {
 
     fun rotateSelection(degrees: Float) = transformSelection(1f, degrees)
 
+    /** Transform's Rotate 90°: a quarter turn of the open transform about its box's centre. */
+    internal fun rotateSelectionTransform90(clockwise: Boolean): Boolean {
+        val draft = selectionCanvasTransform ?: return false
+        draft.rotate90(clockwise)
+        invalidate()
+        return true
+    }
+
     fun flipSelection(horizontal: Boolean): Boolean {
         selectionCanvasTransform?.let { draft ->
-            draft.replace(draft.pose.withPose(if (horizontal) draft.pose.copy(flippedX = !draft.pose.flippedX) else draft.pose.copy(flippedY = !draft.pose.flippedY)))
+            draft.flip(horizontal)
+            invalidate()
             return true
         }
         val bounds = selectionBounds() ?: return false
@@ -11135,16 +11174,32 @@ class InkCanvasView(context: Context) : View(context) {
         commitSelectionContour()
         finishSelectionColorFill(true)
         if (selectionCanvasTransform != null) return true
-        if (!hasSelection() || !validateRasterSelectionTransform()) return false
-        if (!beginRasterSelectionTransform()) return false
+        // With nothing selected the whole layer (or folder) is transformed, its box around what is drawn.
+        val wholeLayer = !hasSelection()
+        if (!validateRasterSelectionTransform()) return false
+        if (!beginRasterSelectionTransform(wholeLayer)) return false
         rasterSelectionTransformSessions.values.forEach { it.keepOriginal = transformKeepsOriginal }
         val transformWidth = rasterSelectionTransformWidth.takeIf { it > 0 } ?: return false
         val transformHeight = rasterSelectionTransformHeight.takeIf { it > 0 } ?: return false
-        val bounds = requireNotNull(selectionBounds())
-        val original = app.inkloom.engine.v5.tools.SelectionTransformPose(
-            bounds.centerX() * transformWidth, bounds.centerY() * transformHeight,
-            bounds.width() * transformWidth, bounds.height() * transformHeight,
-        )
+        val original = if (wholeLayer) {
+            val drawn = rasterSelectionTransformSessions.keys.mapNotNull { id ->
+                rasterTileSurfaceFor(id)?.snapshot()?.let { app.inkloom.engine.v5.tools.selectionContentBounds(it) }
+            }.reduceOrNull { a, b -> a.union(b) }
+            if (drawn == null) {
+                cancelRasterSelectionTransform()
+                onPaintCapabilityRejected(if (feedbackLanguage == app.inkloom.settings.UiLanguage.SIMPLIFIED_CHINESE) "图层上没有可变换的内容" else "Nothing on the layer to transform")
+                return false
+            }
+            app.inkloom.engine.v5.tools.SelectionTransformPose((drawn.left + drawn.right) / 2f, (drawn.top + drawn.bottom) / 2f,
+                drawn.width.toFloat(), drawn.height.toFloat())
+        } else {
+            val bounds = requireNotNull(selectionBounds())
+            // Whole pixels stay whole, so flips and quarter turns land pixel on pixel.
+            fun pixel(value: Float) = kotlin.math.round(value).takeIf { kotlin.math.abs(it - value) < 1e-3f } ?: value
+            val left = pixel(bounds.left * transformWidth); val top = pixel(bounds.top * transformHeight)
+            val right = pixel(bounds.right * transformWidth); val bottom = pixel(bounds.bottom * transformHeight)
+            app.inkloom.engine.v5.tools.SelectionTransformPose((left + right) / 2f, (top + bottom) / 2f, right - left, bottom - top)
+        }
         selectionCanvasTransform = SelectionCanvasTransform(original, transformWidth, transformHeight,
             resources.displayMetrics.density, changed = { pose ->
             runCatching { updateRasterSelectionTransform(pose.rasterMappingFrom(original)) }.onFailure {
@@ -11392,8 +11447,12 @@ class InkCanvasView(context: Context) : View(context) {
         selectionCanvasTransform = null
 
         if (apply && (!finalTransform.isIdentity || selectionLayerOffsets.values.any { (x, y) -> x != 0f || y != 0f })) {
+            // OK draws the result once more at the quality chosen for it.
+            if (renderedTransformInterpolation != transformCommitInterpolation)
+                runCatching { updateRasterSelectionTransform(finalTransform, transformCommitInterpolation) }
             finishRasterSelectionTransform(finalTransform)
         } else cancelRasterSelectionTransform()
+        renderedTransformInterpolation = null
         onSelectionTransformChanged(null)
         invalidate()
         return true

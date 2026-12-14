@@ -258,7 +258,12 @@ data class AppSettings(
     /** Lasso selection mode: off closes a freehand lasso on pen-up (Single stroke), on keeps adding strokes (Multiple input). */
     val lassoMultipleInput: Boolean = false,
     val selectionMaskVisibility: Float = .25f,
-    val selectionInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
+    /** How a transform's result is resampled (Transform > Resampling > On OK, and the Selection tool's Interpolation). */
+    val selectionInterpolation: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC,
+    /** Transform > Resampling while a handle is dragged: nearest or bilinear. */
+    val transformDragResampling: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
+    /** Transform > Resampling once the handle is let go. */
+    val transformPreviewResampling: app.inkloom.engine.v5.tools.SelectionInterpolation = app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
     val selectionMode: SelectionMode = SelectionMode.REPLACE,
     val selectionFilter: SelectionFilter = SelectionFilter.ALL,
     val referenceTarget: ReferenceTarget = ReferenceTarget.ALL_VISIBLE,
@@ -568,7 +573,10 @@ class AppSettingsStore(context: Context) {
             selectionTransparencyTolerance = preferences.getInt("selectionTransparencyTolerance", 0).coerceIn(0, 255),
             selectionCloseGapLevel = preferences.getInt("selectionCloseGapLevel", 0).coerceIn(0, 3),
             lassoMultipleInput = preferences.getBoolean("lassoMultipleInput", false),
-            selectionInterpolation = enumValue(preferences.getString("selectionInterpolation", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR),
+            selectionInterpolation = enumValue(preferences.getString("selectionInterpolation", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BICUBIC),
+            transformDragResampling = enumValue(preferences.getString("transformDragResampling", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR)
+                .takeIf { it == app.inkloom.engine.v5.tools.SelectionInterpolation.NEAREST || it == app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR } ?: app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR,
+            transformPreviewResampling = enumValue(preferences.getString("transformPreviewResampling", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR),
             selectionMode = enumValue(preferences.getString("selectionMode", null), SelectionMode.REPLACE),
             selectionFilter = enumValue(preferences.getString("selectionFilter", null), SelectionFilter.ALL),
             excludeDraftLayersFromReference = preferences.getBoolean("excludeDraftLayersFromReference", true),
@@ -819,6 +827,8 @@ class AppSettingsStore(context: Context) {
             .putInt("selectionCloseGapLevel", persisted.selectionCloseGapLevel.coerceIn(0, 3))
             .putBoolean("lassoMultipleInput", persisted.lassoMultipleInput)
             .putString("selectionInterpolation", persisted.selectionInterpolation.name)
+            .putString("transformDragResampling", persisted.transformDragResampling.name)
+            .putString("transformPreviewResampling", persisted.transformPreviewResampling.name)
             .putString("selectionMode", persisted.selectionMode.name)
             .putString("selectionFilter", persisted.selectionFilter.name)
             .putBoolean("excludeDraftLayersFromReference", persisted.excludeDraftLayersFromReference)

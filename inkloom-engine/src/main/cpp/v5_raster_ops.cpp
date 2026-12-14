@@ -9,6 +9,8 @@
 #include <limits>
 #include <vector>
 
+#include "v5_resampling.h"
+
 namespace {
 
 struct LockedBitmap {
@@ -1067,10 +1069,10 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeTranslatedSelectionAlpha(
     jint width, jint height, jfloatArray weights_x, jfloatArray weights_y) {
     if (!input_array || !output_array || !weights_x || !weights_y || width <= 0 || height <= 0) return -1;
     const int count = env->GetArrayLength(weights_x);
-    if ((count != 2 && count != 4) || env->GetArrayLength(weights_y) != count || stride < width + count - 1 ||
+    if ((count != 2 && count != 4 && count != 6) || env->GetArrayLength(weights_y) != count || stride < width + count - 1 ||
         static_cast<std::int64_t>(stride) * (height + count - 1) > env->GetArrayLength(input_array) ||
         static_cast<std::int64_t>(width) * height > env->GetArrayLength(output_array)) return -1;
-    float wx[4] = {}, wy[4] = {};
+    float wx[6] = {}, wy[6] = {};
     env->GetFloatArrayRegion(weights_x, 0, count, wx);
     env->GetFloatArrayRegion(weights_y, 0, count, wy);
     auto* input = env->GetByteArrayElements(input_array, nullptr);
@@ -1101,7 +1103,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAffineSelectionAlpha(
     jbyteArray output_array, jint left, jint top, jint width, jint height, jfloatArray matrix_array, jint interpolation) {
 #pragma clang fp contract(off)
     if (!input_array || !output_array || !matrix_array || source_width <= 0 || source_height <= 0 || width <= 0 || height <= 0 ||
-        interpolation < 0 || interpolation > 2 || (env->GetArrayLength(matrix_array) != 6 && env->GetArrayLength(matrix_array) != 9) ||
+        interpolation < 0 || interpolation > 4 || (env->GetArrayLength(matrix_array) != 6 && env->GetArrayLength(matrix_array) != 9) ||
         static_cast<std::int64_t>(source_width) * source_height > env->GetArrayLength(input_array) ||
         static_cast<std::int64_t>(width) * height > env->GetArrayLength(output_array)) return -1;
     float m[9] = {0,0,0,0,0,0,0,0,1}; env->GetFloatArrayRegion(matrix_array, 0, env->GetArrayLength(matrix_array), m);
@@ -1120,6 +1122,18 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAffineSelectionAlpha(
         const float px = x - .5f, py = y - .5f;
         const int x0 = static_cast<int>(std::floor(px)), y0 = static_cast<int>(std::floor(py));
         const float fx = px - x0, fy = py - y0;
+        if (interpolation >= 3) {
+            const int lobes = interpolation == 3 ? 2 : 3, count = 2 * lobes;
+            float wx[6], wy[6];
+            const int first = inkloom_lanczos_weights(lobes, fx, wx);
+            inkloom_lanczos_weights(lobes, fy, wy);
+            float sum = 0;
+            for (int row = 0; row < count; ++row) for (int col = 0; col < count; ++col) {
+                const float weight = wx[col] * wy[row];
+                if (weight != 0) sum += at(x0 + first + col, y0 + first + row) * weight;
+            }
+            return sum;
+        }
         const int first = interpolation == 2 ? -1 : 0, count = interpolation == 2 ? 4 : 2;
         float sum = 0;
         for (int row = 0; row < count; ++row) for (int col = 0; col < count; ++col) {

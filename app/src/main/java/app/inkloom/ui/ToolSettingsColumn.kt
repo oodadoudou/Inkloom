@@ -1,6 +1,8 @@
 package app.inkloom.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,6 +85,22 @@ internal fun switchSetting(id: String, label: String, checked: Boolean, onChecke
 /** A setting with a few named values as a [PropertyChoice]. */
 internal fun choiceSetting(id: String, label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit): ToolSetting =
     ToolSetting(id, label) { modifier -> PropertyChoice(label, options, selected, onSelect, modifier) }
+
+/** A setting whose few values are all listed, one radio button each, as a list of modes. */
+internal fun radioSetting(id: String, label: String, options: List<String>, selected: Int, pinnable: Boolean = true,
+                          onSelect: (Int) -> Unit): ToolSetting =
+    ToolSetting(id, label, pinnable = pinnable) { modifier ->
+        Column(modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = label }) {
+            options.forEachIndexed { index, name ->
+                Row(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(6.dp))
+                    .selectable(index == selected, role = Role.RadioButton) { if (index != selected) onSelect(index) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    StudioRadioButton(index == selected, null, Modifier.size(28.dp))
+                    Text(name, color = Ink, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+        }
+    }
 
 /** The pinned settings among [settings], in [pins] order, then those that are never pinned. */
 internal fun shownToolSettings(settings: List<ToolSetting>, pins: List<String>): List<ToolSetting> {

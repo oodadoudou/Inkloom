@@ -86,13 +86,8 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     // Pixel art always moves selections by whole pixels.
     if (input.pixelSizes) return result
     val methods = SelectionInterpolation.entries
-    result += choiceSetting("select.interpolation", language.text("Interpolation", "插值"), methods.map {
-        when (it) {
-            SelectionInterpolation.NEAREST -> language.text("Nearest neighbor", "最近邻")
-            SelectionInterpolation.BILINEAR -> language.text("Bilinear", "双线性")
-            SelectionInterpolation.BICUBIC -> language.text("Bicubic", "双三次")
-        }
-    }, methods.indexOf(s.selectionInterpolation)) { input.change { copy(selectionInterpolation = methods[it]) } }
+    result += choiceSetting("select.interpolation", language.text("Interpolation", "插值"), methods.map { interpolationLabel(it, language) },
+        methods.indexOf(s.selectionInterpolation)) { input.change { copy(selectionInterpolation = methods[it]) } }
     return result
 }
 

@@ -7,6 +7,8 @@
 #include <type_traits>
 #include <vector>
 
+#include "v5_resampling.h"
+
 namespace {
 
 constexpr float kAlphaEpsilon = 1.0e-7f;
@@ -759,7 +761,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAffineSelectionTile(
     jint tile_left, jint tile_top, jint stride, jint width, jint height, jfloatArray inverse_array, jint interpolation, jboolean high_precision) {
 #pragma clang fp contract(off)
     if (!source_array || !source_alpha_array || !destination_array || !destination_alpha_array || !inverse_array ||
-        source_width <= 0 || source_height <= 0 || width <= 0 || height <= 0 || stride < width || interpolation < 0 || interpolation > 2 ||
+        source_width <= 0 || source_height <= 0 || width <= 0 || height <= 0 || stride < width || interpolation < 0 || interpolation > 4 ||
         (env->GetArrayLength(inverse_array) != 6 && env->GetArrayLength(inverse_array) != 9)) return JNI_FALSE;
     const auto source_count = static_cast<std::int64_t>(source_width) * source_height;
     const auto destination_count = static_cast<std::int64_t>(stride) * height;
@@ -801,10 +803,14 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeAffineSelectionTile(
         const float px = x - .5f, py = y - .5f;
         const int left = static_cast<int>(std::floor(px)), top = static_cast<int>(std::floor(py));
         const float fx = px - left, fy = py - top;
-        const int first = interpolation == 2 ? -1 : 0, count = interpolation == 2 ? 4 : 2;
+        const bool lanczos = interpolation >= 3;
+        const int lobes = interpolation == 3 ? 2 : 3;
+        float wx[6], wy[6];
+        if (lanczos) { inkloom_lanczos_weights(lobes, fx, wx); inkloom_lanczos_weights(lobes, fy, wy); }
+        const int first = lanczos ? 1 - lobes : interpolation == 2 ? -1 : 0, count = lanczos ? 2 * lobes : interpolation == 2 ? 4 : 2;
         PremultipliedColor sum{};
         for (int row = 0; row < count; ++row) for (int col = 0; col < count; ++col) {
-            const float weight = interpolation == 2 ? cubic(fx - col + 1) * cubic(fy - row + 1) :
+            const float weight = lanczos ? wx[col] * wy[row] : interpolation == 2 ? cubic(fx - col + 1) * cubic(fy - row + 1) :
                 (col == 0 ? 1-fx : fx) * (row == 0 ? 1-fy : fy);
             if (weight == 0) continue;
             const auto value = at(left + first + col, top + first + row);

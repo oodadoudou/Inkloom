@@ -106,7 +106,7 @@ class RasterSelectionTransformSession(
         val identity = transform.isIdentity
         val sampler = SelectionPixelSampler(originalPixels, originalSelection, interpolation, samplingSource)
         val inverse = InverseSelectionMapping(transform)
-        val halo = when (interpolation) { SelectionInterpolation.NEAREST -> 0; SelectionInterpolation.BILINEAR -> 1; SelectionInterpolation.BICUBIC -> 2 }
+        val halo = interpolation.halo
         val samplingBounds = PixelRect(sourceBounds.left - halo, sourceBounds.top - halo, sourceBounds.right + halo, sourceBounds.bottom + halo)
         val transformedBounds = transformedBounds(samplingBounds, transform, surface.logicalWidth, surface.logicalHeight)
         val dirty = sourceBounds.union(transformedBounds)
@@ -251,18 +251,12 @@ class RasterSelectionTransformSession(
     private fun translateFilteredMask(keys: Set<PixelTileKey>, dx: Float, dy: Float, interpolation: SelectionInterpolation): MaskTileSurfaceSnapshot {
         val source = originalSelection
         val result = MaskTileSurface(source.logicalWidth, source.logicalHeight, source.tileSize)
-        val cubic = interpolation == SelectionInterpolation.BICUBIC
-        val first = if (cubic) -1 else 0
-        val count = if (cubic) 4 else 2
+        val first = interpolation.firstTap
+        val count = interpolation.tapCount
         val offsetX = floor(-dx).toInt(); val offsetY = floor(-dy).toInt()
         val fx = -dx - offsetX; val fy = -dy - offsetY
-        fun weight(t: Float, i: Int): Float {
-            if (!cubic) return if (i == 0) 1f - t else t
-            val x = kotlin.math.abs(t - i)
-            return when { x < 1f -> 1.5f*x*x*x - 2.5f*x*x + 1f; x < 2f -> -.5f*x*x*x + 2.5f*x*x - 4f*x + 2f; else -> 0f }
-        }
-        val wx = FloatArray(count) { weight(fx, first + it) }
-        val wy = FloatArray(count) { weight(fy, first + it) }
+        val wx = FloatArray(count).also { interpolation.axisWeights(fx, it) }
+        val wy = FloatArray(count).also { interpolation.axisWeights(fy, it) }
         val logical = PixelRect(0, 0, source.logicalWidth, source.logicalHeight)
         result.beginWrite("translate filtered selection alpha").use { transaction ->
             keys.forEach { key ->
@@ -349,7 +343,7 @@ class RasterSelectionTransformSession(
         if (denominators.min() <= 0f && denominators.max() >= 0f) return -1
         val xs = points.map { (x, y) -> (m[0]*x + m[1]*y + m[4])/denominator(x,y) }
         val ys = points.map { (x, y) -> (m[2]*x + m[3]*y + m[5])/denominator(x,y) }
-        val halo = if (interpolation == SelectionInterpolation.BICUBIC) 2 else 1
+        val halo = interpolation.halo.coerceAtLeast(1)
         val roi = PixelRect(floor(xs.min()).toInt().coerceIn(0, source.logicalWidth) - halo,
             floor(ys.min()).toInt().coerceIn(0, source.logicalHeight) - halo,
             ceil(xs.max()).toInt().coerceIn(0, source.logicalWidth) + halo,

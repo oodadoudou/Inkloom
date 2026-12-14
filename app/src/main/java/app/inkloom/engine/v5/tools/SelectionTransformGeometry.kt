@@ -50,6 +50,25 @@ data class SelectionTransformPose(
         return centerX + delta.first to centerY + delta.second
     }
 
+    /** Whether the point ([x], [y]) lies inside the box (or its quad or mesh outline). */
+    fun contains(x: Float, y: Float): Boolean {
+        val outline = mesh?.let { m ->
+            (0 until meshColumns).map { m[it] } + (1 until meshRows).map { m[it * meshColumns + meshColumns - 1] } +
+                (meshColumns - 2 downTo 0).map { m[(meshRows - 1) * meshColumns + it] } + (meshRows - 2 downTo 1).map { m[it * meshColumns] }
+        } ?: corners ?: run {
+            val local = rotate(x - centerX, y - centerY, -angle)
+            return abs(local.first) <= width / 2f && abs(local.second) <= height / 2f
+        }
+        var inside = false
+        var j = outline.lastIndex
+        for (i in outline.indices) {
+            val (xi, yi) = outline[i]; val (xj, yj) = outline[j]
+            if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
     fun affineFrom(original: SelectionTransformPose) = SelectionAffineTransform(
         original.centerX, original.centerY,
         width / original.width * if (flippedX) -1f else 1f,
@@ -258,6 +277,24 @@ data class SelectionTransformPose(
         val moved = rotate(local.first * nextWidth / width, local.second * nextHeight / height, nextAngle.mod(360f))
         return withPose(copy(centerX = anchorX + moved.first, centerY = anchorY + moved.second,
             width = nextWidth, height = nextHeight, angle = nextAngle.mod(360f)))
+    }
+
+    /**
+     * A quarter turn about the box's centre, as Rotate 90° does. When an upright box's new left or
+     * top would fall half a pixel off the grid, the box moves that half pixel back toward where the
+     * edge was, so every pixel lands on a pixel and four turns end exactly where they began.
+     */
+    fun rotated90(clockwise: Boolean): SelectionTransformPose {
+        val turned = withPose(copy(angle = (angle + if (clockwise) 90f else -90f).mod(360f)))
+        if (mesh != null || corners != null || angle % 90f != 0f) return turned
+        val sideways = angle == 90f || angle == 270f
+        val oldWidth = if (sideways) height else width
+        val oldHeight = if (sideways) width else height
+        if (oldWidth % 1f != 0f || oldHeight % 1f != 0f) return turned
+        // The upright extent swaps; the half-pixel part of the shift of each edge is dropped.
+        val shiftX = (oldWidth - oldHeight) / 2f
+        val shiftY = (oldHeight - oldWidth) / 2f
+        return turned.copy(centerX = turned.centerX + truncate(shiftX) - shiftX, centerY = turned.centerY + truncate(shiftY) - shiftY)
     }
 
     /** A constrained parallelogram shear, separate from arbitrary four-corner distortion. */

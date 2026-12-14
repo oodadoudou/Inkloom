@@ -49,7 +49,12 @@ internal class SelectionCanvasTransform(
     private var startX = 0f
     private var startY = 0f
     private var dragging = false
+    /** A drag that began outside the box: it turns the box (Free transform, Rotate) or does nothing (Scale). */
+    private var outsideTurn = false
+    private var outsideIdle = false
     private var navigating = false
+    /** A handle, the box or the space around it is being dragged. */
+    val gestureActive: Boolean get() = dragging
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun replace(next: SelectionTransformPose) {
@@ -60,6 +65,22 @@ internal class SelectionCanvasTransform(
         changed(next)
     }
     fun reset() { pivotX = original.centerX; pivotY = original.centerY; replace(original); pivotChanged() }
+    /** Rotate 90°: a quarter turn about the box's centre; the reference point turns with the box. */
+    fun rotate90(clockwise: Boolean) {
+        val next = pose.rotated90(clockwise)
+        val turned = SelectionTransformPose.rotate(pivotX - pose.centerX, pivotY - pose.centerY, if (clockwise) 90f else -90f)
+        pivotX = next.centerX + turned.first; pivotY = next.centerY + turned.second
+        replace(next)
+        pivotChanged()
+    }
+    /**
+     * Flip horizontal or vertical, as seen on the screen, about the box's centre: a turned box
+     * mirrors left to right (or top to bottom) and its turn reverses.
+     */
+    fun flip(horizontal: Boolean) {
+        val mirrored = pose.copy(angle = (360f - pose.angle).mod(360f))
+        replace(pose.withPose(if (horizontal) mirrored.copy(flippedX = !pose.flippedX) else mirrored.copy(flippedY = !pose.flippedY)))
+    }
     fun resetPivot() { pivotX = pose.centerX; pivotY = pose.centerY; pivotChanged() }
     fun setGeometry(x: Float, y: Float, width: Float, height: Float, angle: Float) {
         if (!listOf(x, y, width, height, angle).all(Float::isFinite) || width < 1f || height < 1f) return
@@ -77,7 +98,8 @@ internal class SelectionCanvasTransform(
         val local = SelectionTransformPose.rotate(start.centerX - anchorX, start.centerY - anchorY, -start.angle)
         val rotated = SelectionTransformPose.rotate(local.first * next.width / start.width,
             local.second * next.height / start.height, next.angle)
-        return next.withPose(next.copy(centerX = anchorX + rotated.first, centerY = anchorY + rotated.second))
+        // A distorted quad (or mesh) follows from where it started, so turning or resizing carries it along.
+        return start.withPose(next.copy(centerX = anchorX + rotated.first, centerY = anchorY + rotated.second))
     }
     /** Typed scale ratio (percent of the original) and angle, about the reference point. */
     fun setScale(widthPercent: Float, heightPercent: Float, angle: Float) {
@@ -153,6 +175,11 @@ internal class SelectionCanvasTransform(
                 if (mode == SelectionTransformMode.PUPPET && meshNode >= 0) puppetPins += meshNode
                 node = handles(w, h, zoom).minByOrNull { hypot(it.second.first - x, it.second.second - y) }
                     ?.takeIf { hypot(it.second.first - x, it.second.second - y) <= radius }?.first ?: SelectionTransformNode.MOVE
+                // Outside the box: Free transform and Rotate turn it, Scale leaves it be.
+                val beyond = node == SelectionTransformNode.MOVE && !pivotDragging && !pose.contains(px, py)
+                outsideTurn = beyond && (mode == SelectionTransformMode.FREEFORM || mode == SelectionTransformMode.UNIFORM || mode == SelectionTransformMode.ROTATE)
+                outsideIdle = beyond && mode == SelectionTransformMode.SCALE
+                if (outsideTurn) node = SelectionTransformNode.ROTATE
             }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (dragging) {
                 val dx=px-startX; val dy=py-startY
@@ -165,9 +192,11 @@ internal class SelectionCanvasTransform(
                 }
                 val tap=event.actionMasked==MotionEvent.ACTION_UP && hypot(dx*w/rasterWidth,dy*h/rasterHeight)*zoom < 3*density
                 val outside=startX < start.centerX-start.width/2 || startX > start.centerX+start.width/2 || startY < start.centerY-start.height/2 || startY > start.centerY+start.height/2
-                if(tap && outside && mode != SelectionTransformMode.WARP && mode != SelectionTransformMode.PUPPET && node==SelectionTransformNode.MOVE) {
+                if(tap && outside && mode != SelectionTransformMode.WARP && mode != SelectionTransformMode.PUPPET && (node==SelectionTransformNode.MOVE || outsideTurn)) {
                     val vx=startX-start.centerX; val vy=startY-start.centerY
                     replace(start); if(abs(vx/start.width)>abs(vy/start.height)) nudge(sign(vx),0f) else nudge(0f,sign(vy))
+                } else if (outsideIdle) {
+                    // Scale: dragging around the box does nothing.
                 } else if (mode == SelectionTransformMode.WARP && meshNode >= 0) {
                     replace(start.warp(meshNode,dx,dy))
                 } else if (mode == SelectionTransformMode.PUPPET && meshNode >= 0) {
@@ -225,9 +254,9 @@ internal class SelectionCanvasTransform(
                         pivotChanged()
                     }
                 }
-                if (event.actionMasked == MotionEvent.ACTION_UP) dragging = false
+                if (event.actionMasked == MotionEvent.ACTION_UP) { dragging = false; outsideTurn = false; outsideIdle = false }
             }
-            MotionEvent.ACTION_CANCEL -> cancelGesture()
+            MotionEvent.ACTION_CANCEL -> { cancelGesture(); outsideTurn = false; outsideIdle = false }
         }
         return true
     }

@@ -989,6 +989,8 @@ internal fun InkCanvasView.applyBrushConfiguration(
     selectionCloseGapLevel = settings.selectionCloseGapLevel
     lassoMultipleInput = settings.lassoMultipleInput
     selectionInterpolation = settings.selectionInterpolation
+    transformDragInterpolation = settings.transformDragResampling
+    transformPreviewInterpolation = settings.transformPreviewResampling
     liquifyMode = activeBrush?.toolBinding?.liquifyMode ?: LiquifyMode.PUSH
     liquifyStrength = ((activeBrush?.flow ?: .55f) * settings.liquifyStrengthScale).coerceIn(0f, 1f)
     liquifyHardness = activeBrush?.hardness ?: .5f
