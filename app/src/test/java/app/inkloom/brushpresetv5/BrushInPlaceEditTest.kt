@@ -143,4 +143,20 @@ class BrushInPlaceEditTest {
         assertEquals("Clothing", moved.groupName)
         assertEquals(old.v5PresetJson, moved.v5PresetJson)
     }
+
+    @Test fun editsSavedBeforeThePaintToolMixLikeTheirFactoryBrush() {
+        val brush = factory.first { it.id == "system-everyday-brush" }
+        val record = BrushInPlaceEdit.withAntiAlias(emptyList(), brush, app.inkloom.document.BrushAntiAlias.WEAK).active
+        val preset = BrushPresetV5Import.requirePreset(record)
+        val old = record.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(wetMix = preset.wetMix!!.copy(paintTool = null))))
+        val watercolor = factory.first { it.id == "system-everyday-watercolor" }
+        val unrelated = BrushInPlaceEdit.withAntiAlias(emptyList(), watercolor, app.inkloom.document.BrushAntiAlias.WEAK).active
+
+        val (followed, kept) = BrushInPlaceEdit.followFactoryPaintTool(listOf(old, unrelated), factory)
+        val after = BrushPresetV5Import.requirePreset(followed)
+        assertEquals(app.inkloom.document.PaintTool.BRUSH, after.wetMix!!.paintTool)
+        assertEquals(preset.identity.version + 1, after.identity.version)
+        assertEquals(unrelated, kept)
+        assertEquals(listOf(followed), BrushInPlaceEdit.followFactoryPaintTool(listOf(followed), factory))
+    }
 }

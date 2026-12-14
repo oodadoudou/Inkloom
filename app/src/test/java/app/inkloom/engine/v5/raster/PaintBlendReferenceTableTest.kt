@@ -3,6 +3,7 @@ package app.inkloom.engine.v5.raster
 import app.inkloom.brushpresetv5.WetMixSettings
 import app.inkloom.document.ColorMixMode
 import app.inkloom.document.PaintMixMode
+import app.inkloom.document.PaintTool
 import app.inkloom.engine.v5.coordinates.DocumentPoint
 import app.inkloom.engine.v5.stroke.PaintBatch
 import app.inkloom.engine.v5.stroke.StrokeSample
@@ -32,6 +33,12 @@ import org.junit.Test
  * for white over green: the worst, white over green and red or yellow over blue at Blending 30%,
  * are off by up to 39 over the band's middle. Over nothing the reference also darkens dry Vivid
  * paint a little (amber to 224, 149, 15), which is not modelled (up to 18).
+ *
+ * The reference brush tool takes up the band more slowly than its watercolour tool at the same
+ * Blending (about .24, .47 and .86 of it at 30, 51 and 83%, and no more at 100%), so brushes set to
+ * [PaintTool.BRUSH] have their own share curve. Its strokes (Persistence 1%) are within 6.5/255 over
+ * the band's middle and its share at Blending 51% within .01; at the band's edges they are off by
+ * up to 28, because the reference brush at that Persistence takes up and lets go of the band faster.
  */
 class PaintBlendReferenceTableTest {
     private val pairs = listOf(
@@ -142,18 +149,42 @@ class PaintBlendReferenceTableTest {
             "248,189,189,68,8,8 247,186,186,70,9,9 194,127,163,91,24,60"
     )
 
+    /**
+     * The brush tool ([PaintTool.BRUSH]) against the reference brush tool at Persistence 1%, drawn and
+     * read as above with water 0: per stroke, r,g,b on white at each read.
+     */
+    private val brushStrokes = listOf(
+        Triple(0, .3f, "231,185,76 202,142,73 201,142,74 200,141,76 202,143,76 227,180,78 230,184,76"),
+        Triple(0, .51f, "239,206,132 182,124,122 180,122,123 180,122,124 181,123,126 226,188,132 233,199,129"),
+        Triple(0, .83f, "251,243,226 152,101,212 145,90,212 142,87,212 143,88,212 216,193,221 234,219,222"),
+        Triple(0, 1f, "251,244,226 152,100,212 145,90,212 143,87,212 143,87,212 215,191,221 233,217,222"),
+        Triple(1, .3f, "236,84,84 183,37,75 181,37,76 181,37,76 181,37,76 229,79,84 235,82,83"),
+        Triple(1, .51f, "241,137,137 140,46,118 136,44,120 136,44,120 137,44,118 221,118,133 235,130,134"),
+        Triple(1, .83f, "251,227,228 74,71,197 60,60,196 56,56,195 58,58,196 187,170,216 222,200,220"),
+    )
+
+    private fun brushStroke(pair: Int, blending: Float) = pairs[pair].let { (paint, base) ->
+        stroke({ y -> if (y in 120 until 480) argb(base) else argb(intArrayOf(255, 255, 255)) }, paint, blending, 0f,
+            PaintMixMode.NORMAL, reads, persistence = .01f, tool = PaintTool.BRUSH)
+    }
+
+    /** Share of the band's colour in [c], from its red and blue channels, for [pair]'s paint over its band. */
+    private fun bandShare(pair: Int, c: List<Double>) = pairs[pair].let { (paint, base) ->
+        listOf(0, 2).map { ch -> (paint[ch] - c[ch]) / (paint[ch] - base[ch]) }.average()
+    }
+
     private fun argb(c: IntArray, a: Int = 255) = (a shl 24) or (c[0] * a / 255 shl 16) or (c[1] * a / 255 shl 8) or (c[2] * a / 255)
 
     /** Straight r, g, b (0..255) and opacity of the 5 x 5 average on the stroke's centre line at each of [ys]. */
     private fun stroke(layer: (Int) -> Int, paint: IntArray, blending: Float, water: Float, mode: Int, ys: List<Int>,
-                       keepOpacity: Boolean = false): List<DoubleArray> {
+                       keepOpacity: Boolean = false, persistence: Float = .5f, tool: Int = PaintTool.WATERCOLOR): List<DoubleArray> {
         val surface = PixelTileSurface(120, 600)
         val fill = surface.beginWrite("layer")
         for (y in 0 until 600) { val c = layer(y); if (c != 0) for (x in 0 until 120) fill.setPixel(x, y, c) }
         surface.commit(fill).close()
         val op = WetPaintOp(surface, WetPaintDefinition(diameterPixels = 50f, colorArgb = argb(paint), hardness = 1f, charge = 1f, attack = 1f,
             spacingRatio = .1f, mixSettings = WetMixSettings(mixMode = ColorMixMode.PAINT_BLEND, blending = blending, water = water,
-                persistence = .5f, paintMode = mode, keepOpacity = keepOpacity)))
+                persistence = persistence, paintMode = mode, keepOpacity = keepOpacity, paintTool = tool)))
         val session = op.begin(PaintOpContext(2L, surface.revision, "reference")) as PublishablePaintOpSession
         val samples = (0..250).map { i -> StrokeSample(i.toLong(), DocumentPoint(60f, 50f + 2f * i), i * 4_000_000L, 1f, 0f, 0f) }
         session.apply(PaintBatch(2L, 0L, samples, null, false))
@@ -224,6 +255,28 @@ class PaintBlendReferenceTableTest {
 
     @Test fun `vivid water over nothing and over half-opaque paint`() =
         checkWater(vividWater, PaintMixMode.VIVID, listOf(listOf(14.5, 18.5, 19.0), listOf(5.0, 6.0, 32.0), listOf(3.0, 3.0, 67.0)))
+
+    @Test fun `brush tool strokes follow the reference brush`() {
+        val tolerance = listOf(22.5, 28.0, 17.5, 6.5, 3.5, 20.0, 21.5)
+        val failures = mutableListOf<String>()
+        brushStrokes.forEach { (pair, blending, row) ->
+            val got = brushStroke(pair, blending)
+            parse(row).forEachIndexed { r, want ->
+                val error = worst(onWhite(got[r]), want)
+                if (error > tolerance[r]) failures += "pair $pair, blending $blending, y ${reads[r]}: " +
+                    "${onWhite(got[r]).map { Math.round(it) }} vs $want (${error.f1()})"
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test fun `brush tool at blending 51 takes up the band as the reference brush does`() {
+        brushStrokes.filter { it.second == .51f }.forEach { (pair, blending, row) ->
+            val got = bandShare(pair, onWhite(brushStroke(pair, blending)[3]).toList())
+            val want = bandShare(pair, parse(row)[3])
+            assertTrue("pair $pair: share $got vs $want", kotlin.math.abs(got - want) < .01)
+        }
+    }
 
     @Test fun `water settles at the reference opacity over nothing, and keep opacity builds it up`() {
         // Reference strokes over an empty layer at Blending 30%: opacity 100 px into the stroke.

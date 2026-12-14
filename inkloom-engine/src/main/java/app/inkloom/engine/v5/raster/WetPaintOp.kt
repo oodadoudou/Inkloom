@@ -4,6 +4,7 @@ import app.inkloom.document.ColorMixMode
 import app.inkloom.document.ColorMixing
 import app.inkloom.document.MixColor
 import app.inkloom.document.PaintBlending
+import app.inkloom.document.PaintTool
 import app.inkloom.brushpresetv5.DabTransferMode
 import app.inkloom.engine.v5.material.PressureResponse
 import app.inkloom.engine.v5.material.TiltResponse
@@ -299,7 +300,7 @@ class WetPaintOp(
                 val blending = PaintBlending.blendingAt(mix.blending, mix.blendingByPressure, sample.pressure)
                 val water = PaintBlending.waterAt(mix.water, mix.waterByPressure, sample.pressure)
                 val paint = PaintBlending.paint(MixColor.fromArgb(definition.colorArgb).copy(a = 1f), carried, blending,
-                    water, track.underOpacity, mix.paintMode)
+                    water, track.underOpacity, mix.paintMode, PaintTool.normalize(mix.paintTool))
                 // Keep opacity: the stroke builds its opacity up as it goes instead of settling at the water's.
                 val opacity = if (!mix.keepOpacity) paint.a else maxOf(paint.a, if (first) paint.a
                     else PaintBlending.builtOpacity(track.builtOpacity, PaintBlending.waterOpacity(water), definition.spacingRatio))

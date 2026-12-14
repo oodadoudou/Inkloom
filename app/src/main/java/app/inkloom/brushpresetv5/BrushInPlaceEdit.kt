@@ -52,6 +52,25 @@ object BrushInPlaceEdit {
         }
     }
 
+    /**
+     * [stored] with each brush made from a factory paint blend brush given that factory's paint tool
+     * ([app.inkloom.document.PaintTool]) when it has none, as brushes saved before there was one.
+     * One revision on, so no compiled program is mistaken for it.
+     */
+    fun followFactoryPaintTool(stored: List<ImportedBrush>, factory: List<ImportedBrush>): List<ImportedBrush> {
+        val tools = factory.mapNotNull { brush ->
+            BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson)?.wetMix?.paintTool?.let { brush.id to it }
+        }.toMap()
+        if (tools.isEmpty()) return stored
+        return stored.map { brush ->
+            val tool = brush.derivedFromFactoryId?.let(tools::get) ?: return@map brush
+            val preset = BrushPresetV5Codec.decodeOrNull(brush.v5PresetJson) ?: return@map brush
+            val mix = preset.wetMix?.takeIf { it.paintTool == null } ?: return@map brush
+            brush.copy(v5PresetJson = BrushPresetV5Codec.encode(preset.copy(wetMix = mix.copy(paintTool = tool),
+                identity = preset.identity.copy(version = preset.identity.version + 1))))
+        }
+    }
+
     /** [brushes] with each in-place record moved into its factory's slot, so it lists where the factory did. */
     fun inFactorySlots(brushes: List<ImportedBrush>): List<ImportedBrush> {
         val records = brushes.filter(::isInPlaceRecord).associateBy { requireNotNull(it.derivedFromFactoryId) }

@@ -244,10 +244,10 @@ object SystemBrushCatalog {
 
     /** Paint blend with full charge and attack, so the brush's opacity and flow alone set how much each dab lays down. */
     private fun paintBlend(preset: BrushPresetV5, blending: Float, water: Float, persistence: Float, keepOpacity: Boolean, byPressure: Boolean,
-                           blurPressure: Float = 0f) =
+                           blurPressure: Float = 0f, tool: Int = app.inkloom.document.PaintTool.WATERCOLOR) =
         preset.copy(wetMix = WetMixSettings(charge = 1f, attack = 1f, mixMode = app.inkloom.document.ColorMixMode.PAINT_BLEND,
             blending = blending, water = water, persistence = persistence, keepOpacity = keepOpacity, blendingByPressure = byPressure,
-            blurPressure = blurPressure))
+            blurPressure = blurPressure, paintTool = tool))
 
     private fun chalkStick(preset: BrushPresetV5, tooth: Float) = preset.copy(
         tipTexture = TipTextureSettings(procedural = true, proceduralKind = ProceduralTipKind.CHALK, toothStrength = tooth),
@@ -259,11 +259,14 @@ object SystemBrushCatalog {
      * not a map, because [brushes] is built before later properties of this object are initialized.
      */
     private fun authored(id: String): ((BrushPresetV5) -> BrushPresetV5)? = mapOf<String, (BrushPresetV5) -> BrushPresetV5>(
-        "system-fluid-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .5f, keepOpacity = false, byPressure = false) },
+        // The brushes mix like the reference app's brush tool, the others like its watercolour tool.
+        "system-fluid-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .5f, keepOpacity = false, byPressure = false,
+            tool = app.inkloom.document.PaintTool.BRUSH) },
         "system-fluid-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = false, blurPressure = .5f) },
         "system-fluid-marker" to { preset -> paintBlend(preset, blending = .15f, water = 0f, persistence = .5f, keepOpacity = true, byPressure = false) },
         // The everyday painting brushes mix by pressure: a light touch blends more of the colour under it.
-        "system-everyday-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .01f, keepOpacity = false, byPressure = true, blurPressure = .5f) },
+        "system-everyday-brush" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .01f, keepOpacity = false, byPressure = true, blurPressure = .5f,
+            tool = app.inkloom.document.PaintTool.BRUSH) },
         "system-everyday-watercolor" to { preset -> paintBlend(preset, blending = .3f, water = .3f, persistence = .5f, keepOpacity = false, byPressure = true) },
         "system-everyday-marker" to { preset -> paintBlend(preset, blending = .5f, water = 0f, persistence = .8f, keepOpacity = true, byPressure = false) },
         "system-everyday-effect" to { preset -> preset.copy(deposition = preset.deposition.copy(blendMode = app.inkloom.brushpresetv5.BrushBlendMode.ADD_GLOW)) },

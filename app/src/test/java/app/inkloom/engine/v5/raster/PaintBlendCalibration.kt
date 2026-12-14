@@ -41,8 +41,8 @@ class PaintBlendCalibration {
 
     @org.junit.Test fun printProfiles() {
         listOf(
-            "brush b50 p0" to WetMixSettings(blending = .5f, persistence = 0f),
-            "brush b50 p50" to WetMixSettings(blending = .5f, persistence = .5f),
+            "brush b50 p0" to WetMixSettings(blending = .5f, persistence = 0f, paintTool = app.inkloom.document.PaintTool.BRUSH),
+            "brush b50 p50" to WetMixSettings(blending = .5f, persistence = .5f, paintTool = app.inkloom.document.PaintTool.BRUSH),
             "watercolor b30 w30 p50" to WetMixSettings(blending = .3f, water = .3f, persistence = .5f),
         ).forEach { (name, mix) ->
             println("== $name")

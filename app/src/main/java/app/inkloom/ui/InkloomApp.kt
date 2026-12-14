@@ -443,7 +443,10 @@ fun InkloomApp(initialIntent: Intent?) {
         val refreshed = withContext(Dispatchers.IO) {
             repository.refreshMetadataLibrary(importedBrushes)
                 .filter { brush -> brush.compatibility != Compatibility.FAILED && brush.v5PresetJson != null }
-        }.distinctBy(ImportedBrush::id).let { app.inkloom.brushpresetv5.BrushInPlaceEdit.followFactoryGroups(it, systemBrushCatalog()) }
+        }.distinctBy(ImportedBrush::id).let {
+            app.inkloom.brushpresetv5.BrushInPlaceEdit.followFactoryPaintTool(
+                app.inkloom.brushpresetv5.BrushInPlaceEdit.followFactoryGroups(it, systemBrushCatalog()), systemBrushCatalog())
+        }
         if (refreshed != importedBrushes) { importedBrushes = refreshed; brushStore.save(refreshed) }
         val reconciledGroups = BrushGroupOperations.reconcileRegisteredGroups(brushGroups, refreshed)
         if (reconciledGroups != brushGroups) { brushGroups = reconciledGroups; brushGroupStore.save(reconciledGroups) }

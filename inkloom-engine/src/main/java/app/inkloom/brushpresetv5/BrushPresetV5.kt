@@ -666,6 +666,8 @@ data class WetMixSettings(
     val waterByPressure: Boolean = false,
     /** Paint blend: below this pen pressure, 0..1, the brush only blurs and lays no colour of its own. */
     val blurPressure: Float = 0f,
+    /** Paint blend: the paint tool it mixes like (PaintTool); null, as on brushes saved before it, mixes like watercolour. */
+    val paintTool: Int? = null,
 )
 
 @Serializable

@@ -178,6 +178,19 @@ object PaintMixMode {
     fun normalize(value: Int): Int = value.coerceIn(NORMAL, MULTIPLY)
 }
 
+/**
+ * Which of the reference app's paint tools a paint blend brush mixes like. The same Blending takes
+ * up the carried colour at different rates in each.
+ */
+object PaintTool {
+    /** Takes up the carried colour quickly; also how a brush with no tool set mixes. */
+    const val WATERCOLOR = 0
+    /** Takes up the carried colour more slowly and always lays some paint of its own. */
+    const val BRUSH = 1
+
+    fun normalize(value: Int?): Int = if (value == BRUSH) BRUSH else WATERCOLOR
+}
+
 object PaintBlending {
     /** Share of its carried colour the brush keeps per dab a tenth of the brush apart, at Persistence 0 and 100%. */
     const val KEEP_PER_TENTH_AT_NONE = .85f
@@ -193,6 +206,12 @@ object PaintBlending {
     const val OWN_PICKUP = .5f
     /** Normal: at its first touch the brush takes 1 - (1 - Blending) to this power of the colour under it. */
     const val NORMAL_SHARE_POWER = 2.1f
+    /**
+     * Normal for the brush tool ([PaintTool.BRUSH]): 1 - (1 - Blending) to this power, never more
+     * than [BRUSH_SHARE_LIMIT]. Matched against the reference brush at Blending 30, 51, 83 and 100%.
+     */
+    const val BRUSH_SHARE_POWER = 1.45f
+    const val BRUSH_SHARE_LIMIT = .925f
     /**
      * Vivid: its share of the carried colour is Normal's to this power. The reference strokes fit
      * .2 for grey and black paint and want less for coloured pairs and white over green; .25 keeps
@@ -230,8 +249,12 @@ object PaintBlending {
     /** Vivid's share of the carried colour at [blending]: Normal's to a power below 1, so even a little blending takes up most of it. */
     fun vividShare(blending: Float): Float = normalShare(blending).pow(VIVID_SHARE_POWER)
 
-    /** Normal's share of the carried colour at [blending]. */
-    fun normalShare(blending: Float): Float = 1f - (1f - blending.coerceIn(0f, 1f)).pow(NORMAL_SHARE_POWER)
+    /** Normal's share of the carried colour at [blending], for the paint [tool] ([PaintTool]). */
+    fun normalShare(blending: Float, tool: Int = PaintTool.WATERCOLOR): Float {
+        val b = blending.coerceIn(0f, 1f)
+        return if (PaintTool.normalize(tool) == PaintTool.BRUSH) minOf(BRUSH_SHARE_LIMIT, 1f - (1f - b).pow(BRUSH_SHARE_POWER))
+        else 1f - (1f - b).pow(NORMAL_SHARE_POWER)
+    }
 
     /** Blending under pen [pressure]: with [byPressure] a light touch blends fully and a full press lays the drawing colour. */
     fun blendingAt(blending: Float, byPressure: Boolean, pressure: Float): Float =
@@ -279,11 +302,12 @@ object PaintBlending {
     /**
      * The straight colour one dab lays down: the drawing colour [paint] against the [carried] colour.
      * [cover] is the layer's opacity under the brush as the brush carries it: the paint is as opaque
-     * as its water lets it be over nothing, and fully so over an opaque layer.
+     * as its water lets it be over nothing, and fully so over an opaque layer. [tool] ([PaintTool])
+     * sets Normal's share.
      */
     fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, cover: Float = carried.a,
-              mode: Int = PaintMixMode.NORMAL): MixColor {
-        val blended = mixed(paint, carried, blending.coerceIn(0f, 1f), PaintMixMode.normalize(mode))
+              mode: Int = PaintMixMode.NORMAL, tool: Int = PaintTool.WATERCOLOR): MixColor {
+        val blended = mixed(paint, carried, blending.coerceIn(0f, 1f), PaintMixMode.normalize(mode), tool)
         val opacity = waterOpacity(water)
         return blended.copy(a = (opacity + (1f - opacity) * cover.coerceIn(0f, 1f)).coerceIn(0f, 1f))
     }
@@ -294,8 +318,8 @@ object PaintBlending {
      * Deep and Multiply take up the carried colour faster (1 - (1 - b)^2): Deep also shades toward
      * it, and Multiply shades the plain mix by the carried colour.
      */
-    private fun mixed(paint: MixColor, carried: MixColor, b: Float, mode: Int): MixColor {
-        if (mode == PaintMixMode.NORMAL) return normalShare(b).let { weighted(paint, 1f - it, carried, it) }
+    private fun mixed(paint: MixColor, carried: MixColor, b: Float, mode: Int, tool: Int): MixColor {
+        if (mode == PaintMixMode.NORMAL) return normalShare(b, tool).let { weighted(paint, 1f - it, carried, it) }
         if (mode == PaintMixMode.VIVID) return vividShare(b).let { weighted(paint, 1f - it, carried, it) }
         val strong = 1f - (1f - b) * (1f - b)
         val share = strong * carried.a.coerceIn(0f, 1f)
