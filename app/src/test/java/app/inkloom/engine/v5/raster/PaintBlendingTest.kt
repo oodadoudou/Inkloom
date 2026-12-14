@@ -97,12 +97,13 @@ class PaintBlendingTest {
         assertTrue("past the band: ${Integer.toHexString(surface.pixelAt(200, 32))}", surface.pixelAt(200, 32).alpha() > 240)
     }
 
-    @Test fun `with pressure driving blending a light touch blends and a full press lays the colour`() {
-        assertEquals(.8f, PaintBlending.blendingAt(.8f, true, 0f), 1e-4f)
-        assertEquals(0f, PaintBlending.blendingAt(.8f, true, 1f), 1e-4f)
-        assertEquals(.8f, PaintBlending.blendingAt(.8f, false, 1f), 1e-4f)
-        val light = blended(WetMixSettings(blending = .8f, blendingByPressure = true), pressure = .1f)
-        val firm = blended(WetMixSettings(blending = .8f, blendingByPressure = true), pressure = 1f)
+    @Test fun `with pressure driving blending a full press keeps the blending and a light touch blends more`() {
+        assertEquals(.3f, PaintBlending.blendingAt(.3f, true, 1f), 1e-4f)
+        assertEquals(1f, PaintBlending.blendingAt(.3f, true, 0f), 1e-4f)
+        assertEquals(.65f, PaintBlending.blendingAt(.3f, true, .5f), 1e-4f)
+        assertEquals(.3f, PaintBlending.blendingAt(.3f, false, .1f), 1e-4f)
+        val light = blended(WetMixSettings(blending = .3f, blendingByPressure = true), pressure = .1f)
+        val firm = blended(WetMixSettings(blending = .3f, blendingByPressure = true), pressure = 1f)
         assertTrue("a light touch mixes in more red", light.pixelAt(60, 32).red() > firm.pixelAt(60, 32).red() + 60)
     }
 

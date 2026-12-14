@@ -25,15 +25,17 @@ class StrokeBlendTest {
         assertEquals("FFFFFFFF", blend(0xFF404040, 0xFFC0C0C0, BrushBlendMode.COLOR_DODGE))
         assertEquals("FFFFFFFF", blend(0xFF404040, 0xFFC0C0C0, BrushBlendMode.GLOW_DODGE))
         assertEquals("FF666666", blend(0xFF404040, 0xFFCCCCCC, BrushBlendMode.OVERLAY))
-        assertEquals("FF737373", blend(0xFF404040, 0xFFCCCCCC, BrushBlendMode.HARD_LIGHT))
+        // A light source screens: .25 + .6 - .25 x .6.
+        assertEquals("FFB3B3B3", blend(0xFF404040, 0xFFCCCCCC, BrushBlendMode.HARD_LIGHT))
         assertEquals("FF404040", blend(0xFF808080, 0xFF000000, BrushBlendMode.SOFT_LIGHT))
     }
 
-    @Test fun nonSeparableModesFollowTheW3cFormulas() {
+    /** The W3C formulas, except that Saturation gives a grey the source's hue, as the reference app does. */
+    @Test fun nonSeparableModesFollowTheReferenceFormulas() {
         assertEquals("FFFF4A4A", blend(0xFF808080, 0xFFFF0000, BrushBlendMode.COLOR))
         assertEquals("FFFF4A4A", blend(0xFFFF0000, 0xFF808080, BrushBlendMode.BRIGHTNESS))
         assertEquals("FF3636FF", blend(0xFFFF0000, 0xFF0000FF, BrushBlendMode.HUE))
-        assertEquals("FF808080", blend(0xFF808080, 0xFFFF0000, BrushBlendMode.SATURATION))
+        assertEquals("FFFF4A4A", blend(0xFF808080, 0xFFFF0000, BrushBlendMode.SATURATION))
     }
 
     @Test fun porterDuffModesBehindAndErase() {

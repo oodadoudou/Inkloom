@@ -256,9 +256,21 @@ object PaintBlending {
         else 1f - (1f - b).pow(NORMAL_SHARE_POWER)
     }
 
-    /** Blending under pen [pressure]: with [byPressure] a light touch blends fully and a full press lays the drawing colour. */
-    fun blendingAt(blending: Float, byPressure: Boolean, pressure: Float): Float =
-        blending.coerceIn(0f, 1f) * if (byPressure) 1f - pressure.coerceIn(0f, 1f) else 1f
+    /**
+     * With Blending by pressure, how far below a full press the brush blends toward fully: the share
+     * of the way from Blending to 1 at no pressure. The reference app keeps the set Blending at a
+     * full press (measured); how much more a light touch blends is not measured yet, so this is a guess.
+     */
+    const val BLENDING_PRESSURE_REACH = 1f
+
+    /**
+     * Blending under pen [pressure]: with [byPressure] a full press keeps [blending] and a lighter
+     * touch blends more, toward fully at the lightest touch.
+     */
+    fun blendingAt(blending: Float, byPressure: Boolean, pressure: Float): Float {
+        val b = blending.coerceIn(0f, 1f)
+        return if (!byPressure) b else b + (1f - b) * (1f - pressure.coerceIn(0f, 1f)) * BLENDING_PRESSURE_REACH
+    }
 
     /** Water's opacity curve, matched against strokes over an empty layer: (water, opacity) pairs, straight between them. */
     private val WATER_OPACITY = floatArrayOf(0f, 1f, .15f, .902f, .3f, .776f, .5f, .56f, .7f, .295f, .85f, .11f, 1f, 0f)
