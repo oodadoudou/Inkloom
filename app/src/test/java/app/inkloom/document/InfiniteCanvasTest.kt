@@ -258,4 +258,17 @@ class InfiniteCanvasTest {
         assertEquals(grown.panX + 30f, panned.panX, 1e-3f)
         assertEquals(grown.panY, panned.panY, 1e-3f)
     }
+
+    @Test
+    fun aGrowthIsUndoneAfterTheSearchIndexCaughtUpWithIt() {
+        val small = InkPage(id = "p", width = 2480f, height = 3508f, infinite = true)
+        val grown = small.copy(width = 4096f, height = 4096f)
+        val edit = PageGeometryEdit(small, grown)
+        // The handwriting index fills itself in after the page changed: undo still takes the page back.
+        val indexed = grown.copy(handwritingIndexFingerprint = "abc", imageOcrFingerprint = "def")
+        assertEquals(small, edit.apply(indexed, undo = true))
+        assertEquals(grown, edit.apply(small.copy(handwritingIndexFingerprint = "x"), undo = false))
+        // Anything else that changed since still stops it.
+        assertEquals(null, edit.apply(indexed.copy(title = "Other"), undo = true))
+    }
 }

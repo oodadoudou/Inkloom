@@ -714,6 +714,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                     it.role !in setOf(LayerRole.BACKGROUND, LayerRole.FOLDER) && (it.id in onionSkin || LayerHierarchy.effectiveVisible(page.layers, it))
                 }.map(InkLayer::id)
                 view.pixelArt = renderedPage.pixelArt
+                view.infinitePage = page.infinite
+                view.pendingRasterSaves = pendingRasterSaves::get
                 view.pixelGrid = settings.pixelGrid
                 view.pixelWrap = settings.pixelWrap
                 view.pixelDither = app.inkloom.pixel.DitherLevel.entries.firstOrNull { it.name == checkerLook.pixelDither } ?: app.inkloom.pixel.DitherLevel.HALF

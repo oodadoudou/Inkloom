@@ -80,6 +80,10 @@ data class SelectionTransformPose(
         point(if (flippedX) 1f-x else x, if (flippedY) 1f-y else y)
     }
 
+    /** The same pose moved by ([dx], [dy]). */
+    fun translated(dx: Float, dy: Float): SelectionTransformPose = copy(centerX = centerX + dx, centerY = centerY + dy,
+        corners = corners?.map { (x, y) -> x + dx to y + dy }, mesh = mesh?.map { (x, y) -> x + dx to y + dy })
+
     fun rasterMappingFrom(original: SelectionTransformPose): SelectionRasterTransform =
         mesh?.let { SelectionMeshMapping(original.centerX-original.width/2, original.centerY-original.height/2, original.width, original.height, it, meshColumns, meshRows) } ?: corners?.let { SelectionProjectiveMapping(original.centerX-original.width/2, original.centerY-original.height/2,
             original.width, original.height, it) } ?: affineFrom(original)

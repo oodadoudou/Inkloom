@@ -18,11 +18,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.inkloom.model.EditorTool
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.ToolPaletteEntry
 import app.inkloom.settings.ToolPaletteLayout
+
+/**
+ * While a transform is open the tool palettes are greyed out and take no taps, as in the reference app:
+ * the transform ends with OK or Cancel, and the tool in use before it comes back.
+ */
+internal fun Modifier.toolPaletteLocked(locked: Boolean): Modifier = if (!locked) this else this
+    .semantics { disabled() }
+    .alpha(.38f)
+    .pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+    }
 
 /**
  * The tool rail's own picks (a tool, or a drawing tool with its last brush), which the canvas area
@@ -43,6 +59,8 @@ internal class ToolboxHost(
     val onBrushPreset: (ImportedBrush) -> Unit,
     val color: Int,
     val onColor: (Int) -> Unit,
+    /** A transform is open: the palette is greyed out. */
+    val locked: Boolean = false,
 )
 
 /**
@@ -62,7 +80,7 @@ internal fun ToolboxPanel(host: ToolboxHost) {
     val metrics = panelMetrics
     if (metrics.compact) {
         // The compact style: one even grid across the panel, the groups following on without empty ends.
-        BoxWithConstraints(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 1.dp, vertical = 2.dp)) {
+        BoxWithConstraints(Modifier.toolPaletteLocked(host.locked).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 1.dp, vertical = 2.dp)) {
             val columns = (maxWidth / metrics.toolButton).toInt().coerceAtLeast(1)
             val cell = maxWidth / columns
             // The tools, then the current colour (null).
@@ -82,7 +100,7 @@ internal fun ToolboxPanel(host: ToolboxHost) {
         }
         return
     }
-    FlowRow(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
+    FlowRow(Modifier.toolPaletteLocked(host.locked).fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(metrics.toolGroupGap),
         itemVerticalAlignment = Alignment.CenterVertically) {
         entries.forEach { entry ->

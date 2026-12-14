@@ -7846,7 +7846,19 @@ class InkCanvasView(context: Context) : View(context) {
         } else replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(transformedSelection), resetFeather = false)
     }
 
-    private fun finishRasterSelectionTransform(finalTransform: app.inkloom.engine.v5.tools.SelectionRasterTransform): Boolean {
+    /**
+     * Puts a transform's selection back on undo or redo. When an infinite page grew or shrank with the
+     * transform, its selection is for another page size: it is let go, as the page's growth lets go of one.
+     */
+    private fun restoreTransformSelection(selection: MaskTileSurfaceSnapshot) {
+        val state = documentSelectionState
+        if (state == null) replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(selection), resetFeather = false)
+        else if (state.logicalWidth == selection.logicalWidth && state.logicalHeight == selection.logicalHeight) state.replaceFrom(selection)
+    }
+
+    private fun finishRasterSelectionTransform(finalTransform: app.inkloom.engine.v5.tools.SelectionRasterTransform,
+                                               /** Set once an infinite page grew to take what went past its edges (see [markTransformOverflowGrown]). */
+                                               grownForOverflow: BooleanArray = BooleanArray(1)): Boolean {
         if (rasterSelectionTransformSessions.isEmpty() && layerMaskTransformPreviews.isEmpty()) return false
         val sessions = rasterSelectionTransformSessions.toMap()
         rasterSelectionTransformSessions.clear()
@@ -7932,8 +7944,7 @@ class InkCanvasView(context: Context) : View(context) {
                 results.forEach { (layerId, result) -> result?.transactionRecord?.let { record ->
                     surfaceOf(layerId)?.apply(record, PixelTileSurface.HistoryDirection.UNDO)
                 } }
-                originalSelection.takeUnless { wholeLayer }?.let { original -> documentSelectionState?.replaceFrom(original)
-                    ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(original), resetFeather = false) }
+                originalSelection.takeUnless { wholeLayer }?.let { original -> restoreTransformSelection(original) }
                 rebuildSelectionDerivedState()
                 results.keys.forEach { publish(it, false) }
                 maskHistories.forEach { it.undo() }
@@ -7944,10 +7955,11 @@ class InkCanvasView(context: Context) : View(context) {
                     surfaceOf(layerId)?.apply(record, PixelTileSurface.HistoryDirection.REDO)
                 } }
                 vectorEdits.forEach { (layerId, edit) -> edit.fixup?.let { surfaceOf(layerId)?.apply(it, PixelTileSurface.HistoryDirection.REDO) } }
-                transformedSelection?.let { selection -> documentSelectionState?.replaceFrom(selection)
-                    ?: replaceSelectionAlphaMask(SparseAlphaMask.fromSnapshot(selection), resetFeather = false) }
+                transformedSelection?.let { selection -> restoreTransformSelection(selection) }
                 rebuildSelectionDerivedState()
-                results.keys.forEach { publish(it, true) }
+                // When the page grew to take this transform's pixels, its growth's redo brings the saved result back
+                // (the grown page holds it); a save of these smaller layers landing after it would undo that.
+                if (!grownForOverflow[0]) results.keys.forEach { publish(it, true) }
                 maskHistories.forEach { it.redo() }
             },
             dispose = {
@@ -10103,6 +10115,8 @@ class InkCanvasView(context: Context) : View(context) {
         finishSelectionColorFill(true)
         v5LassoSession?.let { if (it.undoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
         finishSelectionTransform(apply = true)
+        // A transform taken back before its page could grow leaves nothing to carry onto it.
+        pendingTransformOverflow = null
         // An infinite canvas that grew for the work shrinks back with it: one press undoes both.
         if (!editHistory.undoStep()) return
         notifyHistory()
@@ -10117,6 +10131,7 @@ class InkCanvasView(context: Context) : View(context) {
         clearLiquifyReconstruction()
         v5LassoSession?.let { if (it.redoContact()) { syncLassoPreview(it.preview()); invalidate(); return } }
         finishSelectionTransform(apply = true)
+        pendingTransformOverflow = null
         if (!editHistory.redoStep()) return
         notifyHistory()
     }
@@ -11439,6 +11454,35 @@ class InkCanvasView(context: Context) : View(context) {
 
     internal fun resetSelectionTransform() { selectionCanvasTransform?.reset() }
 
+    /** The page is an infinite canvas: it grows to take what a transform moves past its edges. */
+    var infinitePage = false
+    /** Layer pixels committed here and still being saved into the document. */
+    var pendingRasterSaves: () -> Int = { 0 }
+
+    /**
+     * The pixels the last transform put past an infinite page's edges, per layer, until the page grows to
+     * take them (see [TransformOverflow]); the growth joins that transform's history step.
+     */
+    internal var pendingTransformOverflow: Map<String, app.inkloom.engine.v5.tools.TransformOverflow>? = null
+    private var transformOverflowGrown: BooleanArray? = null
+
+    /** The page grew to take [pendingTransformOverflow]: that growth now carries the transform's saved result. */
+    internal fun markTransformOverflowGrown() {
+        transformOverflowGrown?.set(0, true)
+        transformOverflowGrown = null
+        pendingTransformOverflow = null
+    }
+
+    private fun transformOverflow(draft: SelectionCanvasTransform, transform: app.inkloom.engine.v5.tools.SelectionRasterTransform):
+        Map<String, app.inkloom.engine.v5.tools.TransformOverflow>? = rasterSelectionTransformSessions.mapNotNull { (layerId, session) ->
+            // Vector lines are rebuilt from the lines, and layers drawn at an offset keep their own frame.
+            if (layerId in vectorTransformSources || selectionLayerOffsets[layerId]?.let { it.first != 0f || it.second != 0f } == true) return@mapNotNull null
+            runCatching {
+                session.overflow(transform, { dx, dy -> draft.pose.translated(dx, dy).rasterMappingFrom(draft.original.translated(dx, dy)) },
+                    transformCommitInterpolation)
+            }.onFailure { android.util.Log.w("InkloomCanvas", "Transform overflow could not be kept", it) }.getOrNull()?.let { layerId to it }
+        }.toMap().takeIf { it.isNotEmpty() }
+
     internal fun finishSelectionTransform(apply: Boolean): Boolean {
         // Every selection command passes here: the wand's selection still being worked out lands first.
         pendingWandSelection?.finishNow()
@@ -11450,7 +11494,9 @@ class InkCanvasView(context: Context) : View(context) {
             // OK draws the result once more at the quality chosen for it.
             if (renderedTransformInterpolation != transformCommitInterpolation)
                 runCatching { updateRasterSelectionTransform(finalTransform, transformCommitInterpolation) }
-            finishRasterSelectionTransform(finalTransform)
+            val overflow = if (infinitePage) transformOverflow(draft, finalTransform) else null
+            val grown = BooleanArray(1)
+            if (finishRasterSelectionTransform(finalTransform, grown)) { pendingTransformOverflow = overflow; transformOverflowGrown = grown }
         } else cancelRasterSelectionTransform()
         renderedTransformInterpolation = null
         onSelectionTransformChanged(null)

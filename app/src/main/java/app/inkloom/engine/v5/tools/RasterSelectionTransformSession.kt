@@ -1,5 +1,6 @@
 package app.inkloom.engine.v5.tools
 
+import app.inkloom.engine.v5.surface.PackedRgbaF16
 import app.inkloom.engine.v5.surface.PixelTileFormat
 import app.inkloom.engine.v5.surface.MaskTileSurface
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
@@ -140,7 +141,7 @@ class RasterSelectionTransformSession(
                         for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
-                                val retained = if (keepOriginal) original else scalePremultiplied(original, 255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
+                                val retained = if (keepOriginal) original else leftBehind(original, retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
                                 sourceOver(sampler.selectedArgb(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value
@@ -151,7 +152,7 @@ class RasterSelectionTransformSession(
                         for (y in tileBounds.top until tileBounds.bottom) for (x in tileBounds.left until tileBounds.right) {
                             val original = pixels[(y - tileTop) * stride + x - tileLeft]
                             val value = if (identity) original else {
-                                val retained = if (keepOriginal) original else SelectionPixelSampler.scaleF16(original, (255 - retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt())) / 255f)
+                                val retained = if (keepOriginal) original else leftBehindF16(original, retainedMaskSource.mask(((x + .5f) * maskScaleX).toInt(), ((y + .5f) * maskScaleY).toInt()))
                                 SelectionPixelSampler.overF16(sampler.selectedF16(inverse.x(x + .5f, y + .5f), inverse.y(x + .5f, y + .5f)), retained)
                             }
                             pixels[(y - tileTop) * stride + x - tileLeft] = value
@@ -179,6 +180,68 @@ class RasterSelectionTransformSession(
             else translateFilteredMask(maskDestinationKeys, maskTranslation.translateX, maskTranslation.translateY, interpolation)
         } else transformMask(originalSelection, maskDestinationKeys, transform, sampler, interpolation)
         return RasterSelectionTransformResult(previewSelection, dirty)
+    }
+
+    /**
+     * What [transform] puts past the page's edges, which the page cannot hold: drawn once more on a surface
+     * reaching over them, the page sitting whole tiles in, so an infinite page can grow to take it. Null when
+     * everything lands on the page. [shifted] gives the same transform for content moved by (dx, dy).
+     * No side grows past [maxSide], the largest page.
+     */
+    fun overflow(transform: SelectionRasterTransform, shifted: (Float, Float) -> SelectionRasterTransform,
+                 interpolation: SelectionInterpolation, maxSide: Int = 8192): TransformOverflow? {
+        if (originalPixels.tileCount == 0 || transform.isIdentity) return null
+        val width = surface.logicalWidth; val height = surface.logicalHeight
+        val halo = interpolation.halo + 1
+        // What is drawn, not the whole selection: a whole-layer move selects the entire page.
+        val tile0 = originalPixels.tileSize
+        val drawn = originalPixels.tileInfo.filter { it.nonTransparentPixelCount > 0 }.map {
+            PixelRect(it.key.column * tile0, it.key.row * tile0, (it.key.column + 1) * tile0, (it.key.row + 1) * tile0)
+        }.reduceOrNull(PixelRect::union)?.intersect(sourceBounds)?.takeUnless { it.isEmpty } ?: return null
+        val reach = reachOf(PixelRect(drawn.left - halo, drawn.top - halo, drawn.right + halo, drawn.bottom + halo), transform) ?: return null
+        if (reach.left >= 0 && reach.top >= 0 && reach.right <= width && reach.bottom <= height) return null
+        val tile = surface.tileSize
+        fun wholeTiles(pixels: Int) = if (pixels <= 0) 0 else (pixels + tile - 1) / tile * tile
+        fun sides(before: Int, after: Int, size: Int): Pair<Int, Int> {
+            val budget = (maxSide - size).coerceAtLeast(0) / tile * tile
+            val first = wholeTiles(before).coerceAtMost(budget)
+            return first to after.coerceIn(0, budget - first)
+        }
+        val (left, right) = sides(-reach.left, reach.right - width, width)
+        val (top, bottom) = sides(-reach.top, reach.bottom - height, height)
+        if (left == 0 && top == 0 && right == 0 && bottom == 0) return null
+        val pixels = PixelSurfaceResampling.resample(originalPixels, left + width + right, top + height + bottom, 1f, 1f, left.toFloat(), top.toFloat())
+        val selection = shiftedSelection(pixels.logicalWidth, pixels.logicalHeight, left, top)
+        RasterSelectionTransformSession(pixels, selection).use { session ->
+            session.keepOriginal = keepOriginal
+            session.update(shifted(left.toFloat(), top.toFloat()), interpolation)
+            session.commit()?.transactionRecord?.close()
+        }
+        return TransformOverflow(pixels, left, top, width, height).takeIf { it.reachesPastPage() }
+    }
+
+    /** This transform's selection at pixel resolution on a [width] x [height] surface, moved by ([dx], [dy]). */
+    private fun shiftedSelection(width: Int, height: Int, dx: Int, dy: Int): MaskTileSurfaceSnapshot {
+        val mask = MaskTileSurface(width, height, originalSelection.tileSize)
+        val area = PixelRect(sourceBounds.left + dx, sourceBounds.top + dy, sourceBounds.right + dx, sourceBounds.bottom + dy)
+            .intersect(PixelRect(0, 0, width, height))
+        if (area.isEmpty) return mask.snapshot()
+        val size = mask.tileSize
+        mask.beginWrite("transform overflow selection").use { write ->
+            for (row in area.top / size..(area.bottom - 1) / size) for (column in area.left / size..(area.right - 1) / size) {
+                val tileLeft = column * size; val tileTop = row * size
+                val local = PixelRect(maxOf(area.left, tileLeft) - tileLeft, maxOf(area.top, tileTop) - tileTop,
+                    minOf(area.right, tileLeft + size) - tileLeft, minOf(area.bottom, tileTop + size) - tileTop)
+                write.editTile(PixelTileKey(column, row), local) { alpha, stride ->
+                    for (y in local.top until local.bottom) for (x in local.left until local.right) {
+                        val px = tileLeft + x - dx; val py = tileTop + y - dy
+                        alpha[y * stride + x] = retainedMaskSource.mask(((px + .5f) * maskScaleX).toInt(), ((py + .5f) * maskScaleY).toInt()).toByte()
+                    }
+                }
+            }
+            write.commit().close()
+        }
+        return mask.snapshot()
     }
 
     fun commit(): RasterSelectionTransformResult? {
@@ -495,6 +558,19 @@ class RasterSelectionTransformSession(
     }
 
     companion object {
+        /** Where [bounds] lands under [transform], unclipped; null when a perspective folds it past the horizon. */
+        internal fun reachOf(bounds: PixelRect, transform: SelectionRasterTransform): PixelRect? {
+            if (transform is SelectionMeshMapping) return PixelRect(floor(transform.minX - 2).toInt(), floor(transform.minY - 2).toInt(),
+                ceil(transform.maxX + 2).toInt(), ceil(transform.maxY + 2).toInt())
+            if (transform is SelectionProjectiveMapping && transform.crossesHorizon(bounds.left, bounds.top, bounds.right, bounds.bottom)) return null
+            val corners = arrayOf(bounds.left.toFloat() to bounds.top.toFloat(), bounds.right.toFloat() to bounds.top.toFloat(),
+                bounds.right.toFloat() to bounds.bottom.toFloat(), bounds.left.toFloat() to bounds.bottom.toFloat())
+                .map { forwardPoint(it.first, it.second, transform) }
+            if (corners.any { !it.first.isFinite() || !it.second.isFinite() }) return null
+            return PixelRect(floor(corners.minOf { it.first }).toInt(), floor(corners.minOf { it.second }).toInt(),
+                ceil(corners.maxOf { it.first }).toInt(), ceil(corners.maxOf { it.second }).toInt())
+        }
+
         internal fun transformedBounds(bounds: PixelRect, transform: SelectionRasterTransform, width: Int, height: Int): PixelRect {
             if (transform is SelectionMeshMapping) return PixelRect(floor(transform.minX-2).toInt().coerceIn(0,width), floor(transform.minY-2).toInt().coerceIn(0,height), ceil(transform.maxX+2).toInt().coerceIn(0,width), ceil(transform.maxY+2).toInt().coerceIn(0,height))
             if (transform is SelectionProjectiveMapping && transform.crossesHorizon(bounds.left,bounds.top,bounds.right,bounds.bottom))
@@ -514,6 +590,27 @@ class RasterSelectionTransformSession(
         }
 
         private fun forwardPoint(x: Float, y: Float, transform: SelectionRasterTransform) = transform.forward(x, y)
+
+        /** What a move leaves behind: the original minus exactly the part the selection lifts, so that the
+         *  lifted part and the rest add back up to the original, with no rounding gap on soft edges. */
+        internal fun leftBehind(color: Int, coverage: Int): Int {
+            if (coverage <= 0) return color
+            if (coverage >= 255) return 0
+            val lifted = scalePremultiplied(color, coverage)
+            fun channel(shift: Int) = (color ushr shift and 0xff) - (lifted ushr shift and 0xff)
+            return (channel(24) shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+        }
+
+        internal fun leftBehindF16(color: Long, coverage: Int): Long {
+            if (coverage <= 0) return color
+            if (coverage >= 255) return 0L
+            val lifted = SelectionPixelSampler.scaleF16(color, coverage / 255f)
+            return PackedRgbaF16.packPremultiplied(
+                PackedRgbaF16.premultipliedRed(color) - PackedRgbaF16.premultipliedRed(lifted),
+                PackedRgbaF16.premultipliedGreen(color) - PackedRgbaF16.premultipliedGreen(lifted),
+                PackedRgbaF16.premultipliedBlue(color) - PackedRgbaF16.premultipliedBlue(lifted),
+                (PackedRgbaF16.alpha(color) - PackedRgbaF16.alpha(lifted)).coerceAtLeast(0f))
+        }
 
         private fun scalePremultiplied(color: Int, alpha: Int): Int {
             if (alpha <= 0 || color == 0) return 0

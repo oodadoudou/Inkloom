@@ -52,8 +52,14 @@ fun interface RasterEnlarger {
 
 data class PageGeometryEdit(val before: InkPage, val after: InkPage) {
     init { require(before.id == after.id) }
+    /**
+     * The page as it is about to change must be the one this edit left (or started from). The search indexes, which
+     * are filled in on their own after a change and check themselves against the page's content, do not count.
+     */
     fun apply(current: InkPage, undo: Boolean): InkPage? =
-        if (current == if (undo) after else before) (if (undo) before else after) else null
+        if (current.withoutIndexes() == (if (undo) after else before).withoutIndexes()) (if (undo) before else after) else null
+
+    private fun InkPage.withoutIndexes() = copy(recognizedTextBlocks = emptyList(), handwritingIndexFingerprint = "", imageOcrFingerprint = "")
 }
 
 class PreparedPageGeometry(val edit: PageGeometryEdit, private val release: () -> Unit) : AutoCloseable {

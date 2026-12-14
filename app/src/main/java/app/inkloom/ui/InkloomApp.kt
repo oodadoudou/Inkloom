@@ -2038,6 +2038,8 @@ private fun EditorScreen(
     var growthLimitShown by remember(document.id) { mutableStateOf(false) }
     /** Work done while the page was growing: it is checked again once the growth lands. */
     val growthAgain = remember(document.id) { booleanArrayOf(false) }
+    /** Tries left for a growth carrying a transform's pixels whose page changed under it. */
+    val overflowRetries = remember(document.id) { intArrayOf(0) }
     /** Applies one growth (or takes it back) and moves the view with the page, so nothing moves on screen. */
     fun applyGrowth(edit: PageGeometryEdit, undo: Boolean, offsetX: Float, offsetY: Float): Boolean {
         val from = if (undo) edit.after else edit.before
@@ -2075,11 +2077,16 @@ private fun EditorScreen(
             var published = false
             try {
                 kotlinx.coroutines.withTimeout(15_000) {
-                    while (view.gestureInProgress || view.selectionLayerTransferPending || view.hasPendingPaintPublicationForMerge()) kotlinx.coroutines.delay(16)
+                    while (view.gestureInProgress || view.selectionLayerTransferPending || view.hasPendingPaintPublicationForMerge() ||
+                        // Pixels a transform put past the edges join the page once its own pixels are saved.
+                        (view.pendingTransformOverflow != null && view.pendingRasterSaves() > 0)) kotlinx.coroutines.delay(16)
                 }
                 val before = currentAppearancePage
                 if (!before.infinite) return@launch
-                val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), infiniteContent(before), visiblePageRect(before))
+                val overflow = view.pendingTransformOverflow
+                val content = overflow?.values?.fold(infiniteContent(before)) { work, spill -> work?.union(spill.bounds) ?: spill.bounds }
+                    ?: infiniteContent(before)
+                val plan = InfiniteCanvas.plan(before.width.toInt(), before.height.toInt(), content, visiblePageRect(before))
                 val growth = when (plan) {
                     InfiniteCanvas.Plan.None -> return@launch
                     InfiniteCanvas.Plan.AtLimit -> null
@@ -2089,16 +2096,32 @@ private fun EditorScreen(
                     if (!growthLimitShown) Toast.makeText(context, settings.language.text("The canvas has reached its largest size", "画布已达最大尺寸，不再扩展"), Toast.LENGTH_SHORT).show()
                     growthLimitShown = true
                 }
-                if (growth == null) return@launch
+                // At the largest page what lies past it is let go, with the notice above.
+                if (growth == null) { if (overflow != null && view.pendingTransformOverflow === overflow) view.pendingTransformOverflow = null; return@launch }
                 val offsetX = growth.offsetX.toFloat(); val offsetY = growth.offsetY.toFloat()
                 val request = CanvasSizeRequest(growth.width(before.width.toInt()).toFloat(), growth.height(before.height.toInt()).toFloat(), before.dpi,
                     offset = offsetX to offsetY)
-                prepared = withContext(Dispatchers.IO) { maskAssets.prepareCanvasSize(before, request) }
+                prepared = withContext(Dispatchers.IO) {
+                    maskAssets.prepareCanvasSize(before, request, rasterPatch = overflow?.let { spill ->
+                        { layerId, surface -> spill[layerId]?.pasteInto(surface, growth.offsetX, growth.offsetY) } })
+                }
                 val transaction = requireNotNull(prepared)
-                // A stroke begun meanwhile lands first; the page is then grown again from it.
-                if (view.gestureInProgress || view.hasPendingPaintPublicationForMerge() || !applyGrowth(transaction.edit, false, offsetX, offsetY)) return@launch
+                // A stroke begun meanwhile lands first; the page is then grown again from it. A transform's pixels
+                // past the edges wait for its own save, and are dropped if it was taken back meanwhile.
+                if (overflow != null && view.pendingTransformOverflow !== overflow) { growthAgain[0] = true; return@launch }
+                if (view.gestureInProgress || view.hasPendingPaintPublicationForMerge() || !applyGrowth(transaction.edit, false, offsetX, offsetY)) {
+                    if (overflow != null && overflowRetries[0]++ < 40) { kotlinx.coroutines.delay(50); growthAgain[0] = true }
+                    else if (overflow != null) { overflowRetries[0] = 0; if (view.pendingTransformOverflow === overflow) view.pendingTransformOverflow = null }
+                    return@launch
+                }
                 view.recordExternalEdit(undo = { applyGrowth(transaction.edit, true, offsetX, offsetY) },
-                    redo = { applyGrowth(transaction.edit, false, offsetX, offsetY) }, dispose = transaction::close, step = HistoryStep.GROWTH)
+                    redo = {
+                        // Grown for a transform: its undo saved the smaller layers again, so the page differs from the
+                        // one this grew from only by that transform, and the grown page, which holds its result, comes back.
+                        if (overflow == null) applyGrowth(transaction.edit, false, offsetX, offsetY)
+                        else applyGrowth(PageGeometryEdit(currentAppearancePage, transaction.edit.after), false, offsetX, offsetY)
+                    }, dispose = transaction::close, step = HistoryStep.GROWTH)
+                if (overflow != null) { view.markTransformOverflowGrown(); overflowRetries[0] = 0 }
                 published = true
             } catch (failure: Throwable) {
                 if (failure is kotlinx.coroutines.CancellationException && failure !is kotlinx.coroutines.TimeoutCancellationException) throw failure
@@ -2353,7 +2376,8 @@ private fun EditorScreen(
         // to disable writing.
         syncCanvasInput(prepareAssets = true)
     }
-    fun selectWorkspaceBrush(brush: ImportedBrush) = activateWorkspaceBrush(brush, persistSelection = true)
+    // Like the tool palette, brush picks wait for an open transform to end.
+    fun selectWorkspaceBrush(brush: ImportedBrush) { if (selectionTransformState == null) activateWorkspaceBrush(brush, persistSelection = true) }
     /** Shows an in-place edit or reset of [previous]: the library, and the live brush when it was the one changed. */
     fun showBrushInPlace(previous: ImportedBrush, result: InPlaceResult) {
         onReplaceBrushes(result.brushes)
@@ -3528,7 +3552,7 @@ private fun EditorScreen(
                 tool = tool, brushes = availableBrushes, selectedBrushId = selectedBrushId,
                 settings = settings, onBrush = ::selectWorkspaceBrush,
                 subtools = toolSubtools(tool, settings, onSettingsChange, subtoolActions()),
-                modifier = modifier, topDivider = topDivider, headerAction = headerAction,
+                modifier = modifier.toolPaletteLocked(selectionTransformState != null), topDivider = topDivider, headerAction = headerAction,
             )
         }
         /** The current tool's settings: the Tool Settings palette, and the settings of the brush pop-up. */
@@ -4394,6 +4418,8 @@ private fun EditorScreen(
                 }
                 // Choosing a tool, from the rail or the quick palette.
                 fun chooseTool(chosen: EditorTool) {
+                    // The palette is greyed out while a transform is open; shortcuts wait for it too.
+                    if (selectionTransformState != null) return
                     if (chosen == EditorTool.SELECT && tool == EditorTool.SELECT) {
                         finishSelectionTool(deselect = true)
                         return
@@ -4468,6 +4494,7 @@ private fun EditorScreen(
                     syncCanvasInput(prepareAssets = activeBrush != null)
                 }
                 fun pickBrushKind(kind: BrushToolKind) {
+                    if (selectionTransformState != null) return
                     when (val pick = brushKindPick(kind, activeBrush, settings, availableBrushes)) { is BrushKindPick.Tool -> chooseTool(pick.tool); is BrushKindPick.Brush -> selectWorkspaceBrush(pick.brush) }
                     // The brushes panel follows to the picked brush's category.
                     showBrushCategory(activeBrush)
@@ -4516,7 +4543,7 @@ private fun EditorScreen(
                         if (!updateActiveLayerDrawingGuide { it.copy(symmetryLines = lines, symmetryRotationOnly = rotationOnly) })
                             onSettingsChange(settings.copy(symmetryLines = lines, symmetryRotationOnly = rotationOnly))
                     }
-                }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar && settings.showToolOptions, modifier = Modifier.align(dockAlignment).then(dockPlacement).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
+                }, gradientControls = { GradientToolControls(settings, brushColor, backgroundColor, ::changeBrushColor, onSettingsChange, { gradientImportPicker.launch(arrayOf("application/json", GradientPresetLibraryCodec.MIME_TYPE, "*/*")) }, { gradientExportPicker.launch("Inkloom-gradients.json") }) }, liquifyControls = { LiquifyToolControls(settings, onSettingsChange) }, docked = toolbarDocked, sideColumn = !settings.contextBar && settings.showToolOptions, modifier = Modifier.align(dockAlignment).then(dockPlacement).toolPaletteLocked(selectionTransformState != null).graphicsLayer(translationX = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.xDp.dp.toPx() } else 0f, translationY = if (settings.toolbarDock == ToolbarDock.FREE) with(editorDensity) { boundedToolbarPosition.yDp.dp.toPx() } else 0f).onGloballyPositioned {
                     val width = it.size.width / editorDensity.density
                     val height = it.size.height / editorDensity.density
                     if (kotlin.math.abs(measuredToolbarWidth - width) > .5f) measuredToolbarWidth = width
@@ -5093,7 +5120,7 @@ private fun EditorScreen(
                         LocalOpenBrushPopup provides ::openBrushPopup, LocalOpenToolPopup provides { _, anchor, side -> openToolPopup(anchor, side) },
                         LocalCustomizeToolRail provides { toolRailOrganizerOpen = true }) {
                         ToolboxPanel(ToolboxHost(tool, settings.toolPaletteLayout, brushes, selectedBrushId, { toolPicks.tool(it) },
-                            ::selectWorkspaceBrush, brushColor, ::changeBrushColor))
+                            ::selectWorkspaceBrush, brushColor, ::changeBrushColor, locked = selectionTransformState != null))
                     }
                     EditorPanel.SUBTOOLS -> SubtoolsPane()
                     EditorPanel.PROPERTIES -> ToolPropertiesPane()

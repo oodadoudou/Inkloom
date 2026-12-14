@@ -635,7 +635,9 @@ class DocumentAssetService(private val context: Context) {
         } catch(failure:Throwable) { close(); throw failure }
     }
 
-    fun prepareCanvasSize(page: InkPage, request: CanvasSizeRequest, enlarger: RasterEnlarger? = null): PreparedPageGeometry {
+    fun prepareCanvasSize(page: InkPage, request: CanvasSizeRequest, enlarger: RasterEnlarger? = null,
+                          /** Extra pixels for a layer of the new page (by layer id), written before it is saved. */
+                          rasterPatch: ((String, app.inkloom.engine.v5.surface.PixelTileSurface) -> Unit)? = null): PreparedPageGeometry {
         val (width, height) = request.pixels()
         fun InkPage.withPaper(): InkPage = request.paperColorArgb?.let { color ->
             (background as? PageBackground.Paper)?.let { copy(background = it.copy(colorArgb = color)) } } ?: this
@@ -698,6 +700,7 @@ class DocumentAssetService(private val context: Context) {
                         ?: app.inkloom.engine.v5.tools.PixelSurfaceResampling.resample(original.snapshot(), width, height,
                             sx, sy, offset.first, offset.second,
                             interpolation = if (request.mode == CanvasResizeMode.RESAMPLE) request.interpolation else app.inkloom.engine.v5.tools.PixelInterpolation.SMOOTH)
+                    rasterPatch?.invoke(layer.id, resized)
                     saveRasterTileSurface(resized).also(rasterReservations::add)
                 }
                 // Lines and rulers move with the pixels: page fractions → visible page units → the new page.
