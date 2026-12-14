@@ -75,9 +75,13 @@ class DocumentSelectionState internal constructor(
     }
 }
 
-/** Document-lifetime owner for transient per-page selections. */
+/**
+ * Document-lifetime owner for transient per-page selections. Their tiles are as large as the
+ * selection producers' ([SparseAlphaMask.DEFAULT_TILE_SIZE]), so a new selection is composed tile
+ * for tile, sharing alpha, never resampled pixel by pixel.
+ */
 class DocumentSelectionRuntime(
-    private val tileSize: Int = MaskTileSurface.DEFAULT_TILE_SIZE,
+    private val tileSize: Int = SparseAlphaMask.DEFAULT_TILE_SIZE,
 ) {
     private val states = linkedMapOf<DocumentPageKey, DocumentSelectionState>()
 

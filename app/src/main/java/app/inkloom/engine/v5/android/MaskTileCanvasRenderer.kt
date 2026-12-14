@@ -57,6 +57,9 @@ internal object MaskTileCanvasRenderer : PixelMemoryTrimmable {
             return@synchronized
         }
         val tilePaint = Paint(paint ?: Paint()).apply { isAntiAlias = false }
+        val requestedAlpha = paint?.alpha ?: 255
+        // A tile with one alpha everywhere is a plain rectangle: no tile bitmap is made or cached for it.
+        val solidPaint = Paint(paint ?: Paint()).apply { isAntiAlias = false; shader = null; color = Color.WHITE }
         val matrix = Matrix()
         val columns = (snapshot.logicalWidth + snapshot.tileSize - 1) / snapshot.tileSize
         val rows = (snapshot.logicalHeight + snapshot.tileSize - 1) / snapshot.tileSize
@@ -75,14 +78,21 @@ internal object MaskTileCanvasRenderer : PixelMemoryTrimmable {
                 minOf(left + snapshot.tileSize, snapshot.logicalWidth),
                 minOf(top + snapshot.tileSize, snapshot.logicalHeight),
             )
-            val cacheKey = CacheKey(snapshot.surfaceId, generations[key] ?: -1L, key, snapshot.defaultAlpha)
-            val tile = cache[cacheKey] ?: CachedTile(createTile(snapshot, bounds)).also { cache[cacheKey] = it }
+            val uniform = snapshot.uniformAlphaAt(key)
+            if (uniform == 0) return@forEach
             val target = RectF(
                 destination.left + bounds.left * scaleX,
                 destination.top + bounds.top * scaleY,
                 destination.left + bounds.right * scaleX,
                 destination.top + bounds.bottom * scaleY,
             )
+            if (uniform > 0) {
+                solidPaint.alpha = (requestedAlpha * uniform + 127) / 255
+                canvas.drawRect(target, solidPaint)
+                return@forEach
+            }
+            val cacheKey = CacheKey(snapshot.surfaceId, generations[key] ?: -1L, key, snapshot.defaultAlpha)
+            val tile = cache[cacheKey] ?: CachedTile(createTile(snapshot, bounds)).also { cache[cacheKey] = it }
             // Internal tile edges are coverage boundaries, not artwork contours. A CLAMP
             // shader avoids transparent filtering outside each bitmap, and non-AA rectangles
             // prevent adjacent fractional edges from exposing paper. Alpha/color filters and

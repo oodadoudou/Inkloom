@@ -10,6 +10,7 @@ import app.inkloom.engine.v5.surface.MaskTileSurface
 import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelRect
 import app.inkloom.engine.v5.surface.PixelTileKey
+import app.inkloom.engine.v5.surface.UniformMaskTiles
 import app.inkloom.engine.v5.android.MaskTileCanvasRenderer
 import app.inkloom.engine.v5.tools.NativeRasterOps
 import app.inkloom.document.SelectionMaskCompositor
@@ -69,63 +70,105 @@ internal class SparseAlphaMask private constructor(
     }
 
     /**
-     * Binary morphology over the occupied tile islands plus a [radius] halo. Each island is worked
-     * over one more [radius] than is written back, so only the page edge counts as the selection's
-     * edge, never the edge of the work area. A selection that also covers ground outside its tiles
+     * Binary morphology over the occupied tiles plus a [radius] halo. Each tile is worked over one
+     * more [radius] than is written back, so only the page edge counts as the selection's edge,
+     * never the edge of the work area. A selection that also covers ground outside its tiles
      * (inverted, or Select All) shrinks from the page edge too.
      */
     fun morphed(radius: Int, dilate: Boolean, shape: Int = -1, workPixels: Long = WORK_PIXELS): SparseAlphaMask? {
         if (radius <= 0) return copy()
         val source = surface.snapshot()
         if (source.isEmpty) return null
-        val logical = PixelRect(0, 0, width, height)
         if (dilate && source.defaultAlpha != 0 && source.tileInfo.isEmpty()) return copy()
-        fun grown(rect: PixelRect) = PixelRect(rect.left - radius, rect.top - radius, rect.right + radius, rect.bottom + radius).intersect(logical)
-        val areas = source.tileInfo.map { grown(tileRect(it.key)) }.toMutableList()
-        if (!dilate && source.defaultAlpha != 0) areas += listOf(PixelRect(0, 0, width, radius), PixelRect(0, height - radius, width, height),
-            PixelRect(0, 0, radius, height), PixelRect(width - radius, 0, width, height)).map { it.intersect(logical) }
-        val regions = mergeTouchingRects(areas)
-        val result = MaskTileSurface(width, height, surface.tileSize, initialDefaultAlpha = source.defaultAlpha)
-        result.beginWrite(if (dilate) "expand selection" else "shrink selection").run {
-            regions.flatMap { pieces(it, radius, workPixels) }.forEach { piece ->
-                val work = grown(piece)
-                val input = bitmapFrom(source, work)
-                val output = Bitmap.createBitmap(work.width, work.height, Bitmap.Config.ARGB_8888)
-                try {
-                    NativeRasterOps.morphAlpha(input, output, radius, dilate, shape)
-                    composeAlpha(piece, cropped(bitmapAlpha(output), work, piece), mode = MaskComposeMode.REPLACE)
-                } finally {
-                    input.recycle()
-                    output.recycle()
-                }
+        val strips = if (dilate || source.defaultAlpha == 0) emptyList() else listOf(PixelRect(0, 0, width, radius),
+            PixelRect(0, height - radius, width, height), PixelRect(0, 0, radius, height), PixelRect(width - radius, 0, width, height))
+        val result = tiledPass(source, radius, if (dilate) "expand selection" else "shrink selection", source.defaultAlpha,
+            MaskComposeMode.REPLACE, strips, workPixels, settledOutput = { it }) { input ->
+            Bitmap.createBitmap(input.width, input.height, Bitmap.Config.ARGB_8888).also { output ->
+                NativeRasterOps.morphAlpha(input, output, radius, dilate, shape)
             }
-            commit().close()
         }
-        // A page-wide selection shrunk past its size is rewritten over the whole page; nothing left is no selection.
-        // Every tile was rewritten, so the page is empty when every tile is held and none has alpha (no page-sized copy).
-        val emptied = source.defaultAlpha != 0 && logical in regions && result.snapshot().let { snapshot ->
+        // A page-wide selection shrunk past its size holds no alpha in any tile: nothing left is no selection.
+        val emptied = source.defaultAlpha != 0 && result.snapshot().let { snapshot ->
             val columns = (width + snapshot.tileSize - 1) / snapshot.tileSize; val rows = (height + snapshot.tileSize - 1) / snapshot.tileSize
             // A tile's count includes its padding beyond the page edge; such a tile is read inside the page only.
             snapshot.tileCount == columns * rows && snapshot.tileInfo.all { info ->
-                info.nonZeroAlphaCount == 0 || snapshot.copyAlpha(tileRect(info.key)).all { it.toInt() == 0 }
+                info.nonZeroAlphaCount == 0 || snapshot.uniformAlphaAt(info.key) == 0 ||
+                    (snapshot.uniformAlphaAt(info.key) < 0 && snapshot.copyAlpha(tileRect(info.key)).all { it.toInt() == 0 })
             }
         }
         return result.takeUnless { it.isEmpty || emptied }?.let(::SparseAlphaMask)
     }
 
     /**
-     * [region] cut into pieces whose work area (the piece and [halo] around it, inside the page)
-     * stays near [workPixels], so a selection as large as the page never needs a page-sized bitmap.
-     * Morphology and blurs reach only [halo] pixels, so the pieces give the same result as one pass.
+     * One pass of a [halo]-reaching [operation] over the tiles it can change, into a new surface
+     * whose missing tiles are [resultDefault]. The pass covers the tiles within [halo] of an
+     * explicit tile or of [extraAreas], as a page-sized pass would, but skips each tile that holds
+     * one alpha with the same alpha all around it and (unless that alpha is 0) the page edge out of
+     * reach: such a tile is [settledOutput] of its alpha, so a page-wide selection is worked along
+     * its edges only. The rest is worked in blocks of tiles of about [workPixels] each, every block
+     * read [halo] beyond what it writes, so no page-sized bitmap or array is ever made.
      */
-    private fun pieces(region: PixelRect, halo: Int, workPixels: Long): List<PixelRect> {
-        val whole = (region.width + 2L * halo) * (region.height + 2L * halo)
-        if (whole <= workPixels) return listOf(region)
-        val side = (kotlin.math.sqrt(workPixels.toDouble()).toInt() - 2 * halo).coerceAtLeast(MIN_PIECE)
-        return buildList {
-            for (top in region.top until region.bottom step side) for (left in region.left until region.right step side)
-                add(PixelRect(left, top, minOf(left + side, region.right), minOf(top + side, region.bottom)))
+    private fun tiledPass(
+        source: MaskTileSurfaceSnapshot,
+        halo: Int,
+        label: String,
+        resultDefault: Int,
+        mode: MaskComposeMode,
+        extraAreas: List<PixelRect>,
+        workPixels: Long,
+        settledOutput: (Int) -> Int,
+        operation: (Bitmap) -> Bitmap?,
+    ): MaskTileSurface {
+        val size = source.tileSize
+        val logical = PixelRect(0, 0, width, height)
+        fun grown(rect: PixelRect) = PixelRect(rect.left - halo, rect.top - halo, rect.right + halo, rect.bottom + halo)
+        val columns = (width + size - 1) / size
+        val rows = (height + size - 1) / size
+        val reached = java.util.LinkedHashSet<PixelTileKey>()
+        fun reach(area: PixelRect) {
+            val rect = area.intersect(logical)
+            if (rect.isEmpty) return
+            for (row in rect.top / size..(rect.bottom - 1) / size) for (column in rect.left / size..(rect.right - 1) / size)
+                reached += PixelTileKey(column, row)
         }
+        source.tileInfo.forEach { reach(grown(tileRect(it.key))) }
+        extraAreas.forEach(::reach)
+        val ring = (halo + size - 1) / size
+        fun settled(key: PixelTileKey): Int {
+            val alpha = source.uniformAlphaAt(key)
+            if (alpha < 0) return -1
+            if (alpha != 0 && grown(tileRect(key)).intersect(logical) != grown(tileRect(key))) return -1
+            for (row in maxOf(0, key.row - ring)..minOf(rows - 1, key.row + ring))
+                for (column in maxOf(0, key.column - ring)..minOf(columns - 1, key.column + ring))
+                    if (source.uniformAlphaAt(PixelTileKey(column, row)) != alpha) return -1
+            return alpha
+        }
+        val result = MaskTileSurface(width, height, size, initialDefaultAlpha = resultDefault)
+        result.beginWrite(label).run {
+            val worked = ArrayList<PixelTileKey>()
+            reached.forEach { key ->
+                val alpha = settled(key)
+                if (alpha < 0) { worked += key; return@forEach }
+                val output = settledOutput(alpha)
+                if (output != resultDefault) composeAlpha(tileRect(key), UniformMaskTiles.of(size, output), rowStride = size, mode = MaskComposeMode.REPLACE)
+            }
+            val blockTiles = maxOf(1, (kotlin.math.sqrt(workPixels.toDouble()).toInt() - 2 * halo) / size)
+            worked.groupBy { PixelTileKey(it.column / blockTiles, it.row / blockTiles) }.values.forEach { keys ->
+                val piece = keys.map(::tileRect).reduce(PixelRect::union)
+                val area = grown(piece).intersect(logical)
+                val input = bitmapFrom(source, area)
+                val output = try { operation(input) } finally { input.recycle() }
+                if (output != null) try {
+                    val alpha = bitmapAlpha(output)
+                    keys.forEach { key -> tileRect(key).let { rect -> composeAlpha(rect, cropped(alpha, area, rect), mode = mode) } }
+                } finally {
+                    output.recycle()
+                }
+            }
+            commit().close()
+        }
+        return result
     }
 
     /** [alpha] laid out over [from], cut to [to] inside it. */
@@ -137,7 +180,7 @@ internal class SparseAlphaMask private constructor(
         return out
     }
 
-    /** Feathering is evaluated once over merged sparse islands, preventing per-region seams. */
+    /** Feathering is evaluated once over the tiles near the selection's edges, preventing per-region seams. */
     fun feathered(radius: Float): SparseAlphaMask? = filtered(
         halo = ceil(radius.coerceAtLeast(0f) * 4f).toInt().coerceAtLeast(1),
         label = "feather selection",
@@ -150,7 +193,7 @@ internal class SparseAlphaMask private constructor(
         }
     }
 
-    private fun filtered(
+    internal fun filtered(
         halo: Int,
         label: String,
         workPixels: Long = WORK_PIXELS,
@@ -158,29 +201,13 @@ internal class SparseAlphaMask private constructor(
     ): SparseAlphaMask? {
         val source = surface.snapshot()
         if (source.isEmpty) return null
-        val logical = PixelRect(0, 0, width, height)
+        val boundary = label == "selection boundary"
         if (source.defaultAlpha != 0 && source.tileInfo.isEmpty()) {
-            return if (label == "selection boundary") pageBoundaryMask() else copy()
+            return if (boundary) pageBoundaryMask() else copy()
         }
-        fun grown(rect: PixelRect) = PixelRect(rect.left - halo, rect.top - halo, rect.right + halo, rect.bottom + halo).intersect(logical)
-        val regions = mergeTouchingRects(source.tileInfo.map { grown(tileRect(it.key)) })
-        val result = MaskTileSurface(width, height, surface.tileSize, initialDefaultAlpha = if (label == "selection boundary") 0 else source.defaultAlpha)
-        result.beginWrite(label).run {
-            // Each piece is worked over [halo] more than is written back, so a work area's edge inside
-            // the page never reads as the selection's edge (a seam in an inverted selection).
-            regions.flatMap { pieces(it, halo, workPixels) }.forEach { piece ->
-                val work = grown(piece)
-                val input = bitmapFrom(source, work)
-                val output = try { operation(input) } finally { input.recycle() }
-                if (output != null) try {
-                    composeAlpha(piece, cropped(bitmapAlpha(output), work, piece),
-                        mode = if (label == "selection boundary") MaskComposeMode.ADD else MaskComposeMode.REPLACE)
-                } finally {
-                    output.recycle()
-                }
-            }
-            commit().close()
-        }
+        val result = tiledPass(source, halo, label, if (boundary) 0 else source.defaultAlpha,
+            if (boundary) MaskComposeMode.ADD else MaskComposeMode.REPLACE, emptyList(), workPixels,
+            settledOutput = { alpha -> if (boundary) 0 else alpha }, operation = operation)
         return result.takeUnless(MaskTileSurface::isEmpty)?.let(::SparseAlphaMask)
     }
 
@@ -209,33 +236,12 @@ internal class SparseAlphaMask private constructor(
         return PixelRect(left, top, minOf(left + surface.tileSize, width), minOf(top + surface.tileSize, height))
     }
 
-    private fun mergeTouchingRects(input: List<PixelRect>): List<PixelRect> {
-        val merged = mutableListOf<PixelRect>()
-        input.filterNot(PixelRect::isEmpty).forEach { value ->
-            var candidate = value
-            var index = 0
-            while (index < merged.size) {
-                val existing = merged[index]
-                val touches = candidate.left <= existing.right && candidate.right >= existing.left &&
-                    candidate.top <= existing.bottom && candidate.bottom >= existing.top
-                if (touches) {
-                    candidate = candidate.union(existing)
-                    merged.removeAt(index)
-                    index = 0
-                } else index++
-            }
-            merged += candidate
-        }
-        return merged
-    }
-
     companion object {
-        const val DEFAULT_TILE_SIZE = 256
+        const val DEFAULT_TILE_SIZE = MaskTileSurface.SELECTION_TILE_SIZE
         /** Pixels of one morphology or blur work area: 2048² ARGB in and out is 32 MiB. */
         const val WORK_PIXELS = 2048L * 2048L
         /** Pixels of one band when a sample is stretched onto the selection: 4 MP of ARGB is 16 MiB. */
         private const val BAND_PIXELS = 4L * 1024 * 1024
-        private const val MIN_PIECE = 64
 
         fun fromFloodFill(
             source: Bitmap,

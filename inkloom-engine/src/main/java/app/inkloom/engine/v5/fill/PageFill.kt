@@ -8,9 +8,11 @@ import app.inkloom.engine.v5.surface.PixelRect
 /**
  * The paint bucket in page pixels on a page too large to read as one bitmap. The page is rendered
  * in bands of rows; each pixel keeps one byte, its difference from the target colour, the flood runs
- * on those bytes, and the coverage goes straight into sparse mask tiles. Working memory is one byte
- * and one bit a pixel and one band: about 90 MiB on an 8192 px square page, where one whole-page
- * bitmap alone is 256 MiB.
+ * on those bytes, and the coverage goes straight into sparse mask tiles. The bytes are kept in
+ * tiles, and a tile of one value (open paper, the inside of a line) as that value alone, so working
+ * memory is one bit a pixel, one band and the bytes of the tiles where colours change: a few MiB
+ * past the 8 MiB of bits on a drawn 8192 px square page, where one whole-page bitmap alone is
+ * 256 MiB. [workingBytes] is the worst case, every tile varied.
  *
  * Which pixels fill, and the soft edge, are the native fill's own rules (per-channel difference
  * from the target colour within the tolerance; an anti-aliased rim only on a real transition).
@@ -35,7 +37,7 @@ object PageFill {
      * until [complete].
      */
     class Differences(val width: Int, val height: Int, val target: Int) {
-        internal val values = ByteArray(width * height)
+        internal val values = DifferenceTiles(width, height)
         /** Rows gathered so far, from the top. */
         var rows = 0
             private set
@@ -44,9 +46,67 @@ object PageFill {
         /** The next [count] rows' unpremultiplied colours, row-major, [width] a row. */
         fun add(pixels: IntArray, count: Int) {
             require(count in 1..height - rows && pixels.size >= count * width)
-            val start = rows * width
-            for (index in 0 until count * width) values[start + index] = BucketRegion.difference(pixels[index], target).toByte()
+            for (row in 0 until count) for (x in 0 until width)
+                values.set(x, rows + row, BucketRegion.difference(pixels[row * width + x], target))
             rows += count
+            values.settleAbove(rows)
+        }
+    }
+
+    /**
+     * One byte a pixel of a [width] × [height] page in [TILE] px square tiles; once its rows are all
+     * written ([settleAbove]), a tile of one value keeps that value alone.
+     */
+    internal class DifferenceTiles(val width: Int, val height: Int) {
+        private val across = (width + TILE - 1) / TILE
+        private val down = (height + TILE - 1) / TILE
+        private val tiles = arrayOfNulls<ByteArray>(across * down)
+        private val uniform = ByteArray(across * down)
+        private var settledRows = 0
+
+        /** Bytes held by varied tiles. */
+        val retainedBytes: Long get() = tiles.sumOf { it?.size?.toLong() ?: 0L }
+
+        operator fun get(index: Int): Int {
+            val y = index / width
+            return get(index - y * width, y)
+        }
+
+        fun get(x: Int, y: Int): Int {
+            val at = (y shr SHIFT) * across + (x shr SHIFT)
+            val tile = tiles[at] ?: return uniform[at].toInt() and 255
+            return tile[((y and MASK) shl SHIFT) or (x and MASK)].toInt() and 255
+        }
+
+        fun set(x: Int, y: Int, value: Int) {
+            val at = (y shr SHIFT) * across + (x shr SHIFT)
+            val tile = tiles[at] ?: ByteArray(TILE * TILE).also { tiles[at] = it }
+            tile[((y and MASK) shl SHIFT) or (x and MASK)] = value.toByte()
+        }
+
+        /** Keeps each finished tile above row [rows] of one value as that value. */
+        fun settleAbove(rows: Int) {
+            val finished = if (rows >= height) down else rows / TILE
+            for (row in settledRows until finished) for (column in 0 until across) {
+                val at = row * across + column
+                val tile = tiles[at] ?: continue
+                val w = minOf(TILE, width - column * TILE); val h = minOf(TILE, height - row * TILE)
+                val first = tile[0]
+                var same = true
+                for (y in 0 until h) {
+                    val start = y shl SHIFT
+                    for (x in 0 until w) if (tile[start + x] != first) { same = false; break }
+                    if (!same) break
+                }
+                if (same) { uniform[at] = first; tiles[at] = null }
+            }
+            settledRows = maxOf(settledRows, finished)
+        }
+
+        private companion object {
+            const val SHIFT = 6
+            const val TILE = 1 shl SHIFT
+            const val MASK = TILE - 1
         }
     }
 
@@ -106,6 +166,7 @@ object PageFill {
         antiAlias: Boolean,
         connectedOnly: Boolean = true,
         underLinePixels: Int = 0,
+        tileSize: Int = MaskTileSurface.DEFAULT_TILE_SIZE,
         render: Renderer,
     ): MaskTileSurface? {
         require(width > 0 && height > 0)
@@ -113,7 +174,7 @@ object PageFill {
         if (inside.isEmpty() || workingBytes(width, height) > BUDGET_BYTES) return null
         val differences = Differences(width, height, target(width, inside, targetColor, render) ?: return null)
         BandReader(differences, render).use { reader -> while (!differences.complete) if (!reader.next()) return null }
-        return coverage(differences, inside, tolerance, antiAlias, connectedOnly, underLinePixels)
+        return coverage(differences, inside, tolerance, antiAlias, connectedOnly, underLinePixels, tileSize)
     }
 
     /** The seeds inside a [width] × [height] page. */
@@ -123,7 +184,9 @@ object PageFill {
     /** The fill on gathered [differences]; reads no view state, so it may run on a worker. */
     fun coverage(differences: Differences, seeds: List<Long>, tolerance: Int, antiAlias: Boolean, connectedOnly: Boolean = true,
                  /** How far the area runs on under the pixels it cannot fill (see [BucketRegion.Options.underLinePixels]). */
-                 underLinePixels: Int = 0): MaskTileSurface? {
+                 underLinePixels: Int = 0,
+                 /** Tile size of the mask; a selection's is [MaskTileSurface.SELECTION_TILE_SIZE]. */
+                 tileSize: Int = MaskTileSurface.DEFAULT_TILE_SIZE): MaskTileSurface? {
         check(differences.complete) { "the page is not fully read" }
         val width = differences.width; val height = differences.height
         val inside = inside(seeds, width, height)
@@ -133,15 +196,15 @@ object PageFill {
         val covered = LongArray(bitWords(width, height))
         val area = Flood(width, height, values, limit, covered)
         if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
-        else if (inside.any { (values[y(it) * width + x(it)].toInt() and 255) <= limit }) area.everything()
+        else if (inside.any { values.get(x(it), y(it)) <= limit }) area.everything()
         if (area.isEmpty) return null
         if (underLinePixels > 0) underLines(width, height, values, limit, covered, area, underLinePixels)
-        return write(width, height, area, covered, values.takeIf { antiAlias && connectedOnly }, limit)
+        return write(width, height, area, covered, values.takeIf { antiAlias && connectedOnly }, limit, tileSize)
     }
 
     /** Grows [covered] [steps] steps into the pixels beyond [limit] only, as [MaskGrowth.grow] does with its allowed set. */
-    private fun underLines(width: Int, height: Int, values: ByteArray, limit: Int, covered: LongArray, area: Flood, steps: Int) {
-        fun line(index: Int) = (values[index].toInt() and 255) > limit
+    private fun underLines(width: Int, height: Int, values: DifferenceTiles, limit: Int, covered: LongArray, area: Flood, steps: Int) {
+        fun line(index: Int) = values[index] > limit
         var frontier = IntList(1024)
         for (y in area.top..area.bottom) for (x in area.left..area.right) {
             val index = y * width + x
@@ -184,13 +247,13 @@ object PageFill {
     private fun LongArray.bit(index: Int) = this[index ushr 6] and (1L shl index) != 0L
 
     /** Scanline flood on page differences; [covered] gathers every area reached. */
-    private class Flood(val width: Int, val height: Int, val values: ByteArray, val limit: Int, val covered: LongArray) {
+    private class Flood(val width: Int, val height: Int, val values: DifferenceTiles, val limit: Int, val covered: LongArray) {
         var left = width; var top = height; var right = -1; var bottom = -1
         val isEmpty: Boolean get() = right < left
         private var stack = IntArray(1024)
         private var size = 0
 
-        private fun fillable(index: Int) = (values[index].toInt() and 255) <= limit
+        private fun fillable(index: Int) = values[index] <= limit
         private fun open(index: Int) = fillable(index) && !covered.bit(index)
 
         private fun push(index: Int) {
@@ -203,7 +266,7 @@ object PageFill {
             for (y in 0 until height) {
                 val row = y * width
                 var first = -1; var last = -1
-                for (x in 0 until width) if (fillable(row + x)) { covered.setBit(row + x); if (first < 0) first = x; last = x }
+                for (x in 0 until width) if (values.get(x, y) <= limit) { covered.setBit(row + x); if (first < 0) first = x; last = x }
                 if (first < 0) continue
                 if (first < left) left = first; if (last > right) right = last
                 if (y < top) top = y; bottom = y
@@ -242,8 +305,8 @@ object PageFill {
         }
     }
 
-    private fun write(width: Int, height: Int, area: Flood, covered: LongArray, values: ByteArray?, limit: Int): MaskTileSurface {
-        val surface = MaskTileSurface(width, height)
+    private fun write(width: Int, height: Int, area: Flood, covered: LongArray, values: DifferenceTiles?, limit: Int, tileSize: Int): MaskTileSurface {
+        val surface = MaskTileSurface(width, height, tileSize)
         // The soft rim reaches one pixel beyond the covered pixels.
         val rim = if (values == null) 0 else 1
         val left = (area.left - rim).coerceAtLeast(0); val right = (area.right + rim).coerceAtMost(width - 1)
@@ -271,15 +334,15 @@ object PageFill {
     }
 
     /** The native fill's anti-aliased rim: a pixel between the fill and something clearly further from its colour. */
-    private fun rimAlpha(values: ByteArray, width: Int, height: Int, x: Int, y: Int, covered: LongArray, limit: Int): Int {
-        val difference = values[y * width + x].toInt() and 255
+    private fun rimAlpha(values: DifferenceTiles, width: Int, height: Int, x: Int, y: Int, covered: LongArray, limit: Int): Int {
+        val difference = values.get(x, y)
         if (difference <= limit || difference >= 255) return 0
         for (dy in -1..1) for (dx in -1..1) {
             if (dx == 0 && dy == 0) continue
             val ix = x + dx; val iy = y + dy; val ox = x - dx; val oy = y - dy
             if (ix !in 0 until width || iy !in 0 until height || ox !in 0 until width || oy !in 0 until height) continue
             if (!covered.bit(iy * width + ix)) continue
-            if ((values[oy * width + ox].toInt() and 255) >= difference + 32)
+            if (values.get(ox, oy) >= difference + 32)
                 return 255 * (255 - difference) / (255 - limit)
         }
         return 0

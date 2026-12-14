@@ -8,6 +8,7 @@ import app.inkloom.engine.v5.surface.MaskTileSurfaceSnapshot
 import app.inkloom.engine.v5.surface.PixelTileSurface
 import app.inkloom.model.EditorTool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,7 +46,7 @@ class LargePageFillCanvasTest {
         }
     }
 
-    private fun tapCentre(view: InkCanvasView) {
+    private fun tapCentre(view: InkCanvasView, finish: Boolean = true) {
         fun stylus(action: Int, time: Long) {
             val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
             val c = MotionEvent.PointerCoords().apply { x = 200f; y = 200f; pressure = 1f; size = .01f }
@@ -55,7 +56,37 @@ class LargePageFillCanvasTest {
         stylus(MotionEvent.ACTION_DOWN, 10L)
         stylus(MotionEvent.ACTION_UP, 30L)
         shadowOf(Looper.getMainLooper()).idle()
-        view.finishPendingFill()
+        if (finish) view.finishPendingFill()
+    }
+
+    @Test fun aMagicWandTapsPagePixelSelectionIsWorkedOutOffTheUiThreadAndIsWhatUndoAndRedoRestore() {
+        val worker = ArrayDeque<Runnable>()
+        val edges = ArrayDeque<Runnable>()
+        val view = wandView().apply {
+            fillWorker = java.util.concurrent.Executor { worker.addLast(it) }
+            selectionWorker = java.util.concurrent.Executor { edges.addLast(it) }
+        }
+        tapCentre(view, finish = false)
+        assertTrue("the flood waits for the worker", worker.isNotEmpty())
+        while (worker.isNotEmpty()) { worker.removeFirst().run(); shadowOf(Looper.getMainLooper()).idle() }
+        fun assertRefined(message: String) {
+            val mask = requireNotNull(view.selectionMaskSurfaceSnapshot()) { "$message: nothing selected" }
+            assertEquals("$message: inside the line", 255, mask.alphaAt(centre + radius - 4, centre))
+            assertEquals("$message: beyond the line", 0, mask.alphaAt(centre + radius + 4, centre))
+            assertEquals("$message: far outside", 0, mask.alphaAt(100, 100))
+        }
+        assertRefined("landed")
+        assertEquals("the marching ants are not worked out on the UI thread", null, view.selectionMarchingAnts)
+        while (edges.isNotEmpty()) edges.removeFirst().run()
+        shadowOf(Looper.getMainLooper()).idle()
+        val ants = requireNotNull(view.selectionMarchingAnts) { "no marching ants" }
+        val around = requireNotNull(ants.nonZeroBounds()) { "the marching ants are empty" }
+        assertTrue("ants along the ring: $around", around.left in centre - radius - 3..centre - radius + 3 &&
+            around.right in centre + radius - 3..centre + radius + 3)
+        view.undo()
+        assertTrue("undo leaves no selection", view.selectionMaskSurfaceSnapshot()?.isEmpty != false)
+        view.redo()
+        assertRefined("redo")
     }
 
     @Test fun aMagicWandTapOnA4096PageStopsAtAOnePixelLine() {

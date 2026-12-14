@@ -359,7 +359,10 @@ class InkCanvasView(context: Context) : View(context) {
     internal var fillWorker: java.util.concurrent.Executor = bucketFillWorker
 
     /** Lands the pen-lift fill now, if one is still being worked out, so nothing overtakes it. */
-    internal fun finishPendingFill() { pendingBucketFill?.finishNow() }
+    internal fun finishPendingFill() { pendingBucketFill?.finishNow(); pendingWandSelection?.finishNow() }
+
+    /** The magic wand's selection in page pixels after pen lift while it is worked out; the sampled one shows until it lands. */
+    private var pendingWandSelection: BucketFillJob? = null
 
     /** Waits for the stroke worker and the pen-lift fill before another raster edit. */
     private fun awaitRasterIdle() {
@@ -5900,15 +5903,17 @@ class InkCanvasView(context: Context) : View(context) {
      * pixels, so a one-pixel line still bounds it and its edge is sharp. Not contiguous matches the
      * colour band by band; Close gap and Area scaling run the flood on a part of the page around the
      * touch, grown until the area lies well inside it, and keep the sampled selection past the budget.
+     * The page is drawn on the UI thread a part per turn and flooded on [fillWorker]; [land] gets the
+     * selection's mask (null: the sampled selection stays). Null when the sample is the page already.
      */
-    private fun selectAutomaticallyInPagePixels(draft: AutomaticSelectionDraft) {
+    private fun automaticSelectionJob(draft: AutomaticSelectionDraft, land: (MaskTileSurface?) -> Unit): BucketFillJob? {
         val smartBorder = selectionShape == SelectionShape.SMART_BORDER
         val extras = ActiveCanvasPreferences.value.autoSelect
-        if (draft.lastTolerance < 0) return
-        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return
-        if (size == SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)) return
-        val state = documentSelectionState ?: return
-        if (state.logicalWidth != size.width || state.logicalHeight != size.height) return
+        if (draft.lastTolerance < 0) return null
+        val size = SelectionMaskCompositor.maskSize(pageModelWidth, pageModelHeight) ?: return null
+        if (size == SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)) return null
+        val state = documentSelectionState ?: return null
+        if (state.logicalWidth != size.width || state.logicalHeight != size.height) return null
         val seedX = (draft.seedX * (size.width - 1)).toInt().coerceIn(0, size.width - 1)
         val seedY = (draft.seedY * (size.height - 1)).toInt().coerceIn(0, size.height - 1)
         val pageScale = size.width / pageModelWidth.coerceAtLeast(1f)
@@ -5916,30 +5921,86 @@ class InkCanvasView(context: Context) : View(context) {
         val scaling = if (smartBorder) 0 else FloodFill.samplePixels(extras.areaScalingPixels, pageScale)
         val enclosed = !smartBorder && selectionEnclosedTransparent
         val underLine = wandUnderLine(smartBorder, pageScale)
-        val mask = ReferenceParts(size.width, size.height, includePaper = !enclosed, centerLines = extras.vectorPath).use { parts ->
-            if (!smartBorder && !wandContiguous) {
+        val tolerance = draft.lastTolerance
+        val closeGapLevel = selectionCloseGapLevel
+        val target = wandTarget(smartBorder)
+        val tileSize = MaskTileSurface.SELECTION_TILE_SIZE
+        val parts = ReferenceParts(size.width, size.height, includePaper = !enclosed, centerLines = extras.vectorPath)
+        val cleanup = mutableListOf<() -> Unit>({ parts.close() })
+        fun job(first: BucketFillJob.Step) = BucketFillJob(first, v5MainHandler, fillWorker) { mask -> cleanup.forEach { it() }; land(mask) }
+        if (!smartBorder && !wandContiguous) {
+            // Every pixel of the touched colour, a band of the page per turn of the UI thread.
+            val mask = MaskTileSurface(size.width, size.height, tileSize)
+            val band = Bitmap.createBitmap(size.width, minOf(size.height, SparseAlphaMask.BAND_ROWS), Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(size.width * band.height)
+            val write = mask.beginWrite("matching colours")
+            cleanup += { write.close(); band.recycle() }
+            var seed = 0
+            var top = 0
+            lateinit var next: () -> BucketFillJob.Step
+            next = {
+                val rows = minOf(band.height, size.height - top)
+                band.eraseColor(Color.TRANSPARENT)
+                parts.draw(band, 0, top)
+                band.getPixels(pixels, 0, size.width, 0, 0, size.width, rows)
+                val alpha = ByteArray(size.width * rows) { if (WandColorMatch.matches(pixels[it], seed, tolerance)) 255.toByte() else 0 }
+                write.replaceAlpha(PixelRect(0, top, size.width, top + rows), alpha)
+                top += rows
+                if (top < size.height) BucketFillJob.Step.Ui(next)
+                else BucketFillJob.Step.Done(mask.also { write.commit().close() }.takeUnless(MaskTileSurface::isEmpty))
+            }
+            return job(BucketFillJob.Step.Ui {
                 val touched = Bitmap.createBitmap(size.width, 1, Bitmap.Config.ARGB_8888)
-                val seed = try { parts.draw(touched, 0, seedY); touched.getPixel(seedX, 0) } finally { touched.recycle() }
-                return@use SparseAlphaMask.fromMatchingBands(size.width, size.height, { band, top -> parts.draw(band, 0, top) }) {
-                    WandColorMatch.matches(it, seed, draft.lastTolerance)
-                }?.surface
+                seed = try { parts.draw(touched, 0, seedY); touched.getPixel(seedX, 0) } finally { touched.recycle() }
+                BucketFillJob.Step.Ui(next)
+            })
+        }
+        // The symmetry copies join the touched area, as in the sampled selection.
+        val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
+            else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
+        val seeds = listOf(seedX to seedY) + copies
+        if (gap != 0 || scaling != 0) {
+            val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling) + underLine) + 2, tileSize) { region, x, y ->
+                AutoSelectFlood.fill(region, x, y, tolerance, smartBorder = false, closeGapLevel, pageScale, extras,
+                    targetColor = target, underLinePixels = underLine)
             }
-            // The symmetry copies join the touched area, as in the sampled selection.
-            val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
-                else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
-            if (gap != 0 || scaling != 0) {
-                regionFloodGrowing(parts, size, listOf(seedX to seedY) + copies, 2 * (gap + kotlin.math.abs(scaling) + underLine) + 2) { region, x, y ->
-                    AutoSelectFlood.fill(region, x, y, draft.lastTolerance, smartBorder = false, selectionCloseGapLevel, pageScale, extras,
-                        targetColor = wandTarget(false), underLinePixels = underLine)
+            cleanup += { growth.close() }
+            fun draw(): BucketFillJob.Step {
+                val region = growth.draw(parts) ?: return BucketFillJob.Step.Done(null)
+                return BucketFillJob.Step.Work {
+                    when (val found = growth.flood(region)) {
+                        null -> BucketFillJob.Step.Ui(::draw)
+                        else -> BucketFillJob.Step.Done(found.getOrNull())
+                    }
                 }
-            } else {
-                val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
-                app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, wandTarget(smartBorder),
-                    antiAlias = smartBorder || extras.antiAlias, underLinePixels = underLine) { band, top -> parts.draw(band, 0, top); true }
             }
-        } ?: return
-        state.replaceFrom(draft.before)
-        composeSelectionAlpha(SparseAlphaMask.fromSurface(mask), draft.mode)
+            return job(BucketFillJob.Step.Ui(::draw))
+        }
+        if (app.inkloom.engine.v5.fill.PageFill.workingBytes(size.width, size.height) > app.inkloom.engine.v5.fill.PageFill.BUDGET_BYTES) return null
+        val pageSeeds = app.inkloom.engine.v5.fill.PageFill.inside(seeds.map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }, size.width, size.height)
+        val antiAlias = smartBorder || extras.antiAlias
+        val render = app.inkloom.engine.v5.fill.PageFill.Renderer { band, top -> parts.draw(band, 0, top); true }
+        var reader: app.inkloom.engine.v5.fill.PageFill.BandReader? = null
+        cleanup += { reader?.close(); reader = null }
+        lateinit var band: () -> BucketFillJob.Step
+        fun start(): BucketFillJob.Step {
+            val colour = app.inkloom.engine.v5.fill.PageFill.target(size.width, pageSeeds, target, render) ?: return BucketFillJob.Step.Done(null)
+            val differences = app.inkloom.engine.v5.fill.PageFill.Differences(size.width, size.height, colour)
+            reader = app.inkloom.engine.v5.fill.PageFill.BandReader(differences, render)
+            band = {
+                if (!checkNotNull(reader).next()) BucketFillJob.Step.Done(null)
+                else if (!differences.complete) BucketFillJob.Step.Ui(band)
+                else {
+                    reader?.close(); reader = null
+                    BucketFillJob.Step.Work {
+                        BucketFillJob.Step.Done(app.inkloom.engine.v5.fill.PageFill.coverage(differences, pageSeeds, tolerance, antiAlias,
+                            underLinePixels = underLine, tileSize = tileSize))
+                    }
+                }
+            }
+            return BucketFillJob.Step.Ui(band)
+        }
+        return job(BucketFillJob.Step.Ui(::start))
     }
 
     private fun finishAutomaticSelection(apply: Boolean) {
@@ -5947,10 +6008,20 @@ class InkCanvasView(context: Context) : View(context) {
         automaticSelectionDraft = null
         selectionModeOverride = null
         if (apply) {
-            selectAutomaticallyInPagePixels(draft)
             selectionThreshold = draft.threshold
-            recordSelectionHistory(documentSelectionState, draft.before, draft.radius, draft.base)
+            val state = documentSelectionState
+            val refreshHistory = recordSelectionHistory(state, draft.before, draft.radius, draft.base)
             onSelectionThresholdChanged(draft.threshold)
+            // The selection in page pixels lands later, on the sampled one, unless something has changed the selection since.
+            val revision = state?.revision
+            pendingWandSelection = automaticSelectionJob(draft) { mask ->
+                pendingWandSelection = null
+                if (mask == null || state == null || state !== documentSelectionState || state.revision != revision) return@automaticSelectionJob
+                state.replaceFrom(draft.before)
+                composeSelectionAlpha(SparseAlphaMask.fromSurface(mask), draft.mode)
+                refreshHistory()
+                invalidate()
+            }?.also(BucketFillJob::start)
         } else {
             documentSelectionState?.replaceFrom(draft.before)
             selectionFeatherPixels = draft.radius
@@ -6292,15 +6363,16 @@ class InkCanvasView(context: Context) : View(context) {
         )?.let(SparseAlphaMask::fromSnapshot)
     }
 
+    /** Records the selection step; the returned function takes the selection as it is now as the step's result (a late refinement). */
     private fun recordSelectionHistory(
         state: DocumentSelectionState?,
         beforeAlpha: MaskTileSurfaceSnapshot?,
         beforeRadius: Float = selectionFeatherPixels,
         beforeBase: MaskTileSurfaceSnapshot? = selectionFeatherBase,
-    ) {
-        state ?: return
-        beforeAlpha ?: return
-        val afterAlpha = state.snapshot()
+    ): () -> Unit {
+        state ?: return {}
+        beforeAlpha ?: return {}
+        var afterAlpha = state.snapshot()
         val afterRadius = selectionFeatherPixels
         val afterBase = selectionFeatherBase
         fun restore(alpha: MaskTileSurfaceSnapshot, radius: Float, base: MaskTileSurfaceSnapshot?) {
@@ -6314,6 +6386,7 @@ class InkCanvasView(context: Context) : View(context) {
             redo = { restore(afterAlpha, afterRadius, afterBase) }, step = HistoryStep.SELECTION,
         )
         updateSelectionColorFill()
+        return { afterAlpha = state.snapshot() }
     }
 
     @VisibleForTesting
@@ -6583,6 +6656,7 @@ class InkCanvasView(context: Context) : View(context) {
      * thread, [flood] it anywhere. A part is drawn once and recycled by [flood] or [close].
      */
     private inner class RegionFloodGrowth(val size: SelectionMaskCompositor.MaskSize, val seeds: List<Pair<Int, Int>>, val margin: Int,
+                                          val tileSize: Int = app.inkloom.engine.v5.surface.MaskTileSurface.DEFAULT_TILE_SIZE,
                                           val flood: (Bitmap, Int, Int) -> FloodFill.Result) : AutoCloseable {
         private val around = PixelRect(seeds.minOf { it.first }, seeds.minOf { it.second }, seeds.maxOf { it.first } + 1, seeds.maxOf { it.second } + 1)
         private var reach = REGION_FILL_FIRST_REACH
@@ -6607,7 +6681,7 @@ class InkCanvasView(context: Context) : View(context) {
             }
             if (union.isEmpty()) { reach *= 2; return null }
             if (union.all { it.toInt() == 0 }) return Result.success(null)
-            val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height)
+            val surface = app.inkloom.engine.v5.surface.MaskTileSurface(size.width, size.height, tileSize)
             surface.beginWrite("region flood").use { write ->
                 write.replaceAlpha(area, union)
                 write.commit().close()
@@ -9007,7 +9081,7 @@ class InkCanvasView(context: Context) : View(context) {
         val within = dustArea.inside(left, top, w, h, source.logicalWidth, source.logicalHeight)
         val dust = app.inkloom.engine.v5.tools.RasterDustFilter.dustMask(rgba, w, h, vectorEditOptions.dustSize, ink = !gaps, others = if (vectorEditOptions.dustReferOthers) DustReferenceLayers.of(this, layerId)?.region(left, top, w, h) else null)
             .let { found -> BooleanArray(found.size) { found[it] && within[it] } }
-        val mask = MaskTileSurface(state.logicalWidth, state.logicalHeight)
+        val mask = MaskTileSurface(state.logicalWidth, state.logicalHeight, MaskTileSurface.SELECTION_TILE_SIZE)
         val sx = state.logicalWidth.toFloat() / source.logicalWidth; val sy = state.logicalHeight.toFloat() / source.logicalHeight
         mask.beginWrite("select dust").use { write ->
             for (y in 0 until h) for (x in 0 until w) if (dust[y * w + x]) {
@@ -10412,18 +10486,53 @@ class InkCanvasView(context: Context) : View(context) {
         rebuildSelectionDerivedState()
     }
 
+    /**
+     * The marching ants follow the selection: worked out from its alpha on [selectionWorker] (a
+     * page-wide selection's edges take a while), shown when they land. Until then the previous ants
+     * stay; a newer selection supersedes a boundary still being worked out.
+     */
     private fun rebuildSelectionDerivedState() {
         selectionBoundaryPreviewMatrix = null
-        selectionBoundaryMask?.close()
         val base = currentSelectionAlphaMask()
+        selectionBoundaryJob?.cancel(false)
+        selectionBoundaryJob = null
         if (base == null) {
+            selectionBoundaryMask?.close()
             selectionBoundaryMask = null
             selectionBoundaryPageBounds = null
         } else {
-            selectionBoundaryMask = base.boundary()
-            selectionBoundaryPageBounds = selectionBoundaryMask?.surface?.snapshot()?.nonZeroBounds()
+            val alpha = base.surface.snapshot()
+            val job = java.util.concurrent.FutureTask {
+                SparseAlphaMask.fromSnapshot(alpha)?.boundary().let { boundary -> boundary to boundary?.surface?.snapshot()?.nonZeroBounds() }
+            }
+            selectionBoundaryJob = job
+            selectionWorker.execute {
+                job.run()
+                v5MainHandler.post { if (selectionBoundaryJob === job) landSelectionBoundary(wait = false) }
+            }
         }
         notifySelectionActiveChanged()
+        invalidate()
+    }
+
+    private var selectionBoundaryJob: java.util.concurrent.FutureTask<Pair<SparseAlphaMask?, PixelRect?>>? = null
+    @VisibleForTesting internal val selectionMarchingAnts: MaskTileSurfaceSnapshot? get() = selectionBoundaryMask?.surface?.snapshot()
+    /** Where the marching ants of a changed selection are worked out. */
+    internal var selectionWorker: java.util.concurrent.Executor = selectionBoundaryWorker
+
+    /** Shows the finished marching ants; with [wait], works them out here first if the worker has not. */
+    internal fun landSelectionBoundary(wait: Boolean = true) {
+        val job = selectionBoundaryJob ?: return
+        if (!job.isDone && !wait) return
+        job.run()
+        val (boundary, bounds) = try { job.get() } catch (failure: java.util.concurrent.ExecutionException) {
+            android.util.Log.e("InkloomCanvas", "The selection's marching ants could not be worked out", failure.cause)
+            null to null
+        }
+        selectionBoundaryJob = null
+        selectionBoundaryMask?.close()
+        selectionBoundaryMask = boundary
+        selectionBoundaryPageBounds = bounds
         invalidate()
     }
 
@@ -10946,6 +11055,7 @@ class InkCanvasView(context: Context) : View(context) {
      */
     private fun resetSelectionViewBinding(clearReselect: Boolean, unbindDocument: Boolean) {
         isolatedTestSelectionAlphaMask?.close(); isolatedTestSelectionAlphaMask = null
+        selectionBoundaryJob?.cancel(false); selectionBoundaryJob = null
         selectionBoundaryMask?.close(); selectionBoundaryMask = null; selectionBoundaryPageBounds = null
         selectionFeatherPixels = 0f
         clearLassoInput()
@@ -11275,6 +11385,8 @@ class InkCanvasView(context: Context) : View(context) {
     internal fun resetSelectionTransform() { selectionCanvasTransform?.reset() }
 
     internal fun finishSelectionTransform(apply: Boolean): Boolean {
+        // Every selection command passes here: the wand's selection still being worked out lands first.
+        pendingWandSelection?.finishNow()
         val draft = selectionCanvasTransform ?: return false
         val finalTransform = draft.pose.rasterMappingFrom(draft.original)
         selectionCanvasTransform = null
@@ -11563,6 +11675,9 @@ class InkCanvasView(context: Context) : View(context) {
         }
         val bucketFillWorker: java.util.concurrent.Executor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "Inkloom-Bucket-Fill").apply { isDaemon = true }
+        }
+        val selectionBoundaryWorker: java.util.concurrent.Executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "Inkloom-Selection-Edges").apply { isDaemon = true }
         }
         const val REFERENCE_WIDTH = 1600f
         /** View > Show tone area's colour: a translucent blue. */
