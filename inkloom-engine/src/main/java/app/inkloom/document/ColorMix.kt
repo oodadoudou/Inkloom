@@ -168,7 +168,7 @@ object ColorMixing {
 /** How a paint-blend brush joins the colour it carries to its drawing colour (WetMixSettings.paintMode). */
 object PaintMixMode {
     const val NORMAL = 0
-    /** Takes up the carried colour readily and keeps the mix bright. */
+    /** Takes up much more of the carried colour than Normal. */
     const val VIVID = 1
     /** Takes up the carried colour readily and darkens toward it. */
     const val DEEP = 2
@@ -193,6 +193,12 @@ object PaintBlending {
     const val OWN_PICKUP = .5f
     /** Normal: at its first touch the brush takes 1 - (1 - Blending) to this power of the colour under it. */
     const val NORMAL_SHARE_POWER = 2.1f
+    /**
+     * Vivid: its share of the carried colour is Normal's to this power. The reference strokes fit
+     * .2 for grey and black paint and want less for coloured pairs and white over green; .25 keeps
+     * the worst of them lowest.
+     */
+    const val VIVID_SHARE_POWER = .25f
     /** Keep opacity: the share of the way to full opacity a dab a tenth of the brush on goes, at the paint's opacity to a power. */
     const val KEEP_OPACITY_BUILD = .072f
     const val KEEP_OPACITY_BUILD_POWER = 1.4f
@@ -220,6 +226,9 @@ object PaintBlending {
         fun channel(u: Float, o: Float) = (u * underWeight + o * ownWeight) / total
         return MixColor(channel(under.r, own.r), channel(under.g, own.g), channel(under.b, own.b), total)
     }
+
+    /** Vivid's share of the carried colour at [blending]: Normal's to a power below 1, so even a little blending takes up most of it. */
+    fun vividShare(blending: Float): Float = normalShare(blending).pow(VIVID_SHARE_POWER)
 
     /** Normal's share of the carried colour at [blending]. */
     fun normalShare(blending: Float): Float = 1f - (1f - blending.coerceIn(0f, 1f)).pow(NORMAL_SHARE_POWER)
@@ -281,21 +290,18 @@ object PaintBlending {
 
     /**
      * The colour of [paint] and [carried] at blending [b], by [mode]. Normal: the carried colour takes
-     * the share [normalShare], by how much colour it holds. Vivid, Deep and Multiply take up the
-     * carried colour faster (1 - (1 - b)^2): Deep also shades toward it, Vivid shades the same but keeps the
-     * brightness of the plain mix, and Multiply shades the normal mix by the carried colour.
+     * the share [normalShare], by how much colour it holds; Vivid the larger share [vividShare].
+     * Deep and Multiply take up the carried colour faster (1 - (1 - b)^2): Deep also shades toward
+     * it, and Multiply shades the plain mix by the carried colour.
      */
     private fun mixed(paint: MixColor, carried: MixColor, b: Float, mode: Int): MixColor {
         if (mode == PaintMixMode.NORMAL) return normalShare(b).let { weighted(paint, 1f - it, carried, it) }
+        if (mode == PaintMixMode.VIVID) return vividShare(b).let { weighted(paint, 1f - it, carried, it) }
         val strong = 1f - (1f - b) * (1f - b)
         val share = strong * carried.a.coerceIn(0f, 1f)
         if (mode == PaintMixMode.MULTIPLY) return shade(weighted(paint, 1f - b, carried, b), carried, share)
         val base = weighted(paint, 1f - strong, carried, strong)
-        val deep = shade(base, carried, DEEP_SHADE * share)
-        if (mode == PaintMixMode.DEEP) return deep
-        val top = maxOf(deep.r, deep.g, deep.b)
-        val scale = if (top > 1e-4f) (maxOf(base.r, base.g, base.b) / top) else 1f
-        return MixColor((deep.r * scale).coerceIn(0f, 1f), (deep.g * scale).coerceIn(0f, 1f), (deep.b * scale).coerceIn(0f, 1f), 1f)
+        return shade(base, carried, DEEP_SHADE * share)
     }
 
     /** [colour] multiplied by [by], at strength [k]: none at 0, a full multiply at 1. */

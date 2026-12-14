@@ -131,8 +131,8 @@ class PaintBlendingTest {
 
     /**
      * The paint modes against sample strokes: an amber brush (224, 163, 20) at Blending 30%
-     * drawn across violet (130, 75, 241) left Vivid (177, 104, 130), Deep (165, 102, 127) and
-     * Multiply (152, 87, 88). Normal is checked stroke by stroke in PaintBlendReferenceTableTest.
+     * drawn across violet (130, 75, 241) left Deep (165, 102, 127) and Multiply (152, 87, 88).
+     * Normal and Vivid are checked stroke by stroke in PaintBlendReferenceTableTest.
      */
     @Test fun `the paint modes mix the carried colour as the sample strokes do`() {
         val amber = MixColor(224 / 255f, 163 / 255f, 20 / 255f, 1f)
@@ -143,7 +143,6 @@ class PaintBlendingTest {
         fun near(name: String, expected: List<Int>, mode: Int, tolerance: Float) = mixed(mode).zip(expected).forEach { (got, want) ->
             assertEquals("$name ${mixed(mode)}", want.toFloat(), got, tolerance)
         }
-        near("vivid", listOf(177, 104, 130), app.inkloom.document.PaintMixMode.VIVID, 14f)
         near("deep", listOf(165, 102, 127), app.inkloom.document.PaintMixMode.DEEP, 5f)
         near("multiply", listOf(152, 87, 88), app.inkloom.document.PaintMixMode.MULTIPLY, 6f)
         // Over nothing every mode lays the drawing colour.
