@@ -923,6 +923,10 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeFloodFill(
     const int height = static_cast<int>(source.info.height);
     if (start_x < 0 || start_x >= width || start_y < 0 || start_y >= height) return bounds_array(env, empty_bounds);
     const std::size_t count = static_cast<std::size_t>(width) * height;
+    // Indices below are ints; the stride must hold a full row of the bitmap it describes.
+    if (count > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        source.info.stride < static_cast<std::uint32_t>(width) * 4 ||
+        destination.info.stride < static_cast<std::uint32_t>(width) * 4) return bounds_array(env, empty_bounds);
     const auto* seed = source.pixels + static_cast<std::size_t>(start_y) * source.info.stride + start_x * 4;
     const std::array<int, 4> touched_channels{
         unpremultiplied_channel(seed, 0), unpremultiplied_channel(seed, 1),
@@ -947,12 +951,14 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeFloodFill(
             std::abs(green - target_channels[1]), std::abs(blue - target_channels[2])});
     };
     if (target_difference(seed) > tolerance) return bounds_array(env, empty_bounds);
-    thread_local std::vector<std::uint8_t> fillable;
-    thread_local std::vector<std::uint8_t> covered;
-    thread_local std::vector<std::uint8_t> scratch_mask;
-    thread_local std::vector<int> distance;
-    thread_local std::vector<int> stack;
-    fillable.assign(count, 0);
+    // Plain per-call buffers, never thread_local: where the arm64 library runs through a binary
+    // translator (x86 tablets and emulators) a thread_local access read a null thread pointer and
+    // crashed the wand. Each pixel enters the scanline stack at most once, so it stays bounded.
+    std::vector<std::uint8_t> fillable(count, 0);
+    std::vector<std::uint8_t> covered;
+    std::vector<std::uint8_t> scratch_mask;
+    std::vector<int> distance;
+    std::vector<int> stack;
     for (int y = 0; y < height; ++y) {
         const auto* row = source.pixels + static_cast<std::size_t>(y) * source.info.stride;
         for (int x = 0; x < width; ++x) {
@@ -960,7 +966,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeFloodFill(
             fillable[static_cast<std::size_t>(y) * width + x] = target_difference(pixel) <= tolerance;
         }
     }
-    const int close_gap = std::clamp(static_cast<int>(close_gap_value), 0, 64);
+    const int close_gap = std::clamp(static_cast<int>(close_gap_value), 0, 100);
     if (close_gap > 0) {
         scratch_mask.resize(count);
         for (std::size_t index = 0; index < count; ++index) scratch_mask[index] = fillable[index] == 0;
@@ -968,8 +974,7 @@ Java_app_inkloom_engine_v5_tools_NativeRasterOps_nativeFloodFill(
         for (std::size_t index = 0; index < count; ++index) fillable[index] = distance[index] > close_gap;
     }
 
-    stack.clear();
-    if (stack.capacity() < std::min<std::size_t>(count, 4096)) stack.reserve(std::min<std::size_t>(count, 4096));
+    stack.reserve(std::min<std::size_t>(count, 4096));
     auto push = [&](int x, int y) {
         const int index = y * width + x;
         if (fillable[index] != 1) return;

@@ -451,21 +451,40 @@ internal class SparseAlphaMask private constructor(
                 }
             }
 
+        // Both bridges go [BAND_ROWS] rows at a time: a whole work piece as one IntArray (16 MB
+        // each way) ran a small heap out of memory when the wand selected most of a 64 MP canvas.
         private fun bitmapFrom(source: MaskTileSurfaceSnapshot, bounds: PixelRect): Bitmap {
             val alpha = source.copyAlpha(bounds)
-            val pixels = IntArray(alpha.size) { index ->
-                val value = alpha[index].toInt().and(0xff)
-                (value shl 24) or (Color.WHITE and 0x00ffffff)
-            }
-            return Bitmap.createBitmap(bounds.width, bounds.height, Bitmap.Config.ARGB_8888).also { bitmap ->
-                bitmap.setPixels(pixels, 0, bounds.width, 0, 0, bounds.width, bounds.height)
+            val width = bounds.width
+            val height = bounds.height
+            return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+                val band = IntArray(width * minOf(height, BAND_ROWS))
+                var top = 0
+                while (top < height) {
+                    val rows = minOf(BAND_ROWS, height - top)
+                    val offset = top * width
+                    for (index in 0 until rows * width)
+                        band[index] = (alpha[offset + index].toInt().and(0xff) shl 24) or (Color.WHITE and 0x00ffffff)
+                    bitmap.setPixels(band, 0, width, 0, top, width, rows)
+                    top += rows
+                }
             }
         }
 
         private fun bitmapAlpha(source: Bitmap): ByteArray {
-            val pixels = IntArray(source.width * source.height)
-            source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-            return ByteArray(pixels.size) { index -> (pixels[index] ushr 24).toByte() }
+            val width = source.width
+            val height = source.height
+            val alpha = ByteArray(width * height)
+            val band = IntArray(width * minOf(height, BAND_ROWS))
+            var top = 0
+            while (top < height) {
+                val rows = minOf(BAND_ROWS, height - top)
+                source.getPixels(band, 0, width, 0, top, width, rows)
+                val offset = top * width
+                for (index in 0 until rows * width) alpha[offset + index] = (band[index] ushr 24).toByte()
+                top += rows
+            }
+            return alpha
         }
     }
 }

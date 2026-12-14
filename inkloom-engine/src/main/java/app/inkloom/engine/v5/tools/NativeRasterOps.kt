@@ -406,19 +406,7 @@ object NativeRasterOps {
         val target = targetColor ?: pixels[startY * width + startX]
         val limit = tolerance.coerceIn(0, 255)
         fun difference(index: Int) = app.inkloom.engine.v5.fill.BucketRegion.difference(pixels[index], target)
-        if (difference(startY * width + startX) > limit) return null
-        val selected = BooleanArray(pixels.size)
-        val stack = ArrayDeque<Int>().apply { add(startY * width + startX) }
-        while (stack.isNotEmpty()) {
-            val index = stack.removeLast()
-            if (selected[index] || difference(index) > limit) continue
-            selected[index] = true
-            val x = index % width
-            if (x > 0) stack.add(index - 1)
-            if (x + 1 < width) stack.add(index + 1)
-            if (index >= width) stack.add(index - width)
-            if (index + width < pixels.size) stack.add(index + width)
-        }
+        val selected = app.inkloom.engine.v5.fill.ScanlineFlood.fill(width, height, startX, startY) { difference(it) <= limit } ?: return null
         val output = IntArray(pixels.size)
         var left = width; var top = height; var right = -1; var bottom = -1
         for (y in 0 until height) for (x in 0 until width) {
