@@ -403,7 +403,7 @@ class AppSettingsStore(context: Context) {
             drawAndHoldEnabled = preferences.getBoolean("drawAndHoldEnabled", true),
             drawAndHoldDelayMillis = preferences.getLong("drawAndHoldDelayMillis", 650L).coerceIn(300L, 1500L),
             fillSensitivity = preferences.getFloat("fillSensitivity", .25f),
-            fillCloseGapPixels = preferences.getFloat("fillCloseGapPixels", 0f).coerceIn(0f, 64f),
+            fillCloseGapPixels = preferences.getFloat("fillCloseGapPixels", 0f).coerceIn(0f, 100f),
             fillAreaScalingPixels = preferences.getFloat("fillAreaScalingPixels", 0f).coerceIn(-64f, 64f),
             fillTargetMode = enumValue(preferences.getString("fillTargetMode", null), FillTargetMode.TOUCHED_COLOR),
             fillTargetColor = preferences.getInt("fillTargetColor", android.graphics.Color.WHITE),
@@ -658,7 +658,7 @@ class AppSettingsStore(context: Context) {
             .putBoolean("drawAndHoldEnabled", persisted.drawAndHoldEnabled)
             .putLong("drawAndHoldDelayMillis", persisted.drawAndHoldDelayMillis.coerceIn(300L, 1500L))
             .putFloat("fillSensitivity", persisted.fillSensitivity)
-            .putFloat("fillCloseGapPixels", persisted.fillCloseGapPixels.coerceIn(0f, 64f))
+            .putFloat("fillCloseGapPixels", persisted.fillCloseGapPixels.coerceIn(0f, 100f))
             .putFloat("fillAreaScalingPixels", persisted.fillAreaScalingPixels.coerceIn(-64f, 64f))
             .putString("fillTargetMode", persisted.fillTargetMode.name)
             .putInt("fillTargetColor", persisted.fillTargetColor)

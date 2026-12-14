@@ -51,9 +51,9 @@ object FloodFill {
         // there too: the native one also peeled the fill away from the page edge.
         if (!connectedOnly || closeGapPixels > 0 || areaScalingPixels < 0 || underLinePixels > 0 ||
             (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
-            return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
+            return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_CLOSE_GAP),
                 areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas,
-                underLinePixels.coerceIn(0, MAX_EFFECT_RADIUS)))
+                underLinePixels.coerceIn(0, MAX_CLOSE_GAP)))
         }
         val fullMask = scratchMask(source.width, source.height)
         val bounds = NativeRasterOps.floodFill(
@@ -62,7 +62,7 @@ object FloodFill {
             startX = startX,
             startY = startY,
             tolerance = tolerance.coerceIn(0, 255),
-            closeGapPixels = closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
+            closeGapPixels = closeGapPixels.coerceIn(0, MAX_CLOSE_GAP),
             areaScalingPixels = areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS),
             targetColor = targetColor,
             expansionShape = when (expansionShape) {
@@ -121,4 +121,6 @@ object FloodFill {
 
     private val scratchMasks = ThreadLocal<Bitmap>()
     private const val MAX_EFFECT_RADIUS = 64
+    /** Leak prevention reaches 100 px, as in the reference app. */
+    private const val MAX_CLOSE_GAP = app.inkloom.engine.v5.fill.EncloseFill.MAX_PIXELS
 }

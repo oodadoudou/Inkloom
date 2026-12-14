@@ -57,7 +57,7 @@ internal fun regionSamplingSettings(
     else barSetting(ids.tolerance, language.text("Color difference", "色差范围"),
         ToolSettingValue((state.colorTolerance * 255f).coerceIn(0f, 255f), 0f..255f, { "±${it.roundToInt()}" }, { onColorTolerance(it.roundToInt() / 255f) }))
     if (state.sampling != RegionSampling.ALL_COLORS) rows += pixelSetting(ids.leak, language.text("Leak prevention", "防止溢出范围"),
-        state.leakPreventionPixels, 0f..64f, onLeakPrevention)
+        state.leakPreventionPixels, 0f..100f, onLeakPrevention)
     val sources = SamplingSources
     rows += choiceSetting("${ids.prefix}.reference", language.text("Sample from", "取样来源"), sources.map { samplingSourceLabel(it, language) },
         sources.indexOf(state.reference).coerceAtLeast(0)) { onReference(sources[it]) }

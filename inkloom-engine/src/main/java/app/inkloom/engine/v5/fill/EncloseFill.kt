@@ -108,6 +108,6 @@ object EncloseFill {
         stack.add(index)
     }
 
-    const val MAX_PIXELS = 64
+    const val MAX_PIXELS = 100
     private const val INK_FLOOR = 24
 }

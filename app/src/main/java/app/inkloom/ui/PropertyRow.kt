@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.ReadOnlyComposable
@@ -149,12 +150,14 @@ internal fun PropertyChoice(label: String, options: List<String>, selected: Int,
                 .padding(start = if (showLabel) 10.dp else 6.dp, end = if (showLabel) 6.dp else 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // The label keeps its own width and the value gives way: a long value (a sampling mode's
+            // full name) ellipsizes itself instead of squeezing the label down to "…".
             if (showLabel) {
-                Text(label, Modifier.weight(1f), color = MutedInk, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = MutedInk, fontSize = 12.sp, maxLines = 1, softWrap = false)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(current, if (showLabel) Modifier else Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(current, Modifier.weight(1f), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (showLabel) TextAlign.End else null)
             Icon(InkloomIcons.ChevronDown, null, Modifier.padding(start = 2.dp).size(16.dp), tint = MutedInk)
         }
         DropdownMenu(open, { open = false }, shape = MenuShape) {

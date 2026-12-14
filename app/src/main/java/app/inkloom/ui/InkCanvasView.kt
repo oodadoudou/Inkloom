@@ -6551,7 +6551,7 @@ class InkCanvasView(context: Context) : View(context) {
         val size = fillCanvasSize() ?: return null
         if (onSparseFillCommitted == null) return null
         val modelToPage = size.width / pageModelWidth.coerceAtLeast(1f)
-        val gap = FloodFill.samplePixels(fillCloseGapPixels, modelToPage).coerceIn(0, 64)
+        val gap = FloodFill.samplePixels(fillCloseGapPixels, modelToPage).coerceIn(0, EncloseFill.MAX_PIXELS)
         val scaling = FloodFill.samplePixels(fillGrowPixels, modelToPage).coerceIn(-64, 64)
         val seeds = fillPageSeeds.map { (x, y) ->
             (x * size.width).toInt().coerceIn(0, size.width - 1) to (y * size.height).toInt().coerceIn(0, size.height - 1)
