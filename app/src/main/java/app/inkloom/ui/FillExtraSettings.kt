@@ -25,7 +25,8 @@ internal fun fillExtraSettings(input: ToolSettingsInput): List<ToolSetting> {
             targets.indexOf(extras.encloseTarget).coerceAtLeast(0)) { set(extras.copy(encloseTarget = targets[it])) }
     }
     val refer = ReferenceTarget.entries
-    rows += choiceSetting("fill.reference", language.text("Refer to", "参照"), refer.map { referenceTargetLabel(it, language) },
+    // The bucket picks its source among its sampling rows.
+    if (s.fillSubTool != FillSubTool.BUCKET) rows += choiceSetting("fill.reference", language.text("Refer to", "参照"), refer.map { referenceTargetLabel(it, language) },
         refer.indexOf(s.referenceTarget)) { input.change { copy(referenceTarget = refer[it]) } }
     return rows
 }

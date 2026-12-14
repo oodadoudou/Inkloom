@@ -99,7 +99,7 @@ class LargePageFillCanvasTest {
         val left = centre - radius - 60; val crop = 2 * radius + 120
         val pixels = IntArray(crop * crop) { if (onRing(left + it % crop, left + it / crop, 3)) Color.BLACK else Color.TRANSPARENT }
         val source = android.graphics.Bitmap.createBitmap(pixels, crop, crop, android.graphics.Bitmap.Config.ARGB_8888)
-        val result = app.inkloom.document.FloodFill.fill(source, crop / 2, crop / 2, 50, closeGapPixels = 6)
+        val result = app.inkloom.document.FloodFill.fill(source, crop / 2, crop / 2, 64, closeGapPixels = 6)
         val expected = IntArray(crop * crop)
         val row = IntArray(result.width)
         for (y in 0 until result.height) {

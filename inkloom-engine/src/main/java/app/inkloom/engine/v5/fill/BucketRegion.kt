@@ -20,6 +20,12 @@ object BucketRegion {
         val shape: FillExpansionShape = FillExpansionShape.ROUND,
         val connectedOnly: Boolean = true,
         val narrowAreas: Boolean = false,
+        /**
+         * The reference app's "transparent area enclosed by lines": the area also runs this far
+         * under the lines around it (pixels it cannot fill), so a fill meets them with no fringe.
+         * It never goes on into fillable pixels beyond a thin line.
+         */
+        val underLinePixels: Int = 0,
     )
 
     /** The pixels the fill covers, or null when the touched pixel is not one it can fill. */
@@ -36,6 +42,7 @@ object BucketRegion {
             options.closeGapPixels <= 0 -> flood(fillable, width, height, seed)
             else -> closedArea(fillable, width, height, seed, options.closeGapPixels.coerceAtMost(EncloseFill.MAX_PIXELS), options.narrowAreas)
         }
+        underLines(region, fillable, width, height, options.underLinePixels.coerceIn(0, EncloseFill.MAX_PIXELS))
         scale(region, pixels, width, height, options.areaScalingPixels.coerceIn(-EncloseFill.MAX_PIXELS, EncloseFill.MAX_PIXELS), options.shape)
         return region
     }
@@ -147,6 +154,12 @@ object BucketRegion {
             }
         }
         return next
+    }
+
+    /** Grows [region] by [amount] into the pixels that are not [fillable] (the lines) only. */
+    internal fun underLines(region: BooleanArray, fillable: BooleanArray, width: Int, height: Int, amount: Int) {
+        if (amount <= 0) return
+        MaskGrowth.grow(region, width, height, amount, allowed = BooleanArray(fillable.size) { !fillable[it] })
     }
 
     /** Area scaling: grows (or, negative, shrinks) [region] by [pixels] in [shape]. */

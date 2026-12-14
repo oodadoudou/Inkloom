@@ -406,7 +406,11 @@ class InkCanvasView(context: Context) : View(context) {
             mask.projection.project(v5StrokeController.previewSnapshot(surface.surfaceId), result.dirtyBounds)
             val preview = mask.projection.preview
             v5MainHandler.post {
-                if (!mask.cancelled && !mask.finished) { layerMaskSurfaces = layerMaskSurfaces + (mask.layerId to preview); invalidate() }
+                if (!mask.cancelled && !mask.finished) {
+                    if (mask.layerId == SELECTION_PEN_TARGET) documentSelectionState?.replaceFrom(preview)
+                    else layerMaskSurfaces = layerMaskSurfaces + (mask.layerId to preview)
+                    invalidate()
+                }
             }
         }
     }
@@ -1473,6 +1477,12 @@ class InkCanvasView(context: Context) : View(context) {
         set(value) { field = value.coerceIn(0f, 1f) }
     /** Magic wand: only the touched, connected area; off selects every pixel of that colour. */
     var selectionContiguous: Boolean = true
+    /** Magic wand: the transparent area enclosed by lines, as the bucket's [fillEnclosedTransparent]. */
+    var selectionEnclosedTransparent: Boolean = false
+    var selectionTransparencyTolerance: Int = 0
+        set(value) { field = value.coerceIn(0, 255) }
+    /** The magic wand takes the touched area only (the enclosed area always does). */
+    private val wandContiguous: Boolean get() = selectionEnclosedTransparent || selectionContiguous
     /** Magic wand: bridge gaps in line art (0 off, 1-3 small to large), as the Close gap. */
     var selectionCloseGapLevel: Int = 0
     /**
@@ -1617,6 +1627,13 @@ class InkCanvasView(context: Context) : View(context) {
     var fillAntiAlias: Boolean = true
     var fillConnectedOnly: Boolean = true
     var fillNarrowAreas: Boolean = false
+    /**
+     * The bucket takes the transparent area enclosed by lines, as the reference app's first sampling
+     * mode: pixels no more opaque than [fillTransparencyTolerance], running on under the lines' edges.
+     */
+    var fillEnclosedTransparent: Boolean = false
+    var fillTransparencyTolerance: Int = 0
+        set(value) { field = value.coerceIn(0, 255) }
     var fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     var gradientBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     var gradientCreatesLayer = false
@@ -1628,6 +1645,20 @@ class InkCanvasView(context: Context) : View(context) {
         ?: if (activeTool == EditorTool.FILL) fillBlendMode else app.inkloom.brushpresetv5.BrushBlendMode.NORMAL
     /** A pixel-art page fills exactly the matching pixels: no smoothing, no growing under lines. */
     private val fillSmooth: Boolean get() = fillAntiAlias && !pixelArt
+    /** The bucket's largest difference from its target: transparency, or each colour channel's (0..255). */
+    private fun fillTolerance(): Int = if (fillEnclosedTransparent) fillTransparencyTolerance
+        else kotlin.math.round(fillSensitivityNow * 255f).toInt().coerceIn(0, 255)
+    /** The colour the bucket fills over: nothing for the enclosed area, else the fill target's (null: the touched one). */
+    private fun fillTarget(): Int? = if (fillEnclosedTransparent) Color.TRANSPARENT else when (fillTargetMode) {
+        app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
+        app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
+        app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
+    }
+    /** Whether the bucket's reference includes the paper: never when it fills over transparency. */
+    private fun fillIncludesPaper(): Boolean = !fillEnclosedTransparent && fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
+    private fun fillConnected(): Boolean = fillEnclosedTransparent || fillConnectedOnly
+    /** The enclosed area's run under its lines, in fill pixels at [scale] per page model pixel. */
+    private fun fillUnderLine(scale: Float): Int = if (fillEnclosedTransparent) FloodFill.samplePixels(ENCLOSED_UNDER_LINE_PIXELS, scale) else 0
     private val fillGrowPixels: Float get() = if (pixelArt) 0f else fillAreaScalingPixels
     var symmetryMode: SymmetryMode = SymmetryMode.NONE
         set(value) { if (field == value) return; field = value; if (value == SymmetryMode.NONE) symmetryGuideGesture = null; invalidate() }
@@ -2200,6 +2231,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     private fun finishLayerMaskGesture(event: MotionEvent, pointerIndex: Int, x: Float, y: Float) {
         val gesture = layerMaskGesture ?: return
+        if (gesture.layerId == SELECTION_PEN_TARGET) return finishSelectionPenGesture(gesture, event, pointerIndex, x, y)
         val surface = editingLayerMaskSurface ?: return cancelLayerMaskGesture()
         val layerId = editingLayerMaskId ?: return cancelLayerMaskGesture()
         val accepted = v5StrokeController.finish(v5DocumentSample(event, pointerIndex, x, y, null, gesture.coverage)) { published ->
@@ -2222,6 +2254,83 @@ class InkCanvasView(context: Context) : View(context) {
             maskBrushContacts.remove(gesture.coverage.surfaceId)
         }
         layerMaskGesture = null
+    }
+
+    /** The selection pen's and eraser's brush, made from their settings (see [SelectionPenBrush]). */
+    var selectionPenProgram: CompiledBrushProgramV5? = null
+    /** The selection when the selection pen's contact began, for its undo. */
+    private var selectionPenBefore: MaskTileSurfaceSnapshot? = null
+
+    /**
+     * The selection pen and eraser paint the selection with their brush, as a layer mask brush
+     * paints its mask: the pen adds the brush's coverage, the eraser (or Alt) takes it away.
+     */
+    private fun beginSelectionPenGesture(event: MotionEvent, pointerIndex: Int, x: Float, y: Float): Boolean {
+        val program = selectionPenProgram ?: return false
+        val state = documentSelectionState ?: return false
+        cancelLayerMaskGesture()
+        finishSelectionTransform(apply = true)
+        val before = state.snapshot()
+        val surface = MaskTileSurface(before.logicalWidth, before.logicalHeight, before.tileSize, initialDefaultAlpha = before.defaultAlpha)
+        if (before.tileCount > 0) surface.beginWrite("open selection stroke").run { composeSurface(before, MaskComposeMode.REPLACE); commit().close() }
+        val coverage = PixelTileSurface(before.logicalWidth, before.logicalHeight, tileSize = before.tileSize)
+        val diameter = (selectionBrushSize / pageModelWidth.coerceAtLeast(1f) * coverage.logicalWidth)
+            .coerceIn(.1f, app.inkloom.document.BrushSizeLimits.MAX_DAB_PIXELS)
+        val paint = brushPaintOps.build(app.inkloom.engine.v5.tools.BrushPaintRequest(program, coverage, diameter, Color.WHITE, 1f, Color.WHITE,
+            sampleTransforms = v5SampleTransforms(coverage))) ?: return false
+        val mode = selectionModeOverride ?: selectionMode
+        selectionModeOverride = null
+        val gesture = MaskBrushContact(SELECTION_PEN_TARGET, surface, coverage,
+            app.inkloom.engine.v5.selection.LayerMaskBrushCoverage(surface, hiding = mode == SelectionMode.SUBTRACT))
+        layerMaskGesture = gesture
+        maskBrushContacts[coverage.surfaceId] = gesture
+        selectionPenBefore = before
+        v5GestureStartNormalized = x to y
+        val accepted = v5StrokeController.begin(coverage.surfaceId, coverage, paint.paintOp, paint.maximumRadius,
+            "preset-v5:${paint.backend}:${program.identity.id}", v5DocumentSample(event, pointerIndex, x, y, null, coverage),
+            program.strokeShaping.smoothing.coerceIn(0f, 1f), globalStrokeStabilization, globalMotionFiltering, brushMotionFiltering())
+        if (!accepted) {
+            maskBrushContacts.remove(coverage.surfaceId)
+            layerMaskGesture = null
+            selectionPenBefore = null
+            return false
+        }
+        invalidate()
+        return true
+    }
+
+    private fun finishSelectionPenGesture(gesture: MaskBrushContact, event: MotionEvent, pointerIndex: Int, x: Float, y: Float) {
+        val before = selectionPenBefore
+        val accepted = v5StrokeController.finish(v5DocumentSample(event, pointerIndex, x, y, null, gesture.coverage)) { published ->
+            try { gesture.projection.finish(published.snapshot, published.dirtyBounds).close() }
+            finally { published.record.close() }
+            val snapshot = gesture.mask.snapshot()
+            gesture.finished = true
+            maskBrushContacts.remove(gesture.coverage.surfaceId)
+            pendingMaskCompletions.add {
+                try { commitSelectionPen(snapshot, before) }
+                finally { pendingMaskPublications-- }
+            }
+            v5MainHandler.post { drainMaskCompletions() }
+        }
+        if (accepted) pendingMaskPublications++
+        else {
+            gesture.cancelled = true
+            gesture.projection.cancel()
+            maskBrushContacts.remove(gesture.coverage.surfaceId)
+            before?.let { documentSelectionState?.replaceFrom(it) }
+            rebuildSelectionDerivedState()
+        }
+        layerMaskGesture = null
+        selectionPenBefore = null
+    }
+
+    /** One selection pen contact lands as one undoable selection edit. */
+    private fun commitSelectionPen(after: MaskTileSurfaceSnapshot, before: MaskTileSurfaceSnapshot?) {
+        val state = documentSelectionState ?: return
+        state.replaceFrom(after)
+        rebuildSelectionDerivedState()
+        recordSelectionHistory(state, before)
     }
 
     private fun recordLayerMaskEdit(
@@ -2266,6 +2375,13 @@ class InkCanvasView(context: Context) : View(context) {
         v5StrokeController.cancel()
         transaction.projection.cancel()
         maskBrushContacts.remove(transaction.coverage.surfaceId)
+        if (transaction.layerId == SELECTION_PEN_TARGET) {
+            // The selection goes back to where the contact found it.
+            selectionPenBefore?.let { documentSelectionState?.replaceFrom(it) }
+            selectionPenBefore = null
+            rebuildSelectionDerivedState()
+            return
+        }
         val surface = editingLayerMaskSurface ?: return
         editingLayerMaskId?.let { layerId -> layerMaskSurfaces = layerMaskSurfaces + (layerId to surface.snapshot()) }
         invalidate()
@@ -3980,6 +4096,7 @@ class InkCanvasView(context: Context) : View(context) {
                         beginAutomaticSelection(normalizedX, normalizedY, event.getX(pointerIndex))
                         return true
                     }
+                    if (selectionShape == SelectionShape.BRUSH && beginSelectionPenGesture(event, pointerIndex, normalizedX, normalizedY)) return true
                     if (selectionShape == SelectionShape.FREEFORM) {
                         if (isSelectionOriginHit(normalizedX, normalizedY)) {
                             commitSelectionContour()
@@ -5724,7 +5841,9 @@ class InkCanvasView(context: Context) : View(context) {
         val maskSize = SelectionMaskCompositor.sampleSize(pageModelWidth, pageModelHeight)
         val sampleWidth = maskSize?.width ?: width.coerceIn(1, 1024)
         val sampleHeight = maskSize?.height ?: (height.coerceAtLeast(1) * (sampleWidth / width.coerceAtLeast(1).toFloat())).toInt().coerceIn(1, 1536)
-        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
+        val enclosed = selectionShape == SelectionShape.MAGIC_WAND && selectionEnclosedTransparent
+        val source = renderDocumentPageBitmap(sampleWidth, sampleHeight, includePaper = !enclosed,
+            centerLines = ActiveCanvasPreferences.value.autoSelect.vectorPath)
         // New, Add, Subtract and Intersect apply as chosen, as Photoshop's and the magic wand do.
         automaticSelectionDraft = AutomaticSelectionDraft(source, x, y, screenX,
             documentSelectionState?.snapshot(), selectionFeatherPixels, selectionFeatherBase,
@@ -5736,7 +5855,8 @@ class InkCanvasView(context: Context) : View(context) {
         val draft = automaticSelectionDraft ?: return
         draft.threshold = (draft.initialThreshold + (screenX - draft.startScreenX) / (320f * resources.displayMetrics.density)).coerceIn(0f, 1f)
         val smartBorder = selectionShape == SelectionShape.SMART_BORDER
-        val tolerance = if (smartBorder) (8f + (1f - draft.threshold) * 56f).toInt() else (draft.threshold * 255f).toInt()
+        val tolerance = if (smartBorder) (8f + (1f - draft.threshold) * 56f).toInt()
+            else if (selectionEnclosedTransparent) selectionTransparencyTolerance else (draft.threshold * 255f).toInt()
         if (tolerance == draft.lastTolerance) return
         draft.lastTolerance = tolerance
         val page = draft.page
@@ -5744,15 +5864,20 @@ class InkCanvasView(context: Context) : View(context) {
         val seedY = (draft.seedY * (page.height - 1)).toInt().coerceIn(0, page.height - 1)
         documentSelectionState?.replaceFrom(draft.before)
         // Snap to symmetry ruler: a selection on each division too; the copies add to the touched one.
-        val copies = if (smartBorder || !selectionContiguous) emptyList() else mirroredSeeds(seedX, seedY, page.width, page.height, EditorTool.SELECT)
+        val copies = if (smartBorder || !wandContiguous) emptyList() else mirroredSeeds(seedX, seedY, page.width, page.height, EditorTool.SELECT)
         composeSelectionAlpha(automaticSelectionAt(draft, page, seedX, seedY, smartBorder, tolerance), draft.mode)
         val copyMode = if (draft.mode == SelectionMode.SUBTRACT) SelectionMode.SUBTRACT else SelectionMode.ADD
         if (draft.mode != SelectionMode.INTERSECT) copies.forEach { (x, y) -> composeSelectionAlpha(automaticSelectionAt(draft, page, x, y, smartBorder, tolerance), copyMode) }
         invalidate()
     }
 
+    /** The wand's target: nothing for the enclosed transparent area, else the touched colour (null). */
+    private fun wandTarget(smartBorder: Boolean): Int? = if (!smartBorder && selectionEnclosedTransparent) Color.TRANSPARENT else null
+    private fun wandUnderLine(smartBorder: Boolean, scale: Float): Int =
+        if (!smartBorder && selectionEnclosedTransparent) FloodFill.samplePixels(ENCLOSED_UNDER_LINE_PIXELS, scale) else 0
+
     private fun automaticSelectionAt(draft: AutomaticSelectionDraft, page: Bitmap, seedX: Int, seedY: Int, smartBorder: Boolean, tolerance: Int): SparseAlphaMask? {
-        return if (!smartBorder && !selectionContiguous) {
+        return if (!smartBorder && !wandContiguous) {
             val pixels = draft.pixels ?: IntArray(page.width * page.height).also { page.getPixels(it, 0, page.width, 0, 0, page.width, page.height); draft.pixels = it }
             val matched = WandColorMatch.select(pixels, pixels[seedY * page.width + seedX], tolerance)
             if (matched.none { it != 0 }) null else {
@@ -5760,7 +5885,9 @@ class InkCanvasView(context: Context) : View(context) {
                 try { SparseAlphaMask.fromFloodFill(mask, 0, 0, page.width, page.height, pageModelWidth, pageModelHeight) } finally { mask.recycle() }
             }
         } else {
-            val region = AutoSelectFlood.fill(page, seedX, seedY, tolerance, smartBorder, selectionCloseGapLevel, page.width / pageModelWidth.coerceAtLeast(1f))
+            val pageScale = page.width / pageModelWidth.coerceAtLeast(1f)
+            val region = AutoSelectFlood.fill(page, seedX, seedY, tolerance, smartBorder, selectionCloseGapLevel, pageScale,
+                targetColor = wandTarget(smartBorder), underLinePixels = wandUnderLine(smartBorder, pageScale))
             try {
                 if (region.isEmpty) null else SparseAlphaMask.fromFloodFill(
                     region.mask, region.left, region.top, page.width, page.height, pageModelWidth, pageModelHeight)
@@ -5787,8 +5914,10 @@ class InkCanvasView(context: Context) : View(context) {
         val pageScale = size.width / pageModelWidth.coerceAtLeast(1f)
         val gap = if (smartBorder) 0 else FloodFill.samplePixels(extras.closeGap(selectionCloseGapLevel), pageScale)
         val scaling = if (smartBorder) 0 else FloodFill.samplePixels(extras.areaScalingPixels, pageScale)
-        val mask = ReferenceParts(size.width, size.height, includePaper = true, centerLines = extras.vectorPath).use { parts ->
-            if (!smartBorder && !selectionContiguous) {
+        val enclosed = !smartBorder && selectionEnclosedTransparent
+        val underLine = wandUnderLine(smartBorder, pageScale)
+        val mask = ReferenceParts(size.width, size.height, includePaper = !enclosed, centerLines = extras.vectorPath).use { parts ->
+            if (!smartBorder && !wandContiguous) {
                 val touched = Bitmap.createBitmap(size.width, 1, Bitmap.Config.ARGB_8888)
                 val seed = try { parts.draw(touched, 0, seedY); touched.getPixel(seedX, 0) } finally { touched.recycle() }
                 return@use SparseAlphaMask.fromMatchingBands(size.width, size.height, { band, top -> parts.draw(band, 0, top) }) {
@@ -5799,13 +5928,14 @@ class InkCanvasView(context: Context) : View(context) {
             val copies = if (smartBorder || draft.mode == SelectionMode.INTERSECT) emptyList()
                 else mirroredSeeds(seedX, seedY, size.width, size.height, EditorTool.SELECT)
             if (gap != 0 || scaling != 0) {
-                regionFloodGrowing(parts, size, listOf(seedX to seedY) + copies, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
-                    AutoSelectFlood.fill(region, x, y, draft.lastTolerance, smartBorder = false, selectionCloseGapLevel, pageScale, extras)
+                regionFloodGrowing(parts, size, listOf(seedX to seedY) + copies, 2 * (gap + kotlin.math.abs(scaling) + underLine) + 2) { region, x, y ->
+                    AutoSelectFlood.fill(region, x, y, draft.lastTolerance, smartBorder = false, selectionCloseGapLevel, pageScale, extras,
+                        targetColor = wandTarget(false), underLinePixels = underLine)
                 }
             } else {
                 val seeds = (listOf(seedX to seedY) + copies).map { (x, y) -> app.inkloom.engine.v5.fill.PageFill.seed(x, y) }
-                app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, null,
-                    antiAlias = smartBorder || extras.antiAlias) { band, top -> parts.draw(band, 0, top); true }
+                app.inkloom.engine.v5.fill.PageFill.coverage(size.width, size.height, seeds, draft.lastTolerance, wandTarget(smartBorder),
+                    antiAlias = smartBorder || extras.antiAlias, underLinePixels = underLine) { band, top -> parts.draw(band, 0, top); true }
             }
         } ?: return
         state.replaceFrom(draft.before)
@@ -6260,7 +6390,7 @@ class InkCanvasView(context: Context) : View(context) {
         val source = renderDocumentPageBitmap(
             sampleWidth,
             sampleHeight,
-            includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY,
+            includePaper = fillIncludesPaper(),
         )
         fillSourceBitmap = source
         fillDrag = FillDragGesture(sampleWidth, sampleHeight)
@@ -6297,18 +6427,15 @@ class InkCanvasView(context: Context) : View(context) {
             source,
             seedX,
             seedY,
-            (fillSensitivityNow * 200f).toInt().coerceIn(0, 255),
+            fillTolerance(),
             closeGapPixels = FloodFill.samplePixels(fillCloseGapPixels, modelToSample),
             areaScalingPixels = FloodFill.samplePixels(fillGrowPixels, modelToSample),
-            targetColor = when (fillTargetMode) {
-                app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-                app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-                app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-            },
+            targetColor = fillTarget(),
             expansionShape = fillExpansionShape,
             antiAlias = fillSmooth,
-            connectedOnly = fillConnectedOnly,
+            connectedOnly = fillConnected(),
             narrowAreas = fillNarrowAreas,
+            underLinePixels = fillUnderLine(modelToSample),
         )
         try {
             if (result.isEmpty) return null
@@ -6350,7 +6477,7 @@ class InkCanvasView(context: Context) : View(context) {
             fillPreviewTop = 0f
             fillPreviewWidth = if (hasSelection()) 1f else 0f
             fillPreviewHeight = if (hasSelection()) 1f else 0f
-            fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
+            fillPreviewTolerance = fillTolerance()
             fillPreviewComputedAt = SystemClock.uptimeMillis()
             return
         }
@@ -6361,7 +6488,7 @@ class InkCanvasView(context: Context) : View(context) {
             drag.extend(fillSeedX, fillSeedY, mirror = { mx, my -> mirroredSeeds(mx, my, drag.width, drag.height) }) { seedX, seedY -> fillCoverageAt(source, seedX, seedY) }
             showFillDrag(source, drag)
         }
-        fillPreviewTolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
+        fillPreviewTolerance = fillTolerance()
     }
 
     /**
@@ -6377,14 +6504,11 @@ class InkCanvasView(context: Context) : View(context) {
         val seeds = app.inkloom.engine.v5.fill.PageFill.inside(fillPageSeeds.map { (x, y) ->
             app.inkloom.engine.v5.fill.PageFill.seed((x * size.width).toInt().coerceIn(0, size.width - 1), (y * size.height).toInt().coerceIn(0, size.height - 1))
         }, size.width, size.height)
-        val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-        val tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
-        val targetColor = when (fillTargetMode) {
-            app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-            app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-            app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-        }
-        val antiAlias = fillSmooth; val connectedOnly = fillConnectedOnly
+        val includePaper = fillIncludesPaper()
+        val tolerance = fillTolerance()
+        val targetColor = fillTarget()
+        val antiAlias = fillSmooth; val connectedOnly = fillConnected()
+        val underLine = fillUnderLine(size.width / pageModelWidth.coerceAtLeast(1f))
         val parts = ReferenceParts(size.width, size.height, includePaper)
         val render = app.inkloom.engine.v5.fill.PageFill.Renderer { band, top -> parts.draw(band, 0, top); true }
         var reader: app.inkloom.engine.v5.fill.PageFill.BandReader? = null
@@ -6402,7 +6526,7 @@ class InkCanvasView(context: Context) : View(context) {
                 else {
                     release()
                     BucketFillJob.Step.Work {
-                        BucketFillJob.Step.Done(app.inkloom.engine.v5.fill.PageFill.coverage(differences, seeds, tolerance, antiAlias, connectedOnly))
+                        BucketFillJob.Step.Done(app.inkloom.engine.v5.fill.PageFill.coverage(differences, seeds, tolerance, antiAlias, connectedOnly, underLine))
                     }
                 }
             }
@@ -6423,7 +6547,7 @@ class InkCanvasView(context: Context) : View(context) {
      * [fillWorker]. The preview's own fill stays once that part would pass the working budget.
      */
     private fun regionFillJob(sampled: SampledFill): BucketFillJob? {
-        if (fillPageSeeds.isEmpty() || !fillConnectedOnly) return null
+        if (fillPageSeeds.isEmpty() || !fillConnected()) return null
         val size = fillCanvasSize() ?: return null
         if (onSparseFillCommitted == null) return null
         val modelToPage = size.width / pageModelWidth.coerceAtLeast(1f)
@@ -6432,18 +6556,15 @@ class InkCanvasView(context: Context) : View(context) {
         val seeds = fillPageSeeds.map { (x, y) ->
             (x * size.width).toInt().coerceIn(0, size.width - 1) to (y * size.height).toInt().coerceIn(0, size.height - 1)
         }
-        val includePaper = fillTargetMode != app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY
-        val tolerance = (fillSensitivityNow * 200f).toInt().coerceIn(0, 255)
-        val target = when (fillTargetMode) {
-            app.inkloom.settings.FillTargetMode.TOUCHED_COLOR -> null
-            app.inkloom.settings.FillTargetMode.TRANSPARENT_ONLY -> Color.TRANSPARENT
-            app.inkloom.settings.FillTargetMode.SPECIFIED_COLOR -> fillTargetColor
-        }
+        val includePaper = fillIncludesPaper()
+        val tolerance = fillTolerance()
+        val target = fillTarget()
+        val underLine = fillUnderLine(modelToPage)
         val shape = fillExpansionShape; val smooth = fillSmooth; val narrow = fillNarrowAreas
         val parts = ReferenceParts(size.width, size.height, includePaper)
-        val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling)) + 2) { region, x, y ->
+        val growth = RegionFloodGrowth(size, seeds, 2 * (gap + kotlin.math.abs(scaling) + underLine) + 2) { region, x, y ->
             FloodFill.fill(region, x, y, tolerance, closeGapPixels = gap, areaScalingPixels = scaling, targetColor = target,
-                expansionShape = shape, antiAlias = smooth, connectedOnly = true, narrowAreas = narrow)
+                expansionShape = shape, antiAlias = smooth, connectedOnly = true, narrowAreas = narrow, underLinePixels = underLine)
         }
         fun draw(): BucketFillJob.Step {
             val region = growth.draw(parts) ?: return BucketFillJob.Step.Done(null)
@@ -11449,6 +11570,10 @@ class InkCanvasView(context: Context) : View(context) {
         /** How close on screen a Correct line gesture must come to pick a line, point or end. */
         private const val VECTOR_CORRECTION_SLOP_DP = 14f
         const val FILL_MAX_SAMPLE_DIMENSION = 1_600f
+        /** How far the enclosed transparent area runs under its lines, in page pixels, as measured in the reference app. */
+        const val ENCLOSED_UNDER_LINE_PIXELS = 4f
+        /** The selection pen's contact among the layer mask brush contacts (no layer has this id). */
+        const val SELECTION_PEN_TARGET = "\u0000selection"
         /** Working bytes per page pixel of a region fill: the colours, the fill's own buffers and the result. */
         private const val REGION_FILL_BYTES_PER_PIXEL = 24L
         /** Working memory per pixel of Advanced fill and Enclose and fill on bit planes, bands included. */

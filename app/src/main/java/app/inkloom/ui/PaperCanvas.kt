@@ -584,6 +584,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillExpansionShape = settings.fillExpansionShape
                 view.fillAntiAlias = settings.fillAntiAlias
                 view.fillConnectedOnly = settings.fillConnectedOnly
+                view.fillEnclosedTransparent = settings.fillEnclosedTransparent
+                view.fillTransparencyTolerance = settings.fillTransparencyTolerance
                 view.fillNarrowAreas = settings.fillNarrowAreas
                 view.fillBlendMode = settings.fillBlendMode
                 view.gradientBlendMode = settings.gradientBlendMode
@@ -776,6 +778,8 @@ internal fun PaperCanvas(layerPickMode: Boolean, onLayerPickCandidates: (List<St
                 view.fillExpansionShape = settings.fillExpansionShape
                 view.fillAntiAlias = settings.fillAntiAlias
                 view.fillConnectedOnly = settings.fillConnectedOnly
+                view.fillEnclosedTransparent = settings.fillEnclosedTransparent
+                view.fillTransparencyTolerance = settings.fillTransparencyTolerance
                 view.fillNarrowAreas = settings.fillNarrowAreas
                 view.fillBlendMode = settings.fillBlendMode
                 view.gradientBlendMode = settings.gradientBlendMode
@@ -976,9 +980,12 @@ internal fun InkCanvasView.applyBrushConfiguration(
     secondaryButtonTrigger = settings.stylusSecondaryTrigger
     selectionShape = settings.selectionShape
     selectionBrushSize = settings.selectionBrushSize
+    selectionPenProgram = compiledBrushProgramV5Cache.resolvePreset(SelectionPenBrush.preset(settings))
     selectionMaskVisibility = settings.selectionMaskVisibility
     selectionThreshold = settings.selectionThreshold
     selectionContiguous = settings.selectionContiguous
+    selectionEnclosedTransparent = settings.selectionEnclosedTransparent
+    selectionTransparencyTolerance = settings.selectionTransparencyTolerance
     selectionCloseGapLevel = settings.selectionCloseGapLevel
     lassoMultipleInput = settings.lassoMultipleInput
     selectionInterpolation = settings.selectionInterpolation
@@ -1009,6 +1016,8 @@ internal fun InkCanvasView.applyBrushConfiguration(
     fillExpansionShape = settings.fillExpansionShape
     fillAntiAlias = settings.fillAntiAlias
     fillConnectedOnly = settings.fillConnectedOnly
+    fillEnclosedTransparent = settings.fillEnclosedTransparent
+    fillTransparencyTolerance = settings.fillTransparencyTolerance
     fillNarrowAreas = settings.fillNarrowAreas
     fillBlendMode = settings.fillBlendMode
     gradientBlendMode = settings.gradientBlendMode

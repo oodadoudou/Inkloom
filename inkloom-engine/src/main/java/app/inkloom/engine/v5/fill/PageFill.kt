@@ -105,6 +105,7 @@ object PageFill {
         targetColor: Int?,
         antiAlias: Boolean,
         connectedOnly: Boolean = true,
+        underLinePixels: Int = 0,
         render: Renderer,
     ): MaskTileSurface? {
         require(width > 0 && height > 0)
@@ -112,7 +113,7 @@ object PageFill {
         if (inside.isEmpty() || workingBytes(width, height) > BUDGET_BYTES) return null
         val differences = Differences(width, height, target(width, inside, targetColor, render) ?: return null)
         BandReader(differences, render).use { reader -> while (!differences.complete) if (!reader.next()) return null }
-        return coverage(differences, inside, tolerance, antiAlias, connectedOnly)
+        return coverage(differences, inside, tolerance, antiAlias, connectedOnly, underLinePixels)
     }
 
     /** The seeds inside a [width] × [height] page. */
@@ -120,7 +121,9 @@ object PageFill {
         seeds.filter { x(it) in 0 until width && y(it) in 0 until height }
 
     /** The fill on gathered [differences]; reads no view state, so it may run on a worker. */
-    fun coverage(differences: Differences, seeds: List<Long>, tolerance: Int, antiAlias: Boolean, connectedOnly: Boolean = true): MaskTileSurface? {
+    fun coverage(differences: Differences, seeds: List<Long>, tolerance: Int, antiAlias: Boolean, connectedOnly: Boolean = true,
+                 /** How far the area runs on under the pixels it cannot fill (see [BucketRegion.Options.underLinePixels]). */
+                 underLinePixels: Int = 0): MaskTileSurface? {
         check(differences.complete) { "the page is not fully read" }
         val width = differences.width; val height = differences.height
         val inside = inside(seeds, width, height)
@@ -132,7 +135,44 @@ object PageFill {
         if (connectedOnly) inside.forEach { area.from(x(it), y(it)) }
         else if (inside.any { (values[y(it) * width + x(it)].toInt() and 255) <= limit }) area.everything()
         if (area.isEmpty) return null
+        if (underLinePixels > 0) underLines(width, height, values, limit, covered, area, underLinePixels)
         return write(width, height, area, covered, values.takeIf { antiAlias && connectedOnly }, limit)
+    }
+
+    /** Grows [covered] [steps] steps into the pixels beyond [limit] only, as [MaskGrowth.grow] does with its allowed set. */
+    private fun underLines(width: Int, height: Int, values: ByteArray, limit: Int, covered: LongArray, area: Flood, steps: Int) {
+        fun line(index: Int) = (values[index].toInt() and 255) > limit
+        var frontier = IntList(1024)
+        for (y in area.top..area.bottom) for (x in area.left..area.right) {
+            val index = y * width + x
+            if (!covered.bit(index)) continue
+            if ((x > 0 && line(index - 1)) || (x < width - 1 && line(index + 1)) ||
+                (y > 0 && line(index - width)) || (y < height - 1 && line(index + width)) ||
+                (x > 0 && y > 0 && line(index - width - 1)) || (x < width - 1 && y > 0 && line(index - width + 1)) ||
+                (x > 0 && y < height - 1 && line(index + width - 1)) || (x < width - 1 && y < height - 1 && line(index + width + 1))) frontier.add(index)
+        }
+        var step = 1
+        while (step <= steps && frontier.size > 0) {
+            val diagonal = step % 2 == 0
+            val next = IntList(frontier.size * 2)
+            for (at in 0 until frontier.size) {
+                val index = frontier[at]
+                val x = index % width; val y = index / width
+                for (dy in -1..1) for (dx in -1..1) {
+                    if ((dx == 0 && dy == 0) || (!diagonal && dx != 0 && dy != 0)) continue
+                    val nx = x + dx; val ny = y + dy
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+                    val neighbour = ny * width + nx
+                    if (covered.bit(neighbour) || !line(neighbour)) continue
+                    covered.setBit(neighbour)
+                    next.add(neighbour)
+                    if (nx < area.left) area.left = nx; if (nx > area.right) area.right = nx
+                    if (ny < area.top) area.top = ny; if (ny > area.bottom) area.bottom = ny
+                }
+            }
+            frontier = if (diagonal) next else next.also { it.addAll(frontier) }
+            step += 1
+        }
     }
 
     fun seed(x: Int, y: Int): Long = (x.toLong() shl 32) or (y.toLong() and 0xffffffffL)

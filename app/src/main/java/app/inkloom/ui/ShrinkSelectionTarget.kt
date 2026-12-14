@@ -29,12 +29,15 @@ internal object ShrinkSelectionTarget {
 internal object AutoSelectFlood {
     /** [pageScale]: sample pixels per page pixel. The smart border keeps its own reading of edges. */
     fun fill(page: android.graphics.Bitmap, x: Int, y: Int, tolerance: Int, smartBorder: Boolean, gapLevel: Int, pageScale: Float,
-             extras: AutoSelectExtras = ActiveCanvasPreferences.value.autoSelect): app.inkloom.document.FloodFill.Result =
+             extras: AutoSelectExtras = ActiveCanvasPreferences.value.autoSelect,
+             /** Transparent for the enclosed transparent area; null takes the touched colour. */
+             targetColor: Int? = null, underLinePixels: Int = 0): app.inkloom.document.FloodFill.Result =
         if (smartBorder) app.inkloom.document.FloodFill.fill(page, x, y, tolerance)
         else app.inkloom.document.FloodFill.fill(page, x, y, tolerance,
             closeGapPixels = app.inkloom.document.FloodFill.samplePixels(extras.closeGap(gapLevel), pageScale),
             areaScalingPixels = app.inkloom.document.FloodFill.samplePixels(extras.areaScalingPixels, pageScale),
-            expansionShape = extras.scalingMode, antiAlias = extras.antiAlias, narrowAreas = extras.narrowAreas)
+            targetColor = targetColor,
+            expansionShape = extras.scalingMode, antiAlias = extras.antiAlias, narrowAreas = extras.narrowAreas, underLinePixels = underLinePixels)
 }
 
 /** Shrink selection's Area scaling, sample pixels for [pageScale] sample pixels per page pixel. */

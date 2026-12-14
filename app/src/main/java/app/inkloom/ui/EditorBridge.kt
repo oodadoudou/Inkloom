@@ -46,9 +46,9 @@ internal class EditorBridge(
     }
 
     /** Magic wand: only the touched, connected area (on), or every pixel of that colour (off). */
-    val selectionContiguous: Boolean get() = settings().selectionContiguous
+    val selectionContiguous: Boolean get() = settings().let { it.selectionEnclosedTransparent || it.selectionContiguous }
 
-    fun setSelectionContiguous(contiguous: Boolean) = updateSettings(settings().copy(selectionContiguous = contiguous))
+    fun setSelectionContiguous(contiguous: Boolean) = updateSettings(settings().let { if (contiguous && it.selectionEnclosedTransparent) it else it.copy(selectionEnclosedTransparent = false, selectionContiguous = contiguous) })
 
     /** Magic wand Close gap level: 0 off, 1-3 small to large. */
     val selectionCloseGapLevel: Int get() = settings().selectionCloseGapLevel

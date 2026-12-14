@@ -39,6 +39,8 @@ object FloodFill {
         connectedOnly: Boolean = true,
         /** "Fill narrow areas", with Close gap: tips thinner than the gap are filled too. */
         narrowAreas: Boolean = false,
+        /** The reference app's enclosed transparent area: how far the area runs under its lines (see [BucketRegion.Options.underLinePixels]). */
+        underLinePixels: Int = 0,
     ): Result {
         if (source.isRecycled || startX !in 0 until source.width || startY !in 0 until source.height) {
             return empty()
@@ -47,10 +49,11 @@ object FloodFill {
         // still fills a tap inside an area narrower than the gap; the native fill stopped the gap's
         // width short of every line and filled nothing in a narrow area. A shrinking area scale goes
         // there too: the native one also peeled the fill away from the page edge.
-        if (!connectedOnly || closeGapPixels > 0 || areaScalingPixels < 0 ||
+        if (!connectedOnly || closeGapPixels > 0 || areaScalingPixels < 0 || underLinePixels > 0 ||
             (expansionShape == FillExpansionShape.DARKEST && areaScalingPixels > 0)) {
             return region(source, startX, startY, BucketRegion.Options(tolerance, closeGapPixels.coerceIn(0, MAX_EFFECT_RADIUS),
-                areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas))
+                areaScalingPixels.coerceIn(-MAX_EFFECT_RADIUS, MAX_EFFECT_RADIUS), targetColor, expansionShape, connectedOnly, narrowAreas,
+                underLinePixels.coerceIn(0, MAX_EFFECT_RADIUS)))
         }
         val fullMask = scratchMask(source.width, source.height)
         val bounds = NativeRasterOps.floodFill(

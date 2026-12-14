@@ -37,6 +37,14 @@ data class AppSettings(
     val fillConnectedOnly: Boolean = true,
     /** "Fill narrow areas", with Close gap. */
     val fillNarrowAreas: Boolean = false,
+    /**
+     * The bucket takes the transparent area enclosed by lines (the reference app's first sampling
+     * mode, its default): pixels no more opaque than [fillTransparencyTolerance], running on under
+     * the lines' edges. Off, it takes the colour range, [fillConnectedOnly] or everywhere.
+     */
+    val fillEnclosedTransparent: Boolean = true,
+    /** The reference app's transparency tolerance, 0..255: the most opaque pixel the enclosed area takes. */
+    val fillTransparencyTolerance: Int = 0,
     val fillSubTool: FillSubTool = FillSubTool.BUCKET,
     val fillBlendMode: app.inkloom.brushpresetv5.BrushBlendMode = app.inkloom.brushpresetv5.BrushBlendMode.NORMAL,
     val gradientKind: GradientKind = GradientKind.LINEAR,
@@ -231,9 +239,20 @@ data class AppSettings(
     val eraserPreset: EraserPreset = EraserPreset.NORMAL_FREE,
     val selectionShape: SelectionShape = SelectionShape.FREEFORM,
     val selectionBrushSize: Float = 42f,
+    /** Selection pen and eraser edge, five steps from softest (0) to hardest (4, the reference app's default). */
+    val selectionPenHardness: Int = 4,
+    val selectionPenPressureSize: Boolean = false,
+    val selectionPenMinSize: Float = 0f,
+    val selectionPenDensity: Float = 1f,
+    val selectionPenPressureDensity: Boolean = false,
+    val selectionPenMinDensity: Float = 0f,
     val selectionThreshold: Float = .25f,
     /** Magic wand: only the touched, connected area; off selects that colour everywhere. */
     val selectionContiguous: Boolean = true,
+    /** Magic wand: the transparent area enclosed by lines, as the bucket's [fillEnclosedTransparent]. */
+    val selectionEnclosedTransparent: Boolean = true,
+    /** Magic wand: the enclosed area's transparency tolerance, 0..255. */
+    val selectionTransparencyTolerance: Int = 0,
     /** Magic wand "Close gap": 0 off, then small, medium and large gaps in the line art are bridged. */
     val selectionCloseGapLevel: Int = 0,
     /** Lasso selection mode: off closes a freehand lasso on pen-up (Single stroke), on keeps adding strokes (Multiple input). */
@@ -392,6 +411,9 @@ class AppSettingsStore(context: Context) {
             fillAntiAlias = preferences.getBoolean("fillAntiAlias", true),
             fillConnectedOnly = preferences.getBoolean("fillConnectedOnly", true),
             fillNarrowAreas = preferences.getBoolean("fillNarrowAreas", false),
+            // Settings saved before the enclosed area keep the colour range they had.
+            fillEnclosedTransparent = preferences.getBoolean("fillEnclosedTransparent", !preferences.contains("fillConnectedOnly")),
+            fillTransparencyTolerance = preferences.getInt("fillTransparencyTolerance", 0).coerceIn(0, 255),
             fillSubTool = enumValue(preferences.getString("fillSubTool", null), FillSubTool.BUCKET),
             fillBlendMode = enumValue(preferences.getString("fillBlendMode", null), app.inkloom.brushpresetv5.BrushBlendMode.NORMAL),
             gradientKind = enumValue(preferences.getString("gradientKind", null), GradientKind.LINEAR),
@@ -533,9 +555,17 @@ class AppSettingsStore(context: Context) {
             eraserPreset = enumValue(preferences.getString("eraserPreset", null), EraserPreset.NORMAL_FREE),
             selectionShape = enumValue(preferences.getString("selectionShape", null), SelectionShape.FREEFORM),
             selectionBrushSize = preferences.getFloat("selectionBrushSize", 42f).coerceIn(4f, 300f),
+            selectionPenHardness = preferences.getInt("selectionPenHardness", 4).coerceIn(0, 4),
+            selectionPenPressureSize = preferences.getBoolean("selectionPenPressureSize", false),
+            selectionPenMinSize = preferences.getFloat("selectionPenMinSize", 0f).coerceIn(0f, 1f),
+            selectionPenDensity = preferences.getFloat("selectionPenDensity", 1f).coerceIn(0f, 1f),
+            selectionPenPressureDensity = preferences.getBoolean("selectionPenPressureDensity", false),
+            selectionPenMinDensity = preferences.getFloat("selectionPenMinDensity", 0f).coerceIn(0f, 1f),
             selectionMaskVisibility = preferences.getFloat("selectionMaskVisibility", .25f).coerceIn(0f, 1f),
             selectionThreshold = preferences.getFloat("selectionThreshold", .25f).coerceIn(0f, 1f),
             selectionContiguous = preferences.getBoolean("selectionContiguous", true),
+            selectionEnclosedTransparent = preferences.getBoolean("selectionEnclosedTransparent", !preferences.contains("selectionContiguous")),
+            selectionTransparencyTolerance = preferences.getInt("selectionTransparencyTolerance", 0).coerceIn(0, 255),
             selectionCloseGapLevel = preferences.getInt("selectionCloseGapLevel", 0).coerceIn(0, 3),
             lassoMultipleInput = preferences.getBoolean("lassoMultipleInput", false),
             selectionInterpolation = enumValue(preferences.getString("selectionInterpolation", null), app.inkloom.engine.v5.tools.SelectionInterpolation.BILINEAR),
@@ -636,6 +666,8 @@ class AppSettingsStore(context: Context) {
             .putBoolean("fillAntiAlias", persisted.fillAntiAlias)
             .putBoolean("fillConnectedOnly", persisted.fillConnectedOnly)
             .putBoolean("fillNarrowAreas", persisted.fillNarrowAreas)
+            .putBoolean("fillEnclosedTransparent", persisted.fillEnclosedTransparent)
+            .putInt("fillTransparencyTolerance", persisted.fillTransparencyTolerance.coerceIn(0, 255))
             .putString("fillSubTool", persisted.fillSubTool.name)
             .putString("fillBlendMode", persisted.fillBlendMode.name)
             .putString("gradientKind", persisted.gradientKind.name)
@@ -774,8 +806,16 @@ class AppSettingsStore(context: Context) {
             .putString("selectionShape", persisted.selectionShape.name)
             .putFloat("selectionBrushSize", persisted.selectionBrushSize.coerceIn(4f, 300f))
             .putFloat("selectionMaskVisibility", persisted.selectionMaskVisibility.coerceIn(0f, 1f))
+            .putInt("selectionPenHardness", persisted.selectionPenHardness.coerceIn(0, 4))
+            .putBoolean("selectionPenPressureSize", persisted.selectionPenPressureSize)
+            .putFloat("selectionPenMinSize", persisted.selectionPenMinSize.coerceIn(0f, 1f))
+            .putFloat("selectionPenDensity", persisted.selectionPenDensity.coerceIn(0f, 1f))
+            .putBoolean("selectionPenPressureDensity", persisted.selectionPenPressureDensity)
+            .putFloat("selectionPenMinDensity", persisted.selectionPenMinDensity.coerceIn(0f, 1f))
             .putFloat("selectionThreshold", persisted.selectionThreshold.coerceIn(0f, 1f))
             .putBoolean("selectionContiguous", persisted.selectionContiguous)
+            .putBoolean("selectionEnclosedTransparent", persisted.selectionEnclosedTransparent)
+            .putInt("selectionTransparencyTolerance", persisted.selectionTransparencyTolerance.coerceIn(0, 255))
             .putInt("selectionCloseGapLevel", persisted.selectionCloseGapLevel.coerceIn(0, 3))
             .putBoolean("lassoMultipleInput", persisted.lassoMultipleInput)
             .putString("selectionInterpolation", persisted.selectionInterpolation.name)

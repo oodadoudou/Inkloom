@@ -173,7 +173,7 @@ internal class ExtraCommandWiring(private val h: ExtraCommandHandlers) : EditorC
             id in c.vectorEraseModes -> h.changeSettings { it.withVectorEraseMode(c.vectorEraseModes.getValue(id)) }
             id in c.selectionModes -> h.changeSettings { it.copy(selectionMode = c.selectionModes.getValue(id)) }
             id == c.FILL_ANTI_ALIAS -> h.changeSettings { it.copy(fillAntiAlias = !it.fillAntiAlias) }
-            id == c.FILL_CONTIGUOUS -> h.changeSettings { it.copy(fillConnectedOnly = !it.fillConnectedOnly) }
+            id == c.FILL_CONTIGUOUS -> h.changeSettings { it.copy(fillEnclosedTransparent = false, fillConnectedOnly = !(it.fillEnclosedTransparent || it.fillConnectedOnly)) }
             id == c.FILL_CLOSE_GAP -> h.changeSettings { it.copy(fillCloseGapPixels = if (it.fillCloseGapPixels > 0f) 0f else FILL_CLOSE_GAP_ON) }
             id == c.FILL_AREA_SCALING -> h.changeSettings { it.copy(fillAreaScalingPixels = if (it.fillAreaScalingPixels != 0f) 0f else FILL_AREA_SCALING_ON) }
             id == c.SUBTOOL_PREVIOUS || id == c.SUBTOOL_NEXT -> h.stepSubtool(if (id == c.SUBTOOL_NEXT) 1 else -1)
@@ -278,7 +278,7 @@ internal class ExtraCommandWiring(private val h: ExtraCommandHandlers) : EditorC
             id in c.vectorEraseModes -> settings.vectorEraseMode == c.vectorEraseModes.getValue(id)
             id in c.selectionModes -> settings.selectionMode == c.selectionModes.getValue(id)
             id == c.FILL_ANTI_ALIAS -> settings.fillAntiAlias
-            id == c.FILL_CONTIGUOUS -> settings.fillConnectedOnly
+            id == c.FILL_CONTIGUOUS -> settings.fillEnclosedTransparent || settings.fillConnectedOnly
             id == c.FILL_CLOSE_GAP -> settings.fillCloseGapPixels > 0f
             id == c.FILL_AREA_SCALING -> settings.fillAreaScalingPixels != 0f
             id == c.SUBTOOL_LOCK -> brush != null && h.brushLocked(brush)

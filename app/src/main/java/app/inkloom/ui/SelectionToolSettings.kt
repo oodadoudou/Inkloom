@@ -47,13 +47,11 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
     val shape = s.selectionShape
     val result = mutableListOf<ToolSetting>()
     if (shape != SelectionShape.OBJECT) result += selectionModeSetting(s.selectionMode, language, input.onSelectionMode) else result += objectToolSettings(input)
-    if (shape == SelectionShape.MAGIC_WAND || shape == SelectionShape.SMART_BORDER) result += percentSetting(Ids.SELECT_TOLERANCE,
-        if (shape == SelectionShape.MAGIC_WAND) language.text("Tolerance", "容差") else language.text("Detail", "细节"), s.selectionThreshold, 0f..1f) {
+    if (shape == SelectionShape.SMART_BORDER) result += percentSetting(Ids.SELECT_TOLERANCE, language.text("Detail", "细节"), s.selectionThreshold, 0f..1f) {
         input.change { copy(selectionThreshold = it) }
     }
-    if (shape == SelectionShape.BRUSH) result += pixelSetting(Ids.SELECT_PEN_SIZE, language.text("Size", "大小"), s.selectionBrushSize, 4f..300f) {
-        input.change { copy(selectionBrushSize = it) }
-    }
+    if (shape == SelectionShape.MAGIC_WAND) result += magicWandSamplingSettings(input)
+    if (shape == SelectionShape.BRUSH) result += selectionPenSettings(input)
     if (shape == SelectionShape.FREEFORM) result += choiceSetting("select.lassoInput", language.text("Lasso", "套索"),
         listOf(language.text("Single stroke", "单笔"), language.text("Multiple input", "多次输入")), if (s.lassoMultipleInput) 1 else 0) {
         input.change { copy(lassoMultipleInput = it == 1) }
@@ -67,11 +65,8 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
         setOfNotNull(FigureInputRow.CORNERS.takeIf { shape == SelectionShape.RECTANGLE }, FigureInputRow.FROM_CENTER, FigureInputRow.ASPECT, FigureInputRow.ADJUST_ANGLE))
     if (shape == SelectionShape.POLYLINE) result += figureInputSettings(FigureInputTool.SELECTION_POLYLINE, input,
         setOf(FigureInputRow.CURVE, FigureInputRow.LINE_SNAP), listOf(PolylineCurve.STRAIGHT, PolylineCurve.SPLINE, PolylineCurve.QUADRATIC))
-    if (shape == SelectionShape.MAGIC_WAND) result += switchSetting("select.contiguous", language.text("Contiguous", "连续"), s.selectionContiguous) {
-        input.change { copy(selectionContiguous = it) }
-    }
     result += autoSelectSettings(input, shape)
-    if (shape in setOf(SelectionShape.MAGIC_WAND, SelectionShape.SMART_BORDER, SelectionShape.SHRINK)) {
+    if (shape in setOf(SelectionShape.SMART_BORDER, SelectionShape.SHRINK)) {
         val targets = ReferenceTarget.entries
         result += choiceSetting("select.reference", language.text("Refer to", "参照"), targets.map { referenceTargetLabel(it, language) },
             targets.indexOf(s.autoSelectReferenceTarget)) { input.change { copy(autoSelectReferenceTarget = targets[it]) } }
@@ -99,6 +94,56 @@ internal fun selectionToolSettings(input: ToolSettingsInput): List<ToolSetting> 
         }
     }, methods.indexOf(s.selectionInterpolation)) { input.change { copy(selectionInterpolation = methods[it]) } }
     return result
+}
+
+/**
+ * The selection pen's and eraser's brush, in the reference app's order: edge hardness in five
+ * steps, size, minimum size by pressure, density, minimum density by pressure.
+ */
+private fun selectionPenSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val language = input.language
+    val edges = listOf(language.text("Softest", "最柔"), language.text("Soft", "柔"), language.text("Medium", "中"),
+        language.text("Hard", "硬"), language.text("Hardest", "最硬"))
+    val rows = mutableListOf(
+        choiceSetting("select.penEdge", language.text("Edge hardness", "边缘硬度"), edges, s.selectionPenHardness.coerceIn(0, SelectionPenBrush.HARDEST)) {
+            input.change { copy(selectionPenHardness = it) }
+        },
+        pixelSetting(Ids.SELECT_PEN_SIZE, language.text("Size", "大小"), s.selectionBrushSize, 4f..300f) { input.change { copy(selectionBrushSize = it) } },
+        switchSetting("select.penPressureSize", language.text("Size by pressure", "笔压影响大小"), s.selectionPenPressureSize) {
+            input.change { copy(selectionPenPressureSize = it) }
+        },
+    )
+    if (s.selectionPenPressureSize) rows += percentSetting("select.penMinSize", language.text("Minimum size", "最小大小"), s.selectionPenMinSize, 0f..1f) {
+        input.change { copy(selectionPenMinSize = it) }
+    }
+    rows += percentSetting("select.penDensity", language.text("Density", "浓度"), s.selectionPenDensity, 0f..1f) { input.change { copy(selectionPenDensity = it) } }
+    rows += switchSetting("select.penPressureDensity", language.text("Density by pressure", "笔压影响浓度"), s.selectionPenPressureDensity) {
+        input.change { copy(selectionPenPressureDensity = it) }
+    }
+    if (s.selectionPenPressureDensity) rows += percentSetting("select.penMinDensity", language.text("Minimum density", "最小浓度"), s.selectionPenMinDensity, 0f..1f) {
+        input.change { copy(selectionPenMinDensity = it) }
+    }
+    return rows
+}
+
+/** The magic wand's sampling, as the bucket's (the reference app's options). */
+private fun magicWandSamplingSettings(input: ToolSettingsInput): List<ToolSetting> {
+    val s = input.settings
+    val extras = app.inkloom.settings.CanvasPreferences.decode(s.canvasPreferences).autoSelect
+    fun setExtras(next: app.inkloom.settings.AutoSelectExtras) = input.change {
+        copy(canvasPreferences = app.inkloom.settings.CanvasPreferences.decode(canvasPreferences).copy(autoSelect = next).encode())
+    }
+    return regionSamplingSettings(RegionSamplingState(RegionSampling.of(s.selectionEnclosedTransparent, s.selectionContiguous),
+        s.selectionTransparencyTolerance, s.selectionThreshold, extras.closeGap(s.selectionCloseGapLevel), s.autoSelectReferenceTarget, extras.antiAlias),
+        RegionSamplingIds(Ids.SELECT_TOLERANCE, Ids.SELECT_GAP, "select"), input.language,
+        onSampling = { mode -> input.change { copy(selectionEnclosedTransparent = mode == RegionSampling.ENCLOSED_TRANSPARENT,
+            selectionContiguous = mode != RegionSampling.ALL_COLORS) } },
+        onTransparencyTolerance = { input.change { copy(selectionTransparencyTolerance = it) } },
+        onColorTolerance = { input.change { copy(selectionThreshold = it) } },
+        onLeakPrevention = { setExtras(extras.copy(closeGapPixels = it)) },
+        onReference = { input.change { copy(autoSelectReferenceTarget = it) } },
+        onAntiAlias = { setExtras(extras.copy(antiAlias = it)) })
 }
 
 internal fun referenceTargetLabel(target: ReferenceTarget, language: UiLanguage): String = when (target) {

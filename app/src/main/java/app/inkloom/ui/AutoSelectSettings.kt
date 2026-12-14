@@ -20,11 +20,12 @@ internal fun autoSelectSettings(input: ToolSettingsInput, shape: SelectionShape)
     val e = CanvasPreferences.decode(s.canvasPreferences).autoSelect
     fun set(next: AutoSelectExtras) = input.change { copy(canvasPreferences = CanvasPreferences.decode(canvasPreferences).copy(autoSelect = next).encode()) }
     val gap = e.closeGap(s.selectionCloseGapLevel)
-    val rows = mutableListOf(pixelSetting(Ids.SELECT_GAP, language.text("Close gap", "闭合间隙"), gap, 0f..64f) { set(e.copy(closeGapPixels = it)) })
+    // The magic wand's leak prevention (Close gap) and anti-aliasing are among its sampling rows.
+    val rows = if (shape == SelectionShape.MAGIC_WAND) mutableListOf()
+        else mutableListOf(pixelSetting(Ids.SELECT_GAP, language.text("Close gap", "闭合间隙"), gap, 0f..64f) { set(e.copy(closeGapPixels = it)) })
     val vectorLabel = language.text("Fill up to vector path", "填充到矢量路径")
     if (shape == SelectionShape.MAGIC_WAND) {
-        if (gap > 0f) rows += switchSetting("select.narrow", language.text("Fill narrow areas", "填充狭窄区域"), e.narrowAreas) { set(e.copy(narrowAreas = it)) }
-        rows += switchSetting("select.antiAlias", language.text("Anti-aliasing", "抗锯齿"), e.antiAlias) { set(e.copy(antiAlias = it)) }
+        if (gap > 0f && s.selectionContiguous) rows += switchSetting("select.narrow", language.text("Fill narrow areas", "填充狭窄区域"), e.narrowAreas) { set(e.copy(narrowAreas = it)) }
         rows += pixelSetting("select.areaScaling", language.text("Area scaling", "区域缩放"), e.areaScalingPixels, -64f..64f) { set(e.copy(areaScalingPixels = it)) }
         if (e.areaScalingPixels != 0f) {
             val modes = FillExpansionShape.entries
