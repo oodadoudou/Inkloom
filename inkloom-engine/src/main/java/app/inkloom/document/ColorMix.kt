@@ -156,12 +156,14 @@ object ColorMixing {
 /**
  * Paint blend, the brush model of the fluid painting feel. Four values decide each dab's paint:
  * Blending (how much of the colour under the brush replaces the drawing colour), Water (how
- * transparent the paint is: a stroke settles at that opacity however often it passes), Persistence
- * (how long the brush keeps the colour it picked up) and Keep opacity (blending changes the colour
- * but never thins the paint). The colour comes from the layer as it was before the stroke and
- * fades slowly from the brush even at Persistence 0, so it trails out behind; the opacity also
- * counts the stroke's own fresh paint, so a stroke stays solid where it passes over nothing.
- * Every formula is one function here, matched against sample strokes.
+ * transparent the paint is where nothing opaque lies under it), Persistence (how long the brush
+ * keeps the colour it picked up) and Keep opacity (the stroke builds up its opacity as it goes
+ * instead of settling). The brush samples the layer as it was before the stroke, just ahead of
+ * itself, and, for half, its own fresh paint, as half of a moving brush lies on paint it has just
+ * laid: so over one colour a stroke settles short of the share its first touch takes, and the
+ * colour it carries trails out behind it. Water thins only the paint: over an opaque layer a
+ * stroke stays opaque, over nothing it settles at the water's opacity, and over half-transparent
+ * paint in between. Every formula is one function here, matched against reference strokes.
  */
 /** How a paint-blend brush joins the colour it carries to its drawing colour (WetMixSettings.paintMode). */
 object PaintMixMode {
@@ -178,10 +180,22 @@ object PaintMixMode {
 
 object PaintBlending {
     /** Share of its carried colour the brush keeps per dab a tenth of the brush apart, at Persistence 0 and 100%. */
-    const val KEEP_PER_TENTH_AT_NONE = .94f
-    const val KEEP_PER_TENTH_AT_FULL = .98f
-    /** Water's opacity curve: the paint's opacity is (1 - water) to this power. */
-    const val WATER_OPACITY_POWER = .6f
+    const val KEEP_PER_TENTH_AT_NONE = .85f
+    const val KEEP_PER_TENTH_AT_FULL = .93f
+    /**
+     * Where the brush picks up, in brush radii: a disc [PICKUP_REACH] wide centred [PICKUP_AHEAD]
+     * ahead along the stroke, so the colour under a stroke starts to show just before the brush
+     * reaches it, as in the reference strokes.
+     */
+    const val PICKUP_AHEAD = 1.4f
+    const val PICKUP_REACH = .5f
+    /** Share of what the brush samples that is its own fresh paint: half of a moving brush lies on paint it has just laid. */
+    const val OWN_PICKUP = .5f
+    /** Normal: at its first touch the brush takes 1 - (1 - Blending) to this power of the colour under it. */
+    const val NORMAL_SHARE_POWER = 2.1f
+    /** Keep opacity: the share of the way to full opacity a dab a tenth of the brush on goes, at the paint's opacity to a power. */
+    const val KEEP_OPACITY_BUILD = .072f
+    const val KEEP_OPACITY_BUILD_POWER = 1.4f
 
     /** Share of the carried colour kept per dab [spacingRatio] apart. */
     fun keptPerDab(persistence: Float, spacingRatio: Float): Float {
@@ -189,16 +203,51 @@ object PaintBlending {
         return perTenth.pow((spacingRatio / .1f).coerceIn(.05f, 10f))
     }
 
-    /** The colour the brush carries after one dab over [under]. */
-    fun carry(carried: MixColor, under: MixColor, persistence: Float, spacingRatio: Float): MixColor =
-        ColorMixing.carry(carried, under, 1f - keptPerDab(persistence, spacingRatio))
+    /** The colour the brush carries after one dab that sampled [sampled]. */
+    fun carry(carried: MixColor, sampled: MixColor, persistence: Float, spacingRatio: Float): MixColor =
+        ColorMixing.carry(carried, sampled, 1f - keptPerDab(persistence, spacingRatio))
+
+    /** The layer's opacity as the brush carries it after one more dab over opacity [under]. */
+    fun carryOpacity(carried: Float, under: Float, persistence: Float, spacingRatio: Float): Float =
+        carried + (under - carried) * (1f - keptPerDab(persistence, spacingRatio))
+
+    /** What the brush samples: the layer under it and, for [OWN_PICKUP], its own fresh paint, each by how opaque it is. */
+    fun pickup(under: MixColor, own: MixColor): MixColor {
+        val underWeight = (1f - OWN_PICKUP) * under.a.coerceIn(0f, 1f)
+        val ownWeight = OWN_PICKUP * own.a.coerceIn(0f, 1f)
+        val total = underWeight + ownWeight
+        if (total <= 1e-6f) return MixColor.CLEAR
+        fun channel(u: Float, o: Float) = (u * underWeight + o * ownWeight) / total
+        return MixColor(channel(under.r, own.r), channel(under.g, own.g), channel(under.b, own.b), total)
+    }
+
+    /** Normal's share of the carried colour at [blending]. */
+    fun normalShare(blending: Float): Float = 1f - (1f - blending.coerceIn(0f, 1f)).pow(NORMAL_SHARE_POWER)
 
     /** Blending under pen [pressure]: with [byPressure] a light touch blends fully and a full press lays the drawing colour. */
     fun blendingAt(blending: Float, byPressure: Boolean, pressure: Float): Float =
         blending.coerceIn(0f, 1f) * if (byPressure) 1f - pressure.coerceIn(0f, 1f) else 1f
 
-    /** Water as the paint's opacity: 1 when dry, 0 at full water. */
-    fun waterOpacity(water: Float): Float = (1f - water.coerceIn(0f, 1f)).pow(WATER_OPACITY_POWER)
+    /** Water's opacity curve, matched against strokes over an empty layer: (water, opacity) pairs, straight between them. */
+    private val WATER_OPACITY = floatArrayOf(0f, 1f, .15f, .902f, .3f, .776f, .5f, .56f, .7f, .295f, .85f, .11f, 1f, 0f)
+
+    /** Water as the paint's opacity: 1 when dry, 0 at full water; a stroke over an empty layer settles at it. */
+    fun waterOpacity(water: Float): Float {
+        val w = water.coerceIn(0f, 1f)
+        var i = 2
+        while (i < WATER_OPACITY.size - 2 && WATER_OPACITY[i] < w) i += 2
+        val t = (w - WATER_OPACITY[i - 2]) / (WATER_OPACITY[i] - WATER_OPACITY[i - 2])
+        return WATER_OPACITY[i - 1] + (WATER_OPACITY[i + 1] - WATER_OPACITY[i - 1]) * t
+    }
+
+    /**
+     * Keep opacity: the opacity a stroke has built after one more dab [spacingRatio] on, of paint as
+     * opaque as [paintOpacity]; the more water, the slower it builds.
+     */
+    fun builtOpacity(built: Float, paintOpacity: Float, spacingRatio: Float): Float {
+        val perTenth = 1f - KEEP_OPACITY_BUILD * paintOpacity.coerceIn(0f, 1f).pow(KEEP_OPACITY_BUILD_POWER)
+        return 1f - (1f - built.coerceIn(0f, 1f)) * perTenth.pow((spacingRatio / .1f).coerceIn(.05f, 10f))
+    }
 
     /**
      * Water under pen [pressure]: with [byPressure] and some water, a lighter touch holds more water,
@@ -220,24 +269,24 @@ object PaintBlending {
 
     /**
      * The straight colour one dab lays down: the drawing colour [paint] against the [carried] colour.
-     * [layerAlpha] is the opacity under the brush now, the stroke's own paint included.
+     * [cover] is the layer's opacity under the brush as the brush carries it: the paint is as opaque
+     * as its water lets it be over nothing, and fully so over an opaque layer.
      */
-    fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, keepOpacity: Boolean, layerAlpha: Float = carried.a,
+    fun paint(paint: MixColor, carried: MixColor, blending: Float, water: Float, cover: Float = carried.a,
               mode: Int = PaintMixMode.NORMAL): MixColor {
-        val b = blending.coerceIn(0f, 1f)
-        val blended = mixed(paint, carried, b, PaintMixMode.normalize(mode))
-        val blendedAlpha = if (keepOpacity) 1f else (1f - b) + b * maxOf(carried.a, layerAlpha.coerceIn(0f, 1f))
-        return blended.copy(a = (blendedAlpha * waterOpacity(water)).coerceIn(0f, 1f))
+        val blended = mixed(paint, carried, blending.coerceIn(0f, 1f), PaintMixMode.normalize(mode))
+        val opacity = waterOpacity(water)
+        return blended.copy(a = (opacity + (1f - opacity) * cover.coerceIn(0f, 1f)).coerceIn(0f, 1f))
     }
 
     /**
      * The colour of [paint] and [carried] at blending [b], by [mode]. Normal: the carried colour takes
-     * the share [b], by how much colour it holds. Vivid, Deep and Multiply take up the carried colour
-     * faster (1 - (1 - b)^2): Deep also shades toward it, Vivid shades the same but keeps the
+     * the share [normalShare], by how much colour it holds. Vivid, Deep and Multiply take up the
+     * carried colour faster (1 - (1 - b)^2): Deep also shades toward it, Vivid shades the same but keeps the
      * brightness of the plain mix, and Multiply shades the normal mix by the carried colour.
      */
     private fun mixed(paint: MixColor, carried: MixColor, b: Float, mode: Int): MixColor {
-        if (mode == PaintMixMode.NORMAL) return weighted(paint, 1f - b, carried, b)
+        if (mode == PaintMixMode.NORMAL) return normalShare(b).let { weighted(paint, 1f - it, carried, it) }
         val strong = 1f - (1f - b) * (1f - b)
         val share = strong * carried.a.coerceIn(0f, 1f)
         if (mode == PaintMixMode.MULTIPLY) return shade(weighted(paint, 1f - b, carried, b), carried, share)

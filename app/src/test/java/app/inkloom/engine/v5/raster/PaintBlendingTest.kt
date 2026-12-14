@@ -41,34 +41,48 @@ class PaintBlendingTest {
     private fun Int.alpha() = this ushr 24
 
     @Test fun `no blending and no water lays the drawing colour as it is`() {
-        val paint = PaintBlending.paint(blueColor, redColor, 0f, 0f, keepOpacity = false)
+        val paint = PaintBlending.paint(blueColor, redColor, 0f, 0f)
         assertEquals(1f, paint.b, 1e-4f); assertEquals(0f, paint.r, 1e-4f); assertEquals(1f, paint.a, 1e-4f)
         val surface = blended(WetMixSettings())
         assertTrue("blue over the band: ${Integer.toHexString(surface.pixelAt(60, 32))}", surface.pixelAt(60, 32).blue() > 240 && surface.pixelAt(60, 32).red() < 15)
     }
 
-    @Test fun `blending takes the colour under the brush, and thins the paint over an empty canvas unless opacity is kept`() {
-        val half = PaintBlending.paint(blueColor, redColor, .5f, 0f, keepOpacity = false)
-        assertEquals(.5f, half.r, .01f); assertEquals(.5f, half.b, .01f); assertEquals(1f, half.a, 1e-4f)
-        val overEmpty = PaintBlending.paint(blueColor, MixColor.CLEAR, .6f, 0f, keepOpacity = false)
+    @Test fun `blending takes the colour under the brush and never thins the paint`() {
+        // At its first touch Normal takes 1 - (1 - Blending)^2.1 of the colour under it, as the reference strokes do.
+        listOf(.1f to .20f, .3f to .53f, .6f to .85f, .9f to .99f).forEach { (blending, share) ->
+            assertEquals("share at $blending", share, PaintBlending.normalShare(blending), .015f)
+        }
+        val half = PaintBlending.paint(blueColor, redColor, .5f, 0f)
+        assertEquals(PaintBlending.normalShare(.5f), half.r, .01f); assertEquals(1f, half.a, 1e-4f)
+        val overEmpty = PaintBlending.paint(blueColor, MixColor.CLEAR, .6f, 0f)
         assertEquals("the empty canvas gives no colour of its own", 1f, overEmpty.b, .01f)
-        assertEquals("but thins the paint", .4f, overEmpty.a, .01f)
-        assertEquals("keep opacity holds it", 1f, PaintBlending.paint(blueColor, MixColor.CLEAR, .6f, 0f, keepOpacity = true).a, 1e-4f)
+        assertEquals("and does not thin the paint", 1f, overEmpty.a, 1e-4f)
         val surface = blended(WetMixSettings(blending = .6f))
         assertTrue("on the band red mixes in: ${Integer.toHexString(surface.pixelAt(60, 32))}",
             surface.pixelAt(60, 32).red() > 80 && surface.pixelAt(60, 32).blue() > 60)
     }
 
-    @Test fun `water thins the paint to nothing over an empty canvas`() {
-        assertEquals(0f, PaintBlending.paint(blueColor, MixColor.CLEAR, 0f, 1f, keepOpacity = false).a, 1e-4f)
+    @Test fun `the brush samples its own fresh paint as well as the layer`() {
+        val sampled = PaintBlending.pickup(redColor, blueColor)
+        assertEquals(.5f, sampled.r, 1e-4f); assertEquals(.5f, sampled.b, 1e-4f); assertEquals(1f, sampled.a, 1e-4f)
+        assertEquals("over nothing it samples only its own paint", 1f, PaintBlending.pickup(MixColor.CLEAR, blueColor).b, 1e-4f)
+        assertEquals(.5f, PaintBlending.pickup(MixColor.CLEAR, blueColor).a, 1e-4f)
+    }
+
+    @Test fun `water thins the paint to nothing over an empty canvas, and not at all over opaque paint`() {
+        assertEquals(0f, PaintBlending.paint(blueColor, MixColor.CLEAR, 0f, 1f, cover = 0f).a, 1e-4f)
+        assertEquals(1f, PaintBlending.paint(blueColor, redColor, .3f, .7f, cover = 1f).a, 1e-4f)
+        assertEquals("half opaque paint under it", .5f + .5f * PaintBlending.waterOpacity(.7f),
+            PaintBlending.paint(blueColor, redColor, .3f, .7f, cover = .5f).a, 1e-4f)
         val wet = blended(WetMixSettings(water = .7f))
         val dry = blended(WetMixSettings())
         assertTrue("past the band the watered stroke is fainter: ${wet.pixelAt(150, 32).alpha()} vs ${dry.pixelAt(150, 32).alpha()}",
             wet.pixelAt(150, 32).alpha() < dry.pixelAt(150, 32).alpha() - 60)
+        assertTrue("over the band it stays opaque: ${wet.pixelAt(60, 32).alpha()}", wet.pixelAt(60, 32).alpha() > 250)
     }
 
     @Test fun `persistence carries the red further past the band`() {
-        assertTrue("even none keeps most per dab", PaintBlending.keptPerDab(0f, .1f) > .9f)
+        assertTrue("even none keeps most per dab", PaintBlending.keptPerDab(0f, .1f) > .8f)
         assertTrue("full keeps more", PaintBlending.keptPerDab(1f, .1f) > PaintBlending.keptPerDab(0f, .1f))
         assertTrue("a wider gap keeps less per dab", PaintBlending.keptPerDab(.8f, .2f) < PaintBlending.keptPerDab(.8f, .1f))
         val short = blended(WetMixSettings(blending = .8f, persistence = 0f, keepOpacity = true))
@@ -116,26 +130,25 @@ class PaintBlendingTest {
     }
 
     /**
-     * The four paint modes against sample strokes: an amber brush (224, 163, 20) at Blending 30%
-     * drawn across violet (130, 75, 241) left Normal (202, 142, 88), Vivid (177, 104, 130),
-     * Deep (165, 102, 127) and Multiply (152, 87, 88).
+     * The paint modes against sample strokes: an amber brush (224, 163, 20) at Blending 30%
+     * drawn across violet (130, 75, 241) left Vivid (177, 104, 130), Deep (165, 102, 127) and
+     * Multiply (152, 87, 88). Normal is checked stroke by stroke in PaintBlendReferenceTableTest.
      */
     @Test fun `the paint modes mix the carried colour as the sample strokes do`() {
         val amber = MixColor(224 / 255f, 163 / 255f, 20 / 255f, 1f)
         val violet = MixColor(130 / 255f, 75 / 255f, 241 / 255f, 1f)
-        fun mixed(mode: Int) = PaintBlending.paint(amber, violet, .3f, 0f, false, 1f, mode).let {
+        fun mixed(mode: Int) = PaintBlending.paint(amber, violet, .3f, 0f, 1f, mode).let {
             listOf(it.r * 255f, it.g * 255f, it.b * 255f)
         }
         fun near(name: String, expected: List<Int>, mode: Int, tolerance: Float) = mixed(mode).zip(expected).forEach { (got, want) ->
             assertEquals("$name ${mixed(mode)}", want.toFloat(), got, tolerance)
         }
-        near("normal", listOf(202, 142, 88), app.inkloom.document.PaintMixMode.NORMAL, 8f)
         near("vivid", listOf(177, 104, 130), app.inkloom.document.PaintMixMode.VIVID, 14f)
         near("deep", listOf(165, 102, 127), app.inkloom.document.PaintMixMode.DEEP, 5f)
         near("multiply", listOf(152, 87, 88), app.inkloom.document.PaintMixMode.MULTIPLY, 6f)
         // Over nothing every mode lays the drawing colour.
         listOf(0, 1, 2, 3).forEach { mode ->
-            val alone = PaintBlending.paint(amber, MixColor.CLEAR, .3f, 0f, true, 0f, mode)
+            val alone = PaintBlending.paint(amber, MixColor.CLEAR, .3f, 0f, 0f, mode)
             assertEquals(224 / 255f, alone.r, .01f); assertEquals(20 / 255f, alone.b, .01f)
         }
     }

@@ -241,9 +241,15 @@ class WetPaintOp(
             if (diameter <= 0f) return null
             val mix = definition.mixSettings?.takeIf { it.mixMode != null }
             // Mixing reads the layer as it was before this stroke, so a stroke never re-mixes its own fresh paint.
-            val picked = sampleColour(sample.point.x, sample.point.y, if (mix?.mixMode == ColorMixMode.RUNNING_COLOR)
-                ColorMixing.runningPickupOffset(diameter * .5f, mix.blurAutomatic, mix.blurPixels) else diameter * .5f * .22f,
-                backdrop = mix != null)
+            val picked = if (mix?.mixMode == ColorMixMode.PAINT_BLEND) (diameter * .5f).let { radius ->
+                    // Paint blend picks up just ahead of the brush; the first dab has no direction yet.
+                    val ahead = if (track.lastSample == null) 0f else radius * PaintBlending.PICKUP_AHEAD
+                    sampleFootprint(sample.point.x + kotlin.math.cos(directionRadians) * ahead,
+                        sample.point.y + kotlin.math.sin(directionRadians) * ahead, radius * PaintBlending.PICKUP_REACH)
+                }
+                else sampleColour(sample.point.x, sample.point.y, if (mix?.mixMode == ColorMixMode.RUNNING_COLOR)
+                    ColorMixing.runningPickupOffset(diameter * .5f, mix.blurAutomatic, mix.blurPixels) else diameter * .5f * .22f,
+                    backdrop = mix != null)
             if (mix != null) track.reservoir = mixedPaint(mix, sample, track, picked, diameter)
             else if (!track.reservoirInitialized) {
                 if (picked.a > .001f) track.reservoir = picked
@@ -276,8 +282,13 @@ class WetPaintOp(
             track.lastDab = sample.point
             val under = picked.straight()
             if (mix.mixMode == ColorMixMode.PAINT_BLEND) {
-                val carried = if (!track.reservoirInitialized) under
-                    else PaintBlending.carry(track.carried, under, mix.persistence, definition.spacingRatio)
+                val first = !track.reservoirInitialized
+                // Half of the moving brush lies on paint it has just laid, so it samples that as well as the layer.
+                val own = track.reservoir.straight()
+                val carried = if (first) under
+                    else PaintBlending.carry(track.carried, PaintBlending.pickup(under, own), mix.persistence, definition.spacingRatio)
+                track.underOpacity = if (first) under.a
+                    else PaintBlending.carryOpacity(track.underOpacity, under.a, mix.persistence, definition.spacingRatio)
                 track.reservoirInitialized = true
                 track.carried = carried
                 // Below the blur pressure the brush only spreads the colour it carries, and over nothing lays nothing.
@@ -286,11 +297,14 @@ class WetPaintOp(
                     return PremultipliedColor(blur.a, blur.r * blur.a, blur.g * blur.a, blur.b * blur.a)
                 }
                 val blending = PaintBlending.blendingAt(mix.blending, mix.blendingByPressure, sample.pressure)
-                // The opacity under the brush counts this stroke's own paint, so the stroke stays solid over an empty layer.
-                val layerAlpha = sampleColour(sample.point.x, sample.point.y, diameter * .5f * .22f).a
+                val water = PaintBlending.waterAt(mix.water, mix.waterByPressure, sample.pressure)
                 val paint = PaintBlending.paint(MixColor.fromArgb(definition.colorArgb).copy(a = 1f), carried, blending,
-                    PaintBlending.waterAt(mix.water, mix.waterByPressure, sample.pressure), mix.keepOpacity, layerAlpha, mix.paintMode)
-                return PremultipliedColor(paint.a, paint.r * paint.a, paint.g * paint.a, paint.b * paint.a)
+                    water, track.underOpacity, mix.paintMode)
+                // Keep opacity: the stroke builds its opacity up as it goes instead of settling at the water's.
+                val opacity = if (!mix.keepOpacity) paint.a else maxOf(paint.a, if (first) paint.a
+                    else PaintBlending.builtOpacity(track.builtOpacity, PaintBlending.waterOpacity(water), definition.spacingRatio))
+                track.builtOpacity = opacity
+                return PremultipliedColor(opacity, paint.r * opacity, paint.g * opacity, paint.b * opacity)
             }
             val canvas = if (mix.mixMode == ColorMixMode.RUNNING_COLOR || !track.reservoirInitialized) under
                 else ColorMixing.carry(track.carried, under, ColorMixing.carriedPickup(definition.spacingRatio))
@@ -552,6 +566,22 @@ class WetPaintOp(
             return if (count == 0) PremultipliedColor.ZERO else total / count.toFloat()
         }
 
+        /** Paint blend: the layer as it was before the stroke, averaged over a disc of [radius] (empty pixels count as empty). */
+        private fun sampleFootprint(cx: Float, cy: Float, radius: Float): PremultipliedColor {
+            var total = PremultipliedColor.ZERO
+            var count = 0
+            for (i in 0 until FOOTPRINT_SAMPLES) {
+                val r = radius * kotlin.math.sqrt((i + .5f) / FOOTPRINT_SAMPLES)
+                val angle = i * GOLDEN_ANGLE
+                val x = (cx + r * kotlin.math.cos(angle)).toInt()
+                val y = (cy + r * kotlin.math.sin(angle)).toInt()
+                if (x !in 0 until document.logicalWidth || y !in 0 until document.logicalHeight) continue
+                total += PremultipliedColor.fromPremultiplied(document.pixelAt(x, y))
+                count++
+            }
+            return if (count == 0) PremultipliedColor.ZERO else total / count.toFloat()
+        }
+
         private fun spacing(sample: StrokeSample): Float {
             val diameter = definition.diameterPixels * definition.sizePressure.evaluate(sample.pressure) * sample.sizeScale
             // A fixed quarter-pixel floor can exceed the entire low-pressure tip diameter.
@@ -568,6 +598,9 @@ class WetPaintOp(
             var reservoirInitialized = false
             /** Color mixing: the colours the brush has passed over, the distance drawn and the last dab. */
             var carried = MixColor.CLEAR
+            /** Paint blend: the layer's opacity as the brush carries it, and the opacity Keep opacity has built. */
+            var underOpacity = 0f
+            var builtOpacity = 0f
             var travelled = 0f
             var lastDab: app.inkloom.engine.v5.coordinates.DocumentPoint? = null
             var dabSequence = 0L
@@ -706,3 +739,7 @@ private fun interpolate(start: StrokeSample, end: StrokeSample, amount: Float): 
         channels = start.channels.lerp(end.channels, t),
     )
 }
+
+/** Paint blend picks up over a disc at this many points, spread evenly on a sunflower spiral. */
+private const val FOOTPRINT_SAMPLES = 24
+private const val GOLDEN_ANGLE = 2.3999632f
