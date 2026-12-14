@@ -76,7 +76,8 @@ class PixelBlendMathTest {
         val source = PremultipliedRgba(.16f, .16f, .16f, .2f)
         assertColor(PixelBlendMath.composite(source, backdrop, PixelBlendMode.ADD, bounded = true), .84f, .84f, .84f, 1f)
         assertColor(PixelBlendMath.composite(source, backdrop, PixelBlendMode.ADD_GLOW, bounded = true), .96f, .96f, .96f, 1f)
-        assertColor(PixelBlendMath.composite(source, backdrop, PixelBlendMode.COLOR_DODGE, bounded = true), .84f, .84f, .84f, 1f)
+        // Color Dodge applies its opacity to the layer colour, as the reference app's Dodge: .8 / (1 - .2 * .8).
+        assertColor(PixelBlendMath.composite(source, backdrop, PixelBlendMode.COLOR_DODGE, bounded = true), .952381f, .952381f, .952381f, 1f)
         assertColor(PixelBlendMath.composite(source, backdrop, PixelBlendMode.GLOW_DODGE, bounded = true), 1.44f, 1.44f, 1.44f, 1f)
     }
 

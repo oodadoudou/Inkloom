@@ -68,7 +68,11 @@ fun LayerBlendMode.toPixelBlendMode(): PixelBlendMode = when (this) {
     LayerBlendMode.DIVIDE -> PixelBlendMode.DIVIDE
 }
 
-/** These modes have no exact Skia saveLayer equivalent. */
+/**
+ * These modes have no exact Skia saveLayer equivalent. Color Burn, Color Dodge and Difference
+ * apply their opacity to the layer's colour, and Hue and Saturation give a grey the hue red.
+ */
 val LayerBlendMode.requiresPixelCompositor: Boolean get() = this in setOf(
+    LayerBlendMode.COLOR_BURN, LayerBlendMode.COLOR_DODGE, LayerBlendMode.DIFFERENCE, LayerBlendMode.HUE, LayerBlendMode.SATURATION,
     LayerBlendMode.LINEAR_BURN, LayerBlendMode.SUBTRACT, LayerBlendMode.GLOW_DODGE, LayerBlendMode.ADD_GLOW, LayerBlendMode.VIVID_LIGHT, LayerBlendMode.LINEAR_LIGHT, LayerBlendMode.PIN_LIGHT, LayerBlendMode.HARD_MIX, LayerBlendMode.DARKER_COLOR, LayerBlendMode.LIGHTER_COLOR, LayerBlendMode.DIVIDE
 )

@@ -26,9 +26,11 @@ float straight(float premultiplied, float alpha) {
     return alpha <= kAlphaEpsilon ? 0.0f : finite_or_zero(premultiplied) / alpha;
 }
 
+// Multiply by 2s below mid grey, screen with 2s - 1 above it.
 float hard_light(float backdrop, float source) {
-    return source <= 0.5f ? 2.0f * backdrop * source :
-        backdrop + 2.0f * source - 1.0f - 2.0f * backdrop * source;
+    if (source <= 0.5f) return 2.0f * backdrop * source;
+    const float lifted = 2.0f * source - 1.0f;
+    return backdrop + lifted - backdrop * lifted;
 }
 
 float soft_light(float backdrop_value, float source_value) {
@@ -78,6 +80,17 @@ float blend_channel(float backdrop, float source, int mode) {
     }
 }
 
+// Modes whose opacity works on the layer colour (PixelBlendMath.absorbsOpacity): the colour moves
+// toward the mode's neutral colour by the opacity, then blends in full. -1 when the mode has none.
+float neutral_of(int mode) {
+    switch (mode) {
+        case 3: case 4: return 1.0f;    // Color Burn, Linear Burn
+        case 7: case 12: return 0.0f;   // Color Dodge, Difference
+        case 21: case 22: return 0.5f;  // Vivid Light, Linear Light
+        default: return -1.0f;
+    }
+}
+
 PremultipliedColor composite(
     const PremultipliedColor& source,
     const PremultipliedColor& destination,
@@ -98,7 +111,17 @@ PremultipliedColor composite(
     const float source_lum = 0.3f * source_red + 0.59f * source_green + 0.11f * source_blue;
     const float dest_lum = 0.3f * destination_red + 0.59f * destination_green + 0.11f * destination_blue;
     const bool source_wins = mode == 25 ? source_lum < dest_lum : source_lum > dest_lum;
+    const float neutral = neutral_of(mode);
+    const bool absorbs = source_alpha < 1.0f && (neutral >= 0.0f || mode == 24);
     auto blend = [&](float b, float s) {
+        if (absorbs) {
+            // The result r over an opaque backdrop, stored so that b(1 - a) + stored * a = r.
+            const float r = mode == 24 ? clamp01((b - source_alpha * (1.0f - s)) / (1.0f - source_alpha)) : [&] {
+                const float blended = blend_channel(b, neutral + (s - neutral) * source_alpha, mode);
+                return bounded ? clamp01(blended) : blended;
+            }();
+            return (r - b * (1.0f - source_alpha)) / source_alpha;
+        }
         float result = mode == 25 || mode == 26 ? (source_wins ? s : b) : blend_channel(b, s, mode);
         return bounded && mode != 19 && mode != 20 ? clamp01(result) : result;
     };

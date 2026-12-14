@@ -112,21 +112,26 @@ object PixelBlendMath {
         val destinationRed = straight(destinationRedPremultiplied, destinationA)
         val destinationGreen = straight(destinationGreenPremultiplied, destinationA)
         val destinationBlue = straight(destinationBluePremultiplied, destinationA)
-        blendInto(
-            destinationRed,
-            destinationGreen,
-            destinationBlue,
-            sourceRed,
-            sourceGreen,
-            sourceBlue,
-            mode,
-            output,
-        )
+        if (sourceA < 1f && absorbsOpacity(mode)) {
+            opacityBlendInto(destinationRed, destinationGreen, destinationBlue, sourceRed, sourceGreen, sourceBlue,
+                mode, sourceA, bounded, output)
+        } else {
+            blendInto(
+                destinationRed,
+                destinationGreen,
+                destinationBlue,
+                sourceRed,
+                sourceGreen,
+                sourceBlue,
+                mode,
+                output,
+            )
 
-        if (bounded && mode != PixelBlendMode.ADD_GLOW && mode != PixelBlendMode.GLOW_DODGE) {
-            output[0] = output[0].coerceIn(0f, 1f)
-            output[1] = output[1].coerceIn(0f, 1f)
-            output[2] = output[2].coerceIn(0f, 1f)
+            if (bounded && mode != PixelBlendMode.ADD_GLOW && mode != PixelBlendMode.GLOW_DODGE) {
+                output[0] = output[0].coerceIn(0f, 1f)
+                output[1] = output[1].coerceIn(0f, 1f)
+                output[2] = output[2].coerceIn(0f, 1f)
+            }
         }
         val sourceRedEffective = finite(sourceRedPremultiplied) * sourceScale
         val sourceGreenEffective = finite(sourceGreenPremultiplied) * sourceScale
@@ -141,6 +146,52 @@ object PixelBlendMath {
         output[2] = finite(sourceBlueEffective * sourceOnly +
             finite(destinationBluePremultiplied) * destinationOnly + output[2] * overlap)
         output[3] = (sourceA + destinationA * (1f - sourceA)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Modes whose opacity works on the layer's colour rather than on the result: a lighter layer
+     * pulls its colour toward the mode's neutral colour (the one that leaves the backdrop as it is)
+     * and then blends in full, as the reference app does. Hard Mix eases from the backdrop at no
+     * opacity to its hard threshold at full. (Add (Glow) already behaves this way; plain Add keeps
+     * clipping before its opacity, as it is not one of the reference app's modes.)
+     */
+    fun absorbsOpacity(mode: PixelBlendMode): Boolean = neutralOf(mode) != null || mode == PixelBlendMode.HARD_MIX
+
+    private fun neutralOf(mode: PixelBlendMode): Float? = when (mode) {
+        PixelBlendMode.LINEAR_BURN, PixelBlendMode.COLOR_BURN -> 1f
+        PixelBlendMode.COLOR_DODGE, PixelBlendMode.DIFFERENCE -> 0f
+        PixelBlendMode.LINEAR_LIGHT, PixelBlendMode.VIVID_LIGHT -> .5f
+        else -> null
+    }
+
+    /**
+     * Writes the colour that the alpha step below turns into the [absorbsOpacity] result over an
+     * opaque backdrop: the result r is stored as (r - b(1 - a)) / a, so b(1 - a) + stored · a = r.
+     */
+    private fun opacityBlendInto(
+        backdropRed: Float, backdropGreen: Float, backdropBlue: Float,
+        sourceRed: Float, sourceGreen: Float, sourceBlue: Float,
+        mode: PixelBlendMode, alpha: Float, bounded: Boolean, output: FloatArray,
+    ) {
+        if (mode == PixelBlendMode.HARD_MIX) {
+            output[0] = ((backdropRed - alpha * (1f - sourceRed)) / (1f - alpha)).coerceIn(0f, 1f)
+            output[1] = ((backdropGreen - alpha * (1f - sourceGreen)) / (1f - alpha)).coerceIn(0f, 1f)
+            output[2] = ((backdropBlue - alpha * (1f - sourceBlue)) / (1f - alpha)).coerceIn(0f, 1f)
+        } else {
+            val neutral = neutralOf(mode)!!
+            blendInto(backdropRed, backdropGreen, backdropBlue,
+                neutral + (sourceRed - neutral) * alpha, neutral + (sourceGreen - neutral) * alpha, neutral + (sourceBlue - neutral) * alpha,
+                mode, output)
+            if (bounded) {
+                output[0] = output[0].coerceIn(0f, 1f)
+                output[1] = output[1].coerceIn(0f, 1f)
+                output[2] = output[2].coerceIn(0f, 1f)
+            }
+        }
+        val keep = 1f - alpha
+        output[0] = (output[0] - backdropRed * keep) / alpha
+        output[1] = (output[1] - backdropGreen * keep) / alpha
+        output[2] = (output[2] - backdropBlue * keep) / alpha
     }
 
     private fun blendInto(
@@ -201,9 +252,10 @@ object PixelBlendMath {
         -> error("Non-separable mode routed to separable function")
     }
 
+    /** Multiply by 2s below mid grey, screen with 2s - 1 above it. */
     private fun hardLight(backdrop: Float, source: Float): Float =
         if (source <= .5f) 2f * backdrop * source
-        else backdrop + 2f * source - 1f - 2f * backdrop * source
+        else (2f * source - 1f).let { lifted -> backdrop + lifted - backdrop * lifted }
 
     private fun softLight(backdropValue: Float, sourceValue: Float): Float {
         val backdrop = backdropValue.coerceIn(0f, 1f)
@@ -294,7 +346,9 @@ object PixelBlendMath {
         val maxIndex = high
         val middle = channel(midIndex, red, green, blue)
         output[0] = 0f; output[1] = 0f; output[2] = 0f
-        if (maximum > minimum) {
+        // A grey has hue 0 (red), as in the reference app, so Hue and Saturation give it a colour.
+        if (maximum <= minimum) output[0] = targetSaturation
+        else {
             output[midIndex] = (middle - minimum) * targetSaturation / (maximum - minimum)
             output[maxIndex] = targetSaturation
         }
