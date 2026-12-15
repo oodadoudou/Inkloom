@@ -1,4 +1,13 @@
 # What's new
+## 1.2.0
+- Brush Shape and Texture menus with Strength and Scale: bleed, grain, ragged and speckle shapes; paper, canvas, watercolour paper, grain, halftone and hatching textures, or your own image. Texture depth can follow pen pressure.
+- Paint mixing is closer to classic painting apps: Normal and Vivid pick up the colour under the brush, water thins only the paint, Keep opacity builds up along a stroke, brushes and watercolours take up colour differently, and Blending by pressure keeps the set blending at a full press.
+- Layer blend modes such as Hard Light, Overlay, Hue and Saturation give the expected colours.
+- Selection pen and selection eraser paint a selection with a brush, with hardness, size, density and pen pressure.
+- Magic wand and bucket share their settings: sampling mode, tolerance, leak prevention up to 100 px, sampling source and anti-aliasing. The wand no longer crashes on some tablets.
+- A Transform panel in the tool column: free transform, scale, distort and rotate, flips, 90° turns and resampling for dragging, preview and OK, with Lanczos added. On an infinite canvas the page grows to keep what moves past its edge.
+- Selections on the largest infinite canvases no longer run out of memory, and library backups carry every image a brush uses.
+
 ## 1.1.0
 - A new two-column workspace: tools, colour, brushes and layers sit in seamless columns in every painting editor, and a menu bar gathers preferences, pen pressure, shortcuts and other settings.
 - Canvas tabs: a strip under the canvas switches between open canvases and shows memory and disk use.
