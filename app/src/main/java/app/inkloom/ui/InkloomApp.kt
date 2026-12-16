@@ -1925,9 +1925,17 @@ private fun EditorScreen(
     // The whole editor area, palettes included: the page box is fitted to it, so palettes never rescale the page.
     var editorAreaWidthPx by remember { mutableFloatStateOf(0f) }
     var editorAreaHeightPx by remember { mutableFloatStateOf(0f) }
+    // Keep the same page box through changes in header and rail size. Zoom and pan then
+    // describe the same document point at the centre of the visible canvas in either layout.
+    val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    var switchArea by remember(document.id, windowSize) { mutableStateOf<androidx.compose.ui.geometry.Size?>(null) }
+    var switchedLayout by remember(document.id, windowSize, settings.viewSnapSettings.fitToNavigator) {
+        mutableStateOf<app.inkloom.settings.EditorPanelLayout?>(null)
+    }
     /** The page box before zoom, in pixels. */
     fun pageFitSize(page: InkPage): androidx.compose.ui.geometry.Size =
-        if (editorAreaWidthPx > 0f && editorAreaHeightPx > 0f) PageFitBox.size(editorAreaWidthPx, editorAreaHeightPx, pageDisplayAspect(page))
+        switchArea?.let { PageFitBox.size(it.width, it.height, pageDisplayAspect(page)) }
+            ?: if (editorAreaWidthPx > 0f && editorAreaHeightPx > 0f) PageFitBox.size(editorAreaWidthPx, editorAreaHeightPx, pageDisplayAspect(page))
         else PageFitBox.size(viewportWidthPx, viewportHeightPx, pageDisplayAspect(page))
     /** The page at the zoom that fits it into the canvas area visible now. */
     fun fittedViewport(page: InkPage) = ViewportState(PageFitBox.fitZoom(pageFitSize(page), viewportWidthPx, viewportHeightPx, pageDisplayAspect(page)), 0f, 0f, 0f)
@@ -2173,7 +2181,9 @@ private fun EditorScreen(
         resetDisplay = { viewMirrored = false; viewFlippedVertically = false; fitPage() })
     // View > Fit to navigator: the page fits again whenever the canvas window changes size.
     val fitToNavigator = settings.viewSnapSettings.fitToNavigator
-    LaunchedEffect(viewportWidthPx, viewportHeightPx, fitToNavigator) { if (fitToNavigator) fitPage() }
+    LaunchedEffect(viewportWidthPx, viewportHeightPx, fitToNavigator) {
+        if (fitToNavigator && switchedLayout != panelState.layout) fitPage()
+    }
     // A notebook opens fitted to the canvas area it has, whatever palettes are docked.
     val canvasMeasured = viewportWidthPx > 0f && editorAreaWidthPx > 0f
     var openedFitted by remember(document.id) { mutableStateOf(false) }
@@ -2619,7 +2629,13 @@ private fun EditorScreen(
     }
     fun applyBuiltInWorkspace(workspace: BuiltInWorkspace) {
         overlays.workspaceMenu = false
-        syncRestoredPanelSettings(panelState.applyBuiltIn(workspace))
+        val paired = workspace == BuiltInWorkspace.PROCREATE || workspace == BuiltInWorkspace.TWO_COLUMN
+        if (paired && switchArea == null && editorAreaWidthPx > 0f && editorAreaHeightPx > 0f) {
+            switchArea = androidx.compose.ui.geometry.Size(editorAreaWidthPx, editorAreaHeightPx)
+        }
+        val saved = panelState.applyBuiltIn(workspace)
+        switchedLayout = if (paired) panelState.layout else null
+        syncRestoredPanelSettings(saved)
     }
     // Every editor opens in the default workspace; an install moves to it once, keeping its own layout by name.
     val previousLayoutName = tr("Previous layout", "之前的布局")
@@ -2740,6 +2756,21 @@ private fun EditorScreen(
         )
     // The compact style shows back and Actions in the view bar instead of this header, while the bar is open.
     val compactHeader = panelState.layout.compact && EditorPanel.VIEW_BAR in panelState.layout.open
+    val workspaceSwitch: @Composable () -> Unit = {
+        val simple = app.inkloom.settings.WorkspaceCarry.isBuiltIn(panelState.currentWorkspace, BuiltInWorkspace.PROCREATE)
+        val label = if (simple) tr("Professional", "专业") else tr("Simple", "简洁")
+        val action = if (simple) tr("Switch to professional", "切换到专业布局") else tr("Switch to simple", "切换到简洁布局")
+        Row(Modifier.clickable(enabled = !panelState.layout.locked) {
+            panelState.popup = null
+            panelState.penPopup = null
+            panelState.expandedDock = null
+            applyBuiltInWorkspace(if (simple) BuiltInWorkspace.TWO_COLUMN else BuiltInWorkspace.PROCREATE)
+        }.semantics { contentDescription = action }.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(InkloomIcons.Workspace, null, Modifier.size(16.dp), tint = Ink)
+            Text(label, fontSize = 12.sp, color = Ink, maxLines = 1)
+        }
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (!pictureFile) NotebookBrushBar(settings.quickAccess, availableBrushes, activeBrush?.id,
             enabled = selectionTransformState == null, onSelect = ::selectWorkspaceBrush,
@@ -2751,6 +2782,7 @@ private fun EditorScreen(
             val titleMaxWidth = minOf(180.dp, maxWidth * .18f)
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 ProcreateTopButton(InkloomIcons.Back, tr("Gallery", "图库"), onClick = onBack)
+                if (!panelState.layout.compact) workspaceSwitch()
                 Box {
                     Text(
                         document.title,
@@ -3455,7 +3487,7 @@ private fun EditorScreen(
                     MenuHostAction.LOCK_LAYOUT -> panelState.commit(panelState.layout.copy(locked = !panelState.layout.locked))
                 } },
             ),
-            settings, settings.language,
+            settings, settings.language, leading = workspaceSwitch,
         )
         HorizontalDivider(color = OutlineSoft)
     Row(Modifier.weight(1f).onSizeChanged { editorBodyWidth = it.width }) {

@@ -19,6 +19,7 @@ import app.inkloom.model.Compatibility
 import app.inkloom.model.ImportedBrush
 import app.inkloom.settings.AppSettingsStore
 import app.inkloom.settings.QuickAccessItem
+import app.inkloom.settings.withViewSnap
 import app.inkloom.ui.InkCanvasView
 import app.inkloom.ui.InkloomViewModel
 import org.junit.Assert.*
@@ -60,6 +61,10 @@ class NotebookFavoriteWindowTest {
         assertEquals(b.id, resume.latest(listOf(a.copy(archivedAt = 1), b))?.id)
         val prefs = context.getSharedPreferences("inkloom_settings", Context.MODE_PRIVATE)
         prefs.edit().putString("language", "ENGLISH").commit()
+        val storeSettings = AppSettingsStore(context)
+        val originalViewSnap = storeSettings.load().viewSnap
+        val fit = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("fitToNavigator")
+        if (fit != null) storeSettings.save(storeSettings.load().withViewSnap { it.copy(fitToNavigator = fit.toBoolean()) })
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun click(matcher: SemanticsMatcher) {
                 try {
@@ -79,9 +84,7 @@ class NotebookFavoriteWindowTest {
                 compose.waitForIdle()
                 scenario.onActivity { assertEquals(id, ViewModelProvider(it)[InkloomViewModel::class.java].currentPage()?.id) }
             }
-            fun write() {
-                click(hasText(brush.name) and hasClickAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
-                compose.waitForIdle()
+            fun canvas(): InkCanvasView {
                 var canvas: InkCanvasView? = null
                 scenario.onActivity { activity ->
                     fun find(view: View) {
@@ -89,7 +92,14 @@ class NotebookFavoriteWindowTest {
                         else if (view is ViewGroup) repeat(view.childCount) { find(view.getChildAt(it)) }
                     }
                     find(activity.window.decorView)
-                    val view = requireNotNull(canvas)
+                }
+                return requireNotNull(canvas)
+            }
+            fun write(): InkCanvasView {
+                click(hasText(brush.name) and hasClickAction() and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
+                compose.waitForIdle()
+                val view = canvas()
+                scenario.onActivity {
                     val down = SystemClock.uptimeMillis()
                     val pointer = MotionEvent.PointerProperties().apply { this.id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
                     for (step in 0..20) {
@@ -102,13 +112,47 @@ class NotebookFavoriteWindowTest {
                         try { view.onTouchEvent(event) } finally { event.recycle() }
                     }
                 }
-                val view = requireNotNull(canvas)
                 // The diagnostic fingerprint is hashed off the UI thread after publication.
                 compose.waitUntil(15000) { view.lastBrushExecutionFingerprint != null &&
                     !view.hasPendingPaintPublicationForMerge() &&
                     view.activeRasterSnapshotForTest()?.tileInfo?.any { it.nonTransparentPixelCount > 0 } == true }
                 assertEquals(brush.id, view.lastBrushExecutionFingerprint?.presetId)
                 assertTrue(QuickAccessItem.brush(brush.id) in AppSettingsStore(context).load().quickAccess.shown.items)
+                return view
+            }
+            fun switchAndCheck(view: InkCanvasView) {
+                val layer = view.activeLayerId
+                val initial = view.viewportScale
+                scenario.onActivity {
+                    view.onViewportScale(3f, view.width / 2f, view.height / 2f)
+                    view.onViewportPan(63f, -41f)
+                }
+                compose.waitForIdle()
+                val viewport = view.viewportState()
+                assertTrue(viewport.scale > initial && viewport.panX != 0f && viewport.panY != 0f)
+                val width = view.width
+                val height = view.height
+                val pixels = requireNotNull(view.activeRasterSnapshotForTest()).tileInfo
+                for (target in listOf("professional", "simple")) {
+                    click(hasContentDescription("Switch to $target"))
+                    page(a.pages.last().id)
+                    assertSame(view, canvas())
+                    assertEquals(layer, view.activeLayerId)
+                    assertEquals(viewport, view.viewportState())
+                    assertEquals(width, view.width)
+                    assertEquals(height, view.height)
+                    assertEquals(pixels, view.activeRasterSnapshotForTest()?.tileInfo)
+                    assertEquals(brush.id, AppSettingsStore(context).load().persistentBrushPresetId)
+                    // The professional palette also displays the selected preset.
+                    compose.onNode(hasText(brush.name) and isSelected() and
+                        !hasContentDescription("Brush preset ${brush.name}")).assertExists()
+                    assertEquals(target == "professional", !AppSettingsStore(context).load().showToolbar)
+                }
+                scenario.onActivity { view.undo() }
+                compose.waitUntil(10000) { view.activeRasterSnapshotForTest()?.tileCount == 0 }
+                scenario.onActivity { view.redo() }
+                compose.waitUntil(10000) { view.activeRasterSnapshotForTest()?.tileCount == pixels.size &&
+                    !view.hasPendingPaintPublicationForMerge() }
             }
             click(hasText("New Note"))
             compose.onNodeWithText("Create").assertExists()
@@ -121,7 +165,10 @@ class NotebookFavoriteWindowTest {
             compose.waitForIdle()
             assertTrue("Favorite saved", QuickAccessItem.brush(brush.id) in AppSettingsStore(context).load().quickAccess.shown.items)
             page(a.pages.last().id)
-            write()
+            if (compose.onAllNodesWithContentDescription("Switch to simple").fetchSemanticsNodes().isNotEmpty()) {
+                click(hasContentDescription("Switch to simple"))
+            }
+            switchAndCheck(write())
             click(hasContentDescription("Gallery"))
             openCard(b)
             write()
@@ -131,6 +178,10 @@ class NotebookFavoriteWindowTest {
             openCard(a)
             compose.waitUntil(20000) { compose.onAllNodesWithContentDescription("Favorite brushes").fetchSemanticsNodes().isNotEmpty() }
             page(a.pages.last().id)
+            val reopened = canvas()
+            compose.waitUntil(10000) {
+                reopened.activeRasterSnapshotForTest()?.tileInfo?.any { it.nonTransparentPixelCount > 0 } == true
+            }
             assertEquals(a.id, NotebookResumeStore(context).latest(listOf(a, b))?.id)
             click(hasContentDescription("Gallery"))
             click(hasText("Idea canvas", substring = true))
@@ -150,5 +201,6 @@ class NotebookFavoriteWindowTest {
                 assertFalse(note.pages.first().infinite)
             }
         }
+        if (fit != null) storeSettings.save(storeSettings.load().copy(viewSnap = originalViewSnap))
     }
 }

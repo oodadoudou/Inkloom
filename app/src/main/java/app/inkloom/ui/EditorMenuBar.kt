@@ -67,20 +67,23 @@ internal fun builtInWorkspaceName(workspace: BuiltInWorkspace, language: UiLangu
  * Rows are pen-sized; a command that cannot run now is greyed out, an option that is on is ticked.
  */
 @Composable
-internal fun EditorMenuBar(menus: List<EditorMenu>, host: EditorMenuHost, settings: AppSettings, language: UiLanguage) {
+internal fun EditorMenuBar(menus: List<EditorMenu>, host: EditorMenuHost, settings: AppSettings, language: UiLanguage, leading: @Composable () -> Unit = {}) {
     var open by remember { mutableStateOf<Int?>(null) }
-    Row(Modifier.fillMaxWidth().height(PanelMetrics.MenuBarHeight).background(Chrome).horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically) {
-        menus.forEachIndexed { index, menu ->
-            val title = language.text(menu.english, menu.chinese)
-            Box {
-                Box(Modifier.fillMaxHeight().widthIn(min = 44.dp).background(if (open == index) SageContainer else Color.Transparent)
-                    .clickable { open = index }.semantics { contentDescription = "Menu ${menu.english}" }.padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text(title, fontSize = 12.sp, color = Ink, maxLines = 1)
-                }
-                DropdownMenu(open == index, { open = null }, Modifier.heightIn(max = 560.dp)) {
-                    MenuEntries(menu.entries, host, settings, language) { open = null }
+    Row(Modifier.fillMaxWidth().height(PanelMetrics.MenuBarHeight).background(Chrome), verticalAlignment = Alignment.CenterVertically) {
+        leading()
+        Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically) {
+            menus.forEachIndexed { index, menu ->
+                val title = language.text(menu.english, menu.chinese)
+                Box {
+                    Box(Modifier.fillMaxHeight().widthIn(min = 44.dp).background(if (open == index) SageContainer else Color.Transparent)
+                        .clickable { open = index }.semantics { contentDescription = "Menu ${menu.english}" }.padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(title, fontSize = 12.sp, color = Ink, maxLines = 1)
+                    }
+                    DropdownMenu(open == index, { open = null }, Modifier.heightIn(max = 560.dp)) {
+                        MenuEntries(menu.entries, host, settings, language) { open = null }
+                    }
                 }
             }
         }
