@@ -80,6 +80,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
     var folderId by rememberSaveable { mutableStateOf<String?>(null) }
     val noteListState = rememberLazyListState()
     val noteGridState = rememberLazyGridState()
+    var simpleNote by remember { mutableStateOf(false) }
     var newNoteOpen by remember { mutableStateOf(false) }
     var newNoteCreateFailed by remember { mutableStateOf(false) }
     var managingNotes by remember { mutableStateOf(false) }
@@ -210,6 +211,12 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
             }
             // Compact windows (narrow or large fonts) give the title its own line instead of
             // squeezing it beside five actions until only "You…" remains.
+            val openAdvanced = {
+                simpleNote = false
+                newNoteCreateFailed = false
+                NewWorkStart.reset()
+                newNoteOpen = true
+            }
             val libraryActions: @Composable RowScope.() -> Unit = {
                 // Wide windows keep Settings in the sidebar; only compact windows, whose sidebar is
                 // folded away, need it here.
@@ -218,18 +225,18 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     Text(if (managingNotes) tr("Done", "完成") else tr("Select", "选择"))
                 }
                 if(compact) {
-                    IconButton(onClick=onImport){Icon(InkloomIcons.Download,tr("Import","导入"))}
+                    IconButton(onClick=onImport){Icon(InkloomIcons.Download,tr("Import PDF or image","导入 PDF 或图片"))}
                     IconButton(onClick=onNewFromClipboard){Icon(InkloomIcons.Clipboard,tr("New from clipboard","从剪贴板新建"))}
-                    IconButton(onClick={newNoteCreateFailed=false;newNoteOpen=true}){Icon(InkloomIcons.Plus,tr("New Note","新建笔记"))}
+                    IconButton(onClick = openAdvanced){Icon(InkloomIcons.Plus,tr("More creations","更多新建"))}
                 } else {
                     Spacer(Modifier.width(4.dp))
-                    OutlinedButton(onClick = onImport, shape = RoundedCornerShape(8.dp)) { Icon(InkloomIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(tr("Import", "导入")) }
+                    OutlinedButton(onClick = onImport, shape = RoundedCornerShape(8.dp)) { Icon(InkloomIcons.Download, null); Spacer(Modifier.width(8.dp)); Text(tr("Import PDF or image", "导入 PDF 或图片")) }
                     HoverTooltip(tr("New from clipboard", "从剪贴板新建")) {
                         IconButton(onClick = onNewFromClipboard) { Icon(InkloomIcons.Clipboard, tr("New from clipboard", "从剪贴板新建")) }
                     }
                     Spacer(Modifier.width(10.dp))
-                    Button(onClick = { newNoteCreateFailed = false; NewWorkStart.reset(); newNoteOpen = true }, shape = RoundedCornerShape(8.dp)) {
-                        Icon(InkloomIcons.Plus, null); Spacer(Modifier.width(8.dp)); Text(tr("New Note", "新建笔记"))
+                    TextButton(onClick = openAdvanced, shape = RoundedCornerShape(8.dp)) {
+                        Icon(InkloomIcons.Plus, null); Spacer(Modifier.width(8.dp)); Text(tr("More creations", "更多新建"))
                     }
                 }
             }
@@ -242,14 +249,59 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 LibraryFilter.TRASH -> tr("Trash", "废纸篓")
                 LibraryFilter.PDF -> "PDF"
             }
+            val home = filter == LibraryFilter.ALL && folderId == null && !managingNotes && search.isBlank()
+            val latest = if (home) remember(documents) {
+                app.inkloom.document.NotebookResumeStore(folderContext).latest(documents)
+            } else null
+            val resumeButton: @Composable (Modifier) -> Unit = { modifier ->
+                if (latest != null) Button(onClick = { onOpen(latest) }, modifier = modifier, shape = RoundedCornerShape(8.dp)) {
+                    Text(tr("Continue", "续写") + " · " + latest.title, Modifier.widthIn(max = 200.dp),
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
             if (compact) {
-                Text(placeTitle, Modifier.semantics { heading() }, fontSize = 22.sp, color = Ink)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(placeTitle, Modifier.weight(1f).semantics { heading() }, fontSize = 22.sp, color = Ink,
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    resumeButton(Modifier.weight(2f, fill = false))
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = libraryActions)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(placeTitle, Modifier.weight(1f).semantics { heading() }, fontSize = 32.sp, maxLines=1, overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = Ink)
                 libraryActions()
             }
-            Spacer(Modifier.height(26.dp))
+            if (home) {
+                LazyRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (!compact && latest != null) item { resumeButton(Modifier) }
+                    item {
+                        OutlinedButton(onClick = {
+                            NewWorkStart.reset()
+                            newKind = app.inkloom.document.DocumentKind.NOTEBOOK
+                            newNoteTitle = untitledNoteLabel
+                            newComic = null
+                            newNoteTemplateId = PageTemplateCatalog.blank.id
+                            customNoteTemplatesSelected = false
+                            simpleNote = true
+                            newNoteCreateFailed = false
+                            newNoteOpen = true
+                        }, shape = RoundedCornerShape(8.dp)) { Text(tr("New Note", "新建笔记")) }
+                    }
+                    item {
+                        val title = tr("Idea canvas", "灵感画布")
+                        val error = tr("Could not create this picture.", "无法创建此图片。")
+                        TextButton(onClick = {
+                            NewWorkStart.reset()
+                            NewWorkStart.infinite = true
+                            if (!onNewPicture(title, app.inkloom.document.DocumentKind.CANVAS, 2048, 2048,
+                                    PaperColorCatalog.WHITE, null, null)) {
+                                android.widget.Toast.makeText(folderContext, error, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            NewWorkStart.reset()
+                        }) { Text("∞  $title") }
+                    }
+                }
+            } else Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StudioOutlinedTextField(value = search, onValueChange = { search = it }, leadingIcon = { Icon(InkloomIcons.Search, null) }, placeholder = { Text(tr("Search notes", "搜索笔记")) }, singleLine = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
@@ -393,7 +445,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
         LaunchedEffect(Unit) { finishName() }
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
         StudioDialogFrame(Modifier.width(StudioDialogDefaults.width(wide = true)).heightIn(max = StudioDialogDefaults.maxHeight()),
-            title = { Text(tr("New", "新建")) },
+            title = { Text(if (simpleNote) tr("New Note", "新建笔记") else tr("New", "新建")) },
             footer = {
                 TextButton(onClick = { finishName(); newNoteOpen = false }) { Text(tr("Cancel", "取消")) }
                 Spacer(Modifier.width(4.dp))
@@ -443,7 +495,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     newSizeKey = if (newKind == app.inkloom.document.DocumentKind.PIXEL) "64" else "a4"
                     newNoteCreateFailed = false
                 }
-                StudioSegmented(kinds.map { documentKindLabel(it) }, kinds.indexOf(newKind), { index ->
+                if (!simpleNote) StudioSegmented(kinds.map { documentKindLabel(it) }, kinds.indexOf(newKind), { index ->
                     finishName()
                     switchKind(kinds[index])
                     if (newKind == app.inkloom.document.DocumentKind.PIXEL) NewWorkStart.animationUse = false
@@ -456,7 +508,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                     NewWorkStart.animationUse -> app.inkloom.document.WorkUse.ANIMATION
                     else -> app.inkloom.document.WorkUse.ILLUSTRATION
                 }
-                if (newKind != app.inkloom.document.DocumentKind.PIXEL) WorkUseRow(use) { chosen ->
+                if (!simpleNote && newKind != app.inkloom.document.DocumentKind.PIXEL) WorkUseRow(use) { chosen ->
                     finishName()
                     NewWorkStart.animationUse = chosen == app.inkloom.document.WorkUse.ANIMATION
                     if (chosen != app.inkloom.document.WorkUse.WEBTOON && newNoteTemplateId == webtoonId) newNoteTemplateId = PageTemplateCatalog.blank.id
@@ -472,7 +524,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 StudioOutlinedTextField(newNoteTitle, { newNoteTitle = it.take(120); newNoteCreateFailed = false }, label = { Text(tr("Title", "标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finishName() }))
-                if (newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic, NewWorkStart.expression) { finishName(); newComic = it }
+                if (!simpleNote && newKind != app.inkloom.document.DocumentKind.PIXEL) ComicCreateSection(newComic, NewWorkStart.expression) { finishName(); newComic = it }
                 if (newKind == app.inkloom.document.DocumentKind.CANVAS) {
                     val chosen = pictureSize(newKind, newSizeKey, newWidth, newHeight, NewWorkStart.unit,
                         pictureDpi(newKind, newDpi) ?: app.inkloom.document.DocumentKinds.defaultDpi(newKind))
@@ -566,7 +618,7 @@ internal fun LibraryScreen(onPrepareImagePaper: suspend (Uri, String) -> app.ink
                 }
                 }
 
-                NewWorkFields(use, newKind.isPicture, templateMaterials,
+                if (!simpleNote) NewWorkFields(use, newKind.isPicture, templateMaterials,
                     canvas = newKind == app.inkloom.document.DocumentKind.CANVAS && newComic == null && !imageCanvas)
             }
             if (newNoteCreateFailed) Text(if (newKind.isPicture) tr("Could not create this picture.", "无法创建此图片。")

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +61,7 @@ import app.inkloom.settings.QuickAccessSets
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.Ink
+import app.inkloom.ui.theme.Paper
 import app.inkloom.ui.theme.MutedInk
 import app.inkloom.ui.theme.OutlineSoft
 import app.inkloom.ui.theme.SageContainer
@@ -280,20 +282,66 @@ private fun QuickAccessButton(item: QuickAccessItem, settings: AppSettings, host
     } else Box(tile.size(tileSize), contentAlignment = Alignment.Center) { mark() }
 }
 
-/** Picks one brush by name. */
+/** Notebook buttons mirror the current Quick Access set without a second brush library. */
 @Composable
-private fun BrushPickerDialog(brushes: List<ImportedBrush>, onPick: (ImportedBrush) -> Unit, onDismiss: () -> Unit) {
+internal fun NotebookBrushBar(
+    access: QuickAccess, brushes: List<ImportedBrush>, selectedId: String?, enabled: Boolean,
+    onSelect: (ImportedBrush) -> Unit, onChange: (QuickAccess) -> Unit, onImport: () -> Unit,
+) {
+    var picking by remember { mutableStateOf(false) }
+    val favorites = remember(access, brushes) {
+        val byId = brushes.filter { !it.hidden && it.toolBinding.isSupported }.associateBy { it.id }
+        access.shown.items.filter { it.kind == QuickAccessItem.Kind.BRUSH }
+            .mapNotNull { byId[it.value] }.distinctBy { it.id }
+    }
+    Row(Modifier.fillMaxWidth().background(Paper).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (favorites.isNotEmpty()) Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState())) {
+            favorites.forEach { brush ->
+                StudioFilterChip(selected = selectedId == brush.id, enabled = enabled, onClick = { onSelect(brush) },
+                    label = { Text(brush.name, Modifier.widthIn(max = 160.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            }
+        }
+        val manage = tr("Favorite brushes", "收藏笔刷")
+        val importLabel = tr("Import brushes", "导入笔刷")
+        if (favorites.isEmpty()) {
+            TextButton(onClick = { picking = true }, enabled = enabled) { Text(manage) }
+            TextButton(onClick = onImport, enabled = enabled) { Text(importLabel) }
+        } else {
+            IconButton(onClick = { picking = true }, enabled = enabled) { Icon(InkloomIcons.Star, manage) }
+            IconButton(onClick = onImport, enabled = enabled) { Icon(InkloomIcons.Download, importLabel) }
+        }
+    }
+    if (picking) BrushPickerDialog(brushes.filter { !it.hidden && it.toolBinding.isSupported }, onPick = { brush ->
+        val item = QuickAccessItem.brush(brush.id)
+        val index = access.shown.items.indexOf(item)
+        onChange(if (index < 0) QuickAccessSets.withItem(access, item) else QuickAccessSets.withoutItem(access, index))
+        picking = false
+    }, onDismiss = { picking = false }, favorites = favorites.map { it.id }.toSet(),
+        full = access.shown.items.size >= QuickAccessSets.MAX_ITEMS)
+}
+
+@Composable
+private fun BrushPickerDialog(brushes: List<ImportedBrush>, onPick: (ImportedBrush) -> Unit, onDismiss: () -> Unit,
+    favorites: Set<String>? = null, full: Boolean = false) {
     var search by remember { mutableStateOf("") }
     val shown = brushes.filter { search.isBlank() || it.name.contains(search.trim(), ignoreCase = true) }
-    StudioDialog(onDismissRequest = onDismiss, title = { Text(tr("Brush", "笔刷")) },
+        .let { matches -> if (favorites == null) matches else matches.sortedWith(
+            compareByDescending<ImportedBrush> { it.id in favorites }.thenByDescending { it.format == app.inkloom.model.BrushFormat.SUT }
+        ) }
+    StudioDialog(onDismissRequest = onDismiss, title = {
+        Text(if (favorites == null) tr("Brush", "笔刷") else tr("Favorite brushes", "收藏笔刷"))
+    },
         confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "取消")) } },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 StudioOutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(InkloomIcons.Search, tr("Search", "搜索")) })
+                if (full) Text(tr("Quick Access is full", "快捷访问已满"))
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(top = 6.dp)) {
                     items(shown, key = { it.id }) { brush ->
                         StudioMenuItem(text = { Text(brush.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(InkloomIcons.Brush, null, Modifier.size(18.dp)) }, onClick = { onPick(brush) })
+                            leadingIcon = { Icon(if (favorites?.contains(brush.id) == true) InkloomIcons.Check else InkloomIcons.Brush,
+                                null, Modifier.size(18.dp)) }, enabled = !full || favorites?.contains(brush.id) == true,
+                            onClick = { onPick(brush) })
                     }
                 }
             }

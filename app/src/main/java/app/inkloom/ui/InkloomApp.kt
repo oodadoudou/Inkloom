@@ -1520,6 +1520,7 @@ private fun EditorScreen(
         return
     }
     val context = LocalContext.current
+    LaunchedEffect(document.id) { app.inkloom.document.NotebookResumeStore(context).opened(document) }
     val editorHostView = LocalView.current
     val gradientImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
@@ -2740,6 +2741,10 @@ private fun EditorScreen(
     // The compact style shows back and Actions in the view bar instead of this header, while the bar is open.
     val compactHeader = panelState.layout.compact && EditorPanel.VIEW_BAR in panelState.layout.open
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (!pictureFile) NotebookBrushBar(settings.quickAccess, availableBrushes, activeBrush?.id,
+            enabled = selectionTransformState == null, onSelect = ::selectWorkspaceBrush,
+            onChange = { onSettingsChange(settings.copy(quickAccess = it)) },
+            onImport = { onImportBrushes(null) })
         if (!compactHeader) BoxWithConstraints(Modifier.height(52.dp).fillMaxWidth().background(Paper).padding(horizontal = 10.dp)) {
             // Narrow windows and large fonts: the title yields first, the command row scrolls, and
             // Actions stays reachable at the end instead of being pushed off-screen.
