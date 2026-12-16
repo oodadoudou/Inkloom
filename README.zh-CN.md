@@ -2,7 +2,7 @@
   <img src=".github/assets/icon.png" alt="Inkloom" width="96">
 </p>
 <h1 align="center">Inkloom</h1>
-<p align="center">面向 Android 手写平板的手写笔记本与绘画工作室。</p>
+<p align="center">在 Android 手写平板上，用自己的笔刷记笔记、批注 PDF、随手画下灵感。</p>
 <p align="center">
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white">

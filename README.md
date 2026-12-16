@@ -2,7 +2,7 @@
   <img src=".github/assets/icon.png" alt="Inkloom" width="96">
 </p>
 <h1 align="center">Inkloom</h1>
-<p align="center">A handwritten notebook and painting studio for Android pen tablets.</p>
+<p align="center">Take notes, annotate PDFs and sketch ideas with your own brushes on an Android pen tablet.</p>
 <p align="center">
   <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.1-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
