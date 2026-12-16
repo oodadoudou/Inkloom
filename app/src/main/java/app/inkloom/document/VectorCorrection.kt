@@ -15,6 +15,8 @@ data class VectorCorrectionGesture(
     val penDiameter: Float,
     val penMinimumScale: Float,
     val options: app.inkloom.settings.VectorEditOptions = app.inkloom.settings.VectorEditOptions(),
+    /** The drawing colour Change colour gives the lines. */
+    val penColorArgb: Int = 0xFF000000.toInt(),
 )
 
 /** Applies each Correct line mode to a vector layer's lines as a pure edit. */
@@ -43,6 +45,9 @@ object VectorCorrection {
             CorrectLineMode.CONNECT -> return VectorLineJoin.connect(content, frame, path, reach,
                 maxGap = connectGap(gesture.amount), different = gesture.options.connectDifferent)
             CorrectLineMode.REDRAW_LINE -> return redrawLine(content, frame, path, gesture.reach, gesture.options)
+            CorrectLineMode.PRESSURE -> return VectorLineTools.pressure(content, frame, path, gesture.reach)
+            CorrectLineMode.CHANGE_WIDTH -> return VectorLineTools.changeWidth(content, frame, path, reach, gesture.penDiameter)
+            CorrectLineMode.CHANGE_COLOR -> return VectorLineTools.changeColor(content, frame, path, reach, gesture.penColorArgb)
             CorrectLineMode.SMOOTH -> content.strokes.map { VectorLineShape.smooth(it, frame, path, reach, gesture.amount) }
             CorrectLineMode.SIMPLIFY -> content.strokes.mapNotNull {
                 val o = gesture.options

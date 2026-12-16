@@ -198,14 +198,26 @@ object VectorGeometry {
         val count = dense.size / 3
         val keep = BooleanArray(count) { i -> !removed(frame.pixelX(dense[i * 3]), frame.pixelY(dense[i * 3 + 1])) }
         if (keep.all { it }) return null
-        val pieces = mutableListOf<List<Float>>()
+        val pieces = mutableListOf<Pair<Int, Int>>()
         var start = -1
         for (i in 0..count) {
             if (i < count && keep[i]) { if (start < 0) start = i; continue }
-            if (start >= 0 && (i - start >= 2 || stroke.pointCount == 1)) pieces += dense.copyOfRange(start * 3, i * 3).toList()
+            if (start >= 0 && (i - start >= 2 || stroke.pointCount == 1)) pieces += start to i
             start = -1
         }
-        return pieces.mapIndexed { index, points -> stroke.copy(id = if (index == 0) stroke.id else UUID.randomUUID().toString(), points = points) }
+        // Control points, corners and opacity are kept by where they lie along the line, now along each piece.
+        val arc = FloatArray(count)
+        for (i in 1 until count) arc[i] = arc[i - 1] + hypot(frame.pixelX(dense[i * 3]) - frame.pixelX(dense[i * 3 - 3]),
+            frame.pixelY(dense[i * 3 + 1]) - frame.pixelY(dense[i * 3 - 2]))
+        val total = arc[count - 1]
+        return pieces.mapIndexed { index, (from, to) ->
+            val a = if (total <= 1e-6f) 0f else arc[from] / total
+            val b = if (total <= 1e-6f) 1f else arc[to - 1] / total
+            fun within(fractions: List<Float>?) = fractions?.filter { it > a && it < b }?.map { (it - a) / (b - a) }?.ifEmpty { null }
+            stroke.copy(id = if (index == 0) stroke.id else UUID.randomUUID().toString(), points = dense.copyOfRange(from * 3, to * 3).toList(),
+                controls = if (stroke.controls == null) null else within(stroke.controls).orEmpty(), corners = within(stroke.corners),
+                opacityStops = VectorLineOpacity.part(stroke.opacityStops, a, b))
+        }
     }
 
     /** An eraser's path in pixels. */

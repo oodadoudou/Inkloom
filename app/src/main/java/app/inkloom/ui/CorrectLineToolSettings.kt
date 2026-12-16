@@ -111,7 +111,9 @@ internal fun correctLineSettings(input: ToolSettingsInput): List<ToolSetting> {
         CorrectLineMode.REDRAW_WIDTH -> listOf(sizeSetting(input)) +
             strokeInputSettings(app.inkloom.settings.StrokeInputTool.REDRAW, input) + allLayersRow(options, language, ::change)
         CorrectLineMode.SMOOTH -> listOf(sizeSetting(input), strength) + allLayersRow(options, language, ::change)
-        else -> listOf(strength)
+        // Pressure has no settings of its own: how far the pen moves sets it. Change width uses the size as the new width.
+        CorrectLineMode.PRESSURE -> allLayersRow(options, language, ::change)
+        CorrectLineMode.CHANGE_WIDTH, CorrectLineMode.CHANGE_COLOR -> listOf(sizeSetting(input)) + allLayersRow(options, language, ::change)
     }
 }
 

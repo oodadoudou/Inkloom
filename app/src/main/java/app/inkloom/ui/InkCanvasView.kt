@@ -4065,7 +4065,10 @@ class InkCanvasView(context: Context) : View(context) {
                 if (activeTool in setOf(EditorTool.PEN, EditorTool.HIGHLIGHTER, EditorTool.ERASER,
                         EditorTool.SHAPE, EditorTool.FILL, EditorTool.GRADIENT, EditorTool.SMUDGE,
                         EditorTool.LIQUIFY, EditorTool.CORRECT_LINE) &&
-                    rejectLayerContentEdit(allowVector = activeTool in PAINT_TOOLS || activeTool == EditorTool.CORRECT_LINE)) {
+                    rejectLayerContentEdit(allowVector = activeTool in PAINT_TOOLS || activeTool == EditorTool.CORRECT_LINE ||
+                        // Brush curves commit through vectorPaintConfiguration. Object shapes and fills do not.
+                        (activeTool == EditorTool.SHAPE && (shapeFigure?.pointByPoint == true ||
+                            shapeFigure == app.inkloom.document.FigureKind.CURVE)))) {
                     activeTool = null
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
@@ -8483,7 +8486,13 @@ class InkCanvasView(context: Context) : View(context) {
         val magnetWholeLine: Boolean = false,
         /** Finger or mouse taper (Preferences > Tool): the stored pressure falls off over this many page units at each end; 0 keeps it. */
         val fingerTaperLength: Float = 0f,
-    )
+    ) {
+        /** The placed points of a curve or polyline figure this stroke draws. */
+        var figure: FigureAnchors? = null
+    }
+
+    /** A figure's [outline] and the [anchors] it was placed by (both x, y pixel pairs); [cornered] for straight spans. */
+    private class FigureAnchors(val outline: FloatArray, val anchors: FloatArray, val cornered: Boolean)
 
     /** Rulers covering the active layer (visible-page fractions), for drawing and snapping. */
     private var applicableRulers: List<app.inkloom.document.ApplicableRuler> = emptyList()
@@ -8693,7 +8702,7 @@ class InkCanvasView(context: Context) : View(context) {
                 figureFillPreview = step.outline.takeIf { figureTool.paintsFill }
                 if (figureTool.paintsLine) paintFigure(surface, step.outline, commit = false) else dropFigureStroke()
             }
-            is FigureToolController.Step.Commit -> commitFigure(surface, step.outline)
+            is FigureToolController.Step.Commit -> commitFigure(surface, step.outline, step)
             FigureToolController.Step.Idle -> { figureFillPreview = null; dropFigureStroke() }
         }
         invalidate()
@@ -8704,15 +8713,15 @@ class InkCanvasView(context: Context) : View(context) {
         if (tool != EditorTool.SHAPE || shapeFigure == null) return false
         val step = figureTool.finishDraft() ?: return false
         val surface = rasterTileSurfaceFor(activeLayerId) ?: return true
-        if (step is FigureToolController.Step.Commit) commitFigure(surface, step.outline)
+        if (step is FigureToolController.Step.Commit) commitFigure(surface, step.outline, step)
         invalidate()
         return true
     }
 
     /** Line/Fill: the inside in the main colour, then the outline with the brush over it, as one undo step. */
-    private fun commitFigure(surface: PixelTileSurface, outline: FloatArray) {
+    private fun commitFigure(surface: PixelTileSurface, outline: FloatArray, placed: FigureToolController.Step.Commit? = null) {
         figureFillPreview = null
-        if (!figureTool.paintsFill) return paintFigure(surface, outline, commit = true)
+        if (!figureTool.paintsFill) return paintFigure(surface, outline, commit = true, placed = placed)
         // The preview line goes first, so the fill lands on the layer as it was; the line is painted again over it.
         dropFigureStroke()
         awaitRasterIdle()
@@ -8760,7 +8769,7 @@ class InkCanvasView(context: Context) : View(context) {
 
     /** Replaces the figure's stroke with [outline]; committing publishes it as one undoable stroke. */
     private fun paintFigure(surface: PixelTileSurface, outline: FloatArray, commit: Boolean, tool: EditorTool = EditorTool.PEN,
-                            underneath: RasterLayerEdit? = null) {
+                            underneath: RasterLayerEdit? = null, placed: FigureToolController.Step.Commit? = null) {
         // A fill already on the layer is kept as its own step when no line can be drawn over it.
         fun keepFillAlone() = underneath?.let { recordRasterToolTransaction(it.layerId, it.surface, it.record,
             Rect(it.bounds.left, it.bounds.top, it.bounds.right, it.bounds.bottom), it.snapshot, HistoryStep.FILL) }
@@ -8773,6 +8782,9 @@ class InkCanvasView(context: Context) : View(context) {
             configuration.composite)
         if (!commit) return
         figurePaint = null
+        // On a line layer, a placed curve or polyline keeps its points as the line's control points.
+        val anchors = placed?.anchors
+        if (anchors != null) configuration.vector?.figure = FigureAnchors(outline, anchors, placed.cornered)
         val strokeId = java.util.UUID.randomUUID().toString()
         val accepted = v5StrokeController.finish(null) { published ->
             v5MainHandler.post { acceptV5PublishedGesture(layerId, surface, published, strokeId, tool == EditorTool.ERASER, null, configuration.vector,
@@ -8945,7 +8957,9 @@ class InkCanvasView(context: Context) : View(context) {
             val drawn = gesture.transforms.map { transform ->
                 gesture.pen.copy(id = java.util.UUID.randomUUID().toString(), points = app.inkloom.document.VectorFingerTaper.apply(samples.flatMap { sample ->
                     transform.apply(sample).let { listOf(frame.pageX(it.point.x), frame.pageY(it.point.y), it.pressure) }
-                }, gesture.fingerTaperLength), brush = brush)
+                }, gesture.fingerTaperLength), brush = brush).let { line ->
+                    gesture.figure?.let { app.inkloom.document.VectorLineTools.withAnchors(line, it.outline, it.anchors, it.cornered) } ?: line
+                }
             }
             if (brush != null) drawn.forEach { line -> app.inkloom.engine.v5.tools.VectorLayerRenderer.paintBounds(line, frame, vectorBrushes)?.let { region = region.union(it) } }
             // The vector magnet pulls the new lines' ends onto the lines already there.
@@ -9262,7 +9276,7 @@ class InkCanvasView(context: Context) : View(context) {
             pen = if (correctLineMode != CorrectLineMode.REDRAW_LINE && correctLineMode != CorrectLineMode.REDRAW_WIDTH) null
                 else PenStrokeInput(app.inkloom.settings.StrokeInputTool.REDRAW).also {
                     it.begin(width * viewportScale / frame.width.coerceAtLeast(1), viewportScale)
-                })
+                }, penColorArgb = inkColor)
             .also { it.add(x, y, pressure) }
         invalidate()
         return true

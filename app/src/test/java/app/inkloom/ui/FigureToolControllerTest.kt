@@ -63,6 +63,8 @@ class FigureToolControllerTest {
         val commit = figure.contact(101f, 100f, time = 2_200L) as FigureToolController.Step.Commit
         assertArrayEquals(floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f), commit.outline, 0f)
         assertEquals(0, figure.draftPoints.size)
+        assertArrayEquals("a line layer keeps the placed points as control points", floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f), commit.anchors, 0f)
+        assertTrue("a polyline's points are corners", commit.cornered)
     }
 
     @Test fun polylineClosesOnItsFirstPoint() {
@@ -70,6 +72,7 @@ class FigureToolControllerTest {
         figure.contact(0f, 0f, time = 0L); figure.contact(100f, 0f, time = 1_000L); figure.contact(100f, 100f, time = 2_000L)
         val commit = figure.contact(2f, 1f, time = 3_000L) as FigureToolController.Step.Commit
         assertArrayEquals(floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f, 0f, 0f), commit.outline, 0f)
+        assertArrayEquals("a closed polyline ends at its first point", floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f, 0f, 0f), commit.anchors, 0f)
     }
 
     @Test fun splineIsSmoothThroughItsPoints() {
@@ -77,6 +80,8 @@ class FigureToolControllerTest {
         figure.contact(0f, 0f, time = 0L); figure.contact(100f, 60f, time = 1_000L); figure.contact(200f, 0f, time = 2_000L)
         val commit = figure.contact(200f, 0f, time = 2_100L) as FigureToolController.Step.Commit
         assertTrue(commit.outline.size > 20)
+        assertArrayEquals(floatArrayOf(0f, 0f, 100f, 60f, 200f, 0f), commit.anchors, 0f)
+        assertTrue("a curve's points are smooth", !commit.cornered)
     }
 
     @Test fun changingTheFigureForgetsTheDraft() {

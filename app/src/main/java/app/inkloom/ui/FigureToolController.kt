@@ -23,8 +23,11 @@ internal class FigureToolController {
     sealed interface Step {
         /** Show [outline] as a live preview. */
         class Preview(val outline: FloatArray) : Step
-        /** Paint [outline] and keep it. */
-        class Commit(val outline: FloatArray) : Step
+        /**
+         * Paint [outline] and keep it. A figure placed point by point names those points, in order and
+         * on the outline, as [anchors]; [cornered] when the outline runs straight between them.
+         */
+        class Commit(val outline: FloatArray, val anchors: FloatArray? = null, val cornered: Boolean = false) : Step
         /** Nothing on the page; any draft waits for the next contact. */
         data object Idle : Step
     }
@@ -262,8 +265,11 @@ internal class FigureToolController {
     private fun finish(closed: Boolean): Step {
         val outline = if (draggedBezier) FigureGeometry.bezier(placed.toFloatArray(), handles.toFloatArray(), closed)
             else joined(placed.toFloatArray(), closed)
+        // A closed figure ends where it began.
+        val anchors = if (closed) (placed + listOf(placed[0], placed[1])).toFloatArray() else placed.toFloatArray()
+        val cornered = curve == PolylineCurve.STRAIGHT
         reset()
-        return Step.Commit(outline)
+        return Step.Commit(outline, anchors, cornered)
     }
 
     private fun boxRule() = FigureBoxRule(

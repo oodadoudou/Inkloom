@@ -269,6 +269,9 @@ internal fun correctLineModeLabel(mode: CorrectLineMode, language: UiLanguage): 
     CorrectLineMode.REDRAW_WIDTH -> language.text("Redraw width", "重绘线宽")
     CorrectLineMode.CONNECT -> language.text("Connect", "连接")
     CorrectLineMode.CONTROL_POINTS -> language.text("Control points", "控制点")
+    CorrectLineMode.PRESSURE -> language.text("Pressure", "笔压")
+    CorrectLineMode.CHANGE_WIDTH -> language.text("Change line width", "线宽变更")
+    CorrectLineMode.CHANGE_COLOR -> language.text("Change line colour", "线色变更")
     CorrectLineMode.REDRAW_LINE -> language.text("Redraw line", "重绘线条")
     CorrectLineMode.PINCH -> language.text("Pinch vector line", "收束矢量线")
     CorrectLineMode.REMOVE_DUST -> language.text("Remove dust", "消除尘埃")
@@ -282,6 +285,9 @@ private fun correctLineIcon(mode: CorrectLineMode): ImageVector = when (mode) {
     CorrectLineMode.REDRAW_WIDTH -> InkloomIcons.Nib
     CorrectLineMode.CONNECT -> InkloomIcons.Link
     CorrectLineMode.CONTROL_POINTS -> InkloomIcons.Dot
+    CorrectLineMode.PRESSURE -> InkloomIcons.Nib
+    CorrectLineMode.CHANGE_WIDTH -> InkloomIcons.Expand
+    CorrectLineMode.CHANGE_COLOR -> InkloomIcons.Colors
     CorrectLineMode.REDRAW_LINE -> InkloomIcons.Pen
     CorrectLineMode.PINCH -> InkloomIcons.Gesture
     CorrectLineMode.REMOVE_DUST -> InkloomIcons.Eraser

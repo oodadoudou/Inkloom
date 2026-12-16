@@ -31,6 +31,8 @@ internal class VectorCorrectionContact(
     private val options: app.inkloom.settings.VectorEditOptions = app.inkloom.settings.VectorEditOptions(),
     /** Redraw's Stabilization and Post correction, begun for this contact; null for the other modes. */
     private val pen: PenStrokeInput? = null,
+    /** The drawing colour, for Change colour. */
+    private val penColorArgb: Int = 0xFF000000.toInt(),
 ) {
     private val points = ArrayList<Float>()
     private var preview: List<VectorStroke>? = null
@@ -59,7 +61,7 @@ internal class VectorCorrectionContact(
     /** The corrected lines of [content]; [content] itself when nothing changes. */
     fun applyTo(content: VectorLayerContent, frame: VectorFrame): VectorLayerContent =
         if (points.isEmpty()) content else VectorCorrection.apply(content, frame, mode,
-            VectorCorrectionGesture(VectorGesturePath(points.toList()), brushRadius, reach, amount, penDiameter, penMinimumScale, options))
+            VectorCorrectionGesture(VectorGesturePath(points.toList()), brushRadius, reach, amount, penDiameter, penMinimumScale, options, penColorArgb))
 
     /** Draws the path and the lines it would change, in page view coordinates. */
     fun draw(canvas: Canvas, viewWidth: Int, viewHeight: Int, strokeWidth: Float) {
@@ -98,4 +100,4 @@ internal class VectorCorrectionContact(
 
 /** Correct line modes that act on one line (the one picked), not on every line the brush passes. */
 internal val CorrectLineMode.picksOneLine: Boolean
-    get() = this == CorrectLineMode.CONTROL_POINTS || this == CorrectLineMode.PINCH || this == CorrectLineMode.CONNECT || this == CorrectLineMode.REDRAW_LINE
+    get() = this == CorrectLineMode.CONTROL_POINTS || this == CorrectLineMode.PRESSURE || this == CorrectLineMode.PINCH || this == CorrectLineMode.CONNECT || this == CorrectLineMode.REDRAW_LINE

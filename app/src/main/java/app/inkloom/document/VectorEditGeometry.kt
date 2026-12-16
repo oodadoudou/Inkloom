@@ -113,12 +113,12 @@ internal object VectorWidths {
      * The line with full widths [widths] in pixels. Its diameter becomes the widest point and
      * pressure carries each point's share of it, so any width profile can be stored.
      */
-    fun withWidths(line: PixelLine, widths: FloatArray): VectorStroke {
+    fun withWidths(line: PixelLine, widths: FloatArray, minimumFraction: Float = MINIMUM_FRACTION): VectorStroke {
         val widest = widths.max().coerceAtLeast(.1f)
         val points = ArrayList<Float>(line.count * 3)
         for (i in 0 until line.count) {
             points += line.stroke.x(i); points += line.stroke.y(i)
-            points += (widths[i] / widest).coerceIn(MINIMUM_FRACTION, 1f)
+            points += (widths[i] / widest).coerceIn(minimumFraction, 1f)
         }
         return line.stroke.copy(points = points, diameter = (widest / line.frame.pixelsPerUnit).coerceAtLeast(.01f), minimumPressureScale = 0f)
     }
