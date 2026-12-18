@@ -17,8 +17,8 @@ android {
         minSdk = 29
         targetSdk = 35
         // Releases follow semantic versions; versionCode = major * 10000 + minor * 100 + patch.
-        versionCode = 10200
-        versionName = "1.2.0"
+        versionCode = 10300
+        versionName = "1.3.0"
         manifestPlaceholders["appLabel"] = "Inkloom"
         testInstrumentationRunner = "app.inkloom.InkloomTestRunner"
         buildConfigField("boolean", "PAINTING_DIAGNOSTICS", "false")

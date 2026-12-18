@@ -1,4 +1,11 @@
 # What's new
+## 1.3.0
+- Tap Continue in the library to return to the last notebook and page you opened. Start a note, import a PDF or image, or open an Idea canvas from the home screen. Other formats are under More creations.
+- Import and favorite .sut brushes in the notebook toolbar to use them across notebooks.
+- Switch between Simple and Professional while keeping your page, layer, brush, zoom, canvas center and undo history.
+- Draw polylines and continuous curves with a brush on a vector layer. Your points stay editable. Use Correct line to adjust local pressure, line width and color.
+- Upgrading from 1.1.0 also brings the brush shapes and textures, mixing improvements, selection pen and eraser, wand and bucket settings, and Transform panel from 1.2.0.
+
 ## 1.2.0
 - Brush Shape and Texture menus with Strength and Scale: bleed, grain, ragged and speckle shapes; paper, canvas, watercolour paper, grain, halftone and hatching textures, or your own image. Texture depth can follow pen pressure.
 - Paint mixing is closer to classic painting apps: Normal and Vivid pick up the colour under the brush, water thins only the paint, Keep opacity builds up along a stroke, brushes and watercolours take up colour differently, and Blending by pressure keeps the set blending at a full press.
