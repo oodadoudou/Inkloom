@@ -17,6 +17,8 @@ import app.inkloom.settings.ShortcutChord
 import app.inkloom.settings.ShortcutPhase
 import app.inkloom.settings.ShortcutTrigger
 import app.inkloom.settings.StylusButtonAction
+import app.inkloom.settings.StylusButtonBinding
+import app.inkloom.settings.StylusButtonMap
 import app.inkloom.settings.ReferenceTarget
 import app.inkloom.ui.InkCanvasView
 import app.inkloom.engine.v5.surface.PixelTileSurface
@@ -625,7 +627,7 @@ class InkCanvasNavigationTest {
     @Test fun stylusUndoButtonFiresOncePerPressAndNeverCommitsInk() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.UNDO
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.UNDO))
         }
         var undoCount = 0
         view.onUndoGesture = { undoCount++ }
@@ -641,8 +643,7 @@ class InkCanvasNavigationTest {
     @Test fun heldStylusEraserButtonEmitsOnePressAndOneReleaseWithoutInk() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.ERASER
-            primaryButtonTrigger = ShortcutTrigger.HOLD
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.ERASER, ShortcutTrigger.HOLD))
         }
         val activations = mutableListOf<ShortcutActivation>()
         view.onShortcutAction = activations::add
@@ -659,8 +660,7 @@ class InkCanvasNavigationTest {
     @Test fun tapStylusButtonSwitchesOnceAndNeverEmitsRelease() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            secondaryButtonAction = StylusButtonAction.LASSO
-            secondaryButtonTrigger = ShortcutTrigger.PRESS
+            stylusButtons = StylusButtonMap(secondary = StylusButtonBinding(StylusButtonAction.LASSO, ShortcutTrigger.PRESS))
         }
         val activations = mutableListOf<ShortcutActivation>()
         view.onShortcutAction = activations::add
@@ -674,8 +674,7 @@ class InkCanvasNavigationTest {
     @Test fun pressingEraserButtonMidStrokeCancelsPartialInkBeforeSwitching() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.ERASER
-            primaryButtonTrigger = ShortcutTrigger.HOLD
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.ERASER, ShortcutTrigger.HOLD))
         }
         val activations = mutableListOf<ShortcutActivation>()
         view.onShortcutAction = activations::add
@@ -691,8 +690,7 @@ class InkCanvasNavigationTest {
     @Test fun focusLossKeepsHeldStylusToolUntilTheDeliveredRelease() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.EYEDROPPER
-            primaryButtonTrigger = ShortcutTrigger.HOLD
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.EYEDROPPER, ShortcutTrigger.HOLD))
         }
         val activations = mutableListOf<ShortcutActivation>()
         view.onShortcutAction = activations::add
@@ -709,7 +707,7 @@ class InkCanvasNavigationTest {
     @Test fun secondaryStylusButtonCanTriggerRedoOnce() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            secondaryButtonAction = StylusButtonAction.REDO
+            stylusButtons = StylusButtonMap(secondary = StylusButtonBinding(StylusButtonAction.REDO))
         }
         var redoCount = 0
         view.onRedoGesture = { redoCount++ }
@@ -723,7 +721,7 @@ class InkCanvasNavigationTest {
     @Test fun stylusHandButtonTemporarilyPansAndNeverCommitsInk() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.HAND
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.HAND))
         }
         var panX = 0f
         view.onViewportPan = { dx, _ -> panX += dx }
@@ -739,7 +737,7 @@ class InkCanvasNavigationTest {
     @Test fun pressingStylusHandButtonMidContactReanchorsWithoutJumping() {
         val view = canvas().apply {
             tool = EditorTool.PEN
-            primaryButtonAction = StylusButtonAction.HAND
+            stylusButtons = StylusButtonMap(primary = StylusButtonBinding(StylusButtonAction.HAND))
         }
         var panX = 0f
         view.onViewportPan = { dx, _ -> panX += dx }

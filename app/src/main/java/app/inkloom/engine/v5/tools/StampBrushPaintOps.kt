@@ -23,7 +23,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
     fun build(request: BrushPaintRequest): BrushPaint? {
         val program = request.program
         val diameter = request.diameterPixels
-        val surfaceWidth = request.surface.logicalWidth.toFloat()
+        val surfaceWidth = request.pageWidth
         val responses = BrushResponses(program, request.widthFromSamples)
         val stampProgram = program.stamp
         val sprayProgram = stampProgram?.spray
@@ -134,7 +134,7 @@ internal class StampBrushPaintOps(private val ops: BrushProgramPaintOps) {
         val dualSpray = dual.spray
         return StampBrushDefinition(
             kind = if (request.erase) PaintOpKind.ERASER else if (dualSpray != null) PaintOpKind.AIRBRUSH else PaintOpKind.DECORATION,
-            diameterPixels = ops.particleDiameter(dualDiameter, dualSpray, request.surface.logicalWidth.toFloat()),
+            diameterPixels = ops.particleDiameter(dualDiameter, dualSpray, request.pageWidth),
             spacingReferencePixels = dualDiameter,
             colorArgb = if (request.erase) Color.TRANSPARENT else request.colorArgb,
             opacity = request.opacity.coerceIn(0f, 1f),

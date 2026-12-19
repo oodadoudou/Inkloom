@@ -4024,7 +4024,10 @@ private fun EditorScreen(
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.HAND_TOOL) { modes.handToolHeld = false; modes.zoomToolHeld = false }
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ZOOM_VIEW_TOOL) modes.zoomToolHeld = false
                             if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.ROTATE_VIEW_TOOL) modes.rotateToolHeld = false
-                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_ERASER && tool == EditorTool.ERASER) restorePreviousDrawingTool()
+                            if (activation.trigger == ShortcutTrigger.HOLD && action == ShortcutAction.TOGGLE_ERASER && modes.eraserBorrowed) {
+                                modes.eraserBorrowed = false
+                                if (tool == EditorTool.ERASER) restorePreviousDrawingTool()
+                            }
                             if (activation.trigger == ShortcutTrigger.HOLD && action in setOf(ShortcutAction.PEN_OR_PENCIL_GROUP, ShortcutAction.PEN_GROUP, ShortcutAction.PENCIL_GROUP, ShortcutAction.BRUSH_GROUP, ShortcutAction.HIGHLIGHTER_TOOL, ShortcutAction.SELECT_TOOL, ShortcutAction.EYEDROPPER_TOOL, ShortcutAction.LASER_TOOL)) restorePreviousDrawingTool()
                             if (activation.trigger == ShortcutTrigger.HOLD) ToolboxQuickSlots.indexOf(action)?.let { index ->
                                 val slot = ToolboxQuickSlots.normalize(settings.toolboxQuickSlots)[index]
@@ -4046,7 +4049,7 @@ private fun EditorScreen(
                             ShortcutAction.BRUSH_GROUP -> { exitCanvasNavigation(); if (activation.trigger == ShortcutTrigger.HOLD) rememberDrawingSelection(); selectBrushGroup(ShortcutBrushGroup.BRUSH, persistent = activation.trigger != ShortcutTrigger.HOLD, toggle = activation.trigger != ShortcutTrigger.HOLD) }
                             ShortcutAction.TOGGLE_ERASER -> if (activation.trigger == ShortcutTrigger.HOLD) {
                                 exitCanvasNavigation()
-                                if (tool != EditorTool.ERASER) enterEraser()
+                                if (tool != EditorTool.ERASER) { enterEraser(); modes.eraserBorrowed = true }
                             } else { exitCanvasNavigation(); if (tool == EditorTool.ERASER) restorePreviousDrawingTool() else enterEraser() }
                             ShortcutAction.HIGHLIGHTER_TOOL -> {
                                 exitCanvasNavigation()
@@ -5237,6 +5240,7 @@ private fun EditorScreen(
                         wheelShown = !(panel == EditorPanel.WHEEL && panelState.layout.compact && panelState.layout.wheelFolded),
                         scratch = if (panel == EditorPanel.SCRATCH) colorStudio.scratch(document.id) { colorScratchStore(document.id) } else null,
                         erasing = tool == EditorTool.ERASER || transparentDrawing || activeBrush?.let(BrushRoleClassifier::isEraser) == true,
+                        pen = canvasView?.boardPen,
                     )
                     }
                     }

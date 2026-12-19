@@ -1479,10 +1479,7 @@ class InkCanvasView(context: Context) : View(context) {
     var pressureMinimumInput: Float = 0f
     var pressureMaximumInput: Float = 1f
     var pressureResponseCurve: List<Float> = app.inkloom.document.PressureResponseCurve.LINEAR
-    var primaryButtonAction: StylusButtonAction = StylusButtonAction.ERASER
-    var secondaryButtonAction: StylusButtonAction = StylusButtonAction.LASSO
-    var primaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
-    var secondaryButtonTrigger: ShortcutTrigger = ShortcutTrigger.HOLD
+    var stylusButtons = app.inkloom.settings.StylusButtonMap()
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
     /** Direct draw: with a figure set, the shape tool paints it with the current brush instead of making shape objects. */
     var shapeFigure: app.inkloom.document.FigureKind? = null
@@ -5523,16 +5520,21 @@ class InkCanvasView(context: Context) : View(context) {
     private data class StylusButtonTransition(val action: StylusButtonAction, val trigger: ShortcutTrigger, val phase: ShortcutPhase)
 
     private fun updateStylusButtonState(buttonState: Int): List<StylusButtonTransition> {
-        val tracked = buttonState and STYLUS_BUTTON_MASK
+        val tracked = app.inkloom.settings.StylusButtonMap.held(buttonState)
         val newlyPressed = tracked and lastStylusButtonState.inv()
         val newlyReleased = lastStylusButtonState and tracked.inv()
         lastStylusButtonState = tracked
-        return buildList {
-            if (newlyPressed and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) add(stylusButtonPress(MotionEvent.BUTTON_STYLUS_PRIMARY, primaryButtonAction, primaryButtonTrigger))
-            if (newlyPressed and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) add(stylusButtonPress(MotionEvent.BUTTON_STYLUS_SECONDARY, secondaryButtonAction, secondaryButtonTrigger))
-            if (newlyReleased and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) stylusButtonRelease(MotionEvent.BUTTON_STYLUS_PRIMARY)?.let(::add)
-            if (newlyReleased and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) stylusButtonRelease(MotionEvent.BUTTON_STYLUS_SECONDARY)?.let(::add)
+        val released = app.inkloom.settings.StylusButtonMap.BUTTONS.filter { newlyReleased and it != 0 }
+        val pressed = app.inkloom.settings.StylusButtonMap.BUTTONS.filter { newlyPressed and it != 0 }
+        // A third button reported as both others may arrive one bit at a time. When both buttons hold
+        // the same tool it stays held, and otherwise the first bit's tool is given back first.
+        val before = released.singleOrNull(); val after = pressed.singleOrNull()
+        if (before != null && after != null && heldStylusButtons[before] == stylusButtons.binding(after).let { it.action to it.trigger }) {
+            heldStylusButtons.remove(before)?.let { heldStylusButtons[after] = it }
+            return emptyList()
         }
+        return released.mapNotNull(::stylusButtonRelease) +
+            pressed.map { button -> stylusButtons.binding(button).let { stylusButtonPress(button, it.action, it.trigger) } }
     }
 
     private fun stylusButtonPress(button: Int, action: StylusButtonAction, trigger: ShortcutTrigger): StylusButtonTransition {
@@ -5607,10 +5609,33 @@ class InkCanvasView(context: Context) : View(context) {
         heldStylusButtons.clear()
     }
 
-    private fun resolveStylusButtonAction(buttonState: Int): StylusButtonAction = when {
-        buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0 -> primaryButtonAction
-        buttonState and MotionEvent.BUTTON_STYLUS_SECONDARY != 0 -> secondaryButtonAction
-        else -> StylusButtonAction.NONE
+    private fun resolveStylusButtonAction(buttonState: Int): StylusButtonAction = stylusButtons.action(buttonState)
+
+    /** This editor's pen over the colour boards. */
+    internal val boardPen: BoardPen = object : BoardPen {
+        override fun tool(event: MotionEvent): EditorTool = resolveTool(event, event.getToolType(0))
+
+        override fun brush(erase: Boolean): app.inkloom.color.BoardBrush? {
+            val current = compiledBrushProgramV5
+            val program = if (erase) current?.takeIf { it.output == BrushOutputV5.ERASE }
+                else current?.takeIf { it.output == BrushOutputV5.PAINT } ?: lastPaintBrushProgramV5
+            program ?: return null
+            val pageWidth = rasterTileSurfaceFor(activeLayerId)?.logicalWidth?.toFloat() ?: pageModelWidth
+            // The transparent colour erases with the paint brush's own size.
+            val size = if (erase && tool == EditorTool.ERASER) documentEraserSize() else documentBrushSize()
+            return app.inkloom.color.BoardBrush(program, brushPaintOps, size / REFERENCE_WIDTH * pageWidth * .5f,
+                inkOpacity, secondaryInkColor, brushAntiAliasMode, pageWidth)
+        }
+
+        override fun pressure(raw: Float): Float =
+            PressureCalibration.apply(raw, pressureMinimumInput, pressureMaximumInput, pressureSensitivity, pressureResponseCurve)
+
+        override fun buttons(buttonState: Int, onUndo: () -> Unit, onRedo: () -> Unit): Boolean {
+            val (commands, tools) = updateStylusButtonState(buttonState).partition { it.action.isCommand }
+            commands.filter { it.phase == ShortcutPhase.PRESS }.forEach { if (it.action == StylusButtonAction.UNDO) onUndo() else onRedo() }
+            dispatchOrDeferStylusButtonTransitions(tools)
+            return resolveStylusButtonAction(buttonState).isCommand
+        }
     }
 
     private fun performStylusCommand(action: StylusButtonAction) {
@@ -8083,7 +8108,8 @@ class InkCanvasView(context: Context) : View(context) {
             TailSwitchAction.EYEDROPPER -> EditorTool.EYEDROPPER
             TailSwitchAction.CURRENT_TOOL -> tool
         }
-        return when (resolveStylusButtonAction(event.buttonState)) {
+        // Only a pen has side buttons; a mouse reports its wheel button as the pen's third one.
+        return when (if (toolType == MotionEvent.TOOL_TYPE_STYLUS) resolveStylusButtonAction(event.buttonState) else StylusButtonAction.NONE) {
             StylusButtonAction.ERASER -> EditorTool.ERASER
             StylusButtonAction.LASSO -> EditorTool.SELECT
             StylusButtonAction.EYEDROPPER -> EditorTool.EYEDROPPER
@@ -11860,7 +11886,6 @@ class InkCanvasView(context: Context) : View(context) {
             EditorTool.LIQUIFY, EditorTool.CORRECT_LINE, EditorTool.RULER, EditorTool.FRAME)
         val STYLUS_TOOL_TYPES = setOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER)
         val CONTACT_SWITCH_ACTIONS = setOf(StylusButtonAction.ERASER, StylusButtonAction.LASSO, StylusButtonAction.EYEDROPPER)
-        const val STYLUS_BUTTON_MASK = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY
         const val POINTER_BUTTON_MASK = MotionEvent.BUTTON_PRIMARY or MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_BACK or MotionEvent.BUTTON_FORWARD
     }
 

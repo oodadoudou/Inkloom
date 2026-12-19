@@ -108,6 +108,7 @@ object AppSettingsBackupCodec {
         put("specialRulerCurve", buildJsonArray { specialRulerCurve.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
         put("stylusPrimaryButton", stylusPrimaryButton.name); put("stylusSecondaryButton", stylusSecondaryButton.name)
         put("stylusPrimaryTrigger", stylusPrimaryTrigger.name); put("stylusSecondaryTrigger", stylusSecondaryTrigger.name)
+        put("stylusThirdButton", stylusThirdButton.name); put("stylusThirdTrigger", stylusThirdTrigger.name)
         put("globalMotionFiltering", globalMotionFiltering)
         put("globalMotionExpression", globalMotionExpression)
         put("globalStrokeStabilization", globalStrokeStabilization)
@@ -223,6 +224,7 @@ object AppSettingsBackupCodec {
             specialRulerCurve = floatList("specialRulerCurve", defaults.specialRulerCurve).takeIf { it.size == 6 && it.all(Float::isFinite) } ?: defaults.specialRulerCurve,
             stylusPrimaryButton = enum("stylusPrimaryButton", defaults.stylusPrimaryButton), stylusSecondaryButton = enum("stylusSecondaryButton", defaults.stylusSecondaryButton),
             stylusPrimaryTrigger = enum("stylusPrimaryTrigger", defaults.stylusPrimaryTrigger), stylusSecondaryTrigger = enum("stylusSecondaryTrigger", defaults.stylusSecondaryTrigger),
+            stylusThirdButton = enum("stylusThirdButton", defaults.stylusThirdButton), stylusThirdTrigger = enum("stylusThirdTrigger", defaults.stylusThirdTrigger),
             globalMotionFiltering = float("globalMotionFiltering", defaults.globalMotionFiltering).coerceIn(0f, 1f),
             globalMotionExpression = float("globalMotionExpression", defaults.globalMotionExpression).coerceIn(0f, 1f),
             globalStrokeStabilization = float("globalStrokeStabilization", defaults.globalStrokeStabilization).coerceIn(0f, 1f),

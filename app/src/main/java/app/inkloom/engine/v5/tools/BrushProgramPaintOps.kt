@@ -51,6 +51,8 @@ data class BrushPaintRequest(
     val antiAlias: Int = app.inkloom.document.BrushAntiAlias.MEDIUM,
     /** Anti-overflow, decided by each dab's centre. */
     val clip: app.inkloom.engine.v5.raster.DabClip? = null,
+    /** The page width that sizes given as a share of the page follow; a small board paints with its page's. */
+    val pageWidth: Float = surface.logicalWidth.toFloat(),
 ) {
     val erase: Boolean get() = blend == DryBlend.DESTINATION_OUT
     val inkColor: Int get() = if (erase) Color.TRANSPARENT else colorArgb
@@ -161,7 +163,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
         val responses = BrushResponses(program, request.widthFromSamples)
         val stampProgram = program.stamp
         val sprayProgram = stampProgram?.spray
-        val particleDiameter = particleDiameter(diameter, sprayProgram, request.surface.logicalWidth.toFloat())
+        val particleDiameter = particleDiameter(diameter, sprayProgram, request.pageWidth)
         // The texture picked in the brush settings; an airbrush had none before.
         val airbrushGrain = if (program.preset.texture != null) textureGrain(program.textureGrain, program.renderSeed) else null to GrainOffset(0f, 0f)
         val shapePattern = edgePattern(program)
@@ -209,7 +211,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             blend = request.blend,
         )
         return BrushPaint(StampPaintOp(request.surface, stamp, request.selection, sampleTransforms = request.sampleTransforms, clip = request.clip),
-            maximumRadius(program, diameter, request.surface.logicalWidth.toFloat()), "airbrush")
+            maximumRadius(program, diameter, request.pageWidth), "airbrush")
     }
 
     private fun wet(request: BrushPaintRequest): BrushPaint? {
@@ -279,7 +281,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             flowPressure = responses.flow,
         )
         return BrushPaint(WetPaintOp(request.surface, wet, request.selection, request.sampleTransforms, request.clip),
-            maximumRadius(program, request.diameterPixels, request.surface.logicalWidth.toFloat()), "wet")
+            maximumRadius(program, request.diameterPixels, request.pageWidth), "wet")
     }
 
     private fun dry(request: BrushPaintRequest): BrushPaint {
@@ -307,7 +309,7 @@ class BrushProgramPaintOps(private val masks: BrushTipMaskCache) {
             blend = request.blend,
         )
         return BrushPaint(DryInkPaintOp(request.surface, dry, request.selection, request.sampleTransforms, request.clip),
-            maximumRadius(program, request.diameterPixels, request.surface.logicalWidth.toFloat()), "dry")
+            maximumRadius(program, request.diameterPixels, request.pageWidth), "dry")
     }
 
     companion object {

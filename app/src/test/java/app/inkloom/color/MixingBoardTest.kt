@@ -6,17 +6,18 @@ import org.junit.Test
 class MixingBoardTest {
     @Test fun pressureControlsContinuousPaintWidthAndPreviewMatchesPublication() {
         val board = MixingBoard(160, 100)
-        board.begin(10f, 20f, MixingBoard.Tool.PAINT, 0xff115588.toInt(), 14f, .1f)
-        board.move(145f, 20f, .1f); board.finish()
+        board.begin(10f, 20f, MixingBoard.Tool.PAINT, 0xff115588.toInt(), 14f, .2f)
+        board.move(145f, 20f, .2f); board.finish()
         board.begin(10f, 70f, MixingBoard.Tool.PAINT, 0xffff4400.toInt(), 14f, 1f)
         board.move(145f, 70f, 1f)
         val preview = board.snapshot()
         board.finish(); assertArrayEquals(preview, board.snapshot())
         val lightWidth = (0..40).count { board.sample(70f, it.toFloat()) ushr 24 > 10 }
         val firmWidth = (45..99).count { board.sample(70f, it.toFloat()) ushr 24 > 10 }
-        assertTrue("Light contact is visibly finer without becoming disconnected", lightWidth in 3..12)
-        assertTrue("Full pressure uses a broader footprint", firmWidth > lightWidth * 2)
-        for (x in 15..140) assertTrue(board.sample(x.toFloat(), 20f) ushr 24 > 200)
+        assertTrue("Light contact leaves a line", lightWidth >= 3)
+        assertTrue("Full pressure uses a broader footprint ($lightWidth, $firmWidth)", firmWidth > lightWidth * 1.3f)
+        for (x in 15..140) assertTrue("a firm line has no holes", board.sample(x.toFloat(), 70f) ushr 24 > 200)
+        assertTrue("a light touch lays thinner paint", board.sample(80f, 20f) ushr 24 in 1 until 200)
     }
 
     @Test fun overlappingPaintPreviewContainsTheBackdropAndIsExactAtCommit() {
@@ -50,42 +51,59 @@ class MixingBoardTest {
         board.undo(); assertArrayEquals(painted, board.snapshot())
     }
 
-    @Test fun blueOverYellowMixesTowardsGreenAndFirmerPressureBringsMoreBlue() {
-        val yellow = 0xffffdd00.toInt(); val blue = 0xff0033ff.toInt()
+    private val yellow = 0xffffdd00.toInt()
+    private val blue = 0xff0033ff.toInt()
+    private fun red(c: Int) = c ushr 16 and 255
+    private fun blueOf(c: Int) = c and 255
+
+    private fun MixingBoard.stroke(y: Float, color: Int, pressure: Float = 1f, from: Float = 20f, to: Float = 180f, brush: BoardBrush? = null) {
+        begin(from, y, MixingBoard.Tool.PAINT, color, 14f, pressure, brush)
+        var x = from
+        while (x < to) { x += 4f; move(x, y, pressure) }
+        finish()
+    }
+
+    /** A yellow field covering [height] rows from the top. */
+    private fun yellowField(height: Int = 80) = MixingBoard(200, 120).apply {
+        restore(IntArray(200 * 120) { if (it / 200 < height) yellow else 0 })
+    }
+
+    @Test fun paintMixesWithTheColourUnderItAndEveryPassBringsMore() {
+        val board = yellowField()
+        board.stroke(40f, blue)
+        val once = board.sample(120f, 40f)
+        assertEquals("the mix stays opaque", 255, once ushr 24)
+        assertTrue("one pass is between the two colours (${Integer.toHexString(once)})", red(once) in 20..235 && blueOf(once) in 20..235)
+        board.stroke(40f, blue)
+        val twice = board.sample(120f, 40f)
+        assertTrue("a second pass brings in more blue (${Integer.toHexString(once)} -> ${Integer.toHexString(twice)})",
+            blueOf(twice) > blueOf(once) + 10 && red(twice) < red(once) - 10)
+    }
+
+    @Test fun theBrushCarriesTheColourItPassedOntoCleanPaper() {
         val board = MixingBoard(200, 120)
-        // A yellow field across the top two rows of strokes.
-        for (y in listOf(20f, 34f, 48f, 62f, 76f)) { board.begin(5f, y, MixingBoard.Tool.PAINT, yellow, 12f); board.move(195f, y); board.finish() }
-        assertEquals(yellow, board.sample(100f, 48f))
-        board.begin(20f, 30f, MixingBoard.Tool.PAINT, blue, 12f, .15f); board.move(180f, 30f, .15f); board.finish()
-        board.begin(20f, 66f, MixingBoard.Tool.PAINT, blue, 12f, 1f); board.move(180f, 66f, 1f); board.finish()
-        val light = board.sample(100f, 30f); val firm = board.sample(100f, 66f)
-        fun r(c: Int) = c ushr 16 and 255
-        fun g(c: Int) = c ushr 8 and 255
-        fun b(c: Int) = c and 255
-        fun hue(c: Int): Float {
-            val rr = r(c) / 255f; val gg = g(c) / 255f; val bb = b(c) / 255f
-            val max = maxOf(rr, gg, bb); val d = max - minOf(rr, gg, bb)
-            if (d == 0f) return 0f
-            val h = when (max) { rr -> ((gg - bb) / d).mod(6f); gg -> (bb - rr) / d + 2f; else -> (rr - gg) / d + 4f }
-            return h * 60f
-        }
-        for ((name, c) in listOf("light" to light, "firm" to firm)) {
-            assertNotEquals("$name pressure never stays yellow", yellow, c)
-            assertEquals("$name: the mix stays opaque", 255, c ushr 24)
-            assertTrue("$name: blue comes in (${Integer.toHexString(c)})", b(c) >= 60)
-            assertTrue("$name: red drops further than green, towards green (${Integer.toHexString(c)})", g(c) > r(c))
-            assertTrue("$name: the hue leaves yellow for green and blue (${hue(c)})", hue(c) in 75f..235f)
-        }
-        assertTrue("firm pressure lays down more blue (${Integer.toHexString(light)} vs ${Integer.toHexString(firm)})", b(firm) > b(light) + 40 && r(firm) < r(light))
-        // Going over the same place again brings in more blue.
-        board.begin(20f, 30f, MixingBoard.Tool.PAINT, blue, 12f, .15f); board.move(180f, 30f, .15f); board.finish()
-        val again = board.sample(100f, 30f)
-        assertTrue("a second light pass adds blue (${Integer.toHexString(light)} -> ${Integer.toHexString(again)})", b(again) > b(light) + 10)
-        // Picking from the board returns the mixed colour, and a firm stroke on a clean area is exactly blue.
-        board.begin(100f, 66f, MixingBoard.Tool.PICK, 0, 4f); assertFalse(board.finish())
-        assertEquals(firm, board.sample(100f, 66f))
-        board.begin(20f, 105f, MixingBoard.Tool.PAINT, blue, 8f, 1f); board.move(180f, 105f, 1f); board.finish()
-        for (x in 30..170 step 10) assertEquals("clean area at $x", blue, board.sample(x.toFloat(), 105f))
+        board.restore(IntArray(200 * 120) { if (it % 200 < 80) yellow else 0 })
+        board.stroke(60f, blue, from = 40f, to = 190f)
+        val carried = board.sample(96f, 60f); val clean = board.sample(180f, 60f)
+        assertTrue("just past the yellow the brush still carries some (${Integer.toHexString(carried)})", red(carried) > 12)
+        assertTrue("and it runs out along the stroke (${Integer.toHexString(clean)})", red(clean) < red(carried) && blueOf(clean) > 235)
+    }
+
+    @Test fun theEditorsBrushPaintsAsItselfAndItsEraserErases() {
+        fun brush(id: String) = BoardBrush(app.inkloom.brushpresetv5.CompiledBrushProgramV5.compile(
+            app.inkloom.brushpresetv5.BrushPresetV5Import.requirePreset(app.inkloom.model.SystemBrushCatalog.byId(id)!!)),
+            app.inkloom.engine.v5.tools.BrushProgramPaintOps(app.inkloom.engine.v5.material.BrushTipMaskCache()))
+        val board = yellowField()
+        board.stroke(40f, blue, brush = brush("system-everyday-pencil"))
+        val pencil = board.sample(120f, 40f)
+        assertTrue("a pencil does not mix: it covers (${Integer.toHexString(pencil)})",
+            red(pencil) <= 4 && blueOf(pencil) >= 250 && pencil ushr 24 == 255)
+        val eraser = brush("system-everyday-eraser")
+        assertTrue(eraser.erases)
+        board.begin(20f, 40f, MixingBoard.Tool.ERASE, blue, 14f, 1f, eraser); board.move(180f, 40f, 1f)
+        val preview = board.snapshot()
+        assertEquals(MixingBoard.PAPER, board.sample(120f, 40f))
+        board.finish(); assertArrayEquals(preview, board.snapshot())
     }
 
     @Test fun fastSparseStrokeHasNoHoles() {

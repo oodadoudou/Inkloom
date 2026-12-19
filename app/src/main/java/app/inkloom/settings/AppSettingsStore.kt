@@ -208,9 +208,12 @@ data class AppSettings(
     /** Curve rulers: x, y of the reference curve's start, middle and end; empty uses the default curve. */
     val specialRulerCurve: List<Float> = emptyList(),
     val stylusPrimaryButton: StylusButtonAction = StylusButtonAction.ERASER,
-    val stylusSecondaryButton: StylusButtonAction = StylusButtonAction.LASSO,
+    val stylusSecondaryButton: StylusButtonAction = StylusButtonAction.EYEDROPPER,
     val stylusPrimaryTrigger: ShortcutTrigger = ShortcutTrigger.HOLD,
     val stylusSecondaryTrigger: ShortcutTrigger = ShortcutTrigger.HOLD,
+    /** The third side button of a three-button pen. */
+    val stylusThirdButton: StylusButtonAction = StylusButtonAction.ERASER,
+    val stylusThirdTrigger: ShortcutTrigger = ShortcutTrigger.HOLD,
     val globalMotionFiltering: Float = 0f,
     val globalMotionExpression: Float = 0f,
     val globalStrokeStabilization: Float = 0f,
@@ -528,9 +531,14 @@ class AppSettingsStore(context: Context) {
             specialRulerSpacing = preferences.getFloat("specialRulerSpacing", 64f).takeIf(Float::isFinite)?.coerceIn(16f, 400f) ?: 64f,
             specialRulerCurve = app.inkloom.document.SpecialCurveRulers.decode(preferences.getString("specialRulerCurve", null)),
             stylusPrimaryButton = enumValue(preferences.getString("stylusPrimaryButton", null), StylusButtonAction.ERASER),
-            stylusSecondaryButton = enumValue(preferences.getString("stylusSecondaryButton", null), StylusButtonAction.LASSO),
+            // Lasso was the second button's default until the third button was read; untouched, it becomes the eyedropper.
+            stylusSecondaryButton = enumValue(preferences.getString("stylusSecondaryButton", null), StylusButtonAction.EYEDROPPER).let { saved ->
+                if (saved == StylusButtonAction.LASSO && !preferences.contains("stylusThirdButton")) StylusButtonAction.EYEDROPPER else saved
+            },
             stylusPrimaryTrigger = enumValue(preferences.getString("stylusPrimaryTrigger", null), ShortcutTrigger.HOLD),
             stylusSecondaryTrigger = enumValue(preferences.getString("stylusSecondaryTrigger", null), ShortcutTrigger.HOLD),
+            stylusThirdButton = enumValue(preferences.getString("stylusThirdButton", null), StylusButtonAction.ERASER),
+            stylusThirdTrigger = enumValue(preferences.getString("stylusThirdTrigger", null), ShortcutTrigger.HOLD),
             globalMotionFiltering = preferences.getFloat("globalMotionFiltering", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             globalMotionExpression = preferences.getFloat("globalMotionExpression", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
             globalStrokeStabilization = preferences.getFloat("globalStrokeStabilization", 0f).takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f,
@@ -788,6 +796,8 @@ class AppSettingsStore(context: Context) {
             .putString("stylusSecondaryButton", persisted.stylusSecondaryButton.name)
             .putString("stylusPrimaryTrigger", persisted.stylusPrimaryTrigger.name)
             .putString("stylusSecondaryTrigger", persisted.stylusSecondaryTrigger.name)
+            .putString("stylusThirdButton", persisted.stylusThirdButton.name)
+            .putString("stylusThirdTrigger", persisted.stylusThirdTrigger.name)
             .putFloat("globalMotionFiltering", persisted.globalMotionFiltering)
             .putFloat("globalMotionExpression", persisted.globalMotionExpression)
             .putFloat("globalStrokeStabilization", persisted.globalStrokeStabilization.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f)

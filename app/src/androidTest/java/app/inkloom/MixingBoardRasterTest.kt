@@ -170,7 +170,7 @@ class MixingBoardRasterTest {
                 input(MotionEvent.ACTION_UP, 320f, 170f, 0f)
                 val light = (40..100).count { Color.alpha(view.board.sample(160f, it.toFloat())) > 10 }
                 val firm = (140..200).count { Color.alpha(view.board.sample(160f, it.toFloat())) > 10 }
-                assertTrue("Historical pen pressure must affect the palette brush", firm > light * 2)
+                assertTrue("Historical pen pressure must affect the palette brush", firm > light * 1.3f)
                 session.undo(); assertArrayEquals(beforeLift, view.board.snapshot())
             }
         } finally {

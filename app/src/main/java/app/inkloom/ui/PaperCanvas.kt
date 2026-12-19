@@ -75,6 +75,7 @@ import app.inkloom.settings.KeyInputDiagnostic
 import app.inkloom.settings.MotionInputDiagnostic
 import app.inkloom.settings.UiLanguage
 import app.inkloom.settings.vectorEraseMode
+import app.inkloom.settings.stylusButtons
 import app.inkloom.settings.vectorMagnetOptions
 import app.inkloom.settings.text
 import app.inkloom.ui.theme.*
@@ -860,10 +861,7 @@ internal fun InkCanvasView.applyBrushPresetV5Configuration(
     pressureMinimumInput = settings.pressureMinimumInput
     pressureMaximumInput = settings.pressureMaximumInput
     pressureResponseCurve = settings.pressureResponseCurve
-    primaryButtonAction = settings.stylusPrimaryButton
-    secondaryButtonAction = settings.stylusSecondaryButton
-    primaryButtonTrigger = settings.stylusPrimaryTrigger
-    secondaryButtonTrigger = settings.stylusSecondaryTrigger
+    stylusButtons = settings.stylusButtons
     baseWidth = brushSize
     inkOpacity = brushOpacity
     inkColor = brushColor
@@ -976,10 +974,7 @@ internal fun InkCanvasView.applyBrushConfiguration(
     pressureMinimumInput = settings.pressureMinimumInput
     pressureMaximumInput = settings.pressureMaximumInput
     pressureResponseCurve = settings.pressureResponseCurve
-    primaryButtonAction = settings.stylusPrimaryButton
-    secondaryButtonAction = settings.stylusSecondaryButton
-    primaryButtonTrigger = settings.stylusPrimaryTrigger
-    secondaryButtonTrigger = settings.stylusSecondaryTrigger
+    stylusButtons = settings.stylusButtons
     selectionShape = settings.selectionShape
     selectionBrushSize = settings.selectionBrushSize
     selectionPenProgram = compiledBrushProgramV5Cache.resolvePreset(SelectionPenBrush.preset(settings))

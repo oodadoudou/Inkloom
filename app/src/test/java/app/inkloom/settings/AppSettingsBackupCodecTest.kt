@@ -205,6 +205,8 @@ class AppSettingsBackupCodecTest {
             stylusSecondaryButton = StylusButtonAction.HAND,
             stylusPrimaryTrigger = ShortcutTrigger.PRESS,
             stylusSecondaryTrigger = ShortcutTrigger.HOLD,
+            stylusThirdButton = StylusButtonAction.UNDO,
+            stylusThirdTrigger = ShortcutTrigger.PRESS,
             pressureSensitivity = 1.7f,
             pressureMinimumInput = .1f,
             pressureMaximumInput = .8f,

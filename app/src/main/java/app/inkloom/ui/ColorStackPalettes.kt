@@ -117,13 +117,14 @@ internal fun IntermediateColorBar(current: Int, language: UiLanguage, availableH
 
 /**
  * The colour scratch pad: a small board kept with the open file to paint, blend and pick colours
- * on, with the mixing palette's tools. It is white like paper.
+ * on. It is white like paper and takes the editor's current brush at its own size, so colours mix
+ * on it as they do on the canvas, and the eraser, eyedropper and pen buttons work on it too.
  */
 @Composable
 internal fun ColorScratchPalette(
     color: Int, language: UiLanguage, onPick: (Int) -> Unit, session: ColorMixingSession,
     tool: MixingBoard.Tool, onTool: (MixingBoard.Tool) -> Unit, radius: Float, availableHeight: Dp,
-    erasing: Boolean = false,
+    erasing: Boolean = false, pen: BoardPen? = null,
 ) {
     val context = LocalContext.current
     val view = remember(session) { ColorMixingView(context, session) }
@@ -139,6 +140,7 @@ internal fun ColorScratchPalette(
                 .clipToBounds().semantics { contentDescription = tr("Color scratch pad", "颜色草稿") },
             update = {
                 it.ink = color; it.tool = tool; it.erasing = erasing; it.brushRadius = radius; it.onPick = onPick
+                it.pen = pen; it.followsBrush = true
                 it.backgroundTone = 0xffffffff.toInt(); it.surroundTone = surround
                 it.contentDescription = tr("Color scratch pad", "颜色草稿")
                 it.onHistory = { undo, redo -> canUndo = undo; canRedo = redo }

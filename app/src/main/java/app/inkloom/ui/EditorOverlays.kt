@@ -63,6 +63,8 @@ internal class EditorModes {
         get() = ViewToolSelection.current == app.inkloom.settings.ViewToolKind.HAND
         set(value) { ViewToolSelection.set(app.inkloom.settings.ViewToolKind.HAND, value) }
     var handToolHeld by mutableStateOf(false)
+    /** A held key or pen button switched to the eraser; letting go returns to the tool before it. */
+    var eraserBorrowed = false
     /** The Rotate tool picked (on the rail or by R). */
     var rotateToolEnabled: Boolean
         get() = ViewToolSelection.current == app.inkloom.settings.ViewToolKind.ROTATE

@@ -218,6 +218,7 @@ internal fun SettingsDialog(
                 item { Text(tr("PEN BUTTONS", "笔按键"), color = MutedInk, fontSize = 12.sp) }
                 item { StylusActionRow(tr("Primary button", "主按键"), settings.stylusPrimaryButton, settings.stylusPrimaryTrigger, { onChange(settings.copy(stylusPrimaryButton = it)) }, { onChange(settings.copy(stylusPrimaryTrigger = it)) }) }
                 item { StylusActionRow(tr("Secondary button", "副按键"), settings.stylusSecondaryButton, settings.stylusSecondaryTrigger, { onChange(settings.copy(stylusSecondaryButton = it)) }, { onChange(settings.copy(stylusSecondaryTrigger = it)) }) }
+                item { StylusActionRow(tr("Third button (three-button pens)", "第三键（三键笔）"), settings.stylusThirdButton, settings.stylusThirdTrigger, { onChange(settings.copy(stylusThirdButton = it)) }, { onChange(settings.copy(stylusThirdTrigger = it)) }) }
                 item { SettingSwitch(tr("Modifier key", "修饰键"), settings.modifierKey) { onChange(settings.copy(modifierKey = it)) } }
                 if (settings.modifierKey) item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
