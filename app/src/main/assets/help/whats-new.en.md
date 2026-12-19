@@ -1,4 +1,9 @@
 # What's new
+## 1.4.0
+- Import .sutg sub tool groups: the whole group goes into a category of the same name, in its own order and with its own names.
+- Import a group again after adding brushes to it, and only the new or changed ones are added, with no duplicates.
+- Importing several brush files shows how far it is, and can be stopped part way.
+
 ## 1.3.1
 - Hold a button on the pen to erase, and let go to return to the tool you had. The third button of three-button pens, such as the Wacom Pro Pen 3D, did nothing before; it now works and erases by default. Change it in Settings > Shortcuts.
 - The second pen button now picks a colour while held. If yours was still set to the old default, Lasso, it changes over; you can set it back in the same place.
