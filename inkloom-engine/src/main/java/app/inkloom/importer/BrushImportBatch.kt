@@ -248,6 +248,8 @@ data class BrushImportBatch(val ledger: BrushImportLedger) {
         record.brush?.takeIf { record.finalState !in setOf(BrushImportFinalState.IMPORTED_USABLE, BrushImportFinalState.REJECTED_UNSUPPORTED) }
     }
     val summary: BrushImportSummary get() = ledger.summary
+    /** A .sutg sub tool group: its brushes belong to the category it is named after. */
+    val isSubToolGroup: Boolean get() = ledger.records.any { it.brush?.format == app.inkloom.model.BrushFormat.SUT && it.sourceGroup.isNotBlank() }
 
     companion object {
         fun classify(

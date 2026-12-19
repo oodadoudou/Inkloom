@@ -16,7 +16,7 @@ object BrushFileProbe {
         val data = header.copyOf(read)
         val extension = fileName.substringAfterLast('.', "").lowercase()
         val format = when {
-            data.startsWith(sqliteMagic) && extension == "sut" -> BrushFormat.SUT
+            data.startsWith(sqliteMagic) && (extension == "sut" || extension == SutGroupReader.EXTENSION) -> BrushFormat.SUT
             isAbr(data) -> BrushFormat.ABR
             extension == "inkbrush" && isZip(data) -> BrushFormat.INKLOOM
             (extension == "brush" || extension == "brushset") && data.size >= 4 && data[0] == 'P'.code.toByte() && data[1] == 'K'.code.toByte() -> BrushFormat.PROCREATE

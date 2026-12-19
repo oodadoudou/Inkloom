@@ -498,6 +498,8 @@ fun InkloomApp(initialIntent: Intent?) {
             }
         }
     }
+    var folderImportProgress by remember { mutableStateOf<String?>(null) }
+    val stopFolderImport = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val brushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
         val targetGroup = pendingBrushImportGroup
         pendingBrushImportGroup = null
@@ -507,12 +509,20 @@ fun InkloomApp(initialIntent: Intent?) {
                 app.inkloom.importer.BrushPackCodec.isPack(brushSourceName(uri)) { runCatching { context.contentResolver.openInputStream(uri) }.getOrNull() } } }
             if (packUris.isNotEmpty()) importBrushPacks(packUris)
             if (uris.isEmpty()) return@launch
-            val results = withContext(Dispatchers.IO) {
-                uris.map { uri ->
-                    runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    uri to repository.importDetailed(uri)
+            // Many files, or a group of many sub tools, take a while: show how far it is, and let it stop between files.
+            val names = uris.map(::brushSourceName)
+            val showProgress = uris.size > 3 || names.any { it.endsWith(".${app.inkloom.importer.SutGroupReader.EXTENSION}", ignoreCase = true) }
+            stopFolderImport.set(false)
+            val results = try {
+                uris.mapIndexedNotNull { index, uri ->
+                    if (stopFolderImport.get()) return@mapIndexedNotNull null
+                    if (showProgress) folderImportProgress = "${index + 1} / ${uris.size}\n${names[index]}"
+                    withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        uri to repository.importDetailed(uri)
+                    }
                 }
-            }
+            } finally { if (showProgress) folderImportProgress = null }
             withContext(Dispatchers.Main.immediate) {
                 results.forEach { (uri, result) -> persistBrushImportOutcome(uri, brushSourceName(uri), targetGroup.orEmpty(), result) }
                 val batchResults = results.map(Pair<Uri, Result<BrushImportBatch>>::second)
@@ -535,15 +545,19 @@ fun InkloomApp(initialIntent: Intent?) {
                     // Into the category open in the brushes panel; a file holding several groups keeps them as sub-categories.
                     val known = importedBrushes.mapTo(mutableSetOf(), ImportedBrush::id)
                     val added = merged.filter { it.id !in known }
-                    val entries = batches.flatMap { batch ->
+                    val entries = batches.filterNot(BrushImportBatch::isSubToolGroup).flatMap { batch ->
                         val ids = batch.renderableBrushes.mapTo(mutableSetOf(), ImportedBrush::id)
                         val mine = added.filter { it.id in ids }
                         val grouped = mine.map { it.groupName }.distinct().size > 1
                         mine.map { (if (grouped) app.inkloom.settings.BrushTree.groupSegments(it.groupName) else emptyList()) to it.id }
                     }
                     val before = currentBrushTree()
-                    val (placed, cut) = before.place(before.openCategory?.id ?: app.inkloom.settings.BrushTree.MINE, entries)
-                    saveBrushTree(placed); flattened = cut
+                    val open = before.openCategory?.id ?: app.inkloom.settings.BrushTree.MINE
+                    val (filed, cut) = before.place(open, entries)
+                    // A sub tool group is a category of its own, and grows the one it made before.
+                    val grouped = batches.filter(BrushImportBatch::isSubToolGroup).flatMap { it.renderableBrushes }.mapTo(mutableSetOf(), ImportedBrush::id)
+                    val (placed, cutGroups) = filed.placeGroup(open, added.filter { it.id in grouped }.map { app.inkloom.settings.BrushTree.groupSegments(it.groupName) to it.id })
+                    saveBrushTree(placed); flattened = cut || cutGroups
                 }
                 importedBrushes = merged
                 brushStore.save(importedBrushes)
@@ -579,9 +593,7 @@ fun InkloomApp(initialIntent: Intent?) {
             }
         }
     }
-    var folderImportProgress by remember { mutableStateOf<String?>(null) }
     var folderImportReport by remember { mutableStateOf<String?>(null) }
-    val stopFolderImport = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val brushFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null && folderImportProgress == null) {
             stopFolderImport.set(false)

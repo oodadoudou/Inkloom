@@ -30,6 +30,21 @@ class BrushTreeTest {
     private val kinds = BrushTreeMigration.KINDS.map { it.first }
     private fun BrushTree.child(parentId: String, name: String) = find(parentId)!!.children.single { it.name == name }
 
+    @Test fun aNamedGroupMakesOneCategoryAndGrowsItWhereverItIs() {
+        val start = BrushTreeMigration.build("", system, emptyList(), emptyList(), names, factoryGroups)
+        val (made, _) = start.placeGroup(BrushTree.MINE, listOf(listOf("Line art") to "a", listOf("Line art") to "b", listOf("Line art", "Rough") to "c"))
+        val art = made.child(BrushTree.MINE, "Line art")
+        assertEquals(listOf("a", "b"), art.brushIds)
+        assertEquals("folders inside the group stay inside it", listOf("c"), art.children.single().brushIds)
+        val (inside, _) = made.placeGroup(art.id, listOf(listOf("Line art") to "d"))
+        assertEquals("with the category itself open", listOf("a", "b", "d"), inside.find(art.id)!!.brushIds)
+        val (elsewhere, _) = made.placeGroup(BrushTree.BASIC, listOf(listOf("line ART") to "e"))
+        assertEquals("with another tab open", listOf("a", "b", "e"), elsewhere.find(art.id)!!.brushIds)
+        val factory = start.find(BrushTree.BASIC)!!.children.first { it.brushIds.isNotEmpty() }
+        val (mine, _) = start.placeGroup(BrushTree.MINE, listOf(listOf(factory.name) to "f"))
+        assertEquals("a factory category of the same name is left alone", listOf("f"), mine.child(BrushTree.MINE, factory.name).brushIds)
+    }
+
     @Test fun aLibraryFromBeforeThePagesBecomesLibrariesUnderMyBrushes() {
         val tree = BrushTreeMigration.build("", system, imported, registered, names, factoryGroups)
         assertEquals("the tabs: Basic first, My brushes last", listOf(BrushTree.BASIC, BrushTree.MINE), tree.tops.map { it.id })

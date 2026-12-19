@@ -47,6 +47,7 @@ class BrushImportRepository(
         val probed = resolver.openInputStream(uri)?.use { BrushFileProbe.probe(metadata.first, size, it) }
             ?: error("The selected file could not be opened")
         val digest = MessageDigest.getInstance("SHA-256")
+        val isSutGroup = probed.format == app.inkloom.model.BrushFormat.SUT && metadata.first.substringAfterLast('.').equals(SutGroupReader.EXTENSION, ignoreCase = true)
         val safeName = metadata.first.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val temporary = File(sourceDirectory, ".${System.nanoTime()}-$safeName.tmp")
         // An oversized, unreadable or unrenamable source must not leave a hidden temp file behind.
@@ -65,6 +66,7 @@ class BrushImportRepository(
                     }
                 }
             } ?: error("The selected file could not be copied")
+            if (isSutGroup) return@runCatching converted(sutGroup(temporary, metadata.first, probed))
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             val target = File(sourceDirectory, "$hash-$safeName")
             if (!target.exists()) check(temporary.renameTo(target)) { "Could not retain the original brush source" }
@@ -73,16 +75,28 @@ class BrushImportRepository(
             temporary.delete()
         }
         val retained = probed.copy(sourcePath = target.absolutePath, sha256 = hash, report = probed.report + "Original source retained with SHA-256 integrity hash")
-        when (retained.format) {
+        converted(when (retained.format) {
             app.inkloom.model.BrushFormat.SUT -> listOf(sutParser.enrich(target, hash, retained))
             app.inkloom.model.BrushFormat.ABR -> abrParser.enrich(target, hash, retained)
             app.inkloom.model.BrushFormat.PROCREATE -> procreateParser.enrich(target, hash, retained)
             app.inkloom.model.BrushFormat.INKLOOM -> listOf(inkloomPackage.read(target, hash, retained))
             else -> listOf(retained)
-        }.map(BrushSemanticMapper::apply).map(BrushPresetV5Import::convertOrReject)
-            .map { if (it.format == app.inkloom.model.BrushFormat.SUT) sutParser.withReferenceSettings(it, target) else it }
-            .let { brushes -> BrushImportBatch.classify(filesScanned = 1, brushes, renderProbe) }
+        })
     }
+
+    /** The sub tools of the .sutg [file], each kept as a .sut of its own in the brush sources. */
+    private fun sutGroup(file: File, fileName: String, probed: ImportedBrush): List<ImportedBrush> = SutGroupReader.split(file, fileName, sourceDirectory).map { tool ->
+        val brush = probed.copy(id = java.util.UUID.randomUUID().toString(), name = tool.name.ifBlank { probed.name }, groupName = BrushGroupOperations.normalize(tool.groupName))
+        val source = tool.source; val hash = tool.contentHash
+        if (source == null || hash == null) brush.copy(report = brush.report + "SUT parameter parsing failed: ${tool.failure}")
+        else sutParser.enrich(source, hash, brush.copy(sourcePath = source.absolutePath, sha256 = hash, sizeBytes = source.length(),
+            report = brush.report + "Taken out of the sub tool group \"$fileName\" and retained as a sub tool of its own"))
+    }
+
+    private fun converted(brushes: List<ImportedBrush>): BrushImportBatch = brushes
+        .map(BrushSemanticMapper::apply).map(BrushPresetV5Import::convertOrReject)
+        .map { brush -> brush.sourcePath?.takeIf { brush.format == app.inkloom.model.BrushFormat.SUT }?.let { sutParser.withReferenceSettings(brush, File(it)) } ?: brush }
+        .let { BrushImportBatch.classify(filesScanned = 1, it, renderProbe) }
 
     /** Writes [brush] as an Inkloom brush file, as [export] does, to [output]; brush packs hold these. */
     fun writePackage(brush: ImportedBrush, output: java.io.OutputStream) = inkloomPackage.write(brush, output)

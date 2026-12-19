@@ -433,7 +433,7 @@ class SutBrushParser(private val assetDirectory: File) {
             buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1).orEmpty()) }
         }
         return materials.mapNotNull { (rowId, path) ->
-            val position = listOf(path.encodeToByteArray(), path.toByteArray(Charsets.UTF_16BE), path.toByteArray(Charsets.UTF_16LE)).map { encoded -> reference.indexOf(encoded) }.filter { it >= 0 }.minOrNull() ?: return@mapNotNull null
+            val position = pathEncodings(path).map { encoded -> indexOf(reference, encoded) }.filter { it >= 0 }.minOrNull() ?: return@mapNotNull null
             val tar = database.readMaterialBlob(rowId) ?: return@mapNotNull null
             val png = tarEntry(tar, "thumbnail/thumbnail.png") ?: return@mapNotNull null
             Triple(position, path, SutMaterialThumbnailNormalizer.normalize(png).png)
@@ -471,11 +471,6 @@ class SutBrushParser(private val assetDirectory: File) {
         }
     }.getOrNull()
 
-    private fun ByteArray.indexOf(needle: ByteArray): Int {
-        if (needle.isEmpty() || needle.size > size) return -1
-        return (0..size - needle.size).firstOrNull { start -> needle.indices.all { this[start + it] == needle[it] } } ?: -1
-    }
-
     private fun tarEntry(tar: ByteArray, wanted: String): ByteArray? {
         var offset = 0
         while (offset + 512 <= tar.size) {
@@ -509,6 +504,15 @@ class SutBrushParser(private val assetDirectory: File) {
     private fun SutEffector.parameterSourceSummary(): String = buildList { if (pressureEnabled) add("pressure"); sourceSummary().takeIf(String::isNotBlank)?.let(::add) }.joinToString("+")
     companion object {
         const val CURRENT_VERSION = 42
+
+        /** The ways a Variant's material reference may write a material file's [path]. */
+        internal fun pathEncodings(path: String): List<ByteArray> =
+            listOf(path.encodeToByteArray(), path.toByteArray(Charsets.UTF_16BE), path.toByteArray(Charsets.UTF_16LE))
+
+        internal fun indexOf(bytes: ByteArray, needle: ByteArray): Int {
+            if (needle.isEmpty() || needle.size > bytes.size) return -1
+            return (0..bytes.size - needle.size).firstOrNull { start -> needle.indices.all { bytes[start + it] == needle[it] } } ?: -1
+        }
         private const val SPRAY_DIRECTION_COLUMN = "BrushRotationEffectorInSpray"
         private const val DUAL_SPRAY_DIRECTION_COLUMN = "DualRotationEffectorInSpray"
         private const val MAX_MATERIAL_ARCHIVE_BYTES = 64 * 1024 * 1024

@@ -260,6 +260,24 @@ data class BrushTree(
         return tree.copy(known = (tree.known + entries.map { BrushInPlaceEdit.visibleId(it.second) }).distinct()) to flattened
     }
 
+    /**
+     * Files the brushes of a named group, so importing it again after it grew adds to it: into the
+     * category of that name, [parentId] itself, one inside it or one anywhere else that holds no
+     * factory brushes, and into a new one in [parentId] when there is none. Otherwise as [place].
+     */
+    fun placeGroup(parentId: String, entries: List<Pair<List<String>, String>>): Pair<BrushTree, Boolean> {
+        var tree = this
+        var flattened = false
+        entries.groupBy { it.first.firstOrNull().orEmpty() }.forEach { (group, members) ->
+            val name = cleanName(group)
+            val here = tree.find(parentId)
+            val existing = (listOfNotNull(here) + here?.children.orEmpty() + tree.all().filter { it.brushIds.none { id -> id.startsWith("system-") } }).firstOrNull { it.name.equals(name, ignoreCase = true) }
+            val (placed, cut) = if (existing == null) tree.place(parentId, members) else tree.place(existing.id, members.map { it.first.drop(1) to it.second })
+            tree = placed; flattened = flattened || cut
+        }
+        return tree to flattened
+    }
+
     /** Recreates [pack] as a sub-category of [parentId], its sub-categories below it, cut at [MAX_DEPTH]. */
     fun placePack(parentId: String, pack: BrushPackNode, idFor: (String, String) -> String = { _, _ -> newId() }): Pair<BrushTree, Boolean> {
         val entries = mutableListOf<Pair<List<String>, String>>()
