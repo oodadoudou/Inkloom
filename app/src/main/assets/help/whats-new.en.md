@@ -1,4 +1,10 @@
 # What's new
+## 1.3.1
+- Hold a button on the pen to erase, and let go to return to the tool you had. The third button of three-button pens, such as the Wacom Pro Pen 3D, did nothing before; it now works and erases by default. Change it in Settings > Shortcuts.
+- The second pen button now picks a colour while held. If yours was still set to the old default, Lasso, it changes over; you can set it back in the same place.
+- The colour scratch pad paints with your current brush at its own size, so colours mix and carry as they do on the canvas. The eraser, eyedropper, blend tool and pen buttons work on it too.
+- The mixing board's brush picks up the colours it passes and carries them along, so going back and forth blends them.
+
 ## 1.3.0
 - Tap Continue in the library to return to the last notebook and page you opened. Start a note, import a PDF or image, or open an Idea canvas from the home screen. Other formats are under More creations.
 - Import and favorite .sut brushes in the notebook toolbar to use them across notebooks.
